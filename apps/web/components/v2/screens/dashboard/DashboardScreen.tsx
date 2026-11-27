@@ -3,10 +3,12 @@ import { Card } from '../../Card';
 import { CheckGlyphRow } from '../../CheckGlyphRow';
 import { GradeHistory } from '../../GradeHistory';
 import { Glyph, StatusPill } from '../../StatusPill';
-import { Table } from '../../Table';
+import { Fragment, type ReactNode } from 'react';
+import { Table, type TableColumn } from '../../Table';
 import { VERDICTS } from '../../verdicts';
 import { VisuallyHidden } from '../../VisuallyHidden';
-import { TAGGED_UA_LINE } from '../../../../lib/v2/copy/site';
+import { SETUP_STATE } from '../../../../lib/v2/copy/dashboard';
+import { FIX_PLACE_HEADER, TAGGED_UA_LINE } from '../../../../lib/v2/copy/site';
 import type { DashboardView } from '../../../../lib/v2/view/dashboard';
 import { AccountFrame } from '../account/AccountFrame';
 import { ActionControl } from '../account/ActionControl';
@@ -17,6 +19,65 @@ import shared from '../account/AccountScreen.module.css';
 import styles from './DashboardScreen.module.css';
 
 type Props = { data: DashboardView };
+
+/** The sites table's columns: their headers also label each cell where a phone stacks the row. */
+const SITE_COLUMNS: TableColumn[] = [
+  { header: 'Site', mono: true },
+  { header: 'Technical SEO' },
+  { header: 'AI readability' },
+  { header: 'Since last crawl' },
+  { header: 'Schedule', muted: true },
+  { header: 'Last check', numeric: true, mono: true, muted: true },
+];
+
+/**
+ * A cell's value with its column's header above it, drawn only where a phone stacks the row and the
+ * header row is not drawn. Hidden from assistive technology, which reads the column header itself.
+ */
+function Labelled({ column, children }: { column: number; children: ReactNode }) {
+  return (
+    <>
+      <span className={styles.cellName} aria-hidden="true" data-v2-addition="">
+        {SITE_COLUMNS[column]!.header}
+      </span>
+      {children}
+    </>
+  );
+}
+
+/** "staging.example-outfitter.dev" in the pieces it may break between: after each dot. */
+const hostParts = (host: string) => host.split(/(?<=\.)/);
+/** "Fri 06:01 · check queued" in the pieces it may break between: after each " · ". */
+const checkParts = (line: string) => line.split(/(?<= · )/);
+
+/**
+ * A part longer than this may break inside itself: a dot-free label of a host can run to 63
+ * characters (a punycode `xn--…` or a long hyphenated name), more than a phone's sites table holds
+ * on one line (about 40 mono characters at 390px).
+ */
+const LONG_PART = 24;
+
+/**
+ * Text that breaks between its parts, and inside a part only when the part is longer than
+ * `LONG_PART`: "example-outfitter." stays whole, a 63-character label wraps where it must.
+ */
+function Breaks({ parts }: { parts: readonly string[] }) {
+  return (
+    <>
+      {parts.map((p, i) => (
+        <Fragment key={i}>
+          {i > 0 ? <wbr /> : null}
+          <span
+            className={p.length > LONG_PART ? styles.longPart : styles.whole}
+            data-v2-part={p.length > LONG_PART ? 'long' : 'whole'}
+          >
+            {p}
+          </span>
+        </Fragment>
+      ))}
+    </>
+  );
+}
 
 function Header({ data }: Props) {
   const { header } = data;
@@ -41,9 +102,17 @@ function Strip({ strip }: { strip: NonNullable<DashboardView['strip']> }) {
   return (
     <Card className={styles.strip}>
       <div className={styles.cell}>
-        <div className={styles.cellLabel}>Health, all sites · mean of both grades</div>
+        <div className={styles.cellLabel}>
+          {h.seoOnly ? (
+            <span data-v2-addition="">{h.seoOnly.label}</span>
+          ) : (
+            'Health, all sites · mean of both grades'
+          )}
+        </div>
         <div className={styles.cellRow}>
-          <span className={styles.big}>{h.value}</span>
+          <span className={styles.big} data-v2-health-value="">
+            {h.seoOnly ? h.seoOnly.value : h.value}
+          </span>
           {h.delta ? (
             <span className={h.deltaTone === 'bad' ? `${shared.mono} ${shared.bad}` : shared.mono}>
               {h.delta}
@@ -104,8 +173,10 @@ function Changed({ data }: Props) {
         </a>
       </CardHead>
       <Table
+        shade
         label="What changed, by site"
         headersHidden
+        className={styles.changedTable}
         columns={[
           { header: 'Change' },
           { header: 'What and where' },
@@ -139,18 +210,25 @@ function History({ data }: Props) {
   return (
     <Card as="section" className={shared.panel}>
       <CardHead title={h.title}>
-        <span className={styles.legend}>
-          <span className={styles.swatch} aria-hidden="true" />
-          Technical SEO
-        </span>
-        <span className={styles.legend}>
-          <span className={`${styles.swatch} ${styles.dashed}`} aria-hidden="true" />
-          AI readability
-        </span>
+        {/* A line no check gave a score for is not drawn, so the legend does not name it (D-25). */}
+        {h.points.some((p) => p.seo !== null) ? (
+          <span className={styles.legend}>
+            <span className={styles.swatch} aria-hidden="true" />
+            Technical SEO
+          </span>
+        ) : null}
+        {h.points.some((p) => p.ai !== null) ? (
+          <span className={styles.legend}>
+            <span className={`${styles.swatch} ${styles.dashed}`} aria-hidden="true" />
+            AI readability
+          </span>
+        ) : null}
       </CardHead>
       <GradeHistory
+        fitOnPhone
         label={h.title}
         labels={h.points.map((p) => p.label)}
+        times={h.points.map((p) => p.time)}
         dates={h.points.map((p) => p.date)}
         series={[
           { name: 'Technical SEO', values: h.points.map((p) => p.seo) },
@@ -181,6 +259,7 @@ function History({ data }: Props) {
             ))}
           </div>
           <Table
+            shade
             label="Crawler access by check"
             headersHidden
             rowHeader
@@ -205,7 +284,14 @@ function CrawlersNow({ data }: Props) {
   return (
     <Card as="section" className={shared.panel}>
       <CardHead title="Crawler access now" />
+      {data.crawlersSite ? (
+        // Which site the two crawler panels read (D-09): the blocks on the others are listed apart.
+        <div className={shared.note} data-v2-addition="" data-v2-crawlers-site="">
+          {data.crawlersSite}
+        </div>
+      ) : null}
       <Table
+        shade
         label="Crawler access"
         headersHidden
         rowHeader
@@ -230,58 +316,114 @@ function CrawlersNow({ data }: Props) {
   );
 }
 
+/** AI crawlers blocked on the sites the crawler panels do not read (D-09). */
+function BlockedElsewhere({ data }: Props) {
+  return (
+    <Card as="section" className={shared.panel}>
+      <div
+        data-v2-addition=""
+        data-v2-blocked-elsewhere=""
+        // Every row is a blocking verdict, so the title's "blocked" is vouched for (FACTS I2).
+        data-v2-verdicts={data.blockedElsewhere.map((b) => b.verdict).join(' ')}
+      >
+        <CardHead title={data.blockedTitle} />
+        <Table
+          // Like the dashboard's other tables: a shade shows only if a narrow screen overflows it.
+          shade
+          label={data.blockedTitle}
+          headersHidden
+          rowHeader={0}
+          // Two columns, so the card fits a phone: the crawler and its verdict share a cell and
+          // wrap onto two lines when the width runs out, and a long host breaks inside itself.
+          columns={[{ header: 'Site', mono: true }, { header: 'Crawler and access' }]}
+          rows={data.blockedElsewhere.map((b) => ({
+            key: b.key,
+            cells: [
+              // The site is named, not linked: the Sites table below links each site, and a link here
+              // would repeat that name for every blocked crawler of the site (account-control-names).
+              <span key="h" className={styles.blockedHost}>
+                {b.host}
+              </span>,
+              <span key="v" className={styles.blockedAccess}>
+                <span>{b.ua}</span>
+                <span data-v2-verdict={b.verdict}>
+                  <StatusPill state={VERDICTS[b.verdict].state}>
+                    {VERDICTS[b.verdict].label}
+                  </StatusPill>
+                </span>
+              </span>,
+            ],
+          }))}
+        />
+      </div>
+    </Card>
+  );
+}
+
 function Sites({ data }: Props) {
   const { sites } = data;
   return (
     <Card as="section" className={shared.panel}>
       <CardHead title="Sites">
-        <span className={shared.sub}>{sites.note}</span>
+        <span className={shared.sub}>
+          {sites.note}
+          {sites.apart ? <span data-v2-addition="">{` · ${sites.apart}`}</span> : null}
+        </span>
         {sites.upsell ? <ActionControl action={sites.upsell} /> : null}
       </CardHead>
       {sites.rows.length ? (
         <Table
+          shade
           label="Watched sites"
           rowHeader
-          columns={[
-            { header: 'Site', mono: true },
-            { header: 'Technical SEO' },
-            { header: 'AI readability' },
-            { header: 'Since last crawl' },
-            { header: 'Schedule', muted: true },
-            { header: 'Last check', numeric: true, mono: true, muted: true },
-          ]}
+          // A phone lays each row out as a grid: the roles keep the column names read (review 7).
+          roles
+          className={styles.sitesTable}
+          columns={SITE_COLUMNS}
           rows={sites.rows.map((r) => ({
             key: r.key,
             cells: [
               <a key="h" href={r.href}>
-                {r.host}
+                <Breaks parts={hostParts(r.host)} />
               </a>,
-              <GradeText key="s" grade={r.seo} />,
-              <GradeText key="a" grade={r.ai} withheld={r.aiWithheld} />,
-              r.since.pills.length ? (
-                <span
-                  key="c"
-                  className={shared.pills}
-                  data-v2-verdicts={r.since.verdicts.join(' ')}
-                >
-                  {r.since.pills.map((p) => (
-                    <StatusPill key={p.label} state={p.state}>
-                      {p.label}
-                    </StatusPill>
-                  ))}
-                </span>
-              ) : (
-                <span key="c" className={shared.muted}>
-                  {r.sinceLabel}
-                </span>
-              ),
-              r.schedule,
-              r.lastCheck,
+              <Labelled key="s" column={1}>
+                <GradeText grade={r.seo} />
+              </Labelled>,
+              <Labelled key="a" column={2}>
+                <GradeText grade={r.ai} withheld={r.aiWithheld} />
+              </Labelled>,
+              <Labelled key="c" column={3}>
+                {r.since.pills.length ? (
+                  <span className={shared.pills} data-v2-verdicts={r.since.verdicts.join(' ')}>
+                    {r.since.pills.map((p) => (
+                      <StatusPill key={p.label} state={p.state}>
+                        {p.label}
+                      </StatusPill>
+                    ))}
+                  </span>
+                ) : (
+                  <span className={shared.muted}>{r.sinceLabel}</span>
+                )}
+              </Labelled>,
+              <Labelled key="sc" column={4}>
+                {r.schedule}
+              </Labelled>,
+              <Labelled key="l" column={5}>
+                <Breaks parts={checkParts(r.lastCheck)} />
+              </Labelled>,
             ],
           }))}
         />
       ) : null}
-      {sites.foot ? <div className={shared.foot}>{sites.foot}</div> : null}
+      {sites.add ? (
+        // Day 0 with no site: the action beside the sentence that says what it starts.
+        <div className={styles.empty} data-v2-no-site-add="">
+          {sites.foot ? <p>{sites.foot}</p> : null}
+          <ActionControl action={sites.add} size="md" />
+        </div>
+      ) : sites.foot ? (
+        <div className={shared.foot}>{sites.foot}</div>
+      ) : null}
       {data.earlier ? <Earlier earlier={data.earlier} /> : null}
     </Card>
   );
@@ -313,10 +455,11 @@ function TopFixes({ top }: { top: NonNullable<DashboardView['topFixes']> }) {
     <Card as="section" className={shared.panel}>
       <CardHead title={top.title} />
       <Table
+        shade
         label="Top fixes"
         headersHidden
         columns={[
-          { header: 'No.', mono: true, muted: true },
+          { header: FIX_PLACE_HEADER, mono: true, muted: true },
           { header: 'Fix' },
           { header: 'Effect', numeric: true, mono: true },
           { header: 'Open', numeric: true },
@@ -324,8 +467,9 @@ function TopFixes({ top }: { top: NonNullable<DashboardView['topFixes']> }) {
         rows={top.rows.map((r) => ({
           key: r.key,
           cells: [
-            String(r.number),
+            String(r.place),
             <span key="t">
+              {`${r.name} · `}
               {r.title}
               {r.effort ? (
                 // Data, so it shows on a phone too, where the locked page hides it (owner ruling
@@ -339,7 +483,7 @@ function TopFixes({ top }: { top: NonNullable<DashboardView['topFixes']> }) {
             r.effect,
             <Button key="o" href={r.open.href} variant="quiet" size="sm">
               {r.open.label}
-              <VisuallyHidden>{` fix ${r.number}`}</VisuallyHidden>
+              <VisuallyHidden>{` ${r.name}`}</VisuallyHidden>
             </Button>,
           ],
         }))}
@@ -352,30 +496,45 @@ function TopFixes({ top }: { top: NonNullable<DashboardView['topFixes']> }) {
   );
 }
 
+/**
+ * The set-up card. Its title counts the items left in the table; the weekly schedule is a link to
+ * change one that is set, not a thing left (Q8), so it sits under the table and is never "not done".
+ */
 function Setup({ setup }: { setup: NonNullable<DashboardView['setup']> }) {
-  const items = setup.schedule ? [...setup.items, setup.schedule] : setup.items;
+  const items = setup.items;
   return (
     <Card as="section" className={shared.panel}>
       <CardHead title={setup.title} />
-      <Table
-        label="Set-up"
-        headersHidden
-        columns={[{ header: 'Done' }, { header: 'What' }, { header: 'Action', numeric: true }]}
-        rows={items.map((i) => ({
-          key: i.key,
-          cells: [
-            i.done ? (
-              <StatusPill key="d" state="ok">
-                done
-              </StatusPill>
-            ) : (
-              <VisuallyHidden key="d">not done</VisuallyHidden>
-            ),
-            i.label,
-            i.action ? <ActionControl key="a" action={i.action} /> : '',
-          ],
-        }))}
-      />
+      {items.length ? (
+        <Table
+          shade
+          label="Set-up"
+          headersHidden
+          columns={[{ header: 'Done' }, { header: 'What' }, { header: 'Action', numeric: true }]}
+          rows={items.map((i) => ({
+            key: i.key,
+            cells: [
+              i.done ? (
+                <StatusPill key="d" state="ok">
+                  {SETUP_STATE.done}
+                </StatusPill>
+              ) : (
+                <StatusPill key="d" state="neutral">
+                  {SETUP_STATE.notDone}
+                </StatusPill>
+              ),
+              i.label,
+              i.action ? <ActionControl key="a" action={i.action} /> : '',
+            ],
+          }))}
+        />
+      ) : null}
+      {setup.schedule ? (
+        <div className={shared.foot} data-v2-setup-schedule="">
+          <span>{setup.schedule.label}</span>
+          {setup.schedule.action ? <ActionControl action={setup.schedule.action} /> : null}
+        </div>
+      ) : null}
       {setup.foot ? <div className={shared.foot}>{setup.foot}</div> : null}
     </Card>
   );
@@ -408,6 +567,7 @@ export function DashboardScreen({
       ) : null}
       {data.firstRun ? (
         <>
+          {data.blockedElsewhere.length ? <BlockedElsewhere data={data} /> : null}
           <Sites data={data} />
           {data.topFixes || data.setup ? (
             <section className={shared.two}>
@@ -434,6 +594,7 @@ export function DashboardScreen({
               <CrawlersNow data={data} />
             </section>
           ) : null}
+          {data.blockedElsewhere.length ? <BlockedElsewhere data={data} /> : null}
           <Sites data={data} />
           {data.setup ? (
             <section className={shared.two}>

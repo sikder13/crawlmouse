@@ -12,12 +12,13 @@ import {
 } from '@crawlmouse/types/v2';
 import {
   calendarDays,
+  dayDate,
   dayMonth,
-  dayOfMonth,
   hourMinute,
+  hourMinuteZoned,
   nextWeekly,
   weekday,
-  weekdayTime,
+  weekdayTimeZoned,
 } from '../format';
 import { toneOf } from '../letters';
 import { isAi, isBlocked } from '../sentences';
@@ -63,21 +64,27 @@ export function move(from: number, to: number): string {
 }
 
 /**
- * The history axis: the first label carries its month ("24 Oct"), as does a label in a new month
- * ("1 Nov"); the others are the day ("26"). The last two carry their weekday ("Thu 29", "Fri 30")
- * unless they carry their month.
+ * A history's labels, one form at every check (QA dashboard walk D-25): the day and month in the
+ * account's zone ("24 Oct"), and, where two of the checks fall on one day there, each check's time
+ * as well ("24 Nov", "02:39"). Day and time are kept apart so a narrow axis can set them on two
+ * lines. What this does not tell apart: two checks in one minute, the hour repeated when clocks go
+ * back, and the same day a year apart (no year is shown).
  */
+export function checkLabels(
+  checks: readonly Check[],
+  zone: string,
+): { date: string; time: string | null }[] {
+  const days = checks.map((c) => dayMonth(c.finished_at!, zone));
+  const sameDay = new Set(days).size < days.length;
+  return checks.map((c, i) => ({
+    date: days[i]!,
+    time: sameDay ? hourMinute(c.finished_at!, zone) : null,
+  }));
+}
+
+/** A history's labels on one line each: "24 Oct", or "24 Nov 02:39" (`checkLabels`). */
 export function axisLabels(checks: readonly Check[], zone: string): string[] {
-  return checks.map((c, i) => {
-    const ts = c.finished_at!;
-    const prev = checks[i - 1]?.finished_at;
-    const newMonth =
-      !prev || dayMonth(prev, zone).split(' ')[1] !== dayMonth(ts, zone).split(' ')[1];
-    const day = newMonth ? dayMonth(ts, zone) : dayOfMonth(ts, zone);
-    return i >= checks.length - 2 && checks.length > 1 && !newMonth
-      ? `${weekday(ts, zone)} ${day}`
-      : day;
-  });
+  return checkLabels(checks, zone).map((l) => (l.time ? `${l.date} ${l.time}` : l.date));
 }
 
 /** Search engines first, then the AI crawlers, in the order the check lists them. */
@@ -155,15 +162,39 @@ export function nextCheck(
     v.now,
     zoneOf(v),
   );
-  return `${dayDateOf(at)} around ${hourMinute(at, zoneOf(v))}`;
+  return `${dayDateOf(at)} around ${hourMinuteZoned(at, zoneOf(v))}`;
 }
 
 /** "today 06:02", or "Thu 18:23" for an earlier day. */
 export function whenAgo(ts: string, v: AccountView): string {
   const zone = zoneOf(v);
   return calendarDays(ts, v.now, zone) === 0
-    ? `today ${hourMinute(ts, zone)}`
-    : weekdayTime(ts, zone);
+    ? `today ${hourMinuteZoned(ts, zone)}`
+    : weekdayTimeZoned(ts, zone);
 }
 
 export const byFinish = (a: Check, b: Check) => instant(a.finished_at!) - instant(b.finished_at!);
+
+/**
+ * A weekday names the earlier check only when it cannot mean another: the check is under a week
+ * before now, and the newest result (when it is a different check) fell on another weekday.
+ */
+export function weekdayAmbiguous(
+  prev: string,
+  newest: string | null,
+  now: string,
+  zone: string,
+): boolean {
+  return (
+    calendarDays(prev, now, zone) >= 7 ||
+    (newest !== null && weekday(newest, zone) === weekday(prev, zone))
+  );
+}
+
+/**
+ * "Thu", or "Thu 29 Oct" when a weekday could be read as another day (`weekdayAmbiguous`): how a
+ * grade's move names the check it is measured from (F-302).
+ */
+export function sinceDay(prev: string, newest: string | null, now: string, zone: string): string {
+  return weekdayAmbiguous(prev, newest, now, zone) ? dayDate(prev, zone) : weekday(prev, zone);
+}

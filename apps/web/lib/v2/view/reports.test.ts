@@ -29,7 +29,7 @@ describe('Reports, the header and Make a report', () => {
 
   it('makes reports for the primary site’s latest check by default', () => {
     const m = home().make;
-    expect(m.sub).toBe('For example-outfitter.com, latest check Fri 30 Oct 06:02');
+    expect(m.sub).toBe('For example-outfitter.com, latest check Fri 30 Oct 06:02 EDT');
     expect(m.sites.map((o) => o.label)).toEqual([
       'example-outfitter.com',
       'nahltech.com',
@@ -81,14 +81,14 @@ describe('Reports made', () => {
       ]),
     ).toEqual([
       [
-        'Fri 30 Oct 06:04',
+        'Fri 30 Oct 06:04 EDT',
         'example-outfitter.com',
         'PDF audit report',
         'check of Fri 30 Oct · made by the weekly check',
         ['Download · 1.2 MB', 'Link'],
       ],
       [
-        'Thu 29 Oct 09:40',
+        'Thu 29 Oct 09:40 EDT',
         'example-outfitter.com',
         'Compare',
         'Sat 24 Oct vs Thu 29 Oct',
@@ -96,7 +96,7 @@ describe('Reports made', () => {
       ],
       // The share link of 25 Oct 07:10Z expires 24 Nov 07:10Z, Tue 24 Nov 02:10 in Indiana (EST).
       [
-        'Sun 25 Oct 03:10',
+        'Sun 25 Oct 03:10 EDT',
         'example-outfitter.com',
         'CSV, all responses',
         'first audit',
@@ -179,6 +179,41 @@ describe('Reports made', () => {
   });
 });
 
+describe('Reports made, a compare of two checks on one day (QA dashboard walk D-28)', () => {
+  it('names each check with its time, so the two do not read alike', () => {
+    const copy = structuredClone(bad);
+    // The compare's second check moved to 25 Oct 03:30Z, Sat 24 Oct 23:30 in Indiana: the day of
+    // its first (25 Oct 02:34Z, Sat 24 Oct 22:34).
+    copy.checks.find((c) => c.id === 'c0000000-0000-4000-8000-000000000005')!.finished_at =
+      '2026-10-25T03:30:00Z';
+    const v = reportsView(copy, ACCOUNT_VIEWERS.home(), {}, BASE);
+    expect(v.made.rows.find((r) => r.type === 'Compare')!.covers).toBe(
+      'Sat 24 Oct 22:34 vs Sat 24 Oct 23:30',
+    );
+  });
+});
+
+describe('Reports made, a compare’s days read in the account’s zone, not UTC (PR 2 review, item 3)', () => {
+  const covers = (first: string, second: string) => {
+    const copy = structuredClone(bad);
+    copy.checks.find((c) => c.id === 'c0000000-0000-4000-8000-000000000001')!.finished_at = first;
+    copy.checks.find((c) => c.id === 'c0000000-0000-4000-8000-000000000005')!.finished_at = second;
+    return reportsView(copy, ACCOUNT_VIEWERS.home(), {}, BASE).made.rows.find(
+      (r) => r.type === 'Compare',
+    )!.covers;
+  };
+
+  it('one UTC day, two days in Indiana: no times', () => {
+    expect(covers('2026-10-25T02:00:00Z', '2026-10-25T12:00:00Z')).toBe('Sat 24 Oct vs Sun 25 Oct');
+  });
+
+  it('two UTC days, one day in Indiana: times', () => {
+    expect(covers('2026-10-24T23:00:00Z', '2026-10-25T01:00:00Z')).toBe(
+      'Sat 24 Oct 19:00 vs Sat 24 Oct 21:00',
+    );
+  });
+});
+
 describe('how long a share link works', () => {
   it('is the interval create_share_link adds to the moment it is made, in days', () => {
     const sql = readFileSync(
@@ -206,29 +241,29 @@ describe('Reports, on Northwind’s Agency account (challenged-site)', () => {
   it('lists what was made and sent, and schedules the held and the coming client reports', () => {
     const v = northwind();
     expect(v.header.line).toBe('2 sites · exports and PDF on Agency');
-    expect(v.make.sub).toBe('For harborlight.example, latest check Fri 30 Oct 06:01');
+    expect(v.make.sub).toBe('For harborlight.example, latest check Fri 30 Oct 06:01 EDT');
     expect(v.make.pdf.text).toBe('Grades, crawler table, every open fix, the link map’s figures.');
     expect(v.made.rows.map((r) => [r.made, r.site, r.type, r.covers])).toEqual([
-      ['Sat 31 Oct 11:01', 'harborlight.example', 'Link map, edge list', 'check of Fri 30 Oct'],
-      ['Sat 31 Oct 11:00', 'harborlight.example', 'JSON, all responses', 'check of Fri 30 Oct'],
+      ['Sat 31 Oct 11:01 EDT', 'harborlight.example', 'Link map, edge list', 'check of Fri 30 Oct'],
+      ['Sat 31 Oct 11:00 EDT', 'harborlight.example', 'JSON, all responses', 'check of Fri 30 Oct'],
       [
-        'Mon 26 Oct 09:55',
+        'Mon 26 Oct 09:55 EDT',
         'granitepeak.example',
         'Client report',
         'first audit · sent to ops@granitepeak.example',
       ],
-      ['Sat 24 Oct 10:20', 'granitepeak.example', 'Prospect one-pager', 'first audit'],
+      ['Sat 24 Oct 10:20 EDT', 'granitepeak.example', 'Prospect one-pager', 'first audit'],
     ]);
     expect(v.scheduled.rows.map((r) => [r.when, r.site, r.type, r.to, r.status])).toEqual([
       [
-        'Mon 2 Nov 09:00',
+        'Mon 2 Nov 09:00 EST',
         'harborlight.example',
         'Client report',
         'hello@harborlight.example',
         'scheduled',
       ],
       [
-        'Mon 2 Nov 10:00',
+        'Mon 2 Nov 10:00 EST',
         'granitepeak.example',
         'Client report',
         'ops@granitepeak.example',
@@ -405,11 +440,16 @@ describe('Reports, with what a live page knows', () => {
     expect(labels(v, CSV)).toEqual(['Download · 310 KB']);
     expect(row(v, CSV).linkUntil).toBe('Link · until Tue 24 Nov');
     expect(labels(live({ role: 'account_manager' }), PDF)).toEqual(['Download · 1.2 MB', 'Link']);
-    expect(v.shell).toEqual(
-      reportsView(bad, ACCOUNT_VIEWERS.home(), {}, BASE, {
-        role: 'account_manager',
-      }).shell,
-    );
+    // A manager's frame without Integrations, which answers a developer with a 404 (F-335: this
+    // viewer names no seat, so the rail must read the role it is given).
+    const manager = reportsView(bad, ACCOUNT_VIEWERS.home(), {}, BASE, {
+      role: 'account_manager',
+    }).shell;
+    expect(manager.nav.map((n) => n.label)).toContain('Integrations');
+    expect(v.shell).toEqual({
+      ...manager,
+      nav: manager.nav.filter((n) => n.label !== 'Integrations'),
+    });
     expect(v.shell).not.toEqual(home().shell);
   });
 

@@ -27,7 +27,15 @@ import {
   SHARE_LINK_DAYS,
 } from '../copy/reports';
 import { findCheck } from '../fixtures';
-import { calendarDays, dayDate, dayMonth, dayOfMonth, hourMinute, weekday } from '../format';
+import {
+  calendarDays,
+  dayDate,
+  dayMonth,
+  dayOfMonth,
+  hourMinute,
+  hourMinuteZoned,
+  weekday,
+} from '../format';
 import {
   PLAN_NAMES,
   primarySite,
@@ -152,7 +160,8 @@ export function reportsView(
   const v = viewAt(d, viewer);
   const role = side.role ?? readerRole(v) ?? 'developer';
   const zone = v.account.timezone;
-  const when = (ts: string) => `${dayDate(ts, zone)} ${hourMinute(ts, zone)}`;
+  // D-17: each time names its zone, as on the dashboard and the site page.
+  const when = (ts: string) => `${dayDate(ts, zone)} ${hourMinuteZoned(ts, zone)}`;
   const at = (ts: string) => instant(ts);
   const plan = PLAN_NAMES[v.tier];
   const exportsPlan = firstPlanWith('exports');
@@ -212,6 +221,15 @@ export function reportsView(
   const made = v.d.reports
     .filter((r) => r.kind !== 'public_link' && (r.status === 'ready' || r.status === 'sent'))
     .sort((a, b) => at(b.created_at) - at(a.created_at) || a.id.localeCompare(b.id));
+  // Two checks of one day are told apart by their times: "Tue 24 Nov vs Tue 24 Nov" said nothing
+  // (QA dashboard walk D-28).
+  const pairOf = (a: string, b: string) =>
+    dayDate(a, zone) === dayDate(b, zone)
+      ? COPY.vs(
+          `${dayDate(a, zone)} ${hourMinute(a, zone)}`,
+          `${dayDate(b, zone)} ${hourMinute(b, zone)}`,
+        )
+      : COPY.vs(dayDate(a, zone), dayDate(b, zone));
   const coversOf = (r: Report): string => {
     const checks = r.covers_check_ids.map((id) => findCheck(v.d, id));
     const what =
@@ -220,7 +238,7 @@ export function reportsView(
           ? COPY.firstAudit
           : COPY.checkOf(dayDate(checks[0]!.finished_at!, zone))
         : checks.length === 2
-          ? COPY.vs(dayDate(checks[0]!.finished_at!, zone), dayDate(checks[1]!.finished_at!, zone))
+          ? pairOf(checks[0]!.finished_at!, checks[1]!.finished_at!)
           : COPY.span(
               checks.length,
               dayDate(checks[0]!.finished_at!, zone),

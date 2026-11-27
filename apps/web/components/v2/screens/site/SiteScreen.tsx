@@ -4,6 +4,7 @@ import { StatusPill } from '../../StatusPill';
 import { Table } from '../../Table';
 import { VisuallyHidden } from '../../VisuallyHidden';
 import type { ShellView } from '../../../../lib/v2/view/account-shell';
+import { SITE_SETTINGS_ANCHOR } from '../../../../lib/v2/view/account-actions';
 import type { GradeCardView, SiteView } from '../../../../lib/v2/view/site';
 import { AccountFrame } from '../account/AccountFrame';
 import { ActionControl } from '../account/ActionControl';
@@ -14,7 +15,7 @@ import { CardHead } from '../account/parts';
 import { verdictCell } from '../account/verdict-cells';
 import { CopyText } from '../segment/CopyText';
 import { AlertSwitch } from './AlertSwitch';
-import { SITE_COPY } from '../../../../lib/v2/copy/site';
+import { FIX_PLACE_HEADER, SITE_COPY } from '../../../../lib/v2/copy/site';
 import shared from '../account/AccountScreen.module.css';
 import styles from './SiteScreen.module.css';
 
@@ -93,6 +94,7 @@ export function SiteScreen({
         </div>
         <div className={styles.grid}>
           <Table
+            shade
             label="Crawler access by check"
             rowHeader
             columns={[
@@ -133,9 +135,10 @@ export function SiteScreen({
         </CardHead>
         {fixes.rows.length ? (
           <Table
+            shade
             label="Fixes"
             columns={[
-              { header: 'No.', mono: true, muted: true },
+              { header: FIX_PLACE_HEADER, mono: true, muted: true },
               { header: 'Fix' },
               { header: 'Section' },
               { header: 'Effect, estimated', numeric: true, mono: true },
@@ -146,8 +149,9 @@ export function SiteScreen({
               ...fixes.rows.map((f) => ({
                 key: f.key,
                 cells: [
-                  String(f.number),
+                  String(f.place),
                   <span key="t">
+                    {`${f.name} · `}
                     {f.isNew ? <strong>{f.title}</strong> : f.title}
                     {f.newLabel ? (
                       <>
@@ -202,12 +206,16 @@ export function SiteScreen({
       </Card>
 
       <section className={`${shared.two} ${shared.twoWide} ${styles.panels}`}>
-        <Card as="section" className={shared.panel}>
+        {/* The dashboard's set-up rows link here (D-15). */}
+        <Card as="section" className={shared.panel} id={SITE_SETTINGS_ANCHOR}>
           <CardHead title="Settings for this site" />
           <Table
+            shade
             label="Site settings"
             headersHidden
             rowHeader
+            // A phone lays each row out as a flex line: the roles keep it read as a table.
+            roles
             className={styles.settings}
             columns={[
               { header: 'Setting' },
@@ -254,6 +262,7 @@ export function SiteScreen({
           <CardHead title="Alerts for this site" />
           {alerts.rows.length ? (
             <Table
+              shade
               label="Alert rules"
               headersHidden
               rowHeader

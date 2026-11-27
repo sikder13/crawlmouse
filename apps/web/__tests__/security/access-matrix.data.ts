@@ -1236,9 +1236,13 @@ const ENTRIES: readonly Spec[] = [
     v2: true,
     identity: 'signed-in owner or account manager',
     gate: 'member',
-    detail: 'Settings of the viewer account; `member_role` decides the role, a developer is a 404.',
+    detail:
+      'Settings of the viewer account; `member_role` decides the role. A developer reads a page that says the owner or a manager changes them, with no account form (D-03).',
     check: at('lib/v2/account/settings-pages.ts', 'member_role'),
-    proof: by(SETTINGS_TEST, 'is a 404 for a developer'),
+    proof: by(
+      SETTINGS_TEST,
+      'a developer gets a page that says Settings are not theirs to change, never the 404 (D-03)',
+    ),
   },
   {
     path: 'apps/web/app/(account)/settings/integrations/page.tsx',
@@ -1413,6 +1417,18 @@ const ENTRIES: readonly Spec[] = [
     proof: by(
       KEPT_TEST,
       'the holder of an audit id sees that audit alone; an id that names none is sent to the v2 overview, and nothing is drawn',
+    ),
+  },
+  {
+    path: 'apps/web/app/(v2-kept)/v2-kept/login/page.tsx',
+    v2: true,
+    identity: 'anyone',
+    gate: 'public',
+    detail:
+      'v1’s sign-in form in the v2 shell, with V2_CHECKS_PUBLIC on. It reads only the caller’s own session: a signed-in person is sent to a same-origin `next` (`safeNextPath`) or the dashboard (D-38); anyone else gets the form.',
+    proof: by(
+      'app/(v2-kept)/v2-kept/login/page.test.tsx',
+      'never to another origin: an unsafe next goes to the dashboard',
     ),
   },
   {
@@ -1802,6 +1818,20 @@ const LIBS: readonly Spec[] = [
     calls: 1,
   },
   {
+    path: 'apps/web/lib/v2/account/session-theme.ts',
+    v2: true,
+    identity: 'the signed-in person',
+    gate: 'own_rows',
+    detail:
+      'The page theme: the caller’s own seats through their own client; the service role reads only their own `users.default_account_id`, to land on the seat the dashboard lands on (`pickSeat`).',
+    check: at('lib/v2/account/session-theme.ts', 'getUser'),
+    proof: by(
+      'lib/v2/account/session-theme.test.tsx',
+      'with no account chosen and seats on different themes, gives the landing seat’s, as the dashboard does',
+    ),
+    calls: 1,
+  },
+  {
     path: 'apps/web/lib/v2/account/pages.ts',
     v2: true,
     identity: 'a seat of the account its caller proved',
@@ -1823,7 +1853,10 @@ const LIBS: readonly Spec[] = [
     detail:
       'The settings pages’ dataset by `member_role`; the card’s last four read with the service role after `member_role`, for the owner alone.',
     check: at('lib/v2/account/settings-pages.ts', 'member_role'),
-    proof: by(SETTINGS_TEST, 'is a 404 for a developer'),
+    proof: by(
+      SETTINGS_TEST,
+      'a developer gets a page that says Settings are not theirs to change, never the 404 (D-03)',
+    ),
     calls: 1,
   },
   {
@@ -2212,6 +2245,7 @@ const LIBS: readonly Spec[] = [
       'apps/web/lib/rate-limit.ts',
       'apps/web/lib/reports.ts',
       'apps/web/lib/v2/account/pages.ts',
+      'apps/web/lib/v2/account/session-theme.ts',
       'apps/web/lib/v2/account/settings-pages.ts',
       'apps/web/lib/v2/account/viewer.ts',
       'apps/web/lib/v2/ops/operator.ts',

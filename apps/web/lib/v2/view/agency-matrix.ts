@@ -17,7 +17,7 @@ import { extrasOffered } from '../agency/extras-bounds';
 import { roleMay } from '../agency/guard';
 import { agencyGateMessage } from '../agency/gates';
 import { CLIENT_COPY, MATRIX_COPY as COPY } from '../copy/agency';
-import { dayDate, hourMinute, listOf, nextWeekly } from '../format';
+import { dayDate, hourMinuteZoned, listOf, nextWeekly } from '../format';
 import {
   addsSites,
   primarySites,
@@ -110,6 +110,11 @@ export interface MatrixView {
     line: string;
     /** "Add a client site · 2 of 25": the form, for a seat that may add one while a slot is free. */
     actions: ActionView[];
+    /**
+     * In the form's place, for a seat that may add one but every slot is in use and no more can be
+     * bought here: why (F-239). Null otherwise, including where the way to buy sites is shown.
+     */
+    full: string | null;
   };
   /** Null until a client has two results to compare. */
   strip: MatrixStripView | null;
@@ -210,7 +215,7 @@ function nextWeeklyOf(v: AccountView, clients: readonly Site[]): string | null {
         : [],
     )
     .sort((a, b) => instant(a) - instant(b))[0];
-  return next ? `${dayDate(next, zone)} around ${hourMinute(next, zone)}` : null;
+  return next ? `${dayDate(next, zone)} around ${hourMinuteZoned(next, zone)}` : null;
 }
 
 /** A client with no result yet, read as its site page reads it; null once it has one. */
@@ -412,6 +417,7 @@ function matrixView(
           : buys
             ? [link(`/seats#${BUY_ANCHOR}`, COPY.buySites)]
             : [],
+      full: adds && n >= limit && !buys ? COPY.full(n, limit) : null,
     },
     strip,
     next,

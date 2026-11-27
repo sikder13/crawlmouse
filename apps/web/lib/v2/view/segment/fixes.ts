@@ -12,7 +12,7 @@ import {
   type FixSection,
   type RecommendationClass,
 } from '@crawlmouse/types/v2';
-import { fixesAsOf } from '../../fixtures';
+import { fixesAsOf } from '../../dataset-lookups';
 import { listOf } from '../../format';
 import { oneLine } from '../../packet-text';
 import { numberWord, plural } from '../../words';
@@ -22,13 +22,15 @@ import {
   groupSum,
   NO_EFFECT,
   NO_EFFECT_SHORT,
+  aiUnmeasured,
   makesReadable,
   pagesReadable,
 } from '../effect-headline';
 import { openFixes, type FixPlan } from '../free-fixes';
 import { noPacketLine } from '../no-packet';
 import { noPacketReason } from '../packet-reason';
-import type { ViewDataset } from '../../fixtures';
+import type { ViewDataset } from '../../dataset-lookups';
+import { titleAmong } from '../fix-title';
 
 /** A fix's packet; the contract names the schema, not the type. */
 export type FixPacket = NonNullable<Fix['packet']>;
@@ -132,8 +134,10 @@ export function proPoints(f: Fix, all: readonly Fix[]): string {
   if (aiSigned) parts.push(`${aiSigned} AI readability`);
   if (seoSigned) parts.push(`${seoSigned} Technical SEO`);
   const head =
-    parts.join(', ') || (h.kind === 'no_effect' ? NO_EFFECT_SHORT : 'no estimated effect');
-  const waits = f.effect.ai_readability_pending_on
+    parts.join(', ') ||
+    (h.kind === 'no_effect' ? NO_EFFECT_SHORT : h.kind === 'none' ? '' : 'no estimated effect');
+  // An AI effect that waits on an unmeasured part waits on no fix either (F-274).
+  const waits = (aiUnmeasured(f) ? [] : f.effect.ai_readability_pending_on)
     .map((fp) => all.find((x) => x.fingerprint === fp)?.number)
     .filter((n): n is number => n !== undefined);
   return f.effect.ai_readability === null && waits.length
@@ -162,7 +166,7 @@ export function groupPoints(fixes: readonly Fix[]): string {
   const ai = groupSum(fixes.map((f) => f.effect.ai_readability ?? 0));
   const aiNull = fixes.filter((f) => f.effect.ai_readability === null);
   // a fix headed by the pages it makes readable is not said to wait (effect-headline.ts)
-  const pending = aiNull.filter((f) => !makesReadable(f)).length;
+  const pending = aiNull.filter((f) => !makesReadable(f) && !aiUnmeasured(f)).length;
   const seoPending = fixes.filter((f) => f.effect.technical_seo === null).length;
   const seoShown = seoPending < fixes.length;
   const estimated = seoShown || aiNull.length < fixes.length;
@@ -179,7 +183,7 @@ export function groupPoints(fixes: readonly Fix[]): string {
   const pages = pagesReadable(fixes);
   const head = parts.length
     ? `${parts.join(', ')} together`
-    : pages !== null
+    : pages !== null || fixes.every(aiUnmeasured)
       ? null
       : estimated
         ? NO_EFFECT_SHORT
@@ -200,6 +204,7 @@ export function effectOf(
   if (h.kind === 'seo') return { points: h.signed, unit: 'Technical SEO, estimated' };
   if (h.kind === 'no_effect') return { points: '—', unit: NO_EFFECT };
   if (h.kind === 'pages_readable') return { points: '—', unit: h.text };
+  if (h.kind === 'none') return { points: '', unit: '' };
   return h.kind === 'waiting'
     ? { points: '—', unit: h.sentence }
     : { points: '—', unit: 'Technical SEO, not estimated' };
@@ -317,7 +322,7 @@ export function openFix(f: Fix, siteFixes: readonly Fix[]): OpenFixView {
   const head = {
     id: f.id,
     number: f.number,
-    title: f.title,
+    title: titleAmong(f, siteFixes),
     points,
     unit,
     effort: effortText(f),
@@ -367,7 +372,7 @@ export function sectionFixes(
   const siteFixes = d.fixes.filter((x) => x.site_id === check.site_id);
   const row = (f: Fix): ProFixView => ({
     key: f.id,
-    title: f.title,
+    title: titleAmong(f, siteFixes),
     scope: f.detail,
     points: proPoints(f, siteFixes),
     recommendations: tally([f]),

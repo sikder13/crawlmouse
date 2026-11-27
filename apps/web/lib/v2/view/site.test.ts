@@ -25,13 +25,30 @@ describe('a score’s move', () => {
   });
 });
 
+describe('Site page, a partial latest check (QA dashboard walk D-07)', () => {
+  it('says "partial check" beside the pages crawled, in the header and the page-cap row', () => {
+    const copy = structuredClone(bad);
+    copy.checks.find((c) => c.id === 'c0000000-0000-4000-8000-000000000006')!.status = 'partial';
+    const p = siteView(copy, { accountId: BAD_ACCOUNT, now: bad.as_of }, OUTFITTER);
+    expect(p.header.line).toContain(' · 214 pages, partial check · ');
+    expect(p.settings.rows.find((r) => r.label === 'Page cap')!.value).toBe(
+      '2,000 on Pro · 214 crawled, partial check',
+    );
+    // A finished check says neither.
+    const f = siteView(bad, { accountId: BAD_ACCOUNT, now: bad.as_of }, OUTFITTER);
+    expect(f.settings.rows.find((r) => r.label === 'Page cap')!.value).toBe(
+      '2,000 on Pro · 214 crawled',
+    );
+  });
+});
+
 describe('Site page, example-outfitter.com at as_of', () => {
   const v = siteView(bad, { accountId: BAD_ACCOUNT, now: bad.as_of }, OUTFITTER);
 
   it('counts sixteen fixes: thirteen from the first audit and three first seen at Friday’s check', () => {
     expect(v.header.title).toBe('example-outfitter.com');
     expect(v.header.line).toBe(
-      "Fri 30 Oct · last check today 06:02 · next Fri 6 Nov around 06:00 · 214 pages · 16 fixes: the 13 from the audit plus 3 new at Friday's check",
+      "Fri 30 Oct · last check today 06:02 EDT · next Fri 6 Nov around 06:00 EST · 214 pages · 16 fixes: the 13 from the audit plus 3 new at Friday's check",
     );
   });
 
@@ -45,7 +62,7 @@ describe('Site page, example-outfitter.com at as_of', () => {
   it('gives both grades, their move since Thursday and their parts', () => {
     expect(v.grades.title).toBe('Grades, six checks');
     expect(v.grades.sub).toBe(
-      '24 Oct the first audit, 26–29 Oct run by you, weekly from Fri 30 Oct around 06:00',
+      '24 Oct the first audit, 26–29 Oct run by you, weekly from Fri 30 Oct around 06:00 EDT',
     );
     const [seo, ai] = v.grades.cards;
     expect(seo).toMatchObject({ letter: 'B', score: 79, move: '−1 since Thu' });
@@ -56,7 +73,14 @@ describe('Site page, example-outfitter.com at as_of', () => {
   });
 
   it('lays the eight crawlers out by check, with the cause now', () => {
-    expect(v.crawlers.columns).toEqual(['24 Oct', '26', '27', '28', 'Thu 29', 'Fri 30']);
+    expect(v.crawlers.columns).toEqual([
+      '24 Oct',
+      '26 Oct',
+      '27 Oct',
+      '28 Oct',
+      '29 Oct',
+      '30 Oct',
+    ]);
     expect(v.crawlers.rows.map((r) => r.ua)).toEqual([
       'Googlebot',
       'Bingbot',
@@ -71,7 +95,7 @@ describe('Site page, example-outfitter.com at as_of', () => {
     expect(by('Googlebot').cause).toBe('allowed by robots.txt; verified bot, not fetched');
     expect(by('GPTBot').cause).toBe('Cloudflare firewall rule (error 1020)');
     expect(by('OAI-SearchBot').cause).toBe('client-rendered template, 31%');
-    expect(by('ClaudeBot').cause).toBe('robots.txt changed Thu 19:40: ClaudeBot disallowed');
+    expect(by('ClaudeBot').cause).toBe('robots.txt changed Thu 19:40 EDT: ClaudeBot disallowed');
     expect(by('ClaudeBot').changedNow).toBe(true);
     expect(by('GPTBot').changedNow).toBe(false);
   });
@@ -86,12 +110,12 @@ describe('Site page, example-outfitter.com at as_of', () => {
       [5, false, false, '+2 SEO'],
     ]);
     expect(v.fixes.rows[2]!.diff).toBe(
-      'robots.txt, Thu 19:40 · + User-agent: ClaudeBot · + User-agent: Claude-SearchBot · + Disallow: / · three lines to delete, then mark done',
+      'robots.txt, Thu 19:40 EDT · + User-agent: ClaudeBot · + User-agent: Claude-SearchBot · + Disallow: / · three lines to delete, then mark done',
     );
     expect(v.fixes.rows[1]!.note).toBe(
       'marked done Wed; the re-check that day did not agree, so it stays open',
     );
-    expect(v.fixes.rest).toMatchObject({ numbers: '4, 6–15', count: 11 });
+    expect(v.fixes.rest).toMatchObject({ numbers: '6–16', count: 11 });
     expect(v.fixes.rest!.title).toBe('Eleven more: 6 in Structure and 5 in Content');
   });
 
@@ -127,9 +151,9 @@ describe('Site page, example-outfitter.com at as_of', () => {
       ['Remove this site', 'Its history is deleted 7 days after you remove it'],
     ]);
     expect(v.alerts.rows.map((r) => [r.on, r.fired])).toEqual([
-      [true, 'fired Fri 06:03'],
+      [true, 'fired Fri 06:03 EDT'],
       [true, null],
-      [true, 'fired Fri 06:03'],
+      [true, 'fired Fri 06:03 EDT'],
       [true, null],
       [true, null],
       [false, null],
@@ -189,13 +213,13 @@ describe('Site, withheld: granitepeak.example as Northwind Digital', () => {
 });
 
 describe('the history axis across a change of month', () => {
-  it('gives the new month its name, and the weekday only to labels without one', () => {
+  it('gives every label its day and month, in one form (D-25)', () => {
     const at = (ts: string) => ({ finished_at: ts }) as Parameters<typeof axisLabels>[0][number];
     const checks = ['2026-10-30T15:00:00Z', '2026-10-31T15:00:00Z', '2026-11-01T15:00:00Z'].map(at);
     // Fri 30 Oct, Sat 31 Oct, Sun 1 Nov in Indiana.
     expect(axisLabels(checks, 'America/Indiana/Indianapolis')).toEqual([
       '30 Oct',
-      'Sat 31',
+      '31 Oct',
       '1 Nov',
     ]);
   });
@@ -336,13 +360,17 @@ describe('the site’s public link (F-123)', () => {
     expect(v.settings.rows.find((x) => x.label === 'Public link')).toBeUndefined();
   });
 
-  it('a partial latest check cannot be published, so none is offered', () => {
+  it('a partial latest check cannot be published: no link is offered, and the row says why (D-14)', () => {
     const partial = {
       ...noLinks,
       checks: noLinks.checks.map((c) =>
         c.id === latestCheck.id ? { ...c, status: 'partial' as const } : c,
       ),
     };
-    expect(row(partial)).toBeUndefined();
+    // The row used to vanish, and the page did not say why (QA dashboard walk D-14, F-277).
+    expect(row(partial)!.value).toBe(
+      'The latest check is partial, and only a finished check can be published. A link can be made from a later check that finishes.',
+    );
+    expect(row(partial)!.publicLink!.mintCheckId).toBeNull();
   });
 });

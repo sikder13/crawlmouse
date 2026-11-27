@@ -6,8 +6,8 @@
  * was first seen later), so the third free fix there has rank 4.
  */
 import type { Check, Fix } from '@crawlmouse/types/v2';
-import { fixesAsOf } from '../fixtures';
-import type { ViewDataset } from '../fixtures';
+import { fixesAsOf } from '../dataset-lookups';
+import type { ViewDataset } from '../dataset-lookups';
 
 /** How many of an audit's fixes Free opens (FACTS: "3 fixes per audit"). */
 export const FREE_FIXES = 3;
@@ -28,4 +28,14 @@ export function openFixes(d: ViewDataset, check: Check, plan: FixPlan = 'free'):
 /** Whether Free opens `fix` at `check`. A fix of another site, or one resolved by then, is not open. */
 export function isFreeFix(d: ViewDataset, check: Check, fix: Pick<Fix, 'id'>): boolean {
   return freeFixes(d, check).some((f) => f.id === fix.id);
+}
+
+/**
+ * The live fixes at `check` in place order, the one order every surface numbers fixes by (F-276):
+ * the fixes `plan` opens, then the rest, each by rank (`fixesAsOf`). A row's place is its index + 1.
+ */
+export function placeOrder(d: ViewDataset, check: Check, plan: FixPlan = 'free'): Fix[] {
+  const live = fixesAsOf(d, check);
+  const open = new Set(openFixes(d, check, plan).map((f) => f.id));
+  return [...live.filter((f) => open.has(f.id)), ...live.filter((f) => !open.has(f.id))];
 }

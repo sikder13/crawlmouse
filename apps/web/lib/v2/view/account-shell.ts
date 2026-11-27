@@ -7,6 +7,7 @@
  * badge and, outside a trial, its plan card. A person with seats on several accounts gets the
  * switcher: the account acted in and the others, each a POST to `/api/seats/switch`.
  */
+import { listedChanges } from './listed-changes';
 import { instant, type Change, type Site } from '@crawlmouse/types/v2';
 import { TRIAL_REMINDER_DAYS_BEFORE_END } from '../../auth/constants';
 import { checksPublicEnabled } from '../../auth/flags';
@@ -15,7 +16,7 @@ import { AGENCY_MONTHLY, AGENCY_YEARLY, PRO_MONTHLY, usd } from '../../billing/p
 import { GATES, type Tier } from '../../entitlement-v2';
 import { ACCOUNT_COPY as COPY } from '../copy/account';
 import { AGENCY_RAIL_COPY as AGENCY } from '../copy/agency';
-import { calendarDays, dayDate, dayMonth, daysBefore, hourMinute } from '../format';
+import { calendarDays, dayDate, dayMonth, daysBefore, hourMinuteZoned } from '../format';
 import { count, plural } from '../words';
 import {
   PLAN_NAMES,
@@ -25,6 +26,7 @@ import {
   resultChecks,
   type AccountView,
 } from './account';
+import { roleMay } from '../agency/guard';
 import type { SeatRole } from '../account/profile';
 import {
   ACCOUNT_NAV,
@@ -118,7 +120,7 @@ export const FREE_SCHEDULE = { monthly_first_site_only: 'monthly', weekly: 'week
 export function siteWindow(v: AccountView, site: Site): Change[] {
   const check = resultChecks(v, site.id).at(-1);
   if (!check) return [];
-  return v.d.changes
+  return listedChanges(v.d.changes)
     .filter((c) => c.check_id === check.id && c.previous_check_id !== null)
     .sort((a, b) => instant(a.detected_at) - instant(b.detected_at) || a.id.localeCompare(b.id));
 }
@@ -130,8 +132,13 @@ export const newChanges = (v: AccountView): Change[] =>
   );
 
 /** No site has two results yet, so there is nothing to compare: the day-0 layout. */
+/**
+ * One result or none on every site that holds a slot. A staging copy is not counted (F-097), as
+ * the dashboard's "since" and "last check" read primary sites only: counting it would leave the
+ * first run with a staging copy's second check and no primary check to name (QA gate #191 F2).
+ */
 export const isFirstRun = (v: AccountView) =>
-  v.d.sites.every((s) => resultChecks(v, s.id).length <= 1);
+  primarySites(v).every((s) => resultChecks(v, s.id).length <= 1);
 
 /**
  * Where the plan's terms and its Keep action are read: in the rail's trial card (the default),
@@ -179,7 +186,7 @@ function trialCard(
   const title = `${PLAN_NAMES[tier]}, trial · ends ${dayDate(end, zone)}`;
   const left =
     days <= 0
-      ? `ends today at ${hourMinute(end, zone)}`
+      ? `ends today at ${hourMinuteZoned(end, zone)}`
       : `${days} ${plural(days, 'day', 'days')} left`;
   if (plan === 'page') {
     return {
@@ -343,10 +350,17 @@ function planCard(v: AccountView, owner: boolean): PlanCardView | null {
 /** The rail link a page marks: on the agency rail a page under Sites sits under Clients, and back. */
 const SAME_PLACE: Partial<Record<RailLabel, RailLabel>> = { Sites: 'Clients', Clients: 'Sites' };
 
-function rail(v: AccountView, current: RailLabel | null): NavItemView[] {
+function rail(v: AccountView, current: RailLabel | null, role: SeatRole): NavItemView[] {
   const fresh = newChanges(v).length;
   const agency = v.tier === 'agency';
-  const links: readonly { label: RailLabel; href: string }[] = agency ? AGENCY_NAV : ACCOUNT_NAV;
+  // Integrations answers a role that may not edit the account's alerts with a 404 (its page's gate),
+  // so that role's rail does not link it (QA's F5). The role is the one the page passes, as Billing
+  // and Keep use, not one read from the viewer: a page whose viewer names no seat (Settings, F-335)
+  // reads there as the owner.
+  const integrations = roleMay(role, 'edit_account_alerts');
+  const links: readonly { label: RailLabel; href: string }[] = (
+    agency ? AGENCY_NAV : ACCOUNT_NAV
+  ).filter((n) => n.label !== 'Integrations' || integrations);
   const marked = links.some((n) => n.label === current) ? current : current && SAME_PLACE[current];
   return links.map((n) => ({
     ...n,
@@ -397,7 +411,7 @@ export function accountShellView(
 ): ShellView {
   const seat = readerSeat(v);
   const shell: ShellView = {
-    nav: rail(v, current),
+    nav: rail(v, current, role),
     badge: v.tier === 'agency' ? PLAN_NAMES.agency : null,
     trial: trialCard(v, plan, billingEnd, role === 'owner', billingOpen),
     plan: planCard(v, role === 'owner'),

@@ -6,6 +6,7 @@
 import type { Addition, CopyChange, LockedScreen } from '../copy-registry';
 import { count, plural } from '../words';
 import { formatPlanPrice } from './plan-price';
+import { FIX_PLACE_HEADER } from './site';
 
 /** The agency rail's plan card and the account switcher (the switcher is outside the artboards). */
 export const AGENCY_RAIL_COPY = {
@@ -35,6 +36,12 @@ export const MATRIX_COPY = {
   add: (n: number, limit: number) => `Add a client site · ${count(n)} of ${count(limit)}`,
   /** At the plan's site limit, for a reader who may buy: the way to the buy form on Seats. */
   buySites: 'Add sites to the plan',
+  /**
+   * At the plan's site limit with no way to buy more here (F-239): why the add control is gone, in
+   * its place. `kept` can pass `limit` when the plan changed under the account.
+   */
+  full: (kept: number, limit: number) =>
+    `This plan holds ${count(limit)} client ${plural(limit, 'site', 'sites')}, and ${count(kept)} ${kept === 1 ? 'is' : 'are'} kept. To add a client, remove ${kept - limit + 1 === 1 ? 'one' : count(kept - limit + 1)} first.`,
   addField: { label: 'Client site address', placeholder: 'example.com' },
   strip: {
     label: 'Since each client’s last check',
@@ -107,7 +114,7 @@ export const CLIENT_COPY = {
   sitePage: 'Site page, all checks',
   fixesTitle: (n: number) => `Open fixes · ${count(n)} to raise`,
   fixesLabel: 'Open fixes',
-  fixColumns: { number: 'No.', fix: 'Fix', effect: 'Effect', packet: 'Packet' },
+  fixColumns: { place: FIX_PLACE_HEADER, fix: 'Fix', effect: 'Effect', packet: 'Packet' },
   more: (n: number) => `${count(n)} more on the site page`,
   noFixes: 'Nothing is open to raise with this client.',
   clientTitle: 'This client',
@@ -272,8 +279,8 @@ export const MATRIX_CHANGES: CopyChange[] = [
     locked:
       'example-outfitter.com Example Outfitter B 79 F 22 1 blocked Fri 06:00 weekly, report Mon holicfoods.com Holic Foods C+ 68 D 44 text −12 Fri 06:00 weekly, report Mon nahltech.com Nahl Technologies B+ 84 A 93 3 resolved Fri 06:00 weekly, report Mon ridgelineoutdoors.com Ridgeline Outdoors B- 72 C 61 no change Fri 06:00 weekly, report Mon redbirdaviation.com Redbird Aviation B- 74 B 78 no change Fri 06:00 monthly, first Mon drivepei.ca Drive PEI B- 73 C 66 no change Fri 06:00 weekly, report Mon bluebirdclinic.com Bluebird Clinic A- 90 B+ 83 no change Fri 06:00 monthly, first Mon maplerowbakery.ca Maple Row Bakery B 77 B- 72 no change Fri 06:00 weekly, report Mon northfieldlegal.com Northfield Legal A- 88 B 80 no change Fri 06:00 weekly, report Mon harborviewdental.com Harborview Dental B+ 83 B+ 84 no change Fri 06:00 weekly, report Mon cedarpointcabins.com Cedar Point Cabins C+ 69 C 64 no change Fri 06:00 monthly, first Mon lumenstudio.design Lumen Studio A 91 A- 89 no change Fri 06:00 weekly, report Mon',
     rendered:
-      'granitepeak.example Granite Peak Supply C+ 66 withheld 1 opened Wed 15:13 · latest check failed · check deferred weekly, Fri · report weekly, Mon harborlight.example Harbor Light Studio A 91 A- 89 no change Fri 06:01 weekly, Fri · report monthly, first Mon',
-    source: `${NORTHWIND}. Each row is the dashboard’s own site row; the last column gives the check’s schedule, then the report’s`,
+      'granitepeak.example Granite Peak Supply C+ 66 withheld 1 opened Wed 15:13 · partial · latest check failed · check deferred weekly, Fri · report weekly, Mon harborlight.example Harbor Light Studio A 91 A- 89 no change Fri 06:01 weekly, Fri · report monthly, first Mon',
+    source: `${NORTHWIND}. Each row is the dashboard’s own site row; the last column gives the check’s schedule, then the report’s. The fixture’s last finished check of granitepeak.example is partial, so its time is followed by "partial", as on the dashboard (QA’s dashboard walk, D-07)`,
   },
 ];
 
@@ -332,8 +339,8 @@ export const CLIENT_CHANGES: CopyChange[] = [
     locked:
       'Example Outfitter example-outfitter.com · Fri 30 Oct · last check today 06:00 · report goes Mon 2 Nov 08:00 Run a check now',
     rendered:
-      'Granite Peak Supply granitepeak.example · Mon 2 Nov · last check Wed 15:13 · latest check failed · check deferred · next Fri 6 Nov around 06:00 · 96 pages · 2 fixes Open the latest audit Run a check now Open the OAI-SearchBot, ChatGPT-User, PerplexityBot and Claude-SearchBot packet · AI not yet estimated',
-    source: `${NORTHWIND}; the client is granitepeak.example. The line and the actions are the site page’s own (Final-Site), after the host; when the next report goes is on the report schedule, workstream B2’s`,
+      'Granite Peak Supply granitepeak.example · Mon 2 Nov · last check Wed 15:13 · latest check failed · check deferred · next Fri 6 Nov around 06:00 · 96 pages, partial check · 2 fixes Open the latest audit Run a check now Open the OAI-SearchBot, ChatGPT-User, PerplexityBot and Claude-SearchBot packet · AI not yet estimated',
+    source: `${NORTHWIND}; the client is granitepeak.example. The line and the actions are the site page’s own (Final-Site), after the host; when the next report goes is on the report schedule, workstream B2’s. The fixture’s last finished check is partial, so the page count says so, as on the site page (QA’s dashboard walk, D-07)`,
   },
   {
     screen: 'agency-client',
@@ -355,6 +362,14 @@ export const CLIENT_CHANGES: CopyChange[] = [
   },
   {
     screen: 'agency-client',
+    kind: 'ruling',
+    locked: '−1 since Sat AI readability',
+    rendered: '−1 since Sat 24 Oct AI readability',
+    source:
+      'V2R register, F-302 (CTO 080): a move measured from a check a week or more back names its date, so the weekday cannot read as another day',
+  },
+  {
+    screen: 'agency-client',
     kind: 'fixture',
     locked:
       'Open fixes · 4 to raise 0 Remove the ClaudeBot block from robots.txt new +19 AI Packet 1 Let GPTBot and PerplexityBot through Cloudflare +24 AI Packet 2 Server-render the product template +22 AI Packet 3 Link the 7 orphan pages +4 SEO Packet',
@@ -362,6 +377,14 @@ export const CLIENT_CHANGES: CopyChange[] = [
       "Open fixes · 1 to raise 1 Let AI crawlers past the edge's automation challenge AI not yet estimated Packet",
     source:
       'The fixture’s fixes of granitepeak.example still to do: fix 1, which a check could not verify (fix 2 is marked done)',
+  },
+  {
+    screen: 'agency-client',
+    kind: 'ruling',
+    locked: "1 Let AI crawlers past the edge's automation challenge",
+    rendered: "1 Fix 1 · Let AI crawlers past the edge's automation challenge",
+    source:
+      'V2R register, F-276 (CTO 081): the first column is the row’s place in rank order, 1 first; the fix’s stored number is its name (“Fix 9”), never its order',
   },
   {
     screen: 'agency-client',

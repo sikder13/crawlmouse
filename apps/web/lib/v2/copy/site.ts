@@ -17,6 +17,12 @@ export const TAGGED_UA_LINE =
 
 const DEPLOY_BUCKET_MINUTES = DEPLOY_BUCKET_S / 60;
 
+/**
+ * The head of a fix table's first column, a row's place in rank order (F-276, CTO 081): not "No.",
+ * which would label the place as a number beside the fix's name "Fix 2".
+ */
+export const FIX_PLACE_HEADER = 'Order';
+
 export const SITE_COPY = {
   /**
    * The staging site's deploy hook: what a deploy sends, and where (Goal 1 row 20). Deploys in one
@@ -75,6 +81,9 @@ export const SITE_COPY = {
     copy: 'Copy link',
     capped: 'You have made today’s links. Try again tomorrow.',
     notFinished: 'Only a finished check can be published.',
+    /** The row when the latest check is partial, which a link cannot publish (D-14). */
+    partialLatest:
+      'The latest check is partial, and only a finished check can be published. A link can be made from a later check that finishes.',
     failed: 'The link could not be made. Try again.',
     signedOut: 'Your session has ended. Sign in again to make a link.',
   },
@@ -152,6 +161,14 @@ export const SITE_CHANGES: CopyChange[] = [
     locked: 'Crawler 25 Oct',
     rendered: 'Crawler 24 Oct',
     source: ZONE,
+  },
+  {
+    screen: 'site',
+    kind: 'ruling',
+    locked: '26 27 28 Thu 29 Fri 30',
+    rendered: '26 Oct 27 Oct 28 Oct 29 Oct 30 Oct',
+    source:
+      'V2R register, F-288 (QA dashboard walk D-25): every check’s column head in one form, its day and month in the account’s zone, with its time where two checks share a day (checkLabels)',
   },
   {
     screen: 'site',
@@ -286,6 +303,43 @@ SITE_CHANGES.push(
       '1 Let GPTBot and PerplexityBot through Cloudflare Crawler access +24 AI open Packet 2 Server-render the product template Without JavaScript +22 AI open Packet 0 Remove the Claude-SearchBot block from robots.txt new Fri robots.txt, Thu 19:40 · + User-agent: ClaudeBot · + User-agent: Claude-SearchBot · + Disallow: / · three lines to delete, then mark done Crawler access +19 AI open Packet 3 Link the 7 orphan pages from their collections Structure +4 SEO open Packet 5 Replace the generic anchor text on 6 pages Structure +2 SEO open Packet 4, 6–15 Eleven more: 6 in Structure and 5 in Content — +6 Technical SEO together; AI effect not yet estimated for 5',
     onlyOnPhone: true,
     source: IMPACT_SOURCE,
+  },
+);
+
+/**
+ * F-276: each row's place in the list, 1 first in rank order, and the fix's stored number as its
+ * name beside its title; the folded row names the places it holds.
+ */
+const PLACE_SOURCE =
+  'V2R register, F-276 (CTO 081): the first column is the row’s place in rank order, 1 first; the fix’s stored number is its name (“Fix 9”), never its order';
+
+SITE_CHANGES.push(
+  {
+    screen: 'site',
+    kind: 'ruling',
+    locked: 'No. Fix Section Effect, estimated Status',
+    rendered: `${FIX_PLACE_HEADER} Fix Section Effect, estimated Status`,
+    source: PLACE_SOURCE,
+  },
+  {
+    screen: 'site',
+    kind: 'ruling',
+    locked:
+      '1 Let GPTBot and PerplexityBot through Cloudflare Crawler access +24 AI open Packet 2 Server-render the product template · marked done Wed; the re-check that day did not agree, so it stays open Without JavaScript +22 AI open Packet 0 Remove the Claude-SearchBot block from robots.txt new Fri robots.txt, Thu 19:40 · + User-agent: ClaudeBot · + User-agent: Claude-SearchBot · + Disallow: / · three lines to delete, then mark done Crawler access +19 AI open Packet 3 Link the 7 orphan pages from their collections Structure +4 SEO open Packet 5 Replace the generic anchor text on 6 pages Structure +2 SEO open Packet 4, 6–15 Eleven more: 6 in Structure and 5 in Content — +6 Technical SEO together; AI effect not yet estimated for 5',
+    rendered:
+      '1 Fix 1 · Let GPTBot and PerplexityBot through Cloudflare Crawler access +24 AI open Packet 2 Fix 2 · Server-render the product template · marked done Wed; the re-check that day did not agree, so it stays open Without JavaScript +22 AI open Packet 3 Fix 0 · Remove the Claude-SearchBot block from robots.txt new Fri robots.txt, Thu 19:40 · + User-agent: ClaudeBot · + User-agent: Claude-SearchBot · + Disallow: / · three lines to delete, then mark done Crawler access +19 AI open Packet 4 Fix 3 · Link the 7 orphan pages from their collections Structure +4 SEO open Packet 5 Fix 5 · Replace the generic anchor text on 6 pages Structure +2 SEO open Packet 6–16 Eleven more: 6 in Structure and 5 in Content — +6 Technical SEO together; AI effect not yet estimated for 5',
+    hiddenOnPhone: true,
+    source: PLACE_SOURCE,
+  },
+  {
+    screen: 'site',
+    kind: 'ruling',
+    locked:
+      '1 Let GPTBot and PerplexityBot through Cloudflare Crawler access +24 AI open Packet 2 Server-render the product template Without JavaScript +22 AI open Packet 0 Remove the Claude-SearchBot block from robots.txt new Fri robots.txt, Thu 19:40 · + User-agent: ClaudeBot · + User-agent: Claude-SearchBot · + Disallow: / · three lines to delete, then mark done Crawler access +19 AI open Packet 3 Link the 7 orphan pages from their collections Structure +4 SEO open Packet 5 Replace the generic anchor text on 6 pages Structure +2 SEO open Packet 4, 6–15 Eleven more: 6 in Structure and 5 in Content — +6 Technical SEO together; AI effect not yet estimated for 5',
+    rendered:
+      '1 Fix 1 · Let GPTBot and PerplexityBot through Cloudflare Crawler access +24 AI open Packet 2 Fix 2 · Server-render the product template Without JavaScript +22 AI open Packet 3 Fix 0 · Remove the Claude-SearchBot block from robots.txt new Fri robots.txt, Thu 19:40 · + User-agent: ClaudeBot · + User-agent: Claude-SearchBot · + Disallow: / · three lines to delete, then mark done Crawler access +19 AI open Packet 4 Fix 3 · Link the 7 orphan pages from their collections Structure +4 SEO open Packet 5 Fix 5 · Replace the generic anchor text on 6 pages Structure +2 SEO open Packet 6–16 Eleven more: 6 in Structure and 5 in Content — +6 Technical SEO together; AI effect not yet estimated for 5',
+    onlyOnPhone: true,
+    source: PLACE_SOURCE,
   },
 );
 

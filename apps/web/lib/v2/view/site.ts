@@ -15,23 +15,25 @@ import {
 } from '@crawlmouse/types/v2';
 import { RAW_FORMATS } from '../copy/reports';
 import { TAGGED_UA_LINE, ALERT_LABELS, SITE_COPY } from '../copy/site';
-import { fixesAsOf } from '../fixtures';
+import { fixesAsOf } from '../dataset-lookups';
 import {
   calendarDays,
   dayDate,
   dayMonth,
   hourMinute,
+  hourMinuteZoned,
+  zoneName,
   listOf,
   percent,
   weekday,
   weekdayLong,
-  weekdayTime,
+  weekdayTimeZoned,
 } from '../format';
 import { aiWithheldSummary } from '../sentences';
 
 /** The verdicts "blocked" names (FACTS I2), the ones the crawler alert fires on. */
 const BLOCKING_VERDICTS: Verdict[] = ['disallowed_by_robots', 'blocked_by_ua_rule'];
-import { capitalise, count, numberWord, plural } from '../words';
+import { capitalise, count, numberWord, ordinalWord, plural } from '../words';
 import {
   PLAN_NAMES,
   primarySite,
@@ -52,16 +54,18 @@ import {
   nextCheck,
   scheduleCell,
   seoOf,
+  sinceDay,
   whenAgo,
   zoneOf,
 } from './checks';
 import { action, type ActionInput, type ActionView } from './account-actions';
 import { accountShellView, type ShellView } from './account-shell';
-import { isFreeFix } from './free-fixes';
+import { isFreeFix, placeOrder } from './free-fixes';
 import { points } from './result';
 import { CAUSE_SHORT } from './segment/access';
 import { groupPoints, packetPrompt } from './segment/fixes';
 import { SEGMENTS } from './segment/frame';
+import { titleAmong } from './fix-title';
 
 export interface GradeCardView {
   label: string;
@@ -92,7 +96,12 @@ export interface CrawlerGridRowView {
 
 export interface FixRowView {
   key: string;
+  /** The fix's stored number (F-276): its name, never its order. */
   number: number;
+  /** "Fix 9": the stored number as the fix's name. */
+  name: string;
+  /** The row's place in this list, 1 first, in rank order (F-276, CTO 081). */
+  place: number;
   title: string;
   /** First seen at the latest result. */
   isNew: boolean;
@@ -213,13 +222,13 @@ function checksLine(checks: readonly Check[], site: Site, zone: string): string 
   const scheduled = checks.find((c) => c.trigger === 'scheduled');
   if (scheduled && site.schedule && site.schedule.cadence !== 'on_deploy') {
     parts.push(
-      `${site.schedule.cadence} from ${dayDate(scheduled.finished_at!, zone)} around ${String(site.schedule.hour_local).padStart(2, '0')}:00`,
+      `${site.schedule.cadence} from ${dayDate(scheduled.finished_at!, zone)} around ${String(site.schedule.hour_local).padStart(2, '0')}:00 ${zoneName(scheduled.finished_at!, zone)}`,
     );
   }
   return parts.join(', ');
 }
 
-function seoCard(c: Check, prev: Check | null, zone: string): GradeCardView {
+function seoCard(c: Check, prev: Check | null, zone: string, now: string): GradeCardView {
   const g = seoOf(c);
   const was = prev ? seoOf(prev) : null;
   const t = c.technical_seo;
@@ -235,14 +244,16 @@ function seoCard(c: Check, prev: Check | null, zone: string): GradeCardView {
     score: g?.score ?? null,
     tone: g?.tone ?? 'default',
     move:
-      g && was ? `${move(was.score, g.score)} since ${weekday(prev!.finished_at!, zone)}` : null,
+      g && was
+        ? `${move(was.score, g.score)} since ${sinceDay(prev!.finished_at!, c.finished_at!, now, zone)}`
+        : null,
     parts: parts.length ? parts.join(' · ') : null,
     withheld: g ? null : 'Technical SEO was not graded at this check.',
     verdicts: [],
   };
 }
 
-function aiCard(c: Check, prev: Check | null, zone: string): GradeCardView {
+function aiCard(c: Check, prev: Check | null, zone: string, now: string): GradeCardView {
   const g = aiOf(c);
   const was = prev ? aiOf(prev) : null;
   const { blocked, of, verdicts } = blockedOf(c);
@@ -258,7 +269,9 @@ function aiCard(c: Check, prev: Check | null, zone: string): GradeCardView {
     score: g?.score ?? null,
     tone: g?.tone ?? 'default',
     move:
-      g && was ? `${move(was.score, g.score)} since ${weekday(prev!.finished_at!, zone)}` : null,
+      g && was
+        ? `${move(was.score, g.score)} since ${sinceDay(prev!.finished_at!, c.finished_at!, now, zone)}`
+        : null,
     parts: parts.join(' · '),
     withheld: c.ai_readability?.withheld
       ? aiWithheldSummary(c, scoredCrawlersMeasured(c.crawlers))
@@ -278,7 +291,7 @@ function causeNow(r: CrawlerResult, v: AccountView): string {
       .filter((c) => c.ua === r.ua && c.kind === 'opened' && c.cause?.changed_at)
       .sort((a, b) => instant(b.detected_at) - instant(a.detected_at))[0];
     if (change)
-      return `robots.txt changed ${weekdayTime(change.cause!.changed_at!, zoneOf(v))}: ${r.ua} disallowed`;
+      return `robots.txt changed ${weekdayTimeZoned(change.cause!.changed_at!, zoneOf(v))}: ${r.ua} disallowed`;
   }
   return CAUSE_SHORT[r.cause];
 }
@@ -290,7 +303,7 @@ function diffOf(v: AccountView, f: Fix): string | null {
   if (!change || !diff) return null;
   const lines = [...diff.removed.map((l) => `− ${l}`), ...diff.added.map((l) => `+ ${l}`)];
   const when = change.cause!.changed_at
-    ? `, ${weekdayTime(change.cause!.changed_at, zoneOf(v))}`
+    ? `, ${weekdayTimeZoned(change.cause!.changed_at, zoneOf(v))}`
     : '';
   const n = diff.added.length;
   return [
@@ -322,13 +335,21 @@ function noteOf(v: AccountView, f: Fix): string | null {
   return null;
 }
 
-function fixRow(v: AccountView, result: Check, f: Fix, all: readonly Fix[]): FixRowView {
+function fixRow(
+  v: AccountView,
+  result: Check,
+  f: Fix,
+  all: readonly Fix[],
+  place: number,
+): FixRowView {
   const isNew = f.first_seen_check_id === result.id && result.previous_check_id !== null;
   const pro = lockedFix(v, result, f);
   return {
     key: f.id,
     number: f.number,
-    title: f.title,
+    name: `Fix ${f.number}`,
+    place,
+    title: titleAmong(f, all),
     isNew,
     newLabel: isNew ? `new ${weekday(result.finished_at!, zoneOf(v))}` : null,
     diff: diffOf(v, f),
@@ -352,6 +373,9 @@ function fixRow(v: AccountView, result: Check, f: Fix, all: readonly Fix[]): Fix
     fixType: f.type,
   };
 }
+
+/** "Open fix 2 · +1 SEO", or the label alone when the fix has no effect to name (F-274). */
+const withPoints = (label: string, pts: string) => (pts ? `${label} · ${pts}` : label);
 
 /** A fix this account's tier does not open: on a tier with every fix, none is. */
 const lockedFix = (v: AccountView, result: Check, f: Fix) =>
@@ -435,6 +459,7 @@ function scheduleInputs(s: Site, weekly: boolean, zone: string): ActionInput[] {
 function scheduleValue(s: Site, zone: string, nextAt: string | null): string {
   const sch = s.schedule;
   if (!sch || s.paused || sch.cadence === 'on_deploy') return scheduleCell(s);
+  // FACTS H4 names the zone by its full name after the time, so the time carries no abbreviation.
   const time = nextAt ? hourMinute(nextAt, zone) : `${String(sch.hour_local).padStart(2, '0')}:00`;
   // FACTS H4 (Site settings): the account's zone by its own name.
   return `${scheduleCell(s)} around ${time}, ${zone}`;
@@ -464,7 +489,7 @@ export function nextCheckLine(
   // A time already reached (the global ceiling or CRAWL_PAUSED left the site waiting) is not named
   // as a past date: the check is due now.
   if (instant(at) <= instant(v.now)) return 'due now';
-  return `${dayDateOf(at)} around ${hourMinute(at, zoneOf(v))}`;
+  return `${dayDateOf(at)} around ${hourMinuteZoned(at, zoneOf(v))}`;
 }
 
 export interface SiteOptions {
@@ -525,7 +550,10 @@ export function siteView(
     ended && ended !== result && ended.status === 'failed' ? 'latest check failed' : null,
     ...v.inFlight.filter((f) => f.siteId === site.id).map((f) => `check ${f.status}`),
     nextAt ? `next ${nextAt}` : null,
-    result.coverage ? `${count(result.coverage.pages_crawled)} pages` : null,
+    // A check that stopped short says so beside its page count (D-07); its cause is not named.
+    result.coverage
+      ? `${count(result.coverage.pages_crawled)} pages${result.status === 'partial' ? ', partial check' : ''}`
+      : null,
     fixLine,
   ]
     .filter(Boolean)
@@ -537,23 +565,25 @@ export function siteView(
   const target = fresh.filter(doable).sort(byRank)[0] ?? fixes.filter(doable).sort(byRank)[0];
   const openLatest = (primary: boolean) =>
     action('openAudit', 'Open the latest audit', { checkId: result.id }, { primary });
-  const targetLabel = target
-    ? target.section === 'crawler_access' && target.crawler_uas.length
-      ? `Open the ${listOf(target.crawler_uas)} packet · ${points(target, fixes)}`
-      : `Open fix ${target.number} · ${points(target, fixes)}`
-    : null;
-
   // ── fixes table ──
   const byNumber = [...fixes].sort((a, b) => a.number - b.number);
   const withPackets = byNumber.filter((f) => todo(f) && f.packet !== null);
   // The fixes this tier opens first, so open and locked rows do not alternate, and each in the
   // engine's order of impact, as the dashboard and the main button read them (F-099). A single fix
   // past the fold is shown, not folded into a row of one.
-  const inTable = [...byNumber].sort(
-    (a, b) => Number(lockedFix(v, result, a)) - Number(lockedFix(v, result, b)) || byRank(a, b),
-  );
+  const inTable = placeOrder(v.d, result, v.gates.fixesVisible === 'all' ? 'pro' : 'free');
+  // The button names the row it opens by its place, then the fix by its name (F-276, CTO 081), so
+  // "fix 2" cannot read as the second row.
+  const targetLabel = target
+    ? target.section === 'crawler_access' && target.crawler_uas.length
+      ? withPoints(`Open the ${listOf(target.crawler_uas)} packet`, points(target, fixes))
+      : withPoints(
+          `Open the ${ordinalWord(inTable.indexOf(target) + 1)} fix · Fix ${target.number}`,
+          points(target, fixes),
+        )
+    : null;
   const shownFixes = allFixes || fixes.length <= SHOWN_FIXES + 1 ? fixes.length : SHOWN_FIXES;
-  const rows = inTable.slice(0, shownFixes).map((f) => fixRow(v, result, f, fixes));
+  const rows = inTable.slice(0, shownFixes).map((f, i) => fixRow(v, result, f, fixes, i + 1));
   const rest = inTable.slice(shownFixes);
   const sections = Object.entries(
     rest.reduce<Record<string, number>>((m, f) => {
@@ -620,7 +650,7 @@ export function siteView(
     grades: {
       title: `Grades, ${numberWord(shown.length)} ${plural(shown.length, 'check', 'checks')}`,
       sub: checksLine(shown, site, zone),
-      cards: [seoCard(result, prev, zone), aiCard(result, prev, zone)],
+      cards: [seoCard(result, prev, zone, v.now), aiCard(result, prev, zone, v.now)],
       actions: v.gates.exports
         ? [
             // A link, not a request: the Reports page's compare card names the two checks, and says
@@ -677,7 +707,7 @@ export function siteView(
       rows,
       rest: rest.length
         ? {
-            numbers: numberRanges(rest.map((f) => f.number)),
+            numbers: numberRanges(rest.map((_, i) => shownFixes + i + 1)),
             count: rest.length,
             title: `${capitalise(numberWord(rest.length))} more: ${listOf(sections.map(([k, n]) => `${n} in ${k}`))}`,
             effect: groupPoints(rest),
@@ -698,7 +728,9 @@ export function siteView(
         {
           label: 'Page cap',
           value: `${count(v.account.limits.pages_per_audit)} on ${PLAN_NAMES[v.tier]}${
-            result.coverage ? ` · ${count(result.coverage.pages_crawled)} crawled` : ''
+            result.coverage
+              ? ` · ${count(result.coverage.pages_crawled)} crawled${result.status === 'partial' ? ', partial check' : ''}`
+              : ''
           }`,
           mono: false,
           muted: false,
@@ -759,7 +791,8 @@ export function siteView(
           : []),
         ...(publicLink?.public_slug ||
         mintCheckId ||
-        (manage && (link.gate !== 'open' || latestHidden))
+        // A partial latest check cannot be published: the row says so rather than vanish (D-14).
+        (manage && (link.gate !== 'open' || latestHidden || result.status === 'partial'))
           ? [
               {
                 label: 'Public link',
@@ -769,7 +802,9 @@ export function siteView(
                     ? SITE_COPY.publicLink[link.gate]
                     : latestHidden
                       ? SITE_COPY.publicLink.hiddenLatest
-                      : SITE_COPY.publicLink.none,
+                      : result.status === 'partial'
+                        ? SITE_COPY.publicLink.partialLatest
+                        : SITE_COPY.publicLink.none,
                 mono: Boolean(publicLink?.public_slug),
                 muted: false,
                 action: publicLink?.public_slug
@@ -818,7 +853,7 @@ export function siteView(
         on: r.enabled,
         fired:
           r.last_fired_at && r.last_fired_check_id && siteChecks.has(r.last_fired_check_id)
-            ? `fired ${weekdayTime(r.last_fired_at, zone)}`
+            ? `fired ${weekdayTimeZoned(r.last_fired_at, zone)}`
             : null,
         extra:
           !r.enabled && r.kind === 'any_change' && contentNow.length
