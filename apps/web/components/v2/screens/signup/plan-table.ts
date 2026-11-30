@@ -13,8 +13,8 @@ import { TRIAL_DAYS } from '@/lib/billing/state-machine';
 import { AGENCY_MONTHLY, PRO_MONTHLY, usd } from '@/lib/billing/prices';
 import type { Tagged } from '@/lib/v2/copy/agencies';
 import { PRICING_COPY, planPages } from '@/lib/v2/copy/pricing';
-import { ALL_SHOWN, type Features } from '@/lib/v2/features';
-import { isHidden, shown, taggedWith } from '@/lib/v2/view/agencies';
+import { ALL_SHOWN, soonSuffix, type Features } from '@/lib/v2/features';
+import { isHidden, namesSoon, shown, taggedWith } from '@/lib/v2/view/agencies';
 import { count, numberWord } from '@/lib/v2/words';
 import { cadenceOf, cap, trialDays } from './door-copy';
 
@@ -27,7 +27,7 @@ export interface PlanGroup {
 /** The phrases the switch shows, joined into one row. */
 const row = (features: Features, phrases: Tagged[]) =>
   shown(phrases.map(taggedWith(features)))
-    .map((t) => t.text)
+    .map((t) => `${t.text}${soonSuffix(t.soon)}`)
     .join(', ');
 
 /**
@@ -96,7 +96,9 @@ export function planFootnote(
   agencyOpen = true,
   billingOpen = true,
 ): string {
-  const brand = isHidden(['client_report_page'], features) ? '' : ' under your brand';
+  const brand = isHidden(['client_report_page'], features)
+    ? ''
+    : ` under your brand${soonSuffix(namesSoon(['client_report_page'], features))}`;
   const pro = billingOpen
     ? `Pro is ${usd(PRO_MONTHLY)} a month only if you choose it.`
     : `${PRICING_COPY.buttons.opensShortly.note}.`;

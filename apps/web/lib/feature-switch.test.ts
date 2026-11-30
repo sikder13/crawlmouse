@@ -64,6 +64,7 @@ describe('the one switch that hides an unproven feature (Goal 1, rule 2)', () =>
         'sentinel',
         'agency_white_label',
         'agency_domain',
+        'slack',
       ].sort(),
     );
   });

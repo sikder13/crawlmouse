@@ -255,6 +255,15 @@ describe('what alerts nothing', () => {
     expect(await planAlert(h.deps, CHECK)).toEqual({ skip: 'nothing_fired' });
   });
 
+  it('a rule whose feature is marked coming sends nothing, though it is stored on', async () => {
+    const h = harness();
+    expect(await planAlert(h.deps, CHECK)).not.toHaveProperty('skip');
+    const off = { ...h.deps, ruleOff: () => true };
+    expect(await planAlert(off, CHECK)).toEqual({ skip: 'nothing_fired' });
+    await deliverAlert(off, CHECK, 'email');
+    expect(h.sent).toEqual([]);
+  });
+
   it('seeds the account’s default rules before it reads them (Q13)', async () => {
     const h = harness();
     await planAlert(h.deps, CHECK);

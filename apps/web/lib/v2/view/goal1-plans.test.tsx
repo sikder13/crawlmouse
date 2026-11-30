@@ -29,7 +29,7 @@ vi.mock('@/components/analytics/TrackView', () => ({ TrackView: () => null }));
 vi.mock('@/components/analytics/ReferralCapture', () => ({ ReferralCapture: () => null }));
 const { RISK_FEATURES } = await import('../../feature-switch');
 
-const EVERY = Object.fromEntries(RISK_FEATURES.map((f) => [f, true])) as Features;
+const EVERY = Object.fromEntries(RISK_FEATURES.map((f) => [f, true])) as Record<RiskFeature, true>;
 const hide = (...names: RiskFeature[]): Features => ({
   ...EVERY,
   ...Object.fromEntries(names.map((n) => [n, false])),

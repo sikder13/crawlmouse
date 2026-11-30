@@ -6,6 +6,8 @@ import { VisuallyHidden } from '../../VisuallyHidden';
 import type { ShellView } from '../../../../lib/v2/view/account-shell';
 import { SITE_SETTINGS_ANCHOR } from '../../../../lib/v2/view/account-actions';
 import type { GradeCardView, SiteView } from '../../../../lib/v2/view/site';
+import { COMING_SOON } from '../../../../lib/v2/features';
+import { ComingMark } from '../agencies/Capability';
 import { AccountFrame } from '../account/AccountFrame';
 import { ActionControl } from '../account/ActionControl';
 import { Notice, type NoticeView } from '../account/Notice';
@@ -278,7 +280,11 @@ export function SiteScreen({
                       {r.extra ?? ''}
                     </span>
                   ),
-                  <AlertSwitch key="s" on={r.on} label={r.label} action={r.toggle} />,
+                  r.soon ? (
+                    <ComingMark key="s" label={COMING_SOON} />
+                  ) : (
+                    <AlertSwitch key="s" on={r.on} label={r.label} action={r.toggle} />
+                  ),
                 ],
               }))}
             />

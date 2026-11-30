@@ -60,7 +60,7 @@ export const OPTIONAL_ENV: Why = {
   V2_BILLING_ONLY_USER:
     "unset opens paying to everyone once V2_BILLING is on; set to the owner's user id, only he can pay (specs/billing-switch-on)",
   V2_HIDE_FEATURES:
-    'unset shows every feature; names features not yet proven to hide them everywhere (Goal 1 rule 2, lib/feature-switch.ts)',
+    'unset shows every feature; a name hides that feature, `name:coming` marks it "Coming soon" (Goal 1 rule 2, lib/feature-switch.ts)',
   ADMIN_SECRET: 'unset, the admin takedown route refuses every request (closed by default)',
   AI_READINESS_EXTRACTION: 'engine switch; unset keeps the default extraction',
   CRAWL_PAUSED: 'the global crawl pause, set only to pause (PROJECT_OVERVIEW §6)',

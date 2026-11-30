@@ -6,6 +6,7 @@ import { VisuallyHidden } from '../../VisuallyHidden';
 import { ALERTS_TABLES } from '../../../../lib/v2/copy/alerts';
 import type { Notice } from '../../../../lib/v2/copy/settings-notices';
 import type { AlertsView } from '../../../../lib/v2/view/alerts';
+import { ComingMark } from '../agencies/Capability';
 import { AccountFrame } from '../account/AccountFrame';
 import { ActionControl } from '../account/ActionControl';
 import { CardHead } from '../account/parts';
@@ -140,6 +141,8 @@ export function AlertsScreen({
                       action={r.toggle.href}
                       fields={r.toggle.fields}
                     />
+                  ) : r.soon ? (
+                    <ComingMark key="s" label={r.state} />
                   ) : (
                     <span key="s">{r.state}</span>
                   ),

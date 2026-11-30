@@ -8,11 +8,12 @@ import { FOR_AGENCIES, LOG_IN, MARKETING_NAV } from '../../footer-links';
 import { GATES } from '../../../../lib/entitlement-v2';
 import type { Tagged } from '../../../../lib/v2/copy/agencies';
 import { PRICING_COPY, planPages } from '../../../../lib/v2/copy/pricing';
-import type { Features } from '../../../../lib/v2/features';
+import { COMING_SOON, isSoon, soonSuffix, type Features } from '../../../../lib/v2/features';
 import { shown, taggedWith } from '../../../../lib/v2/view/agencies';
 import type { HomeView } from '../../../../lib/v2/view/home';
 import { formatPlanPrice } from '../../../../lib/v2/copy/plan-price';
 import { count, numberWord, plural } from '../../../../lib/v2/words';
+import { ComingMark } from '../agencies/Capability';
 import { AuditForm } from './AuditForm';
 import { Stage } from './Stage';
 import layout from '../../layout.module.css';
@@ -31,7 +32,7 @@ const andList = (items: readonly string[]) =>
  * `CAPABILITIES[key].risk` (lib/v2/view/agencies.ts) names the switch that hides it, as on Pricing.
  */
 const said = (f: Features, phrases: Tagged[]) =>
-  shown(phrases.map(taggedWith(f))).map((t) => t.text);
+  shown(phrases.map(taggedWith(f))).map((t) => `${t.text}${soonSuffix(t.soon)}`);
 
 /** "up to 2,000 pages a site", or nothing while `pages_2000` is hidden (Pricing's `planPages`). */
 const pageLimit = (tier: 'pro' | 'agency', f: Features): Tagged[] => {
@@ -150,6 +151,7 @@ export function HomeScreen({
   const { crawlers, withoutJs, alert } = data;
   // `nojs` hidden: the crawler table loses its "Text it can read" column, header and cells together.
   const nojs = data.features.nojs;
+  const nojsSoon = isSoon(data.features, 'nojs');
 
   return (
     <PageShell
@@ -185,7 +187,12 @@ export function HomeScreen({
         </section>
 
         <section className={layout.wrap}>
-          <Stage example={data.example} nojs={nojs} />
+          <Stage
+            example={data.example}
+            nojs={nojs}
+            nojsSoon={nojsSoon}
+            aiLetterSoon={isSoon(data.features, 'ai_letter')}
+          />
           <div className={`${layout.row} ${styles.stageNotes}`}>
             <span className={layout.mut}>
               An example audit, replayed. Yours builds the same way while you watch.
@@ -212,7 +219,15 @@ export function HomeScreen({
                 { header: 'Crawler' },
                 { header: 'Homepage' },
                 { header: crawlers.productHeader },
-                ...(nojs ? [{ header: 'Text it can read', numeric: true, mono: true }] : []),
+                ...(nojs
+                  ? [
+                      {
+                        header: `Text it can read${soonSuffix(nojsSoon)}`,
+                        numeric: true,
+                        mono: true,
+                      },
+                    ]
+                  : []),
                 { header: "What's in the way", muted: true },
               ]}
               rows={crawlers.rows.map((r) => ({
@@ -253,6 +268,12 @@ export function HomeScreen({
               <p className={styles.sub}>
                 We compare what a browser renders with the raw response the bot receives, page by
                 page, and give you the number.
+                {nojsSoon ? (
+                  <>
+                    {' '}
+                    <ComingMark label={COMING_SOON} />
+                  </>
+                ) : null}
               </p>
             </div>
             <Card className={styles.wordsCard}>

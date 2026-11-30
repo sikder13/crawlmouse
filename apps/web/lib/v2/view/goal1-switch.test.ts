@@ -53,7 +53,7 @@ const SAMPLE_AGENCY_NAME = 'Summit Digital';
 const NOJS_HOME_ROWS = ['Googlebot', 'GPTBot', 'PerplexityBot'];
 
 /** Every feature shown, built from the switch's own list rather than from `ALL_SHOWN`. */
-const EVERY = Object.fromEntries(RISK_FEATURES.map((f) => [f, true])) as Features;
+const EVERY = Object.fromEntries(RISK_FEATURES.map((f) => [f, true])) as Record<RiskFeature, true>;
 const hide = (...names: RiskFeature[]): Features => ({
   ...EVERY,
   ...Object.fromEntries(names.map((n) => [n, false])),

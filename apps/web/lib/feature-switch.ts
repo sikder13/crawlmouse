@@ -6,7 +6,11 @@
  *
  * `V2_HIDE_FEATURES` is a comma-separated list of the names in `RISK_FEATURES`, case and spaces
  * ignored. Unset or empty, every feature shows, as it does today. A name that is not a feature hides
- * nothing; `hiddenFeatures().unknown` lists it. Server-only: the variable is not NEXT_PUBLIC_, so a
+ * nothing; `hiddenFeatures().unknown` lists it.
+ *
+ * `name:coming` keeps the feature named and marks it "Coming soon" where it is named, in place of
+ * hiding it (the owner's ruling of 29 Nov). Taking the entry out of the variable and redeploying
+ * makes it live. A plain `name` wins over `name:coming`. Server-only: the variable is not NEXT_PUBLIC_, so a
  * client bundle would read it as unset and show everything. A server component hands a client one
  * `shownFeatures()`.
  */
@@ -25,6 +29,7 @@ export const RISK_FEATURES = [
   'sentinel', // 23: the daily sentinel watch
   'agency_white_label', // 24: white-label audit, client page, matrix, scheduled reports
   'agency_domain', // 25: reports on the agency's own domain
+  'slack', // no row of its own: Slack alerts, so the variable can mark them coming
 ] as const;
 
 export type RiskFeature = (typeof RISK_FEATURES)[number];
@@ -34,6 +39,7 @@ const KNOWN: ReadonlySet<string> = new Set(RISK_FEATURES);
 /** The features the variable hides, and the names in it that are no feature. */
 export function hiddenFeatures(env: Env = process.env): {
   hidden: ReadonlySet<RiskFeature>;
+  coming: ReadonlySet<RiskFeature>;
   unknown: string[];
 } {
   const names = (env.V2_HIDE_FEATURES ?? '')
@@ -41,14 +47,19 @@ export function hiddenFeatures(env: Env = process.env): {
     .map((n) => n.trim())
     .filter((n) => n !== '');
   const hidden = new Set<RiskFeature>();
+  const coming = new Set<RiskFeature>();
   const unknown: string[] = [];
   for (const name of names) {
-    const key = name.toLowerCase();
-    if (KNOWN.has(key)) hidden.add(key as RiskFeature);
+    const lower = name.toLowerCase();
+    const soon = /^(.+?)\s*:\s*coming$/.exec(lower);
+    const key = soon ? soon[1]! : lower;
+    if (KNOWN.has(key) && soon) coming.add(key as RiskFeature);
+    else if (KNOWN.has(key)) hidden.add(key as RiskFeature);
     // Reported as written, once.
     else if (!unknown.includes(name)) unknown.push(name);
   }
-  return { hidden, unknown };
+  for (const f of hidden) coming.delete(f);
+  return { hidden, coming, unknown };
 }
 
 /** Whether `feature` may be named or offered anywhere. */
@@ -56,11 +67,22 @@ export function featureShown(feature: RiskFeature, env: Env = process.env): bool
   return !hiddenFeatures(env).hidden.has(feature);
 }
 
-/** Every feature's state, as plain booleans a server component can pass to a client one. */
-export function shownFeatures(env: Env = process.env): Record<RiskFeature, boolean> {
-  const { hidden } = hiddenFeatures(env);
-  return Object.fromEntries(RISK_FEATURES.map((f) => [f, !hidden.has(f)])) as Record<
+/** Whether `feature` is marked coming: named, and labelled "Coming soon". */
+export function featureComing(feature: RiskFeature, env: Env = process.env): boolean {
+  return hiddenFeatures(env).coming.has(feature);
+}
+
+/**
+ * Every feature's state, as plain values a server component can pass to a client one. `coming` is
+ * there only when some feature is marked coming.
+ */
+export function shownFeatures(
+  env: Env = process.env,
+): Record<RiskFeature, boolean> & { coming?: RiskFeature[] } {
+  const { hidden, coming } = hiddenFeatures(env);
+  const shown = Object.fromEntries(RISK_FEATURES.map((f) => [f, !hidden.has(f)])) as Record<
     RiskFeature,
     boolean
   >;
+  return coming.size > 0 ? { ...shown, coming: RISK_FEATURES.filter((f) => coming.has(f)) } : shown;
 }
