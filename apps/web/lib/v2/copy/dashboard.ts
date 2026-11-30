@@ -346,9 +346,9 @@ const DAY0: CopyChange[] = [
     kind: 'fixture',
     locked:
       'Alerts to Slack, as well as email Connect Name one competitor to audit the same way Add',
-    rendered: 'done Slack alerts connected',
+    rendered: 'done Slack alerts connected done One competitor added',
     source:
-      'The contract records no date for an integration, so day 0 cannot roll it back: the account has Slack connected, shown done. Done, the Slack row names Slack alone, since Free keeps the email alerts (FACTS l.31). The competitor row is not offered: QA dashboard walk D-16 (F-279): the set-up card offers an item only when its capability is built and shown (CAPABILITIES, the Goal 1 switch) and its control has a page: competitors and staging are "coming"; Search Console and observed crawler visits are not offered (CTO ruling 047, 23 Nov)',
+      'The contract records no date for an integration or a competitor, so day 0 cannot roll it back: the account has Slack connected and a competitor named, each shown done. Done, the Slack row names Slack alone, since Free keeps the email alerts (FACTS l.31). The competitor row is offered since competitors are built (scoreboard row 18): QA dashboard walk D-16 (F-279): the set-up card offers an item only when its capability is built and shown (CAPABILITIES, the Goal 1 switch) and its control has a page: staging is "coming"; Search Console and observed crawler visits are not offered (CTO ruling 047, 23 Nov)',
   },
   {
     screen: 'dashboard-day0',
@@ -357,15 +357,15 @@ const DAY0: CopyChange[] = [
       "Connect Search Console to lay Google's AI-feature impressions over these pages Connect",
     rendered: '',
     source:
-      'V2R register, F-279 (QA dashboard walk D-16): the set-up card offers an item only when its capability is built and shown (CAPABILITIES, the Goal 1 switch) and its control has a page: competitors and staging are "coming"; Search Console and observed crawler visits are not offered (CTO ruling 047, 23 Nov)',
+      'V2R register, F-279 (QA dashboard walk D-16): the set-up card offers an item only when its capability is built and shown (CAPABILITIES, the Goal 1 switch) and its control has a page: staging is "coming"; Search Console and observed crawler visits are not offered (CTO ruling 047, 23 Nov)',
   },
   {
     screen: 'dashboard-day0',
     kind: 'ruling',
     locked: 'before each deploy Add All four stop',
-    rendered: 'before each deploy It stops',
+    rendered: 'before each deploy Both stop',
     source:
-      'V2R register, F-279 (QA dashboard walk D-16) and FACTS l.57: the foot counts the items the card offers, here the one Slack row, so "It stops"; the count is the items’',
+      'V2R register, F-279 (QA dashboard walk D-16) and FACTS l.57: the foot counts the items the card offers, here the Slack and competitor rows, so "Both stop"; the count is the items’',
   },
   {
     screen: 'dashboard-day0',
@@ -373,7 +373,7 @@ const DAY0: CopyChange[] = [
     locked: 'Add a staging URL so audits run before each deploy',
     rendered: '',
     source:
-      'V2R register, F-279 (QA dashboard walk D-16): the set-up card offers an item only when its capability is built and shown (CAPABILITIES, the Goal 1 switch) and its control has a page: competitors and staging are "coming"; Search Console and observed crawler visits are not offered (CTO ruling 047, 23 Nov)',
+      'V2R register, F-279 (QA dashboard walk D-16): the set-up card offers an item only when its capability is built and shown (CAPABILITIES, the Goal 1 switch) and its control has a page: staging is "coming"; Search Console and observed crawler visits are not offered (CTO ruling 047, 23 Nov)',
   },
   {
     screen: 'dashboard-day0',
@@ -641,9 +641,9 @@ const HOME: CopyChange[] = [
     kind: 'ruling',
     locked:
       "done One competitor added 2 min Connect Search Console to lay Google's AI-feature impressions over these pages Connect 1 min",
-    rendered: '',
+    rendered: 'done One competitor added',
     source:
-      'V2R register, F-279 (QA dashboard walk D-16): the set-up card offers an item only when its capability is built and shown (CAPABILITIES, the Goal 1 switch) and its control has a page: competitors and staging are "coming"; Search Console and observed crawler visits are not offered (CTO ruling 047, 23 Nov); the efforts "2 min" and "1 min" are in no record',
+      'V2R register, F-279 (QA dashboard walk D-16): the set-up card offers an item only when its capability is built and shown (CAPABILITIES, the Goal 1 switch) and its control has a page: staging is "coming"; Search Console and observed crawler visits are not offered (CTO ruling 047, 23 Nov); the efforts "2 min" and "1 min" are in no record',
   },
   {
     screen: 'dashboard',
