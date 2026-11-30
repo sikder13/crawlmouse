@@ -1,8 +1,11 @@
 import { Card } from '../../Card';
 import { Grade } from '../../Grade';
 import { MapSvg } from '../../map/MapSvg';
+import { COMING_SOON, soonSuffix } from '../../../../lib/v2/features';
+import { AI_READABILITY_LABEL } from '../../../../lib/v2/view/result';
 import type { HomeView } from '../../../../lib/v2/view/home';
 import { count } from '../../../../lib/v2/words';
+import { ComingMark } from '../agencies/Capability';
 import layout from '../../layout.module.css';
 import styles from './HomeScreen.module.css';
 
@@ -13,10 +16,16 @@ import styles from './HomeScreen.module.css';
 export function Stage({
   example,
   nojs = true,
+  nojsSoon = false,
+  aiLetterSoon = false,
 }: {
   example: HomeView['example'];
   /** False while the Goal 1 switch hides `nojs`: the legend drops "only through JavaScript". */
   nojs?: boolean;
+  /** The switch marks the without-JavaScript figures coming: the legend item says so. */
+  nojsSoon?: boolean;
+  /** The switch marks the AI readability letter coming: its card says so. */
+  aiLetterSoon?: boolean;
 }) {
   return (
     <Card className={styles.stage}>
@@ -52,6 +61,9 @@ export function Stage({
             >
               {g.summary}
             </Grade>
+            {aiLetterSoon && g.label === AI_READABILITY_LABEL ? (
+              <ComingMark label={COMING_SOON} />
+            ) : null}
           </Card>
         ))}
       </div>
@@ -63,7 +75,7 @@ export function Stage({
         {nojs ? (
           <span className={layout.row}>
             <span className={styles.keyTriangle} />
-            only through JavaScript
+            {`only through JavaScript${soonSuffix(nojsSoon)}`}
           </span>
         ) : null}
         <span className={layout.row}>

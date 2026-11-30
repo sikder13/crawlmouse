@@ -3,6 +3,7 @@
  * fixes, its settings and the alert rules that apply to it, all as the viewer's account holds them
  * at `now`.
  */
+import { ALL_SHOWN, ruleSoon, type Features } from '../features';
 import { siteUrl } from '../../site-url';
 import {
   instant,
@@ -172,6 +173,8 @@ export interface SiteView {
       /** The verdicts the rule fires on, for the crawler rule: what its "blocked" means. */
       verdicts: Verdict[];
       on: boolean;
+      /** Its feature is marked coming: off, with the mark in place of the switch. */
+      soon: boolean;
       fired: string | null;
       extra: string | null;
       toggle: ActionView;
@@ -492,6 +495,8 @@ export function nextCheckLine(
 
 export interface SiteOptions {
   allFixes?: boolean;
+  /** The Goal 1 switch, read by the page; nothing hidden or coming by default. */
+  features?: Features;
   /** Whether a new public link may be offered (`siteLinkGate`). */
   link?: { gate: 'open' | 'withdrawn' | 'unknown'; hiddenCheckIds: readonly string[] };
 }
@@ -501,7 +506,11 @@ export function siteView(
   viewer: Viewer,
   siteId: string,
   next?: NextChecks,
-  { allFixes = false, link = { gate: 'open', hiddenCheckIds: [] } }: SiteOptions = {},
+  {
+    allFixes = false,
+    link = { gate: 'open', hiddenCheckIds: [] },
+    features = ALL_SHOWN,
+  }: SiteOptions = {},
 ): SiteView {
   const v = viewAt(d, viewer);
   const zone = zoneOf(v);
@@ -826,7 +835,8 @@ export function siteView(
         key: r.id,
         label: ALERT_LABELS[r.kind](r.threshold_points),
         verdicts: r.kind === 'crawler_blocked' ? BLOCKING_VERDICTS : [],
-        on: r.enabled,
+        on: r.enabled && !ruleSoon(r.kind, features),
+        soon: ruleSoon(r.kind, features),
         fired:
           r.last_fired_at && r.last_fired_check_id && siteChecks.has(r.last_fired_check_id)
             ? `fired ${weekdayTimeZoned(r.last_fired_at, zone)}`

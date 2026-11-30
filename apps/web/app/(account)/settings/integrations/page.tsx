@@ -3,6 +3,7 @@ import { notFound, redirect } from 'next/navigation';
 import { IntegrationsScreen } from '@/components/v2/screens/integrations/IntegrationsScreen';
 import { LiveActions } from '@/components/v2/screens/account/LiveActions';
 import { checksPublicEnabled } from '@/lib/auth/flags';
+import { shownFeatures } from '@/lib/feature-switch';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { supabaseAlertRulePorts } from '@/lib/v2/account/alert-rules';
 import { readSettingsPage } from '@/lib/v2/account/settings-pages';
@@ -37,7 +38,7 @@ export default async function IntegrationsPage({
       <IntegrationsScreen
         notice={settingsNotice(await searchParams, 'integrations')}
         data={withSwitcher(
-          integrationsView(page.d, page.viewer, last4, page.role),
+          integrationsView(page.d, page.viewer, last4, page.role, shownFeatures()),
           page.accounts,
           accountId,
         )}

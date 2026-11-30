@@ -1,5 +1,5 @@
 import { GATES } from '../entitlement-v2';
-import { ALL_SHOWN, type Features } from '../v2/features';
+import { ALL_SHOWN, isSoon, type Features } from '../v2/features';
 import { numberWord } from '../v2/words';
 
 /**
@@ -29,7 +29,7 @@ export function v2LlmsDescriptor(features: Features = ALL_SHOWN): string {
   return (
     'Crawlmouse (by Nahl Technologies) checks whether search engines and AI crawlers can read a ' +
     'website. It fetches the site as Googlebot, GPTBot, ClaudeBot and PerplexityBot, shows what each ' +
-    `one received, ${features.ai_letter ? 'grades SEO and AI readability' : 'grades SEO'}, and gives the fix for the problems it finds: ${freeFixes} ` +
+    `one received, ${!features.ai_letter ? 'grades SEO' : isSoon(features, 'ai_letter') ? 'grades SEO (an AI readability grade is coming soon)' : 'grades SEO and AI readability'}, and gives the fix for the problems it finds: ${freeFixes} ` +
     'on the free plan, every one on Pro and Agency. Free for one site, no install.'
   );
 }

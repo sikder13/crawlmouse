@@ -5,6 +5,7 @@
  * change-note preference (the field Settings shows) and its Slack integration; the rules are the
  * account's `alert_rules`. Every count a sentence states is the length of a list built here.
  */
+import { ALL_SHOWN, COMING_SOON, isSoon, ruleSoon, type Features } from '../features';
 import { instant, type Change, type Verdict } from '@crawlmouse/types/v2';
 import { ALERTS_SENDER } from '../../auth/constants';
 import { ALERTS_COPY as COPY, ALERT_PILLS, GRADE_SHORT } from '../copy/alerts';
@@ -78,6 +79,8 @@ export interface ChannelRowView {
 export interface RuleRowView {
   key: string;
   label: string;
+  /** Its feature is marked coming: the rule is off, has no switch, and carries the mark. */
+  soon: boolean;
   /** The verdicts the rule fires on, for the crawler rule; none otherwise. */
   verdicts: Verdict[];
   on: boolean;
@@ -105,7 +108,11 @@ export interface AlertsView {
 
 const at = (ts: string) => instant(ts);
 
-export function alertsView(d: AccountDataset, viewer: Viewer): AlertsView {
+export function alertsView(
+  d: AccountDataset,
+  viewer: Viewer,
+  features: Features = ALL_SHOWN,
+): AlertsView {
   const v = viewAt(d, viewer);
   const zone = v.account.timezone;
   const when = (ts: string) => `${dayDate(ts, zone)} ${hourMinuteZoned(ts, zone)}`;
@@ -301,7 +308,9 @@ export function alertsView(d: AccountDataset, viewer: Viewer): AlertsView {
         ? COPY.slackOnPro
         : slack?.connected
           ? (slack.label ?? COPY.slack)
-          : COPY.slackNotConnected,
+          : isSoon(features, 'slack')
+            ? COMING_SOON
+            : COPY.slackNotConnected,
       data: Boolean(v.gates.slack && slack?.connected && slack.label),
       state:
         v.gates.slack && slack?.connected
@@ -328,7 +337,8 @@ export function alertsView(d: AccountDataset, viewer: Viewer): AlertsView {
 
   // ── the rules ──
   const rules = v.d.alert_rules.filter((r) => r.site_id === null);
-  const off = rules.filter((r) => !r.enabled);
+  const soonRule = (r: (typeof rules)[number]) => ruleSoon(r.kind, features);
+  const off = rules.filter((r) => !r.enabled && !soonRule(r));
   const label = (r: (typeof rules)[number]) => ALERT_LABELS[r.kind](r.threshold_points);
   // What the off rule would have sent: content changes that each site's latest check found against
   // the one before, which no message carried.
@@ -373,11 +383,13 @@ export function alertsView(d: AccountDataset, viewer: Viewer): AlertsView {
         key: r.id,
         label: label(r),
         verdicts: r.kind === 'crawler_blocked' ? BLOCKING_VERDICTS : [],
-        on: r.enabled,
-        toggle: canEdit
-          ? routeAction('accountAlertRules', label(r), {}, { fields: { rule: r.id } })
-          : null,
-        state: r.enabled ? COPY.on : COPY.off,
+        soon: soonRule(r),
+        on: r.enabled && !soonRule(r),
+        toggle:
+          canEdit && !soonRule(r)
+            ? routeAction('accountAlertRules', label(r), {}, { fields: { rule: r.id } })
+            : null,
+        state: soonRule(r) ? COMING_SOON : r.enabled ? COPY.on : COPY.off,
       })),
       foot: rules.length ? [COPY.override, ...quiet].join(' ') : null,
       empty: rules.length ? null : COPY.rulesEmpty,

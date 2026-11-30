@@ -16,7 +16,7 @@ import {
   type CheckQuestion,
   type Paragraph,
 } from '../copy/check-pages';
-import { ALL_SHOWN, type Features } from '../features';
+import { ALL_SHOWN, isSoon, soonSuffix, type Features } from '../features';
 import { findCheck, fixture } from '../fixtures';
 import { listOf } from '../format';
 import { stateAt } from '../progress';
@@ -50,6 +50,15 @@ export interface CheckPageView {
 /** The OpenAI crawlers the audit tests, in the order the gptbot page discusses them. */
 const OPENAI = ['GPTBot', 'OAI-SearchBot', 'ChatGPT-User'] as const;
 
+const SOON_SENTENCES = {
+  nojs: 'Per-page figures without JavaScript are coming soon.',
+  ai_letter: 'The AI readability grade is coming soon.',
+} as const;
+
+/** " …coming soon." while the switch marks the feature so. */
+const soonSentence = (features: Features, f: keyof typeof SOON_SENTENCES) =>
+  isSoon(features, f) ? ` ${SOON_SENTENCES[f]}` : '';
+
 const paragraph = (p: Paragraph): CheckPageBlock => ({ kind: 'paragraph', ...p });
 
 function exampleCheck() {
@@ -78,14 +87,16 @@ function gptbotBlocks(features: Features): CheckPageBlock[] {
     {
       kind: 'table',
       label: t.label,
-      columns: grade ? [t.crawler, t.does, t.grade] : [t.crawler, t.does],
+      columns: grade
+        ? [t.crawler, t.does, `${t.grade}${soonSuffix(isSoon(features, 'ai_letter'))}`]
+        : [t.crawler, t.does],
       rows,
       sources: CHECK_DATA_COPY.openAiSources,
     },
     ...(grade
       ? [
           paragraph({
-            text: CHECK_DATA_COPY.scored(listOf(scored)),
+            text: `${CHECK_DATA_COPY.scored(listOf(scored))}${soonSentence(features, 'ai_letter')}`,
             sources: CHECK_DATA_COPY.scoredSources,
           }),
         ]
@@ -112,7 +123,7 @@ function javascriptBlocks(features: Features): CheckPageBlock[] {
     ...(features.nojs
       ? [
           paragraph({
-            text: CHECK_DATA_COPY.example({
+            text: `${CHECK_DATA_COPY.example({
               path: w.path,
               browser: count(w.browserWords),
               bot: w.bot,
@@ -120,7 +131,7 @@ function javascriptBlocks(features: Features): CheckPageBlock[] {
               share: w.share,
               pages: capitalise(count(w.templatePages)),
               noun: w.templateNoun,
-            }),
+            })}${soonSentence(features, 'nojs')}`,
             sources: CHECK_DATA_COPY.exampleSources,
           }),
         ]
@@ -145,7 +156,10 @@ export function checkPageView(
     question,
     canonical: checkPath(question),
     h1: copy.h1,
-    sub: question === 'javascript' && !features.nojs ? CHECK_DATA_COPY.subWithoutNojs : copy.sub,
+    sub:
+      question === 'javascript' && !features.nojs
+        ? CHECK_DATA_COPY.subWithoutNojs
+        : `${copy.sub}${question === 'javascript' ? soonSentence(features, 'nojs') : ''}`,
     heroNote: FUNNEL.heroNote(count(GATES.free.pagesPerCheck)),
     heading: copy.heading,
     blocks: BLOCKS[question](features),
@@ -160,7 +174,9 @@ export function checkPageView(
  * the same either way.
  */
 export function checkDescription(question: CheckQuestion, features: Features = ALL_SHOWN): string {
-  return question === 'javascript' && !features.nojs
-    ? CHECK_DATA_COPY.descriptionWithoutNojs
-    : CHECK_COPY[question].description;
+  if (question !== 'javascript') return CHECK_COPY[question].description;
+  // Marked coming: the opening without the per-page figure, which it says is coming.
+  if (isSoon(features, 'nojs'))
+    return `${CHECK_DATA_COPY.descriptionWithoutNojs} ${SOON_SENTENCES.nojs}`;
+  return features.nojs ? CHECK_COPY[question].description : CHECK_DATA_COPY.descriptionWithoutNojs;
 }

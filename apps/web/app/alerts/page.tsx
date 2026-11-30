@@ -5,6 +5,7 @@ import { AccountStateScreen } from '@/components/v2/screens/account/AccountState
 import { LiveActions } from '@/components/v2/screens/account/LiveActions';
 import { AlertsScreen } from '@/components/v2/screens/alerts/AlertsScreen';
 import { checksPublicEnabled } from '@/lib/auth/flags';
+import { shownFeatures } from '@/lib/feature-switch';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { seedDefaultAlertRules } from '@/lib/v2/monitor/alert-defaults';
 import { supabaseServer } from '@/lib/supabase/server';
@@ -54,7 +55,7 @@ export default async function AlertsPage({
     <LiveActions>
       <AlertsScreen
         data={withSwitcher(
-          alertsView(withSlackConnected(d, account.id, last4 !== null), viewer),
+          alertsView(withSlackConnected(d, account.id, last4 !== null), viewer, shownFeatures()),
           accounts,
           account.id,
         )}

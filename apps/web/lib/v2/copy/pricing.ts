@@ -26,7 +26,7 @@ import {
 import { TRIAL_DAYS } from '../../billing/state-machine';
 import { GATES, type Tier } from '../../entitlement-v2';
 import { AUDIT_TTL_DAYS } from '../../limits';
-import { ALL_SHOWN, type Features } from '../features';
+import { ALL_SHOWN, isSoon, type Features } from '../features';
 import type { Tagged } from './agencies';
 import { AGENCY_PLUS_INBOX_ADDRESS } from './contact-inbox';
 import { CANCEL_CLICKS } from './settings';
@@ -140,6 +140,7 @@ export function planCopy(
 ): Record<Tier, PlanCopy> {
   const { free, pro, agency } = GATES;
   const p2k = features.pages_2000;
+  const slackLive = features.slack && !isSoon(features, 'slack');
   const branded = features.agency_white_label && features.agency_domain;
   return {
     free: {
@@ -188,9 +189,20 @@ export function planCopy(
         },
         {
           label: 'weekly',
-          text: 'Re-checked weekly; alerts by email and Slack',
-          capabilities: ['weekly_checks', 'change_emails', 'slack_alerts'],
+          text: slackLive
+            ? 'Re-checked weekly; alerts by email and Slack'
+            : 'Re-checked weekly; alerts by email',
+          capabilities: slackLive
+            ? ['weekly_checks', 'change_emails', 'slack_alerts']
+            : ['weekly_checks', 'change_emails'],
         },
+        // Slack apart while it is coming, so its mark is not on the weekly checks; the view drops it
+        // while it is hidden.
+        ...(slackLive
+          ? []
+          : ([
+              { label: 'Slack', text: 'Alerts to Slack too', capabilities: ['slack_alerts'] },
+            ] as PlanRow[])),
         {
           label: 'all fixes',
           text: 'Every fix the audit finds, with packets for your coding tool',
@@ -292,7 +304,7 @@ export const PRICING_COPY = {
       text: aiLetter
         ? 'Every plan tests the same AI crawlers on a sample of your pages: OAI-SearchBot, ChatGPT-User, PerplexityBot and Claude-SearchBot count towards your grade; GPTBot and ClaudeBot are shown, and blocking them is your choice. Googlebot and Bingbot are shown by robots.txt.'
         : 'Every plan tests the same AI crawlers on a sample of your pages: OAI-SearchBot, ChatGPT-User, PerplexityBot, Claude-SearchBot, GPTBot and ClaudeBot. Googlebot and Bingbot are shown by robots.txt.',
-      capabilities: ['free_audit'],
+      capabilities: aiLetter ? ['free_audit', 'ai_letter'] : ['free_audit'],
     },
     {
       text: 'Pro also lists the crawlers it has seen on your site (observed activity).',

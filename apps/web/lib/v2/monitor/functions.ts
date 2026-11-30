@@ -10,6 +10,8 @@ import type { InngestFunction } from 'inngest';
 import { createAlertFn } from '../../../../../inngest/alerts';
 import { createSummarySendFn, createSummaryTickFn } from '../../../../../inngest/summary';
 import { captureServerEvent } from '../../analytics-server';
+import { shownFeatures } from '../../feature-switch';
+import { ruleSoon } from '../features';
 import { mailPepper } from '../mail/address-hash';
 import { supabaseMailLedger } from '../mail/ledger';
 import type { MailDeps } from '../mail/send';
@@ -60,6 +62,7 @@ export function alertDeps(env: Env): AlertDeps {
       }),
     log,
     now: () => new Date(),
+    ruleOff: (kind) => ruleSoon(kind, shownFeatures(env)),
   };
 }
 

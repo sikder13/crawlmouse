@@ -5,6 +5,7 @@ import { LiveActions } from '@/components/v2/screens/account/LiveActions';
 import { FirstCheckScreen } from '@/components/v2/screens/site/FirstCheckScreen';
 import { SiteScreen } from '@/components/v2/screens/site/SiteScreen';
 import { checksPublicEnabled } from '@/lib/auth/flags';
+import { shownFeatures } from '@/lib/feature-switch';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { seedDefaultAlertRules } from '@/lib/v2/monitor/alert-defaults';
 import { supabaseServer } from '@/lib/supabase/server';
@@ -73,6 +74,7 @@ export default async function SitePage({
   const host = d.sites.find((s) => s.id === id)?.host;
   const page = sitePage(d, viewer, id, await readNextChecks(supabaseAdmin(), [id]), {
     allFixes: wantsAllFixes(query),
+    features: shownFeatures(),
     link: host
       ? await siteLinkGate(supabaseAdmin(), site.accountId, { id, host })
       : { gate: 'unknown', hiddenCheckIds: [] },
