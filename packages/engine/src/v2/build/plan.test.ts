@@ -223,6 +223,61 @@ describe('stage 2', () => {
     expect(sample(assembled(wide, rows)).stage2_needed).toBe(true);
   });
 
+  // The request in flight when the time budget ended: its own deadline is cut to what the batch had
+  // left (packages/worker/src/batch/budget.ts requestLimits), so it fails with timing and no status.
+  const AT_END = '2026-11-30T07:06:53.949Z';
+  const late = (t: AccessTest): AccessTest => ({ ...t, tested_at: AT_END });
+  const wideSite = [
+    crawlRow({ url: HOME, outcome: 'fetched', status: 200 }),
+    ...['/a/page-one', '/b/page-one', '/c/page-one'].map(ok),
+  ];
+  const [w0, w1, w2, w3] = sample(assembled(wideSite)).stage1.map((p) => p.url) as [
+    string,
+    string,
+    string,
+    string,
+  ];
+  const early = (rows: AccessTest[]) =>
+    rows.map((t) => ({ ...t, tested_at: '2026-11-30T07:03:00.000Z' }));
+  const needed = (rows: AccessTest[]) => sample(assembled(wideSite, rows)).stage2_needed;
+
+  it('is not needed for the crawler request the end of the time budget cut', () => {
+    const control = accessRow(++id, w2, null, 'allowed', 'control');
+    expect(needed([...early([...served([w0, w1]), control]), late(askedRow(w2)), cutRow(w3)])).toBe(
+      false,
+    );
+  });
+
+  it('is not needed for the browser control the end of the time budget cut', () => {
+    // The crawlers' rows on that page show the control's request, so they carry its moment.
+    const control = {
+      ...accessRow(++id, w2, null, 'not_measured', 'control'),
+      raw_status: null,
+    };
+    expect(
+      needed([
+        ...early(served([w0, w1])),
+        late(control),
+        late(askedRow(w2)),
+        { ...cutRow(w3), tested_at: '2026-11-30T07:06:53.966Z' },
+      ]),
+    ).toBe(false);
+  });
+
+  it('is needed for a request that failed before the one the budget cut', () => {
+    const failed = { ...askedRow(w1), tested_at: '2026-11-30T07:05:00.000Z' };
+    expect(needed([...early(served([w0])), failed, late(askedRow(w2)), cutRow(w3)])).toBe(true);
+  });
+
+  it('is needed for a last request that was refused, though the budget ended after it', () => {
+    const refused = late(accessRow(++id, w2, 'OAI-SearchBot', 'rate_limited'));
+    expect(needed([...early(served([w0, w1])), refused, cutRow(w3)])).toBe(true);
+  });
+
+  it('is needed for a last request that failed in a batch that asked for every page', () => {
+    expect(needed([...early(served([w0, w1, w2])), late(askedRow(w3))])).toBe(true);
+  });
+
   it('keeps the stage 2 a check had already run on a cut page when this rule shipped', () => {
     const planned = sample(assembled(site, [...served(rest), askedRow(last)])).stage2;
     expect(planned.length).toBeGreaterThan(0);

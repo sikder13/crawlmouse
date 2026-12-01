@@ -288,6 +288,19 @@ const notAsked = (t: AccessTest): boolean =>
   t.verdict === 'not_measured' && t.raw_status === null && t.timing === null;
 
 /**
+ * The rows a stage measured. When it left anything unasked, its last request is left out too if it
+ * measured nothing: the batch asks one request at a time, and the one in flight when the time ends has
+ * its own deadline cut to what was left, so it fails with timing. Every row that shows that request
+ * carries its moment (a control's, shown on each crawler's row of the page).
+ */
+function measured(rows: readonly AccessTest[]): AccessTest[] {
+  const asked = rows.filter((t) => !notAsked(t));
+  if (asked.length === rows.length) return asked;
+  const last = asked.reduce((at, t) => Math.max(at, Date.parse(t.tested_at)), 0);
+  return asked.filter((t) => t.verdict !== 'not_measured' || Date.parse(t.tested_at) !== last);
+}
+
+/**
  * Stage 2 looks closer at a difference stage 1 found. A row nothing was asked for shows none, and
  * asking for more pages cannot finish a batch that ran out of time, so those rows are left out.
  *
@@ -299,13 +312,13 @@ function stage2Needed(
   tests: readonly AccessTest[],
   homepage: string,
 ): boolean | null {
-  const asked = tests.filter((t) => !notAsked(t));
   const on = new Set(stage1.map((p) => p.url));
   const stage2Ran = tests.some((t) => !on.has(t.page_url));
-  const needed = differs(stage1, asked, homepage);
+  const stage1Rows = tests.filter((t) => on.has(t.page_url));
+  const needed = differs(stage1, measured(stage1Rows), homepage);
   if (needed !== true && stage2Ran) return differs(stage1, tests, homepage);
-  // With stage-1 rows but none of them asked for, there is no difference to look at.
-  return needed ?? (tests.some((t) => on.has(t.page_url)) ? false : null);
+  // With stage-1 rows but none of them measured, there is no difference to look at.
+  return needed ?? (stage1Rows.length > 0 ? false : null);
 }
 
 /** Null when no stage-1 page has a row. */
