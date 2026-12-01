@@ -71,7 +71,7 @@ describe('Sites: memory', () => {
     sites.limiter('idle.example');
     for (let i = 0; i < STOP_AFTER_429S; i++) sites.record429('stopped.example');
     vi.advanceTimersByTime(61_000);
-    sites.sweep();
+    sites.sweep(null);
     expect(Object.keys(sites.requestsPerSite())).toEqual(['stopped.example']);
   });
 
@@ -79,10 +79,32 @@ describe('Sites: memory', () => {
     const sites = new Sites(systemClock);
     sites.limiter('slow.example').raiseGapMs(90_000);
     vi.advanceTimersByTime(61_000);
-    sites.sweep();
+    sites.sweep(null);
     expect(Object.keys(sites.requestsPerSite())).toEqual(['slow.example']);
     vi.advanceTimersByTime(29_000);
-    sites.sweep();
+    sites.sweep(null);
+    expect(Object.keys(sites.requestsPerSite())).toEqual([]);
+  });
+
+  it('holds a site a running batch has used, however idle, and forgets it once that batch is over', () => {
+    const sites = new Sites(systemClock);
+    const batchStart = Date.now();
+    sites.limiter('read.example').raiseGapMs(5_000);
+    vi.advanceTimersByTime(61_000);
+    sites.sweep(batchStart);
+    expect(sites.limiter('read.example').gapMs()).toBe(5_000);
+    vi.advanceTimersByTime(61_000);
+    sites.sweep(null);
+    expect(Object.keys(sites.requestsPerSite())).toEqual([]);
+  });
+
+  it('forgets a site last used before the oldest running batch began', () => {
+    const sites = new Sites(systemClock);
+    sites.limiter('before.example');
+    vi.advanceTimersByTime(1);
+    const batchStart = Date.now();
+    vi.advanceTimersByTime(61_000);
+    sites.sweep(batchStart);
     expect(Object.keys(sites.requestsPerSite())).toEqual([]);
   });
 });

@@ -47,6 +47,8 @@ class Site {
   responses429 = 0;
   challengedRun = 0;
   stop: SiteStop | null = null;
+  /** When a batch last asked for this site's limiter or counters. */
+  touchedAt = 0;
 
   constructor(clock: Clock) {
     this.limiter = new SiteLimiter(clock);
@@ -73,6 +75,7 @@ export class Sites {
       s = new Site(this.clock);
       this.sites.set(key, s);
     }
+    s.touchedAt = this.clock.now();
     return s;
   }
 
@@ -130,9 +133,14 @@ export class Sites {
   /**
    * Forgets sites that are not stopped and have been idle for at least max(SITE_IDLE_FORGET_MS, gap).
    * Pacing survives this: a site is only forgotten once its next start would be allowed anyway.
+   *
+   * `oldestBatchStart`: when the oldest batch still running began, null with none running. A site
+   * touched since then may belong to a running batch, which applies a Crawl-delay once, when it reads
+   * robots.txt; forgetting the site under it would drop the delay, so the site is held.
    */
-  sweep(): void {
+  sweep(oldestBatchStart: number | null): void {
     for (const [key, s] of this.sites) {
+      if (oldestBatchStart !== null && s.touchedAt >= oldestBatchStart) continue;
       const idleMs = Math.max(SITE_IDLE_FORGET_MS, s.limiter.gapMs());
       if (!this.stopOf(key) && s.limiter.idleFor(idleMs)) this.sites.delete(key);
     }

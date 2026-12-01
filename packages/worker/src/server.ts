@@ -93,6 +93,12 @@ function peakRssMb(): number | null {
   }
 }
 
+/**
+ * How often idle sites are forgotten. A batch's end is not enough: a site goes idle only after its own
+ * batch has ended, so with nothing else running the pace a 429 had set outlived every later batch on it.
+ */
+export const SITE_SWEEP_MS = 15_000;
+
 /** How long a POST /batch body may take to arrive, from its headers. */
 export const BODY_DEADLINE_MS = 5_000;
 
@@ -182,6 +188,9 @@ export function createWorker(deps: WorkerDeps): Worker {
   const store = new BatchStore(now);
   const nonces = new Nonces(now);
   const running = new Set<Promise<void>>();
+  /** When each running batch began. */
+  const began = new Map<string, number>();
+  const sweep = () => sites.sweep(began.size ? Math.min(...began.values()) : null);
   const lag = monitorEventLoopDelay({ resolution: 20 });
   lag.enable();
 
@@ -207,6 +216,7 @@ export function createWorker(deps: WorkerDeps): Worker {
     );
 
   async function run(id: string, req: BatchRequest): Promise<void> {
+    began.set(id, now());
     try {
       const result = await runBatch(req, batchDeps, (p, live) => store.progress(id, p, live));
       store.finish(id, result);
@@ -224,7 +234,8 @@ export function createWorker(deps: WorkerDeps): Worker {
       signal?.({ check_id: req.check_id, batch: req.batch, status: 'failed' });
       log({ event: 'batch_failed', batch_id: id, error: e instanceof Error ? e.name : 'unknown' });
     } finally {
-      sites.sweep();
+      began.delete(id);
+      sweep();
     }
   }
 
@@ -426,6 +437,9 @@ export function createWorker(deps: WorkerDeps): Worker {
   server.keepAliveTimeout = 65_000;
   server.headersTimeout = 66_000;
   server.requestTimeout = 30_000;
+  const sweeping = setInterval(sweep, SITE_SWEEP_MS);
+  sweeping.unref();
+  server.on('close', () => clearInterval(sweeping));
 
   return {
     server,
