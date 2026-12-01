@@ -367,21 +367,51 @@ export async function dryRun(
   return summary;
 }
 
+export type BranchApi = Pick<
+  ManagementApi,
+  'listBranches' | 'createBranch' | 'deleteBranch' | 'branchPassword' | 'poolerUrl'
+>;
+
+/**
+ * Deletes a branch of that name, creates it from production and returns a connection URL for it. A
+ * failure after the create call deletes the new branch before it is rethrown: the caller has no ref
+ * to delete it by, and a branch is billed while it exists.
+ */
+export async function createDryRunBranch(
+  api: BranchApi,
+  name: string,
+  options: { log?: (line: string) => void; sleep?: (ms: number) => Promise<void> } = {},
+): Promise<{ ref: string; url: string }> {
+  const log = options.log ?? ((line: string) => console.log(line));
+  const refuseProduction = (ref: string) => {
+    if (ref === PRODUCTION_REF)
+      throw new Error(`branch ${name} names production (${PRODUCTION_REF}); refusing`);
+  };
+  for (const old of await api.listBranches(PRODUCTION_REF)) {
+    if (old.name === name) {
+      refuseProduction(old.project_ref);
+      log(`deleting the previous branch ${old.project_ref}`);
+      await api.deleteBranch(old.project_ref);
+    }
+  }
+  const { project_ref: ref } = await api.createBranch(PRODUCTION_REF, name);
+  refuseProduction(ref);
+  try {
+    await waitForBranch(api, PRODUCTION_REF, ref, options);
+    const password = await api.branchPassword(ref);
+    return { ref, url: await api.poolerUrl(ref, password) };
+  } catch (err) {
+    await api.deleteBranch(ref).catch((failed: unknown) => {
+      log(`could not delete branch ${ref}: ${String(failed)}`);
+    });
+    throw err;
+  }
+}
+
 function liveDeps(token: string): DryRunDeps {
   const api = new ManagementApi(token);
   return {
-    async createBranch(name) {
-      for (const old of await api.listBranches(PRODUCTION_REF)) {
-        if (old.name === name) {
-          console.log(`deleting the previous branch ${old.project_ref}`);
-          await api.deleteBranch(old.project_ref);
-        }
-      }
-      const branch = await api.createBranch(PRODUCTION_REF, name);
-      await waitForBranch(api, PRODUCTION_REF, branch.project_ref);
-      const password = await api.branchPassword(branch.project_ref);
-      return { ref: branch.project_ref, url: await api.poolerUrl(branch.project_ref, password) };
-    },
+    createBranch: (name) => createDryRunBranch(api, name),
     deleteBranch: (ref) => api.deleteBranch(ref),
     waitForReplay: (ref) => waitForReplay(api, ref),
     async replayLog(ref) {

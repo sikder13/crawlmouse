@@ -3,13 +3,20 @@ import { join } from 'node:path';
 import type { PGlite } from '@electric-sql/pglite';
 import { describe, expect, it } from 'vitest';
 import { listChecks } from './check';
-import { dryRun, replayError, type DryRunDeps } from './dry-run';
+import {
+  createDryRunBranch,
+  dryRun,
+  replayError,
+  type BranchApi,
+  type DryRunDeps,
+} from './dry-run';
 import { EXTENSIONS_SQL } from './extensions';
 import { listMigrations, type MigrationFile } from './files';
 import { readFingerprint } from './fingerprint';
 import { diffHistory, readHistory } from './history';
 import type { ReplayState } from './supabase-api';
 import { renderDryRun } from './summary';
+import { PRODUCTION_REF } from './target';
 import { HISTORY_TABLE, migratedDb, pgliteDb, productionBeforeP1 } from './test-support';
 
 const THROUGH_001 = (f: string) => f.slice(0, 14) <= '20261101000001';
@@ -621,4 +628,104 @@ describe('replayError runs recorded statements on the branch and keeps nothing',
       { t: null },
     ]);
   }, 300_000);
+});
+
+describe('createDryRunBranch', () => {
+  const BRANCH = {
+    id: 'id1',
+    name: 'pr-1',
+    project_ref: 'branchref',
+    status: 'FUNCTIONS_DEPLOYED',
+    preview_project_status: 'ACTIVE_HEALTHY',
+  };
+  function api(over: Partial<BranchApi> = {}) {
+    const calls: string[] = [];
+    const fake: BranchApi = {
+      listBranches: async () => [BRANCH],
+      createBranch: async (_parent, name) => {
+        calls.push(`create ${name}`);
+        return BRANCH;
+      },
+      deleteBranch: async (ref) => {
+        calls.push(`delete ${ref}`);
+      },
+      branchPassword: async () => 'pw',
+      poolerUrl: async () => 'postgresql://branch',
+      ...over,
+    };
+    return { fake, calls };
+  }
+  const opts = { sleep: async () => {}, log: () => {} };
+  const missing = async () => {
+    throw new Error('boom');
+  };
+
+  it('deletes the previous branch of the name, and keeps the one it returns', async () => {
+    const old = { ...BRANCH, project_ref: 'oldref' };
+    let polls = 0;
+    const { fake, calls } = api({ listBranches: async () => (polls++ === 0 ? [old] : [BRANCH]) });
+    expect(await createDryRunBranch(fake, 'pr-1', opts)).toEqual({
+      ref: 'branchref',
+      url: 'postgresql://branch',
+    });
+    expect(calls).toEqual(['delete oldref', 'create pr-1']);
+  });
+
+  it.each<[string, Partial<BranchApi>, string]>([
+    [
+      'the list never shows it',
+      { listBranches: async () => [] },
+      `branch branchref is not in ${PRODUCTION_REF}'s branch list`,
+    ],
+    ['its password cannot be read', { branchPassword: missing }, 'boom'],
+    ['its connection URL cannot be read', { poolerUrl: missing }, 'boom'],
+  ])('deletes the branch it made, once, when %s', async (_why, over, message) => {
+    const { fake, calls } = api({ listBranches: async () => [], ...over });
+    if (message === 'boom') {
+      let first = true;
+      fake.listBranches = async () => {
+        if (!first) return [BRANCH];
+        first = false;
+        return [];
+      };
+    }
+    await expect(createDryRunBranch(fake, 'pr-1', opts)).rejects.toThrow(message);
+    expect(calls).toEqual(['create pr-1', 'delete branchref']);
+  });
+
+  it('reports the first error when the delete fails too, and logs the branch left behind', async () => {
+    const lines: string[] = [];
+    const { fake } = api({
+      listBranches: async () => [],
+      deleteBranch: async () => {
+        throw new Error('HTTP 500');
+      },
+    });
+    await expect(
+      createDryRunBranch(fake, 'pr-1', { ...opts, log: (l) => lines.push(l) }),
+    ).rejects.toThrow('branch list');
+    expect(lines).toContain('could not delete branch branchref: Error: HTTP 500');
+  });
+
+  it('never deletes production, whatever ref the create call answers', async () => {
+    const { fake, calls } = api({
+      listBranches: async () => [],
+      createBranch: async () => ({ ...BRANCH, project_ref: PRODUCTION_REF }),
+    });
+    await expect(createDryRunBranch(fake, 'pr-1', opts)).rejects.toThrow('production');
+    expect(calls).toEqual([]);
+  });
+
+  it('refuses a name that is production in the branch list, and deletes nothing', async () => {
+    const main = { ...BRANCH, name: 'main', project_ref: PRODUCTION_REF };
+    const { fake, calls } = api({ listBranches: async () => [main] });
+    await expect(createDryRunBranch(fake, 'main', opts)).rejects.toThrow('refusing');
+    expect(calls).toEqual([]);
+  });
+
+  it('deletes nothing when the create call itself fails', async () => {
+    const { fake, calls } = api({ listBranches: async () => [], createBranch: missing });
+    await expect(createDryRunBranch(fake, 'pr-1', opts)).rejects.toThrow('boom');
+    expect(calls).toEqual([]);
+  });
 });
