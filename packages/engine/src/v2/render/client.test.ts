@@ -39,6 +39,19 @@ describe('the request body', () => {
     });
   });
 
+  // Cloudflare answers 422 when `gotoOptions.timeout` passes (Browser Run FAQ and timeouts reference,
+  // read 2026-12-01), so a page that never goes quiet was lost at the cap, not read there.
+  it.each(['rendered', 'static'] as const)(
+    'reads the %s side at the wait cap when the page never goes quiet',
+    (side) => {
+      const body = renderRequestBody('https://site.example/', side);
+      expect(body).toMatchObject({
+        gotoOptions: { waitUntil: 'networkidle2', timeout: 5_000 },
+        bestAttempt: true,
+      });
+    },
+  );
+
   it('differs on the static side only by refusing scripts and turning JavaScript off', () => {
     const rendered = renderRequestBody('https://site.example/', 'rendered');
     const staticSide = renderRequestBody('https://site.example/', 'static');
