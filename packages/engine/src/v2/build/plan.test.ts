@@ -167,6 +167,72 @@ describe('stage 2', () => {
     expect(s.stage2_needed).toBe(true);
   });
 
+  // A page the batch's budget ended before: the worker writes its crawler rows with no request in them
+  // (no response, no timing) and no control row (packages/worker/src/batch/access.ts).
+  const cutRow = (u: string): AccessTest => ({
+    ...accessRow(++id, u, 'OAI-SearchBot', 'not_measured'),
+    raw_status: null,
+    timing: null,
+  });
+  const askedRow = (u: string): AccessTest => ({
+    ...accessRow(++id, u, 'OAI-SearchBot', 'not_measured'),
+    raw_status: null,
+    timing: { dns_ms: null, connect_ms: null, ttfb_ms: null, total_ms: 30_000 },
+  });
+  const served = (urls: string[]) =>
+    rowsFor(
+      urls,
+      () => 'allowed',
+      () => 'allowed',
+    );
+  const last = stage1.at(-1)!;
+  const rest = stage1.slice(0, -1);
+
+  it('is not needed for a page the batch had no budget left to ask for', () => {
+    expect(sample(assembled(site, [...served(rest), cutRow(last)])).stage2_needed).toBe(false);
+  });
+
+  it('is not needed, and is decided, when the budget was spent before any page', () => {
+    expect(sample(assembled(site, stage1.map(cutRow))).stage2_needed).toBe(false);
+  });
+
+  it('is needed for a verdict that differs and has no response on its row', () => {
+    const refused = { ...cutRow(last), verdict: 'refused_unverified' as const };
+    expect(sample(assembled(site, [...served(rest), refused])).stage2_needed).toBe(true);
+  });
+
+  it('is needed for a page that was asked for and gave nothing to decide from', () => {
+    expect(sample(assembled(site, [...served(rest), askedRow(last)])).stage2_needed).toBe(true);
+  });
+
+  it('is needed for a crawler refused on one page, with another page cut by the budget', () => {
+    const wide = [
+      crawlRow({ url: HOME, outcome: 'fetched', status: 200 }),
+      ...['/a/page-one', '/b/page-one', '/c/page-one'].map(ok),
+    ];
+    const [home, refused, plain, cut] = sample(assembled(wide)).stage1.map((p) => p.url);
+    const rows = [
+      ...served([home!, plain!]),
+      ...rowsFor(
+        [refused!],
+        () => 'allowed',
+        () => 'rate_limited',
+      ),
+      cutRow(cut!),
+    ];
+    expect(sample(assembled(wide, rows)).stage2_needed).toBe(true);
+  });
+
+  it('keeps the stage 2 a check had already run on a cut page when this rule shipped', () => {
+    const planned = sample(assembled(site, [...served(rest), askedRow(last)])).stage2;
+    expect(planned.length).toBeGreaterThan(0);
+    const ran = [...served(rest), cutRow(last), ...served([planned[0]!.url])];
+    expect(sample(assembled(site, ran)).stage2).toEqual(planned);
+    // Not a way in for a stage 2 no rule asked for: nothing was cut here.
+    const uncalled = [...served(stage1), ...served([planned[0]!.url])];
+    expect(sample(assembled(site, uncalled)).stage2_needed).toBe(false);
+  });
+
   // No homepage among the pages, and four templates, so stage 1 holds four pages.
   const noHome = ['/a/page-one', '/b/page-one', '/c/page-one', '/d/page-one'].map(ok);
   const noHomeStage1 = sample(assembled(noHome)).stage1.map((p) => p.url);

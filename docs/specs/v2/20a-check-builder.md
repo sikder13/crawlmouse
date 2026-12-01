@@ -71,14 +71,14 @@ A check is `partial` when a batch carries a reason marked partial below, when th
 
 ## The planners
 
-| Bound                                | Value                                                                                                                                                                                                   |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| URLs per crawl batch                 | 50                                                                                                                                                                                                      |
-| Stage 1                              | the homepage, up to 2 challenged pages, then one page per template largest first, to 24 templates in all; at most 25 pages                                                                              |
-| Stage 2                              | when a scored crawler's verdict on a stage-1 page differs from the homepage's, or a browser control was not served: top 5 hubs, 4 deepest, 4 newest by lastmod, then templates round-robin, to 50 pages |
-| Coverage `sample_strategy.max_pages` | 50                                                                                                                                                                                                      |
-| Render candidates                    | the sampled pages; `maxRenders` 25; open fix templates from client-rendered fixes in `open`, `reopened`, `marked_done`                                                                                  |
-| Empty-root candidates                | every crawled page, with its row's `content_features.client_rendered`; `maxEmptyRootRenders` 5                                                                                                          |
+| Bound                                | Value                                                                                                                                                                                                                                                      |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| URLs per crawl batch                 | 50                                                                                                                                                                                                                                                         |
+| Stage 1                              | the homepage, up to 2 challenged pages, then one page per template largest first, to 24 templates in all; at most 25 pages                                                                                                                                 |
+| Stage 2                              | when a scored crawler's verdict on a stage-1 page differs from the homepage's, or a browser control was not served (a page the batch did not ask for is not compared): top 5 hubs, 4 deepest, 4 newest by lastmod, then templates round-robin, to 50 pages |
+| Coverage `sample_strategy.max_pages` | 50                                                                                                                                                                                                                                                         |
+| Render candidates                    | the sampled pages; `maxRenders` 25; open fix templates from client-rendered fixes in `open`, `reopened`, `marked_done`                                                                                                                                     |
+| Empty-root candidates                | every crawled page, with its row's `content_features.client_rendered`; `maxEmptyRootRenders` 5                                                                                                                                                             |
 
 ## Where the fields come from
 
