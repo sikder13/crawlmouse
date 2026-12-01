@@ -46,7 +46,7 @@ import { PRODUCTION_REF, refOfUrl } from './target';
  * Any failed step stops the run, and the summary says which step and why. The branch is deleted
  * at the end, pass or fail.
  *
- *   SUPABASE_ACCESS_TOKEN=... tsx scripts/db/dry-run.ts --branch <name> --commit <sha> \
+ *   SUPABASE_ACCESS_TOKEN=... tsx scripts/db/dry-run.ts --branch pr-<digits> --commit <sha> \
  *     --summary-json <path> [--summary-md <path>] [--changed <file listing changed paths>]
  */
 
@@ -372,8 +372,11 @@ export type BranchApi = Pick<
   'listBranches' | 'createBranch' | 'deleteBranch' | 'branchPassword' | 'poolerUrl'
 >;
 
+/** The only names a dry run takes: the workflow's, one per pull request. */
+const BRANCH_NAME = /^pr-[0-9]+$/;
+
 /**
- * Deletes a branch of that name, creates it from production and returns a connection URL for it. A
+ * Deletes the branch of that name, creates it from production and returns a connection URL for it. A
  * failure after the create call deletes the new branch before it is rethrown: the caller has no ref
  * to delete it by, and a branch is billed while it exists.
  */
@@ -382,6 +385,9 @@ export async function createDryRunBranch(
   name: string,
   options: { log?: (line: string) => void; sleep?: (ms: number) => Promise<void> } = {},
 ): Promise<{ ref: string; url: string }> {
+  // A branch of this name is deleted below, so any other name is refused before the first call.
+  if (!BRANCH_NAME.test(name))
+    throw new Error(`branch name ${JSON.stringify(name)} is not pr-<digits>; refusing`);
   const log = options.log ?? ((line: string) => console.log(line));
   const refuseProduction = (ref: string) => {
     if (ref === PRODUCTION_REF)
@@ -438,7 +444,7 @@ async function main(): Promise<void> {
   });
   const token = process.env.SUPABASE_ACCESS_TOKEN;
   if (!token) throw new Error('SUPABASE_ACCESS_TOKEN is not set');
-  if (!values.branch) throw new Error('--branch <name> is required');
+  if (!values.branch) throw new Error('--branch pr-<digits> is required');
   const changed = values.changed
     ? readFileSync(values.changed, 'utf8').split('\n').filter(Boolean)
     : [];

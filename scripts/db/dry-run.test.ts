@@ -716,11 +716,64 @@ describe('createDryRunBranch', () => {
     expect(calls).toEqual([]);
   });
 
-  it('refuses a name that is production in the branch list, and deletes nothing', async () => {
-    const main = { ...BRANCH, name: 'main', project_ref: PRODUCTION_REF };
-    const { fake, calls } = api({ listBranches: async () => [main] });
-    await expect(createDryRunBranch(fake, 'main', opts)).rejects.toThrow('refusing');
+  it('deletes only the branch of exactly that name: not production, another pull request or one that starts the same', async () => {
+    const listed = [
+      { ...BRANCH, name: 'main', project_ref: PRODUCTION_REF },
+      { ...BRANCH, name: 'pr-2', project_ref: 'otherref' },
+      { ...BRANCH, name: 'pr-11', project_ref: 'longerref' },
+      { ...BRANCH, name: 'pr-1', project_ref: 'oldref' },
+    ];
+    let polls = 0;
+    const { fake, calls } = api({
+      listBranches: async () => (polls++ === 0 ? listed : [BRANCH]),
+    });
+    await createDryRunBranch(fake, 'pr-1', opts);
+    expect(calls).toEqual(['delete oldref', 'create pr-1']);
+  });
+
+  it('refuses when the branch of that name in the list is production, and deletes nothing', async () => {
+    const listed = [{ ...BRANCH, name: 'pr-1', project_ref: PRODUCTION_REF }];
+    const { fake, calls } = api({ listBranches: async () => listed });
+    await expect(createDryRunBranch(fake, 'pr-1', opts)).rejects.toThrow('names production');
     expect(calls).toEqual([]);
+  });
+
+  it.each([
+    'main',
+    'production',
+    'cc-db-ops-live',
+    '',
+    'pr-',
+    'pr-x',
+    'pr-1x',
+    'xpr-1',
+    'pr-1 ',
+    ' pr-1',
+    'pr-1\n',
+    'main\npr-1',
+    'pr-1\nmain',
+    'PR-1',
+    'pr--1',
+    'pr-1/2',
+    'pr-١',
+  ])('refuses the name %j before any call', async (name) => {
+    let listed = 0;
+    const { fake, calls } = api({
+      listBranches: async () => {
+        listed += 1;
+        return [];
+      },
+    });
+    await expect(createDryRunBranch(fake, name, opts)).rejects.toThrow('is not pr-<digits>');
+    expect(listed).toBe(0);
+    expect(calls).toEqual([]);
+  });
+
+  it.each(['pr-1', 'pr-236', 'pr-0123456789'])('takes the name %s', async (name) => {
+    const { fake, calls } = api();
+    fake.listBranches = async () => [{ ...BRANCH, name: 'listed' }];
+    await createDryRunBranch(fake, name, opts);
+    expect(calls).toEqual([`create ${name}`]);
   });
 
   it('deletes nothing when the create call itself fails', async () => {
