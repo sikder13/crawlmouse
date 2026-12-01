@@ -101,7 +101,7 @@ function fakeDeps(claims: Claim[], over: Partial<ScheduleDeps> = {}) {
 }
 
 describe('scheduleTickFn config (D4)', () => {
-  it('runs at the top of every hour, one run at a time', () => {
+  it('runs every ten minutes, so a site starts within ten of its own offset, one run at a time', () => {
     const [config] = (
       createScheduleTickFn(() => fakeDeps([])) as unknown as {
         getConfig(o: { baseUrl: URL; appPrefix: string }): Record<string, unknown>[];
@@ -112,7 +112,7 @@ describe('scheduleTickFn config (D4)', () => {
     });
     expect(config).toMatchObject({
       id: `crawlmouse-${SCHEDULE_TICK_FN_ID}`,
-      triggers: [{ cron: '0 * * * *' }],
+      triggers: [{ cron: '*/10 * * * *' }],
       concurrency: { limit: 1 },
     });
     expect(SCHEDULE_TICK_FN_ID).toBe('crawlmouse.schedule.tick');
