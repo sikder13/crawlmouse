@@ -125,6 +125,11 @@ async function seedWithFiller(sql: Sql) {
       crawler_registry_version, worker_release, population_version, created_at)
     values (${randomUUID()}, ${'f'.repeat(40)}, '9.9.9', ${'e'.repeat(64)}, 'filler', null, now())
     returning id`;
+  // The filler goes straight into link_edges; the migrations create only the months around the day
+  // they run, and the fixture's month can be outside them.
+  await sql`
+    select public.v2_premake_month_partitions(check_month, check_month)
+      from public.checks where id = ${filler.id}`;
   await sql`
     insert into public.link_edges (check_id, check_month, lineage_id, from_url, to_url,
       anchor_text, is_generic_anchor, js_only)

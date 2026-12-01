@@ -100,27 +100,17 @@ reason = "Re-accepted to 2026-12-10 by the owner on 2026-11-24. Present at the C
 # brace hostname costs 4.3 s and 57,142 patterns per compile (v2r/qa/findings/osv-left-for-owner.md).
 
 [[IgnoredVulns]]
-id = "GHSA-3g3m-2fjr-6pw4"
-ignoreUntil = 2026-12-10
-reason = "Re-accepted to 2026-12-10 by the owner on 2026-11-24. Published 2026-10-31 (medium): glob@13.0.6 (fixed: 14.0.2, a new major), via @sentry/bundler-plugin-core"
-
-[[IgnoredVulns]]
 id = "GHSA-g3hv-75wg-m249"
 ignoreUntil = 2026-12-10
-reason = "Re-accepted to 2026-12-10 by the owner on 2026-11-24; the crawl path is not reached while Node refuses brace hostnames (comment above). Published 2026-10-31 (medium): minimatch@3.1.5 via eslint, minimatch@9.0.9 via crawlee, minimatch@10.2.5 via typescript-eslint and @sentry/nextjs (fixed: 11.0.1, a new major)"
+reason = "Re-accepted to 2026-12-10 by the owner on 2026-11-24; the crawl path is not reached while Node refuses brace hostnames (comment above). Published 2026-10-31 (medium): minimatch@3.1.5 via eslint, minimatch@9.0.9 via crawlee, minimatch@10.2.5 via typescript-eslint (fixed: 11.0.1, a new major)"
 
-# Added 2026-11-17, approved by the owner at 20:56 ET ("picomatch approve", CC-GL rulings-10). Not
-# present when CI was introduced: osv.dev published GHSA-fc5q-39xc-vjpf (CVE-2026-112366) after it.
-# ReDoS through repeated extglobs; it needs an attacker-supplied glob pattern. No fixed version:
-# osv.dev lists every version through 4.0.7 as affected, and 4.0.7 is npm's latest
-# (curl -sS https://api.osv.dev/v1/vulns/GHSA-fc5q-39xc-vjpf | jq '.affected[].ranges').
-# Build-time tooling only, transitive: @sentry/nextjs > @rollup/plugin-commonjs > picomatch@4.0.4,
-# and tailwindcss (dev) > micromatch > picomatch@2.3.2 (pnpm why -r picomatch). No package.json
-# names it (git ls-files '*package.json' | xargs grep -l '"picomatch"' prints nothing). No path for
-# a visitor's pattern: no runtime source imports picomatch, micromatch or minimatch
-# (grep -rlE "from ['\"](picomatch|micromatch|minimatch)['\"]" apps/web/lib apps/web/app
-# packages/engine/src packages/worker/src inngest prints nothing).
+# Added 2026-12-01, approved by the owner at 14:10 ET ("approve the minimatch exception until 10
+# December", v2r/s1 note 003). Published 2026-12-01 (medium): minimatch.escape() output matches more or
+# less than the literal input. The only fixed version is a new major, and 9.0.9 is in the crawl path, so
+# it is not overridden. @crawlee/core and @typescript-eslint/typescript-estree call no escape() of it
+# (rg '\.escape\(' in both packages' .js prints nothing).
+
 [[IgnoredVulns]]
-id = "GHSA-fc5q-39xc-vjpf"
-ignoreUntil = 2026-11-26
-reason = "Added 2026-11-17 with owner approval: picomatch@2.3.2, picomatch@4.0.4 (no fixed version; build-time tooling only)"
+id = "GHSA-c859-jr93-m5j4"
+ignoreUntil = 2026-12-10
+reason = "Added 2026-12-01 with owner approval: minimatch@9.0.9 via crawlee, minimatch@10.2.5 via typescript-eslint (fixed: 11.0.8, a new major)"
