@@ -94,8 +94,9 @@ function peakRssMb(): number | null {
 }
 
 /**
- * How often idle sites are forgotten. A batch's end is not enough: a site goes idle only after its own
- * batch has ended, so with nothing else running the pace a 429 had set outlived every later batch on it.
+ * How often idle sites are forgotten. A batch's end is not enough: its own site was asked
+ * moments before, so it is not idle yet, and with nothing else running nothing swept it later. The
+ * pace a 429 had set then met the site's next batch.
  */
 export const SITE_SWEEP_MS = 15_000;
 

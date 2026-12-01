@@ -11,7 +11,8 @@ import { politenessKeyOf } from './site-key.js';
  * A 429 is a request to slow down, not a refusal (inbox 048). The site's next request waits for its
  * Retry-After, or for a back-off that doubles with each 429 in a row when it sends none, at most
  * MAX_WAIT_MS either way. The gap between requests then doubles, up to MAX_BACKOFF_GAP_MS, and stays
- * raised for as long as the worker holds the site (it forgets a site idle for SITE_IDLE_FORGET_MS).
+ * raised for as long as the worker holds the site (it forgets a site idle for SITE_IDLE_FORGET_MS
+ * that no running batch can have used; see `sweep`).
  * Any other answer but a redirect ends the run of 429s; the gap does not come back down with it.
  *
  * What counts as a challenged page is decided by the caller: in a crawl batch it is a page whose
@@ -30,7 +31,10 @@ export const MAX_BACKOFF_GAP_MS = 8_000;
 export const RETRIES_ON_429 = 2;
 export const STOP_AFTER_CHALLENGED_PAGES = 4;
 export const STOP_COOLDOWN_MS = 10 * 60_000;
-/** A site with nothing queued or running for this long is forgotten (and its limiter with it). */
+/**
+ * A site with nothing queued or running for this long is forgotten (and its limiter with it), unless
+ * a batch still running may have used it (`Sites.sweep`).
+ */
 export const SITE_IDLE_FORGET_MS = 60_000;
 
 /** `three_429_responses` is the contract's name from when three were enough; it is STOP_AFTER_429S now. */
@@ -47,7 +51,7 @@ class Site {
   responses429 = 0;
   challengedRun = 0;
   stop: SiteStop | null = null;
-  /** When a batch last asked for this site's limiter or counters. */
+  /** When a batch last asked for this site's limiter, or recorded a 429 or a page against it. */
   touchedAt = 0;
 
   constructor(clock: Clock) {

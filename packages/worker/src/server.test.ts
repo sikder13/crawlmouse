@@ -3,7 +3,7 @@ import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import type { AddressInfo } from 'node:net';
 import { DECLARATION_PATHS } from '@crawlmouse/types/v2';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { inlineReader, type PageReader } from './reader/read.js';
 import { signBatch, signRead } from './auth/hmac.js';
 import { RESULT_TTL_MS } from './batch/store.js';
@@ -707,11 +707,15 @@ describe('forgetting idle sites', () => {
     fakeInterval();
     let release!: () => void;
     const held = new Promise<void>((r) => (release = r));
+    // A failure before the release still lets the batches end.
+    onTestFinished(() => release());
     let reading!: () => void;
     const started = new Promise<void>((r) => (reading = r));
+    const read: string[] = [];
     const reader: PageReader = {
       ...inlineReader,
       page: async (...args) => {
+        read.push(args[2]);
         reading();
         await held;
         return inlineReader.page(...args);
@@ -731,10 +735,16 @@ describe('forgetting idle sites', () => {
     );
     await post(batchBody({ urls }));
     await started;
+    // A newer batch on another site is running too: it is the older one's start that counts.
+    clock.advance(1_000);
+    const newer = batchBody({ urls: ['https://example.net/'] }, { site_host: 'example.net' });
+    expect((await post(newer)).status).toBe(202);
+    await vi.waitFor(() => expect(read).toContain('https://example.net/'));
     clock.advance(SITE_IDLE_FORGET_MS + 1);
     vi.advanceTimersByTime(SITE_SWEEP_MS);
-    expect(Object.keys(await perSite())).toEqual(['example.com']);
+    const sitesHeld = Object.keys(await perSite()).sort();
     release();
+    expect(sitesHeld).toEqual(['example.com', 'example.net']);
     await worker.idle();
     expect(calls).toHaveLength(urls.length);
     const gaps = calls.slice(1).map((at, i) => at - calls[i]!);

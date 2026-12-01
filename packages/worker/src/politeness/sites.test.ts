@@ -98,6 +98,17 @@ describe('Sites: memory', () => {
     expect(Object.keys(sites.requestsPerSite())).toEqual([]);
   });
 
+  it('holds a site a second batch uses again, though an earlier one made it', () => {
+    const sites = new Sites(systemClock);
+    sites.limiter('again.example').raiseGapMs(5_000);
+    vi.advanceTimersByTime(1_000);
+    const secondBatch = Date.now();
+    sites.limiter('again.example');
+    vi.advanceTimersByTime(61_000);
+    sites.sweep(secondBatch);
+    expect(Object.keys(sites.requestsPerSite())).toEqual(['again.example']);
+  });
+
   it('forgets a site last used before the oldest running batch began', () => {
     const sites = new Sites(systemClock);
     sites.limiter('before.example');
