@@ -19,7 +19,7 @@
  * three it did not (the report page on your domain, your own sender address, the one-pager) a proof
  * that still holds beside its routes.
  */
-import { ALL_SHOWN, NOJS_FIX_TYPES, type Features } from '../features';
+import { ALL_SHOWN, COMING_SOON, NOJS_FIX_TYPES, isSoon, type Features } from '../features';
 import { TRIAL_DAYS } from '../../billing/state-machine';
 import { AGENCY_MONTHLY, PRO_MONTHLY, usd } from '../../billing/prices';
 import { GATES } from '../../entitlement-v2';
@@ -42,20 +42,31 @@ export interface TaggedView {
   capabilities: readonly CapabilityKey[];
   /** It names a feature the Goal 1 switch hides, so no page shows it. */
   hidden: boolean;
-  /** It names a capability that is not built, so the page marks it "coming". */
+  /** It names a capability that is not built, or one marked coming, so the page marks it. */
   coming: boolean;
+  /** It names a feature the switch marks coming (`name:coming`). */
+  soon: boolean;
 }
 
-const isComing = (keys: readonly CapabilityKey[]) =>
-  keys.some((k) => CAPABILITIES[k].status === 'coming');
+const risksOf = (k: CapabilityKey) => {
+  const risk = CAPABILITIES[k].risk;
+  return risk === undefined ? [] : typeof risk === 'string' ? [risk] : risk;
+};
+
+/** Whether copy naming these capabilities names a feature the switch marks coming. */
+export const namesSoon = (keys: readonly CapabilityKey[], features: Features) =>
+  keys.some((k) => risksOf(k).some((r) => isSoon(features, r)));
+
+const isComing = (keys: readonly CapabilityKey[], features: Features = ALL_SHOWN) =>
+  keys.some((k) => CAPABILITIES[k].status === 'coming') || namesSoon(keys, features);
+
+/** A page's mark: "Coming soon" while the switch marks any feature so, else the locked "coming". */
+export const comingLabel = (features: Features): string =>
+  features.coming?.length ? COMING_SOON : COPY.coming;
 
 /** Whether copy naming these capabilities names a feature `features` hides. */
 export const isHidden = (keys: readonly CapabilityKey[], features: Features = ALL_SHOWN) =>
-  keys.some((k) => {
-    const risk = CAPABILITIES[k].risk;
-    if (risk === undefined) return false;
-    return (typeof risk === 'string' ? [risk] : risk).some((r) => !features[r]);
-  });
+  keys.some((k) => risksOf(k).some((r) => !features[r]));
 
 /** A list of tagged copy without what the switch hides. */
 export const shown = <T extends { hidden: boolean }>(items: readonly T[]): T[] =>
@@ -67,7 +78,8 @@ export const taggedWith =
   ({ text, capabilities }: Tagged): TaggedView => ({
     text,
     capabilities,
-    coming: isComing(capabilities),
+    coming: isComing(capabilities, features),
+    soon: namesSoon(capabilities, features),
     hidden: isHidden(capabilities, features),
   });
 
@@ -78,13 +90,13 @@ export const tagged = taggedWith(ALL_SHOWN);
  * The "coming" label for the shared footer's line (components/v2/footer-links.ts), or null once what
  * it names is built (SEO R2-N2). A page that marks capabilities passes it to its PageShell.
  */
-export function footerComing(): string | null {
+export function footerComing(features: Features = ALL_SHOWN): string | null {
   const keys = FOOTER_LINE_CAPABILITIES.map((k) => {
     if (!Object.hasOwn(CAPABILITIES, k))
       throw new Error(`the footer line names ${k}, not a capability`);
     return k as CapabilityKey;
   });
-  return isComing(keys) ? COPY.coming : null;
+  return isComing(keys, features) ? comingLabel(features) : null;
 }
 
 /**
@@ -167,7 +179,7 @@ function onePager(features: Features): AgenciesView['onePager'] {
     sub: tag(o.sub),
     label: o.label,
     capabilities: o.capabilities,
-    coming: isComing(o.capabilities),
+    coming: isComing(o.capabilities, features),
     hidden: isHidden(o.capabilities, features),
     agency: SAMPLE_AGENCY.name,
     meta: `${SAMPLE_AGENCY.host} · ${dayMonthYear(s.checkedAt)}`,
@@ -291,7 +303,7 @@ export function agenciesView(flags: AgenciesFlags, features: Features = ALL_SHOW
       ]),
       compare: { label: COPY.cost.compare, href: PRICING_HREF },
     },
-    comingLabel: COPY.coming,
-    footerComing: footerComing(),
+    comingLabel: comingLabel(features),
+    footerComing: footerComing(features),
   };
 }

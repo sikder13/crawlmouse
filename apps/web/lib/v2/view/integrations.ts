@@ -5,6 +5,7 @@
  */
 import type { SeatRole } from '../account/profile';
 import { INTEGRATIONS_COPY as COPY } from '../copy/integrations';
+import { ALL_SHOWN, COMING_SOON, isSoon, type Features } from '../features';
 import { viewAt, type AccountDataset, type Viewer } from './account';
 import { action, type ActionInput, type ActionView } from './account-actions';
 import { accountShellView, type ShellView } from './account-shell';
@@ -17,6 +18,8 @@ export interface IntegrationCardView {
   status: { state: 'ok' | 'neutral'; label: string };
   /** The form that sets or replaces the connection; null where the tier has none. */
   connect: ActionView | null;
+  /** The connect control's label where it is drawn disabled (the switch marks Slack coming). */
+  disabled: string | null;
   disconnect: ActionView | null;
   /** Posts a fixed test message to the connected webhook. */
   test: ActionView | null;
@@ -44,8 +47,27 @@ const WEBHOOK_FIELD: ActionInput = {
 const disconnect = (): ActionView =>
   routeAction('accountAlertRules', COPY.disconnect, {}, { fields: { clearSlack: 'true' } });
 
-function slackCard(entitled: boolean, last4: string | null, role: SeatRole): IntegrationCardView {
-  const base = { key: 'slack' as const, title: COPY.slackTitle };
+function slackCard(
+  entitled: boolean,
+  last4: string | null,
+  role: SeatRole,
+  features: Features,
+): IntegrationCardView {
+  const base = { key: 'slack' as const, title: COPY.slackTitle, disabled: null };
+  // Marked coming: nothing to set, and a destination already stored can still be removed.
+  if (isSoon(features, 'slack')) {
+    return {
+      ...base,
+      body: last4 === null ? COPY.slackSoon : COPY.slackSoonStored(last4),
+      status: { state: 'neutral', label: COMING_SOON },
+      connect: null,
+      disabled: COPY.connect,
+      disconnect: last4 === null ? null : disconnect(),
+      test: null,
+      upgrade: null,
+      help: null,
+    };
+  }
   if (!entitled) {
     const owner = role === 'owner';
     // A destination kept from a trial: alerts do not post to it on this tier, and will again on
@@ -96,13 +118,14 @@ export function integrationsView(
   viewer: Viewer,
   slackLast4: string | null,
   role: SeatRole,
+  features: Features = ALL_SHOWN,
 ): IntegrationsView {
   const v = viewAt(d, viewer);
   return {
     shell: accountShellView(v, 'Integrations', { role }),
     title: COPY.title,
     line: COPY.line,
-    cards: [slackCard(v.gates.slack, slackLast4, role)],
+    cards: [slackCard(v.gates.slack, slackLast4, role, features)],
   };
 }
 

@@ -23,9 +23,8 @@ import { portalRefusal } from '../../billing/portal-v2';
 import { usd } from '../../billing/prices';
 import { trialRefusal, type EntitlementSnapshot } from '../../billing/state-machine';
 import type { PaidTier, Tier } from '../../entitlement-v2';
-import { AGENCIES_COPY } from '../copy/agencies';
 import { ALL_SHOWN, type Features } from '../features';
-import { footerComing, shown, taggedWith, type TaggedView } from './agencies';
+import { comingLabel, footerComing, shown, taggedWith, type TaggedView } from './agencies';
 import { agencyTrialPath } from './agency-trial';
 import { PRICING_COPY as COPY, per, planCopy, priceOf, type PlanRow } from '../copy/pricing';
 
@@ -388,8 +387,8 @@ export function pricingView(
         .map(({ q, a }) => ({ q, a: tagged(a) }))
         .filter(({ a }) => !a.hidden),
     },
-    comingLabel: AGENCIES_COPY.coming,
-    footerComing: footerComing(),
+    comingLabel: comingLabel(features),
+    footerComing: footerComing(features),
   };
 }
 

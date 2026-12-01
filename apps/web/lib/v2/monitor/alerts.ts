@@ -120,6 +120,8 @@ export interface AlertDeps {
   capture(accountId: string, properties: { channel: Channel; changes: number }): Promise<void>;
   log(event: AlertLogEvent, fields: Readonly<Record<string, string | number>>): void;
   now(): Date;
+  /** Whether a rule's feature is marked coming, so the rule is off whatever is stored. */
+  ruleOff?(kind: AlertRuleInput['kind']): boolean;
 }
 
 export type PlanAnswer =
@@ -176,6 +178,7 @@ async function load(deps: AlertDeps, checkId: string): Promise<Loaded> {
     checkId: kept.checkId,
     firstCheck: false,
     ...data,
+    rules: data.rules.filter((r) => !deps.ruleOff?.(r.kind)),
   });
   return { ctx: kept, data, fired };
 }

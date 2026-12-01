@@ -13,7 +13,7 @@ import {
   type Verdict,
 } from '@crawlmouse/types/v2';
 import { GATES } from '../../entitlement-v2';
-import { ALL_SHOWN, type Features } from '../features';
+import { ALL_SHOWN, isSoon, type Features } from '../features';
 import { formatPlanPrice } from '../copy/plan-price';
 import { TRIAL_DAYS } from '../copy/account';
 import { DASHBOARD_COPY as COPY, SETUP_COPY } from '../copy/dashboard';
@@ -725,7 +725,9 @@ function offered(
   const c = CAPABILITIES[capability];
   if (c.status !== 'built') return false;
   const risks = c.risk === undefined ? [] : typeof c.risk === 'string' ? [c.risk] : c.risk;
-  if (risks.some((r) => !features[r])) return false;
+  // A feature marked coming is not offered: its control would lead to one that is disabled. A done
+  // item stays, since it offers none.
+  if (risks.some((r) => !features[r] || (!done && isSoon(features, r)))) return false;
   // Every account action has its page today (#167 served Integrations); the check stays so a route
   // marked 'later' again is not offered.
   const owner: string = ACCOUNT_ACTIONS[control].owner;

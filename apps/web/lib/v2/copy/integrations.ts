@@ -5,6 +5,9 @@ export const INTEGRATIONS_COPY = {
   slackTitle: 'Slack',
   slackOff:
     'Send each alert to a Slack channel too. In Slack, create an incoming webhook for the channel, then paste its URL here.',
+  slackSoon: 'Send each alert to a Slack channel too.',
+  slackSoonStored: (last4: string) =>
+    `Send each alert to a Slack channel too. A Slack webhook ending in ${last4} is stored. Disconnect it to remove it.`,
   slackOn: (last4: string) =>
     `Each alert also goes to the channel this webhook was made for. Its address ends in ${last4}, and we do not show the rest.`,
   slackLocked: 'Alerts to Slack are on Pro.',

@@ -25,6 +25,7 @@ export type CapabilityKey =
   | 'client_matrix'
   | 'fix_packets'
   | 'slack_alerts'
+  | 'ai_letter'
   | 'exports'
   | 'staging'
   | 'renders'
@@ -175,8 +176,15 @@ export const CAPABILITIES: Readonly<Record<CapabilityKey, Capability>> = {
     what: 'Each fix with its copy-paste packet (GET /api/fixes/[id]/packet).',
     proof: { kind: 'exists', path: 'apps/web/app/api/fixes/[id]/packet/route.ts' },
   },
+  ai_letter: {
+    status: 'built',
+    risk: 'ai_letter',
+    what: 'The AI readability letter of an audit.',
+    proof: { kind: 'exists', path: 'apps/web/lib/v2/letters.ts' },
+  },
   slack_alerts: {
     status: 'built',
+    risk: 'slack',
     what: 'Alerts posted to the account’s Slack webhook: CC-28’s alert, through `slackPoster`.',
     proof: { kind: 'exists', path: 'apps/web/lib/v2/monitor/slack.ts' },
   },
