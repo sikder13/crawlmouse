@@ -387,7 +387,7 @@ const ROWS: readonly RowInput[] = [
     onFailure: false,
     callSites: 5,
     registration: 'V2_PIPELINE+V2_CHECKS_PUBLIC',
-    cron: '0 * * * *',
+    cron: '*/10 * * * *',
     steps: 2,
     stepsHow: 'pause-gate, claim-0; then request:{site} per site claimed (counted per re-check)',
   },
