@@ -71,6 +71,13 @@ const PIECE_BOUND_MS = TIMEOUT_MS / 10;
 const HOOK_TIMEOUT_MS = 600_000;
 const TEST_TIMEOUT_MS = 300_000;
 
+/**
+ * How many times the slowest edge piece the one statement takes, at least. Both are timed in the same
+ * test, so a fast runner moves both. Nine CI runs on 2026-12-01 read 16× to 26×, while the one
+ * statement alone read 717 to 1,524 ms.
+ */
+const ONE_STATEMENT_PIECES = 5;
+
 type Sql = postgres.Sql;
 
 function urlFor(base: string, database: string): string {
@@ -320,6 +327,24 @@ describe.skipIf(!URL_ENV)('a 2,000-page check persisted under an 8 s timeout (F-
         const input = largeBuiltInput(PAGES, EDGES);
         const calls = persistCalls(input);
         const pdb = pglitePersistDb(asDb(sql));
+        // The same check's pieces first, for the comparison, and rolled back: all but the last, so
+        // the step neither finishes the check nor leaves a row.
+        const { port, calls: timings } = timed(pdb);
+        await sql.unsafe('begin');
+        try {
+          const step = await persistStep(port, input, {
+            from: 0,
+            perStep: calls.pieces.length - 1,
+          });
+          expect(step.next, 'the check is not finished').not.toBeNull();
+        } finally {
+          await sql.unsafe('rollback');
+        }
+        const pieces = timings.filter((c) => c.kind === 'edges');
+        expect(pieces.length, 'anti-vacuity: edge pieces were timed').toBeGreaterThan(
+          ONE_STATEMENT_PIECES,
+        );
+        const slowest = Math.max(...pieces.map((c) => c.ms));
         // As persist.ts did before F-330: the page rows and edges staged, and moved by
         // persist_built_check.
         for (const st of calls.stages) {
@@ -348,10 +373,13 @@ describe.skipIf(!URL_ENV)('a 2,000-page check persisted under an 8 s timeout (F-
         const ms = Math.round(performance.now() - t);
         expect(answer.written).toBe(true);
         process.stdout.write(
-          `F-330 before: persist_built_check with every page row and edge in it ${ms} ms\n`,
+          `F-330 before: persist_built_check with every page row and edge in it ${ms} ms, ` +
+            `${(ms / slowest).toFixed(1)} times the slowest edge piece (${Math.round(slowest)} ms)\n`,
         );
-        // The one statement production cancelled at 8 s is many times the slowest piece's bound.
-        expect(ms).toBeGreaterThan(PIECE_BOUND_MS);
+        // The one statement production cancelled at 8 s takes many pieces' time.
+        expect(ms / slowest, 'the one statement, in slowest edge pieces').toBeGreaterThan(
+          ONE_STATEMENT_PIECES,
+        );
       } finally {
         await sql.end();
       }
