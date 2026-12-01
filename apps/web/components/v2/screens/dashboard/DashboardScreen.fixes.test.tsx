@@ -46,6 +46,7 @@ describe('the set-up card (home)', () => {
     const rows = [...setup.querySelectorAll('table[aria-label="Set-up"] tbody tr')];
     expect(rows.map((r) => r.querySelector('td:nth-child(2)')!.textContent)).toEqual([
       'Slack alerts connected',
+      'One competitor added',
     ]);
     expect(rows.filter((r) => r.querySelector('td')!.textContent === 'not done')).toEqual([]);
   });
