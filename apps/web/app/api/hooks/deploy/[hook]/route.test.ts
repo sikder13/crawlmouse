@@ -132,6 +132,41 @@ describe('POST /api/hooks/deploy/[hook]', () => {
     expect(h.log.filter((x) => x.startsWith('rpc:'))).toEqual([]);
   });
 
+  it('an account whose deletion is confirmed: the same 404, and no check; restored, it queues again', async () => {
+    const { p, staging } = await staged();
+    const hook = await hookOf(staging.id);
+    const mark = (confirmed: string, purge: string) =>
+      h.db.query(
+        `update public.accounts set deletion_confirmed_at = ${confirmed}, purge_after = ${purge} where id = $1`,
+        [p.accountId],
+      );
+    await mark('now()', `now() + interval '7 days'`);
+    const res = await post(hook);
+    const unknown = await post(
+      `${'1'.repeat(8)}-1111-4111-8111-${'1'.repeat(12)}.${'a'.repeat(32)}`,
+    );
+    expect(await answer(res)).toEqual(await answer(unknown));
+    expect(res.status).toBe(404);
+    // Refused by the route itself, before it asks the database for a check.
+    expect(h.log.filter((x) => x.startsWith('rpc:'))).toEqual([]);
+    expect(await deploysOf(staging.id)).toBe(0);
+    expect(h.send).not.toHaveBeenCalled();
+
+    await mark('null', 'null');
+    expect((await post(hook)).status).toBe(202);
+  });
+
+  it('a marked account on a plan with no deploy hooks is the 404, not the 402', async () => {
+    const p = await person(h.db, 'deploy-free-marked');
+    const primary = await keptSite(h.db, p.accountId);
+    const staging = await keptSite(h.db, p.accountId, { staging_of_site_id: primary.id });
+    await h.db.query(
+      `update public.accounts set deletion_confirmed_at = now(), purge_after = now() + interval '7 days' where id = $1`,
+      [p.accountId],
+    );
+    expect((await post(await hookOf(staging.id))).status).toBe(404);
+  });
+
   it('an account whose plan has no deploy hooks: 402, nothing queued', async () => {
     // A Free account holding a staging site, as one does after its Pro trial ends.
     const p = await person(h.db, 'deploy-free');

@@ -2,6 +2,7 @@ import * as Sentry from '@sentry/nextjs';
 import { checksPublicEnabled, pipelineEnabled } from '@/lib/auth/flags';
 import { getClientIp } from '@/lib/client-ip';
 import { isCrawlPaused } from '@/lib/crawl-pause';
+import { supabaseDeletionState } from '@/lib/billing/clock';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { deployHookSecret, parseDeployHook, verifyDeployHook } from '@/lib/v2/account/deploy-hook';
@@ -30,6 +31,9 @@ const HOUR_MS = 60 * 60 * 1000;
  *   site that is not a live staging site, or a site nobody keeps (which the `sites_staging_kept`
  *   constraint already forbids for a staging site; the check narrows the type), so the answer says
  *   nothing about which;
+ * - the same 404 when the account's deletion is confirmed (its owner can still restore it): the
+ *   service role reads past row security, whose `is_member` refuses the signed-in paths, and the
+ *   schedule tick's claim leaves such an account out;
  * - 402 when the account's plan has no deploy hooks.
  *
  * The check goes through `request_capped_check`, under the plan's `checksPerSiteDay` counted over
@@ -65,7 +69,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ hook: s
     return notFound();
   }
 
-  const entitlement = await readEntitlement(admin, site.account_id as string, new Date());
+  const accountId = site.account_id as string;
+  if ((await supabaseDeletionState(admin)(accountId)) !== 'live') return notFound();
+  const entitlement = await readEntitlement(admin, accountId, new Date());
   if (entitlement === null) return notFound();
   if (!entitlement.gates.stagingAndDeployHooks) return refuse(402, 'upgrade_required');
 
