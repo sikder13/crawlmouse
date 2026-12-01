@@ -441,6 +441,28 @@ async function settle() {
 }
 
 describe('claim_due_sites', () => {
+  it('two sites saved for one hour are claimed by the ten-minute ticks after their own minutes', async () => {
+    await settle();
+    const early = await site(await account(), { weekday: 1, hour: 6, offset: 3 });
+    const late = await site(await account(), { weekday: 1, hour: 6, offset: 37 });
+    await makeDue(early, '2026-11-09T06:03:00Z');
+    await makeDue(late, '2026-11-09T06:37:00Z');
+    const ticks = ['06:00', '06:10', '06:20', '06:30', '06:40', '06:50'];
+    const claimed: [string, string[]][] = [];
+    for (const t of ticks) {
+      const rows = await claim(`2026-11-09T${t}:00Z`, 50, slot());
+      claimed.push([t, rows.map((r) => r.site_id)]);
+    }
+    expect(claimed).toEqual([
+      ['06:00', []],
+      ['06:10', [early]],
+      ['06:20', []],
+      ['06:30', []],
+      ['06:40', [late]],
+      ['06:50', []],
+    ]);
+  });
+
   it('claims a due site once, with the slot it was due at, and moves next_check_at past now', async () => {
     await settle();
     const acc = await account();

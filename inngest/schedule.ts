@@ -1,6 +1,7 @@
 /**
- * `crawlmouse.schedule.tick` (CC-28 D4): at the top of every hour, claims the sites whose scheduled
- * check is due and requests a check for each. Registered only with V2_PIPELINE=1 and
+ * `crawlmouse.schedule.tick` (CC-28 D4): every ten minutes, claims the sites whose scheduled check is
+ * due and requests a check for each. Sites saved for one hour are due at their own minute of it
+ * (`schedule_offset_min`), so one hour's sites are spread over its ticks. Registered only with V2_PIPELINE=1 and
  * V2_CHECKS_PUBLIC=1 (apps/web/lib/v2/pipeline/functions.ts); its ports are
  * apps/web/lib/v2/monitor/schedule.ts's.
  *
@@ -37,7 +38,7 @@ export const SCHEDULE_TICK_FN_ID = 'crawlmouse.schedule.tick';
  */
 export const SCHEDULE_PAGE = 30;
 
-/** Claims per tick: SCHEDULE_PAGE × SCHEDULE_ROUNDS = 180 sites an hour, 4,320 a day. */
+/** Claims per tick: SCHEDULE_PAGE × SCHEDULE_ROUNDS = 180 sites, 25,920 a day. */
 export const SCHEDULE_ROUNDS = 6;
 
 /** Attempts a step gets after its first. */
@@ -93,7 +94,7 @@ export function createScheduleTickFn(deps: () => ScheduleDeps) {
       concurrency: { limit: planSafeLimit('1', 1) },
       retries: RETRIES,
     },
-    { cron: '0 * * * *' },
+    { cron: '*/10 * * * *' },
     async ({ step }): Promise<TickOutput> => {
       const paused = await step.run('pause-gate', async () => deps().paused());
       if (paused) return { paused: true };
