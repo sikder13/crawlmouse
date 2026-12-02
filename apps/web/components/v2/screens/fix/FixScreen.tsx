@@ -15,7 +15,7 @@ import layout from '../../layout.module.css';
 import segment from '../segment/SegmentScreen.module.css';
 import styles from './FixScreen.module.css';
 import { LiveActions } from '../account/LiveActions';
-import { MarkDone } from '../site/MarkDone';
+import { FixStateLive } from './FixStateLive';
 
 /**
  * The packet card of an open fix: the packet as written for the chosen framework and what to do
@@ -236,30 +236,19 @@ export function FixScreen({
                     {data.shipped.heading}
                   </Heading>
                   <p className={styles.body}>{data.shipped.body}</p>
-                  {data.shipped.state ? (
-                    // What happened after Mark done, from the data (journey 6c).
-                    <p className={styles.body} role="status" data-v2-addition="">
-                      <strong>{data.shipped.state.line}</strong>
-                      {data.shipped.state.link ? (
-                        <>
-                          {' '}
-                          <a href={data.shipped.state.link.href}>{data.shipped.state.link.label}</a>
-                        </>
-                      ) : null}
-                    </p>
-                  ) : null}
-                  {data.shipped.markDone ? (
-                    // The site page's own Mark done (journey 6a): live here as the developer form
-                    // is, since the view gives it only on a kept audit, which a member reads.
-                    <div className={styles.cardAction}>
-                      <LiveActions>
-                        <MarkDone
-                          action={data.shipped.markDone.action}
-                          fixType={data.shipped.markDone.fixType}
-                          inPlace
-                        />
-                      </LiveActions>
-                    </div>
+                  {data.shipped.live ? (
+                    // What happened after Mark done and the button itself (journey 6c, note 023):
+                    // drawn from the data, answered at once on a press, and read again while a
+                    // re-check runs. The view gives it only on a kept audit, which a member reads.
+                    <LiveActions>
+                      <FixStateLive
+                        initial={data.shipped.state}
+                        markable={data.shipped.markDone !== null}
+                        live={data.shipped.live}
+                        lineClassName={styles.body}
+                        actionClassName={styles.cardAction}
+                      />
+                    </LiveActions>
                   ) : data.shipped.action ? (
                     <Button href={data.shipped.action.href} className={styles.cardAction}>
                       {data.shipped.action.label}
