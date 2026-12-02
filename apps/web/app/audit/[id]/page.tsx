@@ -8,6 +8,9 @@ import type { Metadata, Route } from 'next';
 import { checksPublicEnabled } from '@/lib/auth/flags';
 import { auditHrefs } from '@/lib/v2/view/audit-hrefs';
 
+/** A read that stalls is bounded (lib/supabase/bounded-fetch.ts); the page itself never runs past this. */
+export const maxDuration = 30;
+
 // Capability URL: the unguessable audit UUID is the only thing guarding this page, so it must
 // never be indexed. The indexable surface for a result is the minted /r/<slug> report.
 export async function generateMetadata({
