@@ -13,6 +13,7 @@ vi.mock('@/lib/turnstile', () => ({ verifyTurnstileToken: async () => true }));
 vi.mock('@/lib/turnstile-gate', () => ({ turnstileGate: async () => 'ok' }));
 
 import { POST } from './route';
+import { AUTH_LINK_SECONDS } from '@/lib/auth/constants';
 
 const call = (body: unknown) =>
   POST(
@@ -21,7 +22,6 @@ const call = (body: unknown) =>
       body: JSON.stringify(body),
     }),
   );
-const setCookie = (res: Response) => res.headers.get('set-cookie') ?? '';
 
 describe('POST /api/auth/magic-link — post-login return cookie', () => {
   beforeEach(() => signInWithOtp.mockClear());
@@ -29,13 +29,15 @@ describe('POST /api/auth/magic-link — post-login return cookie', () => {
   it('sets post_login_next for a valid same-origin next, with security attributes', async () => {
     const res = await call({ email: 'a@b.com', next: '/r/abc' });
     expect(res.status).toBe(200);
-    const cookie = setCookie(res);
+    // This cookie alone: the joined header also holds the binding cookie, whose lifetime is the same.
+    const cookie = res.headers.getSetCookie().find((c) => c.startsWith('post_login_next=')) ?? '';
     expect(decodeURIComponent(cookie)).toContain('post_login_next=/r/abc');
     // The attributes are load-bearing: HttpOnly (no JS theft), SameSite=Lax (sent on the email-link
-    // navigation), and a bounded lifetime.
+    // navigation), and a bounded lifetime: as long as the link works, so a link opened late still
+    // returns to the page asked for.
     expect(cookie).toMatch(/HttpOnly/i);
     expect(cookie).toMatch(/SameSite=Lax/i);
-    expect(cookie).toMatch(/Max-Age=600/i);
+    expect(cookie).toMatch(new RegExp(`Max-Age=${AUTH_LINK_SECONDS}(;|$)`, 'i'));
   });
 
   it('does NOT set the cookie for an off-origin / absolute next (no open redirect)', async () => {

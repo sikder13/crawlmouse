@@ -96,7 +96,7 @@ function cookiesSection(): string {
           code(c.next),
           'the magic-link route',
           '`/`',
-          `${minutes(constants.AUTH_LINK_SECONDS * 1000)} for a door request; ${minutes(constants.V1_NEXT_COOKIE_SECONDS * 1000)} for v1`,
+          minutes(constants.AUTH_LINK_SECONDS * 1000),
           'the return target; for a Keep, the claim',
         ],
         [

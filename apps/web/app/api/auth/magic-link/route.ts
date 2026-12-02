@@ -11,12 +11,7 @@ import { turnstileEnforced } from '@/lib/turnstile-policy';
 import { MAGIC_LINK_PER_IP_PER_HOUR, MAGIC_LINK_PER_EMAIL_PER_HOUR } from '@/lib/limits';
 import { safeNextPath } from '@/lib/safe-next-path';
 import { accountDoorEnabled } from '@/lib/auth/flags';
-import {
-  AUTH_LINK_SECONDS,
-  COOKIES,
-  DEVICE_COOKIE_SECONDS,
-  V1_NEXT_COOKIE_SECONDS,
-} from '@/lib/auth/constants';
+import { AUTH_LINK_SECONDS, COOKIES, DEVICE_COOKIE_SECONDS } from '@/lib/auth/constants';
 import {
   claimNext,
   DASHBOARD,
@@ -156,10 +151,11 @@ export async function POST(req: Request) {
 
   const res = NextResponse.json({ ok: true });
   // Remember a validated same-origin return target so /login/verify can send the user back there (e.g.
-  // the report they were claiming) instead of /dashboard. One-shot, short-lived, httpOnly, SameSite=Lax
-  // (sent on the top-level navigation from the email link on the SAME device; cross-device safely falls
-  // back to /dashboard). Off-origin values are dropped by safeNextPath. For the v2 door the route
-  // computes the target itself and keeps it as long as the link works.
+  // the report they were claiming) instead of /dashboard. One-shot, httpOnly, SameSite=Lax (sent on the
+  // top-level navigation from the email link on the SAME device; cross-device safely falls back to
+  // /dashboard), and kept as long as the link works (AUTH_LINK_SECONDS), so a link opened late still
+  // returns to the page. Off-origin values are dropped by safeNextPath. For the v2 door the route
+  // computes the target itself.
   // A resend for the address this browser is already bound to (the Expired page posts only the
   // address) keeps that request's return target and named site; a request for another address
   // clears them, since the new binding disowns them.
@@ -174,7 +170,7 @@ export async function POST(req: Request) {
       httpOnly: true,
       sameSite: 'lax',
       secure: secure(),
-      maxAge: v2 ? AUTH_LINK_SECONDS : V1_NEXT_COOKIE_SECONDS,
+      maxAge: AUTH_LINK_SECONDS,
       path: '/',
     });
   } else if (rebinds) {

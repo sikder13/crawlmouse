@@ -34,12 +34,12 @@ With `V2_CHECKS_PUBLIC=1` Sign-up and Check-email say a named site’s first aud
 
 Each is httpOnly, `SameSite=Lax`, and `Secure` in production. Every value read back is validated again: a cookie is the caller’s to set. `cm_auth_for` binds every magic-link request, door or v1, to its address: the landing uses the named site and a Keep’s claim, and `/login/verify` the anonymous v1 audits’ claim, only when it matches the email the link signed in. No cookie reaches Sentry: the door’s names contain `auth`, which the span-header filter replaces with `[Filtered]`; `sentry.server.config.ts` runs the request-data integration with cookies off, which removes `request.cookies` and the raw `Cookie` header from every event; and `lib/auth/sentry-scrub.ts`, on every event and transaction, walks only the event’s own plain objects (never the SDK’s live state), drops `cookie`, `cookies`, `set-cookie`, `token_hash`, `post_login_next` and span cookie-header keys, and replaces `token_hash`, `code`, `post_login_next` and PostgREST `=eq.` filter values in strings. `__tests__/v2/account-door-sentry.test.ts` drives the SDK’s own pipeline, a message and a forced transaction, with both layers, each alone and neither.
 
-| Name              | Set by                                     | Path            | Lifetime                                         | Holds                                                  |
-| ----------------- | ------------------------------------------ | --------------- | ------------------------------------------------ | ------------------------------------------------------ |
-| `cm_auth_otp`     | GET /login/verify                          | `/login/verify` | 15 minutes                                       | the link’s token, until the POST spends or refuses it  |
-| `cm_auth_signup`  | the magic-link route, door on              | `/`             | 15 minutes                                       | the named site (shape-checked host) and the time zone  |
-| `post_login_next` | the magic-link route                       | `/`             | 15 minutes for a door request; 10 minutes for v1 | the return target; for a Keep, the claim               |
-| `cm_auth_device`  | the magic-link route, door on, when absent | `/`             | 365 days                                         | 32 random bytes, base64url: the ledger’s device signal |
+| Name              | Set by                                     | Path            | Lifetime   | Holds                                                  |
+| ----------------- | ------------------------------------------ | --------------- | ---------- | ------------------------------------------------------ |
+| `cm_auth_otp`     | GET /login/verify                          | `/login/verify` | 15 minutes | the link’s token, until the POST spends or refuses it  |
+| `cm_auth_signup`  | the magic-link route, door on              | `/`             | 15 minutes | the named site (shape-checked host) and the time zone  |
+| `post_login_next` | the magic-link route                       | `/`             | 15 minutes | the return target; for a Keep, the claim               |
+| `cm_auth_device`  | the magic-link route, door on, when absent | `/`             | 365 days   | 32 random bytes, base64url: the ledger’s device signal |
 
 ## First login and the trial ledger
 
