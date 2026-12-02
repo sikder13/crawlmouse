@@ -134,22 +134,42 @@ export class ManagementApi {
   }
 }
 
+/** How many polls in a row may miss a branch before waitForBranch fails. */
+export const LIST_MISSES = 6;
+
 /**
  * Polls the parent's branch list until the branch's project is up and healthy, or fails on a failed
  * status or at the deadline. It does not mean the history has been replayed onto the branch: that
  * is still running when the branch first reports healthy (see waitForReplay).
+ *
+ * The list can lag the create call: on 2026-12-01 it did not show a branch created 4 s before (run
+ * 46729256507). So a poll that misses the branch is repeated, and LIST_MISSES in a row fail.
  */
 export async function waitForBranch(
-  api: ManagementApi,
+  api: Pick<ManagementApi, 'listBranches'>,
   parentRef: string,
   branchRef: string,
-  { timeoutMs = 15 * 60_000, intervalMs = 10_000, log = console.log } = {},
+  {
+    timeoutMs = 15 * 60_000,
+    intervalMs = 10_000,
+    log = (line: string): void => console.log(line),
+    sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms)),
+  } = {},
 ): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   let last = '';
+  let misses = 0;
   for (;;) {
     const branch = (await api.listBranches(parentRef)).find((b) => b.project_ref === branchRef);
-    if (!branch) throw new Error(`branch ${branchRef} is not in ${parentRef}'s branch list`);
+    if (!branch) {
+      misses += 1;
+      if (misses >= LIST_MISSES || Date.now() > deadline)
+        throw new Error(`branch ${branchRef} is not in ${parentRef}'s branch list`);
+      log(`branch ${branchRef}: not in the branch list yet (${misses} of ${LIST_MISSES})`);
+      await sleep(intervalMs);
+      continue;
+    }
+    misses = 0;
     const state = `${branch.status} / ${branch.preview_project_status ?? 'unknown'}`;
     if (state !== last) log(`branch ${branchRef}: ${state}`);
     last = state;
@@ -160,7 +180,7 @@ export async function waitForBranch(
     if (built && branch.preview_project_status === 'ACTIVE_HEALTHY') return;
     if (Date.now() > deadline)
       throw new Error(`branch ${branchRef} still ${state} at the deadline`);
-    await new Promise((r) => setTimeout(r, intervalMs));
+    await sleep(intervalMs);
   }
 }
 

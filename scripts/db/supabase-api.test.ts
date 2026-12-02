@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { waitForReplay, type ActionRun } from './supabase-api';
+import {
+  LIST_MISSES,
+  waitForBranch,
+  waitForReplay,
+  type ActionRun,
+  type Branch,
+} from './supabase-api';
 
 type Steps = Array<[string, string]>;
 const run = (steps: Steps, id = 'run1', created_at = '2026-11-06T06:45:30Z'): ActionRun => ({
@@ -134,5 +140,51 @@ describe('waitForReplay waits for the branch replay to finish', () => {
     const now = run([['migrate', 'EXITED']], 'new', '2026-11-06T06:45:30Z');
     const state = await waitForReplay(fake([[old, now]]).api, 'branchref', opts);
     expect(state).toEqual({ settled: true, failed: [], steps: 'migrate=EXITED' });
+  });
+});
+
+describe('waitForBranch', () => {
+  const up: Branch = {
+    id: 'id1',
+    name: 'pr-1',
+    project_ref: 'branchref',
+    status: 'FUNCTIONS_DEPLOYED',
+    preview_project_status: 'ACTIVE_HEALTHY',
+  };
+  const coming: Branch = { ...up, status: 'CREATING_PROJECT', preview_project_status: 'COMING_UP' };
+  const other: Branch = { ...up, id: 'id2', project_ref: 'anotherref' };
+  /** A branch list that answers each poll with the next listing, repeating the last one. */
+  const lists = (listings: Branch[][]) => {
+    let polls = 0;
+    const api = {
+      listBranches: async () => listings[Math.min(polls++, listings.length - 1)]!,
+    };
+    return { wait: () => waitForBranch(api, 'parent', 'branchref', opts), polls: () => polls };
+  };
+
+  it('waits for a branch the list does not show yet (run 46729256507, 2026-12-01)', async () => {
+    const f = lists([[other], [other], [other, coming], [other, up]]);
+    await f.wait();
+    expect(f.polls()).toBe(4);
+  });
+
+  it('fails when the list never shows the branch, after a few polls', async () => {
+    const f = lists([[other]]);
+    await expect(f.wait()).rejects.toThrow("branch branchref is not in parent's branch list");
+    expect(f.polls()).toBe(LIST_MISSES);
+    expect(LIST_MISSES).toBe(6);
+  });
+
+  it('counts misses in a row: a poll that shows the branch starts the count again', async () => {
+    const short = Array.from({ length: 5 }, (): Branch[] => []);
+    const f = lists([...short, [coming], ...short, [up]]);
+    await f.wait();
+    expect(f.polls()).toBe(12);
+  });
+
+  it('fails at once on a failed build', async () => {
+    const f = lists([[{ ...up, status: 'MIGRATIONS_FAILED' }]]);
+    await expect(f.wait()).rejects.toThrow('failed to build: MIGRATIONS_FAILED');
+    expect(f.polls()).toBe(1);
   });
 });
