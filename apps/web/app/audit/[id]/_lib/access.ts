@@ -6,6 +6,7 @@
 import 'server-only';
 import { cache } from 'react';
 import { loadCheckFor } from '../../../../lib/v2/pipeline/load-for';
+import type { EdgeRead } from '../../../../lib/v2/pipeline/load';
 import { readableCheck, type CheckRead } from '../../../../lib/v2/pipeline/public';
 import { requestAccess } from '../../../../lib/v2/pipeline/public-deps';
 
@@ -19,9 +20,13 @@ export async function isReadableAudit(id: string): Promise<boolean> {
   return (await readableCheck(deps, id, viewer)) !== null;
 }
 
-export const readAudit = cache(async (id: string): Promise<CheckRead | null> => {
+/**
+ * `edges` is whether the page reads the link graph (pipeline/load.ts EdgeRead): the fix page draws
+ * no link and reads none; the overview, the segment pages and the link map read every edge.
+ */
+export const readAudit = cache(async (id: string, edges: EdgeRead): Promise<CheckRead | null> => {
   const { deps, viewer } = await requestAccess();
-  return loadCheckFor(deps, id, viewer);
+  return loadCheckFor(deps, id, viewer, edges);
 });
 
 /**

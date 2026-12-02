@@ -41,7 +41,19 @@ const CheckDatasetSchema = FixtureDatasetSchema.extend({ provenance: z.literal('
 
 const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
-export async function loadCheck(read: CheckReader, checkId: string): Promise<CheckDataset> {
+/**
+ * Whether a screen reads the check's link edges: a screen reads only what it draws (e1 note 030).
+ * `none` leaves `link_edges` empty, for a screen that draws no link (the fix page); `all` reads every
+ * edge. A reader that shows any link figure needs `all`: linksFacts compares each page's links with
+ * the edges held from it (`linksNotAllHeld`), which no subset of the graph can answer.
+ */
+export type EdgeRead = 'all' | 'none';
+
+export async function loadCheck(
+  read: CheckReader,
+  checkId: string,
+  edges: EdgeRead = 'all',
+): Promise<CheckDataset> {
   const [checkRow] = await read.rows('checks', 'id', [checkId]);
   if (!checkRow) throw new Error(`loadCheck: check ${checkId} not found`);
   // Refused on the stored status before the row is parsed: a check in flight is not read back.
@@ -51,13 +63,13 @@ export async function loadCheck(read: CheckReader, checkId: string): Promise<Che
     );
   const check = checkFromRow(checkRow);
   const siteId = check.site_id;
-  const [siteRows, schedules, siteChecks, pages, edges, tests, fixRows, changeRows, usageRows] =
+  const [siteRows, schedules, siteChecks, pages, edgeList, tests, fixRows, changeRows, usageRows] =
     await Promise.all([
       read.rows('sites', 'id', [siteId]),
       read.rows('report_schedules', 'site_id', [siteId]),
       read.rows('checks', 'site_id', [siteId]),
       read.rows('page_results', 'check_id', [checkId]),
-      read.rows('link_edges', 'check_id', [checkId]),
+      edges === 'none' ? Promise.resolve([]) : read.rows('link_edges', 'check_id', [checkId]),
       read.rows('access_tests', 'check_id', [checkId]),
       read.rows('site_fixes', 'site_id', [siteId]),
       read.rows('changes', 'check_id', [checkId]),
@@ -83,7 +95,9 @@ export async function loadCheck(read: CheckReader, checkId: string): Promise<Che
 
   const lineageIds = [
     ...new Set(
-      [checkRow, ...pages, ...edges, ...tests].map((r) => r.lineage_id).filter(Boolean) as string[],
+      [checkRow, ...pages, ...edgeList, ...tests]
+        .map((r) => r.lineage_id)
+        .filter(Boolean) as string[],
     ),
   ];
   const [eventRows, lineageRows] = await Promise.all([
@@ -106,7 +120,7 @@ export async function loadCheck(read: CheckReader, checkId: string): Promise<Che
     sites: [siteFromRow({ ...siteRow, report_schedules: schedules })],
     checks: [check],
     page_results: pages.map(pageResultFromRow).sort((a, b) => byText(a.url, b.url)),
-    link_edges: edges
+    link_edges: edgeList
       .map(linkEdgeFromRow)
       .sort((a, b) => byText(a.from_url, b.from_url) || byText(a.to_url, b.to_url)),
     access_tests: tests.map(accessTestFromRow).sort((a, b) => byText(a.id, b.id)),
@@ -195,6 +209,48 @@ const KEY: Record<ReadTable, readonly string[]> = {
 const PAGE = 1000;
 /** Values per `in` filter, which travels in the URL. */
 const VALUES_PER_REQUEST = 100;
+/**
+ * A whole check's link edges are read in this many lanes at once, one a range of `from_hash` (a hex
+ * SHA-256), each page after the last row's key rather than at an offset. Offset pages make the
+ * database count past every earlier row again: on 199,999 edges, 201 offset pages one after another
+ * took 35.6 s, and 16 keyset lanes 4.9 s, read from the same machine (e1 note 030).
+ */
+const EDGE_LANES = 16;
+const HEX = '0123456789abcdef';
+
+/** A whole check's link edges, by keyset in EDGE_LANES lanes of `from_hash`, each to an empty page. */
+async function edgesByKeyset(sb: SupabaseClient, checkId: string) {
+  const lanes = Array.from({ length: EDGE_LANES }, (_, i) => {
+    const lo = HEX[(i * HEX.length) / EDGE_LANES]!;
+    const hi = i + 1 < EDGE_LANES ? HEX[((i + 1) * HEX.length) / EDGE_LANES]! : null;
+    return { lo, hi };
+  });
+  const out = await Promise.all(
+    lanes.map(async ({ lo, hi }) => {
+      const rows: Record<string, unknown>[] = [];
+      let after: { from: string; to: string } | null = null;
+      for (;;) {
+        let query = sb.from('link_edges').select('*').eq('check_id', checkId).gte('from_hash', lo);
+        if (hi !== null) query = query.lt('from_hash', hi);
+        // A check's edges are one per (from_hash, to_hash): check_month is the check's own.
+        if (after)
+          query = query.or(
+            `from_hash.gt.${after.from},and(from_hash.eq.${after.from},to_hash.gt.${after.to})`,
+          );
+        const { data, error } = await query.order('from_hash').order('to_hash').limit(PAGE);
+        if (error) throw new Error(`loadCheck: reading link_edges: ${error.code} ${error.message}`);
+        const page = data as Record<string, unknown>[];
+        // An empty page ends the lane, as for the offset reader: a server row cap below PAGE still
+        // returns every row.
+        if (page.length === 0) return rows;
+        rows.push(...page);
+        const last = page[page.length - 1]!;
+        after = { from: String(last.from_hash), to: String(last.to_hash) };
+      }
+    }),
+  );
+  return out.flat();
+}
 
 /**
  * A CheckReader over supabase-js. Each list is read page after page, in primary-key order, until a
@@ -204,6 +260,8 @@ const VALUES_PER_REQUEST = 100;
 export function supabaseCheckReader(sb: SupabaseClient): CheckReader {
   return {
     async rows(table, column, values) {
+      if (table === 'link_edges' && column === 'check_id' && values.length === 1)
+        return edgesByKeyset(sb, values[0]!);
       const out: Record<string, unknown>[] = [];
       for (let i = 0; i < values.length; i += VALUES_PER_REQUEST) {
         const chunk = values.slice(i, i + VALUES_PER_REQUEST);
