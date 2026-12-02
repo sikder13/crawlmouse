@@ -8,9 +8,10 @@ import { recordedBuild } from '../../../../../packages/engine/fixtures/v2/build/
 import { applyAllMigrations, freshDb } from '../../../__tests__/helpers/pglite-migrations';
 import { personalAccount, signUp } from '../../../__tests__/helpers/v2-check-tables';
 import { loadCheck, supabaseCheckReader, type EdgeRead } from './load';
+import { errorLinkTargets, linksFacts, linkSpelling } from '../view/segment/links-facts';
 import { pageVantage, persistBuiltCheck } from './persist';
 import { pgliteCheckReader, pglitePersistDb, seedRunningCheck } from './test-support/pglite';
-import type { CheckReader, ReadTable } from './types';
+import type { CheckReader, ReadOptions, ReadTable } from './types';
 
 /**
  * loadCheck reads a persisted check back as a CheckDataset. That it reads back exactly what the
@@ -47,12 +48,12 @@ async function persisted(accountId: string | null = null): Promise<void> {
 /** A reader that records which tables it was asked for, and each read of them. */
 function recordingReader(inner: CheckReader) {
   const asked: ReadTable[] = [];
-  const reads: { table: ReadTable; column: string; values: number }[] = [];
+  const reads: { table: ReadTable; column: string; values: number; options?: ReadOptions }[] = [];
   const read: CheckReader = {
-    rows: (table, column, values) => {
+    rows: (table, column, values, options) => {
       asked.push(table);
-      reads.push({ table, column, values: values.length });
-      return inner.rows(table, column, values);
+      reads.push({ table, column, values: values.length, ...(options ? { options } : {}) });
+      return inner.rows(table, column, values, options);
     },
   };
   return { read, asked, reads };
@@ -145,7 +146,7 @@ describe('loadCheck on the database', () => {
     expect(d.sites[0]!.client_report).toEqual(report);
   });
 
-  describe('each screen reads only the link edges it draws (e1 note 030)', () => {
+  describe('each screen reads only the link edges it draws (e1 notes 030, 031)', () => {
     const linkReads = async (edges: EdgeRead) => {
       const { read, reads } = recordingReader(pgliteCheckReader(db));
       const d = await loadCheck(read, CHECK(), edges);
@@ -158,6 +159,7 @@ describe('loadCheck on the database', () => {
         (await linkReads(e)).reads.filter((r) => r.table !== 'link_edges').map((r) => r.table);
       const all = await plan('all');
       expect(await plan('none')).toEqual(all);
+      expect(await plan('into-errors')).toEqual(all);
       // The read plan, pinned: a new read is a decision, not a drift.
       expect([...all].sort()).toEqual(
         [
@@ -181,6 +183,54 @@ describe('loadCheck on the database', () => {
       const { d, edgeReads } = await linkReads('none');
       expect(edgeReads).toEqual([]);
       expect(d.link_edges).toEqual([]);
+    });
+
+    /** The persisted check with one linked page answering 404, so there is an error to link into. */
+    async function withBrokenPage() {
+      await persisted();
+      const target = built.link_edges.find((e) => e.from_url !== e.to_url)!.to_url;
+      await db.query(
+        `update public.page_results set status_code = 404 where check_id = $1 and url = $2`,
+        [CHECK(), target],
+      );
+      return target;
+    }
+
+    it('into-errors: the edges into the error pages and one more, by to_url within the check, and linksFacts reads the same as from every edge', async () => {
+      const target = await withBrokenPage();
+      const all = (await linkReads('all')).d;
+      const { d, edgeReads } = await linkReads('into-errors');
+      const targets = errorLinkTargets(all.page_results);
+      expect(targets).toContain(target);
+      expect(edgeReads).toEqual([
+        {
+          table: 'link_edges',
+          column: 'to_url',
+          values: targets.length,
+          options: { where: { check_id: CHECK() } },
+        },
+        { table: 'link_edges', column: 'check_id', values: 1, options: { limit: 1 } },
+      ]);
+      // Every edge into an error page, worked out here from the whole graph, and at most one other.
+      const into = all.link_edges.filter((e) => targets.includes(linkSpelling(e.to_url)));
+      expect(into.length).toBeGreaterThan(0);
+      for (const e of into) expect(d.link_edges).toContainEqual(e);
+      expect(d.link_edges.length - into.length).toBeLessThanOrEqual(1);
+      expect(d.link_edges.length).toBeLessThan(all.link_edges.length);
+      const check = all.checks.find((c) => c.id === CHECK())!;
+      expect(check.coverage!.links_not_all_held).not.toBeNull();
+      expect(linksFacts(d, check)).toEqual(linksFacts(all, check));
+    });
+
+    it('into-errors on a check stored before the count was kept reads every edge', async () => {
+      await withBrokenPage();
+      await db.query(
+        `update public.checks set coverage = jsonb_set(coverage, '{links_not_all_held}', 'null') where id = $1`,
+        [CHECK()],
+      );
+      const { d, edgeReads } = await linkReads('into-errors');
+      expect(edgeReads).toEqual([{ table: 'link_edges', column: 'check_id', values: 1 }]);
+      expect(d.link_edges).toHaveLength(built.link_edges.length);
     });
 
     it('all: one read of the check’s edges, every edge', async () => {

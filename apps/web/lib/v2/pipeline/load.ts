@@ -35,19 +35,47 @@ import {
   siteFromRow,
   usageEventFromRow,
 } from './rows';
-import type { CheckDataset, CheckReader, ReadTable } from './types';
+import { errorLinkTargets } from '../view/segment/links-facts';
+import type { CheckDataset, CheckReader, ReadOptions, ReadTable } from './types';
 
 const CheckDatasetSchema = FixtureDatasetSchema.extend({ provenance: z.literal('measured') });
 
 const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 /**
- * Whether a screen reads the check's link edges: a screen reads only what it draws (e1 note 030).
- * `none` leaves `link_edges` empty, for a screen that draws no link (the fix page); `all` reads every
- * edge. A reader that shows any link figure needs `all`: linksFacts compares each page's links with
- * the edges held from it (`linksNotAllHeld`), which no subset of the graph can answer.
+ * Which of a check's link edges a screen reads: a screen reads only what it draws (e1 notes 030, 031).
+ * - `all`: every edge, for the link map, the exports and the reports.
+ * - `into-errors`: what `linksFacts` reads (the overview's links door, every segment's tab row): the
+ *   edges into the URLs where pages answered an error (`errorLinkTargets`), and one more edge when the
+ *   check recorded any. The count it reads of the whole graph is stored on the check
+ *   (`coverage.links_not_all_held`); a check stored before that was kept reads every edge instead.
+ *   Its `link_edges` is then not the link graph.
+ * - `none`: no edge, for a screen that draws no link (the fix page).
  */
-export type EdgeRead = 'all' | 'none';
+export type EdgeRead = 'all' | 'into-errors' | 'none';
+
+/** The edges `need` asks for of a check with `pages`, whose coverage counted `held` (or did not). */
+async function edgeRows(
+  read: CheckReader,
+  checkId: string,
+  need: EdgeRead,
+  held: unknown,
+  pages: Promise<Record<string, unknown>[]>,
+): Promise<Record<string, unknown>[]> {
+  if (need === 'none') return [];
+  if (need === 'all' || typeof held !== 'number')
+    return read.rows('link_edges', 'check_id', [checkId]);
+  // The worker stores a link's target in the engine's spelling, and errorLinkTargets lists both the
+  // recorded and the spelled URL, so a filter on to_url finds every edge linksFacts lists.
+  const targets = errorLinkTargets((await pages).map(pageResultFromRow));
+  const [into, any] = await Promise.all([
+    read.rows('link_edges', 'to_url', targets, { where: { check_id: checkId } }),
+    read.rows('link_edges', 'check_id', [checkId], { limit: 1 }),
+  ]);
+  const key = (r: Record<string, unknown>) => `${String(r.from_url)}\n${String(r.to_url)}`;
+  const seen = new Set(into.map(key));
+  return [...into, ...any.filter((r) => !seen.has(key(r)))];
+}
 
 export async function loadCheck(
   read: CheckReader,
@@ -63,13 +91,20 @@ export async function loadCheck(
     );
   const check = checkFromRow(checkRow);
   const siteId = check.site_id;
+  const pagesRead = read.rows('page_results', 'check_id', [checkId]);
   const [siteRows, schedules, siteChecks, pages, edgeList, tests, fixRows, changeRows, usageRows] =
     await Promise.all([
       read.rows('sites', 'id', [siteId]),
       read.rows('report_schedules', 'site_id', [siteId]),
       read.rows('checks', 'site_id', [siteId]),
-      read.rows('page_results', 'check_id', [checkId]),
-      edges === 'none' ? Promise.resolve([]) : read.rows('link_edges', 'check_id', [checkId]),
+      pagesRead,
+      edgeRows(
+        read,
+        checkId,
+        edges,
+        (checkRow.coverage as { links_not_all_held?: unknown } | null)?.links_not_all_held,
+        pagesRead,
+      ),
       read.rows('access_tests', 'check_id', [checkId]),
       read.rows('site_fixes', 'site_id', [siteId]),
       read.rows('changes', 'check_id', [checkId]),
@@ -258,15 +293,26 @@ async function edgesByKeyset(sb: SupabaseClient, checkId: string) {
  */
 export function supabaseCheckReader(sb: SupabaseClient): CheckReader {
   return {
-    async rows(table, column, values) {
-      if (table === 'link_edges' && column === 'check_id' && values.length === 1)
+    async rows(table, column, values, options: ReadOptions = {}) {
+      const { where = {}, limit } = options;
+      const plain = Object.keys(where).length === 0 && limit === undefined;
+      if (plain && table === 'link_edges' && column === 'check_id' && values.length === 1)
         return edgesByKeyset(sb, values[0]!);
       const out: Record<string, unknown>[] = [];
       for (let i = 0; i < values.length; i += VALUES_PER_REQUEST) {
+        if (limit !== undefined && out.length >= limit) break;
         const chunk = values.slice(i, i + VALUES_PER_REQUEST);
         for (let from = 0; ; ) {
           let query = sb.from(table).select('*').in(column, chunk);
+          for (const [k, v] of Object.entries(where)) query = query.eq(k, v);
           for (const key of KEY[table]) query = query.order(key);
+          if (limit !== undefined) {
+            const { data, error } = await query.limit(limit - out.length);
+            if (error)
+              throw new Error(`loadCheck: reading ${table}: ${error.code} ${error.message}`);
+            out.push(...(data as Record<string, unknown>[]));
+            break;
+          }
           const { data, error } = await query.range(from, from + PAGE - 1);
           if (error) throw new Error(`loadCheck: reading ${table}: ${error.code} ${error.message}`);
           if (data.length === 0) break;

@@ -21,8 +21,8 @@ export async function isReadableAudit(id: string): Promise<boolean> {
 }
 
 /**
- * `edges` is whether the page reads the link graph (pipeline/load.ts EdgeRead): the fix page draws
- * no link and reads none; the overview, the segment pages and the link map read every edge.
+ * `edges` is what the page reads of the link graph (pipeline/load.ts EdgeRead): the fix page none,
+ * the overview and the segment pages the edges into error pages, the link map every edge.
  */
 export const readAudit = cache(async (id: string, edges: EdgeRead): Promise<CheckRead | null> => {
   const { deps, viewer } = await requestAccess();

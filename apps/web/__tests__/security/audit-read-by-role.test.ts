@@ -47,7 +47,9 @@ async function reads(who: Who, site: 'site1' | 'site2') {
   h.user = p && { id: p.id, email: p.email };
   // Who may read does not depend on how much of the link graph the page asks for.
   const got = await Promise.all(
-    (['none', 'all'] as const).map(async (e) => (await readAudit(w[site].check, e)) !== null),
+    (['none', 'into-errors', 'all'] as const).map(
+      async (e) => (await readAudit(w[site].check, e)) !== null,
+    ),
   );
   if (new Set(got).size !== 1) throw new Error(`readAudit answered ${got} by edge read`);
   return got[0]!;
