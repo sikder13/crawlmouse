@@ -6,6 +6,9 @@
  * Each fingerprint's outcome on this check moves its fix through LIFECYCLE (lifecycle.ts). A row is
  * written for an opening or a resolution only between two checks that both measured the subject:
  *
+ * - Only two finished checks are compared (owner rule R3, `complete`): when either is partial, no grade,
+ *   crawler, robots.txt or deploy row is written, and the partial check's `not_detected` is read as
+ *   `indeterminate`, so it resolves nothing. A fix it detects still opens.
  * - On the first graded check of a site (no previous), a fix it opens writes a row. There is no
  *   check to compare a grade, a crawler or robots.txt with, so those rows are not written.
  * - When the two checks were graded under different `grade_version`s, the only row is one baseline
@@ -58,6 +61,12 @@ import {
 import type { CheckSide, DiffInput, DiffResult, FixDraft } from './types.js';
 
 const graded = (c: Check) => c.status === 'finished' || c.status === 'partial';
+/**
+ * A check whose every part finished (owner rule R3). Only two complete checks are compared: a partial
+ * check writes no grade, crawler, robots.txt or deploy row, and what it did not find is not evidence of
+ * absence, so it resolves no fix. What it did find still opens or refreshes one.
+ */
+const complete = (c: Check) => c.status === 'finished';
 const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 export function diffCheck(input: DiffInput): DiffResult {
@@ -79,6 +88,7 @@ export function diffCheck(input: DiffInput): DiffResult {
   const sameGrading =
     previous !== null && previous.check.grade_version === current.check.grade_version;
   const coverageMoved = changedCoverage(previous, current);
+  const comparable = previous !== null && complete(previous.check) && complete(current.check);
   let nextNumber = input.fixes.reduce((n, f) => Math.max(n, f.number), 0) + 1;
   const finished = instant(at);
 
@@ -97,6 +107,7 @@ export function diffCheck(input: DiffInput): DiffResult {
     // same instant, acting would leave the history's order to the events' ids.
     const latest = before ? history.get(before.id)!.at(-1) : undefined;
     if (latest && instant(latest.at) >= finished) seen = 'absent';
+    if (seen === 'not_detected' && !complete(current.check)) seen = 'indeterminate';
     if (seen === 'not_detected' && type && coverageMoved.has(COVERAGE_DEPENDENCE[type])) {
       seen = 'indeterminate';
     }
@@ -150,7 +161,7 @@ export function diffCheck(input: DiffInput): DiffResult {
   const order = new Map(fixes.map((f, k) => [f.id, k]));
   events.sort((a, b) => order.get(a.fix_id)! - order.get(b.fix_id)!);
   fixRows.sort((a, b) => byNumber(a.fix, b.fix));
-  const changes = changeRows(ctx, previous, current, sameGrading, fixRows);
+  const changes = changeRows(ctx, previous, current, sameGrading, comparable, fixRows);
   // The contract's own schemas have the last word: a record they reject is never returned.
   for (const f of fixes) FixSchema.parse(f);
   for (const e of events) FixEventSchema.parse(e);
@@ -190,12 +201,15 @@ function changeRows(
   previous: CheckSide | null,
   current: CheckSide,
   sameGrading: boolean,
+  comparable: boolean,
   fixRows: { row: Change; fix: Fix }[],
 ): Change[] {
   if (previous === null) return fixRows.map((r) => r.row);
   if (!sameGrading) {
     return [baselineRow(ctx, previous.check.grade_version, current.check.grade_version)];
   }
+  // R3: a grade, crawler, robots.txt or deploy row compares two checks, so both must be complete.
+  if (!comparable) return fixRows.map((r) => r.row);
   const robots = robotsChange(previous, current);
   const crawlers = crawlerRows(ctx, previous.check, current.check, robots);
   // A crawler-access fix is told on its crawler's row when that row moved the same way (both

@@ -94,7 +94,7 @@ export function renderDiffSpec(): string {
 
 ## Input
 
-- The check, and the last graded check of the site before it (none on a site's first). Beside each \`Check\` record, the pipeline passes what the contract does not store: the page cap the crawl ran under, robots.txt as it was read (\`null\` when it could not be read), and the fix types whose detectors ran.
+- The check, and the last finished check of the site before it (none on a site's first; a partial check is never the baseline, owner rule R3). Beside each \`Check\` record, the pipeline passes what the contract does not store: the page cap the crawl ran under, robots.txt as it was read (\`null\` when it could not be read), and the fix types whose detectors ran.
 - The site's fixes and their events. A fix's stored status must be the consequence of its last event (none is \`open\`); \`diffCheck\` throws otherwise.
 - The fingerprints each check's detectors reported \`indeterminate\`, so a new fix is not said to have appeared since a check that could not measure it.
 - One outcome per fingerprint the detectors reported: \`detected\` with the fix's measured fields, \`not_detected\`, or \`indeterminate\` with whether the subject page was gone (404 or 410), which the fix records as \`gone\`. A fingerprint with no outcome is \`absent\`. An \`indeterminate\` measurement of an open, reopened or resolved fix is recorded as its last measurement (\`last_state\` \`indeterminate\`) and does not move it.
@@ -108,6 +108,7 @@ ${lifecycleTable()}
 ## When a row is written
 
 - **First graded check of a site.** A fix it opens writes an \`opened\` row. Grade, crawler, robots.txt and deploy rows need a check to compare with, so there are none.
+- **A partial check (owner rule R3).** Only two finished checks are compared. When either check is partial, no grade, crawler, robots.txt or deploy row is written, and on a partial check \`not_detected\` is read as \`indeterminate\`, so it resolves no fix and the fix writes no row. A fix it detects still opens or refreshes, with its row: a finding is evidence, an absence on an unfinished check is not.
 - **Different \`grade_version\`.** One row, kind \`baseline\`, subject \`grade\`, summary "New baseline: grading changed from <old> to <new>; earlier results are not compared.", and no other row. Fixes still move through the lifecycle.
 - **Coverage changed.** The page cap, or the sample (method, \`max_pages\` or pages sampled). For a fix type whose measurement depends on what changed (table below), \`not_detected\` is read as \`indeterminate\`, so the fix is not resolved, and the fix writes no row, an opening included (the brief: a coverage change suppresses per-fix change rows for coverage-dependent fixes).
 - **Both checks measured the subject.** An existing fix writes a row when its last measurement was the previous check and found it or found it gone; a new fix, when the previous check ran its detector and did not report its fingerprint \`indeterminate\`. A fix that is \`unable_to_verify\` writes its row on the next check that measures it: the check that set that status could not measure it, and the table above gives that measurement a row.
