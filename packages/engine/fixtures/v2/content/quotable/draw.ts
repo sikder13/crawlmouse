@@ -88,17 +88,22 @@ const excluded = new Set([
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 async function get(url: string, range?: [number, number]): Promise<Buffer | null> {
   for (let attempt = 0; attempt < 7; attempt++) {
-    const res = await fetch(
-      url,
-      range ? { headers: { range: `bytes=${range[0]}-${range[1]}` } } : {},
-    );
-    if (res.status === 416) return null;
-    if (res.ok) return Buffer.from(await res.arrayBuffer());
-    if (res.status !== 503 && res.status !== 429)
-      throw new Error(`draw: ${url} answered ${res.status}`);
+    try {
+      const res = await fetch(
+        url,
+        range ? { headers: { range: `bytes=${range[0]}-${range[1]}` } } : {},
+      );
+      if (res.status === 416) return null;
+      if (res.ok) return Buffer.from(await res.arrayBuffer());
+      if (res.status !== 503 && res.status !== 429)
+        throw new Error(`draw: ${url} answered ${res.status}`);
+    } catch (e) {
+      // A connection Common Crawl dropped is retried like a 503; an answer we refuse is not.
+      if (e instanceof Error && e.message.startsWith('draw:')) throw e;
+    }
     await pause(5_000 * 2 ** attempt);
   }
-  throw new Error(`draw: ${url} kept answering 503`);
+  throw new Error(`draw: ${url} kept failing`);
 }
 
 const paths = gunzipSync((await get(`${CC}/crawl-data/${CRAWL}/warc.paths.gz`))!)
