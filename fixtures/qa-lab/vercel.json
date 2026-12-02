@@ -18,6 +18,10 @@
     },
     "api/fixme.mjs": {
       "maxDuration": 10
+    },
+    "api/crawler-throttle.mjs": {
+      "includeFiles": "sites/slow/**",
+      "maxDuration": 10
     }
   },
   "routes": [
@@ -260,6 +264,16 @@
         }
       ],
       "dest": "/api/slow?path=/$1"
+    },
+    {
+      "src": "/(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "crawler-throttle.lab.crawlmouse.com"
+        }
+      ],
+      "dest": "/api/crawler-throttle?path=/$1"
     },
     {
       "src": "/(.*)",
