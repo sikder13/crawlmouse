@@ -82,6 +82,9 @@ export const RULES = {
   check_deferred_until: two('deferred_until is set exactly when deferred'),
   check_failure_reason: two('failure_reason is set exactly when failed'),
   check_coverage: two('coverage is set exactly when the crawl has finished'),
+  check_coverage_jobs: two(
+    'coverage.jobs, when known, says both jobs finished exactly when the check is finished',
+  ),
   check_both_grades: one('a finished check carries both grades'),
   check_grades_when_ended: one('only a finished or partial check carries grades'),
   check_result_link: one('the result link expires after it is sent'),
