@@ -65,6 +65,8 @@ const ID = check.id;
 const FIX = fix.id;
 
 vi.mock('./_lib/access', () => ({
+  // The site's later checks, where the fix page finds a re-check after a mark (journey 6c): none here.
+  siteCheckRows: async () => [],
   readAudit: async () => ({
     state: 'ready',
     checkId: check.id,

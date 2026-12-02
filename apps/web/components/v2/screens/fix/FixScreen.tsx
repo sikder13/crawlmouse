@@ -236,6 +236,18 @@ export function FixScreen({
                     {data.shipped.heading}
                   </Heading>
                   <p className={styles.body}>{data.shipped.body}</p>
+                  {data.shipped.state ? (
+                    // What happened after Mark done, from the data (journey 6c).
+                    <p className={styles.body} role="status" data-v2-addition="">
+                      <strong>{data.shipped.state.line}</strong>
+                      {data.shipped.state.link ? (
+                        <>
+                          {' '}
+                          <a href={data.shipped.state.link.href}>{data.shipped.state.link.label}</a>
+                        </>
+                      ) : null}
+                    </p>
+                  ) : null}
                   {data.shipped.markDone ? (
                     // The site page's own Mark done (journey 6a): live here as the developer form
                     // is, since the view gives it only on a kept audit, which a member reads.
@@ -244,6 +256,7 @@ export function FixScreen({
                         <MarkDone
                           action={data.shipped.markDone.action}
                           fixType={data.shipped.markDone.fixType}
+                          inPlace
                         />
                       </LiveActions>
                     </div>

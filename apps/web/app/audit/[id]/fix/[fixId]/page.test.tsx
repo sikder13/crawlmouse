@@ -17,6 +17,8 @@ const readAudit = vi.fn<(id: string) => Promise<CheckRead | null>>();
 vi.mock('../../_lib/access', () => ({
   readAudit: (id: string) => readAudit(id),
   isReadableAudit: async () => true,
+  // The site's later checks, where the fix page finds a re-check after a mark (journey 6c): none here.
+  siteCheckRows: async () => [],
 }));
 
 const { default: AuditFixPage } = await import('./page');
