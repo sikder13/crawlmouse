@@ -124,7 +124,7 @@ const ANONYMOUS: Record<
   'api/sites/[id]/checks': { status: 401, body: { code: 'auth_required' } },
   'api/verify/check/[id]': { status: 401, body: { error: 'auth required' } },
   'api/verify/start': { status: 401, body: { error: 'auth required' } },
-  billing: { status: 307, location: 'https://crawlmouse.com/login' },
+  billing: { status: 307, location: 'https://crawlmouse.com/login?next=%2Fbilling' },
 };
 
 const signedIn = ROUTE_POLICIES.filter(
