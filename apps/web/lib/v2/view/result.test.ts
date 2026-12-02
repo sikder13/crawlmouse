@@ -742,8 +742,10 @@ describe('the jobs of an ended check (owner rule R2)', () => {
     const { pages_crawled: crawled, pages_discovered: found, pages_sampled: sampled } = c.coverage!;
     expect(partial().jobs).toEqual([
       `Crawl: not finished, ${crawled - notFound} of ${found - notFound} pages`,
-      `Crawler tests: done, ${tested} of ${sampled} pages tested`,
+      // Finished crawler tests tested every page they sampled, whatever rows the record keeps.
+      `Crawler tests: done, ${sampled} of ${sampled} pages tested`,
     ]);
+    expect(tested).toBeLessThan(sampled);
   });
 
   it('takes an address that answered not found off both sides of the crawl’s count, as the crawled line does', () => {

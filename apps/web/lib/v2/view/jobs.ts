@@ -57,9 +57,13 @@ export function jobLinesOf(
   if ((check.status !== 'finished' && check.status !== 'partial') || !check.coverage) return null;
   const done = jobsOf(d, check);
   const c = check.coverage;
-  const tested = d.page_results.filter(
-    (p) => p.check_id === check.id && p.sampled && p.crawlers_reached !== null,
-  ).length;
+  // Finished crawler tests tested every sampled page (the pipeline's jobsOfRow reads them so); the
+  // record may keep fewer rows than it sampled, so a finished job is not counted from its rows.
+  const tested = done.crawler_tests
+    ? c.pages_sampled
+    : d.page_results.filter(
+        (p) => p.check_id === check.id && p.sampled && p.crawlers_reached !== null,
+      ).length;
   return [
     {
       job: 'crawl',
