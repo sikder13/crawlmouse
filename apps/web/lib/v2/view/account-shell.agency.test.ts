@@ -174,6 +174,7 @@ describe('accountShellView, the rail', () => {
       ['Reports', '/reports'],
       ['Seats', '/seats'],
       ['Settings', '/settings'],
+      ['Plan & billing', '/settings/plan'],
     ]);
     expect(links(v)).toEqual(AGENCY_NAV.map((n) => [n.label, n.href]));
     expect(accountShellView(v, null, { role: 'owner' }).badge).toBe('Agency');

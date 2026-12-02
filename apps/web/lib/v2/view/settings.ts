@@ -350,7 +350,10 @@ export function settingsView(
     undeliverable = null,
     cancelStep = null,
     billingOpen = true,
+    rail = 'Settings',
   }: {
+    /** The rail entry the page is: Settings, or Plan & billing on /settings/plan (note 015). */
+    rail?: 'Settings' | 'Plan & billing';
     /**
      * Whether paid plans can be bought (`V2_BILLING`, read by the live pages). While they cannot, the
      * card has no button that posts to checkout, and says so (F-108). Left out in a preview.
@@ -516,7 +519,7 @@ export function settingsView(
 
   return {
     // The plan card carries the plan's terms and its Keep, so the rail's trial card leaves them out.
-    shell: accountShellView(v, 'Settings', { plan: 'page', billingEnd, role, billingOpen }),
+    shell: accountShellView(v, rail, { plan: 'page', billingEnd, role, billingOpen }),
     header: {
       title: COPY.title,
       line: [a.email, trial ? COPY.trialLeft(plan, days!) : plan].join(' · '),

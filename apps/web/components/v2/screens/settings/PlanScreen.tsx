@@ -9,7 +9,7 @@ import { PlanCard } from './PlanCard';
  */
 export function PlanScreen({ data }: { data: SettingsView }) {
   return (
-    <AccountFrame shell={data.shell} currentIs="location">
+    <AccountFrame shell={data.shell} currentIs="page">
       <header className={shared.header}>
         <div>
           <h1 className={shared.title}>{data.plan.title}</h1>
