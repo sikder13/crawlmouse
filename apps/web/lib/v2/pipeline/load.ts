@@ -183,6 +183,7 @@ const KEY: Record<ReadTable, readonly string[]> = {
   seats: ['id'],
   page_results: ['check_id', 'url_hash', 'check_month'],
   link_edges: ['check_id', 'from_hash', 'to_hash', 'check_month'],
+  crawl_batches: ['check_id', 'batch'],
   access_tests: ['id', 'check_month'],
   site_fixes: ['id'],
   fix_events: ['id'],
