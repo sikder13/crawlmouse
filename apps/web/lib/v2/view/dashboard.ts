@@ -41,6 +41,7 @@ import {
   addsSites,
   readerRole,
   resultChecks,
+  runsSites,
   viewAt,
   type AccountDataset,
   type AccountView,
@@ -796,7 +797,8 @@ function setup(
       SETUP_COPY.competitor.subject(competitors),
       SETUP_COPY.competitor.todo(competitors),
       SETUP_COPY.competitor.done(n),
-      settings('Add'),
+      // The site page's edit form is for a seat that runs sites; another reader gets no control.
+      runsSites(v) ? settings('Add') : null,
       'competitors',
       'sitePage',
     );

@@ -111,7 +111,6 @@ const PARAPHRASES: Partial<Record<CapabilityKey, readonly string[]>> = {
     'a staging URL',
   ],
   renders: ['10 full renders a month', '30 renders', 'Full JavaScript renders a month'],
-  competitors: ['1 competitor per site', '3 competitors', 'Competitors per site'],
   renewal_reminders: [
     'We email you 45 and 20 days before an annual renewal',
     'renewal reminders at 45 and 20 days',
@@ -141,6 +140,10 @@ const BUILT_ONLY = [
   // CC-31's merge: what it built is named by no coming pattern.
   'PDF, CSV and JSON',
   '5 seats',
+  // Competitors, live since scoreboard row 18 was proven (CTO note 124).
+  '1 competitor per site',
+  '3 competitors',
+  'Competitors per site',
   '$12 a seat beyond',
   'Client matrix',
   'every client on one screen',

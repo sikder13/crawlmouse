@@ -570,7 +570,7 @@ describe('the capabilities the help pages name', () => {
     const seen = pages().reduce((n, [, html]) => n + capabilitySweep(html).seen, 0);
     expect(seen).toBeGreaterThan(0);
     const plans = render(helpPath('plans'));
-    expect(plans.match(/data-v2-coming=""/g)!.length).toBeGreaterThan(2);
+    expect(plans.match(/data-v2-coming=""/g)!.length).toBeGreaterThan(0);
   });
 
   it('no title or description names a coming capability, since a search result shows no mark', () => {

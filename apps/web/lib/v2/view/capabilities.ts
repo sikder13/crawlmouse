@@ -102,15 +102,10 @@ export const CAPABILITIES: Readonly<Record<CapabilityKey, Capability>> = {
     proof: { kind: 'exists', path: 'apps/web/app/api/seats/route.ts' },
   },
   competitors: {
-    status: 'coming',
+    status: 'built',
     risk: 'competitors',
-    what: 'Measuring competitors: a site stores them, but the check builder records none.',
-    proof: {
-      kind: 'holds',
-      path: 'packages/engine/src/v2/build/record.ts',
-      text: 'competitors: [],',
-    },
-    named: /competitor/i,
+    what: 'Auditing the competitors a site names and comparing them on Signals, up to the plan’s number (lib/v2/competitors; row 18).',
+    proof: { kind: 'exists', path: 'apps/web/lib/v2/competitors/functions.ts' },
   },
   weekly_checks: {
     status: 'built',

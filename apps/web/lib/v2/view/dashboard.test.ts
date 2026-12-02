@@ -162,9 +162,9 @@ describe('Dashboard home, bad-site at as_of (Fri 30 Oct 06:05 in Indiana)', () =
     expect(v.crawlersNow!.map((r) => r.ua)).toHaveLength(8);
   });
 
-  it('lists what is left to set up from the Pro gates and what is built: none of one (FACTS l.57, D-16)', () => {
+  it('lists what is left to set up from the Pro gates and what is built: none of two (FACTS l.57, D-16)', () => {
     expect(v.setup!.title).toBe('Everything is set up');
-    expect(v.setup!.items.map((i) => i.done)).toEqual([true]);
+    expect(v.setup!.items.map((i) => i.done)).toEqual([true, true]);
   });
 
   it('offers nothing to connect that has no connection behind it (CTO ruling 047)', () => {
@@ -381,20 +381,21 @@ describe('V2R dashboard fixes: what the dashboard reads (QA dashboard walk, 24 N
   });
 
   it('D-16: offers only built, shown set-up items whose control has a page', () => {
-    // Slack (built, its Connect page served) is done; competitors and staging are "coming"
+    // Slack (built, its Connect page served) and the competitor (row 18) are done; staging is "coming"
     // (CAPABILITIES); Search Console and observed visits are not offered at all (CTO ruling 047).
     expect(v.setup!.items.map((i) => [i.key, i.label, i.done])).toEqual([
       ['slack', 'Slack alerts connected', true],
+      ['competitor', 'One competitor added', true],
     ]);
-    expect(day0().setup!.items.map((i) => i.key)).toEqual(['slack']);
+    expect(day0().setup!.items.map((i) => i.key)).toEqual(['slack', 'competitor']);
     expect(day0().setup!.foot).toBe(
-      'It stops when the 14 days end unless you keep Pro. The site, its audits and its monthly check do not.',
+      'Both stop when the 14 days end unless you keep Pro. The site, its audits and its monthly check do not.',
     );
   });
 
-  it('D-16, M5: the trial offer names Slack, whose Connect page is served (#167), and no competitor', () => {
+  it('D-16, M5: the trial offer names Slack, whose Connect page is served (#167), and the competitor', () => {
     expect(dashboardPreview('clean').startPro!.body).toBe(
-      'Weekly checks, every fix with its packet and Slack alerts, on up to 5 sites, for 14 days. No card. When it ends, this account goes back to Free; nothing you can see is deleted.',
+      'Weekly checks, every fix with its packet, Slack alerts and one competitor per site, on up to 5 sites, for 14 days. No card. When it ends, this account goes back to Free; nothing you can see is deleted.',
     );
   });
 
@@ -405,10 +406,15 @@ describe('V2R dashboard fixes: what the dashboard reads (QA dashboard walk, 24 N
     }
     const left = dashboardView(copy, { accountId: BAD_ACCOUNT, now: bad.as_of }).setup!;
     expect(left.title).toBe('One thing left to set up');
-    expect(left.items.map((i) => [i.key, i.done])).toEqual([['slack', false]]);
-    // With Slack not offered (as when its capability is not built), no row is listed.
+    expect(left.items.map((i) => [i.key, i.done])).toEqual([
+      ['slack', false],
+      ['competitor', true],
+    ]);
+    // With neither offered (as when its capability is not built), no row is listed.
     const slack = CAPABILITIES.slack_alerts as { status: string };
+    const rivals = CAPABILITIES.competitors as { status: string };
     slack.status = 'coming';
+    rivals.status = 'coming';
     try {
       const s = dashboardView(copy, { accountId: BAD_ACCOUNT, now: bad.as_of }).setup!;
       expect(s.items).toEqual([]);
@@ -418,7 +424,25 @@ describe('V2R dashboard fixes: what the dashboard reads (QA dashboard walk, 24 N
       );
     } finally {
       slack.status = 'built';
+      rivals.status = 'built';
     }
+  });
+
+  it('offers Add for a competitor only to a seat that runs sites, since only its site page has the form', () => {
+    const copy = structuredClone(bad);
+    for (const s of copy.sites) s.competitor_hosts = [];
+    const row = (role: 'owner' | 'account_manager' | 'developer') => {
+      const d = structuredClone(copy);
+      // One seat, the reader's, in each role; it covers every site.
+      const seat = d.seats.find((s) => s.account_id === BAD_ACCOUNT && s.role === 'owner')!;
+      seat.role = role;
+      const w = dashboardView(d, { accountId: BAD_ACCOUNT, now: bad.as_of, seatId: seat.id });
+      return w.setup!.items.find((i) => i.key === 'competitor')!;
+    };
+    expect(row('owner').label).toBe('Name one competitor to audit the same way');
+    expect(row('owner').action).toMatchObject({ context: 'for one competitor' });
+    expect(row('account_manager').action).not.toBeNull();
+    expect(row('developer').action).toBeNull();
   });
 
   it('says each reason on its own terms beside the Technical SEO mean (review 2)', () => {
@@ -469,7 +493,7 @@ describe('V2R dashboard fixes: what the dashboard reads (QA dashboard walk, 24 N
   });
 
   it('(8) day 0 with every listed row done says so, not "Worth doing while Pro is on"', () => {
-    expect(day0().setup!.items.map((i) => i.done)).toEqual([true]);
+    expect(day0().setup!.items.map((i) => i.done)).toEqual([true, true]);
     expect(day0().setup!.title).toBe('Everything is set up');
   });
 

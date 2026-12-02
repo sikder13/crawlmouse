@@ -11,7 +11,7 @@
  *   heading is the one place a "coming" mark cannot sit. It says what Agency does today.
  * - The hero note drops "5 seats": it was dropped while inviting a seat was not built. CC-31 built
  *   it; the note was left as it is, and the comparison table gives the seats.
- * - The one-pager preview drops the competitor's grade: competitors are stored but not measured.
+ * - The one-pager preview drops the competitor's grade: a public report carries none.
  */
 import type { CapabilityKey } from '../view/agencies';
 import { capitalise, numberWord, plural } from '../words';
