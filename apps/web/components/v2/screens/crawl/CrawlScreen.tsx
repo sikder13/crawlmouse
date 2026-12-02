@@ -81,6 +81,8 @@ export interface LiveControls {
   emailDoes: string;
   /** Sentences about the stream and the map (view/crawl.ts, `liveNotices`); none when all is well. */
   notices: readonly string[];
+  /** One sentence a job, from the check's stored progress (view/jobs.ts; owner rule R2); none when it has none. */
+  jobs?: readonly string[];
   /** Where "How the grade is calculated" leads; a real page given no address leaves the link out. */
   gradeHref?: string;
 }
@@ -194,6 +196,13 @@ function CrawlBody({
               <p key={notice}>{notice}</p>
             ))}
           </div>
+        ) : null}
+        {live?.jobs?.length ? (
+          <ul className={`${layout.mut} ${styles.small}`} data-v2-jobs="">
+            {live.jobs.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
         ) : null}
 
         <Card as="section" className={styles.stage}>

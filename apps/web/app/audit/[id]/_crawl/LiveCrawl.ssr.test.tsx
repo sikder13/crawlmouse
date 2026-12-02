@@ -30,6 +30,33 @@ describe('LiveCrawl on the server', () => {
     expect(html).toContain('GPTBot');
     expect(html).toContain('not tested yet');
   });
+
+  it('states each job from the stored progress, before any event and with no stream (owner rule R2)', () => {
+    const html = renderToStaticMarkup(
+      <LiveCrawl
+        checkId="0b0e7a52-5f0b-4b53-9c0e-0d4a3a1f2c11"
+        host="shop.example"
+        jobs={{
+          crawl: { state: 'done', done: 60, total: 60, eta_at: null },
+          crawler_tests: { state: 'now', done: 24, total: 50, eta_at: '2026-12-02T15:42:10.000Z' },
+          render: { state: 'next', done: 0, total: null, eta_at: null },
+        }}
+      />,
+    );
+    expect(html).toContain('data-v2-jobs');
+    expect(html).toContain('<li>Crawl: done, 60 of 60 pages</li>');
+    expect(html).toContain(
+      '<li>Crawler tests: running, 24 of 50 pages tested, expected by 15:42 UTC</li>',
+    );
+    expect(html).toContain('<li>Rendering: waiting</li>');
+  });
+
+  it('draws no job list for a check stored before its jobs were kept', () => {
+    const html = renderToStaticMarkup(
+      <LiveCrawl checkId="0b0e7a52-5f0b-4b53-9c0e-0d4a3a1f2c11" host="shop.example" jobs={null} />,
+    );
+    expect(html).not.toContain('data-v2-jobs');
+  });
 });
 
 describe('liveNotices', () => {

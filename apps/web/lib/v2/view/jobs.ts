@@ -50,24 +50,7 @@ export function jobLinesOf(
   clock: (iso: string) => string,
 ): JobLine[] | null {
   const running = check.progress?.jobs;
-  if (check.status === 'running') {
-    if (!running) return null;
-    return (['crawl', 'crawler_tests', 'render'] as const).map((job) => {
-      const j = running[job];
-      const started = j.state !== 'next';
-      return {
-        job,
-        label: LABEL[job],
-        state: j.state === 'next' ? 'waiting' : j.state === 'now' ? 'running' : 'done',
-        count: !started
-          ? null
-          : j.total === null
-            ? `${j.done} ${UNIT[job]}`
-            : `${j.done} of ${j.total} ${UNIT[job]}`,
-        finish: j.eta_at === null ? null : `expected by ${clock(j.eta_at)}`,
-      };
-    });
-  }
+  if (check.status === 'running') return running ? linesOfJobs(running, clock) : null;
   if ((check.status !== 'finished' && check.status !== 'partial') || !check.coverage) return null;
   const done = jobsOf(d, check);
   const c = check.coverage;
@@ -91,3 +74,29 @@ export function jobLinesOf(
     },
   ];
 }
+
+/** A running check's three jobs as lines, from its stored `progress.jobs` (owner rule R2). */
+export function linesOfJobs(
+  jobs: NonNullable<NonNullable<Check['progress']>['jobs']>,
+  clock: (iso: string) => string,
+): JobLine[] {
+  return (['crawl', 'crawler_tests', 'render'] as const).map((job) => {
+    const j = jobs[job];
+    const started = j.state !== 'next';
+    return {
+      job,
+      label: LABEL[job],
+      state: j.state === 'next' ? 'waiting' : j.state === 'now' ? 'running' : 'done',
+      count: !started
+        ? null
+        : j.total === null
+          ? `${j.done} ${UNIT[job]}`
+          : `${j.done} of ${j.total} ${UNIT[job]}`,
+      finish: j.eta_at === null ? null : `expected by ${clock(j.eta_at)}`,
+    };
+  });
+}
+
+/** A job line as one sentence: "Crawl: running, 21 of 38 pages, expected by 15:42 UTC". */
+export const jobSentence = (l: JobLine): string =>
+  [`${l.label}: ${l.state}`, l.count, l.finish].filter((x): x is string => x !== null).join(', ');
