@@ -44,12 +44,13 @@ export async function main(
   if (argv.includes('--dry-run')) {
     const e = estimate(dir, effort, 2_000);
     log(
-      `${MODEL}, effort ${effort}: ${e.calls} calls, ${e.input_bytes} bytes of input; about $${e.typical_usd} at 4 bytes a token and 2,000 output tokens a call; at most $${e.worst_usd}`,
+      `model ${MODEL}, effort ${effort}, spend cap $${cap} for this run: ${e.calls} calls, ${e.input_bytes} bytes of input; about $${e.typical_usd} at 4 bytes a token and 2,000 output tokens a call; at most $${e.worst_usd} without the cap`,
     );
     return 0;
   }
 
   const apiKey = readKey(arg('key-file', KEY_FILE));
+  log(`model ${MODEL}, effort ${effort}, spend cap $${cap} for this run`);
   const client =
     deps.makeClient?.(apiKey) ?? new Anthropic({ apiKey, authToken: null, maxRetries: 4 });
   const s = await run({

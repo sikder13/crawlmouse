@@ -303,6 +303,7 @@ describe('the run', () => {
     for (const f of readdirSync(out))
       expect(readFileSync(join(out, f), 'utf8'), f).not.toContain(FAKE_KEY);
     expect(logs.join('\n')).not.toContain(FAKE_KEY);
+    expect(logs[0]).toBe(`model ${MODEL}, effort medium, spend cap $40 for this run`);
     const cost = JSON.parse(readFileSync(join(out, 'cost.json'), 'utf8'));
     expect(cost).toMatchObject({
       calls_done: 6,
@@ -311,6 +312,24 @@ describe('the run', () => {
       tokens: { input: 6000, output: 3000 },
     });
     expect(cost.spent_usd).toBeCloseTo(6 * 0.014, 6);
+  });
+
+  it('the dry run names the model and the cap before anything is spent, and reads no key', async () => {
+    const logs: string[] = [];
+    const code = await main(
+      ['--dir', work(2), '--dry-run', '--cap', '25', '--key-file', '/nonexistent'],
+      {
+        makeClient: () => {
+          throw new Error('no client in a dry run');
+        },
+        log: (l) => logs.push(l),
+      },
+    );
+    expect(code).toBe(0);
+    expect(logs).toHaveLength(1);
+    expect(logs[0]).toMatch(
+      /^model claude-opus-5-5, effort medium, spend cap [$]25 for this run: 4 calls, /,
+    );
   });
 
   it('lists each question the two passes answer differently', async () => {
