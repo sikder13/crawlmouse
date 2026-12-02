@@ -14,6 +14,8 @@ import { ChosenDeveloperForm, ChosenPacket, PacketChoice } from './PacketChoice'
 import layout from '../../layout.module.css';
 import segment from '../segment/SegmentScreen.module.css';
 import styles from './FixScreen.module.css';
+import { LiveActions } from '../account/LiveActions';
+import { MarkDone } from '../site/MarkDone';
 
 /**
  * The packet card of an open fix: the packet as written for the chosen framework and what to do
@@ -234,9 +236,22 @@ export function FixScreen({
                     {data.shipped.heading}
                   </Heading>
                   <p className={styles.body}>{data.shipped.body}</p>
-                  <Button href={data.shipped.action.href} className={styles.cardAction}>
-                    {data.shipped.action.label}
-                  </Button>
+                  {data.shipped.markDone ? (
+                    // The site page's own Mark done (journey 6a): live here as the developer form
+                    // is, since the view gives it only on a kept audit, which a member reads.
+                    <div className={styles.cardAction}>
+                      <LiveActions>
+                        <MarkDone
+                          action={data.shipped.markDone.action}
+                          fixType={data.shipped.markDone.fixType}
+                        />
+                      </LiveActions>
+                    </div>
+                  ) : data.shipped.action ? (
+                    <Button href={data.shipped.action.href} className={styles.cardAction}>
+                      {data.shipped.action.label}
+                    </Button>
+                  ) : null}
                 </Card>
               ) : null}
               {data.kind === 'open' && data.switcher ? (

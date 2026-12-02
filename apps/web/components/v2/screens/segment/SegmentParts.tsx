@@ -1,4 +1,3 @@
-import { RECHECK_MINUTES } from '../../../../lib/v2/recheck';
 import type { FocusEvent, ReactNode } from 'react';
 import { Button } from '../../Button';
 import { Card } from '../../Card';
@@ -114,7 +113,17 @@ export function RecommendationTag({ r, count }: { r: RecommendationView; count?:
   );
 }
 
-function OpenFix({ f, primary, ask }: { f: OpenFixView; primary: boolean; ask: string }) {
+function OpenFix({
+  f,
+  primary,
+  ask,
+  recheck,
+}: {
+  f: OpenFixView;
+  primary: boolean;
+  ask: string;
+  recheck: string;
+}) {
   return (
     <div className={styles.openFix}>
       <div className={`${layout.row} ${styles.openFixHead}`}>
@@ -147,7 +156,7 @@ function OpenFix({ f, primary, ask }: { f: OpenFixView; primary: boolean; ask: s
               <div className={styles.handoff}>{f.handoff}</div>
               <PacketActions prompt={f.prompt} primary={primary} ask={ask}>
                 <Button variant="quiet" size="sm" href={ask}>
-                  {`Mark done and re-check now, about ${RECHECK_MINUTES} minutes`}
+                  {recheck}
                 </Button>
               </PacketActions>
             </div>
@@ -193,7 +202,13 @@ export function SectionFixes({
       </div>
       {note ? <div className={styles.fixNote}>{note}</div> : null}
       {fixes.open.map((f, i) => (
-        <OpenFix key={f.id} f={f} primary={i === firstWithPacket} ask={ask} />
+        <OpenFix
+          key={f.id}
+          f={f}
+          primary={i === firstWithPacket}
+          ask={ask}
+          recheck={fixes.recheck}
+        />
       ))}
       {fixes.pro.map((p) => (
         <div key={p.key} className={`${layout.row} ${styles.proRow}`}>
