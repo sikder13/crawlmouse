@@ -41,6 +41,22 @@ export const CHANGES_LOG_COPY = {
   quietCause: (previous: string | null) =>
     previous ? `Compared with the check of ${previous}.` : 'Compared with the check before it.',
   quietPill: 'checked',
+  /**
+   * A partial check (owner rule R3): it is compared with nothing, so no screen says that nothing
+   * changed or names a check it was compared with. `previous` is the finished check the next finished
+   * one is compared with, as each screen formats times.
+   */
+  notCompared: {
+    pill: 'not compared',
+    body: 'This check did not finish, so it was not compared with the one before: no grade, crawler or robots.txt change is drawn from it, and a fix it did not find stays open.',
+    logSummary: (trigger: string) => `${trigger}: did not finish, so it was not compared.`,
+    title: (when: string) =>
+      `The ${when} check did not finish, so it was not compared with the one before.`,
+    read: (previous: string | null) =>
+      previous
+        ? `Not compared. The next finished check is compared with the check of ${previous}`
+        : 'Not compared. The next finished check is compared with the check before it',
+  },
   noChanges: 'No changes yet.',
   noMatch: 'No change matches these filters.',
   /** A site filter naming no site of this account, whether or not the id exists (F-130). */

@@ -155,7 +155,7 @@ export function sqlPipelineStore(db: SqlDb): PipelineStore {
     async previousGraded(siteId, checkId): Promise<CheckSide | null> {
       const r = await one(
         `select to_jsonb(c) as row from public.checks c
-          where c.site_id = $1 and c.id <> $2 and c.status in ('finished', 'partial')
+          where c.site_id = $1 and c.id <> $2 and c.status = 'finished'
           order by c.finished_at desc, c.id desc limit 1`,
         [siteId, checkId],
       );

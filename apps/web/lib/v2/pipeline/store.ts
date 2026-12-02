@@ -92,7 +92,7 @@ export interface PipelineStore {
    */
   accountClock(accountId: string): Promise<EntitlementClock>;
   /**
-   * The diff's baseline: the site's other finished or partial check that finished last, with its diff
+   * The diff's baseline: the site's other finished check that finished last (a partial one never is: owner rule R3), with its diff
    * inputs. By `finished_at`, not queue order: claims are not in queue order (correctness 4). Its id
    * is the built check's `previous_check_id` (steps/finish.ts).
    */
@@ -291,7 +291,8 @@ export function supabasePipelineStore(sb: SupabaseClient): PipelineStore {
           .select('*')
           .eq('site_id', siteId)
           .neq('id', checkId)
-          .in('status', ['finished', 'partial'])
+          // Owner rule R3: a partial check is never a baseline; diffs compare finished with finished.
+          .eq('status', 'finished')
           .order('finished_at', { ascending: false })
           .order('id', { ascending: false })
           .limit(1)
@@ -430,7 +431,7 @@ export function knownReason(reason: unknown): asserts reason is FailureReason {
     throw new Error('pipeline store: a failure reason outside FAILURE_REASONS');
 }
 
-/** A finished or partial check row as the next check's diff reads it; null when it stored no diff inputs. */
+/** A finished check row as the next check's diff reads it; null when it stored no diff inputs. */
 export function graded(row: Row): CheckSide | null {
   const inputs = diffInputsFromRow(row);
   return inputs === null ? null : { check: checkFromRow(row), ...inputs };

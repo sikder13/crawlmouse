@@ -92,7 +92,8 @@ export function supabaseSentinelStore(sb: SupabaseClient): SentinelStore {
         .from('checks')
         .select('id')
         .eq('site_id', siteId)
-        .in('status', ['finished', 'partial'])
+        // Owner rule R3: only a finished check's access tests are a baseline.
+        .eq('status', 'finished')
         .order('finished_at', { ascending: false })
         .limit(1)
         .maybeSingle();

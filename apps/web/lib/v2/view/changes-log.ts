@@ -308,19 +308,24 @@ function quietRow(
   const previous = v.d.checks.find((c) => c.id === check.previous_check_id);
   const measured =
     previous !== undefined && everySectionMeasured(check) && everySectionMeasured(previous);
+  const before = previous?.finished_at ? clock(previous.finished_at) : null;
+  // Owner rule R3: a partial check was compared with nothing.
+  const partial = check.status === 'partial';
   return {
     key: `check-${check.id}`,
     site,
     when: clock(check.finished_at!),
     kind: 'checked',
-    pill: { state: 'neutral', label: COPY.quietPill },
-    summary: COPY.quiet(TRIGGERS[check.trigger], measured),
+    pill: { state: 'neutral', label: partial ? COPY.notCompared.pill : COPY.quietPill },
+    summary: partial
+      ? COPY.notCompared.logSummary(TRIGGERS[check.trigger])
+      : COPY.quiet(TRIGGERS[check.trigger], measured),
     subject: null,
     where: COPY.firstAuditWhere,
     pages: null,
     effect: 'none',
     verdict: null,
-    cause: COPY.quietCause(previous?.finished_at ? clock(previous.finished_at) : null),
+    cause: partial ? `${COPY.notCompared.read(before)}.` : COPY.quietCause(before),
     diff: [],
     told: 'nobody was notified',
   };
