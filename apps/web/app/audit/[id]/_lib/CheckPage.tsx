@@ -75,7 +75,14 @@ export function CheckPage({
 }
 
 function checkBody(read: CheckRead) {
-  if (read.state === 'waiting') return <LiveCrawl checkId={read.checkId} host={read.host} />;
+  if (read.state === 'waiting') {
+    // The row's stored counts, drawn when the stream goes silent (note 019); router.refresh reads
+    // them again.
+    const stored = read.progress
+      ? { pages_crawled: read.progress.pages_crawled, links_found: read.progress.links_found }
+      : null;
+    return <LiveCrawl checkId={read.checkId} host={read.host} stored={stored} />;
+  }
   if (read.state !== 'ready') {
     return <AuditNotice domain={read.host} {...noticeOf(read)} action={NEW_AUDIT} />;
   }

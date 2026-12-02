@@ -259,8 +259,30 @@ describe('/audit/[id]: the states around a result', () => {
       };
       const node = CheckPage({ read });
       expect(isValidElement(node) && node.type).toBe(LiveCrawl);
-      expect((node as ReactElement).props).toEqual({ checkId: FIRST, host: 'built-site.test' });
+      // No stored progress yet: nothing for the screen to fall back on (note 019).
+      expect((node as ReactElement).props).toEqual({
+        checkId: FIRST,
+        host: 'built-site.test',
+        stored: null,
+      });
     }
+  });
+
+  it('a running check hands the live crawl its row’s stored counts, for a silent stream (note 019)', () => {
+    const read = {
+      ...base,
+      state: 'waiting',
+      status: 'running',
+      queuedAt: '2026-11-06T10:00:00Z',
+      startedAt: '2026-11-06T10:00:03Z',
+      progress: { pages_crawled: 450, links_found: 44_999 },
+      kept: true,
+    } as unknown as CheckRead;
+    const node = CheckPage({ read });
+    expect((node as ReactElement<{ stored: unknown }>).props.stored).toEqual({
+      pages_crawled: 450,
+      links_found: 44_999,
+    });
   });
 
   it.each(FAILURE_REASONS)('a check failed as %s says why in plain words', (reason) => {
