@@ -104,7 +104,12 @@ function contractRecord<T>(schema: ObjectSchema<T>, row: Row, derived: Row = {})
  * row written before then lacks them; it is read with each as null, which is what the pipeline
  * writes when it knows none of them, so a check running across the deploy is still read.
  */
-const PROGRESS_ADDED = { waiting_since: null, sitemap_urls: null, robots_txt: null } as const;
+const PROGRESS_ADDED = {
+  waiting_since: null,
+  sitemap_urls: null,
+  robots_txt: null,
+  jobs: null,
+} as const;
 
 /**
  * The field a check's coverage gained after rows were first written with it (inbox 084): a row
