@@ -5,6 +5,7 @@ import {
   type Check,
   type Fix,
   type FixEvent,
+  type FixStatus,
   type FixType,
   type Verdict,
 } from '@crawlmouse/types/v2';
@@ -18,6 +19,7 @@ import {
   side,
 } from '../../../fixtures/v2/diff/builders.js';
 import { diffCheck } from './diff.js';
+import { FIX_SECTION } from './subjects.js';
 import type { CheckSide, DetectorOutcome, DiffInput, DiffResult } from './types.js';
 
 const detected = (n: number, type: FixType, rank = 1): DetectorOutcome => ({
@@ -738,6 +740,105 @@ describe('deploy rows', () => {
   it('writes nothing when only the evidence for the same stack changed, or a stack is unknown', () => {
     expect(stack((c) => (c.stack!.frontend!.detected_from = 'the build id'))).toEqual([]);
     expect(stack((c) => (c.stack = null))).toEqual([]);
+  });
+});
+
+describe('R3: a partial check is compared with nothing (owner rule R3, e1 note 018)', () => {
+  type Status = 'finished' | 'partial';
+  /** Every comparison the diff can write moves between these two: a grade, a crawler, robots.txt and the stack. */
+  const before = (status: Status) =>
+    side(
+      1,
+      (c) => {
+        c.status = status;
+        verdict('ClaudeBot', 'allowed')(c);
+      },
+      { robots_txt: 'User-agent: *\nDisallow: /a\n' },
+    );
+  const after = (status: Status) =>
+    side(
+      2,
+      (c) => {
+        c.status = status;
+        c.technical_seo!.score = c.technical_seo!.score! - 30;
+        c.technical_seo!.grade = 'F';
+        verdict('ClaudeBot', 'disallowed_by_robots')(c);
+        c.stack!.frontend!.version = '15';
+      },
+      { robots_txt: 'User-agent: *\nDisallow: /b\n' },
+    );
+  const subjects = (a: Status, b: Status) =>
+    diff({
+      previous: before(a),
+      current: after(b),
+      fixes: [],
+      events: [],
+      outcomes: [],
+    }).changes.map((c) => `${c.subject}:${c.where}`);
+
+  it('between two finished checks every comparison is written (the control)', () => {
+    expect(subjects('finished', 'finished').sort()).toEqual(
+      ['crawler_access:robots.txt', 'deploy:stack', 'grade:all pages'].sort(),
+    );
+  });
+
+  it.each([
+    ['finished', 'partial'],
+    ['partial', 'finished'],
+    ['partial', 'partial'],
+  ] as [Status, Status][])('%s → %s: no grade, crawler, robots.txt or deploy row', (a, b) => {
+    expect(subjects(a, b)).toEqual([]);
+  });
+
+  it('a fix a partial check did not find stays as it was: not resolved, no row', () => {
+    const f = fixWithHistory(1, 'open');
+    const run = (status: Status) =>
+      diff({
+        previous: side(1),
+        current: side(2, (c) => (c.status = status)),
+        fixes: [f.fix],
+        events: f.events,
+        outcomes: [notDetected(1)],
+      });
+    const partial = run('partial');
+    expect(partial.changes).toEqual([]);
+    expect(partial.fixes.find((x) => x.id === f.fix.id)?.status ?? f.fix.status).toBe('open');
+    const finished = run('finished');
+    expect(finished.changes.map((c) => c.kind)).toEqual(['resolved']);
+  });
+
+  it('a fix a partial check found is still opened, with its row: a finding is evidence, an absence is not', () => {
+    const r = diff({
+      previous: side(1),
+      current: side(2, (c) => (c.status = 'partial')),
+      fixes: [],
+      events: [],
+      outcomes: [detected(1, 'orphan_pages')],
+    });
+    expect(r.changes.map((c) => c.kind)).toEqual(['opened']);
+  });
+
+  it('for any fix type and any prior status, a partial check resolves nothing', () => {
+    const types = Object.keys(FIX_SECTION) as FixType[];
+    fc.assert(
+      fc.property(
+        fc.constantFrom(...types),
+        fc.constantFrom<FixStatus>('open', 'marked_done', 'unable_to_verify'),
+        (type, prior) => {
+          const f = fixWithHistory(1, prior, { type });
+          const r = diff({
+            previous: side(1),
+            current: side(2, (c) => (c.status = 'partial')),
+            fixes: [f.fix],
+            events: f.events,
+            outcomes: [notDetected(1)],
+          });
+          expect(r.changes.filter((c) => c.kind === 'resolved')).toEqual([]);
+          expect(r.events.filter((e) => e.kind === 'verified')).toEqual([]);
+          expect(r.fixes.filter((x) => x.status === 'verified_resolved')).toEqual([]);
+        },
+      ),
+    );
   });
 });
 
