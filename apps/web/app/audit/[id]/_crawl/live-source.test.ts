@@ -208,3 +208,35 @@ describe('the live source', () => {
     expect(source.getState().elapsed_ms).toBe(60_000);
   });
 });
+
+// Q1's gate on #247 (note 022): the stored count moves once a batch (about 50 pages), so when the
+// stream goes silent it can be BELOW the live count it last drew (live 450, stored 400). Counts may
+// not fall (lib/v2/progress.ts), so `stored` must leave such a count alone: no throw, no event
+// dropped, the live count kept.
+describe('the live source’s stored count (note 019)', () => {
+  const live = (pages: number, links: number) => {
+    const source = createLiveSource(clockAt().clock);
+    source.receive(
+      JSON.stringify({ type: 'counts', at_ms: 60_000, pages_crawled: pages, links_found: links }),
+      'live-1',
+    );
+    expect(source.getState().pages_crawled).toBe(pages);
+    return source;
+  };
+
+  it('a stored count below the live one changes nothing and drops nothing', () => {
+    const source = live(450, 44_000);
+    expect(() => source.stored(400, 39_000)).not.toThrow();
+    expect(source.getState().pages_crawled).toBe(450);
+    expect(source.getState().links_found).toBe(44_000);
+    expect(source.dropped()).toBe(0);
+  });
+
+  it('a stored count above the live one is drawn, and its links never fall', () => {
+    const source = live(450, 44_000);
+    source.stored(500, 40_000);
+    expect(source.getState().pages_crawled).toBe(500);
+    expect(source.getState().links_found).toBe(44_000);
+    expect(source.dropped()).toBe(0);
+  });
+});
