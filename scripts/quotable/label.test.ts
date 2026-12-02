@@ -484,8 +484,10 @@ describe('the key never leaves in a message (Q1 gate, #254)', () => {
   const planted = (dir: string) => {
     const out: string[] = [];
     const walk = (d: string): void => {
-      for (const e of readdirSync(d, { withFileTypes: true }))
-        e.isDirectory() ? walk(join(d, e.name)) : out.push(readFileSync(join(d, e.name), 'utf8'));
+      for (const e of readdirSync(d, { withFileTypes: true })) {
+        if (e.isDirectory()) walk(join(d, e.name));
+        else out.push(readFileSync(join(d, e.name), 'utf8'));
+      }
     };
     walk(dir);
     return out.join('\n');
