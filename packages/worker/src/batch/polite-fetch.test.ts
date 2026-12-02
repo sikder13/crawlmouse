@@ -273,7 +273,7 @@ describe('politeFetch: a site that asks us to slow down (inbox 048)', () => {
     const r = await politeFetch(ctx, page, CRAWL, { offSite: 'stop', retryOn429: true });
     expect(r).toMatchObject({ fetch: { status: 429 } });
     expect(fetcher.calls).toHaveLength(1 + RETRIES_ON_429);
-    expect(ctx.sites.stopOf('example.com')).toBeNull();
+    expect(ctx.sites.stopOf('example.com', 'crawl')).toBeNull();
   });
 
   it('starts the run of 429s again after any other answer', async () => {
@@ -288,7 +288,7 @@ describe('politeFetch: a site that asks us to slow down (inbox 048)', () => {
         offSite: 'stop',
         retryOn429: true,
       });
-    expect(ctx.sites.stopOf('example.com')).toBeNull();
+    expect(ctx.sites.stopOf('example.com', 'crawl')).toBeNull();
   });
 
   it('crawls the whole of a site that rate-limits after 16 pages and asks for 10 s', async () => {
@@ -312,7 +312,7 @@ describe('politeFetch: a site that asks us to slow down (inbox 048)', () => {
       statuses.push('fetch' in r ? r.fetch.status : null);
     }
     expect(statuses.filter((s) => s === 200)).toHaveLength(60);
-    expect(ctx.sites.stopOf('example.com')).toBeNull();
+    expect(ctx.sites.stopOf('example.com', 'crawl')).toBeNull();
   });
 
   it('does not ask again for a request that does not opt in, such as robots.txt', async () => {
@@ -337,7 +337,7 @@ describe('politeFetch: a site that asks us to slow down (inbox 048)', () => {
         countsTowardStop: false,
       });
     expect(fetcher.calls).toHaveLength(STOP_AFTER_429S);
-    expect(ctx.sites.stopOf('example.com')).toBeNull();
+    expect(ctx.sites.stopOf('example.com', 'crawl')).toBeNull();
   });
 });
 
@@ -348,7 +348,7 @@ describe('politeFetch: a 429 that could not be asked again (review of the back-o
     const clock = new InstantClock();
     const fetcher = fakeFetcher(clock, () => ({ status: 429, body: '' }));
     const ctx = context(fetcher, clock);
-    for (let i = 1; i < STOP_AFTER_429S; i++) ctx.sites.record429('example.com', '0');
+    for (let i = 1; i < STOP_AFTER_429S; i++) ctx.sites.record429('example.com', 'crawl', '0');
     const r = await politeFetch(ctx, page, CRAWL, { offSite: 'stop', retryOn429: true });
     expect(r).toMatchObject({
       fetch: { status: 429 },
@@ -402,7 +402,9 @@ describe('politeFetch: a 429 that could not be asked again (review of the back-o
       await politeFetch(ctx, `https://example.com/${i}`, CRAWL, { offSite: 'stop' });
     }
     expect(fetcher.calls.map((c) => c.url)).toContain('https://example.com/c');
-    expect(ctx.sites.stopOf('example.com')).toMatchObject({ reason: 'three_429_responses' });
+    expect(ctx.sites.stopOf('example.com', 'crawl')).toMatchObject({
+      reason: 'three_429_responses',
+    });
   });
 
   it('does not slow the site for a 429 that does not count, such as a declaration read', async () => {

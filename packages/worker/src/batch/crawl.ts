@@ -228,7 +228,11 @@ async function crawlPage(
   // A chain stopped at a redirect never requested its last Location, so it has not landed there.
   const landed = f.redirectStop === null && f.status !== null ? f.finalUrl : null;
   const reading = readResponse(f);
-  run.ctx.sites.recordPage(run.ctx.sites.keyOf(r.answeredBy), reading.class === 'challenged');
+  run.ctx.sites.recordPage(
+    run.ctx.sites.keyOf(r.answeredBy),
+    'crawl',
+    reading.class === 'challenged',
+  );
   const limitations = [
     ...(f.error ? [say.requestFailed(f)] : []),
     ...(f.redirectStop ? [say.redirectStopped(f.redirectStop, r.cut ?? null)] : []),

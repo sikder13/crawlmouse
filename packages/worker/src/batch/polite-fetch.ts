@@ -9,7 +9,13 @@ import {
 import type { Identity } from '../identities.js';
 import { MAX_URL_LENGTH } from '../rows/bounded.js';
 import { siteKeyOf } from '../politeness/site-key.js';
-import { RETRIES_ON_429, type SiteStop, type Sites } from '../politeness/sites.js';
+import {
+  RETRIES_ON_429,
+  stopClassOf,
+  type SiteStop,
+  type Sites,
+  type StopClass,
+} from '../politeness/sites.js';
 import type { Budget, BudgetKind } from './budget.js';
 
 /**
@@ -89,11 +95,13 @@ async function oneRequest(
   countsTowardStop: boolean,
 ): Promise<FetchOutcome | NotRequested> {
   const site = ctx.sites.keyOf(url);
-  const before = refusal(ctx, site);
+  // A stop is kept per class: the crawler tests' does not stop our crawl (R3b).
+  const cls = stopClassOf(identity.role);
+  const before = refusal(ctx, site, cls);
   if (before) return before;
   const scheduled = await ctx.sites.limiter(site).schedule(
     async () => {
-      const atStart = refusal(ctx, site);
+      const atStart = refusal(ctx, site, cls);
       if (atStart) return atStart;
       const spent = ctx.budget.take();
       if (spent) {
@@ -116,10 +124,10 @@ async function oneRequest(
       if (countsTowardStop) {
         if (f.status === 429) {
           const after = f.headers['retry-after'];
-          ctx.sites.record429(site, Array.isArray(after) ? after[0] : after);
+          ctx.sites.record429(site, cls, Array.isArray(after) ? after[0] : after);
         } else if (f.status !== null && !REDIRECT_STATUSES.has(f.status)) {
           // A redirect points on rather than answering, so the run of 429s goes on through it.
-          ctx.sites.recordAnswer(site);
+          ctx.sites.recordAnswer(site, cls);
         }
       }
       return f;
@@ -136,8 +144,8 @@ async function oneRequest(
   return { reason: 'budget', budget: ctx.budget.exhausted! };
 }
 
-function refusal(ctx: FetchContext, site: string): NotRequested | null {
-  const stop = ctx.sites.stopOf(site);
+function refusal(ctx: FetchContext, site: string, cls: StopClass): NotRequested | null {
+  const stop = ctx.sites.stopOf(site, cls);
   if (stop) return { reason: 'site_stopped', site, stop };
   const spent = ctx.budget.exhausted;
   return spent ? { reason: 'budget', budget: spent } : null;

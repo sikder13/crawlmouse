@@ -262,6 +262,7 @@ async function accessPage(run: AccessRun, page: AccessPage): Promise<AccessTest[
   if (control.fetch)
     run.ctx.sites.recordPage(
       run.ctx.sites.keyOf(control.answeredBy ?? page.url),
+      'tests',
       control.observed === 'challenged',
     );
 
