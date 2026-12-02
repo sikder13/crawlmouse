@@ -10,6 +10,7 @@ import { fixView } from '../../lib/v2/view/fix';
 import { siteView } from '../../lib/v2/view/site';
 import { dashboardView } from '../../lib/v2/view/dashboard';
 import { MARK_DONE_AT, recheckMinutes } from '../../lib/v2/recheck';
+import { ACCOUNT_NAV } from '../../lib/v2/view/account-actions';
 
 // Journey rows 6a and 6b (Q1's core walk, note 016). 6a: the fix page pointed to /dashboard, the
 // dashboard to "each fix page", and only the site page had Mark done. 6b: every re-check promised
@@ -69,6 +70,19 @@ describe('6a: Mark done is on the fix page of a kept audit', () => {
 });
 
 describe('6a: every sentence that names where Mark done is names a place that draws it', () => {
+  it('each place’s words name the screen its key renders, and no screen without the control', () => {
+    // The words are bound to the screen, written here apart from MARK_DONE_AT (Q1's gate on #242:
+    // checking the keys alone let 'the dashboard' stand for the site page with every test green).
+    const SCREEN_WORDS = { fix: 'each fix page', site: 'the site page' };
+    expect(MARK_DONE_AT).toEqual(SCREEN_WORDS);
+    // A rail page that draws no Mark done is named by no place: its label, or the last part of its
+    // address ("Sites" is /dashboard).
+    const without = ACCOUNT_NAV.flatMap((n) => [n.label, n.href.split('/').at(-1)!]);
+    for (const words of Object.values(MARK_DONE_AT)) {
+      for (const name of without) expect(words.toLowerCase()).not.toContain(name.toLowerCase());
+    }
+  });
+
   it('the places named are the site page and the fix page, and each draws the control', () => {
     expect(Object.keys(MARK_DONE_AT).sort()).toEqual(['fix', 'site']);
     const drawn = {
