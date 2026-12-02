@@ -206,6 +206,38 @@
   gap: 4px;
 }
 
+/* Note 012: "Fixed, and proven" under the Fixes table, one row a fix. */
+.proven {
+  border-top: 1px solid var(--v2-line2);
+  padding: 10px 16px 14px;
+}
+
+.provenTitle {
+  font-size: var(--v2-text-micro);
+  margin: 0 0 6px;
+}
+
+.provenList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.provenList li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+}
+
+.provenMut {
+  color: var(--v2-mut);
+  font-size: var(--v2-text-micro);
+  margin: 0;
+}
+
 /* Forced colours repaint backgrounds: the switch keeps a border, and its knob and on state their own
    system colours. */
 @media (forced-colors: active) {

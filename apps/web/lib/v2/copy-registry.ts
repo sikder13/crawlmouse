@@ -530,6 +530,16 @@ const BASE_ADDITIONS: Addition[] = [
     source: 'Design review: the locked header describes an audit still running',
   },
   { screen: 'crawl', what: 'An error under the email field', source: 'CC-22 brief, scope 5' },
+  {
+    screen: 'result',
+    what: 'On the "What changed since last time" door of a re-check, each resolution that stands verified, with a "Fixed, and proven" link to its proof card; the door is then not itself a link',
+    source: 'Note 012 (row 22 proof card reach)',
+  },
+  {
+    screen: 'site',
+    what: 'Under the Fixes table, "Fixed, and proven": the fixes verified at the latest check or in the last 30 days, each with its proof card’s lines (where the plan shows the card) and a link to it',
+    source: 'Note 012 and its rulings in note 013',
+  },
 ];
 
 export const ADDITIONS: Addition[] = [

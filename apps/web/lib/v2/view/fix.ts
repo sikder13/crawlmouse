@@ -42,6 +42,7 @@ import {
 } from './segment/frame';
 import type { ViewDataset } from '../fixtures';
 import { titleAmong } from './fix-title';
+import { proofLines, proofShown, provenAt } from './fix-proof-link';
 
 export type { FixPlan, PacketFramework };
 
@@ -251,27 +252,6 @@ function headOf(f: Omit<Fix, 'packet'>, lede: string[], siteFixes: readonly Fix[
 const PRICING_HREF = '/pricing';
 
 /**
- * The site's fixes that are resolved at `check`, in the order their standing verification came: a
- * fix whose last `verified` or `reopened` event by the check's finish is `verified`. A reopened fix
- * is live again and its page is open, so it holds no proof. Ties go to the lower fix number.
- */
-function provenAt(d: ViewDataset, check: Check): string[] {
-  const end = instant(check.finished_at!);
-  const standing = d.fixes
-    .filter((x) => x.site_id === check.site_id)
-    .map((x) => {
-      const last = d.fix_events
-        .filter((e) => e.fix_id === x.id && (e.kind === 'verified' || e.kind === 'reopened'))
-        .filter((e) => instant(e.at) <= end)
-        .sort((a, b) => instant(a.at) - instant(b.at))
-        .at(-1);
-      return last?.kind === 'verified' ? { fix: x, at: instant(last.at) } : null;
-    })
-    .filter((x) => x !== null);
-  return standing.sort((a, b) => a.at - b.at || a.fix.number - b.fix.number).map((x) => x.fix.id);
-}
-
-/**
  * "Fixed, and proven" from what every check's page holds: the fix's own stored values and its
  * `verified` event. No change row is read, because a page loads only its own check's changes
  * (`loadCheck`). Pages affected are the fix's `affected_pages`, kept as detected when the fix is
@@ -287,31 +267,19 @@ function proofOf(
   plan: FixPlan,
 ): FixProofView {
   const allowed = GATES[plan === 'pro' ? 'pro' : 'free'].fixProofs;
-  if (allowed !== 'all') {
+  if (!proofShown(d, check, f.id, allowed)) {
     const proven = provenAt(d, check);
-    if (!proven.slice(0, allowed).includes(f.id)) {
-      return {
-        kind: 'counted',
-        title: FIX_PROOF_COPY.title,
-        counter: FIX_PROOF_COPY.counter(Math.min(allowed, proven.length), proven.length),
-        action: { label: FIX_PROOF_COPY.upgrade, href: PRICING_HREF },
-      };
-    }
-  }
-  const lines = [FIX_PROOF_COPY.pages(f.affected_pages)];
-  const stored = f.before_after.find((r) => r.measure === 'crawlers_reading_text');
-  if (f.type === 'edge_rule_blocks_crawler' && stored && typeof stored.today === 'number') {
-    const ai = findCheck(d, verified.check_id).crawlers.filter(isAi);
-    lines.push(
-      FIX_PROOF_COPY.crawlers(
-        stored.today,
-        ai.filter((c) => c.verdict === 'allowed').length,
-        ai.length,
+    return {
+      kind: 'counted',
+      title: FIX_PROOF_COPY.title,
+      counter: FIX_PROOF_COPY.counter(
+        Math.min(allowed === 'all' ? proven.length : allowed, proven.length),
+        proven.length,
       ),
-    );
+      action: { label: FIX_PROOF_COPY.upgrade, href: PRICING_HREF },
+    };
   }
-  lines.push(FIX_PROOF_COPY.rechecked(dayTimeUtc(verified.at)));
-  return { kind: 'shown', title: FIX_PROOF_COPY.title, lines };
+  return { kind: 'shown', title: FIX_PROOF_COPY.title, lines: proofLines(d, f, verified) };
 }
 
 function beforeAfterOf(
