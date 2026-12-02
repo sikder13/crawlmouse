@@ -82,6 +82,10 @@
           "at_cap": false,
           "time_ran_out": false,
           "site_stopped": false
+        },
+        "jobs": {
+          "crawl": true,
+          "crawler_tests": true
         }
       },
       "technical_seo": {

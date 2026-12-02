@@ -198,6 +198,9 @@ Fixture collection: `checks`.
 | `coverage.stopped.at_cap`                      | `boolean`              | no   |                    |                     |
 | `coverage.stopped.time_ran_out`                | `boolean`              | no   |                    |                     |
 | `coverage.stopped.site_stopped`                | `boolean`              | no   |                    |                     |
+| `coverage.jobs`                                | `object`               | yes  |                    | PR #245             |
+| `coverage.jobs.crawl`                          | `boolean`              | no   |                    |                     |
+| `coverage.jobs.crawler_tests`                  | `boolean`              | no   |                    |                     |
 | `technical_seo`                                | `object`               | yes  |                    |                     |
 | `technical_seo.score`                          | `number`               | yes  |                    |                     |
 | `technical_seo.grade`                          | `GradeLetter`          | yes  |                    |                     |
@@ -1312,6 +1315,7 @@ What limited a batch, once each; `kind` names the variant.
 | Check                | `coverage.excluded`                    | brief                |
 | Check                | `coverage.excluded_by_robots`          | brief                |
 | Check                | `coverage.stopped`                     | Final-Result         |
+| Check                | `coverage.jobs`                        | PR #245              |
 | Check                | `signals[].recommendation_class`       | PR #48               |
 | Check                | `stack.frontend.framework`             | PR #49               |
 | Check                | `technical_seo.site_structure_score`   | Final-Seg-Structure  |
@@ -1482,6 +1486,7 @@ Every rule a schema enforces beyond shape, from `rules.ts`. A two-way rule ("X e
 | `check_deferred_until`      | deferred_until is set exactly when deferred                                                                                                               | both ways |
 | `check_failure_reason`      | failure_reason is set exactly when failed                                                                                                                 | both ways |
 | `check_coverage`            | coverage is set exactly when the crawl has finished                                                                                                       | both ways |
+| `check_coverage_jobs`       | coverage.jobs, when known, says both jobs finished exactly when the check is finished                                                                     | both ways |
 | `check_both_grades`         | a finished check carries both grades                                                                                                                      | one way   |
 | `check_grades_when_ended`   | only a finished or partial check carries grades                                                                                                           | one way   |
 | `check_result_link`         | the result link expires after it is sent                                                                                                                  | one way   |

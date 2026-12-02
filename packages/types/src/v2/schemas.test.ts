@@ -654,6 +654,24 @@ const CASES: RuleCase[] = [
     input: () => ({ ...queued(), coverage: finished().coverage }),
   },
   {
+    rule: 'check_coverage_jobs',
+    breaks: 'a finished check whose crawler tests did not finish',
+    schema: CheckSchema,
+    input: () => ({
+      ...finished(),
+      coverage: { ...finished().coverage!, jobs: { crawl: true, crawler_tests: false } },
+    }),
+  },
+  {
+    rule: 'check_coverage_jobs',
+    breaks: 'a partial check whose every job finished',
+    schema: CheckSchema,
+    input: () => ({
+      ...partial(),
+      coverage: { ...partial().coverage!, jobs: { crawl: true, crawler_tests: true } },
+    }),
+  },
+  {
     rule: 'check_result_link',
     breaks: 'a link that expires at the instant it was sent',
     schema: CheckSchema,

@@ -170,6 +170,9 @@ export function memoryStore(site: Site, checks: Check[], now: () => string) {
     async previousGraded() {
       return null;
     },
+    async baselines() {
+      return { crawl: null, crawler_tests: null, complete: null };
+    },
     async fixes() {
       return fixes;
     },

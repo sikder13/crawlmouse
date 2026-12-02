@@ -9,7 +9,14 @@ import type { Sender } from '../account/events';
 import { pageVantage, persistBuiltCheck, readOfFixes } from './persist';
 import { fixEventFromRow, fixFromRow } from './rows';
 import { pglitePersistDb, seedRunning, seedSite } from './test-support/pglite';
-import { SECOND, secondCrawl, secondInput, type SecondTimes } from './test-support/second-check';
+import {
+  SECOND,
+  ownTestIds,
+  partialSecondInput,
+  secondCrawl,
+  secondInput,
+  type SecondTimes,
+} from './test-support/second-check';
 import type { PersistOutcome } from './types';
 
 /**
@@ -33,6 +40,8 @@ let seatId: string;
 let times: SecondTimes;
 /** The second check unmarked, to choose the fixes each case marks. */
 let plain: BuiltCheck;
+/** The same, partial: it measures no absence (owner rule R3), so a fix it does not find is indeterminate. */
+let plainPartial: BuiltCheck;
 
 const plus = (ms: number) => new Date(Date.now() + ms).toISOString();
 /** A third check of the site, after the second. */
@@ -60,13 +69,14 @@ beforeAll(async () => {
     expires_at: plus(30 * 86_400_000),
   };
   plain = buildCheck(inputFor(first.fixes, first.fix_events));
+  plainPartial = buildCheck(inputFor(first.fixes, first.fix_events, true));
 }, 120_000);
 afterAll(async () => {
   await base?.close();
 });
 
-function inputFor(fixes: Fix[], events: FixEvent[]): BuildInput {
-  const input = secondInput(first, times, { fixes, events });
+function inputFor(fixes: Fix[], events: FixEvent[], partial = false): BuildInput {
+  const input = (partial ? partialSecondInput : secondInput)(first, times, { fixes, events });
   return { ...input, site: { ...input.site, account_id: accountId } };
 }
 
@@ -74,8 +84,13 @@ function inputFor(fixes: Fix[], events: FixEvent[]): BuildInput {
  * An open fix of the first check that the second, unmarked, leaves with `status` and `lastState`
  * (of `type`, when given).
  */
-function fixThatGoes(status: Fix['status'], lastState: Fix['last_state'], type?: Fix['type']): Fix {
-  const after = plain.fixes.find(
+function fixThatGoes(
+  status: Fix['status'],
+  lastState: Fix['last_state'],
+  type?: Fix['type'],
+  from: BuiltCheck = plain,
+): Fix {
+  const after = from.fixes.find(
     (f) =>
       f.status === status &&
       f.last_state === lastState &&
@@ -122,13 +137,13 @@ interface Run {
  * Marks `marked` on a copy of the database, builds the second check from the fixes as they were
  * before the mark (`readsMark` false) or after it, and persists it with what that build read.
  */
-async function run(marked: Fix, readsMark: boolean): Promise<Run> {
+async function run(marked: Fix, readsMark: boolean, partial = false): Promise<Run> {
   const db = (await base.clone()) as PGlite;
   const before = { fixes: first.fixes, events: first.fix_events };
   expect(await markDone(db, marked.id)).toMatchObject({ outcome: 'marked' });
   const read = readsMark ? await tableRead(db) : before;
-  const built = buildCheck(inputFor(read.fixes, read.events));
-  await seedRunning(db, inputFor(read.fixes, read.events).check);
+  const built = buildCheck(inputFor(read.fixes, read.events, partial));
+  await seedRunning(db, inputFor(read.fixes, read.events, partial).check);
   const capture = vi.fn(async () => undefined);
   const outcome = await persistBuiltCheck(
     pglitePersistDb(db),
@@ -161,10 +176,10 @@ const rowsOf = async (db: PGlite, table: 'fix_events' | 'changes', fixId: string
   ).rows.map((r) => r.kind);
 
 describe('the second check this file builds (what the cases rely on)', () => {
-  it('verifies the orphan fix, keeps a fix detected and leaves the crawler-access fix indeterminate', () => {
+  it('verifies the orphan fix and keeps a fix detected; partial, it leaves a fix indeterminate', () => {
     expect(fixThatGoes('verified_resolved', 'not_detected', 'orphan_pages')).toBeDefined();
     expect(fixThatGoes('open', 'detected')).toBeDefined();
-    expect(fixThatGoes('open', 'indeterminate')).toBeDefined();
+    expect(fixThatGoes('open', 'indeterminate', undefined, plainPartial)).toBeDefined();
   });
 });
 
@@ -210,6 +225,8 @@ describe('a check whose build read the fix before the mark', () => {
     const read = await tableRead(r.db);
     const base = inputFor(read.fixes, read.events);
     const renamed = JSON.parse(JSON.stringify(base).replaceAll(SECOND, THIRD)) as BuildInput;
+    // The third check's crawler tests are rows of their own, not the second check's.
+    renamed.batches = ownTestIds(renamed.batches as BatchResult[], THIRD);
     const at = Date.parse(times.finished_at);
     const iso = (ms: number) => new Date(at + ms).toISOString();
     const input: BuildInput = {
@@ -308,9 +325,9 @@ describe('a check whose build read the mark', () => {
     }
   }, 120_000);
 
-  it('gives a fix whose page left the sample unable_to_verify, never verified', async () => {
-    const marked = fixThatGoes('open', 'indeterminate');
-    const r = await run(marked, true);
+  it('gives a fix a partial check could not measure unable_to_verify, never verified', async () => {
+    const marked = fixThatGoes('open', 'indeterminate', undefined, plainPartial);
+    const r = await run(marked, true, true);
     try {
       expect(await fixRow(r.db, marked.id)).toMatchObject({
         status: 'unable_to_verify',

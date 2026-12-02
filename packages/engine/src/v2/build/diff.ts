@@ -27,8 +27,10 @@ export function diffInputsOf(
   pageCap: number,
   robotsTxt: string | null,
   outcomes: readonly DetectorOutcome[],
+  jobs: DiffInputs['jobs'],
 ): DiffInputs {
   return {
+    jobs,
     page_cap: pageCap,
     robots_txt: robotsTxt,
     detectors: DETECTORS_RUN,
@@ -40,12 +42,13 @@ export function diffInputsOf(
 }
 
 export function diffBuilt(
-  input: Pick<BuildInput, 'previous' | 'fixes' | 'events'>,
+  input: Pick<BuildInput, 'previous' | 'baselines' | 'fixes' | 'events'>,
   current: CheckSide,
   outcomes: readonly DetectorOutcome[],
 ): DiffResult {
   return diffCheck({
     previous: input.previous,
+    ...(input.baselines ? { baselines: input.baselines } : {}),
     current,
     fixes: input.fixes,
     events: input.events,

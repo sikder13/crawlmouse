@@ -121,6 +121,10 @@ const INVENTORY: [entry: string, why: string][] = [
     "STRING slices of a 32-character hex digest into a UUID's groups: `[0-9a-f]` only (CC-41).",
   ],
   [
+    'apps/web/lib/v2/pipeline/test-support/second-check.ts :: return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;',
+    "STRING slices of a sha256 hex digest into a UUID's groups for a test check's copied rows: `[0-9a-f]` only, never crawled text, written only to a test database (owner rule R3 fixtures).",
+  ],
+  [
     'apps/web/lib/v2/ledger/write.ts :: for (const checkId of ids.slice(0, limit)) {',
     "ARRAY slice of check ids, to the backfill's bound (CC-41).",
   ],

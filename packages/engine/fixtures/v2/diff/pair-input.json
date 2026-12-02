@@ -32,7 +32,8 @@
         },
         "gradeable": 90,
         "excluded": [],
-        "excluded_by_robots": 0
+        "excluded_by_robots": 0,
+        "jobs": null
       },
       "technical_seo": {
         "score": 79,
@@ -172,7 +173,11 @@
       "canonical_mismatch",
       "hreflang_gap"
     ],
-    "indeterminate": []
+    "indeterminate": [],
+    "jobs": {
+      "crawl": true,
+      "crawler_tests": true
+    }
   },
   "current": {
     "check": {
@@ -207,7 +212,8 @@
         },
         "gradeable": 90,
         "excluded": [],
-        "excluded_by_robots": 0
+        "excluded_by_robots": 0,
+        "jobs": null
       },
       "technical_seo": {
         "score": 84,
@@ -347,7 +353,11 @@
       "canonical_mismatch",
       "hreflang_gap"
     ],
-    "indeterminate": ["0000000000000005"]
+    "indeterminate": ["0000000000000005"],
+    "jobs": {
+      "crawl": true,
+      "crawler_tests": true
+    }
   },
   "fixes": [
     {

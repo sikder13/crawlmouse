@@ -81,6 +81,8 @@ export function supabaseAlertStore(sb: SupabaseClient): AlertStore {
         accountMarked: Boolean(account && (account.deleted_at || account.deletion_confirmed_at)),
         previousCheckId: check.previous_check_id,
         firstCheck: check.previous_check_id === null,
+        // Owner rule R3 holds in the rows: a partial check writes only the rows whose job finished on
+        // both sides (engine diff.ts), so alerting on its rows sends nothing that was not compared.
         finished: check.status === 'finished' || check.status === 'partial',
         host: site.host,
         slackChannel: site.slack_channel,

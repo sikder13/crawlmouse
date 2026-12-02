@@ -83,6 +83,13 @@ export const CoverageSchema = z
         site_stopped: z.boolean(),
       })
       .nullable(),
+    /**
+     * Whether each job of the check finished (owner rule R3): the crawl, and the crawler tests. A
+     * finished check's both did; a partial check's did not both. Changes are compared only where the
+     * job that measures them finished on both checks, so a screen names the job of what it did not
+     * compare. Null where nothing is known: a check stored before this was kept.
+     */
+    jobs: z.strictObject({ crawl: z.boolean(), crawler_tests: z.boolean() }).nullable(),
   })
   .check(
     rules((c, rule) => {
@@ -315,6 +322,14 @@ export const CheckSchema = z
       rule.exactlyWhen('check_deferred_until', c.status === 'deferred', c.deferred_until !== null);
       rule.exactlyWhen('check_failure_reason', c.status === 'failed', c.failure_reason !== null);
       rule.exactlyWhen('check_coverage', graded, c.coverage !== null);
+      const jobs = c.coverage?.jobs;
+      if (jobs && graded) {
+        rule.exactlyWhen(
+          'check_coverage_jobs',
+          c.status === 'finished',
+          jobs.crawl && jobs.crawler_tests,
+        );
+      }
       if (c.status === 'finished' && (c.technical_seo === null || c.ai_readability === null)) {
         rule.fail('check_both_grades');
       }

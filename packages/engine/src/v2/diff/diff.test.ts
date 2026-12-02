@@ -1,10 +1,12 @@
 import {
   ChangeSchema,
+  type Change,
   FixEventSchema,
   FixSchema,
   type Check,
   type Fix,
   type FixEvent,
+  type FixStatus,
   type FixType,
   type Verdict,
 } from '@crawlmouse/types/v2';
@@ -18,6 +20,7 @@ import {
   side,
 } from '../../../fixtures/v2/diff/builders.js';
 import { diffCheck } from './diff.js';
+import { FIX_JOB, FIX_SECTION } from './subjects.js';
 import type { CheckSide, DetectorOutcome, DiffInput, DiffResult } from './types.js';
 
 const detected = (n: number, type: FixType, rank = 1): DetectorOutcome => ({
@@ -738,6 +741,175 @@ describe('deploy rows', () => {
   it('writes nothing when only the evidence for the same stack changed, or a stack is unknown', () => {
     expect(stack((c) => (c.stack!.frontend!.detected_from = 'the build id'))).toEqual([]);
     expect(stack((c) => (c.stack = null))).toEqual([]);
+  });
+});
+
+describe('R3 by job: a row is compared only where the job that measures it finished on both sides', () => {
+  type Jobs = { crawl: boolean; crawler_tests: boolean };
+  const ALL: Jobs[] = [true, false].flatMap((crawl) =>
+    [true, false].map((crawler_tests) => ({ crawl, crawler_tests })),
+  );
+  const status = (j: Jobs) => (j.crawl && j.crawler_tests ? 'finished' : 'partial');
+  /** Every comparison the diff can write moves between these two: both grades, a crawler, robots.txt, the stack. */
+  const before = (jobs: Jobs, n = 1) =>
+    side(
+      n,
+      (c) => {
+        c.status = status(jobs);
+        verdict('ClaudeBot', 'allowed')(c);
+      },
+      { robots_txt: 'User-agent: *\nDisallow: /a\n', jobs },
+    );
+  const after = (jobs: Jobs, n = 2) =>
+    side(
+      n,
+      (c) => {
+        c.status = status(jobs);
+        c.technical_seo!.score = c.technical_seo!.score! - 30;
+        c.technical_seo!.grade = 'F';
+        c.ai_readability!.total = 22;
+        c.ai_readability!.components.access.score = 2;
+        c.ai_readability!.grade = 'F';
+        verdict('ClaudeBot', 'disallowed_by_robots')(c);
+        c.stack!.frontend!.version = '15';
+      },
+      { robots_txt: 'User-agent: *\nDisallow: /b\n', jobs },
+    );
+  /** What was compared: a row's subject and place, and a grade row's grades. */
+  const families = (changes: Change[]) =>
+    changes
+      .flatMap((c) =>
+        c.subject === 'grade'
+          ? c.grade_deltas.map((d) => `grade:${d.grade}`)
+          : [`${c.subject}:${c.where}`],
+      )
+      .sort();
+  const expected = (p: Jobs, c: Jobs) =>
+    [
+      ...(p.crawl && c.crawl ? ['grade:technical_seo', 'deploy:stack'] : []),
+      ...(p.crawler_tests && c.crawler_tests ? ['crawler_access:robots.txt'] : []),
+      ...(p.crawl && p.crawler_tests && c.crawl && c.crawler_tests ? ['grade:ai_readability'] : []),
+    ].sort();
+
+  it.each(ALL.flatMap((p) => ALL.map((c) => [p, c] as const)))(
+    'previous %j, current %j: each family is compared exactly when its job finished on both',
+    (p, c) => {
+      const changes = diff({
+        previous: before(p),
+        current: after(c),
+        fixes: [],
+        events: [],
+        outcomes: [],
+      }).changes;
+      expect(families(changes)).toEqual(expected(p, c));
+    },
+  );
+
+  it('compares each family with its own baseline, and names it on the row', () => {
+    // Check 2 finished its crawl but not its crawler tests; check 1 finished both.
+    const one = before({ crawl: true, crawler_tests: true }, 1);
+    const two = side(
+      2,
+      (c) => {
+        c.status = 'partial';
+        c.technical_seo!.score = c.technical_seo!.score! - 30;
+        c.technical_seo!.grade = 'F';
+        verdict('ClaudeBot', 'allowed')(c);
+      },
+      { robots_txt: 'User-agent: *\nDisallow: /a\n', jobs: { crawl: true, crawler_tests: false } },
+    );
+    const three = after({ crawl: true, crawler_tests: true }, 3);
+    const changes = diff({
+      previous: two,
+      baselines: { crawl: two, crawler_tests: one, complete: one },
+      current: three,
+      fixes: [],
+      events: [],
+      outcomes: [],
+    }).changes;
+    const row = (family: string) => changes.find((c) => families([c]).includes(family));
+    // The Technical SEO grade moved at check 2, against check 1: check 3 compares with check 2 and so
+    // writes no second row for that move.
+    expect(row('grade:technical_seo')).toBeUndefined();
+    expect(row('grade:ai_readability')?.previous_check_id).toBe(one.check.id);
+    expect(row('crawler_access:robots.txt')?.previous_check_id).toBe(one.check.id);
+    expect(row('deploy:stack')?.previous_check_id).toBe(two.check.id);
+  });
+
+  it('a fix a job that did not finish failed to find is not resolved; one the finished job failed to find is', () => {
+    const crawlFix = fixWithHistory(1, 'open', { type: 'orphan_pages' });
+    const accessFix = fixWithHistory(2, 'open', { type: 'robots_txt_blocks_crawler' });
+    const r = diff({
+      previous: side(1),
+      current: side(2, (c) => (c.status = 'partial'), {
+        jobs: { crawl: true, crawler_tests: false },
+      }),
+      fixes: [crawlFix.fix, accessFix.fix],
+      events: [...crawlFix.events, ...accessFix.events],
+      outcomes: [notDetected(1), notDetected(2)],
+    });
+    const statusOf = (id: string) => r.fixes.find((f) => f.id === id)?.status ?? 'unchanged';
+    expect(statusOf(crawlFix.fix.id)).toBe('verified_resolved');
+    expect(statusOf(accessFix.fix.id)).not.toBe('verified_resolved');
+    expect(r.changes.filter((c) => c.kind === 'resolved').map((c) => c.fix_id)).toEqual([
+      crawlFix.fix.id,
+    ]);
+  });
+
+  it('a fix a job that did not finish found is still opened, with its row: a finding is evidence', () => {
+    const r = diff({
+      previous: side(1),
+      current: side(2, (c) => (c.status = 'partial')),
+      fixes: [],
+      events: [],
+      outcomes: [detected(1, 'orphan_pages')],
+    });
+    expect(r.changes.map((c) => c.kind)).toEqual(['opened']);
+  });
+
+  it('for any fix type, prior status and job states, a fix whose job did not finish on this check is not resolved', () => {
+    const types = Object.keys(FIX_SECTION) as FixType[];
+    fc.assert(
+      fc.property(
+        fc.constantFrom(...types),
+        fc.constantFrom<FixStatus>('open', 'marked_done', 'unable_to_verify'),
+        fc.constantFrom(...ALL),
+        (type, prior, jobs) => {
+          const f = fixWithHistory(1, prior, { type });
+          const r = diff({
+            previous: side(1),
+            current: side(2, (c) => (c.status = status(jobs)), { jobs }),
+            fixes: [f.fix],
+            events: f.events,
+            outcomes: [notDetected(1)],
+          });
+          const resolved = r.fixes.some((x) => x.status === 'verified_resolved');
+          if (!jobs[FIX_JOB[type]]) {
+            expect(resolved).toBe(false);
+            expect(r.events.filter((e) => e.kind === 'verified')).toEqual([]);
+            expect(r.changes.filter((c) => c.kind === 'resolved')).toEqual([]);
+          }
+        },
+      ),
+    );
+  });
+
+  it('refuses a baseline whose job did not finish, or that did not finish earlier', () => {
+    const two = side(2, (c) => (c.status = 'partial'), {
+      jobs: { crawl: false, crawler_tests: true },
+    });
+    const input = (b: CheckSide) => ({
+      previous: side(1),
+      baselines: { crawl: b, crawler_tests: null, complete: null },
+      current: side(3),
+      fixes: [],
+      events: [],
+      outcomes: [],
+    });
+    expect(() => diffCheck(input(two))).toThrow("the crawl baseline's job did not finish");
+    expect(() => diffCheck({ ...input(side(4)), current: side(3) })).toThrow(
+      'did not finish earlier',
+    );
   });
 });
 

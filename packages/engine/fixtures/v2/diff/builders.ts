@@ -54,6 +54,7 @@ export function check(n: number, edit: (c: Check) => void = () => {}): Check {
       excluded: [],
       excluded_by_robots: 0,
       stopped: null,
+      jobs: null,
     },
     technical_seo: {
       score: 79,
@@ -123,12 +124,16 @@ export function side(
   edit?: (c: Check) => void,
   extra: Partial<CheckSide> = {},
 ): CheckSide {
+  const c = check(n, edit);
+  // A finished check's jobs all finished; a partial one's are given, or neither finished.
+  const done = c.status === 'finished';
   return {
-    check: check(n, edit),
+    check: c,
     page_cap: 500,
     robots_txt: 'User-agent: *\nDisallow: /cart\n',
     detectors: ALL_DETECTORS,
     indeterminate: [],
+    jobs: { crawl: done, crawler_tests: done },
     ...extra,
   };
 }

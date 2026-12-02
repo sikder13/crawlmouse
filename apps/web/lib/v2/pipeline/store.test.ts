@@ -2,14 +2,15 @@ import { describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 // The row converters are workstream A's (rows.ts); these tests are about the statements, so the
-// converters pass rows through.
-vi.mock('./rows', () => ({
+// converters pass rows through. diffInputsFromRow is the real one: which rows the store asks it about,
+// and with what count of untested pages, is what the jobs of a stored check rest on (owner rule R3).
+vi.mock('./rows', async (original) => ({
   checkFromRow: (r: unknown) => r,
   siteFromRow: (r: unknown) => r,
   fixFromRow: (r: unknown) => r,
   fixEventFromRow: (r: unknown) => r,
   pageResultFromRow: (r: unknown) => r,
-  diffInputsFromRow: (r: { diff_inputs: unknown }) => r.diff_inputs ?? null,
+  diffInputsFromRow: ((await original()) as typeof import('./rows')).diffInputsFromRow,
 }));
 
 import { IN_LIST, PAGE_ROWS, supabasePipelineStore, type PipelineStore } from './store';
@@ -349,6 +350,24 @@ describe('supabasePipelineStore: each method’s statements, whole (quality 2)',
         },
       ],
     },
+    baselines: {
+      answers: [ok([])],
+      call: (s) => s.baselines(S, C),
+      calls: [
+        {
+          root: ['from', 'checks'],
+          chain: [
+            ['select', ['*']],
+            ['eq', ['site_id', S]],
+            ['neq', ['id', C]],
+            ['in', ['status', ['finished', 'partial']]],
+            ['order', ['finished_at', { ascending: false }]],
+            ['order', ['id', { ascending: false }]],
+            ['limit', [30]],
+          ],
+        },
+      ],
+    },
     fixes: {
       answers: [ok([{ id: 'f1' }]), ok([])],
       call: (s) => s.fixes(S),
@@ -567,13 +586,39 @@ describe('supabasePipelineStore: answers', () => {
 
   it('reads the previous graded check with its diff inputs, or null', async () => {
     const inputs = { page_cap: 500, robots_txt: '', detectors: [], indeterminate: [] };
-    const { sb } = recorder(ok({ id: 'p1', diff_inputs: inputs }), ok(null));
+    const { sb } = recorder(ok({ id: 'p1', status: 'finished', diff_inputs: inputs }), ok(null));
     const store = supabasePipelineStore(sb);
     expect(await store.previousGraded(S, C)).toEqual({
-      check: { id: 'p1', diff_inputs: inputs },
+      check: { id: 'p1', status: 'finished', diff_inputs: inputs },
+      jobs: { crawl: true, crawler_tests: true },
       ...inputs,
     });
     expect(await store.previousGraded(S, C)).toBeNull();
+  });
+
+  it('reads a partial check written before jobs were stored off its row: its crawl from coverage, its crawler tests from its pages (owner rule R3)', async () => {
+    const inputs = { page_cap: 500, robots_txt: '', detectors: [], indeterminate: [] };
+    const coverage = {
+      pages_discovered: 40,
+      pages_crawled: 40,
+      excluded_by_robots: 0,
+      stopped: null,
+    };
+    const row = { id: 'p2', status: 'partial', coverage, diff_inputs: inputs };
+    const { sb, calls } = recorder(ok(row), ok([{ check_id: 'p2' }, { check_id: 'p2' }]));
+    expect((await supabasePipelineStore(sb).previousGraded(S, C))?.jobs).toEqual({
+      crawl: true,
+      crawler_tests: false,
+    });
+    expect(calls[1]).toEqual({
+      root: ['from', 'page_results'],
+      chain: [
+        ['select', ['check_id']],
+        ['in', ['check_id', ['p2']]],
+        ['eq', ['sampled', true]],
+        ['is', ['crawlers_reached', null]],
+      ],
+    });
   });
 
   it('posts a new batch with the insert alone', async () => {

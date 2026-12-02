@@ -113,11 +113,16 @@ function measuredGrades(c: Check): Map<GradeName, { score: number; grade: GradeL
   return out;
 }
 
-export function gradeRow(ctx: RowContext, before: Check, after: Check): Change | null {
+export function gradeRow(
+  ctx: RowContext,
+  before: Check,
+  after: Check,
+  only: readonly GradeName[] = Object.keys(GRADE_LABEL) as GradeName[],
+): Change | null {
   const was = measuredGrades(before);
   const now = measuredGrades(after);
   const deltas: Change['grade_deltas'] = [];
-  for (const grade of Object.keys(GRADE_LABEL) as GradeName[]) {
+  for (const grade of (Object.keys(GRADE_LABEL) as GradeName[]).filter((g) => only.includes(g))) {
     const from = was.get(grade);
     const to = now.get(grade);
     if (!from || !to) continue;

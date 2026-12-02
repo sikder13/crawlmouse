@@ -71,6 +71,10 @@
         "at_cap": false,
         "time_ran_out": false,
         "site_stopped": false
+      },
+      "jobs": {
+        "crawl": true,
+        "crawler_tests": true
       }
     },
     "technical_seo": {
@@ -32216,6 +32220,10 @@
   },
   "usage_event": null,
   "diff_inputs": {
+    "jobs": {
+      "crawl": true,
+      "crawler_tests": true
+    },
     "page_cap": 500,
     "robots_txt": "User-agent: *\nAllow: /\n\nUser-agent: GPTBot\nDisallow: /\n\n# Content-Signal: search=yes, ai-input=yes, ai-train=no\nSitemap: /sitemap.xml\n",
     "detectors": [
