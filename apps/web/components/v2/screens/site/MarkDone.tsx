@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import type { FormEvent } from 'react';
 import posthog from 'posthog-js';
 import { track } from '../../../../lib/analytics';
 import type { ActionView } from '../../../../lib/v2/view/account-actions';
@@ -30,7 +30,7 @@ export const MARK_REFUSED: Record<number, string> = {
   409: 'This fix is already verified, so there is nothing to mark.',
   503: 'Checks are paused right now, so it was not marked. Try again later.',
 };
-const MARK_FAILED = 'It could not be marked done. Try again.';
+export const MARK_FAILED = 'It could not be marked done. Try again.';
 
 /**
  * A fix's Mark done (an addition to the locked page), on a live page only.
@@ -41,20 +41,12 @@ const MARK_FAILED = 'It could not be marked done. Try again.';
  * then goes to that page, as the form would have. An answer that is not a redirect reloads the page,
  * and a fetch that fails sends the form itself. Otherwise the form posts as it always has.
  *
- * `inPlace`, on the fix page (journey 6c): `InPlaceMarkDone` below.
+ * The fix page's Mark done is `FixStateLive` (components/v2/screens/fix), which uses the refusal
+ * copy above.
  */
-export function MarkDone({
-  action,
-  fixType,
-  inPlace = false,
-}: {
-  action: ActionView;
-  fixType: string;
-  inPlace?: boolean;
-}) {
+export function MarkDone({ action, fixType }: { action: ActionView; fixType: string }) {
   const live = useLive();
   if (!live) return null;
-  if (inPlace) return <InPlaceMarkDone action={action} fixType={fixType} />;
   const submit = async (e: FormEvent<HTMLElement>) => {
     const form = e.target;
     if (!(form instanceof HTMLFormElement) || !capturing()) return;
@@ -78,47 +70,6 @@ export function MarkDone({
   return (
     <span data-v2-addition="" onSubmit={submit}>
       <ActionControl action={action} variant="quiet" />
-    </span>
-  );
-}
-
-/**
- * The fix page's Mark done (journey 6c): JSON, then the page loaded again, which draws the state from
- * the data (a reload rather than the router, so the screen renders outside an app router too), or the
- * reason beside the button.
- */
-function InPlaceMarkDone({ action, fixType }: { action: ActionView; fixType: string }) {
-  const [refused, setRefused] = useState<string | null>(null);
-  const [sending, setSending] = useState(false);
-  const submit = async (e: FormEvent<HTMLElement>) => {
-    const form = e.target;
-    if (!(form instanceof HTMLFormElement)) return;
-    e.preventDefault();
-    setSending(true);
-    setRefused(null);
-    try {
-      const fields = Object.fromEntries([...new FormData(form)].map(([k, v]) => [k, String(v)]));
-      const res = await fetch(form.action, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', accept: 'application/json' },
-        body: JSON.stringify(fields),
-      });
-      if (!res.ok) {
-        setRefused(MARK_REFUSED[res.status] ?? MARK_FAILED);
-        return;
-      }
-      if (capturing()) track('fix_done_confirmed', { type: fixType });
-      window.location.reload();
-    } catch {
-      setRefused(MARK_FAILED);
-    } finally {
-      setSending(false);
-    }
-  };
-  return (
-    <span data-v2-addition="" onSubmit={submit} aria-busy={sending || undefined}>
-      <ActionControl action={action} variant="quiet" />
-      {refused ? <span role="alert">{` ${refused}`}</span> : null}
     </span>
   );
 }
