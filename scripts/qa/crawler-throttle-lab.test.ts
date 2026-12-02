@@ -10,6 +10,7 @@ import {
   answer,
   isOurCrawler,
   RETRY_AFTER_S,
+  // @ts-expect-error a plain .mjs served by Vercel as it is, with no declaration file
 } from '../../fixtures/qa-lab/api/crawler-throttle.mjs';
 
 const ROOT = join(__dirname, '..', '..', 'fixtures', 'qa-lab', 'sites', 'slow');

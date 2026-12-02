@@ -11,6 +11,9 @@ import { dirname, extname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fileFor } from './slow.mjs';
 
+/** The host this function serves (generate.mjs routes it here; scripts/qa/accounts.ts names it). */
+export const HOSTS = { crawlerThrottle: 'crawler-throttle.lab.crawlmouse.com' };
+
 /** Seconds a refused agent is told to wait: short, so the stop comes quickly. */
 export const RETRY_AFTER_S = 1;
 

@@ -270,16 +270,6 @@
       "has": [
         {
           "type": "host",
-          "value": "crawler-throttle.lab.crawlmouse.com"
-        }
-      ],
-      "dest": "/api/crawler-throttle?path=/$1"
-    },
-    {
-      "src": "/(.*)",
-      "has": [
-        {
-          "type": "host",
           "value": "sentinel.lab.crawlmouse.com"
         }
       ],
@@ -354,6 +344,16 @@
         }
       ],
       "dest": "/api/fixme?path=/$1"
+    },
+    {
+      "src": "/(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "crawler-throttle.lab.crawlmouse.com"
+        }
+      ],
+      "dest": "/api/crawler-throttle?path=/$1"
     },
     {
       "src": "/(.*)",
