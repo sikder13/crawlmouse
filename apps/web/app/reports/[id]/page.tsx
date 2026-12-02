@@ -1,6 +1,7 @@
 import '../../../styles/v2/tokens.css';
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
+import { loginPath } from '@/lib/auth/login-path';
 import { ProofScreen } from '@/components/v2/screens/proof/ProofScreen';
 import { checksPublicEnabled } from '@/lib/auth/flags';
 import { supabaseAdmin } from '@/lib/supabase/admin';
@@ -34,8 +35,8 @@ export default async function ReportProofPage({ params }: { params: Promise<{ id
   const {
     data: { user },
   } = await session.auth.getUser();
-  if (!user) redirect('/login');
   const { id } = await params;
+  if (!user) redirect(loginPath(`/reports/${encodeURIComponent(id)}`));
   if (!isId(id)) return notFound();
   const admin = supabaseAdmin();
   // The theme is read beside the proof, with the user already read, and never fails the page.

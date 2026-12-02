@@ -166,7 +166,9 @@ describe('/agency/reports', () => {
   });
 
   it('sends a signed-out caller to sign in', async () => {
-    await expect(open(null)).rejects.toMatchObject({ digest: expect.stringContaining('/login') });
+    await expect(open(null)).rejects.toMatchObject({
+      digest: expect.stringContaining(';/login?next=%2Fagency%2Freports;'),
+    });
   });
 
   it('the owner sees each client with its contact, where the contact stands, and its next run', async () => {

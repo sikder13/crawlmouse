@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { Turnstile } from '@/components/ui/Turnstile';
 import { turnstileEnabled, TURNSTILE_SITE_KEY } from '@/lib/turnstile-client';
 import { track } from '@/lib/analytics';
+import { AUTH_LINK_MINUTES } from '@/lib/auth/constants';
 
 export function LoginForm() {
   const [email, setEmail] = useState('');
@@ -61,8 +62,8 @@ export function LoginForm() {
         <h1 className="font-display font-bold text-h2">Sign in</h1>
         {sent ? (
           <p className="mt-4 text-body text-ink">
-            Check your inbox &mdash; we sent a magic link to <strong>{email}</strong>. It expires in
-            10 minutes; open it on any device.
+            Check your inbox &mdash; we sent a magic link to <strong>{email}</strong>. It expires in{' '}
+            {AUTH_LINK_MINUTES} minutes; open it on any device.
           </p>
         ) : (
           <>

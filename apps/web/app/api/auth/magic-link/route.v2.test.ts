@@ -54,7 +54,7 @@ describe('with V2_ACCOUNT_DOOR off, the route is exactly v1', () => {
     delete process.env.V2_ACCOUNT_DOOR;
   });
 
-  it('ignores site, tz and claimCheckId: no v2 cookie, the client next honoured, 600 s', async () => {
+  it("ignores site, tz and claimCheckId: no v2 cookie, the client next honoured, for the link's lifetime", async () => {
     const res = await call({
       email: 'a@b.com',
       site: 'not a host!!',
@@ -67,7 +67,9 @@ describe('with V2_ACCOUNT_DOOR off, the route is exactly v1', () => {
     expect(cookieNamed(res, 'cm_auth_signup')).toMatch(/^cm_auth_signup=;.*Max-Age=0/);
     expect(cookieNamed(res, 'cm_auth_device')).toBeUndefined();
     expect(valueOf(res, 'post_login_next')).toBe('/r/abc');
-    expect(cookieNamed(res, 'post_login_next')).toMatch(/Max-Age=600/);
+    expect(cookieNamed(res, 'post_login_next')).toMatch(
+      new RegExp(`Max-Age=${AUTH_LINK_SECONDS}(;|$)`),
+    );
   });
 
   it('does not refuse a cross-site origin (v1 never did)', async () => {

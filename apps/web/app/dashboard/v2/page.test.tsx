@@ -282,10 +282,10 @@ describe('/dashboard/v2', () => {
     expect(h.earlierRead).toEqual([]);
   });
 
-  it('with the flag on, reads the viewer: signed out goes to /login', async () => {
+  it('with the flag on, reads the viewer: signed out goes to /login, and back to /dashboard after', async () => {
     vi.stubEnv('V2_CHECKS_PUBLIC', '1');
     await expect(V2Dashboard({ searchParams: Promise.resolve({}) })).rejects.toMatchObject({
-      digest: expect.stringContaining('/login'),
+      digest: expect.stringContaining(';/login?next=%2Fdashboard;'),
     });
     expect(h.viewerRead).toBe(1);
   });

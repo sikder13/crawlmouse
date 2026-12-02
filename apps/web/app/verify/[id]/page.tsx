@@ -5,9 +5,14 @@ import { supabaseServer } from '@/lib/supabase/server';
 import { safeNextPath } from '@/lib/safe-next-path';
 import { VerifyClient } from './VerifyClient';
 import type { Metadata } from 'next';
+import { loginPath } from '@/lib/auth/login-path';
 
 // Owner-only verification step, reachable by id — never a search result.
-export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
   const { id } = await params;
   return { robots: { index: false, follow: true }, alternates: { canonical: `/verify/${id}` } };
 }
@@ -27,8 +32,15 @@ export default async function VerifyPage({
   const returnTo = safeNextPath(nextRaw ?? null);
 
   const sb = await supabaseServer();
-  const { data: { user } } = await sb.auth.getUser();
-  if (!user) redirect('/login');
+  const {
+    data: { user },
+  } = await sb.auth.getUser();
+  if (!user)
+    redirect(
+      loginPath(
+        `/verify/${encodeURIComponent(id)}${returnTo ? `?next=${encodeURIComponent(returnTo)}` : ''}`,
+      ),
+    );
 
   const { data: v } = await sb
     .from('domain_verifications')
@@ -43,7 +55,9 @@ export default async function VerifyPage({
     <>
       <Header />
       <main className="max-w-2xl mx-auto px-6 pt-12 pb-32">
-        <h1 className="font-display font-bold text-4xl tracking-tight mb-2">Verify domain ownership</h1>
+        <h1 className="font-display font-bold text-4xl tracking-tight mb-2">
+          Verify domain ownership
+        </h1>
         <p className="text-ink/70 mb-6 font-mono text-sm">{v.domain}</p>
         <VerifyClient
           id={v.id}

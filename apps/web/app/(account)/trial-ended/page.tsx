@@ -8,6 +8,7 @@ import { mintedLinks } from '@/lib/v2/account/public-links';
 import { readSettingsPage } from '@/lib/v2/account/settings-pages';
 import { checkoutOpen } from '@/lib/v2/view/account-shell';
 import { trialPage } from '@/lib/v2/view/trial-end';
+import { loginPath } from '@/lib/auth/login-path';
 
 // Not indexed, not in the sitemap and rendered per request: the (account) layout says so for
 // every page in the group.
@@ -21,7 +22,7 @@ export const metadata: Metadata = { title: 'Your trial' };
 export default async function TrialEndedPage() {
   if (!checksPublicEnabled()) return notFound();
   const page = await readSettingsPage();
-  if (page.kind === 'signed_out') redirect('/login');
+  if (page.kind === 'signed_out') redirect(loginPath('/trial-ended'));
   if (page.kind === 'none') notFound();
   // The links a v2 mint wrote, for this reader's sites: the page says those keep working.
   // One optional row on this page, so a failed read leaves it out rather than failing the page.

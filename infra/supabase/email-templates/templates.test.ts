@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { AUTH_LINK_MINUTES } from '../../../apps/web/lib/auth/constants';
 
 // vitest injects __dirname in test files; this pins reads to the template dir.
 const read = (f: string): string => readFileSync(join(__dirname, f), 'utf8');
@@ -73,4 +74,19 @@ describe('the sender is not in the templates (CC-28 D10)', () => {
     const named = new Set(html.match(/[a-z0-9._+-]+@crawlmouse\.com/gi) ?? []);
     expect([...named]).toEqual(['support@crawlmouse.com']);
   });
+});
+
+// The lifetime each email states is the app's one constant (apps/web/lib/auth/constants.ts), which
+// Settings, Help and the sign-in form also read. Supabase enforces the real value (`mailer_otp_exp`).
+describe('the link lifetime the emails state', () => {
+  for (const [name, html] of [
+    ['magic-link.html', magicLink],
+    ['signup.html', signup],
+  ] as const) {
+    it(`${name} states AUTH_LINK_MINUTES, and no other number of minutes`, () => {
+      const stated = [...html.matchAll(/(\d+)\s*minutes?/gi)].map((m) => Number(m[1]));
+      expect(stated.length).toBeGreaterThanOrEqual(2); // the preheader and the footer
+      expect(stated.every((n) => n === AUTH_LINK_MINUTES)).toBe(true);
+    });
+  }
 });

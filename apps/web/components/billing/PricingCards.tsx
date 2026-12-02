@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Card } from '@/components/ui/Card';
 import { Button, buttonClasses } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
+import { loginPath } from '@/lib/auth/login-path';
 
 // Value-first ordering (D4 — gate VALUE, not VOLUME): the outcome (the grade, the gap, the fix)
 // leads; page/rate caps are demoted to a single line each.
@@ -49,7 +50,7 @@ export function PricingCards({
         body: JSON.stringify({ priceId: annual ? yearlyPriceId : monthlyPriceId }),
       });
       if (res.status === 401) {
-        window.location.href = '/login';
+        window.location.href = loginPath(window.location.pathname + window.location.search);
         return;
       }
       if (res.status === 403) {

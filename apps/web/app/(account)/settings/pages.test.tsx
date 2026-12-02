@@ -227,10 +227,10 @@ describe('with V2_CHECKS_PUBLIC off', () => {
 });
 
 describe('signed out', () => {
-  it.each(PAGES)('%s sends the caller to sign in', async (_path, Page) => {
+  it.each(PAGES)('%s sends the caller to sign in, and back here after', async (path, Page) => {
     as(null);
     await expect((Page as (p: unknown) => Promise<unknown>)(q())).rejects.toMatchObject(
-      redirectTo('/login'),
+      redirectTo(`/login?next=${encodeURIComponent(path)}`),
     );
   });
 });

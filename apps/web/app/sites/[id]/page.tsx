@@ -20,6 +20,7 @@ import { readerRole, viewAt } from '@/lib/v2/view/account';
 import { accountShellView, withSwitcher } from '@/lib/v2/view/account-shell';
 import { sitePage, wantsAllFixes } from '@/lib/v2/view/site';
 import { noticeLine } from '@/lib/v2/copy/notices';
+import { loginPath } from '@/lib/auth/login-path';
 
 export const dynamic = 'force-dynamic';
 
@@ -52,7 +53,7 @@ export default async function SitePage({
   const {
     data: { user },
   } = await session.auth.getUser();
-  if (!user) redirect('/login');
+  if (!user) redirect(loginPath(`/sites/${encodeURIComponent(id)}`));
   if (!isId(id)) notFound();
   const now = new Date();
   const site = await siteOfCaller(session, user.id, id, now);

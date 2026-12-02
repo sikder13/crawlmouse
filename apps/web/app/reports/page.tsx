@@ -13,6 +13,7 @@ import { madeLinkIn, SHARE_FLASH_COOKIE, shareUrl } from '@/lib/v2/reports/share
 import { reportFileStates } from '@/lib/v2/reports/share-proof';
 import { withSwitcher } from '@/lib/v2/view/account-shell';
 import { reportsView } from '@/lib/v2/view/reports';
+import { loginPath } from '@/lib/auth/login-path';
 
 // Read per request: a build with the flag off would otherwise prerender this page as its 404.
 export const dynamic = 'force-dynamic';
@@ -39,7 +40,7 @@ export default async function ReportsPage({
 }) {
   if (!checksPublicEnabled()) return notFound();
   const page = await readSettingsPage();
-  if (page.kind === 'signed_out') redirect('/login');
+  if (page.kind === 'signed_out') redirect(loginPath('/reports'));
   if (page.kind === 'none') return notFound();
 
   const query = await searchParams;
