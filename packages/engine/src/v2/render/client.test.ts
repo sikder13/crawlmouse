@@ -33,7 +33,8 @@ describe('the request body', () => {
       url: 'https://site.example/',
       userAgent: RENDER_USER_AGENT,
       viewport: { width: 1366, height: 768 },
-      gotoOptions: { waitUntil: 'networkidle0', timeout: 15_000 },
+      gotoOptions: { waitUntil: 'networkidle2', timeout: 5_000 },
+      bestAttempt: true,
       rejectResourceTypes: ['websocket', 'eventsource', 'media'],
       rejectRequestPattern: URL_RULES.map((r) => wirePattern(r.pattern)),
     });
@@ -78,7 +79,7 @@ describe('the request body', () => {
 
   it('pins the viewport and the wait', () => {
     expect(RENDER_VIEWPORT).toEqual({ width: 1366, height: 768 });
-    expect(RENDER_TIMEOUT_MS).toBe(15_000);
+    expect(RENDER_TIMEOUT_MS).toBe(5_000);
   });
 
   it('sends each pattern as its bare source, which reads back into the same regular expression', () => {

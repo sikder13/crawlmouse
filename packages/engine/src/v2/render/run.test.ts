@@ -344,7 +344,8 @@ describe('the per-day cap', () => {
       }),
     );
     expect(out.pages.every((p) => p.rendered)).toBe(true);
-    expect(settle.mock.calls).toEqual([[600_000, 8 * 1000]]);
+    // Eight pages at two renders of 35 s each: 560 s, under the 600 s cap.
+    expect(settle.mock.calls).toEqual([[560_000, 8 * 1000]]);
     expect(out.browser_ms).toBe(8 * 1000);
     expect(out.settle_failed).toBe(false);
   });
