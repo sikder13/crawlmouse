@@ -23,6 +23,7 @@ export default defineConfig({
       'ops/**/*.test.ts',
       'golive/**/*.test.ts',
       'qa/**/*.test.ts',
+      'quotable/**/*.test.ts',
     ],
   },
 });
