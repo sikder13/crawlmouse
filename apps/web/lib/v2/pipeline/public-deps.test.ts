@@ -58,7 +58,8 @@ function sessionOf(userId: string | null) {
 
 /**
  * The service-role client. A request is noted by its table (and its column list) as it is sent.
- * `select('*').in(…).order(…).range(…)`, the check reader's chain, is answered from the same
+ * `select('*').in(…).order(…).range(…)`, the check reader's chain, and its keyset read of a check's
+ * link edges (`eq`, `gte`, `lt`, `or`, `limit`), are answered from the same
  * database as the service role, a page at a time; the stand-in, which has no `range`, answers the
  * rest (the plan's read of `accounts`), so that read's column list meets the schema.
  */
@@ -74,6 +75,8 @@ function adminOver(pg: PGlite) {
       select: (columns: string) => {
         if (columns !== '*') return standIn.from(table).select(columns);
         let filter: [string, readonly string[]] | null = null;
+        const lane: [string, string | null] = ['', null];
+        let after: RegExpExecArray | null = null;
         const chain = {
           in(column: string, values: readonly string[]) {
             filter = [column, values];
@@ -85,6 +88,45 @@ function adminOver(pg: PGlite) {
             if (from === 0) sent.push(['admin', table, columns]);
             const rows = await reader.rows(table as never, filter[0], filter[1]);
             return { data: rows.slice(from, to + 1), error: null };
+          },
+          // The keyset read of a check's link edges (load.ts edgesByKeyset): its lane and its key.
+          eq(column: string, value: string) {
+            filter = [column, [value]];
+            return chain;
+          },
+          gte(_column: string, value: string) {
+            lane[0] = value;
+            return chain;
+          },
+          lt(_column: string, value: string) {
+            lane[1] = value;
+            return chain;
+          },
+          or(keyset: string) {
+            after = /^from_hash\.gt\.(\w+),and\(from_hash\.eq\.\w+,to_hash\.gt\.(\w+)\)$/.exec(
+              keyset,
+            );
+            return chain;
+          },
+          async limit(n: number) {
+            if (!filter) throw new Error('the reader filters before it pages');
+            if (lane[0] === '0' && !after) sent.push(['admin', table, columns]);
+            const key = (r: Record<string, unknown>): [string, string] => [
+              String(r.from_hash),
+              String(r.to_hash),
+            ];
+            const rows = (await reader.rows(table as never, filter[0], filter[1]))
+              .filter((r) => {
+                const [f] = key(r);
+                return f >= lane[0] && (lane[1] === null || f < lane[1]);
+              })
+              .filter((r) => {
+                if (!after) return true;
+                const [f, t] = key(r);
+                return f > after[1]! || (f === after[1] && t > after[2]!);
+              })
+              .sort((x, y) => (key(x).join(' ') < key(y).join(' ') ? -1 : 1));
+            return { data: rows.slice(0, n), error: null };
           },
         };
         return chain;

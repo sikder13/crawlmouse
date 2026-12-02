@@ -14,7 +14,7 @@ import type { MapDrawing } from '@crawlmouse/engine/v2/pipeline';
 import { z } from 'zod';
 import { effectiveTier, GATES, type EntitlementClock } from '../../entitlement-v2';
 import { gunzipJson } from './evidence';
-import { loadCheck, withSiteHistory } from './load';
+import { loadCheck, withSiteHistory, type EdgeRead } from './load';
 import {
   isExpired,
   readableCheck,
@@ -99,18 +99,21 @@ export async function readAccountClock(
 async function readyDataset(
   deps: Pick<PublicCheckDeps, 'read'>,
   access: CheckAccess,
+  edges: EdgeRead,
 ): Promise<CheckDataset> {
   const [dataset, siteChecks] = await Promise.all([
-    loadCheck(deps.read, access.checkId),
+    loadCheck(deps.read, access.checkId, edges),
     deps.read.rows('checks', 'site_id', [access.siteId]),
   ]);
   return withSiteHistory(dataset, access.checkId, siteChecks);
 }
 
+/** `edges`: which link edges the page draws (pipeline/load.ts EdgeRead); every edge unless it says. */
 export async function loadCheckFor(
   deps: PublicCheckDeps,
   id: string,
   viewer: Viewer,
+  edges: EdgeRead = 'all',
 ): Promise<CheckRead | null> {
   const access = await readableCheck(deps, id, viewer);
   if (access === null) return null;
@@ -153,7 +156,7 @@ export async function loadCheckFor(
     };
   }
   const [dataset, map, tier] = await Promise.all([
-    readyDataset(deps, access),
+    readyDataset(deps, access, edges),
     storedDrawing(deps.evidence, access.mapPath),
     access.accountId === null ? ('free' as const) : deps.planOf(access.accountId),
   ]);
