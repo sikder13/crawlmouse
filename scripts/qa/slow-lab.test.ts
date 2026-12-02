@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error a plain .mjs served by Vercel as it is, with no declaration file
-import { answer, DELAY_MS, fileFor } from '../../fixtures/qa-lab/api/slow.mjs';
+import { answer, BUSY_LOOPS, DELAY_MS, fileFor, PING_MS } from '../../fixtures/qa-lab/api/slow.mjs';
 
 const SITE = join(__dirname, '..', '..', 'fixtures', 'qa-lab', 'sites', 'slow');
 const walk = (dir: string): string[] =>
@@ -63,6 +63,31 @@ describe('the slow lab site', () => {
       ['/'],
     ]) {
       expect(fileFor(path, files), String(path)).toBeNull();
+    }
+  });
+});
+
+describe('the busy page (a page that never goes network-quiet, for the render client)', () => {
+  it('answers /busy/ at once with a page that keeps more than two requests open', async () => {
+    const out = await timed('/busy/');
+    expect([out.status, out.waits]).toEqual([200, []]);
+    expect(out.type).toMatch(/text\/html/);
+    expect(BUSY_LOOPS).toBeGreaterThan(2);
+    expect(out.body).toContain(`for (let i = 0; i < ${BUSY_LOOPS}; i++)`);
+    expect(out.body).toContain("fetch('/busy/ping'");
+    expect(out.body).toContain('served words');
+  });
+
+  it('holds each ping for PING_MS, so the loops are never all idle', async () => {
+    const out = await timed('/busy/ping');
+    expect([out.status, out.waits]).toEqual([200, [PING_MS]]);
+    expect(PING_MS).toBeGreaterThanOrEqual(1000);
+  });
+
+  it('serves nothing else under /busy', async () => {
+    for (const path of ['/busy', '/busy/x', '/busy/ping/']) {
+      const out = await timed(path);
+      expect([path, out.status, out.waits]).toEqual([path, 404, []]);
     }
   });
 });
