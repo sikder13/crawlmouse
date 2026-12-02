@@ -70,7 +70,10 @@ describe('the client matrix against Final-Ag-Matrix', () => {
   it('marks Clients in the agency rail, which has no Branding', () => {
     const rail = html.slice(html.indexOf('aria-label="Primary"'), html.indexOf('</nav>'));
     expect(
-      [...rail.matchAll(/<a [^>]*href="([^"]+)"[^>]*>([A-Za-z]+)/g)].map((m) => [m[2], m[1]]),
+      [...rail.matchAll(/<a [^>]*href="([^"]+)"[^>]*>([^<]+)/g)].map((m) => [
+        m[2]!.trim().replaceAll('&amp;', '&'),
+        m[1],
+      ]),
     ).toEqual([
       ['Clients', '/agency'],
       ['Changes', '/changes'],
@@ -78,6 +81,7 @@ describe('the client matrix against Final-Ag-Matrix', () => {
       ['Reports', '/reports'],
       ['Seats', '/seats'],
       ['Settings', '/settings'],
+      ['Plan & billing', '/settings/plan'],
     ]);
     expect(rail).toMatch(/aria-current="page"[^>]*>Clients /);
   });

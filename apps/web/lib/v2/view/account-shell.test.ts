@@ -34,6 +34,7 @@ describe('the rail', () => {
       ['Integrations', null],
       ['Seats', null],
       ['Settings', null],
+      ['Plan & billing', null],
     ]);
     expect(nav.filter((n) => n.current).map((n) => n.label)).toEqual(['Sites']);
   });

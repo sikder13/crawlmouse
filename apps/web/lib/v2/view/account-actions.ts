@@ -251,6 +251,9 @@ export const ACCOUNT_NAV = [
   // Not on the locked rail: /seats was reached only by typing it (D-24, F-287).
   { label: 'Seats', href: '/seats' },
   { label: 'Settings', href: '/settings' },
+  // Not on the locked rail: the plan and its billing were reached only through Settings (note 015).
+  // The page is the owner's, so the rail links it for the owner only (account-shell.ts `rail`).
+  { label: 'Plan & billing', href: '/settings/plan' },
 ] as const;
 
 /**
@@ -264,6 +267,9 @@ export const AGENCY_NAV = [
   { label: 'Reports', href: '/reports' },
   { label: 'Seats', href: '/seats' },
   { label: 'Settings', href: '/settings' },
+  // Not on the locked rail: the plan and its billing were reached only through Settings (note 015).
+  // The page is the owner's, so the rail links it for the owner only (account-shell.ts `rail`).
+  { label: 'Plan & billing', href: '/settings/plan' },
 ] as const;
 
 /** A rail link's label, on either rail. */
