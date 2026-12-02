@@ -257,6 +257,14 @@ describe('waiting for a free crawler, and what discovery found (CC-42A decisions
     expect(crawlFrame(one, ctx).title.note).toContain('1 page so far');
   });
 
+  it('says no page count before one has arrived, rather than "0 pages so far" (journey 6b)', () => {
+    const s = { ...discovered, elapsed_ms: 368_000 };
+    expect(s.pages_crawled).toBe(0);
+    expect(crawlFrame(s, ctx).title.note).toBe(
+      '6:08 elapsed. You can leave this page; the result keeps building.',
+    );
+  });
+
   it('shows what discovery found, one line for each field it recorded', () => {
     expect(crawlFrame(discovered, ctx).discovery).toEqual([
       'robots.txt found',

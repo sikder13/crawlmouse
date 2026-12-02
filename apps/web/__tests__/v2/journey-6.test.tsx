@@ -1,0 +1,129 @@
+import { JSDOM } from 'jsdom';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import type { Check } from '@crawlmouse/types/v2';
+import { FixScreen } from '../../components/v2/screens/fix/FixScreen';
+import { ACCOUNT_VIEWERS } from '../../app/(v2-preview)/v2-preview/_preview/accounts';
+import { fixture } from '../../lib/v2/fixtures';
+import { FIRST_AUDIT } from '../../lib/v2/view/segment/test-helpers';
+import { fixView } from '../../lib/v2/view/fix';
+import { siteView } from '../../lib/v2/view/site';
+import { dashboardView } from '../../lib/v2/view/dashboard';
+import { MARK_DONE_AT, recheckMinutes } from '../../lib/v2/recheck';
+
+// Journey rows 6a and 6b (Q1's core walk, note 016). 6a: the fix page pointed to /dashboard, the
+// dashboard to "each fix page", and only the site page had Mark done. 6b: every re-check promised
+// "about 2 minutes", and a 2,000-page site took 23.
+const d = fixture('bad-site');
+const OUTFITTER = d.sites[0]!.id;
+const check = FIRST_AUDIT['bad-site'];
+const fix2 = d.fixes.find((f) => f.number === 2 && f.site_id === OUTFITTER)!;
+const minutesOf = (c: Check) =>
+  Math.max(
+    1,
+    Math.round((Date.parse(c.finished_at!) - Date.parse(c.started_at ?? c.queued_at)) / 60_000),
+  );
+
+describe('recheckMinutes: a re-check takes about as long as the check it repeats', () => {
+  it('rounds the check’s own run to whole minutes, and says nothing of a check that has not finished', () => {
+    const c = d.checks.find((x) => x.id === check)!;
+    expect(recheckMinutes(c)).toBe(minutesOf(c));
+    expect(recheckMinutes({ ...c, finished_at: null })).toBeNull();
+    expect(recheckMinutes(undefined)).toBeNull();
+    // 1,389 s, Q1's dense.lab re-check: about 23 minutes.
+    expect(
+      recheckMinutes({
+        ...c,
+        started_at: '2026-12-02T03:00:34Z',
+        finished_at: '2026-12-02T03:23:43Z',
+      }),
+    ).toBe(23);
+  });
+});
+
+describe('6a: Mark done is on the fix page of a kept audit', () => {
+  const v = fixView(d, check, fix2.id, { rerun: false });
+
+  it('carries the site page’s own action, not a link to Sites', () => {
+    if (v.kind !== 'open' || !v.shipped) throw new Error(v.kind);
+    expect(v.shipped.markDone?.action).toMatchObject({
+      label: 'Mark done',
+      route: '/api/fixes/[id]/done',
+      href: `/api/fixes/${fix2.id}/done`,
+      method: 'post',
+    });
+    const site = siteView(d, ACCOUNT_VIEWERS.home(), OUTFITTER).fixes.rows.find(
+      (r) => r.key === fix2.id,
+    )!;
+    expect(v.shipped.markDone?.action).toEqual(site.markDone);
+    expect(v.shipped.markDone?.fixType).toBe(fix2.type);
+  });
+
+  it('draws it as a form that posts to the route, and no link to /dashboard', () => {
+    const html = renderToStaticMarkup(<FixScreen data={v} />);
+    const doc = new JSDOM(html).window.document;
+    const form = doc.querySelector(`form[action="/api/fixes/${fix2.id}/done"]`);
+    expect(form?.getAttribute('method')).toBe('post');
+    expect(html).not.toContain('Mark it done from Sites');
+  });
+});
+
+describe('6a: every sentence that names where Mark done is names a place that draws it', () => {
+  it('the places named are the site page and the fix page, and each draws the control', () => {
+    expect(Object.keys(MARK_DONE_AT).sort()).toEqual(['fix', 'site']);
+    const drawn = {
+      site: siteView(d, ACCOUNT_VIEWERS.home(), OUTFITTER).fixes.rows.some((r) => r.markDone),
+      fix: (() => {
+        const v = fixView(d, check, fix2.id, { rerun: false });
+        return v.kind === 'open' && !!v.shipped?.markDone;
+      })(),
+    };
+    expect(drawn).toEqual({ site: true, fix: true });
+  });
+
+  it('the dashboard’s top-fixes line names those places', () => {
+    const v = dashboardView(d, ACCOUNT_VIEWERS.day0());
+    const foot = v.topFixes!.foot;
+    for (const place of Object.values(MARK_DONE_AT)) expect(foot).toContain(place);
+    expect(foot).not.toMatch(/Each fix page has/);
+  });
+});
+
+describe('6b: no re-check promises a time the data does not give', () => {
+  it('the fix page says how long this check took, as the time to expect', () => {
+    const v = fixView(d, check, fix2.id, { rerun: false });
+    if (v.kind !== 'open' || !v.shipped) throw new Error(v.kind);
+    const n = minutesOf(d.checks.find((c) => c.id === check)!);
+    expect(v.shipped.body).toContain(
+      `about ${n} ${n === 1 ? 'minute' : 'minutes'}, as long as this check took`,
+    );
+  });
+
+  it('with no finished duration, the fix page states no time at all', () => {
+    const unfinished = {
+      ...d,
+      checks: d.checks.map((c) => (c.id === check ? { ...c, started_at: c.finished_at } : c)),
+    };
+    const v = fixView(unfinished, check, fix2.id, { rerun: false });
+    if (v.kind !== 'open' || !v.shipped) throw new Error(v.kind);
+    expect(v.shipped.body).not.toMatch(/minute/);
+  });
+
+  it('the site page and the dashboard say the site’s last check, whatever it took', () => {
+    // Every check of example-outfitter.com made to run 23 minutes, as Q1's 2,000-page re-check did.
+    const slow = {
+      ...d,
+      checks: d.checks.map((c) =>
+        c.site_id === OUTFITTER && c.finished_at
+          ? { ...c, started_at: new Date(Date.parse(c.finished_at) - 23 * 60_000).toISOString() }
+          : c,
+      ),
+    };
+    expect(siteView(slow, ACCOUNT_VIEWERS.home(), OUTFITTER).fixes.sub).toBe(
+      'Mark one done and it is re-checked in about 23 minutes, like its last check; it closes only when the next crawl agrees.',
+    );
+    expect(dashboardView(slow, ACCOUNT_VIEWERS.day0()).topFixes!.foot).toContain(
+      '; a re-check takes about 23 minutes, like your last check.',
+    );
+  });
+});

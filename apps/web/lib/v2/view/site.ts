@@ -76,6 +76,7 @@ import {
   standingProof,
 } from './fix-proof-link';
 import { findCheck } from '../dataset-lookups';
+import { recheckMinutes } from '../recheck';
 
 export interface GradeCardView {
   label: string;
@@ -727,7 +728,7 @@ export function siteView(
       title: fresh.length
         ? `Fixes · ${fixes.length}, counting the ${fresh.length} new`
         : `Fixes · ${fixes.length}`,
-      sub: SITE_COPY.fixesSub,
+      sub: SITE_COPY.fixesSub(recheckMinutes(result)),
       copyAll:
         v.gates.packets === 'all' && withPackets.length
           ? {

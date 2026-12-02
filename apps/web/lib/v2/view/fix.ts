@@ -7,7 +7,7 @@
  * `withoutPacket` copies it, and fix.test.ts makes the field throw when read.
  */
 import { frameworkOf } from '@crawlmouse/engine/v2/pipeline';
-import { RECHECK_MINUTES } from '../recheck';
+import { aboutMinutes, recheckMinutes } from '../recheck';
 import { GATES } from '../../entitlement-v2';
 import { FIX_PROOF_COPY } from '../copy/fix-proof';
 import type { Check, CrawlerResult, Fix } from '@crawlmouse/types/v2';
@@ -18,7 +18,8 @@ import { count, numberWord, plural } from '../words';
 import { freeFixes, placeOrder, type FixPlan } from './free-fixes';
 import { noPacketLine } from './no-packet';
 import { noPacketReason } from './packet-reason';
-import { ACCOUNT_NAV } from './account-actions';
+import { action, type ActionView } from './account-actions';
+import { SITE_COPY } from '../copy/site';
 import { keptUntilOf, points } from './result';
 import {
   effectOf,
@@ -156,7 +157,16 @@ export interface OpenFixPage extends FixBase {
    * null on a page that cannot re-check (`FixOptions.rerun`); on a kept audit, a link to Sites, from
    * which the site's page marks the fix done.
    */
-  shipped: { heading: string; body: string; action: SegmentLink } | null;
+  /**
+   * "When you've shipped it". On a kept audit, `markDone` is the site page's own Mark done (journey 6a,
+   * note 016), and `action` is null; on an audit nobody keeps, `action` opens the keep bar.
+   */
+  shipped: {
+    heading: string;
+    body: string;
+    action: SegmentLink | null;
+    markDone: { action: ActionView; fixType: string } | null;
+  } | null;
 }
 
 export interface LockedFixPage extends FixBase {
@@ -589,22 +599,41 @@ export function fixView(
 
   const p = fix.packet;
   const pages = bare.affected_pages > 1 ? `the ${count(bare.affected_pages)} pages` : 'the page';
-  const shippedBody = `Mark it done and we re-crawl ${pages} now, about ${RECHECK_MINUTES} minutes. With an account the before and after is kept in Changes; without one the new result replaces this audit. If the number does not move, the fix stays open and the packet says what we saw.`;
-  // A kept audit's fix is marked done on its site's page, reached from Sites: the audit pages carry
-  // no site id (app/audit/[id]/_lib/real-data.test.tsx, "nothing internal goes on the wire").
+  // A re-check crawls again, so it takes about as long as this check did; with no finished run to
+  // read, no time is stated (journey 6b, lib/v2/recheck.ts).
+  const minutes = recheckMinutes(check);
+  const shippedBody = `Mark it done and we re-crawl ${pages} now${minutes === null ? '' : `, which takes ${aboutMinutes(minutes)}, as long as this check took`}. With an account the before and after is kept in Changes; without one the new result replaces this audit. If the number does not move, the fix stays open and the packet says what we saw.`;
+  // A kept audit's fix is marked done here, with the site page's own action (journey 6a): the route
+  // takes the fix's id alone, which the page's address already carries, so no site id reaches it.
+  const todo =
+    fix.status === 'open' || fix.status === 'reopened' || fix.status === 'unable_to_verify';
   const shipped =
     keptUntil === null
-      ? {
-          heading: "When you've shipped it",
-          body: shippedBody,
-          action: { label: 'Mark it done from Sites', href: ACCOUNT_NAV[0].href },
-        }
+      ? todo
+        ? {
+            heading: "When you've shipped it",
+            body: shippedBody,
+            action: null,
+            markDone: {
+              action: action(
+                'markDone',
+                SITE_COPY.markDone,
+                { id: fix.id },
+                {
+                  context: `fix ${bare.number}`,
+                },
+              ),
+              fixType: fix.type,
+            },
+          }
+        : null
       : !rerun
         ? null
         : {
             heading: "When you've shipped it",
             body: shippedBody,
             action: { label: 'Mark done and re-check now', href: keepHref },
+            markDone: null,
           };
   if (!p) {
     return {
