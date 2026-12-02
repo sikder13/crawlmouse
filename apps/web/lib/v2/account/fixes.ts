@@ -32,6 +32,10 @@ import {
 import { readEntitlement, type Entitlement } from './viewer-read';
 import { packetBodies, packetPrompt } from '../view/segment/fixes';
 import { isFreeFix } from '../view/free-fixes';
+import { fixStateLine } from '../view/fix';
+import { recheckAfterMark } from '../view/recheck-after-mark';
+import { recheckMinutes } from '../recheck';
+import { checkFromRow } from '../pipeline/rows';
 import type { CheckDataset } from '../pipeline/types';
 
 export interface FixDeps {
@@ -207,6 +211,39 @@ export const UNQUEUED: Record<Extract<RecheckOutcome, { queued: false }>['reason
   paused: 'marked_done_site_paused',
   removed: 'marked_done_not_checked',
 };
+
+// ─── The fix's state ────────────────────────────────────────────────────────────────────────────
+
+/** The statuses Mark done is offered for (the view's `todo`, lib/v2/view/fix.ts). */
+const MARKABLE = new Set<Fix['status']>(['open', 'reopened', 'unable_to_verify']);
+
+/**
+ * GET /api/fixes/[id]/state once membership is established (note 023): the fix page's line after
+ * Mark done, `{state, markable}`, from the fix, its events and its site's check rows, which the fix
+ * page asks for again while a re-check runs. It reads none of an audit's pages or link edges, which
+ * is what made drawing the whole fix page again take 23 s on a 2,000-page site. 402 `fixesVisible`
+ * for a fix the tier does not see, as Mark done. The re-check's time is said only from `checkId`
+ * when that is one of the site's own checks (the audit the page shows).
+ */
+export async function fixState(
+  deps: FixDeps,
+  caller: FixCaller,
+  checkId: string | null,
+): Promise<Response> {
+  const r = await reach(deps, caller);
+  if (r === null) return notFound();
+  const site = await deps.store.siteFixes(r.site.id);
+  if (r.entitlement.gates.fixesVisible !== 'all' && !freeOpens(site, r.fix, deps.now())) {
+    return paywall('fixesVisible');
+  }
+  const recheck = recheckAfterMark(site.checkRows, site.events, r.fix.id);
+  const named = site.checkRows.find((row) => checkId !== null && row.id === checkId);
+  const minutes = named ? recheckMinutes(checkFromRow(named)) : null;
+  return Response.json({
+    state: fixStateLine(r.fix, site.events, recheck, minutes),
+    markable: MARKABLE.has(r.fix.status),
+  });
+}
 
 // ─── The packet ─────────────────────────────────────────────────────────────────────────────────
 
