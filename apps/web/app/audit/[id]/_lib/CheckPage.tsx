@@ -81,7 +81,15 @@ function checkBody(read: CheckRead) {
     const stored = read.progress
       ? { pages_crawled: read.progress.pages_crawled, links_found: read.progress.links_found }
       : null;
-    return <LiveCrawl checkId={read.checkId} host={read.host} stored={stored} />;
+    // Each job's state, count and expected finish, as the pipeline stored them (owner rule R2).
+    return (
+      <LiveCrawl
+        checkId={read.checkId}
+        host={read.host}
+        stored={stored}
+        jobs={read.progress?.jobs ?? null}
+      />
+    );
   }
   if (read.state !== 'ready') {
     return <AuditNotice domain={read.host} {...noticeOf(read)} action={NEW_AUDIT} />;

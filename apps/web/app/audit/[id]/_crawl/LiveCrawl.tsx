@@ -1,5 +1,7 @@
 'use client';
 
+import type { Check } from '@crawlmouse/types/v2';
+import { jobSentence, linesOfJobs } from '../../../../lib/v2/view/jobs';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { LiveCrawlScreen } from '../../../../components/v2/screens/crawl/CrawlScreen';
@@ -28,7 +30,15 @@ export interface LiveCrawlProps {
    * silent and they are above what it gave; the page is read again every SILENT_MS while it is.
    */
   stored?: { pages_crawled: number; links_found: number } | null;
+  /**
+   * Each job of the check as the pipeline stored it (owner rule R2): read with the page, never from
+   * the stream, so the screen says what each job has done even when no stream arrives.
+   */
+  jobs?: NonNullable<Check['progress']>['jobs'] | null;
 }
+
+/** An instant as the job lines give it: the same on the server and in the browser. */
+const utcClock = (iso: string) => `${iso.slice(11, 16)} UTC`;
 
 /** How long without a frame before the page is read again for the stored count (note 019). */
 export const SILENT_MS = 15_000;
@@ -50,6 +60,7 @@ export function LiveCrawl({
   host,
   crawlers = NO_CRAWLERS,
   stored = null,
+  jobs = null,
 }: LiveCrawlProps) {
   const router = useRouter();
   // The page is asked again through the latest router, without the stream reopening when it changes.
@@ -195,6 +206,7 @@ export function LiveCrawl({
         sendEmail,
         emailDoes: LIVE_EMAIL_DOES,
         notices: liveNotices(state, { reachable, cancelFailed, stored: silent }),
+        jobs: jobs ? linesOfJobs(jobs, utcClock).map(jobSentence) : [],
       }}
     />
   );
