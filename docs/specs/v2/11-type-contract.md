@@ -370,16 +370,19 @@ Fixture collection: `checks`.
 | `progress.jobs.crawl.done`                     | `integer`              | no   |                    |                     |
 | `progress.jobs.crawl.total`                    | `integer`              | yes  |                    |                     |
 | `progress.jobs.crawl.eta_at`                   | `timestamp`            | yes  |                    |                     |
+| `progress.jobs.crawl.latest_at`                | `timestamp`            | yes  |                    |                     |
 | `progress.jobs.crawler_tests`                  | `object`               | no   |                    |                     |
 | `progress.jobs.crawler_tests.state`            | `StepState`            | no   |                    |                     |
 | `progress.jobs.crawler_tests.done`             | `integer`              | no   |                    |                     |
 | `progress.jobs.crawler_tests.total`            | `integer`              | yes  |                    |                     |
 | `progress.jobs.crawler_tests.eta_at`           | `timestamp`            | yes  |                    |                     |
+| `progress.jobs.crawler_tests.latest_at`        | `timestamp`            | yes  |                    |                     |
 | `progress.jobs.render`                         | `object`               | no   |                    |                     |
 | `progress.jobs.render.state`                   | `StepState`            | no   |                    |                     |
 | `progress.jobs.render.done`                    | `integer`              | no   |                    |                     |
 | `progress.jobs.render.total`                   | `integer`              | yes  |                    |                     |
 | `progress.jobs.render.eta_at`                  | `timestamp`            | yes  |                    |                     |
+| `progress.jobs.render.latest_at`               | `timestamp`            | yes  |                    |                     |
 
 ### PageResult
 
@@ -1505,6 +1508,7 @@ Every rule a schema enforces beyond shape, from `rules.ts`. A two-way rule ("X e
 | `check_coverage`            | coverage is set exactly when the crawl has finished                                                                                                       | both ways |
 | `job_progress_total`        | a job has done no more than its total, when the total is known                                                                                            | one way   |
 | `job_progress_eta`          | a job has an expected finish exactly while it runs (state now)                                                                                            | both ways |
+| `job_progress_latest`       | a job has a latest finish only while it runs, and its expected finish is not after it                                                                     | one way   |
 | `check_coverage_jobs`       | coverage.jobs, when known, says both jobs finished exactly when the check is finished                                                                     | both ways |
 | `check_both_grades`         | a finished check carries both grades                                                                                                                      | one way   |
 | `check_grades_when_ended`   | only a finished or partial check carries grades                                                                                                           | one way   |

@@ -549,19 +549,22 @@
             "state": "now",
             "done": 21,
             "total": 38,
-            "eta_at": "2026-10-27T15:42:10Z"
+            "eta_at": "2026-10-27T15:42:10Z",
+            "latest_at": "2026-10-27T15:52:00Z"
           },
           "crawler_tests": {
             "state": "next",
             "done": 0,
             "total": null,
-            "eta_at": null
+            "eta_at": null,
+            "latest_at": null
           },
           "render": {
             "state": "next",
             "done": 0,
             "total": null,
-            "eta_at": null
+            "eta_at": null,
+            "latest_at": null
           }
         }
       }

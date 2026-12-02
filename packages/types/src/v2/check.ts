@@ -257,11 +257,23 @@ export const JobProgressSchema = z
     done: CountSchema,
     total: CountSchema.nullable(),
     eta_at: TimestampSchema.nullable(),
+    /**
+     * While the job runs, its time plan's end: it finishes by then at the latest. Null on a row
+     * written before the field (rows.ts fills it) and while the job does not run.
+     */
+    latest_at: TimestampSchema.nullable(),
   })
   .check(
     rules((j, rule) => {
       if (j.total !== null && j.done > j.total) rule.fail('job_progress_total');
       rule.exactlyWhen('job_progress_eta', j.state === 'now', j.eta_at !== null);
+      if (j.latest_at !== null && j.state !== 'now') rule.fail('job_progress_latest');
+      if (
+        j.latest_at !== null &&
+        j.eta_at !== null &&
+        Date.parse(j.eta_at) > Date.parse(j.latest_at)
+      )
+        rule.fail('job_progress_latest');
     }),
   );
 
