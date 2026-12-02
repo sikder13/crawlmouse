@@ -180,8 +180,11 @@ describe('the clean-site re-run recording', () => {
     expect(rec.events.some((e) => e.type === 'ended')).toBe(false);
   });
 
-  it('projects onto exactly the Progress snapshot the fixture holds for that moment', () => {
-    expect(toProgress(stateAt(rec.events, rec.until_ms))).toEqual(check.progress);
+  it('projects onto exactly the Progress snapshot the fixture holds for that moment, its jobs apart', () => {
+    // The stream carries no per-job counts or time plan; the stored progress does (owner rule R2).
+    const { jobs, ...stored } = check.progress!;
+    expect(jobs).not.toBeNull();
+    expect(toProgress(stateAt(rec.events, rec.until_ms))).toEqual({ ...stored, jobs: null });
   });
 });
 
