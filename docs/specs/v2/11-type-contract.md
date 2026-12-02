@@ -364,6 +364,22 @@ Fixture collection: `checks`.
 | `progress.waiting_since`                       | `timestamp`            | yes  |                    |                     |
 | `progress.sitemap_urls`                        | `integer`              | yes  |                    |                     |
 | `progress.robots_txt`                          | `RobotsTxtState`       | yes  |                    |                     |
+| `progress.jobs`                                | `object`               | yes  |                    | PR #249             |
+| `progress.jobs.crawl`                          | `object`               | no   |                    |                     |
+| `progress.jobs.crawl.state`                    | `StepState`            | no   |                    |                     |
+| `progress.jobs.crawl.done`                     | `integer`              | no   |                    |                     |
+| `progress.jobs.crawl.total`                    | `integer`              | yes  |                    |                     |
+| `progress.jobs.crawl.eta_at`                   | `timestamp`            | yes  |                    |                     |
+| `progress.jobs.crawler_tests`                  | `object`               | no   |                    |                     |
+| `progress.jobs.crawler_tests.state`            | `StepState`            | no   |                    |                     |
+| `progress.jobs.crawler_tests.done`             | `integer`              | no   |                    |                     |
+| `progress.jobs.crawler_tests.total`            | `integer`              | yes  |                    |                     |
+| `progress.jobs.crawler_tests.eta_at`           | `timestamp`            | yes  |                    |                     |
+| `progress.jobs.render`                         | `object`               | no   |                    |                     |
+| `progress.jobs.render.state`                   | `StepState`            | no   |                    |                     |
+| `progress.jobs.render.done`                    | `integer`              | no   |                    |                     |
+| `progress.jobs.render.total`                   | `integer`              | yes  |                    |                     |
+| `progress.jobs.render.eta_at`                  | `timestamp`            | yes  |                    |                     |
 
 ### PageResult
 
@@ -1316,6 +1332,7 @@ What limited a batch, once each; `kind` names the variant.
 | Check                | `coverage.excluded_by_robots`          | brief                |
 | Check                | `coverage.stopped`                     | Final-Result         |
 | Check                | `coverage.jobs`                        | PR #245              |
+| Check                | `progress.jobs`                        | PR #249              |
 | Check                | `signals[].recommendation_class`       | PR #48               |
 | Check                | `stack.frontend.framework`             | PR #49               |
 | Check                | `technical_seo.site_structure_score`   | Final-Seg-Structure  |
@@ -1486,6 +1503,8 @@ Every rule a schema enforces beyond shape, from `rules.ts`. A two-way rule ("X e
 | `check_deferred_until`      | deferred_until is set exactly when deferred                                                                                                               | both ways |
 | `check_failure_reason`      | failure_reason is set exactly when failed                                                                                                                 | both ways |
 | `check_coverage`            | coverage is set exactly when the crawl has finished                                                                                                       | both ways |
+| `job_progress_total`        | a job has done no more than its total, when the total is known                                                                                            | one way   |
+| `job_progress_eta`          | a job has an expected finish exactly while it runs (state now)                                                                                            | both ways |
 | `check_coverage_jobs`       | coverage.jobs, when known, says both jobs finished exactly when the check is finished                                                                     | both ways |
 | `check_both_grades`         | a finished check carries both grades                                                                                                                      | one way   |
 | `check_grades_when_ended`   | only a finished or partial check carries grades                                                                                                           | one way   |

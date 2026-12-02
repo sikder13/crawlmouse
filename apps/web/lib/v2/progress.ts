@@ -438,5 +438,7 @@ export function toProgress(state: CrawlState): Progress {
     waiting_since: null,
     sitemap_urls: state.discovery?.sitemap_urls ?? null,
     robots_txt: state.discovery?.robots_txt ?? null,
+    // The stream holds no counts or time plan per job; the stored progress carries them (R2).
+    jobs: null,
   };
 }

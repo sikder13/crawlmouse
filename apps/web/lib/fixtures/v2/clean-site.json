@@ -543,7 +543,27 @@
         ],
         "waiting_since": null,
         "sitemap_urls": null,
-        "robots_txt": null
+        "robots_txt": null,
+        "jobs": {
+          "crawl": {
+            "state": "now",
+            "done": 21,
+            "total": 38,
+            "eta_at": "2026-10-27T15:42:10Z"
+          },
+          "crawler_tests": {
+            "state": "next",
+            "done": 0,
+            "total": null,
+            "eta_at": null
+          },
+          "render": {
+            "state": "next",
+            "done": 0,
+            "total": null,
+            "eta_at": null
+          }
+        }
       }
     }
   ],

@@ -45,7 +45,14 @@ describe('sqlStreamStore, on the migrations', () => {
       'run-1',
       progressOf(
         'crawl',
-        { pagesCrawled: 7, linksFound: 40, discovered: null, waitingSince: null },
+        {
+          pagesCrawled: 7,
+          linksFound: 40,
+          discovered: null,
+          waitingSince: null,
+          startedAt: Date.parse('2026-11-08T12:00:00Z'),
+          pageCap: 500,
+        },
         0,
       ),
     );

@@ -90,6 +90,7 @@ const PROGRESS = {
   waiting_since: null,
   sitemap_urls: null,
   robots_txt: null,
+  jobs: null,
 };
 
 describe('supabasePipelineStore: the race-critical statements are 008’s functions', () => {
