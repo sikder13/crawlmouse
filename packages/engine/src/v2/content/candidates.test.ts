@@ -16,6 +16,15 @@ const page = (body: string) => `<!doctype html><html><head></head><body>${body}<
 const prose = `<p>${Array.from({ length: 40 }, (_, i) => `word${i}`).join(' ')}.</p>`;
 const verdict = (body: string) => headingOrder(readOutline(page(body)));
 
+/**
+ * A module specifier ending in `/candidates` (with `.js`, `.ts`, `.mjs` or `.cjs`, or none) loaded by
+ * `from`, a bare or dynamic `import`, or `require`.
+ */
+const importsCandidates = (source: string): boolean =>
+  /(?:\bfrom|\bimport|\brequire)\s*\(?\s*['"`][^'"`]*\/candidates(?:\.[cm]?[jt]s)?['"`]/.test(
+    source,
+  );
+
 describe('heading_order: one H1, and no heading steps down more than one level', () => {
   it('reads the levels of the headings with text, outside site chrome, in document order', () => {
     expect(
@@ -196,10 +205,39 @@ describe('a candidate stays out of the product until it is measured and ruled on
       (f) =>
         // Tests may import it: the claim is about what runs in the product.
         !/content[\\/]candidates\.ts$|\.test\.tsx?$/.test(f) &&
-        /from\s+['"][^'"]*\/candidates(\.js)?['"]|import\(\s*['"][^'"]*\/candidates(\.js)?['"]/.test(
-          readFileSync(f, 'utf8'),
-        ),
+        importsCandidates(readFileSync(f, 'utf8')),
     );
     expect(importers).toEqual([]);
+  });
+
+  // The rule is about a shape, so the matcher is tried on every way a module can be loaded and spelled
+  // (§10, matcher class), and on near names it must not take.
+  it.each([
+    "import { CANDIDATE_CHECKS } from './candidates.js';",
+    'import { headingOrder } from "../content/candidates";',
+    "import candidates from './candidates';",
+    "import * as c from './candidates.ts';",
+    "import './candidates';",
+    'import "./content/candidates.js"',
+    "import {\n  readOpening,\n} from\n  './candidates.js';",
+    "export { HOOK } from './candidates.js';",
+    "export * from './candidates';",
+    "const c = await import('./candidates.js');",
+    'const c = import ( "./candidates" );',
+    "const c = require('./candidates');",
+    "const c = require ( '../v2/content/candidates.js' );",
+    'import x from `./candidates`;',
+  ])('takes %j as an import of the module', (source) => {
+    expect(importsCandidates(source)).toBe(true);
+  });
+
+  it.each([
+    "import { x } from './candidates-list';",
+    "import { x } from './not-candidates';",
+    "import { x } from './candidatesX.js';",
+    '// the candidate checks are measured first',
+    "const name = 'candidates';",
+  ])('does not take %j', (source) => {
+    expect(importsCandidates(source)).toBe(false);
   });
 });
