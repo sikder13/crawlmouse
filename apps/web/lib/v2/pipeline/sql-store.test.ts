@@ -397,23 +397,69 @@ describe('sqlPipelineStore on PGlite (migration 008)', () => {
     expect((await store.previousGraded(newer.site_id, after))?.check.id).toBe(newer.id);
   }, 60_000);
 
-  it('never takes a partial check as the diff baseline, though it finished last (owner rule R3)', async () => {
+  it("takes each family's baseline as the latest check whose job finished (owner rule R3)", async () => {
     const { db, store } = await fresh();
     const { built } = await persistRecorded(db);
     const done = built.check;
+    // Later than `done`: a check whose crawl finished and whose crawler tests did not.
     const partial = 'b0000000-0000-4000-8000-0000000000f4';
     await copyCheck(db, done.id, partial, {
       queued: shift(done.queued_at, MIN),
       finished: shift(done.finished_at!, 60 * MIN),
       status: 'partial',
     });
+    await db.query(
+      `update public.checks set diff_inputs = jsonb_set(diff_inputs, '{jobs}', '{"crawl": true, "crawler_tests": false}'),
+         coverage = jsonb_set(coverage, '{jobs}', '{"crawl": true, "crawler_tests": false}') where id = $1`,
+      [partial],
+    );
     const next = await check(db, done.site_id, {
       status: 'running',
       heartbeat: ago(0),
       queued: shift(done.queued_at, 2 * MIN),
       run: 'run-next',
     });
-    expect((await store.previousGraded(done.site_id, next))?.check.id).toBe(done.id);
+    expect((await store.previousGraded(done.site_id, next))?.check.id).toBe(partial);
+    const b = await store.baselines(done.site_id, next);
+    expect([b.crawl?.check.id, b.crawler_tests?.check.id, b.complete?.check.id]).toEqual([
+      partial,
+      done.id,
+      done.id,
+    ]);
+  }, 60_000);
+
+  it('reads the jobs of a partial check stored before them off its pages: a sampled page with no crawler test', async () => {
+    const { db, store } = await fresh();
+    const { built } = await persistRecorded(db);
+    const done = built.check;
+    const old = 'b0000000-0000-4000-8000-0000000000f5';
+    await copyCheck(db, done.id, old, {
+      queued: shift(done.queued_at, MIN),
+      finished: shift(done.finished_at!, 60 * MIN),
+      status: 'partial',
+    });
+    // Stored before jobs were recorded: neither diff_inputs nor coverage holds them.
+    await db.query(
+      `update public.checks set diff_inputs = diff_inputs - 'jobs', coverage = coverage - 'jobs' where id = $1`,
+      [old],
+    );
+    // Copy one sampled page of the finished check to the old one, untested.
+    await db.query(
+      `insert into public.page_results select (jsonb_populate_record(null::public.page_results,
+         to_jsonb(p) || jsonb_build_object('id', gen_random_uuid(), 'check_id', $2::uuid, 'crawlers_reached', null))).*
+         from public.page_results p where p.check_id = $1 and p.sampled limit 1`,
+      [done.id, old],
+    );
+    const next = await check(db, done.site_id, {
+      status: 'running',
+      heartbeat: ago(0),
+      queued: shift(done.queued_at, 2 * MIN),
+      run: 'run-next',
+    });
+    const side = await store.previousGraded(done.site_id, next);
+    expect(side?.check.id).toBe(old);
+    // Without the untested page it would read as both finished, and be trusted with neither.
+    expect(side?.jobs).toEqual({ crawl: true, crawler_tests: false });
   }, 60_000);
 
   it('writes the diff baseline as the check’s previous_check_id, on its row and on its changes (correctness 1)', async () => {

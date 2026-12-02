@@ -17,7 +17,6 @@ import { CHECKS } from '../recordings';
 import { linkMapView } from './link-map';
 import { resultView } from './result';
 import { everySectionMeasured, noFixWords, sectionMeasured } from './section-measured';
-import { dateTimeUtc } from '../format';
 import { accessView } from './segment/access';
 import { changesView } from './segment/changes';
 import { contentView } from './segment/content';
@@ -265,34 +264,39 @@ describe('"nothing changed" needs both checks to have read each section', () => 
   });
 });
 
-describe('a partial check says it was not compared (owner rule R3)', () => {
-  function partial() {
+describe('a partial check says what it did not compare, and why (owner rule R3)', () => {
+  function partial(jobs: { crawl: boolean; crawler_tests: boolean } | null) {
     const d = structuredClone(fixture('bad-site')) as ViewDataset;
     const c = d.checks.find((x) => x.previous_check_id !== null && x.structure)!;
     d.changes = d.changes.filter((x) => x.check_id !== c.id);
     c.status = 'partial';
-    const previous = findCheck(d, c.previous_check_id!);
+    c.coverage = { ...c.coverage!, jobs };
     return {
+      d,
       c,
-      previous,
       door: resultView(d, c.id, { map: null }).doors.at(-1)!,
       view: changesView(d, c.id),
     };
   }
+  const CRAWL =
+    'Not compared: the grades, pages, links and the fixes the crawl measures (the crawl did not finish).';
 
-  it('on the result page and the changes page, never "nothing changed" nor "compared with"', () => {
-    const { door, view, previous } = partial();
-    expect(door.pill.label).toBe('not compared');
-    expect(door.body).toBe(
-      'This check did not finish, so it was not compared with the one before: no grade, crawler or robots.txt change is drawn from it, and a fix it did not find stays open.',
-    );
-    const read = `Not compared. The next finished check is compared with the check of ${dateTimeUtc(previous.finished_at!)}`;
+  it('on the result page and the changes page, names the job, and never says nothing changed in what it did not compare', () => {
+    const { door, view } = partial({ crawl: false, crawler_tests: true });
+    expect(door.pill.label).toBe('partly compared');
+    expect(door.body).toBe(`${CRAWL} A fix it did not find there stays open.`);
+    const read = `${CRAWL} The rest was compared with the latest check that measured it.`;
     expect(door.coverage).toEqual({ read });
     if (view.state !== 'changes') throw new Error(view.state);
-    expect(view.headline.pill.label).toBe('not compared');
-    expect(view.headline.title).toMatch(
-      /^The .+ check did not finish, so it was not compared with the one before\.$/,
-    );
+    expect(view.headline.pill.label).toBe('partly compared');
+    expect(view.headline.title).toMatch(/^Nothing changed in what the .+ check compared\.$/);
     expect(view.coverage.read).toBe(read);
+  });
+
+  it('a check stored before its jobs were recorded has them read off its coverage and pages', () => {
+    // Every page found was read, and no sampled page lacks a crawler test: read as both finished,
+    // which a partial check cannot be, so neither is trusted.
+    const { door } = partial(null);
+    expect(door.pill.label).toBe('not compared');
   });
 });

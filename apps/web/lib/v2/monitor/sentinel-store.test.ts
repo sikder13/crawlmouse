@@ -119,10 +119,20 @@ describe('baseline', () => {
     expect((await store().testsOf(c.checkId)).length).toBe(c.built.access_tests.length);
   });
 
-  it('never takes a partial check as the baseline (owner rule R3)', async () => {
+  it('takes a check as the baseline only when its crawler tests finished, partial or not (owner rule R3)', async () => {
     const c = await keptRecorded();
-    await db.query(`update public.checks set status = 'partial' where id = $1`, [c.checkId]);
+    const jobs = (crawlerTests: boolean) =>
+      db.query(
+        `update public.checks set status = 'partial',
+           diff_inputs = jsonb_set(diff_inputs, '{jobs}', jsonb_build_object('crawl', false, 'crawler_tests', $2::boolean)),
+           coverage = jsonb_set(coverage, '{jobs}', jsonb_build_object('crawl', false, 'crawler_tests', $2::boolean))
+         where id = $1`,
+        [c.checkId, crawlerTests],
+      );
+    await jobs(false);
     expect(await store().baseline(c.siteId)).toBeNull();
+    await jobs(true);
+    expect((await store().baseline(c.siteId))?.checkId).toBe(c.checkId);
   });
 
   it('has no baseline for a site with no ended check', async () => {

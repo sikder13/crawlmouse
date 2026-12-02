@@ -334,7 +334,13 @@ describe('diffInputsFromRow', () => {
     indeterminate: ['4270b4cad382f3c6'],
   };
   it('is the stored diff inputs, or null when the check stored none', () => {
-    expect(diffInputsFromRow({ diff_inputs: inputs })).toEqual(inputs);
+    const jobs = { crawl: true, crawler_tests: false };
+    expect(diffInputsFromRow({ diff_inputs: { ...inputs, jobs } })).toEqual({ ...inputs, jobs });
+    // A row written before jobs were stored has them read off it (rows-jobs.test.ts).
+    expect(diffInputsFromRow({ status: 'finished', diff_inputs: inputs })).toEqual({
+      ...inputs,
+      jobs: { crawl: true, crawler_tests: true },
+    });
     expect(diffInputsFromRow({ diff_inputs: null })).toBeNull();
   });
   it.each([

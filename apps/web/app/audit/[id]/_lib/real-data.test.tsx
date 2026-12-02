@@ -188,17 +188,22 @@ describe('/audit/[id]: the result of a measured check, read by a visitor', () =>
   });
 
   it('a partial check says what was not measured, from its own figures', () => {
-    const check = two.dataset.checks.find((c) => c.id === SECOND)!;
+    // The re-check finishes (owner rule R3 compares only finished checks), so this case reads it as a
+    // partial one would be stored: an AI crawler's tests did not finish.
+    const partial = structuredClone(two);
+    const check = partial.dataset.checks.find((c) => c.id === SECOND)!;
+    check.status = 'partial';
+    check.crawlers.find((c) => c.group !== 'search_engine')!.verdict = 'not_measured';
     expect(check.status).toBe('partial');
     const unmeasured = check.crawlers.filter(
       (c) => c.group !== 'search_engine' && c.verdict === 'not_measured',
     );
     expect(unmeasured.length).toBeGreaterThan(0);
-    const markup = html(<CheckPage read={two} />);
+    const markup = html(<CheckPage read={partial} />);
     expect(markup).toContain('This audit is partial: ');
     for (const c of unmeasured) expect(markup).toContain(c.ua);
     // Not why it is partial (a finished check can lack it too): the door says it, the notice does not.
-    expect(partialNotice(two.dataset, SECOND)).not.toContain('JavaScript');
+    expect(partialNotice(partial.dataset, SECOND)).not.toContain('JavaScript');
     expect(markup).toContain('was not measured in this audit');
     expect(html(<CheckPage read={one} />)).not.toContain('This audit is partial');
   });
