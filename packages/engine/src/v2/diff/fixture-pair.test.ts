@@ -19,7 +19,7 @@ const expected = read('expected-diff.json') as {
 
 describe('the two-check fixture pair', () => {
   it('gives each check every field a CheckSide has (the JSON is cast, not type-checked)', () => {
-    const fields = ['check', 'detectors', 'indeterminate', 'page_cap', 'robots_txt'];
+    const fields = ['check', 'detectors', 'indeterminate', 'jobs', 'page_cap', 'robots_txt'];
     expect(Object.keys(input.previous!).sort()).toEqual(fields);
     expect(Object.keys(input.current).sort()).toEqual(fields);
   });

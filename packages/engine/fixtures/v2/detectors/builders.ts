@@ -201,6 +201,7 @@ export function coverageOf(
     excluded: [],
     excluded_by_robots: excludedByRobots,
     stopped: null,
+    jobs: null,
   });
 }
 
