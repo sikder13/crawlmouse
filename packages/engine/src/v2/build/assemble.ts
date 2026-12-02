@@ -311,6 +311,8 @@ export function assemble(
     excluded: accounting.excluded,
     excluded_by_robots: robotsExcluded,
     stopped: crawlStopped(batches, crawlOpen, input.check.page_cap),
+    // Which jobs finished (owner rule R3); build.ts restates it when the sample was not tested to its end.
+    jobs: status.jobs,
   };
   return {
     homepage_url: homepage,
