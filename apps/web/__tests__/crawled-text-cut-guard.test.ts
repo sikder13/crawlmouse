@@ -121,6 +121,10 @@ const INVENTORY: [entry: string, why: string][] = [
     "STRING slices of a 32-character hex digest into a UUID's groups: `[0-9a-f]` only (CC-41).",
   ],
   [
+    'apps/web/app/audit/[id]/_crawl/LiveCrawl.tsx :: const utcClock = (iso: string) => `${iso.slice(11, 16)} UTC`;',
+    'Not a cut of crawled text: the hours and minutes of an ISO timestamp the pipeline wrote (progress.jobs eta_at, owner rule R2).',
+  ],
+  [
     'apps/web/lib/v2/pipeline/test-support/second-check.ts :: return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;',
     "STRING slices of a sha256 hex digest into a UUID's groups for a test check's copied rows: `[0-9a-f]` only, never crawled text, written only to a test database (owner rule R3 fixtures).",
   ],

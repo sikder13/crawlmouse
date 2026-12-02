@@ -264,6 +264,7 @@ describe('/audit/[id]: the states around a result', () => {
         checkId: FIRST,
         host: 'built-site.test',
         stored: null,
+        jobs: null,
       });
     }
   });
@@ -283,6 +284,24 @@ describe('/audit/[id]: the states around a result', () => {
       pages_crawled: 450,
       links_found: 44_999,
     });
+  });
+
+  it('a running check hands the live crawl its row’s stored jobs, which the stream does not carry (owner rule R2)', () => {
+    const jobs = {
+      crawl: { state: 'now', done: 450, total: 500, eta_at: '2026-11-06T10:20:00.000Z' },
+      crawler_tests: { state: 'next', done: 0, total: null, eta_at: null },
+      render: { state: 'next', done: 0, total: null, eta_at: null },
+    };
+    const read = {
+      ...base,
+      state: 'waiting',
+      status: 'running',
+      queuedAt: '2026-11-06T10:00:00Z',
+      startedAt: '2026-11-06T10:00:03Z',
+      progress: { pages_crawled: 450, links_found: 44_999, jobs },
+      kept: true,
+    } as unknown as CheckRead;
+    expect((CheckPage({ read }) as ReactElement<{ jobs: unknown }>).props.jobs).toEqual(jobs);
   });
 
   it.each(FAILURE_REASONS)('a check failed as %s says why in plain words', (reason) => {
