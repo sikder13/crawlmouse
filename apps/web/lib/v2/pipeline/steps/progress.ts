@@ -56,7 +56,8 @@ export function progressOf(
 
 /** What a step knows of a job's size that the run does not carry: done of total. */
 export interface JobCounts {
-  crawler_tests?: { done: number; total: number | null };
+  /** `from`: when the first batch of crawler tests was posted (epoch ms), the start of their rate. */
+  crawler_tests?: { done: number; total: number | null; from?: number | null };
   render?: { done: number; total: number | null };
 }
 type Job = NonNullable<Progress['jobs']>['crawl'];
@@ -68,17 +69,35 @@ function stateOf(phase: Phase, own: readonly Phase[]): Job['state'] {
   return at < PHASES.indexOf(own[0]!) ? 'next' : 'done';
 }
 
+/** The share of a job done before its rate is trusted for an expected finish (e1 note 030). */
+export const RATE_BASIS = 0.1;
+
 /**
- * When a running job is expected to finish: the earlier of its time plan's end and, when its size is
- * known and it has done some of it, what its rate since `from` gives; never before `now`.
+ * A running job's finish: `latest_at`, its time plan's end, by which the run stops it; and `eta_at`,
+ * the earlier of that and, once its size is known and it has done RATE_BASIS of it, what its rate
+ * since `from` gives. Neither is before `now`. Before the rate has that basis the two are equal, so
+ * the page says "at the latest" rather than an estimate that moves with each batch (Q1's 18:56,
+ * 18:21, 18:28).
  */
-function etaOf(end: number, done: number, total: number | null, from: number | null, now: number) {
+function finishOf(
+  end: number,
+  done: number,
+  total: number | null,
+  from: number | null,
+  now: number,
+): { eta_at: string; latest_at: string } {
+  const basis = total !== null && done > 0 && done >= Math.ceil(total * RATE_BASIS);
   const byRate =
-    total !== null && from !== null && done > 0 && now > from
+    total !== null && from !== null && basis && now > from
       ? now + ((total - done) * (now - from)) / done
       : Number.POSITIVE_INFINITY;
-  return new Date(Math.max(now, Math.min(end, byRate))).toISOString();
+  const latest = Math.max(now, end);
+  return {
+    eta_at: new Date(Math.max(now, Math.min(latest, byRate))).toISOString(),
+    latest_at: new Date(latest).toISOString(),
+  };
 }
+const NOT_RUNNING = { eta_at: null, latest_at: null } as const;
 
 /**
  * Each job of the check as it stands at `now` (owner rule R2). The crawl counts pages, of the sitemap's
@@ -119,26 +138,31 @@ export function jobsOf(
       state: crawlState,
       done: so.pagesCrawled,
       total: crawlTotal,
-      eta_at:
-        crawlState === 'now'
-          ? etaOf(
-              phaseEndsAt({ kind: 'crawl' }, plan(), now),
-              so.pagesCrawled,
-              crawlTotal,
-              so.crawlFrom ?? null,
-              now,
-            )
-          : null,
+      ...(crawlState === 'now'
+        ? finishOf(
+            phaseEndsAt({ kind: 'crawl' }, plan(), now),
+            so.pagesCrawled,
+            crawlTotal,
+            so.crawlFrom ?? null,
+            now,
+          )
+        : NOT_RUNNING),
     },
     crawler_tests: {
       state: testsState,
-      ...tests,
-      eta_at: testsState === 'now' ? etaOf(fetchEndsAt(plan()), 0, null, null, now) : null,
+      done: tests.done,
+      total: tests.total,
+      // R2: the tests' own rate, since their first batch was posted, as the crawl's (e1 note 030).
+      ...(testsState === 'now'
+        ? finishOf(fetchEndsAt(plan()), tests.done, tests.total, tests.from ?? null, now)
+        : NOT_RUNNING),
     },
     render: {
       state: renderState,
       ...render,
-      eta_at: renderState === 'now' ? etaOf(renderEndsAt(now, plan()), 0, null, null, now) : null,
+      ...(renderState === 'now'
+        ? finishOf(renderEndsAt(now, plan()), 0, null, null, now)
+        : NOT_RUNNING),
     },
   };
 }

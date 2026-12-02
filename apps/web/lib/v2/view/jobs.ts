@@ -32,7 +32,7 @@ export interface JobLine {
   state: 'waiting' | 'running' | 'done' | 'not finished';
   /** "21 of 38 pages", "21 pages" when the total is not known, null before the job starts. */
   count: string | null;
-  /** "expected by 15:42" while it runs; null otherwise. */
+  /** While it runs, "by 15:52 at the latest" or "expected between 15:40 and 15:50"; null otherwise. */
   finish: string | null;
 }
 
@@ -75,6 +75,32 @@ export function jobLinesOf(
   ];
 }
 
+/** How wide the expected-finish window is: an estimate that moves inside it reads the same. */
+export const FINISH_WINDOW_MS = 10 * 60_000;
+
+/**
+ * A running job's finish as the page says it (e1 note 030). Until its rate has a basis the expected
+ * finish is the time plan's end, by which the run stops the job: "by 15:52 at the latest". Then the
+ * ten minutes it falls in, never past that end: "expected between 15:40 and 15:50", so an estimate
+ * that moves by a few minutes between batches reads the same. A row written before `latest_at` keeps
+ * "expected by".
+ */
+function finishOf(
+  j: { eta_at: string | null; latest_at?: string | null },
+  clock: (iso: string) => string,
+): string | null {
+  if (j.eta_at === null) return null;
+  const latest = j.latest_at ?? null;
+  if (latest === null) return `expected by ${clock(j.eta_at)}`;
+  const eta = Date.parse(j.eta_at);
+  const end = Date.parse(latest);
+  if (eta >= end) return `by ${clock(latest)} at the latest`;
+  const from = Math.floor(eta / FINISH_WINDOW_MS) * FINISH_WINDOW_MS;
+  const to = Math.min(from + FINISH_WINDOW_MS, end);
+  const iso = (ms: number) => new Date(ms).toISOString();
+  return `expected between ${clock(iso(from))} and ${clock(iso(to))}`;
+}
+
 /** A running check's three jobs as lines, from its stored `progress.jobs` (owner rule R2). */
 export function linesOfJobs(
   jobs: NonNullable<NonNullable<Check['progress']>['jobs']>,
@@ -92,7 +118,7 @@ export function linesOfJobs(
         : j.total === null
           ? `${j.done} ${UNIT[job]}`
           : `${j.done} of ${j.total} ${UNIT[job]}`,
-      finish: j.eta_at === null ? null : `expected by ${clock(j.eta_at)}`,
+      finish: finishOf(j, clock),
     };
   });
 }

@@ -502,6 +502,7 @@ describe('checkSteps under runCheck, on the recorded worker batches', () => {
       done: tested,
       total: tested,
       eta_at: null,
+      latest_at: null,
     });
     expect(jobs.render.state).toBe('done');
     expect(jobs.render.eta_at).toBeNull();
