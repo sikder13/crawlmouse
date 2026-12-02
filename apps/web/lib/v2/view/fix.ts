@@ -19,6 +19,7 @@ import { freeFixes, placeOrder, type FixPlan } from './free-fixes';
 import { noPacketLine } from './no-packet';
 import { noPacketReason } from './packet-reason';
 import { action, type ActionView } from './account-actions';
+import { auditHref } from './audit-hrefs';
 import { SITE_COPY } from '../copy/site';
 import { keptUntilOf, points } from './result';
 import {
@@ -63,6 +64,11 @@ export interface FixOptions {
    * describes. The previews show the card; a page with no such action passes false and has none.
    */
   rerun?: boolean;
+  /**
+   * The site's re-check queued at or after the fix's last mark, or null when there is none (journey
+   * 6c, note 021): the fix page reads it apart from its own check, whose history ends before it.
+   */
+  recheck?: { id: string; status: Check['status']; queued_at: string } | null;
 }
 
 export interface FixFrame {
@@ -166,6 +172,11 @@ export interface OpenFixPage extends FixBase {
     body: string;
     action: SegmentLink | null;
     markDone: { action: ActionView; fixType: string } | null;
+    /**
+     * What happened after Mark done, from the fix's status and events and the site's re-check
+     * (journey 6c): the line said in the control's place, or above it when it is offered again.
+     */
+    state: { line: string; link: { label: string; href: string } | null } | null;
   } | null;
 }
 
@@ -509,7 +520,13 @@ export function fixView(
   d: ViewDataset,
   checkId: string,
   fixId: string,
-  { plan = 'free', asFirstSeen = false, hrefs = NO_HREFS, rerun = true }: FixOptions = {},
+  {
+    plan = 'free',
+    asFirstSeen = false,
+    hrefs = NO_HREFS,
+    rerun = true,
+    recheck = null,
+  }: FixOptions = {},
 ): FixView {
   const check = findCheck(d, checkId);
   const fix = d.fixes.find((x) => x.id === fixId);
@@ -607,26 +624,36 @@ export function fixView(
   // takes the fix's id alone, which the page's address already carries, so no site id reaches it.
   const todo =
     fix.status === 'open' || fix.status === 'reopened' || fix.status === 'unable_to_verify';
+  const state = afterMark(d, fix, recheck, minutes);
   const shipped =
     keptUntil === null
-      ? todo
+      ? fix.status === 'marked_done'
         ? {
             heading: "When you've shipped it",
             body: shippedBody,
             action: null,
-            markDone: {
-              action: action(
-                'markDone',
-                SITE_COPY.markDone,
-                { id: fix.id },
-                {
-                  context: `fix ${bare.number}`,
-                },
-              ),
-              fixType: fix.type,
-            },
+            markDone: null,
+            state,
           }
-        : null
+        : todo
+          ? {
+              heading: "When you've shipped it",
+              body: shippedBody,
+              action: null,
+              state,
+              markDone: {
+                action: action(
+                  'markDone',
+                  SITE_COPY.markDone,
+                  { id: fix.id },
+                  {
+                    context: `fix ${bare.number}`,
+                  },
+                ),
+                fixType: fix.type,
+              },
+            }
+          : null
       : !rerun
         ? null
         : {
@@ -634,6 +661,7 @@ export function fixView(
             body: shippedBody,
             action: { label: 'Mark done and re-check now', href: keepHref },
             markDone: null,
+            state: null,
           };
   if (!p) {
     return {
@@ -677,4 +705,51 @@ export function fixView(
       : null,
     shipped,
   };
+}
+
+const RECHECK_RUNNING = new Set<Check['status']>(['queued', 'running', 'deferred']);
+
+/**
+ * The line the fix page says after Mark done (journey 6c, note 021), from the data only: the fix's
+ * status, its last `reopened` or `unable_to_verify` event, and the site's re-check. Null for a fix
+ * never marked. A marked fix whose re-check is not running says the mark stands and what verifies it.
+ */
+function afterMark(
+  d: ViewDataset,
+  fix: Pick<Fix, 'id' | 'status'>,
+  recheck: FixOptions['recheck'],
+  minutes: number | null,
+): NonNullable<NonNullable<OpenFixPage['shipped']>['state']> | null {
+  const last = (kind: 'reopened' | 'unable_to_verify') =>
+    d.fix_events
+      .filter((e) => e.fix_id === fix.id && e.kind === kind)
+      .sort((a, b) => instant(a.at) - instant(b.at))
+      .at(-1);
+  if (fix.status === 'marked_done') {
+    return recheck && RECHECK_RUNNING.has(recheck.status)
+      ? {
+          line: `Marked done. Re-check running${minutes === null ? '' : `: it takes ${aboutMinutes(minutes)}, as long as this check took`}.`,
+          link: { label: 'Watch the re-check', href: auditHref(recheck.id) },
+        }
+      : {
+          line: 'Marked done. No re-check is running now; the site’s next check will verify it.',
+          link: null,
+        };
+  }
+  if (fix.status === 'reopened') {
+    const e = last('reopened');
+    return e
+      ? { line: `Still open: the re-check of ${dayTimeUtc(e.at)} found it again.`, link: null }
+      : null;
+  }
+  if (fix.status === 'unable_to_verify') {
+    const e = last('unable_to_verify');
+    return e
+      ? {
+          line: `The re-check of ${dayTimeUtc(e.at)} could not verify it; mark it done again once it is shipped.`,
+          link: null,
+        }
+      : null;
+  }
+  return null;
 }

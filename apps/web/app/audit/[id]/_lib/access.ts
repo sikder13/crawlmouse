@@ -23,3 +23,13 @@ export const readAudit = cache(async (id: string): Promise<CheckRead | null> => 
   const { deps, viewer } = await requestAccess();
   return loadCheckFor(deps, id, viewer);
 });
+
+/**
+ * The site's stored check rows, for a page that has already read the check (`readAudit`): the fix
+ * page finds the re-check queued after a mark among them (journey 6c), which the check's own
+ * dataset leaves out, since its history ends at the check.
+ */
+export const siteCheckRows = cache(async (siteId: string) => {
+  const { deps } = await requestAccess();
+  return deps.read.rows('checks', 'site_id', [siteId]);
+});
