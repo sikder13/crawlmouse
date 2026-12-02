@@ -56,6 +56,19 @@ export const PROSE_BLOCKS: ReadonlySet<string> = new Set(['p', 'blockquote', 'dd
 /** A clause ends as a question: ?, Arabic ؟, full-width ？, then a space or the end. */
 export const QUESTION_MARK = /[?؟？](?:\s|$)/;
 
+/**
+ * A heading that asks the reader to act rather than asks the page's subject (owner ruling 2026-11-05:
+ * a call to action is not a content heading): one of these openings, matched at the start of the
+ * heading's text, in any case. English only; a call to action in another language still counts as a
+ * question. Written from the six call-to-action pages of the 141-page label set and the plain
+ * variants of their openings; the fresh draw measures it (read.test.ts lists what it does and does
+ * not match). "Why choose" alone is not an opening: on that set it heads three topic questions
+ * ("Why Choose UAE for Establishing a Manufacturing Company?") as well as a business's own pitch, and
+ * nothing in the heading tells them apart, so only "why choose us" is one and "Why Choose Mount?" is missed.
+ */
+export const CALL_TO_ACTION =
+  /^(?:(?:are you )?ready (?:to|for)\b|looking for\b|why (?:choose us|wait)\b|(?:still )?(?:have|got) (?:a |any |more )?questions?\b|questions?\s*[?？]|interested in\b|need help\b|want to\b|new customer\b)/i;
+
 /** A specifications line count from which a page shows its specifications as text. */
 export const MIN_SPEC_LINES = 2;
 

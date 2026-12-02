@@ -34,7 +34,7 @@
     "criteria_silent_on_cta": "every question heading on the page is a call to action, and the criteria do not say whether a call to action is a content heading; the first reading went both ways on such pages, so each is unsure",
     "view_missed_byline": "the labelling view scanned for a byline and missed one marked up as schema.org Person microdata"
   },
-  "reader_sha256": "f30b5149ec3b69a5567fb5e3ff1de4f81aa25aa0089687e7a98bc48d206ee074",
+  "reader_sha256": "e06652f1f94bb6bc259d980c2ba5065beacba66e01953fd2fed55da0c8a512b7",
   "pages": [
     {
       "url": "https://ablepackers.com/blog/industrial-packing-specialised-packing-services-in-saudi-arabia",
@@ -1906,7 +1906,7 @@
           { "tag": "h2", "words": 2, "answer_sentences": 0, "question": false },
           { "tag": "p", "words": 30, "answer_sentences": 2, "question": false }
         ],
-        "headings": { "count": 7, "questions": 1, "section_questions": 1 },
+        "headings": { "count": 7, "questions": 0, "section_questions": 0 },
         "json_ld": [],
         "byline": {
           "meta_author": false,
@@ -3889,7 +3889,7 @@
           { "tag": "h3", "words": 1, "answer_sentences": 0, "question": false },
           { "tag": "p", "words": 19, "answer_sentences": 1, "question": false }
         ],
-        "headings": { "count": 11, "questions": 2, "section_questions": 1 },
+        "headings": { "count": 11, "questions": 0, "section_questions": 0 },
         "json_ld": [
           {
             "types": ["WebPage"],
@@ -4466,7 +4466,7 @@
           { "tag": "p", "words": 95, "answer_sentences": 3, "question": false },
           { "tag": "p", "words": 73, "answer_sentences": 2, "question": false }
         ],
-        "headings": { "count": 6, "questions": 1, "section_questions": 0 },
+        "headings": { "count": 6, "questions": 0, "section_questions": 0 },
         "json_ld": [
           {
             "types": ["Article"],
@@ -4923,9 +4923,9 @@
           { "tag": "h2", "words": 4, "answer_sentences": 0, "question": false },
           { "tag": "p", "words": 17, "answer_sentences": 1, "question": false },
           { "tag": "li", "words": 5, "answer_sentences": 0, "question": false },
-          { "tag": "h2", "words": 10, "answer_sentences": 0, "question": true }
+          { "tag": "h2", "words": 10, "answer_sentences": 0, "question": false }
         ],
-        "headings": { "count": 3, "questions": 1, "section_questions": 1 },
+        "headings": { "count": 3, "questions": 0, "section_questions": 0 },
         "json_ld": [],
         "byline": {
           "meta_author": false,
@@ -5149,7 +5149,7 @@
           { "tag": "p", "words": 115, "answer_sentences": 7, "question": false },
           { "tag": "h2", "words": 2, "answer_sentences": 0, "question": false },
           { "tag": "p", "words": 11, "answer_sentences": 1, "question": false },
-          { "tag": "h2", "words": 9, "answer_sentences": 0, "question": true },
+          { "tag": "h2", "words": 9, "answer_sentences": 0, "question": false },
           { "tag": "td", "words": 1, "answer_sentences": 0, "question": false },
           { "tag": "td", "words": 1, "answer_sentences": 0, "question": false },
           { "tag": "td", "words": 3, "answer_sentences": 0, "question": false },
@@ -5160,7 +5160,7 @@
           { "tag": "td", "words": 1, "answer_sentences": 0, "question": false },
           { "tag": "td", "words": 3, "answer_sentences": 0, "question": false }
         ],
-        "headings": { "count": 2, "questions": 1, "section_questions": 0 },
+        "headings": { "count": 2, "questions": 0, "section_questions": 0 },
         "json_ld": [],
         "byline": {
           "meta_author": false,
@@ -5496,7 +5496,7 @@
           { "tag": "p", "words": 86, "answer_sentences": 3, "question": false },
           { "tag": "p", "words": 27, "answer_sentences": 1, "question": true }
         ],
-        "headings": { "count": 12, "questions": 1, "section_questions": 1 },
+        "headings": { "count": 12, "questions": 0, "section_questions": 0 },
         "json_ld": [
           {
             "types": ["WebPage"],
@@ -5779,7 +5779,7 @@
           { "tag": "li", "words": 10, "answer_sentences": 1, "question": false },
           { "tag": "li", "words": 8, "answer_sentences": 1, "question": false }
         ],
-        "headings": { "count": 40, "questions": 11, "section_questions": 11 },
+        "headings": { "count": 40, "questions": 10, "section_questions": 10 },
         "json_ld": [
           {
             "types": ["Organization", "LocalBusiness"],
@@ -6138,7 +6138,7 @@
           { "tag": "h2", "words": 9, "answer_sentences": 0, "question": false },
           { "tag": "p", "words": 69, "answer_sentences": 4, "question": false }
         ],
-        "headings": { "count": 14, "questions": 5, "section_questions": 4 },
+        "headings": { "count": 14, "questions": 4, "section_questions": 4 },
         "json_ld": [
           {
             "types": ["Place"],
@@ -9682,14 +9682,14 @@
           { "tag": "p", "words": 2, "answer_sentences": 0, "question": false },
           { "tag": "p", "words": 1, "answer_sentences": 0, "question": false },
           { "tag": "h2", "words": 1, "answer_sentences": 0, "question": false },
-          { "tag": "h2", "words": 1, "answer_sentences": 0, "question": true },
+          { "tag": "h2", "words": 1, "answer_sentences": 0, "question": false },
           { "tag": "h3", "words": 4, "answer_sentences": 0, "question": false },
           { "tag": "h4", "words": 3, "answer_sentences": 0, "question": false },
           { "tag": "h4", "words": 3, "answer_sentences": 0, "question": false },
           { "tag": "h4", "words": 6, "answer_sentences": 0, "question": false },
           { "tag": "h4", "words": 4, "answer_sentences": 0, "question": false }
         ],
-        "headings": { "count": 0, "questions": 1, "section_questions": 0 },
+        "headings": { "count": 0, "questions": 0, "section_questions": 0 },
         "json_ld": [],
         "byline": {
           "meta_author": false,
@@ -9838,7 +9838,7 @@
           { "tag": "p", "words": 31, "answer_sentences": 1, "question": false },
           { "tag": "p", "words": 48, "answer_sentences": 2, "question": false }
         ],
-        "headings": { "count": 30, "questions": 5, "section_questions": 4 },
+        "headings": { "count": 30, "questions": 4, "section_questions": 3 },
         "json_ld": [
           {
             "types": ["ProfessionalService"],
