@@ -9,7 +9,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { frame } from '../../../api/checks/[id]/stream/serve';
 import { START, type Cursor } from '../../../../lib/v2/pipeline/stream';
 import type { ProgressEvent } from '../../../../lib/v2/progress';
-import { LIVE_EMAIL_DOES, LOST_AFTER_MS, LiveCrawl, retryDelayMs } from './LiveCrawl';
+import { LIVE_EMAIL_DOES, LOST_AFTER_MS, LiveCrawl, retryDelayMs, SILENT_MS } from './LiveCrawl';
+import { STORED_NOTICE } from '../../../../lib/v2/view/crawl';
 
 const refresh = vi.hoisted(() => vi.fn());
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
@@ -326,5 +327,54 @@ describe('LiveCrawl', () => {
         body: '{"email":"dana@example.com"}',
       },
     });
+  });
+});
+
+// Note 019: on staging a 23-minute check's page opened its stream once and then heard nothing, so it
+// read "6:08 elapsed, 0 pages so far" while the check's row held hundreds. When no frame has come
+// for SILENT_MS the page is asked again, and the row's stored count, passed in as `stored`, is drawn.
+describe('LiveCrawl when the stream goes silent (note 019)', () => {
+  const rerender = (stored: { pages_crawled: number; links_found: number } | null) =>
+    act(() => root!.render(<LiveCrawl checkId={CHECK} host="shop.example" stored={stored} />));
+
+  it('asks the page again after SILENT_MS without a frame, and says the count is the stored one', () => {
+    act(() => source().send(crawling.events, crawling.cursor));
+    expect(refresh).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(SILENT_MS + 1000));
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(notices()).toContain(STORED_NOTICE);
+    rerender({ pages_crawled: 120, links_found: 900 });
+    expect(text()).toContain('120 pages so far');
+    // Asked again while it stays silent, once a SILENT_MS.
+    act(() => vi.advanceTimersByTime(SILENT_MS));
+    expect(refresh).toHaveBeenCalledTimes(2);
+  });
+
+  it('a page whose stream never sent a count shows the stored one within its first minute', () => {
+    act(() => vi.advanceTimersByTime(SILENT_MS + 1000));
+    expect(refresh).toHaveBeenCalled();
+    rerender({ pages_crawled: 50, links_found: 4999 });
+    expect(text()).toContain('50 pages so far');
+  });
+
+  it('a stream that keeps sending asks the page nothing and says nothing of a stored count', () => {
+    act(() => source().send(crawling.events, crawling.cursor));
+    for (let i = 1; i <= 6; i++) {
+      act(() => vi.advanceTimersByTime(5000));
+      act(() =>
+        source().send(
+          [{ type: 'counts', at_ms: 9000 + i * 5000, pages_crawled: 3 + i, links_found: 12 }],
+          { ...crawling.cursor, pages: 3 + i, at: 9000 + i * 5000, step: 5 + i },
+        ),
+      );
+    }
+    expect(refresh).not.toHaveBeenCalled();
+    expect(notices()).not.toContain(STORED_NOTICE);
+  });
+
+  it('never lowers the count: a stored count below the streamed one is not drawn', () => {
+    act(() => source().send(crawling.events, crawling.cursor));
+    rerender({ pages_crawled: 1, links_found: 1 });
+    expect(text()).toContain('3 pages so far');
   });
 });
