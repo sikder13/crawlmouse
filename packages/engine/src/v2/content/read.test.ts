@@ -67,6 +67,60 @@ describe('section headings', () => {
   });
 });
 
+describe('a call-to-action heading is not a question heading (owner ruling 2026-11-05)', () => {
+  const questionsIn = (heading: string, tag = 'h2') =>
+    readPage(page(`<h1>T</h1>${prose(12)}<${tag}>${heading}</${tag}>${prose(12)}`)).headings;
+
+  it.each([
+    'Ready to Transform Your Look?',
+    'READY FOR EASY APARTMENT MOVING IN DUBAI?',
+    'Are you ready to book?',
+    'Looking for a Quality Product?',
+    'Why choose us?',
+    'Have questions?',
+    'Got any questions?',
+    'Still have questions?',
+    'Questions?',
+    'Interested in working with us?',
+    'Need help?',
+    'Want to learn more?',
+    'New customer?',
+    'Why wait?',
+    'Ready to start？',
+    '  ready to see what Drupal can do for your enterprise?',
+  ])('%j counts as no question, in an h2 or an h3', (heading) => {
+    expect(questionsIn(heading)).toEqual({ count: 1, questions: 0, section_questions: 0 });
+    expect(questionsIn(heading, 'h3').questions).toBe(0);
+  });
+
+  it.each([
+    'What are you looking for in a kayak?',
+    'Do I need a permit?',
+    'How ready is the site for winter?',
+    'What questions should you ask a builder?',
+    'Is it ready to install?',
+    'Why is choosing a tour so hard?',
+    'What Is Industrial Packing?',
+    'Haben Sie ein ähnliches Projekt?',
+    'Why Choose UAE for Establishing a Manufacturing Company?',
+    'Why Choose Mount?',
+  ])(
+    '%j still counts as a question: the words are not at the start, the heading is not English, or it is "why choose" other than "why choose us"',
+    (heading) => {
+      expect(questionsIn(heading)).toEqual({ count: 1, questions: 1, section_questions: 1 });
+    },
+  );
+
+  it('the rule reads headings only: the same words in a paragraph are still a question', () => {
+    const f = readPage(page(`<h1>T</h1><p>Ready to book?</p><h2>Ready to book?</h2>${prose(12)}`));
+    expect(f.opening.map((b) => [b.tag, b.question])).toEqual([
+      ['p', true],
+      ['h2', false],
+      ['p', false],
+    ]);
+  });
+});
+
 describe('JSON-LD', () => {
   it('is flattened out of arrays, nested arrays and @graph, keeping each typed node', () => {
     const f = readPage(
