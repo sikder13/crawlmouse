@@ -3,7 +3,13 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ContentCheckSchema } from '@crawlmouse/types/v2';
-import { CANDIDATE_CHECKS, headingOrder, readOutline } from './candidates.js';
+import {
+  CANDIDATE_CHECKS,
+  headingOrder,
+  opensWithSubject,
+  readOpening,
+  readOutline,
+} from './candidates.js';
 import { CONTENT_CHECKS } from './checks.js';
 
 const page = (body: string) => `<!doctype html><html><head></head><body>${body}</body></html>`;
@@ -62,6 +68,99 @@ describe('heading_order: one H1, and no heading steps down more than one level',
   });
 });
 
+describe('opens_with_subject: the opening goes straight to its subject, not a hook (direct_answer narrowed, e1 note 017)', () => {
+  /** 160 words in one sentence: body text with no answer-shaped sentence in it. */
+  const filler = `<p>${Array.from({ length: 160 }, (_, i) => `w${i}`).join(' ')}.</p>`;
+  const opening = (body: string, head = '') =>
+    opensWithSubject(
+      readOpening(
+        `<!doctype html><html><head>${head}</head><body><h1>Green tea</h1>${body}${filler}</body></html>`,
+      ),
+    );
+  const lead = (sentence: string) =>
+    opening(`<p>${sentence} Green tea is brewed from the unoxidised leaves of the tea plant.</p>`);
+
+  it('passes an opening whose first sentence states the subject', () => {
+    expect(opening('<p>Green tea has about 28 mg of caffeine in a cup of eight ounces.</p>')).toBe(
+      'pass',
+    );
+  });
+
+  it.each([
+    'If you run quality at a medical device maker, you know the pitch already.',
+    'If you’re dealing with stubborn pigmentation, these are the treatments that work.',
+    "If you've ever dreamed of flying, the journey begins with the right school.",
+    'IF YOU RUN A CLINIC, YOU KNOW HOW HARD IT IS TO FIND GOOD STAFF.',
+    'There’s a certain thrill that comes with watching an aircraft take off at dawn.',
+    "There's something captivating about aviation that pulls people into flying.",
+    'There is something about the harbour at dawn that stays with every visitor.',
+    'Imagine waking up to a view of the harbour from your own balcony each day.',
+    'Have you ever wondered how pilots train for landings in a strong crosswind.',
+    'Are you ready to start your career in the skies with a school like ours.',
+    'Ever wondered why the migrating birds leave the spit before the winter comes.',
+    'In today’s market, every seller needs a website that does the selling for them.',
+    'When it comes to packing heavy goods, ordinary methods are simply not enough.',
+    'Whether you are moving across town or abroad, planning ahead saves you money.',
+    'Prior to human settlement, there were no mammals in New Zealand except bats.',
+    'Picture this: a quiet beach, a cold drink and nobody else for miles around.',
+    'Let’s face it, nobody enjoys filing their own taxes at the end of the year.',
+    'For many people, the moment the wheels leave the ground is unforgettable.',
+    'For any international professional, a move abroad is an exciting prospect.',
+    'Every stop on our city tour is chosen because it tells you something real.',
+    'Founded by two designers, the brand sells premium personal care products online.',
+    'A note on where this comes from: I spent years building regulated software.',
+  ])('fails a hook: %j', (sentence) => {
+    expect(lead(sentence)).toBe('fail');
+  });
+
+  it('fails when the lead block opens with a question, though a later sentence of it answers', () => {
+    expect(lead('What is green tea, and why do so many people drink it every day?')).toBe('fail');
+    expect(lead('Why drink green tea？')).toBe('fail');
+  });
+
+  it.each([
+    'Green tea is what you drink if you want less caffeine than coffee gives you.',
+    'Everyday brewing of green tea needs water below the boil, about 80 degrees.',
+    'Green tea, for many people, is the first tea they learn to brew at home.',
+  ])('passes when the hook words are not at the start: %j', (sentence) => {
+    expect(lead(sentence)).toBe('pass');
+  });
+
+  it('the lead is the first block of prose with an answer-shaped sentence: dates, list items and headings are passed over', () => {
+    const before =
+      '<p>22 Aug 2023</p><ul><li>If you want the short version, read the last section first.</li></ul><h2>There is more below than you think.</h2>';
+    expect(
+      opening(`${before}<p>Green tea has about 28 mg of caffeine in a cup of eight ounces.</p>`),
+    ).toBe('pass');
+    expect(
+      opening(`${before}<p>If you drink green tea, it has about 28 mg of caffeine a cup.</p>`),
+    ).toBe('fail');
+  });
+
+  it('fails when no answer-shaped sentence comes within the first 150 words', () => {
+    expect(opening('<p>Book now</p><p>$1090 NZD in total for your group.</p>')).toBe('fail');
+    expect(
+      opening(`${filler}<p>Green tea has about 28 mg of caffeine in a cup of eight ounces.</p>`),
+    ).toBe('fail');
+  });
+
+  it('applies to a page of prose only, as direct_answer_150 does; a client-rendered page is unread', () => {
+    const doc = (body: string, head = '') =>
+      `<!doctype html><html><head>${head}</head><body>${body}</body></html>`;
+    const subject = '<p>Green tea has about 28 mg of caffeine in a cup of eight ounces.</p>';
+    expect(opensWithSubject(readOpening(doc(`${subject}${filler}`)))).toBe('not_applicable');
+    expect(opensWithSubject(readOpening(doc(`<h1>Green tea</h1>${subject}`)))).toBe(
+      'not_applicable',
+    );
+    const product = `<script type="application/ld+json">${JSON.stringify({ '@type': 'Product', name: 'Tea' })}</script>`;
+    expect(
+      opensWithSubject(readOpening(doc(`<h1>Green tea</h1>${subject}${filler}`, product))),
+    ).toBe('not_applicable');
+    expect(readOpening(doc('<div id="root"></div><script src="/app.js"></script>'))).toBeNull();
+    expect(opensWithSubject(null)).toBe('unread');
+  });
+});
+
 describe('a candidate stays out of the product until it is measured and ruled on', () => {
   it('is unscored, and is not a content check the contract, the database or the pipeline knows', () => {
     for (const [name, def] of Object.entries(CANDIDATE_CHECKS)) {
@@ -69,7 +168,7 @@ describe('a candidate stays out of the product until it is measured and ruled on
       expect(Object.hasOwn(CONTENT_CHECKS, name), name).toBe(false);
       expect(ContentCheckSchema.safeParse(name).success, name).toBe(false);
     }
-    expect(Object.keys(CANDIDATE_CHECKS)).toEqual(['heading_order']);
+    expect(Object.keys(CANDIDATE_CHECKS)).toEqual(['heading_order', 'opens_with_subject']);
   });
 
   it('no source outside this module and its test imports it: engine, worker, web app, Inngest', () => {
