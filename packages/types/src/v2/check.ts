@@ -90,6 +90,13 @@ export const CoverageSchema = z
      * compare. Null where nothing is known: a check stored before this was kept.
      */
     jobs: z.strictObject({ crawl: z.boolean(), crawler_tests: z.boolean() }).nullable(),
+    /**
+     * The pages that answered 200 as HTML with more distinct links (`links_out`) than the record
+     * holds from them, counted when the check was built (e1 note 031). A screen that shows the links
+     * figure reads it here rather than the whole link graph. Null where it was not counted: a check
+     * stored before this was kept, whose screens count it from the edges.
+     */
+    links_not_all_held: CountSchema.nullable(),
   })
   .check(
     rules((c, rule) => {

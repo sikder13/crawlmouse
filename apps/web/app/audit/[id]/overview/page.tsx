@@ -22,7 +22,10 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 export default async function AuditOverviewPage({ params }: { params: Params }) {
   if (!checksPublicEnabled()) return notFound();
   // The theme is read beside the audit, and never fails the page (session-theme.ts).
-  const [read, theme] = await Promise.all([readAudit((await params).id, 'all'), sessionTheme()]);
+  const [read, theme] = await Promise.all([
+    readAudit((await params).id, 'into-errors'),
+    sessionTheme(),
+  ]);
   if (read === null) notFound();
   return <CheckPage read={read} theme={theme ? <SeatTheme theme={theme} /> : null} />;
 }

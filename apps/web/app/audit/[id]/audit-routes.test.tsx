@@ -52,20 +52,20 @@ const pathOf = (file: string) =>
   `/audit/${ID}${file === 'page.tsx' ? '' : `/${file.replace(/\/page\.tsx$/, '').replace('[fixId]', FIX)}`}`;
 
 /**
- * Whether each graded route reads the link graph (e1 note 030): the fix page draws no link, so it
- * reads none; the segments' tab row and the link map need every edge. Pinned, so a page that starts
- * reading the graph is a decision, not a drift.
+ * What each graded route reads of the link graph (e1 notes 030, 031): the fix page draws no link, so
+ * it reads none; the segments' tab row reads the edges into error pages and the stored count; the
+ * link map reads every edge. Pinned, so a page that starts reading the graph is a decision, not a drift.
  */
 const EDGES: Record<string, EdgeRead> = {
-  'access/page.tsx': 'all',
-  'changes/page.tsx': 'all',
-  'content/page.tsx': 'all',
+  'access/page.tsx': 'into-errors',
+  'changes/page.tsx': 'into-errors',
+  'content/page.tsx': 'into-errors',
   'fix/[fixId]/page.tsx': 'none',
-  'links/page.tsx': 'all',
+  'links/page.tsx': 'into-errors',
   'map/page.tsx': 'all',
-  'nojs/page.tsx': 'all',
-  'signals/page.tsx': 'all',
-  'structure/page.tsx': 'all',
+  'nojs/page.tsx': 'into-errors',
+  'signals/page.tsx': 'into-errors',
+  'structure/page.tsx': 'into-errors',
 };
 
 const flag = (on: boolean) => vi.stubEnv('V2_CHECKS_PUBLIC', on ? '1' : '');
