@@ -6,7 +6,7 @@ import { FixScreen } from '../../components/v2/screens/fix/FixScreen';
 import { ACCOUNT_VIEWERS } from '../../app/(v2-preview)/v2-preview/_preview/accounts';
 import { fixture } from '../../lib/v2/fixtures';
 import { FIRST_AUDIT } from '../../lib/v2/view/segment/test-helpers';
-import { fixView } from '../../lib/v2/view/fix';
+import { fixStateLine, fixView } from '../../lib/v2/view/fix';
 import { siteView } from '../../lib/v2/view/site';
 import { dashboardView } from '../../lib/v2/view/dashboard';
 import { MARK_DONE_AT, recheckMinutes } from '../../lib/v2/recheck';
@@ -196,6 +196,7 @@ describe('6c: the fix page says what happened after Mark done, from the data', (
     expect(s.state).toEqual({
       line: `Marked done. Re-check running: it takes about ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}, as long as this check took.`,
       link: { label: 'Watch the re-check', href: `/audit/${RECHECK}` },
+      running: true,
     });
   });
 
@@ -212,6 +213,7 @@ describe('6c: the fix page says what happened after Mark done, from the data', (
       expect(s.markDone).toBeNull();
       expect(s.state?.line).toMatch(/^Marked done\. Re-check running/);
       expect(s.state?.link).toEqual({ label: 'Watch the re-check', href: `/audit/${RECHECK}` });
+      expect(s.state?.running).toBe(true);
     },
   );
 
@@ -225,6 +227,7 @@ describe('6c: the fix page says what happened after Mark done, from the data', (
       expect(s.state?.line, status).toBe(
         'Marked done. No re-check is running now; the site’s next check will verify it.',
       );
+      expect(s.state?.running, status).toBe(false);
     }
   });
 
@@ -234,6 +237,7 @@ describe('6c: the fix page says what happened after Mark done, from the data', (
     expect(s.state).toEqual({
       line: 'Marked done. No re-check is running now; the site’s next check will verify it.',
       link: null,
+      running: false,
     });
   });
 
@@ -243,6 +247,7 @@ describe('6c: the fix page says what happened after Mark done, from the data', (
     expect(s.state).toEqual({
       line: 'Still open: the re-check of 30 Oct, 10:25 UTC found it again.',
       link: null,
+      running: false,
     });
   });
 
@@ -252,6 +257,53 @@ describe('6c: the fix page says what happened after Mark done, from the data', (
     expect(s.state?.line).toBe(
       'The re-check of 30 Oct, 10:25 UTC could not verify it; mark it done again once it is shipped.',
     );
+  });
+
+  // Q1's 6c walk (note 023): pressing Mark done took 23.4 s, all of it the page drawn again (the
+  // route took 1.05 s; the page reads the audit's 199,999 link edges), and an open page kept saying
+  // "running" after the re-check ended. The page now answers the press at once and asks the fix's
+  // own state, which reads no edges.
+  it('a kept audit’s fix says where its state is read and what the press says at once', () => {
+    for (const status of ['open', 'marked_done', 'reopened'] as const) {
+      const data = status === 'open' ? d : marked(status);
+      const s = shipped(data, null);
+      expect(s.live, status).toEqual({
+        stateHref: `/api/fixes/${fix2.id}/state?check=${check}`,
+        marking: 'Marking done…',
+        // Held whatever the status, so a fix that reopens while the page is open is marked again.
+        mark: {
+          action: expect.objectContaining({ href: `/api/fixes/${fix2.id}/done` }),
+          fixType: fix2.type,
+        },
+      });
+    }
+    // An audit nobody keeps has no fix state to read: its card opens the keep bar.
+    const unkept = {
+      ...d,
+      sites: d.sites.map((x) => (x.id === OUTFITTER ? { ...x, account_id: null } : x)),
+    };
+    const v = fixView(unkept, check, fix2.id, { rerun: true, recheck: null });
+    if (v.kind !== 'open' || !v.shipped) throw new Error(v.kind);
+    expect(v.shipped.action?.label).toBe('Mark done and re-check now');
+    expect(v.shipped.live).toBeNull();
+  });
+
+  it('fixStateLine is the line the page draws, from the fix, its events and the re-check alone', () => {
+    const data = marked('marked_done');
+    const recheck = { id: RECHECK, status: 'running' as const, queued_at: '2026-10-30T10:03:01Z' };
+    const fix = data.fixes.find((f) => f.id === fix2.id)!;
+    expect(fixStateLine(fix, data.fix_events, recheck, minutes)).toEqual(
+      shipped(data, recheck).state,
+    );
+    const reopened = marked('reopened');
+    expect(
+      fixStateLine(
+        reopened.fixes.find((f) => f.id === fix2.id)!,
+        reopened.fix_events,
+        null,
+        minutes,
+      ),
+    ).toEqual(shipped(reopened, null).state);
   });
 
   it('an open fix never marked has no state line; one the fixture reopened says so', () => {
