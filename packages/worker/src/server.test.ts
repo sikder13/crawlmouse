@@ -810,8 +810,11 @@ describe('GET /metrics', () => {
     const mem = (await get('/metrics', 'metrics')).body as { peak_rss_mb: number; rss_mb: number };
     expect(mem.peak_rss_mb).toBeGreaterThanOrEqual(before);
     expect(mem.peak_rss_mb).toBeLessThanOrEqual(hwm());
-    // Freed memory is not always handed back, so how far the peak sits above now varies; above it is.
-    expect(mem.peak_rss_mb).toBeGreaterThan(mem.rss_mb);
+    // A high-water mark is never below what the process holds now. Freed memory is not always handed
+    // back, so the two can be equal (399 and 399 in CI run 46848626781): no strict "above".
+    expect(mem.peak_rss_mb).toBeGreaterThanOrEqual(mem.rss_mb);
+    // And it holds the 256 MiB the process touched above, whatever it holds now.
+    expect(mem.peak_rss_mb).toBeGreaterThanOrEqual(256);
     // Two origins (www and bare), so two robots.txt reads, then the two pages, then the seven
     // declaration files: one site key.
     expect(m.body.requests_per_site).toEqual({ 'example.com': 4 + DECLARATION_PATHS.length });
