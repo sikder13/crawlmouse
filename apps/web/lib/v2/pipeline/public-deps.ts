@@ -8,10 +8,12 @@
  * the membership answer.
  */
 import 'server-only';
+import { after } from 'next/server';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabaseAdmin } from '../../supabase/admin';
 import { supabaseServer } from '../../supabase/server';
 import { supabaseEvidenceStore } from './evidence';
+import { keepLinksHeld } from './keep-held';
 import { supabaseCheckReader } from './load';
 import { effectiveTier } from '../../entitlement-v2';
 import { ACCOUNT_CLOCK_COLUMNS, clockFromAccountRow } from './load-for';
@@ -55,6 +57,8 @@ export async function requestAccess(): Promise<RequestAccess> {
       evidence: supabaseEvidenceStore(admin),
       now,
       isMember: sessionMembership(session, viewer.userId),
+      // After the response, so a page never waits on it (keep-held.ts says why it is safe).
+      keepHeld: (checkId, count) => after(() => keepLinksHeld(admin, checkId, count)),
       async planOf(accountId) {
         const { data: row, error } = await admin
           .from('accounts')

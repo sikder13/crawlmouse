@@ -35,6 +35,12 @@ export interface PublicCheckDeps {
   planOf(accountId: string): Promise<Tier>;
   /** Milliseconds since the epoch. */
   now(): number;
+  /**
+   * Keeps the count of pages whose links a check does not hold in full, for a check built before it
+   * was stored, once a page has counted it (load-for.ts, keep-held.ts). Runs after the response;
+   * absent where nothing is kept (a public report, a test).
+   */
+  keepHeld?(checkId: string, count: number): void;
 }
 
 /** A check the viewer may read, as its row and its site's row hold it. */
