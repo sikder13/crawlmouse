@@ -119,6 +119,12 @@ describe('baseline', () => {
     expect((await store().testsOf(c.checkId)).length).toBe(c.built.access_tests.length);
   });
 
+  it('never takes a partial check as the baseline (owner rule R3)', async () => {
+    const c = await keptRecorded();
+    await db.query(`update public.checks set status = 'partial' where id = $1`, [c.checkId]);
+    expect(await store().baseline(c.siteId)).toBeNull();
+  });
+
   it('has no baseline for a site with no ended check', async () => {
     expect(await store().baseline('c0000000-0000-4000-8000-00000000dead')).toBeNull();
   });

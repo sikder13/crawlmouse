@@ -17,6 +17,7 @@ import { CHECKS } from '../recordings';
 import { linkMapView } from './link-map';
 import { resultView } from './result';
 import { everySectionMeasured, noFixWords, sectionMeasured } from './section-measured';
+import { dateTimeUtc } from '../format';
 import { accessView } from './segment/access';
 import { changesView } from './segment/changes';
 import { contentView } from './segment/content';
@@ -261,5 +262,37 @@ describe('"nothing changed" needs both checks to have read each section', () => 
     expect(door.pill.label).toBe('no measured change');
     expect(door.body).toBe('No change in what both checks measured.');
     expect(view.state === 'changes' && view.headline.title).toMatch(/^No change in what both/);
+  });
+});
+
+describe('a partial check says it was not compared (owner rule R3)', () => {
+  function partial() {
+    const d = structuredClone(fixture('bad-site')) as ViewDataset;
+    const c = d.checks.find((x) => x.previous_check_id !== null && x.structure)!;
+    d.changes = d.changes.filter((x) => x.check_id !== c.id);
+    c.status = 'partial';
+    const previous = findCheck(d, c.previous_check_id!);
+    return {
+      c,
+      previous,
+      door: resultView(d, c.id, { map: null }).doors.at(-1)!,
+      view: changesView(d, c.id),
+    };
+  }
+
+  it('on the result page and the changes page, never "nothing changed" nor "compared with"', () => {
+    const { door, view, previous } = partial();
+    expect(door.pill.label).toBe('not compared');
+    expect(door.body).toBe(
+      'This check did not finish, so it was not compared with the one before: no grade, crawler or robots.txt change is drawn from it, and a fix it did not find stays open.',
+    );
+    const read = `Not compared. The next finished check is compared with the check of ${dateTimeUtc(previous.finished_at!)}`;
+    expect(door.coverage).toEqual({ read });
+    if (view.state !== 'changes') throw new Error(view.state);
+    expect(view.headline.pill.label).toBe('not compared');
+    expect(view.headline.title).toMatch(
+      /^The .+ check did not finish, so it was not compared with the one before\.$/,
+    );
+    expect(view.coverage.read).toBe(read);
   });
 });

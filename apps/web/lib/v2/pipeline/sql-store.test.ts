@@ -311,7 +311,13 @@ describe('sqlPipelineStore on PGlite (migration 008)', () => {
     db: PGlite,
     from: string,
     id: string,
-    at: { queued: string; started?: string; finished: string; grade_version?: string },
+    at: {
+      queued: string;
+      started?: string;
+      finished: string;
+      grade_version?: string;
+      status?: 'finished' | 'partial';
+    },
   ): Promise<void> {
     const { rows } = await db.query<{ column_name: string }>(
       `select column_name from information_schema.columns
@@ -324,12 +330,21 @@ describe('sqlPipelineStore on PGlite (migration 008)', () => {
       started_at: 'coalesce($5::timestamptz, $3::timestamptz)',
       finished_at: '$4::timestamptz',
       grade_version: 'coalesce($6::text, grade_version)',
+      status: 'coalesce($7::text, status)',
     };
     const cols = rows.map((r) => r.column_name);
     await db.query(
       `insert into public.checks (${cols.join(', ')})
        select ${cols.map((c) => set[c] ?? c).join(', ')} from public.checks where id = $1`,
-      [from, id, at.queued, at.finished, at.started ?? null, at.grade_version ?? null],
+      [
+        from,
+        id,
+        at.queued,
+        at.finished,
+        at.started ?? null,
+        at.grade_version ?? null,
+        at.status ?? null,
+      ],
     );
   }
 
@@ -380,6 +395,25 @@ describe('sqlPipelineStore on PGlite (migration 008)', () => {
     expect((await store.previousGraded(newer.site_id, older))?.check.id).toBe(newer.id);
     expect((await store.previousGraded(newer.site_id, newer.id))?.check.id).toBe(after);
     expect((await store.previousGraded(newer.site_id, after))?.check.id).toBe(newer.id);
+  }, 60_000);
+
+  it('never takes a partial check as the diff baseline, though it finished last (owner rule R3)', async () => {
+    const { db, store } = await fresh();
+    const { built } = await persistRecorded(db);
+    const done = built.check;
+    const partial = 'b0000000-0000-4000-8000-0000000000f4';
+    await copyCheck(db, done.id, partial, {
+      queued: shift(done.queued_at, MIN),
+      finished: shift(done.finished_at!, 60 * MIN),
+      status: 'partial',
+    });
+    const next = await check(db, done.site_id, {
+      status: 'running',
+      heartbeat: ago(0),
+      queued: shift(done.queued_at, 2 * MIN),
+      run: 'run-next',
+    });
+    expect((await store.previousGraded(done.site_id, next))?.check.id).toBe(done.id);
   }, 60_000);
 
   it('writes the diff baseline as the check’s previous_check_id, on its row and on its changes (correctness 1)', async () => {

@@ -92,6 +92,15 @@ describe('supabaseAlertStore.context', () => {
     });
   });
 
+  it('reads a partial check as not finished, so it alerts nobody (owner rule R3)', async () => {
+    const a = await paidAccount();
+    const s = await site(a.accountId);
+    const first = await check(s);
+    const second = await check(s, first);
+    await db.query(`update public.checks set status = 'partial' where id = $1`, [second]);
+    expect(await supabaseAlertStore(client()).context(second)).toMatchObject({ finished: false });
+  });
+
   it('reads a site’s first check as first', async () => {
     const a = await paidAccount();
     const c = await check(await site(a.accountId));
