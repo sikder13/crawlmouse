@@ -60,6 +60,7 @@ import {
 } from '../sentences';
 import { capitalise, count, numberWord, plural } from '../words';
 import type { ViewDataset } from '../dataset-lookups';
+import { PROOF_LINK, proofHref, standingProof } from './fix-proof-link';
 
 export interface GradeView {
   label: string;
@@ -100,6 +101,11 @@ export type PillState = 'ok' | 'warn' | 'bad' | 'unverified' | 'neutral';
 
 export interface DoorView {
   title: string;
+  /**
+   * "What changed" at a re-check: each fix resolved there that stands verified, linked to its
+   * "Fixed, and proven" card (note 012). The door is then drawn without a link of its own.
+   */
+  proofs?: { title: string; label: string; href: string }[];
   pill: { state: PillState; label: string };
   /** The pill's figure as a share of 100, in the pill's tone (result.test.ts checks both). */
   bar?: { percent: number; tone: 'bad' | 'warn' | 'neutral' };
@@ -715,8 +721,16 @@ function recheckDoor(d: ViewDataset, check: Check): DoorView {
   const previous = d.checks.find((c) => c.id === check.previous_check_id);
   // The diff skips what either check did not measure, so "nothing" needs both to have read each section.
   const comparedBoth = !!previous && everySectionMeasured(check) && everySectionMeasured(previous);
+  const proofs = changes
+    .filter((c) => c.kind === 'resolved' && c.fix_id !== null)
+    .flatMap((c) => {
+      const fix = d.fixes.find((f) => f.id === c.fix_id);
+      const proof = fix ? standingProof(d, fix.id) : null;
+      return fix && proof ? [{ title: fix.title, label: PROOF_LINK, href: proofHref(proof) }] : [];
+    });
   return {
     title: 'What changed since last time',
+    ...(proofs.length ? { proofs } : {}),
     pill: {
       state: 'neutral',
       label: changes.length

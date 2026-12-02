@@ -758,4 +758,9 @@ export const DASHBOARD_ADDITIONS: Addition[] = [
     what: 'For a viewer with v1 audits of their own: a line in the sites card that opens each one’s site, date, earlier grade and link',
     source: 'CC-36 brief, D5',
   },
+  {
+    screen: 'dashboard',
+    what: 'On a change-log row whose resolution stands verified, a "Fixed, and proven" link to that fix’s proof card',
+    source: 'Note 012 (row 22 proof card reach)',
+  },
 ];

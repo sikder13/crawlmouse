@@ -205,6 +205,27 @@ export function SiteScreen({
         ) : (
           <div className={shared.note}>{SITE_COPY.noFixes}</div>
         )}
+        {fixes.proven ? (
+          // Note 012: the fixes that stand verified, each linked to its "Fixed, and proven" card.
+          <section className={styles.proven} aria-labelledby="site-proven" data-v2-addition="">
+            <h3 id="site-proven" className={styles.provenTitle}>
+              {fixes.proven.title}
+            </h3>
+            <ul className={styles.provenList}>
+              {fixes.proven.rows.map((r) => (
+                <li key={r.key}>
+                  <span>{r.title}</span>
+                  {r.lines ? <span className={styles.provenMut}>{r.lines.join(' · ')}</span> : null}
+                  <a href={r.link.href}>
+                    {r.link.label}
+                    <VisuallyHidden>{`: ${r.title}`}</VisuallyHidden>
+                  </a>
+                </li>
+              ))}
+            </ul>
+            {fixes.proven.bound ? <p className={styles.provenMut}>{fixes.proven.bound}</p> : null}
+          </section>
+        ) : null}
       </Card>
 
       <section className={`${shared.two} ${shared.twoWide} ${styles.panels}`}>
