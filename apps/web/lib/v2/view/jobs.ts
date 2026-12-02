@@ -24,3 +24,70 @@ export function jobsOf(d: ViewDataset, check: Check): Jobs {
 /** The jobs that did not finish, in a fixed order. */
 export const unfinishedJobs = (j: Jobs): (keyof Jobs)[] =>
   (['crawl', 'crawler_tests'] as const).filter((k) => !j[k]);
+
+/** One job as the running page states it (owner rule R2): its name, its state, its count, its finish. */
+export interface JobLine {
+  job: 'crawl' | 'crawler_tests' | 'render';
+  label: string;
+  state: 'waiting' | 'running' | 'done' | 'not finished';
+  /** "21 of 38 pages", "21 pages" when the total is not known, null before the job starts. */
+  count: string | null;
+  /** "expected by 15:42" while it runs; null otherwise. */
+  finish: string | null;
+}
+
+const LABEL = { crawl: 'Crawl', crawler_tests: 'Crawler tests', render: 'Rendering' } as const;
+const UNIT = { crawl: 'pages', crawler_tests: 'pages tested', render: 'pages rendered' } as const;
+
+/**
+ * The three jobs of a check, from what is stored, never from the stream (owner rule R2). A running
+ * check reads `progress.jobs`; an ended one reads `coverage.jobs` (R3), so a job its check did not
+ * finish says so, with the count its coverage kept. `clock` formats an instant for the reader.
+ */
+export function jobLinesOf(
+  d: ViewDataset,
+  check: Check,
+  clock: (iso: string) => string,
+): JobLine[] | null {
+  const running = check.progress?.jobs;
+  if (check.status === 'running') {
+    if (!running) return null;
+    return (['crawl', 'crawler_tests', 'render'] as const).map((job) => {
+      const j = running[job];
+      const started = j.state !== 'next';
+      return {
+        job,
+        label: LABEL[job],
+        state: j.state === 'next' ? 'waiting' : j.state === 'now' ? 'running' : 'done',
+        count: !started
+          ? null
+          : j.total === null
+            ? `${j.done} ${UNIT[job]}`
+            : `${j.done} of ${j.total} ${UNIT[job]}`,
+        finish: j.eta_at === null ? null : `expected by ${clock(j.eta_at)}`,
+      };
+    });
+  }
+  if ((check.status !== 'finished' && check.status !== 'partial') || !check.coverage) return null;
+  const done = jobsOf(d, check);
+  const c = check.coverage;
+  const tested = d.page_results.filter(
+    (p) => p.check_id === check.id && p.sampled && p.crawlers_reached !== null,
+  ).length;
+  return [
+    {
+      job: 'crawl',
+      label: LABEL.crawl,
+      state: done.crawl ? 'done' : 'not finished',
+      count: `${c.pages_crawled} of ${c.pages_discovered} ${UNIT.crawl}`,
+      finish: null,
+    },
+    {
+      job: 'crawler_tests',
+      label: LABEL.crawler_tests,
+      state: done.crawler_tests ? 'done' : 'not finished',
+      count: `${tested} of ${c.pages_sampled} ${UNIT.crawler_tests}`,
+      finish: null,
+    },
+  ];
+}
