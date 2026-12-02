@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { CrawlBatchRow } from '../types';
 import { NonRetriableError } from 'inngest';
 import { GRADE_VERSION } from '@crawlmouse/engine/v2/pipeline';
 import type { BatchResult } from '@crawlmouse/types/v2';
@@ -18,7 +19,7 @@ import { putJson } from '../evidence';
 import { CRAWL_CEILING_S, MIN_BATCH_S } from '../limits';
 import { fakeWorker, memoryStore, queuedCheck } from '../test-support/fakes';
 import { memoryEvidenceStore } from '../test-support/memory-evidence';
-import { batchSteps, stagePages } from './batches';
+import { accessCounts, batchSteps, stagePages } from './batches';
 import type { StepDeps } from './deps';
 
 const T0 = Date.parse('2026-11-05T02:30:00Z');
@@ -505,6 +506,57 @@ describe('failBatch', () => {
     expect(s.batches.get(`${CHECK}:1`)).toMatchObject({
       status: 'failed',
       finished_at: '2026-11-05T02:30:00.000Z',
+    });
+  });
+});
+
+describe('accessCounts: the crawler tests’ pages, done of total (owner rule R2)', () => {
+  const row = (batch: number, kind: 'crawl' | 'access', status: string, summary: unknown) =>
+    ({
+      check_id: 'c',
+      batch,
+      kind,
+      nonce: 'n',
+      status,
+      posted_at: '2026-11-08T12:00:00Z',
+      finished_at: null,
+      summary,
+      result_path: null,
+    }) as CrawlBatchRow;
+  const read = (pages?: number) => ({
+    pages: 0,
+    links: 0,
+    access_tests: 40,
+    ...(pages === undefined ? {} : { access_pages: pages }),
+    partial: false,
+    release: 'r1',
+  });
+
+  it('a read access batch counts the pages it tested; a posted one, the pages planned', () => {
+    expect(
+      accessCounts([
+        row(1, 'crawl', 'done', {
+          pages: 60,
+          links: 9,
+          access_tests: 0,
+          partial: false,
+          release: 'r1',
+        }),
+        row(3, 'access', 'done', read(24)),
+        row(4, 'access', 'posted', { urls: 26, max_seconds: 120 }),
+      ]),
+    ).toEqual({ done: 24, total: 50 });
+  });
+
+  it('a row read before the pages were kept counts none, and crawl batches never count', () => {
+    expect(
+      accessCounts([
+        row(3, 'access', 'done', read()),
+        row(1, 'crawl', 'posted', { urls: 9, max_seconds: 60 }),
+      ]),
+    ).toEqual({
+      done: 0,
+      total: 0,
     });
   });
 });
