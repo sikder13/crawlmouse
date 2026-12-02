@@ -7,6 +7,7 @@ import { PageShell } from '../../PageShell';
 import { StatusPill } from '../../StatusPill';
 import { Table } from '../../Table';
 import { VerdictCell } from '../../VerdictCell';
+import { VisuallyHidden } from '../../VisuallyHidden';
 import { LOG_IN } from '../../footer-links';
 import { ACCOUNT_NAV } from '../../../../lib/v2/view/account-actions';
 import { MapSvg } from '../../map/MapSvg';
@@ -391,7 +392,8 @@ const BAR_TONE = { bad: 'barBad', warn: 'barWarn', neutral: 'barNeutral' } as co
 function Door({ door: d, kept }: { door: DoorView; kept: boolean }) {
   return (
     <Card
-      href={d.href}
+      // A door holding links of its own is not itself a link (a link inside a link is invalid).
+      href={d.proofs?.length ? undefined : d.href}
       className={`${styles.door} ${d.keep && !kept ? styles.doorKeep : ''}`}
       data-v2-addition={d.added ? '' : undefined}
     >
@@ -408,6 +410,20 @@ function Door({ door: d, kept }: { door: DoorView; kept: boolean }) {
         </div>
       ) : null}
       <div className={styles.doorBody}>{d.body}</div>
+      {d.proofs?.length ? (
+        // Note 012: each resolution the check verified, linked to its "Fixed, and proven" card.
+        <ul className={styles.doorProofs} data-v2-addition="">
+          {d.proofs.map((p) => (
+            <li key={p.href}>
+              {`${p.title} · `}
+              <a href={p.href}>
+                {p.label}
+                <VisuallyHidden>{`: ${p.title}`}</VisuallyHidden>
+              </a>
+            </li>
+          ))}
+        </ul>
+      ) : null}
       <div data-v2-addition="">
         {'pages' in d.coverage ? (
           <CoverageLine {...d.coverage.pages} />

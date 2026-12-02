@@ -37,6 +37,9 @@ export const SITE_COPY = {
   /** The expiry's purge step deletes a removed site's checks after RESTORE_DAYS (CC-GL D2). */
   removeNote: `Its history is deleted ${RESTORE_DAYS} ${plural(RESTORE_DAYS, 'day', 'days')} after you remove it`,
   noFixes: 'No fixes are open at the latest check.',
+  /** Said under "Fixed, and proven" only when the bound left a proven fix out (note 013). */
+  provenBound: (days: number) =>
+    `Fixes verified at the latest check or in the last ${days} ${plural(days, 'day', 'days')}.`,
   noAlerts: 'No alert rules yet.',
   searchEngineCause: 'allowed by robots.txt; verified bot, not fetched',
   alertsFoot: (to: string) => `Sent to ${to}, once per check, only when something fires.`,
