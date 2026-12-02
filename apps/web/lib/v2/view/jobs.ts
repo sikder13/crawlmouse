@@ -43,11 +43,14 @@ const UNIT = { crawl: 'pages', crawler_tests: 'pages tested', render: 'pages ren
  * The three jobs of a check, from what is stored, never from the stream (owner rule R2). A running
  * check reads `progress.jobs`; an ended one reads `coverage.jobs` (R3), so a job its check did not
  * finish says so, with the count its coverage kept. `clock` formats an instant for the reader.
+ * `notFound` is the addresses that answered 404 or 410: crawled, but not pages, so they come off both
+ * sides of the crawl's count as the result page's crawled line takes them off.
  */
 export function jobLinesOf(
   d: ViewDataset,
   check: Check,
   clock: (iso: string) => string,
+  notFound = 0,
 ): JobLine[] | null {
   const running = check.progress?.jobs;
   if (check.status === 'running') return running ? linesOfJobs(running, clock) : null;
@@ -62,7 +65,7 @@ export function jobLinesOf(
       job: 'crawl',
       label: LABEL.crawl,
       state: done.crawl ? 'done' : 'not finished',
-      count: `${c.pages_crawled} of ${c.pages_discovered} ${UNIT.crawl}`,
+      count: `${c.pages_crawled - notFound} of ${c.pages_discovered - notFound} ${UNIT.crawl}`,
       finish: null,
     },
     {

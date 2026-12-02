@@ -720,3 +720,48 @@ describe('the fix to do first', () => {
     expect(met).toBeGreaterThan(0);
   });
 });
+
+describe('the jobs of an ended check (owner rule R2)', () => {
+  /** The challenged audit as a partial check whose crawl stopped and whose crawler tests finished. */
+  const partial = (edit: (c: Check, d: FixtureDataset) => void = () => {}) =>
+    view('challenged-site', (c, d) => {
+      c.status = 'partial';
+      c.coverage = { ...c.coverage!, jobs: { crawl: false, crawler_tests: true } };
+      edit(c, d);
+    });
+
+  it('a partial check names each job, finished or not, with its count from the coverage and the tested pages', () => {
+    const d = fixture('challenged-site');
+    const c = findCheck(d, CHECKS.challengedFirstAudit);
+    const tested = d.page_results.filter(
+      (p) => p.check_id === c.id && p.sampled && p.crawlers_reached !== null,
+    ).length;
+    const notFound = d.page_results.filter(
+      (p) => p.check_id === c.id && (p.status_code === 404 || p.status_code === 410),
+    ).length;
+    const { pages_crawled: crawled, pages_discovered: found, pages_sampled: sampled } = c.coverage!;
+    expect(partial().jobs).toEqual([
+      `Crawl: not finished, ${crawled - notFound} of ${found - notFound} pages`,
+      `Crawler tests: done, ${tested} of ${sampled} pages tested`,
+    ]);
+  });
+
+  it('takes an address that answered not found off both sides of the crawl’s count, as the crawled line does', () => {
+    const asPartial = (c: Check) => {
+      c.status = 'partial';
+      c.coverage = { ...c.coverage!, jobs: { crawl: false, crawler_tests: true } };
+    };
+    const before = view('bad-site', asPartial).jobs![0]!;
+    const after = view('bad-site', (c, d) => {
+      asPartial(c);
+      d.page_results.find((p) => p.check_id === c.id && p.status_code === 200)!.status_code = 404;
+    }).jobs![0]!;
+    const nums = (s: string) => s.match(/\d+/g)!.map(Number);
+    expect(nums(after)).toEqual(nums(before).map((n) => n - 1));
+  });
+
+  it('a finished check has no job lines: its crawled line already says every page was read', () => {
+    expect(view('clean-site').jobs).toBeNull();
+    expect(view('challenged-site', (c) => void (c.status = 'finished')).jobs).toBeNull();
+  });
+});
