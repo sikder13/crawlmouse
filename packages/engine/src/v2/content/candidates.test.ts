@@ -171,7 +171,7 @@ describe('a candidate stays out of the product until it is measured and ruled on
     expect(Object.keys(CANDIDATE_CHECKS)).toEqual(['heading_order', 'opens_with_subject']);
   });
 
-  it('no source outside this module and its test imports it: engine, worker, web app, Inngest', () => {
+  it('no source outside this module imports it, tests apart: engine, worker, web app, Inngest', () => {
     const root = join(__dirname, '..', '..', '..', '..', '..');
     const trees = [
       'packages/engine/src',
@@ -194,7 +194,8 @@ describe('a candidate stays out of the product until it is measured and ruled on
     expect(files.length).toBeGreaterThan(500);
     const importers = files.filter(
       (f) =>
-        !/content[\\/]candidates(\.test)?\.ts$/.test(f) &&
+        // Tests may import it: the claim is about what runs in the product.
+        !/content[\\/]candidates\.ts$|\.test\.tsx?$/.test(f) &&
         /from\s+['"][^'"]*\/candidates(\.js)?['"]|import\(\s*['"][^'"]*\/candidates(\.js)?['"]/.test(
           readFileSync(f, 'utf8'),
         ),
