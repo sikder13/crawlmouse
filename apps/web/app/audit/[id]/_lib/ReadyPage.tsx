@@ -30,7 +30,11 @@ import { linksView } from '../../../../lib/v2/view/segment/links';
 import { nojsView } from '../../../../lib/v2/view/segment/nojs';
 import { signalsView } from '../../../../lib/v2/view/segment/signals';
 import { structureView } from '../../../../lib/v2/view/segment/structure';
-import { readAudit } from './access';
+import { readAudit, siteCheckRows } from './access';
+import {
+  recheckAfterMark,
+  type RecheckAfterMark,
+} from '../../../../lib/v2/view/recheck-after-mark';
 import { auditHrefs } from './hrefs';
 import { auditPage, viewOptions, type ReadyCheck } from './page-data';
 
@@ -92,12 +96,12 @@ export async function SegmentPage({ id, segment }: { id: string; segment: Segmen
  * open fix of a kept audit, whose reader `readableCheck` has found to be a member, and only with a
  * packet, since the mail is the packet.
  */
-export function fixOf(read: ReadyCheck, fixId: string) {
+export function fixOf(read: ReadyCheck, fixId: string, recheck: RecheckAfterMark | null = null) {
   const fix = read.dataset.fixes.find((f) => f.id === fixId);
   if (!fix) return null;
   const check = findCheck(read.dataset, read.checkId);
   const site = read.dataset.sites.find((s) => s.id === check.site_id);
-  const view = fixView(read.dataset, read.checkId, fixId, viewOptions(read));
+  const view = fixView(read.dataset, read.checkId, fixId, { ...viewOptions(read), recheck });
   return {
     view,
     developer:
@@ -156,7 +160,14 @@ export async function FixPage({
   notice?: NoticeView | null;
 }) {
   const [read, theme] = await Promise.all([readyAudit(id), sessionTheme()]);
-  const found = fixOf(read, fixId);
+  // What happened after a mark is read from the site's re-check, which the check's own dataset ends
+  // before (journey 6c). Only a kept audit's fix can be marked, so only it is read.
+  const own = findCheck(read.dataset, read.checkId);
+  const kept = read.dataset.sites.some((s) => s.id === own.site_id && s.account_id !== null);
+  const recheck = kept
+    ? recheckAfterMark(await siteCheckRows(own.site_id), read.dataset.fix_events, fixId)
+    : null;
+  const found = fixOf(read, fixId, recheck);
   if (!found) notFound();
   return (
     <>

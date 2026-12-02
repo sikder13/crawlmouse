@@ -82,6 +82,8 @@ export const RULES = {
   check_deferred_until: two('deferred_until is set exactly when deferred'),
   check_failure_reason: two('failure_reason is set exactly when failed'),
   check_coverage: two('coverage is set exactly when the crawl has finished'),
+  job_progress_total: one('a job has done no more than its total, when the total is known'),
+  job_progress_eta: two('a job has an expected finish exactly while it runs (state now)'),
   check_coverage_jobs: two(
     'coverage.jobs, when known, says both jobs finished exactly when the check is finished',
   ),

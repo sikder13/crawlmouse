@@ -159,7 +159,18 @@ export async function claim(db: PGlite, h: Harness, ids: Ids, phase: Phase = 'cr
   const outcome = await h.pipeline.claim(
     ids.checkId,
     `run-${ids.checkId}`,
-    progressOf(phase, { pagesCrawled: 0, linksFound: 0, discovered: null, waitingSince: null }, 0),
+    progressOf(
+      phase,
+      {
+        pagesCrawled: 0,
+        linksFound: 0,
+        discovered: null,
+        waitingSince: null,
+        startedAt: STARTED,
+        pageCap: 500,
+      },
+      0,
+    ),
   );
   if (outcome !== 'claimed') throw new Error(`claim answered ${outcome}`);
   await db.query(`update public.checks set started_at = $2 where id = $1`, [
@@ -215,6 +226,8 @@ export async function storeBatch(
         linksFound: totals.links,
         discovered: null,
         waitingSince: null,
+        startedAt: STARTED,
+        pageCap: 500,
       },
       h.clock.now - STARTED,
     ),

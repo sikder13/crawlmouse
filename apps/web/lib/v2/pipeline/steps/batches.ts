@@ -13,6 +13,7 @@
  * gzipped, and its row marked done with a summary of counts and the worker release its rows name. A
  * row already done answers with that summary, without asking the worker.
  */
+import type { CrawlBatchRow } from '../types';
 import { answeredAt, nextCrawlBatch, sample, type Sample } from '@crawlmouse/engine/v2/pipeline';
 import { BatchResultSchema, BatchTimingSchema, type BatchResult } from '@crawlmouse/types/v2';
 import { z } from 'zod';
@@ -49,6 +50,8 @@ const ReadSummarySchema = z.strictObject({
   pages: z.int().min(0),
   links: z.int().min(0),
   access_tests: z.int().min(0),
+  /** The pages an access batch tested (R2); absent from a row read before it was kept. */
+  access_pages: z.int().min(0).optional(),
   partial: z.boolean(),
   release: z.string().nullable(),
   /** The worker's request timing (F-247); absent from a worker that does not send it yet. */
@@ -90,8 +93,25 @@ export function countsOf(result: BatchResult) {
     pages: isCrawl(result) ? result.pages.filter((p) => p.outcome === 'fetched').length : 0,
     links: isCrawl(result) ? result.link_edges.length : 0,
     access_tests: isCrawl(result) ? 0 : result.access_tests.length,
+    access_pages: isCrawl(result) ? 0 : new Set(result.access_tests.map((t) => t.page_url)).size,
     partial: result.partial !== null,
   };
+}
+
+/**
+ * The crawler tests' pages, done of total (owner rule R2), from the check's batch rows: an access batch
+ * read counts the pages it tested, one posted and not yet read the pages it was planned to test.
+ * A row read before `access_pages` was kept counts none.
+ */
+export function accessCounts(rows: readonly CrawlBatchRow[]): { done: number; total: number } {
+  let done = 0;
+  let waiting = 0;
+  for (const r of rows) {
+    if (r.kind !== 'access') continue;
+    if (r.status === 'done') done += ReadSummarySchema.safeParse(r.summary).data?.access_pages ?? 0;
+    else if (r.status === 'posted') waiting += PlannedSchema.safeParse(r.summary).data?.urls ?? 0;
+  }
+  return { done, total: done + waiting };
 }
 
 export function batchSteps(
@@ -159,10 +179,18 @@ export function batchSteps(
     }
   }
 
-  const progress = (event: CheckRequested, at: BatchAt, so: RunSoFar, now: number) =>
+  const progress = async (event: CheckRequested, at: BatchAt, so: RunSoFar, now: number) =>
     deps.store.progress(
       event.checkId,
-      progressOf(phaseOf(at, event.retry?.firstBatch), so, now - so.startedAt),
+      progressOf(
+        phaseOf(at, event.retry?.firstBatch),
+        so,
+        now - so.startedAt,
+        // R2: the crawler tests' pages, while they run; the crawl's count is the run's own.
+        at.kind === 'access'
+          ? { crawler_tests: accessCounts(await deps.store.batches(event.checkId)) }
+          : {},
+      ),
       iso(now),
     );
 
@@ -304,7 +332,15 @@ export function batchSteps(
         },
         now,
       );
-      return { status: 'read', ...counts, release };
+      // The row keeps the crawler tests' pages (R2); the step answers as a re-read from the row does.
+      return {
+        status: 'read',
+        pages: counts.pages,
+        links: counts.links,
+        access_tests: counts.access_tests,
+        partial: counts.partial,
+        release,
+      };
     },
 
     async failBatch(event, at) {

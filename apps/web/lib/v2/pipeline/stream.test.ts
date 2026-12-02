@@ -755,6 +755,11 @@ function play(run: GenRun) {
   };
 }
 
+const COVERAGE_RUNS = {
+  numRuns: 400,
+  seed: 20261202,
+};
+
 describe('nextEvents over generated runs (fast-check)', () => {
   it('folds through reduce, ends where the last snapshot is, and sends no event twice', () => {
     fc.assert(
@@ -831,6 +836,10 @@ describe('nextEvents over generated runs (fast-check)', () => {
     );
   });
 
+  // The coverage counts below are a property of the generator, not of the code under test, so
+  // they run on a fixed seed: an unseeded draw of 400 runs missed a failure at phase 1 on main
+  // (run on 3603985c). With the seed pinned the same 400 runs are drawn every time, so this test
+  // passes or fails for the same tree on every run. The property above stays random.
   it('the generator reaches the cases the rules name', () => {
     const seen = {
       skip: 0,
@@ -856,7 +865,7 @@ describe('nextEvents over generated runs (fast-check)', () => {
         if (run.end !== null && ws.at(-1) != null) seen.waitAtEnd++;
         if (play(run).discoveredSent) seen.discovered++;
       }),
-      { numRuns: 400 },
+      COVERAGE_RUNS,
     );
     expect(seen.skip).toBeGreaterThan(0);
     expect(seen.endedFirst).toBeGreaterThan(0);

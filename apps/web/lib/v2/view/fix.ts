@@ -10,7 +10,7 @@ import { frameworkOf } from '@crawlmouse/engine/v2/pipeline';
 import { aboutMinutes, recheckMinutes } from '../recheck';
 import { GATES } from '../../entitlement-v2';
 import { FIX_PROOF_COPY } from '../copy/fix-proof';
-import type { Check, CrawlerResult, Fix } from '@crawlmouse/types/v2';
+import type { Check, CrawlerResult, Fix, FixEvent } from '@crawlmouse/types/v2';
 import { instant } from '@crawlmouse/types/v2';
 import { findCheck, siteOf } from '../fixtures';
 import { dayTimeUtc, listOf, percent } from '../format';
@@ -19,6 +19,7 @@ import { freeFixes, placeOrder, type FixPlan } from './free-fixes';
 import { noPacketLine } from './no-packet';
 import { noPacketReason } from './packet-reason';
 import { action, type ActionView } from './account-actions';
+import { auditHref } from './audit-hrefs';
 import { SITE_COPY } from '../copy/site';
 import { keptUntilOf, points } from './result';
 import {
@@ -63,6 +64,11 @@ export interface FixOptions {
    * describes. The previews show the card; a page with no such action passes false and has none.
    */
   rerun?: boolean;
+  /**
+   * The site's re-check queued at or after the fix's last mark, or null when there is none (journey
+   * 6c, note 021): the fix page reads it apart from its own check, whose history ends before it.
+   */
+  recheck?: { id: string; status: Check['status']; queued_at: string } | null;
 }
 
 export interface FixFrame {
@@ -166,8 +172,36 @@ export interface OpenFixPage extends FixBase {
     body: string;
     action: SegmentLink | null;
     markDone: { action: ActionView; fixType: string } | null;
+    /**
+     * What happened after Mark done, from the fix's status and events and the site's re-check
+     * (journey 6c): the line said in the control's place, or above it when it is offered again.
+     */
+    state: FixState | null;
+    /**
+     * Where an open page reads the fix's state again, and what it says the moment Mark done is
+     * pressed (note 023); only on a kept audit, whose fix a member can mark.
+     */
+    live: {
+      stateHref: string;
+      marking: string;
+      /** Mark done, held by an open page whatever the status, for a fix that reopens while open. */
+      mark: { action: ActionView; fixType: string };
+    } | null;
   } | null;
 }
+
+/**
+ * What happened after Mark done (journey 6c): the line, a link to watch, and whether a re-check that
+ * will verify the fix is still running, which is while an open page asks for the state again.
+ */
+export interface FixState {
+  line: string;
+  link: { label: string; href: string } | null;
+  running: boolean;
+}
+
+/** What the fix page says the moment Mark done is pressed, before the route has answered. */
+export const MARKING_LINE = 'Marking done…';
 
 export interface LockedFixPage extends FixBase {
   kind: 'locked';
@@ -509,7 +543,13 @@ export function fixView(
   d: ViewDataset,
   checkId: string,
   fixId: string,
-  { plan = 'free', asFirstSeen = false, hrefs = NO_HREFS, rerun = true }: FixOptions = {},
+  {
+    plan = 'free',
+    asFirstSeen = false,
+    hrefs = NO_HREFS,
+    rerun = true,
+    recheck = null,
+  }: FixOptions = {},
 ): FixView {
   const check = findCheck(d, checkId);
   const fix = d.fixes.find((x) => x.id === fixId);
@@ -607,26 +647,45 @@ export function fixView(
   // takes the fix's id alone, which the page's address already carries, so no site id reaches it.
   const todo =
     fix.status === 'open' || fix.status === 'reopened' || fix.status === 'unable_to_verify';
+  const state = fixStateLine(fix, d.fix_events, recheck, minutes);
+  // The site page's own Mark done (journey 6a): the route takes the fix's id alone.
+  const mark = {
+    action: action(
+      'markDone',
+      SITE_COPY.markDone,
+      { id: fix.id },
+      { context: `fix ${bare.number}` },
+    ),
+    fixType: fix.type,
+  };
+  // The fix's own state, read again by an open page (note 023): its fix, events and the site's
+  // checks, none of the audit's pages or edges.
+  const liveState = {
+    stateHref: `/api/fixes/${fix.id}/state?check=${check.id}`,
+    marking: MARKING_LINE,
+    mark,
+  };
   const shipped =
     keptUntil === null
-      ? todo
+      ? fix.status === 'marked_done'
         ? {
             heading: "When you've shipped it",
             body: shippedBody,
             action: null,
-            markDone: {
-              action: action(
-                'markDone',
-                SITE_COPY.markDone,
-                { id: fix.id },
-                {
-                  context: `fix ${bare.number}`,
-                },
-              ),
-              fixType: fix.type,
-            },
+            markDone: null,
+            state,
+            live: liveState,
           }
-        : null
+        : todo
+          ? {
+              heading: "When you've shipped it",
+              body: shippedBody,
+              action: null,
+              state,
+              live: liveState,
+              markDone: mark,
+            }
+          : null
       : !rerun
         ? null
         : {
@@ -634,6 +693,8 @@ export function fixView(
             body: shippedBody,
             action: { label: 'Mark done and re-check now', href: keepHref },
             markDone: null,
+            state: null,
+            live: null,
           };
   if (!p) {
     return {
@@ -677,4 +738,58 @@ export function fixView(
       : null,
     shipped,
   };
+}
+
+const RECHECK_RUNNING = new Set<Check['status']>(['queued', 'running', 'deferred']);
+
+/**
+ * The line the fix page says after Mark done (journey 6c, note 021), from the data only: the fix's
+ * status, its last `reopened` or `unable_to_verify` event, and the site's re-check. Null for a fix
+ * never marked. A marked fix whose re-check is not running says the mark stands and what verifies it.
+ */
+export function fixStateLine(
+  fix: Pick<Fix, 'id' | 'status'>,
+  events: readonly FixEvent[],
+  recheck: FixOptions['recheck'],
+  minutes: number | null,
+): FixState | null {
+  const last = (kind: 'reopened' | 'unable_to_verify') =>
+    events
+      .filter((e) => e.fix_id === fix.id && e.kind === kind)
+      .sort((a, b) => instant(a.at) - instant(b.at))
+      .at(-1);
+  if (fix.status === 'marked_done') {
+    return recheck && RECHECK_RUNNING.has(recheck.status)
+      ? {
+          line: `Marked done. Re-check running${minutes === null ? '' : `: it takes ${aboutMinutes(minutes)}, as long as this check took`}.`,
+          link: { label: 'Watch the re-check', href: auditHref(recheck.id) },
+          running: true,
+        }
+      : {
+          line: 'Marked done. No re-check is running now; the site’s next check will verify it.',
+          link: null,
+          running: false,
+        };
+  }
+  if (fix.status === 'reopened') {
+    const e = last('reopened');
+    return e
+      ? {
+          line: `Still open: the re-check of ${dayTimeUtc(e.at)} found it again.`,
+          link: null,
+          running: false,
+        }
+      : null;
+  }
+  if (fix.status === 'unable_to_verify') {
+    const e = last('unable_to_verify');
+    return e
+      ? {
+          line: `The re-check of ${dayTimeUtc(e.at)} could not verify it; mark it done again once it is shipped.`,
+          link: null,
+          running: false,
+        }
+      : null;
+  }
+  return null;
 }
