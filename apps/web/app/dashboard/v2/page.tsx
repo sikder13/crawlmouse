@@ -18,6 +18,7 @@ import { dashboardView, withoutTrialOffer } from '@/lib/v2/view/dashboard';
 import { withSlackConnected } from '@/lib/v2/view/integrations';
 import { noticeLine } from '@/lib/v2/copy/notices';
 import { readEarlierAudits } from './earlier-audits';
+import { loginPath } from '@/lib/auth/login-path';
 
 // Read per request: a build with the flag off would otherwise prerender this page as its 404.
 export const dynamic = 'force-dynamic';
@@ -43,7 +44,7 @@ export default async function V2Dashboard({
   // Only through the middleware's rewrite of /dashboard: the page has no address of its own.
   if (!(await reachedByRewrite())) return notFound();
   const r = await loadViewer();
-  if (r.kind === 'signed_out') redirect('/login');
+  if (r.kind === 'signed_out') redirect(loginPath('/dashboard'));
   if (r.kind !== 'viewer') return <AccountStateScreen state={r.kind} />;
   const { account, seat, accounts, tier, userId } = r.viewer;
   const now = new Date();

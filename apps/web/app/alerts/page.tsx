@@ -16,6 +16,7 @@ import { settingsNotice } from '@/lib/v2/copy/settings-notices';
 import { withSwitcher } from '@/lib/v2/view/account-shell';
 import { alertsView } from '@/lib/v2/view/alerts';
 import { withSlackConnected } from '@/lib/v2/view/integrations';
+import { loginPath } from '@/lib/auth/login-path';
 
 export const dynamic = 'force-dynamic';
 
@@ -44,7 +45,7 @@ export default async function AlertsPage({
 }) {
   if (!checksPublicEnabled()) return notFound();
   const r = await loadViewer();
-  if (r.kind === 'signed_out') redirect('/login');
+  if (r.kind === 'signed_out') redirect(loginPath('/alerts'));
   if (r.kind !== 'viewer') return <AccountStateScreen state={r.kind} />;
   const { account, seat, accounts } = r.viewer;
   // The account's default rules exist before the page reads them (Q13).

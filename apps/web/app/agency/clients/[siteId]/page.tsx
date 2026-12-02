@@ -14,6 +14,7 @@ import { chosenFromRequest, readViewer } from '@/lib/v2/account/viewer';
 import { noticeLine } from '@/lib/v2/copy/notices';
 import { agencyClientView } from '@/lib/v2/view/agency-client';
 import { agencyGate } from '@/lib/v2/view/agency-matrix';
+import { loginPath } from '@/lib/auth/login-path';
 
 export const dynamic = 'force-dynamic';
 
@@ -47,7 +48,7 @@ export default async function ClientPage({
   const {
     data: { user },
   } = await session.auth.getUser();
-  if (!user) redirect('/login');
+  if (!user) redirect(loginPath(`/agency/clients/${encodeURIComponent(siteId)}`));
   if (!isId(siteId)) notFound();
   const now = new Date();
   const site = await siteOfCaller(session, user.id, siteId, now);

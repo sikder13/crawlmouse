@@ -103,7 +103,7 @@ describe('/competitors', () => {
 
   it('signed out goes to sign in; with the flag off it is a 404', async () => {
     h.viewer = { kind: 'signed_out' };
-    expect(await target()).toBe('/login');
+    expect(await target()).toBe('/login?next=%2Fcompetitors');
     vi.stubEnv('V2_CHECKS_PUBLIC', '');
     expect(await target()).toBe('404');
   });

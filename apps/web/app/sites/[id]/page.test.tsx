@@ -141,7 +141,7 @@ describe('/sites/[id] with V2_CHECKS_PUBLIC=1', () => {
   it('sends a signed-out caller to sign in', async () => {
     vi.stubEnv('V2_CHECKS_PUBLIC', '1');
     await expect(open(kept, null)).rejects.toMatchObject({
-      digest: expect.stringContaining('/login'),
+      digest: expect.stringContaining(`;/login?next=${encodeURIComponent(`/sites/${kept}`)};`),
     });
   });
 

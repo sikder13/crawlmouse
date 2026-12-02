@@ -104,7 +104,9 @@ describe('/agency/clients/[siteId]', () => {
 
   it('sends a signed-out caller to sign in', async () => {
     await expect(open(w.site1.id, null)).rejects.toMatchObject({
-      digest: expect.stringContaining('/login'),
+      digest: expect.stringContaining(
+        `;/login?next=${encodeURIComponent(`/agency/clients/${w.site1.id}`)};`,
+      ),
     });
   });
 
