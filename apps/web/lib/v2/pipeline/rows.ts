@@ -115,7 +115,7 @@ const PROGRESS_ADDED = {
  * The field a check's coverage gained after rows were first written with it (inbox 084): a row
  * written before then lacks it, and is read with `stopped: null`, which says no reason is known.
  */
-const COVERAGE_ADDED = { stopped: null, jobs: null } as const;
+const COVERAGE_ADDED = { stopped: null, jobs: null, links_not_all_held: null } as const;
 
 const isRecord = (v: unknown): v is Row => typeof v === 'object' && v !== null && !Array.isArray(v);
 

@@ -413,7 +413,8 @@
         "jobs": {
           "crawl": true,
           "crawler_tests": true
-        }
+        },
+        "links_not_all_held": 16
       },
       "technical_seo": {
         "score": 79,
@@ -1004,7 +1005,8 @@
         "jobs": {
           "crawl": true,
           "crawler_tests": true
-        }
+        },
+        "links_not_all_held": 0
       },
       "technical_seo": {
         "score": 79,
@@ -1578,7 +1580,8 @@
         "jobs": {
           "crawl": true,
           "crawler_tests": true
-        }
+        },
+        "links_not_all_held": 0
       },
       "technical_seo": {
         "score": 80,
@@ -2180,7 +2183,8 @@
         "jobs": {
           "crawl": true,
           "crawler_tests": true
-        }
+        },
+        "links_not_all_held": 0
       },
       "technical_seo": {
         "score": 80,
@@ -2754,7 +2758,8 @@
         "jobs": {
           "crawl": true,
           "crawler_tests": true
-        }
+        },
+        "links_not_all_held": 0
       },
       "technical_seo": {
         "score": 80,
@@ -3328,7 +3333,8 @@
         "jobs": {
           "crawl": true,
           "crawler_tests": true
-        }
+        },
+        "links_not_all_held": 0
       },
       "technical_seo": {
         "score": 79,
@@ -3914,7 +3920,8 @@
         "jobs": {
           "crawl": true,
           "crawler_tests": true
-        }
+        },
+        "links_not_all_held": 0
       },
       "technical_seo": {
         "score": 79,
@@ -4133,7 +4140,8 @@
         "jobs": {
           "crawl": true,
           "crawler_tests": true
-        }
+        },
+        "links_not_all_held": 0
       },
       "technical_seo": {
         "score": 84,
@@ -4352,7 +4360,8 @@
         "jobs": {
           "crawl": true,
           "crawler_tests": true
-        }
+        },
+        "links_not_all_held": 0
       },
       "technical_seo": {
         "score": 74,
@@ -4571,7 +4580,8 @@
         "jobs": {
           "crawl": true,
           "crawler_tests": true
-        }
+        },
+        "links_not_all_held": 0
       },
       "technical_seo": {
         "score": 74,
@@ -4790,7 +4800,8 @@
         "jobs": {
           "crawl": true,
           "crawler_tests": true
-        }
+        },
+        "links_not_all_held": 0
       },
       "technical_seo": {
         "score": 73,
@@ -5009,7 +5020,8 @@
         "jobs": {
           "crawl": true,
           "crawler_tests": true
-        }
+        },
+        "links_not_all_held": 0
       },
       "technical_seo": {
         "score": 73,
@@ -5260,7 +5272,8 @@
         "jobs": {
           "crawl": true,
           "crawler_tests": true
-        }
+        },
+        "links_not_all_held": 0
       },
       "technical_seo": {
         "score": 86,
@@ -5484,7 +5497,8 @@
         "jobs": {
           "crawl": true,
           "crawler_tests": true
-        }
+        },
+        "links_not_all_held": 0
       },
       "technical_seo": {
         "score": 86,

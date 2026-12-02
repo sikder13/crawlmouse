@@ -202,6 +202,7 @@ export function coverageOf(
     excluded_by_robots: excludedByRobots,
     stopped: null,
     jobs: null,
+    links_not_all_held: null,
   });
 }
 
