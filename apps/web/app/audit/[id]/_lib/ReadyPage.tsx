@@ -82,8 +82,8 @@ export function SegmentBody({ read, segment }: { read: ReadyCheck; segment: Segm
 
 export async function SegmentPage({ id, segment }: { id: string; segment: SegmentKey }) {
   // The theme is read beside the audit, and never fails the page (session-theme.ts).
-  // Every segment's tab row carries the links pill, which reads the whole link graph.
-  const [read, theme] = await Promise.all([readyAudit(id, 'all'), sessionTheme()]);
+  // Every segment's tab row carries the links pill: the edges into error pages, and the stored count.
+  const [read, theme] = await Promise.all([readyAudit(id, 'into-errors'), sessionTheme()]);
   return (
     <>
       {theme ? <SeatTheme theme={theme} /> : null}

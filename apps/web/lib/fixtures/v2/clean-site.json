@@ -86,7 +86,8 @@
         "jobs": {
           "crawl": true,
           "crawler_tests": true
-        }
+        },
+        "links_not_all_held": 2
       },
       "technical_seo": {
         "score": 94,

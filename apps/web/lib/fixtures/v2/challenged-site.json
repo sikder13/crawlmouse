@@ -345,7 +345,8 @@
         "jobs": {
           "crawl": false,
           "crawler_tests": true
-        }
+        },
+        "links_not_all_held": 0
       },
       "technical_seo": {
         "score": 67,
@@ -742,7 +743,8 @@
         "jobs": {
           "crawl": false,
           "crawler_tests": true
-        }
+        },
+        "links_not_all_held": 1
       },
       "technical_seo": {
         "score": 66,
@@ -1188,7 +1190,8 @@
         "jobs": {
           "crawl": true,
           "crawler_tests": true
-        }
+        },
+        "links_not_all_held": 0
       },
       "technical_seo": {
         "score": 91,
@@ -1407,7 +1410,8 @@
         "jobs": {
           "crawl": true,
           "crawler_tests": true
-        }
+        },
+        "links_not_all_held": 0
       },
       "technical_seo": {
         "score": 91,
