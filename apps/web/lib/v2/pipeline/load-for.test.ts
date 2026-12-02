@@ -166,7 +166,7 @@ describe('loadCheckFor: a finished check built by the engine and persisted', () 
     db = await doorDb();
     deps = publicDeps(db, () => NOW);
     first = await persistBuild(db, deps.evidence, recordedBuild());
-    second = await persistBuild(db, deps.evidence, secondInput(first), {
+    second = await persistBuild(db, deps.evidence, secondInput(first, { partial: true }), {
       siteSeeded: true,
       map: false,
     });
