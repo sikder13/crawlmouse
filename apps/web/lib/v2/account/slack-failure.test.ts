@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { PGlite } from '@electric-sql/pglite';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { applyAllMigrations, freshDb } from '../../../__tests__/helpers/pglite-migrations';
 import { postgrestOver } from '../../../__tests__/helpers/postgrest-pglite';
 import {
@@ -135,5 +136,67 @@ describe('slackFailure', () => {
       [a.accountId],
     );
     expect(await read(a.accountId)).toBeNull();
+  });
+});
+
+describe('slackFailure, when a read fails (Q1, note 028)', () => {
+  const PATH = 'T0ERRPATH/B0ERRPATH/errCanary5432';
+  const URL = `https://hooks.slack.com/services/${PATH}`;
+  /** An error that carries the URL in every field, the worst a database or proxy could answer. */
+  const loud = { code: '57014', message: `failed for ${URL}`, details: URL, hint: URL };
+
+  /** A client whose rpc() answers `rpc`, and whose alert_events read answers `read`. */
+  function client(
+    rpc: { data: unknown; error: unknown },
+    read: { data: unknown; error: unknown },
+  ): { sb: SupabaseClient; reads: number[] } {
+    const reads: number[] = [];
+    const builder: Record<string, unknown> = {};
+    for (const m of ['select', 'eq', 'in', 'order', 'limit']) builder[m] = () => builder;
+    builder.then = (ok: (v: unknown) => unknown) => {
+      reads.push(1);
+      return Promise.resolve(read).then(ok);
+    };
+    const sb = { rpc: async () => rpc, from: () => builder } as unknown as SupabaseClient;
+    return { sb, reads };
+  }
+
+  const logged: unknown[] = [];
+  afterEach(() => {
+    vi.restoreAllMocks();
+    logged.length = 0;
+  });
+  const spyConsole = () => {
+    for (const m of ['log', 'info', 'warn', 'error', 'debug'] as const) {
+      vi.spyOn(console, m).mockImplementation((...a: unknown[]) => void logged.push(a));
+    }
+  };
+
+  async function thrown(sb: SupabaseClient): Promise<string> {
+    const e = await slackFailure(sb, randomUUID(), PEPPER, new Date()).then(
+      () => null,
+      (err: unknown) => err as Error,
+    );
+    expect(e).toBeInstanceOf(Error);
+    return JSON.stringify([e!.message, e!.stack, String(e), logged]);
+  }
+
+  it('the URL read failing: thrown with its code alone, nothing logged carries the URL', async () => {
+    spyConsole();
+    const out = await thrown(client({ data: null, error: loud }, { data: [], error: null }).sb);
+    expect(out).toContain('account_slack_webhook_url: 57014');
+    expect(out).not.toContain(PATH);
+    expect(out).not.toContain('errCanary5432');
+  });
+
+  it('the alert_events read failing after the URL was read: thrown with its code alone, no URL', async () => {
+    spyConsole();
+    const c = client({ data: URL, error: null }, { data: null, error: loud });
+    const out = await thrown(c.sb);
+    // Not vacuous: the URL was read, and the read that failed is the one after it.
+    expect(c.reads).toEqual([1]);
+    expect(out).toContain('alert_events: 57014');
+    expect(out).not.toContain(PATH);
+    expect(out).not.toContain('errCanary5432');
   });
 });
