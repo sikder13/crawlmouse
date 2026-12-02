@@ -22,15 +22,19 @@ const files = listed();
 const read = (f: string) => readFileSync(join(ROOT, f), 'utf8');
 const get = (path: string, ua: string | undefined) => answer(path, ua, { files, read });
 
-const OURS = [
-  'Crawlmouse/2.0 (+https://crawlmouse.com/bot)',
-  'Mozilla/5.0 (compatible; Crawlmouse/2.0; +https://crawlmouse.com/bot)',
-  'crawlmouse-test',
-];
+// The worker's real strings are tried in packages/worker/src/batch/crawler-throttle-lab.test.ts; these
+// vary what the matcher reads: the tag alone, and AI crawlers carrying it, must not pass for our crawl.
+const OURS = ['Mozilla/5.0 (compatible; Crawlmouse/2.0; +https://crawlmouse.com/bot)'];
+const TAG = 'Crawlmouse/2.0 (+https://crawlmouse.com/bot)';
 const OTHERS = [
+  TAG,
+  `Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.2; +https://openai.com/gptbot) ${TAG}`,
+  `Mozilla/5.0 (compatible; ClaudeBot/1.0; +claudebot@anthropic.com) ${TAG}`,
   'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.2; +https://openai.com/gptbot)',
-  'Mozilla/5.0 (compatible; ClaudeBot/1.0; +claudebot@anthropic.com)',
-  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36',
+  'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+  'mozilla/5.0 (compatible; crawlmouse/2.0; +https://crawlmouse.com/bot)',
+  'Mozilla/5.0 (compatible; Crawlmouse/2.0; +https://crawlmouse.com/bot) extra',
+  'crawlmouse-test',
   '',
   undefined,
 ];
@@ -39,7 +43,7 @@ const pages = files
   .map((f) => `/${f.replace(/index\.html$/, '')}`);
 
 describe('the crawler-throttle lab', () => {
-  it('answers every HTML page at once, with its page, to our crawler however it spells its name', () => {
+  it('answers every HTML page at once, with its page, to our crawl’s own user agent', () => {
     expect(pages.length).toBeGreaterThan(3);
     for (const ua of OURS) {
       expect(isOurCrawler(ua), ua).toBe(true);

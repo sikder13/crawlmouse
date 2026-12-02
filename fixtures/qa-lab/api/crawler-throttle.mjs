@@ -1,6 +1,6 @@
 /**
- * crawler-throttle.lab.crawlmouse.com: the slow site's pages, answered at once to Crawlmouse's own crawler
- * and with 429 to every other user agent, so a check's crawl finishes and its crawler tests do not
+ * crawler-throttle.lab.crawlmouse.com: the slow site's pages, answered at once to Crawlmouse's own crawl
+ * and with 429 to every other user agent, the tagged crawler tests included, so a check's crawl finishes and its crawler tests do not
  * (owner rule R3: the crawl's rows compare, the crawler rows say "not compared"). The crawler tests send
  * the AI crawlers' and a browser's user agents; six 429s in a row stop the site for them
  * (`packages/worker/src/politeness/sites.ts` STOP_AFTER_429S), which leaves the access batch partial.
@@ -25,8 +25,16 @@ const TYPES = {
   '.xml': 'application/xml; charset=utf-8',
 };
 
-/** Our crawler names itself in its user agent (Crawlmouse/2.0); nothing else does. */
-export const isOurCrawler = (ua) => typeof ua === 'string' && /crawlmouse/i.test(ua);
+/**
+ * The user agent of our own crawl, exactly as the worker sends it (`packages/worker/src/identities.ts`
+ * CRAWL_USER_AGENT; the worker's crawler-throttle-lab test fails if the two differ). The crawler tests
+ * name Crawlmouse too, by the tag they append to each AI crawler's user agent, so a match on the name
+ * would let them through: the lab answers this one string and nothing else.
+ */
+export const CRAWL_USER_AGENT =
+  'Mozilla/5.0 (compatible; Crawlmouse/2.0; +https://crawlmouse.com/bot)';
+
+export const isOurCrawler = (ua) => ua === CRAWL_USER_AGENT;
 
 /** What the site answers for a path and a user agent. `read` is a parameter so the rule can be tested. */
 export function answer(path, ua, { files, read }) {
