@@ -83,7 +83,12 @@ export interface Delivery {
   status: 'sent' | 'failed' | 'suppressed';
   reason: string | null;
   destination_hash: string;
-  provider_message_id: null;
+  /**
+   * The provider's id of the email: one row stands for every seat mailed, so it is the first seat's
+   * message, in the order the seats were sent to, that was delivered. Null for Slack, which gives none,
+   * and for a channel that was not sent.
+   */
+  provider_message_id: string | null;
   slack_channel: string | null;
   sent_at: string;
   rules: { rule_id: string; change_ids: string[] }[];
@@ -96,6 +101,8 @@ export interface AlertStore {
   data(ctx: AlertContext & { accountId: string }): Promise<AlertData>;
   /** The seats to mail about this site: those whose client scope covers it (`alert_email_recipients`). */
   emailRecipients(accountId: string, siteId: string): Promise<{ seatId: string; email: string }[]>;
+  /** The provider's id of an email the ledger holds as sent under `key`, or null. */
+  emailProviderId(key: string): Promise<string | null>;
   slackUrl(accountId: string, now: Date): Promise<string | null>;
   claimSlack(key: string, accountId: string, now: Date): Promise<Claim>;
   finishSlack(
@@ -285,7 +292,10 @@ async function deliverEmail(
   notes: ReturnType<typeof mailNotes>,
 ): Promise<ChannelAnswer> {
   const now = deps.now();
-  const record = async (d: Pick<Delivery, 'status' | 'reason' | 'destination_hash'>) => {
+  const record = async (
+    d: Pick<Delivery, 'status' | 'reason' | 'destination_hash'> &
+      Partial<Pick<Delivery, 'provider_message_id'>>,
+  ) => {
     await deps.store.record({ ...base(ctx, 'email', fired, now), ...d });
     return { status: d.status, reason: d.reason };
   };
@@ -306,12 +316,13 @@ async function deliverEmail(
       destination_hash: NO_DESTINATION,
     });
   }
+  const key = (seatId: string) => `alert:${ctx.checkId}:email:${seatId}`;
   const { outcomes, retry } = await sendEach(recipients, (r) => {
     const links = deps.unsubscribeLinks(secret, r.seatId, now);
     return send(deps.mail, {
       kind: 'alert',
       to: r.email,
-      idempotencyKey: `alert:${ctx.checkId}:email:${r.seatId}`,
+      idempotencyKey: key(r.seatId),
       accountId: ctx.accountId,
       render: async () =>
         alertTemplate({
@@ -333,10 +344,15 @@ async function deliverEmail(
     });
   });
   const pepper = deps.mail.pepper;
+  // Read from the ledger rather than the send, so a replayed run (every seat `done`) records the id the
+  // first run's send got.
+  const first = recipients.find((_, i) => DELIVERED.has(outcomes[i]!));
+  const provider_message_id = first ? await deps.store.emailProviderId(key(first.seatId)) : null;
   // Recorded on every run, so the channel has a row even when the step's last retry fails; the
   // record replaces the one before it (record_alert_delivery).
   const answer = await record({
     ...emailStatus(outcomes),
+    provider_message_id,
     destination_hash:
       pepper === null
         ? NO_DESTINATION
