@@ -8,7 +8,7 @@
  *
  * build calls buildCheck on what the check stored and what the database holds (finding 14: the
  * engine SHA is VERCEL_GIT_COMMIT_SHA, 40 hex, or the step fails; the worker release is the batches'
- * one release; `previous` is the site's other finished check (never a partial one, R3) that finished last, with its
+ * one release; `previous` is the site's other graded check that finished last, with its
  * diff inputs, or null when there is none or it stored none; `previous_check_id` is its id, or null
  * with it, so the check row and its changes name the same check; the page cap is the event's). It
  * stores the built check with the pages' vantage (pageVantage), and the map drawing (D10). persist
@@ -123,8 +123,10 @@ export function finishSteps(
       // persisted, so it cannot become a baseline or move the site's fixes.
       const unread = nothingReadReason(results.filter(isCrawl), event.homepageUrl);
       if (unread !== null) throw new CheckFailure(unread);
-      const [previous, fixes, render] = await Promise.all([
+      const [previous, baselines, fixes, render] = await Promise.all([
         deps.store.previousGraded(event.siteId, event.checkId),
+        // Owner rule R3: each family of rows compares with the latest check whose job finished.
+        deps.store.baselines(event.siteId, event.checkId),
         deps.store.fixes(event.siteId),
         getJson(deps.evidence, pathOf(event, 'render')) as Promise<RenderOutcome>,
       ]);
@@ -151,6 +153,7 @@ export function finishSteps(
         batches: results,
         render,
         previous,
+        baselines,
         fixes,
         events,
         lineage: { engine_sha: sha, worker_release: release },

@@ -4,6 +4,7 @@
  * the changes it found. A change is reported as first observed at a check, after what we found
  * with it, never as caused by it: a check sees that something differs, not why.
  */
+import { jobsOf, unfinishedJobs } from '../jobs';
 import { CHANGES_LOG_COPY } from '../../copy/changes-log';
 import { everySectionMeasured } from '../section-measured';
 import { listedChanges } from '../listed-changes';
@@ -405,8 +406,10 @@ export function changesView(
     );
   const previous = d.checks.find((c) => c.id === check.previous_check_id);
   const when = at(check.finished_at!);
-  // Owner rule R3: a partial check was compared with nothing.
-  const partial = check.status === 'partial';
+  // Owner rule R3: a change is compared only where the job that measures it finished on both checks.
+  const unfinished = unfinishedJobs(jobsOf(d, check));
+  const partial = unfinished.length > 0;
+  const nothing = unfinished.length === 2;
   return {
     frame,
     state: 'changes',
@@ -419,7 +422,10 @@ export function changesView(
           },
         }
       : partial
-        ? { title: NOT_COMPARED.title(when), pill: { state: 'neutral', label: NOT_COMPARED.pill } }
+        ? {
+            title: NOT_COMPARED.title(when, nothing),
+            pill: { state: 'neutral', label: NOT_COMPARED.pill(nothing) },
+          }
         : previous && everySectionMeasured(check) && everySectionMeasured(previous)
           ? {
               title: `Nothing changed at the ${when} check.`,
@@ -438,7 +444,7 @@ export function changesView(
     historyNote: null,
     coverage: {
       read: partial
-        ? NOT_COMPARED.read(previous?.finished_at ? dateTimeUtc(previous.finished_at) : null)
+        ? NOT_COMPARED.read(unfinished, nothing)
         : previous?.finished_at
           ? `Compared with the check of ${dateTimeUtc(previous.finished_at)}`
           : 'Compared with the check before it',

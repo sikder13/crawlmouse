@@ -9,6 +9,8 @@ import { clockFromAccountRow } from '../load-for';
 import type { ReapedCheck } from '../../../../../../inngest/check-reaper';
 import { checkFromRow, fixEventFromRow, fixFromRow, siteFromRow } from '../rows';
 import {
+  BASELINE_LOOKBACK,
+  baselinesOf,
   batchDone,
   graded,
   knownReason,
@@ -31,6 +33,21 @@ export function sqlPipelineStore(db: SqlDb): PipelineStore {
     (await db.query<{ row: Row }>(sql, params)).rows.map((r) => r.row);
   const one = async (sql: string, params: unknown[]): Promise<Row | null> =>
     (await rows(sql, params))[0] ?? null;
+  /** For each partial row with no stored jobs, its sampled pages with no crawler test (rows.ts jobsOfRow). */
+  const untested = async (checks: readonly Row[]): Promise<Map<string, number>> => {
+    const ids = checks
+      .filter((r) => r.status === 'partial' && !(r.diff_inputs as { jobs?: unknown } | null)?.jobs)
+      .map((r) => String(r.id));
+    const out = new Map(ids.map((id) => [id, 0]));
+    if (ids.length === 0) return out;
+    const { rows: counted } = await db.query<{ check_id: string; n: number }>(
+      `select check_id::text, count(*)::int as n from public.page_results
+        where check_id = any($1::uuid[]) and sampled and crawlers_reached is null group by check_id`,
+      [ids],
+    );
+    for (const r of counted) out.set(r.check_id, r.n);
+    return out;
+  };
 
   return {
     async claim(checkId, runId, progress) {
@@ -155,11 +172,22 @@ export function sqlPipelineStore(db: SqlDb): PipelineStore {
     async previousGraded(siteId, checkId): Promise<CheckSide | null> {
       const r = await one(
         `select to_jsonb(c) as row from public.checks c
-          where c.site_id = $1 and c.id <> $2 and c.status = 'finished'
+          where c.site_id = $1 and c.id <> $2 and c.status in ('finished', 'partial')
           order by c.finished_at desc, c.id desc limit 1`,
         [siteId, checkId],
       );
-      return r ? graded(r) : null;
+      return r ? graded(r, await untested([r])) : null;
+    },
+
+    async baselines(siteId, checkId) {
+      const recent = await rows(
+        `select to_jsonb(c) as row from public.checks c
+          where c.site_id = $1 and c.id <> $2 and c.status in ('finished', 'partial')
+          order by c.finished_at desc, c.id desc limit ${BASELINE_LOOKBACK}`,
+        [siteId, checkId],
+      );
+      const counts = await untested(recent);
+      return baselinesOf(recent.flatMap((r) => graded(r, counts) ?? []));
     },
 
     async fixes(siteId) {

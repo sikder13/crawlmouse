@@ -2,6 +2,7 @@
  * Row 23: the sentinel's reads, over the service-role client. It reads only: a look writes nothing.
  * A site whose account is marked for deletion (`deleted_at` or `deletion_confirmed_at`) is not listed.
  */
+import { supabasePipelineStore } from '../pipeline/store';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { IdentityRole, Verdict } from '@crawlmouse/types/v2';
 import { ACCOUNT_CLOCK_COLUMNS } from '../pipeline/load-for';
@@ -11,6 +12,9 @@ import {
   type SentinelStore,
   type WatchableSite,
 } from './sentinel-work';
+
+/** A check id no check has, for asking `baselines` to exclude nothing. */
+const NO_CHECK = '00000000-0000-0000-0000-000000000000';
 
 const fail = (what: string, error: { code?: string; message: string }): never => {
   throw new Error(`sentinel store: ${what}: ${error.code ?? ''} ${error.message}`);
@@ -88,21 +92,14 @@ export function supabaseSentinelStore(sb: SupabaseClient): SentinelStore {
       const site = await sb.from('sites').select('host').eq('id', siteId).maybeSingle();
       if (site.error) fail('reading the site', site.error);
       if (!site.data) return null;
-      const check = await sb
-        .from('checks')
-        .select('id')
-        .eq('site_id', siteId)
-        // Owner rule R3: only a finished check's access tests are a baseline.
-        .eq('status', 'finished')
-        .order('finished_at', { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      if (check.error) fail('reading the latest check', check.error);
-      if (!check.data) return null;
+      // Owner rule R3: the access tests of the latest check whose crawler tests finished, as the diff's
+      // crawler rows compare with (pipeline/store.ts baselines). No check is excluded: NO_CHECK is none.
+      const tested = (await supabasePipelineStore(sb).baselines(siteId, NO_CHECK)).crawler_tests;
+      if (!tested) return null;
       return {
-        checkId: check.data.id as string,
+        checkId: tested.check.id,
         host: site.data.host as string,
-        tests: await testsOf(check.data.id as string),
+        tests: await testsOf(tested.check.id),
       };
     },
 

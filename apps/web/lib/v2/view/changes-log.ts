@@ -6,6 +6,7 @@
  * an unknown since is ignored, as if that filter were not set. A site the account does not hold is
  * ignored too, and the page says so (F-130), in the same words whether or not the id exists.
  */
+import { jobsOf, unfinishedJobs } from './jobs';
 import { instant, type Change, type Check } from '@crawlmouse/types/v2';
 import { CHANGES_LOG_COPY as COPY } from '../copy/changes-log';
 import { findCheck } from '../fixtures';
@@ -309,23 +310,25 @@ function quietRow(
   const measured =
     previous !== undefined && everySectionMeasured(check) && everySectionMeasured(previous);
   const before = previous?.finished_at ? clock(previous.finished_at) : null;
-  // Owner rule R3: a partial check was compared with nothing.
-  const partial = check.status === 'partial';
+  // Owner rule R3: a change is compared only where the job that measures it finished on both checks.
+  const unfinished = unfinishedJobs(jobsOf(v.d, check));
+  const partial = unfinished.length > 0;
+  const nothing = unfinished.length === 2;
   return {
     key: `check-${check.id}`,
     site,
     when: clock(check.finished_at!),
     kind: 'checked',
-    pill: { state: 'neutral', label: partial ? COPY.notCompared.pill : COPY.quietPill },
+    pill: { state: 'neutral', label: partial ? COPY.notCompared.pill(nothing) : COPY.quietPill },
     summary: partial
-      ? COPY.notCompared.logSummary(TRIGGERS[check.trigger])
+      ? COPY.notCompared.logSummary(TRIGGERS[check.trigger], nothing)
       : COPY.quiet(TRIGGERS[check.trigger], measured),
     subject: null,
     where: COPY.firstAuditWhere,
     pages: null,
     effect: 'none',
     verdict: null,
-    cause: partial ? `${COPY.notCompared.read(before)}.` : COPY.quietCause(before),
+    cause: partial ? COPY.notCompared.read(unfinished, nothing) : COPY.quietCause(before),
     diff: [],
     told: 'nobody was notified',
   };
