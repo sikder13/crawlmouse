@@ -27,6 +27,7 @@ import {
   AlertRuleSchema,
   ChangeSchema,
   CheckSchema,
+  JobProgressSchema,
   CoverageSchema,
   CRAWLED_TEXT_BUDGETS,
   crawledText,
@@ -652,6 +653,24 @@ const CASES: RuleCase[] = [
     breaks: 'a queued check with coverage',
     schema: CheckSchema,
     input: () => ({ ...queued(), coverage: finished().coverage }),
+  },
+  {
+    rule: 'job_progress_total',
+    breaks: 'a job with more done than its total',
+    schema: JobProgressSchema,
+    input: () => ({ state: 'now', done: 31, total: 30, eta_at: '2026-12-02T10:00:00Z' }),
+  },
+  {
+    rule: 'job_progress_eta',
+    breaks: 'a running job with no expected finish',
+    schema: JobProgressSchema,
+    input: () => ({ state: 'now', done: 3, total: 30, eta_at: null }),
+  },
+  {
+    rule: 'job_progress_eta',
+    breaks: 'a finished job with an expected finish',
+    schema: JobProgressSchema,
+    input: () => ({ state: 'done', done: 30, total: 30, eta_at: '2026-12-02T10:00:00Z' }),
   },
   {
     rule: 'check_coverage_jobs',
