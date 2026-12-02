@@ -1,10 +1,12 @@
 import 'server-only';
 import { createClient } from '@supabase/supabase-js';
+import { boundedFetch } from './bounded-fetch';
 
+/** The service-role client. Its reads are bounded and asked once more (bounded-fetch.ts); writes are not. */
 export function supabaseAdmin() {
   return createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    { auth: { persistSession: false } },
+    { auth: { persistSession: false }, global: { fetch: boundedFetch() } },
   );
 }
