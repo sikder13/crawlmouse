@@ -115,6 +115,7 @@ async function alertSent(opts: SentOptions = {}): Promise<OutgoingMail> {
         fixEvents: [],
       }),
       emailRecipients: async () => [{ seatId: SEAT, email: 'owner@agency.example' }],
+      emailProviderId: async () => null,
       slackUrl: async () => null,
       claimSlack: async () => ({ outcome: 'done' }),
       finishSlack: async () => {},

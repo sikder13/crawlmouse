@@ -233,6 +233,7 @@ async function sweep() {
         fixEvents: [],
       }),
       emailRecipients: async () => [{ seatId: SEAT, email: TO.alert }],
+      emailProviderId: async () => null,
       slackUrl: async () => null,
       claimSlack: async () => ({ outcome: 'done' }),
       finishSlack: async () => {},

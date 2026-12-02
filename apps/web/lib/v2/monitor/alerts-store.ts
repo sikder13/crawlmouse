@@ -163,6 +163,18 @@ export function supabaseAlertStore(sb: SupabaseClient): AlertStore {
       return (rows ?? []).map((r) => ({ seatId: r.seat_id, email: r.email }));
     },
 
+    async emailProviderId(key) {
+      const { data, error } = await sb
+        .from('email_sends')
+        .select('provider_message_id')
+        .eq('idempotency_key', key)
+        .eq('status', 'sent')
+        .maybeSingle();
+      if (error) throw fail('email_sends', error);
+      const id = (data as { provider_message_id: string | null } | null)?.provider_message_id;
+      return typeof id === 'string' ? id : null;
+    },
+
     async slackUrl(accountId, now) {
       const url = await rpc<string | null>('account_slack_webhook_url', {
         p_account: accountId,

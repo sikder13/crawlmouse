@@ -110,12 +110,18 @@ const data = (o: Partial<AlertData> = {}): AlertData => ({
  * The ledger's rule from claim_email_send (migration 028, section A), without its two-minute lease:
  * a sent key is done, a key that failed three times is exhausted, otherwise the next attempt goes.
  */
-function memoryLedger(): MailLedger & { rows: Map<string, string>; attempts: Map<string, number> } {
+function memoryLedger(): MailLedger & {
+  rows: Map<string, string>;
+  attempts: Map<string, number>;
+  ids: Map<string, string | null>;
+} {
   const rows = new Map<string, string>();
   const attempts = new Map<string, number>();
+  const ids = new Map<string, string | null>();
   return {
     rows,
     attempts,
+    ids,
     async claim(c): Promise<Claim> {
       const s = rows.get(c.key);
       if (s === 'sent') return { outcome: 'done' };
@@ -127,6 +133,7 @@ function memoryLedger(): MailLedger & { rows: Map<string, string>; attempts: Map
     },
     async finish(f) {
       rows.set(f.key, f.status);
+      if (f.status === 'sent') ids.set(f.key, f.providerId);
       return true;
     },
   };
@@ -181,6 +188,9 @@ function harness(
           ]
         );
       },
+      // email_sends as the ledger left it: the provider's id of a key that was sent.
+      emailProviderId: async (key) =>
+        ledger.rows.get(key) === 'sent' ? (ledger.ids.get(key) ?? null) : null,
       slackUrl: async () => (o.slackUrl === undefined ? HOOK : o.slackUrl),
       claimSlack: async (...args) => {
         ledgerCalls.push(['claimSlack', ...args]);
@@ -401,7 +411,8 @@ describe('email (D5, D7)', () => {
         status: 'sent',
         reason: null,
         destination_hash: emailDestinationHash(PEPPER, [...ADDRESSES].reverse()),
-        provider_message_id: null,
+        // The first seat's message, in the order the seats were sent to (Q1, journey step 8).
+        provider_message_id: 'p1',
         slack_channel: null,
         sent_at: NOW.toISOString(),
         rules: [
@@ -421,8 +432,32 @@ describe('email (D5, D7)', () => {
     await deliverAlert(h.deps, CHECK, 'email');
     expect(h.sent).toHaveLength(2);
     expect(h.records.map((r) => r.status)).toEqual(['sent', 'sent']);
+    // The replay sent nothing, and still records the message the first run sent.
+    expect(h.records.map((r) => r.provider_message_id)).toEqual(['p1', 'p1']);
     // Counted on each run that completes with the mail delivered (spec 28, known gaps).
     expect(h.captures).toHaveLength(2);
+  });
+
+  it('records the message id of the first seat it reached when an earlier seat’s send failed', async () => {
+    let n = 0;
+    const h = harness({
+      transport: {
+        send: async () =>
+          ++n === 1
+            ? { ok: false, code: 'provider_422', retryable: false }
+            : { ok: true, providerId: 'p2' },
+      },
+    });
+    await deliverAlert(h.deps, CHECK, 'email');
+    expect(h.records.map((r) => [r.status, r.provider_message_id])).toEqual([['sent', 'p2']]);
+  });
+
+  it('records no message id for a channel that was not sent', async () => {
+    const h = harness({
+      transport: { send: async () => ({ ok: false, code: 'provider_422', retryable: false }) },
+    });
+    await deliverAlert(h.deps, CHECK, 'email');
+    expect(h.records.map((r) => [r.status, r.provider_message_id])).toEqual([['failed', null]]);
   });
 
   it('lets a retryable failure retry the step', async () => {
