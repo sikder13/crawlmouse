@@ -29,7 +29,7 @@ const typed = (nodes: readonly JsonLdNode[], re: RegExp) =>
   nodes.filter((n) => n.types.some((t) => re.test(t)));
 
 /** A page of prose: an H1 with MIN_BODY_WORDS words or more after it, and not a product page. */
-function isProse(p: ContentFeatures): boolean {
+export function isProse(p: ContentFeatures): boolean {
   return p.has_h1 && p.words_after_h1 >= MIN_BODY_WORDS && typed(p.json_ld, PRODUCT).length === 0;
 }
 

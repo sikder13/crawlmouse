@@ -1,0 +1,20 @@
+{
+  "drawn": [
+    "question_headings",
+    "schema_with_description",
+    "author_and_date",
+    "opens_with_subject",
+    "heading_order"
+  ],
+  "per_side": 30,
+  "per_host": 1,
+  "files": [
+    "analysis/js-detect.ts",
+    "v2/content/candidates.ts",
+    "v2/content/checks.ts",
+    "v2/content/read.ts",
+    "v2/content/thresholds.ts"
+  ],
+  "rules_digest": "f4f9d27b2772799e17f80e4321b0277c73a78d653804aef888de41e1dbb8fc15",
+  "cheerio": "1.0.0-rc.12"
+}

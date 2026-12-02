@@ -121,7 +121,7 @@ export const LIBRARIES = ['cheerio', 'graphology', 'graphology-pagerank'] as con
 
 const require = createRequire(new URL('../../../package.json', import.meta.url));
 /** The installed version of `lib`: the package.json above its entry point that names it. */
-function versionOf(lib: string): string {
+export function versionOf(lib: string): string {
   for (let dir = dirname(require.resolve(lib)); dir !== dirname(dir); dir = dirname(dir)) {
     const file = join(dir, 'package.json');
     if (!existsSync(file)) continue;
