@@ -547,6 +547,14 @@ describe('Slack (D5)', () => {
     expect(h.slackRows.get(`alert:${CHECK}:slack`)).toBe('failed');
   });
 
+  it('records a retryable failure as failed with its code before the step is retried (note 027)', async () => {
+    const h = harness({ slack: { ok: false, code: 'slack_503', retryable: true } });
+    await expect(deliverAlert(h.deps, CHECK, 'slack')).rejects.toBeInstanceOf(SlackRetry);
+    expect(h.records.map((r) => [r.channel, r.status, r.reason])).toEqual([
+      ['slack', 'failed', 'slack_503'],
+    ]);
+  });
+
   it('records a refused URL or a 404 as failed, and logs only the code', async () => {
     const h = harness({ slack: { ok: false, code: 'slack_404', retryable: false } });
     expect(await deliverAlert(h.deps, CHECK, 'slack')).toEqual({
