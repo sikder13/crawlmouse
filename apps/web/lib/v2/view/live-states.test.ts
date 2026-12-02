@@ -127,6 +127,7 @@ describe('sitePage: a site whose first check has not ended', () => {
         waiting_since: null,
         sitemap_urls: null,
         robots_txt: null,
+        jobs: null,
       },
     } as Check;
     const d = { ...bad, checks: bad.checks.map((c) => (c.id === first.id ? running : c)) };
@@ -393,6 +394,7 @@ describe('a running first check', () => {
         waiting_since: null,
         sitemap_urls: null,
         robots_txt: null,
+        jobs: null,
       },
     } as Check;
     const d = { ...bad, checks: bad.checks.map((c) => (c.id === first.id ? one : c)) };

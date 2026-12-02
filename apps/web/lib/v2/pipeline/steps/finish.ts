@@ -16,6 +16,8 @@
  * draft (CC-41 D4, lib/v2/ledger/draft-step.ts), which never fails or changes the step.
  * finalize deletes the built check, which is scratch; the map drawing stays.
  */
+import { accessCounts } from './batches';
+import { progressOf } from './progress';
 import {
   buildCheck,
   checkMap,
@@ -91,8 +93,24 @@ export function finishSteps(
         // A worker client that cannot be built reads no page: each records measure_failed.
       }
       const { dailyFor, ...render } = deps.render;
+      const candidates = renderCandidates(
+        assembled,
+        [...sampled.stage1, ...sampled.stage2],
+        fixes,
+        states,
+      );
+      // R2: the render runs, with the pages it may render as its total; the crawler tests are done.
+      const tests = accessCounts(await deps.store.batches(event.checkId));
+      await deps.store.progress(
+        event.checkId,
+        progressOf('without_js', so, startedAt - so.startedAt, {
+          crawler_tests: tests,
+          render: { done: 0, total: candidates.candidates.length },
+        }),
+        iso(startedAt),
+      );
       const outcome = await renderCheck({
-        ...renderCandidates(assembled, [...sampled.stage1, ...sampled.stage2], fixes, states),
+        ...candidates,
         ...render,
         daily: dailyFor?.(event.checkId) ?? render.daily,
         deadlineAt: renderEndsAt(startedAt, so),
@@ -102,6 +120,15 @@ export function finishSteps(
       });
       await putJson(deps.evidence, pathOf(event, 'render'), outcome);
       const rendered = outcome.pages.filter((p) => p.rendered).length;
+      const ended = deps.now();
+      await deps.store.progress(
+        event.checkId,
+        progressOf('grading', so, ended - so.startedAt, {
+          crawler_tests: tests,
+          render: { done: rendered, total: Math.max(rendered, candidates.candidates.length) },
+        }),
+        iso(ended),
+      );
       return { rendered, not_rendered: outcome.pages.length - rendered };
     },
 
