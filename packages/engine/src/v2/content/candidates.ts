@@ -7,9 +7,9 @@
  * candidates.test.ts asserts each candidate is unscored and absent from CONTENT_CHECKS and the contract.
  */
 import * as cheerio from 'cheerio';
-import type { PageVerdict } from './checks.js';
-import { readPage } from './read.js';
-import { CHROME } from './thresholds.js';
+import { isProse, type PageVerdict } from './checks.js';
+import { isAnswerSentence, readPage } from './read.js';
+import { CHROME, MIN_BLOCK_WORDS } from './thresholds.js';
 
 /** The levels (1 to 6) of the headings with text outside site chrome, in document order. */
 export interface Outline {
@@ -51,17 +51,58 @@ export function headingOrder(outline: Outline | null): PageVerdict {
   return 'pass';
 }
 
-export const CANDIDATE_CHECKS = {
-  heading_order: {
-    read: readOutline,
-    judge: headingOrder,
-    scored: false,
-  },
-} as const satisfies Record<
-  string,
-  {
-    read: (html: string) => Outline | null;
-    judge: (o: Outline | null) => PageVerdict;
-    scored: false;
+/**
+ * A first sentence that is a hook rather than the subject: one of these openings, at the start, in any
+ * case, with ’ read as '. Read off the eleven openings the 141-page set labels as failing direct_answer
+ * (e1 quotable-b.md, rule E); the fresh draw measures it.
+ */
+export const HOOK =
+  /^(?:if you|there's|there is (?:something|a certain)|imagine|have you ever|are you|ever wondered|in today's|when it comes to|whether you|prior to|picture this|let's face it|for many|for any|every|founded by|a note on)\b/i;
+
+/** A sentence ending as a question: ?, ؟ or ？, a closing quote or bracket after it allowed. */
+const ENDS_AS_QUESTION = /[?؟？]["'”’)\]»]*$/;
+
+/** What opens_with_subject reads: whether the page is prose, and the first sentence of its lead block. */
+export interface Opening {
+  /** A page of prose, as direct_answer_150 applies (checks.ts isProse). */
+  prose: boolean;
+  /**
+   * The first sentence of the lead block: the first block of readPage's opening (the blocks after the H1
+   * up to the one that reaches OPENING_WORDS words) that is prose (not a list item or a heading,
+   * MIN_BLOCK_WORDS words or more) and holds an answer-shaped sentence. Null when no block does.
+   */
+  lead: string | null;
+}
+
+const isHeadingTag = (tag: string) => /^h[1-6]$/.test(tag);
+
+/** The page's opening as opens_with_subject reads it; null for a page served for JavaScript to fill in. */
+export function readOpening(html: string): Opening | null {
+  const texts: string[] = [];
+  const f = readPage(html, texts);
+  if (f.client_rendered) return null;
+  for (const [i, block] of f.opening.entries()) {
+    if (block.tag === 'li' || isHeadingTag(block.tag) || block.words < MIN_BLOCK_WORDS) continue;
+    const sentences = texts[i]!.split(/(?<=[.!?؟？]["'”’)\]»]*)\s+/);
+    if (sentences.some(isAnswerSentence)) return { prose: isProse(f), lead: sentences[0]! };
   }
->;
+  return { prose: isProse(f), lead: null };
+}
+
+/**
+ * The opening goes straight to its subject: the lead block's first sentence is neither a HOOK nor a
+ * question. direct_answer_150 narrowed (e1 note 017): the old rule passed any opening with one
+ * answer-shaped sentence; this one asks how the opening begins. A page with no lead block fails.
+ */
+export function opensWithSubject(o: Opening | null): PageVerdict {
+  if (o === null) return 'unread';
+  if (!o.prose) return 'not_applicable';
+  if (o.lead === null) return 'fail';
+  const first = o.lead.replace(/’/g, "'").trim();
+  return HOOK.test(first) || ENDS_AS_QUESTION.test(first) ? 'fail' : 'pass';
+}
+
+export const CANDIDATE_CHECKS = {
+  heading_order: { read: readOutline, judge: headingOrder, scored: false },
+  opens_with_subject: { read: readOpening, judge: opensWithSubject, scored: false },
+} as const;

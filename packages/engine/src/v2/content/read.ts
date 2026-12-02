@@ -162,7 +162,12 @@ function openingWindow(blocks: readonly Block[]): Block[] {
 
 const isHeading = (b: Block) => b.tag === 'h2' || b.tag === 'h3';
 
-export function readPage(html: string): ContentFeatures {
+/**
+ * `texts`, when given, receives the text of each block read after the H1, in the order of the blocks
+ * (the opening is the first `opening.length` of them). Only candidates.ts asks for it: the features
+ * themselves hold no page text.
+ */
+export function readPage(html: string, texts?: string[]): ContentFeatures {
   const $ = cheerio.load(html);
   const json_ld = jsonLd($);
   const served = looksJsRendered(html);
@@ -195,6 +200,7 @@ export function readPage(html: string): ContentFeatures {
       else if (after && OPENING_BLOCKS.has(el.tagName) && !holders.has(el)) {
         const text = squash($(el).text());
         if (!text) return;
+        texts?.push(text);
         blocks.push({
           tag: el.tagName,
           words: wordsIn(text),
