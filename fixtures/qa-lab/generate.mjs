@@ -39,6 +39,7 @@ import * as prettier from 'prettier';
 import { HOSTS as LARGE_HOSTS } from './api/large.mjs';
 import { HOSTS as DENSE_HOSTS } from './api/dense.mjs';
 import { HOSTS as FIXME_HOSTS } from './api/fixme.mjs';
+import { HOSTS as CRAWLER_THROTTLE_HOSTS } from './api/crawler-throttle.mjs';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const ZONE = 'lab.crawlmouse.com';
@@ -1543,6 +1544,15 @@ function vercelJson(sites) {
       dest: '/api/fixme?path=/$1',
     });
   }
+  // The crawler-throttle lab: the slow site's pages, at once to Crawlmouse and 429 to every other agent,
+  // so a check's crawl finishes and its crawler tests do not (api/crawler-throttle.mjs; owner rule R3).
+  for (const host of Object.values(CRAWLER_THROTTLE_HOSTS)) {
+    routes.push({
+      src: '/(.*)',
+      has: [{ type: 'host', value: host }],
+      dest: '/api/crawler-throttle?path=/$1',
+    });
+  }
   routes.push({ src: '/(.*)', status: 404, dest: '/404.html' });
   return `${JSON.stringify(
     {
@@ -1554,6 +1564,7 @@ function vercelJson(sites) {
         'api/large.mjs': { maxDuration: 10 },
         'api/dense.mjs': { maxDuration: 10 },
         'api/fixme.mjs': { maxDuration: 10 },
+        'api/crawler-throttle.mjs': { includeFiles: 'sites/slow/**', maxDuration: 10 },
       },
       routes,
     },
@@ -1627,6 +1638,7 @@ const SOURCES = [
   'api/large.mjs',
   'api/dense.mjs',
   'api/fixme.mjs',
+  'api/crawler-throttle.mjs',
 ];
 // `vercel link` writes .vercel/ and .env.local; both are gitignored and never uploaded.
 const generated = listed(ROOT).filter(
