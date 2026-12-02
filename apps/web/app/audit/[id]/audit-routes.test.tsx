@@ -127,7 +127,9 @@ describe('the route files', () => {
 
   // e1 note 035: a stalled read is bounded (lib/supabase/bounded-fetch.ts), and the page never runs
   // past this; a static literal, as a route segment export must be (§7).
-  it.each(ALL)('%s exports maxDuration 30, as a literal', async (file) => {
+  // The v1 page (page.tsx) is a kept page whose exports must stay v1's ((v2-kept)/kept-pages.test.tsx);
+  // its reads are bounded by the client all the same.
+  it.each(SUB)('%s exports maxDuration 30, as a literal', async (file) => {
     expect(((await import(`./${file}`)) as { maxDuration?: unknown }).maxDuration).toBe(30);
     expect(readFileSync(join(HERE, file), 'utf8')).toMatch(/^export const maxDuration = 30;$/m);
   });
