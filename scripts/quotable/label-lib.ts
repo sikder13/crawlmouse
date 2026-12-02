@@ -11,9 +11,12 @@
 import { createHash } from 'node:crypto';
 import {
   appendFileSync,
+  closeSync,
+  constants,
   existsSync,
-  lstatSync,
+  fstatSync,
   mkdirSync,
+  openSync,
   readdirSync,
   readFileSync,
   writeFileSync,
@@ -38,21 +41,35 @@ export const PRICE = { input: 4, cache_write: 5, cache_read: 0.4, output: 20 } a
 
 /**
  * The key from a file of one line `ANTHROPIC_API_KEY=…`, owned by this user, mode 600 or tighter, and
- * not a symlink. No message here contains the file's contents.
+ * not a symlink. The file is opened once, refusing a symlink (O_NOFOLLOW), and the checks and the read
+ * are made on that open file, so the path cannot be swapped between them. No message here contains
+ * the file's contents.
  */
 export function readKey(path: string = KEY_FILE): string {
-  if (!existsSync(path)) throw new Error(`labeller: no key file at ${path}`);
-  const st = lstatSync(path);
-  if (st.isSymbolicLink() || !st.isFile()) throw new Error(`labeller: ${path} is not a plain file`);
-  if (typeof process.getuid === 'function' && st.uid !== process.getuid())
-    throw new Error(`labeller: ${path} is not owned by this user`);
-  if ((st.mode & 0o077) !== 0)
-    throw new Error(
-      `labeller: ${path} is readable by group or others (mode ${(st.mode & 0o777).toString(8)}); run chmod 600 on it`,
-    );
-  const lines = readFileSync(path, 'utf8')
-    .split('\n')
-    .filter((l) => l.trim() !== '');
+  let fd: number;
+  try {
+    fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW);
+  } catch (e) {
+    const code = (e as NodeJS.ErrnoException).code;
+    if (code === 'ENOENT') throw new Error(`labeller: no key file at ${path}`);
+    if (code === 'ELOOP') throw new Error(`labeller: ${path} is not a plain file`);
+    throw new Error(`labeller: cannot open ${path} (${code ?? 'error'})`);
+  }
+  let text: string;
+  try {
+    const st = fstatSync(fd);
+    if (!st.isFile()) throw new Error(`labeller: ${path} is not a plain file`);
+    if (typeof process.getuid === 'function' && st.uid !== process.getuid())
+      throw new Error(`labeller: ${path} is not owned by this user`);
+    if ((st.mode & 0o077) !== 0)
+      throw new Error(
+        `labeller: ${path} is readable by group or others (mode ${(st.mode & 0o777).toString(8)}); run chmod 600 on it`,
+      );
+    text = readFileSync(fd, 'utf8');
+  } finally {
+    closeSync(fd);
+  }
+  const lines = text.split('\n').filter((l) => l.trim() !== '');
   const m = lines.length === 1 ? /^ANTHROPIC_API_KEY=(\S+)$/.exec(lines[0]!.trim()) : null;
   if (!m) throw new Error(`labeller: ${path} must hold exactly one line, ANTHROPIC_API_KEY=<key>`);
   return m[1]!;
@@ -289,7 +306,13 @@ export type RunOptions = {
   effort: Effort;
   log: (line: string) => void;
   now?: () => string;
+  /** The API key: taken out of every line this run stores or logs, should an error repeat it. */
+  secret?: string;
 };
+
+/** `text` with every occurrence of `secret` replaced; unchanged when there is no secret. */
+export const scrub = (text: string, secret: string | undefined): string =>
+  secret ? text.split(secret).join('[key removed]') : text;
 
 export type Summary = {
   calls_total: number;
@@ -367,7 +390,11 @@ export async function run(o: RunOptions): Promise<Summary> {
           ...outcomeOf(sheet, msg),
         };
       } catch (e) {
-        const why = e instanceof Error ? `${e.name}: ${e.message}`.slice(0, 300) : 'unknown error';
+        // Scrubbed before it is cut, so a cut cannot leave part of the key behind.
+        const why =
+          e instanceof Error
+            ? scrub(`${e.name}: ${e.message}`, o.secret).slice(0, 300)
+            : 'unknown error';
         rec = {
           id: page.id,
           pass,
@@ -383,7 +410,7 @@ export async function run(o: RunOptions): Promise<Summary> {
       spent += rec.cost_usd;
       thisRun.calls++;
       thisRun.cost_usd += rec.cost_usd;
-      appendFileSync(file, `${JSON.stringify(rec)}\n`);
+      appendFileSync(file, `${scrub(JSON.stringify(rec), o.secret)}\n`);
       latest.set(`${rec.id}:${rec.pass}`, rec);
       if (thisRun.calls % 20 === 0)
         o.log(`${thisRun.calls} calls this run, $${spent.toFixed(2)} spent in all`);

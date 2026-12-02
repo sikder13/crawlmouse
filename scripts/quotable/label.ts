@@ -17,8 +17,10 @@ import {
   estimate,
   readKey,
   run,
+  scrub,
   type Effort,
   type MessagesClient,
+  type Summary,
 } from './label-lib.js';
 
 export async function main(
@@ -50,17 +52,32 @@ export async function main(
   }
 
   const apiKey = readKey(arg('key-file', KEY_FILE));
-  log(`model ${MODEL}, effort ${effort}, spend cap $${cap} for this run`);
-  const client =
-    deps.makeClient?.(apiKey) ?? new Anthropic({ apiKey, authToken: null, maxRetries: 4 });
-  const s = await run({
-    client,
-    dir,
-    cap,
-    concurrency: Number(arg('concurrency', '4')),
-    effort,
-    log,
-  });
+  // From here on, every line logged and every message thrown has the key taken out.
+  const say = (l: string) => log(scrub(l, apiKey));
+  try {
+    return await labelWith(apiKey, say);
+  } catch (e) {
+    throw new Error(scrub(e instanceof Error ? e.message : 'labeller: failed', apiKey));
+  }
+
+  async function labelWith(apiKey: string, log: (l: string) => void): Promise<number> {
+    log(`model ${MODEL}, effort ${effort}, spend cap $${cap} for this run`);
+    const client =
+      deps.makeClient?.(apiKey) ?? new Anthropic({ apiKey, authToken: null, maxRetries: 4 });
+    const s = await run({
+      client,
+      dir: dir!,
+      cap,
+      concurrency: Number(arg('concurrency', '4')),
+      effort,
+      log,
+      secret: apiKey,
+    });
+    return summarise(s, log);
+  }
+}
+
+function summarise(s: Summary, log: (l: string) => void): number {
   log(
     `${s.calls_done} of ${s.calls_total} calls done (${s.this_run.calls} this run, $${s.this_run.cost_usd}); $${s.spent_usd} spent of the $${s.cap_usd} cap` +
       `${s.stopped_by_cap ? '; STOPPED AT THE CAP: rerun with a higher --cap to finish' : ''}; ${s.refused} refused; ${s.disagreements} disagreements between passes`,

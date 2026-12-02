@@ -479,3 +479,72 @@ describe('unsealing', () => {
     expect(auditSample(many, 'b'.repeat(64))).not.toEqual(a);
   });
 });
+
+describe('the key never leaves in a message (Q1 gate, #254)', () => {
+  const planted = (dir: string) => {
+    const out: string[] = [];
+    const walk = (d: string): void => {
+      for (const e of readdirSync(d, { withFileTypes: true }))
+        e.isDirectory() ? walk(join(d, e.name)) : out.push(readFileSync(join(d, e.name), 'utf8'));
+    };
+    walk(dir);
+    return out.join('\n');
+  };
+
+  it('a client error that repeats the key is stored and logged without it, wherever the key falls in the message', async () => {
+    const dir = work(3);
+    const keyPath = keyFile(`ANTHROPIC_API_KEY=${FAKE_KEY}\n`, 0o600);
+    const messages = [
+      `401 {"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key: ${FAKE_KEY}"}}`,
+      `${'x'.repeat(290)}${FAKE_KEY}`,
+      `${FAKE_KEY}${FAKE_KEY}`,
+    ];
+    let n = 0;
+    const { client } = stub(() => ({ throws: new Error(messages[n++ % messages.length]) }));
+    const logs: string[] = [];
+    const code = await main(['--dir', dir, '--key-file', keyPath], {
+      makeClient: () => client,
+      log: (l) => logs.push(l),
+    });
+    expect(code).toBe(1);
+    const stored = planted(join(dir, 'run'));
+    expect(stored).toContain('[key removed]');
+    for (const part of [FAKE_KEY, FAKE_KEY.slice(0, 12), FAKE_KEY.slice(-12)])
+      expect(stored, part).not.toContain(part);
+    expect(logs.join('\n')).not.toContain(FAKE_KEY);
+  });
+
+  it('a key the API echoes in a reply, a refusal’s details for one, is not stored either', async () => {
+    const dir = work(1);
+    const keyPath = keyFile(`ANTHROPIC_API_KEY=${FAKE_KEY}\n`, 0o600);
+    const { client } = stub(
+      () =>
+        ({
+          stop_reason: 'refusal',
+          stop_details: { type: 'refusal', category: `echo ${FAKE_KEY}`, explanation: null },
+        }) as never,
+    );
+    await main(['--dir', dir, '--key-file', keyPath], { makeClient: () => client, log: () => {} });
+    const stored = planted(join(dir, 'run'));
+    expect(stored).toContain('[key removed]');
+    expect(stored).not.toContain(FAKE_KEY);
+  });
+
+  it('an error thrown on the way, by the client’s construction for one, leaves main without the key', async () => {
+    const keyPath = keyFile(`ANTHROPIC_API_KEY=${FAKE_KEY}\n`, 0o600);
+    const err = await main(['--dir', work(1), '--key-file', keyPath], {
+      makeClient: (k) => {
+        throw new Error(`could not use key ${k}`);
+      },
+      log: () => {},
+    }).catch((e: Error) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect((err as Error).message).toBe('could not use key [key removed]');
+  });
+
+  it('refuses a directory where the key file should be', () => {
+    const d = tmp();
+    chmodSync(d, 0o700);
+    expect(() => readKey(d)).toThrow(/not a plain file/);
+  });
+});
