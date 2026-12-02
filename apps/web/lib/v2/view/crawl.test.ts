@@ -261,7 +261,7 @@ describe('waiting for a free crawler, and what discovery found (CC-42A decisions
     const s = { ...discovered, elapsed_ms: 368_000 };
     expect(s.pages_crawled).toBe(0);
     expect(crawlFrame(s, ctx).title.note).toBe(
-      '6:08 elapsed. You can leave this page; the result keeps building.',
+      '6:08 elapsed, counting pages. You can leave this page; the result keeps building.',
     );
   });
 
