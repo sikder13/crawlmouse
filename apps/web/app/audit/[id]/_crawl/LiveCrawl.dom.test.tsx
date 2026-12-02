@@ -149,6 +149,14 @@ describe('LiveCrawl', () => {
     expect(host.querySelector('[data-v2-verdicts]')).toBeNull();
   });
 
+  it('with no stream event, counts the elapsed time from the row’s start (Q1’s break 4d)', () => {
+    const startedAt = new Date(Date.now() - 4 * 60_000).toISOString();
+    act(() =>
+      root!.render(<LiveCrawl checkId={CHECK} host="shop.example" startedAt={startedAt} />),
+    );
+    expect(text()).toMatch(/4:0[01] elapsed/);
+  });
+
   it('ticks the clock between events', () => {
     act(() => source().send(crawling.events, crawling.cursor));
     act(() => void vi.advanceTimersByTime(3000));
