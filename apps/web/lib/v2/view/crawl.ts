@@ -268,12 +268,15 @@ export function crawlFrame(state: CrawlState, ctx: CrawlContext): CrawlFrame {
     title: !finished
       ? {
           eyebrow: 'Auditing',
-          // Rendered from the state: how long it has run and what it has read, never a forecast.
-          note: `${clock(state.elapsed_ms)} elapsed, ${count(state.pages_crawled)} ${plural(
-            state.pages_crawled,
-            'page',
-            'pages',
-          )} so far. You can leave this page; the result keeps building.`,
+          // Rendered from the state: how long it has run and what it has read, never a forecast. No
+          // count is said before one has arrived: "0 pages so far" read as a stalled crawl while the
+          // row already held 1,850 (journey 6b). "counting pages" is the length of a small count's
+          // words, so the note does not rewrap when the first count lands (motion.spec.ts's shift).
+          note: `${clock(state.elapsed_ms)} elapsed, ${
+            state.pages_crawled > 0
+              ? `${count(state.pages_crawled)} ${plural(state.pages_crawled, 'page', 'pages')} so far`
+              : 'counting pages'
+          }. You can leave this page; the result keeps building.`,
         }
       : state.ended === 'failed'
         ? { eyebrow: 'Audit stopped', note: 'It stopped before it could finish.' }

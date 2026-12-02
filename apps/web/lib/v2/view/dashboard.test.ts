@@ -554,7 +554,8 @@ describe('Dashboard, day 0: the moment the account begins', () => {
       [3, '+4 SEO'],
     ]);
     expect(v.topFixes!.foot).toBe(
-      'Each fix page has "Mark done and re-check now", about 2 minutes. The other 10 are open for 14 days.',
+      // The first audit ran about 2 minutes, so a re-check is said to take as long (journey 6b).
+      'Mark done is on each fix page and the site page; a re-check takes about 2 minutes, like your last check. The other 10 are open for 14 days.',
     );
     expect(v.header.actions.filter((a) => a.primary).map((a) => a.label)).toEqual([
       'Start with the first fix · Fix 1 · about 10 minutes',
@@ -761,14 +762,20 @@ describe('the dashboard’s words about the account now', () => {
   });
 
   it('says nothing of “the other 0” when no fix is left over (F-120)', () => {
-    const none = DASHBOARD_COPY.topFixesFoot(0, 'on Pro');
-    expect(none).toMatch(/^Each fix page has "Mark done and re-check now", about \d+ minutes\.$/);
+    const none = DASHBOARD_COPY.topFixesFoot(0, 'on Pro', 4);
+    expect(none).toBe(
+      'Mark done is on each fix page and the site page; a re-check takes about 4 minutes, like your last check.',
+    );
     expect(none).not.toContain('other');
+    // With no finished check to time, no time is said.
+    expect(DASHBOARD_COPY.topFixesFoot(0, 'on Pro', null)).toBe(
+      'Mark done is on each fix page and the site page.',
+    );
   });
 
   it('still says how many are left when some are (F-120)', () => {
-    expect(DASHBOARD_COPY.topFixesFoot(1, 'on Pro')).toContain('The other 1 is on Pro.');
-    expect(DASHBOARD_COPY.topFixesFoot(10, 'on Pro')).toContain('The other 10 are on Pro.');
+    expect(DASHBOARD_COPY.topFixesFoot(1, 'on Pro', null)).toContain('The other 1 is on Pro.');
+    expect(DASHBOARD_COPY.topFixesFoot(10, 'on Pro', null)).toContain('The other 10 are on Pro.');
   });
 });
 

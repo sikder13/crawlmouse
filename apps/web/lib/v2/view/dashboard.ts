@@ -97,6 +97,7 @@ export {
   type RouteSpec,
 } from './account-actions';
 import { PROOF_LINK, proofHref, standingProof } from './fix-proof-link';
+import { recheckMinutes } from '../recheck';
 
 /** A pill's tone, as the change pills and the door pills name it. */
 type PillState = DoorView['pill']['state'];
@@ -1324,6 +1325,7 @@ export function dashboardView(
                 : v.tier === 'free'
                   ? 'on Pro'
                   : 'open',
+              recheckMinutes(result),
             ),
             run: runCheck(false),
           }

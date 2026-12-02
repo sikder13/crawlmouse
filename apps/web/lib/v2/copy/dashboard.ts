@@ -5,7 +5,7 @@
  */
 import { capitalise, numberWord, plural } from '../words';
 import type { Addition, CopyChange, LockedScreen } from '../copy-registry';
-import { RECHECK_MINUTES } from '../recheck';
+import { MARK_DONE_AT, aboutMinutes } from '../recheck';
 import { ALERTS_SENDER } from '../../auth/constants';
 import { TRIAL_DAYS } from './account';
 import { formatPlanPrice } from './plan-price';
@@ -65,8 +65,12 @@ export const DASHBOARD_COPY = {
           : 'once the site is checked again'
     }. Nothing to compare yet.`,
   topFixesTitle: 'Start with the fix that pays most, estimated',
-  topFixesFoot: (rest: number, open: string) =>
-    `Each fix page has "Mark done and re-check now", about ${RECHECK_MINUTES} ${plural(RECHECK_MINUTES, 'minute', 'minutes')}.${rest === 0 ? '' : ` The other ${rest} ${plural(rest, 'is', 'are')} ${open}.`}`,
+  /**
+   * Where Mark done is, named from the places that draw it (lib/v2/recheck.ts), and how long a
+   * re-check takes, from the site's last check, or no time without one (journey 6a and 6b).
+   */
+  topFixesFoot: (rest: number, open: string, minutes: number | null) =>
+    `Mark done is on ${MARK_DONE_AT.fix} and ${MARK_DONE_AT.site}${minutes === null ? '' : `; a re-check takes ${aboutMinutes(minutes)}, like your last check`}.${rest === 0 ? '' : ` The other ${rest} ${plural(rest, 'is', 'are')} ${open}.`}`,
   setupTrialTitle: 'Worth doing while Pro is on',
   /** The set-up card with no item listed, only the schedule line (M1): it claims nothing done. */
   setupScheduleTitle: 'Weekly check schedule',
@@ -247,6 +251,15 @@ export function railChanges(screen: LockedScreen): CopyChange[] {
 }
 
 const DAY0: CopyChange[] = [
+  {
+    screen: 'dashboard-day0',
+    kind: 'ruling',
+    locked: 'Each fix page has "Mark done and re-check now", about 2 minutes.',
+    rendered:
+      'Mark done is on each fix page and the site page; a re-check takes about 2 minutes, like your last check.',
+    source:
+      'V2R register, journey rows 6a and 6b (CTO note 016): Mark done is named where it is drawn, and a re-check’s time is the check’s own, never a fixed two minutes (a 2,000-page site took 23)',
+  },
   {
     screen: 'dashboard-day0',
     kind: 'facts',
