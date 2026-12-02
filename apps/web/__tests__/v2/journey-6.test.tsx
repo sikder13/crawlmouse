@@ -199,6 +199,35 @@ describe('6c: the fix page says what happened after Mark done, from the data', (
     });
   });
 
+  // Q1's gate on #246 (note 022): just after the mark the re-check is often waiting for capacity,
+  // 'queued' or 'deferred'; it is the re-check that will verify the fix, so the page says it runs.
+  it.each(['queued', 'deferred'] as const)(
+    'a re-check that is %s reads as running, with the Watch link',
+    (status) => {
+      const s = shipped(marked('marked_done'), {
+        id: RECHECK,
+        status,
+        queued_at: '2026-10-30T10:03:01Z',
+      });
+      expect(s.markDone).toBeNull();
+      expect(s.state?.line).toMatch(/^Marked done\. Re-check running/);
+      expect(s.state?.link).toEqual({ label: 'Watch the re-check', href: `/audit/${RECHECK}` });
+    },
+  );
+
+  it('a re-check that has ended is not said to run', () => {
+    for (const status of ['finished', 'partial', 'failed'] as const) {
+      const s = shipped(marked('marked_done'), {
+        id: RECHECK,
+        status,
+        queued_at: '2026-10-30T10:03:01Z',
+      });
+      expect(s.state?.line, status).toBe(
+        'Marked done. No re-check is running now; the site’s next check will verify it.',
+      );
+    }
+  });
+
   it('with no re-check running, says the mark stands and what verifies it, and offers no button', () => {
     const s = shipped(marked('marked_done'), null);
     expect(s.markDone).toBeNull();
