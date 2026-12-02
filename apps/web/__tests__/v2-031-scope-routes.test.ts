@@ -264,7 +264,9 @@ describe('/sites/[id], as each person, for each client site', () => {
   it('signed out: sent to sign in', async () => {
     as(null);
     await expect(open(w.site1.id)).rejects.toMatchObject({
-      digest: expect.stringContaining('/login'),
+      digest: expect.stringContaining(
+        `;/login?next=${encodeURIComponent(`/sites/${w.site1.id}`)};`,
+      ),
     });
   });
 });

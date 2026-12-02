@@ -237,7 +237,7 @@ describe('/seats', () => {
   });
 
   it('is a 404 with V2_CHECKS_PUBLIC unset, and the sign-in page for a caller who is not signed in', async () => {
-    await expect(seatsPage()).rejects.toMatchObject({ to: '/login' });
+    await expect(seatsPage()).rejects.toMatchObject({ to: '/login?next=%2Fseats' });
     vi.stubEnv('V2_CHECKS_PUBLIC', '');
     await expect(seatsPage()).rejects.toBeInstanceOf(NotFound);
   });

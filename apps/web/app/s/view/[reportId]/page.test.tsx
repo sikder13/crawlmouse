@@ -337,7 +337,9 @@ describe('/s/view/[reportId]', () => {
 describe('/reports/[id]', () => {
   it('is a 404 with V2_CHECKS_PUBLIC unset, and the sign-in page for a caller who is not signed in', async () => {
     const w = await world();
-    await expect(memberPage(w.proof)).rejects.toMatchObject({ to: '/login' });
+    await expect(memberPage(w.proof)).rejects.toMatchObject({
+      to: `/login?next=${encodeURIComponent(`/reports/${w.proof}`)}`,
+    });
     vi.stubEnv('V2_CHECKS_PUBLIC', '');
     await expect(memberPage(w.proof)).rejects.toBeInstanceOf(NotFound);
   });

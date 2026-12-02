@@ -136,6 +136,8 @@ describe('/v2-kept/verify/[id], by the person signed in', () => {
     h.user = null;
     const out = await open(KeptVerifyPage, ALICE_VERIFY);
     expect(out.drawn).toBe(false);
-    expect(out.digest).toBe('NEXT_REDIRECT;/login');
+    expect(out.digest).toBe(
+      `NEXT_REDIRECT;/login?next=${encodeURIComponent(`/verify/${ALICE_VERIFY}`)}`,
+    );
   });
 });
