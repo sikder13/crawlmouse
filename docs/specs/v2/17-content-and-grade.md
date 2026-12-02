@@ -190,7 +190,7 @@ bound (Clopper-Pearson): how far the sample vouches for it.
 | `author_and_date`         | no      | 63      | 2             | 100 % (2 of 2; ≥ 22 %)  | 100 % (61 of 61; ≥ 95 %) | 2 of 2                   |
 | `specs_as_text`           | no      | 26      | 0             | no firing               | 93 % (26 of 28; ≥ 79 %)  | no failing page labelled |
 
-**The call-to-action ruling.** On 6 pages every question heading is a call to action; they are labelled `unsure` for `question_headings` until CC-18 relabels the set. The owner ruled (2026-11-05) that a call-to-action question is not a content heading. Counted that way, `question_headings` has precision 95 % (20 of 21; ≥ 79 %) and pass accuracy 81 % (22 of 27; ≥ 64 %); if a call-to-action question is a content heading, precision 95 % (20 of 21; ≥ 79 %) and pass accuracy 96 % (26 of 27; ≥ 83 %). The check as built counts a call to action as a question, so it must set them aside before CC-18 measures it again.
+**The call-to-action ruling.** On 6 pages every question heading is a call to action; they are labelled `unsure` for `question_headings` until CC-18 relabels the set. The owner ruled (2026-11-05) that a call-to-action question is not a content heading. Counted that way, `question_headings` has precision 96 % (24 of 25; ≥ 82 %) and pass accuracy 96 % (22 of 23; ≥ 80 %); if a call-to-action question is a content heading, precision 80 % (20 of 25; ≥ 62 %) and pass accuracy 96 % (22 of 23; ≥ 80 %). The reader sets a call-to-action heading aside (`CALL_TO_ACTION`: English openings only, and "why choose" only as "why choose us"). It was written from these pages, so these figures describe the set it was fitted to; the fresh draw measures it.
 
 **`schema_with_description` after the 2026-11-05 ruling.** 28 of its 44 firings are on pages labelled `na` that carry no JSON-LD: the criteria made such a page not applicable, and the ruling makes it fail. The labels are not changed until CC-18, so its precision here is against the old rule.
 
@@ -205,7 +205,7 @@ were not measured.
 | `schema_with_description` | a client-rendered page is judged on its JSON-LD   | 35 % (16 of 46; ≥ 23 %); kept: 36 % (16 of 44; ≥ 24 %) | 96 % (64 of 67; ≥ 88 %); kept: 96 % (64 of 67; ≥ 88 %)  |
 
 **Corrections.** 11 labels were changed after the first reading, each recorded with its first
-label, its reason and its cause. Their effect on agreement with the check: disagreeing → agreeing 4, disagreeing → left out 3, on a page the check does not judge 2, agreeing → left out 1, left out → agreeing 1. By cause:
+label, its reason and its cause. Their effect on agreement with the check: disagreeing → agreeing 4, agreeing → left out 3, on a page the check does not judge 2, disagreeing → left out 1, left out → agreeing 1. By cause:
 
 - 3 on `question_headings` (`fail` → `pass` 2, `unsure` → `fail` 1): the labelling view listed only the first 12 h2/h3 headings of a page; the full list was read.
 - 1 on `schema_with_description` (`na` → `fail` 1): the labelling view did not flatten JSON-LD nested in arrays, so a page with markup read as having none.
@@ -217,7 +217,7 @@ The counts with the labels as first read, before the corrections:
 | Check                     | Counted | Applies | Labelled fail | Precision               | Pass accuracy           | Recall                   |
 | ------------------------- | ------- | ------- | ------------- | ----------------------- | ----------------------- | ------------------------ |
 | `direct_answer_150`       | no      | 81      | 11            | no firing               | 81 % (51 of 63; ≥ 70 %) | 0 of 11                  |
-| `question_headings`       | no      | 60      | 36            | 95 % (19 of 20; ≥ 78 %) | 78 % (21 of 27; ≥ 60 %) | 19 of 36                 |
+| `question_headings`       | no      | 60      | 36            | 92 % (22 of 24; ≥ 76 %) | 87 % (20 of 23; ≥ 69 %) | 22 of 36                 |
 | `schema_with_description` | no      | 80      | 16            | 34 % (15 of 44; ≥ 22 %) | 96 % (64 of 67; ≥ 88 %) | 15 of 16                 |
 | `author_and_date`         | no      | 63      | 3             | 100 % (2 of 2; ≥ 22 %)  | 98 % (60 of 61; ≥ 92 %) | 2 of 3                   |
 | `specs_as_text`           | no      | 26      | 0             | no firing               | 93 % (26 of 28; ≥ 79 %) | no failing page labelled |

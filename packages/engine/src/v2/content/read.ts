@@ -12,6 +12,7 @@ import * as cheerio from 'cheerio';
 import { looksJsRendered } from '../../analysis/js-detect.js';
 import {
   ANSWER_SENTENCE_WORDS,
+  CALL_TO_ACTION,
   CHROME,
   MIN_BLOCK_WORDS,
   OPENING_BLOCKS,
@@ -39,7 +40,7 @@ export interface Block {
   words: number;
   /** Sentences in the block that are statements of ANSWER_SENTENCE_WORDS words ending in a full stop. */
   answer_sentences: number;
-  /** A clause of the block ends as a question. */
+  /** A clause of the block ends as a question, and it is not an h2 or h3 call to action (CALL_TO_ACTION). */
   question: boolean;
 }
 
@@ -161,7 +162,12 @@ function openingWindow(blocks: readonly Block[]): Block[] {
 
 const isHeading = (b: Block) => b.tag === 'h2' || b.tag === 'h3';
 
-export function readPage(html: string): ContentFeatures {
+/**
+ * `texts`, when given, receives the text of each block read after the H1, in the order of the blocks
+ * (the opening is the first `opening.length` of them). Only candidates.ts asks for it: the features
+ * themselves hold no page text.
+ */
+export function readPage(html: string, texts?: string[]): ContentFeatures {
   const $ = cheerio.load(html);
   const json_ld = jsonLd($);
   const served = looksJsRendered(html);
@@ -194,11 +200,15 @@ export function readPage(html: string): ContentFeatures {
       else if (after && OPENING_BLOCKS.has(el.tagName) && !holders.has(el)) {
         const text = squash($(el).text());
         if (!text) return;
+        texts?.push(text);
         blocks.push({
           tag: el.tagName,
           words: wordsIn(text),
           answer_sentences: text.split(/(?<=[.!?؟]["'”’)\]»]*)\s+/).filter(isAnswerSentence).length,
-          question: QUESTION_MARK.test(text),
+          // A call-to-action heading is not a question heading (CALL_TO_ACTION); in prose it still is.
+          question:
+            QUESTION_MARK.test(text) &&
+            !((el.tagName === 'h2' || el.tagName === 'h3') && CALL_TO_ACTION.test(text)),
         });
       }
     });

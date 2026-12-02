@@ -95,10 +95,9 @@ export const tallies = (first = false): Record<ContentCheck, Tally> =>
  * label it gives them; the pages stay labelled `unsure` until CC-18 relabels the set. The owner ruled
  * the second (2026-11-05: a call to action is not a content heading), so `ruled` marks it. Under it, a
  * page left with fewer than three content headings would be `na` rather than `fail`; this counts it
- * `fail`. That can raise "applies" and "failing", and changes neither share: the check fires on none
- * of these pages (each ruling's tally has as many firings as the tally with the six left out as
- * `unsure`, 21 in labels.test.ts), and where it passes one, `na` and `fail` both count against the
- * pass.
+ * `fail`. Since the reader stopped counting a call-to-action heading as a question (CALL_TO_ACTION),
+ * the check fires on the four of the six it applies to: each ruling's tally has 25 firings against 21
+ * with the six left out as `unsure` (labels.test.ts), right under the ruling and wrong under the other.
  */
 export const RULINGS = {
   cta_is_content: {

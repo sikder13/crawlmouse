@@ -196,7 +196,7 @@ function ruling(): string[] {
     const read = (x: Ruling) =>
       `precision ${share(t[x].confirmed, t[x].fires, 'no firing')} and pass accuracy ${share(t[x].passes_confirmed, t[x].passes, 'no pass')}`;
     return [
-      `**The call-to-action ruling.** On ${pages} pages every question heading is a call to action; they are labelled \`unsure\` for ${code(RULINGS[r].check)} until CC-18 relabels the set. The owner ruled (2026-11-05) that ${RULINGS[r].ruling}. Counted that way, ${code(RULINGS[r].check)} has ${read(r)}; ${other.map((x) => `if ${RULINGS[x].ruling}, ${read(x)}`).join('; ')}. The check as built counts a call to action as a question, so it must set them aside before CC-18 measures it again.`,
+      `**The call-to-action ruling.** On ${pages} pages every question heading is a call to action; they are labelled \`unsure\` for ${code(RULINGS[r].check)} until CC-18 relabels the set. The owner ruled (2026-11-05) that ${RULINGS[r].ruling}. Counted that way, ${code(RULINGS[r].check)} has ${read(r)}; ${other.map((x) => `if ${RULINGS[x].ruling}, ${read(x)}`).join('; ')}. The reader sets a call-to-action heading aside (${code('CALL_TO_ACTION')}: English openings only, and "why choose" only as "why choose us"). It was written from these pages, so these figures describe the set it was fitted to; the fresh draw measures it.`,
       '',
     ];
   });
