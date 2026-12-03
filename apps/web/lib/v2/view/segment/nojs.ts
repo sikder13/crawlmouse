@@ -50,6 +50,11 @@ export interface NoJsView {
   measuredSet: string;
   /** How many of the measured pages this record lists; null when it lists them all. */
   recordLine: string | null;
+  /**
+   * How many of the rendered pages behind the site's share reached the render cap, so may have been read
+   * while still loading (`without_js.reached_render_cap`); null when none did or the check holds no count.
+   */
+  capLine: string | null;
   /** The Pro offer's label: every page, and the CSV. */
   proLabel: string;
   rows: NoJsRow[];
@@ -94,6 +99,13 @@ function evidenceOf(tests: readonly AccessTest[], url: string): NoJsEvidence | n
     raw: side(control),
     rendered: side(render),
   };
+}
+
+/** The line for pages read at the render cap, from the check's own count; null when there are none. */
+function capLineOf(w: NonNullable<Check['without_js']>): string | null {
+  const cap = w.reached_render_cap;
+  if (!cap || cap.pages === 0) return null;
+  return `${count(cap.pages)} of the ${count(cap.of)} rendered ${plural(cap.of, 'page', 'pages')} behind this share reached the ${cap.cap_ms / 1000} s render limit and ${plural(cap.pages, 'was read as it stood', 'were read as they stood')}, possibly still loading.`;
 }
 
 /** "11–12%", or "12%" when the pages agree. */
@@ -237,6 +249,7 @@ function notMeasured(
         ? 'No page was measured without JavaScript.'
         : `${pages} measured without JavaScript; no site-wide share was recorded.`,
     recordLine: null,
+    capLine: null,
     proLabel: 'CSV with Pro',
     rows: [],
     initial: null,
@@ -350,6 +363,7 @@ export function nojsView(d: ViewDataset, checkId: string, options: SegmentOption
       rows.length < coverage.pages_sampled
         ? `${count(rows.length)} of the ${count(coverage.pages_sampled)} measured pages are in this record.`
         : null,
+    capLine: capLineOf(check.without_js),
     proLabel: census
       ? 'CSV with Pro'
       : `All ${count(coverage.pages_discovered)} pages and CSV with Pro`,

@@ -24,6 +24,27 @@ export const NOJS_PERTURB: PerturbTable = {
       },
     ],
   },
+  'nojs-render-cap': {
+    // The fixture's first audit holds no count, so each change sets one with the other two fields.
+    'checks[].without_js.reached_render_cap.pages': [
+      {
+        change: (c) => (c.without_js!.reached_render_cap = { pages: 3, of: 9, cap_ms: 5000 }),
+        expect: { nojs: ['3 of the 9 rendered pages'] },
+      },
+    ],
+    'checks[].without_js.reached_render_cap.of': [
+      {
+        change: (c) => (c.without_js!.reached_render_cap = { pages: 2, of: 11, cap_ms: 5000 }),
+        expect: { nojs: ['2 of the 11 rendered pages'] },
+      },
+    ],
+    'checks[].without_js.reached_render_cap.cap_ms': [
+      {
+        change: (c) => (c.without_js!.reached_render_cap = { pages: 2, of: 8, cap_ms: 12000 }),
+        expect: { nojs: ['the 12 s render limit'] },
+      },
+    ],
+  },
   'nojs-rows': {
     'page_results[].without_js.raw_words': [
       {

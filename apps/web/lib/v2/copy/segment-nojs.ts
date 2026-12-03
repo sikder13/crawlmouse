@@ -104,6 +104,12 @@ export const NOJS_ADDITIONS: Addition[] = [
   },
   {
     screen: 'segment-nojs',
+    what: 'How many of the rendered pages behind the share reached the render cap and were read as they stood, when any did',
+    source:
+      'CTO notes 040.2 and 044.4 (the condition on reading a page at the render cap, owner step 4)',
+  },
+  {
+    screen: 'segment-nojs',
     what: 'The coverage line, and the recommendation class beside each fix',
     source: 'CC-23 brief, scopes 1 and 5',
   },
