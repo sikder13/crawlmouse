@@ -139,6 +139,7 @@ export type ReadTable =
   | 'seats'
   | 'page_results'
   | 'link_edges'
+  | 'crawl_batches'
   | 'access_tests'
   | 'site_fixes'
   | 'fix_events'

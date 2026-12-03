@@ -148,6 +148,13 @@ export function ResultScreen({
               >{` · this result and its share link are kept until ${data.keptUntil}`}</AuditLinkWords>
             )}
           </div>
+          {data.jobs?.length ? (
+            <ul className={`${layout.mut} ${styles.meta}`} data-v2-jobs="">
+              {data.jobs.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          ) : null}
           {notice ? (
             <p role="note" className={`${layout.mut} ${styles.meta}`}>
               {notice}

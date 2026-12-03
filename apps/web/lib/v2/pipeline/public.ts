@@ -94,6 +94,11 @@ export type CheckRead =
       failedAt: string;
       reason: FailureReason;
       kept: boolean;
+      /**
+       * A check that read nothing because the site kept answering our crawl 429 and we stopped, as
+       * it asked (Q1's break R3b): its page says so rather than blame robots.txt or a firewall.
+       */
+      backoff: boolean;
     }
   | {
       state: 'expired';

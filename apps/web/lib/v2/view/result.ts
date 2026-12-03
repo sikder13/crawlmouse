@@ -4,7 +4,7 @@
  * The values view/inventory.ts lists are checked against the fixture by
  * __tests__/v2/perturbation.test.tsx.
  */
-import { jobsOf, unfinishedJobs } from './jobs';
+import { jobLinesOf, jobSentence, jobsOf, unfinishedJobs } from './jobs';
 import { CHANGES_LOG_COPY } from '../copy/changes-log';
 import {
   instant,
@@ -153,6 +153,12 @@ export interface ResultView {
   variant: 'issues' | 'clean' | 'withheld';
   domain: string;
   crawledLine: string;
+  /**
+   * A partial check's jobs, one sentence each (owner rule R2): "Crawl: done, 96 of 140 pages",
+   * "Crawler tests: not finished, 12 of 40 pages tested". Null for a finished check, whose crawled
+   * line already says every page was read.
+   */
+  jobs: string[] | null;
   crawledAt: string;
   /** When an unkept result expires, as a timestamp; null once kept. */
   keptUntil: string | null;
@@ -1210,6 +1216,7 @@ export function resultView(
   const isOpen = (f: Fix) => opened.has(f.id);
   const pageRows = d.page_results.filter((p) => p.check_id === check.id);
   const statuses = pageRows.map((p) => p.status_code);
+  const notFound = statuses.filter((s) => s !== null && NOT_FOUND_STATUSES.includes(s)).length;
   const noFix = noFixKind({
     pagesAnswered: pageRows.length,
     pagesServed: statuses.filter((status) => status === 200).length,
@@ -1236,6 +1243,10 @@ export function resultView(
       notServed ? pageRows.length : null,
       pageRows.map((p) => p.status_code),
     ),
+    jobs:
+      check.status === 'partial'
+        ? (jobLinesOf(d, check, (iso) => iso, notFound) ?? []).map(jobSentence)
+        : null,
     competitorPrompt: check.crawlers.filter(isAi).some((c) => c.verdict !== 'not_measured'),
     crawledAt: dateTimeUtc(check.finished_at!),
     keptUntil: keptUntil ? dayTimeUtc(keptUntil) : null,

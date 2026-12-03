@@ -10,6 +10,7 @@ import {
   CLEAN_VIEWER,
 } from '../../../app/(v2-preview)/v2-preview/_preview/accounts';
 import { fixture } from '../fixtures';
+import { ALL_SHOWN } from '../features';
 import { alertsView } from './alerts';
 
 const bad = fixture('bad-site');
@@ -115,6 +116,21 @@ describe('Alerts, Fired (D4)', () => {
 });
 
 describe('Alerts, where they go and the rules', () => {
+  it('names a failed last alert on the Slack line, in plain words and with no address (note 027)', () => {
+    const v = alertsView(bad, { accountId: BAD, now: bad.as_of }, ALL_SHOWN, {
+      code: 'slack_410',
+      at: '2026-12-02T14:26:24.842Z',
+    });
+    const row = v.channels.rows.find((r) => r.label === 'Slack')!;
+    expect([row.value, row.data, row.state]).toEqual([
+      'Last alert did not arrive: Slack says the channel was archived.',
+      false,
+      { state: 'bad', label: 'failed' },
+    ]);
+    // Without one, the line is the workspace, as before.
+    expect(home().channels.rows.find((r) => r.label === 'Slack')!.value).toBe('Nahl · #seo');
+  });
+
   it('reads the address, the change-note preference and the Slack workspace from the account', () => {
     expect(home().channels.rows.map((r) => [r.label, r.value, r.state?.label ?? null])).toEqual([
       ['Email', 'you@company.com', 'on'],
