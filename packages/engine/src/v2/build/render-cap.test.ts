@@ -37,7 +37,7 @@ const capOf = (input: BuildInput) => buildCheck(input).check.without_js!.reached
 describe("the check's count of measured pages that reached the render cap", () => {
   it('is 0 of the measured pages when none did, as in the recording', () => {
     expect(recordedBuild().render!.pages.filter((p) => 'reached_render_cap' in p)).toEqual([]);
-    expect(capOf(recordedBuild())).toEqual({ pages: 0, of: RECORDED_MEASURED });
+    expect(capOf(recordedBuild())).toEqual({ pages: 0, of: RECORDED_MEASURED, cap_ms: 5000 });
   });
 
   it('counts each page whose outcome has a side at the cap, once, whichever sides', () => {
@@ -46,7 +46,7 @@ describe("the check's count of measured pages that reached the render cap", () =
       3: ['static'],
       7: ['static', 'rendered'],
     });
-    expect(capOf(input)).toEqual({ pages: 3, of: RECORDED_MEASURED });
+    expect(capOf(input)).toEqual({ pages: 3, of: RECORDED_MEASURED, cap_ms: 5000 });
   });
 
   it.each([
@@ -60,6 +60,7 @@ describe("the check's count of measured pages that reached the render cap", () =
     expect(capOf(recordedWithCap({ 0: value, 1: ['rendered'] }))).toEqual({
       pages: 1,
       of: RECORDED_MEASURED,
+      cap_ms: 5000,
     });
   });
 
@@ -93,6 +94,7 @@ describe("the check's count of measured pages that reached the render cap", () =
     expect(buildCheck({ ...input, render: outcome }).check.without_js!.reached_render_cap).toEqual({
       pages: 2,
       of: 2,
+      cap_ms: 5000,
     });
   });
 });
@@ -113,6 +115,7 @@ describe('no score changes for a page read at the render cap', () => {
     expect(capped.check.without_js!.reached_render_cap).toEqual({
       pages: RECORDED_MEASURED,
       of: RECORDED_MEASURED,
+      cap_ms: 5000,
     });
     expect(capped.check.ai_readability!.components.readable).toEqual(
       plain.check.ai_readability!.components.readable,

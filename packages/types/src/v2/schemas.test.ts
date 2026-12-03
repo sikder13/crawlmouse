@@ -517,7 +517,7 @@ const CASES: RuleCase[] = [
       const c = finished();
       return {
         ...c,
-        without_js: { ...c.without_js!, reached_render_cap: { pages: 3, of: 2 } },
+        without_js: { ...c.without_js!, reached_render_cap: { pages: 3, of: 2, cap_ms: 5000 } },
       };
     },
   },
@@ -2127,19 +2127,21 @@ describe("a check's count of pages read at the render cap (CTO notes 040.2 and 0
   });
 
   it.each([
-    [{ pages: 0, of: 0 }],
-    [{ pages: 0, of: 8 }],
-    [{ pages: 2, of: 8 }],
-    [{ pages: 8, of: 8 }],
+    [{ pages: 0, of: 0, cap_ms: 5000 }],
+    [{ pages: 0, of: 8, cap_ms: 5000 }],
+    [{ pages: 2, of: 8, cap_ms: 5000 }],
+    [{ pages: 8, of: 8, cap_ms: 15000 }],
   ])('parses with %j', (cap) => {
     expect(CheckSchema.safeParse(withCap(cap)).success).toBe(true);
   });
 
   it.each([
-    [{ pages: 2 }],
-    [{ pages: -1, of: 8 }],
-    [{ pages: 1.5, of: 8 }],
-    [{ pages: 2, of: 8, sides: ['rendered'] }],
+    [{ pages: 2, cap_ms: 5000 }],
+    [{ pages: 2, of: 8 }],
+    [{ pages: 2, of: 8, cap_ms: 0 }],
+    [{ pages: -1, of: 8, cap_ms: 5000 }],
+    [{ pages: 1.5, of: 8, cap_ms: 5000 }],
+    [{ pages: 2, of: 8, cap_ms: 5000, sides: ['rendered'] }],
     [null],
   ])('refuses %j', (cap) => {
     expect(CheckSchema.safeParse(withCap(cap)).success).toBe(false);
