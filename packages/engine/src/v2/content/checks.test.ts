@@ -278,11 +278,17 @@ describe('the shared does-not-apply gate (rule-changes §1)', () => {
     },
   );
 
-  it('question_headings does not apply when most of the h2/h3 are links to other pages', () => {
-    expect(v({}, { headings: 5, linked_headings: 3 }).question_headings).toBe('not_applicable');
-    expect(v({}, { headings: 6, linked_headings: 3 }).question_headings).toBe('pass');
-    // one linked heading of one is not a list of pages
-    expect(v({}, { headings: 1, linked_headings: 1 }).question_headings).toBe('pass');
+  // CTO note 044: mostly linked headings make a listing only when the page also has under 150 words of
+  // its own prose. Its own prose already leaves out the teasers under linked headings, so a listing is
+  // the under-150-words case, and an article ending in a list of related posts is judged.
+  it('an article whose h2/h3 are mostly links (related posts) is judged when it has 150 words or more of its own prose', () => {
+    expect(v({}, { headings: 5, linked_headings: 3 }).question_headings).toBe('pass');
+    expect(v({}, { headings: 5, linked_headings: 5, prose_words: 150 }).question_headings).toBe(
+      'pass',
+    );
+    expect(v({}, { headings: 5, linked_headings: 5, prose_words: 149 }).question_headings).toBe(
+      'not_applicable',
+    );
   });
 
   it('question_headings does not apply to a product page without a Product node: an Offer node, or product markup', () => {

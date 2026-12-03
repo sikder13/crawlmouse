@@ -15,6 +15,6 @@
     "v2/content/read.ts",
     "v2/content/thresholds.ts"
   ],
-  "rules_digest": "34a60d2372b8588f2280f0504173a6d6d9113d276f9fca415155712a9ffabb85",
+  "rules_digest": "b51961f07115c1a2ecfbfb17de613c567890a0697950cf5e425e57ef4b34efc8",
   "cheerio": "1.0.0-rc.12"
 }

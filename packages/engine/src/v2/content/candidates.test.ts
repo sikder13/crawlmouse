@@ -277,8 +277,16 @@ describe('the shared does-not-apply gate on the candidates (rule-changes §1)', 
     ]) {
       expect(opensWithSubject(readOpening(doc(body, head))), head).toBe('not_applicable');
     }
+    // Mostly linked headings make a listing only under 150 words of the page's own prose (CTO note 044):
+    // an article ending in related posts is judged; a short intro over linked posts with teasers is not.
     const linked = [1, 2, 3].map((i) => `<h2><a href="/post-${i}">Post ${i}</a></h2>`).join('');
-    expect(opensWithSubject(readOpening(doc(`${body}${linked}`)))).toBe('not_applicable');
+    expect(opensWithSubject(readOpening(doc(`${body}${linked}`)))).toBe('pass');
+    const teasers = [1, 2, 3]
+      .map((i) => `<h2><a href="/post-${i}">Post ${i}</a></h2>${para(60)}`)
+      .join('');
+    expect(opensWithSubject(readOpening(doc(`<h1>Green tea</h1>${para(40)}${teasers}`)))).toBe(
+      'not_applicable',
+    );
     const thin = `<h1>Green tea</h1>${para(40)}<ul>${`<li>${para(30)}</li>`.repeat(5)}</ul>`;
     expect(opensWithSubject(readOpening(doc(thin)))).toBe('not_applicable');
   });

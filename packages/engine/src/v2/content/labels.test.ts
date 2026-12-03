@@ -55,7 +55,9 @@ describe('the content checks on the labelled pages', () => {
     expect(labels.pages).toHaveLength(141);
     expect(t).toEqual({
       direct_answer_150: T(109, 81, 11, 0, 0, 62, 50),
-      question_headings: T(107, 55, 31, 20, 19, 20, 20),
+      // CTO note 044: one more confirmed pass for question_headings (an article ending in related posts
+      // is judged, not taken for a listing).
+      question_headings: T(107, 55, 31, 20, 19, 21, 21),
       schema_with_description: T(113, 81, 17, 45, 17, 60, 60),
       author_and_date: T(141, 63, 2, 2, 2, 59, 59),
       specs_as_text: T(113, 26, 0, 0, 0, 28, 26),
@@ -66,7 +68,7 @@ describe('the content checks on the labelled pages', () => {
     expect(labels.pages.flatMap((p) => p.corrections)).toHaveLength(11);
     expect(tallies(true)).toEqual({
       direct_answer_150: T(109, 81, 11, 0, 0, 62, 50),
-      question_headings: T(112, 60, 36, 22, 20, 20, 18),
+      question_headings: T(112, 60, 36, 22, 20, 21, 19),
       schema_with_description: T(113, 80, 16, 45, 16, 60, 60),
       author_and_date: T(141, 63, 3, 2, 2, 59, 58),
       specs_as_text: T(113, 26, 0, 0, 0, 28, 26),
@@ -75,7 +77,7 @@ describe('the content checks on the labelled pages', () => {
 
   it('the rule variants measured and not kept, on the labels as they stand', () => {
     expect(variantTallies()).toEqual({
-      any_question_heading: T(107, 55, 31, 19, 19, 21, 21),
+      any_question_heading: T(107, 55, 31, 19, 19, 22, 22),
       schema_on_shell: T(113, 81, 17, 48, 17, 65, 63),
     });
   });
@@ -83,8 +85,8 @@ describe('the content checks on the labelled pages', () => {
   it('the call-to-action pages counted both ways; the owner ruled that a call to action is not a content heading', () => {
     const r = rulingTallies();
     expect(r).toEqual({
-      cta_is_content: T(113, 61, 31, 23, 19, 20, 20),
-      cta_is_not: T(113, 61, 37, 23, 22, 20, 20),
+      cta_is_content: T(113, 61, 31, 23, 19, 21, 21),
+      cta_is_not: T(113, 61, 37, 23, 22, 21, 21),
     });
     expect(Object.entries(RULINGS).flatMap(([k, v]) => (v.ruled ? [k] : []))).toEqual([
       'cta_is_not',

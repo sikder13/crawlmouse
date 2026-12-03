@@ -185,12 +185,12 @@ bound (Clopper-Pearson): how far the sample vouches for it.
 | Check                     | Counted | Applies | Labelled fail | Precision               | Pass accuracy            | Recall                   |
 | ------------------------- | ------- | ------- | ------------- | ----------------------- | ------------------------ | ------------------------ |
 | `direct_answer_150`       | no      | 81      | 11            | no firing               | 81 % (50 of 62; ≥ 70 %)  | 0 of 11                  |
-| `question_headings`       | no      | 55      | 31            | 95 % (19 of 20; ≥ 78 %) | 100 % (20 of 20; ≥ 86 %) | 19 of 31                 |
+| `question_headings`       | no      | 55      | 31            | 95 % (19 of 20; ≥ 78 %) | 100 % (21 of 21; ≥ 86 %) | 19 of 31                 |
 | `schema_with_description` | no      | 81      | 17            | 38 % (17 of 45; ≥ 25 %) | 100 % (60 of 60; ≥ 95 %) | 17 of 17                 |
 | `author_and_date`         | no      | 63      | 2             | 100 % (2 of 2; ≥ 22 %)  | 100 % (59 of 59; ≥ 95 %) | 2 of 2                   |
 | `specs_as_text`           | no      | 26      | 0             | no firing               | 93 % (26 of 28; ≥ 79 %)  | no failing page labelled |
 
-**The call-to-action ruling.** On 6 pages every question heading is a call to action; they are labelled `unsure` for `question_headings` until CC-18 relabels the set. The owner ruled (2026-11-05) that a call-to-action question is not a content heading. Counted that way, `question_headings` has precision 96 % (22 of 23; ≥ 80 %) and pass accuracy 100 % (20 of 20; ≥ 86 %); if a call-to-action question is a content heading, precision 83 % (19 of 23; ≥ 64 %) and pass accuracy 100 % (20 of 20; ≥ 86 %). The reader sets a call-to-action heading aside (`CALL_TO_ACTION`: English openings only, and "why choose" only as "why choose us"). It was written from these pages, so these figures describe the set it was fitted to; the fresh draw measures it.
+**The call-to-action ruling.** On 6 pages every question heading is a call to action; they are labelled `unsure` for `question_headings` until CC-18 relabels the set. The owner ruled (2026-11-05) that a call-to-action question is not a content heading. Counted that way, `question_headings` has precision 96 % (22 of 23; ≥ 80 %) and pass accuracy 100 % (21 of 21; ≥ 86 %); if a call-to-action question is a content heading, precision 83 % (19 of 23; ≥ 64 %) and pass accuracy 100 % (21 of 21; ≥ 86 %). The reader sets a call-to-action heading aside (`CALL_TO_ACTION`: English openings only, and "why choose" only as "why choose us"). It was written from these pages, so these figures describe the set it was fitted to; the fresh draw measures it.
 
 **`schema_with_description` after the 2026-11-05 ruling.** 27 of its 45 firings are on pages labelled `na` that carry no JSON-LD: the criteria made such a page not applicable, and the ruling makes it fail. The labels are not changed until CC-18, so its precision here is against the old rule.
 
@@ -201,7 +201,7 @@ were not measured.
 
 | Check                     | Rule tried                                           | Precision                                               | Pass accuracy                                            |
 | ------------------------- | ---------------------------------------------------- | ------------------------------------------------------- | -------------------------------------------------------- |
-| `question_headings`       | any h2 or h3 question counts, section heading or not | 100 % (19 of 19; ≥ 85 %); kept: 95 % (19 of 20; ≥ 78 %) | 100 % (21 of 21; ≥ 86 %); kept: 100 % (20 of 20; ≥ 86 %) |
+| `question_headings`       | any h2 or h3 question counts, section heading or not | 100 % (19 of 19; ≥ 85 %); kept: 95 % (19 of 20; ≥ 78 %) | 100 % (22 of 22; ≥ 87 %); kept: 100 % (21 of 21; ≥ 86 %) |
 | `schema_with_description` | a client-rendered page is judged on its JSON-LD      | 35 % (17 of 48; ≥ 23 %); kept: 38 % (17 of 45; ≥ 25 %)  | 97 % (63 of 65; ≥ 90 %); kept: 100 % (60 of 60; ≥ 95 %)  |
 
 **Corrections.** 11 labels were changed after the first reading, each recorded with its first
@@ -217,7 +217,7 @@ The counts with the labels as first read, before the corrections:
 | Check                     | Counted | Applies | Labelled fail | Precision               | Pass accuracy            | Recall                   |
 | ------------------------- | ------- | ------- | ------------- | ----------------------- | ------------------------ | ------------------------ |
 | `direct_answer_150`       | no      | 81      | 11            | no firing               | 81 % (50 of 62; ≥ 70 %)  | 0 of 11                  |
-| `question_headings`       | no      | 60      | 36            | 91 % (20 of 22; ≥ 74 %) | 90 % (18 of 20; ≥ 71 %)  | 20 of 36                 |
+| `question_headings`       | no      | 60      | 36            | 91 % (20 of 22; ≥ 74 %) | 90 % (19 of 21; ≥ 72 %)  | 20 of 36                 |
 | `schema_with_description` | no      | 80      | 16            | 36 % (16 of 45; ≥ 23 %) | 100 % (60 of 60; ≥ 95 %) | 16 of 16                 |
 | `author_and_date`         | no      | 63      | 3             | 100 % (2 of 2; ≥ 22 %)  | 98 % (58 of 59; ≥ 92 %)  | 2 of 3                   |
 | `specs_as_text`           | no      | 26      | 0             | no firing               | 93 % (26 of 28; ≥ 79 %)  | no failing page labelled |

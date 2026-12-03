@@ -44,17 +44,18 @@ const OFFER = /^(?:Offer|AggregateOffer)$/;
 /**
  * The shared does-not-apply gate (rule-changes §1) for the checks that read a page's text
  * (question_headings here, opens_with_subject in candidates.ts): true for an archive, listing or
- * profile page (CollectionPage, ProfilePage or SearchResultsPage JSON-LD, or more than half of the
- * h2/h3 after the H1, and more than one, are links to other pages); a product page without a Product
- * node (an Offer node, or product markup); and a page with under MIN_BODY_WORDS words of prose
- * (`gate.prose_words`). False on a row read before the reader recorded the gate.
+ * profile page (CollectionPage, ProfilePage or SearchResultsPage JSON-LD); a product page without a
+ * Product node (an Offer node, or product markup); and a page with under MIN_BODY_WORDS words of its own
+ * prose (`gate.prose_words`, which leaves out the teasers under headings that link to other pages, so a
+ * list of linked posts is this case). Mostly linked headings make a listing only under that count (CTO
+ * note 044): an article ending in related posts is judged. False on a row read before the reader
+ * recorded the gate.
  */
 export function doesNotApply(p: ContentFeatures): boolean {
   const g = p.gate;
   if (!g) return false;
   return (
     typed(p.json_ld, LISTING).length > 0 ||
-    (g.linked_headings > 1 && g.linked_headings * 2 > g.headings) ||
     typed(p.json_ld, OFFER).length > 0 ||
     g.product_markup ||
     g.prose_words < MIN_BODY_WORDS
