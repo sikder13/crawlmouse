@@ -325,6 +325,7 @@ export const EVENT_REGISTRY: Record<EventName, EventEntry> = {
   subscription_canceled: {
     senders: [server(PAYMENT, OWNER, 'no_request', ['plan', 'at_period_end'])],
   },
+  subscription_uncanceled: { senders: [server(PAYMENT, OWNER, 'no_request', ['plan'])] },
   subscription_ended: { senders: [server(PAYMENT, OWNER, 'no_request', ['plan'])] },
   payment_failed: { senders: [server(PAYMENT, OWNER, 'no_request', ['plan', 'attempt'])] },
   fix_done_confirmed: {

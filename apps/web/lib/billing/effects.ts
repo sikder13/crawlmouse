@@ -110,6 +110,7 @@ export const PlannedEffectSchema = z.union([
   captureOf('trial_converted', { plan: PAID, via: z.enum(['checkout', 'subscription']) }),
   captureOf('plan_changed', { from: PAID, to: PAID }),
   captureOf('subscription_canceled', { plan: PAID, at_period_end: z.boolean() }),
+  captureOf('subscription_uncanceled', { plan: PAID }),
   captureOf('subscription_ended', { plan: PAID }),
   /** `attempt` is the invoice's `attempt_count`; null where the event has none. */
   captureOf('payment_failed', { plan: PAID, attempt: z.number().int().nonnegative().nullable() }),
