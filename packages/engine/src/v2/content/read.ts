@@ -14,6 +14,8 @@ import {
   ANSWER_SENTENCE_WORDS,
   BYLINE,
   BYLINE_WORDS,
+  ROLE_WORDS,
+  SHORT_BYLINE_WORDS,
   CALL_TO_ACTION,
   CHROME,
   CHROME_BY_NAME,
@@ -258,35 +260,43 @@ function openingWindow(blocks: readonly Block[]): Block[] {
 
 const isHeading = (b: Block) => b.tag === 'h2' || b.tag === 'h3';
 
-/** Month and day names, seasons, time words and determiners: what a sentence opening "By" names, never a person. */
-const NOT_A_NAME =
-  /^(?:January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Spring|Summer|Autumn|Fall|Winter|Today|Tomorrow|Yesterday|Tonight|Now|Then|Noon|Midnight|Morning|Afternoon|Evening|Night|The|This|That|These|Those|A|An)$/i;
 /** A name's word: capitalised, or an initial. */
 const NAME_WORD = /^(?:\p{Lu}\.|\p{Lu}[\p{L}'’-]*\.?)$/u;
 /** Lower-case words inside a name (de la Cruz, van Dyk, bin Zayed), never its first or last word. */
 const NAME_PARTICLE = /^(?:de|del|della|der|den|di|da|das|dos|du|la|le|van|von|bin|ibn|al|el|y)$/;
 /** What may end a byline's run of names: a separator, a bracket, or a date's or reading time's digit. */
 const AFTER_NAMES = /^(?:[|·•—–\-/(:]|\p{N})/u;
+/** A line that ends as a sentence: . ! or ?, with any closing quotes or brackets after it. */
+const SENTENCE_END = /[.!?]["'”’)\]]*$/;
 
 /**
- * Whether a short line is a byline (BYLINE, at most BYLINE_WORDS words). An "Author:" label is one by
- * its label. "By" is one only when a run of names follows it (names joined by "and", "&" or a comma)
- * that ends the line, a comma, a separator or a digit, and whose first word is not a month, a day, a
- * season, a time word or a determiner: "By March the river had risen" is a sentence, not a byline (Q1
- * gate on #273, CTO note 046).
+ * Whether a short line is a byline, by its shape (CTO notes 046, 047; no list of words decides it):
+ * - at most BYLINE_WORDS words, and BYLINE's opening ("By", "Author:", "Authors:", "Author(s)");
+ * - an "Author:" label is a byline by its label;
+ * - a "By" line over SHORT_BYLINE_WORDS words that ends as a sentence is a sentence;
+ * - after "By", a run of names (capitalised words or initials, joined by "and", "&" or a comma) must
+ *   end the line, or meet a separator, a bracket or a digit; a lower-case word straight after it opens
+ *   a clause;
+ * - after a comma, capitalised words go on naming; anything else is a role or an affiliation of at most
+ *   ROLE_WORDS words that does not end as a sentence ("By Sunset, the tide had turned." is a sentence).
  */
 export function bylineText(t: string): boolean {
   if (!BYLINE.test(t) || wordsIn(t) > BYLINE_WORDS) return false;
   const by = /^(?:by|By|BY)\s*/.exec(t);
   if (!by) return true;
+  if (SENTENCE_END.test(t) && wordsIn(t) > SHORT_BYLINE_WORDS) return false;
   const words = t.slice(by[0].length).split(/\s+/).filter(Boolean);
   const bare = (w: string) => w.replace(/[,;]$/, '');
   let names = 0;
-  for (const w of words) {
-    if (names === 0 && NOT_A_NAME.test(bare(w))) return false;
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i]!;
     if (NAME_WORD.test(bare(w))) {
       names++;
-      if (w.endsWith(',') || w.endsWith(';')) return true;
+      if (bare(w) !== w) {
+        const rest = words.slice(i + 1);
+        if (rest.length > 0 && NAME_WORD.test(bare(rest[0]!))) continue;
+        return rest.length <= ROLE_WORDS && !SENTENCE_END.test(rest.join(' '));
+      }
       continue;
     }
     if (names > 0 && (w === 'and' || w === '&' || NAME_PARTICLE.test(w))) continue;

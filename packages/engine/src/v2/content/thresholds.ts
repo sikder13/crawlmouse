@@ -148,8 +148,16 @@ export const CALL_TO_ACTION =
 export const BYLINE =
   /^(?:(?:by|By|BY)\s+\p{Lu}|By(?=\p{Lu})|(?:Author|AUTHOR)(?:s|S|\(s\))?\s*:?\s*\p{Lu})/u;
 
-/** A byline is a line naming people, not a sentence: at most this many words. */
-export const BYLINE_WORDS = 20;
+/**
+ * A byline is a line naming people, not a sentence: at most this many words. Two names with a role and
+ * a date fit ("By Sam Lee and Jo Park, Staff Writers | 3 March 2026" is 10); a sentence that opens
+ * with "By" runs past it. (CTO note 047: decided by shape, not by a list of words.)
+ */
+export const BYLINE_WORDS = 12;
+/** A "By" line longer than this that ends as a sentence (. ! ?) is a sentence, not a byline. */
+export const SHORT_BYLINE_WORDS = 6;
+/** After a comma, a role or an affiliation ("staff writer", "Senior Editor at Acme"): at most this many words, not ending as a sentence. */
+export const ROLE_WORDS = 4;
 
 /** A specifications line count from which a page shows its specifications as text. */
 export const MIN_SPEC_LINES = 2;

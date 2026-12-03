@@ -1,6 +1,6 @@
 /** readPage on small synthetic pages: what each feature is read from, and what is set aside. */
 import { describe, expect, it } from 'vitest';
-import { readPage } from './read.js';
+import { bylineText, readPage } from './read.js';
 
 const page = (body: string, head = '') =>
   `<!doctype html><html><head>${head}</head><body>${body}</body></html>`;
@@ -493,35 +493,60 @@ describe("a JSON-LD node is the page's own unless it names another page (rule-ch
 describe('a visible byline and citation dates (rule-changes §2)', () => {
   const author = (body: string) => readPage(page(body)).byline.visible_author;
 
-  // Q1 gate on #273 (CTO note 046): "By" opens a byline only when a run of names follows it, ending the
-  // line, a comma, a separator or a date; not a month, a day or a time word, and not a clause.
+  // Q1 gate on #273 (CTO notes 046, 047): a "By" line is a byline by its shape, not by a list of words.
+  // Q1's 16 probe lines (qa/gate/273.md), 8 of each, then 4 of each Q1 had not seen.
   it.each([
     'By Jane Doe',
-    'By J. R. Smith and Ana Lima',
-    'By Ana de la Cruz',
-    'BY JANE DOE',
-    'By Jane Doe, Staff Writer',
-    'By Jane Doe | 3 March 2026',
-    'By Jane Doe · 5 min read',
-    'By Jane Doe & Bo Chan',
-    'By Jane Doe Published 3 March 2026',
+    'By J. Smith',
+    'By Jane Doe and Sam Lee',
+    'By Jane Doe | 3 min read',
+    'By Jane Doe, staff writer',
+    'By Maria de la Cruz',
+    'By Reuters',
+    'Author: Sam Lee',
+    // not seen by Q1
+    'By Ana Lima, Senior Editor',
+    'By Sam Lee and Jo Park — Updated 3 March 2026',
+    'By J. R. R. Tolkien',
+    'BY ANA LIMA | THE TIMES',
   ])('a byline naming people is kept: %s', (line) => {
     expect(author(`<h1>T</h1><p>${line}</p>${prose(30)}`)).toBe(true);
   });
 
   it.each([
-    'By March the river had risen above the old bridge.',
-    'By Monday morning the team had moved on.',
-    'By Then we had left the city.',
-    'By Using a filter you keep the water clean.',
-    'By The end of the year the plan was done.',
-    'By Spring the garden is full.',
-    // a month or a day followed by a date or a comma: only the first-word rule tells these from a name
-    'By March 2026 the river had risen above the old bridge.',
-    'By Monday, the team had moved on.',
-    'By Tonight | the last train leaves.',
+    'By March the river had risen past the old mill wall.',
+    'By Monday, the bridge was closed to traffic for repairs.',
+    'By Christmas, the shops along the river were empty.',
+    'By Halloween, most of the leaves had fallen.',
+    'By Ramadan the city had changed its hours.',
+    'By Sunset, the tide had turned.',
+    "By Google's own estimate, half of searches end without a click.",
+    'By Law, every tenant must be told in writing.',
+    // not seen by Q1
+    'By Easter, prices had doubled again.',
+    'By Design, every room faces the sea.',
+    'By Then, nobody was left in the square.',
+    'By Midnight the crowd had gone home.',
   ])('a sentence that opens with "By" is not a byline: %s', (line) => {
     expect(author(`<h1>T</h1><p>${line}</p>${prose(30)}`)).toBe(false);
+  });
+
+  // One line per condition, each refused by that condition alone.
+  it('over BYLINE_WORDS words is not a byline, even after a separator', () => {
+    expect(bylineText('By Ann Lee | one two three four five six seven eight nine ten')).toBe(false);
+    expect(bylineText('By Ann Lee | one two three four five six seven eight')).toBe(true);
+  });
+  it('a line over SHORT_BYLINE_WORDS words that ends as a sentence is not a byline, even after a separator', () => {
+    expect(bylineText('By Ann Lee — the river rose past the mill.')).toBe(false);
+    expect(bylineText('By Ann Lee — the river rose past the mill')).toBe(true);
+  });
+  it('a lower-case word straight after the names is a clause, not a byline', () => {
+    expect(bylineText('By Ramadan the city changed')).toBe(false);
+  });
+  it('after a comma, a tail of more than ROLE_WORDS words, or one that ends as a sentence, is not a role', () => {
+    expect(bylineText('By Ann Lee, the long tale of a mill')).toBe(false);
+    expect(bylineText('By Sunset, the tide had turned.')).toBe(false);
+    expect(bylineText('By Ann Lee, the long tale')).toBe(true);
   });
 
   it.each([
