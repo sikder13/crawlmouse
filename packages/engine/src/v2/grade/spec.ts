@@ -112,7 +112,7 @@ const CHECK_RULES: Readonly<
     applies:
       'a page whose JSON-LD has an Article-family node (`og:type=article` alone does not count)',
     passes:
-      'an author (JSON-LD `author`, `meta[name=author]`, `rel=author`, `itemprop=author`, or a visible "By …", "Author:" or "Author(s)" byline near the H1) and a date (JSON-LD `datePublished` with a four-digit year, `article:published_time`, `itemprop=datePublished`, `time[datetime]`, `citation_date` or `DC.date`)',
+      'an author (JSON-LD `author`, `meta[name=author]`, `rel=author`, `itemprop=author`) and a date (JSON-LD `datePublished` with a four-digit year, `article:published_time`, `itemprop=datePublished`, `time[datetime]`, `citation_date` or `DC.date`)',
     shell: 'not applicable without an Article-family node; otherwise unread',
   },
   specs_as_text: {

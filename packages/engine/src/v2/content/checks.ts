@@ -114,13 +114,10 @@ function authorAndDate(p: ContentFeatures): PageVerdict {
   const articles = typed(p.json_ld, ARTICLE);
   if (articles.length === 0) return 'not_applicable';
   const b = p.byline;
-  // a visible byline and citation_date or DC.date count too (rule-changes §2)
+  // the author from markup only: a visible "By …" line is not read (CTO note 050). citation_date and
+  // DC.date count as the date (rule-changes §2).
   const author =
-    articles.some((n) => n.has_author) ||
-    b.meta_author ||
-    b.rel_author ||
-    b.itemprop_author ||
-    b.visible_author === true;
+    articles.some((n) => n.has_author) || b.meta_author || b.rel_author || b.itemprop_author;
   const date =
     articles.some((n) => n.has_dated_publication) ||
     b.published_time ||

@@ -984,7 +984,6 @@ The whole result (`worker-batch.ts`), parsed with `BatchResultSchema`: one of tw
 | `pages[].content_features.byline.itemprop_author`          | `boolean`                 | no   |
 | `pages[].content_features.byline.itemprop_date`            | `boolean`                 | no   |
 | `pages[].content_features.byline.time_datetime`            | `boolean`                 | no   |
-| `pages[].content_features.byline.visible_author`           | `boolean`                 | no   |
 | `pages[].content_features.byline.meta_date`                | `boolean`                 | no   |
 | `pages[].content_features.gate`                            | `object`                  | no   |
 | `pages[].content_features.gate.shell`                      | `boolean`                 | no   |
@@ -1219,7 +1218,6 @@ One URL of a crawl batch, as our crawler fetched it; the check builder assembles
 | `content_features.byline.itemprop_author`          | `boolean`               | no   |
 | `content_features.byline.itemprop_date`            | `boolean`               | no   |
 | `content_features.byline.time_datetime`            | `boolean`               | no   |
-| `content_features.byline.visible_author`           | `boolean`               | no   |
 | `content_features.byline.meta_date`                | `boolean`               | no   |
 | `content_features.gate`                            | `object`                | no   |
 | `content_features.gate.shell`                      | `boolean`               | no   |

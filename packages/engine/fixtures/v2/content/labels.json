@@ -34,7 +34,7 @@
     "criteria_silent_on_cta": "every question heading on the page is a call to action, and the criteria do not say whether a call to action is a content heading; the first reading went both ways on such pages, so each is unsure",
     "view_missed_byline": "the labelling view scanned for a byline and missed one marked up as schema.org Person microdata"
   },
-  "reader_sha256": "28e2ce0e1582be47ca4b6d3bfa2c9950f5b7a025f4352fadd3da8180ae69bf43",
+  "reader_sha256": "e131bd2b414f420e32dc86ff2fc19f075b54d1cb06328286416938c5f7a22f75",
   "pages": [
     {
       "url": "https://ablepackers.com/blog/industrial-packing-specialised-packing-services-in-saudi-arabia",
@@ -61,7 +61,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -116,7 +115,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -207,7 +205,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": true,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -306,7 +303,6 @@
           "itemprop_author": true,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -404,7 +400,6 @@
           "itemprop_author": true,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -684,7 +679,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -763,7 +757,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": true,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -896,7 +889,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -956,7 +948,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -1019,7 +1010,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -1088,7 +1078,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -1143,7 +1132,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -1199,7 +1187,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -1254,7 +1241,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -1299,7 +1285,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -1390,7 +1375,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -1492,7 +1476,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -1581,7 +1564,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -1691,7 +1673,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": true,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -1750,7 +1731,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -1821,7 +1801,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -1871,7 +1850,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -1943,7 +1921,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -2063,7 +2040,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -2209,7 +2185,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -2264,7 +2239,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -2368,7 +2342,6 @@
           "itemprop_author": false,
           "itemprop_date": true,
           "time_datetime": true,
-          "visible_author": true,
           "meta_date": false
         },
         "gate": {
@@ -2455,7 +2428,6 @@
           "itemprop_author": false,
           "itemprop_date": true,
           "time_datetime": true,
-          "visible_author": true,
           "meta_date": false
         },
         "gate": {
@@ -2505,7 +2477,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -2564,7 +2535,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -2743,7 +2713,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -2847,7 +2816,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -2937,7 +2905,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -3026,7 +2993,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -3825,7 +3791,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -3916,7 +3881,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -3973,7 +3937,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -4024,7 +3987,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -4111,7 +4073,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -4202,7 +4163,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -4285,7 +4245,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -4364,7 +4323,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -4406,7 +4364,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -4448,7 +4405,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -4573,7 +4529,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -4665,7 +4620,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -4883,7 +4837,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -5072,7 +5025,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -5250,7 +5202,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -5348,7 +5299,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -5435,7 +5385,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -5564,7 +5513,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -5669,7 +5617,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": true,
-          "visible_author": true,
           "meta_date": false
         },
         "gate": {
@@ -5787,7 +5734,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": true,
-          "visible_author": true,
           "meta_date": false
         },
         "gate": {
@@ -5845,7 +5791,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -5955,7 +5900,6 @@
           "itemprop_author": false,
           "itemprop_date": true,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -6008,7 +5952,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": true,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -6069,7 +6012,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": true,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -6125,7 +6067,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": true,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -6223,7 +6164,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -6262,7 +6202,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -6317,7 +6256,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -6372,7 +6310,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -6420,7 +6357,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -6468,7 +6404,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -6634,7 +6569,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -6813,7 +6747,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -7156,7 +7089,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": true,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -7241,7 +7173,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -7407,7 +7338,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -7471,7 +7401,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -7581,7 +7510,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -7719,7 +7647,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -7948,7 +7875,6 @@
           "itemprop_author": true,
           "itemprop_date": true,
           "time_datetime": true,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -7999,7 +7925,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -8050,7 +7975,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -8136,7 +8060,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -8227,7 +8150,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -8280,7 +8202,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -8330,7 +8251,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -8423,7 +8343,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -8497,7 +8416,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -8561,7 +8479,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -8627,7 +8544,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -8700,7 +8616,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -8757,7 +8672,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -8855,7 +8769,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": true,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -8913,7 +8826,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -8970,7 +8882,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -9017,7 +8928,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -9076,7 +8986,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -9158,7 +9067,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": true,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -9225,7 +9133,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -9296,7 +9203,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -9372,7 +9278,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -9441,7 +9346,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -9504,7 +9408,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": true,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -9589,7 +9492,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -9691,7 +9593,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": true,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -9790,7 +9691,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -9907,7 +9807,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -9965,7 +9864,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -10093,7 +9991,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -10168,7 +10065,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": true,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -10273,7 +10169,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -10406,7 +10301,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -10473,7 +10367,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -10528,7 +10421,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": true,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -10584,7 +10476,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": true,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -10631,7 +10522,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -10680,7 +10570,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -10775,7 +10664,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": true,
           "meta_date": false
         },
         "gate": {
@@ -10824,7 +10712,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -10895,7 +10782,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -10966,7 +10852,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -11065,7 +10950,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": true,
-          "visible_author": true,
           "meta_date": false
         },
         "gate": {
@@ -11116,7 +11000,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -11188,7 +11071,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": true,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -11223,7 +11105,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -11333,7 +11214,6 @@
           "itemprop_author": false,
           "itemprop_date": true,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -11504,7 +11384,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -11574,7 +11453,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -11636,7 +11514,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -11706,7 +11583,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -11763,7 +11639,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -11823,7 +11698,6 @@
           "itemprop_author": true,
           "itemprop_date": true,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -12010,7 +11884,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": true,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -12060,7 +11933,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -12110,7 +11982,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -12152,7 +12023,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -12194,7 +12064,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -12238,7 +12107,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -12302,7 +12170,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -12376,7 +12243,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -12426,7 +12292,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -12501,7 +12366,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -12557,7 +12421,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -12607,7 +12470,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -12663,7 +12525,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -12738,7 +12599,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": true,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -12840,7 +12700,6 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": false,
           "meta_date": false
         },
         "gate": {

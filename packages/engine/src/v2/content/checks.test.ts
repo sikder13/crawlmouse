@@ -343,18 +343,9 @@ describe('schema_with_description: types and whose node it is (rule-changes §2)
   });
 });
 
-describe('author_and_date reads a visible byline and citation dates (rule-changes §2)', () => {
+describe('author_and_date reads citation dates (rule-changes §2)', () => {
   const judge = (f: Partial<ContentFeatures>) => judgePage(features(f)).author_and_date;
   const article = (over: Partial<JsonLdNode> = {}) => [node(['Article'], over)];
-
-  it('a visible byline is the author', () => {
-    expect(
-      judge({
-        json_ld: article({ has_dated_publication: true }),
-        byline: { ...NO_BYLINE, visible_author: true },
-      }),
-    ).toBe('pass');
-  });
 
   it('citation_date or DC.date is the date', () => {
     expect(

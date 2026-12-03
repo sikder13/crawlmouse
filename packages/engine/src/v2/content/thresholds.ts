@@ -140,39 +140,6 @@ export const QUESTION_MARK = /[?؟？](?:\s|$)/;
 export const CALL_TO_ACTION =
   /^(?:(?:are you )?ready (?:to|for)\b|looking for\b|why (?:choose us|wait)\b|(?:still )?(?:have|got) (?:a |any |more )?questions?\b|questions?\s*[?？]|interested in\b|need help\b|want to\b|new customer\b)/i;
 
-/**
- * How a visible byline opens (rule-changes §2): "By" and a capitalised word ("By Jane Doe", "by Jane
- * Doe", "ByJane" where markup runs the two together), or "Author", "Authors" or "Author(s)", a colon
- * allowed, and a capitalised word. English only. The opening alone never makes a byline: the page
- * must mark the line (read.ts markedByline, CTO note 048).
- */
-export const BYLINE =
-  /^(?:(?:by|By|BY)\s+\p{Lu}|By(?=\p{Lu})|(?:Author|AUTHOR)(?:s|S|\(s\))?\s*:?\s*\p{Lu})/u;
-
-/**
- * Path segments of an author's own page (CTO note 049). A link after "By" names the author when its path
- * holds one of these followed by a segment for the person (/author/jane-doe/), never the index alone:
- * - `author`, `authors`: the author archive of WordPress and most blog engines;
- * - `writer`, `writers`, `contributor`, `contributors`: news and magazine bylines;
- * - `people`, `staff`, `team`: newsroom and company staff pages;
- * - `profile`, `profiles`: publishing platforms' member profiles.
- * Left out: `by`, which is also a browse-by path (/by/category/…), and `user`, `users` and `u`, which are
- * also account paths (/user/login).
- */
-export const AUTHOR_PATHS = [
-  'author',
-  'authors',
-  'writer',
-  'writers',
-  'contributor',
-  'contributors',
-  'people',
-  'staff',
-  'team',
-  'profile',
-  'profiles',
-] as const;
-
 /** A specifications line count from which a page shows its specifications as text. */
 export const MIN_SPEC_LINES = 2;
 
