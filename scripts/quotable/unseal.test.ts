@@ -54,6 +54,35 @@ describe('unsealing', () => {
     });
   });
 
+  // The bar, worked out by hand: n × 28 / 30, rounded up. 61 → 56.93 → 57; 163 → 152.13 → 153;
+  // 129 → 120.4 → 121; 30 → 28 exactly. Rounding down would give 56, 152 and 120.
+  const sideOf = (n: number, agreeing: number) => {
+    const pageIds = Array.from({ length: n }, (_, i) => `p${String(i + 1).padStart(3, '0')}`);
+    const verdicts = new Map(pageIds.map((id) => [`${id}:q`, 'fail'] as const));
+    const lines = pageIds.flatMap((id, i) =>
+      [1, 2].map((p) => ({
+        id,
+        labeller: `pass ${p}`,
+        answers: { q: [i < agreeing ? 'no' : 'yes', ''] as [string, string] },
+      })),
+    );
+    return table(['q'], pageIds, verdicts, combined(lines))[0]!;
+  };
+
+  it.each([
+    [61, 57],
+    [163, 153],
+    [129, 121],
+    [30, 28],
+  ])('a side of %i pages needs %i agreeing', (n, needed) => {
+    expect(sideOf(n, 0).needed).toBe(needed);
+  });
+
+  it('61 pages: 56 agreeing does not meet the bar, 57 does', () => {
+    expect(sideOf(61, 56).met).toBe(false);
+    expect(sideOf(61, 57).met).toBe(true);
+  });
+
   it('a page with one pass only is missing, not agreed', () => {
     const c = combined([{ id: 'p001', labeller: 'm pass 1', answers: { q: ['yes', ''] } }]);
     expect(c.get('p001:q')).toBe('missing');
