@@ -5,7 +5,9 @@
 import { describe, expect, it } from 'vitest';
 import { CLEAN_VIEWER } from '../../../app/(v2-preview)/v2-preview/_preview/accounts';
 import { fixture } from '../fixtures';
-import type { AccountDataset, Viewer } from './account';
+import { ALL_SHOWN } from '../features';
+import { dayDate, hourMinuteZoned } from '../format';
+import { viewAt, type AccountDataset, type Viewer } from './account';
 import { dashboardView } from './dashboard';
 import { integrationsView, withSlackConnected } from './integrations';
 
@@ -126,5 +128,66 @@ describe('whether Slack is connected, as the account pages read it', () => {
     expect(item.action).toBeNull();
     // The owner's row has it: the case above is not vacuous.
     expect(slackItem(live).action).not.toBeNull();
+  });
+});
+
+describe('Integrations, Slack, when the last alert to it failed (note 027)', () => {
+  const AT = '2026-12-02T14:26:24.842Z';
+  const zone = viewAt(bad, PRO).account.timezone;
+  const failed = (code: string) =>
+    slack(integrationsView(bad, PRO, 'WXYZ', 'owner', ALL_SHOWN, { code, at: AT }));
+
+  it('says when and why, offers the fix, and shows no part of the address', () => {
+    const s = failed('slack_404');
+    expect(s.status).toEqual({ state: 'bad', label: 'last alert failed' });
+    expect(s.body).toBe(
+      `The last alert to Slack, on ${dayDate(AT, zone)} ${hourMinuteZoned(AT, zone)}, did not arrive. ` +
+        'Slack says this webhook no longer exists: it was removed, or its Slack app was taken out of the workspace. ' +
+        'Replace the webhook, then send a test message.',
+    );
+    expect(s.body).not.toContain('WXYZ');
+    expect(s.connect?.label).toBe('Replace webhook');
+    expect(s.test?.label).toBe('Send a test message');
+    expect(s.disconnect).not.toBeNull();
+  });
+
+  it.each([
+    [
+      'slack_404',
+      'Slack says this webhook no longer exists: it was removed, or its Slack app was taken out of the workspace.',
+    ],
+    [
+      'slack_403',
+      'Slack says this webhook no longer exists: it was removed, or its Slack app was taken out of the workspace.',
+    ],
+    ['slack_410', 'Slack says the channel was archived.'],
+    ['slack_429', 'Slack turned it away for posting too often.'],
+    ['slack_503', 'Slack could not be reached.'],
+    ['slack_500', 'Slack could not be reached.'],
+    ['network', 'Slack could not be reached.'],
+    ['slack_dns', 'Slack could not be reached.'],
+    ['exhausted', 'Slack could not be reached after three tries.'],
+    ['slack_url_refused', 'The stored address is not one Crawlmouse posts to.'],
+    ['slack_400', 'Slack refused the message.'],
+    ['something_new', 'Slack refused the message.'],
+  ])('names %s in plain words', (code, reason) => {
+    expect(failed(code).body).toContain(` did not arrive. ${reason} Replace`);
+  });
+
+  it('a connected webhook with no failure reads as before', () => {
+    expect(slack(integrationsView(bad, PRO, 'WXYZ', 'owner', ALL_SHOWN, null))).toEqual(
+      pro('WXYZ'),
+    );
+  });
+
+  it('on Free, or with Slack marked coming, a failure changes nothing on the card', () => {
+    const f = { code: 'slack_404', at: AT };
+    expect(
+      slack(integrationsView(fixture('clean-site'), CLEAN_VIEWER, 'WXYZ', 'owner', ALL_SHOWN, f)),
+    ).toEqual(free('WXYZ'));
+    const coming = { ...ALL_SHOWN, coming: ['slack' as const] };
+    expect(slack(integrationsView(bad, PRO, 'WXYZ', 'owner', coming, f))).toEqual(
+      slack(integrationsView(bad, PRO, 'WXYZ', 'owner', coming)),
+    );
   });
 });

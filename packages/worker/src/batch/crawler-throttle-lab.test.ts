@@ -58,6 +58,8 @@ describe('one check through the lab: the crawl finishes, the crawler tests do no
   let server: FixtureServer;
   let crawl: BatchResult & { kind: 'crawl' };
   let access: BatchResult & { kind: 'access' };
+  /** The next check's crawl, a minute later in the same worker, while the tests' stop is in force. */
+  let recheck: BatchResult & { kind: 'crawl' };
 
   beforeAll(async () => {
     server = await startServer((req, res) => {
@@ -97,11 +99,33 @@ describe('one check through the lab: the crawl finishes, the crawler tests do no
       } as BatchRequest,
       deps,
     );
-    if (c.kind !== 'crawl' || a.kind !== 'access') throw new Error('unexpected batch kinds');
+    clock.advance(60_000);
+    const r = await runBatch(
+      {
+        ...base,
+        check_id: '00000000-0000-4000-8000-0000000000c8',
+        kind: 'crawl',
+        urls: PAGES.map((p) => `${server.base}${p}`),
+      } as BatchRequest,
+      deps,
+    );
+    if (c.kind !== 'crawl' || a.kind !== 'access' || r.kind !== 'crawl')
+      throw new Error('unexpected batch kinds');
     crawl = c;
     access = a;
+    recheck = r;
   });
   afterAll(async () => server?.close());
+
+  // Q1's break R3b: the crawler tests' stop held the whole site for ten minutes, so a re-check within
+  // them read nothing and failed "We could not read this site". The stop is now the tests' own.
+  it('the next check’s crawl, within the tests’ stop, reads every page: the stop is not the crawl’s', () => {
+    expect(recheck.partial).toBeNull();
+    expect(recheck.pages.map((p) => [p.outcome, p.status_code])).toEqual(
+      recheck.pages.map(() => ['fetched', 200]),
+    );
+    expect(recheck.pages.length).toBeGreaterThanOrEqual(PAGES.length);
+  });
 
   it('the crawl batch reads every page with 200 and ends with no partial reason', () => {
     expect(crawl.partial).toBeNull();

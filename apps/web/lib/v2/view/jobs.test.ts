@@ -45,3 +45,14 @@ describe('jobLinesOf', () => {
     expect(lines.every((l) => l.finish === null)).toBe(true);
   });
 });
+
+describe('jobLinesOf, the crawl’s count on an ended check', () => {
+  it('takes the addresses that answered not found off both sides', () => {
+    const d = fixture('challenged-site') as ViewDataset;
+    const partial = d.checks.find((c) => c.status === 'partial')!;
+    const { pages_crawled: crawled, pages_discovered: found } = partial.coverage!;
+    expect(jobLinesOf(d, partial, (iso) => iso, 3)![0]!.count).toBe(
+      `${crawled - 3} of ${found - 3} pages`,
+    );
+  });
+});

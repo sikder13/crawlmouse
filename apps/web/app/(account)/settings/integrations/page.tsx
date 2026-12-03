@@ -6,6 +6,8 @@ import { checksPublicEnabled } from '@/lib/auth/flags';
 import { shownFeatures } from '@/lib/feature-switch';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { supabaseAlertRulePorts } from '@/lib/v2/account/alert-rules';
+import { slackFailure } from '@/lib/v2/account/slack-failure';
+import { mailPepper } from '@/lib/v2/mail/address-hash';
 import { readSettingsPage } from '@/lib/v2/account/settings-pages';
 import { settingsNotice } from '@/lib/v2/copy/settings-notices';
 import { withSwitcher } from '@/lib/v2/view/account-shell';
@@ -34,12 +36,17 @@ export default async function IntegrationsPage({
   if (page.role !== 'owner' && page.role !== 'account_manager') notFound();
   const { accountId } = page.viewer;
   const last4 = await supabaseAlertRulePorts(supabaseAdmin()).slackLast4(accountId);
+  // The last alert to that webhook, if it failed: read on the server, its address never sent on.
+  const failure =
+    last4 === null
+      ? null
+      : await slackFailure(supabaseAdmin(), accountId, mailPepper(), new Date());
   return (
     <LiveActions>
       <IntegrationsScreen
         notice={settingsNotice(await searchParams, 'integrations')}
         data={withSwitcher(
-          integrationsView(page.d, page.viewer, last4, page.role, shownFeatures()),
+          integrationsView(page.d, page.viewer, last4, page.role, shownFeatures(), failure),
           page.accounts,
           accountId,
         )}
