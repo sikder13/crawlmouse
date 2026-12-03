@@ -7,7 +7,7 @@
  * candidates.test.ts asserts each candidate is unscored and absent from CONTENT_CHECKS and the contract.
  */
 import * as cheerio from 'cheerio';
-import { isProse, type PageVerdict } from './checks.js';
+import { doesNotApply, isProse, type PageVerdict } from './checks.js';
 import { isAnswerSentence, readPage } from './read.js';
 import { CHROME, MIN_BLOCK_WORDS } from './thresholds.js';
 
@@ -21,10 +21,12 @@ const squash = (s: string) => s.replace(/\s+/g, ' ').trim();
 /**
  * The page's heading outline as the content reader sees the page: script, style and site chrome
  * (CHROME) set aside, and a heading without text skipped. Null for a page served for JavaScript to fill
- * in (readPage's `client_rendered`): its headings are not in the HTML that was read.
+ * in (readPage's `client_rendered`), whose headings are not in the HTML that was read, and for a shell
+ * (readPage's `gate.shell`, rule-changes §1).
  */
 export function readOutline(html: string): Outline | null {
-  if (readPage(html).client_rendered) return null;
+  const f = readPage(html);
+  if (f.client_rendered || f.gate?.shell) return null;
   const $ = cheerio.load(html);
   $('script, style, noscript, template, svg').remove();
   $(CHROME).remove();
@@ -64,7 +66,10 @@ const ENDS_AS_QUESTION = /[?؟？]["'”’)\]»]*$/;
 
 /** What opens_with_subject reads: whether the page is prose, and the first sentence of its lead block. */
 export interface Opening {
-  /** A page of prose, as direct_answer_150 applies (checks.ts isProse). */
+  /**
+   * A page of prose, as direct_answer_150 applies (checks.ts isProse), that the shared gate does not
+   * set aside (checks.ts doesNotApply: a listing, a product page, under MIN_BODY_WORDS words of prose).
+   */
   prose: boolean;
   /**
    * The first sentence of the lead block: the first block of readPage's opening (the blocks after the H1
@@ -76,17 +81,21 @@ export interface Opening {
 
 const isHeadingTag = (tag: string) => /^h[1-6]$/.test(tag);
 
-/** The page's opening as opens_with_subject reads it; null for a page served for JavaScript to fill in. */
+/**
+ * The page's opening as opens_with_subject reads it; null for a page served for JavaScript to fill in,
+ * and for a shell (readPage's `gate.shell`, rule-changes §1).
+ */
 export function readOpening(html: string): Opening | null {
   const texts: string[] = [];
   const f = readPage(html, texts);
-  if (f.client_rendered) return null;
+  if (f.client_rendered || f.gate?.shell) return null;
+  const prose = isProse(f) && !doesNotApply(f);
   for (const [i, block] of f.opening.entries()) {
     if (block.tag === 'li' || isHeadingTag(block.tag) || block.words < MIN_BLOCK_WORDS) continue;
     const sentences = texts[i]!.split(/(?<=[.!?؟？]["'”’)\]»]*)\s+/);
-    if (sentences.some(isAnswerSentence)) return { prose: isProse(f), lead: sentences[0]! };
+    if (sentences.some(isAnswerSentence)) return { prose, lead: sentences[0]! };
   }
-  return { prose: isProse(f), lead: null };
+  return { prose, lead: null };
 }
 
 /**

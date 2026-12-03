@@ -34,7 +34,7 @@
     "criteria_silent_on_cta": "every question heading on the page is a call to action, and the criteria do not say whether a call to action is a content heading; the first reading went both ways on such pages, so each is unsure",
     "view_missed_byline": "the labelling view scanned for a byline and missed one marked up as schema.org Person microdata"
   },
-  "reader_sha256": "cf6a530c48113af131cdbae282f1b736db0360a7b8c772e2196116be1932d6da",
+  "reader_sha256": "1e58c8fe1868d70ff038095970e38def7fcec88cdbf665fab5c7f8beff99cf13",
   "pages": [
     {
       "url": "https://ablepackers.com/blog/industrial-packing-specialised-packing-services-in-saudi-arabia",
@@ -61,6 +61,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 883,
+          "headings": 6,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -106,6 +113,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 685,
+          "headings": 8,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -182,6 +196,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": true
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 1314,
+          "headings": 21,
+          "linked_headings": 4,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 1, "spec_images": 0 }
       },
@@ -266,6 +287,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 497,
+          "headings": 1,
+          "linked_headings": 0,
+          "product_markup": false
+        },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
       "labels": {
@@ -347,6 +375,13 @@
           "itemprop_author": true,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 848,
+          "headings": 1,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -586,6 +621,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 932,
+          "headings": 42,
+          "linked_headings": 0,
+          "product_markup": false
+        },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
       "labels": {
@@ -652,6 +694,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": true
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 2129,
+          "headings": 20,
+          "linked_headings": 3,
+          "product_markup": false
         },
         "specs": { "structured": 1, "label_value_lines": 1, "spec_images": 0 }
       },
@@ -768,6 +817,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 321,
+          "headings": 30,
+          "linked_headings": 0,
+          "product_markup": false
+        },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
       "labels": {
@@ -818,6 +874,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": true,
+          "prose_words": 0,
+          "headings": 7,
+          "linked_headings": 6,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -871,6 +934,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 216,
+          "headings": 19,
+          "linked_headings": 14,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 4, "spec_images": 0 }
       },
@@ -931,6 +1001,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 220,
+          "headings": 19,
+          "linked_headings": 14,
+          "product_markup": false
+        },
         "specs": { "structured": 0, "label_value_lines": 4, "spec_images": 0 }
       },
       "labels": {
@@ -976,6 +1053,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 1082,
+          "headings": 23,
+          "linked_headings": 8,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 1, "spec_images": 0 }
       },
@@ -1024,6 +1108,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 647,
+          "headings": 23,
+          "linked_headings": 0,
+          "product_markup": true
+        },
         "specs": { "structured": 3, "label_value_lines": 1, "spec_images": 0 }
       },
       "labels": {
@@ -1070,6 +1161,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 696,
+          "headings": 26,
+          "linked_headings": 0,
+          "product_markup": true
+        },
         "specs": { "structured": 3, "label_value_lines": 2, "spec_images": 0 }
       },
       "labels": {
@@ -1107,6 +1205,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 55,
+          "headings": 1,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -1183,6 +1288,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 18,
+          "headings": 5,
+          "linked_headings": 4,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -1270,6 +1382,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 138,
+          "headings": 5,
+          "linked_headings": 4,
+          "product_markup": false
+        },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
       "labels": {
@@ -1339,6 +1458,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": true,
+          "prose_words": 0,
+          "headings": 0,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -1435,6 +1561,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 50,
+          "headings": 2,
+          "linked_headings": 0,
+          "product_markup": false
+        },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
       "labels": {
@@ -1482,6 +1615,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 236,
+          "headings": 5,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -1543,6 +1683,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 380,
+          "headings": 5,
+          "linked_headings": 0,
+          "product_markup": false
+        },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
       "labels": {
@@ -1583,6 +1730,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 11,
+          "headings": 3,
+          "linked_headings": 3,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -1644,6 +1798,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 692,
+          "headings": 17,
+          "linked_headings": 3,
+          "product_markup": false
         },
         "specs": { "structured": 1, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -1745,6 +1906,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 1591,
+          "headings": 12,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -1870,6 +2038,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 1881,
+          "headings": 24,
+          "linked_headings": 0,
+          "product_markup": false
+        },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
       "labels": {
@@ -1915,6 +2090,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 176,
+          "headings": 9,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -2005,6 +2187,13 @@
           "itemprop_date": true,
           "time_datetime": true
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 1442,
+          "headings": 33,
+          "linked_headings": 6,
+          "product_markup": false
+        },
         "specs": { "structured": 0, "label_value_lines": 1, "spec_images": 0 }
       },
       "labels": { "author_and_date": { "label": "pass", "reason": "author and date in JSON-LD" } },
@@ -2077,6 +2266,13 @@
           "itemprop_date": true,
           "time_datetime": true
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 1927,
+          "headings": 44,
+          "linked_headings": 6,
+          "product_markup": false
+        },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
       "labels": { "author_and_date": { "label": "pass", "reason": "author and date in JSON-LD" } },
@@ -2116,6 +2312,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 266,
+          "headings": 2,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 1, "spec_images": 0 }
       },
@@ -2165,6 +2368,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 524,
+          "headings": 8,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -2318,6 +2528,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 351,
+          "headings": 23,
+          "linked_headings": 0,
+          "product_markup": false
+        },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
       "labels": {
@@ -2406,6 +2623,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 628,
+          "headings": 8,
+          "linked_headings": 0,
+          "product_markup": false
+        },
         "specs": { "structured": 0, "label_value_lines": 2, "spec_images": 0 }
       },
       "labels": { "author_and_date": { "label": "pass", "reason": "visible byline and date" } },
@@ -2480,6 +2704,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 998,
+          "headings": 14,
+          "linked_headings": 0,
+          "product_markup": false
+        },
         "specs": { "structured": 1, "label_value_lines": 1, "spec_images": 0 }
       },
       "labels": { "author_and_date": { "label": "pass", "reason": "visible byline and date" } },
@@ -2553,6 +2784,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 244,
+          "headings": 4,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -3235,6 +3473,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 0,
+          "headings": 0,
+          "linked_headings": 0,
+          "product_markup": false
+        },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
       "labels": { "author_and_date": { "label": "pass", "reason": "author and date in JSON-LD" } },
@@ -3310,6 +3555,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 1084,
+          "headings": 12,
+          "linked_headings": 6,
+          "product_markup": false
+        },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
       "labels": {
@@ -3353,6 +3605,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 6,
+          "headings": 0,
+          "linked_headings": 0,
+          "product_markup": false
+        },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
       "labels": {
@@ -3389,6 +3648,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 6,
+          "headings": 0,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -3461,6 +3727,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 609,
+          "headings": 0,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -3538,6 +3811,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 262,
+          "headings": 1,
+          "linked_headings": 0,
+          "product_markup": false
+        },
         "specs": { "structured": 1, "label_value_lines": 0, "spec_images": 0 }
       },
       "labels": {
@@ -3608,6 +3888,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 249,
+          "headings": 2,
+          "linked_headings": 0,
+          "product_markup": false
+        },
         "specs": { "structured": 1, "label_value_lines": 0, "spec_images": 0 }
       },
       "labels": {
@@ -3674,6 +3961,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 475,
+          "headings": 2,
+          "linked_headings": 0,
+          "product_markup": false
+        },
         "specs": { "structured": 1, "label_value_lines": 0, "spec_images": 0 }
       },
       "labels": {
@@ -3714,6 +4008,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 111,
+          "headings": 0,
+          "linked_headings": 0,
+          "product_markup": false
+        },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
       "labels": {
@@ -3746,6 +4047,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 1135,
+          "headings": 6,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -3852,6 +4160,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 155,
+          "headings": 6,
+          "linked_headings": 3,
+          "product_markup": false
+        },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
       "labels": {
@@ -3929,6 +4244,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 1060,
+          "headings": 14,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -4122,6 +4444,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 574,
+          "headings": 9,
+          "linked_headings": 0,
+          "product_markup": false
+        },
         "specs": { "structured": 1, "label_value_lines": 0, "spec_images": 0 }
       },
       "labels": {
@@ -4285,6 +4614,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 502,
+          "headings": 6,
+          "linked_headings": 0,
+          "product_markup": false
+        },
         "specs": { "structured": 0, "label_value_lines": 1, "spec_images": 0 }
       },
       "labels": {
@@ -4437,6 +4773,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 387,
+          "headings": 5,
+          "linked_headings": 0,
+          "product_markup": false
+        },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
       "labels": {
@@ -4519,6 +4862,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 874,
+          "headings": 8,
+          "linked_headings": 0,
+          "product_markup": false
+        },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
       "labels": { "author_and_date": { "label": "pass", "reason": "author and date in JSON-LD" } },
@@ -4589,6 +4939,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 264,
+          "headings": 2,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -4699,6 +5056,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 316,
+          "headings": 12,
+          "linked_headings": 0,
+          "product_markup": false
+        },
         "specs": { "structured": 1, "label_value_lines": 0, "spec_images": 0 }
       },
       "labels": {
@@ -4786,6 +5150,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": true
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 874,
+          "headings": 12,
+          "linked_headings": 3,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 1, "spec_images": 0 }
       },
@@ -4886,6 +5257,13 @@
           "itemprop_date": false,
           "time_datetime": true
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 1434,
+          "headings": 18,
+          "linked_headings": 3,
+          "product_markup": false
+        },
         "specs": { "structured": 0, "label_value_lines": 4, "spec_images": 0 }
       },
       "labels": {
@@ -4934,6 +5312,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 103,
+          "headings": 12,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -5029,6 +5414,13 @@
           "itemprop_date": true,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 783,
+          "headings": 15,
+          "linked_headings": 1,
+          "product_markup": false
+        },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
       "labels": { "author_and_date": { "label": "pass", "reason": "author and date in JSON-LD" } },
@@ -5071,6 +5463,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": true
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 2598,
+          "headings": 25,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 7, "spec_images": 0 }
       },
@@ -5123,6 +5522,13 @@
           "itemprop_date": false,
           "time_datetime": true
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 593,
+          "headings": 8,
+          "linked_headings": 0,
+          "product_markup": false
+        },
         "specs": { "structured": 0, "label_value_lines": 2, "spec_images": 0 }
       },
       "labels": {
@@ -5169,6 +5575,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": true
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 270,
+          "headings": 3,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": { "structured": 1, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -5257,6 +5670,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 73,
+          "headings": 1,
+          "linked_headings": 0,
+          "product_markup": false
+        },
         "specs": { "structured": 0, "label_value_lines": 1, "spec_images": 0 }
       },
       "labels": { "author_and_date": { "label": "pass", "reason": "author and date in JSON-LD" } },
@@ -5286,6 +5706,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 390,
+          "headings": 4,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -5332,6 +5759,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 957,
+          "headings": 14,
+          "linked_headings": 0,
+          "product_markup": false
+        },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
       "labels": {
@@ -5377,6 +5811,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 833,
+          "headings": 25,
+          "linked_headings": 0,
+          "product_markup": false
+        },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
       "labels": {
@@ -5416,6 +5857,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 0,
+          "headings": 0,
+          "linked_headings": 0,
+          "product_markup": false
+        },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
       "labels": {
@@ -5454,6 +5902,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 76,
+          "headings": 5,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -5596,6 +6051,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 682,
+          "headings": 22,
+          "linked_headings": 1,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -5749,6 +6211,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 287,
+          "headings": 9,
+          "linked_headings": 1,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -6042,6 +6511,13 @@
           "itemprop_date": false,
           "time_datetime": true
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 2592,
+          "headings": 45,
+          "linked_headings": 0,
+          "product_markup": false
+        },
         "specs": { "structured": 8, "label_value_lines": 15, "spec_images": 0 }
       },
       "labels": {
@@ -6110,6 +6586,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 0,
+          "headings": 0,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -6251,6 +6734,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 613,
+          "headings": 18,
+          "linked_headings": 0,
+          "product_markup": false
+        },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
       "labels": {
@@ -6301,6 +6791,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": true,
+          "prose_words": 0,
+          "headings": 0,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 4, "spec_images": 0 }
       },
@@ -6394,6 +6891,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 121,
+          "headings": 11,
+          "linked_headings": 3,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 1, "spec_images": 0 }
       },
@@ -6511,6 +7015,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 2776,
+          "headings": 74,
+          "linked_headings": 25,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 1, "spec_images": 0 }
       },
@@ -6705,6 +7216,13 @@
           "itemprop_date": true,
           "time_datetime": true
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 1736,
+          "headings": 26,
+          "linked_headings": 4,
+          "product_markup": false
+        },
         "specs": { "structured": 0, "label_value_lines": 1, "spec_images": 0 }
       },
       "labels": {
@@ -6747,6 +7265,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 1070,
+          "headings": 14,
+          "linked_headings": 4,
+          "product_markup": false
+        },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
       "labels": {
@@ -6788,6 +7313,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 772,
+          "headings": 15,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -6860,6 +7392,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 1300,
+          "headings": 21,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": { "structured": 1, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -6939,6 +7478,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 394,
+          "headings": 1,
+          "linked_headings": 0,
+          "product_markup": false
+        },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
       "labels": {
@@ -6982,6 +7528,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 0,
+          "headings": 0,
+          "linked_headings": 0,
+          "product_markup": false
+        },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
       "labels": {
@@ -7021,6 +7574,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 0,
+          "headings": 0,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -7100,6 +7660,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 1045,
+          "headings": 8,
+          "linked_headings": 0,
+          "product_markup": false
+        },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
       "labels": {
@@ -7163,6 +7730,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 505,
+          "headings": 10,
+          "linked_headings": 0,
+          "product_markup": false
+        },
         "specs": { "structured": 2, "label_value_lines": 3, "spec_images": 0 }
       },
       "labels": {
@@ -7215,6 +7789,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 192,
+          "headings": 2,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -7269,6 +7850,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 142,
+          "headings": 2,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -7332,6 +7920,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 140,
+          "headings": 2,
+          "linked_headings": 0,
+          "product_markup": false
+        },
         "specs": { "structured": 1, "label_value_lines": 1, "spec_images": 0 }
       },
       "labels": {
@@ -7377,6 +7972,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 193,
+          "headings": 2,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -7460,6 +8062,13 @@
           "itemprop_date": false,
           "time_datetime": true
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 18,
+          "headings": 0,
+          "linked_headings": 0,
+          "product_markup": false
+        },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
       "labels": { "author_and_date": { "label": "pass", "reason": "author and date in JSON-LD" } },
@@ -7508,6 +8117,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 115,
+          "headings": 3,
+          "linked_headings": 0,
+          "product_markup": true
+        },
         "specs": { "structured": 0, "label_value_lines": 4, "spec_images": 0 }
       },
       "labels": {
@@ -7553,6 +8169,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 49,
+          "headings": 1,
+          "linked_headings": 0,
+          "product_markup": false
+        },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
       "labels": {
@@ -7590,6 +8213,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 294,
+          "headings": 2,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -7640,6 +8270,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 240,
+          "headings": 6,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -7710,6 +8347,13 @@
           "itemprop_date": false,
           "time_datetime": true
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 655,
+          "headings": 3,
+          "linked_headings": 1,
+          "product_markup": false
+        },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
       "labels": {
@@ -7763,6 +8407,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 402,
+          "headings": 0,
+          "linked_headings": 0,
+          "product_markup": true
         },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -7821,6 +8472,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 336,
+          "headings": 0,
+          "linked_headings": 0,
+          "product_markup": true
         },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -7885,6 +8543,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 240,
+          "headings": 0,
+          "linked_headings": 0,
+          "product_markup": true
+        },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
       "labels": {
@@ -7942,6 +8607,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 243,
+          "headings": 0,
+          "linked_headings": 0,
+          "product_markup": false
+        },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
       "labels": {
@@ -7993,6 +8665,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": true
+        },
+        "gate": {
+          "shell": true,
+          "prose_words": 0,
+          "headings": 2,
+          "linked_headings": 2,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -8063,6 +8742,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 1157,
+          "headings": 6,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -8148,6 +8834,13 @@
           "itemprop_date": false,
           "time_datetime": true
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 1621,
+          "headings": 27,
+          "linked_headings": 5,
+          "product_markup": false
+        },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
       "labels": { "author_and_date": { "label": "pass", "reason": "author and date in JSON-LD" } },
@@ -8229,6 +8922,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 263,
+          "headings": 10,
+          "linked_headings": 8,
+          "product_markup": false
         },
         "specs": { "structured": 1, "label_value_lines": 1, "spec_images": 0 }
       },
@@ -8330,6 +9030,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 271,
+          "headings": 16,
+          "linked_headings": 8,
+          "product_markup": false
+        },
         "specs": { "structured": 2, "label_value_lines": 2, "spec_images": 0 }
       },
       "labels": {
@@ -8377,6 +9084,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 15,
+          "headings": 1,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 1, "spec_images": 0 }
       },
@@ -8486,6 +9200,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 1045,
+          "headings": 6,
+          "linked_headings": 0,
+          "product_markup": false
+        },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
       "labels": {
@@ -8547,6 +9268,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": true
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 51,
+          "headings": 0,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -8635,6 +9363,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 355,
+          "headings": 12,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 5, "spec_images": 0 }
       },
@@ -8748,6 +9483,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 1531,
+          "headings": 16,
+          "linked_headings": 3,
+          "product_markup": false
+        },
         "specs": { "structured": 0, "label_value_lines": 2, "spec_images": 0 }
       },
       "labels": {
@@ -8805,6 +9547,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 62,
+          "headings": 0,
+          "linked_headings": 0,
+          "product_markup": true
+        },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
       "labels": {
@@ -8849,6 +9598,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": true
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 371,
+          "headings": 8,
+          "linked_headings": 2,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -8896,6 +9652,13 @@
           "itemprop_date": false,
           "time_datetime": true
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 424,
+          "headings": 9,
+          "linked_headings": 3,
+          "product_markup": false
+        },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
       "labels": {
@@ -8933,6 +9696,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 1027,
+          "headings": 4,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -8973,6 +9743,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 1397,
+          "headings": 17,
+          "linked_headings": 5,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -9051,6 +9828,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 2095,
+          "headings": 25,
+          "linked_headings": 0,
+          "product_markup": false
+        },
         "specs": { "structured": 0, "label_value_lines": 3, "spec_images": 0 }
       },
       "labels": {
@@ -9089,6 +9873,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 574,
+          "headings": 7,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -9148,6 +9939,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": true,
+          "prose_words": 0,
+          "headings": 0,
+          "linked_headings": 0,
+          "product_markup": true
+        },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
       "labels": {
@@ -9205,6 +10003,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": true,
+          "prose_words": 0,
+          "headings": 0,
+          "linked_headings": 0,
+          "product_markup": true
         },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -9289,6 +10094,13 @@
           "itemprop_date": false,
           "time_datetime": true
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 542,
+          "headings": 0,
+          "linked_headings": 0,
+          "product_markup": false
+        },
         "specs": { "structured": 0, "label_value_lines": 1, "spec_images": 0 }
       },
       "labels": { "author_and_date": { "label": "pass", "reason": "author and date in JSON-LD" } },
@@ -9328,6 +10140,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 13,
+          "headings": 0,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -9389,6 +10208,13 @@
           "itemprop_date": false,
           "time_datetime": true
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 199,
+          "headings": 1,
+          "linked_headings": 1,
+          "product_markup": false
+        },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
       "labels": {
@@ -9414,6 +10240,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 0,
+          "headings": 0,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": { "structured": 3, "label_value_lines": 2, "spec_images": 0 }
       },
@@ -9506,6 +10339,13 @@
           "itemprop_author": false,
           "itemprop_date": true,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 785,
+          "headings": 28,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -9652,6 +10492,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 161,
+          "headings": 20,
+          "linked_headings": 0,
+          "product_markup": false
+        },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
       "labels": {
@@ -9698,6 +10545,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 10,
+          "headings": 3,
+          "linked_headings": 0,
+          "product_markup": true
         },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -9748,6 +10602,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 1563,
+          "headings": 30,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 12, "spec_images": 0 }
       },
@@ -9808,6 +10669,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 815,
+          "headings": 5,
+          "linked_headings": 0,
+          "product_markup": false
+        },
         "specs": { "structured": 0, "label_value_lines": 1, "spec_images": 0 }
       },
       "labels": {
@@ -9854,6 +10722,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 1134,
+          "headings": 36,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": { "structured": 1, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -9904,6 +10779,13 @@
           "itemprop_author": true,
           "itemprop_date": true,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 883,
+          "headings": 5,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 3, "spec_images": 0 }
       },
@@ -10067,6 +10949,13 @@
           "itemprop_date": false,
           "time_datetime": true
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 113,
+          "headings": 1,
+          "linked_headings": 1,
+          "product_markup": false
+        },
         "specs": { "structured": 0, "label_value_lines": 1, "spec_images": 0 }
       },
       "labels": {
@@ -10106,6 +10995,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 81,
+          "headings": 1,
+          "linked_headings": 0,
+          "product_markup": true
         },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -10157,6 +11053,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 77,
+          "headings": 3,
+          "linked_headings": 0,
+          "product_markup": false
+        },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
       "labels": {
@@ -10190,6 +11093,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 15,
+          "headings": 1,
+          "linked_headings": 0,
+          "product_markup": false
+        },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
       "labels": {
@@ -10222,6 +11132,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 15,
+          "headings": 1,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -10257,6 +11174,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 521,
+          "headings": 8,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -10310,6 +11234,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 1666,
+          "headings": 11,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": { "structured": 1, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -10372,6 +11303,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 21,
+          "headings": 0,
+          "linked_headings": 0,
+          "product_markup": false
+        },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
       "labels": {
@@ -10412,6 +11350,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 170,
+          "headings": 6,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 2, "spec_images": 0 }
       },
@@ -10475,6 +11420,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 144,
+          "headings": 0,
+          "linked_headings": 0,
+          "product_markup": false
+        },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
       "labels": {
@@ -10521,6 +11473,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": true,
+          "prose_words": 0,
+          "headings": 2,
+          "linked_headings": 0,
+          "product_markup": true
+        },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
       "labels": {
@@ -10560,6 +11519,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": true,
+          "prose_words": 0,
+          "headings": 2,
+          "linked_headings": 0,
+          "product_markup": true
         },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -10606,6 +11572,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 994,
+          "headings": 18,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": { "structured": 1, "label_value_lines": 1, "spec_images": 0 }
       },
@@ -10667,6 +11640,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": true
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 423,
+          "headings": 1,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -10753,6 +11733,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 1238,
+          "headings": 9,
+          "linked_headings": 5,
+          "product_markup": false
         },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },

@@ -18,6 +18,24 @@ export const OPENING_BLOCKS: ReadonlySet<string> = new Set([
   'td',
 ]);
 
+/**
+ * Markup that offers the page's subject for sale (rule-changes §1): schema.org price, SKU or stock
+ * microdata, a microdata Product or Offer item, OpenGraph product tags, or a cart button or form
+ * (WooCommerce's `add-to-cart`, Shopify's `/cart/add`). Read outside site chrome, so a sidebar's
+ * product widget does not make a post a product page.
+ */
+export const PRODUCT_MARKUP = [
+  '[itemprop="price"]',
+  '[itemprop="sku"]',
+  '[itemprop="availability"]',
+  '[itemtype$="schema.org/Product" i]',
+  '[itemtype$="schema.org/Offer" i]',
+  'meta[property="og:type"][content="product" i]',
+  'meta[property="product:price:amount"]',
+  '[name="add-to-cart"]',
+  'form[action*="/cart/add"]',
+].join(', ');
+
 /** The elements whose own text may hold a "Label: value" specification line. */
 export const SPEC_LINE_BLOCKS = 'p, li, dd, td, span';
 

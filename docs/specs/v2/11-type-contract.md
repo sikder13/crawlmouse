@@ -983,6 +983,12 @@ The whole result (`worker-batch.ts`), parsed with `BatchResultSchema`: one of tw
 | `pages[].content_features.byline.itemprop_author`          | `boolean`                 | no   |
 | `pages[].content_features.byline.itemprop_date`            | `boolean`                 | no   |
 | `pages[].content_features.byline.time_datetime`            | `boolean`                 | no   |
+| `pages[].content_features.gate`                            | `object`                  | no   |
+| `pages[].content_features.gate.shell`                      | `boolean`                 | no   |
+| `pages[].content_features.gate.prose_words`                | `integer`                 | no   |
+| `pages[].content_features.gate.headings`                   | `integer`                 | no   |
+| `pages[].content_features.gate.linked_headings`            | `integer`                 | no   |
+| `pages[].content_features.gate.product_markup`             | `boolean`                 | no   |
 | `pages[].content_features.specs`                           | `object`                  | no   |
 | `pages[].content_features.specs.structured`                | `integer`                 | no   |
 | `pages[].content_features.specs.label_value_lines`         | `integer`                 | no   |
@@ -1209,6 +1215,12 @@ One URL of a crawl batch, as our crawler fetched it; the check builder assembles
 | `content_features.byline.itemprop_author`          | `boolean`               | no   |
 | `content_features.byline.itemprop_date`            | `boolean`               | no   |
 | `content_features.byline.time_datetime`            | `boolean`               | no   |
+| `content_features.gate`                            | `object`                | no   |
+| `content_features.gate.shell`                      | `boolean`               | no   |
+| `content_features.gate.prose_words`                | `integer`               | no   |
+| `content_features.gate.headings`                   | `integer`               | no   |
+| `content_features.gate.linked_headings`            | `integer`               | no   |
+| `content_features.gate.product_markup`             | `boolean`               | no   |
 | `content_features.specs`                           | `object`                | no   |
 | `content_features.specs.structured`                | `integer`               | no   |
 | `content_features.specs.label_value_lines`         | `integer`               | no   |

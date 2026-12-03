@@ -33,6 +33,42 @@ export function isProse(p: ContentFeatures): boolean {
   return p.has_h1 && p.words_after_h1 >= MIN_BODY_WORDS && typed(p.json_ld, PRODUCT).length === 0;
 }
 
+/** The JSON-LD types of a page that lists other pages, or profiles one person or organisation. */
+const LISTING = /^(?:CollectionPage|ProfilePage|SearchResultsPage)$/;
+/** The JSON-LD types of an offer to sell: a product page without a Product node can still carry one. */
+const OFFER = /^(?:Offer|AggregateOffer)$/;
+
+/**
+ * The shared does-not-apply gate (rule-changes §1) for the checks that read a page's text
+ * (question_headings here, opens_with_subject in candidates.ts): true for an archive, listing or
+ * profile page (CollectionPage, ProfilePage or SearchResultsPage JSON-LD, or more than half of the
+ * h2/h3 after the H1, and more than one, are links to other pages); a product page without a Product
+ * node (an Offer node, or product markup); and a page with under MIN_BODY_WORDS words of prose
+ * (`gate.prose_words`). False on a row read before the reader recorded the gate.
+ */
+export function doesNotApply(p: ContentFeatures): boolean {
+  const g = p.gate;
+  if (!g) return false;
+  return (
+    typed(p.json_ld, LISTING).length > 0 ||
+    (g.linked_headings > 1 && g.linked_headings * 2 > g.headings) ||
+    typed(p.json_ld, OFFER).length > 0 ||
+    g.product_markup ||
+    g.prose_words < MIN_BODY_WORDS
+  );
+}
+
+/**
+ * The checks a shell (`gate.shell`) leaves unread, as a page served for JavaScript to fill in is:
+ * rule-changes §1 names these three and the two candidates (candidates.ts). direct_answer_150 and
+ * specs_as_text are judged as before.
+ */
+const SHELL_GATED: ReadonlySet<ContentCheck> = new Set([
+  'question_headings',
+  'schema_with_description',
+  'author_and_date',
+]);
+
 /**
  * Within the first OPENING_WORDS words after the H1, a block of prose holds a statement that can be
  * quoted as an answer. List items and blocks under MIN_BLOCK_WORDS words (dates, bylines, calls to
@@ -52,7 +88,7 @@ function directAnswer(p: ContentFeatures): PageVerdict {
 
 /** A page of prose with MIN_HEADINGS section headings or more has one phrased as a question. */
 function questionHeadings(p: ContentFeatures): PageVerdict {
-  if (!isProse(p) || p.headings.count < MIN_HEADINGS) return 'not_applicable';
+  if (!isProse(p) || doesNotApply(p) || p.headings.count < MIN_HEADINGS) return 'not_applicable';
   return p.headings.questions > 0 ? 'pass' : 'fail';
 }
 
@@ -175,7 +211,8 @@ export const CONTENT_CHECKS: Readonly<Record<ContentCheck, CheckDefinition>> = {
 export function judgePage(p: ContentFeatures): Record<ContentCheck, PageVerdict> {
   const out = {} as Record<ContentCheck, PageVerdict>;
   for (const [check, def] of Object.entries(CONTENT_CHECKS) as [ContentCheck, CheckDefinition][]) {
-    out[check] = p.client_rendered ? def.onShell(p) : def.judge(p);
+    const shell = p.client_rendered || (p.gate?.shell === true && SHELL_GATED.has(check));
+    out[check] = shell ? def.onShell(p) : def.judge(p);
   }
   return out;
 }

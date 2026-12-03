@@ -39,15 +39,15 @@ describe('heading_order: one H1, and no heading steps down more than one level',
 
   it.each([
     ['h1 h2 h3 h2', `<h1>T</h1>${prose}<h2>A</h2><h3>B</h3><h2>C</h2>`],
-    ['h1 h2 h3 h4 then back to h2', `<h1>T</h1><h2>A</h2><h3>B</h3><h4>C</h4><h2>D</h2>`],
+    ['h1 h2 h3 h4 then back to h2', `<h1>T</h1>${prose}<h2>A</h2><h3>B</h3><h4>C</h4><h2>D</h2>`],
     [
       'a heading before the H1 that is not deeper than one step',
-      `<h2>Offer</h2><h1>T</h1><h2>A</h2>`,
+      `<h2>Offer</h2><h1>T</h1>${prose}<h2>A</h2>`,
     ],
-    ['upper-case tags and attributes', `<H1 class="x">T</H1><H2 id="a">A</H2><H3>B</H3>`],
+    ['upper-case tags and attributes', `<H1 class="x">T</H1>${prose}<H2 id="a">A</H2><H3>B</H3>`],
     [
       'chrome holds the skipped level',
-      `<h1>T</h1><h2>A</h2><footer><h4>Contact</h4></footer><h3>B</h3>`,
+      `<h1>T</h1>${prose}<h2>A</h2><footer><h4>Contact</h4></footer><h3>B</h3>`,
     ],
   ])('passes: %s', (_, body) => {
     expect(verdict(body)).toBe('pass');
@@ -55,11 +55,11 @@ describe('heading_order: one H1, and no heading steps down more than one level',
 
   it.each([
     ['h1 then h3', `<h1>T</h1>${prose}<h3>A</h3><h3>B</h3>`],
-    ['h2 then h4', `<h1>T</h1><h2>A</h2><h4>B</h4>`],
-    ['a skip deep in the page', `<h1>T</h1><h2>A</h2><h3>B</h3><h2>C</h2><h4>D</h4>`],
-    ['two H1s', `<h1>T</h1><h2>A</h2><h1>U</h1><h2>B</h2>`],
+    ['h2 then h4', `<h1>T</h1>${prose}<h2>A</h2><h4>B</h4>`],
+    ['a skip deep in the page', `<h1>T</h1>${prose}<h2>A</h2><h3>B</h3><h2>C</h2><h4>D</h4>`],
+    ['two H1s', `<h1>T</h1>${prose}<h2>A</h2><h1>U</h1><h2>B</h2>`],
     ['no H1', `<h2>A</h2><h3>B</h3>`],
-    ['upper-case tags with a skip', `<H1>T</H1><H4>A</H4>`],
+    ['upper-case tags with a skip', `<H1>T</H1>${prose}<H4>A</H4>`],
   ])('fails: %s', (_, body) => {
     expect(verdict(body)).toBe('fail');
   });
@@ -67,7 +67,7 @@ describe('heading_order: one H1, and no heading steps down more than one level',
   it('does not apply to a page with fewer than two headings: there is no order to judge', () => {
     expect(verdict(`<h1>T</h1>${prose}`)).toBe('not_applicable');
     expect(verdict(prose)).toBe('not_applicable');
-    expect(verdict(`<h1>T</h1><footer><h3>x</h3></footer>`)).toBe('not_applicable');
+    expect(verdict(`<h1>T</h1>${prose}<footer><h3>x</h3></footer>`)).toBe('not_applicable');
   });
 
   it('a page served for JavaScript to fill in is unread, as the content checks read it', () => {
@@ -239,5 +239,47 @@ describe('a candidate stays out of the product until it is measured and ruled on
     "const name = 'candidates';",
   ])('does not take %j', (source) => {
     expect(importsCandidates(source)).toBe(false);
+  });
+});
+
+describe('the shared does-not-apply gate on the candidates (rule-changes §1)', () => {
+  const doc = (body: string, head = '') =>
+    `<!doctype html><html><head>${head}</head><body>${body}</body></html>`;
+  /** A paragraph of n words (n a multiple of 10): a first sentence on the subject, then plain ten-word sentences. */
+  const para = (n: number) =>
+    `<p>Green tea is brewed from the leaves of the plant. ${Array.from(
+      { length: n / 10 - 1 },
+      (_, i) => `Sentence ${i} has exactly ten words in it, no more.`,
+    ).join(' ')}</p>`;
+
+  it('a shell is unread for both: an H1 with no text, or no prose block after the H1', () => {
+    for (const body of [
+      `<h1></h1><h2>A</h2>${para(40)}<h2>B</h2>`,
+      '<h1>Green tea</h1><h2>Related videos</h2><ul><li>One video here</li></ul>',
+    ]) {
+      expect(readOutline(doc(body)), body).toBeNull();
+      expect(readOpening(doc(body)), body).toBeNull();
+    }
+  });
+
+  it('a page with no H1 markup is still judged by heading_order: no H1 fails', () => {
+    expect(headingOrder(readOutline(doc(`<h2>A</h2>${para(40)}<h3>B</h3>`)))).toBe('fail');
+  });
+
+  it('opens_with_subject does not apply to a listing, a product page without a Product node, or under 150 words of prose', () => {
+    const body = `<h1>Green tea</h1>${para(160)}`;
+    expect(opensWithSubject(readOpening(doc(body)))).toBe('pass');
+    const ld = (o: unknown) => `<script type="application/ld+json">${JSON.stringify(o)}</script>`;
+    for (const head of [
+      ld({ '@type': 'CollectionPage' }),
+      ld({ '@type': 'Offer', price: '9' }),
+      '<meta property="og:type" content="product">',
+    ]) {
+      expect(opensWithSubject(readOpening(doc(body, head))), head).toBe('not_applicable');
+    }
+    const linked = [1, 2, 3].map((i) => `<h2><a href="/post-${i}">Post ${i}</a></h2>`).join('');
+    expect(opensWithSubject(readOpening(doc(`${body}${linked}`)))).toBe('not_applicable');
+    const thin = `<h1>Green tea</h1>${para(40)}<ul>${`<li>${para(30)}</li>`.repeat(5)}</ul>`;
+    expect(opensWithSubject(readOpening(doc(thin)))).toBe('not_applicable');
   });
 });

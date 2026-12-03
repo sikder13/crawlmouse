@@ -122,6 +122,19 @@ export const ContentFeaturesSchema = z.strictObject({
     itemprop_date: z.boolean(),
     time_datetime: z.boolean(),
   }),
+  /**
+   * What the content checks' does-not-apply gate reads (engine content/read.ts `gate`). Optional: a
+   * row from a worker that predates it parses, and the checks judge it as they did before the gate.
+   */
+  gate: z
+    .strictObject({
+      shell: z.boolean(),
+      prose_words: CountSchema,
+      headings: CountSchema,
+      linked_headings: CountSchema,
+      product_markup: z.boolean(),
+    })
+    .optional(),
   specs: z.strictObject({
     structured: CountSchema,
     label_value_lines: CountSchema,

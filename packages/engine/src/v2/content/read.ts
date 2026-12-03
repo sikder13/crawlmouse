@@ -17,6 +17,7 @@ import {
   MIN_BLOCK_WORDS,
   OPENING_BLOCKS,
   OPENING_WORDS,
+  PRODUCT_MARKUP,
   PROSE_BLOCKS,
   QUESTION_MARK,
   SPEC_IMAGE,
@@ -80,6 +81,30 @@ export interface ContentFeatures {
     itemprop_author: boolean;
     itemprop_date: boolean;
     time_datetime: boolean;
+  };
+  /**
+   * What the shared does-not-apply gate reads (rule-changes §1). Absent on a row read before the
+   * reader recorded it: the checks then judge the page as they did before the gate.
+   */
+  gate?: {
+    /**
+     * Nothing of the page's own was read: an H1 is marked up outside site chrome but none holds text,
+     * or an H1 with text is followed by no prose block (PROSE_BLOCKS) of MIN_BLOCK_WORDS words. A page
+     * with no H1 markup at all is not a shell: it is judged as a page without an H1.
+     */
+    shell: boolean;
+    /**
+     * Words in the p and blockquote blocks after the H1, leaving out those in a list item, a table
+     * cell or a link to another page, and teasers: the blocks after a heading that is a link to
+     * another page, up to the next heading that is not.
+     */
+    prose_words: number;
+    /** The h2 and h3 with text after the H1. */
+    headings: number;
+    /** Of those, the ones that are links to another page: inside one, or all their text one. */
+    linked_headings: number;
+    /** Markup outside site chrome that offers the page's subject for sale (PRODUCT_MARKUP). */
+    product_markup: boolean;
   };
   specs: {
     /** Tables and description lists outside site chrome. */
@@ -162,6 +187,27 @@ function openingWindow(blocks: readonly Block[]): Block[] {
 
 const isHeading = (b: Block) => b.tag === 'h2' || b.tag === 'h3';
 
+/** A link that leads off this page: an href that is not empty, a fragment of this page, or a script. */
+function leadsElsewhere(href: string | undefined): boolean {
+  const h = (href ?? '').trim();
+  return h !== '' && !h.startsWith('#') && !/^javascript:/i.test(h);
+}
+
+/** A heading that is a link to another page: inside one, or all of its text one or more. */
+function isLinkedHeading($: cheerio.CheerioAPI, el: cheerio.Element): boolean {
+  const off = (_: number, a: cheerio.Element) => leadsElsewhere($(a).attr('href'));
+  if ($(el).parents('a[href]').filter(off).length > 0) return true;
+  const linkText = squash(
+    $(el)
+      .find('a[href]')
+      .filter(off)
+      .map((_, a) => $(a).text())
+      .get()
+      .join(' '),
+  );
+  return linkText !== '' && linkText === squash($(el).text());
+}
+
 /**
  * `texts`, when given, receives the text of each block read after the H1, in the order of the blocks
  * (the opening is the first `opening.length` of them). Only candidates.ts asks for it: the features
@@ -174,6 +220,7 @@ export function readPage(html: string, texts?: string[]): ContentFeatures {
   $('script, style, noscript, template, svg').remove();
   $(CHROME).remove();
   const body = $('body');
+  const product_markup = $(PRODUCT_MARKUP).length > 0;
   const byline = {
     meta_author: !!$('meta[name="author"]').attr('content')?.trim(),
     published_time: !!$('meta[property="article:published_time"]').attr('content')?.trim(),
@@ -193,13 +240,35 @@ export function readPage(html: string, texts?: string[]): ContentFeatures {
     .filter((_, e) => squash($(e).text()) !== '')
     .first();
   const blocks: Block[] = [];
+  let prose_words = 0;
+  let headingsAfter = 0;
+  let linkedAfter = 0;
   if (h1.length) {
     let after = false;
+    // inside a teaser: after a heading that links to another page, until a heading that does not
+    let teaser = false;
     body.find('*').each((_, el) => {
       if (el === h1[0]) after = true;
       else if (after && OPENING_BLOCKS.has(el.tagName) && !holders.has(el)) {
         const text = squash($(el).text());
         if (!text) return;
+        if (/^h[2-6]$/.test(el.tagName)) {
+          const linked = isLinkedHeading($, el);
+          teaser = linked;
+          if (el.tagName === 'h2' || el.tagName === 'h3') {
+            headingsAfter++;
+            if (linked) linkedAfter++;
+          }
+        } else if (
+          (el.tagName === 'p' || el.tagName === 'blockquote') &&
+          !teaser &&
+          $(el).closest('li, td, th').length === 0 &&
+          $(el)
+            .parents('a[href]')
+            .filter((_, a) => leadsElsewhere($(a).attr('href'))).length === 0
+        ) {
+          prose_words += wordsIn(text);
+        }
         texts?.push(text);
         blocks.push({
           tag: el.tagName,
@@ -214,6 +283,16 @@ export function readPage(html: string, texts?: string[]): ContentFeatures {
     });
   }
   const words_after_h1 = blocks.reduce((n, b) => n + b.words, 0);
+  const gate = {
+    shell:
+      h1.length === 0
+        ? body.find('h1').length > 0
+        : !blocks.some((b) => PROSE_BLOCKS.has(b.tag) && b.words >= MIN_BLOCK_WORDS),
+    prose_words,
+    headings: headingsAfter,
+    linked_headings: linkedAfter,
+    product_markup,
+  };
 
   // Served for JavaScript to fill in: the page looks like an app shell and has no title and text of its own.
   if (served && (h1.length === 0 || words_after_h1 < MIN_BLOCK_WORDS)) {
@@ -225,6 +304,7 @@ export function readPage(html: string, texts?: string[]): ContentFeatures {
       headings: { count: 0, questions: 0, section_questions: 0 },
       json_ld,
       byline,
+      gate,
       specs: { structured: 0, label_value_lines: 0, spec_images: 0 },
     };
   }
@@ -253,6 +333,7 @@ export function readPage(html: string, texts?: string[]): ContentFeatures {
     },
     json_ld,
     byline,
+    gate,
     specs: {
       structured: body.find('table, dl').length,
       label_value_lines: new Set(lines.filter((l) => SPEC_LINE.test(l))).size,

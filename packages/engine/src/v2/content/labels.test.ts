@@ -55,9 +55,9 @@ describe('the content checks on the labelled pages', () => {
     expect(labels.pages).toHaveLength(141);
     expect(t).toEqual({
       direct_answer_150: T(109, 81, 11, 0, 0, 63, 51),
-      question_headings: T(107, 55, 31, 21, 20, 23, 22),
-      schema_with_description: T(113, 81, 17, 44, 16, 67, 64),
-      author_and_date: T(141, 63, 2, 2, 2, 61, 61),
+      question_headings: T(107, 55, 31, 19, 18, 22, 21),
+      schema_with_description: T(113, 81, 17, 43, 16, 62, 61),
+      author_and_date: T(141, 63, 2, 2, 2, 59, 59),
       specs_as_text: T(113, 26, 0, 0, 0, 28, 26),
     });
   });
@@ -66,16 +66,16 @@ describe('the content checks on the labelled pages', () => {
     expect(labels.pages.flatMap((p) => p.corrections)).toHaveLength(11);
     expect(tallies(true)).toEqual({
       direct_answer_150: T(109, 81, 11, 0, 0, 63, 51),
-      question_headings: T(112, 60, 36, 24, 22, 23, 20),
-      schema_with_description: T(113, 80, 16, 44, 15, 67, 64),
-      author_and_date: T(141, 63, 3, 2, 2, 61, 60),
+      question_headings: T(112, 60, 36, 21, 19, 22, 19),
+      schema_with_description: T(113, 80, 16, 43, 15, 62, 61),
+      author_and_date: T(141, 63, 3, 2, 2, 59, 58),
       specs_as_text: T(113, 26, 0, 0, 0, 28, 26),
     });
   });
 
   it('the rule variants measured and not kept, on the labels as they stand', () => {
     expect(variantTallies()).toEqual({
-      section_questions: T(107, 55, 31, 23, 21, 21, 21),
+      section_questions: T(107, 55, 31, 21, 19, 20, 20),
       schema_on_shell: T(113, 81, 17, 46, 16, 67, 64),
     });
   });
@@ -83,17 +83,17 @@ describe('the content checks on the labelled pages', () => {
   it('the call-to-action pages counted both ways; the owner ruled that a call to action is not a content heading', () => {
     const r = rulingTallies();
     expect(r).toEqual({
-      cta_is_content: T(113, 61, 31, 25, 20, 23, 22),
-      cta_is_not: T(113, 61, 37, 25, 24, 23, 22),
+      cta_is_content: T(113, 61, 31, 22, 18, 22, 21),
+      cta_is_not: T(113, 61, 37, 22, 21, 22, 21),
     });
     expect(Object.entries(RULINGS).flatMap(([k, v]) => (v.ruled ? [k] : []))).toEqual([
       'cta_is_not',
     ]);
   });
 
-  it('the schema rule changed after the labelling: 28 of its 44 firings are on pages labelled na, each with no JSON-LD', () => {
-    expect(naFirings().schema_with_description).toEqual({ fires: 28, without_json_ld: 28 });
-    expect(t.schema_with_description.fires - t.schema_with_description.confirmed).toBe(28);
+  it('the schema rule changed after the labelling: 27 of its 43 firings are on pages labelled na, each with no JSON-LD', () => {
+    expect(naFirings().schema_with_description).toEqual({ fires: 27, without_json_ld: 27 });
+    expect(t.schema_with_description.fires - t.schema_with_description.confirmed).toBe(27);
   });
 
   it('this label set is neither independent nor held out, so no check counts in Quotable', () => {

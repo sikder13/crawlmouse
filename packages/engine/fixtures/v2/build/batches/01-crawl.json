@@ -260,6 +260,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 159,
+          "headings": 0,
+          "linked_headings": 0,
+          "product_markup": false
+        },
         "specs": {
           "structured": 1,
           "label_value_lines": 2,
@@ -417,6 +424,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 159,
+          "headings": 0,
+          "linked_headings": 0,
+          "product_markup": false
+        },
         "specs": {
           "structured": 1,
           "label_value_lines": 2,
@@ -569,6 +583,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 159,
+          "headings": 0,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": {
           "structured": 1,
@@ -723,6 +744,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 159,
+          "headings": 0,
+          "linked_headings": 0,
+          "product_markup": false
+        },
         "specs": {
           "structured": 1,
           "label_value_lines": 2,
@@ -875,6 +903,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 159,
+          "headings": 0,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": {
           "structured": 1,
@@ -1029,6 +1064,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 159,
+          "headings": 0,
+          "linked_headings": 0,
+          "product_markup": false
+        },
         "specs": {
           "structured": 1,
           "label_value_lines": 2,
@@ -1181,6 +1223,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 159,
+          "headings": 0,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": {
           "structured": 1,
@@ -1413,6 +1462,13 @@
           "itemprop_date": false,
           "time_datetime": false
         },
+        "gate": {
+          "shell": false,
+          "prose_words": 176,
+          "headings": 2,
+          "linked_headings": 0,
+          "product_markup": false
+        },
         "specs": {
           "structured": 0,
           "label_value_lines": 0,
@@ -1576,6 +1632,13 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 156,
+          "headings": 0,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": {
           "structured": 1,

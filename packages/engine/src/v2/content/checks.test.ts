@@ -230,3 +230,73 @@ describe('a client-rendered page', () => {
     expect(v.schema_with_description).toBe('unread');
   });
 });
+
+describe('the shared does-not-apply gate (rule-changes §1)', () => {
+  const GATE = {
+    shell: false,
+    prose_words: 400,
+    headings: 4,
+    linked_headings: 0,
+    product_markup: false,
+  };
+  const qh = { headings: { count: 4, questions: 1, section_questions: 1 } };
+  const v = (over: Partial<ContentFeatures>, gate: Partial<typeof GATE> = {}) =>
+    judgePage(features({ ...qh, ...over, gate: { ...GATE, ...gate } }));
+
+  it('with the gate open, question_headings judges the page as before', () => {
+    expect(v({}).question_headings).toBe('pass');
+  });
+
+  it('a shell is unread for question_headings, schema_with_description and author_and_date', () => {
+    const marked = node(['Article'], {
+      has_description: true,
+      has_author: true,
+      has_dated_publication: true,
+    });
+    const out = v({ json_ld: [marked] }, { shell: true });
+    expect([out.question_headings, out.schema_with_description, out.author_and_date]).toEqual([
+      'unread',
+      'unread',
+      'unread',
+    ]);
+    // without an Article-family node, author_and_date does not apply to a shell, as on a client-rendered page
+    expect(v({}, { shell: true }).author_and_date).toBe('not_applicable');
+  });
+
+  it('the shell gate leaves the two checks the rule changes do not name as they were', () => {
+    const product = node(['Product'], { has_description: true });
+    const out = v({ json_ld: [product] }, { shell: true });
+    expect(out.specs_as_text).toBe('pass');
+    expect(out.direct_answer_150).toBe('not_applicable');
+    expect(v({}, { shell: true }).direct_answer_150).toBe('pass');
+  });
+
+  it.each(['CollectionPage', 'ProfilePage', 'SearchResultsPage'])(
+    'question_headings does not apply to a page whose JSON-LD says %s',
+    (t) => {
+      expect(v({ json_ld: [node([t])] }).question_headings).toBe('not_applicable');
+    },
+  );
+
+  it('question_headings does not apply when most of the h2/h3 are links to other pages', () => {
+    expect(v({}, { headings: 5, linked_headings: 3 }).question_headings).toBe('not_applicable');
+    expect(v({}, { headings: 6, linked_headings: 3 }).question_headings).toBe('pass');
+    // one linked heading of one is not a list of pages
+    expect(v({}, { headings: 1, linked_headings: 1 }).question_headings).toBe('pass');
+  });
+
+  it('question_headings does not apply to a product page without a Product node: an Offer node, or product markup', () => {
+    expect(v({ json_ld: [node(['Offer'])] }).question_headings).toBe('not_applicable');
+    expect(v({ json_ld: [node(['AggregateOffer'])] }).question_headings).toBe('not_applicable');
+    expect(v({}, { product_markup: true }).question_headings).toBe('not_applicable');
+  });
+
+  it('question_headings does not apply under 150 words of prose, however many words the blocks hold', () => {
+    expect(v({}, { prose_words: 149 }).question_headings).toBe('not_applicable');
+    expect(v({}, { prose_words: 150 }).question_headings).toBe('pass');
+  });
+
+  it('a row read before the gate existed (no `gate`) is judged as before', () => {
+    expect(judgePage(features(qh)).question_headings).toBe('pass');
+  });
+});

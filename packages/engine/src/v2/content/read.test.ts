@@ -271,3 +271,66 @@ describe('round-1 review cases', () => {
     expect(f.opening[0]!.answer_sentences).toBe(2);
   });
 });
+
+describe('what the does-not-apply gate reads (rule-changes §1)', () => {
+  const gateOf = (body: string, head = '') => readPage(page(body, head)).gate!;
+
+  it('a shell: an H1 is marked up but none outside site chrome holds text, or no prose block follows the H1', () => {
+    expect(gateOf(`<h1> </h1><div>${prose(40)}</div>`).shell).toBe(true);
+    expect(
+      gateOf('<h1>T</h1><ul><li>Share this on every network</li></ul><p>one two</p>').shell,
+    ).toBe(true);
+    expect(gateOf(`<h1>T</h1>${prose(5)}`).shell).toBe(false);
+  });
+
+  it('a page with no H1 markup at all is not a shell: it is judged as having no H1', () => {
+    expect(gateOf(prose(40)).shell).toBe(false);
+  });
+
+  it('prose words: p and blockquote after the H1, leaving out list items, table cells, teasers and links', () => {
+    const g = gateOf(
+      `${prose(30)}<h1>T</h1>${prose(10)}<blockquote>${prose(7)}</blockquote>` +
+        `<ul><li>${prose(20)}</li></ul><table><tr><td>${prose(20)}</td></tr></table>` +
+        `<a href="/card">${prose(20)}</a>` +
+        `<h2><a href="/other-post">Another post</a></h2>${prose(20)}${prose(20)}` +
+        `<h2>Back to this page</h2>${prose(6)}`,
+    );
+    expect(g.prose_words).toBe(10 + 7 + 6);
+  });
+
+  it('h2 and h3 after the H1, and those that are links to another page: in a link, or all their text a link', () => {
+    const g = gateOf(
+      `<h2><a href="/before">Before the title</a></h2><h1>T</h1>` +
+        `<h2><a href="/a">Post A</a></h2><a href="/b"><h3>Post B</h3></a>` +
+        `<h2><a href="/c">Post</a> C</h2><h2><a href="#section">Anchor</a></h2><h3>Plain</h3><h4><a href="/d">Deep</a></h4>`,
+    );
+    expect([g.headings, g.linked_headings]).toEqual([5, 2]);
+  });
+
+  it('product markup: price, SKU or stock microdata, a Product or Offer item, OpenGraph product tags, a cart form or button', () => {
+    for (const [body, head] of [
+      ['<span itemprop="price">9.99</span>', ''],
+      ['<span itemprop="sku">A-1</span>', ''],
+      ['<link itemprop="availability" href="https://schema.org/InStock">', ''],
+      ['<div itemscope itemtype="https://schema.org/Product"></div>', ''],
+      ['<div itemscope itemtype="http://schema.org/Offer"></div>', ''],
+      ['', '<meta property="og:type" content="product">'],
+      ['', '<meta property="product:price:amount" content="9.99">'],
+      ['<button name="add-to-cart" value="12">Add to cart</button>', ''],
+    ] as const) {
+      expect(gateOf(`<h1>T</h1>${prose(20)}${body}`, head).product_markup, body || head).toBe(true);
+    }
+    expect(
+      gateOf(`<h1>T</h1>${prose(20)}`, '<meta property="og:type" content="article">')
+        .product_markup,
+    ).toBe(false);
+    expect(
+      gateOf(`<h1>T</h1>${prose(20)}<aside><span itemprop="price">9.99</span></aside>`)
+        .product_markup,
+    ).toBe(false);
+  });
+
+  it('a page served for JavaScript to fill in still carries the gate', () => {
+    expect(readPage(page('<div id="root"></div>')).gate).toBeDefined();
+  });
+});

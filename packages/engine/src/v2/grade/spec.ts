@@ -97,7 +97,7 @@ const CHECK_RULES: Readonly<
     shell: 'unread',
   },
   question_headings: {
-    applies: `a page of prose with ${T.MIN_HEADINGS} section headings or more: an h2 or h3 after the H1 followed by a ${list([...T.PROSE_BLOCKS])} block of ${T.MIN_BLOCK_WORDS} words or more`,
+    applies: `a page of prose with ${T.MIN_HEADINGS} section headings or more: an h2 or h3 after the H1 followed by a ${list([...T.PROSE_BLOCKS])} block of ${T.MIN_BLOCK_WORDS} words or more. Not a listing (\`CollectionPage\`, \`ProfilePage\` or \`SearchResultsPage\` JSON-LD, or more than half of the h2/h3 after the H1, and more than one, are links to other pages), not a product page (an \`Offer\` node, or product markup), and ${T.MIN_BODY_WORDS} words or more of p and blockquote prose after the H1 outside list items, table cells, links and teasers (checks.ts \`doesNotApply\`)`,
     passes:
       'an h2 or h3 after the H1 has a clause ending in a question mark (`?`, the Arabic `؟`, or the full-width form)',
     shell: 'unread',
@@ -513,7 +513,7 @@ ${siteWideRedirect()} The refusal is v1's \`decideRefusal\` (SPEC 5.1a), with ${
     '',
     '## Content checks',
     '',
-    `Site chrome (${code(T.CHROME)}) is set aside before a page is read. A page served for JavaScript to fill in is judged as the column "Client-rendered" says. "Counted" is whether the check counts in Quotable.`,
+    `Site chrome (${code(T.CHROME)}) is set aside before a page is read. A page served for JavaScript to fill in is judged as the column "Client-rendered" says, and so is a shell (an H1 marked up with no text, or no prose block of ${T.MIN_BLOCK_WORDS} words after the H1) for \`question_headings\`, \`schema_with_description\` and \`author_and_date\`. "Counted" is whether the check counts in Quotable.`,
     '',
     table(
       [
