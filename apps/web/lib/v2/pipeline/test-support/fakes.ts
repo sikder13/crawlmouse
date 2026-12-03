@@ -127,6 +127,33 @@ export function memoryStore(site: Site, checks: Check[], now: () => string) {
     async deleteBatches(checkId) {
       for (const [k, b] of batches) if (b.check_id === checkId) batches.delete(k);
     },
+    async defer(checkId, runId, until, at) {
+      const r = rows.get(checkId);
+      if (r?.status === 'running' && r.inngest_run_id === runId) {
+        Object.assign(r, {
+          status: 'deferred',
+          deferred_until: until,
+          inngest_run_id: null,
+          heartbeat_at: at,
+        });
+        return true;
+      }
+      return r?.status === 'deferred' && r.deferred_until === until;
+    },
+    async resume(checkId, at) {
+      const r = rows.get(checkId);
+      if (r?.status === 'deferred') {
+        Object.assign(r, {
+          status: 'queued',
+          started_at: null,
+          progress: null,
+          deferred_until: null,
+          heartbeat_at: at,
+        });
+        return true;
+      }
+      return r?.status === 'queued' && r.inngest_run_id === null;
+    },
     async reap() {
       throw new Error('memoryStore: reap is tested on PGlite');
     },

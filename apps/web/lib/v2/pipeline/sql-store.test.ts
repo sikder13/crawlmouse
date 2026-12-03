@@ -181,6 +181,64 @@ describe('sqlPipelineStore on PGlite (migration 008)', () => {
     expect(await store.requeue(id, 'run-retry', at)).toBe(false);
   });
 
+  // R1: a check that would end partial waits, keeping what it did, and later resumes by itself.
+  it('defers a check running under its run, keeping its start, progress and batch rows; resumes it to queued, then claimable', async () => {
+    const { db, store } = await fresh();
+    const s = await site(db);
+    const id = await check(db, s, { status: 'running', heartbeat: ago(10 * MIN), run: 'run-1' });
+    for (const batch of [1, 2]) {
+      await db.query(
+        `insert into public.crawl_batches (check_id, batch, kind, nonce, status, posted_at)
+         values ($1, $2, 'crawl', $3, 'posted', now())`,
+        [id, batch, `nonce-defer-${batch}-00000`],
+      );
+    }
+    const at = new Date(NOW).toISOString();
+    const until = new Date(NOW + 60 * MIN).toISOString();
+    const row = async () =>
+      (
+        await db.query<Record<string, unknown>>(
+          `select status, started_at, progress, inngest_run_id, heartbeat_at, deferred_until
+             from public.checks where id = $1`,
+          [id],
+        )
+      ).rows[0]!;
+    // Another run's check is not deferred.
+    expect(await store.defer(id, 'run-2', until, at)).toBe(false);
+    expect((await row()).status).toBe('running');
+    expect(await store.defer(id, 'run-1', until, at)).toBe(true);
+    const deferred = await row();
+    expect(deferred).toMatchObject({
+      status: 'deferred',
+      inngest_run_id: null,
+      progress: PROGRESS,
+    });
+    expect(new Date(deferred.started_at as string).toISOString()).toBe(ago(50 * MIN));
+    expect(new Date(deferred.deferred_until as string).toISOString()).toBe(until);
+    expect(new Date(deferred.heartbeat_at as string).toISOString()).toBe(at);
+    expect((await store.batches(id)).map((b) => b.batch)).toEqual([1, 2]);
+    // A retried step finds it deferred until the same time, and answers true again.
+    expect(await store.defer(id, 'run-1', until, at)).toBe(true);
+    // The reaper does not take a deferred check, however old its heartbeat.
+    expect(await store.reap(new Date(NOW + 24 * 60 * MIN).toISOString())).toEqual([]);
+    // The continuation's run resumes it: queued as the constraints ask, its rows kept.
+    expect(await store.resume(id, at)).toBe(true);
+    expect(await row()).toMatchObject({
+      status: 'queued',
+      started_at: null,
+      progress: null,
+      inngest_run_id: null,
+      deferred_until: null,
+    });
+    expect((await store.batches(id)).map((b) => b.batch)).toEqual([1, 2]);
+    expect(await store.resume(id, at)).toBe(true);
+    expect(await store.claim(id, 'run-continue', PROGRESS as never)).toBe('claimed');
+    // A check that has ended is neither deferred nor resumed.
+    expect(await store.fail(id, 'internal', null)).toBe(true);
+    expect(await store.defer(id, 'run-continue', until, at)).toBe(false);
+    expect(await store.resume(id, at)).toBe(false);
+  });
+
   it('reaps a heartbeat older than REAP_AFTER_S, not one exactly that old or a second younger (D13)', async () => {
     const { db, store } = await fresh();
     const R = REAP_AFTER_S * 1000;

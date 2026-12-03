@@ -90,6 +90,41 @@ export function sqlPipelineStore(db: SqlDb): PipelineStore {
       await db.query(`delete from public.crawl_batches where check_id = $1::uuid`, [checkId]);
     },
 
+    async defer(checkId, runId, until, at) {
+      const { rows: moved } = await db.query(
+        `update public.checks
+            set status = 'deferred', deferred_until = $3::timestamptz, inngest_run_id = null,
+                heartbeat_at = $4::timestamptz
+          where id = $1::uuid and status = 'running' and inngest_run_id = $2
+          returning id`,
+        [checkId, runId, until, at],
+      );
+      if (moved.length > 0) return true;
+      const { rows: now } = await db.query<{ same: boolean }>(
+        `select status = 'deferred' and deferred_until = $2::timestamptz as same
+           from public.checks where id = $1::uuid`,
+        [checkId, until],
+      );
+      return now[0]?.same === true;
+    },
+
+    async resume(checkId, at) {
+      const { rows: moved } = await db.query(
+        `update public.checks
+            set status = 'queued', started_at = null, progress = null, deferred_until = null,
+                heartbeat_at = $2::timestamptz
+          where id = $1::uuid and status = 'deferred'
+          returning id`,
+        [checkId, at],
+      );
+      if (moved.length > 0) return true;
+      const { rows: now } = await db.query<{ status: string; inngest_run_id: string | null }>(
+        `select status, inngest_run_id from public.checks where id = $1::uuid`,
+        [checkId],
+      );
+      return now[0]?.status === 'queued' && now[0].inngest_run_id === null;
+    },
+
     async reap(cutoff) {
       const { rows: r } = await db.query<{ check_id: string; site_id: string; reason: string }>(
         `select check_id, site_id, reason from public.reap_stalled_checks($1::timestamptz)`,
