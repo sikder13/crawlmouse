@@ -11,11 +11,17 @@ import type {
   CrawlBatchResult,
 } from '@crawlmouse/types/v2';
 import { CHECK, readRecorded, recordedInput } from '../../../fixtures/v2/build/recorded.js';
+import {
+  CHECK as RCHECK,
+  SITE as RSITE,
+  crawlBatch,
+  crawlRow,
+} from '../../../fixtures/v2/build/rows.js';
 import { assemble } from './assemble.js';
 import { readBatches } from './batches.js';
 import { buildCheckWithStatus } from './build.js';
-import { sample } from './plan.js';
-import type { BuildInput } from './types.js';
+import { nextCrawlBatch, sample } from './plan.js';
+import type { BuildInput, Seed } from './types.js';
 
 const recorded = readRecorded('batches');
 const [crawl0, crawl1] = recorded.filter((b): b is CrawlBatchResult => b.kind === 'crawl');
@@ -139,5 +145,126 @@ describe('R1: a continuation that crawls more after the first run tested crawler
     expect(() => buildCheckWithStatus({ ...input, batches: [...input.batches, late] })).toThrow(
       /an access test of .*, which the sample does not hold/,
     );
+  });
+});
+
+// ── R1: URLs a cut batch did not request, asked again by a later run ──────────────────────────────
+
+const G = 'https://g.test';
+const seedsG: Seed[] = [
+  { url: `${G}/`, source: 'homepage', lastmod: null },
+  ...['/a', '/b', '/c', '/d'].map((p) => ({
+    url: `${G}${p}`,
+    source: 'sitemap' as const,
+    lastmod: null,
+  })),
+];
+const fetchedG = (path: string) =>
+  crawlRow({ url: `${G}${path}`, outcome: 'fetched', status: 200 });
+const unaskedG = (path: string) => crawlRow({ url: `${G}${path}`, outcome: 'not_requested' });
+const CUT: CrawlBatchResult['partial'] = { reasons: ['budget_seconds'] };
+
+describe('R1: nextCrawlBatch asks again what an earlier run did not request', () => {
+  // The first run's batch 0 fetched the homepage and /a, and ran out of time before /b and /c.
+  const first = [
+    crawlBatch(0, [fetchedG(''), fetchedG('/a'), unaskedG('/b'), unaskedG('/c')], [], [], CUT),
+  ];
+
+  it('asks a continuation (its batches from 1) for the URLs the earlier run left unrequested', () => {
+    expect(nextCrawlBatch(seedsG, first, 500, 1)).toEqual([`${G}/b`, `${G}/c`, `${G}/d`]);
+  });
+
+  it('asks the run that left them for none of them again: a first run plans as before', () => {
+    expect(nextCrawlBatch(seedsG, first, 500)).toEqual([`${G}/d`]);
+    // The continuation's own unrequested rows are not asked again in that run either.
+    const own = [
+      ...first,
+      crawlBatch(1, [unaskedG('/b'), unaskedG('/c'), unaskedG('/d')], [], [], CUT),
+    ];
+    expect(nextCrawlBatch(seedsG, own, 500, 1)).toBeNull();
+    // A later continuation asks them again.
+    expect(nextCrawlBatch(seedsG, own, 500, 2)).toEqual([`${G}/b`, `${G}/c`, `${G}/d`]);
+  });
+
+  it('counts against the cap only what was requested: a row with no request in it spends none', () => {
+    // Two requested (the homepage and /a): a cap of 4 leaves room for two of the three.
+    expect(nextCrawlBatch(seedsG, first, 4, 1)).toEqual([`${G}/b`, `${G}/c`]);
+    expect(nextCrawlBatch(seedsG, first, 2, 1)).toBeNull();
+    // Before: the unrequested rows spent the cap, and a cap of 4 left nothing.
+    expect(nextCrawlBatch(seedsG, first, 4)).toBeNull();
+  });
+
+  it('never asks again a URL an earlier run requested, whatever its row says', () => {
+    const failed = crawlRow({ url: `${G}/b`, outcome: 'failed' });
+    const disallowed = crawlRow({ url: `${G}/c`, outcome: 'robots_disallowed' });
+    const earlier = [
+      crawlBatch(0, [fetchedG(''), fetchedG('/a'), failed, disallowed], [], [], CUT),
+    ];
+    expect(nextCrawlBatch(seedsG, earlier, 500, 1)).toEqual([`${G}/d`]);
+  });
+});
+
+describe('R1: readBatches takes a URL asked again by a later batch', () => {
+  const read = (batches: unknown[]) =>
+    readBatches(batches, { id: RCHECK, site_id: RSITE }, 'unreleased');
+  const urls = (b: CrawlBatchResult) => b.pages.map((p) => p.url);
+
+  it('keeps the later row of a URL an earlier batch did not request, and drops the earlier one', () => {
+    const b = read([
+      crawlBatch(0, [fetchedG(''), unaskedG('/b')], [], [], CUT),
+      crawlBatch(1, [fetchedG('/b')]),
+    ]);
+    expect(b.crawl.map(urls)).toEqual([[`${G}`], [`${G}/b`]]);
+    expect(b.crawl[1]!.pages[0]!.outcome).toBe('fetched');
+  });
+
+  it('still refuses a URL requested in two batches', () => {
+    expect(() =>
+      read([crawlBatch(0, [fetchedG(''), fetchedG('/b')]), crawlBatch(1, [unaskedG('/b')])]),
+    ).toThrow(/crawled in two batches/);
+    expect(() =>
+      read([
+        crawlBatch(0, [crawlRow({ url: `${G}/b`, outcome: 'failed' })]),
+        crawlBatch(1, [fetchedG('/b')]),
+      ]),
+    ).toThrow(/crawled in two batches/);
+  });
+});
+
+describe('R1 on the recorded site: a continuation asks again what the first run’s cut batch did not request', () => {
+  const RECORDED_CUT: CrawlBatchResult['partial'] = { reasons: ['budget_seconds'] };
+  /** The first run: crawl batch 0, then batch 1 cut before any of the recorded second batch's URLs. */
+  const firstRun = (): BatchResult[] => [
+    numbered(crawl0!, 0),
+    {
+      ...numbered(crawl1!, 1),
+      pages: crawl1!.pages.map((p) => ({
+        ...crawlRow({ url: p.url, outcome: 'not_requested' }),
+        check_id: CHECK,
+      })),
+      link_edges: [],
+      discovered_urls: [],
+      partial: RECORDED_CUT,
+    },
+  ];
+  const oneRun = buildCheckWithStatus({ ...recordedInput(), batches: recorded, render: null });
+
+  it('builds what one run builds: the URLs asked again are read from the continuation’s batch', () => {
+    // The continuation: the recorded second batch (2) and the recorded crawler tests (3, 4).
+    const input: BuildInput = {
+      ...recordedInput(),
+      batches: [
+        ...firstRun(),
+        numbered(crawl1!, 2),
+        numbered(access[0]!, 3),
+        numbered(access[1]!, 4),
+      ],
+      render: null,
+    };
+    const { built } = buildCheckWithStatus(input);
+    // Independent truth: one uncut run of the same crawl, page for page and link for link.
+    const urls = (b: typeof built) => b.page_results.map((p) => [p.url, p.status_code]);
+    expect(urls(built)).toEqual(urls(oneRun.built));
+    expect(built.link_edges).toEqual(oneRun.built.link_edges);
   });
 });

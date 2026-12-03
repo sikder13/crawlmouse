@@ -26,6 +26,7 @@ import { FREE_MAX_RENDERS, type RenderCandidate } from '../render/sample.js';
 import type { RenderCheckInput } from '../render/run.js';
 import type { JsTextState } from '../render/state.js';
 import type { Assembled } from './assemble.js';
+import { batchNumber } from './batches.js';
 import type { Seed } from './types.js';
 
 /** URLs per crawl batch: the worker's MAX_URLS_PER_BATCH. */
@@ -55,21 +56,35 @@ const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
  * Every URL is compared in canonical spelling; a URL a request landed on counts as asked for, and one a
  * stopped redirect only names (its row still answers 3xx) does not. Seeds on another host than the
  * homepage's are not crawled (`crawlableSeeds`).
+ *
+ * R1: `runFrom` is a continuation's first batch number. A row an earlier run's batch (numbered below
+ * it) wrote for a URL it did not request (`not_requested`, as a batch cut short writes) is not an ask:
+ * the URL is asked again, and the row does not count against `pageCap`. A row of the run's own batches
+ * still counts as asked, so a run does not ask again what it could not ask a moment before. Without
+ * `runFrom`, every row is an ask, as before.
  */
 export function nextCrawlBatch(
   seeds: readonly Seed[],
-  crawl: readonly Pick<CrawlBatchResult, 'pages' | 'discovered_urls'>[],
+  crawl: readonly (Pick<CrawlBatchResult, 'pages' | 'discovered_urls'> &
+    Partial<Pick<CrawlBatchResult, 'batch_id'>>)[],
   pageCap: number,
+  runFrom?: number,
 ): string[] | null {
   const asked = new Set<string>();
+  let requested = 0;
   for (const b of crawl) {
+    const earlier =
+      runFrom !== undefined &&
+      b.batch_id !== undefined &&
+      batchNumber({ batch_id: b.batch_id }) < runFrom;
     for (const p of b.pages) {
+      if (earlier && p.outcome === 'not_requested') continue;
+      requested += 1;
       asked.add(canonicalizeUrl(p.url));
       const read = landedOn(p);
       if (read !== null) asked.add(read);
     }
   }
-  const requested = crawl.reduce((n, b) => n + b.pages.length, 0);
   const room = Math.min(CRAWL_BATCH_URLS, pageCap - requested);
   if (room <= 0) return null;
   const crawlable = crawlableSeeds(seeds);

@@ -3,6 +3,10 @@
  * the same result twice is kept once, two different results for one batch id are refused, and so is a
  * URL crawled in two batches. Batches go in batch-number order whatever order they arrive in, so the
  * output does not depend on arrival.
+ *
+ * R1: one URL may be in two crawl batches when the earlier row holds no request (`not_requested`): a
+ * continuation asked it again (plan.ts `nextCrawlBatch`, `runFrom`). The earlier row is dropped and the
+ * later one read.
  */
 import {
   BatchResultSchema,
@@ -49,9 +53,23 @@ export function readBatches(
     }
     byId.set(batch.batch_id, { batch, json });
   });
-  const batches = [...byId.values()]
+  const sorted = [...byId.values()]
     .map((b) => b.batch)
     .sort((a, b) => batchNumber(a) - batchNumber(b));
+
+  // R1: the last crawl batch holding each URL; a row in an earlier batch is asked again there.
+  const lastAt = new Map<string, number>();
+  sorted.forEach((b, i) => {
+    if (b.kind === 'crawl') for (const p of b.pages) lastAt.set(p.url, i);
+  });
+  const batches = sorted.map((b, i): BatchResult => {
+    if (b.kind !== 'crawl') return b;
+    const again = b.pages.filter((p) => lastAt.get(p.url)! > i);
+    if (again.length === 0) return b;
+    const requested = again.find((p) => p.outcome !== 'not_requested');
+    if (requested) throw new Error(`buildCheck: ${requested.url} was crawled in two batches`);
+    return { ...b, pages: b.pages.filter((p) => lastAt.get(p.url) === i) };
+  });
 
   const crawled = new Set<string>();
   for (const b of batches) {
