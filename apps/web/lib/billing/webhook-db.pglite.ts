@@ -90,6 +90,11 @@ export function pgliteWebhookDb(db: PGlite, hooks: PgliteHooks = {}): WebhookDb 
           }
         : null;
     },
+    async setCardLast4(accountId, last4) {
+      await svc(db, (tx) =>
+        tx.query(`update public.accounts set card_last4 = $2 where id = $1`, [accountId, last4]),
+      );
+    },
     async accountByCustomer(customerId) {
       const { rows } = await svc(db, (tx) =>
         tx.query<{ id: string }>(

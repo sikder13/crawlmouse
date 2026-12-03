@@ -106,6 +106,15 @@ export class StripeFake implements StripeReads {
   failReads: Error | null = null;
   /** Runs once, inside the next subscription read, before it answers. */
   onNextRead: (() => Promise<void>) | null = null;
+  /** Each customer's invoice-default card: its last four, or null for none on file. */
+  readonly cards = new Map<string, string | null>();
+  /**
+   * Each subscription's default card, the one Checkout sets and Stripe charges: read before the
+   * customer's, as `stripeReads().cardLast4` reads them.
+   */
+  readonly subscriptionCards = new Map<string, string | null>();
+  /** Each card read, in order, with the subscription it was asked about. */
+  readonly cardReads: { customer: string; subscription: string | null }[] = [];
 
   put(sub: FakeSubscription): FakeSubscription {
     this.subscriptions.set(sub.id, sub);
@@ -140,6 +149,15 @@ export class StripeFake implements StripeReads {
     if (this.failReads) throw this.failReads;
     if (!this.charges.has(id)) throw new Error(`the fake holds no ${id}`);
     return { id, object: 'charge', customer: this.charges.get(id) } as unknown as Stripe.Charge;
+  }
+
+  async cardLast4(customerId: string, subscriptionId: string | null): Promise<string | null> {
+    this.cardReads.push({ customer: customerId, subscription: subscriptionId });
+    if (this.failReads) throw this.failReads;
+    if (subscriptionId !== null && this.subscriptionCards.has(subscriptionId)) {
+      return this.subscriptionCards.get(subscriptionId)!;
+    }
+    return this.cards.get(customerId) ?? null;
   }
 
   sinks(): EffectSinks {

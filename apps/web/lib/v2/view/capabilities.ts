@@ -189,17 +189,13 @@ export const CAPABILITIES: Readonly<Record<CapabilityKey, Capability>> = {
     proof: { kind: 'exists', path: 'apps/web/app/api/reports/route.ts' },
   },
   staging: {
-    status: 'coming',
+    status: 'built',
+    // The deploy hook is built (row 20, F-097; its migration is applied in production). Whether it
+    // reads "coming" is the Goal 1 switch's (`staging_deploys:coming`), as for Slack, so taking the
+    // entry out of the variable makes it live on every page at once (note 033).
     risk: 'staging_deploys',
-    // The deploy hook is built (row 20), but its row stays behind the RISK switch until its
-    // migration is applied. The step that takes the page's gate away flips this to `built`.
-    what: 'Auditing a staging URL on each deploy: the deploy hook is built, and the site page shows it only once `staging_deploys` is no longer hidden.',
-    proof: {
-      kind: 'holds',
-      path: 'apps/web/app/sites/[id]/page.tsx',
-      text: "featureShown('staging_deploys')",
-    },
-    named: /staging|preview URLs?|before you deploy/i,
+    what: 'Auditing a staging URL on each deploy: a deploy calls the staging site’s signed hook, and a check of it is queued.',
+    proof: { kind: 'exists', path: 'apps/web/app/api/hooks/deploy/[hook]/route.ts' },
   },
   renders: {
     status: 'coming',

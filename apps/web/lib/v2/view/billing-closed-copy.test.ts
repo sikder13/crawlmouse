@@ -126,7 +126,7 @@ describe('the first-run dashboard with paid plans closed', () => {
     const v = dashboardView(bad, day0);
     expect(v.setup!.foot).toBe(
       // Two items are offered (Slack, connected, and the competitor): the others are not built (D-16).
-      'Both stop when the 14 days end. The site, its audits and its monthly check do not.',
+      'All three stop when the 14 days end. The site, its audits and its monthly check do not.',
     );
     expect(v.threeKinds!.body).not.toContain('keep Pro');
   });
@@ -151,7 +151,7 @@ describe('the first-run dashboard with paid plans closed', () => {
       sites: bad.sites.map((s) => (s.id === OLDEST ? { ...s, paused: true } : s)),
     };
     expect(dashboardView(d, day0).setup!.foot).toBe(
-      'Both stop when the 14 days end. The site and its audits do not.',
+      'All three stop when the 14 days end. The site and its audits do not.',
     );
   });
 });

@@ -56,7 +56,82 @@ export function stripeReads(stripe: Stripe): StripeReads {
   return {
     retrieveSubscription: (id) => stripe.subscriptions.retrieve(id),
     retrieveCharge: (id) => stripe.charges.retrieve(id),
+    async cardLast4(customerId, subscriptionId) {
+      if (subscriptionId !== null) {
+        const sub = await stripe.subscriptions.retrieve(subscriptionId, {
+          expand: ['default_payment_method'],
+        });
+        if (sub.default_payment_method) return cardDigits(sub.default_payment_method);
+      }
+      const customer = await stripe.customers.retrieve(customerId, {
+        expand: ['invoice_settings.default_payment_method'],
+      });
+      if (customer.deleted) return null;
+      return cardDigits(customer.invoice_settings?.default_payment_method ?? null);
+    },
   };
+}
+
+/** A payment method's card digits, read from an expanded object; an id or another type gives none. */
+function cardDigits(pm: string | Stripe.PaymentMethod | null): string | null {
+  if (pm === null || typeof pm === 'string' || pm.type !== 'card') return null;
+  return pm.card?.last4 ?? null;
+}
+
+/** The events after which the card Stripe charges may have changed (note 032). */
+const CARD_EVENTS: ReadonlySet<string> = new Set([
+  'checkout.session.completed',
+  'invoice.paid',
+  'setup_intent.succeeded',
+  'customer.updated',
+  'customer.subscription.updated',
+]);
+const LAST4 = /^[0-9]{4}$/;
+
+/** The customer an event is about: the object itself for customer.updated, else its `customer`. */
+function customerOf(event: Stripe.Event): string | null {
+  const o = event.data.object as { object?: string; id?: string; customer?: unknown };
+  if (o.object === 'customer') return typeof o.id === 'string' ? o.id : null;
+  const c = o.customer;
+  if (typeof c === 'string') return c;
+  if (c && typeof c === 'object' && typeof (c as { id?: unknown }).id === 'string') {
+    return (c as { id: string }).id;
+  }
+  return null;
+}
+
+/**
+ * `accounts.card_last4` from the card Stripe holds now (note 032): the last four digits and nothing
+ * else of the card. It reads Stripe's present card, not the event's, so events in any order leave
+ * the latest. It runs before the ledger stamp, so a processed event delivered again reads nothing;
+ * a read that fails is reported with ids alone and holds up nothing: the next such event reads again.
+ */
+async function syncCard<Db extends WebhookDb>(
+  event: Stripe.Event,
+  deps: WebhookDeps<Db>,
+  report: (r: WebhookReport) => void,
+): Promise<void> {
+  if (!CARD_EVENTS.has(event.type)) return;
+  const customer = customerOf(event);
+  if (customer === null) return;
+  let accountId: string | null = null;
+  try {
+    accountId = await deps.db.accountByCustomer(customer);
+    if (accountId === null) return;
+    const account = await deps.db.accountById(accountId);
+    if (account === null) return;
+    const digits = await deps.stripe.cardLast4(customer, account.currentSubscriptionId);
+    await deps.db.setCardLast4(accountId, digits !== null && LAST4.test(digits) ? digits : null);
+  } catch {
+    report({
+      level: 'warning',
+      message: 'the card on file could not be read or written',
+      detail: { customer },
+      eventId: event.id,
+      type: event.type,
+      accountId,
+    });
+  }
 }
 
 /**
@@ -210,11 +285,13 @@ async function decide<Db extends WebhookDb>(
 
 async function finish<Db extends WebhookDb>(
   deps: WebhookDeps<Db>,
-  eventId: string,
+  event: Stripe.Event,
   effects: readonly PlannedEffect[],
+  report: (r: WebhookReport) => void,
 ): Promise<void> {
   await dispatchPlanned(effects, deps.sinks);
-  await deps.db.stamp(eventId);
+  await syncCard(event, deps, report);
+  await deps.db.stamp(event.id);
 }
 
 export async function applyStripeEvent<Db extends WebhookDb>(
@@ -234,19 +311,19 @@ export async function applyStripeEvent<Db extends WebhookDb>(
   const state = await deps.db.begin(ledger);
   if (state.kind === 'processed') return { outcome: 'duplicate' };
   if (state.kind === 'decided') {
-    await finish(deps, event.id, state.effects);
+    await finish(deps, event, state.effects, report);
     return { outcome: 'resumed' };
   }
 
   const { decision, recorded, asMachine } = await decide(event, deps, now);
   if (recorded.decidedBefore) {
-    await finish(deps, event.id, recorded.effects);
+    await finish(deps, event, recorded.effects, report);
     return { outcome: 'resumed' };
   }
   for (const r of decision.reports) {
     report({ ...r, eventId: event.id, type: event.type, accountId: decision.accountId });
   }
-  await finish(deps, event.id, recorded.effects);
+  await finish(deps, event, recorded.effects, report);
   return {
     outcome: recorded.handled ? 'applied' : asMachine ? 'ignored' : 'recorded',
     accountId: decision.accountId,

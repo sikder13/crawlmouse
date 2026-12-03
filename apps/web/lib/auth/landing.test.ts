@@ -6,6 +6,7 @@ vi.mock('./first-login', () => ({ runFirstLogin: (...a: unknown[]) => runFirstLo
 vi.mock('./claim', () => ({ claimCheck: (...a: unknown[]) => claimCheck(...a) }));
 
 import { afterSignIn } from './landing';
+import { noticeLine } from '../v2/copy/notices';
 import { claimFromNext, claimNext, decodeOtp, decodeSignup, emailBinding } from './continue-intent';
 
 const CHECK = '0b8c6f8e-3c55-4d1b-9a7a-2f0c4f9d6c11';
@@ -90,10 +91,52 @@ describe('afterSignIn', () => {
   });
 
   it('a refused claim lands on the dashboard with its code', async () => {
-    claimCheck.mockResolvedValue({ ok: false, status: 409, code: 'site_limit' });
+    claimCheck.mockResolvedValue({ ok: false, status: 409, code: 'expired' });
     expect((await afterSignIn(deps, { ...base, next: claimNext(CHECK) })).dest).toBe(
-      '/dashboard?claim=site_limit',
+      '/dashboard?claim=expired',
     );
+  });
+
+  describe('a site the plan has no room for is said on the dashboard (note 032, row 9)', () => {
+    const FULL = '/dashboard?notice=upgrade_required';
+    /** The line the dashboard draws for a landing, on an account of `tier` (dashboard/v2/page.tsx). */
+    const said = (dest: string, tier: 'free' | 'pro') =>
+      noticeLine(Object.fromEntries(new URL(dest, 'https://x').searchParams), 'UTC', tier)?.text;
+
+    it('a claim refused at the limit lands on the dashboard’s sites-full notice', async () => {
+      claimCheck.mockResolvedValue({ ok: false, status: 409, code: 'site_limit' });
+      const r = await afterSignIn(deps, { ...base, next: claimNext(CHECK) });
+      expect(r.dest).toBe(FULL);
+    });
+
+    it('a site named on sign-up that the plan has no room for lands there too, not in silence', async () => {
+      runFirstLogin.mockResolvedValue({
+        trial: 'not_first',
+        siteId: null,
+        siteFull: true,
+        events: [],
+      });
+      expect((await afterSignIn(deps, { ...base, signup: { site: 'b.example' } })).dest).toBe(FULL);
+    });
+
+    it('a site attached, or none named, keeps the landing the v1 rule decides', async () => {
+      runFirstLogin.mockResolvedValue({
+        trial: 'not_first',
+        siteId: 's',
+        siteFull: false,
+        events: [],
+      });
+      expect((await afterSignIn(deps, { ...base, signup: { site: 'b.example' } })).dest).toBeNull();
+    });
+
+    it('the dashboard says the add-site form’s sentence there, with the plan that keeps more', () => {
+      expect(said(FULL, 'free')).toBe('Free keeps 1 site. Pro keeps 5 sites: Pro is $19 a month.');
+      expect(said(FULL, 'pro')).toBe(
+        'Pro keeps 5 sites. Agency keeps 25 sites: Agency is $99 a month.',
+      );
+      // The old landing carried a parameter nothing read.
+      expect(said('/dashboard?claim=site_limit', 'free')).toBeUndefined();
+    });
   });
 
   it('a hook or claim that throws is reported with ids only and never fails the sign-in', async () => {
