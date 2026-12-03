@@ -141,6 +141,48 @@ describe('Site page, example-outfitter.com at as_of', () => {
     expect(hook(rows(withDev, { ...viewer, seatId: seat.id }))).toBeUndefined();
   });
 
+  it('says how to call the hook from Vercel, Netlify or anything else, only beside the hook (note 030)', () => {
+    const url = 'https://crawlmouse.com/api/hooks/deploy/x.y';
+    const viewer: Viewer = { accountId: BAD_ACCOUNT, now: bad.as_of };
+    const rows = (hook: string | null = url) =>
+      siteView(bad, viewer, OUTFITTER, undefined, { deployHookUrl: hook }).settings.rows;
+    const labels = rows().map((r) => r.label);
+    const at = labels.indexOf('Deploy hook');
+    expect(labels.slice(at, at + 4)).toEqual([
+      'Deploy hook',
+      'From Vercel',
+      'From Netlify',
+      'From anything else',
+    ]);
+    const row = (label: string) => rows().find((r) => r.label === label)!;
+    // The providers' own labels, read on their pages on 2 Dec; Vercel's webhooks are a Pro feature.
+    expect(row('From Vercel')).toMatchObject({
+      value:
+        'Needs Vercel Pro or Enterprise. Team Settings › Webhooks: the event Deployment Succeeded, your staging project, and this address as the endpoint.',
+      mono: false,
+      action: null,
+    });
+    expect(row('From Netlify')).toMatchObject({
+      value:
+        'Project configuration › Notifications › Deploy notifications › HTTP Post Request: the event Deploy succeeded, and this address as the URL.',
+      mono: false,
+      action: null,
+    });
+    // The way that works everywhere carries the address, so it is a credential like the hook's row.
+    expect(row('From anything else')).toMatchObject({
+      value: `curl -X POST '${url}' as the last step of your staging deploy. Each call checks the staging address above, not a preview’s own address.`,
+      mono: true,
+      secret: true,
+    });
+    // Nothing is claimed that the providers' pages do not say: no plan for Netlify, no branch filter.
+    const text = rows()
+      .map((r) => r.value)
+      .join(' ');
+    expect(text).not.toMatch(/free|branch|every plan|all plans/i);
+    // With no signed address there is nothing to call.
+    expect(rows(null).some((r) => r.label.startsWith('From '))).toBe(false);
+  });
+
   it('shows the site’s settings and the alert rules that fired at its checks', () => {
     expect(v.settings.rows.map((r) => [r.label, r.value])).toEqual([
       ['Schedule', 'weekly, Fri around 06:00, America/Indiana/Indianapolis'],
