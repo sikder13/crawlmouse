@@ -1236,7 +1236,7 @@ describe('review round 2: behaviour the tests did not pin', () => {
     const s = await serve({});
     const clock = new InstantClock();
     const sites = new Sites(clock);
-    for (let i = 0; i < STOP_AFTER_429S; i++) sites.record429('127.0.0.1');
+    for (let i = 0; i < STOP_AFTER_429S; i++) sites.record429('127.0.0.1', 'crawl');
     const result = await runBatch(crawlReq(s.base, ['/']), {
       clock,
       sites,
@@ -1536,7 +1536,7 @@ describe('round 4: behaviour review round 3 found unpinned', () => {
         // of 429s; this test is about a stop cutting a chain, so the run is kept through it.
         sites.recordAnswer = () => {};
         for (let i = 1; i < STOP_AFTER_429S; i++)
-          sites.record429(siteKeyOf('https://example.com'), '0');
+          sites.record429(siteKeyOf('https://example.com'), 'crawl', '0');
       },
     );
     return { result, targetRequested: requested.includes('https://www.example.com/t') };
@@ -1556,13 +1556,25 @@ describe('round 4: behaviour review round 3 found unpinned', () => {
     );
   });
 
-  it('an access batch whose control redirect a site stop cut is partial for the stop, and says how the control ended', async () => {
+  // R3b (e1 note 031): a stop is kept per class. The robots.txt answers that stop our crawl do not
+  // cut the crawler tests' control, which goes on to its redirect's target.
+  it('an access batch is not cut by a stop our crawl earned: the control follows its redirect', async () => {
     const { result, targetRequested } = await stopMidChain('access');
-    expect(targetRequested).toBe(false);
-    expect(result.partial?.reasons).toEqual(['site_stopped']);
-    expect(rowOf(result, 'GPTBot').limitations[0]).toBe(
-      "The browser control was not served (it ended on a redirect that was not followed), so there is no baseline to read the crawler's response against.",
+    expect(targetRequested).toBe(true);
+    expect(result.partial?.reasons ?? []).not.toContain('site_stopped');
+  });
+
+  it('an access batch at a site whose crawler tests are stopped is refused, and partial for the stop', async () => {
+    const { result, requested } = await runFake(
+      accessReq('https://example.com', ['/a']),
+      toWww(() => html200('<p>t</p>')),
+      (sites) => {
+        for (let i = 0; i < STOP_AFTER_429S; i++)
+          sites.record429(siteKeyOf('https://example.com'), 'tests', '0');
+      },
     );
+    expect(result.partial?.reasons).toEqual(['site_stopped']);
+    expect(requested.filter((u) => !u.endsWith('/robots.txt'))).toEqual([]);
   });
 
   it('a 0-word control and a crawler response of another type are not compared, and the row says why', async () => {

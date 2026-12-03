@@ -24,7 +24,7 @@ import {
   type PublicCheckDeps,
   type Viewer,
 } from './public';
-import type { CheckDataset } from './types';
+import type { CheckDataset, CheckReader } from './types';
 
 const PointSchema = z.strictObject({ x: z.number().finite(), y: z.number().finite() });
 const MapDrawingSchema = z.strictObject({
@@ -108,6 +108,19 @@ async function readyDataset(
   return withSiteHistory(dataset, access.checkId, siteChecks);
 }
 
+/**
+ * Whether a crawl batch of the check was stopped by the site's 429s: our own back-off, which the
+ * batch's read summary keeps (`stopped_by`, steps/batches.ts). A row read before that was kept, or a
+ * stop for challenged pages, is not one.
+ */
+async function stoppedByBackoff(read: CheckReader, checkId: string): Promise<boolean> {
+  const rows = await read.rows('crawl_batches', 'check_id', [checkId]);
+  return rows.some((r) => {
+    const summary = r.summary as { stopped_by?: unknown } | null;
+    return r.kind === 'crawl' && summary?.stopped_by === 'three_429_responses';
+  });
+}
+
 /** `edges`: which link edges the page draws (pipeline/load.ts EdgeRead); every edge unless it says. */
 export async function loadCheckFor(
   deps: PublicCheckDeps,
@@ -145,14 +158,16 @@ export async function loadCheckFor(
     };
   }
   if (status === 'failed') {
+    // A stored word that is not one of the pipeline's reasons is shown as its catch-all.
+    const reason = access.failureReason ?? 'internal';
     return {
       state: 'failed',
       checkId,
       host,
       failedAt: access.finishedAt ?? access.queuedAt,
-      // A stored word that is not one of the pipeline's reasons is shown as its catch-all.
-      reason: access.failureReason ?? 'internal',
+      reason,
       kept,
+      backoff: reason === 'nothing_read' && (await stoppedByBackoff(deps.read, checkId)),
     };
   }
   const [dataset, map, tier] = await Promise.all([
