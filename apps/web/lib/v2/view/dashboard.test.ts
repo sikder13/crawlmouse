@@ -162,9 +162,9 @@ describe('Dashboard home, bad-site at as_of (Fri 30 Oct 06:05 in Indiana)', () =
     expect(v.crawlersNow!.map((r) => r.ua)).toHaveLength(8);
   });
 
-  it('lists what is left to set up from the Pro gates and what is built: none of two (FACTS l.57, D-16)', () => {
+  it('lists what is left to set up from the Pro gates and what is built: none of three (FACTS l.57, D-16)', () => {
     expect(v.setup!.title).toBe('Everything is set up');
-    expect(v.setup!.items.map((i) => i.done)).toEqual([true, true]);
+    expect(v.setup!.items.map((i) => i.done)).toEqual([true, true, true]);
   });
 
   it('offers nothing to connect that has no connection behind it (CTO ruling 047)', () => {
@@ -179,11 +179,7 @@ describe('Dashboard home, bad-site at as_of (Fri 30 Oct 06:05 in Indiana)', () =
       dashboardView(d, { accountId: BAD_ACCOUNT, now: bad.as_of }).setup!.items.find(
         (i) => i.key === 'staging',
       )!.done;
-    // The row is offered only for a built capability (D-16), and staging is "coming" until its
-    // migration is applied, so the test builds it.
-    const capability = CAPABILITIES.staging as { status: string };
-    capability.status = 'built';
-    try {
+    {
       expect(tick(bad)).toBe(true);
       // The same account with the staging site's deploy checks taken away: saved, never audited.
       const saved = {
@@ -212,8 +208,6 @@ describe('Dashboard home, bad-site at as_of (Fri 30 Oct 06:05 in Indiana)', () =
         };
         expect(tick(unfinished), status).toBe(false);
       }
-    } finally {
-      capability.status = 'coming';
     }
   });
 
@@ -381,15 +375,17 @@ describe('V2R dashboard fixes: what the dashboard reads (QA dashboard walk, 24 N
   });
 
   it('D-16: offers only built, shown set-up items whose control has a page', () => {
-    // Slack (built, its Connect page served) and the competitor (row 18) are done; staging is "coming"
-    // (CAPABILITIES); Search Console and observed visits are not offered at all (CTO ruling 047).
+    // Slack (built, its Connect page served), the competitor (row 18) and staging (built, note 033;
+    // the switch, not the table, marks it coming) are done; Search Console and observed visits are
+    // not offered at all (CTO ruling 047).
     expect(v.setup!.items.map((i) => [i.key, i.label, i.done])).toEqual([
       ['slack', 'Slack alerts connected', true],
       ['competitor', 'One competitor added', true],
+      ['staging', 'Staging audited on each deploy', true],
     ]);
-    expect(day0().setup!.items.map((i) => i.key)).toEqual(['slack', 'competitor']);
+    expect(day0().setup!.items.map((i) => i.key)).toEqual(['slack', 'competitor', 'staging']);
     expect(day0().setup!.foot).toBe(
-      'Both stop when the 14 days end unless you keep Pro. The site, its audits and its monthly check do not.',
+      'All three stop when the 14 days end unless you keep Pro. The site, its audits and its monthly check do not.',
     );
   });
 
@@ -409,12 +405,15 @@ describe('V2R dashboard fixes: what the dashboard reads (QA dashboard walk, 24 N
     expect(left.items.map((i) => [i.key, i.done])).toEqual([
       ['slack', false],
       ['competitor', true],
+      ['staging', true],
     ]);
-    // With neither offered (as when its capability is not built), no row is listed.
+    // With none offered (as when its capability is not built), no row is listed.
     const slack = CAPABILITIES.slack_alerts as { status: string };
     const rivals = CAPABILITIES.competitors as { status: string };
+    const staging = CAPABILITIES.staging as { status: string };
     slack.status = 'coming';
     rivals.status = 'coming';
+    staging.status = 'coming';
     try {
       const s = dashboardView(copy, { accountId: BAD_ACCOUNT, now: bad.as_of }).setup!;
       expect(s.items).toEqual([]);
@@ -425,6 +424,7 @@ describe('V2R dashboard fixes: what the dashboard reads (QA dashboard walk, 24 N
     } finally {
       slack.status = 'built';
       rivals.status = 'built';
+      staging.status = 'built';
     }
   });
 
@@ -492,9 +492,14 @@ describe('V2R dashboard fixes: what the dashboard reads (QA dashboard walk, 24 N
     );
   });
 
-  it('(8) day 0 with every listed row done says so, not "Worth doing while Pro is on"', () => {
-    expect(day0().setup!.items.map((i) => i.done)).toEqual([true, true]);
-    expect(day0().setup!.title).toBe('Everything is set up');
+  it('(8) day 0: the rows done say so, and staging, with no deploy audited yet, is the one left', () => {
+    expect(day0().setup!.items.map((i) => [i.key, i.done])).toEqual([
+      ['slack', true],
+      ['competitor', true],
+      ['staging', false],
+    ]);
+    // Day 0 with a row left reads as an offer, as before any row was listed done.
+    expect(day0().setup!.title).toBe('Worth doing while Pro is on');
   });
 
   it('M4: a staging copy’s check is never the "last check"', () => {
