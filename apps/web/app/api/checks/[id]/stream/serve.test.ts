@@ -23,6 +23,7 @@ import {
   groupsOf,
   harness,
   keep,
+  claim,
   queued,
   request,
   running,
@@ -549,6 +550,44 @@ describe('the stream of a check anyone with its id may read', () => {
     expect(STREAM_CLOSE_MS).toBeLessThan(300_000);
     // An idle poll writes a comment line, so the connection is not silent for the four minutes.
     expect(body.split(':\n\n').length - 1).toBeGreaterThan(100);
+  });
+});
+
+describe('a deferred check (R1): the stream neither ends nor fails it', () => {
+  it('keeps polling while the check waits to resume, then follows its continuation to the end', async () => {
+    const h = harness(db);
+    const ids = await running(db, h, 'deferred.example');
+    await db.query(`update public.checks set expires_at = null where id = $1`, [ids.checkId]);
+    await storeBatch(h, ids, 1, one, { pages: 2, links: 2 });
+    const at = () => new Date(h.clock.now).toISOString();
+    const until = new Date(NOW + 60 * 60_000).toISOString();
+    const IDLE = 20;
+    let deferredPolls = 0;
+    h.betweenPolls.push(
+      async () => {
+        expect(await h.pipeline.defer(ids.checkId, `run-${ids.checkId}`, until, at())).toBe(true);
+      },
+      ...Array.from({ length: IDLE }, () => async () => {
+        deferredPolls++;
+      }),
+      // The continuation: deferred to queued, claimed by its run, and it reads a second batch.
+      async () => expect(await h.pipeline.resume(ids.checkId, at())).toBe(true),
+      async () => claim(db, h, ids),
+      async () => storeBatch(h, ids, 2, two, { pages: 3, links: 3 }),
+      cancelled(h, ids),
+    );
+
+    const { groups } = groupsOf(await (await open(h, ids)).text());
+    const types = groups.map((g) => typesOf(g.events));
+    // One end, the last group, after the continuation ran: the deferral sent none.
+    expect(types.flat().filter((t) => t === 'ended')).toEqual(['ended']);
+    expect(types.at(-1)).toEqual(['ended']);
+    expect(deferredPolls).toBe(IDLE);
+    expect(h.snapshots()).toBeGreaterThan(IDLE + 1);
+    // What the continuation read reached the screen.
+    const state = fold(groups.flatMap((g) => g.events));
+    expect(state.nodes.map((n) => n.url)).toContain(urlOf('/b'));
+    expect(state.ended).toBe('failed');
   });
 });
 
