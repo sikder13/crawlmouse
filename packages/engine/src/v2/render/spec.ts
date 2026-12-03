@@ -404,8 +404,9 @@ Upward, towards "readable":
 
 - **No scrolling.** DECISION-LOG I8 named scroll steps; this build does not scroll. Content a page
   loads as it is scrolled is missing from the rendered side.
-- **The wait cap.** A page still loading at ${seconds(RENDER_TIMEOUT_MS)} can come back with what had
-  loaded, short on the rendered side. (One that fails instead, which Browser Run's documentation gives
+- **The wait.** A page still loading at ${seconds(RENDER_TIMEOUT_MS)}, or one that settles with up to two
+  requests still open (\`${RENDER_WAIT_UNTIL}\`), can come back with what had loaded, short on the rendered side.
+  (One that fails instead, which Browser Run's documentation gives
   as a 422, leaves the sample: below.)
 - **Refused connections and hosts.** Text a page receives from a reject-listed host, or over an
   eventsource (refused by resource type, not observed live), is missing from the rendered side.
