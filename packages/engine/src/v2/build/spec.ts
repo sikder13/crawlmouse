@@ -329,7 +329,7 @@ export function renderBuildSpec(): string {
         ],
         [
           'Kept (R1)',
-          'a page an earlier run tested (an access batch numbered before a crawl batch) stays in stage 1 after its picks, before stage 2 is decided, and its place counts against the stage-2 bound',
+          `a page an earlier run tested (an access batch numbered before a crawl batch) stays in stage 1 after its picks, before stage 2 is decided. It counts toward both bounds: stage 1 picks only while its picks and the kept pages come to fewer than ${STAGE1_MAX_PAGES}, and stage 2 fills to ${STAGE2_MAX_PAGES} counting them`,
         ],
         ['Coverage `sample_strategy.max_pages`', `${SAMPLE_MAX_PAGES}`],
         [

@@ -267,8 +267,17 @@ const byRank = (a: PageResult, b: PageResult) =>
  * evidence that run paid for is kept and not asked for again. A continuation that crawls more can move
  * the templates' sizes and the PageRank the picks read, and a tested page the picks no longer hold
  * would be refused by `buildCheck`. Such a page joins stage 1 after its own picks, before stage 2 is
- * decided: the earlier run's verdicts on it are read as they were then, and its place counts against
- * STAGE2_MAX_PAGES. A check no continuation crawled more has none, and is sampled as before.
+ * decided: the earlier run's verdicts on it are read as they were then.
+ *
+ * The bounds (R1 step 7): a kept page counts toward them. Stage 1 makes a pick (the homepage, a
+ * challenged page, a template's page) only while its picks and the kept pages it has not picked come to
+ * fewer than STAGE1_MAX_PAGES, and stage 2 fills to STAGE2_MAX_PAGES counting them, as it counts every
+ * stage-1 page. So a continuation picks new pages only up to what the kept pages leave. The kept pages
+ * are what an earlier sample posted; with at most STAGE2_MAX_PAGES of them the sample holds at most
+ * STAGE2_MAX_PAGES (plan.property.test.ts, "keeps every kept page, picks new stage-1 pages only up
+ * to…"). Why this rule: a kept page cannot be dropped (the build would refuse its tests), so the
+ * bound gives way on new picks, the smallest change that keeps both. A check no continuation crawled
+ * more has no kept page, the bound checks read as before, and it is sampled as before.
  */
 export function sample(
   assembled: Pick<Assembled, 'pages' | 'rows' | 'homepage_url' | 'access_tests'> &
@@ -288,19 +297,23 @@ export function sample(
     covered.add(p.template_key);
     picked.push({ url: p.url, template_key: p.template_key, stage, picked_for });
   };
+  // R1: the kept pages hold places in stage 1 before any pick is made (see above).
+  const earlier = assembled.tested_earlier ?? new Set<string>();
+  const kept = pages.filter((p) => earlier.has(p.url));
+  const keptLeft = () => kept.filter((p) => !taken.has(p.url)).length;
+  const room1 = () => picked.length + keptLeft() < STAGE1_MAX_PAGES;
   const home = eligible.find((p) => p.url === homepage_url);
-  if (home) take(home, 1, 'homepage');
+  if (home && room1()) take(home, 1, 'homepage');
   pages
     .filter((p) => rows.get(p.url)?.response === 'challenged' && testable(p))
     .slice(0, STAGE1_CHALLENGED)
-    .forEach((p) => take(p, 1, 'challenged'));
+    .forEach((p) => room1() && take(p, 1, 'challenged'));
   const templates = templatesBySize(eligible);
   for (const [key, members] of templates) {
-    if (picked.length >= STAGE1_MAX_PAGES || covered.size >= STAGE1_TEMPLATES) break;
+    if (!room1() || covered.size >= STAGE1_TEMPLATES) break;
     if (!covered.has(key)) take(members[0]!, 1, 'template');
   }
-  const earlier = assembled.tested_earlier ?? new Set<string>();
-  pages.filter((p) => earlier.has(p.url)).forEach((p) => take(p, 1, 'tested_earlier'));
+  kept.forEach((p) => take(p, 1, 'tested_earlier'));
   const stage1 = [...picked];
 
   const stage2_needed = stage2Needed(stage1, assembled.access_tests, homepage_url);

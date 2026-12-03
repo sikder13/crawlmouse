@@ -21,7 +21,7 @@ import { assemble } from './assemble.js';
 import { readBatches } from './batches.js';
 import { buildCheckWithStatus } from './build.js';
 import { decideContinue } from './continue.js';
-import { nextCrawlBatch, sample, testedPages } from './plan.js';
+import { nextCrawlBatch, sample, STAGE2_MAX_PAGES, testedPages } from './plan.js';
 import { decideStatus } from './status.js';
 import type { BuildInput, Seed } from './types.js';
 
@@ -126,16 +126,15 @@ describe('R1: a continuation that crawls more after the first run tested crawler
     expect(built.access_tests.map((t) => t.id).sort()).toEqual(tests.map((t) => t.id).sort());
   });
 
-  it('plans no tested page again: what the continuation’s crawler tests ask is untested pages only', () => {
+  it('plans no tested page again, and no new page past the bounds the tested ones already fill', () => {
     const tested = firstRunTested();
     const s = sample(assembledOf(continued().batches as BatchResult[]));
     const all = [...s.stage1, ...s.stage2].map((p) => p.url);
     for (const url of tested) expect(all).toContain(url);
-    // The whole crawl's stage 1 as one run plans it, less what the first run tested.
-    const whole = sample(assembledOf([numbered(crawl0!, 0), numbered(crawl1!, 1)]));
-    expect(s.stage1.map((p) => p.url).filter((u) => !tested.has(u))).toEqual(
-      whole.stage1.map((p) => p.url).filter((u) => !tested.has(u)),
-    );
+    // The first run tested STAGE2_MAX_PAGES pages: they are the whole sample, and nothing is new.
+    expect(tested.size).toBe(STAGE2_MAX_PAGES);
+    expect(all.filter((u) => !tested.has(u))).toEqual([]);
+    expect(all).toHaveLength(STAGE2_MAX_PAGES);
   });
 
   it('still refuses a test of a page the sample does not hold, in a batch after the last crawl', () => {
