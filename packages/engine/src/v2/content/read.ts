@@ -17,6 +17,7 @@ import {
   CALL_TO_ACTION,
   CHROME,
   CHROME_KEPT,
+  LEAD_FURNITURE,
   MIN_BLOCK_WORDS,
   OPENING_BLOCKS,
   OPENING_WORDS,
@@ -282,12 +283,50 @@ function isLinkedHeading($: cheerio.CheerioAPI, el: cheerio.Element): boolean {
   return linkText !== '' && linkText === squash($(el).text());
 }
 
+/** What a caller may ask of readPage beyond the features: only candidates.ts asks. */
+export interface ReadOptions {
+  /**
+   * Receives, per block read after the H1 and in the order of the blocks, whether it is furniture
+   * rather than body text: inside LEAD_FURNITURE (a caption, a notice), or a dek, inside the
+   * <header> that holds the H1.
+   */
+  furniture?: boolean[];
+  /**
+   * Takes as the H1 the first with text that is not the site's name or a symbol (isSiteTitle), when
+   * the first is one and a later H1 is not (rule-changes §2, opens_with_subject).
+   */
+  pastSiteTitle?: boolean;
+}
+
+/**
+ * An H1 that names the site rather than the page: no letter or digit (a symbol), the page's
+ * og:site_name in any case, or a link to the site's root, as the H1's link or all of its text.
+ */
+function isSiteTitle($: cheerio.CheerioAPI, el: cheerio.Element, siteName: string): boolean {
+  const text = squash($(el).text());
+  if (!/[\p{L}\p{N}]/u.test(text)) return true;
+  if (siteName !== '' && text.toLowerCase() === siteName.toLowerCase()) return true;
+  const root = (_: number, a: cheerio.Element) =>
+    /^(?:\/|https?:\/\/[^/?#]+\/?)$/i.test(($(a).attr('href') ?? '').trim());
+  if ($(el).parents('a[href]').filter(root).length > 0) return true;
+  const links = $(el).find('a[href]').filter(root);
+  return (
+    links.length > 0 &&
+    squash(
+      links
+        .map((_, a) => $(a).text())
+        .get()
+        .join(' '),
+    ) === text
+  );
+}
+
 /**
  * `texts`, when given, receives the text of each block read after the H1, in the order of the blocks
  * (the opening is the first `opening.length` of them). Only candidates.ts asks for it: the features
  * themselves hold no page text.
  */
-export function readPage(html: string, texts?: string[]): ContentFeatures {
+export function readPage(html: string, texts?: string[], opts: ReadOptions = {}): ContentFeatures {
   const $ = cheerio.load(html);
   const json_ld = jsonLd($);
   const served = looksJsRendered(html);
@@ -314,10 +353,13 @@ export function readPage(html: string, texts?: string[]): ContentFeatures {
   body.find([...OPENING_BLOCKS].join(',')).each((_, el) => {
     for (let p = el.parent; p && p !== body[0]; p = p.parent) holders.add(p);
   });
-  const h1 = body
-    .find('h1')
-    .filter((_, e) => squash($(e).text()) !== '')
-    .first();
+  const titled = body.find('h1').filter((_, e) => squash($(e).text()) !== '');
+  const siteName = squash($('meta[property="og:site_name"]').attr('content') ?? '');
+  const ownTitle = opts.pastSiteTitle
+    ? titled.filter((_, e) => !isSiteTitle($, e, siteName)).first()
+    : titled.first();
+  const h1 = ownTitle.length > 0 ? ownTitle : titled.first();
+  const titleHeader = h1.closest('header');
   const blocks: Block[] = [];
   let prose_words = 0;
   let headingsAfter = 0;
@@ -366,6 +408,10 @@ export function readPage(html: string, texts?: string[]): ContentFeatures {
           prose_words += wordsIn(text);
         }
         texts?.push(text);
+        opts.furniture?.push(
+          $(el).closest(LEAD_FURNITURE).length > 0 ||
+            (titleHeader.length > 0 && $(el).closest('header')[0] === titleHeader[0]),
+        );
         read += wordsIn(text);
         notSection.push(setAside);
         blocks.push({

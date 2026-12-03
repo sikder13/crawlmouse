@@ -17,9 +17,9 @@
       "key": "opens_with_subject",
       "question": "Does the page's opening go straight to its subject?",
       "how": "Find the first paragraph of the main text under the page's title, skipping dates, bylines, breadcrumbs, prices, buttons, forms and lists. Read its first sentence.",
-      "yes": "That sentence states or describes what the page is about.",
-      "no": "It opens with a hook instead: a scene, a story, a question to the reader, \"If you…\", \"Imagine…\", a sweeping general intro, or the company's history. Also no when there is no such paragraph near the top.",
-      "na": "Not a page of prose: a product page, a page with under about 150 words of text after its title, or a page with no visible title.",
+      "yes": "That sentence states or describes what the page is about. A plain sentence about the subject's wider topic is yes.",
+      "no": "It opens with a hook instead: a scene, a story, a question to the reader, \"If you…\", \"Imagine…\", a sweeping general intro, or the company's history. A greeting, a tagline, a value statement or an instruction is no, unless it names the page's subject. Also no when there is no such paragraph near the top.",
+      "na": "Not a page of prose: an archive, tag, category, author, search or listing page; a data page (schedules, results); a product page, including a software landing page and a booking, rental or shop-item page; a page with under 150 words of the page's own paragraphs after its title; or a page with no visible title.",
       "quote": "the first sentence you read"
     },
     {

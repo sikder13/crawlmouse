@@ -8,8 +8,8 @@
  */
 import * as cheerio from 'cheerio';
 import { doesNotApply, isProse, type PageVerdict } from './checks.js';
-import { isAnswerSentence, readPage, setAsideChrome } from './read.js';
-import { MIN_BLOCK_WORDS } from './thresholds.js';
+import { readPage, setAsideChrome, wordsIn } from './read.js';
+import { MIN_BLOCK_WORDS, PROSE_BLOCKS } from './thresholds.js';
 
 /** The levels (1 to 6) of the headings with text outside site chrome, in document order. */
 export interface Outline {
@@ -64,6 +64,46 @@ export const HOOK =
 /** A sentence ending as a question: ?, ؟ or ？, a closing quote or bracket after it allowed. */
 const ENDS_AS_QUESTION = /[?؟？]["'”’)\]»]*$/;
 
+/** The most words an epigraph's attribution ("— Jane Poet, a writer") may run to. */
+export const ATTRIBUTION_WORDS = 10;
+
+const OPENS_QUOTE = /^["“„«‘']/;
+/** A closing quotation mark, a dash, and the attribution after it, to the end of the block. */
+const QUOTE_ATTRIBUTED = /["”»’']\s*[-–—―]\s*([^"”»’']+)$/;
+/** A line that opens with a dash: an attribution on a block of its own. */
+const DASH_LINE = /^[-–—―]\s*\S/;
+
+/**
+ * An epigraph (rule-changes §2): a block that opens with a quotation mark and ends with its
+ * attribution (a dash and at most ATTRIBUTION_WORDS words after the closing mark), or whose next
+ * block is that attribution, a line opening with a dash.
+ */
+function isEpigraph(texts: readonly string[], i: number): boolean {
+  const t = texts[i]!;
+  if (!OPENS_QUOTE.test(t)) return false;
+  const own = QUOTE_ATTRIBUTED.exec(t);
+  if (own && wordsIn(own[1]!.trim()) <= ATTRIBUTION_WORDS) return true;
+  const next = texts[i + 1];
+  return next !== undefined && DASH_LINE.test(next) && wordsIn(next) <= ATTRIBUTION_WORDS + 1;
+}
+
+/**
+ * The first sentence of a block: up to the first full stop, "!" or "?" (a closing quote or bracket
+ * after it allowed) followed by a space, except after a dotted abbreviation of single letters
+ * ("U.S.", "e.g.") and at a "?" whose next word starts in lower case (rule-changes §2).
+ */
+export function firstSentence(text: string): string {
+  const end = /([.!?؟？])["'”’)\]»]*(\s+)/g;
+  for (let m = end.exec(text); m !== null; m = end.exec(text)) {
+    const left = text.slice(0, m.index + m[0].length - m[2]!.length);
+    if (/(?:^|[\s(])(?:\p{L}\.){2,}$/u.test(left)) continue;
+    if (m[1] !== '.' && m[1] !== '!' && /^\p{Ll}/u.test(text.slice(m.index + m[0].length)))
+      continue;
+    return left;
+  }
+  return text;
+}
+
 /** What opens_with_subject reads: whether the page is prose, and the first sentence of its lead block. */
 export interface Opening {
   /**
@@ -72,14 +112,15 @@ export interface Opening {
    */
   prose: boolean;
   /**
-   * The first sentence of the lead block: the first block of readPage's opening (the blocks after the H1
-   * up to the one that reaches OPENING_WORDS words) that is prose (not a list item or a heading,
-   * MIN_BLOCK_WORDS words or more) and holds an answer-shaped sentence. Null when no block does.
+   * The first sentence (firstSentence) of the lead block: the first block of readPage's opening (the
+   * blocks after the H1 up to the one that reaches OPENING_WORDS words) that is prose (PROSE_BLOCKS,
+   * MIN_BLOCK_WORDS words or more), whatever its punctuation, and is not furniture (a caption, a dek,
+   * a notice: readPage's `furniture`), an epigraph or an epigraph's attribution (rule-changes §2).
+   * The H1 is the first that is not the site's name or a symbol, when a later one exists. Null when
+   * no block is a lead.
    */
   lead: string | null;
 }
-
-const isHeadingTag = (tag: string) => /^h[1-6]$/.test(tag);
 
 /**
  * The page's opening as opens_with_subject reads it; null for a page served for JavaScript to fill in,
@@ -87,13 +128,15 @@ const isHeadingTag = (tag: string) => /^h[1-6]$/.test(tag);
  */
 export function readOpening(html: string): Opening | null {
   const texts: string[] = [];
-  const f = readPage(html, texts);
+  const furniture: boolean[] = [];
+  const f = readPage(html, texts, { furniture, pastSiteTitle: true });
   if (f.client_rendered || f.gate?.shell) return null;
   const prose = isProse(f) && !doesNotApply(f);
   for (const [i, block] of f.opening.entries()) {
-    if (block.tag === 'li' || isHeadingTag(block.tag) || block.words < MIN_BLOCK_WORDS) continue;
-    const sentences = texts[i]!.split(/(?<=[.!?؟？]["'”’)\]»]*)\s+/);
-    if (sentences.some(isAnswerSentence)) return { prose, lead: sentences[0]! };
+    if (!PROSE_BLOCKS.has(block.tag) || block.words < MIN_BLOCK_WORDS || furniture[i]) continue;
+    if (isEpigraph(texts, i) || (i > 0 && isEpigraph(texts, i - 1) && DASH_LINE.test(texts[i]!)))
+      continue;
+    return { prose, lead: firstSentence(texts[i]!) };
   }
   return { prose, lead: null };
 }

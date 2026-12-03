@@ -135,7 +135,7 @@ describe('opens_with_subject: the opening goes straight to its subject, not a ho
     expect(lead(sentence)).toBe('pass');
   });
 
-  it('the lead is the first block of prose with an answer-shaped sentence: dates, list items and headings are passed over', () => {
+  it('the lead is the first prose block of five words or more: dates, list items and headings are passed over', () => {
     const before =
       '<p>22 Aug 2023</p><ul><li>If you want the short version, read the last section first.</li></ul><h2>There is more below than you think.</h2>';
     expect(
@@ -146,10 +146,10 @@ describe('opens_with_subject: the opening goes straight to its subject, not a ho
     ).toBe('fail');
   });
 
-  it('fails when no answer-shaped sentence comes within the first 150 words', () => {
-    expect(opening('<p>Book now</p><p>$1090 NZD in total for your group.</p>')).toBe('fail');
+  it('fails when no prose block of five words comes within the first 150 words', () => {
+    const items = `<ul>${'<li>One more item on this long list of useful things.</li>'.repeat(16)}</ul>`;
     expect(
-      opening(`${filler}<p>Green tea has about 28 mg of caffeine in a cup of eight ounces.</p>`),
+      opening(`<p>Book now</p>${items}<p>Green tea has about 28 mg of caffeine in a cup.</p>`),
     ).toBe('fail');
   });
 
@@ -295,5 +295,100 @@ describe('heading_order sets aside the same site chrome as the reader (rule-chan
         ),
       ),
     ).toEqual({ levels: [1, 2, 3, 3] });
+  });
+});
+
+describe('opens_with_subject reads the first prose block as the lead (rule-changes §2)', () => {
+  const filler = Array.from(
+    { length: 16 },
+    (_, i) => `<p>Filler sentence ${i} has ten words in it, no more.</p>`,
+  ).join('');
+  const doc = (body: string, head = '') =>
+    `<!doctype html><html><head>${head}</head><body>${body}${filler}</body></html>`;
+  const leadOf = (body: string, head = '') => readOpening(doc(body, head))!.lead;
+  const LEAD = '<p>Green tea is brewed from the unoxidised leaves of the tea plant.</p>';
+  const lead = 'Green tea is brewed from the unoxidised leaves of the tea plant.';
+
+  it('whatever its punctuation: a question or an exclamation is the lead, not passed over', () => {
+    expect(
+      leadOf(`<h1>Green tea</h1><p>Still not sure which tea to brew tonight?</p>${LEAD}`),
+    ).toBe('Still not sure which tea to brew tonight?');
+    expect(
+      leadOf(`<h1>Green tea</h1><p>Good morning to every tea lover out there!</p>${LEAD}`),
+    ).toBe('Good morning to every tea lover out there!');
+    expect(
+      opensWithSubject(
+        readOpening(
+          doc(`<h1>Green tea</h1><p>Still not sure which tea to brew tonight?</p>${LEAD}`),
+        ),
+      ),
+    ).toBe('fail');
+  });
+
+  it.each([
+    [
+      'a WordPress caption',
+      '<p class="wp-caption-text">The tea garden at the research station in spring.</p>',
+    ],
+    [
+      'a figure',
+      '<figure><img src="/a.jpg"><p>The tea garden at the research station in spring.</p></figure>',
+    ],
+    ['a dek in the header that holds the title', null],
+    [
+      'an epigraph with its attribution',
+      '<p>“I drink it every morning, and I will until the end.” - Jane Poet</p>',
+    ],
+    [
+      'an epigraph with its attribution on the next line',
+      '<blockquote>“I drink it every morning, and I will until the end.”</blockquote><p>— Jane Poet, a writer from the hills</p>',
+    ],
+    [
+      'a notice',
+      '<div role="alert"><p>If you read us on social media, that is changing soon.</p></div>',
+    ],
+  ])('passes over %s', (_, before) => {
+    const body =
+      before === null
+        ? `<header><h1>Green tea</h1><p>Why one cup a day changed a whole town.</p></header>${LEAD}`
+        : `<h1>Green tea</h1>${before}${LEAD}`;
+    expect(leadOf(body)).toBe(lead);
+  });
+
+  it.each([
+    ['a lone symbol', '<h1>*</h1>'],
+    ['a link to the site root', '<header><h1><a href="/">Leaf Journal</a></h1></header>'],
+    ['an absolute link to the site root', '<h1><a href="https://leaf.test/">Leaf Journal</a></h1>'],
+    ['the og:site_name', '<h1>Leaf Journal</h1>'],
+  ])('reads after a later H1 when the first is %s', (_, first) => {
+    const head = '<meta property="og:site_name" content="leaf journal">';
+    const body = `${first}<p>A blog about leaves, cups and kettles, since the year two thousand.</p><h1>Green tea</h1>${LEAD}`;
+    expect(leadOf(body, head)).toBe(lead);
+  });
+
+  it('keeps the first H1 when no later one exists, and when the first is the page title', () => {
+    const body =
+      '<h1><a href="/">Leaf Journal</a></h1><p>A blog about leaves, cups and kettles, since the year two thousand.</p>';
+    expect(leadOf(body)).toBe(
+      'A blog about leaves, cups and kettles, since the year two thousand.',
+    );
+    expect(
+      leadOf(
+        `<h1>Green tea</h1>${LEAD}<h1>Related</h1><p>Five more teas to try this year, one each season.</p>`,
+      ),
+    ).toBe(lead);
+  });
+
+  it('the first sentence keeps a dotted abbreviation whole, and does not end at a "?" before a lower-case word', () => {
+    expect(
+      leadOf(
+        '<h1>Veterans</h1><p>Out of 9 million U.S. veterans, about half live in rural areas. More follows.</p>',
+      ),
+    ).toBe('Out of 9 million U.S. veterans, about half live in rural areas.');
+    expect(
+      leadOf(
+        '<h1>Kettles</h1><p>Is a kettle worth it? not always, as the cheaper pans boil water too. More follows.</p>',
+      ),
+    ).toBe('Is a kettle worth it? not always, as the cheaper pans boil water too.');
   });
 });

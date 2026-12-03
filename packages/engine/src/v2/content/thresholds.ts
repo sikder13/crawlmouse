@@ -36,6 +36,14 @@ export const CHROME_KEPT = [
   'nav[class~="breadcrumbs" i]:has(h1)',
 ].join(', ');
 
+/**
+ * Where a block is not an opening's lead (rule-changes §2): a figure or its caption, WordPress's
+ * caption text, and a notice (ARIA alert or status). A dek is found by its place, in the <header>
+ * that holds the H1 (read.ts), and an epigraph by its shape (candidates.ts).
+ */
+export const LEAD_FURNITURE =
+  'figure, figcaption, [class~="wp-caption-text" i], [role="alert"], [role="status"]';
+
 /** The elements whose text is read after the H1, in document order. */
 export const OPENING_BLOCKS: ReadonlySet<string> = new Set([
   'p',
