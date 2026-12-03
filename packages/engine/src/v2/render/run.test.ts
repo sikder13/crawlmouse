@@ -194,9 +194,8 @@ describe('a page whose reported browser time reached the render cap', () => {
     );
     const strip = (o: typeof plain) =>
       o.pages.map((p) => {
-        const { reached_render_cap: _r, ...rest } = p as typeof p & {
-          reached_render_cap?: unknown;
-        };
+        const rest: Record<string, unknown> = { ...p };
+        delete rest.reached_render_cap;
         return rest;
       });
     expect(flagged.pages.filter((p) => 'reached_render_cap' in p)).toHaveLength(3);
