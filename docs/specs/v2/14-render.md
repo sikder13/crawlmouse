@@ -19,11 +19,11 @@ network, with the same request but for one field:
 | Endpoint                        | `https://api.cloudflare.com/client/v4/accounts/{account_id}/browser-run/content`                        |
 | User agent                      | `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36` |
 | Viewport                        | 1366 × 768                                                                                              |
-| Wait                            | `networkidle0`, capped at 15 s                                                                          |
+| Wait                            | `networkidle2`, capped at 5 s                                                                           |
 | Refused on both sides           | `websocket`, `eventsource`, `media`                                                                     |
 | Refused on the static side      | `websocket`, `eventsource`, `media`, `script`                                                           |
 | JavaScript on the static side   | off (`setJavaScriptEnabled: false`)                                                                     |
-| Request timeout, reply included | 45 s                                                                                                    |
+| Request timeout, reply included | 35 s                                                                                                    |
 | Largest reply read              | 10 MiB                                                                                                  |
 
 Refusing the `script` resource type is documented to stop script files from loading. A script
@@ -274,11 +274,11 @@ nothing (`caps_not_configured`). The count of what today has used lives in the c
 
 **Today's budget is asked once per phase**, before any of the phase's pages, to reserve the phase's
 allowance against the per-day value. The graded phase's allowance is the check's cap, or
-90 s for each of its pages, whichever is less; the empty-root phase's is
-what the cap leaves after the graded phase counted, or 90 s for each of its
+70 s for each of its pages, whichever is less; the empty-root phase's is
+what the cap leaves after the graded phase counted, or 70 s for each of its
 pages, whichever is less. When the budget refuses, no page of the phase renders and each is
 `daily_cap`; when it throws, each is `daily_budget_unavailable`, and admission is not run for any of
-them. A phase whose allowance is below one page's 90 s does not ask, and each
+them. A phase whose allowance is below one page's 70 s does not ask, and each
 of its pages is `check_cap`. When it grants, the budget is settled once, after the phase's last page
 has finished, at the browser time the phase counted; a settle that throws is returned as
 `settle_failed`, and the day may still count the whole allowance, depending on the store. So a day with
@@ -291,7 +291,7 @@ budget is settled at what the phase counted. A throw in the graded phase is then
 check's results are discarded and the empty-root phase does not run; a throw in the empty-root phase
 leaves each of its pages `phase_threw`, and the graded phase's pages stand.
 
-Within a phase, before a page starts it reserves both of its renders at 45 s each
+Within a phase, before a page starts it reserves both of its renders at 35 s each
 from the phase's allowance. When the allowance cannot take them while other pages of the phase are in
 flight, the page waits for one to finish and tries again; when nothing is in flight, rendering stops for
 the rest of the phase. A render counts the browser time its reply reports, whatever happened
@@ -304,8 +304,8 @@ leaves unrendered depends on how long the earlier renders took.
 
 The empty-root phase adds wall time after the graded phase, inside the same render step and its
 function time limit: at most 5 pages, each two requests of at most
-45 s apart from the waits on a 429 below; at 2 requests open at
-once that is up to about 225 s. A check can now make up to
+35 s apart from the waits on a 429 below; at 2 requests open at
+once that is up to about 175 s. A check can now make up to
 30 renders (25 graded and 5 empty-root) under the unchanged browser-time caps. The render step has no
 deadline of its own: the one it needs before production renders are switched on has to cover both
 phases. Its browser time is added to `browser_ms`, which the usage event's `compute_seconds`
@@ -340,7 +340,7 @@ No reason below fails the check:
 | `daily_cap`                | Today's budget refused the phase's allowance, asked for once before any of its pages; no page of the phase rendered.                                           |
 | `daily_budget_unavailable` | Today's budget threw when asked for the phase's allowance; no page of the phase rendered.                                                                      |
 | `rate_limited`             | Browser Run answered 429 on each of 5 tries, or its Retry-After asked for a wait longer than 60000 ms.                                                         |
-| `timed_out`                | Browser Run did not answer, or did not finish its reply, within 45 s.                                                                                          |
+| `timed_out`                | Browser Run did not answer, or did not finish its reply, within 35 s.                                                                                          |
 | `page_failed`              | Browser Run answered 422, which its documentation gives for a page that timed out, crashed or errored.                                                         |
 | `api_error`                | Browser Run answered another error status.                                                                                                                     |
 | `bad_reply`                | The reply was not the documented `{success: true, result: "<html>"}`.                                                                                          |
@@ -360,8 +360,9 @@ Upward, towards "readable":
 
 - **No scrolling.** DECISION-LOG I8 named scroll steps; this build does not scroll. Content a page
   loads as it is scrolled is missing from the rendered side.
-- **The wait cap.** A page still loading at 15 s can come back with what had
-  loaded, short on the rendered side. (One that fails instead, which Browser Run's documentation gives
+- **The wait.** A page still loading at 5 s, or one that settles with up to two
+  requests still open (`networkidle2`), can come back with what had loaded, short on the rendered side.
+  (One that fails instead, which Browser Run's documentation gives
   as a 422, leaves the sample: below.)
 - **Refused connections and hosts.** Text a page receives from a reject-listed host, or over an
   eventsource (refused by resource type, not observed live), is missing from the rendered side.

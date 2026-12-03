@@ -323,7 +323,7 @@ export function renderBuildSpec(): string {
         ],
         [
           'Stage 2',
-          `when a scored crawler's verdict on a stage-1 page differs from the homepage's, or a browser control was not served: top ${STAGE2_PICKS.hubs} hubs, ${STAGE2_PICKS.deepest} deepest, ${STAGE2_PICKS.newest} newest by lastmod, then templates round-robin, to ${STAGE2_MAX_PAGES} pages`,
+          `when a scored crawler's verdict on a stage-1 page differs from the homepage's, or a browser control was not served (a page the batch did not ask for is not compared): top ${STAGE2_PICKS.hubs} hubs, ${STAGE2_PICKS.deepest} deepest, ${STAGE2_PICKS.newest} newest by lastmod, then templates round-robin, to ${STAGE2_MAX_PAGES} pages`,
         ],
         ['Coverage `sample_strategy.max_pages`', `${SAMPLE_MAX_PAGES}`],
         [

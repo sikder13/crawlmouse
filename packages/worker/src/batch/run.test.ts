@@ -348,6 +348,23 @@ describe('budgets and stops', () => {
     expect(result.pages.filter((p) => p.outcome === 'not_requested')).toHaveLength(2);
   });
 
+  // What packages/engine/src/v2/build/plan.ts reads as "not asked for": stage 2 of the access sample
+  // is not called for these rows.
+  it('an access row the spent budget kept from being requested holds no response and no timing', async () => {
+    const s = await serve({});
+    const { result } = await run(accessReq(s.base, ['/a', '/b'], { ...roomy, max_requests: 4 }));
+    if (result.kind !== 'access') throw new Error('access');
+    const unasked = result.access_tests.filter((t) => t.verdict === 'not_measured');
+    // robots.txt, the control and two crawlers were asked for; the other crawlers on /a, and all of /b.
+    expect(unasked).toHaveLength(CRAWLERS.length - 2 + CRAWLERS.length);
+    for (const t of unasked) {
+      expect(t).toMatchObject({ raw_status: null, timing: null });
+      expect(t.limitations[0]).toContain("Not requested: the batch's requests budget was spent.");
+    }
+    for (const t of result.access_tests.filter((x) => x.verdict !== 'not_measured'))
+      expect(t.timing).not.toBeNull();
+  });
+
   it('four pages in a row with a challenged control stop the site, recorded as a finding', async () => {
     const s = await serve({
       page: (_path, _ua, res) => {

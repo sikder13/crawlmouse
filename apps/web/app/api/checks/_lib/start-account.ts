@@ -31,6 +31,7 @@ import type { Check } from '@crawlmouse/types/v2';
 import type { SiteSchedule } from '../../../../lib/auth/schedule';
 import type { Tier } from '../../../../lib/entitlement-v2';
 import type { AccountViewer } from '../../../../lib/v2/account/viewer-read';
+import { sitesFullMessage } from '../../../../lib/v2/agency/gates';
 import type { AddSiteOutcome, NewSite, ResendQueued } from '../../../../lib/v2/account/sites-store';
 import type { RequestRecheck } from '../../../../lib/v2/account/recheck';
 import { PLAN_NAMES } from '../../../../lib/v2/view/account';
@@ -152,6 +153,16 @@ export function siteLimitSentence(tier: Tier, limit: number, kept: number = limi
   );
 }
 
+/**
+ * The home form's refusal at the limit: the sentence above, then the add-site form's own
+ * (`sitesFullMessage`, from GATES and prices.ts), so each place that refuses a site says it the same
+ * way (note 032). Not when a site was just removed: there is no limit to explain.
+ */
+export function siteLimitRefusal(tier: Tier, limit: number, kept: number = limit): string {
+  const sentence = siteLimitSentence(tier, limit, kept);
+  return kept < limit ? sentence : `${sentence} ${sitesFullMessage(tier)}`;
+}
+
 export async function startAccountCheck(
   deps: AccountStartDeps,
   viewer: AccountViewer,
@@ -230,7 +241,7 @@ async function addSite(
 const NO_GATE: Gate = async () => null;
 
 const limitReached = (viewer: AccountViewer, kept: number) =>
-  refuse(409, 'site_limit', siteLimitSentence(viewer.tier, viewer.limits.sites, kept));
+  refuse(409, 'site_limit', siteLimitRefusal(viewer.tier, viewer.limits.sites, kept));
 
 async function checkAgain(
   deps: AccountStartDeps,

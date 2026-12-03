@@ -626,13 +626,13 @@ and reads these from that process's environment:
   `Browser Run - Edit`, as Cloudflare's Quick Actions page named it on 2026-11-05 (Cloudflare
   dashboard, My Profile, API Tokens, Create Custom Token). Nothing else.
 - `RENDER_MAX_BROWSER_SECONDS_PER_CHECK` and `RENDER_MAX_BROWSER_SECONDS_PER_DAY`: whole seconds.
-  Unset or invalid reads as zero, and zero renders nothing. A page reserves 90 s (two renders at the
-  45 s request timeout) from its check's allowance before it starts, so a cap under 90 renders
-  nothing, and a check has about `cap / 90` pages rendering at once, at most the in-flight limit.
+  Unset or invalid reads as zero, and zero renders nothing. A page reserves 70 s (two renders at the
+  35 s request timeout) from its check's allowance before it starts, so a cap under 70 renders
+  nothing, and a check has about `cap / 70` pages rendering at once, at most the in-flight limit.
 - `RENDER_MAX_IN_FLIGHT`: requests one check keeps open at once, a whole number from 1 to 10. Unset
   or anything else reads as 2.
 
-A check asks the day's budget once, before any page, for its allowance: the per-check cap, or 90 s
+A check asks the day's budget once, before any page, for its allowance: the per-check cap, or 70 s
 for each page it sampled, whichever is less. When the day has less than that left, the check renders
 nothing and records `daily_cap` on each sampled page, even if a few pages would have fitted. After its
 last page the check settles once, at the browser time it counted: that gives back what it did not use,
@@ -659,7 +659,7 @@ a check exceeds that rate at any in-flight setting, and on Free its pages wait o
 
 Cost: $0.09 per browser-hour after the 10 browser-hours a month Workers Paid includes. Each reply
 reports its browser time in the `x-browser-ms-used` header. The step counts that against its caps and
-totals it per check as `browser_ms`, using the 45 s request timeout where a reply reports none or no
+totals it per check as `browser_ms`, using the 35 s request timeout where a reply reports none or no
 reply came. Cloudflare's bill is on the dashboard's Browser Run page; this build has not compared it
 with `browser_ms`. Beyond
 the included hours, 200 counted browser-seconds is about $0.005. A check can end above its cap by
