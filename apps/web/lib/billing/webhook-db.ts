@@ -103,6 +103,8 @@ export interface WebhookDb {
   applyEvent(p: ApplyEventParams): Promise<RecordedDecision>;
   /** Sets `processed_at` on a decided row that has none. */
   stamp(eventId: string): Promise<void>;
+  /** Writes the account's `card_last4` (four digits, or null), and nothing else of the card. */
+  setCardLast4(accountId: string, last4: string | null): Promise<void>;
 }
 
 // ─── Shared by every adapter ─────────────────────────────────────────────────────────────────────
@@ -296,6 +298,10 @@ export function supabaseWebhookDb(sb: SupabaseClient): WebhookDb {
             currentSubscriptionId: data.current_subscription_id as string | null,
           }
         : null;
+    },
+    async setCardLast4(accountId, last4) {
+      const { error } = await sb.from('accounts').update({ card_last4: last4 }).eq('id', accountId);
+      if (error) failed('accounts card write', error);
     },
     async accountByCustomer(customerId) {
       const { data, error } = await sb
