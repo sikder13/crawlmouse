@@ -73,7 +73,23 @@ describe.each(PORTS)('the card’s last four, through the %s port', (port) => {
   it('a checkout writes the last four of the card it took', async () => {
     const { accountId, customer } = await paid('4242');
     expect(await last4(accountId)).toBe('4242');
-    expect(w.stripe.cardReads).toEqual([customer]);
+    expect(w.stripe.cardReads.map((r) => r.customer)).toEqual([customer]);
+  });
+
+  it('reads the card of the subscription the account follows, the one Checkout set and Stripe charges (Q1, note 034)', async () => {
+    const { accountId, customer, s } = await paid('1111');
+    // The customer's invoice default and the subscription's default differ: the subscription's wins.
+    w.stripe.subscriptionCards.set(s.id, '4444');
+    w.stripe.cardReads.length = 0;
+    await w.deliver(
+      stripeEvent(
+        'invoice.paid',
+        payloads.invoice({ id: id('in'), customer, subscription: s.id }),
+        at(7),
+      ),
+    );
+    expect(w.stripe.cardReads).toEqual([{ customer, subscription: s.id }]);
+    expect(await last4(accountId)).toBe('4444');
   });
 
   it.each([
@@ -119,6 +135,7 @@ describe.each(PORTS)('the card’s last four, through the %s port', (port) => {
 
   it('a customer no account holds: no read and nothing written', async () => {
     w.stripe.cards.set('cus_stranger', '1111');
+    w.stripe.cardReads.length = 0;
     await w.deliver(
       stripeEvent('customer.updated', { id: 'cus_stranger', object: 'customer' }, at(4)),
     );
