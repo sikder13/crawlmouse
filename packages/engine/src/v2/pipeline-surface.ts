@@ -16,6 +16,7 @@ export {
   renderCandidates,
   sample,
   serialiseBuilt,
+  testedPages,
   SUMMARY_BYTES,
 } from './build/index.js';
 export type {

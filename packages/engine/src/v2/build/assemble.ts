@@ -63,7 +63,8 @@ export interface Assembled {
   access_tests: AccessTest[];
   /**
    * R1: the pages an earlier run's crawler tests tested, which the sample keeps (plan.ts `sample`):
-   * those of an access batch numbered before a crawl batch. A run crawls before it tests, and a
+   * those of an access batch numbered before a crawl batch, including one that batch asked nothing on
+   * and a later batch tested again (`Batches.retested`). A run crawls before it tests, and a
    * continuation numbers its batches after every batch of the runs before it, so only a continuation
    * that crawled more has any.
    */
@@ -152,11 +153,14 @@ export function assemble(
     }
   }
   const lastCrawl = Math.max(-1, ...batches.crawl.map(batchNumber));
-  const tested_earlier = new Set(
-    batches.access
+  // A page such a batch asked nothing on and a later batch tested again (readBatches dropped its
+  // earlier rows) was planned then too: it stays, so the sample the later test was planned from holds.
+  const tested_earlier = new Set([
+    ...batches.access
       .filter((b) => batchNumber(b) < lastCrawl)
       .flatMap((b) => b.access_tests.map((t) => t.page_url)),
-  );
+    ...[...(batches.retested ?? [])].filter(([, n]) => n < lastCrawl).map(([url]) => url),
+  ]);
 
   const home = rows.get(homepage);
   const cms = home?.stack_signals?.cms ?? null;

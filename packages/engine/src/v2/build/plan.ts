@@ -11,7 +11,13 @@
  * graded phase may render (`renderable`) nor one of the empty-root picks (`plannedEmptyRoots`). It does
  * not recompute which of those sampled pages the graded phase picked under its cap.
  */
-import type { AccessTest, CrawlBatchResult, Fix, PageResult } from '@crawlmouse/types/v2';
+import type {
+  AccessBatchResult,
+  AccessTest,
+  CrawlBatchResult,
+  Fix,
+  PageResult,
+} from '@crawlmouse/types/v2';
 import { inSiteScope } from '../../extract.js';
 import { MAX_TEMPLATE_KEY_LENGTH, MAX_URL_LENGTH } from '../batch-bounds.js';
 import { canonicalizeUrl } from '../../url-canonical.js';
@@ -26,7 +32,7 @@ import { FREE_MAX_RENDERS, type RenderCandidate } from '../render/sample.js';
 import type { RenderCheckInput } from '../render/run.js';
 import type { JsTextState } from '../render/state.js';
 import type { Assembled } from './assemble.js';
-import { batchNumber } from './batches.js';
+import { batchNumber, notAsked } from './batches.js';
 import type { Seed } from './types.js';
 
 /** URLs per crawl batch: the worker's MAX_URLS_PER_BATCH. */
@@ -184,6 +190,36 @@ export function answeredAt(
   return p.final_url !== null && landedOn(p) === p.url ? askedAs(p.final_url, p.url) : p.url;
 }
 
+/**
+ * The pages a check holds a crawler test of, which an access stage does not plan again: a page with a
+ * crawler's row on it, measured or not (the build's own reading, build.ts `sampleDone`).
+ *
+ * R1: `runFrom` is a continuation's first batch number. A page an earlier run's batch (numbered below
+ * it) wrote rows for with no request in any of them (`notAsked`: the batch was cut before the page)
+ * is not counted, so the continuation tests it; readBatches then reads the later rows. A page on which
+ * a request was made counts as tested however few of its crawlers were asked, so the continuation does
+ * not post it (continued-build.test.ts, "never plans again a page a request was made on"). A page of
+ * the run's own batches counts as tested, so a run does not test again what it could not test a
+ * moment before. Without `runFrom`, a page with a crawler row counts, as before.
+ */
+export function testedPages(
+  access: readonly Pick<AccessBatchResult, 'batch_id' | 'access_tests'>[],
+  runFrom?: number,
+): Set<string> {
+  const tested = new Set<string>();
+  for (const b of access) {
+    const earlier = runFrom !== undefined && batchNumber(b) < runFrom;
+    const byPage = new Map<string, AccessTest[]>();
+    for (const t of b.access_tests) byPage.set(t.page_url, [...(byPage.get(t.page_url) ?? []), t]);
+    for (const [url, rows] of byPage) {
+      if (!rows.some((t) => t.identity_role === 'crawler')) continue;
+      if (earlier && rows.every(notAsked)) continue;
+      tested.add(url);
+    }
+  }
+  return tested;
+}
+
 export type SampleReason =
   | 'homepage'
   | 'challenged'
@@ -304,14 +340,6 @@ function templatesBySize(pages: readonly PageResult[]): [string, PageResult[]][]
     .map(([k, ms]) => [k, ms.sort(byRank)] as [string, PageResult[]])
     .sort((a, b) => b[1].length - a[1].length || byText(a[0], b[0]));
 }
-
-/**
- * A row written for a page or crawler the batch did not ask for (its budget was spent, or the site was
- * stopped): not measured, with no request in it. A request that failed keeps its timing. Rows of a
- * worker release before CC-12d have no timing on any row; they keep a status where one came back.
- */
-const notAsked = (t: AccessTest): boolean =>
-  t.verdict === 'not_measured' && t.raw_status === null && t.timing === null;
 
 /**
  * The rows a stage measured. When it left anything unasked, its last request is left out too if it

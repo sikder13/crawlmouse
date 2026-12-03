@@ -42,7 +42,7 @@ Each contract row is parsed with its schema before it is returned; a row that do
 
 ## Order
 
-1. `readBatches`: parse each batch; keep a batch that arrived twice once, refuse two different results for one batch id, a URL crawled in two batches, a non-canonical URL, and a row from another worker build than `lineage.worker_release`.
+1. `readBatches`: parse each batch; keep a batch that arrived twice once, refuse two different results for one batch id, a URL crawled in two batches, a page tested in two batches where the earlier batch made a request on it, a non-canonical URL, and a row from another worker build than `lineage.worker_release`.
 2. `assemble`: crawl rows to pages by `outcome`, links, classification, depth, PageRank, coverage and the refusal evidence.
 3. Refuse an access test of a page outside the sample, and a render of a page that is neither a sampled page the graded phase may render (`renderable`) nor one of the empty-root picks (`plannedEmptyRoots`).
 4. `detectAccess`, then `detectStructure`, then orphans and their parents onto the pages, then `gradeCheck`, then `detectorOutcomes` (which runs `effectsOf`).
@@ -71,6 +71,8 @@ A check is `partial` when a batch carries a reason marked partial below, when th
 | `result_size`             | partial  | yes            | pages past the batch's 8 MiB kept no text, links or features, so their links are unknown |
 
 R1: a continuation asks again the URLs an earlier run's crawl batch did not request (`not_requested` rows), and the build reads the later row. A batch that so had every URL it did not request asked again, and holds no redirect it stopped, has these reasons cleared: `budget_requests`, `budget_bytes`, `budget_seconds`, `site_stopped`, `robots_unreachable`, `robots_too_large`, `crawl_delay_over_limit`. Any other reason it gave stays; a batch that still holds an unrequested row or a redirect it stopped keeps its reasons (`continued-build.test.ts`).
+
+R1, crawler tests: a continuation tests again a page an earlier run's access batch wrote rows for with no request in any of them (`testedPages`), and the build reads the later rows; a page on which a request was made is not tested again. An access batch that so had every page it did not test tested again has the same reasons cleared; one that still holds a row with no request in it keeps them.
 
 ## The planners
 

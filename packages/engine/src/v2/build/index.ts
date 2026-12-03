@@ -12,6 +12,7 @@ export {
   nextCrawlBatch,
   renderCandidates,
   sample,
+  testedPages,
   type RenderPlan,
   type Sample,
   type SampledPage,

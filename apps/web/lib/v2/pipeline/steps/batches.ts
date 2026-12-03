@@ -14,11 +14,18 @@
  * row already done answers with that summary, without asking the worker.
  */
 import type { CrawlBatchRow } from '../types';
-import { answeredAt, nextCrawlBatch, sample, type Sample } from '@crawlmouse/engine/v2/pipeline';
+import {
+  answeredAt,
+  nextCrawlBatch,
+  sample,
+  testedPages,
+  type Sample,
+} from '@crawlmouse/engine/v2/pipeline';
 import {
   BatchResultSchema,
   BatchTimingSchema,
   SiteStopReasonSchema,
+  type AccessBatchResult,
   type BatchResult,
 } from '@crawlmouse/types/v2';
 import { z } from 'zod';
@@ -78,10 +85,10 @@ type Planned =
  * engine `answeredAt`): the worker keys its rows on the canonical spelling, as the sample names them.
  *
  * R1: a page in `tested`, which the check already holds a crawler test of, is left out, so a
- * continuation does not test again what an earlier run tested. It is the build's own reading of a
- * tested page (engine build.ts, `sampleDone`): a row for a crawler on it, measured or not. A first
- * run's stage 1 is planned before any test is stored, and its stage 2 holds no stage-1 page, so a
- * first run plans what it planned before.
+ * continuation does not test again what an earlier run tested. It is engine `testedPages`: the
+ * build's own reading of a tested page (build.ts, `sampleDone`), a row for a crawler on it, less a
+ * page an earlier run's batch asked nothing on. A first run's stage 1 is planned before any test is
+ * stored, and its stage 2 holds no stage-1 page, so a first run plans what it planned before.
  */
 export function stagePages(
   s: Sample,
@@ -199,8 +206,11 @@ export function batchSteps(
       loadResultsForBuild(deps, event),
     ]);
     const { assembled } = await assembledSoFar(deps, event, seeds, results);
-    const tested = new Set(
-      assembled.access_tests.filter((t) => t.identity_role === 'crawler').map((t) => t.page_url),
+    // R1: a continuation tests again a page an earlier run's cut access batch asked nothing on
+    // (engine `testedPages`, from the batch it starts at); a run does not test again its own.
+    const tested = testedPages(
+      results.filter((b): b is AccessBatchResult => b.kind === 'access'),
+      event.continuation?.firstBatch,
     );
     return stagePages(sample(assembled), at.stage ?? 1, assembled.rows, tested);
   }

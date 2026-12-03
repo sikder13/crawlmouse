@@ -9,10 +9,18 @@
  * later one read. A batch that loses a row that way, and holds no row left unrequested and no redirect
  * it stopped (a row still answering 3xx), has the reasons ASKED_AGAIN_RESOLVES names cleared: the URLs
  * it did not request were asked. Any other reason it gave stays.
+ *
+ * R1, crawler tests: one page may be in two access batches when every row the earlier batch wrote for
+ * it holds no request (`notAsked`): a continuation tested it again (plan.ts `testedPages`). The
+ * earlier rows are dropped and the later ones read. A page in two access batches where the earlier one
+ * made a request on it throws ("was tested in two batches"), as a URL crawled twice does. An access
+ * batch that loses a page that way, and holds no row left unasked, has the reasons
+ * ASKED_AGAIN_RESOLVES names cleared, as a crawl batch.
  */
 import {
   BatchResultSchema,
   type AccessBatchResult,
+  type AccessTest,
   type BatchPartialReason,
   type BatchResult,
   type CrawlBatchResult,
@@ -21,9 +29,9 @@ import {
 import { canonicalizeUrl } from '../../url-canonical.js';
 
 /**
- * The partial reasons that mean a crawl batch left URLs unrequested, which asking them again resolves.
- * `site_refused` writes `failed` rows, which are not asked again; `result_size` and the Crawl-delay
- * that was honoured concern pages that were fetched.
+ * The partial reasons that mean a batch left URLs unrequested (a crawl batch) or pages untested (an
+ * access batch), which asking them again resolves. `site_refused` writes `failed` rows, which are not
+ * asked again; `result_size` and the Crawl-delay that was honoured concern pages that were fetched.
  */
 export const ASKED_AGAIN_RESOLVES: ReadonlySet<BatchPartialReason> = new Set([
   'budget_requests',
@@ -39,9 +47,22 @@ export const ASKED_AGAIN_RESOLVES: ReadonlySet<BatchPartialReason> = new Set([
 const stoppedRedirect = (p: CrawlPage): boolean =>
   p.status_code !== null && p.status_code >= 300 && p.status_code < 400;
 
+/**
+ * A row written for a page or crawler the batch did not ask for (its budget was spent, or the site was
+ * stopped): not measured, with no request in it. A request that failed keeps its timing. Rows of a
+ * worker release before CC-12d have no timing on any row; they keep a status where one came back.
+ */
+export const notAsked = (t: AccessTest): boolean =>
+  t.verdict === 'not_measured' && t.raw_status === null && t.timing === null;
+
 export interface Batches {
   crawl: CrawlBatchResult[];
   access: AccessBatchResult[];
+  /**
+   * R1: each page an earlier access batch asked nothing on and a later one tested again, with the
+   * number of the earliest batch whose rows were dropped for it. Absent when there is none.
+   */
+  retested?: ReadonlyMap<string, number>;
 }
 
 /** The batch number after the check id in `batch_id` (`<check_id>:<n>`, BatchResultSchema). */
@@ -82,11 +103,28 @@ export function readBatches(
 
   // R1: the last crawl batch holding each URL; a row in an earlier batch is asked again there.
   const lastAt = new Map<string, number>();
+  // R1: the last access batch holding each page; rows in an earlier batch were tested again there.
+  const lastTested = new Map<string, number>();
   sorted.forEach((b, i) => {
     if (b.kind === 'crawl') for (const p of b.pages) lastAt.set(p.url, i);
+    else for (const t of b.access_tests) lastTested.set(t.page_url, i);
   });
+  const retested = new Map<string, number>();
   const batches = sorted.map((b, i): BatchResult => {
-    if (b.kind !== 'crawl') return b;
+    if (b.kind !== 'crawl') {
+      const again = b.access_tests.filter((t) => lastTested.get(t.page_url)! > i);
+      if (again.length === 0) return b;
+      const asked = again.find((t) => !notAsked(t));
+      if (asked) throw new Error(`buildCheck: ${asked.page_url} was tested in two batches`);
+      for (const t of again)
+        if (!retested.has(t.page_url)) retested.set(t.page_url, batchNumber(b));
+      const access_tests = b.access_tests.filter((t) => lastTested.get(t.page_url) === i);
+      const left = access_tests.some(notAsked);
+      const reasons = (b.partial?.reasons ?? []).filter(
+        (r) => left || !ASKED_AGAIN_RESOLVES.has(r),
+      );
+      return { ...b, access_tests, partial: reasons.length > 0 ? { reasons } : null };
+    }
     const again = b.pages.filter((p) => lastAt.get(p.url)! > i);
     if (again.length === 0) return b;
     const requested = again.find((p) => p.outcome !== 'not_requested');
@@ -123,5 +161,6 @@ export function readBatches(
   return {
     crawl: batches.filter((b): b is CrawlBatchResult => b.kind === 'crawl'),
     access: batches.filter((b): b is AccessBatchResult => b.kind === 'access'),
+    ...(retested.size > 0 && { retested }),
   };
 }

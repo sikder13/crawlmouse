@@ -463,6 +463,86 @@ describe('post: a continuation continues the crawl the earlier runs stored (R1)'
   });
 });
 
+// R1 step 7: an access batch cut short writes, for each page it did not reach, one row per crawler
+// with no request in it. A continuation tests those pages again; the run that cut them does not.
+describe('post: a continuation tests the pages an earlier run’s cut access batch did not test (R1)', () => {
+  const recorded = readRecorded('batches');
+  const stage1 = recorded[2]!;
+  if (stage1.kind !== 'access') throw new Error('the recorded third batch is stage 1’s tests');
+  const pagesOf = (b: BatchResult) =>
+    b.kind === 'access' ? [...new Set(b.access_tests.map((t) => t.page_url))] : [];
+  const CUT = new Set(pagesOf(stage1).slice(-2));
+  let n = 0;
+  const cutStage1: BatchResult = {
+    ...stage1,
+    access_tests: stage1.access_tests.flatMap((t) =>
+      !CUT.has(t.page_url)
+        ? [t]
+        : t.identity_role !== 'crawler'
+          ? []
+          : [
+              {
+                ...t,
+                id: `f1000000-0000-4000-8000-${String(++n).padStart(12, '0')}`,
+                verdict: 'not_measured' as const,
+                evidence_class: 'simulated' as const,
+                cause: null,
+                limitations: ['was not requested, because the batch ran out of time'],
+                request_headers: [],
+                raw_status: null,
+                final_url: null,
+                headers: [],
+                byte_count: null,
+                word_count: null,
+                body_excerpt: null,
+                method: null,
+                http_version: null,
+                witness: null,
+                timing: null,
+              },
+            ],
+    ),
+    partial: { reasons: ['budget_seconds'] },
+  };
+  const ACCESS_4: BatchAt = { kind: 'access', batch: 4, stage: 1 };
+
+  /** The first run read the recorded crawl (1, 2) and stage 1 cut before its last two pages (3). */
+  async function afterFirstRun() {
+    const s = await setup(
+      new Map<number, unknown>([
+        [1, renumbered(recorded[0]!, 1)],
+        [2, renumbered(recorded[1]!, 2)],
+        [3, renumbered(cutStage1, 3)],
+      ]),
+    );
+    const first: BatchAt[] = [
+      CRAWL_1,
+      { kind: 'crawl', batch: 2, stage: null },
+      { kind: 'access', batch: 3, stage: 1 },
+    ];
+    for (const at of first) {
+      await s.steps.post(EVENT, at, SO);
+      expect(await s.steps.read(EVENT, at, SO)).toMatchObject({ status: 'read' });
+    }
+    return s;
+  }
+
+  it('tests again exactly the pages the cut batch did not reach, and the run that cut it tests none', async () => {
+    const same = await afterFirstRun();
+    expect(await same.steps.post(EVENT, ACCESS_4, SO)).toEqual({ status: 'none', why: 'done' });
+    expect(same.posted).toHaveLength(3);
+
+    const s = await afterFirstRun();
+    const CONTINUED_4 = { ...EVENT, continuation: { n: 1, firstBatch: 4 } };
+    expect(await s.steps.post(CONTINUED_4, ACCESS_4, SO)).toMatchObject({
+      status: 'posted',
+      urls: CUT.size,
+    });
+    const asked = (s.posted[3] as unknown as { pages: { url: string }[] }).pages.map((p) => p.url);
+    expect([...asked].sort()).toEqual([...CUT].sort());
+  });
+});
+
 describe('stagePages', () => {
   const page = {
     url: 'https://x.test/a',
