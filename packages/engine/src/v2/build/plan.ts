@@ -176,7 +176,8 @@ export type SampleReason =
   | 'hub'
   | 'deepest'
   | 'newest'
-  | 'template_fill';
+  | 'template_fill'
+  | 'tested_earlier';
 
 export interface SampledPage {
   url: string;
@@ -210,9 +211,17 @@ const byRank = (a: PageResult, b: PageResult) =>
  * its verdict on the homepage (on the first stage-1 page when the homepage is not in the sample), or
  * a browser control was not served. A page the batch did not ask for is not compared. It adds the top hubs by PageRank, the deepest pages, the newest by
  * sitemap lastmod, then one page per template round-robin, largest template first, to STAGE2_MAX_PAGES.
+ *
+ * R1: a page an earlier run's crawler tests tested (`tested_earlier`) stays in the sample, so the
+ * evidence that run paid for is kept and not asked for again. A continuation that crawls more can move
+ * the templates' sizes and the PageRank the picks read, and a tested page the picks no longer hold
+ * would be refused by `buildCheck`. Such a page joins stage 1 after its own picks, before stage 2 is
+ * decided: the earlier run's verdicts on it are read as they were then, and its place counts against
+ * STAGE2_MAX_PAGES. A check no continuation crawled more has none, and is sampled as before.
  */
 export function sample(
-  assembled: Pick<Assembled, 'pages' | 'rows' | 'homepage_url' | 'access_tests'>,
+  assembled: Pick<Assembled, 'pages' | 'rows' | 'homepage_url' | 'access_tests'> &
+    Partial<Pick<Assembled, 'tested_earlier'>>,
 ): Sample {
   const { pages, rows, homepage_url } = assembled;
   // A page whose template key the worker would refuse in an access batch is not tested, whichever
@@ -239,6 +248,8 @@ export function sample(
     if (picked.length >= STAGE1_MAX_PAGES || covered.size >= STAGE1_TEMPLATES) break;
     if (!covered.has(key)) take(members[0]!, 1, 'template');
   }
+  const earlier = assembled.tested_earlier ?? new Set<string>();
+  pages.filter((p) => earlier.has(p.url)).forEach((p) => take(p, 1, 'tested_earlier'));
   const stage1 = [...picked];
 
   const stage2_needed = stage2Needed(stage1, assembled.access_tests, homepage_url);

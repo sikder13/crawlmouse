@@ -18,7 +18,8 @@ export interface Batches {
 }
 
 /** The batch number after the check id in `batch_id` (`<check_id>:<n>`, BatchResultSchema). */
-const batchNumber = (b: BatchResult): number => Number(b.batch_id.split(':')[1]);
+export const batchNumber = (b: Pick<BatchResult, 'batch_id'>): number =>
+  Number(b.batch_id.split(':')[1]);
 
 export function readBatches(
   raw: readonly unknown[],
