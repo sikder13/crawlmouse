@@ -8,6 +8,7 @@ import {
   PACE,
   REAP_AFTER_S,
   RESERVE_S,
+  RESUME_GRACE_S,
   reserveS,
 } from '../limits';
 import type { PipelineStore } from '../store';
@@ -20,7 +21,14 @@ import {
   recordedInput,
 } from '../../../../../../packages/engine/fixtures/v2/build/recorded';
 import type { StepDeps } from './deps';
-import { failCancelled, failCheck, lifecycleSteps, reapCutoff, reapStalled } from './lifecycle';
+import {
+  failCancelled,
+  failCheck,
+  lifecycleSteps,
+  reapCutoff,
+  reapStalled,
+  unresumedCutoff,
+} from './lifecycle';
 
 const EVENT: CheckRequested = {
   checkId: 'c0000000-0000-4000-8000-000000000001',
@@ -278,8 +286,60 @@ describe('the reaper’s cutoff (D13)', () => {
 
   it('is what reapStalled asks the store for', async () => {
     const reap = vi.fn(async () => []);
-    await reapStalled({ reap }, () => T0);
+    const unresumed = vi.fn(async () => []);
+    await reapStalled({ reap, unresumed, fail: vi.fn(), siteOf: vi.fn() }, () => T0);
     expect(reap).toHaveBeenCalledWith('2026-11-08T10:25:00.000Z');
+  });
+});
+
+// R1 gap 2b: a deferred check whose continuation event never arrived.
+describe('the reaper and a deferred check that did not resume (R1)', () => {
+  const REFUSED =
+    'pipeline store: fail_check: fail_check: the reason is not one of check_failure_reasons()';
+  const sweepStore = (ids: string[], fail: (id: string | null, r: string) => Promise<boolean>) => ({
+    reap: vi.fn(async () => [{ checkId: 'c-stalled', siteId: 's-1', reason: 'stalled' as const }]),
+    unresumed: vi.fn(async () => ids),
+    fail: vi.fn(fail),
+    siteOf: vi.fn(async (id: string) => `site-of-${id}`),
+  });
+
+  it('is thirty minutes past the resume time', () => {
+    expect(RESUME_GRACE_S).toBe(30 * 60);
+    expect(unresumedCutoff(T0)).toBe('2026-11-08T11:30:00.000Z');
+  });
+
+  it('fails each one not_resumed by its id, naming the site the database holds it under, beside the stalled ones', async () => {
+    const store = sweepStore(['c-a', 'c-b'], async () => true);
+    expect(await reapStalled(store, () => T0)).toEqual([
+      { checkId: 'c-a', siteId: 'site-of-c-a', reason: 'not_resumed' },
+      { checkId: 'c-b', siteId: 'site-of-c-b', reason: 'not_resumed' },
+      { checkId: 'c-stalled', siteId: 's-1', reason: 'stalled' },
+    ]);
+    expect(store.unresumed).toHaveBeenCalledWith('2026-11-08T11:30:00.000Z');
+    expect(store.fail.mock.calls).toEqual([
+      ['c-a', 'not_resumed', null],
+      ['c-b', 'not_resumed', null],
+    ]);
+  });
+
+  it('leaves out one that ended another way between the read and the write', async () => {
+    const store = sweepStore(['c-a', 'c-gone'], async (id) => id !== 'c-gone');
+    expect((await reapStalled(store, () => T0)).map((r) => r.checkId)).toEqual([
+      'c-a',
+      'c-stalled',
+    ]);
+  });
+
+  it('stores stalled until the migration listing not_resumed is applied, and says so', async () => {
+    const store = sweepStore(['c-a'], async (_id, reason) => {
+      if (reason === 'not_resumed') throw new Error(REFUSED);
+      return true;
+    });
+    expect(await reapStalled(store, () => T0)).toEqual([
+      { checkId: 'c-a', siteId: 'site-of-c-a', reason: 'stalled' },
+      { checkId: 'c-stalled', siteId: 's-1', reason: 'stalled' },
+    ]);
+    expect(store.fail.mock.calls.map((c) => c[1])).toEqual(['not_resumed', 'stalled']);
   });
 });
 

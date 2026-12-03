@@ -91,6 +91,11 @@ export interface PipelineStore {
 
   /** `reap_stalled_checks`: checks whose heartbeat (or queue time) is before `cutoff`. */
   reap(cutoff: string): Promise<ReapedCheck[]>;
+  /**
+   * R1: the ids of the deferred checks whose `deferred_until` is before `cutoff`: their continuation
+   * has not resumed them. A read only; the reaper fails each through `fail` (steps/lifecycle.ts).
+   */
+  unresumed(cutoff: string): Promise<string[]>;
   /** The check a run claimed, if any. */
   checkOfRun(runId: string): Promise<{ checkId: string; siteId: string } | null>;
   /** The site a check belongs to, as its row holds it; null when there is no such check. */
@@ -210,6 +215,19 @@ export function supabasePipelineStore(sb: SupabaseClient): PipelineStore {
           reason: r.reason as ReapedCheck['reason'],
         };
       });
+    },
+
+    async unresumed(cutoff) {
+      const rows = await paged('unresumed', (from, to) =>
+        sb
+          .from('checks')
+          .select('id')
+          .eq('status', 'deferred')
+          .lt('deferred_until', cutoff)
+          .order('id')
+          .range(from, to),
+      );
+      return rows.map((r) => String(r.id));
     },
 
     async checkOfRun(runId) {

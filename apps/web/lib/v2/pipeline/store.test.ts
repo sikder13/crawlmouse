@@ -189,6 +189,20 @@ describe('supabasePipelineStore: each method’s statements, whole (quality 2)',
       call: (s) => s.reap('T'),
       calls: [{ root: ['rpc', 'reap_stalled_checks', { p_cutoff: 'T' }], chain: [] }],
     },
+    unresumed: {
+      answers: [ok([{ id: C }]), ok([])],
+      call: (s) => s.unresumed('T'),
+      calls: [0, 1].map((from) => ({
+        root: ['from', 'checks'],
+        chain: [
+          ['select', ['id']],
+          ['eq', ['status', 'deferred']],
+          ['lt', ['deferred_until', 'T']],
+          ['order', ['id']],
+          page(from),
+        ],
+      })),
+    },
     checkOfRun: {
       answers: [ok(null)],
       call: (s) => s.checkOfRun('run-9'),

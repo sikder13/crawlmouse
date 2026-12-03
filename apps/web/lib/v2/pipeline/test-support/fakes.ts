@@ -157,6 +157,17 @@ export function memoryStore(site: Site, checks: Check[], now: () => string) {
     async reap() {
       throw new Error('memoryStore: reap is tested on PGlite');
     },
+    async unresumed(cutoff) {
+      return [...rows.values()]
+        .filter(
+          (r) =>
+            r.status === 'deferred' &&
+            r.deferred_until !== null &&
+            Date.parse(r.deferred_until) < Date.parse(cutoff),
+        )
+        .map((r) => r.id)
+        .sort();
+    },
     async checkOfRun(runId) {
       const r = [...rows.values()].find((o) => o.inngest_run_id === runId);
       return r ? { checkId: r.id, siteId: r.site_id } : null;

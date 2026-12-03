@@ -11,7 +11,7 @@ import type { CheckRequested } from '../../../../../inngest/check-events';
 import { recordedBuild } from '../../../../../packages/engine/fixtures/v2/build/recorded';
 import { applyAllMigrations, asRole, freshDb } from '../../../__tests__/helpers/pglite-migrations';
 import { putJson } from './evidence';
-import { REAP_AFTER_S } from './limits';
+import { REAP_AFTER_S, RESUME_GRACE_S } from './limits';
 import { pageVantage, persistBuiltCheck } from './persist';
 import { reapStalled, type StepDeps } from './steps';
 import { finishSteps } from './steps/finish';
@@ -372,6 +372,74 @@ describe('sqlPipelineStore on PGlite (migration 008)', () => {
     expect((await statusOf(db, edge)).status).toBe('running');
     expect(await statusOf(db, old)).toEqual({ status: 'failed', failure_reason: 'stalled' });
     expect((await store.batch(old, 1))!.status).toBe('released');
+  });
+
+  // R1 gap 2b: a deferred check's continuation is a future-dated event. One that never arrives
+  // would leave the check deferred for good, its page reading "resuming shortly".
+  it('fails not_resumed a deferred check its continuation has not resumed RESUME_GRACE_S after its resume time, not one exactly that late or a second less', async () => {
+    const { db, store } = await fresh();
+    const G = RESUME_GRACE_S * 1000;
+    const at = ago(2 * 60 * MIN);
+    const deferredUntil = async (host: string, until: string) => {
+      const run = `run-${host}`;
+      const id = await check(db, await site(db, host), { status: 'running', heartbeat: at, run });
+      expect(await store.defer(id, run, until, at)).toBe(true);
+      return id;
+    };
+    const lost = await deferredUntil('lost.test', ago(G + 1_000));
+    const edge = await deferredUntil('edge.test', ago(G));
+    const late = await deferredUntil('late.test', ago(G - 1_000));
+    const ahead = await deferredUntil('ahead.test', ago(-60 * MIN));
+    await store.upsertBatch({
+      check_id: lost,
+      batch: 3,
+      kind: 'crawl',
+      nonce: 'l'.repeat(24),
+      posted_at: at,
+      summary: { urls: 1, max_seconds: 60 },
+    });
+    const lostSite = await store.siteOf(lost);
+
+    expect(await reapStalled(store, () => NOW)).toEqual([
+      { checkId: lost, siteId: lostSite, reason: 'not_resumed' },
+    ]);
+    const row = (
+      await db.query<Record<string, unknown>>(
+        `select status, failure_reason, deferred_until, progress, finished_at, started_at
+           from public.checks where id = $1`,
+        [lost],
+      )
+    ).rows[0]!;
+    expect(row).toMatchObject({
+      status: 'failed',
+      failure_reason: 'not_resumed',
+      deferred_until: null,
+      progress: null,
+    });
+    expect(row.finished_at).not.toBeNull();
+    expect(new Date(row.started_at as string).toISOString()).toBe(ago(50 * MIN));
+    expect((await store.batch(lost, 3))!.status).toBe('released');
+    for (const id of [edge, late, ahead]) expect((await statusOf(db, id)).status).toBe('deferred');
+    // The next run of the reaper takes nothing it took before.
+    expect(await reapStalled(store, () => NOW)).toEqual([]);
+    // A continuation that arrives after all finds the check ended, and resumes nothing.
+    expect(await store.resume(lost, ago(0))).toBe(false);
+  });
+
+  it('reads the deferred checks whose resume time is before a cutoff, and no other status', async () => {
+    const { db, store } = await fresh();
+    const s = await site(db);
+    const deferred = await check(db, s, { status: 'running', heartbeat: ago(0), run: 'run-d' });
+    expect(await store.defer(deferred, 'run-d', ago(10 * MIN), ago(70 * MIN))).toBe(true);
+    // Queued and running checks with old heartbeats are the stalled reaper's, not this read's.
+    await check(db, await site(db, 'q.test'), { status: 'queued', heartbeat: ago(10 * 60 * MIN) });
+    await check(db, await site(db, 'r.test'), {
+      status: 'running',
+      heartbeat: ago(10 * 60 * MIN),
+      run: 'run-r',
+    });
+    expect(await store.unresumed(ago(10 * MIN - 1))).toEqual([deferred]);
+    expect(await store.unresumed(ago(10 * MIN))).toEqual([]);
   });
 
   it('upserts a batch row over an earlier attempt, and ends it only while posted', async () => {

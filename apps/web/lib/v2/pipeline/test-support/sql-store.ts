@@ -137,6 +137,16 @@ export function sqlPipelineStore(db: SqlDb): PipelineStore {
       }));
     },
 
+    async unresumed(cutoff) {
+      const { rows } = await db.query<{ id: string }>(
+        `select id from public.checks
+          where status = 'deferred' and deferred_until < $1::timestamptz
+          order by id`,
+        [cutoff],
+      );
+      return rows.map((r) => r.id);
+    },
+
     async checkOfRun(runId) {
       const r = await one(
         `select jsonb_build_object('id', id, 'site_id', site_id) as row
