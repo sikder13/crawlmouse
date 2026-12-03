@@ -67,6 +67,8 @@ export const ALERTS_COPY = {
   slack: 'Slack',
   slackOnPro: 'on Pro',
   slackNotConnected: 'not connected',
+  slackFailed: (reason: string) => `Last alert did not arrive: ${reason}`,
+  failed: 'failed',
   on: 'on',
   off: 'off',
   slackSettings: 'Slack settings',

@@ -175,13 +175,13 @@ From `apps/web/lib/v2/view`, read through the TypeScript compiler. The screens r
 
 #### `ChannelRowView`
 
-| Field    | Type                                                   | Note                                                                             |
-| -------- | ------------------------------------------------------ | -------------------------------------------------------------------------------- |
-| `label`  | `string`                                               |                                                                                  |
-| `value`  | `string`                                               |                                                                                  |
-| `data`   | `boolean`                                              | The value is data (an address, a workspace), set in the data face; prose is not. |
-| `state`  | `{ state: "ok" \| "neutral"; label: string; } \| null` |                                                                                  |
-| `action` | `ActionView \| null`                                   |                                                                                  |
+| Field    | Type                                                            | Note                                                                             |
+| -------- | --------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `label`  | `string`                                                        |                                                                                  |
+| `value`  | `string`                                                        |                                                                                  |
+| `data`   | `boolean`                                                       | The value is data (an address, a workspace), set in the data face; prose is not. |
+| `state`  | `{ state: "bad" \| "ok" \| "neutral"; label: string; } \| null` |                                                                                  |
+| `action` | `ActionView \| null`                                            |                                                                                  |
 
 #### `RuleRowView`
 

@@ -431,7 +431,12 @@ async function deliverSlack(
     return answer;
   }
   await deps.store.finishSlack(key, 'failed', result.code, deps.now());
-  if (result.retryable) throw new SlackRetry(result.code);
+  if (result.retryable) {
+    // Recorded before the retry, as email is, so a Slack that stays unreachable has a row the
+    // screens read; a later run's record replaces it (record_alert_delivery).
+    await record({ status: 'failed', reason: result.code, destination_hash });
+    throw new SlackRetry(result.code);
+  }
   deps.log('alert.slack_failed', { check: ctx.checkId, code: result.code });
   return record({ status: 'failed', reason: result.code, destination_hash });
 }
