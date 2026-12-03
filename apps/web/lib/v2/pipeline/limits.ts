@@ -108,6 +108,12 @@ export const DEFAULT_PAGE_CAP = 500;
  * pages (inbox 079); 45 before that.
  */
 export const REAP_AFTER_S = 95 * 60;
+/**
+ * R1: how long past its resume time a deferred check may stay deferred before the reaper fails it
+ * `not_resumed`: its continuation is a future-dated event, and one that never arrives would leave the
+ * check deferred for good.
+ */
+export const RESUME_GRACE_S = 30 * 60;
 /** An audit nobody keeps stays readable this long after it was requested (CC-22b D8). */
 export const ANONYMOUS_EXPIRY_HOURS = 24;
 /** Manual and fix re-check requests in one 2-minute bucket are one check (ARCH-2 §4.1). */
