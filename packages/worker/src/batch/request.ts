@@ -5,6 +5,8 @@ import {
 } from '@crawlmouse/engine/worker';
 import { z } from 'zod';
 import { HttpUrlSchema, IdSchema, TemplateKeySchema } from '@crawlmouse/types/v2';
+import { FLOOR_GAP_MS } from '../politeness/limiter.js';
+import { MAX_BACKOFF_GAP_MS } from '../politeness/sites.js';
 
 /**
  * The body of POST /batch. Strict: an unknown field is refused, so a caller cannot believe it set an
@@ -36,6 +38,14 @@ const common = {
   nonce: z.string().regex(/^[A-Za-z0-9_-]{16,128}$/),
   jwt: z.string().min(1).max(4096),
   budget: BudgetSchema,
+  /**
+   * R1, owner choice (a): sent on a continuation's batches only. The batch's sites are paced at least
+   * this far apart (`Sites.pace`), from the limiter's floor up to the slowest pace a run of 429s
+   * reaches. Absent, the batch runs as a first run's does.
+   */
+  pace: z
+    .strictObject({ min_gap_ms: z.int().min(FLOOR_GAP_MS).max(MAX_BACKOFF_GAP_MS) })
+    .optional(),
 };
 
 export const BatchRequestSchema = z.discriminatedUnion('kind', [

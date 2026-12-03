@@ -96,6 +96,13 @@ export async function runBatch(
     req.kind === 'access' ? [...CRAWLERS.map((c) => c.robotsToken!), CANARY.robotsToken!] : [];
   const robots = new BatchRobots(ctx, deps.robotsCache, tokens);
   const requested = urlsOf(req);
+  // R1: a continuation's batch asks its sites more gently, robots.txt included. Sites.pace only
+  // ever slows a site.
+  if (req.pace) {
+    for (const key of new Set(requested.map((u) => deps.sites.keyOf(u)))) {
+      deps.sites.pace(key, req.pace.min_gap_ms);
+    }
+  }
   let urlsDone = 0;
   let pagesRead = 0;
   let linksRead = 0;

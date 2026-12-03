@@ -1,6 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import fc from 'fast-check';
 import { systemClock } from '../clock.js';
-import { MAX_BACKOFF_GAP_MS, STOP_AFTER_429S, STOP_COOLDOWN_MS, Sites } from './sites.js';
+import { FLOOR_GAP_MS } from './limiter.js';
+import {
+  MAX_BACKOFF_GAP_MS,
+  STOP_AFTER_429S,
+  STOP_COOLDOWN_MS,
+  Sites,
+  type StopClass,
+} from './sites.js';
 
 beforeEach(() => vi.useFakeTimers({ now: 5_000_000 }));
 afterEach(() => vi.useRealTimers());
@@ -147,5 +155,131 @@ describe('Sites: a stop is kept per class (R3b, e1 note 031)', () => {
     const before = sites.limiter('example.com').gapMs();
     sites.record429('example.com', 'tests', '0');
     expect(sites.limiter('example.com').gapMs()).toBeGreaterThan(before);
+  });
+});
+
+describe('Sites: a continuation’s pace (R1, owner choice (a))', () => {
+  /** Schedules `n` instant requests at a site, runs the clock out, and returns their start times. */
+  async function startsAt(sites: Sites, key: string, n: number): Promise<number[]> {
+    const starts: number[] = [];
+    const done = Array.from({ length: n }, () =>
+      sites.limiter(key).schedule(async () => void starts.push(Date.now())),
+    );
+    await vi.runAllTimersAsync();
+    await Promise.all(done);
+    return starts;
+  }
+  const gaps = (starts: number[]) => starts.slice(1).map((t, i) => t - starts[i]!);
+
+  it('starts a site posted with a pace at that gap between request starts', async () => {
+    const sites = new Sites(systemClock);
+    sites.pace('example.com', 2_000);
+    expect(gaps(await startsAt(sites, 'example.com', 4))).toEqual([2_000, 2_000, 2_000]);
+  });
+
+  it('a site posted without one starts at the floor, as before', async () => {
+    const sites = new Sites(systemClock);
+    expect(gaps(await startsAt(sites, 'example.com', 4))).toEqual([
+      FLOOR_GAP_MS,
+      FLOOR_GAP_MS,
+      FLOOR_GAP_MS,
+    ]);
+  });
+
+  it('paces only the site it names', async () => {
+    const sites = new Sites(systemClock);
+    sites.pace('a.example', 2_000);
+    expect(sites.limiter('b.example').gapMs()).toBe(FLOOR_GAP_MS);
+  });
+
+  it('never lowers a larger gap: a Crawl-delay or a 429 back-off wins, before or after it', () => {
+    const delayFirst = new Sites(systemClock);
+    delayFirst.limiter('example.com').raiseGapMs(5_000);
+    delayFirst.pace('example.com', 1_000);
+    expect(delayFirst.limiter('example.com').gapMs()).toBe(5_000);
+
+    const delayAfter = new Sites(systemClock);
+    delayAfter.pace('example.com', 1_000);
+    delayAfter.limiter('example.com').raiseGapMs(5_000);
+    expect(delayAfter.limiter('example.com').gapMs()).toBe(5_000);
+
+    const backedOff = new Sites(systemClock);
+    for (let i = 0; i < 4; i++) backedOff.record429('example.com', 'crawl', '0');
+    backedOff.pace('example.com', 1_000);
+    expect(backedOff.limiter('example.com').gapMs()).toBe(MAX_BACKOFF_GAP_MS);
+
+    // A 429 after the pace slows the site from the paced gap, not from the floor.
+    const pacedThen429 = new Sites(systemClock);
+    pacedThen429.pace('example.com', 1_000);
+    pacedThen429.record429('example.com', 'crawl', '0');
+    expect(pacedThen429.limiter('example.com').gapMs()).toBe(2_000);
+  });
+
+  it('never brings a 429’s wait forward: the next start still waits for its Retry-After', async () => {
+    const sites = new Sites(systemClock);
+    const t0 = Date.now();
+    sites.record429('example.com', 'crawl', '30');
+    sites.pace('example.com', 2_000);
+    const [first, second] = await startsAt(sites, 'example.com', 2);
+    expect(first).toBe(t0 + 30_000);
+    expect(second! - first!).toBe(2_000);
+  });
+
+  it('leaves a stop in force', () => {
+    const sites = new Sites(systemClock);
+    for (let i = 0; i < STOP_AFTER_429S; i++) sites.record429('example.com', 'crawl', '0');
+    sites.pace('example.com', 1_000);
+    expect(sites.stopOf('example.com', 'crawl')).toMatchObject({ reason: 'three_429_responses' });
+  });
+
+  it('is held at the slowest pace a run of 429s reaches, MAX_BACKOFF_GAP_MS', () => {
+    const sites = new Sites(systemClock);
+    sites.pace('example.com', 60_000);
+    expect(sites.limiter('example.com').gapMs()).toBe(MAX_BACKOFF_GAP_MS);
+  });
+
+  it('property: whatever else the site did, and whenever the pace came, the gap is never smaller with it', () => {
+    type Op =
+      | { kind: '429'; cls: StopClass; retryAfter: string | undefined }
+      | { kind: 'answer'; cls: StopClass }
+      | { kind: 'delay'; ms: number };
+    const op: fc.Arbitrary<Op> = fc.oneof(
+      fc.record({
+        kind: fc.constant('429' as const),
+        cls: fc.constantFrom<StopClass>('crawl', 'tests'),
+        retryAfter: fc.option(fc.integer({ min: 0, max: 120 }).map(String), { nil: undefined }),
+      }),
+      fc.record({
+        kind: fc.constant('answer' as const),
+        cls: fc.constantFrom<StopClass>('crawl', 'tests'),
+      }),
+      fc.record({ kind: fc.constant('delay' as const), ms: fc.integer({ min: 0, max: 30_000 }) }),
+    );
+    const apply = (sites: Sites, o: Op) => {
+      if (o.kind === '429') sites.record429('example.com', o.cls, o.retryAfter);
+      else if (o.kind === 'answer') sites.recordAnswer('example.com', o.cls);
+      else sites.limiter('example.com').raiseGapMs(o.ms);
+    };
+    fc.assert(
+      fc.property(
+        fc.array(op, { maxLength: 12 }),
+        fc.nat(),
+        fc.integer({ min: 1, max: 20_000 }),
+        (ops, at, pace) => {
+          const cut = at % (ops.length + 1);
+          const without = new Sites(systemClock);
+          const withPace = new Sites(systemClock);
+          ops.forEach((o, i) => {
+            if (i === cut) withPace.pace('example.com', pace);
+            apply(without, o);
+            apply(withPace, o);
+          });
+          if (cut === ops.length) withPace.pace('example.com', pace);
+          const gap = withPace.limiter('example.com').gapMs();
+          expect(gap).toBeGreaterThanOrEqual(without.limiter('example.com').gapMs());
+          expect(gap).toBeGreaterThanOrEqual(Math.min(pace, MAX_BACKOFF_GAP_MS));
+        },
+      ),
+    );
   });
 });

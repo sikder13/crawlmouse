@@ -14,6 +14,7 @@ import { politenessKeyOf } from './site-key.js';
  * raised for as long as the worker holds the site (it forgets a site idle for SITE_IDLE_FORGET_MS
  * that no running batch can have used; see `sweep`).
  * Any other answer but a redirect ends the run of 429s; the gap does not come back down with it.
+ * A continuation's batch may raise the gap too, with its `pace` (`pace`); that also only raises it.
  *
  * What counts as a challenged page is decided by the caller: in a crawl batch it is a page whose
  * fetch was a challenge; in an access batch it is a page whose browser control was challenged.
@@ -103,6 +104,16 @@ export class Sites {
 
   limiter(key: string): SiteLimiter {
     return this.site(key).limiter;
+  }
+
+  /**
+   * R1, owner choice (a): a continuation's batch asks its site more gently than the check's first
+   * run did. Raises the site's gap to `minGapMs`, held at MAX_BACKOFF_GAP_MS. It only raises
+   * (`SiteLimiter.raiseGapMs`), so a larger Crawl-delay or 429 back-off is kept; it does not move a
+   * start a 429's wait holds, and it does not touch a stop.
+   */
+  pace(key: string, minGapMs: number): void {
+    this.site(key).limiter.raiseGapMs(Math.min(MAX_BACKOFF_GAP_MS, minGapMs));
   }
 
   /** The stop in force for this class at this site, or null. An expired stop is cleared with its counters. */
