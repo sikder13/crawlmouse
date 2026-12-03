@@ -577,6 +577,8 @@ describe('sqlPipelineStore on PGlite (migration 008)', () => {
       homepageUrl: input.homepage_url,
       trigger: 'manual',
       pageCap: input.check.page_cap,
+      // With no access batch the check is partial; as its last continuation it is persisted now (R1).
+      continuation: { n: 2, firstBatch: 1 },
     };
     const evidence = memoryEvidenceStore();
     await putJson(evidence, pathOf(event, 'seeds'), input.seeds);

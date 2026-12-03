@@ -99,12 +99,19 @@ async function runRecorded(
     /** The render deps, or a function of the step's clock that gives them (QA B1's moving clock). */
     render?: Partial<StepDeps['render']> | ((clock: { now: number }) => object);
     measure?: NonNullable<WorkerClient['measureRendered']>;
+    /** The event the run is for; EVENT when unset. */
+    event?: CheckRequested;
+    /** R1: the first crawl batch says it ran out of time, which leaves the check partial. */
+    firstOutOfTime?: boolean;
   } = {},
 ) {
   persisted.length = 0;
   const clock = { now: T0 };
   const iso = () => new Date(clock.now).toISOString();
   const results = recordedFromOne();
+  if (over.firstOutOfTime) {
+    results.set(1, { ...results.get(1)!, partial: { reasons: ['budget_seconds'] } } as BatchResult);
+  }
   const { worker: plain, posted } = fakeWorker(results);
   const worker: WorkerClient = over.measure ? { ...plain, measureRendered: over.measure } : plain;
   const { store, batches, rows } = memoryStore(
@@ -150,6 +157,7 @@ async function runRecorded(
     };
   };
   const ids: string[] = [];
+  const sent: unknown[] = [];
   const tools: CheckStepTools = {
     run: async (id, fn) => {
       ids.push(id);
@@ -159,12 +167,16 @@ async function runRecorded(
       ids.push(id);
       clock.now += ms;
     },
-    sendEvent: async (id) => {
+    sendEvent: async (id, payload) => {
       ids.push(id);
+      sent.push(payload);
     },
   };
-  const result = await runCheck({ event: { data: EVENT }, step: tools, runId: 'run-1' }, steps);
-  return { result, ids, posted, results, evidence, batches, rows };
+  const result = await runCheck(
+    { event: { data: over.event ?? EVENT }, step: tools, runId: 'run-1' },
+    steps,
+  );
+  return { result, ids, posted, results, evidence, batches, rows, sent, clock };
 }
 
 describe('checkSteps under runCheck, on the recorded worker batches', () => {
@@ -613,6 +625,68 @@ async function runAcrossADeploy(honourFirstBatch = true) {
     evidence,
   };
 }
+
+// R1: the build step decides, through decideContinue, whether a partial check continues later.
+describe('R1: a partial check the build step defers', () => {
+  const HOUR = 3_600_000;
+  const base = `anon/${SITE_ID}/${CHECK}`;
+
+  it('is a check the recording leaves finished, so only the planted reason makes it partial', async () => {
+    expect((await runRecorded()).result).toEqual({ status: 'finished' });
+  });
+
+  it('defers a first run left partial for lack of time, and sends its first continuation an hour on', async () => {
+    const { result, ids, sent, rows, clock, evidence, posted } = await runRecorded({
+      firstOutOfTime: true,
+    });
+    // Numbered past every batch this run posted.
+    const firstBatch = Math.max(...posted.map((p) => p.batch)) + 1;
+    expect(firstBatch).toBe(5);
+    expect(result).toEqual({ status: 'deferred' });
+    expect(ids.slice(-3)).toEqual(['build', 'defer', 'continue']);
+    expect(persisted).toEqual([]);
+    // The worker does not report Retry-After yet, so the wait is the least one: an hour.
+    expect(sent).toEqual([
+      {
+        id: `check-continue:${CHECK}:1`,
+        name: 'check.requested',
+        ts: clock.now + HOUR,
+        data: { ...EVENT, continuation: { n: 1, firstBatch } },
+      },
+    ]);
+    expect(rows.get(CHECK)).toMatchObject({
+      status: 'deferred',
+      deferred_until: new Date(clock.now + HOUR).toISOString(),
+    });
+    // Nothing persist reads is stored for a deferred check: no built check and no map.
+    expect(evidence.objects.has(`${base}/built.json.gz`)).toBe(false);
+    expect(evidence.objects.has(`${base}/map.json.gz`)).toBe(false);
+  });
+
+  it('defers the first continuation again, as the second', async () => {
+    const { result, sent } = await runRecorded({
+      firstOutOfTime: true,
+      event: { ...EVENT, continuation: { n: 1, firstBatch: 1 } },
+    });
+    expect(result).toEqual({ status: 'deferred' });
+    expect(sent).toMatchObject([
+      { id: `check-continue:${CHECK}:2`, data: { continuation: { n: 2, firstBatch: 5 } } },
+    ]);
+  });
+
+  it('persists the second continuation left partial: it never sends a third', async () => {
+    const { result, ids, sent } = await runRecorded({
+      firstOutOfTime: true,
+      event: { ...EVENT, continuation: { n: 2, firstBatch: 1 } },
+    });
+    expect(result).toEqual({ status: 'partial' });
+    expect(ids[0]).toBe('resume');
+    expect(ids.slice(-4)).toEqual(['build', 'persist', 'emit', 'finalize']);
+    expect(ids).not.toContain('defer');
+    expect(sent).toMatchObject([{ name: 'check.finished', data: { status: 'partial' } }]);
+    expect(persisted).toHaveLength(1);
+  });
+});
 
 describe('F-260: a worker deploy in the middle of a check', () => {
   it('queues the check again and sends its one retry, numbered past the first run’s batches', async () => {
