@@ -185,7 +185,9 @@ describe('byline markup', () => {
         '<meta name="author" content="A"><meta property="article:published_time" content="2025-01-01">',
       ),
     );
-    expect(Object.values(f.byline).every(Boolean)).toBe(true);
+    const { visible_author, meta_date, ...markup } = f.byline;
+    expect(Object.values(markup).every(Boolean)).toBe(true);
+    expect([visible_author, meta_date]).toEqual([false, false]);
     expect(
       readPage(page('<footer><time datetime="2025-01-01">x</time></footer>')).byline.time_datetime,
     ).toBe(false);
@@ -461,5 +463,45 @@ describe("a JSON-LD node is the page's own unless it names another page (rule-ch
       ),
     ).toEqual([true]);
     expect(ownOf([{ '@type': 'Article', url: 'https://c.test/y' }], '')).toEqual([true]);
+  });
+});
+
+describe('a visible byline and citation dates (rule-changes §2)', () => {
+  const author = (body: string) => readPage(page(body)).byline.visible_author;
+
+  it.each([
+    `<h1>T</h1><p class="meta">By Jane Doe</p>${prose(30)}`,
+    `<h1>T</h1><div>By<span><a href="/a">Jane Doe</a></span></div>${prose(30)}`,
+    `<h1>T</h1><h5>Author: Levent Özkan</h5>${prose(30)}`,
+    `<h1>T</h1><dl><dt>Author(s)</dt><dd>Ann Lee, Bo Chan</dd></dl>${prose(30)}`,
+    `<h1>T</h1><span>Authors: Ann Lee and Bo Chan</span>${prose(30)}`,
+    `<div><span>by Jane Doe</span><h1>T</h1></div>${prose(30)}`,
+  ])('a byline after the H1, or beside it, names the author: %s', (body) => {
+    expect(author(body)).toBe(true);
+  });
+
+  it.each([
+    `<h1>T</h1><p>By continuing you agree to the terms of this site.</p>${prose(30)}`,
+    `<h1>T</h1><p>By 2030 the town will need twice the water it uses.</p>`,
+    `<h1>T</h1><p>By Christmas the harbour fills with boats from every island nearby, and the ferries run late into each night while visitors walk the long quay.</p>`,
+    `<h1>T</h1>${prose(160)}<p>By Jane Doe</p>`,
+    `<p>By Jane Doe</p><div><h1>T</h1></div>${prose(30)}`,
+    `<h1>T</h1><footer>By Jane Doe</footer>${prose(30)}`,
+  ])('not a byline: a sentence, past the opening, away from the H1, or in chrome: %s', (body) => {
+    expect(author(body)).toBe(false);
+  });
+
+  it('citation_date and DC.date name the publication date, in any case', () => {
+    for (const head of [
+      '<meta name="citation_date" content="2019">',
+      '<meta name="DC.date" content="2019-04-01">',
+      '<meta name="dc.Date" content="2019">',
+    ]) {
+      expect(readPage(page(`<h1>T</h1>${prose(30)}`, head)).byline.meta_date, head).toBe(true);
+    }
+    expect(
+      readPage(page(`<h1>T</h1>${prose(30)}`, '<meta name="DC.date" content=" ">')).byline
+        .meta_date,
+    ).toBe(false);
   });
 });

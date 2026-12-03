@@ -117,6 +117,17 @@ export const QUESTION_MARK = /[?؟？](?:\s|$)/;
 export const CALL_TO_ACTION =
   /^(?:(?:are you )?ready (?:to|for)\b|looking for\b|why (?:choose us|wait)\b|(?:still )?(?:have|got) (?:a |any |more )?questions?\b|questions?\s*[?？]|interested in\b|need help\b|want to\b|new customer\b)/i;
 
+/**
+ * A visible byline (rule-changes §2): a line that opens with "By" and a capitalised name ("By Jane
+ * Doe", "by Jane Doe", "ByJane" where markup runs the two together) or with "Author", "Authors" or
+ * "Author(s)", a colon allowed, and a capitalised name. English only.
+ */
+export const BYLINE =
+  /^(?:(?:by|By|BY)\s+\p{Lu}|By(?=\p{Lu})|(?:Author|AUTHOR)(?:s|S|\(s\))?\s*:?\s*\p{Lu})/u;
+
+/** A byline is a line naming people, not a sentence: at most this many words. */
+export const BYLINE_WORDS = 20;
+
 /** A specifications line count from which a page shows its specifications as text. */
 export const MIN_SPEC_LINES = 2;
 

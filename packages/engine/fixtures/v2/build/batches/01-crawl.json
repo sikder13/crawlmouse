@@ -259,7 +259,9 @@
           "rel_author": false,
           "itemprop_author": false,
           "itemprop_date": false,
-          "time_datetime": false
+          "time_datetime": false,
+          "visible_author": false,
+          "meta_date": false
         },
         "gate": {
           "shell": false,
@@ -424,7 +426,9 @@
           "rel_author": false,
           "itemprop_author": false,
           "itemprop_date": false,
-          "time_datetime": false
+          "time_datetime": false,
+          "visible_author": false,
+          "meta_date": false
         },
         "gate": {
           "shell": false,
@@ -585,7 +589,9 @@
           "rel_author": false,
           "itemprop_author": false,
           "itemprop_date": false,
-          "time_datetime": false
+          "time_datetime": false,
+          "visible_author": false,
+          "meta_date": false
         },
         "gate": {
           "shell": false,
@@ -746,7 +752,9 @@
           "rel_author": false,
           "itemprop_author": false,
           "itemprop_date": false,
-          "time_datetime": false
+          "time_datetime": false,
+          "visible_author": false,
+          "meta_date": false
         },
         "gate": {
           "shell": false,
@@ -907,7 +915,9 @@
           "rel_author": false,
           "itemprop_author": false,
           "itemprop_date": false,
-          "time_datetime": false
+          "time_datetime": false,
+          "visible_author": false,
+          "meta_date": false
         },
         "gate": {
           "shell": false,
@@ -1068,7 +1078,9 @@
           "rel_author": false,
           "itemprop_author": false,
           "itemprop_date": false,
-          "time_datetime": false
+          "time_datetime": false,
+          "visible_author": false,
+          "meta_date": false
         },
         "gate": {
           "shell": false,
@@ -1229,7 +1241,9 @@
           "rel_author": false,
           "itemprop_author": false,
           "itemprop_date": false,
-          "time_datetime": false
+          "time_datetime": false,
+          "visible_author": false,
+          "meta_date": false
         },
         "gate": {
           "shell": false,
@@ -1467,7 +1481,9 @@
           "rel_author": false,
           "itemprop_author": false,
           "itemprop_date": false,
-          "time_datetime": false
+          "time_datetime": false,
+          "visible_author": false,
+          "meta_date": false
         },
         "gate": {
           "shell": false,
@@ -1639,7 +1655,9 @@
           "rel_author": false,
           "itemprop_author": false,
           "itemprop_date": false,
-          "time_datetime": false
+          "time_datetime": false,
+          "visible_author": false,
+          "meta_date": false
         },
         "gate": {
           "shell": false,

@@ -123,6 +123,9 @@ export const ContentFeaturesSchema = z.strictObject({
     itemprop_author: z.boolean(),
     itemprop_date: z.boolean(),
     time_datetime: z.boolean(),
+    /** A visible byline near the H1, and citation_date or DC.date (engine content/read.ts). Optional: absent on older rows. */
+    visible_author: z.boolean().optional(),
+    meta_date: z.boolean().optional(),
   }),
   /**
    * What the content checks' does-not-apply gate reads (engine content/read.ts `gate`). Optional: a

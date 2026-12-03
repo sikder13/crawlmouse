@@ -45,7 +45,7 @@
       "question": "Are an author and a publication date both given?",
       "how": "Applies when the JSON-LD names an article type (Article, BlogPosting, NewsArticle and the like). Look in the JSON-LD and on the page itself.",
       "yes": "Both an author and a publication date are given, in the markup or visibly.",
-      "no": "Either is missing.",
+      "no": "Either is missing. A date labelled Updated or Modified is not a publication date.",
       "na": "The JSON-LD names no article type.",
       "quote": "the byline or the markup"
     },

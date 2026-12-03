@@ -12,6 +12,8 @@ import * as cheerio from 'cheerio';
 import { looksJsRendered } from '../../analysis/js-detect.js';
 import {
   ANSWER_SENTENCE_WORDS,
+  BYLINE,
+  BYLINE_WORDS,
   CALL_TO_ACTION,
   CHROME,
   CHROME_KEPT,
@@ -88,6 +90,14 @@ export interface ContentFeatures {
     itemprop_author: boolean;
     itemprop_date: boolean;
     time_datetime: boolean;
+    /**
+     * A visible byline (BYLINE, at most BYLINE_WORDS words) near the H1: in an element before it
+     * among its siblings, or after it within the first OPENING_WORDS words of its blocks, outside
+     * site chrome. Absent on a row read before the reader recorded it.
+     */
+    visible_author?: boolean;
+    /** A `citation_date` or `DC.date` meta element with content, in any case. Absent on older rows. */
+    meta_date?: boolean;
   };
   /**
    * What the shared does-not-apply gate reads (rule-changes §1). Absent on a row read before the
@@ -292,6 +302,11 @@ export function readPage(html: string, texts?: string[]): ContentFeatures {
     itemprop_author: body.find('[itemprop="author"]').length > 0,
     itemprop_date: body.find('[itemprop="datePublished"]').length > 0,
     time_datetime: body.find('time[datetime]').length > 0,
+    visible_author: false,
+    meta_date:
+      $('meta[name="citation_date" i], meta[name="dc.date" i]').filter(
+        (_, m) => !!$(m).attr('content')?.trim(),
+      ).length > 0,
   };
 
   // A block that holds another reading block is read through the inner one, so its text counts once.
@@ -309,13 +324,26 @@ export function readPage(html: string, texts?: string[]): ContentFeatures {
   // per block: an h2 or h3 that links to another page or sits in a list item, never a section heading
   const notSection: boolean[] = [];
   let linkedAfter = 0;
+  const isByline = (el: cheerio.Element) => {
+    const t = squash($(el).text());
+    return BYLINE.test(t) && wordsIn(t) <= BYLINE_WORDS;
+  };
   if (h1.length) {
+    byline.visible_author = h1
+      .prevAll()
+      .toArray()
+      .some((e) => isByline(e) || $(e).find('*').toArray().some(isByline));
     let after = false;
+    // the words of the blocks read so far after the H1
+    let read = 0;
     // inside a teaser: after a heading that links to another page, until a heading that does not
     let teaser = false;
     body.find('*').each((_, el) => {
       if (el === h1[0]) after = true;
-      else if (after && OPENING_BLOCKS.has(el.tagName) && !holders.has(el)) {
+      else if (after && !byline.visible_author && read < OPENING_WORDS && isByline(el)) {
+        byline.visible_author = true;
+      }
+      if (el !== h1[0] && after && OPENING_BLOCKS.has(el.tagName) && !holders.has(el)) {
         const text = squash($(el).text());
         if (!text) return;
         let setAside = false;
@@ -338,6 +366,7 @@ export function readPage(html: string, texts?: string[]): ContentFeatures {
           prose_words += wordsIn(text);
         }
         texts?.push(text);
+        read += wordsIn(text);
         notSection.push(setAside);
         blocks.push({
           tag: el.tagName,
