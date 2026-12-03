@@ -199,7 +199,7 @@ describe('runFirstLogin', () => {
     const i = await input('old@example.com');
     await db.query(`update public.users set default_account_id = null where id = $1`, [i.userId]);
     const r = await runFirstLogin(deps(), i);
-    expect(r).toEqual({ trial: 'no_account', siteId: null, events: [] });
+    expect(r).toEqual({ trial: 'no_account', siteId: null, siteFull: false, events: [] });
     expect(await count(db, `select 1 from public.trial_ledger`)).toBe(0);
   });
 
@@ -226,7 +226,7 @@ describe('runFirstLogin', () => {
       ip: '203.0.113.7',
       signup: null,
     });
-    expect(r).toEqual({ trial: 'not_first', siteId: null, events: [] });
+    expect(r).toEqual({ trial: 'not_first', siteId: null, siteFull: false, events: [] });
     expect((await accountOf(db, userId)).state).toBe('free');
     expect(await ledgerRows(accountId)).toBe(0);
   });

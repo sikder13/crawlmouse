@@ -284,7 +284,7 @@ describe('siteLimitSentence', () => {
       body: {
         code: 'site_limit',
         error:
-          'This account’s Agency plan keeps 25 sites, and they are already taken. Open your dashboard to check one of them again.',
+          'This account’s Agency plan keeps 25 sites, and they are already taken. Open your dashboard to check one of them again. Agency keeps 25 sites. A site beyond them is $3 a month.',
       },
     });
   });

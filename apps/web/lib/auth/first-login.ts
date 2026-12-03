@@ -122,6 +122,8 @@ export interface DoorEvent {
 export interface FirstLoginResult {
   trial: TrialOutcome;
   siteId: string | null;
+  /** A site was named and the account's plan had no room for it (note 032): the landing says so. */
+  siteFull: boolean;
   events: DoorEvent[];
 }
 
@@ -130,7 +132,7 @@ export async function runFirstLogin(
   input: FirstLoginInput,
 ): Promise<FirstLoginResult> {
   const account = await deps.store.loadMember(input.userId);
-  if (account === null) return { trial: 'no_account', siteId: null, events: [] };
+  if (account === null) return { trial: 'no_account', siteId: null, siteFull: false, events: [] };
   const events: DoorEvent[] = [];
 
   let trial: TrialOutcome = 'not_first';
@@ -153,12 +155,13 @@ export async function runFirstLogin(
 
   // A site named on Sign-up is attached at any sign-in that has room: an existing account uses the
   // same form ("Already have an account? Use the same form").
-  const added = await attachNamedSite(deps, input, account, zone);
+  const attached = await attachNamedSite(deps, input, account, zone);
+  const added = attached === 'full' ? null : attached;
   if (added !== null) {
     events.push({ name: 'site_added', props: { n: added.n } });
     await requestFirstAudit(deps, account, added, input.userId);
   }
-  return { trial, siteId: added?.siteId ?? null, events };
+  return { trial, siteId: added?.siteId ?? null, siteFull: attached === 'full', events };
 }
 
 /** The account's first-touch row; a failure is reported, not raised. */
@@ -277,7 +280,7 @@ async function attachNamedSite(
   input: FirstLoginInput,
   account: MemberAccount,
   zone: string,
-): Promise<{ siteId: string; host: string; n: number } | null> {
+): Promise<{ siteId: string; host: string; n: number } | 'full' | null> {
   const raw = input.signup?.site;
   if (typeof raw !== 'string') return null;
   const host = hostFromSiteInput(raw);
@@ -291,7 +294,7 @@ async function attachNamedSite(
   const current = (await deps.store.loadMember(input.userId)) ?? account;
   const tier = effectiveTier(current, now);
   const kept = await deps.store.countActiveSites(account.accountId);
-  if (kept >= siteLimitAt(current, now)) return null;
+  if (kept >= siteLimitAt(current, now)) return 'full';
   const inserted = await deps.store.insertSite({
     accountId: account.accountId,
     ownerSeatId: account.ownerSeatId,

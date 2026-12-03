@@ -11,6 +11,7 @@ import {
   bindingMismatch,
   claimFromNext,
   claimRefusedDest,
+  SITES_FULL_DEST,
   DASHBOARD,
   type SignupCarry,
 } from './continue-intent';
@@ -50,6 +51,7 @@ export async function afterSignIn(
 ): Promise<Landing> {
   const events: DoorEvent[] = [];
   const { user } = input;
+  let siteFull = false;
   // The named site and a Keep's claim were asked for by one address; they count only when the link
   // signed that address in (not someone else's link opened in the same browser).
   const bound = bindingMatches(input.boundTo, user.email);
@@ -71,13 +73,15 @@ export async function afterSignIn(
         firstTouch: foreign ? null : input.firstTouch,
       });
       events.push(...r.events);
+      siteFull = r.siteFull === true;
     } catch {
       deps.report('first-login-failed', { userId: user.id });
     }
   }
 
   const checkId = bound ? claimFromNext(input.next) : null;
-  if (checkId === null) return { dest: null, events };
+  // A site named on sign-up that the plan had no room for is said, not dropped in silence.
+  if (checkId === null) return { dest: siteFull ? SITES_FULL_DEST : null, events };
   try {
     const claimed = await claimCheck(deps.claim, { checkId, userId: user.id });
     return { dest: claimed.ok ? DASHBOARD : claimRefusedDest(claimed.code), events };
