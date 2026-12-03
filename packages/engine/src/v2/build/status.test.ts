@@ -1,3 +1,4 @@
+import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { BatchPartialReasonSchema, type BatchPartialReason } from '@crawlmouse/types/v2';
 import { accessBatch, crawlBatch } from '../../../fixtures/v2/build/rows.js';
@@ -20,6 +21,7 @@ describe("a built check's status", () => {
       reasons: [],
       crawl_partial: false,
       unfinished: [],
+      jobs: { crawl: true, crawler_tests: true },
     });
   });
 
@@ -31,6 +33,7 @@ describe("a built check's status", () => {
         reasons: [reason],
         crawl_partial: true,
         unfinished: [],
+        jobs: { crawl: false, crawler_tests: true },
       });
     },
   );
@@ -41,6 +44,7 @@ describe("a built check's status", () => {
       reasons: [],
       crawl_partial: false,
       unfinished: [],
+      jobs: { crawl: true, crawler_tests: true },
     });
   });
 
@@ -51,6 +55,7 @@ describe("a built check's status", () => {
       reasons: ['budget_requests'],
       crawl_partial: false,
       unfinished: [],
+      jobs: { crawl: true, crawler_tests: false },
     });
   });
 
@@ -71,6 +76,7 @@ describe("a built check's status", () => {
       reasons: [],
       crawl_partial: true,
       unfinished: ['crawl'],
+      jobs: { crawl: false, crawler_tests: true },
     });
   });
 
@@ -80,6 +86,34 @@ describe("a built check's status", () => {
       reasons: [],
       crawl_partial: false,
       unfinished: ['sample'],
+      jobs: { crawl: true, crawler_tests: false },
     });
+  });
+
+  it('is partial exactly when a job did not finish, for any reasons on any batch and any unfinished list (owner rule R3)', () => {
+    const reason = fc.constantFrom(...BatchPartialReasonSchema.options);
+    fc.assert(
+      fc.property(
+        fc.array(reason, { maxLength: 3 }),
+        fc.array(reason, { maxLength: 3 }),
+        fc.subarray(['crawl', 'sample'] as const),
+        (onCrawl, onAccess, unfinished) => {
+          const d = decideStatus(
+            {
+              crawl: [crawlBatch(0, [], [], [], onCrawl.length ? partial(onCrawl) : null)],
+              access: [
+                { ...accessBatch(1, []), partial: onAccess.length ? partial(onAccess) : null },
+              ],
+            },
+            [...unfinished],
+          );
+          expect(d.status === 'finished').toBe(d.jobs.crawl && d.jobs.crawler_tests);
+          expect(d.jobs.crawl).toBe(!d.crawl_partial);
+          const counted = (rs: string[]) =>
+            rs.some((r) => PARTIAL_RULE[r as BatchPartialReason].partial);
+          expect(d.jobs.crawler_tests).toBe(!unfinished.includes('sample') && !counted(onAccess));
+        },
+      ),
+    );
   });
 });

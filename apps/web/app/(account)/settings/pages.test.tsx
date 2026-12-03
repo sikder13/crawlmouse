@@ -543,7 +543,8 @@ describe('a trial with a card whose subscription is set to cancel at its end', (
     const html = renderToStaticMarkup(screen(await TrialEndedPage()));
     expect(html).toContain('The trial is cancelled: it ends on');
     expect(html).not.toMatch(CHARGE);
-    expect(html).not.toContain('href="/settings/plan"');
+    // The page itself offers no way to the plan; the owner's rail links it on every page (note 015).
+    expect(html.slice(html.indexOf('<main'))).not.toContain('href="/settings/plan"');
   });
 });
 

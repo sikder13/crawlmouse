@@ -201,6 +201,7 @@ export const ROUTE_POLICIES: readonly RoutePolicy[] = [
     origin: 'strict',
   },
   { route: 'api/fixes/[id]/packet', methods: ['GET'], class: 'member', origin: 'any' },
+  { route: 'api/fixes/[id]/state', methods: ['GET'], class: 'member', origin: 'any' },
   {
     route: 'api/checks/[id]/notify',
     methods: ['POST'],

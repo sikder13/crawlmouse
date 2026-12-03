@@ -15,7 +15,7 @@ import type {
   Site,
   UsageEvent,
 } from '@crawlmouse/types/v2';
-import type { CheckSide } from '../diff/types.js';
+import type { Baselines, CheckSide } from '../diff/types.js';
 import type { Grades } from '../grade/index.js';
 import type { RenderOutcome } from '../render/run.js';
 
@@ -57,6 +57,11 @@ export interface BuildInput {
   render: RenderOutcome | null;
   /** The site's last graded check, as diffCheck reads it (its `diff_inputs` and Check); null if none. */
   previous: CheckSide | null;
+  /**
+   * The check each family of rows compares with (owner rule R3, diff/types.ts Baselines); left out,
+   * each is `previous` where its job finished.
+   */
+  baselines?: Baselines;
   /** The site's fixes, and every event of them, before this check. */
   fixes: readonly Fix[];
   events: readonly FixEvent[];

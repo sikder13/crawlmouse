@@ -34,6 +34,8 @@ const MarkAnswer = z.discriminatedUnion('outcome', [
 export interface SiteFixes {
   /** The site's finished and partial checks. */
   checks: Check[];
+  /** Every check row of the site as stored, whatever its status: a re-check still running too. */
+  checkRows: Record<string, unknown>[];
   fixes: Fix[];
   events: FixEvent[];
 }
@@ -89,6 +91,7 @@ export function supabaseFixesStore(
         fixes.map((f) => f.id),
       );
       return {
+        checkRows,
         checks: checkRows
           .filter((r) => r.status === 'finished' || r.status === 'partial')
           .map(checkFromRow),

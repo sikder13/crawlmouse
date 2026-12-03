@@ -2,6 +2,7 @@
  * What each fix type is about, for the Changes page and the coverage rule.
  */
 import type { Change, FixSection, FixType } from '@crawlmouse/types/v2';
+import type { Job } from '../build/status.js';
 
 type ChangeSubject = Change['subject'];
 
@@ -36,6 +37,17 @@ const SECTION_SUBJECT: Readonly<Record<FixSection, ChangeSubject>> = {
 const OWN_SUBJECT: Readonly<Partial<Record<FixType, ChangeSubject>>> = {
   orphan_pages: 'orphans',
 };
+
+/**
+ * The job that measures each fix type (owner rule R3): the crawler tests for crawler access, the crawl
+ * for the rest. A fix's absence counts, and its row is compared, only where that job finished.
+ */
+export const FIX_JOB: Readonly<Record<FixType, Job>> = Object.fromEntries(
+  (Object.keys(FIX_SECTION) as FixType[]).map((type) => [
+    type,
+    FIX_SECTION[type] === 'crawler_access' ? 'crawler_tests' : 'crawl',
+  ]),
+) as Record<FixType, Job>;
 
 /** The subject of a change row a fix writes: its own, or else its section's. */
 export const FIX_SUBJECT: Readonly<Record<FixType, ChangeSubject>> = Object.fromEntries(

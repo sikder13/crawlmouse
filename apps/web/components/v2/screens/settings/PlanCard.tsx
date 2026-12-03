@@ -58,7 +58,7 @@ export function PlanCard({
               t.label,
               <span key="t" className={styles.term}>
                 <span className={shared.muted}>{t.text}</span>
-                {t.action ? <ActionControl action={t.action} variant="quiet" /> : null}
+                {t.action ? <ActionControl action={t.action} /> : null}
               </span>,
             ],
           }))}

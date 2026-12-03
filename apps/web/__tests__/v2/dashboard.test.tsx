@@ -19,7 +19,8 @@ const render = (name: Parameters<typeof dashboardPreview>[0]) =>
   renderToStaticMarkup(<DashboardScreen data={dashboardPreview(name)} />);
 const primaries = (html: string) => html.match(/data-v2-primary=""/g) ?? [];
 /** The rail's link labels in order, counts removed, from a nav's markup. */
-const railLabels = (nav: string) => [...nav.matchAll(/<a [^>]*>([^<]+)/g)].map((m) => m[1]!.trim());
+const railLabels = (nav: string) =>
+  [...nav.matchAll(/<a [^>]*>([^<]+)/g)].map((m) => m[1]!.trim().replaceAll('&amp;', '&'));
 
 describe.each([
   ['day0', 'Final-Dashboard-Day0.dc.html', 'dashboard-day0'],
@@ -40,7 +41,8 @@ describe.each([
   it('has the rail’s links in the locked order, with Seats before Settings, counted from the view model', () => {
     const [ours] = withoutShell(html).cut;
     const [theirs] = withoutShell(lockedHtml).cut;
-    // The locked rail has no Seats; it was reached only by typing its address (D-24, F-287).
+    // The locked rail has no Seats; it was reached only by typing its address (D-24, F-287). Nor
+    // Plan & billing, reached only through Settings (note 015); both previews read as the owner.
     const locked = railLabels(theirs!);
     const settings = locked.indexOf('Settings');
     expect(settings).toBeGreaterThan(0);
@@ -48,6 +50,7 @@ describe.each([
       ...locked.slice(0, settings),
       'Seats',
       ...locked.slice(settings),
+      'Plan & billing',
     ]);
     const data = dashboardPreview(name);
     for (const n of data.shell.nav) {

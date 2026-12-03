@@ -39,6 +39,7 @@ export default async function PlanPage({
             subscriptionStatus: page.subscriptionStatus,
             cancelStep,
             billingOpen: checkoutOpen(process.env, page.userId),
+            rail: 'Plan & billing',
           }),
           page.accounts,
           page.viewer.accountId,

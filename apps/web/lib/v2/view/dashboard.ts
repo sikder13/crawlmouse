@@ -96,6 +96,8 @@ export {
   type ActionView,
   type RouteSpec,
 } from './account-actions';
+import { PROOF_LINK, proofHref, standingProof } from './fix-proof-link';
+import { recheckMinutes } from '../recheck';
 
 /** A pill's tone, as the change pills and the door pills name it. */
 type PillState = DoorView['pill']['state'];
@@ -151,6 +153,8 @@ export interface ChangeRowView {
   title: string;
   line: string;
   actions: ActionView[];
+  /** A resolution whose fix stands verified: the link to its "Fixed, and proven" card (note 012). */
+  proof: { label: string; href: string; context: string } | null;
 }
 
 export interface HistoryPointView {
@@ -613,6 +617,8 @@ function changeRow(v: AccountView, site: Site, c: Change): ChangeRowView {
               : null,
         ];
   const openFix = fix && fix.status !== 'verified_resolved';
+  // A resolution whose fix stands verified links to its "Fixed, and proven" card (note 012).
+  const proof = c.kind === 'resolved' && fix ? standingProof(v.d, fix.id, v.now) : null;
   return {
     key: c.id,
     // A fix that came back reads "reopened" before any other word, by its record (F-296), as on
@@ -623,6 +629,9 @@ function changeRow(v: AccountView, site: Site, c: Change): ChangeRowView {
     },
     verdicts: verdict ? [verdict] : [],
     title: c.summary,
+    proof: proof
+      ? { label: PROOF_LINK, href: proofHref(proof), context: `for: ${c.summary}` }
+      : null,
     line: parts.filter(Boolean).join(' · '),
     actions: [
       action(
@@ -1316,6 +1325,7 @@ export function dashboardView(
                 : v.tier === 'free'
                   ? 'on Pro'
                   : 'open',
+              recheckMinutes(result),
             ),
             run: runCheck(false),
           }

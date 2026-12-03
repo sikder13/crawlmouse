@@ -77,9 +77,21 @@ export interface StatusDecision {
    * URLs to fetch, `sample` when a page the sample planned has no crawler test. Either makes it partial.
    */
   unfinished: Unfinished[];
+  /** Whether each job finished: `crawl` false when `crawl_partial`; `crawler_tests` false when an access
+   * batch did less than asked or a sampled page has no crawler test. */
+  jobs: Record<Job, boolean>;
 }
 
 export type Unfinished = 'crawl' | 'sample';
+
+/**
+ * The jobs a check's status is made of (owner rule R3): the crawl, and the crawler tests (the access
+ * batches). A check is finished exactly when both finished. Rendering is not one: it never makes a
+ * check partial, and what it did not render is unmeasured, which the diff already compares only where
+ * both checks measured it.
+ */
+export const JOBS = ['crawl', 'crawler_tests'] as const;
+export type Job = (typeof JOBS)[number];
 
 export function decideStatus(
   batches: Batches,
@@ -94,10 +106,14 @@ export function decideStatus(
   const crawl_partial =
     unfinished.includes('crawl') ||
     batches.crawl.some((b) => (b.partial?.reasons ?? []).some((r) => PARTIAL_RULE[r].crawl));
+  const crawler_tests =
+    !unfinished.includes('sample') &&
+    !batches.access.some((b) => counted(b.partial?.reasons ?? []).length > 0);
   return {
     status: reasons.length > 0 || unfinished.length > 0 ? 'partial' : 'finished',
     reasons,
     crawl_partial,
     unfinished: [...new Set(unfinished)].sort(),
+    jobs: { crawl: !crawl_partial, crawler_tests },
   };
 }

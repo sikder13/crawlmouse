@@ -7,6 +7,15 @@ import type { Addition, CopyChange } from '../copy-registry';
 export const FIX_CHANGES: CopyChange[] = [
   {
     screen: 'fix',
+    kind: 'ruling',
+    locked: 'Mark it done and we re-crawl the 158 pages now, about 2 minutes.',
+    rendered:
+      'Mark it done and we re-crawl the 158 pages now, which takes about 2 minutes, as long as this check took.',
+    source:
+      'V2R register, journey rows 6a and 6b (CTO note 016): Mark done is named where it is drawn, and a re-check’s time is the check’s own, never a fixed two minutes (a 2,000-page site took 23)',
+  },
+  {
+    screen: 'fix',
     kind: 'facts',
     locked: 'Fix 2 of 14',
     rendered: 'Fix 2 of 13',

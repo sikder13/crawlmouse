@@ -185,9 +185,11 @@ describe('fixView: the Pro wall', () => {
     expect(v.wall.action).toBeNull();
     expect(v.wall.body).toContain('Pro opens every fix, with its packet.');
     expect(v.wall.body).not.toContain('Keeping this audit');
-    // Marking it done is the site page's (CC-39 D2): the card links to Sites, not to a keep bar.
+    // Marking it done is the site page's own action, here on the fix page too (journey 6a), not a
+    // keep bar and not a link to Sites.
     const free = open(view(2, { asFirstSeen: false }));
-    expect(free.shipped?.action).toEqual({ label: 'Mark it done from Sites', href: '/dashboard' });
+    expect(free.shipped?.action).toBeNull();
+    expect(free.shipped?.markDone?.action).toMatchObject({ label: 'Mark done', method: 'post' });
   });
 
   it('names the first fixes in the audit’s order, not by an effect the rule does not measure', () => {

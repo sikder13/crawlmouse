@@ -31,6 +31,7 @@ import { noPacketLine } from '../no-packet';
 import { noPacketReason } from '../packet-reason';
 import type { ViewDataset } from '../../dataset-lookups';
 import { titleAmong } from '../fix-title';
+import { aboutMinutes, recheckMinutes } from '../../recheck';
 
 /** A fix's packet; the contract names the schema, not the type. */
 export type FixPacket = NonNullable<Fix['packet']>;
@@ -94,6 +95,11 @@ export interface SectionFixesView {
   proCount: number;
   /** The audit's free fixes that live in other sections, in rank order. */
   openElsewhere: { title: string; section: FixSection }[];
+  /**
+   * Each open fix's "Mark done and re-check now", with the time this check took, or no time when it
+   * has no finished run (journey 6b, lib/v2/recheck.ts).
+   */
+  recheck: string;
 }
 
 /** What each section's fixes are called in a grouped row ("5 more structure fixes"). */
@@ -370,6 +376,7 @@ export function sectionFixes(
   const pro = here.filter((f) => !isFree(f));
   // A pending effect names fixes of this site, by number; another site's numbers are its own.
   const siteFixes = d.fixes.filter((x) => x.site_id === check.site_id);
+  const minutes = recheckMinutes(check);
   const row = (f: Fix): ProFixView => ({
     key: f.id,
     title: titleAmong(f, siteFixes),
@@ -397,6 +404,7 @@ export function sectionFixes(
           .filter(Boolean)
           .join(' · ')
       : noFixWords(check, section),
+    recheck: `Mark done and re-check now${minutes === null ? '' : `, ${aboutMinutes(minutes)}`}`,
     open: open.map((f) => openFix(f, siteFixes)),
     pro: rows,
     proCount: pro.length,

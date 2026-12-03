@@ -67,6 +67,16 @@ import { CAUSE_SHORT } from './segment/access';
 import { groupPoints, packetPrompt } from './segment/fixes';
 import { SEGMENTS } from './segment/frame';
 import { titleAmong } from './fix-title';
+import {
+  PROOF_DAYS,
+  PROOF_LINK,
+  proofHref,
+  proofLines,
+  proofShown,
+  standingProof,
+} from './fix-proof-link';
+import { findCheck } from '../dataset-lookups';
+import { recheckMinutes } from '../recheck';
 
 export interface GradeCardView {
   label: string;
@@ -153,6 +163,22 @@ export interface SiteView {
       effect: string;
       status: string;
       show: ActionView;
+    } | null;
+    /**
+     * "Fixed, and proven" (note 012): the site's fixes that stand verified, at its latest check or
+     * within PROOF_DAYS, newest first, each linked to its card. A row's `lines` are its card's, or
+     * null where the plan's `fixProofs` gate keeps the card behind its counter. Null when none.
+     */
+    proven: {
+      title: string;
+      /** The bound, said only when it left a proven fix out. */
+      bound: string | null;
+      rows: {
+        key: string;
+        title: string;
+        lines: string[] | null;
+        link: { label: string; href: string };
+      }[];
     } | null;
   };
   settings: {
@@ -702,7 +728,7 @@ export function siteView(
       title: fresh.length
         ? `Fixes · ${fixes.length}, counting the ${fresh.length} new`
         : `Fixes · ${fixes.length}`,
-      sub: SITE_COPY.fixesSub,
+      sub: SITE_COPY.fixesSub(recheckMinutes(result)),
       copyAll:
         v.gates.packets === 'all' && withPackets.length
           ? {
@@ -711,6 +737,7 @@ export function siteView(
             }
           : null,
       rows,
+      proven: provenFixes(v, site.id, result.id),
       rest: rest.length
         ? {
             numbers: numberRanges(rest.map((_, i) => shownFixes + i + 1)),
@@ -967,5 +994,43 @@ export function sitePage(
         ? [action('runCheck', 'Run a check now', { id: site.id }, { primary: true })]
         : [action('openAudit', copy.watch, { checkId: latest!.id }, { primary: true })],
     },
+  };
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** The site page's "Fixed, and proven" list (`SiteView.fixes.proven`). */
+function provenFixes(
+  v: AccountView,
+  siteId: string,
+  latestId: string,
+): SiteView['fixes']['proven'] {
+  const now = Date.parse(v.now);
+  const standing = v.d.fixes
+    .filter((f) => f.site_id === siteId)
+    .flatMap((f) => {
+      const proof = standingProof(v.d, f.id, v.now);
+      return proof ? [{ f, proof }] : [];
+    });
+  const kept = standing
+    .filter(
+      ({ proof }) =>
+        proof.checkId === latestId || now - Date.parse(proof.at) <= PROOF_DAYS * DAY_MS,
+    )
+    .sort((a, b) => Date.parse(b.proof.at) - Date.parse(a.proof.at) || a.f.number - b.f.number);
+  if (!kept.length) return null;
+  return {
+    title: PROOF_LINK,
+    bound: kept.length < standing.length ? SITE_COPY.provenBound(PROOF_DAYS) : null,
+    rows: kept.map(({ f, proof }) => {
+      const verified = { check_id: proof.checkId, at: proof.at };
+      const shown = proofShown(v.d, findCheck(v.d, proof.checkId), f.id, v.gates.fixProofs);
+      return {
+        key: f.id,
+        title: f.title,
+        lines: shown ? proofLines(v.d, f, verified) : null,
+        link: { label: PROOF_LINK, href: proofHref(proof) },
+      };
+    }),
   };
 }

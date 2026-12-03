@@ -6,6 +6,12 @@
  * Each fingerprint's outcome on this check moves its fix through LIFECYCLE (lifecycle.ts). A row is
  * written for an opening or a resolution only between two checks that both measured the subject:
  *
+ * - A row is compared only between two checks whose job that measures it finished (owner rule R3,
+ *   build/status.ts JOBS): the crawl for the Technical SEO grade, the deploy row and every fix but
+ *   crawler access; the crawler tests for crawler, robots.txt and crawler-access fix rows; both for the
+ *   AI readability grade. Each family is compared with its own baseline (`Baselines`): the latest check
+ *   whose job finished. On a check whose job did not finish, that job's `not_detected` is read as
+ *   `indeterminate`, so it resolves nothing; a fix it detects still opens.
  * - On the first graded check of a site (no previous), a fix it opens writes a row. There is no
  *   check to compare a grade, a crawler or robots.txt with, so those rows are not written.
  * - When the two checks were graded under different `grade_version`s, the only row is one baseline
@@ -51,13 +57,28 @@ import { EVENT_OF, LIFECYCLE, ROW_OF, statusOf, type Action, type Outcome } from
 import { lineDiff, type LineDiff } from './robots-diff.js';
 import {
   COVERAGE_DEPENDENCE,
+  FIX_JOB,
   FIX_SECTION,
   FIX_SUBJECT,
   type CoverageDependence,
 } from './subjects.js';
-import type { CheckSide, DiffInput, DiffResult, FixDraft } from './types.js';
+import { JOBS, type Job } from '../build/status.js';
+import type { Baselines, CheckSide, DiffInput, DiffResult, FixDraft } from './types.js';
 
 const graded = (c: Check) => c.status === 'finished' || c.status === 'partial';
+/** Every job of a side finished: what the AI readability grade, which reads them all, needs. */
+const allDone = (s: CheckSide) => JOBS.every((j) => s.jobs[j]);
+
+/** The baseline of each family when the pipeline names none: `previous`, where its job finished. */
+function baselinesOf(input: DiffInput): Baselines {
+  if (input.baselines) return input.baselines;
+  const p = input.previous;
+  return {
+    crawl: p && p.jobs.crawl ? p : null,
+    crawler_tests: p && p.jobs.crawler_tests ? p : null,
+    complete: p && allDone(p) ? p : null,
+  };
+}
 const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 export function diffCheck(input: DiffInput): DiffResult {
@@ -66,19 +87,23 @@ export function diffCheck(input: DiffInput): DiffResult {
   checkInput(input);
 
   const at = current.check.finished_at!;
-  const ctx: RowContext = {
+  const ctxOf = (against: CheckSide | null): RowContext => ({
     site_id: current.check.site_id,
     check_id: current.check.id,
-    previous_check_id: previous?.check.id ?? null,
+    previous_check_id: against?.check.id ?? null,
     detected_at: at,
     pages_crawled: current.check.coverage!.pages_crawled,
-  };
+  });
+  const ctx = ctxOf(previous);
+  const baselines = baselinesOf(input);
   const history = eventsByFix(input.fixes, input.events);
   const existing = new Map(input.fixes.map((f) => [f.fingerprint, f]));
   const outcomes = new Map(input.outcomes.map((o) => [o.fingerprint, o]));
   const sameGrading =
     previous !== null && previous.check.grade_version === current.check.grade_version;
-  const coverageMoved = changedCoverage(previous, current);
+  const coverageMoved = Object.fromEntries(
+    JOBS.map((j) => [j, changedCoverage(baselines[j], current)]),
+  ) as Record<Job, Set<CoverageDependence>>;
   let nextNumber = input.fixes.reduce((n, f) => Math.max(n, f.number), 0) + 1;
   const finished = instant(at);
 
@@ -97,7 +122,13 @@ export function diffCheck(input: DiffInput): DiffResult {
     // same instant, acting would leave the history's order to the events' ids.
     const latest = before ? history.get(before.id)!.at(-1) : undefined;
     if (latest && instant(latest.at) >= finished) seen = 'absent';
-    if (seen === 'not_detected' && type && coverageMoved.has(COVERAGE_DEPENDENCE[type])) {
+    // R3: what a job that did not finish failed to find is not evidence that it is gone.
+    if (seen === 'not_detected' && type && !current.jobs[FIX_JOB[type]]) seen = 'indeterminate';
+    if (
+      seen === 'not_detected' &&
+      type &&
+      coverageMoved[FIX_JOB[type]].has(COVERAGE_DEPENDENCE[type])
+    ) {
       seen = 'indeterminate';
     }
     const prior = before?.status ?? 'none';
@@ -114,20 +145,35 @@ export function diffCheck(input: DiffInput): DiffResult {
     if (kind) events.push(event(after, kind, current.check.id, at));
     const rowKind = ROW_OF[action];
     if (!rowKind || (!sameGrading && previous !== null)) continue;
-    if (coverageMoved.has(COVERAGE_DEPENDENCE[after.type])) continue;
+    const job = FIX_JOB[after.type];
+    if (coverageMoved[job].has(COVERAGE_DEPENDENCE[after.type])) continue;
+    // The check this fix's row compares with: the one that last measured it, when that is `previous`
+    // (a finding there is evidence whatever its jobs), else the baseline of the fix's job.
+    const base =
+      before !== null && previous !== null && before.last_measured_check_id === previous.check.id
+        ? previous
+        : baselines[job];
     const measuredBefore =
       previous === null
         ? action === 'insert'
-        : before === null
-          ? previous.detectors.includes(after.type) && !previous.indeterminate.includes(fingerprint)
-          : (before.last_measured_check_id === previous.check.id &&
-              before.last_state !== 'indeterminate') ||
-            // The table's own exception: unable_to_verify waits for the next check that can measure
-            // the fix, and that check's answer is the row, though the check before could not measure.
-            prior === 'unable_to_verify';
+        : base === null
+          ? false
+          : before === null
+            ? base.detectors.includes(after.type) && !base.indeterminate.includes(fingerprint)
+            : (before.last_measured_check_id === base.check.id &&
+                before.last_state !== 'indeterminate') ||
+              // The table's own exception: unable_to_verify waits for the next check that can measure
+              // the fix, and that check's answer is the row, though the check before could not measure.
+              prior === 'unable_to_verify';
     if (!measuredBefore) continue;
     fixRows.push({
-      row: fixRow(ctx, after, rowKind, prior, history.get(after.id) ?? []),
+      row: fixRow(
+        previous === null ? ctx : ctxOf(base),
+        after,
+        rowKind,
+        prior,
+        history.get(after.id) ?? [],
+      ),
       fix: after,
     });
   }
@@ -150,7 +196,7 @@ export function diffCheck(input: DiffInput): DiffResult {
   const order = new Map(fixes.map((f, k) => [f.id, k]));
   events.sort((a, b) => order.get(a.fix_id)! - order.get(b.fix_id)!);
   fixRows.sort((a, b) => byNumber(a.fix, b.fix));
-  const changes = changeRows(ctx, previous, current, sameGrading, fixRows);
+  const changes = changeRows(ctxOf, previous, current, sameGrading, baselines, fixRows);
   // The contract's own schemas have the last word: a record they reject is never returned.
   for (const f of fixes) FixSchema.parse(f);
   for (const e of events) FixEventSchema.parse(e);
@@ -186,18 +232,24 @@ function reranked(
 
 /** The rows of a check, in order: crawlers, robots.txt, grade, deploy, then fixes by number. */
 function changeRows(
-  ctx: RowContext,
+  ctxOf: (against: CheckSide | null) => RowContext,
   previous: CheckSide | null,
   current: CheckSide,
   sameGrading: boolean,
+  baselines: Baselines,
   fixRows: { row: Change; fix: Fix }[],
 ): Change[] {
   if (previous === null) return fixRows.map((r) => r.row);
   if (!sameGrading) {
-    return [baselineRow(ctx, previous.check.grade_version, current.check.grade_version)];
+    return [
+      baselineRow(ctxOf(previous), previous.check.grade_version, current.check.grade_version),
+    ];
   }
-  const robots = robotsChange(previous, current);
-  const crawlers = crawlerRows(ctx, previous.check, current.check, robots);
+  // R3: each family compares with the latest check whose job finished, and only when this check's did.
+  const tests = current.jobs.crawler_tests ? baselines.crawler_tests : null;
+  const crawl = current.jobs.crawl ? baselines.crawl : null;
+  const robots = tests ? robotsChange(tests, current) : null;
+  const crawlers = tests ? crawlerRows(ctxOf(tests), tests.check, current.check, robots) : [];
   // A crawler-access fix is told on its crawler's row when that row moved the same way (both
   // opened, or both resolved) and tells no other fix yet; otherwise the fix keeps a row of its own.
   const told = new Set<string>();
@@ -212,13 +264,22 @@ function changeRows(
     crawlers[k] = withFix(crawlers[k]!, fix);
   }
   const robotsQuoted = crawlers.some((c) => c.cause?.diff);
+  // The Technical SEO grade reads the crawl; AI readability reads every job. One row carries both
+  // when they compare with the same check, as before R3; otherwise each grade has its own.
+  const ai = allDone(current) ? baselines.complete : null;
+  const grades =
+    crawl && ai && crawl.check.id === ai.check.id
+      ? [gradeRow(ctxOf(crawl), crawl.check, current.check)]
+      : [
+          crawl ? gradeRow(ctxOf(crawl), crawl.check, current.check, ['technical_seo']) : null,
+          ai ? gradeRow(ctxOf(ai), ai.check, current.check, ['ai_readability']) : null,
+        ];
   return [
     ...crawlers,
-    ...(robots && !robotsQuoted ? [robotsRow(ctx, robots)] : []),
-    ...[
-      gradeRow(ctx, previous.check, current.check),
-      deployRow(ctx, previous.check, current.check),
-    ].filter((r): r is Change => r !== null),
+    ...(robots && tests && !robotsQuoted ? [robotsRow(ctxOf(tests), robots)] : []),
+    ...[...grades, crawl ? deployRow(ctxOf(crawl), crawl.check, current.check) : null].filter(
+      (r): r is Change => r !== null,
+    ),
     ...fixRows.filter((r) => !told.has(r.row.id)).map((r) => r.row),
   ];
 }
@@ -394,7 +455,7 @@ function eventsByFix(fixes: readonly Fix[], events: readonly FixEvent[]): Map<st
 }
 
 /** Refuses input that contradicts itself, rather than diffing it into something plausible. */
-function checkInput({ previous, current, fixes, events, outcomes }: DiffInput): void {
+function checkInput({ previous, baselines, current, fixes, events, outcomes }: DiffInput): void {
   // The stored records must be the contract's, as the returned ones are: ranking reads a live
   // fix's rank, and ordering reads each event's time.
   for (const f of fixes) FixSchema.parse(f);
@@ -404,6 +465,20 @@ function checkInput({ previous, current, fixes, events, outcomes }: DiffInput): 
     if (previous.check.site_id !== site)
       throw new Error('diffCheck: the previous check is another site’s');
     if (!graded(previous.check)) throw new Error('diffCheck: the previous check was not graded');
+  }
+  for (const [family, b] of Object.entries(baselines ?? {}) as [
+    keyof Baselines,
+    CheckSide | null,
+  ][]) {
+    if (b === null) continue;
+    if (b.check.site_id !== site)
+      throw new Error(`diffCheck: the ${family} baseline is another site’s`);
+    if (!(family === 'complete' ? allDone(b) : b.jobs[family]))
+      throw new Error(`diffCheck: the ${family} baseline's job did not finish`);
+    if (instant(b.check.finished_at!) >= instant(current.check.finished_at!))
+      throw new Error(`diffCheck: the ${family} baseline did not finish earlier than this check`);
+  }
+  if (previous) {
     if (instant(previous.check.finished_at!) >= instant(current.check.finished_at!)) {
       throw new Error('diffCheck: the previous check did not finish earlier than this one');
     }

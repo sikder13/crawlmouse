@@ -30,6 +30,7 @@
  * expected pill, body, tab, empty state and headline as literals, so a rule this truth shares with
  * the view cannot pass both.
  */
+import { recountHeld } from '../../lib/v2/view/segment/test-helpers';
 import fc from 'fast-check';
 import { JSDOM } from 'jsdom';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -118,6 +119,8 @@ function dataset(pages: PageResult[], edges: LinkEdge[], scope: Scope = {}): Fix
   const d = structuredClone(BASE);
   d.page_results = [...d.page_results.filter((p) => p.check_id !== ID), ...pages];
   d.link_edges = [...d.link_edges.filter((e) => e.check_id !== ID), ...edges];
+  // The record is built from these pages and links, so its stored count is theirs (e1 note 031).
+  recountHeld(d, d.checks.find((c) => c.id === ID)!);
   d.withheld = d.withheld.filter((w) => w.check_id !== ID);
   if (extraLinks) {
     d.withheld.push({

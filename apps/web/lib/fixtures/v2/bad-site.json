@@ -409,7 +409,12 @@
           "at_cap": false,
           "time_ran_out": false,
           "site_stopped": false
-        }
+        },
+        "jobs": {
+          "crawl": true,
+          "crawler_tests": true
+        },
+        "links_not_all_held": 16
       },
       "technical_seo": {
         "score": 79,
@@ -996,7 +1001,12 @@
           "at_cap": false,
           "time_ran_out": false,
           "site_stopped": false
-        }
+        },
+        "jobs": {
+          "crawl": true,
+          "crawler_tests": true
+        },
+        "links_not_all_held": 0
       },
       "technical_seo": {
         "score": 79,
@@ -1566,7 +1576,12 @@
           "at_cap": false,
           "time_ran_out": false,
           "site_stopped": false
-        }
+        },
+        "jobs": {
+          "crawl": true,
+          "crawler_tests": true
+        },
+        "links_not_all_held": 0
       },
       "technical_seo": {
         "score": 80,
@@ -2164,7 +2179,12 @@
           "at_cap": false,
           "time_ran_out": false,
           "site_stopped": false
-        }
+        },
+        "jobs": {
+          "crawl": true,
+          "crawler_tests": true
+        },
+        "links_not_all_held": 0
       },
       "technical_seo": {
         "score": 80,
@@ -2734,7 +2754,12 @@
           "at_cap": false,
           "time_ran_out": false,
           "site_stopped": false
-        }
+        },
+        "jobs": {
+          "crawl": true,
+          "crawler_tests": true
+        },
+        "links_not_all_held": 0
       },
       "technical_seo": {
         "score": 80,
@@ -3304,7 +3329,12 @@
           "at_cap": false,
           "time_ran_out": false,
           "site_stopped": false
-        }
+        },
+        "jobs": {
+          "crawl": true,
+          "crawler_tests": true
+        },
+        "links_not_all_held": 0
       },
       "technical_seo": {
         "score": 79,
@@ -3886,7 +3916,12 @@
           "at_cap": false,
           "time_ran_out": false,
           "site_stopped": false
-        }
+        },
+        "jobs": {
+          "crawl": true,
+          "crawler_tests": true
+        },
+        "links_not_all_held": 0
       },
       "technical_seo": {
         "score": 79,
@@ -4101,7 +4136,12 @@
           "at_cap": false,
           "time_ran_out": false,
           "site_stopped": false
-        }
+        },
+        "jobs": {
+          "crawl": true,
+          "crawler_tests": true
+        },
+        "links_not_all_held": 0
       },
       "technical_seo": {
         "score": 84,
@@ -4316,7 +4356,12 @@
           "at_cap": false,
           "time_ran_out": false,
           "site_stopped": false
-        }
+        },
+        "jobs": {
+          "crawl": true,
+          "crawler_tests": true
+        },
+        "links_not_all_held": 0
       },
       "technical_seo": {
         "score": 74,
@@ -4531,7 +4576,12 @@
           "at_cap": false,
           "time_ran_out": false,
           "site_stopped": false
-        }
+        },
+        "jobs": {
+          "crawl": true,
+          "crawler_tests": true
+        },
+        "links_not_all_held": 0
       },
       "technical_seo": {
         "score": 74,
@@ -4746,7 +4796,12 @@
           "at_cap": false,
           "time_ran_out": false,
           "site_stopped": false
-        }
+        },
+        "jobs": {
+          "crawl": true,
+          "crawler_tests": true
+        },
+        "links_not_all_held": 0
       },
       "technical_seo": {
         "score": 73,
@@ -4961,7 +5016,12 @@
           "at_cap": false,
           "time_ran_out": false,
           "site_stopped": false
-        }
+        },
+        "jobs": {
+          "crawl": true,
+          "crawler_tests": true
+        },
+        "links_not_all_held": 0
       },
       "technical_seo": {
         "score": 73,
@@ -5208,7 +5268,12 @@
           "at_cap": false,
           "time_ran_out": false,
           "site_stopped": false
-        }
+        },
+        "jobs": {
+          "crawl": true,
+          "crawler_tests": true
+        },
+        "links_not_all_held": 0
       },
       "technical_seo": {
         "score": 86,
@@ -5428,7 +5493,12 @@
           "at_cap": false,
           "time_ran_out": false,
           "site_stopped": false
-        }
+        },
+        "jobs": {
+          "crawl": true,
+          "crawler_tests": true
+        },
+        "links_not_all_held": 0
       },
       "technical_seo": {
         "score": 86,

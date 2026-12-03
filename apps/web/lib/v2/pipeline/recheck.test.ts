@@ -26,9 +26,9 @@ import type { CheckDataset, PersistOutcome } from './types';
  * B its grade delta.
  * The expected rows are the builder's own output for both checks, computed here without a database.
  *
- * The second check leaves out the recorded access batches (the new link moves the access sample, which
- * the recorded batches no longer match), so it ends partial and its crawler-access fix is
- * indeterminate. The new link's anchor is generic and one recorded edge is flagged js_only, so the two
+ * The second check carries the recorded access batches, with the one sampled page the new link moves
+ * out of the sample tested in its place by the orphan (test-support/second-check.ts), so it finishes:
+ * owner rule R3 compares only finished checks. The new link's anchor is generic and one recorded edge is flagged js_only, so the two
  * flags of link_edges differ on its rows.
  *
  * Where a fix's column holds the same value on both checks, the re-check's upsert writing it and not
@@ -111,7 +111,7 @@ describe('the second check the builder made (what this file relies on)', () => {
     expect(second.changes).toContainEqual(
       expect.objectContaining({ fix_id: fix.id, kind: 'resolved', previous_check_id: FIRST }),
     );
-    expect(second.check).toMatchObject({ previous_check_id: FIRST, status: 'partial' });
+    expect(second.check).toMatchObject({ previous_check_id: FIRST, status: 'finished' });
     expect(first.fix_events).toEqual([]);
   });
 

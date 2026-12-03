@@ -5,7 +5,7 @@
 import type { AlertRule } from '@crawlmouse/types/v2';
 import type { Addition, CopyChange } from '../copy-registry';
 import { DEPLOY_BUCKET_S } from '../pipeline/deploy-bucket';
-import { RECHECK_MINUTES } from '../recheck';
+import { aboutMinutes } from '../recheck';
 import { RESTORE_DAYS } from './restore-window';
 import { SUPPORT_EMAIL } from './support';
 import { plural } from '../words';
@@ -32,11 +32,16 @@ export const SITE_COPY = {
   deployHook: 'Deploy hook',
   deployHookValue: (url: string) =>
     `POST ${url} after each staging deploy · deploys in the same ${DEPLOY_BUCKET_MINUTES}-minute window share one check`,
-  fixesSub: `Mark one done and it is re-checked in about ${RECHECK_MINUTES} ${plural(RECHECK_MINUTES, 'minute', 'minutes')}; it closes only when the next crawl agrees.`,
+  /** How long a re-check takes is the site's last check's, or unsaid without one (journey 6b). */
+  fixesSub: (minutes: number | null) =>
+    `Mark one done and it is re-checked${minutes === null ? '' : ` in ${aboutMinutes(minutes)}, like its last check`}; it closes only when the next crawl agrees.`,
   copyAll: 'Copy all as one prompt',
   /** The expiry's purge step deletes a removed site's checks after RESTORE_DAYS (CC-GL D2). */
   removeNote: `Its history is deleted ${RESTORE_DAYS} ${plural(RESTORE_DAYS, 'day', 'days')} after you remove it`,
   noFixes: 'No fixes are open at the latest check.',
+  /** Said under "Fixed, and proven" only when the bound left a proven fix out (note 013). */
+  provenBound: (days: number) =>
+    `Fixes verified at the latest check or in the last ${days} ${plural(days, 'day', 'days')}.`,
   noAlerts: 'No alert rules yet.',
   searchEngineCause: 'allowed by robots.txt; verified bot, not fetched',
   alertsFoot: (to: string) => `Sent to ${to}, once per check, only when something fires.`,
@@ -107,6 +112,14 @@ const ZONE =
 
 export const SITE_CHANGES: CopyChange[] = [
   ...railChanges('site'),
+  {
+    screen: 'site',
+    kind: 'ruling',
+    locked: 'Mark one done and it is re-checked in about 2 minutes;',
+    rendered: 'Mark one done and it is re-checked in about 2 minutes, like its last check;',
+    source:
+      'V2R register, journey rows 6a and 6b (CTO note 016): Mark done is named where it is drawn, and a re-check’s time is the check’s own, never a fixed two minutes (a 2,000-page site took 23)',
+  },
   {
     screen: 'site',
     kind: 'ruling',

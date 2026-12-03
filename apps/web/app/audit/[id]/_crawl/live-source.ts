@@ -31,6 +31,11 @@ export interface LiveSource {
   reset(): void;
   /** Advances the elapsed time to the clock's, while the check has not ended. */
   tick(): void;
+  /**
+   * The check's stored counts, read through the page while the stream is silent (note 019): drawn
+   * only when above what the stream gave, so the count never steps back.
+   */
+  stored(pages: number, links: number): void;
   /** Messages and events dropped so far. */
   dropped(): number;
 }
@@ -103,6 +108,17 @@ export function createLiveSource(clock: { now(): number }): LiveSource {
       if (elapsed <= state.elapsed_ms) return;
       state = { ...state, elapsed_ms: elapsed };
       notify();
+    },
+    stored(pages, links) {
+      if (state.ended !== null || pages <= state.pages_crawled) return;
+      apply([
+        {
+          type: 'counts',
+          at_ms: state.last_ms,
+          pages_crawled: pages,
+          links_found: Math.max(links, state.links_found),
+        },
+      ]);
     },
     dropped: () => dropped,
   };

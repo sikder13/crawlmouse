@@ -14,6 +14,8 @@ import { ChosenDeveloperForm, ChosenPacket, PacketChoice } from './PacketChoice'
 import layout from '../../layout.module.css';
 import segment from '../segment/SegmentScreen.module.css';
 import styles from './FixScreen.module.css';
+import { LiveActions } from '../account/LiveActions';
+import { FixStateLive } from './FixStateLive';
 
 /**
  * The packet card of an open fix: the packet as written for the chosen framework and what to do
@@ -234,9 +236,24 @@ export function FixScreen({
                     {data.shipped.heading}
                   </Heading>
                   <p className={styles.body}>{data.shipped.body}</p>
-                  <Button href={data.shipped.action.href} className={styles.cardAction}>
-                    {data.shipped.action.label}
-                  </Button>
+                  {data.shipped.live ? (
+                    // What happened after Mark done and the button itself (journey 6c, note 023):
+                    // drawn from the data, answered at once on a press, and read again while a
+                    // re-check runs. The view gives it only on a kept audit, which a member reads.
+                    <LiveActions>
+                      <FixStateLive
+                        initial={data.shipped.state}
+                        markable={data.shipped.markDone !== null}
+                        live={data.shipped.live}
+                        lineClassName={styles.body}
+                        actionClassName={styles.cardAction}
+                      />
+                    </LiveActions>
+                  ) : data.shipped.action ? (
+                    <Button href={data.shipped.action.href} className={styles.cardAction}>
+                      {data.shipped.action.label}
+                    </Button>
+                  ) : null}
                 </Card>
               ) : null}
               {data.kind === 'open' && data.switcher ? (

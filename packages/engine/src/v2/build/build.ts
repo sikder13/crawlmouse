@@ -78,12 +78,13 @@ export function buildCheck(input: BuildInput): BuiltCheck {
   const tested = new Set(
     assembledOf.access_tests.filter((t) => t.identity_role === 'crawler').map((t) => t.page_url),
   );
-  const assembled = [...sampled].every((u) => tested.has(u))
+  const sampleDone = [...sampled].every((u) => tested.has(u));
+  const status = sampleDone
+    ? assembledOf.status
+    : decideStatus(batches, [...assembledOf.status.unfinished, 'sample']);
+  const assembled = sampleDone
     ? assembledOf
-    : {
-        ...assembledOf,
-        status: decideStatus(batches, [...assembledOf.status.unfinished, 'sample']),
-      };
+    : { ...assembledOf, status, coverage: { ...assembledOf.coverage, jobs: status.jobs } };
   // The graded phase renders sampled pages it may render (render/sample.ts `renderable`), and the
   // empty-root phase the empty-root pages `selectEmptyRoots` picks from this crawl
   // (render/empty-root.ts); nothing else is admitted.
@@ -103,7 +104,12 @@ export function buildCheck(input: BuildInput): BuiltCheck {
   const robots = robotsText(batches.crawl, assembled.homepage_url);
   const graded = gradeAssembled(input, assembled, robots);
   const check = checkRecord(input, batches.crawl, batches.access, assembled, graded);
-  const diff_inputs = diffInputsOf(input.check.page_cap, robots, graded.outcomes);
+  const diff_inputs = diffInputsOf(
+    input.check.page_cap,
+    robots,
+    graded.outcomes,
+    assembled.status.jobs,
+  );
   const diff = diffBuilt(input, { check, ...diff_inputs }, graded.outcomes);
   const lineages = lineagesOf(input);
   const all = [...batches.crawl, ...batches.access];

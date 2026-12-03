@@ -58,6 +58,8 @@ const INPUT: Record<keyof BuildInput, string> = {
   render: "CC-14's `RenderOutcome` over `renderCandidates`; null when nothing rendered.",
   previous:
     "The site's last graded check as `diffCheck` reads it: its `Check` and its `diff_inputs`.",
+  baselines:
+    'Optional (owner rule R3): for each family of rows, the latest earlier check whose job finished (`crawl`, `crawler_tests`) or whose every job did (`complete`). Left out, each is `previous` where its job finished.',
   fixes:
     "The site's fixes before this check. The diff reads them, and the `client_rendered_template` detector gives a record to each template an awaiting one names (`awaitingShellTemplates`).",
   events: 'Every event of those fixes.',
@@ -79,7 +81,7 @@ const OUTPUT: Record<keyof BuiltCheck, string> = {
   usage_event:
     'One `UsageEvent`, or null for a site no account keeps (`UsageEventSchema` requires `account_id`).',
   diff_inputs:
-    "`page_cap`, `robots_txt`, `detectors`, `indeterminate`: what the next check's diff needs of this one that `Check` does not carry. CC-20b must persist it (migration 008) and pass it back as the next `previous`.",
+    "`jobs` (whether the crawl and the crawler tests each finished), `page_cap`, `robots_txt`, `detectors`, `indeterminate`: what the next check's diff needs of this one that `Check` does not carry. CC-20b must persist it (migration 008) and pass it back as the next `previous`.",
   grades: "CC-17's `Grades`, as `gradeCheck` returned them. Not a contract row.",
   summaries: `One small summary per check phase for Inngest, each under ${SUMMARY_BYTES} bytes as JSON. Not a contract row.`,
 };

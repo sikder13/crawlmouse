@@ -649,6 +649,19 @@ const ROUTES: readonly Spec[] = [
     calls: 1,
   },
   {
+    path: 'api/fixes/[id]/state',
+    v2: true,
+    identity: 'signed-in seat covering the fix’s site, any role',
+    gate: 'member',
+    detail: 'Returns the fix’s state after Mark done once `is_member_for_fix` holds.',
+    check: at('app/api/fixes/[id]/state/route.ts', 'is_member_for_fix'),
+    proof: by(
+      'app/api/fixes/[id]/state/route.test.ts',
+      'the same 404 for another account’s fix, no such fix and a malformed id, with no service-role client',
+    ),
+    calls: 1,
+  },
+  {
     path: 'api/hooks/deploy/[hook]',
     v2: true,
     identity: 'a deploy pipeline holding the staging site’s hook address',
@@ -2186,6 +2199,7 @@ const LIBS: readonly Spec[] = [
       'apps/web/app/api/fixes/[id]/done/route.ts',
       'apps/web/app/api/fixes/[id]/email-developer/route.ts',
       'apps/web/app/api/fixes/[id]/packet/route.ts',
+      'apps/web/app/api/fixes/[id]/state/route.ts',
       'apps/web/app/api/hooks/deploy/[hook]/route.ts',
       'apps/web/app/api/me/route.ts',
       'apps/web/app/api/report-files/[id]/download/route.ts',

@@ -193,6 +193,13 @@ function Changed({ data }: Props) {
               <div className={styles.small}>{c.line}</div>
             </span>,
             <span key="a" className={styles.rowActions}>
+              {c.proof ? (
+                // Note 012: a verified resolution's "Fixed, and proven" card.
+                <a href={c.proof.href} data-v2-addition="">
+                  {c.proof.label}
+                  <VisuallyHidden>{` ${c.proof.context}`}</VisuallyHidden>
+                </a>
+              ) : null}
               {c.actions.map((a) => (
                 <ActionControl key={a.label} action={a} variant="quiet" />
               ))}

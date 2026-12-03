@@ -458,6 +458,30 @@ describe('a re-check that recorded no change, in the Changes log (F-214)', () =>
     expect(changesLogView(partial, viewer, { site: DRIVEPEI }, BASE).rows).toHaveLength(1);
   });
 
+  it('says what a partial re-check did not compare, and why, rather than that nothing changed (owner rule R3)', () => {
+    const at = (jobs: { crawl: boolean; crawler_tests: boolean } | null) => {
+      const d = structuredClone(bad);
+      const c = d.checks.find((x) => x.id.endsWith('020'))!;
+      c.status = 'partial';
+      c.coverage = { ...c.coverage!, jobs };
+      return changesLogView(d, viewer, { site: DRIVEPEI }, BASE).rows[0];
+    };
+    expect(at({ crawl: true, crawler_tests: false })).toMatchObject({
+      kind: 'checked',
+      pill: { state: 'neutral', label: 'partly compared' },
+      summary: 'Scheduled check: did not finish, so it was partly compared.',
+      cause:
+        'Not compared: crawler access, robots.txt and the AI readability grade (the crawler tests did not finish). The rest was compared with the latest check that measured it.',
+      told: 'nobody was notified',
+    });
+    expect(at({ crawl: false, crawler_tests: false })).toMatchObject({
+      pill: { state: 'neutral', label: 'not compared' },
+      summary: 'Scheduled check: did not finish, so it was not compared.',
+      cause:
+        'Not compared: the grades, pages, links and the fixes the crawl measures (the crawl did not finish); crawler access, robots.txt and the AI readability grade (the crawler tests did not finish).',
+    });
+  });
+
   it('leaves out a re-check that recorded a change: its changes are its rows', () => {
     expect(log().rows.some((r) => r.key.endsWith('000000000006') && r.kind === 'checked')).toBe(
       false,
