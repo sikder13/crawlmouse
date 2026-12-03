@@ -17,6 +17,11 @@ import { politenessKeyOf } from './site-key.js';
  *
  * What counts as a challenged page is decided by the caller: in a crawl batch it is a page whose
  * fetch was a challenge; in an access batch it is a page whose browser control was challenged.
+ *
+ * The runs of 429s, the run of challenged pages and the stop are kept per StopClass: our crawl, and
+ * the crawler tests (e1 note 031, Q1's break R3b). A stop the crawler tests earned does not stop the
+ * crawl, of this check or of the next one within STOP_COOLDOWN_MS, and the other way round. The
+ * limiter and its pace stay the site's: a 429 to either still slows every request to it.
  */
 
 /** 429 answers in a row, each waited out and each at a slower pace, before the site is stopped. */
@@ -40,17 +45,30 @@ export const SITE_IDLE_FORGET_MS = 60_000;
 /** `three_429_responses` is the contract's name from when three were enough; it is STOP_AFTER_429S now. */
 export type StopReason = 'three_429_responses' | 'four_consecutive_challenged_pages';
 
+/** Who a stop applies to: our crawl (its pages and robots.txt), or the crawler tests. */
+export type StopClass = 'crawl' | 'tests';
+export const STOP_CLASSES: readonly StopClass[] = ['crawl', 'tests'];
+
+/** The class of a request by who sent it: our crawl identity, or any identity of the crawler tests. */
+export const stopClassOf = (role: 'crawl' | 'control' | 'crawler' | 'canary'): StopClass =>
+  role === 'crawl' ? 'crawl' : 'tests';
+
 export interface SiteStop {
   reason: StopReason;
   at: number;
   until: number;
 }
 
-class Site {
-  readonly limiter: SiteLimiter;
+/** One class's runs and stop at one site. */
+class Runs {
   responses429 = 0;
   challengedRun = 0;
   stop: SiteStop | null = null;
+}
+
+class Site {
+  readonly limiter: SiteLimiter;
+  readonly runs: Record<StopClass, Runs> = { crawl: new Runs(), tests: new Runs() };
   /** When a batch last asked for this site's limiter, or recorded a 429 or a page against it. */
   touchedAt = 0;
 
@@ -87,14 +105,14 @@ export class Sites {
     return this.site(key).limiter;
   }
 
-  /** The stop in force for this site, or null. An expired stop is cleared with its counters. */
-  stopOf(key: string): SiteStop | null {
-    const s = this.sites.get(key);
-    if (!s?.stop) return null;
-    if (this.clock.now() < s.stop.until) return s.stop;
-    s.stop = null;
-    s.responses429 = 0;
-    s.challengedRun = 0;
+  /** The stop in force for this class at this site, or null. An expired stop is cleared with its counters. */
+  stopOf(key: string, cls: StopClass): SiteStop | null {
+    const r = this.sites.get(key)?.runs[cls];
+    if (!r?.stop) return null;
+    if (this.clock.now() < r.stop.until) return r.stop;
+    r.stop = null;
+    r.responses429 = 0;
+    r.challengedRun = 0;
     return null;
   }
 
@@ -102,36 +120,37 @@ export class Sites {
    * A 429 to a request that counts: waits the site out for its Retry-After (`retryAfter`, the header
    * as sent; undefined when there was none), slows it, and stops it after STOP_AFTER_429S in a row.
    */
-  record429(key: string, retryAfter?: string): void {
+  record429(key: string, cls: StopClass, retryAfter?: string): void {
     const s = this.site(key);
-    s.responses429++;
-    const backoff = BACKOFF_FIRST_MS * 2 ** (s.responses429 - 1);
+    const r = s.runs[cls];
+    r.responses429++;
+    const backoff = BACKOFF_FIRST_MS * 2 ** (r.responses429 - 1);
     const asked = retryAfterMs(retryAfter, this.clock.now());
     const wait = Math.min(MAX_WAIT_MS, Math.max(0, asked ?? backoff));
     s.limiter.pauseUntil(this.clock.now() + wait);
     s.limiter.raiseGapMs(Math.min(MAX_BACKOFF_GAP_MS, s.limiter.gapMs() * 2));
-    if (s.responses429 >= STOP_AFTER_429S) this.stopSite(s, 'three_429_responses');
+    if (r.responses429 >= STOP_AFTER_429S) this.stop(r, 'three_429_responses');
   }
 
-  /** Any answer but a 429 to a request that counts ends the site's run of 429s. */
-  recordAnswer(key: string): void {
-    const s = this.sites.get(key);
-    if (s) s.responses429 = 0;
+  /** Any answer but a 429 to a request of this class that counts ends the class's run of 429s. */
+  recordAnswer(key: string, cls: StopClass): void {
+    const r = this.sites.get(key)?.runs[cls];
+    if (r) r.responses429 = 0;
   }
 
   /** One page's outcome for the consecutive-challenge rule; a page that was not challenged resets it. */
-  recordPage(key: string, challenged: boolean): void {
-    const s = this.site(key);
-    s.challengedRun = challenged ? s.challengedRun + 1 : 0;
-    if (s.challengedRun >= STOP_AFTER_CHALLENGED_PAGES) {
-      this.stopSite(s, 'four_consecutive_challenged_pages');
+  recordPage(key: string, cls: StopClass, challenged: boolean): void {
+    const r = this.site(key).runs[cls];
+    r.challengedRun = challenged ? r.challengedRun + 1 : 0;
+    if (r.challengedRun >= STOP_AFTER_CHALLENGED_PAGES) {
+      this.stop(r, 'four_consecutive_challenged_pages');
     }
   }
 
-  private stopSite(s: Site, reason: StopReason): void {
-    if (s.stop && this.clock.now() < s.stop.until) return;
+  private stop(r: Runs, reason: StopReason): void {
+    if (r.stop && this.clock.now() < r.stop.until) return;
     const at = this.clock.now();
-    s.stop = { reason, at, until: at + STOP_COOLDOWN_MS };
+    r.stop = { reason, at, until: at + STOP_COOLDOWN_MS };
   }
 
   /**
@@ -146,7 +165,8 @@ export class Sites {
     for (const [key, s] of this.sites) {
       if (oldestBatchStart !== null && s.touchedAt >= oldestBatchStart) continue;
       const idleMs = Math.max(SITE_IDLE_FORGET_MS, s.limiter.gapMs());
-      if (!this.stopOf(key) && s.limiter.idleFor(idleMs)) this.sites.delete(key);
+      const stopped = STOP_CLASSES.some((cls) => this.stopOf(key, cls) !== null);
+      if (!stopped && s.limiter.idleFor(idleMs)) this.sites.delete(key);
     }
   }
 

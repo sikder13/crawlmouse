@@ -4,7 +4,9 @@
  * `account_slack_last4` answers, null when none is set; the URL itself is never read here.
  */
 import type { SeatRole } from '../account/profile';
-import { INTEGRATIONS_COPY as COPY } from '../copy/integrations';
+import type { SlackFailure } from '../account/slack-failure';
+import { INTEGRATIONS_COPY as COPY, slackFailureReason } from '../copy/integrations';
+import { dayDate, hourMinuteZoned } from '../format';
 import { ALL_SHOWN, COMING_SOON, isSoon, type Features } from '../features';
 import { viewAt, type AccountDataset, type Viewer } from './account';
 import { action, type ActionInput, type ActionView } from './account-actions';
@@ -15,7 +17,7 @@ export interface IntegrationCardView {
   key: 'slack';
   title: string;
   body: string;
-  status: { state: 'ok' | 'neutral'; label: string };
+  status: { state: 'ok' | 'neutral' | 'bad'; label: string };
   /** The form that sets or replaces the connection; null where the tier has none. */
   connect: ActionView | null;
   /** The connect control's label where it is drawn disabled (the switch marks Slack coming). */
@@ -52,6 +54,8 @@ function slackCard(
   last4: string | null,
   role: SeatRole,
   features: Features,
+  failure: SlackFailure | null,
+  zone: string,
 ): IntegrationCardView {
   const base = { key: 'slack' as const, title: COPY.slackTitle, disabled: null };
   // Marked coming: nothing to set, and a destination already stored can still be removed.
@@ -100,10 +104,20 @@ function slackCard(
       help: COPY.help,
     };
   }
+  // The last alert did not arrive: said in plain words, with no part of the address beside it.
+  const failed = failure
+    ? {
+        body: COPY.slackFailed(
+          `${dayDate(failure.at, zone)} ${hourMinuteZoned(failure.at, zone)}`,
+          slackFailureReason(failure.code),
+        ),
+        status: { state: 'bad' as const, label: COPY.lastFailed },
+      }
+    : null;
   return {
     ...base,
-    body: COPY.slackOn(last4),
-    status: { state: 'ok', label: COPY.connected },
+    body: failed?.body ?? COPY.slackOn(last4),
+    status: failed?.status ?? { state: 'ok', label: COPY.connected },
     connect: form(COPY.replace),
     disconnect: disconnect(),
     test: routeAction('accountAlertRules', COPY.test, {}, { fields: { testSlack: 'true' } }),
@@ -119,13 +133,15 @@ export function integrationsView(
   slackLast4: string | null,
   role: SeatRole,
   features: Features = ALL_SHOWN,
+  /** The last alert to the current webhook, when it failed (`account/slack-failure.ts`). */
+  slackFailure: SlackFailure | null = null,
 ): IntegrationsView {
   const v = viewAt(d, viewer);
   return {
     shell: accountShellView(v, 'Integrations', { role }),
     title: COPY.title,
     line: COPY.line,
-    cards: [slackCard(v.gates.slack, slackLast4, role, features)],
+    cards: [slackCard(v.gates.slack, slackLast4, role, features, slackFailure, v.account.timezone)],
   };
 }
 

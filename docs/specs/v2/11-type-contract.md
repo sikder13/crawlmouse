@@ -201,6 +201,7 @@ Fixture collection: `checks`.
 | `coverage.jobs`                                | `object`               | yes  |                    | PR #245             |
 | `coverage.jobs.crawl`                          | `boolean`              | no   |                    |                     |
 | `coverage.jobs.crawler_tests`                  | `boolean`              | no   |                    |                     |
+| `coverage.links_not_all_held`                  | `integer`              | yes  |                    |                     |
 | `technical_seo`                                | `object`               | yes  |                    |                     |
 | `technical_seo.score`                          | `number`               | yes  |                    |                     |
 | `technical_seo.grade`                          | `GradeLetter`          | yes  |                    |                     |

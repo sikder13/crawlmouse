@@ -14,7 +14,7 @@ import type { MapDrawing } from '@crawlmouse/engine/v2/pipeline';
 import { z } from 'zod';
 import { effectiveTier, GATES, type EntitlementClock } from '../../entitlement-v2';
 import { gunzipJson } from './evidence';
-import { loadCheck, withSiteHistory } from './load';
+import { loadCheck, withSiteHistory, type EdgeRead } from './load';
 import {
   isExpired,
   readableCheck,
@@ -24,7 +24,7 @@ import {
   type PublicCheckDeps,
   type Viewer,
 } from './public';
-import type { CheckDataset } from './types';
+import type { CheckDataset, CheckReader } from './types';
 
 const PointSchema = z.strictObject({ x: z.number().finite(), y: z.number().finite() });
 const MapDrawingSchema = z.strictObject({
@@ -99,18 +99,34 @@ export async function readAccountClock(
 async function readyDataset(
   deps: Pick<PublicCheckDeps, 'read'>,
   access: CheckAccess,
+  edges: EdgeRead,
 ): Promise<CheckDataset> {
   const [dataset, siteChecks] = await Promise.all([
-    loadCheck(deps.read, access.checkId),
+    loadCheck(deps.read, access.checkId, edges),
     deps.read.rows('checks', 'site_id', [access.siteId]),
   ]);
   return withSiteHistory(dataset, access.checkId, siteChecks);
 }
 
+/**
+ * Whether a crawl batch of the check was stopped by the site's 429s: our own back-off, which the
+ * batch's read summary keeps (`stopped_by`, steps/batches.ts). A row read before that was kept, or a
+ * stop for challenged pages, is not one.
+ */
+async function stoppedByBackoff(read: CheckReader, checkId: string): Promise<boolean> {
+  const rows = await read.rows('crawl_batches', 'check_id', [checkId]);
+  return rows.some((r) => {
+    const summary = r.summary as { stopped_by?: unknown } | null;
+    return r.kind === 'crawl' && summary?.stopped_by === 'three_429_responses';
+  });
+}
+
+/** `edges`: which link edges the page draws (pipeline/load.ts EdgeRead); every edge unless it says. */
 export async function loadCheckFor(
   deps: PublicCheckDeps,
   id: string,
   viewer: Viewer,
+  edges: EdgeRead = 'all',
 ): Promise<CheckRead | null> {
   const access = await readableCheck(deps, id, viewer);
   if (access === null) return null;
@@ -142,18 +158,20 @@ export async function loadCheckFor(
     };
   }
   if (status === 'failed') {
+    // A stored word that is not one of the pipeline's reasons is shown as its catch-all.
+    const reason = access.failureReason ?? 'internal';
     return {
       state: 'failed',
       checkId,
       host,
       failedAt: access.finishedAt ?? access.queuedAt,
-      // A stored word that is not one of the pipeline's reasons is shown as its catch-all.
-      reason: access.failureReason ?? 'internal',
+      reason,
       kept,
+      backoff: reason === 'nothing_read' && (await stoppedByBackoff(deps.read, checkId)),
     };
   }
   const [dataset, map, tier] = await Promise.all([
-    readyDataset(deps, access),
+    readyDataset(deps, access, edges),
     storedDrawing(deps.evidence, access.mapPath),
     access.accountId === null ? ('free' as const) : deps.planOf(access.accountId),
   ]);

@@ -55,6 +55,7 @@ export function check(n: number, edit: (c: Check) => void = () => {}): Check {
       excluded_by_robots: 0,
       stopped: null,
       jobs: null,
+      links_not_all_held: null,
     },
     technical_seo: {
       score: 79,

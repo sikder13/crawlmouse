@@ -139,6 +139,7 @@ export type ReadTable =
   | 'seats'
   | 'page_results'
   | 'link_edges'
+  | 'crawl_batches'
   | 'access_tests'
   | 'site_fixes'
   | 'fix_events'
@@ -150,11 +151,18 @@ export type ReadTable =
  * Rows as PostgREST serialises them (JSON), where `column` is one of `values`. A list is read whole:
  * an implementation pages past PostgREST's row cap rather than return part of a table.
  */
+/** Further filters on a read: each `where` column equal to its value; at most `limit` rows. */
+export interface ReadOptions {
+  where?: Readonly<Record<string, string>>;
+  limit?: number;
+}
+
 export interface CheckReader {
   rows(
     table: ReadTable,
     column: string,
     values: readonly string[],
+    options?: ReadOptions,
   ): Promise<Record<string, unknown>[]>;
 }
 

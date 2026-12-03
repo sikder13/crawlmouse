@@ -141,7 +141,8 @@ export async function runBatch(
   const keys = new Set(requested.map((u) => deps.sites.keyOf(u)));
   for (const [key, site] of ctx.asked!) if (ownSites.has(site)) keys.add(key);
   for (const site of keys) {
-    const stop = deps.sites.stopOf(site);
+    // The stop of this batch's own class: the crawler tests' stop is not the crawl's (R3b).
+    const stop = deps.sites.stopOf(site, req.kind === 'crawl' ? 'crawl' : 'tests');
     if (stop && stop.at >= startedAt) findings.stopped(site, stop);
   }
   const reasons = findings.partialReasons();

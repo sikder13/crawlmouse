@@ -7,16 +7,17 @@ import { join, relative } from 'node:path';
 import type { ReactElement, ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { EdgeRead } from '../../../lib/v2/pipeline/load';
 import type { CheckRead } from '../../../lib/v2/pipeline/public';
 
 vi.mock('server-only', () => ({}));
 // The pages read the seat's theme from the session (F-292); a visitor here has none.
 vi.mock('@/lib/v2/account/session-theme', () => ({ sessionTheme: async () => null }));
 
-const readAudit = vi.fn<(id: string) => Promise<CheckRead | null>>();
+const readAudit = vi.fn<(id: string, edges: EdgeRead) => Promise<CheckRead | null>>();
 const isReadableAudit = vi.fn<(id: string) => Promise<boolean>>();
 vi.mock('./_lib/access', () => ({
-  readAudit: (id: string) => readAudit(id),
+  readAudit: (id: string, edges: EdgeRead) => readAudit(id, edges),
   isReadableAudit: (id: string) => isReadableAudit(id),
 }));
 
@@ -49,6 +50,23 @@ const params = (file: string) =>
 /** The path a route file serves for `ID`. */
 const pathOf = (file: string) =>
   `/audit/${ID}${file === 'page.tsx' ? '' : `/${file.replace(/\/page\.tsx$/, '').replace('[fixId]', FIX)}`}`;
+
+/**
+ * What each graded route reads of the link graph (e1 notes 030, 031): the fix page draws no link, so
+ * it reads none; the segments' tab row reads the edges into error pages and the stored count; the
+ * link map reads every edge. Pinned, so a page that starts reading the graph is a decision, not a drift.
+ */
+const EDGES: Record<string, EdgeRead> = {
+  'access/page.tsx': 'into-errors',
+  'changes/page.tsx': 'into-errors',
+  'content/page.tsx': 'into-errors',
+  'fix/[fixId]/page.tsx': 'none',
+  'links/page.tsx': 'into-errors',
+  'map/page.tsx': 'all',
+  'nojs/page.tsx': 'into-errors',
+  'signals/page.tsx': 'into-errors',
+  'structure/page.tsx': 'into-errors',
+};
 
 const flag = (on: boolean) => vi.stubEnv('V2_CHECKS_PUBLIC', on ? '1' : '');
 /** What a thrown `notFound()` or `redirect()` carries. */
@@ -222,7 +240,11 @@ describe('with V2_CHECKS_PUBLIC on', () => {
       await (node.type as (p: object) => Promise<unknown>)(node.props as object);
     });
     expect(digest).toContain('404');
-    expect(readAudit).toHaveBeenCalledWith(ID);
+    expect(readAudit).toHaveBeenCalledWith(ID, EDGES[file]);
+  });
+
+  it('the table of edge reads names every graded route', () => {
+    expect(Object.keys(EDGES).sort()).toEqual([...GRADED].sort());
   });
 
   it.each(GRADED)(

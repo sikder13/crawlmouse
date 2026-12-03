@@ -313,6 +313,7 @@ describe('/audit/[id]: the states around a result', () => {
       failedAt: '2026-11-06T12:00:00Z',
       reason,
       kept: false,
+      backoff: false,
     };
     const markup = html(<CheckPage read={read} />);
     const heading =
@@ -334,7 +335,14 @@ describe('/audit/[id]: the states around a result', () => {
 
   it('a check that never got a crawler says so, blames nothing on the site, and offers a fresh start', () => {
     const failed = (reason: (typeof FAILURE_REASONS)[number]) =>
-      noticeOf({ ...base, state: 'failed', failedAt: '2026-11-06T12:00:00Z', reason, kept: false });
+      noticeOf({
+        ...base,
+        state: 'failed',
+        failedAt: '2026-11-06T12:00:00Z',
+        reason,
+        kept: false,
+        backoff: false,
+      });
     const lines = failed('capacity_wait_exceeded').lines.join(' ');
     expect(lines).toContain('our crawlers were all busy');
     expect(lines).toContain('nothing was wrong with your site');
@@ -342,6 +350,23 @@ describe('/audit/[id]: the states around a result', () => {
     // The offer is for this reason only; worker_unavailable keeps its own meaning and lines.
     expect(failed('worker_unavailable').lines.join(' ')).not.toContain('Start it again');
     expect(failed('worker_unavailable').lines.join(' ')).toContain('could not be reached');
+  });
+
+  // Q1's break R3b: a check whose crawl the site's 429s stopped read nothing, and its page blamed
+  // robots.txt or a firewall. It now says what happened: our own back-off, at the site's request.
+  it('a check that read nothing because we backed off says so, and does not blame robots.txt or a firewall', () => {
+    const notice = (backoff: boolean) =>
+      noticeOf({
+        ...base,
+        state: 'failed',
+        failedAt: '2026-11-06T12:00:00Z',
+        reason: 'nothing_read',
+        kept: false,
+        backoff,
+      }).lines.join(' ');
+    expect(notice(true)).toContain('too many requests');
+    expect(notice(true)).not.toMatch(/robots\.txt|firewall/);
+    expect(notice(false)).toContain('robots.txt or a firewall');
   });
 
   it('each reason has its own sentence', () => {

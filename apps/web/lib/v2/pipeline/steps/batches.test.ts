@@ -19,7 +19,7 @@ import { putJson } from '../evidence';
 import { CRAWL_CEILING_S, MIN_BATCH_S } from '../limits';
 import { fakeWorker, memoryStore, queuedCheck } from '../test-support/fakes';
 import { memoryEvidenceStore } from '../test-support/memory-evidence';
-import { accessCounts, batchSteps, stagePages } from './batches';
+import { accessCounts, batchSteps, countsOf, stagePages, stoppedBy } from './batches';
 import type { StepDeps } from './deps';
 
 const T0 = Date.parse('2026-11-05T02:30:00Z');
@@ -561,5 +561,35 @@ describe('accessCounts: the crawler tests’ pages, done of total (owner rule R2
       from: Date.parse('2026-11-08T12:00:00Z'),
     });
     expect(accessCounts([row(1, 'crawl', 'posted', { urls: 9, max_seconds: 60 })]).from).toBeNull();
+  });
+});
+
+describe('stoppedBy: what stopped a batch at its site (Q1’s break R3b)', () => {
+  const finding = (reason: 'three_429_responses' | 'four_consecutive_challenged_pages') => ({
+    kind: 'site_stopped' as const,
+    site: 'example.com',
+    reason,
+    at: '2026-11-08T12:00:00Z',
+    until: '2026-11-08T12:10:00Z',
+    requests_refused: true,
+  });
+  it('the reason of the batch’s site-stop finding, and null with none', () => {
+    const result = (findings: unknown[]) =>
+      ({ findings }) as unknown as Parameters<typeof stoppedBy>[0];
+    expect(stoppedBy(result([finding('three_429_responses')]))).toBe('three_429_responses');
+    expect(stoppedBy(result([finding('four_consecutive_challenged_pages')]))).toBe(
+      'four_consecutive_challenged_pages',
+    );
+    expect(stoppedBy(result([]))).toBeNull();
+  });
+
+  it('is kept in the batch’s read summary, which the failed page reads', () => {
+    const access = {
+      kind: 'access',
+      access_tests: [],
+      findings: [finding('three_429_responses')],
+      partial: { reasons: ['site_stopped'] },
+    } as unknown as Parameters<typeof countsOf>[0];
+    expect(countsOf(access).stopped_by).toBe('three_429_responses');
   });
 });

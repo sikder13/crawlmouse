@@ -7,10 +7,11 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { recordedBuild } from '../../../../../packages/engine/fixtures/v2/build/recorded';
 import { applyAllMigrations, freshDb } from '../../../__tests__/helpers/pglite-migrations';
 import { personalAccount, signUp } from '../../../__tests__/helpers/v2-check-tables';
-import { loadCheck, supabaseCheckReader } from './load';
+import { loadCheck, supabaseCheckReader, type EdgeRead } from './load';
+import { errorLinkTargets, linksFacts, linkSpelling } from '../view/segment/links-facts';
 import { pageVantage, persistBuiltCheck } from './persist';
 import { pgliteCheckReader, pglitePersistDb, seedRunningCheck } from './test-support/pglite';
-import type { CheckReader, ReadTable } from './types';
+import type { CheckReader, ReadOptions, ReadTable } from './types';
 
 /**
  * loadCheck reads a persisted check back as a CheckDataset. That it reads back exactly what the
@@ -44,16 +45,18 @@ async function persisted(accountId: string | null = null): Promise<void> {
   });
 }
 
-/** A reader that records which tables it was asked for. */
+/** A reader that records which tables it was asked for, and each read of them. */
 function recordingReader(inner: CheckReader) {
   const asked: ReadTable[] = [];
+  const reads: { table: ReadTable; column: string; values: number; options?: ReadOptions }[] = [];
   const read: CheckReader = {
-    rows: (table, column, values) => {
+    rows: (table, column, values, options) => {
       asked.push(table);
-      return inner.rows(table, column, values);
+      reads.push({ table, column, values: values.length, ...(options ? { options } : {}) });
+      return inner.rows(table, column, values, options);
     },
   };
-  return { read, asked };
+  return { read, asked, reads };
 }
 
 describe('loadCheck on the database', () => {
@@ -143,6 +146,101 @@ describe('loadCheck on the database', () => {
     expect(d.sites[0]!.client_report).toEqual(report);
   });
 
+  describe('each screen reads only the link edges it draws (e1 notes 030, 031)', () => {
+    const linkReads = async (edges: EdgeRead) => {
+      const { read, reads } = recordingReader(pgliteCheckReader(db));
+      const d = await loadCheck(read, CHECK(), edges);
+      return { d, reads, edgeReads: reads.filter((r) => r.table === 'link_edges') };
+    };
+
+    it('the same tables, in the same number of reads, whichever edges are asked for', async () => {
+      await persisted();
+      const plan = async (e: EdgeRead) =>
+        (await linkReads(e)).reads.filter((r) => r.table !== 'link_edges').map((r) => r.table);
+      const all = await plan('all');
+      expect(await plan('none')).toEqual(all);
+      expect(await plan('into-errors')).toEqual(all);
+      // The read plan, pinned: a new read is a decision, not a drift.
+      expect([...all].sort()).toEqual(
+        [
+          'access_tests',
+          'changes',
+          'checks',
+          'checks',
+          'fix_events',
+          'measurement_lineages',
+          'page_results',
+          'report_schedules',
+          'site_fixes',
+          'sites',
+          'usage_events',
+        ].sort(),
+      );
+    });
+
+    it('none: no edge is read', async () => {
+      await persisted();
+      const { d, edgeReads } = await linkReads('none');
+      expect(edgeReads).toEqual([]);
+      expect(d.link_edges).toEqual([]);
+    });
+
+    /** The persisted check with one linked page answering 404, so there is an error to link into. */
+    async function withBrokenPage() {
+      await persisted();
+      const target = built.link_edges.find((e) => e.from_url !== e.to_url)!.to_url;
+      await db.query(
+        `update public.page_results set status_code = 404 where check_id = $1 and url = $2`,
+        [CHECK(), target],
+      );
+      return target;
+    }
+
+    it('into-errors: the edges into the error pages and one more, by to_url within the check, and linksFacts reads the same as from every edge', async () => {
+      const target = await withBrokenPage();
+      const all = (await linkReads('all')).d;
+      const { d, edgeReads } = await linkReads('into-errors');
+      const targets = errorLinkTargets(all.page_results);
+      expect(targets).toContain(target);
+      expect(edgeReads).toEqual([
+        {
+          table: 'link_edges',
+          column: 'to_url',
+          values: targets.length,
+          options: { where: { check_id: CHECK() } },
+        },
+        { table: 'link_edges', column: 'check_id', values: 1, options: { limit: 1 } },
+      ]);
+      // Every edge into an error page, worked out here from the whole graph, and at most one other.
+      const into = all.link_edges.filter((e) => targets.includes(linkSpelling(e.to_url)));
+      expect(into.length).toBeGreaterThan(0);
+      for (const e of into) expect(d.link_edges).toContainEqual(e);
+      expect(d.link_edges.length - into.length).toBeLessThanOrEqual(1);
+      expect(d.link_edges.length).toBeLessThan(all.link_edges.length);
+      const check = all.checks.find((c) => c.id === CHECK())!;
+      expect(check.coverage!.links_not_all_held).not.toBeNull();
+      expect(linksFacts(d, check)).toEqual(linksFacts(all, check));
+    });
+
+    it('into-errors on a check stored before the count was kept reads every edge', async () => {
+      await withBrokenPage();
+      await db.query(
+        `update public.checks set coverage = jsonb_set(coverage, '{links_not_all_held}', 'null') where id = $1`,
+        [CHECK()],
+      );
+      const { d, edgeReads } = await linkReads('into-errors');
+      expect(edgeReads).toEqual([{ table: 'link_edges', column: 'check_id', values: 1 }]);
+      expect(d.link_edges).toHaveLength(built.link_edges.length);
+    });
+
+    it('all: one read of the check’s edges, every edge', async () => {
+      await persisted();
+      const { d, edgeReads } = await linkReads('all');
+      expect(edgeReads).toEqual([{ table: 'link_edges', column: 'check_id', values: 1 }]);
+      expect(d.link_edges).toHaveLength(built.link_edges.length);
+    });
+  });
+
   it('a fix first seen by a later check of the site is not this check’s', async () => {
     await persisted();
     const later = randomUUID();
@@ -221,9 +319,9 @@ describe('supabaseCheckReader', () => {
   it('reads page after page until one comes back empty, so a row cap cannot cut a list short', async () => {
     // A server whose cap (500) is below the page asked for still returns every row.
     const { sb, calls } = fakeClient({
-      link_edges: [rows(500), rows(500, 500), rows(120, 1000), []],
+      page_results: [rows(500), rows(500, 500), rows(120, 1000), []],
     });
-    const got = await supabaseCheckReader(sb).rows('link_edges', 'check_id', ['c']);
+    const got = await supabaseCheckReader(sb).rows('page_results', 'check_id', ['c']);
     expect(got).toEqual(rows(1120));
     expect(calls.map((c) => c.range)).toEqual([
       [0, 999],
@@ -263,5 +361,98 @@ describe('supabaseCheckReader', () => {
     const { sb, calls } = fakeClient({});
     expect(await supabaseCheckReader(sb).rows('fix_events', 'fix_id', [])).toEqual([]);
     expect(calls).toEqual([]);
+  });
+});
+
+/**
+ * A PostgREST stand-in over in-memory rows, for the filters supabaseCheckReader sends: eq, in, gte,
+ * lt, the keyset `or`, order, limit and range. Each awaited query is one request.
+ */
+function postgrest(tables: Record<string, Record<string, unknown>[]>, cap = 1000) {
+  const requests: { table: string; offset: boolean }[] = [];
+  const sb = {
+    from(table: string) {
+      const preds: ((r: Record<string, unknown>) => boolean)[] = [];
+      const order: string[] = [];
+      const run = (from: number, to: number, offset: boolean) => {
+        requests.push({ table, offset });
+        const rows = (tables[table] ?? [])
+          .filter((r) => preds.every((p) => p(r)))
+          .sort((a, b) => {
+            for (const k of order) {
+              const [x, y] = [String(a[k]), String(b[k])];
+              if (x !== y) return x < y ? -1 : 1;
+            }
+            return 0;
+          });
+        return { data: rows.slice(from, Math.min(to + 1, from + cap)), error: null };
+      };
+      const q = {
+        select: () => q,
+        eq: (k: string, v: string) => (preds.push((r) => String(r[k]) === v), q),
+        in: (k: string, vs: readonly string[]) => (preds.push((r) => vs.includes(String(r[k]))), q),
+        gte: (k: string, v: string) => (preds.push((r) => String(r[k]) >= v), q),
+        lt: (k: string, v: string) => (preds.push((r) => String(r[k]) < v), q),
+        or: (s: string) => {
+          const m = /^from_hash\.gt\.(\w+),and\(from_hash\.eq\.(\w+),to_hash\.gt\.(\w+)\)$/.exec(s);
+          if (!m || m[1] !== m[2]) throw new Error(`postgrest: unexpected or ${s}`);
+          const [f, t] = [m[1]!, m[3]!];
+          preds.push(
+            (r) => String(r.from_hash) > f || (r.from_hash === f && String(r.to_hash) > t),
+          );
+          return q;
+        },
+        order: (k: string) => (order.push(k), q),
+        limit: async (n: number) => run(0, n - 1, false),
+        range: async (from: number, to: number) => run(from, to, true),
+      };
+      return q;
+    },
+  } as unknown as SupabaseClient;
+  return { sb, requests };
+}
+
+describe('supabaseCheckReader on a check’s whole link graph', () => {
+  const hex = (n: number) => (n.toString(16).padStart(8, '0') + 'a'.repeat(56)).slice(0, 64);
+  /** `n` edges of check c and 5 of another check, from_hash spread over the hex range. */
+  const edges = (n: number) => [
+    ...Array.from({ length: n }, (_, i) => ({
+      check_id: 'c',
+      from_hash: hex((i * 2654435761) % 2 ** 32),
+      to_hash: hex(i),
+      i,
+    })),
+    ...Array.from({ length: 5 }, (_, i) => ({
+      check_id: 'other',
+      from_hash: hex(i),
+      to_hash: hex(i),
+      i: -1,
+    })),
+  ];
+
+  it('reads every edge of the check exactly once, by key, never at an offset', async () => {
+    const { sb, requests } = postgrest({ link_edges: edges(5_321) });
+    const got = await supabaseCheckReader(sb).rows('link_edges', 'check_id', ['c']);
+    expect(got.map((r) => r.i).sort((a, b) => Number(a) - Number(b))).toEqual(
+      Array.from({ length: 5_321 }, (_, i) => i),
+    );
+    expect(requests.every((r) => !r.offset)).toBe(true);
+  });
+
+  it('a 2,000-page check’s 199,999 edges in at most 232 requests, 16 at a time, where offset pages took 201 one after another', async () => {
+    const { sb, requests } = postgrest({ link_edges: edges(199_999) });
+    const got = await supabaseCheckReader(sb).rows('link_edges', 'check_id', ['c']);
+    expect(got).toHaveLength(199_999);
+    // Each lane reads its full pages and then one page that comes back empty: at most
+    // 200 full pages, plus one part-full and one empty page in each of the 16 lanes.
+    expect(requests.length).toBeLessThanOrEqual(200 + 16 + 16);
+  });
+
+  it('a server row cap below the page asked for still returns every edge', async () => {
+    // 16,001 edges in 16 lanes is about 1,000 a lane: more than one capped page in every lane.
+    const { sb } = postgrest({ link_edges: edges(16_001) }, 400);
+    const got = await supabaseCheckReader(sb).rows('link_edges', 'check_id', ['c']);
+    expect(new Set(got.map((r) => r.i)).size).toBe(16_001);
+    expect(got).toHaveLength(16_001);
   });
 });

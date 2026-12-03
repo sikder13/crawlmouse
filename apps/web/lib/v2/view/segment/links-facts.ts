@@ -397,6 +397,21 @@ export interface LinksFacts {
   coverage: string;
 }
 
+/** The URLs whose inbound links an error row lists: the row's URL and its members', each as recorded and spelled. */
+const askedOf = ({ at, members }: Pick<ErrorRow, 'at' | 'members'>): string[] =>
+  [at, ...members.map((p) => p.url)].flatMap((u) => [u, spell(u)]);
+
+/**
+ * Every URL a link must lead to for `linksFacts` to list it: the URLs where pages answered an error,
+ * as recorded and in the engine's spelling (`rowOf`'s `asked`). Besides these, `linksFacts` asks
+ * whether the check recorded any link, and how many pages' links it does not hold in full, which the
+ * build stores (`coverage.links_not_all_held`). So a screen that draws no other link reads the edges
+ * into these URLs and one more (pipeline/load.ts 'into-errors'), not the whole graph.
+ */
+export function errorLinkTargets(pages: readonly PageResult[]): string[] {
+  return [...new Set(errorRows(pages).flatMap(askedOf))].sort();
+}
+
 /** What the record of a check says about its links and page basics: the door's, screen's and PDF's. */
 export function linksFacts(d: ViewDataset, check: Check): LinksFacts {
   const host = siteOf(d, check).host;
@@ -421,7 +436,7 @@ export function linksFacts(d: ViewDataset, check: Check): LinksFacts {
   const rowOf = ({ at, status, members }: ErrorRow): ErrorRowView => {
     // The worker stores a link's target in `linkSpelling`, while `at` is the final URL as served
     // (`/gone/` against a stored `/gone`): both sides are compared in that spelling.
-    const asked = new Set([at, ...members.map((p) => p.url)].flatMap((u) => [u, spell(u)]));
+    const asked = new Set(askedOf({ at, members }));
     const via = members.filter((p) => p.url !== at).map((p) => path(p.url));
     const into = edges.filter(
       (e) => asked.has(spell(e.to_url)) && !asked.has(spell(e.from_url)) && e.from_url !== e.to_url,
@@ -586,7 +601,8 @@ export function linksFacts(d: ViewDataset, check: Check): LinksFacts {
   const heldLinks = d.withheld.find(
     (w) => w.check_id === check.id && w.collection === 'link_edges',
   );
-  const notAllHeld = linksNotAllHeld(pages, edges).length;
+  // Counted when the check was built (e1 note 031); a check stored before then is counted here.
+  const notAllHeld = check.coverage?.links_not_all_held ?? linksNotAllHeld(pages, edges).length;
   const partLinks = [
     heldLinks && linkGap === null
       ? `the record holds ${count(heldLinks.included)} of the ${count(heldLinks.total)} links found`
