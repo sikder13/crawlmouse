@@ -135,6 +135,23 @@ export type RenderedPage =
     })
   | (Picked & { rendered: false; reason: NotRenderedReason; detail?: string });
 
+/**
+ * Whether a page of a stored render outcome reached the render cap: it was rendered and its
+ * `reached_render_cap` names at least one side, each `static` or `rendered`. Anything else, including
+ * an outcome stored before the field was recorded, reads as not.
+ */
+export function readReachedRenderCap(page: unknown): boolean {
+  if (typeof page !== 'object' || page === null) return false;
+  const p = page as { rendered?: unknown; reached_render_cap?: unknown };
+  const sides = p.reached_render_cap;
+  return (
+    p.rendered === true &&
+    Array.isArray(sides) &&
+    sides.length > 0 &&
+    sides.every((s) => s === 'static' || s === 'rendered')
+  );
+}
+
 export interface RenderOutcome {
   /** The graded phase's pages, then the empty-root phase's, each in the order they were picked. */
   pages: RenderedPage[];

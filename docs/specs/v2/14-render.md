@@ -260,6 +260,8 @@ the render cap here.
 A measured page's outcome carries `reached_render_cap`, the sides that reached it, when either did;
 a page with neither carries none, and so does every page of an outcome stored before this. It changes
 no measurement: the page keeps its `without_js`, and the estimate and Readable read it as before.
+The check's `without_js.reached_render_cap` counts, of the graded pages with a measurement, those
+whose outcome names a side (build/record.ts).
 
 ## The site estimate
 

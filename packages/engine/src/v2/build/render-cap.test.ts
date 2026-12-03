@@ -27,7 +27,7 @@ function recordedWithCap(edits: Record<number, unknown>): BuildInput {
   const input = recordedBuild();
   const render = structuredClone(input.render) as RenderOutcome;
   for (const [i, v] of Object.entries(edits)) {
-    (render.pages[Number(i)] as Record<string, unknown>).reached_render_cap = v;
+    (render.pages[Number(i)] as unknown as Record<string, unknown>).reached_render_cap = v;
   }
   return { ...input, render };
 }
