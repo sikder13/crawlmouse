@@ -139,6 +139,15 @@ export function paymentEvents(i: PaymentEventInput): PaymentEvent[] {
   ) {
     out.push({ event: 'subscription_canceled', properties: { plan, at_period_end: true } });
   }
+  // The scheduled end withdrawn (the portal's Renew): counted, so cancellations net of it can be read.
+  if (
+    e.type === 'subscription_updated' &&
+    followed &&
+    previous?.cancel_at_period_end === true &&
+    object.cancel_at_period_end === false
+  ) {
+    out.push({ event: 'subscription_uncanceled', properties: { plan } });
+  }
 
   if (applied && e.type === 'subscription_deleted') {
     if (object.cancel_at_period_end !== true) {

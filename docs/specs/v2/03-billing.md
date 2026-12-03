@@ -286,7 +286,9 @@ refused 403 by the middleware before the route runs:
   in CC-03 consumes it.
 - v1 and v2 share `stripe_events` keyed by event id; the cutover needs one endpoint per account or a consumer
   column (review finding 19).
-- The portal's cancel is at period end for every status, `past_due` included (Q14 covers our route).
+- The portal's cancel is at period end for every status, `past_due` included, while our own cancel route
+  ends a `past_due` subscription at once (Q14). Both are deliberate and stay as they are (CTO ruling,
+  2 Dec 2026): the portal is the customer's own choice of when it ends.
 - With `V2_BILLING=1`, v1's pricing cards post `{priceId}` and are refused 400; the pricing pages (CC-29)
   replace them.
 - An applied checkout that replaces an `unpaid` or `paused` subscription does not cancel it (it is not
