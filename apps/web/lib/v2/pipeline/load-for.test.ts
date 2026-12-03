@@ -99,6 +99,51 @@ describe('loadCheckFor: the five states', () => {
     );
   });
 
+  // Q1's break R3b: a check that read nothing because our crawl backed off at the site's 429s.
+  it.each([
+    ['three_429_responses', 'crawl', true],
+    ['four_consecutive_challenged_pages', 'crawl', false],
+    ['three_429_responses', 'access', false],
+    [null, 'crawl', false],
+  ] as const)(
+    'a nothing_read check whose %s batch (%s) stopped it: backoff %s',
+    async (stoppedBy, kind, backoff) => {
+      const { checkId } = await anonymousCheck(
+        db,
+        `backoff-${stoppedBy}-${kind}.example`,
+        new Date(NOW + 60_000),
+      );
+      await db.query(
+        `update public.checks set status = 'failed', failure_reason = 'nothing_read',
+                started_at = '2026-11-06T11:59:00Z', finished_at = '2026-11-06T12:00:00Z'
+          where id = $1`,
+        [checkId],
+      );
+      await db.query(
+        `insert into public.crawl_batches (check_id, batch, kind, nonce, status, posted_at,
+                                           finished_at, summary)
+         values ($1, 1, $2, 'nonce-nonce-nonce-1', 'done', now(), now(), $3::jsonb)`,
+        [
+          checkId,
+          kind,
+          JSON.stringify({
+            pages: 0,
+            links: 0,
+            access_tests: 0,
+            partial: true,
+            release: null,
+            stopped_by: stoppedBy,
+          }),
+        ],
+      );
+      expect(await loadCheckFor(deps, checkId, anonymous)).toMatchObject({
+        state: 'failed',
+        reason: 'nothing_read',
+        backoff,
+      });
+    },
+  );
+
   it('an expired check is expired whatever its status, at the instant it expires and after', async () => {
     const expiry = new Date(NOW - 1);
     const queued = await anonymousCheck(db, 'expired-queued.example', expiry);

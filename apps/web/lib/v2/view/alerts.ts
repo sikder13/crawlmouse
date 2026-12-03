@@ -8,7 +8,9 @@
 import { ALL_SHOWN, COMING_SOON, isSoon, ruleSoon, type Features } from '../features';
 import { instant, type Change, type Verdict } from '@crawlmouse/types/v2';
 import { ALERTS_SENDER } from '../../auth/constants';
+import type { SlackFailure } from '../account/slack-failure';
 import { ALERTS_COPY as COPY, ALERT_PILLS, GRADE_SHORT } from '../copy/alerts';
+import { slackFailureReason } from '../copy/integrations';
 import { TRIAL_DAYS } from '../copy/account';
 import { ALERT_LABELS } from '../copy/site';
 import { findCheck } from '../fixtures';
@@ -72,7 +74,7 @@ export interface ChannelRowView {
   value: string;
   /** The value is data (an address, a workspace), set in the data face; prose is not. */
   data: boolean;
-  state: { state: 'ok' | 'neutral'; label: string } | null;
+  state: { state: 'ok' | 'neutral' | 'bad'; label: string } | null;
   action: ActionView | null;
 }
 
@@ -112,6 +114,8 @@ export function alertsView(
   d: AccountDataset,
   viewer: Viewer,
   features: Features = ALL_SHOWN,
+  /** The last alert to the current webhook, when it failed (`account/slack-failure.ts`). */
+  slackFailure: SlackFailure | null = null,
 ): AlertsView {
   const v = viewAt(d, viewer);
   const zone = v.account.timezone;
@@ -292,6 +296,10 @@ export function alertsView(
   const slack = v.account.integrations.find((i) => i.kind === 'slack');
   const trial = v.account.state === 'pro_trial' || v.account.state === 'agency_trial';
   const primary = primarySites(v).length ? primarySite(v) : null;
+  // A failed last alert is said on the line every seat reads, by its cause and with no address.
+  const slackDown = Boolean(
+    v.gates.slack && slack?.connected && slackFailure && !isSoon(features, 'slack'),
+  );
   const channels: ChannelRowView[] = [
     {
       label: COPY.email,
@@ -306,14 +314,17 @@ export function alertsView(
       label: COPY.slack,
       value: !v.gates.slack
         ? COPY.slackOnPro
-        : slack?.connected
-          ? (slack.label ?? COPY.slack)
-          : isSoon(features, 'slack')
-            ? COMING_SOON
-            : COPY.slackNotConnected,
-      data: Boolean(v.gates.slack && slack?.connected && slack.label),
-      state:
-        v.gates.slack && slack?.connected
+        : slackDown
+          ? COPY.slackFailed(slackFailureReason(slackFailure!.code))
+          : slack?.connected
+            ? (slack.label ?? COPY.slack)
+            : isSoon(features, 'slack')
+              ? COMING_SOON
+              : COPY.slackNotConnected,
+      data: Boolean(v.gates.slack && slack?.connected && slack.label && !slackDown),
+      state: slackDown
+        ? { state: 'bad', label: COPY.failed }
+        : v.gates.slack && slack?.connected
           ? { state: 'ok', label: COPY.on }
           : { state: 'neutral', label: COPY.off },
       action: null,
