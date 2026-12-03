@@ -66,7 +66,7 @@ describe('the content checks on the labelled pages', () => {
     expect(labels.pages.flatMap((p) => p.corrections)).toHaveLength(11);
     expect(tallies(true)).toEqual({
       direct_answer_150: T(109, 81, 11, 0, 0, 63, 51),
-      question_headings: T(112, 60, 36, 20, 19, 27, 21),
+      question_headings: T(112, 60, 36, 24, 22, 23, 20),
       schema_with_description: T(113, 80, 16, 44, 15, 67, 64),
       author_and_date: T(141, 63, 3, 2, 2, 61, 60),
       specs_as_text: T(113, 26, 0, 0, 0, 28, 26),
@@ -83,8 +83,8 @@ describe('the content checks on the labelled pages', () => {
   it('the call-to-action pages counted both ways; the owner ruled that a call to action is not a content heading', () => {
     const r = rulingTallies();
     expect(r).toEqual({
-      cta_is_content: T(113, 61, 31, 21, 20, 27, 26),
-      cta_is_not: T(113, 61, 37, 21, 20, 27, 22),
+      cta_is_content: T(113, 61, 31, 25, 20, 23, 22),
+      cta_is_not: T(113, 61, 37, 25, 24, 23, 22),
     });
     expect(Object.entries(RULINGS).flatMap(([k, v]) => (v.ruled ? [k] : []))).toEqual([
       'cta_is_not',

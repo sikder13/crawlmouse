@@ -358,9 +358,10 @@ function rail(v: AccountView, current: RailLabel | null, role: SeatRole): NavIte
   // and Keep use, not one read from the viewer: a page whose viewer names no seat (Settings, F-335)
   // reads there as the owner.
   const integrations = roleMay(role, 'edit_account_alerts');
-  const links: readonly { label: RailLabel; href: string }[] = (
-    agency ? AGENCY_NAV : ACCOUNT_NAV
-  ).filter((n) => n.label !== 'Integrations' || integrations);
+  const links: readonly { label: RailLabel; href: string }[] = (agency ? AGENCY_NAV : ACCOUNT_NAV)
+    .filter((n) => n.label !== 'Integrations' || integrations)
+    // /settings/plan answers the owner only.
+    .filter((n) => n.label !== 'Plan & billing' || role === 'owner');
   const marked = links.some((n) => n.label === current) ? current : current && SAME_PLACE[current];
   return links.map((n) => ({
     ...n,

@@ -78,7 +78,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllEnvs());
 
-describe.each(Object.entries(PAGES))('/%s', (_name, render) => {
+describe.each(Object.entries(PAGES))('/%s', (name, render) => {
   it.each(['', 'true'])('is a 404 with V2_CHECKS_PUBLIC=%j, before any read', async (flag) => {
     vi.stubEnv('V2_CHECKS_PUBLIC', flag);
     await expect(render()).rejects.toMatchObject({
@@ -89,7 +89,9 @@ describe.each(Object.entries(PAGES))('/%s', (_name, render) => {
 
   it('sends a signed-out caller to sign in, reading no records', async () => {
     vi.stubEnv('V2_CHECKS_PUBLIC', '1');
-    await expect(render()).rejects.toMatchObject({ digest: expect.stringContaining('/login') });
+    await expect(render()).rejects.toMatchObject({
+      digest: expect.stringContaining(`;/login?next=%2F${name};`),
+    });
     expect(h.read).toEqual([]);
   });
 

@@ -30,7 +30,12 @@ import { linksView } from '../../../../lib/v2/view/segment/links';
 import { nojsView } from '../../../../lib/v2/view/segment/nojs';
 import { signalsView } from '../../../../lib/v2/view/segment/signals';
 import { structureView } from '../../../../lib/v2/view/segment/structure';
-import { readAudit } from './access';
+import { readAudit, siteCheckRows } from './access';
+import type { EdgeRead } from '../../../../lib/v2/pipeline/load';
+import {
+  recheckAfterMark,
+  type RecheckAfterMark,
+} from '../../../../lib/v2/view/recheck-after-mark';
 import { auditHrefs } from './hrefs';
 import { auditPage, viewOptions, type ReadyCheck } from './page-data';
 
@@ -38,8 +43,8 @@ import { auditPage, viewOptions, type ReadyCheck } from './page-data';
  * The ready check a sub-page of an audit shows. An id that names no readable check is a 404; a
  * check that is not graded (waiting, failed, expired) has one page, the overview, which says so.
  */
-export async function readyAudit(id: string): Promise<ReadyCheck> {
-  const read = await readAudit(id);
+export async function readyAudit(id: string, edges: EdgeRead): Promise<ReadyCheck> {
+  const read = await readAudit(id, edges);
   if (read === null) notFound();
   if (read.state !== 'ready') redirect(auditHrefs(read.checkId).overview as Route);
   return read;
@@ -77,7 +82,8 @@ export function SegmentBody({ read, segment }: { read: ReadyCheck; segment: Segm
 
 export async function SegmentPage({ id, segment }: { id: string; segment: SegmentKey }) {
   // The theme is read beside the audit, and never fails the page (session-theme.ts).
-  const [read, theme] = await Promise.all([readyAudit(id), sessionTheme()]);
+  // Every segment's tab row carries the links pill: the edges into error pages, and the stored count.
+  const [read, theme] = await Promise.all([readyAudit(id, 'into-errors'), sessionTheme()]);
   return (
     <>
       {theme ? <SeatTheme theme={theme} /> : null}
@@ -92,12 +98,12 @@ export async function SegmentPage({ id, segment }: { id: string; segment: Segmen
  * open fix of a kept audit, whose reader `readableCheck` has found to be a member, and only with a
  * packet, since the mail is the packet.
  */
-export function fixOf(read: ReadyCheck, fixId: string) {
+export function fixOf(read: ReadyCheck, fixId: string, recheck: RecheckAfterMark | null = null) {
   const fix = read.dataset.fixes.find((f) => f.id === fixId);
   if (!fix) return null;
   const check = findCheck(read.dataset, read.checkId);
   const site = read.dataset.sites.find((s) => s.id === check.site_id);
-  const view = fixView(read.dataset, read.checkId, fixId, viewOptions(read));
+  const view = fixView(read.dataset, read.checkId, fixId, { ...viewOptions(read), recheck });
   return {
     view,
     developer:
@@ -155,8 +161,16 @@ export async function FixPage({
   fixId: string;
   notice?: NoticeView | null;
 }) {
-  const [read, theme] = await Promise.all([readyAudit(id), sessionTheme()]);
-  const found = fixOf(read, fixId);
+  // The fix page draws no link: it reads no edge.
+  const [read, theme] = await Promise.all([readyAudit(id, 'none'), sessionTheme()]);
+  // What happened after a mark is read from the site's re-check, which the check's own dataset ends
+  // before (journey 6c). Only a kept audit's fix can be marked, so only it is read.
+  const own = findCheck(read.dataset, read.checkId);
+  const kept = read.dataset.sites.some((s) => s.id === own.site_id && s.account_id !== null);
+  const recheck = kept
+    ? recheckAfterMark(await siteCheckRows(own.site_id), read.dataset.fix_events, fixId)
+    : null;
+  const found = fixOf(read, fixId, recheck);
   if (!found) notFound();
   return (
     <>
@@ -202,7 +216,8 @@ export function MapBody({ read, scope }: { read: ReadyCheck; scope: 'hubs' | 'al
 }
 
 export async function MapPage({ id, scope }: { id: string; scope: 'hubs' | 'all' }) {
-  const [read, theme] = await Promise.all([readyAudit(id), sessionTheme()]);
+  // The link map draws the graph: it reads every edge.
+  const [read, theme] = await Promise.all([readyAudit(id, 'all'), sessionTheme()]);
   return (
     <>
       {theme ? <SeatTheme theme={theme} /> : null}

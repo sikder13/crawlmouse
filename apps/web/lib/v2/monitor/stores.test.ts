@@ -92,6 +92,15 @@ describe('supabaseAlertStore.context', () => {
     });
   });
 
+  it('reads a partial check as ended: its rows alert, and it writes only rows that were compared (owner rule R3)', async () => {
+    const a = await paidAccount();
+    const s = await site(a.accountId);
+    const first = await check(s);
+    const second = await check(s, first);
+    await db.query(`update public.checks set status = 'partial' where id = $1`, [second]);
+    expect(await supabaseAlertStore(client()).context(second)).toMatchObject({ finished: true });
+  });
+
   it('reads a site’s first check as first', async () => {
     const a = await paidAccount();
     const c = await check(await site(a.accountId));
@@ -136,6 +145,30 @@ describe('supabaseAlertStore.slackUrl', () => {
     expect(await store.slackUrl(a.accountId, new Date())).toBe(url);
     await mark(a.accountId, 'deletion_confirmed_at');
     expect(await store.slackUrl(a.accountId, new Date())).toBeNull();
+  });
+});
+
+describe('supabaseAlertStore.emailProviderId (Q1, journey step 8)', () => {
+  it('answers the provider’s id of a sent key, and null for a key that failed or was never claimed', async () => {
+    const a = await paidAccount();
+    const sent = `alert:${randomUUID()}:email:${a.seatId}`;
+    const failed = `alert:${randomUUID()}:email:${a.seatId}`;
+    for (const [key, status, id] of [
+      [sent, 'sent', 're_provider_1'],
+      [failed, 'failed', null],
+    ] as const) {
+      await db.query(
+        `insert into public.email_sends (idempotency_key, kind, address_hash, account_id, status,
+                                         attempts, provider_message_id, claimed_at, updated_at, sent_at)
+         values ($1, 'alert', repeat('a', 64), $2, $3, 1, $4, now(), now(),
+                 case when $3 = 'sent' then now() end)`,
+        [key, a.accountId, status, id],
+      );
+    }
+    const store = supabaseAlertStore(client());
+    expect(await store.emailProviderId(sent)).toBe('re_provider_1');
+    expect(await store.emailProviderId(failed)).toBeNull();
+    expect(await store.emailProviderId(`alert:${randomUUID()}:email:none`)).toBeNull();
   });
 });
 

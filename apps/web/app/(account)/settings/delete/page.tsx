@@ -8,6 +8,7 @@ import { supabaseAdmin } from '@/lib/supabase/admin';
 import { deletionAccounts, deletionBlocked } from '@/lib/v2/account/deletion-plan';
 import { readSettingsPage } from '@/lib/v2/account/settings-pages';
 import { deleteStepView } from '@/lib/v2/view/settings';
+import { loginPath } from '@/lib/auth/login-path';
 
 // Not indexed, not in the sitemap and rendered per request: the (account) layout says so for
 // every page in the group.
@@ -28,7 +29,7 @@ export default async function DeletePage({
 }) {
   if (!checksPublicEnabled()) return notFound();
   const page = await readSettingsPage();
-  if (page.kind === 'signed_out') redirect('/login');
+  if (page.kind === 'signed_out') redirect(loginPath('/settings/delete'));
   if (page.kind === 'none' || page.role !== 'owner') notFound();
   if (page.ownPersonalId !== page.viewer.accountId) redirect('/settings');
   const admin = supabaseAdmin();

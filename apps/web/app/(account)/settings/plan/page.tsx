@@ -6,6 +6,7 @@ import { checksPublicEnabled } from '@/lib/auth/flags';
 import { readSettingsPage } from '@/lib/v2/account/settings-pages';
 import { checkoutOpen, withSwitcher } from '@/lib/v2/view/account-shell';
 import { cancelStepFrom, settingsView } from '@/lib/v2/view/settings';
+import { loginPath } from '@/lib/auth/login-path';
 
 // Not indexed, not in the sitemap and rendered per request: the (account) layout says so for
 // every page in the group.
@@ -25,7 +26,7 @@ export default async function PlanPage({
 }) {
   if (!checksPublicEnabled()) return notFound();
   const page = await readSettingsPage();
-  if (page.kind === 'signed_out') redirect('/login');
+  if (page.kind === 'signed_out') redirect(loginPath('/settings/plan'));
   if (page.kind === 'none' || page.role !== 'owner') notFound();
   const cancelStep = cancelStepFrom((await searchParams).cancel);
   return (
@@ -38,6 +39,7 @@ export default async function PlanPage({
             subscriptionStatus: page.subscriptionStatus,
             cancelStep,
             billingOpen: checkoutOpen(process.env, page.userId),
+            rail: 'Plan & billing',
           }),
           page.accounts,
           page.viewer.accountId,

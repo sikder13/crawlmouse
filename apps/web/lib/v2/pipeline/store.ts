@@ -7,7 +7,7 @@
  * `test-support/sql-store.ts` is the same interface over PGlite, with the same statements in SQL.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { CheckSide, JsTextState } from '@crawlmouse/engine/v2/pipeline';
+import type { Baselines, CheckSide, JsTextState } from '@crawlmouse/engine/v2/pipeline';
 import {
   JsTextStateSchema,
   type Check,
@@ -92,11 +92,16 @@ export interface PipelineStore {
    */
   accountClock(accountId: string): Promise<EntitlementClock>;
   /**
-   * The diff's baseline: the site's other finished or partial check that finished last, with its diff
-   * inputs. By `finished_at`, not queue order: claims are not in queue order (correctness 4). Its id
-   * is the built check's `previous_check_id` (steps/finish.ts).
+   * The site's other graded check that finished last, with its diff inputs and jobs. By
+   * `finished_at`, not queue order: claims are not in queue order (correctness 4). Its id is the built
+   * check's `previous_check_id` (steps/finish.ts).
    */
   previousGraded(siteId: string, checkId: string): Promise<CheckSide | null>;
+  /**
+   * What each family of the diff's rows compares with (owner rule R3): of the site's other graded
+   * checks, newest first, the latest whose job finished (`baselinesOf`), within BASELINE_LOOKBACK.
+   */
+  baselines(siteId: string, checkId: string): Promise<Baselines>;
   fixes(siteId: string): Promise<Fix[]>;
   fixEvents(fixIds: readonly string[]): Promise<FixEvent[]>;
   /** Each page's `without_js` state in a check, where it was measured. */
@@ -297,7 +302,24 @@ export function supabasePipelineStore(sb: SupabaseClient): PipelineStore {
           .limit(1)
           .maybeSingle(),
       );
-      return row ? graded(row) : null;
+      return row ? graded(row, await untestedOf(sb, [row])) : null;
+    },
+
+    async baselines(siteId, checkId) {
+      const rows = must<Row[]>(
+        'recent graded checks',
+        await sb
+          .from('checks')
+          .select('*')
+          .eq('site_id', siteId)
+          .neq('id', checkId)
+          .in('status', ['finished', 'partial'])
+          .order('finished_at', { ascending: false })
+          .order('id', { ascending: false })
+          .limit(BASELINE_LOOKBACK),
+      );
+      const untested = await untestedOf(sb, rows);
+      return baselinesOf(rows.flatMap((r) => graded(r, untested) ?? []));
     },
 
     async fixes(siteId) {
@@ -430,10 +452,51 @@ export function knownReason(reason: unknown): asserts reason is FailureReason {
     throw new Error('pipeline store: a failure reason outside FAILURE_REASONS');
 }
 
-/** A finished or partial check row as the next check's diff reads it; null when it stored no diff inputs. */
-export function graded(row: Row): CheckSide | null {
-  const inputs = diffInputsFromRow(row);
+/** A graded check row as the next check's diff reads it; null when it stored no diff inputs. */
+export function graded(
+  row: Row,
+  untested: ReadonlyMap<string, number> = new Map(),
+): CheckSide | null {
+  const inputs = diffInputsFromRow(row, untested.get(String(row.id)) ?? null);
   return inputs === null ? null : { check: checkFromRow(row), ...inputs };
+}
+
+/** How many checks back `baselines` looks for one whose job finished; past it, that family is not compared. */
+export const BASELINE_LOOKBACK = 30;
+
+/**
+ * For each family of rows, the latest of `sides` (newest first) whose job finished, or whose every
+ * job did (owner rule R3, the engine's Baselines).
+ */
+export function baselinesOf(sides: readonly CheckSide[]): Baselines {
+  return {
+    crawl: sides.find((s) => s.jobs.crawl) ?? null,
+    crawler_tests: sides.find((s) => s.jobs.crawler_tests) ?? null,
+    complete: sides.find((s) => s.jobs.crawl && s.jobs.crawler_tests) ?? null,
+  };
+}
+
+/**
+ * For each partial row written before `diff_inputs.jobs`, how many of its sampled pages have no crawler
+ * test (rows.ts jobsOfRow). One query, only when such a row is among `rows`.
+ */
+async function untestedOf(sb: SupabaseClient, rows: readonly Row[]): Promise<Map<string, number>> {
+  const ids = rows
+    .filter((r) => r.status === 'partial' && !(r.diff_inputs as { jobs?: unknown } | null)?.jobs)
+    .map((r) => String(r.id));
+  const out = new Map(ids.map((id) => [id, 0]));
+  if (ids.length === 0) return out;
+  const res = await sb
+    .from('page_results')
+    .select('check_id')
+    .in('check_id', ids)
+    .eq('sampled', true)
+    .is('crawlers_reached', null);
+  for (const r of must<Row[]>('untested sampled pages', res)) {
+    const id = String(r.check_id);
+    out.set(id, (out.get(id) ?? 0) + 1);
+  }
+  return out;
 }
 
 /** `page_results.without_js` states by URL. */

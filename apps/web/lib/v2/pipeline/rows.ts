@@ -104,13 +104,18 @@ function contractRecord<T>(schema: ObjectSchema<T>, row: Row, derived: Row = {})
  * row written before then lacks them; it is read with each as null, which is what the pipeline
  * writes when it knows none of them, so a check running across the deploy is still read.
  */
-const PROGRESS_ADDED = { waiting_since: null, sitemap_urls: null, robots_txt: null } as const;
+const PROGRESS_ADDED = {
+  waiting_since: null,
+  sitemap_urls: null,
+  robots_txt: null,
+  jobs: null,
+} as const;
 
 /**
  * The field a check's coverage gained after rows were first written with it (inbox 084): a row
  * written before then lacks it, and is read with `stopped: null`, which says no reason is known.
  */
-const COVERAGE_ADDED = { stopped: null } as const;
+const COVERAGE_ADDED = { stopped: null, jobs: null, links_not_all_held: null } as const;
 
 const isRecord = (v: unknown): v is Row => typeof v === 'object' && v !== null && !Array.isArray(v);
 
@@ -179,14 +184,63 @@ function oneScheduleRow(value: unknown): Row | null {
   return (value[0] as Row | undefined) ?? null;
 }
 
-/** The engine's DiffInputs (checks.diff_inputs): the next check's diff reads it back. */
-export const DiffInputsSchema: z.ZodType<DiffInputs> = z.strictObject({
+const JobsSchema = z.strictObject({ crawl: z.boolean(), crawler_tests: z.boolean() });
+const diffInputsShape = {
   page_cap: z.int().min(1),
   robots_txt: z.string().nullable(),
   detectors: z.array(FixTypeSchema),
   indeterminate: z.array(FingerprintSchema),
+};
+
+/** The engine's DiffInputs (checks.diff_inputs) as a check writes it: the next check's diff reads it back. */
+export const DiffInputsSchema: z.ZodType<DiffInputs> = z.strictObject({
+  jobs: JobsSchema,
+  ...diffInputsShape,
 });
 
-/** `checks.diff_inputs`, parsed; null when the check stored none. */
-export const diffInputsFromRow = (row: Row): DiffInputs | null =>
-  row.diff_inputs === null ? null : DiffInputsSchema.parse(row.diff_inputs);
+/** The same as a row holds it: one written before owner rule R3 has no `jobs`. */
+const StoredDiffInputsSchema = z.strictObject({ jobs: JobsSchema.optional(), ...diffInputsShape });
+
+/**
+ * Whether a stored check's crawl and crawler tests finished (owner rule R3), for a row written before
+ * `diff_inputs.jobs` was: a finished check's both did. For a partial one, the crawl did unless the
+ * stored coverage says it stopped (time ran out, the site stopped it) or, where it predates
+ * `coverage.stopped`, it read fewer pages than it found (robots.txt's exclusions aside) below its page
+ * cap; the crawler tests did when no sampled page lacks one (`untestedSampled`, null when not read).
+ * A partial check that this reads as having finished both is not trusted with either.
+ */
+export function jobsOfRow(
+  row: Row,
+  pageCap: number,
+  untestedSampled: number | null,
+): DiffInputs['jobs'] {
+  if (row.status === 'finished') return { crawl: true, crawler_tests: true };
+  const c = (row.coverage ?? null) as {
+    pages_discovered: number;
+    pages_crawled: number;
+    excluded_by_robots: number;
+    stopped?: { time_ran_out: boolean; site_stopped: boolean } | null;
+  } | null;
+  const crawl =
+    c !== null &&
+    (c.stopped
+      ? !c.stopped.time_ran_out && !c.stopped.site_stopped
+      : c.pages_crawled + c.excluded_by_robots >= c.pages_discovered || c.pages_crawled >= pageCap);
+  const crawler_tests = untestedSampled === 0;
+  return crawl && crawler_tests ? { crawl: false, crawler_tests: false } : { crawl, crawler_tests };
+}
+
+/**
+ * `checks.diff_inputs`, parsed; null when the check stored none. Its jobs are `diff_inputs.jobs`, else
+ * `coverage.jobs`, else read off the row (`jobsOfRow`): pass a partial row's count of sampled pages
+ * without a crawler test for that.
+ */
+export function diffInputsFromRow(
+  row: Row,
+  untestedSampled: number | null = null,
+): DiffInputs | null {
+  if (row.diff_inputs === null || row.diff_inputs === undefined) return null;
+  const { jobs, ...rest } = StoredDiffInputsSchema.parse(row.diff_inputs);
+  const recorded = (row.coverage as { jobs?: DiffInputs['jobs'] | null } | null)?.jobs ?? null;
+  return { jobs: jobs ?? recorded ?? jobsOfRow(row, rest.page_cap, untestedSampled), ...rest };
+}

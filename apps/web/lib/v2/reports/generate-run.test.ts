@@ -14,6 +14,8 @@ import {
   SECOND,
   secondInput,
 } from '../pipeline/test-support/public-checks';
+import { ownTestIds } from '../pipeline/test-support/second-check';
+import type { BatchResult } from '@crawlmouse/types/v2';
 import type { CheckReader } from '../pipeline/types';
 import { REPORTS_BUCKET, reportPath, type ReportDoc, type ReportFile } from './generate';
 import { memoryReportBucket } from './generate-test-support';
@@ -50,7 +52,10 @@ function thirdInput(second: BuiltCheck): BuildInput {
       started_at: '2026-11-07T10:00:02Z',
       finished_at: '2026-11-07T10:11:00Z',
     },
-    batches: JSON.parse(JSON.stringify(input.batches).replaceAll(SECOND, THIRD)) as unknown[],
+    batches: ownTestIds(
+      JSON.parse(JSON.stringify(input.batches).replaceAll(SECOND, THIRD)) as BatchResult[],
+      THIRD,
+    ),
     now: '2026-11-07T10:11:00Z',
   };
 }

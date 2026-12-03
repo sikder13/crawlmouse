@@ -21,3 +21,10 @@ describe('login is a value-framed signup moment (U8)', () => {
     expect(/claims any audits/i.test(src)).toBe(true);
   });
 });
+
+describe('the link lifetime the form names is the one constant (note 010 b)', () => {
+  it('reads AUTH_LINK_MINUTES and types no number of minutes', () => {
+    expect(src).toMatch(/\{AUTH_LINK_MINUTES\}\s*minutes/);
+    expect(src).not.toMatch(/\b\d+\s*minutes\b/);
+  });
+});

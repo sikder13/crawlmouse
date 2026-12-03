@@ -268,12 +268,15 @@ export function crawlFrame(state: CrawlState, ctx: CrawlContext): CrawlFrame {
     title: !finished
       ? {
           eyebrow: 'Auditing',
-          // Rendered from the state: how long it has run and what it has read, never a forecast.
-          note: `${clock(state.elapsed_ms)} elapsed, ${count(state.pages_crawled)} ${plural(
-            state.pages_crawled,
-            'page',
-            'pages',
-          )} so far. You can leave this page; the result keeps building.`,
+          // Rendered from the state: how long it has run and what it has read, never a forecast. No
+          // count is said before one has arrived: "0 pages so far" read as a stalled crawl while the
+          // row already held 1,850 (journey 6b). "counting pages" is the length of a small count's
+          // words, so the note does not rewrap when the first count lands (motion.spec.ts's shift).
+          note: `${clock(state.elapsed_ms)} elapsed, ${
+            state.pages_crawled > 0
+              ? `${count(state.pages_crawled)} ${plural(state.pages_crawled, 'page', 'pages')} so far`
+              : 'counting pages'
+          }. You can leave this page; the result keeps building.`,
         }
       : state.ended === 'failed'
         ? { eyebrow: 'Audit stopped', note: 'It stopped before it could finish.' }
@@ -400,7 +403,13 @@ export interface LiveCondition {
   /** Whether the stream is connected, or was until a moment ago. */
   reachable: boolean;
   cancelFailed: boolean;
+  /** No frame for SILENT_MS: the page is read again and its stored count drawn (note 019). */
+  stored?: boolean;
 }
+
+/** What the screen says while it draws the stored count because the stream went silent (note 019). */
+export const STORED_NOTICE =
+  'Live updates have stopped, so the count shown is the one stored with the audit, read again every 15 seconds. The audit keeps running.';
 
 /**
  * What a real check's screen says about its stream and its map, each sentence only when it is so:
@@ -409,7 +418,8 @@ export interface LiveCondition {
  */
 export function liveNotices(state: CrawlState, live: LiveCondition): string[] {
   const notices: string[] = [];
-  if (!live.reachable && state.ended === null) {
+  if (live.stored && state.ended === null) notices.push(STORED_NOTICE);
+  else if (!live.reachable && state.ended === null) {
     notices.push(
       `The live view lost its connection, and is trying again. The audit keeps running; the counts here are the last received.`,
     );

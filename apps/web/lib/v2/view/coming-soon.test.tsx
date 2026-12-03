@@ -124,6 +124,21 @@ describe('pricing and the plan comparison', () => {
     },
   );
 
+  // Row 18 is proven for Pro, and Agency's row is the same feature (CTO note 124).
+  it.each(['1 competitor', '3 competitors'])('leaves the %s row unmarked', (label) => {
+    for (const f of [SOON, LIVE]) {
+      const row = [...pricing(f).querySelectorAll('li')].find(
+        (li) => li.firstElementChild!.textContent === label,
+      )!;
+      expect(row.querySelector('[data-v2-coming]')).toBeNull();
+    }
+  });
+
+  it('leaves competitors unmarked on /agencies', () => {
+    const rows = agenciesView({ billing: true, agencySales: false, accountDoor: true }, SOON);
+    expect(rows.compare.rows.find((r) => r.key === 'competitors')!.label.coming).toBe(false);
+  });
+
   it('leaves the weekly checks unmarked, with Slack in its own row', () => {
     const row = [...pricing(SOON).querySelectorAll('li')].find((li) =>
       li.textContent!.includes('alerts by email'),

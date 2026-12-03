@@ -1,5 +1,9 @@
+import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { phaseOf } from './progress';
+import { CheckPhaseSchema, ProgressSchema } from '@crawlmouse/types/v2';
+import type { RunSoFar } from '../../../../../../inngest/check';
+import { jobsOf, phaseOf, progressOf } from './progress';
+import { fetchEndsAt, phaseEndsAt, renderEndsAt } from './time';
 
 describe('phaseOf', () => {
   it('names the first crawl batch homepage, later crawl batches crawl, and access crawler_tests', () => {
@@ -13,5 +17,138 @@ describe('phaseOf', () => {
     expect(phaseOf({ kind: 'crawl', batch: 7, stage: null }, 7)).toBe('homepage');
     expect(phaseOf({ kind: 'crawl', batch: 1, stage: null }, 7)).toBe('crawl');
     expect(phaseOf({ kind: 'crawl', batch: 8, stage: null }, 7)).toBe('crawl');
+  });
+});
+
+describe('jobsOf: each job of a running check, stored with its progress (owner rule R2)', () => {
+  const S = 1000;
+  const T0 = Date.UTC(2026, 10, 8, 12, 0, 0);
+  const so = (over: Partial<RunSoFar> = {}): RunSoFar => ({
+    startedAt: T0,
+    crawlFrom: T0,
+    pagesCrawled: 0,
+    linksFound: 0,
+    release: null,
+    busyMs: 0,
+    busyBeforeCrawlMs: 0,
+    waitingSince: null,
+    discovered: null,
+    pageCap: 500,
+    ...over,
+  });
+  const PHASES = CheckPhaseSchema.options;
+
+  it('a job waits before its phases, runs in them and is done after them', () => {
+    const states = PHASES.map((p) => {
+      const j = jobsOf(p, so(), T0 + 60 * S);
+      return [p, j.crawl.state, j.crawler_tests.state, j.render.state];
+    });
+    expect(states).toEqual([
+      ['robots_and_sitemap', 'next', 'next', 'next'],
+      ['homepage', 'now', 'next', 'next'],
+      ['crawl', 'now', 'next', 'next'],
+      ['crawler_tests', 'done', 'now', 'next'],
+      ['without_js', 'done', 'done', 'now'],
+      ['grading', 'done', 'done', 'done'],
+    ]);
+  });
+
+  it("the crawl counts pages of the sitemap's count, at least what it read and at most the page cap", () => {
+    const total = (sitemap: number | null, crawled: number, cap = 500) =>
+      jobsOf(
+        'crawl',
+        so({
+          pagesCrawled: crawled,
+          pageCap: cap,
+          discovered: sitemap === null ? null : { sitemap_urls: sitemap, robots_txt: 'found' },
+        }),
+        T0 + 60 * S,
+      ).crawl.total;
+    expect(total(null, 10)).toBeNull();
+    expect(total(0, 10)).toBeNull();
+    expect(total(38, 21)).toBe(38);
+    expect(total(38, 50)).toBe(50);
+    expect(total(2473, 300)).toBe(500);
+    expect(total(2473, 300, 2000)).toBe(2000);
+  });
+
+  it('the crawl is expected to finish at its rate so far, never past its window and never before now', () => {
+    const now = T0 + 36 * S;
+    const crawling = so({
+      pagesCrawled: 21,
+      discovered: { sitemap_urls: 38, robots_txt: 'found' },
+    });
+    // 21 pages in 36 s: 17 more take about 29 s (a timestamp keeps whole milliseconds).
+    expect(Date.parse(jobsOf('crawl', crawling, now).crawl.eta_at!)).toBe(
+      Math.floor(now + (17 * 36 * S) / 21),
+    );
+    const slow = so({ pagesCrawled: 1, discovered: { sitemap_urls: 500, robots_txt: 'found' } });
+    expect(Date.parse(jobsOf('crawl', slow, now).crawl.eta_at!)).toBe(
+      phaseEndsAt({ kind: 'crawl' }, slow, now),
+    );
+    const unknown = so({ pagesCrawled: 21 });
+    expect(Date.parse(jobsOf('crawl', unknown, now).crawl.eta_at!)).toBe(
+      phaseEndsAt({ kind: 'crawl' }, unknown, now),
+    );
+    const late = phaseEndsAt({ kind: 'crawl' }, crawling, now) + 60 * S;
+    expect(Date.parse(jobsOf('crawl', crawling, late).crawl.eta_at!)).toBe(late);
+  });
+
+  it('the crawler tests and the render carry what their steps count, and their window ends', () => {
+    const now = T0 + 600 * S;
+    const j = jobsOf('crawler_tests', so({ pagesCrawled: 60 }), now, {
+      crawler_tests: { done: 120, total: 392 },
+    });
+    expect(j.crawler_tests).toEqual({
+      state: 'now',
+      done: 120,
+      total: 392,
+      eta_at: new Date(fetchEndsAt(so())).toISOString(),
+    });
+    const r = jobsOf('without_js', so(), now, { render: { done: 2, total: 8 } }).render;
+    expect(r).toEqual({
+      state: 'now',
+      done: 2,
+      total: 8,
+      eta_at: new Date(renderEndsAt(now, so())).toISOString(),
+    });
+  });
+
+  it('at the claim, before any job runs, the run needs no time plan; a running job without one is refused', () => {
+    const bare = { pagesCrawled: 0, linksFound: 0, discovered: null, waitingSince: null };
+    expect(progressOf('robots_and_sitemap', bare, 0).jobs).toEqual({
+      crawl: { state: 'next', done: 0, total: null, eta_at: null },
+      crawler_tests: { state: 'next', done: 0, total: null, eta_at: null },
+      render: { state: 'next', done: 0, total: null, eta_at: null },
+    });
+    expect(() => progressOf('crawl', bare, 0)).toThrow('without the run');
+  });
+
+  it('for any phase, counts and moment, the contract takes it: done within total, a finish only while running', () => {
+    fc.assert(
+      fc.property(
+        fc.constantFrom(...PHASES),
+        fc.nat({ max: 3000 }),
+        fc.option(fc.nat({ max: 5000 }), { nil: null }),
+        fc.constantFrom(100, 500, 2000),
+        fc.nat({ max: 6000 }),
+        fc.nat({ max: 400 }),
+        (phase, crawled, sitemap, cap, seconds, testsDone) => {
+          const run = so({
+            pagesCrawled: Math.min(crawled, cap),
+            pageCap: cap,
+            discovered: sitemap === null ? null : { sitemap_urls: sitemap, robots_txt: 'found' },
+          });
+          const p = progressOf(phase, run, seconds * S, {
+            crawler_tests: { done: testsDone, total: testsDone + 10 },
+          });
+          ProgressSchema.parse(p);
+          for (const j of Object.values(p.jobs!)) {
+            if (j.eta_at !== null)
+              expect(Date.parse(j.eta_at)).toBeGreaterThanOrEqual(T0 + seconds * S);
+          }
+        },
+      ),
+    );
   });
 });

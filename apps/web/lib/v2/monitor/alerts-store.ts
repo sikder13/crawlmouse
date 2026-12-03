@@ -81,6 +81,8 @@ export function supabaseAlertStore(sb: SupabaseClient): AlertStore {
         accountMarked: Boolean(account && (account.deleted_at || account.deletion_confirmed_at)),
         previousCheckId: check.previous_check_id,
         firstCheck: check.previous_check_id === null,
+        // Owner rule R3 holds in the rows: a partial check writes only the rows whose job finished on
+        // both sides (engine diff.ts), so alerting on its rows sends nothing that was not compared.
         finished: check.status === 'finished' || check.status === 'partial',
         host: site.host,
         slackChannel: site.slack_channel,
@@ -159,6 +161,18 @@ export function supabaseAlertStore(sb: SupabaseClient): AlertStore {
         { p_account: accountId, p_site: siteId },
       );
       return (rows ?? []).map((r) => ({ seatId: r.seat_id, email: r.email }));
+    },
+
+    async emailProviderId(key) {
+      const { data, error } = await sb
+        .from('email_sends')
+        .select('provider_message_id')
+        .eq('idempotency_key', key)
+        .eq('status', 'sent')
+        .maybeSingle();
+      if (error) throw fail('email_sends', error);
+      const id = (data as { provider_message_id: string | null } | null)?.provider_message_id;
+      return typeof id === 'string' ? id : null;
     },
 
     async slackUrl(accountId, now) {

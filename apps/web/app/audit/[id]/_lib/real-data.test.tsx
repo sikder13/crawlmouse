@@ -188,17 +188,22 @@ describe('/audit/[id]: the result of a measured check, read by a visitor', () =>
   });
 
   it('a partial check says what was not measured, from its own figures', () => {
-    const check = two.dataset.checks.find((c) => c.id === SECOND)!;
+    // The re-check finishes (owner rule R3 compares only finished checks), so this case reads it as a
+    // partial one would be stored: an AI crawler's tests did not finish.
+    const partial = structuredClone(two);
+    const check = partial.dataset.checks.find((c) => c.id === SECOND)!;
+    check.status = 'partial';
+    check.crawlers.find((c) => c.group !== 'search_engine')!.verdict = 'not_measured';
     expect(check.status).toBe('partial');
     const unmeasured = check.crawlers.filter(
       (c) => c.group !== 'search_engine' && c.verdict === 'not_measured',
     );
     expect(unmeasured.length).toBeGreaterThan(0);
-    const markup = html(<CheckPage read={two} />);
+    const markup = html(<CheckPage read={partial} />);
     expect(markup).toContain('This audit is partial: ');
     for (const c of unmeasured) expect(markup).toContain(c.ua);
     // Not why it is partial (a finished check can lack it too): the door says it, the notice does not.
-    expect(partialNotice(two.dataset, SECOND)).not.toContain('JavaScript');
+    expect(partialNotice(partial.dataset, SECOND)).not.toContain('JavaScript');
     expect(markup).toContain('was not measured in this audit');
     expect(html(<CheckPage read={one} />)).not.toContain('This audit is partial');
   });
@@ -254,8 +259,49 @@ describe('/audit/[id]: the states around a result', () => {
       };
       const node = CheckPage({ read });
       expect(isValidElement(node) && node.type).toBe(LiveCrawl);
-      expect((node as ReactElement).props).toEqual({ checkId: FIRST, host: 'built-site.test' });
+      // No stored progress yet: nothing for the screen to fall back on (note 019).
+      expect((node as ReactElement).props).toEqual({
+        checkId: FIRST,
+        host: 'built-site.test',
+        stored: null,
+        jobs: null,
+      });
     }
+  });
+
+  it('a running check hands the live crawl its row’s stored counts, for a silent stream (note 019)', () => {
+    const read = {
+      ...base,
+      state: 'waiting',
+      status: 'running',
+      queuedAt: '2026-11-06T10:00:00Z',
+      startedAt: '2026-11-06T10:00:03Z',
+      progress: { pages_crawled: 450, links_found: 44_999 },
+      kept: true,
+    } as unknown as CheckRead;
+    const node = CheckPage({ read });
+    expect((node as ReactElement<{ stored: unknown }>).props.stored).toEqual({
+      pages_crawled: 450,
+      links_found: 44_999,
+    });
+  });
+
+  it('a running check hands the live crawl its row’s stored jobs, which the stream does not carry (owner rule R2)', () => {
+    const jobs = {
+      crawl: { state: 'now', done: 450, total: 500, eta_at: '2026-11-06T10:20:00.000Z' },
+      crawler_tests: { state: 'next', done: 0, total: null, eta_at: null },
+      render: { state: 'next', done: 0, total: null, eta_at: null },
+    };
+    const read = {
+      ...base,
+      state: 'waiting',
+      status: 'running',
+      queuedAt: '2026-11-06T10:00:00Z',
+      startedAt: '2026-11-06T10:00:03Z',
+      progress: { pages_crawled: 450, links_found: 44_999, jobs },
+      kept: true,
+    } as unknown as CheckRead;
+    expect((CheckPage({ read }) as ReactElement<{ jobs: unknown }>).props.jobs).toEqual(jobs);
   });
 
   it.each(FAILURE_REASONS)('a check failed as %s says why in plain words', (reason) => {

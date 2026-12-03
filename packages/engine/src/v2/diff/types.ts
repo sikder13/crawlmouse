@@ -2,6 +2,7 @@
  * What `diffCheck` reads and returns. The records are the v2 contract's (`@crawlmouse/types/v2`);
  * the rest is what the pipeline knows about a check that the contract does not store.
  */
+import type { Job } from '../build/status.js';
 import type { Change, Check, Fix, FixEvent, FixType, PageGone } from '@crawlmouse/types/v2';
 
 /** A check, with what the pipeline knows about it beyond the Check record. */
@@ -18,7 +19,19 @@ export interface CheckSide {
   detectors: readonly FixType[];
   /** The fingerprints its detectors reported `indeterminate`: run, but unable to measure. */
   indeterminate: readonly string[];
+  /**
+   * Whether each job of the check finished (build/status.ts JOBS; owner rule R3). A row is compared
+   * only between two sides whose job that measures it finished; a finished check's jobs all did.
+   */
+  jobs: Readonly<Record<Job, boolean>>;
 }
+
+/**
+ * For each family of rows, the check it is compared with: the latest graded check before this one whose
+ * job finished (`crawl`, `crawler_tests`), or whose every job finished (`complete`, for the AI
+ * readability grade, which reads both). Null when there is none.
+ */
+export type Baselines = Readonly<Record<Job | 'complete', CheckSide | null>>;
 
 /**
  * What a detector reports for a problem it found. A new fix takes all of it. A fix found again takes
@@ -67,6 +80,11 @@ export type DetectorOutcome =
 export interface DiffInput {
   /** The last check of the site that was graded (finished or partial); null if there is none. */
   previous: CheckSide | null;
+  /**
+   * The check each family of rows is compared with (owner rule R3). Left out, each is `previous` when
+   * that job finished on it, else null.
+   */
+  baselines?: Baselines;
   current: CheckSide;
   /** The site's fixes as they stand before this check. */
   fixes: readonly Fix[];

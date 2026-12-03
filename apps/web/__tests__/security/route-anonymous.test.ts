@@ -86,6 +86,7 @@ const ANONYMOUS: Record<
   'api/fixes/[id]/done': { status: 401, body: { code: 'auth_required' } },
   'api/fixes/[id]/email-developer': { status: 401, body: { code: 'auth_required' } },
   'api/fixes/[id]/packet': { status: 401, body: { code: 'auth_required' } },
+  'api/fixes/[id]/state': { status: 401, body: { code: 'auth_required' } },
   // CC-33: the support console's actions answer anyone but an operator as an unknown address.
   'api/internal/accounts/[id]/sign-in-link': { status: 404, body: { code: 'not_found' } },
   'api/internal/checks/[id]/rerun': { status: 404, body: { code: 'not_found' } },
@@ -124,7 +125,7 @@ const ANONYMOUS: Record<
   'api/sites/[id]/checks': { status: 401, body: { code: 'auth_required' } },
   'api/verify/check/[id]': { status: 401, body: { error: 'auth required' } },
   'api/verify/start': { status: 401, body: { error: 'auth required' } },
-  billing: { status: 307, location: 'https://crawlmouse.com/login' },
+  billing: { status: 307, location: 'https://crawlmouse.com/login?next=%2Fbilling' },
 };
 
 const signedIn = ROUTE_POLICIES.filter(

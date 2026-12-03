@@ -611,6 +611,7 @@ describe('a check the pipeline did not finish', () => {
       reasons: [],
       crawl_partial: true,
       unfinished: ['crawl'],
+      jobs: { crawl: false, crawler_tests: true },
     });
     const whole = readBatches(crawlOf(input), input.check, input.lineage.worker_release);
     expect(assemble({ ...input, render: null }, whole).status.unfinished).toEqual([]);

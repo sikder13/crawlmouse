@@ -8,6 +8,7 @@ import { readAccount } from '@/lib/v2/account/pages';
 import { loadViewer } from '@/lib/v2/account/viewer';
 import { auditHrefs } from '@/lib/v2/view/audit-hrefs';
 import { primarySite, primarySites, resultChecks, viewAt } from '@/lib/v2/view/account';
+import { loginPath } from '@/lib/auth/login-path';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,7 +31,7 @@ export default async function CompetitorsPage() {
   if (!checksPublicEnabled()) return notFound();
   if (!featureShown('competitors')) redirect('/dashboard');
   const r = await loadViewer();
-  if (r.kind === 'signed_out') redirect('/login');
+  if (r.kind === 'signed_out') redirect(loginPath('/competitors'));
   if (r.kind !== 'viewer') return <AccountStateScreen state={r.kind} />;
   const { d, viewer } = await readAccount(
     await supabaseServer(),

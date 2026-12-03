@@ -83,6 +83,20 @@ export const CoverageSchema = z
         site_stopped: z.boolean(),
       })
       .nullable(),
+    /**
+     * Whether each job of the check finished (owner rule R3): the crawl, and the crawler tests. A
+     * finished check's both did; a partial check's did not both. Changes are compared only where the
+     * job that measures them finished on both checks, so a screen names the job of what it did not
+     * compare. Null where nothing is known: a check stored before this was kept.
+     */
+    jobs: z.strictObject({ crawl: z.boolean(), crawler_tests: z.boolean() }).nullable(),
+    /**
+     * The pages that answered 200 as HTML with more distinct links (`links_out`) than the record
+     * holds from them, counted when the check was built (e1 note 031). A screen that shows the links
+     * figure reads it here rather than the whole link graph. Null where it was not counted: a check
+     * stored before this was kept, whose screens count it from the edges.
+     */
+    links_not_all_held: CountSchema.nullable(),
   })
   .check(
     rules((c, rule) => {
@@ -239,6 +253,25 @@ export const CompetitorSnapshotSchema = z.strictObject({
   signals_present: CountSchema.nullable(),
 });
 
+/**
+ * One job of a running check (owner rule R2): its state as the steps name theirs (`next` waiting, `now`
+ * running, `done`); how much of it is done, of how much when that is known; and when it is expected
+ * to finish: the earlier of its time plan's end and what its rate so far gives, null unless running.
+ */
+export const JobProgressSchema = z
+  .strictObject({
+    state: StepStateSchema,
+    done: CountSchema,
+    total: CountSchema.nullable(),
+    eta_at: TimestampSchema.nullable(),
+  })
+  .check(
+    rules((j, rule) => {
+      if (j.total !== null && j.done > j.total) rule.fail('job_progress_total');
+      rule.exactlyWhen('job_progress_eta', j.state === 'now', j.eta_at !== null);
+    }),
+  );
+
 export const ProgressSchema = z.strictObject({
   steps: z.array(z.strictObject({ phase: CheckPhaseSchema, state: StepStateSchema })).min(1),
   pages_crawled: CountSchema,
@@ -257,6 +290,18 @@ export const ProgressSchema = z.strictObject({
   sitemap_urls: CountSchema.nullable(),
   /** What discovery's robots.txt request answered; null until discovery has ended. */
   robots_txt: RobotsTxtStateSchema.nullable(),
+  /**
+   * Each job of the check as it stands (owner rule R2): the crawl, the crawler tests and the render.
+   * Stored with the rest of `progress`, so the running page reads it without the stream. Null where
+   * nothing is known: a check stored before this was kept.
+   */
+  jobs: z
+    .strictObject({
+      crawl: JobProgressSchema,
+      crawler_tests: JobProgressSchema,
+      render: JobProgressSchema,
+    })
+    .nullable(),
 });
 
 export const CheckSchema = z
@@ -315,6 +360,14 @@ export const CheckSchema = z
       rule.exactlyWhen('check_deferred_until', c.status === 'deferred', c.deferred_until !== null);
       rule.exactlyWhen('check_failure_reason', c.status === 'failed', c.failure_reason !== null);
       rule.exactlyWhen('check_coverage', graded, c.coverage !== null);
+      const jobs = c.coverage?.jobs;
+      if (jobs && graded) {
+        rule.exactlyWhen(
+          'check_coverage_jobs',
+          c.status === 'finished',
+          jobs.crawl && jobs.crawler_tests,
+        );
+      }
       if (c.status === 'finished' && (c.technical_seo === null || c.ai_readability === null)) {
         rule.fail('check_both_grades');
       }

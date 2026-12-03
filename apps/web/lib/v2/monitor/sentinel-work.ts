@@ -55,7 +55,7 @@ export interface SentinelStore {
   watchableSites(offset: number): Promise<{ sites: WatchableSite[]; scanned: number }>;
   /** The site, when it passes the same rule as `watchableSites`; null otherwise. */
   watchableSite(siteId: string): Promise<WatchableSite | null>;
-  /** The site's latest finished or partial check, its host and its access tests; null for none. */
+  /** The site's latest check whose crawler tests finished (owner rule R3), its host and its access tests; null for none. */
   baseline(
     siteId: string,
   ): Promise<{ checkId: string; host: string; tests: BaselineTest[] } | null>;

@@ -4,7 +4,8 @@
  */
 import type { AlertRule } from '@crawlmouse/types/v2';
 import type { Addition, CopyChange } from '../copy-registry';
-import { RECHECK_MINUTES } from '../recheck';
+import { DEPLOY_BUCKET_S } from '../pipeline/deploy-bucket';
+import { aboutMinutes } from '../recheck';
 import { RESTORE_DAYS } from './restore-window';
 import { SUPPORT_EMAIL } from './support';
 import { plural } from '../words';
@@ -14,6 +15,8 @@ import { railChanges } from './dashboard';
 export const TAGGED_UA_LINE =
   'Tested with tagged user agents from published IPs — crawlmouse.com/bot.';
 
+const DEPLOY_BUCKET_MINUTES = DEPLOY_BUCKET_S / 60;
+
 /**
  * The head of a fix table's first column, a row's place in rank order (F-276, CTO 081): not "No.",
  * which would label the place as a number beside the fix's name "Fix 2".
@@ -21,11 +24,24 @@ export const TAGGED_UA_LINE =
 export const FIX_PLACE_HEADER = 'Order';
 
 export const SITE_COPY = {
-  fixesSub: `Mark one done and it is re-checked in about ${RECHECK_MINUTES} ${plural(RECHECK_MINUTES, 'minute', 'minutes')}; it closes only when the next crawl agrees.`,
+  /**
+   * The staging site's deploy hook: what a deploy sends, and where (Goal 1 row 20). Deploys in one
+   * clock-aligned DEPLOY_BUCKET_S window find one check (`bucketEnd`, sites-store.ts): a later one
+   * in it gets that check while it is queued, and a 409 or 429 once it has started (CTO 057).
+   */
+  deployHook: 'Deploy hook',
+  deployHookValue: (url: string) =>
+    `POST ${url} after each staging deploy · deploys in the same ${DEPLOY_BUCKET_MINUTES}-minute window share one check`,
+  /** How long a re-check takes is the site's last check's, or unsaid without one (journey 6b). */
+  fixesSub: (minutes: number | null) =>
+    `Mark one done and it is re-checked${minutes === null ? '' : ` in ${aboutMinutes(minutes)}, like its last check`}; it closes only when the next crawl agrees.`,
   copyAll: 'Copy all as one prompt',
   /** The expiry's purge step deletes a removed site's checks after RESTORE_DAYS (CC-GL D2). */
   removeNote: `Its history is deleted ${RESTORE_DAYS} ${plural(RESTORE_DAYS, 'day', 'days')} after you remove it`,
   noFixes: 'No fixes are open at the latest check.',
+  /** Said under "Fixed, and proven" only when the bound left a proven fix out (note 013). */
+  provenBound: (days: number) =>
+    `Fixes verified at the latest check or in the last ${days} ${plural(days, 'day', 'days')}.`,
   noAlerts: 'No alert rules yet.',
   searchEngineCause: 'allowed by robots.txt; verified bot, not fetched',
   alertsFoot: (to: string) => `Sent to ${to}, once per check, only when something fires.`,
@@ -96,6 +112,14 @@ const ZONE =
 
 export const SITE_CHANGES: CopyChange[] = [
   ...railChanges('site'),
+  {
+    screen: 'site',
+    kind: 'ruling',
+    locked: 'Mark one done and it is re-checked in about 2 minutes;',
+    rendered: 'Mark one done and it is re-checked in about 2 minutes, like its last check;',
+    source:
+      'V2R register, journey rows 6a and 6b (CTO note 016): Mark done is named where it is drawn, and a re-check’s time is the check’s own, never a fixed two minutes (a 2,000-page site took 23)',
+  },
   {
     screen: 'site',
     kind: 'ruling',

@@ -12,6 +12,7 @@ import { loadViewer } from '@/lib/v2/account/viewer';
 import { noticeLine } from '@/lib/v2/copy/notices';
 import { withSwitcher } from '@/lib/v2/view/account-shell';
 import { seatsView } from '@/lib/v2/view/seats';
+import { loginPath } from '@/lib/auth/login-path';
 
 // Read per request: a build with the flag off would otherwise prerender this page as its 404.
 export const dynamic = 'force-dynamic';
@@ -35,7 +36,7 @@ export default async function SeatsPage({
 }) {
   if (!checksPublicEnabled()) return notFound();
   const r = await loadViewer();
-  if (r.kind === 'signed_out') redirect('/login');
+  if (r.kind === 'signed_out') redirect(loginPath('/seats'));
   if (r.kind !== 'viewer') return <AccountStateScreen state={r.kind} />;
   const { account, seat, limits, accounts, userId } = r.viewer;
   const { d, viewer } = await readAccount(await supabaseServer(), account.id, seat.id, new Date());

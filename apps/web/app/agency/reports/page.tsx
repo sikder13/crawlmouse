@@ -13,6 +13,7 @@ import { readClientReports } from '@/lib/v2/agency/client-reports-read';
 import { CLIENT_REPORTS_PAGE } from '@/lib/v2/agency/schedules';
 import { noticeLine } from '@/lib/v2/copy/notices';
 import { agencyReportsView } from '@/lib/v2/view/agency-reports';
+import { loginPath } from '@/lib/auth/login-path';
 
 // Read per request: a build with the flag off would otherwise prerender this page as its 404.
 export const dynamic = 'force-dynamic';
@@ -42,7 +43,7 @@ export default async function ClientReportsPage({
 }) {
   if (!checksPublicEnabled()) return notFound();
   const r = await loadViewer();
-  if (r.kind === 'signed_out') redirect('/login');
+  if (r.kind === 'signed_out') redirect(loginPath('/agency/reports'));
   if (r.kind !== 'viewer') return <AccountStateScreen state={r.kind} />;
   const { account, seat, accounts } = r.viewer;
   const session = await supabaseServer();

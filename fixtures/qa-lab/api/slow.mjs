@@ -12,6 +12,23 @@ import { fileURLToPath } from 'node:url';
 
 export const DELAY_MS = 3000;
 
+/**
+ * `/busy/`: a page that never goes network-quiet, for measuring the render client's wait (Browser Run's
+ * `networkidle0` / `networkidle2` and `bestAttempt`). Its script keeps BUSY_LOOPS requests to `/busy/ping`
+ * open, each held for PING_MS, so more than two are in flight almost all the time. Not linked from any page
+ * and not in the sitemap, so a crawl of this site never reaches it.
+ */
+export const BUSY_LOOPS = 4;
+export const PING_MS = 2000;
+const BUSY_PAGE =
+  '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Busy</title></head><body>' +
+  '<h1>Busy</h1><p id="t">served words</p>' +
+  '<footer>Tidewell Pottery is an invented business on a test site.</footer><script>' +
+  "document.getElementById('t').textContent = 'rendered words';" +
+  "const go = () => fetch('/busy/ping', { cache: 'no-store' }).catch(() => 0).then(go);" +
+  `for (let i = 0; i < ${BUSY_LOOPS}; i++) go();` +
+  '</script></body></html>\n';
+
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', 'sites', 'slow');
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -40,6 +57,11 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** What the site answers for a path. `read` and `wait` are parameters so the rule can be tested. */
 export async function answer(path, { files, read, wait = sleep }) {
+  if (path === '/busy/') return { status: 200, type: TYPES['.html'], body: BUSY_PAGE };
+  if (path === '/busy/ping') {
+    await wait(PING_MS);
+    return { status: 200, type: TYPES['.txt'], body: 'ok\n' };
+  }
   const file = fileFor(path, files);
   if (file === null) return { status: 404, type: TYPES['.html'], body: NOT_FOUND };
   const ext = extname(file);

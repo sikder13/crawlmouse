@@ -1,5 +1,7 @@
 'use client';
 
+import type { Check } from '@crawlmouse/types/v2';
+import { jobSentence, linesOfJobs } from '../../../../lib/v2/view/jobs';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { LiveCrawlScreen } from '../../../../components/v2/screens/crawl/CrawlScreen';
@@ -23,7 +25,23 @@ export interface LiveCrawlProps {
    * the screen shows no crawler panel.
    */
   crawlers?: CrawlContext['crawlers'];
+  /**
+   * The check row's stored counts, as the page last read them (note 019). Drawn when the stream is
+   * silent and they are above what it gave; the page is read again every SILENT_MS while it is.
+   */
+  stored?: { pages_crawled: number; links_found: number } | null;
+  /**
+   * Each job of the check as the pipeline stored it (owner rule R2): read with the page, never from
+   * the stream, so the screen says what each job has done even when no stream arrives.
+   */
+  jobs?: NonNullable<Check['progress']>['jobs'] | null;
 }
+
+/** An instant as the job lines give it: the same on the server and in the browser. */
+const utcClock = (iso: string) => `${iso.slice(11, 16)} UTC`;
+
+/** How long without a frame before the page is read again for the stored count (note 019). */
+export const SILENT_MS = 15_000;
 
 /** What the email ask says of the address on a real check: where it goes in this step. */
 export const LIVE_EMAIL_DOES = 'We use that address to send you this result, and for nothing else.';
@@ -37,7 +55,13 @@ export const retryDelayMs = (refusals: number): number =>
 
 const NO_CRAWLERS: CrawlContext['crawlers'] = [];
 
-export function LiveCrawl({ checkId, host, crawlers = NO_CRAWLERS }: LiveCrawlProps) {
+export function LiveCrawl({
+  checkId,
+  host,
+  crawlers = NO_CRAWLERS,
+  stored = null,
+  jobs = null,
+}: LiveCrawlProps) {
   const router = useRouter();
   // The page is asked again through the latest router, without the stream reopening when it changes.
   const refresh = useRef(() => router.refresh());
@@ -46,6 +70,24 @@ export function LiveCrawl({ checkId, host, crawlers = NO_CRAWLERS }: LiveCrawlPr
   }, [router]);
   const source = useMemo(() => createLiveSource({ now: () => performance.now() }), []);
   const [reachable, setReachable] = useState(true);
+  // When the last frame came, and whether the stored count is what is drawn (note 019).
+  const lastFrame = useRef(performance.now());
+  const [silent, setSilent] = useState(false);
+  useEffect(() => {
+    if (stored) source.stored(stored.pages_crawled, stored.links_found);
+  }, [source, stored]);
+  useEffect(() => {
+    let askedAt = -Infinity;
+    const watch = window.setInterval(() => {
+      if (source.getState().ended !== null) return;
+      const now = performance.now();
+      if (now - lastFrame.current < SILENT_MS || now - askedAt < SILENT_MS) return;
+      askedAt = now;
+      setSilent(true);
+      refresh.current();
+    }, 1000);
+    return () => window.clearInterval(watch);
+  }, [source]);
   const [cancelling, setCancelling] = useState(false);
   const [cancelFailed, setCancelFailed] = useState(false);
   const state = useSyncExternalStore(source.subscribe, source.getState, source.getState);
@@ -78,6 +120,8 @@ export function LiveCrawl({ checkId, host, crawlers = NO_CRAWLERS }: LiveCrawlPr
       };
       es.onmessage = (e: MessageEvent<string>) => {
         refusals = 0;
+        lastFrame.current = performance.now();
+        setSilent(false);
         if (lost !== undefined) connected();
         source.receive(e.data, e.lastEventId);
         if (source.getState().ended === null) return;
@@ -161,7 +205,8 @@ export function LiveCrawl({ checkId, host, crawlers = NO_CRAWLERS }: LiveCrawlPr
         cancelling,
         sendEmail,
         emailDoes: LIVE_EMAIL_DOES,
-        notices: liveNotices(state, { reachable, cancelFailed }),
+        notices: liveNotices(state, { reachable, cancelFailed, stored: silent }),
+        jobs: jobs ? linesOfJobs(jobs, utcClock).map(jobSentence) : [],
       }}
     />
   );

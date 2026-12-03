@@ -11,6 +11,7 @@ import { readAccount } from '@/lib/v2/account/pages';
 import { loadViewer } from '@/lib/v2/account/viewer';
 import { noticeLine } from '@/lib/v2/copy/notices';
 import { agencyHomeView } from '@/lib/v2/view/agency-matrix';
+import { loginPath } from '@/lib/auth/login-path';
 
 export const dynamic = 'force-dynamic';
 
@@ -35,7 +36,7 @@ export default async function AgencyPage({
 }) {
   if (!checksPublicEnabled()) return notFound();
   const r = await loadViewer();
-  if (r.kind === 'signed_out') redirect('/login');
+  if (r.kind === 'signed_out') redirect(loginPath('/agency'));
   if (r.kind !== 'viewer') return <AccountStateScreen state={r.kind} />;
   const { account, seat, accounts, tier } = r.viewer;
   const sb = await supabaseServer();

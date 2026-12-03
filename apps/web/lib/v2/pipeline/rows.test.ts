@@ -98,6 +98,7 @@ describe('checkFromRow', () => {
       waiting_since: null,
       sitemap_urls: null,
       robots_txt: null,
+      jobs: null,
     });
   });
 
@@ -108,7 +109,14 @@ describe('checkFromRow', () => {
       sitemap_urls: 1240,
       robots_txt: 'not_found',
     };
-    expect(checkFromRow(running(progress)).progress).toEqual(progress);
+    // A row written before the jobs were kept (R2) reads them as null.
+    expect(checkFromRow(running(progress)).progress).toEqual({ ...progress, jobs: null });
+    const jobs = {
+      crawl: { state: 'now', done: 21, total: 38, eta_at: '2026-11-05T02:31:00.000Z' },
+      crawler_tests: { state: 'next', done: 0, total: null, eta_at: null },
+      render: { state: 'next', done: 0, total: null, eta_at: null },
+    };
+    expect(checkFromRow(running({ ...progress, jobs })).progress).toEqual({ ...progress, jobs });
   });
 
   // Inbox 084: coverage gained `stopped`; a check written before it is read with stopped: null.
@@ -334,7 +342,13 @@ describe('diffInputsFromRow', () => {
     indeterminate: ['4270b4cad382f3c6'],
   };
   it('is the stored diff inputs, or null when the check stored none', () => {
-    expect(diffInputsFromRow({ diff_inputs: inputs })).toEqual(inputs);
+    const jobs = { crawl: true, crawler_tests: false };
+    expect(diffInputsFromRow({ diff_inputs: { ...inputs, jobs } })).toEqual({ ...inputs, jobs });
+    // A row written before jobs were stored has them read off it (rows-jobs.test.ts).
+    expect(diffInputsFromRow({ status: 'finished', diff_inputs: inputs })).toEqual({
+      ...inputs,
+      jobs: { crawl: true, crawler_tests: true },
+    });
     expect(diffInputsFromRow({ diff_inputs: null })).toBeNull();
   });
   it.each([

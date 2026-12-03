@@ -8,6 +8,7 @@ import { settingsNotice } from '@/lib/v2/copy/settings-notices';
 import { readSettingsPage } from '@/lib/v2/account/settings-pages';
 import { checkoutOpen, withSwitcher } from '@/lib/v2/view/account-shell';
 import { settingsNotYoursView, settingsView } from '@/lib/v2/view/settings';
+import { loginPath } from '@/lib/auth/login-path';
 
 // Not indexed, not in the sitemap and rendered per request: the (account) layout says so for
 // every page in the group.
@@ -29,7 +30,7 @@ export default async function SettingsPage({
 }) {
   if (!checksPublicEnabled()) return notFound();
   const page = await readSettingsPage();
-  if (page.kind === 'signed_out') redirect('/login');
+  if (page.kind === 'signed_out') redirect(loginPath('/settings'));
   if (page.kind === 'none') notFound();
   const { accountId } = page.viewer;
   // A seat that may not change settings reads a page that says so, in its rail (D-03).

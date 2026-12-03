@@ -4,6 +4,7 @@
  */
 import { CheckPhaseSchema, ProgressSchema, type Check } from '@crawlmouse/types/v2';
 import type { BatchAt, RunSoFar } from '../../../../../../inngest/check';
+import { fetchEndsAt, phaseEndsAt, renderEndsAt } from './time';
 
 export type Progress = NonNullable<Check['progress']>;
 export type Phase = Progress['steps'][number]['phase'];
@@ -21,10 +22,18 @@ export const phaseOf = (at: BatchAt, firstBatch = 1): Phase =>
  * `so.waitingSince` is written as `waiting_since`: the post step passes its own when the worker has
  * just answered busy, and null once a batch is taken. `so.discovered` is what discovery found.
  */
+/** What progress reads of the run: its counts, and its time plan where a job is running. */
+export type ProgressSoFar = Pick<
+  RunSoFar,
+  'pagesCrawled' | 'linksFound' | 'discovered' | 'waitingSince'
+> &
+  Partial<Pick<RunSoFar, 'startedAt' | 'pageCap' | 'crawlFrom' | 'busyMs' | 'busyBeforeCrawlMs'>>;
+
 export function progressOf(
   phase: Phase,
-  so: Pick<RunSoFar, 'pagesCrawled' | 'linksFound' | 'discovered' | 'waitingSince'>,
+  so: ProgressSoFar,
   elapsedMs: number,
+  counts: JobCounts = {},
 ): Progress {
   const now = PHASES.indexOf(phase);
   return ProgressSchema.parse({
@@ -41,5 +50,95 @@ export function progressOf(
     waiting_since: so.waitingSince === null ? null : new Date(so.waitingSince).toISOString(),
     sitemap_urls: so.discovered?.sitemap_urls ?? null,
     robots_txt: so.discovered?.robots_txt ?? null,
+    jobs: jobsOf(phase, so, (so.startedAt ?? 0) + Math.max(0, elapsedMs), counts),
   });
+}
+
+/** What a step knows of a job's size that the run does not carry: done of total. */
+export interface JobCounts {
+  crawler_tests?: { done: number; total: number | null };
+  render?: { done: number; total: number | null };
+}
+type Job = NonNullable<Progress['jobs']>['crawl'];
+
+/** A job's state by the phase the check is in: before its own phases, in them, or past them. */
+function stateOf(phase: Phase, own: readonly Phase[]): Job['state'] {
+  const at = PHASES.indexOf(phase);
+  if (own.includes(phase)) return 'now';
+  return at < PHASES.indexOf(own[0]!) ? 'next' : 'done';
+}
+
+/**
+ * When a running job is expected to finish: the earlier of its time plan's end and, when its size is
+ * known and it has done some of it, what its rate since `from` gives; never before `now`.
+ */
+function etaOf(end: number, done: number, total: number | null, from: number | null, now: number) {
+  const byRate =
+    total !== null && from !== null && done > 0 && now > from
+      ? now + ((total - done) * (now - from)) / done
+      : Number.POSITIVE_INFINITY;
+  return new Date(Math.max(now, Math.min(end, byRate))).toISOString();
+}
+
+/**
+ * Each job of the check as it stands at `now` (owner rule R2). The crawl counts pages, of the sitemap's
+ * count (at least what it has read, at most the page cap) once discovery found one; the crawler tests
+ * and the render count what their steps pass. A job has an expected finish only while it runs.
+ */
+export function jobsOf(
+  phase: Phase,
+  so: ProgressSoFar,
+  now: number,
+  counts: JobCounts = {},
+): NonNullable<Progress['jobs']> {
+  /** The run's time plan: needed only by a running job, whose expected finish it bounds. */
+  const plan = (): RunSoFar => {
+    const { startedAt, pageCap, crawlFrom, busyMs, busyBeforeCrawlMs } = so;
+    if (startedAt === undefined || pageCap === undefined)
+      throw new Error(`jobsOf: a job runs at ${phase} without the run's time plan`);
+    return {
+      ...so,
+      startedAt,
+      pageCap,
+      crawlFrom: crawlFrom ?? null,
+      busyMs: busyMs ?? 0,
+      busyBeforeCrawlMs: busyBeforeCrawlMs ?? 0,
+      release: null,
+    };
+  };
+  const sitemap = so.discovered?.sitemap_urls ?? 0;
+  const cap = so.pageCap ?? Number.POSITIVE_INFINITY;
+  const crawlTotal = sitemap > 0 ? Math.min(cap, Math.max(sitemap, so.pagesCrawled)) : null;
+  const crawlState = stateOf(phase, ['homepage', 'crawl']);
+  const tests = counts.crawler_tests ?? { done: 0, total: null };
+  const testsState = stateOf(phase, ['crawler_tests']);
+  const render = counts.render ?? { done: 0, total: null };
+  const renderState = stateOf(phase, ['without_js']);
+  return {
+    crawl: {
+      state: crawlState,
+      done: so.pagesCrawled,
+      total: crawlTotal,
+      eta_at:
+        crawlState === 'now'
+          ? etaOf(
+              phaseEndsAt({ kind: 'crawl' }, plan(), now),
+              so.pagesCrawled,
+              crawlTotal,
+              so.crawlFrom ?? null,
+              now,
+            )
+          : null,
+    },
+    crawler_tests: {
+      state: testsState,
+      ...tests,
+      eta_at: testsState === 'now' ? etaOf(fetchEndsAt(plan()), 0, null, null, now) : null,
+    },
+    render: {
+      state: renderState,
+      ...render,
+      eta_at: renderState === 'now' ? etaOf(renderEndsAt(now, plan()), 0, null, null, now) : null,
+    },
+  };
 }

@@ -4,6 +4,8 @@
  * The values view/inventory.ts lists are checked against the fixture by
  * __tests__/v2/perturbation.test.tsx.
  */
+import { jobsOf, unfinishedJobs } from './jobs';
+import { CHANGES_LOG_COPY } from '../copy/changes-log';
 import {
   instant,
   scoredCrawlersMeasured,
@@ -60,6 +62,9 @@ import {
 } from '../sentences';
 import { capitalise, count, numberWord, plural } from '../words';
 import type { ViewDataset } from '../dataset-lookups';
+import { PROOF_LINK, proofHref, standingProof } from './fix-proof-link';
+
+const NOT_COMPARED = CHANGES_LOG_COPY.notCompared;
 
 export interface GradeView {
   label: string;
@@ -100,6 +105,11 @@ export type PillState = 'ok' | 'warn' | 'bad' | 'unverified' | 'neutral';
 
 export interface DoorView {
   title: string;
+  /**
+   * "What changed" at a re-check: each fix resolved there that stands verified, linked to its
+   * "Fixed, and proven" card (note 012). The door is then drawn without a link of its own.
+   */
+  proofs?: { title: string; label: string; href: string }[];
   pill: { state: PillState; label: string };
   /** The pill's figure as a share of 100, in the pill's tone (result.test.ts checks both). */
   bar?: { percent: number; tone: 'bad' | 'warn' | 'neutral' };
@@ -715,26 +725,44 @@ function recheckDoor(d: ViewDataset, check: Check): DoorView {
   const previous = d.checks.find((c) => c.id === check.previous_check_id);
   // The diff skips what either check did not measure, so "nothing" needs both to have read each section.
   const comparedBoth = !!previous && everySectionMeasured(check) && everySectionMeasured(previous);
+  // Owner rule R3: a change is compared only where the job that measures it finished on both checks.
+  const unfinished = unfinishedJobs(jobsOf(d, check));
+  const partial = unfinished.length > 0;
+  const nothing = unfinished.length === 2;
+  const proofs = changes
+    .filter((c) => c.kind === 'resolved' && c.fix_id !== null)
+    .flatMap((c) => {
+      const fix = d.fixes.find((f) => f.id === c.fix_id);
+      const proof = fix ? standingProof(d, fix.id) : null;
+      return fix && proof ? [{ title: fix.title, label: PROOF_LINK, href: proofHref(proof) }] : [];
+    });
   return {
     title: 'What changed since last time',
+    ...(proofs.length ? { proofs } : {}),
     pill: {
       state: 'neutral',
       label: changes.length
         ? `${changes.length} ${plural(changes.length, 'change', 'changes')}`
-        : comparedBoth
-          ? 'no changes'
-          : 'no measured change',
+        : partial
+          ? NOT_COMPARED.pill(nothing)
+          : comparedBoth
+            ? 'no changes'
+            : 'no measured change',
     },
     body: counted.length
-      ? `${capitalise(listOf(counted.map(([n, word]) => `${numberWord(n)} ${word}`)))} since the check before this one.`
-      : comparedBoth
-        ? 'Nothing changed since the check before this one.'
-        : 'No change in what both checks measured.',
+      ? `${capitalise(listOf(counted.map(([n, word]) => `${numberWord(n)} ${word}`)))} since the check before this one.${partial ? ` ${NOT_COMPARED.sentence(unfinished)}` : ''}`
+      : partial
+        ? NOT_COMPARED.body(unfinished)
+        : comparedBoth
+          ? 'Nothing changed since the check before this one.'
+          : 'No change in what both checks measured.',
     footer: 'Each change with what we found beside it',
     coverage: {
-      read: previous?.finished_at
-        ? `Compared with the check of ${dateTimeUtc(previous.finished_at)}`
-        : 'Compared with the check before it',
+      read: partial
+        ? NOT_COMPARED.read(unfinished, nothing)
+        : previous?.finished_at
+          ? `Compared with the check of ${dateTimeUtc(previous.finished_at)}`
+          : 'Compared with the check before it',
     },
     href: '#',
   };

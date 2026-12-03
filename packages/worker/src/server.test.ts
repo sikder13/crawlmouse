@@ -3,14 +3,21 @@ import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import type { AddressInfo } from 'node:net';
 import { DECLARATION_PATHS } from '@crawlmouse/types/v2';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { inlineReader, type PageReader } from './reader/read.js';
 import { signBatch, signRead } from './auth/hmac.js';
 import { RESULT_TTL_MS } from './batch/store.js';
 import { loadConfig, isCrawlPaused, type WorkerConfig } from './config.js';
 import type { SignalPost } from './signal.js';
 import type { Fetcher } from './fetch/fetcher.js';
-import { BODY_DEADLINE_MS, createWorker, type LogEvent, type Worker } from './server.js';
+import { SITE_IDLE_FORGET_MS } from './politeness/sites.js';
+import {
+  BODY_DEADLINE_MS,
+  SITE_SWEEP_MS,
+  createWorker,
+  type LogEvent,
+  type Worker,
+} from './server.js';
 import { InstantClock } from './test-support/clock.js';
 import { fakeFetcher } from './test-support/fake-fetcher.js';
 import { claims, keyPair, signJwt } from './test-support/jwt.js';
@@ -669,6 +676,91 @@ describe('GET /batch/{id}', () => {
   });
 });
 
+describe('forgetting idle sites', () => {
+  // Only the interval is faked: the HTTP server and the batch run on real timers.
+  const fakeInterval = () => vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+  afterEach(() => void vi.useRealTimers());
+  const perSite = async () =>
+    (await get('/metrics', 'metrics')).body.requests_per_site as Record<string, number>;
+
+  it('a site slowed by a 429 is forgotten once idle, with no other batch to end', async () => {
+    fakeInterval();
+    const clock = new InstantClock(1_800_000_000_000);
+    let first = true;
+    const fetcher = fakeFetcher(clock, (url) => {
+      if (url.endsWith('/robots.txt')) return { status: 404, body: '' };
+      const slowed = first;
+      first = false;
+      return { status: slowed ? 429 : 200 };
+    });
+    const { worker, clock: workerClock } = await start({}, fetcher);
+    await post(batchBody());
+    await worker.idle();
+    vi.advanceTimersByTime(SITE_SWEEP_MS);
+    expect(Object.keys(await perSite())).toEqual(['example.com']);
+    workerClock.advance(SITE_IDLE_FORGET_MS + 1);
+    vi.advanceTimersByTime(SITE_SWEEP_MS);
+    expect(await perSite()).toEqual({});
+  });
+
+  it('a site a running batch has used is held, so its Crawl-delay outlives a slow page', async () => {
+    fakeInterval();
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    // A failure before the release still lets the batches end.
+    onTestFinished(() => release());
+    let reading!: () => void;
+    const started = new Promise<void>((r) => (reading = r));
+    const read: string[] = [];
+    const reader: PageReader = {
+      ...inlineReader,
+      page: async (...args) => {
+        read.push(args[2]);
+        reading();
+        await held;
+        return inlineReader.page(...args);
+      },
+    };
+    const urls = ['/', '/a', '/b', '/c'].map((p) => `https://example.com${p}`);
+    const calls: number[] = [];
+    const { worker, clock } = await start(
+      {},
+      fakeFetcher({ now: () => current!.clock.now(), sleep: async () => {} }, (url) => {
+        if (url.endsWith('/robots.txt'))
+          return { status: 200, body: 'User-agent: *\nCrawl-delay: 5\n' };
+        if (urls.includes(url)) calls.push(current!.clock.now());
+        return { status: 200 };
+      }),
+      reader,
+    );
+    await post(batchBody({ urls }));
+    await started;
+    // A newer batch on another site is running too: it is the older one's start that counts.
+    clock.advance(1_000);
+    const newer = batchBody({ urls: ['https://example.net/'] }, { site_host: 'example.net' });
+    expect((await post(newer)).status).toBe(202);
+    await vi.waitFor(() => expect(read).toContain('https://example.net/'));
+    clock.advance(SITE_IDLE_FORGET_MS + 1);
+    vi.advanceTimersByTime(SITE_SWEEP_MS);
+    const sitesHeld = Object.keys(await perSite()).sort();
+    release();
+    expect(sitesHeld).toEqual(['example.com', 'example.net']);
+    await worker.idle();
+    expect(calls).toHaveLength(urls.length);
+    const gaps = calls.slice(1).map((at, i) => at - calls[i]!);
+    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(5_000);
+  });
+
+  it('stops sweeping when the server closes', async () => {
+    fakeInterval();
+    const { worker } = await start();
+    expect(vi.getTimerCount()).toBe(1);
+    await new Promise<void>((r) => worker.server.close(() => r()));
+    expect(vi.getTimerCount()).toBe(0);
+    current = null;
+  });
+});
+
 describe('GET /metrics', () => {
   it("reports the reader's restarts", async () => {
     const reader: PageReader = { ...inlineReader, restarts: 3 };
@@ -718,8 +810,11 @@ describe('GET /metrics', () => {
     const mem = (await get('/metrics', 'metrics')).body as { peak_rss_mb: number; rss_mb: number };
     expect(mem.peak_rss_mb).toBeGreaterThanOrEqual(before);
     expect(mem.peak_rss_mb).toBeLessThanOrEqual(hwm());
-    // Freed memory is not always handed back, so how far the peak sits above now varies; above it is.
-    expect(mem.peak_rss_mb).toBeGreaterThan(mem.rss_mb);
+    // A high-water mark is never below what the process holds now. Freed memory is not always handed
+    // back, so the two can be equal (399 and 399 in CI run 46848626781): no strict "above".
+    expect(mem.peak_rss_mb).toBeGreaterThanOrEqual(mem.rss_mb);
+    // And it holds the 256 MiB the process touched above, whatever it holds now.
+    expect(mem.peak_rss_mb).toBeGreaterThanOrEqual(256);
     // Two origins (www and bare), so two robots.txt reads, then the two pages, then the seven
     // declaration files: one site key.
     expect(m.body.requests_per_site).toEqual({ 'example.com': 4 + DECLARATION_PATHS.length });

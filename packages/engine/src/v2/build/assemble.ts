@@ -42,6 +42,7 @@ import type { RenderOutcome } from '../render/run.js';
 import type { Batches } from './batches.js';
 import { fileEdges, landingsOf } from './filing.js';
 import { crawlableDiscovered, crawlableSeeds, landedOn, nextCrawlBatch } from './plan.js';
+import { linksNotAllHeldCount } from './links-held.js';
 import { decideStatus, type StatusDecision } from './status.js';
 import type { BuildInput, Seed } from './types.js';
 
@@ -311,6 +312,10 @@ export function assemble(
     excluded: accounting.excluded,
     excluded_by_robots: robotsExcluded,
     stopped: crawlStopped(batches, crawlOpen, input.check.page_cap),
+    // Which jobs finished (owner rule R3); build.ts restates it when the sample was not tested to its end.
+    jobs: status.jobs,
+    // The links figure's one whole-graph number, so a screen need not read every edge (e1 note 031).
+    links_not_all_held: linksNotAllHeldCount(pages, edges),
   };
   return {
     homepage_url: homepage,

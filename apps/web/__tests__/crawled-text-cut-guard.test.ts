@@ -121,6 +121,14 @@ const INVENTORY: [entry: string, why: string][] = [
     "STRING slices of a 32-character hex digest into a UUID's groups: `[0-9a-f]` only (CC-41).",
   ],
   [
+    'apps/web/app/audit/[id]/_crawl/LiveCrawl.tsx :: const utcClock = (iso: string) => `${iso.slice(11, 16)} UTC`;',
+    'Not a cut of crawled text: the hours and minutes of an ISO timestamp the pipeline wrote (progress.jobs eta_at, owner rule R2).',
+  ],
+  [
+    'apps/web/lib/v2/pipeline/test-support/second-check.ts :: return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;',
+    "STRING slices of a sha256 hex digest into a UUID's groups for a test check's copied rows: `[0-9a-f]` only, never crawled text, written only to a test database (owner rule R3 fixtures).",
+  ],
+  [
     'apps/web/lib/v2/ledger/write.ts :: for (const checkId of ids.slice(0, limit)) {',
     "ARRAY slice of check ids, to the backfill's bound (CC-41).",
   ],
@@ -495,8 +503,8 @@ const INVENTORY: [entry: string, why: string][] = [
     'ARRAY slice over fix records in the v2 preview screens (development-only, never persisted): no string is indexed, so no surrogate pair can be split. The fixes the Free plan opens (FACTS: three per audit), the one rule the Result, the segments and the fix page share.',
   ],
   [
-    'apps/web/lib/v2/view/fix.ts :: if (!proven.slice(0, allowed).includes(f.id)) {',
-    'ARRAY slice over fix ids, never persisted: no string is indexed, so no surrogate pair can be split. The proven fixes Free sees a "Fixed, and proven" card for (GATES.free.fixProofs, one).',
+    "apps/web/lib/v2/view/fix-proof-link.ts :: return allowed === 'all' || provenAt(d, check).slice(0, allowed).includes(fixId);",
+    'ARRAY slice over fix ids, never persisted: no string is indexed, so no surrogate pair can be split. The proven fixes Free sees a "Fixed, and proven" card for (GATES.free.fixProofs, one); moved here from view/fix.ts so the site page reads the same gate.',
   ],
   [
     'apps/web/lib/v2/view/result.ts :: const named = locked.slice(0, 2);',
@@ -749,6 +757,10 @@ const INVENTORY: [entry: string, why: string][] = [
     "apps/web/lib/v2/mail/transport.ts :: providerId: typeof body?.id === 'string' ? body.id.slice(0, 200) : null,",
     "STRING slice of Resend's message id, bounded to the ledger column's 200 characters (CC-28 D1). " +
       'An id the provider issued, not crawled text.',
+  ],
+  [
+    'apps/web/lib/v2/account/deploy-hook.ts :: .slice(0, SIGNATURE_LENGTH);',
+    'The first 32 characters of a base64url HMAC-SHA-256, the deploy hook address signature (row 20): base64url is ASCII, no crawled text.',
   ],
   [
     'apps/web/lib/v2/mail/headers.ts :: const local = value.slice(0, at);',

@@ -4,6 +4,18 @@
  */
 import { capitalise, count, numberWord, plural } from '../words';
 
+type UnfinishedJob = 'crawl' | 'crawler_tests';
+const NOT_WHAT: Readonly<Record<UnfinishedJob, string>> = {
+  crawl: 'the grades, pages, links and the fixes the crawl measures',
+  crawler_tests: 'crawler access, robots.txt and the AI readability grade',
+};
+const NOT_WHY: Readonly<Record<UnfinishedJob, string>> = {
+  crawl: 'the crawl did not finish',
+  crawler_tests: 'the crawler tests did not finish',
+};
+const CHANGES_LOG_NOT_COMPARED_SENTENCE = (jobs: readonly UnfinishedJob[]) =>
+  `Not compared: ${jobs.map((j) => `${NOT_WHAT[j]} (${NOT_WHY[j]})`).join('; ')}.`;
+
 export const CHANGES_LOG_COPY = {
   title: 'Changes',
   /** Unfiltered: how many changes, on how many sites. */
@@ -41,6 +53,30 @@ export const CHANGES_LOG_COPY = {
   quietCause: (previous: string | null) =>
     previous ? `Compared with the check of ${previous}.` : 'Compared with the check before it.',
   quietPill: 'checked',
+  /**
+   * A partial check (owner rule R3): a change is compared only where the job that measures it finished
+   * on both checks, so each screen names what the check did not compare and why, and never says that
+   * nothing changed in what it did not compare. `jobs` are the ones that did not finish (view/jobs.ts).
+   */
+  notCompared: {
+    sentence: CHANGES_LOG_NOT_COMPARED_SENTENCE,
+    /** Both jobs unfinished: nothing at all was compared. */
+    pill: (nothing: boolean) => (nothing ? 'not compared' : 'partly compared'),
+    logSummary: (trigger: string, nothing: boolean) =>
+      nothing
+        ? `${trigger}: did not finish, so it was not compared.`
+        : `${trigger}: did not finish, so it was partly compared.`,
+    title: (when: string, nothing: boolean) =>
+      nothing
+        ? `The ${when} check did not finish, so it was not compared with the one before.`
+        : `Nothing changed in what the ${when} check compared.`,
+    body: (jobs: readonly UnfinishedJob[]) =>
+      `${CHANGES_LOG_NOT_COMPARED_SENTENCE(jobs)} A fix it did not find there stays open.`,
+    read: (jobs: readonly UnfinishedJob[], nothing: boolean) =>
+      nothing
+        ? CHANGES_LOG_NOT_COMPARED_SENTENCE(jobs)
+        : `${CHANGES_LOG_NOT_COMPARED_SENTENCE(jobs)} The rest was compared with the latest check that measured it.`,
+  },
   noChanges: 'No changes yet.',
   noMatch: 'No change matches these filters.',
   /** A site filter naming no site of this account, whether or not the id exists (F-130). */

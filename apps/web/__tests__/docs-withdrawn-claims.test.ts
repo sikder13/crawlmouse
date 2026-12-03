@@ -596,6 +596,15 @@ const WITHDRAWN: readonly WithdrawnClaim[] = [
       '(on conflict do nothing); a retry is idempotent, and its time was not measured.',
     allowedIn: [],
   },
+  {
+    text: 'The check as built counts a call to action as a question',
+    withdrawnIn:
+      'docs/specs/v2/17-content-and-grade.md (rendered by packages/engine/src/v2/grade/spec.ts), Quotable (a), e1 note 008',
+    truth:
+      'The reader sets a call-to-action h2 or h3 aside (CALL_TO_ACTION in packages/engine/src/v2/content/thresholds.ts): ' +
+      'English openings only, and "why choose" only as "why choose us".',
+    allowedIn: [],
+  },
 ];
 
 /**

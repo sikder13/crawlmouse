@@ -40,7 +40,7 @@ export {
   rowAddresses,
   type EdgesKept,
 } from './build/edge-scope.js';
-export type { CheckSide } from './diff/types.js';
+export type { Baselines, CheckSide } from './diff/types.js';
 export { stableId } from './diff/ids.js';
 export { GRADE_VERSION } from './grade/weights.js';
 export { renderCheck, inFlightFromEnv } from './render/run.js';

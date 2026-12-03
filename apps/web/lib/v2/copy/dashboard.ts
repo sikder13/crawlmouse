@@ -5,7 +5,7 @@
  */
 import { capitalise, numberWord, plural } from '../words';
 import type { Addition, CopyChange, LockedScreen } from '../copy-registry';
-import { RECHECK_MINUTES } from '../recheck';
+import { MARK_DONE_AT, aboutMinutes } from '../recheck';
 import { ALERTS_SENDER } from '../../auth/constants';
 import { TRIAL_DAYS } from './account';
 import { formatPlanPrice } from './plan-price';
@@ -65,8 +65,12 @@ export const DASHBOARD_COPY = {
           : 'once the site is checked again'
     }. Nothing to compare yet.`,
   topFixesTitle: 'Start with the fix that pays most, estimated',
-  topFixesFoot: (rest: number, open: string) =>
-    `Each fix page has "Mark done and re-check now", about ${RECHECK_MINUTES} ${plural(RECHECK_MINUTES, 'minute', 'minutes')}.${rest === 0 ? '' : ` The other ${rest} ${plural(rest, 'is', 'are')} ${open}.`}`,
+  /**
+   * Where Mark done is, named from the places that draw it (lib/v2/recheck.ts), and how long a
+   * re-check takes, from the site's last check, or no time without one (journey 6a and 6b).
+   */
+  topFixesFoot: (rest: number, open: string, minutes: number | null) =>
+    `Mark done is on ${MARK_DONE_AT.fix} and ${MARK_DONE_AT.site}${minutes === null ? '' : `; a re-check takes ${aboutMinutes(minutes)}, like your last check`}.${rest === 0 ? '' : ` The other ${rest} ${plural(rest, 'is', 'are')} ${open}.`}`,
   setupTrialTitle: 'Worth doing while Pro is on',
   /** The set-up card with no item listed, only the schedule line (M1): it claims nothing done. */
   setupScheduleTitle: 'Weekly check schedule',
@@ -249,6 +253,15 @@ export function railChanges(screen: LockedScreen): CopyChange[] {
 const DAY0: CopyChange[] = [
   {
     screen: 'dashboard-day0',
+    kind: 'ruling',
+    locked: 'Each fix page has "Mark done and re-check now", about 2 minutes.',
+    rendered:
+      'Mark done is on each fix page and the site page; a re-check takes about 2 minutes, like your last check.',
+    source:
+      'V2R register, journey rows 6a and 6b (CTO note 016): Mark done is named where it is drawn, and a re-check’s time is the check’s own, never a fixed two minutes (a 2,000-page site took 23)',
+  },
+  {
+    screen: 'dashboard-day0',
     kind: 'facts',
     locked: 'ends Sun 8 Nov',
     rendered: 'ends Sat 7 Nov',
@@ -346,9 +359,9 @@ const DAY0: CopyChange[] = [
     kind: 'fixture',
     locked:
       'Alerts to Slack, as well as email Connect Name one competitor to audit the same way Add',
-    rendered: 'done Slack alerts connected',
+    rendered: 'done Slack alerts connected done One competitor added',
     source:
-      'The contract records no date for an integration, so day 0 cannot roll it back: the account has Slack connected, shown done. Done, the Slack row names Slack alone, since Free keeps the email alerts (FACTS l.31). The competitor row is not offered: QA dashboard walk D-16 (F-279): the set-up card offers an item only when its capability is built and shown (CAPABILITIES, the Goal 1 switch) and its control has a page: competitors and staging are "coming"; Search Console and observed crawler visits are not offered (CTO ruling 047, 23 Nov)',
+      'The contract records no date for an integration or a competitor, so day 0 cannot roll it back: the account has Slack connected and a competitor named, each shown done. Done, the Slack row names Slack alone, since Free keeps the email alerts (FACTS l.31). The competitor row is offered since competitors are built (scoreboard row 18): QA dashboard walk D-16 (F-279): the set-up card offers an item only when its capability is built and shown (CAPABILITIES, the Goal 1 switch) and its control has a page: staging is "coming"; Search Console and observed crawler visits are not offered (CTO ruling 047, 23 Nov)',
   },
   {
     screen: 'dashboard-day0',
@@ -357,15 +370,15 @@ const DAY0: CopyChange[] = [
       "Connect Search Console to lay Google's AI-feature impressions over these pages Connect",
     rendered: '',
     source:
-      'V2R register, F-279 (QA dashboard walk D-16): the set-up card offers an item only when its capability is built and shown (CAPABILITIES, the Goal 1 switch) and its control has a page: competitors and staging are "coming"; Search Console and observed crawler visits are not offered (CTO ruling 047, 23 Nov)',
+      'V2R register, F-279 (QA dashboard walk D-16): the set-up card offers an item only when its capability is built and shown (CAPABILITIES, the Goal 1 switch) and its control has a page: staging is "coming"; Search Console and observed crawler visits are not offered (CTO ruling 047, 23 Nov)',
   },
   {
     screen: 'dashboard-day0',
     kind: 'ruling',
     locked: 'before each deploy Add All four stop',
-    rendered: 'before each deploy It stops',
+    rendered: 'before each deploy Both stop',
     source:
-      'V2R register, F-279 (QA dashboard walk D-16) and FACTS l.57: the foot counts the items the card offers, here the one Slack row, so "It stops"; the count is the items’',
+      'V2R register, F-279 (QA dashboard walk D-16) and FACTS l.57: the foot counts the items the card offers, here the Slack and competitor rows, so "Both stop"; the count is the items’',
   },
   {
     screen: 'dashboard-day0',
@@ -373,7 +386,7 @@ const DAY0: CopyChange[] = [
     locked: 'Add a staging URL so audits run before each deploy',
     rendered: '',
     source:
-      'V2R register, F-279 (QA dashboard walk D-16): the set-up card offers an item only when its capability is built and shown (CAPABILITIES, the Goal 1 switch) and its control has a page: competitors and staging are "coming"; Search Console and observed crawler visits are not offered (CTO ruling 047, 23 Nov)',
+      'V2R register, F-279 (QA dashboard walk D-16): the set-up card offers an item only when its capability is built and shown (CAPABILITIES, the Goal 1 switch) and its control has a page: staging is "coming"; Search Console and observed crawler visits are not offered (CTO ruling 047, 23 Nov)',
   },
   {
     screen: 'dashboard-day0',
@@ -641,9 +654,9 @@ const HOME: CopyChange[] = [
     kind: 'ruling',
     locked:
       "done One competitor added 2 min Connect Search Console to lay Google's AI-feature impressions over these pages Connect 1 min",
-    rendered: '',
+    rendered: 'done One competitor added',
     source:
-      'V2R register, F-279 (QA dashboard walk D-16): the set-up card offers an item only when its capability is built and shown (CAPABILITIES, the Goal 1 switch) and its control has a page: competitors and staging are "coming"; Search Console and observed crawler visits are not offered (CTO ruling 047, 23 Nov); the efforts "2 min" and "1 min" are in no record',
+      'V2R register, F-279 (QA dashboard walk D-16): the set-up card offers an item only when its capability is built and shown (CAPABILITIES, the Goal 1 switch) and its control has a page: staging is "coming"; Search Console and observed crawler visits are not offered (CTO ruling 047, 23 Nov); the efforts "2 min" and "1 min" are in no record',
   },
   {
     screen: 'dashboard',
@@ -757,5 +770,10 @@ export const DASHBOARD_ADDITIONS: Addition[] = [
     screen: 'dashboard',
     what: 'For a viewer with v1 audits of their own: a line in the sites card that opens each one’s site, date, earlier grade and link',
     source: 'CC-36 brief, D5',
+  },
+  {
+    screen: 'dashboard',
+    what: 'On a change-log row whose resolution stands verified, a "Fixed, and proven" link to that fix’s proof card',
+    source: 'Note 012 (row 22 proof card reach)',
   },
 ];

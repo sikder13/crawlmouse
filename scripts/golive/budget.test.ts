@@ -370,8 +370,8 @@ describe('a check against a worker that answers busy, runs long or loses a batch
 
 describe('the month', () => {
   it('computes the floor from the cron rows: runs a day × (1 + idle steps) × 31', () => {
-    // Independent sum: reaper 144×2, three hourly ticks and the sweep 24×3 each, the hourly report
-    // schedules 24×2 (CC-31), five dailies, CC-33's founder sweep 288×2 and digest tick 24×3, and
+    // Independent sum: reaper 144×2, the schedule tick 144×3, two hourly functions 24×3 each (the
+    // summary tick and the sweep), the hourly report schedules 24×2 (CC-31), five dailies, CC-33's founder sweep 288×2 and digest tick 24×3, and
     // CC-41's ledger backfill 4×2.
     // CC-33's sign-in canary is in no flag's floor: it runs once SIGNIN_CANARY_TO is set.
     // Since CC-GL D2 the check expiry runs three steps (expire-unkept, settle-kept, purge-removed): 1 + 3.
@@ -379,7 +379,8 @@ describe('the month', () => {
     // Row 23's sentinel tick, hourly, asks who is due: 24×2.
     const hand =
       (144 * 2 +
-        24 * 3 * 3 +
+        144 * 3 +
+        24 * 3 * 2 +
         24 * 2 +
         (2 + 1) +
         (2 + 1) +
@@ -422,10 +423,10 @@ describe('the floor by switch-on step', () => {
     // V2_PIPELINE: v1's 3+3 a day, the reaper 288, the expiry 3, the ledger backfill 8 (CC-41).
     expect(pipeline!.floor).toBe((3 + 3 + 288 + 4 + 8) * 31);
     expect(door!.floor).toBe(pipeline!.floor);
-    // V2_CHECKS_PUBLIC adds the purge 3, the contact purge 2, the schedule and summary ticks 72 each,
+    // V2_CHECKS_PUBLIC adds the purge 3, the contact purge 2, the schedule tick 432, the summary tick 72,
     // CC-31's report schedules 48, CC-33's founder sweep 576 and digest tick 72 (either flag), and
     // the trial clock 72, and row 23's sentinel tick 48.
-    expect(checks!.floor).toBe(door!.floor + (3 + 2 + 72 + 72 + 48 + 576 + 72 + 72 + 48) * 31);
+    expect(checks!.floor).toBe(door!.floor + (3 + 2 + 432 + 72 + 48 + 576 + 72 + 72 + 48) * 31);
     // V2_BILLING adds the past-due sweep, 72 a day.
     expect(billing!.floor).toBe(checks!.floor + 72 * 31);
     expect(billing!.floor).toBe(monthlyFloor());

@@ -480,6 +480,34 @@ describe('checkSteps under runCheck, on the recorded worker batches', () => {
     );
     expect(row.inngest_run_id).toBe('run-1');
   });
+
+  it('stores each job with the progress after the render: done, with what each counted (owner rule R2)', async () => {
+    const { rows, evidence } = await runRecorded();
+    const jobs = rows.get(CHECK)!.progress!.jobs!;
+    const tested = new Set(
+      [...recordedFromOne().values()]
+        .filter((b): b is AccessBatchResult => b.kind === 'access')
+        .flatMap((b) => b.access_tests.map((t) => t.page_url)),
+    ).size;
+    const outcome = (await getJson(evidence, `anon/${SITE_ID}/${CHECK}/render.json.gz`)) as {
+      pages: { rendered: boolean }[];
+    };
+    expect(tested).toBeGreaterThan(0);
+    expect(jobs.crawl).toMatchObject({
+      state: 'done',
+      done: rows.get(CHECK)!.progress!.pages_crawled,
+    });
+    expect(jobs.crawler_tests).toEqual({
+      state: 'done',
+      done: tested,
+      total: tested,
+      eta_at: null,
+    });
+    expect(jobs.render.state).toBe('done');
+    expect(jobs.render.eta_at).toBeNull();
+    expect(jobs.render.done).toBe(outcome.pages.filter((p) => p.rendered).length);
+    expect(jobs.render.total).toBeGreaterThanOrEqual(jobs.render.done);
+  });
 });
 
 /**

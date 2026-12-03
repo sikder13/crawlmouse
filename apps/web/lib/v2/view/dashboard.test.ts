@@ -162,15 +162,59 @@ describe('Dashboard home, bad-site at as_of (Fri 30 Oct 06:05 in Indiana)', () =
     expect(v.crawlersNow!.map((r) => r.ua)).toHaveLength(8);
   });
 
-  it('lists what is left to set up from the Pro gates and what is built: none of one (FACTS l.57, D-16)', () => {
+  it('lists what is left to set up from the Pro gates and what is built: none of two (FACTS l.57, D-16)', () => {
     expect(v.setup!.title).toBe('Everything is set up');
-    expect(v.setup!.items.map((i) => i.done)).toEqual([true]);
+    expect(v.setup!.items.map((i) => i.done)).toEqual([true, true]);
   });
 
   it('offers nothing to connect that has no connection behind it (CTO ruling 047)', () => {
     const text = JSON.stringify(v.setup);
     expect(text).not.toContain('Search Console');
     expect(text).not.toContain('Vercel Drain');
+  });
+
+  it('ticks staging only once a deploy has been audited, not when the URL is saved (F-097)', () => {
+    const staging = bad.sites.find((x) => x.staging_of_site_id !== null)!;
+    const tick = (d: typeof bad) =>
+      dashboardView(d, { accountId: BAD_ACCOUNT, now: bad.as_of }).setup!.items.find(
+        (i) => i.key === 'staging',
+      )!.done;
+    // The row is offered only for a built capability (D-16), and staging is "coming" until its
+    // migration is applied, so the test builds it.
+    const capability = CAPABILITIES.staging as { status: string };
+    capability.status = 'built';
+    try {
+      expect(tick(bad)).toBe(true);
+      // The same account with the staging site's deploy checks taken away: saved, never audited.
+      const saved = {
+        ...bad,
+        checks: bad.checks.filter((c) => !(c.site_id === staging.id && c.trigger === 'deploy')),
+      };
+      expect(saved.sites).toContain(staging);
+      expect(tick(saved)).toBe(false);
+      // A check of the staging site that is not a deploy's does not tick it: turn the deploys into
+      // manual re-checks.
+      const manual = {
+        ...bad,
+        checks: bad.checks.map((c) =>
+          c.site_id === staging.id && c.trigger === 'deploy'
+            ? { ...c, trigger: 'manual' as const }
+            : c,
+        ),
+      };
+      expect(manual.checks.some((c) => c.site_id === staging.id)).toBe(true);
+      expect(tick(manual)).toBe(false);
+      // Nor does a deploy check without a result: one that failed, or one still queued.
+      for (const status of ['failed', 'queued'] as const) {
+        const unfinished = {
+          ...bad,
+          checks: bad.checks.map((c) => (c.site_id === staging.id ? { ...c, status } : c)),
+        };
+        expect(tick(unfinished), status).toBe(false);
+      }
+    } finally {
+      capability.status = 'coming';
+    }
   });
 
   it('carries the trial card that follows the first run', () => {
@@ -337,20 +381,21 @@ describe('V2R dashboard fixes: what the dashboard reads (QA dashboard walk, 24 N
   });
 
   it('D-16: offers only built, shown set-up items whose control has a page', () => {
-    // Slack (built, its Connect page served) is done; competitors and staging are "coming"
+    // Slack (built, its Connect page served) and the competitor (row 18) are done; staging is "coming"
     // (CAPABILITIES); Search Console and observed visits are not offered at all (CTO ruling 047).
     expect(v.setup!.items.map((i) => [i.key, i.label, i.done])).toEqual([
       ['slack', 'Slack alerts connected', true],
+      ['competitor', 'One competitor added', true],
     ]);
-    expect(day0().setup!.items.map((i) => i.key)).toEqual(['slack']);
+    expect(day0().setup!.items.map((i) => i.key)).toEqual(['slack', 'competitor']);
     expect(day0().setup!.foot).toBe(
-      'It stops when the 14 days end unless you keep Pro. The site, its audits and its monthly check do not.',
+      'Both stop when the 14 days end unless you keep Pro. The site, its audits and its monthly check do not.',
     );
   });
 
-  it('D-16, M5: the trial offer names Slack, whose Connect page is served (#167), and no competitor', () => {
+  it('D-16, M5: the trial offer names Slack, whose Connect page is served (#167), and the competitor', () => {
     expect(dashboardPreview('clean').startPro!.body).toBe(
-      'Weekly checks, every fix with its packet and Slack alerts, on up to 5 sites, for 14 days. No card. When it ends, this account goes back to Free; nothing you can see is deleted.',
+      'Weekly checks, every fix with its packet, Slack alerts and one competitor per site, on up to 5 sites, for 14 days. No card. When it ends, this account goes back to Free; nothing you can see is deleted.',
     );
   });
 
@@ -361,10 +406,15 @@ describe('V2R dashboard fixes: what the dashboard reads (QA dashboard walk, 24 N
     }
     const left = dashboardView(copy, { accountId: BAD_ACCOUNT, now: bad.as_of }).setup!;
     expect(left.title).toBe('One thing left to set up');
-    expect(left.items.map((i) => [i.key, i.done])).toEqual([['slack', false]]);
-    // With Slack not offered (as when its capability is not built), no row is listed.
+    expect(left.items.map((i) => [i.key, i.done])).toEqual([
+      ['slack', false],
+      ['competitor', true],
+    ]);
+    // With neither offered (as when its capability is not built), no row is listed.
     const slack = CAPABILITIES.slack_alerts as { status: string };
+    const rivals = CAPABILITIES.competitors as { status: string };
     slack.status = 'coming';
+    rivals.status = 'coming';
     try {
       const s = dashboardView(copy, { accountId: BAD_ACCOUNT, now: bad.as_of }).setup!;
       expect(s.items).toEqual([]);
@@ -374,7 +424,25 @@ describe('V2R dashboard fixes: what the dashboard reads (QA dashboard walk, 24 N
       );
     } finally {
       slack.status = 'built';
+      rivals.status = 'built';
     }
+  });
+
+  it('offers Add for a competitor only to a seat that runs sites, since only its site page has the form', () => {
+    const copy = structuredClone(bad);
+    for (const s of copy.sites) s.competitor_hosts = [];
+    const row = (role: 'owner' | 'account_manager' | 'developer') => {
+      const d = structuredClone(copy);
+      // One seat, the reader's, in each role; it covers every site.
+      const seat = d.seats.find((s) => s.account_id === BAD_ACCOUNT && s.role === 'owner')!;
+      seat.role = role;
+      const w = dashboardView(d, { accountId: BAD_ACCOUNT, now: bad.as_of, seatId: seat.id });
+      return w.setup!.items.find((i) => i.key === 'competitor')!;
+    };
+    expect(row('owner').label).toBe('Name one competitor to audit the same way');
+    expect(row('owner').action).toMatchObject({ context: 'for one competitor' });
+    expect(row('account_manager').action).not.toBeNull();
+    expect(row('developer').action).toBeNull();
   });
 
   it('says each reason on its own terms beside the Technical SEO mean (review 2)', () => {
@@ -425,7 +493,7 @@ describe('V2R dashboard fixes: what the dashboard reads (QA dashboard walk, 24 N
   });
 
   it('(8) day 0 with every listed row done says so, not "Worth doing while Pro is on"', () => {
-    expect(day0().setup!.items.map((i) => i.done)).toEqual([true]);
+    expect(day0().setup!.items.map((i) => i.done)).toEqual([true, true]);
     expect(day0().setup!.title).toBe('Everything is set up');
   });
 
@@ -486,7 +554,8 @@ describe('Dashboard, day 0: the moment the account begins', () => {
       [3, '+4 SEO'],
     ]);
     expect(v.topFixes!.foot).toBe(
-      'Each fix page has "Mark done and re-check now", about 2 minutes. The other 10 are open for 14 days.',
+      // The first audit ran about 2 minutes, so a re-check is said to take as long (journey 6b).
+      'Mark done is on each fix page and the site page; a re-check takes about 2 minutes, like your last check. The other 10 are open for 14 days.',
     );
     expect(v.header.actions.filter((a) => a.primary).map((a) => a.label)).toEqual([
       'Start with the first fix · Fix 1 · about 10 minutes',
@@ -693,14 +762,20 @@ describe('the dashboard’s words about the account now', () => {
   });
 
   it('says nothing of “the other 0” when no fix is left over (F-120)', () => {
-    const none = DASHBOARD_COPY.topFixesFoot(0, 'on Pro');
-    expect(none).toMatch(/^Each fix page has "Mark done and re-check now", about \d+ minutes\.$/);
+    const none = DASHBOARD_COPY.topFixesFoot(0, 'on Pro', 4);
+    expect(none).toBe(
+      'Mark done is on each fix page and the site page; a re-check takes about 4 minutes, like your last check.',
+    );
     expect(none).not.toContain('other');
+    // With no finished check to time, no time is said.
+    expect(DASHBOARD_COPY.topFixesFoot(0, 'on Pro', null)).toBe(
+      'Mark done is on each fix page and the site page.',
+    );
   });
 
   it('still says how many are left when some are (F-120)', () => {
-    expect(DASHBOARD_COPY.topFixesFoot(1, 'on Pro')).toContain('The other 1 is on Pro.');
-    expect(DASHBOARD_COPY.topFixesFoot(10, 'on Pro')).toContain('The other 10 are on Pro.');
+    expect(DASHBOARD_COPY.topFixesFoot(1, 'on Pro', null)).toContain('The other 1 is on Pro.');
+    expect(DASHBOARD_COPY.topFixesFoot(10, 'on Pro', null)).toContain('The other 10 are on Pro.');
   });
 });
 

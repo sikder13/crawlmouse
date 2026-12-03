@@ -19,6 +19,7 @@ import { pageVantage, persistBuiltCheck, readOfFixes } from '../persist';
 import type { PublicCheckDeps } from '../public';
 import { evidencePath, type EvidenceStore } from '../types';
 import { memoryEvidenceStore } from './memory-evidence';
+import { secondAccess } from './second-check';
 import { pgliteCheckReader, pglitePersistDb, seedRunning, seedSite } from './pglite';
 
 export const FIRST = recordedBuild().check.id;
@@ -94,10 +95,15 @@ export async function persistBuild(
 
 /**
  * The recorded site's second check, as recheck.test.ts builds one: the recorded crawl with a link
- * from the homepage to the planted orphan, so the first check's orphan fix resolves, and no access
- * batch, so it ends partial.
+ * from the homepage to the planted orphan, so the first check's orphan fix resolves, and the
+ * recorded access batches with the sample's moved page tested on the orphan (second-check.ts
+ * `secondAccess`), so it finishes: owner rule R3 compares only finished checks. `partial` leaves
+ * them out, so it ends partial.
  */
-export function secondInput(first: BuiltCheck): BuildInput {
+export function secondInput(
+  first: BuiltCheck,
+  { partial = false }: { partial?: boolean } = {},
+): BuildInput {
   const input = recordedBuild();
   const batches = (
     JSON.parse(JSON.stringify(input.batches).replaceAll(FIRST, SECOND)) as BatchResult[]
@@ -139,7 +145,8 @@ export function secondInput(first: BuiltCheck): BuildInput {
     previous: { check: first.check, ...first.diff_inputs },
     fixes: first.fixes,
     events: first.fix_events,
-    batches,
+    // Without its access batches it ends partial, as a check whose crawler tests did not finish.
+    batches: partial ? batches : [...batches, ...secondAccess()],
     render: null,
     now: '2026-11-06T10:11:00Z',
   };

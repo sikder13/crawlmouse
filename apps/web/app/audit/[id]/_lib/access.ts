@@ -6,6 +6,7 @@
 import 'server-only';
 import { cache } from 'react';
 import { loadCheckFor } from '../../../../lib/v2/pipeline/load-for';
+import type { EdgeRead } from '../../../../lib/v2/pipeline/load';
 import { readableCheck, type CheckRead } from '../../../../lib/v2/pipeline/public';
 import { requestAccess } from '../../../../lib/v2/pipeline/public-deps';
 
@@ -19,7 +20,21 @@ export async function isReadableAudit(id: string): Promise<boolean> {
   return (await readableCheck(deps, id, viewer)) !== null;
 }
 
-export const readAudit = cache(async (id: string): Promise<CheckRead | null> => {
+/**
+ * `edges` is what the page reads of the link graph (pipeline/load.ts EdgeRead): the fix page none,
+ * the overview and the segment pages the edges into error pages, the link map every edge.
+ */
+export const readAudit = cache(async (id: string, edges: EdgeRead): Promise<CheckRead | null> => {
   const { deps, viewer } = await requestAccess();
-  return loadCheckFor(deps, id, viewer);
+  return loadCheckFor(deps, id, viewer, edges);
+});
+
+/**
+ * The site's stored check rows, for a page that has already read the check (`readAudit`): the fix
+ * page finds the re-check queued after a mark among them (journey 6c), which the check's own
+ * dataset leaves out, since its history ends at the check.
+ */
+export const siteCheckRows = cache(async (siteId: string) => {
+  const { deps } = await requestAccess();
+  return deps.read.rows('checks', 'site_id', [siteId]);
 });
