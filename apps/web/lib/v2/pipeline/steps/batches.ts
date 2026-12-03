@@ -39,7 +39,7 @@ import {
   type WorkerErrorKind,
 } from '../../../worker-client/types';
 import { putJson } from '../evidence';
-import { ACCESS_BATCH_BUDGET, CRAWL_BATCH_BUDGET } from '../limits';
+import { ACCESS_BATCH_BUDGET, CONTINUATION_MIN_GAP_MS, CRAWL_BATCH_BUDGET } from '../limits';
 import type { StepDeps } from './deps';
 import { phaseOf, progressOf } from './progress';
 import { batchSeconds, phaseEndsAt, tailOf } from './time';
@@ -304,6 +304,9 @@ export function batchSteps(
       batch: at.batch,
       nonce,
       budget: { ...budget, max_seconds: seconds },
+      // R1, owner choice (a): a continuation asks the site more gently; a first run, and F-260's
+      // retry, send no pace and run as before.
+      ...(event.continuation !== undefined && { pace: { min_gap_ms: CONTINUATION_MIN_GAP_MS } }),
     };
     const body: BatchPost =
       planned.kind === 'crawl'

@@ -16,7 +16,18 @@ import {
 } from '../../../../../../packages/engine/fixtures/v2/build/recorded';
 import { WorkerError } from '../../../worker-client/types';
 import { putJson } from '../evidence';
-import { CRAWL_CEILING_S, MIN_BATCH_S } from '../limits';
+import {
+  ACCESS_BATCH_BUDGET,
+  ACCESS_SLICE_S,
+  CONTINUATION_MIN_GAP_MS,
+  CRAWL_CEILING_S,
+  FIRST_ACCEPT_BY_S,
+  MAX_PAGE_CAP,
+  MIN_BATCH_S,
+} from '../limits';
+import { CRAWLER_REGISTRY_V2 } from '@crawlmouse/engine/v2/pipeline';
+import { STAGE1_MAX_PAGES } from '../../../../../../packages/engine/src/v2/build/plan';
+import { batchSeconds, phaseEndsAt, tailOf } from './time';
 import { fakeWorker, memoryStore, queuedCheck } from '../test-support/fakes';
 import { crawlRow as unrequestedRow } from '../../../../../../packages/engine/fixtures/v2/build/rows';
 import { memoryEvidenceStore } from '../test-support/memory-evidence';
@@ -460,6 +471,97 @@ describe('post: a continuation continues the crawl the earlier runs stored (R1)'
     const asked = (s.posted[3] as unknown as { pages: { url: string }[] }).pages.map((p) => p.url);
     expect([...asked].sort()).toEqual(tested(recorded[3]!));
     for (const url of tested(recorded[2]!)) expect(asked).not.toContain(url);
+  });
+});
+
+// R1, owner choice (a): a continuation asks the site more gently than the first run did. Every batch
+// of a continuation carries `pace`; a first run's, and F-260's retry's, carry none, as before.
+describe('post: a continuation asks more gently (R1, owner choice (a))', () => {
+  const recorded = readRecorded('batches');
+  const paceOf = (posted: unknown) =>
+    Object.hasOwn(posted as object, 'pace') ? (posted as { pace: unknown }).pace : 'absent';
+
+  it('a first run’s and a retry’s crawl and access posts carry no pace', async () => {
+    for (const event of [EVENT, { ...EVENT, retry: { firstBatch: 1 } }]) {
+      const s = await setup(new Map(recorded.map((b, i) => [i + 1, renumbered(b, i + 1)])));
+      const runs: BatchAt[] = [
+        CRAWL_1,
+        { kind: 'crawl', batch: 2, stage: null },
+        { kind: 'access', batch: 3, stage: 1 },
+      ];
+      for (const at of runs) {
+        expect(await s.steps.post(event, at, SO)).toMatchObject({ status: 'posted' });
+        await s.steps.read(event, at, SO);
+      }
+      expect(s.posted.map((p) => (p as { kind: string }).kind)).toEqual([
+        'crawl',
+        'crawl',
+        'access',
+      ]);
+      for (const p of s.posted) expect(paceOf(p)).toBe('absent');
+    }
+  });
+
+  it('each continuation’s crawl and access posts carry pace, at 850 ms between request starts', async () => {
+    expect(CONTINUATION_MIN_GAP_MS).toBe(850);
+    for (const n of [1, 2]) {
+      // The first run read batch 1; the continuation, from batch 3, reads the recorded crawl's second.
+      const s = await setup(
+        new Map([
+          [1, renumbered(recorded[0]!, 1)],
+          [3, renumbered(recorded[1]!, 3)],
+        ]),
+      );
+      await s.steps.post(EVENT, CRAWL_1, SO);
+      await s.steps.read(EVENT, CRAWL_1, SO);
+      const CONTINUED = { ...EVENT, continuation: { n, firstBatch: 3 } };
+      const crawl: BatchAt = { kind: 'crawl', batch: 3, stage: null };
+      expect(await s.steps.post(CONTINUED, crawl, SO)).toMatchObject({ status: 'posted' });
+      expect(await s.steps.read(CONTINUED, crawl, SO)).toMatchObject({ status: 'read' });
+      const access: BatchAt = { kind: 'access', batch: 4, stage: 1 };
+      expect(await s.steps.post(CONTINUED, access, SO)).toMatchObject({ status: 'posted' });
+      expect(s.posted.map((p) => (p as { kind: string }).kind)).toEqual([
+        'crawl',
+        'crawl',
+        'access',
+      ]);
+      expect(paceOf(s.posted[0])).toBe('absent');
+      expect(paceOf(s.posted[1])).toEqual({ min_gap_ms: 850 });
+      expect(paceOf(s.posted[2])).toEqual({ min_gap_ms: 850 });
+    }
+  });
+
+  // The gap is chosen so that stage 1's crawler tests still fit one access batch of a continuation
+  // whose crawl ran to its end: the access slice, less the access batch's own grace and poll. Each
+  // page asks the control, each testable crawler and the canary; robots.txt on up to four origins.
+  // Starts are measured start to start, so n requests need (n - 1) gaps.
+  it('fits stage 1’s crawler tests in the access window at every page cap, and the next 50 ms would not at the largest', () => {
+    const perPage = 1 + CRAWLER_REGISTRY_V2.filter((e) => e.testable).length + 1;
+    const starts = STAGE1_MAX_PAGES * perPage + 4;
+    const windowMs = (pageCap: number) => {
+      const so: RunSoFar = {
+        ...SO,
+        pageCap,
+        crawlFrom: SO.startedAt + FIRST_ACCEPT_BY_S * 1000,
+      };
+      // The crawl's last batch is read as it ends (the worker's done signal), and stage 1 is posted.
+      const now = phaseEndsAt({ kind: 'crawl' }, so, so.crawlFrom!);
+      const seconds = batchSeconds(
+        phaseEndsAt({ kind: 'access' }, so, now),
+        now,
+        ACCESS_BATCH_BUDGET.max_seconds,
+        tailOf('access'),
+        pageCap,
+      );
+      expect(seconds).not.toBeNull();
+      return seconds! * 1000;
+    };
+    for (const cap of [PAGE_CAP, MAX_PAGE_CAP]) {
+      expect((starts - 1) * CONTINUATION_MIN_GAP_MS).toBeLessThanOrEqual(windowMs(cap));
+    }
+    expect((starts - 1) * (CONTINUATION_MIN_GAP_MS + 50)).toBeGreaterThan(windowMs(MAX_PAGE_CAP));
+    // Independent truth: 25 pages of 8 requests and 4 robots.txt reads, in 300 s less 60 s and 60 s.
+    expect([starts, windowMs(MAX_PAGE_CAP)]).toEqual([204, (ACCESS_SLICE_S - 120) * 1000]);
   });
 });
 
