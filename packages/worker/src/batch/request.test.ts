@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { FLOOR_GAP_MS } from '../politeness/limiter.js';
+import { MAX_BACKOFF_GAP_MS } from '../politeness/sites.js';
 import { BatchRequestSchema } from './request.js';
 
 /**
@@ -48,5 +50,42 @@ describe('BatchRequestSchema', () => {
     expect(key(512)).toHaveLength(512);
     expect(BatchRequestSchema.safeParse(access(key(512))).success).toBe(true);
     expect(BatchRequestSchema.safeParse(access(key(513))).success).toBe(false);
+  });
+
+  // R1, owner choice (a): a continuation asks the site more gently. The app sends `pace` only on a
+  // continuation's batches, so the schema takes a post with it and one without.
+  describe('pace', () => {
+    const crawl = { ...common, kind: 'crawl', urls: ['https://example.com/'] };
+    const access = {
+      ...common,
+      kind: 'access',
+      pages: [{ url: 'https://example.com/', template_key: '/' }],
+    };
+
+    it('takes a crawl batch and an access batch with it and without it', () => {
+      for (const body of [crawl, access]) {
+        expect(BatchRequestSchema.safeParse(body).success).toBe(true);
+        const paced = BatchRequestSchema.safeParse({ ...body, pace: { min_gap_ms: 850 } });
+        expect(paced.success).toBe(true);
+        expect(paced.data?.pace).toEqual({ min_gap_ms: 850 });
+      }
+    });
+
+    it('takes a gap from the floor to the slowest pace a run of 429s reaches, and nothing outside', () => {
+      const gap = (min_gap_ms: unknown) =>
+        BatchRequestSchema.safeParse({ ...crawl, pace: { min_gap_ms } }).success;
+      expect(gap(FLOOR_GAP_MS)).toBe(true);
+      expect(gap(MAX_BACKOFF_GAP_MS)).toBe(true);
+      expect(gap(FLOOR_GAP_MS - 1)).toBe(false);
+      expect(gap(MAX_BACKOFF_GAP_MS + 1)).toBe(false);
+      expect(gap(850.5)).toBe(false);
+      expect(gap('850')).toBe(false);
+    });
+
+    it('is strict: an unknown field in it, an empty one or a null one is refused', () => {
+      for (const pace of [{ min_gap_ms: 850, max_gap_ms: 900 }, {}, null]) {
+        expect(BatchRequestSchema.safeParse({ ...crawl, pace }).success).toBe(false);
+      }
+    });
   });
 });

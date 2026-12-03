@@ -253,6 +253,42 @@ describe('robots.txt rules', () => {
   });
 });
 
+// R1, owner choice (a): a continuation's batches carry `pace`, and every request to the site, robots.txt
+// and the declaration files included, starts at least that long after the one before.
+describe('a continuation’s pace', () => {
+  const site = (robots: string) => (url: string) =>
+    new URL(url).pathname === '/robots.txt' ? { status: 200, body: robots } : {};
+  const gapsOf = (calls: { at: number }[]) => calls.slice(1).map((c, i) => c.at - calls[i]!.at);
+  const paced = (req: BatchRequest, min_gap_ms: number) => ({ ...req, pace: { min_gap_ms } });
+
+  it('starts every request of a crawl batch at its gap, and a batch without one at the floor', async () => {
+    const base = 'https://example.com';
+    const slow = await runFake(paced(crawlReq(base, ['/a', '/b', '/c']), 850), site(''));
+    expect(slow.calls.length).toBeGreaterThan(3);
+    expect(new Set(gapsOf(slow.calls))).toEqual(new Set([850]));
+    const first = await runFake(crawlReq(base, ['/a', '/b', '/c']), site(''));
+    expect(new Set(gapsOf(first.calls))).toEqual(new Set([500]));
+  });
+
+  it('starts every request of an access batch at its gap: the control and each crawler', async () => {
+    const { calls } = await runFake(
+      paced(accessReq('https://example.com', ['/a', '/b']), 850),
+      site(''),
+    );
+    expect(calls.length).toBeGreaterThanOrEqual(1 + 2 * (1 + CRAWLERS.length));
+    expect(new Set(gapsOf(calls))).toEqual(new Set([850]));
+  });
+
+  it('a Crawl-delay larger than the gap wins', async () => {
+    const { calls } = await runFake(
+      paced(crawlReq('https://example.com', ['/a', '/b']), 850),
+      site('User-agent: *\nCrawl-delay: 2'),
+    );
+    // robots.txt is read at the pace; every start after it is the Crawl-delay apart.
+    expect(new Set(gapsOf(calls).slice(1))).toEqual(new Set([2_000]));
+  });
+});
+
 describe('Crawl-delay', () => {
   it('is honoured between request starts, and 10 s or more marks the batch partial with its coverage', async () => {
     const s = await serve({ robots: robotsText('User-agent: *\nCrawl-delay: 12') });
