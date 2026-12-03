@@ -229,7 +229,7 @@ The content exact checks (`packets/content-rule.ts` `tagProbe`) request the firs
 
 Sentences several packets carry, read from the constants:
 
-- `CHROME_GAP` (content-rule.ts): “The command sets aside `nav, footer, aside, form` elements as the check does, but not `[role="navigation"], [aria-hidden="true"]`.”
+- `CHROME_GAP` (content-rule.ts): “It sets aside `nav, footer, aside, dialog`; the check also finds chrome by `role, aria-hidden, hidden, id, class` and keeps some `footer, nav`.”
 - `RECHECK` (content-rule.ts): “An error status does not pass. The audit's next check applies the full rule to every page of the template.”
 - `UNREAD_HREF` (structure.ts): “An href the command cannot read counts as the old link.”
 - `CRAWLABLE_LINK` (structure.ts): “Write the link as an <a> element with an href, in the HTML the server sends. A link that only JavaScript adds is not there for a crawler that does not run scripts.”

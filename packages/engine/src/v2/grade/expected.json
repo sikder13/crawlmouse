@@ -1,6 +1,6 @@
 {
   "grade_version": "2.0.0",
-  "source_digest": "251f3df55b3ead2818f1db12118f2a5ad76b4f1c2dddd8fbaf2956044548b6b1",
+  "source_digest": "84dd56959623d8743aa0837755135168a79605047c0cd32cb0e501a611ee9d83",
   "cases": {
     "blog: no post names its author, 6 of 13 lack a page description, no question headings": {
       "technical_seo": {

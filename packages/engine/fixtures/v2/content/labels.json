@@ -34,7 +34,7 @@
     "criteria_silent_on_cta": "every question heading on the page is a call to action, and the criteria do not say whether a call to action is a content heading; the first reading went both ways on such pages, so each is unsure",
     "view_missed_byline": "the labelling view scanned for a byline and missed one marked up as schema.org Person microdata"
   },
-  "reader_sha256": "1e58c8fe1868d70ff038095970e38def7fcec88cdbf665fab5c7f8beff99cf13",
+  "reader_sha256": "88e288b2ff7f67589a7e5bf5de9af4533b402bb890100d8f87144e4d435efacf",
   "pages": [
     {
       "url": "https://ablepackers.com/blog/industrial-packing-specialised-packing-services-in-saudi-arabia",
@@ -145,12 +145,12 @@
       "features": {
         "client_rendered": false,
         "has_h1": true,
-        "words_after_h1": 1821,
+        "words_after_h1": 1855,
         "opening": [
           { "tag": "p", "words": 80, "answer_sentences": 4, "question": false },
           { "tag": "p", "words": 77, "answer_sentences": 3, "question": false }
         ],
-        "headings": { "count": 18, "questions": 0, "section_questions": 0 },
+        "headings": { "count": 15, "questions": 0, "section_questions": 0 },
         "json_ld": [
           {
             "types": ["Person", "Organization"],
@@ -199,7 +199,7 @@
         },
         "gate": {
           "shell": false,
-          "prose_words": 1314,
+          "prose_words": 1348,
           "headings": 21,
           "linked_headings": 4,
           "product_markup": false
@@ -404,7 +404,7 @@
       "features": {
         "client_rendered": false,
         "has_h1": true,
-        "words_after_h1": 1748,
+        "words_after_h1": 1782,
         "opening": [
           { "tag": "p", "words": 54, "answer_sentences": 3, "question": false },
           { "tag": "p", "words": 45, "answer_sentences": 2, "question": false },
@@ -412,7 +412,7 @@
           { "tag": "h2", "words": 9, "answer_sentences": 0, "question": false },
           { "tag": "p", "words": 32, "answer_sentences": 2, "question": false }
         ],
-        "headings": { "count": 29, "questions": 0, "section_questions": 0 },
+        "headings": { "count": 30, "questions": 0, "section_questions": 0 },
         "json_ld": [
           {
             "types": ["SiteNavigationElement"],
@@ -623,7 +623,7 @@
         },
         "gate": {
           "shell": false,
-          "prose_words": 932,
+          "prose_words": 966,
           "headings": 42,
           "linked_headings": 0,
           "product_markup": false
@@ -666,7 +666,7 @@
           { "tag": "p", "words": 42, "answer_sentences": 2, "question": false },
           { "tag": "p", "words": 85, "answer_sentences": 4, "question": false }
         ],
-        "headings": { "count": 16, "questions": 3, "section_questions": 2 },
+        "headings": { "count": 16, "questions": 2, "section_questions": 2 },
         "json_ld": [
           {
             "types": ["Article"],
@@ -733,7 +733,7 @@
       "features": {
         "client_rendered": false,
         "has_h1": true,
-        "words_after_h1": 669,
+        "words_after_h1": 610,
         "opening": [
           { "tag": "p", "words": 24, "answer_sentences": 1, "question": false },
           { "tag": "p", "words": 13, "answer_sentences": 1, "question": false },
@@ -752,7 +752,7 @@
           { "tag": "h3", "words": 2, "answer_sentences": 0, "question": false },
           { "tag": "p", "words": 19, "answer_sentences": 1, "question": false }
         ],
-        "headings": { "count": 21, "questions": 6, "section_questions": 6 },
+        "headings": { "count": 7, "questions": 6, "section_questions": 6 },
         "json_ld": [
           {
             "types": ["BreadcrumbList"],
@@ -819,7 +819,7 @@
         },
         "gate": {
           "shell": false,
-          "prose_words": 321,
+          "prose_words": 262,
           "headings": 30,
           "linked_headings": 0,
           "product_markup": false
@@ -1035,7 +1035,7 @@
       "features": {
         "client_rendered": false,
         "has_h1": true,
-        "words_after_h1": 1431,
+        "words_after_h1": 1414,
         "opening": [
           { "tag": "p", "words": 4, "answer_sentences": 0, "question": false },
           { "tag": "p", "words": 3, "answer_sentences": 0, "question": false },
@@ -1044,7 +1044,7 @@
           { "tag": "p", "words": 58, "answer_sentences": 1, "question": false },
           { "tag": "h3", "words": 11, "answer_sentences": 0, "question": false }
         ],
-        "headings": { "count": 13, "questions": 3, "section_questions": 0 },
+        "headings": { "count": 12, "questions": 0, "section_questions": 0 },
         "json_ld": [],
         "byline": {
           "meta_author": false,
@@ -1056,8 +1056,8 @@
         },
         "gate": {
           "shell": false,
-          "prose_words": 1082,
-          "headings": 23,
+          "prose_words": 1069,
+          "headings": 22,
           "linked_headings": 8,
           "product_markup": false
         },
@@ -1085,7 +1085,7 @@
       "features": {
         "client_rendered": false,
         "has_h1": true,
-        "words_after_h1": 2070,
+        "words_after_h1": 2053,
         "opening": [
           { "tag": "p", "words": 2, "answer_sentences": 0, "question": false },
           { "tag": "p", "words": 3, "answer_sentences": 0, "question": false },
@@ -1098,7 +1098,7 @@
           { "tag": "li", "words": 59, "answer_sentences": 2, "question": false },
           { "tag": "li", "words": 38, "answer_sentences": 2, "question": false }
         ],
-        "headings": { "count": 6, "questions": 0, "section_questions": 0 },
+        "headings": { "count": 5, "questions": 0, "section_questions": 0 },
         "json_ld": [],
         "byline": {
           "meta_author": false,
@@ -1110,8 +1110,8 @@
         },
         "gate": {
           "shell": false,
-          "prose_words": 647,
-          "headings": 23,
+          "prose_words": 634,
+          "headings": 22,
           "linked_headings": 0,
           "product_markup": true
         },
@@ -1136,7 +1136,7 @@
       "features": {
         "client_rendered": false,
         "has_h1": true,
-        "words_after_h1": 2154,
+        "words_after_h1": 2137,
         "opening": [
           { "tag": "p", "words": 2, "answer_sentences": 0, "question": false },
           { "tag": "p", "words": 3, "answer_sentences": 0, "question": false },
@@ -1151,7 +1151,7 @@
           { "tag": "p", "words": 40, "answer_sentences": 1, "question": false },
           { "tag": "p", "words": 36, "answer_sentences": 1, "question": false }
         ],
-        "headings": { "count": 11, "questions": 0, "section_questions": 0 },
+        "headings": { "count": 10, "questions": 0, "section_questions": 0 },
         "json_ld": [],
         "byline": {
           "meta_author": false,
@@ -1163,8 +1163,8 @@
         },
         "gate": {
           "shell": false,
-          "prose_words": 696,
-          "headings": 26,
+          "prose_words": 683,
+          "headings": 25,
           "linked_headings": 0,
           "product_markup": true
         },
@@ -1189,12 +1189,10 @@
       "features": {
         "client_rendered": false,
         "has_h1": true,
-        "words_after_h1": 60,
+        "words_after_h1": 43,
         "opening": [
           { "tag": "h2", "words": 3, "answer_sentences": 0, "question": false },
-          { "tag": "p", "words": 40, "answer_sentences": 3, "question": false },
-          { "tag": "h4", "words": 2, "answer_sentences": 0, "question": false },
-          { "tag": "p", "words": 15, "answer_sentences": 0, "question": true }
+          { "tag": "p", "words": 40, "answer_sentences": 3, "question": false }
         ],
         "headings": { "count": 1, "questions": 0, "section_questions": 0 },
         "json_ld": [],
@@ -1208,7 +1206,7 @@
         },
         "gate": {
           "shell": false,
-          "prose_words": 55,
+          "prose_words": 40,
           "headings": 1,
           "linked_headings": 0,
           "product_markup": false
@@ -1294,7 +1292,7 @@
           "prose_words": 18,
           "headings": 5,
           "linked_headings": 4,
-          "product_markup": false
+          "product_markup": true
         },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -1387,7 +1385,7 @@
           "prose_words": 138,
           "headings": 5,
           "linked_headings": 4,
-          "product_markup": false
+          "product_markup": true
         },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -1410,8 +1408,12 @@
       "features": {
         "client_rendered": false,
         "has_h1": true,
-        "words_after_h1": 5,
-        "opening": [{ "tag": "h4", "words": 5, "answer_sentences": 0, "question": false }],
+        "words_after_h1": 21,
+        "opening": [
+          { "tag": "h4", "words": 5, "answer_sentences": 0, "question": false },
+          { "tag": "p", "words": 15, "answer_sentences": 1, "question": false },
+          { "tag": "p", "words": 1, "answer_sentences": 0, "question": false }
+        ],
         "headings": { "count": 0, "questions": 0, "section_questions": 0 },
         "json_ld": [
           {
@@ -1460,8 +1462,8 @@
           "time_datetime": false
         },
         "gate": {
-          "shell": true,
-          "prose_words": 0,
+          "shell": false,
+          "prose_words": 16,
           "headings": 0,
           "linked_headings": 0,
           "product_markup": false
@@ -1483,13 +1485,19 @@
       "features": {
         "client_rendered": false,
         "has_h1": true,
-        "words_after_h1": 150,
+        "words_after_h1": 184,
         "opening": [
           { "tag": "p", "words": 15, "answer_sentences": 0, "question": false },
           { "tag": "h2", "words": 2, "answer_sentences": 0, "question": false },
           { "tag": "p", "words": 27, "answer_sentences": 1, "question": false },
           { "tag": "p", "words": 13, "answer_sentences": 1, "question": false },
           { "tag": "h2", "words": 5, "answer_sentences": 0, "question": false },
+          { "tag": "p", "words": 12, "answer_sentences": 0, "question": false },
+          { "tag": "p", "words": 2, "answer_sentences": 0, "question": false },
+          { "tag": "p", "words": 2, "answer_sentences": 0, "question": false },
+          { "tag": "p", "words": 2, "answer_sentences": 0, "question": false },
+          { "tag": "p", "words": 1, "answer_sentences": 0, "question": false },
+          { "tag": "p", "words": 15, "answer_sentences": 1, "question": false },
           { "tag": "p", "words": 13, "answer_sentences": 1, "question": false },
           { "tag": "h4", "words": 1, "answer_sentences": 0, "question": false },
           { "tag": "li", "words": 2, "answer_sentences": 0, "question": false },
@@ -1506,13 +1514,7 @@
           { "tag": "li", "words": 3, "answer_sentences": 0, "question": false },
           { "tag": "li", "words": 5, "answer_sentences": 0, "question": false },
           { "tag": "li", "words": 4, "answer_sentences": 0, "question": false },
-          { "tag": "li", "words": 6, "answer_sentences": 0, "question": false },
-          { "tag": "h4", "words": 2, "answer_sentences": 0, "question": false },
-          { "tag": "p", "words": 2, "answer_sentences": 0, "question": false },
-          { "tag": "p", "words": 1, "answer_sentences": 0, "question": false },
-          { "tag": "p", "words": 19, "answer_sentences": 1, "question": false },
-          { "tag": "li", "words": 2, "answer_sentences": 0, "question": false },
-          { "tag": "li", "words": 3, "answer_sentences": 0, "question": false }
+          { "tag": "li", "words": 6, "answer_sentences": 0, "question": false }
         ],
         "headings": { "count": 2, "questions": 0, "section_questions": 0 },
         "json_ld": [
@@ -1559,16 +1561,16 @@
           "rel_author": false,
           "itemprop_author": false,
           "itemprop_date": false,
-          "time_datetime": false
+          "time_datetime": true
         },
         "gate": {
           "shell": false,
-          "prose_words": 50,
+          "prose_words": 84,
           "headings": 2,
           "linked_headings": 0,
           "product_markup": false
         },
-        "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
+        "specs": { "structured": 0, "label_value_lines": 2, "spec_images": 0 }
       },
       "labels": {
         "author_and_date": { "label": "pass", "reason": "author and date in JSON-LD and visible" }
@@ -1721,7 +1723,7 @@
           { "tag": "h3", "words": 2, "answer_sentences": 0, "question": false },
           { "tag": "p", "words": 8, "answer_sentences": 0, "question": false }
         ],
-        "headings": { "count": 3, "questions": 0, "section_questions": 0 },
+        "headings": { "count": 0, "questions": 0, "section_questions": 0 },
         "json_ld": [],
         "byline": {
           "meta_author": false,
@@ -1776,7 +1778,7 @@
           { "tag": "h3", "words": 8, "answer_sentences": 0, "question": false },
           { "tag": "p", "words": 114, "answer_sentences": 5, "question": false }
         ],
-        "headings": { "count": 13, "questions": 5, "section_questions": 5 },
+        "headings": { "count": 10, "questions": 5, "section_questions": 5 },
         "json_ld": [
           {
             "types": ["AutoDealer"],
@@ -1941,7 +1943,7 @@
       "features": {
         "client_rendered": false,
         "has_h1": true,
-        "words_after_h1": 2189,
+        "words_after_h1": 2174,
         "opening": [
           { "tag": "p", "words": 59, "answer_sentences": 3, "question": false },
           { "tag": "p", "words": 23, "answer_sentences": 1, "question": false },
@@ -2040,7 +2042,7 @@
         },
         "gate": {
           "shell": false,
-          "prose_words": 1881,
+          "prose_words": 1871,
           "headings": 24,
           "linked_headings": 0,
           "product_markup": false
@@ -2129,7 +2131,7 @@
       "features": {
         "client_rendered": false,
         "has_h1": true,
-        "words_after_h1": 2168,
+        "words_after_h1": 2274,
         "opening": [
           { "tag": "h2", "words": 8, "answer_sentences": 0, "question": false },
           { "tag": "p", "words": 35, "answer_sentences": 2, "question": false },
@@ -2140,7 +2142,7 @@
           { "tag": "p", "words": 30, "answer_sentences": 2, "question": false },
           { "tag": "p", "words": 26, "answer_sentences": 2, "question": false }
         ],
-        "headings": { "count": 28, "questions": 9, "section_questions": 9 },
+        "headings": { "count": 23, "questions": 8, "section_questions": 8 },
         "json_ld": [
           {
             "types": ["Article"],
@@ -2189,12 +2191,12 @@
         },
         "gate": {
           "shell": false,
-          "prose_words": 1442,
+          "prose_words": 1476,
           "headings": 33,
           "linked_headings": 6,
           "product_markup": false
         },
-        "specs": { "structured": 0, "label_value_lines": 1, "spec_images": 0 }
+        "specs": { "structured": 0, "label_value_lines": 2, "spec_images": 0 }
       },
       "labels": { "author_and_date": { "label": "pass", "reason": "author and date in JSON-LD" } },
       "corrections": []
@@ -2206,7 +2208,7 @@
       "features": {
         "client_rendered": false,
         "has_h1": true,
-        "words_after_h1": 3072,
+        "words_after_h1": 3176,
         "opening": [
           { "tag": "h2", "words": 11, "answer_sentences": 0, "question": false },
           { "tag": "p", "words": 43, "answer_sentences": 2, "question": false },
@@ -2219,7 +2221,7 @@
           { "tag": "li", "words": 4, "answer_sentences": 0, "question": false },
           { "tag": "li", "words": 9, "answer_sentences": 0, "question": false }
         ],
-        "headings": { "count": 37, "questions": 12, "section_questions": 12 },
+        "headings": { "count": 32, "questions": 11, "section_questions": 11 },
         "json_ld": [
           {
             "types": ["Article"],
@@ -2268,12 +2270,12 @@
         },
         "gate": {
           "shell": false,
-          "prose_words": 1927,
+          "prose_words": 1961,
           "headings": 44,
           "linked_headings": 6,
           "product_markup": false
         },
-        "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
+        "specs": { "structured": 0, "label_value_lines": 2, "spec_images": 0 }
       },
       "labels": { "author_and_date": { "label": "pass", "reason": "author and date in JSON-LD" } },
       "corrections": []
@@ -2397,7 +2399,7 @@
       "features": {
         "client_rendered": false,
         "has_h1": true,
-        "words_after_h1": 994,
+        "words_after_h1": 991,
         "opening": [
           { "tag": "p", "words": 10, "answer_sentences": 0, "question": false },
           { "tag": "h2", "words": 6, "answer_sentences": 0, "question": true },
@@ -2409,7 +2411,7 @@
           { "tag": "li", "words": 9, "answer_sentences": 0, "question": false },
           { "tag": "li", "words": 13, "answer_sentences": 0, "question": false }
         ],
-        "headings": { "count": 14, "questions": 8, "section_questions": 8 },
+        "headings": { "count": 8, "questions": 2, "section_questions": 2 },
         "json_ld": [
           {
             "types": ["Place"],
@@ -2531,7 +2533,7 @@
         "gate": {
           "shell": false,
           "prose_words": 351,
-          "headings": 23,
+          "headings": 22,
           "linked_headings": 0,
           "product_markup": false
         },
@@ -3586,8 +3588,12 @@
       "features": {
         "client_rendered": false,
         "has_h1": true,
-        "words_after_h1": 6,
-        "opening": [{ "tag": "p", "words": 6, "answer_sentences": 0, "question": false }],
+        "words_after_h1": 15,
+        "opening": [
+          { "tag": "p", "words": 6, "answer_sentences": 0, "question": false },
+          { "tag": "p", "words": 7, "answer_sentences": 0, "question": false },
+          { "tag": "p", "words": 2, "answer_sentences": 0, "question": false }
+        ],
         "headings": { "count": 0, "questions": 0, "section_questions": 0 },
         "json_ld": [
           {
@@ -3607,10 +3613,10 @@
         },
         "gate": {
           "shell": false,
-          "prose_words": 6,
+          "prose_words": 15,
           "headings": 0,
           "linked_headings": 0,
-          "product_markup": false
+          "product_markup": true
         },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -3630,8 +3636,12 @@
       "features": {
         "client_rendered": false,
         "has_h1": true,
-        "words_after_h1": 6,
-        "opening": [{ "tag": "p", "words": 6, "answer_sentences": 0, "question": false }],
+        "words_after_h1": 15,
+        "opening": [
+          { "tag": "p", "words": 6, "answer_sentences": 0, "question": false },
+          { "tag": "p", "words": 7, "answer_sentences": 0, "question": false },
+          { "tag": "p", "words": 2, "answer_sentences": 0, "question": false }
+        ],
         "headings": { "count": 0, "questions": 0, "section_questions": 0 },
         "json_ld": [
           {
@@ -3651,10 +3661,10 @@
         },
         "gate": {
           "shell": false,
-          "prose_words": 6,
+          "prose_words": 15,
           "headings": 0,
           "linked_headings": 0,
-          "product_markup": false
+          "product_markup": true
         },
         "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
@@ -3674,7 +3684,7 @@
       "features": {
         "client_rendered": false,
         "has_h1": true,
-        "words_after_h1": 669,
+        "words_after_h1": 609,
         "opening": [
           { "tag": "p", "words": 33, "answer_sentences": 0, "question": true },
           { "tag": "p", "words": 30, "answer_sentences": 1, "question": false },
@@ -3756,7 +3766,7 @@
       "features": {
         "client_rendered": false,
         "has_h1": true,
-        "words_after_h1": 300,
+        "words_after_h1": 262,
         "opening": [
           { "tag": "p", "words": 4, "answer_sentences": 0, "question": false },
           { "tag": "p", "words": 22, "answer_sentences": 1, "question": false },
@@ -3814,7 +3824,7 @@
         "gate": {
           "shell": false,
           "prose_words": 262,
-          "headings": 1,
+          "headings": 0,
           "linked_headings": 0,
           "product_markup": false
         },
@@ -3842,7 +3852,7 @@
       "features": {
         "client_rendered": false,
         "has_h1": true,
-        "words_after_h1": 295,
+        "words_after_h1": 252,
         "opening": [
           { "tag": "h2", "words": 3, "answer_sentences": 0, "question": false },
           { "tag": "p", "words": 90, "answer_sentences": 4, "question": false },
@@ -3890,7 +3900,7 @@
         },
         "gate": {
           "shell": false,
-          "prose_words": 249,
+          "prose_words": 240,
           "headings": 2,
           "linked_headings": 0,
           "product_markup": false
@@ -3916,7 +3926,7 @@
       "features": {
         "client_rendered": false,
         "has_h1": true,
-        "words_after_h1": 522,
+        "words_after_h1": 479,
         "opening": [
           { "tag": "h2", "words": 5, "answer_sentences": 0, "question": false },
           { "tag": "p", "words": 66, "answer_sentences": 3, "question": false },
@@ -3963,7 +3973,7 @@
         },
         "gate": {
           "shell": false,
-          "prose_words": 475,
+          "prose_words": 466,
           "headings": 2,
           "linked_headings": 0,
           "product_markup": false
@@ -3988,16 +3998,9 @@
       "excerpt_sha256": "14b26319fecec3c8ae5916b2a4ab9f00ff58075859f4d85812eb6f04c749c7e3",
       "features": {
         "client_rendered": false,
-        "has_h1": true,
-        "words_after_h1": 120,
-        "opening": [
-          { "tag": "p", "words": 83, "answer_sentences": 5, "question": false },
-          { "tag": "li", "words": 1, "answer_sentences": 0, "question": false },
-          { "tag": "li", "words": 2, "answer_sentences": 0, "question": false },
-          { "tag": "li", "words": 2, "answer_sentences": 0, "question": false },
-          { "tag": "h4", "words": 4, "answer_sentences": 0, "question": false },
-          { "tag": "p", "words": 28, "answer_sentences": 2, "question": false }
-        ],
+        "has_h1": false,
+        "words_after_h1": 0,
+        "opening": [],
         "headings": { "count": 0, "questions": 0, "section_questions": 0 },
         "json_ld": [],
         "byline": {
@@ -4010,7 +4013,7 @@
         },
         "gate": {
           "shell": false,
-          "prose_words": 111,
+          "prose_words": 0,
           "headings": 0,
           "linked_headings": 0,
           "product_markup": false
@@ -4035,10 +4038,10 @@
       "excerpt_sha256": "4308c4b461b944a3c5adc2462bc79170d08e2ac05ebf1e0ba01e324fbff6673e",
       "features": {
         "client_rendered": false,
-        "has_h1": true,
-        "words_after_h1": 1394,
-        "opening": [{ "tag": "p", "words": 187, "answer_sentences": 9, "question": false }],
-        "headings": { "count": 1, "questions": 0, "section_questions": 0 },
+        "has_h1": false,
+        "words_after_h1": 0,
+        "opening": [],
+        "headings": { "count": 0, "questions": 0, "section_questions": 0 },
         "json_ld": [],
         "byline": {
           "meta_author": true,
@@ -4050,8 +4053,8 @@
         },
         "gate": {
           "shell": false,
-          "prose_words": 1135,
-          "headings": 6,
+          "prose_words": 0,
+          "headings": 0,
           "linked_headings": 0,
           "product_markup": false
         },
@@ -4083,7 +4086,7 @@
           { "tag": "p", "words": 46, "answer_sentences": 2, "question": false },
           { "tag": "p", "words": 8, "answer_sentences": 0, "question": true }
         ],
-        "headings": { "count": 3, "questions": 0, "section_questions": 0 },
+        "headings": { "count": 0, "questions": 0, "section_questions": 0 },
         "json_ld": [
           {
             "types": ["Article"],
@@ -4191,7 +4194,7 @@
       "features": {
         "client_rendered": false,
         "has_h1": true,
-        "words_after_h1": 1129,
+        "words_after_h1": 1102,
         "opening": [
           { "tag": "p", "words": 64, "answer_sentences": 3, "question": false },
           { "tag": "h2", "words": 4, "answer_sentences": 0, "question": false },
@@ -4204,7 +4207,7 @@
           { "tag": "h3", "words": 1, "answer_sentences": 0, "question": false },
           { "tag": "p", "words": 19, "answer_sentences": 1, "question": false }
         ],
-        "headings": { "count": 11, "questions": 0, "section_questions": 0 },
+        "headings": { "count": 10, "questions": 0, "section_questions": 0 },
         "json_ld": [
           {
             "types": ["WebPage"],
@@ -4247,7 +4250,7 @@
         },
         "gate": {
           "shell": false,
-          "prose_words": 1060,
+          "prose_words": 1048,
           "headings": 14,
           "linked_headings": 0,
           "product_markup": false
@@ -4283,7 +4286,7 @@
       "features": {
         "client_rendered": false,
         "has_h1": true,
-        "words_after_h1": 801,
+        "words_after_h1": 755,
         "opening": [
           { "tag": "p", "words": 37, "answer_sentences": 2, "question": false },
           { "tag": "li", "words": 2, "answer_sentences": 0, "question": false },
@@ -4331,7 +4334,7 @@
           { "tag": "p", "words": 10, "answer_sentences": 1, "question": false },
           { "tag": "p", "words": 11, "answer_sentences": 1, "question": false }
         ],
-        "headings": { "count": 7, "questions": 1, "section_questions": 1 },
+        "headings": { "count": 6, "questions": 1, "section_questions": 1 },
         "json_ld": [
           {
             "types": ["WebPage"],
@@ -4446,7 +4449,7 @@
         },
         "gate": {
           "shell": false,
-          "prose_words": 574,
+          "prose_words": 543,
           "headings": 9,
           "linked_headings": 0,
           "product_markup": false
@@ -4485,7 +4488,7 @@
       "features": {
         "client_rendered": false,
         "has_h1": true,
-        "words_after_h1": 544,
+        "words_after_h1": 498,
         "opening": [
           { "tag": "p", "words": 21, "answer_sentences": 1, "question": false },
           { "tag": "p", "words": 40, "answer_sentences": 1, "question": false },
@@ -4499,165 +4502,6 @@
           { "tag": "p", "words": 14, "answer_sentences": 1, "question": false },
           { "tag": "p", "words": 17, "answer_sentences": 1, "question": false },
           { "tag": "p", "words": 10, "answer_sentences": 1, "question": false },
-          { "tag": "p", "words": 12, "answer_sentences": 1, "question": false }
-        ],
-        "headings": { "count": 5, "questions": 0, "section_questions": 0 },
-        "json_ld": [
-          {
-            "types": ["WebPage"],
-            "has_description": true,
-            "has_author": false,
-            "has_dated_publication": true
-          },
-          {
-            "types": ["ImageObject"],
-            "has_description": false,
-            "has_author": false,
-            "has_dated_publication": false
-          },
-          {
-            "types": ["BreadcrumbList"],
-            "has_description": false,
-            "has_author": false,
-            "has_dated_publication": false
-          },
-          {
-            "types": ["WebSite"],
-            "has_description": true,
-            "has_author": false,
-            "has_dated_publication": false
-          },
-          {
-            "types": ["Organization"],
-            "has_description": false,
-            "has_author": false,
-            "has_dated_publication": false
-          },
-          {
-            "types": ["Question"],
-            "has_description": false,
-            "has_author": false,
-            "has_dated_publication": false
-          },
-          {
-            "types": ["Question"],
-            "has_description": false,
-            "has_author": false,
-            "has_dated_publication": false
-          },
-          {
-            "types": ["Question"],
-            "has_description": false,
-            "has_author": false,
-            "has_dated_publication": false
-          },
-          {
-            "types": ["Question"],
-            "has_description": false,
-            "has_author": false,
-            "has_dated_publication": false
-          },
-          {
-            "types": ["Question"],
-            "has_description": false,
-            "has_author": false,
-            "has_dated_publication": false
-          },
-          {
-            "types": ["Question"],
-            "has_description": false,
-            "has_author": false,
-            "has_dated_publication": false
-          },
-          {
-            "types": ["Question"],
-            "has_description": false,
-            "has_author": false,
-            "has_dated_publication": false
-          },
-          {
-            "types": ["Question"],
-            "has_description": false,
-            "has_author": false,
-            "has_dated_publication": false
-          },
-          {
-            "types": ["Question"],
-            "has_description": false,
-            "has_author": false,
-            "has_dated_publication": false
-          },
-          {
-            "types": ["Question"],
-            "has_description": false,
-            "has_author": false,
-            "has_dated_publication": false
-          },
-          {
-            "types": ["FAQPage"],
-            "has_description": false,
-            "has_author": false,
-            "has_dated_publication": false
-          },
-          {
-            "types": ["Product"],
-            "has_description": true,
-            "has_author": false,
-            "has_dated_publication": false
-          }
-        ],
-        "byline": {
-          "meta_author": false,
-          "published_time": false,
-          "rel_author": false,
-          "itemprop_author": false,
-          "itemprop_date": false,
-          "time_datetime": false
-        },
-        "gate": {
-          "shell": false,
-          "prose_words": 502,
-          "headings": 6,
-          "linked_headings": 0,
-          "product_markup": false
-        },
-        "specs": { "structured": 0, "label_value_lines": 1, "spec_images": 0 }
-      },
-      "labels": {
-        "direct_answer_150": {
-          "label": "pass",
-          "reason": "first sentence defines secondary framing"
-        },
-        "question_headings": { "label": "fail", "reason": "statement headings only" },
-        "schema_with_description": {
-          "label": "pass",
-          "reason": "WebPage and Product descriptions"
-        },
-        "author_and_date": { "label": "na", "reason": "no Article JSON-LD" },
-        "specs_as_text": { "label": "pass", "reason": "\"Thickness: 1.5-3.5mm\" as text" }
-      },
-      "corrections": []
-    },
-    {
-      "url": "https://mountroof.com/standing-seam-roofing-sheet",
-      "fetched_at": "2026-11-04T00:50:39.861Z",
-      "excerpt_sha256": "cbb69eed38e2a23e9b6040dd47443b4cab00ce944c8bd2482ef61a0d34a5dfc3",
-      "features": {
-        "client_rendered": false,
-        "has_h1": true,
-        "words_after_h1": 417,
-        "opening": [
-          { "tag": "p", "words": 65, "answer_sentences": 2, "question": false },
-          { "tag": "h2", "words": 3, "answer_sentences": 0, "question": false },
-          { "tag": "p", "words": 11, "answer_sentences": 1, "question": false },
-          { "tag": "p", "words": 8, "answer_sentences": 1, "question": false },
-          { "tag": "p", "words": 10, "answer_sentences": 1, "question": false },
-          { "tag": "p", "words": 8, "answer_sentences": 1, "question": false },
-          { "tag": "h2", "words": 2, "answer_sentences": 0, "question": false },
-          { "tag": "h2", "words": 1, "answer_sentences": 0, "question": false },
-          { "tag": "p", "words": 12, "answer_sentences": 1, "question": false },
-          { "tag": "p", "words": 12, "answer_sentences": 1, "question": false },
-          { "tag": "p", "words": 12, "answer_sentences": 1, "question": false },
           { "tag": "p", "words": 12, "answer_sentences": 1, "question": false }
         ],
         "headings": { "count": 4, "questions": 0, "section_questions": 0 },
@@ -4775,7 +4619,166 @@
         },
         "gate": {
           "shell": false,
-          "prose_words": 387,
+          "prose_words": 471,
+          "headings": 6,
+          "linked_headings": 0,
+          "product_markup": false
+        },
+        "specs": { "structured": 0, "label_value_lines": 1, "spec_images": 0 }
+      },
+      "labels": {
+        "direct_answer_150": {
+          "label": "pass",
+          "reason": "first sentence defines secondary framing"
+        },
+        "question_headings": { "label": "fail", "reason": "statement headings only" },
+        "schema_with_description": {
+          "label": "pass",
+          "reason": "WebPage and Product descriptions"
+        },
+        "author_and_date": { "label": "na", "reason": "no Article JSON-LD" },
+        "specs_as_text": { "label": "pass", "reason": "\"Thickness: 1.5-3.5mm\" as text" }
+      },
+      "corrections": []
+    },
+    {
+      "url": "https://mountroof.com/standing-seam-roofing-sheet",
+      "fetched_at": "2026-11-04T00:50:39.861Z",
+      "excerpt_sha256": "cbb69eed38e2a23e9b6040dd47443b4cab00ce944c8bd2482ef61a0d34a5dfc3",
+      "features": {
+        "client_rendered": false,
+        "has_h1": true,
+        "words_after_h1": 371,
+        "opening": [
+          { "tag": "p", "words": 65, "answer_sentences": 2, "question": false },
+          { "tag": "h2", "words": 3, "answer_sentences": 0, "question": false },
+          { "tag": "p", "words": 11, "answer_sentences": 1, "question": false },
+          { "tag": "p", "words": 8, "answer_sentences": 1, "question": false },
+          { "tag": "p", "words": 10, "answer_sentences": 1, "question": false },
+          { "tag": "p", "words": 8, "answer_sentences": 1, "question": false },
+          { "tag": "h2", "words": 2, "answer_sentences": 0, "question": false },
+          { "tag": "h2", "words": 1, "answer_sentences": 0, "question": false },
+          { "tag": "p", "words": 12, "answer_sentences": 1, "question": false },
+          { "tag": "p", "words": 12, "answer_sentences": 1, "question": false },
+          { "tag": "p", "words": 12, "answer_sentences": 1, "question": false },
+          { "tag": "p", "words": 12, "answer_sentences": 1, "question": false }
+        ],
+        "headings": { "count": 3, "questions": 0, "section_questions": 0 },
+        "json_ld": [
+          {
+            "types": ["WebPage"],
+            "has_description": true,
+            "has_author": false,
+            "has_dated_publication": true
+          },
+          {
+            "types": ["ImageObject"],
+            "has_description": false,
+            "has_author": false,
+            "has_dated_publication": false
+          },
+          {
+            "types": ["BreadcrumbList"],
+            "has_description": false,
+            "has_author": false,
+            "has_dated_publication": false
+          },
+          {
+            "types": ["WebSite"],
+            "has_description": true,
+            "has_author": false,
+            "has_dated_publication": false
+          },
+          {
+            "types": ["Organization"],
+            "has_description": false,
+            "has_author": false,
+            "has_dated_publication": false
+          },
+          {
+            "types": ["Question"],
+            "has_description": false,
+            "has_author": false,
+            "has_dated_publication": false
+          },
+          {
+            "types": ["Question"],
+            "has_description": false,
+            "has_author": false,
+            "has_dated_publication": false
+          },
+          {
+            "types": ["Question"],
+            "has_description": false,
+            "has_author": false,
+            "has_dated_publication": false
+          },
+          {
+            "types": ["Question"],
+            "has_description": false,
+            "has_author": false,
+            "has_dated_publication": false
+          },
+          {
+            "types": ["Question"],
+            "has_description": false,
+            "has_author": false,
+            "has_dated_publication": false
+          },
+          {
+            "types": ["Question"],
+            "has_description": false,
+            "has_author": false,
+            "has_dated_publication": false
+          },
+          {
+            "types": ["Question"],
+            "has_description": false,
+            "has_author": false,
+            "has_dated_publication": false
+          },
+          {
+            "types": ["Question"],
+            "has_description": false,
+            "has_author": false,
+            "has_dated_publication": false
+          },
+          {
+            "types": ["Question"],
+            "has_description": false,
+            "has_author": false,
+            "has_dated_publication": false
+          },
+          {
+            "types": ["Question"],
+            "has_description": false,
+            "has_author": false,
+            "has_dated_publication": false
+          },
+          {
+            "types": ["FAQPage"],
+            "has_description": false,
+            "has_author": false,
+            "has_dated_publication": false
+          },
+          {
+            "types": ["Product"],
+            "has_description": true,
+            "has_author": false,
+            "has_dated_publication": false
+          }
+        ],
+        "byline": {
+          "meta_author": false,
+          "published_time": false,
+          "rel_author": false,
+          "itemprop_author": false,
+          "itemprop_date": false,
+          "time_datetime": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 356,
           "headings": 5,
           "linked_headings": 0,
           "product_markup": false
@@ -4804,12 +4807,12 @@
       "features": {
         "client_rendered": false,
         "has_h1": true,
-        "words_after_h1": 1233,
+        "words_after_h1": 1206,
         "opening": [
           { "tag": "p", "words": 95, "answer_sentences": 3, "question": false },
           { "tag": "p", "words": 73, "answer_sentences": 2, "question": false }
         ],
-        "headings": { "count": 6, "questions": 0, "section_questions": 0 },
+        "headings": { "count": 5, "questions": 0, "section_questions": 0 },
         "json_ld": [
           {
             "types": ["Article"],
@@ -4864,7 +4867,7 @@
         },
         "gate": {
           "shell": false,
-          "prose_words": 874,
+          "prose_words": 862,
           "headings": 8,
           "linked_headings": 0,
           "product_markup": false
@@ -5092,7 +5095,7 @@
           { "tag": "h2", "words": 4, "answer_sentences": 0, "question": false },
           { "tag": "p", "words": 106, "answer_sentences": 4, "question": false }
         ],
-        "headings": { "count": 10, "questions": 3, "section_questions": 3 },
+        "headings": { "count": 7, "questions": 3, "section_questions": 3 },
         "json_ld": [
           {
             "types": ["Organization"],
@@ -5186,7 +5189,7 @@
           { "tag": "p", "words": 85, "answer_sentences": 2, "question": false },
           { "tag": "p", "words": 125, "answer_sentences": 4, "question": false }
         ],
-        "headings": { "count": 14, "questions": 6, "section_questions": 6 },
+        "headings": { "count": 11, "questions": 5, "section_questions": 5 },
         "json_ld": [
           {
             "types": ["Organization"],
@@ -5617,13 +5620,9 @@
       "features": {
         "client_rendered": false,
         "has_h1": true,
-        "words_after_h1": 76,
-        "opening": [
-          { "tag": "p", "words": 19, "answer_sentences": 1, "question": false },
-          { "tag": "h3", "words": 3, "answer_sentences": 0, "question": false },
-          { "tag": "p", "words": 54, "answer_sentences": 3, "question": false }
-        ],
-        "headings": { "count": 1, "questions": 0, "section_questions": 0 },
+        "words_after_h1": 0,
+        "opening": [],
+        "headings": { "count": 0, "questions": 0, "section_questions": 0 },
         "json_ld": [
           {
             "types": ["Article"],
@@ -5671,13 +5670,13 @@
           "time_datetime": false
         },
         "gate": {
-          "shell": false,
-          "prose_words": 73,
-          "headings": 1,
+          "shell": true,
+          "prose_words": 0,
+          "headings": 0,
           "linked_headings": 0,
           "product_markup": false
         },
-        "specs": { "structured": 0, "label_value_lines": 1, "spec_images": 0 }
+        "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
       },
       "labels": { "author_and_date": { "label": "pass", "reason": "author and date in JSON-LD" } },
       "corrections": []
@@ -5689,7 +5688,7 @@
       "features": {
         "client_rendered": false,
         "has_h1": true,
-        "words_after_h1": 436,
+        "words_after_h1": 394,
         "opening": [
           { "tag": "p", "words": 3, "answer_sentences": 0, "question": false },
           { "tag": "p", "words": 58, "answer_sentences": 2, "question": false },
@@ -5794,7 +5793,7 @@
           { "tag": "h2", "words": 7, "answer_sentences": 0, "question": true },
           { "tag": "p", "words": 50, "answer_sentences": 3, "question": false }
         ],
-        "headings": { "count": 16, "questions": 8, "section_questions": 8 },
+        "headings": { "count": 10, "questions": 2, "section_questions": 2 },
         "json_ld": [
           {
             "types": ["LocalBusiness"],
@@ -5928,7 +5927,7 @@
       "features": {
         "client_rendered": false,
         "has_h1": true,
-        "words_after_h1": 849,
+        "words_after_h1": 879,
         "opening": [
           { "tag": "h2", "words": 2, "answer_sentences": 0, "question": false },
           { "tag": "li", "words": 2, "answer_sentences": 0, "question": false },
@@ -6054,7 +6053,7 @@
         },
         "gate": {
           "shell": false,
-          "prose_words": 682,
+          "prose_words": 712,
           "headings": 22,
           "linked_headings": 1,
           "product_markup": false
@@ -6090,7 +6089,7 @@
       "features": {
         "client_rendered": false,
         "has_h1": true,
-        "words_after_h1": 368,
+        "words_after_h1": 417,
         "opening": [
           { "tag": "li", "words": 3, "answer_sentences": 0, "question": false },
           { "tag": "li", "words": 1, "answer_sentences": 0, "question": false },
@@ -6214,7 +6213,7 @@
         },
         "gate": {
           "shell": false,
-          "prose_words": 287,
+          "prose_words": 336,
           "headings": 9,
           "linked_headings": 1,
           "product_markup": false
@@ -6233,7 +6232,7 @@
       "features": {
         "client_rendered": false,
         "has_h1": true,
-        "words_after_h1": 3691,
+        "words_after_h1": 3696,
         "opening": [
           { "tag": "p", "words": 22, "answer_sentences": 1, "question": false },
           { "tag": "p", "words": 3, "answer_sentences": 0, "question": false },
@@ -6513,7 +6512,7 @@
         },
         "gate": {
           "shell": false,
-          "prose_words": 2592,
+          "prose_words": 2597,
           "headings": 45,
           "linked_headings": 0,
           "product_markup": false
@@ -6612,7 +6611,7 @@
       "features": {
         "client_rendered": false,
         "has_h1": true,
-        "words_after_h1": 782,
+        "words_after_h1": 767,
         "opening": [
           { "tag": "p", "words": 45, "answer_sentences": 2, "question": false },
           { "tag": "h2", "words": 7, "answer_sentences": 0, "question": false },
@@ -6833,7 +6832,7 @@
           { "tag": "li", "words": 8, "answer_sentences": 0, "question": false },
           { "tag": "li", "words": 9, "answer_sentences": 0, "question": false }
         ],
-        "headings": { "count": 5, "questions": 0, "section_questions": 0 },
+        "headings": { "count": 2, "questions": 0, "section_questions": 0 },
         "json_ld": [
           {
             "types": ["WebPage", "ItemPage"],
@@ -7691,7 +7690,7 @@
       "features": {
         "client_rendered": false,
         "has_h1": true,
-        "words_after_h1": 1093,
+        "words_after_h1": 1032,
         "opening": [
           { "tag": "p", "words": 1, "answer_sentences": 0, "question": false },
           { "tag": "li", "words": 9, "answer_sentences": 0, "question": true },
@@ -7732,7 +7731,7 @@
         },
         "gate": {
           "shell": false,
-          "prose_words": 505,
+          "prose_words": 484,
           "headings": 10,
           "linked_headings": 0,
           "product_markup": false
@@ -7761,7 +7760,7 @@
       "features": {
         "client_rendered": false,
         "has_h1": true,
-        "words_after_h1": 773,
+        "words_after_h1": 279,
         "opening": [
           { "tag": "p", "words": 47, "answer_sentences": 2, "question": false },
           { "tag": "p", "words": 30, "answer_sentences": 1, "question": false },
@@ -7792,7 +7791,7 @@
         },
         "gate": {
           "shell": false,
-          "prose_words": 192,
+          "prose_words": 171,
           "headings": 2,
           "linked_headings": 0,
           "product_markup": false
@@ -7818,15 +7817,16 @@
       "features": {
         "client_rendered": false,
         "has_h1": true,
-        "words_after_h1": 723,
+        "words_after_h1": 229,
         "opening": [
           { "tag": "p", "words": 27, "answer_sentences": 1, "question": false },
           { "tag": "p", "words": 80, "answer_sentences": 4, "question": false },
           { "tag": "p", "words": 14, "answer_sentences": 1, "question": false },
           { "tag": "li", "words": 2, "answer_sentences": 0, "question": false },
           { "tag": "li", "words": 1, "answer_sentences": 0, "question": false },
-          { "tag": "h4", "words": 7, "answer_sentences": 0, "question": true },
-          { "tag": "p", "words": 57, "answer_sentences": 3, "question": false }
+          { "tag": "li", "words": 2, "answer_sentences": 0, "question": false },
+          { "tag": "p", "words": 18, "answer_sentences": 1, "question": false },
+          { "tag": "p", "words": 16, "answer_sentences": 1, "question": false }
         ],
         "headings": { "count": 0, "questions": 0, "section_questions": 0 },
         "json_ld": [
@@ -7853,7 +7853,7 @@
         },
         "gate": {
           "shell": false,
-          "prose_words": 142,
+          "prose_words": 121,
           "headings": 2,
           "linked_headings": 0,
           "product_markup": false
@@ -7879,7 +7879,7 @@
       "features": {
         "client_rendered": false,
         "has_h1": true,
-        "words_after_h1": 793,
+        "words_after_h1": 298,
         "opening": [
           { "tag": "p", "words": 118, "answer_sentences": 5, "question": false },
           { "tag": "li", "words": 2, "answer_sentences": 0, "question": false },
@@ -7922,7 +7922,7 @@
         },
         "gate": {
           "shell": false,
-          "prose_words": 140,
+          "prose_words": 118,
           "headings": 2,
           "linked_headings": 0,
           "product_markup": false
@@ -7945,7 +7945,7 @@
       "features": {
         "client_rendered": false,
         "has_h1": true,
-        "words_after_h1": 774,
+        "words_after_h1": 281,
         "opening": [
           { "tag": "p", "words": 79, "answer_sentences": 4, "question": false },
           { "tag": "p", "words": 80, "answer_sentences": 4, "question": false }
@@ -7975,7 +7975,7 @@
         },
         "gate": {
           "shell": false,
-          "prose_words": 193,
+          "prose_words": 173,
           "headings": 2,
           "linked_headings": 0,
           "product_markup": false
@@ -8100,7 +8100,7 @@
           { "tag": "h2", "words": 2, "answer_sentences": 0, "question": false },
           { "tag": "p", "words": 45, "answer_sentences": 2, "question": false }
         ],
-        "headings": { "count": 3, "questions": 0, "section_questions": 0 },
+        "headings": { "count": 0, "questions": 0, "section_questions": 0 },
         "json_ld": [
           {
             "types": ["Product"],
@@ -8145,10 +8145,12 @@
       "features": {
         "client_rendered": false,
         "has_h1": true,
-        "words_after_h1": 51,
+        "words_after_h1": 54,
         "opening": [
           { "tag": "p", "words": 12, "answer_sentences": 1, "question": false },
           { "tag": "p", "words": 33, "answer_sentences": 2, "question": false },
+          { "tag": "p", "words": 1, "answer_sentences": 0, "question": false },
+          { "tag": "li", "words": 2, "answer_sentences": 0, "question": false },
           { "tag": "h2", "words": 2, "answer_sentences": 0, "question": false },
           { "tag": "p", "words": 4, "answer_sentences": 0, "question": false }
         ],
@@ -8171,7 +8173,7 @@
         },
         "gate": {
           "shell": false,
-          "prose_words": 49,
+          "prose_words": 50,
           "headings": 1,
           "linked_headings": 0,
           "product_markup": false
@@ -8687,7 +8689,7 @@
       "features": {
         "client_rendered": false,
         "has_h1": true,
-        "words_after_h1": 1195,
+        "words_after_h1": 1179,
         "opening": [
           { "tag": "p", "words": 31, "answer_sentences": 1, "question": false },
           { "tag": "p", "words": 37, "answer_sentences": 2, "question": false },
@@ -8696,7 +8698,7 @@
           { "tag": "h2", "words": 6, "answer_sentences": 0, "question": false },
           { "tag": "p", "words": 20, "answer_sentences": 1, "question": false }
         ],
-        "headings": { "count": 6, "questions": 0, "section_questions": 0 },
+        "headings": { "count": 5, "questions": 0, "section_questions": 0 },
         "json_ld": [
           {
             "types": ["Article"],
@@ -8745,8 +8747,8 @@
         },
         "gate": {
           "shell": false,
-          "prose_words": 1157,
-          "headings": 6,
+          "prose_words": 1151,
+          "headings": 5,
           "linked_headings": 0,
           "product_markup": false
         },
@@ -8769,7 +8771,7 @@
           { "tag": "p", "words": 54, "answer_sentences": 2, "question": false },
           { "tag": "li", "words": 27, "answer_sentences": 2, "question": false }
         ],
-        "headings": { "count": 21, "questions": 4, "section_questions": 2 },
+        "headings": { "count": 21, "questions": 2, "section_questions": 2 },
         "json_ld": [
           {
             "types": ["Article", "BlogPosting"],
@@ -9680,7 +9682,7 @@
       "features": {
         "client_rendered": false,
         "has_h1": true,
-        "words_after_h1": 1122,
+        "words_after_h1": 1042,
         "opening": [
           { "tag": "p", "words": 29, "answer_sentences": 2, "question": false },
           { "tag": "p", "words": 43, "answer_sentences": 2, "question": false },
@@ -9700,7 +9702,7 @@
         "gate": {
           "shell": false,
           "prose_words": 1027,
-          "headings": 4,
+          "headings": 1,
           "linked_headings": 0,
           "product_markup": false
         },
@@ -9734,7 +9736,7 @@
           { "tag": "p", "words": 22, "answer_sentences": 1, "question": false },
           { "tag": "p", "words": 44, "answer_sentences": 2, "question": false }
         ],
-        "headings": { "count": 14, "questions": 9, "section_questions": 7 },
+        "headings": { "count": 9, "questions": 9, "section_questions": 7 },
         "json_ld": [],
         "byline": {
           "meta_author": true,
@@ -9772,16 +9774,19 @@
       "features": {
         "client_rendered": false,
         "has_h1": true,
-        "words_after_h1": 2237,
+        "words_after_h1": 122,
         "opening": [
-          { "tag": "p", "words": 85, "answer_sentences": 4, "question": false },
-          { "tag": "h2", "words": 4, "answer_sentences": 0, "question": false },
           { "tag": "h3", "words": 2, "answer_sentences": 0, "question": false },
-          { "tag": "p", "words": 36, "answer_sentences": 1, "question": false },
-          { "tag": "h3", "words": 2, "answer_sentences": 0, "question": false },
-          { "tag": "p", "words": 21, "answer_sentences": 1, "question": false }
+          { "tag": "p", "words": 15, "answer_sentences": 1, "question": false },
+          { "tag": "p", "words": 15, "answer_sentences": 0, "question": true },
+          { "tag": "p", "words": 15, "answer_sentences": 1, "question": false },
+          { "tag": "p", "words": 15, "answer_sentences": 1, "question": false },
+          { "tag": "p", "words": 15, "answer_sentences": 1, "question": false },
+          { "tag": "p", "words": 15, "answer_sentences": 1, "question": false },
+          { "tag": "p", "words": 15, "answer_sentences": 1, "question": false },
+          { "tag": "p", "words": 15, "answer_sentences": 1, "question": false }
         ],
-        "headings": { "count": 19, "questions": 0, "section_questions": 0 },
+        "headings": { "count": 1, "questions": 0, "section_questions": 0 },
         "json_ld": [
           {
             "types": ["Article"],
@@ -9830,12 +9835,12 @@
         },
         "gate": {
           "shell": false,
-          "prose_words": 2095,
-          "headings": 25,
+          "prose_words": 120,
+          "headings": 1,
           "linked_headings": 0,
           "product_markup": false
         },
-        "specs": { "structured": 0, "label_value_lines": 3, "spec_images": 0 }
+        "specs": { "structured": 0, "label_value_lines": 2, "spec_images": 0 }
       },
       "labels": {
         "author_and_date": { "label": "pass", "reason": "author reference and date in JSON-LD" }
@@ -10266,7 +10271,7 @@
       "features": {
         "client_rendered": false,
         "has_h1": true,
-        "words_after_h1": 1553,
+        "words_after_h1": 1129,
         "opening": [
           { "tag": "p", "words": 2, "answer_sentences": 0, "question": false },
           { "tag": "li", "words": 3, "answer_sentences": 0, "question": false },
@@ -10343,7 +10348,7 @@
         "gate": {
           "shell": false,
           "prose_words": 785,
-          "headings": 28,
+          "headings": 26,
           "linked_headings": 0,
           "product_markup": false
         },
@@ -10523,7 +10528,7 @@
       "features": {
         "client_rendered": false,
         "has_h1": true,
-        "words_after_h1": 32,
+        "words_after_h1": 57,
         "opening": [
           { "tag": "p", "words": 7, "answer_sentences": 0, "question": false },
           { "tag": "p", "words": 2, "answer_sentences": 0, "question": false },
@@ -10531,9 +10536,23 @@
           { "tag": "h2", "words": 1, "answer_sentences": 0, "question": false },
           { "tag": "h2", "words": 1, "answer_sentences": 0, "question": false },
           { "tag": "h3", "words": 4, "answer_sentences": 0, "question": false },
+          { "tag": "h4", "words": 2, "answer_sentences": 0, "question": false },
+          { "tag": "td", "words": 3, "answer_sentences": 0, "question": false },
+          { "tag": "td", "words": 1, "answer_sentences": 0, "question": false },
           { "tag": "h4", "words": 3, "answer_sentences": 0, "question": false },
+          { "tag": "h4", "words": 2, "answer_sentences": 0, "question": false },
+          { "tag": "td", "words": 5, "answer_sentences": 0, "question": false },
+          { "tag": "td", "words": 1, "answer_sentences": 0, "question": false },
+          { "tag": "td", "words": 1, "answer_sentences": 0, "question": false },
+          { "tag": "td", "words": 2, "answer_sentences": 0, "question": false },
           { "tag": "h4", "words": 3, "answer_sentences": 0, "question": false },
+          { "tag": "h4", "words": 2, "answer_sentences": 0, "question": false },
+          { "tag": "td", "words": 1, "answer_sentences": 0, "question": false },
+          { "tag": "td", "words": 1, "answer_sentences": 0, "question": false },
           { "tag": "h4", "words": 6, "answer_sentences": 0, "question": false },
+          { "tag": "h4", "words": 2, "answer_sentences": 0, "question": false },
+          { "tag": "td", "words": 1, "answer_sentences": 0, "question": false },
+          { "tag": "td", "words": 1, "answer_sentences": 0, "question": false },
           { "tag": "h4", "words": 4, "answer_sentences": 0, "question": false }
         ],
         "headings": { "count": 0, "questions": 0, "section_questions": 0 },
@@ -10553,7 +10572,7 @@
           "linked_headings": 0,
           "product_markup": true
         },
-        "specs": { "structured": 0, "label_value_lines": 0, "spec_images": 0 }
+        "specs": { "structured": 4, "label_value_lines": 0, "spec_images": 0 }
       },
       "labels": {
         "direct_answer_150": { "label": "na", "reason": "41 words of body text" },
@@ -10571,8 +10590,9 @@
       "features": {
         "client_rendered": false,
         "has_h1": true,
-        "words_after_h1": 2366,
+        "words_after_h1": 2378,
         "opening": [
+          { "tag": "h3", "words": 6, "answer_sentences": 0, "question": false },
           { "tag": "h4", "words": 3, "answer_sentences": 0, "question": false },
           { "tag": "h2", "words": 3, "answer_sentences": 0, "question": false },
           { "tag": "p", "words": 44, "answer_sentences": 1, "question": false },
@@ -10606,7 +10626,7 @@
         "gate": {
           "shell": false,
           "prose_words": 1563,
-          "headings": 30,
+          "headings": 32,
           "linked_headings": 0,
           "product_markup": false
         },
@@ -10637,14 +10657,14 @@
       "features": {
         "client_rendered": false,
         "has_h1": true,
-        "words_after_h1": 1295,
+        "words_after_h1": 1307,
         "opening": [
+          { "tag": "h3", "words": 6, "answer_sentences": 0, "question": false },
           { "tag": "h4", "words": 3, "answer_sentences": 0, "question": false },
           { "tag": "h2", "words": 6, "answer_sentences": 0, "question": false },
           { "tag": "p", "words": 36, "answer_sentences": 2, "question": false },
           { "tag": "h2", "words": 5, "answer_sentences": 0, "question": true },
-          { "tag": "p", "words": 96, "answer_sentences": 4, "question": false },
-          { "tag": "p", "words": 8, "answer_sentences": 0, "question": false }
+          { "tag": "p", "words": 96, "answer_sentences": 4, "question": false }
         ],
         "headings": { "count": 3, "questions": 1, "section_questions": 1 },
         "json_ld": [
@@ -10672,7 +10692,7 @@
         "gate": {
           "shell": false,
           "prose_words": 815,
-          "headings": 5,
+          "headings": 7,
           "linked_headings": 0,
           "product_markup": false
         },
@@ -10697,7 +10717,7 @@
       "features": {
         "client_rendered": false,
         "has_h1": true,
-        "words_after_h1": 1371,
+        "words_after_h1": 1377,
         "opening": [
           { "tag": "p", "words": 21, "answer_sentences": 1, "question": false },
           { "tag": "h2", "words": 4, "answer_sentences": 0, "question": false },
@@ -10726,7 +10746,7 @@
         "gate": {
           "shell": false,
           "prose_words": 1134,
-          "headings": 36,
+          "headings": 37,
           "linked_headings": 0,
           "product_markup": false
         },
@@ -10754,7 +10774,7 @@
       "features": {
         "client_rendered": false,
         "has_h1": true,
-        "words_after_h1": 919,
+        "words_after_h1": 911,
         "opening": [
           { "tag": "p", "words": 67, "answer_sentences": 4, "question": false },
           { "tag": "p", "words": 52, "answer_sentences": 3, "question": false },
@@ -10782,7 +10802,7 @@
         },
         "gate": {
           "shell": false,
-          "prose_words": 883,
+          "prose_words": 875,
           "headings": 5,
           "linked_headings": 0,
           "product_markup": false
@@ -11024,22 +11044,13 @@
       "features": {
         "client_rendered": false,
         "has_h1": true,
-        "words_after_h1": 101,
+        "words_after_h1": 85,
         "opening": [
           { "tag": "h2", "words": 2, "answer_sentences": 0, "question": false },
           { "tag": "p", "words": 22, "answer_sentences": 0, "question": false },
           { "tag": "p", "words": 11, "answer_sentences": 0, "question": false },
           { "tag": "p", "words": 33, "answer_sentences": 2, "question": false },
           { "tag": "h3", "words": 2, "answer_sentences": 0, "question": false },
-          { "tag": "li", "words": 2, "answer_sentences": 0, "question": false },
-          { "tag": "li", "words": 1, "answer_sentences": 0, "question": false },
-          { "tag": "li", "words": 1, "answer_sentences": 0, "question": false },
-          { "tag": "li", "words": 2, "answer_sentences": 0, "question": false },
-          { "tag": "li", "words": 2, "answer_sentences": 0, "question": false },
-          { "tag": "li", "words": 3, "answer_sentences": 0, "question": false },
-          { "tag": "li", "words": 3, "answer_sentences": 0, "question": false },
-          { "tag": "li", "words": 1, "answer_sentences": 0, "question": false },
-          { "tag": "li", "words": 1, "answer_sentences": 0, "question": false },
           { "tag": "h2", "words": 4, "answer_sentences": 0, "question": true },
           { "tag": "p", "words": 11, "answer_sentences": 0, "question": false }
         ],
@@ -11331,7 +11342,7 @@
       "features": {
         "client_rendered": false,
         "has_h1": true,
-        "words_after_h1": 201,
+        "words_after_h1": 182,
         "opening": [
           { "tag": "h3", "words": 12, "answer_sentences": 0, "question": false },
           { "tag": "h2", "words": 3, "answer_sentences": 0, "question": false },
@@ -11353,7 +11364,7 @@
         },
         "gate": {
           "shell": false,
-          "prose_words": 170,
+          "prose_words": 151,
           "headings": 6,
           "linked_headings": 0,
           "product_markup": false
@@ -11545,7 +11556,7 @@
       "features": {
         "client_rendered": false,
         "has_h1": true,
-        "words_after_h1": 1362,
+        "words_after_h1": 1373,
         "opening": [
           { "tag": "p", "words": 56, "answer_sentences": 3, "question": false },
           { "tag": "h2", "words": 8, "answer_sentences": 0, "question": false },
@@ -11575,7 +11586,7 @@
         },
         "gate": {
           "shell": false,
-          "prose_words": 994,
+          "prose_words": 1005,
           "headings": 18,
           "linked_headings": 0,
           "product_markup": false
@@ -11594,7 +11605,7 @@
       "features": {
         "client_rendered": false,
         "has_h1": true,
-        "words_after_h1": 467,
+        "words_after_h1": 466,
         "opening": [
           { "tag": "p", "words": 46, "answer_sentences": 1, "question": false },
           { "tag": "p", "words": 63, "answer_sentences": 2, "question": false },
@@ -11681,7 +11692,7 @@
           { "tag": "h2", "words": 8, "answer_sentences": 0, "question": true },
           { "tag": "p", "words": 36, "answer_sentences": 2, "question": false }
         ],
-        "headings": { "count": 8, "questions": 3, "section_questions": 3 },
+        "headings": { "count": 3, "questions": 2, "section_questions": 2 },
         "json_ld": [
           {
             "types": ["Article"],

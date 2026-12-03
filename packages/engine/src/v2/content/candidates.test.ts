@@ -283,3 +283,17 @@ describe('the shared does-not-apply gate on the candidates (rule-changes §1)', 
     expect(opensWithSubject(readOpening(doc(thin)))).toBe('not_applicable');
   });
 });
+
+describe('heading_order sets aside the same site chrome as the reader (rule-changes §2)', () => {
+  it('reads past dialogs, hidden panels and sidebar or footer tokens, and keeps a breadcrumb H1 and an article footer', () => {
+    expect(
+      readOutline(
+        page(
+          `<nav aria-label="breadcrumb"><ol><li><h1>T</h1></li></ol></nav>${prose}<h2>A</h2>` +
+            `<dialog><h4>Search</h4></dialog><div hidden><h5>Cart</h5></div><div class="sidebar"><h4>Recent</h4></div>` +
+            `<div id="footer"><h5>Links</h5></div><article><h3>B</h3>${prose}<footer><h3>Share</h3></footer></article>`,
+        ),
+      ),
+    ).toEqual({ levels: [1, 2, 3, 3] });
+  });
+});

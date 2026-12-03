@@ -33,10 +33,10 @@ describe('the opening', () => {
     expect(f.words_after_h1).toBe(300);
   });
 
-  it('text in site chrome is not read: nav, footer, aside, forms', () => {
+  it('text in site chrome is not read: nav, footer, aside, dialog', () => {
     const f = readPage(
       page(
-        `<h1>T</h1><nav>${prose(20)}</nav><aside>${prose(20)}</aside><form>${prose(20)}</form><footer>${prose(20)}</footer>`,
+        `<h1>T</h1><nav>${prose(20)}</nav><aside>${prose(20)}</aside><dialog>${prose(20)}</dialog><footer>${prose(20)}</footer>`,
       ),
     );
     expect(f.words_after_h1).toBe(0);
@@ -332,5 +332,76 @@ describe('what the does-not-apply gate reads (rule-changes §1)', () => {
 
   it('a page served for JavaScript to fill in still carries the gate', () => {
     expect(readPage(page('<div id="root"></div>')).gate).toBeDefined();
+  });
+});
+
+describe('question_headings: headings that are not section headings of the page (rule-changes §2)', () => {
+  it('an h2 or h3 that is a link to another page, or that sits in a list item, is not counted at all', () => {
+    const f = readPage(
+      page(
+        `<h1>T</h1><h2><a href="/other">Linked post?</a></h2>${prose(6)}` +
+          `<a href="/card"><h3>Card title?</h3></a>${prose(6)}` +
+          `<ul><li><h3>Up next?</h3>${prose(6)}</li></ul>` +
+          `<h2><a href="#why">Why this?</a></h2>${prose(6)}<h2>Own section</h2>${prose(6)}`,
+      ),
+    );
+    expect(f.headings).toEqual({ count: 2, questions: 1, section_questions: 1 });
+  });
+});
+
+describe('site chrome (rule-changes §2)', () => {
+  const wordsOf = (body: string) => readPage(page(body)).words_after_h1;
+
+  it('dialogs, hidden elements and whole id or class tokens sidebar, widget, widget-area, secondary, footer are set aside, in any case', () => {
+    const aside = [
+      `<dialog>${prose(20)}</dialog>`,
+      `<div role="dialog">${prose(20)}</div>`,
+      `<div hidden>${prose(20)}</div>`,
+      `<div id="sidebar">${prose(20)}</div>`,
+      `<div id="Secondary">${prose(20)}</div>`,
+      `<div class="col sideBar">${prose(20)}</div>`,
+      `<section class="widget">${prose(20)}</section>`,
+      `<div class="widget-area x">${prose(20)}</div>`,
+      `<div class="site footer">${prose(20)}</div>`,
+    ];
+    for (const a of aside) expect(wordsOf(`<h1>T</h1>${prose(10)}${a}`), a).toBe(10);
+  });
+
+  it('a token is matched whole, never as part of a longer class or id', () => {
+    for (const kept of [
+      '<div class="content-sidebar-wrap">',
+      '<div class="widgets-wrap">',
+      '<div id="footer-cta">',
+      '<div class="secondary-text">',
+    ]) {
+      expect(wordsOf(`<h1>T</h1>${kept}${prose(10)}</div>`), kept).toBe(10);
+    }
+  });
+
+  it("an article's own <footer>, a form and a breadcrumb <nav> that holds the H1 are kept", () => {
+    expect(
+      wordsOf(
+        `<article><h1>T</h1>${prose(10)}<footer>${prose(7)}</footer></article><footer>${prose(20)}</footer>`,
+      ),
+    ).toBe(17);
+    expect(wordsOf(`<h1>T</h1><form>${prose(10)}</form>`)).toBe(10);
+    for (const nav of [
+      '<nav aria-label="Breadcrumb">',
+      '<nav class="breadcrumbs">',
+      '<nav class="x breadcrumb">',
+    ]) {
+      const f = readPage(
+        page(`${nav}<ol><li>Home</li><li><h1>Title</h1></li></ol></nav>${prose(10)}`),
+      );
+      expect([f.has_h1, f.words_after_h1], nav).toEqual([true, 10]);
+    }
+  });
+
+  it('a <nav> that holds an H1 and is not a breadcrumb, such as a logo in the menu, stays chrome', () => {
+    expect(readPage(page(`<nav><h1>Site</h1></nav>${prose(10)}`)).has_h1).toBe(false);
+    expect(
+      readPage(page(`<nav class="breadcrumbs"><ol><li>Home</li></ol></nav><h1>T</h1>${prose(10)}`))
+        .words_after_h1,
+    ).toBe(10);
   });
 });

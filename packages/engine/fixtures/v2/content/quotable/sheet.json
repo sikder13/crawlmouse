@@ -28,7 +28,7 @@
       "how": "Look at the section headings of the main content (H2 and H3). Ignore headings in menus, footers, sidebars and lists of related posts.",
       "yes": "At least one of them is phrased as a question a reader would ask.",
       "no": "None is. A call to action (\"Ready to book?\", \"Have questions?\", \"Looking for a quote?\") is not a content heading and does not count.",
-      "na": "Fewer than three such headings, or not a page of prose (see the first question).",
+      "na": "Fewer than three such headings, or not a page of prose: an archive, tag, category, author, search or listing page; a data page (schedules, results); a product page, including a software landing page and a booking, rental or shop-item page; or a page with under 150 words of the page's own paragraphs after its title.",
       "quote": "the question heading, or the headings you counted"
     },
     {

@@ -158,11 +158,11 @@ export function rulingTallies(): Record<Ruling, Tally> {
 
 /** The rules measured on the set and not kept, each with the check it would change. */
 export const VARIANTS = {
-  section_questions: {
+  any_question_heading: {
     check: 'question_headings',
-    rule: 'a question counts only among the section headings',
+    rule: 'any h2 or h3 question counts, section heading or not',
     judge: (f: ContentFeatures) =>
-      judgePage({ ...f, headings: { ...f.headings, questions: f.headings.section_questions } }),
+      judgePage({ ...f, headings: { ...f.headings, section_questions: f.headings.questions } }),
   },
   schema_on_shell: {
     check: 'schema_with_description',

@@ -8,8 +8,8 @@
  */
 import * as cheerio from 'cheerio';
 import { doesNotApply, isProse, type PageVerdict } from './checks.js';
-import { isAnswerSentence, readPage } from './read.js';
-import { CHROME, MIN_BLOCK_WORDS } from './thresholds.js';
+import { isAnswerSentence, readPage, setAsideChrome } from './read.js';
+import { MIN_BLOCK_WORDS } from './thresholds.js';
 
 /** The levels (1 to 6) of the headings with text outside site chrome, in document order. */
 export interface Outline {
@@ -20,7 +20,7 @@ const squash = (s: string) => s.replace(/\s+/g, ' ').trim();
 
 /**
  * The page's heading outline as the content reader sees the page: script, style and site chrome
- * (CHROME) set aside, and a heading without text skipped. Null for a page served for JavaScript to fill
+ * (read.ts setAsideChrome) set aside, and a heading without text skipped. Null for a page served for JavaScript to fill
  * in (readPage's `client_rendered`), whose headings are not in the HTML that was read, and for a shell
  * (readPage's `gate.shell`, rule-changes §1).
  */
@@ -29,7 +29,7 @@ export function readOutline(html: string): Outline | null {
   if (f.client_rendered || f.gate?.shell) return null;
   const $ = cheerio.load(html);
   $('script, style, noscript, template, svg').remove();
-  $(CHROME).remove();
+  setAsideChrome($);
   const levels: number[] = [];
   $('body')
     .find('h1, h2, h3, h4, h5, h6')

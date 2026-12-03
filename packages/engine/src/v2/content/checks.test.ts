@@ -300,3 +300,13 @@ describe('the shared does-not-apply gate (rule-changes §1)', () => {
     expect(judgePage(features(qh)).question_headings).toBe('pass');
   });
 });
+
+describe('question_headings passes on a section heading phrased as a question (rule-changes §2)', () => {
+  const judge = (h: ContentFeatures['headings']) =>
+    judgePage(features({ headings: h })).question_headings;
+
+  it('a question heading that is not a section heading does not pass the page', () => {
+    expect(judge({ count: 3, questions: 1, section_questions: 0 })).toBe('fail');
+    expect(judge({ count: 3, questions: 1, section_questions: 1 })).toBe('pass');
+  });
+});

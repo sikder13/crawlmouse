@@ -86,10 +86,13 @@ function directAnswer(p: ContentFeatures): PageVerdict {
   return 'fail';
 }
 
-/** A page of prose with MIN_HEADINGS section headings or more has one phrased as a question. */
+/**
+ * A page of prose with MIN_HEADINGS section headings or more has a section heading phrased as a
+ * question; a question heading that is not a section heading does not pass it (rule-changes §2).
+ */
 function questionHeadings(p: ContentFeatures): PageVerdict {
   if (!isProse(p) || doesNotApply(p) || p.headings.count < MIN_HEADINGS) return 'not_applicable';
-  return p.headings.questions > 0 ? 'pass' : 'fail';
+  return p.headings.section_questions > 0 ? 'pass' : 'fail';
 }
 
 /**

@@ -5,8 +5,8 @@
  * for JavaScript to fill in (client_rendered) keeps its JSON-LD and byline markup; its text features
  * are empty.
  *
- * Site chrome (CHROME) is set aside first, so a menu's links and headings are not taken for the
- * page's own. A <header> is kept: on article templates it holds the H1.
+ * Site chrome (CHROME, less CHROME_KEPT) is set aside first, so a menu's links and headings are not
+ * taken for the page's own. A <header> is kept: on article templates it holds the H1.
  */
 import * as cheerio from 'cheerio';
 import { looksJsRendered } from '../../analysis/js-detect.js';
@@ -14,6 +14,7 @@ import {
   ANSWER_SENTENCE_WORDS,
   CALL_TO_ACTION,
   CHROME,
+  CHROME_KEPT,
   MIN_BLOCK_WORDS,
   OPENING_BLOCKS,
   OPENING_WORDS,
@@ -58,19 +59,19 @@ export interface ContentFeatures {
   /** Those blocks, up to and including the one that reaches OPENING_WORDS words. */
   opening: Block[];
   /**
-   * After the H1: `count` is the section headings (an h2 or h3 followed by a prose block of
-   * MIN_BLOCK_WORDS words); `questions` is every h2 or h3 phrased as a question, section heading or
-   * not, so a related-post title outside CHROME that asks a question counts. The rule that counts
-   * only section headings (`section_questions`) is measured against the label set beside it, and
-   * SPEC 17 renders both (label-set.ts VARIANTS).
+   * After the H1, leaving out an h2 or h3 that is a link to another page or sits in a list item
+   * (rule-changes §2): `count` is the section headings (an h2 or h3 followed by a prose block of
+   * MIN_BLOCK_WORDS words); `questions` is every h2 or h3 left phrased as a question, section heading
+   * or not.
    */
   headings: {
     count: number;
-    questions: number;
     /**
-     * Of the section headings, those phrased as a question. No check reads it: the label set measures
-     * the rule that counts only these against the one question_headings uses (SPEC 17).
+     * No check reads it since question_headings passes on `section_questions`; the label set measures
+     * the old rule, which passed on it, beside the rule kept (label-set.ts VARIANTS, SPEC 17).
      */
+    questions: number;
+    /** Of the section headings, those phrased as a question: what question_headings passes on. */
     section_questions: number;
   };
   json_ld: JsonLdNode[];
@@ -187,6 +188,11 @@ function openingWindow(blocks: readonly Block[]): Block[] {
 
 const isHeading = (b: Block) => b.tag === 'h2' || b.tag === 'h3';
 
+/** Removes site chrome from a parsed page: what CHROME matches, except what CHROME_KEPT keeps. */
+export function setAsideChrome($: cheerio.CheerioAPI): void {
+  $(CHROME).not(CHROME_KEPT).remove();
+}
+
 /** A link that leads off this page: an href that is not empty, a fragment of this page, or a script. */
 function leadsElsewhere(href: string | undefined): boolean {
   const h = (href ?? '').trim();
@@ -218,7 +224,7 @@ export function readPage(html: string, texts?: string[]): ContentFeatures {
   const json_ld = jsonLd($);
   const served = looksJsRendered(html);
   $('script, style, noscript, template, svg').remove();
-  $(CHROME).remove();
+  setAsideChrome($);
   const body = $('body');
   const product_markup = $(PRODUCT_MARKUP).length > 0;
   const byline = {
@@ -242,6 +248,8 @@ export function readPage(html: string, texts?: string[]): ContentFeatures {
   const blocks: Block[] = [];
   let prose_words = 0;
   let headingsAfter = 0;
+  // per block: an h2 or h3 that links to another page or sits in a list item, never a section heading
+  const notSection: boolean[] = [];
   let linkedAfter = 0;
   if (h1.length) {
     let after = false;
@@ -252,12 +260,14 @@ export function readPage(html: string, texts?: string[]): ContentFeatures {
       else if (after && OPENING_BLOCKS.has(el.tagName) && !holders.has(el)) {
         const text = squash($(el).text());
         if (!text) return;
+        let setAside = false;
         if (/^h[2-6]$/.test(el.tagName)) {
           const linked = isLinkedHeading($, el);
           teaser = linked;
           if (el.tagName === 'h2' || el.tagName === 'h3') {
             headingsAfter++;
             if (linked) linkedAfter++;
+            setAside = linked || $(el).closest('li').length > 0;
           }
         } else if (
           (el.tagName === 'p' || el.tagName === 'blockquote') &&
@@ -270,6 +280,7 @@ export function readPage(html: string, texts?: string[]): ContentFeatures {
           prose_words += wordsIn(text);
         }
         texts?.push(text);
+        notSection.push(setAside);
         blocks.push({
           tag: el.tagName,
           words: wordsIn(text),
@@ -308,10 +319,11 @@ export function readPage(html: string, texts?: string[]): ContentFeatures {
       specs: { structured: 0, label_value_lines: 0, spec_images: 0 },
     };
   }
+  const counted = (b: Block, i: number) => isHeading(b) && !notSection[i];
   const headings = blocks.filter((b, i) => {
     const next = blocks[i + 1];
     return (
-      isHeading(b) &&
+      counted(b, i) &&
       next !== undefined &&
       PROSE_BLOCKS.has(next.tag) &&
       next.words >= MIN_BLOCK_WORDS
@@ -328,7 +340,7 @@ export function readPage(html: string, texts?: string[]): ContentFeatures {
     opening: openingWindow(blocks),
     headings: {
       count: headings.length,
-      questions: blocks.filter((b) => isHeading(b) && b.question).length,
+      questions: blocks.filter((b, i) => counted(b, i) && b.question).length,
       section_questions: headings.filter((b) => b.question).length,
     },
     json_ld,

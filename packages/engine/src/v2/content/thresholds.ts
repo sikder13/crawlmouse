@@ -3,8 +3,38 @@
  * rendered from this module, and grade-guard.test.ts fails when it changes without expected.json.
  */
 
-/** Site chrome, set aside before a page is read: its headings and text are not the page's own. */
-export const CHROME = 'nav, footer, aside, form, [role="navigation"], [aria-hidden="true"]';
+/**
+ * Site chrome, set aside before a page is read: its headings and text are not the page's own. Menus,
+ * footers and sidebars as elements; dialogs and hidden elements; and an element whose id, or one of
+ * whose class tokens, is `sidebar`, `widget`, `widget-area`, `secondary` or `footer` in any case. The
+ * tokens are matched whole (`~=`), so `content-sidebar-wrap`, which wraps an article, is not chrome.
+ * A form is not chrome: it can hold a page's filters, or the whole page (rule-changes §2).
+ */
+export const CHROME = [
+  'nav',
+  'footer',
+  'aside',
+  'dialog',
+  '[role="navigation"]',
+  '[role="dialog"]',
+  '[aria-hidden="true"]',
+  '[hidden]',
+  ...['sidebar', 'widget', 'widget-area', 'secondary', 'footer'].flatMap((t) => [
+    `[id="${t}" i]`,
+    `[class~="${t}" i]`,
+  ]),
+].join(', ');
+
+/**
+ * Of what CHROME matches, the elements kept: an article's own <footer>, and a breadcrumb <nav> (by its
+ * aria-label or a `breadcrumb` or `breadcrumbs` class token) that holds an H1.
+ */
+export const CHROME_KEPT = [
+  'article footer',
+  'nav[aria-label~="breadcrumb" i]:has(h1)',
+  'nav[class~="breadcrumb" i]:has(h1)',
+  'nav[class~="breadcrumbs" i]:has(h1)',
+].join(', ');
 
 /** The elements whose text is read after the H1, in document order. */
 export const OPENING_BLOCKS: ReadonlySet<string> = new Set([
