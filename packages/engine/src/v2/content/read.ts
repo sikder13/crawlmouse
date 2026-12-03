@@ -33,6 +33,12 @@ export interface JsonLdNode {
   has_author: boolean;
   /** datePublished is present and names a four-digit year. */
   has_dated_publication: boolean;
+  /**
+   * The node is the page's own (rule-changes §2): it names no other page. False when the node names
+   * a URL (its `url`, its `@id` or its `mainEntityOfPage`, absolute or from the root) and none of them
+   * is the page's (pageAddresses). Absent on a row read before the reader recorded it.
+   */
+  own?: boolean;
 }
 
 /** A block of text after the H1, in document order. */
@@ -143,8 +149,57 @@ function fileName(src: string): string {
   }
 }
 
+/**
+ * A URL as the comparison of addresses keys it: host without `www.`, in lower case, and path decoded
+ * and without a trailing slash; scheme, query and fragment ignored. Null for a value that is not an http(s) URL,
+ * absolute or from the root (`/…`, `#…`), so a blank-node id such as `_:b0` names no page.
+ */
+function addressKey(value: unknown, base: string | undefined): string | null {
+  if (typeof value !== 'string') return null;
+  const v = value.trim();
+  if (!/^(?:https?:\/\/|\/|#)/i.test(v)) return null;
+  try {
+    const u = new URL(v, base);
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
+    let path = u.pathname.replace(/\/+$/, '');
+    try {
+      path = decodeURIComponent(path);
+    } catch {
+      // a path that does not decode is compared as written
+    }
+    return `${u.host.toLowerCase().replace(/^www\./, '')}${path}`;
+  } catch {
+    return null;
+  }
+}
+
+/** The page's own addresses, as its HTML declares them: the canonical link and og:url. */
+function pageAddresses($: cheerio.CheerioAPI): { base: string | undefined; keys: Set<string> } {
+  const declared = [
+    $('link[rel~="canonical" i]').first().attr('href'),
+    $('meta[property="og:url"]').first().attr('content'),
+  ].filter((u): u is string => !!u && /^https?:\/\//i.test(u.trim()));
+  const base = declared[0]?.trim();
+  const keys = new Set(declared.map((u) => addressKey(u, base)).filter((k): k is string => !!k));
+  return { base, keys };
+}
+
+/** The URLs a node names for itself: `url`, `@id`, and `mainEntityOfPage` as a URL or a node. */
+function namedAddresses(o: Record<string, unknown>, base: string | undefined): string[] {
+  const values: unknown[] = [o['@id']];
+  const url = o.url;
+  values.push(...(Array.isArray(url) ? url : [url]));
+  const main = o.mainEntityOfPage;
+  if (main && typeof main === 'object') {
+    const m = main as Record<string, unknown>;
+    values.push(m['@id'], m.url);
+  } else values.push(main);
+  return values.map((v) => addressKey(v, base)).filter((k): k is string => k !== null);
+}
+
 function jsonLd($: cheerio.CheerioAPI): JsonLdNode[] {
   const nodes: JsonLdNode[] = [];
+  const page = pageAddresses($);
   const visit = (n: unknown): void => {
     if (Array.isArray(n)) return n.forEach(visit);
     if (!n || typeof n !== 'object') return;
@@ -157,6 +212,8 @@ function jsonLd($: cheerio.CheerioAPI): JsonLdNode[] {
       .map(typeName);
     if (types.length === 0) return;
     const author = o.author;
+    const named = namedAddresses(o, page.base);
+    const own = page.keys.size === 0 || named.length === 0 || named.some((k) => page.keys.has(k));
     nodes.push({
       types,
       has_description: typeof o.description === 'string' && o.description.trim() !== '',
@@ -167,6 +224,7 @@ function jsonLd($: cheerio.CheerioAPI): JsonLdNode[] {
             ? author.length > 0
             : !!author && typeof author === 'object',
       has_dated_publication: typeof o.datePublished === 'string' && /\d{4}/.test(o.datePublished),
+      own,
     });
   };
   $('script[type="application/ld+json"]').each((_, s) => {

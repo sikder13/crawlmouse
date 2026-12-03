@@ -16,9 +16,12 @@ import {
 
 export type PageVerdict = 'pass' | 'fail' | 'not_applicable' | 'unread';
 
-/** The JSON-LD types that describe the page's own subject, not the site or the business behind it. */
+/**
+ * The JSON-LD types that describe the page's own subject, not the site or the business behind it,
+ * matched in any case (rule-changes §2: `article` is an Article).
+ */
 const PAGE_SUBJECT =
-  /(?:Page|Article|BlogPosting|SocialMediaPosting)$|^(?:Product|ProductModel|IndividualProduct|Service|Event|Recipe|HowTo|Course|TouristTrip|Car|Vehicle)$/;
+  /(?:Page|Article|BlogPosting|SocialMediaPosting)$|^(?:Product|ProductModel|IndividualProduct|Service|Event|Recipe|HowTo|Course|TouristTrip|Car|Vehicle|SoftwareApplication|CreativeWork|Place|Dataset)$/i;
 /** The JSON-LD types of an article. */
 const ARTICLE =
   /(?:Article|BlogPosting|LiveBlogPosting|SocialMediaPosting|DiscussionForumPosting|Report)$/;
@@ -96,11 +99,14 @@ function questionHeadings(p: ContentFeatures): PageVerdict {
 }
 
 /**
- * A node about the page's own subject has a description. A page with no JSON-LD at all fails: it
- * describes nothing (owner ruling, 2026-11-05).
+ * A node about the page's own subject has a description, and it is the page's own node: one that
+ * names another page (`own` false, rule-changes §2), such as a listed article's teaser, does not
+ * count. A page with no JSON-LD at all fails: it describes nothing (owner ruling, 2026-11-05).
  */
 function schemaWithDescription(p: ContentFeatures): PageVerdict {
-  return typed(p.json_ld, PAGE_SUBJECT).some((n) => n.has_description) ? 'pass' : 'fail';
+  return typed(p.json_ld, PAGE_SUBJECT).some((n) => n.has_description && n.own !== false)
+    ? 'pass'
+    : 'fail';
 }
 
 function authorAndDate(p: ContentFeatures): PageVerdict {

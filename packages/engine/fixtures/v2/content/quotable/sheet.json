@@ -37,7 +37,7 @@
       "how": "Read the JSON-LD line in pages.jsonl.",
       "yes": "A node about this page's own subject (the page, the article, the product, the service, the event, the trip) states a description.",
       "no": "Only the website or the business describes itself, no node has a description, or the page has no JSON-LD at all.",
-      "na": "Only for a page with no real content (see above).",
+      "na": "Only for a page with no real content (see above): such a page is na even when its JSON-LD names it.",
       "quote": "the node you read"
     },
     {

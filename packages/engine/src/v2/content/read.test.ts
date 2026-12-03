@@ -147,12 +147,14 @@ describe('JSON-LD', () => {
         has_description: false,
         has_author: false,
         has_dated_publication: false,
+        own: true,
       },
       {
         types: ['Article', 'NewsArticle'],
         has_description: true,
         has_author: true,
         has_dated_publication: true,
+        own: true,
       },
     ]);
   });
@@ -169,6 +171,7 @@ describe('JSON-LD', () => {
         has_description: false,
         has_author: false,
         has_dated_publication: false,
+        own: true,
       },
     ]);
   });
@@ -403,5 +406,60 @@ describe('site chrome (rule-changes §2)', () => {
       readPage(page(`<nav class="breadcrumbs"><ol><li>Home</li></ol></nav><h1>T</h1>${prose(10)}`))
         .words_after_h1,
     ).toBe(10);
+  });
+});
+
+describe("a JSON-LD node is the page's own unless it names another page (rule-changes §2)", () => {
+  const ownOf = (
+    nodes: unknown[],
+    head = '<link rel="canonical" href="https://www.a.test/post/">',
+  ) => readPage(page('', `${head}${nodes.map(ld).join('')}`)).json_ld.map((n) => n.own);
+
+  it('by url, @id or mainEntityOfPage, against the canonical URL, relative or absolute, ignoring scheme, www, query, fragment and a trailing slash', () => {
+    expect(
+      ownOf([
+        { '@type': 'Article', url: '/post/' },
+        { '@type': 'Article', url: 'http://a.test/post?x=1' },
+        { '@type': 'Article', '@id': 'https://www.a.test/post/#article' },
+        { '@type': 'Article', '@id': '#article' },
+        { '@type': 'Article', mainEntityOfPage: { '@id': 'https://a.test/post' } },
+        { '@type': 'Article', url: '/other-post/' },
+        { '@type': 'Article', url: 'https://b.test/post/' },
+        { '@type': 'WebPage', mainEntityOfPage: 'https://a.test/elsewhere' },
+      ]),
+    ).toEqual([true, true, true, true, true, false, false, false]);
+  });
+
+  it('a path compares decoded: Unicode, upper- or lower-case percent-encoding name the same page', () => {
+    expect(
+      ownOf(
+        [
+          { '@type': 'Product', url: 'https://a.test/product/%d8%a2%da%86/' },
+          { '@type': 'Product', url: 'https://a.test/product/%D8%A2%DA%86' },
+          { '@type': 'Product', url: 'https://a.test/product/%d8%a2' },
+        ],
+        '<link rel="canonical" href="https://a.test/product/آچ/">',
+      ),
+    ).toEqual([true, true, false]);
+  });
+
+  it('a node that names the page in any of its URLs is its own, and one that names no URL is too', () => {
+    expect(
+      ownOf([
+        { '@type': 'Article', url: '/other/', mainEntityOfPage: 'https://a.test/post/' },
+        { '@type': 'Article', headline: 'h' },
+        { '@type': 'Article', '@id': '_:b0' },
+      ]),
+    ).toEqual([true, true, true]);
+  });
+
+  it('og:url names the page too; with neither it and no canonical, no node names another page', () => {
+    expect(
+      ownOf(
+        [{ '@type': 'Article', url: 'https://c.test/x' }],
+        '<meta property="og:url" content="https://c.test/x/">',
+      ),
+    ).toEqual([true]);
+    expect(ownOf([{ '@type': 'Article', url: 'https://c.test/y' }], '')).toEqual([true]);
   });
 });

@@ -310,3 +310,29 @@ describe('question_headings passes on a section heading phrased as a question (r
     expect(judge({ count: 3, questions: 1, section_questions: 1 })).toBe('pass');
   });
 });
+
+describe('schema_with_description: types and whose node it is (rule-changes §2)', () => {
+  const judge = (json_ld: JsonLdNode[]) => judgePage(features({ json_ld })).schema_with_description;
+
+  it('matches types in any case', () => {
+    for (const t of ['article', 'WEBPAGE', 'blogPosting', 'product']) {
+      expect(judge([node([t], { has_description: true })]), t).toBe('pass');
+    }
+  });
+
+  it('counts SoftwareApplication, CreativeWork, Place and Dataset as about the page itself', () => {
+    for (const t of ['SoftwareApplication', 'CreativeWork', 'Place', 'Dataset']) {
+      expect(judge([node([t], { has_description: true })]), t).toBe('pass');
+    }
+  });
+
+  it("a described node that names another page is not the page's own, and does not pass it", () => {
+    const teaser = node(['Article'], { has_description: true, own: false });
+    expect(judge([node(['WebPage']), teaser])).toBe('fail');
+    expect(judge([node(['WebPage'], { has_description: true, own: true }), teaser])).toBe('pass');
+  });
+
+  it('a node read before the reader recorded whose it is (no `own`) counts as before', () => {
+    expect(judge([node(['Article'], { has_description: true })])).toBe('pass');
+  });
+});

@@ -111,6 +111,8 @@ export const ContentFeaturesSchema = z.strictObject({
         has_description: z.boolean(),
         has_author: z.boolean(),
         has_dated_publication: z.boolean(),
+        /** The node names no other page (engine content/read.ts). Optional: absent on older rows. */
+        own: z.boolean().optional(),
       }),
     )
     .max(MAX_JSON_LD_NODES),

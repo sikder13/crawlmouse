@@ -56,7 +56,7 @@ describe('the content checks on the labelled pages', () => {
     expect(t).toEqual({
       direct_answer_150: T(109, 81, 11, 0, 0, 62, 50),
       question_headings: T(107, 55, 31, 20, 19, 20, 20),
-      schema_with_description: T(113, 81, 17, 43, 16, 62, 61),
+      schema_with_description: T(113, 81, 17, 45, 17, 60, 60),
       author_and_date: T(141, 63, 2, 2, 2, 59, 59),
       specs_as_text: T(113, 26, 0, 0, 0, 28, 26),
     });
@@ -67,7 +67,7 @@ describe('the content checks on the labelled pages', () => {
     expect(tallies(true)).toEqual({
       direct_answer_150: T(109, 81, 11, 0, 0, 62, 50),
       question_headings: T(112, 60, 36, 22, 20, 20, 18),
-      schema_with_description: T(113, 80, 16, 43, 15, 62, 61),
+      schema_with_description: T(113, 80, 16, 45, 16, 60, 60),
       author_and_date: T(141, 63, 3, 2, 2, 59, 58),
       specs_as_text: T(113, 26, 0, 0, 0, 28, 26),
     });
@@ -76,7 +76,7 @@ describe('the content checks on the labelled pages', () => {
   it('the rule variants measured and not kept, on the labels as they stand', () => {
     expect(variantTallies()).toEqual({
       any_question_heading: T(107, 55, 31, 19, 19, 21, 21),
-      schema_on_shell: T(113, 81, 17, 46, 16, 67, 64),
+      schema_on_shell: T(113, 81, 17, 48, 17, 65, 63),
     });
   });
 
@@ -91,9 +91,10 @@ describe('the content checks on the labelled pages', () => {
     ]);
   });
 
-  it('the schema rule changed after the labelling: 27 of its 43 firings are on pages labelled na, each with no JSON-LD', () => {
+  it('the schema rule changed after the labelling: 27 of its 45 firings are on pages labelled na, each with no JSON-LD', () => {
     expect(naFirings().schema_with_description).toEqual({ fires: 27, without_json_ld: 27 });
-    expect(t.schema_with_description.fires - t.schema_with_description.confirmed).toBe(27);
+    // the one other unconfirmed firing is labelled pass: its only page-typed node names another page
+    expect(t.schema_with_description.fires - t.schema_with_description.confirmed).toBe(27 + 1);
   });
 
   it('this label set is neither independent nor held out, so no check counts in Quotable', () => {

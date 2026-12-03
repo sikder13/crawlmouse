@@ -105,7 +105,7 @@ const CHECK_RULES: Readonly<
   schema_with_description: {
     applies: 'every page read: a page with no JSON-LD fails (owner ruling, 2026-11-05)',
     passes:
-      'a node of a type about the page itself (`…Page`, `…Article`, `BlogPosting`, `Product`, `Service`, `Event`, `TouristTrip` and the others in checks.ts) has a non-empty `description`',
+      "a node of a type about the page itself, in any case (`…Page`, `…Article`, `BlogPosting`, `Product`, `Service`, `Event`, `TouristTrip`, `SoftwareApplication`, `CreativeWork`, `Place`, `Dataset` and the others in checks.ts) has a non-empty `description`, and names no other page: a node whose `url`, `@id` or `mainEntityOfPage` names a URL that is not the page's canonical link or `og:url` does not count",
     shell: 'unread',
   },
   author_and_date: {

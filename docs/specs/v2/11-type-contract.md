@@ -976,6 +976,7 @@ The whole result (`worker-batch.ts`), parsed with `BatchResultSchema`: one of tw
 | `pages[].content_features.json_ld[].has_description`       | `boolean`                 | no   |
 | `pages[].content_features.json_ld[].has_author`            | `boolean`                 | no   |
 | `pages[].content_features.json_ld[].has_dated_publication` | `boolean`                 | no   |
+| `pages[].content_features.json_ld[].own`                   | `boolean`                 | no   |
 | `pages[].content_features.byline`                          | `object`                  | no   |
 | `pages[].content_features.byline.meta_author`              | `boolean`                 | no   |
 | `pages[].content_features.byline.published_time`           | `boolean`                 | no   |
@@ -1208,6 +1209,7 @@ One URL of a crawl batch, as our crawler fetched it; the check builder assembles
 | `content_features.json_ld[].has_description`       | `boolean`               | no   |
 | `content_features.json_ld[].has_author`            | `boolean`               | no   |
 | `content_features.json_ld[].has_dated_publication` | `boolean`               | no   |
+| `content_features.json_ld[].own`                   | `boolean`               | no   |
 | `content_features.byline`                          | `object`                | no   |
 | `content_features.byline.meta_author`              | `boolean`               | no   |
 | `content_features.byline.published_time`           | `boolean`               | no   |

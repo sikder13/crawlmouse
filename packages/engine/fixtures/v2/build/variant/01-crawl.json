@@ -249,7 +249,8 @@
             ],
             "has_description": true,
             "has_author": false,
-            "has_dated_publication": false
+            "has_dated_publication": false,
+            "own": true
           }
         ],
         "byline": {
@@ -413,7 +414,8 @@
             ],
             "has_description": true,
             "has_author": false,
-            "has_dated_publication": false
+            "has_dated_publication": false,
+            "own": true
           }
         ],
         "byline": {
@@ -573,7 +575,8 @@
             ],
             "has_description": true,
             "has_author": false,
-            "has_dated_publication": false
+            "has_dated_publication": false,
+            "own": true
           }
         ],
         "byline": {
@@ -733,7 +736,8 @@
             ],
             "has_description": true,
             "has_author": false,
-            "has_dated_publication": false
+            "has_dated_publication": false,
+            "own": true
           }
         ],
         "byline": {
@@ -893,7 +897,8 @@
             ],
             "has_description": true,
             "has_author": false,
-            "has_dated_publication": false
+            "has_dated_publication": false,
+            "own": true
           }
         ],
         "byline": {
@@ -1053,7 +1058,8 @@
             ],
             "has_description": true,
             "has_author": false,
-            "has_dated_publication": false
+            "has_dated_publication": false,
+            "own": true
           }
         ],
         "byline": {
@@ -1213,7 +1219,8 @@
             ],
             "has_description": true,
             "has_author": false,
-            "has_dated_publication": false
+            "has_dated_publication": false,
+            "own": true
           }
         ],
         "byline": {
@@ -1622,7 +1629,8 @@
             ],
             "has_description": true,
             "has_author": false,
-            "has_dated_publication": false
+            "has_dated_publication": false,
+            "own": true
           }
         ],
         "byline": {
@@ -1782,7 +1790,8 @@
             ],
             "has_description": true,
             "has_author": false,
-            "has_dated_publication": false
+            "has_dated_publication": false,
+            "own": true
           }
         ],
         "byline": {
