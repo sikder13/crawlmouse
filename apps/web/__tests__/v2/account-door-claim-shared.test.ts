@@ -14,7 +14,7 @@ vi.mock('@/lib/supabase/server', () => ({
 }));
 vi.mock('@/lib/auth/door-deps', () => ({ doorDeps: () => ({ firstLogin: {}, claim: {} }) }));
 vi.mock('../../lib/auth/first-login', () => ({
-  runFirstLogin: async () => ({ trial: 'not_first', siteId: null, events: [] }),
+  runFirstLogin: async () => ({ trial: 'not_first', siteId: null, siteFull: false, events: [] }),
 }));
 const { claimCheck } = vi.hoisted(() => ({
   claimCheck: vi.fn(async (..._a: unknown[]) => ({ ok: true, siteId: 's1' })),
