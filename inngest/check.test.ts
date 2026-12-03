@@ -89,6 +89,8 @@ interface Script {
   deferred?: false;
   /** What `resume` answers; true when unset. */
   resumed?: boolean;
+  /** The release `resume` reads off the earlier runs' batches; left out of its answer when unset. */
+  resumeRelease?: string | null;
 }
 
 /** Fake step bodies; each returns the clock's time where the real one returns its own. */
@@ -154,7 +156,10 @@ function fakeSteps(clock: { now: number }, script: Script = {}) {
     },
     resume: async (e) => {
       resumes.push(e.checkId);
-      return { resumed: script.resumed ?? true };
+      const resumed = script.resumed ?? true;
+      return script.resumeRelease === undefined
+        ? { resumed }
+        : { resumed, release: script.resumeRelease };
     },
   };
   return { steps, posts, failed, requeues, defers, resumes };
@@ -864,6 +869,27 @@ describe('runCheck: a partial check that continues later (R1)', () => {
     // A first run's stage 1 that plans nothing ends the crawler tests, as before.
     const first = await drive({ stage2: true, post: stage1Done });
     expect(first.ids.filter((id) => id.startsWith('access-'))).toEqual(['access-1-post']);
+  });
+
+  // R1 step 5, the release rule: a check is measured under one worker release. The continuation
+  // holds its batches to the release the earlier runs' batches name, which resume reads.
+  it('fails a continuation whose first batch comes from another release than the earlier runs’, at that batch', async () => {
+    const { result, ids, requeues, posts } = await drive(
+      { resumeRelease: '0123456789ab' },
+      T0,
+      CONTINUATION,
+    );
+    expect(result).toEqual({ status: 'failed', reason: 'worker_redeployed' });
+    expect(ids.slice(-3)).toEqual(['crawl-1-read', 'fail', 'emit-failed']);
+    expect(posts.map((p) => p.at.batch)).toEqual([5]);
+    expect(requeues).toEqual([]);
+  });
+
+  it('goes on when the continuation’s batches name the earlier runs’ release, or when resume names none', async () => {
+    for (const resumeRelease of [RELEASE, null, undefined]) {
+      const { result } = await drive({ resumeRelease }, T0, CONTINUATION);
+      expect(result, String(resumeRelease)).toEqual({ status: 'finished' });
+    }
   });
 
   it('still fails a first run whose crawl read no batch worker_unavailable', async () => {

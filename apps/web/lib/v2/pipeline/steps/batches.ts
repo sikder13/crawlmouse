@@ -146,6 +146,19 @@ export function accessCounts(rows: readonly CrawlBatchRow[]): {
   return { done, total: done + waiting, from };
 }
 
+/**
+ * The worker release the check's read batches name, from their rows' read summaries: the first in
+ * batch order that names one; null when none does (R1: the release a continuation is held to).
+ */
+export function releaseOfRows(rows: readonly CrawlBatchRow[]): string | null {
+  for (const r of [...rows].sort((x, y) => x.batch - y.batch)) {
+    if (r.status !== 'done') continue;
+    const release = ReadSummarySchema.safeParse(r.summary).data?.release ?? null;
+    if (release !== null) return release;
+  }
+  return null;
+}
+
 export function batchSteps(
   deps: StepDeps,
 ): Pick<CheckSteps, 'post' | 'poll' | 'read' | 'failBatch'> {

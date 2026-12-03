@@ -18,6 +18,7 @@ import { REAP_AFTER_S } from '../limits';
 import { homepageOf } from '../request';
 import type { PipelineStore } from '../store';
 import type { StepDeps } from './deps';
+import { releaseOfRows } from './batches';
 import { progressOf } from './progress';
 import { iso, pathOf } from './stored';
 
@@ -97,9 +98,13 @@ export function lifecycleSteps(
       return { deferred: true, until: Date.parse(check.deferred_until) };
     },
 
-    /** R1: a deferred check queued again for its continuation's run, which claims it next. */
+    /**
+     * R1: a deferred check queued again for its continuation's run, which claims it next, with the
+     * worker release its earlier runs' read batches name, which the run holds its own batches to.
+     */
     async resume(event) {
-      return { resumed: await deps.store.resume(event.checkId, iso(deps.now())) };
+      if (!(await deps.store.resume(event.checkId, iso(deps.now())))) return { resumed: false };
+      return { resumed: true, release: releaseOfRows(await deps.store.batches(event.checkId)) };
     },
   };
 }

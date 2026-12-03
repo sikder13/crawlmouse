@@ -150,7 +150,10 @@ export interface RunSoFar {
   crawlFrom: number | null;
   pagesCrawled: number;
   linksFound: number;
-  /** The worker release of the check's first batch read; null before one is read. */
+  /**
+   * The worker release the check's batches are held to: the first this run reads names it, or, on
+   * a continuation, the earlier runs' batches did (R1). Null until a batch names one.
+   */
   release: string | null;
   /** Milliseconds spent on the worker's busy answers so far, before and after `crawlFrom`. */
   busyMs: number;
@@ -273,9 +276,11 @@ export interface CheckSteps {
   defer(event: CheckRequested, runId: string, resumeInMs: number): Promise<DeferOutput>;
   /**
    * R1: a deferred check back to queued for its continuation's run to claim; true when it is queued
-   * with no run after the call (a retried step finds it so), false when it is neither.
+   * with no run after the call (a retried step finds it so), false when it is neither. `release`:
+   * the worker release the earlier runs' read batches name, null when none names one; absent from
+   * an output a release before it stored, and then read as null.
    */
-  resume(event: CheckRequested): Promise<{ resumed: boolean }>;
+  resume(event: CheckRequested): Promise<{ resumed: boolean; release?: string | null }>;
 }
 
 /** The part of Inngest's `step` the orchestration uses. */
@@ -343,10 +348,20 @@ export async function runCheck(
   };
 
   // ── resume: a continuation's check, deferred → queued, before it is claimed (R1) ──
+  // The release rule (R1 step 5): a check is measured under one worker release, the one its first
+  // read batch names, across all of its runs. The build reads every run's batches together and
+  // names one release in the check's lineage (engine readBatches refuses a batch of another), and a
+  // grade put together from two releases' measurements is not one a re-check reproduces. So a
+  // continuation holds its batches to the release the earlier runs' batches name, which resume reads
+  // off their rows. One from another release fails the check `worker_redeployed` at that batch, as
+  // a deploy within a run does: before it crawls more, rather than at the build an hour of requests
+  // later. It is not requeued, which would delete the batches the earlier runs stored.
+  let earlierRelease: string | null = null;
   if (event.continuation !== undefined) {
-    const { resumed } = await run('resume', () => steps.resume(event));
+    const resumed = await run('resume', () => steps.resume(event));
     // Cancelled while deferred, or another run's: nothing is left for this run to do.
-    if (!resumed) return { status: 'gone' };
+    if (!resumed.resumed) return { status: 'gone' };
+    earlierRelease = resumed.release ?? null;
   }
 
   // ── claim ──
@@ -371,7 +386,7 @@ export async function runCheck(
     crawlFrom: null,
     pagesCrawled: 0,
     linksFound: 0,
-    release: null,
+    release: earlierRelease,
     busyMs: 0,
     busyBeforeCrawlMs: 0,
     waitingSince: null,
@@ -504,7 +519,10 @@ export async function runCheck(
       posted = await post(`${p}-repost`, at);
     }
   };
-  /** A read batch adds to the run; a batch from another release than the first fails the check. */
+  /**
+   * A read batch adds to the run; a batch from another release than the check's (`so.release`: the
+   * first read, or the earlier runs') fails the check.
+   */
   const take = (out: Extract<ReadOutput, { status: 'read' }>): boolean => {
     if (out.release !== null && so.release !== null && out.release !== so.release) return false;
     so.release ??= out.release;

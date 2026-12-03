@@ -334,9 +334,44 @@ describe('defer and resume (R1)', () => {
     const { steps, rows, clock } = await claimed();
     await steps.defer(R_EVENT, 'run-1', HOUR);
     clock.now += HOUR;
-    expect(await steps.resume(R_EVENT)).toEqual({ resumed: true });
+    // No batch was read, so no release is named.
+    expect(await steps.resume(R_EVENT)).toEqual({ resumed: true, release: null });
     expect(rows.get(CHECK)).toMatchObject({ status: 'queued', deferred_until: null });
-    expect(await steps.resume(R_EVENT)).toEqual({ resumed: true });
+    expect(await steps.resume(R_EVENT)).toEqual({ resumed: true, release: null });
+  });
+
+  // R1 step 5: the release the earlier runs measured under, for the continuation to hold its own
+  // batches to (runCheck's `take`).
+  it('answers the worker release the earlier runs’ read batches name', async () => {
+    const { steps, store, clock } = await claimed();
+    const at = new Date(T0).toISOString();
+    const read = { pages: 1, links: 0, access_tests: 0, partial: false };
+    const batches = [
+      { batch: 1, summary: { ...read, release: null } },
+      { batch: 2, summary: { ...read, release: 'rel-2026-12-01' } },
+      { batch: 3, summary: null },
+    ];
+    for (const b of batches) {
+      await store.upsertBatch({
+        check_id: CHECK,
+        batch: b.batch,
+        kind: 'crawl',
+        nonce: `nonce-${b.batch}`.padEnd(22, '0'),
+        posted_at: at,
+        summary: { urls: 1, max_seconds: 60 },
+      });
+      if (b.summary !== null) {
+        await store.endBatch(CHECK, b.batch, {
+          status: 'done',
+          finished_at: at,
+          summary: b.summary,
+          result_path: `batch-${b.batch}`,
+        });
+      }
+    }
+    await steps.defer(R_EVENT, 'run-1', HOUR);
+    clock.now += HOUR;
+    expect(await steps.resume(R_EVENT)).toEqual({ resumed: true, release: 'rel-2026-12-01' });
   });
 
   it('resumes nothing for a check cancelled while deferred', async () => {
