@@ -15,6 +15,7 @@ import { z } from 'zod';
 import { effectiveTier, GATES, type EntitlementClock } from '../../entitlement-v2';
 import { gunzipJson } from './evidence';
 import { loadCheck, withSiteHistory, type EdgeRead } from './load';
+import { linksNotAllHeld } from '../view/segment/links-facts';
 import {
   isExpired,
   readableCheck,
@@ -97,7 +98,7 @@ export async function readAccountClock(
 }
 
 async function readyDataset(
-  deps: Pick<PublicCheckDeps, 'read'>,
+  deps: Pick<PublicCheckDeps, 'read' | 'keepHeld'>,
   access: CheckAccess,
   edges: EdgeRead,
 ): Promise<CheckDataset> {
@@ -105,7 +106,29 @@ async function readyDataset(
     loadCheck(deps.read, access.checkId, edges),
     deps.read.rows('checks', 'site_id', [access.siteId]),
   ]);
+  keepHeldOnce(deps, dataset, access.checkId, edges);
   return withSiteHistory(dataset, access.checkId, siteChecks);
+}
+
+/**
+ * A check built before #259 has no `links_not_all_held`, so a page asking `into-errors` read every
+ * edge of it (load.ts). With the whole graph in hand, its count is the page's own rule over it, and it
+ * is kept for the check's next page (keep-held.ts, e1 note 036). Nothing else waits on it.
+ */
+function keepHeldOnce(
+  deps: Pick<PublicCheckDeps, 'keepHeld'>,
+  dataset: CheckDataset,
+  checkId: string,
+  edges: EdgeRead,
+): void {
+  if (edges !== 'into-errors' || !deps.keepHeld) return;
+  const check = dataset.checks.find((c) => c.id === checkId);
+  if (!check?.coverage || check.coverage.links_not_all_held !== null) return;
+  const count = linksNotAllHeld(
+    dataset.page_results.filter((p) => p.check_id === checkId),
+    dataset.link_edges.filter((e) => e.check_id === checkId),
+  ).length;
+  deps.keepHeld(checkId, count);
 }
 
 /**

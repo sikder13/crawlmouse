@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 import type { LinkEdge, PageResult } from '@crawlmouse/types/v2';
 import { linksNotAllHeldCount } from '../../../../../../packages/engine/src/v2/build/links-held';
 import { FIXTURE_NAMES, fixture } from '../../fixtures';
-import { linksFacts, linksNotAllHeld } from './links-facts';
+import { errorLinkTargets, linksFacts, linksNotAllHeld } from './links-facts';
 
 type Page = Pick<
   PageResult,
@@ -94,5 +94,25 @@ describe('links_not_all_held', () => {
       d.link_edges.filter((e) => e.check_id === c.id),
     );
     expect(said(null)).toContain(`links of ${computed} pages are not all in this check’s record`);
+  });
+});
+
+// Q1's gate on #259: nothing tested an error page recorded in a spelling the engine folds, so the
+// spelled half of errorLinkTargets could go missing with every test green.
+describe('errorLinkTargets: an error page recorded in another spelling', () => {
+  it('lists the URL as recorded and as the engine spells a link end, so the edges into it are read', () => {
+    const page = (url: string, status_code: number) =>
+      ({
+        ...fixture('built-site').page_results[0]!,
+        url,
+        final_url: null,
+        status_code,
+        redirect: null,
+      }) as PageResult;
+    const targets = errorLinkTargets([page('https://SITE.test/Gone/', 404)]);
+    expect(targets).toContain('https://SITE.test/Gone/');
+    // The worker stores a link's target in the engine's spelling: host in lower case, no end slash.
+    expect(targets).toContain('https://site.test/Gone');
+    expect(errorLinkTargets([page('https://site.test/ok', 200)])).toEqual([]);
   });
 });

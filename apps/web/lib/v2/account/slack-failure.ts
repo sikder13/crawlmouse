@@ -19,6 +19,17 @@ export interface SlackFailure {
   at: string;
 }
 
+/** A read of `slackFailure` that failed: which read, and the error's code alone. */
+export class SlackFailureReadError extends Error {
+  constructor(
+    readonly read: 'account_slack_webhook_url' | 'alert_events',
+    readonly code: string,
+  ) {
+    super(`${read}: ${code}`);
+    this.name = 'SlackFailureReadError';
+  }
+}
+
 export async function slackFailure(
   admin: SupabaseClient,
   accountId: string,
@@ -30,7 +41,7 @@ export async function slackFailure(
     p_account: accountId,
     p_now: now.toISOString(),
   });
-  if (error) throw new Error(`account_slack_webhook_url: ${error.code ?? 'error'}`);
+  if (error) throw new SlackFailureReadError('account_slack_webhook_url', error.code ?? 'error');
   if (typeof url !== 'string') return null;
   const { data, error: readError } = await admin
     .from('alert_events')
@@ -40,8 +51,29 @@ export async function slackFailure(
     .in('status', ['sent', 'failed'])
     .order('sent_at', { ascending: false })
     .limit(1);
-  if (readError) throw new Error(`alert_events: ${readError.code ?? 'error'}`);
+  if (readError) throw new SlackFailureReadError('alert_events', readError.code ?? 'error');
   const row = (data as { status: string; reason: string | null; sent_at: string }[] | null)?.[0];
   if (!row || row.status !== 'failed') return null;
   return { code: row.reason ?? 'unknown', at: row.sent_at };
+}
+
+/**
+ * `slackFailure` for a page (note 029): the lookup is a secondary line, so a failed read costs that
+ * line alone. The page renders as though no alert had failed (Slack reads as connected), and what is
+ * logged is the read's name and its error's code, never a message, which a database or a proxy may
+ * fill with the URL. Anything else thrown is not this lookup's to swallow and is thrown on.
+ */
+export async function slackFailureForPage(
+  admin: SupabaseClient,
+  accountId: string,
+  pepper: string | null,
+  now: Date,
+): Promise<SlackFailure | null> {
+  try {
+    return await slackFailure(admin, accountId, pepper, now);
+  } catch (e) {
+    if (!(e instanceof SlackFailureReadError)) throw e;
+    console.error('[slack-failure] read failed', { read: e.read, code: e.code });
+    return null;
+  }
 }

@@ -5,6 +5,9 @@ import { auditHrefs } from '../_lib/hrefs';
 import { auditMetadata } from '../_lib/metadata';
 import { MapPage } from '../_lib/ReadyPage';
 
+/** A read that stalls is bounded (lib/supabase/bounded-fetch.ts); the page itself never runs past this. */
+export const maxDuration = 30;
+
 type Params = Promise<{ id: string }>;
 type Query = Promise<{ scope?: string | string[] }>;
 

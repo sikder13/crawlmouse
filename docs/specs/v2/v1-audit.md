@@ -82,12 +82,12 @@ show up through the items that use them (A-7, B-F8).
 | kind | keep | retire | delete | total |
 | --- | ---: | ---: | ---: | ---: |
 | page | 20 | 6 | 0 | 26 |
-| metadata | 24 | 0 | 0 | 24 |
+| metadata | 25 | 0 | 0 | 25 |
 | route | 30 | 9 | 0 | 39 |
 | inngest | 2 | 2 | 0 | 4 |
 | cron | 1 | 1 | 0 | 2 |
 | table | 11 | 7 | 0 | 18 |
-| **all** | 88 | 25 | 0 | 113 |
+| **all** | 89 | 25 | 0 | 114 |
 <!-- /v1-inventory:counts -->
 <!-- prettier-ignore-end -->
 
@@ -166,6 +166,7 @@ rows that matter here are reproduced below so this repository holds the basis of
 | metadata | `app/icon.tsx` | keep | favicon | apps/web/app/icon.tsx:1 |
 | metadata | `app/apple-icon.tsx` | keep | touch icon | apps/web/app/apple-icon.tsx:1 |
 | metadata | `app/not-found.tsx` | keep | site 404 page | apps/web/app/not-found.tsx:1 |
+| metadata | `app/audit/[id]/error.tsx` | keep | error state of an audit page whose reads ran out (e1 note 035): plain words and one Try again, reported to Sentry, instead of a blank page; shows no error text | apps/web/app/audit/[id]/error.tsx:18 |
 | metadata | `app/audit/[id]/overview/not-found.tsx` | keep | 404 of a v2 check's overview (CC-22b, F-127): the site 404 page while V2_CHECKS_PUBLIC is off, and with it on one neutral page for an id the viewer may not read and for one that names nothing | apps/web/app/audit/[id]/overview/not-found.tsx:15 |
 | metadata | `app/audit/[id]/access/not-found.tsx` | keep | 404 of a v2 check's access tab (F-127): re-exports the overview's, so a private result and a missing id read alike | apps/web/app/audit/[id]/access/not-found.tsx:1 |
 | metadata | `app/audit/[id]/changes/not-found.tsx` | keep | 404 of a v2 check's changes tab (F-127): re-exports the overview's, so a private result and a missing id read alike | apps/web/app/audit/[id]/changes/not-found.tsx:1 |
