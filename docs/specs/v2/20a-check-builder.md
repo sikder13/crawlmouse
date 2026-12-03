@@ -70,6 +70,8 @@ A check is `partial` when a batch carries a reason marked partial below, when th
 | `crawl_delay_10s_or_more` | finished | no             | the Crawl-delay was honoured in full: the delay alone does not cut the crawl             |
 | `result_size`             | partial  | yes            | pages past the batch's 8 MiB kept no text, links or features, so their links are unknown |
 
+R1: a continuation asks again the URLs an earlier run's crawl batch did not request (`not_requested` rows), and the build reads the later row. A batch that so had every URL it did not request asked again, and holds no redirect it stopped, has these reasons cleared: `budget_requests`, `budget_bytes`, `budget_seconds`, `site_stopped`, `robots_unreachable`, `robots_too_large`, `crawl_delay_over_limit`. Any other reason it gave stays; a batch that still holds an unrequested row or a redirect it stopped keeps its reasons (`continued-build.test.ts`).
+
 ## The planners
 
 | Bound                                | Value                                                                                                                                                                                                                                                      |

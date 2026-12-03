@@ -20,7 +20,9 @@ import {
 import { assemble } from './assemble.js';
 import { readBatches } from './batches.js';
 import { buildCheckWithStatus } from './build.js';
+import { decideContinue } from './continue.js';
 import { nextCrawlBatch, sample } from './plan.js';
+import { decideStatus } from './status.js';
 import type { BuildInput, Seed } from './types.js';
 
 const recorded = readRecorded('batches');
@@ -231,6 +233,68 @@ describe('R1: readBatches takes a URL asked again by a later batch', () => {
   });
 });
 
+describe('R1: a partial reason a later run resolved is cleared; one it did not stays', () => {
+  const read = (batches: unknown[]) =>
+    readBatches(batches, { id: RCHECK, site_id: RSITE }, 'unreleased');
+
+  it('clears the earlier batch’s reason when a later batch asked again every URL it left', () => {
+    const b = read([
+      crawlBatch(0, [fetchedG(''), unaskedG('/b'), unaskedG('/c')], [], [], CUT),
+      crawlBatch(1, [fetchedG('/b'), fetchedG('/c')]),
+    ]);
+    expect(b.crawl[0]!.partial).toBeNull();
+    expect(decideStatus(b).status).toBe('finished');
+  });
+
+  it('keeps it when a URL the batch left was not asked again', () => {
+    const b = read([
+      crawlBatch(0, [fetchedG(''), unaskedG('/b'), unaskedG('/c')], [], [], CUT),
+      crawlBatch(1, [fetchedG('/b')]),
+    ]);
+    expect(b.crawl[0]!.partial).toEqual(CUT);
+    expect(decideStatus(b)).toMatchObject({ status: 'partial', reasons: ['budget_seconds'] });
+  });
+
+  it('keeps the reason of the later batch that was itself cut short', () => {
+    const b = read([
+      crawlBatch(0, [fetchedG(''), unaskedG('/b'), unaskedG('/c')], [], [], CUT),
+      crawlBatch(1, [fetchedG('/b'), unaskedG('/c')], [], [], CUT),
+    ]);
+    expect(b.crawl[0]!.partial).toBeNull();
+    expect(b.crawl[1]!.partial).toEqual(CUT);
+    expect(decideStatus(b)).toMatchObject({ status: 'partial', reasons: ['budget_seconds'] });
+  });
+
+  it('keeps a reason asking again cannot resolve: a result past its size', () => {
+    const b = read([
+      crawlBatch(0, [fetchedG(''), unaskedG('/b')], [], [], {
+        reasons: ['budget_seconds', 'result_size'],
+      }),
+      crawlBatch(1, [fetchedG('/b')]),
+    ]);
+    expect(b.crawl[0]!.partial).toEqual({ reasons: ['result_size'] });
+  });
+
+  it('keeps it when the batch stopped a redirect: the Location it named was not asked', () => {
+    const stopped = crawlRow({
+      url: `${G}/r`,
+      outcome: 'fetched',
+      status: 301,
+      final_url: `${G}/elsewhere`,
+    });
+    const b = read([
+      crawlBatch(0, [fetchedG(''), stopped, unaskedG('/b')], [], [], CUT),
+      crawlBatch(1, [fetchedG('/b')]),
+    ]);
+    expect(b.crawl[0]!.partial).toEqual(CUT);
+  });
+
+  it('touches no batch of a check that asked nothing again: a first run reads as before', () => {
+    const batches = [crawlBatch(0, [fetchedG(''), unaskedG('/b')], [], [], CUT)];
+    expect(read(batches).crawl).toEqual(batches);
+  });
+});
+
 describe('R1 on the recorded site: a continuation asks again what the first run’s cut batch did not request', () => {
   const RECORDED_CUT: CrawlBatchResult['partial'] = { reasons: ['budget_seconds'] };
   /** The first run: crawl batch 0, then batch 1 cut before any of the recorded second batch's URLs. */
@@ -266,5 +330,44 @@ describe('R1 on the recorded site: a continuation asks again what the first run�
     const urls = (b: typeof built) => b.page_results.map((p) => [p.url, p.status_code]);
     expect(urls(built)).toEqual(urls(oneRun.built));
     expect(built.link_edges).toEqual(oneRun.built.link_edges);
+  });
+
+  it('ends finished when the continuation fetched them and tested the sample: what one run builds', () => {
+    // The continuation: the recorded second batch (2) and the recorded crawler tests (3, 4).
+    const input: BuildInput = {
+      ...recordedInput(),
+      batches: [
+        ...firstRun(),
+        numbered(crawl1!, 2),
+        numbered(access[0]!, 3),
+        numbered(access[1]!, 4),
+      ],
+      render: null,
+    };
+    const { built, status } = buildCheckWithStatus(input);
+    expect(status).toMatchObject({ status: 'finished', reasons: [], unfinished: [] });
+    expect(built.check.status).toBe('finished');
+    expect(decideContinue(status, 1, null)).toEqual({ action: 'persist', why: 'finished' });
+    // Independent truth: one uncut run of the same crawl.
+    expect(oneRun.status.status).toBe('finished');
+    expect(built.page_results).toEqual(oneRun.built.page_results);
+    expect(built.link_edges).toEqual(oneRun.built.link_edges);
+  });
+
+  it('stays partial for the reason when the continuation was cut short again', () => {
+    const recut = numbered(crawl1!, 2);
+    const last = recut.pages.length - 1;
+    recut.pages[last] = {
+      ...crawlRow({ url: recut.pages[last]!.url, outcome: 'not_requested' }),
+      check_id: CHECK,
+    };
+    recut.partial = RECORDED_CUT;
+    const { status } = buildCheckWithStatus({
+      ...recordedInput(),
+      batches: [...firstRun(), recut],
+      render: null,
+    });
+    expect(status).toMatchObject({ status: 'partial', reasons: ['budget_seconds'] });
+    expect(decideContinue(status, 1, null)).toMatchObject({ action: 'defer' });
   });
 });

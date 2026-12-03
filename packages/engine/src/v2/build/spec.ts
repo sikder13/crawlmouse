@@ -24,7 +24,7 @@ import { fingerprintOf } from '../detectors/fingerprint.js';
 import { EMPTY_ROOT_MAX_RENDERS } from '../render/empty-root.js';
 import { FREE_MAX_RENDERS } from '../render/sample.js';
 import { assemble, SAMPLE_MAX_PAGES } from './assemble.js';
-import { readBatches } from './batches.js';
+import { ASKED_AGAIN_RESOLVES, readBatches } from './batches.js';
 import { buildCheck } from './build.js';
 import { DETECTORS_RUN } from './diff.js';
 import {
@@ -312,6 +312,7 @@ export function renderBuildSpec(): string {
     '## Status',
     'A check is `partial` when a batch carries a reason marked partial below, when the crawl planner still has URLs to fetch (`nextCrawlBatch` is not null: the crawl was stopped, or a batch was lost), or when a page the sample planned has no crawler test. The structure detectors read `partial` as "the crawl was cut short" (`detectors/scope.ts` `isTruncated`), so they are told `partial` only for a reason marked as cutting the crawl on a crawl batch, or for a crawl the planner would go on with.',
     table(['Reason', 'Check', 'Cuts the crawl', 'Why'], rule),
+    `R1: a continuation asks again the URLs an earlier run's crawl batch did not request (\`not_requested\` rows), and the build reads the later row. A batch that so had every URL it did not request asked again, and holds no redirect it stopped, has these reasons cleared: ${[...ASKED_AGAIN_RESOLVES].map(code).join(', ')}. Any other reason it gave stays; a batch that still holds an unrequested row or a redirect it stopped keeps its reasons (\`continued-build.test.ts\`).`,
     '## The planners',
     table(
       ['Bound', 'Value'],

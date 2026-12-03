@@ -6,15 +6,38 @@
  *
  * R1: one URL may be in two crawl batches when the earlier row holds no request (`not_requested`): a
  * continuation asked it again (plan.ts `nextCrawlBatch`, `runFrom`). The earlier row is dropped and the
- * later one read.
+ * later one read. A batch that loses a row that way, and holds no row left unrequested and no redirect
+ * it stopped (a row still answering 3xx), has the reasons ASKED_AGAIN_RESOLVES names cleared: the URLs
+ * it did not request were asked. Any other reason it gave stays.
  */
 import {
   BatchResultSchema,
   type AccessBatchResult,
+  type BatchPartialReason,
   type BatchResult,
   type CrawlBatchResult,
+  type CrawlPage,
 } from '@crawlmouse/types/v2';
 import { canonicalizeUrl } from '../../url-canonical.js';
+
+/**
+ * The partial reasons that mean a crawl batch left URLs unrequested, which asking them again resolves.
+ * `site_refused` writes `failed` rows, which are not asked again; `result_size` and the Crawl-delay
+ * that was honoured concern pages that were fetched.
+ */
+export const ASKED_AGAIN_RESOLVES: ReadonlySet<BatchPartialReason> = new Set([
+  'budget_requests',
+  'budget_bytes',
+  'budget_seconds',
+  'site_stopped',
+  'robots_unreachable',
+  'robots_too_large',
+  'crawl_delay_over_limit',
+]);
+
+/** A row whose redirect the worker stopped: it still answers 3xx, and its Location was not asked. */
+const stoppedRedirect = (p: CrawlPage): boolean =>
+  p.status_code !== null && p.status_code >= 300 && p.status_code < 400;
 
 export interface Batches {
   crawl: CrawlBatchResult[];
@@ -68,7 +91,10 @@ export function readBatches(
     if (again.length === 0) return b;
     const requested = again.find((p) => p.outcome !== 'not_requested');
     if (requested) throw new Error(`buildCheck: ${requested.url} was crawled in two batches`);
-    return { ...b, pages: b.pages.filter((p) => lastAt.get(p.url) === i) };
+    const pages = b.pages.filter((p) => lastAt.get(p.url) === i);
+    const left = pages.some((p) => p.outcome === 'not_requested' || stoppedRedirect(p));
+    const reasons = (b.partial?.reasons ?? []).filter((r) => left || !ASKED_AGAIN_RESOLVES.has(r));
+    return { ...b, pages, partial: reasons.length > 0 ? { reasons } : null };
   });
 
   const crawled = new Set<string>();
