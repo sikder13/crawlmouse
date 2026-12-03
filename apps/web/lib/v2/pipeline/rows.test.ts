@@ -112,11 +112,25 @@ describe('checkFromRow', () => {
     // A row written before the jobs were kept (R2) reads them as null.
     expect(checkFromRow(running(progress)).progress).toEqual({ ...progress, jobs: null });
     const jobs = {
-      crawl: { state: 'now', done: 21, total: 38, eta_at: '2026-11-05T02:31:00.000Z' },
-      crawler_tests: { state: 'next', done: 0, total: null, eta_at: null },
-      render: { state: 'next', done: 0, total: null, eta_at: null },
+      crawl: {
+        state: 'now',
+        done: 21,
+        total: 38,
+        eta_at: '2026-11-05T02:31:00.000Z',
+        latest_at: '2026-11-05T02:40:00.000Z',
+      },
+      crawler_tests: { state: 'next', done: 0, total: null, eta_at: null, latest_at: null },
+      render: { state: 'next', done: 0, total: null, eta_at: null, latest_at: null },
     };
     expect(checkFromRow(running({ ...progress, jobs })).progress).toEqual({ ...progress, jobs });
+    // A row whose jobs were written before latest_at reads each job's as null (e1 note 030).
+    const before = Object.fromEntries(
+      Object.entries(jobs).map(([k, j]) => [k, { ...j, latest_at: undefined }]),
+    );
+    const old = JSON.parse(JSON.stringify({ ...progress, jobs: before }));
+    const read = checkFromRow(running(old)).progress!.jobs!;
+    expect(Object.values(read).map((j) => j.latest_at)).toEqual([null, null, null]);
+    expect(read.crawl.eta_at).toBe(jobs.crawl.eta_at);
   });
 
   // Inbox 084: coverage gained `stopped`; a check written before it is read with stopped: null.

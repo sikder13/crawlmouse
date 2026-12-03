@@ -92,6 +92,7 @@ function checkBody(read: CheckRead) {
         host={read.host}
         stored={stored}
         jobs={read.progress?.jobs ?? null}
+        startedAt={read.startedAt}
       />
     );
   }

@@ -126,9 +126,22 @@ const isRecord = (v: unknown): v is Row => typeof v === 'object' && v !== null &
 export const withCoverageAdded = (coverage: unknown): unknown =>
   isRecord(coverage) ? { ...COVERAGE_ADDED, ...coverage } : coverage;
 
+/** A job's progress gained `latest_at` after rows were first written with jobs (e1 note 030). */
+const JOB_ADDED = { latest_at: null } as const;
+
+/** A progress written before the fields above, with each as null; its jobs likewise. */
+function withProgressAdded(progress: Row): Row {
+  const p: Row = { ...PROGRESS_ADDED, ...progress };
+  if (isRecord(p.jobs))
+    p.jobs = Object.fromEntries(
+      Object.entries(p.jobs).map(([k, j]) => [k, isRecord(j) ? { ...JOB_ADDED, ...j } : j]),
+    );
+  return p;
+}
+
 export function checkFromRow(row: Row): Check {
   const derived: Row = {};
-  if (isRecord(row.progress)) derived.progress = { ...PROGRESS_ADDED, ...row.progress };
+  if (isRecord(row.progress)) derived.progress = withProgressAdded(row.progress);
   if (isRecord(row.coverage)) derived.coverage = withCoverageAdded(row.coverage);
   return contractRecord(CheckSchema, row, derived);
 }

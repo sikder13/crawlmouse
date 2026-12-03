@@ -265,6 +265,8 @@ describe('/audit/[id]: the states around a result', () => {
         host: 'built-site.test',
         stored: null,
         jobs: null,
+        // The elapsed time counts from the row's start (Q1's break 4d); a queued check has none.
+        startedAt: null,
       });
     }
   });

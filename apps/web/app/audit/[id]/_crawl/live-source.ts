@@ -11,6 +11,9 @@
  * the end), is dropped: the state stays the last good one.
  *
  * Between events the elapsed time is advanced by `tick`, from the last event's time and the clock.
+ * Once the check's row says when it started (`started`), the elapsed time is at least the wall clock
+ * since then, so a check whose stream sends nothing does not stand at 0:00 (Q1's break 4d). The two
+ * clocks differ: an event's time is the server's, the wall clock is the browser's.
  */
 import {
   INITIAL_STATE,
@@ -31,6 +34,8 @@ export interface LiveSource {
   reset(): void;
   /** Advances the elapsed time to the clock's, while the check has not ended. */
   tick(): void;
+  /** When the check started, from its row (epoch ms), or null while it has not. */
+  started(atMs: number | null): void;
   /**
    * The check's stored counts, read through the page while the stream is silent (note 019): drawn
    * only when above what the stream gave, so the count never steps back.
@@ -40,7 +45,10 @@ export interface LiveSource {
   dropped(): number;
 }
 
-export function createLiveSource(clock: { now(): number }): LiveSource {
+export function createLiveSource(
+  clock: { now(): number },
+  wall: { now(): number } = { now: () => Date.now() },
+): LiveSource {
   const listeners = new Set<() => void>();
   let state = INITIAL_STATE;
   let held: ProgressEvent[] = [];
@@ -48,6 +56,8 @@ export function createLiveSource(clock: { now(): number }): LiveSource {
   let dropped = 0;
   /** The clock's reading when the last group was applied. */
   let appliedAt = clock.now();
+  /** When the check started, by its row; null until it has. */
+  let startedAtMs: number | null = null;
 
   const notify = () => listeners.forEach((l) => l());
 
@@ -103,11 +113,18 @@ export function createLiveSource(clock: { now(): number }): LiveSource {
       notify();
     },
     tick() {
-      if (state.ended !== null || state.last_ms === 0) return;
-      const elapsed = state.last_ms + Math.round(clock.now() - appliedAt);
+      if (state.ended !== null) return;
+      const byStream =
+        state.last_ms === 0 ? 0 : state.last_ms + Math.round(clock.now() - appliedAt);
+      const byRow = startedAtMs === null ? 0 : Math.round(wall.now() - startedAtMs);
+      const elapsed = Math.max(byStream, byRow);
       if (elapsed <= state.elapsed_ms) return;
       state = { ...state, elapsed_ms: elapsed };
       notify();
+    },
+    started(atMs) {
+      startedAtMs = atMs;
+      this.tick();
     },
     stored(pages, links) {
       if (state.ended !== null || pages <= state.pages_crawled) return;

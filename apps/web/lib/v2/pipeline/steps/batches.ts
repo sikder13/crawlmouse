@@ -121,15 +121,22 @@ export function stoppedBy(result: BatchResult): z.infer<typeof SiteStopReasonSch
  * read counts the pages it tested, one posted and not yet read the pages it was planned to test.
  * A row read before `access_pages` was kept counts none.
  */
-export function accessCounts(rows: readonly CrawlBatchRow[]): { done: number; total: number } {
+export function accessCounts(rows: readonly CrawlBatchRow[]): {
+  done: number;
+  total: number;
+  from: number | null;
+} {
   let done = 0;
   let waiting = 0;
+  let from: number | null = null;
   for (const r of rows) {
     if (r.kind !== 'access') continue;
+    const posted = Date.parse(r.posted_at);
+    if (Number.isFinite(posted) && (from === null || posted < from)) from = posted;
     if (r.status === 'done') done += ReadSummarySchema.safeParse(r.summary).data?.access_pages ?? 0;
     else if (r.status === 'posted') waiting += PlannedSchema.safeParse(r.summary).data?.urls ?? 0;
   }
-  return { done, total: done + waiting };
+  return { done, total: done + waiting, from };
 }
 
 export function batchSteps(

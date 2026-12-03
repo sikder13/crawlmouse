@@ -545,7 +545,7 @@ describe('accessCounts: the crawler tests’ pages, done of total (owner rule R2
         row(3, 'access', 'done', read(24)),
         row(4, 'access', 'posted', { urls: 26, max_seconds: 120 }),
       ]),
-    ).toEqual({ done: 24, total: 50 });
+    ).toEqual({ done: 24, total: 50, from: Date.parse('2026-11-08T12:00:00Z') });
   });
 
   it('a row read before the pages were kept counts none, and crawl batches never count', () => {
@@ -557,7 +557,10 @@ describe('accessCounts: the crawler tests’ pages, done of total (owner rule R2
     ).toEqual({
       done: 0,
       total: 0,
+      // When the first crawler-test batch was posted: the start of the tests' rate (e1 note 030).
+      from: Date.parse('2026-11-08T12:00:00Z'),
     });
+    expect(accessCounts([row(1, 'crawl', 'posted', { urls: 9, max_seconds: 60 })]).from).toBeNull();
   });
 });
 

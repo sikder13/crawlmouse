@@ -15,11 +15,30 @@ describe('jobLinesOf', () => {
         label: 'Crawl',
         state: 'running',
         count: '21 of 38 pages',
-        finish: 'expected by 15:42',
+        finish: 'expected between 15:40 and 15:50',
       },
       { job: 'crawler_tests', label: 'Crawler tests', state: 'waiting', count: null, finish: null },
       { job: 'render', label: 'Rendering', state: 'waiting', count: null, finish: null },
     ]);
+  });
+
+  it('says a finish as the latest until the rate has a basis, then as the ten minutes it falls in (e1 note 030)', () => {
+    const d = structuredClone(fixture('clean-site')) as ViewDataset;
+    const running = d.checks.find((c) => c.status === 'running')!;
+    const crawl = running.progress!.jobs!.crawl;
+    const finish = () => jobLinesOf(d, running, clock)![0]!.finish;
+    crawl.eta_at = '2026-10-27T15:52:00.000Z';
+    crawl.latest_at = '2026-10-27T15:52:00.000Z';
+    expect(finish()).toBe('by 15:52 at the latest');
+    // An estimate that moves by a few minutes inside its ten reads the same.
+    for (const eta of ['2026-10-27T15:31:00.000Z', '2026-10-27T15:38:30.000Z'])
+      expect(((crawl.eta_at = eta), finish())).toBe('expected between 15:30 and 15:40');
+    // The window never runs past the latest.
+    crawl.eta_at = '2026-10-27T15:51:00.000Z';
+    expect(finish()).toBe('expected between 15:50 and 15:52');
+    // A row written before latest_at keeps the plain estimate.
+    crawl.latest_at = null;
+    expect(finish()).toBe('expected by 15:51');
   });
 
   it('a count with no known total says how many, and a running check stored before the jobs has none', () => {
