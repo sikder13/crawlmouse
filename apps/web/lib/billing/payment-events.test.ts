@@ -332,8 +332,8 @@ describe('paymentEvents: subscription_canceled at the period end', () => {
     ['no previous attributes', undefined, true],
     ['cancel_at_period_end not among the previous attributes', { status: 'past_due' }, true],
     ['it already on', { cancel_at_period_end: true }, true],
-    ['it turned off', { cancel_at_period_end: true }, false],
     ['a previous false the object does not bear out', { cancel_at_period_end: false }, false],
+    ['a previous true the object does not bear out', { cancel_at_period_end: true }, true],
   ])('none with %s', (_, previous, now) => {
     expect(paymentEvents(input(paid(), updated('pro', now), scheduling(previous, now)))).toEqual(
       [],
@@ -344,6 +344,36 @@ describe('paymentEvents: subscription_canceled at the period end', () => {
     const other = updated('pro', true, 'sub_other');
     expect(
       paymentEvents(input(paid(), other, scheduling({ cancel_at_period_end: false }, true))),
+    ).toEqual([]);
+  });
+});
+
+describe('paymentEvents: subscription_uncanceled, the scheduled end withdrawn (note 032)', () => {
+  const renewing = (previous: Record<string, unknown> | undefined, now: boolean) =>
+    stripeEvent('customer.subscription.updated', subscriptionObject(now), previous);
+
+  it('an update of the followed subscription turning cancel_at_period_end off', () => {
+    expect(
+      paymentEvents(
+        input(paid(), updated('pro', false), renewing({ cancel_at_period_end: true }, false)),
+      ),
+    ).toEqual([{ event: 'subscription_uncanceled', properties: { plan: 'pro' } }]);
+  });
+
+  it.each<[string, Record<string, unknown> | undefined]>([
+    ['no previous attributes', undefined],
+    ['cancel_at_period_end not among the previous attributes', { status: 'past_due' }],
+    ['it already off', { cancel_at_period_end: false }],
+  ])('none with %s', (_, previous) => {
+    expect(paymentEvents(input(paid(), updated('pro', false), renewing(previous, false)))).toEqual(
+      [],
+    );
+  });
+
+  it('none for a subscription the account does not follow', () => {
+    const other = updated('pro', false, 'sub_other');
+    expect(
+      paymentEvents(input(paid(), other, renewing({ cancel_at_period_end: true }, false))),
     ).toEqual([]);
   });
 });

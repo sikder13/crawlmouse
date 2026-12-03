@@ -212,6 +212,40 @@ describe.each(PORTS)('through the %s port', (p) => {
     ]);
   });
 
+  it('a scheduled cancellation withdrawn in the portal: canceled, then uncanceled, from the raw events (note 032)', async () => {
+    const { accountId, current } = await paidAccount();
+    const flip = (on: boolean, created: number) => {
+      w.stripe.update(current.id, { cancelAtPeriodEnd: on });
+      const e = stripeEvent(
+        'customer.subscription.updated',
+        payloads.subscription(w.stripe.get(current.id)),
+        { id: id('evt'), created },
+      );
+      (e.data as Stripe.Event.Data).previous_attributes = { cancel_at_period_end: !on };
+      return e;
+    };
+    expect((await w.deliver(flip(true, BASE + DAY))).outcome).toBe('ignored');
+    expect((await w.deliver(flip(false, BASE + 2 * DAY))).outcome).toBe('ignored');
+    const by = await owner(accountId);
+    expect(
+      w.stripe.captured.map((c) => [c.event, c.properties, c.distinctId, c.timestamp]),
+    ).toEqual([
+      ['subscription_started', expect.anything(), by, expect.any(String)],
+      [
+        'subscription_canceled',
+        { plan: 'pro', at_period_end: true },
+        by,
+        new Date((BASE + DAY) * 1000).toISOString(),
+      ],
+      [
+        'subscription_uncanceled',
+        { plan: 'pro' },
+        by,
+        new Date((BASE + 2 * DAY) * 1000).toISOString(),
+      ],
+    ]);
+  });
+
   it('an account with no active owner plans no capture, and the decision still applies, reported', async () => {
     const customer = id('cus');
     const accountId = await w.account(customer);
