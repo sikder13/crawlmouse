@@ -17,5 +17,14 @@ export {
   type SampledPage,
 } from './plan.js';
 export { PARTIAL_RULE } from './status.js';
+export {
+  CONTINUE_RULE,
+  MAX_CONTINUATIONS,
+  MIN_RESUME_MS,
+  RETRY_AFTER_LIMIT_MS,
+  decideContinue,
+  type ContinueDecision,
+  type ContinueKind,
+} from './continue.js';
 export { SUMMARY_BYTES } from './summaries.js';
 export type { BuildInput, BuiltCheck, DiffInputs, PhaseSummary, Seed } from './types.js';
