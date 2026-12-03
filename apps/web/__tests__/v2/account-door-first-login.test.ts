@@ -326,6 +326,8 @@ describe('runFirstLogin', () => {
     const i = await input('forged@example.com', { signup: { site: '10.0.0.1', tz: 'Not/AZone' } });
     const r = await runFirstLogin(deps(), i);
     expect(r.siteId).toBeNull();
+    // A host refused for its shape is not the plan's limit.
+    expect(r.siteFull).toBe(false);
     expect((await accountOf(db, i.userId)).timezone).toBe('UTC');
   });
 
@@ -346,6 +348,8 @@ describe('runFirstLogin', () => {
     ]);
     const r = await runFirstLogin(deps(), i);
     expect(r.siteId).toBeNull();
+    // Said, not dropped in silence (note 032): the landing takes it to the dashboard's notice.
+    expect(r.siteFull).toBe(true);
     expect(await count(db, `select 1 from public.sites where account_id = $1`, [a.id])).toBe(1);
   });
 
@@ -360,6 +364,7 @@ describe('runFirstLogin', () => {
     const r = await runFirstLogin(deps({ store }), i);
     expect(r.trial).toBe('not_first');
     expect(r.siteId).not.toBeNull();
+    expect(r.siteFull).toBe(false);
     expect(r.events).toEqual([{ name: 'site_added', props: { n: 1 } }]);
     expect(startTrial).not.toHaveBeenCalled();
     // The zone is a first-login setting; a later sign-in leaves it.
