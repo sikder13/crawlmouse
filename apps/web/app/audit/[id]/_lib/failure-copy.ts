@@ -46,3 +46,8 @@ export const FAILURE_NEXT: Partial<Record<FailureReason, string>> = {
   nothing_read:
     'No grade was given. If robots.txt or a firewall keeps crawlers out, that is the first place to look. A new audit is free.',
 };
+
+/** An audit page whose reads stalled twice (lib/supabase/bounded-fetch.ts): the error boundary's words. */
+export const AUDIT_ERROR_TITLE = 'This page did not load in time';
+export const AUDIT_ERROR_LINE =
+  'Reading this audit took longer than it should, so we stopped rather than keep you waiting. Nothing about the audit changed.';
