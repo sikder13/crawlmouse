@@ -317,7 +317,7 @@ describe('answeredBy names the request whose outcome the row holds', () => {
   it('a later hop refused by a stop: the hop before it, which answered', async () => {
     const clock = new VirtualClock();
     const sites = new Sites(clock, true);
-    for (let i = 0; i < STOP_AFTER_429S; i++) sites.record429(B);
+    for (let i = 0; i < STOP_AFTER_429S; i++) sites.record429(B, 'crawl');
     const fetcher: Fetcher = async (url, identity, limits) =>
       hop(url, identity, limits.maxBytes, `https://${B}/next`);
     const r = await clock.run(
@@ -373,7 +373,7 @@ describe('which stops a batch reports', () => {
     // the run is kept through it: this test is about which stops a batch reports.
     h.sites.recordAnswer = () => {};
     for (let i = 1; i < STOP_AFTER_429S; i++)
-      h.sites.record429(h.sites.keyOf(`https://${A}/`), '0');
+      h.sites.record429(h.sites.keyOf(`https://${A}/`), 'crawl', '0');
     const named = {
       ...request(A, 2, 1),
       // Long enough to still be running when A, slowed to MAX_BACKOFF_GAP_MS by the run, answers again.
