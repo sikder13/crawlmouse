@@ -15,6 +15,7 @@ import {
   createCheckFn,
   runCheck,
   type BatchAt,
+  type BuildOutput,
   type CancelledRun,
   type ClaimedSite,
   type CheckStepTools,
@@ -82,6 +83,12 @@ interface Script {
   read?: (at: BatchAt) => ReadOutput | undefined;
   /** What `requeue` answers; true when unset. */
   requeued?: boolean;
+  /** What `build` answers; finished, with no continuation, when unset. */
+  build?: BuildOutput;
+  /** False: `defer` finds the check no longer this run's. Deferred until now + resumeInMs when unset. */
+  deferred?: false;
+  /** What `resume` answers; true when unset. */
+  resumed?: boolean;
 }
 
 /** Fake step bodies; each returns the clock's time where the real one returns its own. */
@@ -89,6 +96,8 @@ function fakeSteps(clock: { now: number }, script: Script = {}) {
   const posts: { at: BatchAt; so: RunSoFar }[] = [];
   const failed: string[] = [];
   const requeues: { checkId: string; runId: string }[] = [];
+  const defers: { checkId: string; runId: string; resumeInMs: number }[] = [];
+  const resumes: string[] = [];
   let claimN = 0;
   let pollN = 0;
   let postN = 0;
@@ -129,7 +138,7 @@ function fakeSteps(clock: { now: number }, script: Script = {}) {
       return {};
     },
     render: async () => ({ rendered: 0, not_rendered: 0 }),
-    build: async () => ({ status: 'finished', pages: 100, fixes: 3 }),
+    build: async () => script.build ?? { status: 'finished', pages: 100, fixes: 3 },
     persist: async () => ({ written: true }),
     finalize: async () => ({}),
     fail: async () => ({ failed: true, siteId: EVENT.siteId }),
@@ -137,8 +146,18 @@ function fakeSteps(clock: { now: number }, script: Script = {}) {
       requeues.push({ checkId: e.checkId, runId });
       return { requeued: script.requeued ?? true };
     },
+    defer: async (e, runId, resumeInMs) => {
+      defers.push({ checkId: e.checkId, runId, resumeInMs });
+      return script.deferred === false
+        ? { deferred: false }
+        : { deferred: true, until: clock.now + resumeInMs };
+    },
+    resume: async (e) => {
+      resumes.push(e.checkId);
+      return { resumed: script.resumed ?? true };
+    },
   };
-  return { steps, posts, failed, requeues };
+  return { steps, posts, failed, requeues, defers, resumes };
 }
 
 async function drive(script: Script = {}, start = T0, event: CheckRequested = EVENT) {
@@ -672,6 +691,133 @@ describe('runCheck: polling (D1)', () => {
   });
 });
 
+// R1: a check that would end partial pauses and finishes later by itself, at most twice.
+describe('runCheck: a partial check that continues later (R1)', () => {
+  const HOUR = 3_600_000;
+  const DEFER: BuildOutput = {
+    status: 'partial',
+    pages: 100,
+    fixes: 3,
+    defer: { continuation: 1, resumeInMs: HOUR },
+  };
+  const CONTINUATION: CheckRequested = { ...EVENT, continuation: { n: 1, firstBatch: 5 } };
+
+  it('defers the check and sends one continuation at the resume time, persisting, emitting and finalizing nothing', async () => {
+    const { result, ids, events, defers, outputs } = await drive({ build: DEFER });
+    expect(result).toEqual({ status: 'deferred' });
+    expect(ids.slice(-3)).toEqual(['build', 'defer', 'continue']);
+    for (const id of ['persist', 'emit', 'finalize', 'fail', 'emit-failed']) {
+      expect(ids).not.toContain(id);
+    }
+    expect(defers).toEqual([{ checkId: EVENT.checkId, runId: 'run-1', resumeInMs: HOUR }]);
+    const until = (outputs.get('defer') as { until: number }).until;
+    expect(until).toBeGreaterThan(T0 + HOUR);
+    expect(events).toEqual([
+      {
+        id: 'continue',
+        payload: {
+          id: `check-continue:${EVENT.checkId}:1`,
+          name: 'check.requested',
+          // The time the defer step chose and recorded, so a replay sends the same.
+          ts: until,
+          // Numbered past every batch this run posted: crawl 1-2, access 3.
+          data: { ...EVENT, continuation: { n: 1, firstBatch: 4 } },
+        },
+      },
+    ]);
+  });
+
+  it('persists, emits and finalizes as before when the build does not defer', async () => {
+    const { result, ids, events, defers } = await drive({
+      build: { status: 'partial', pages: 100, fixes: 3 },
+    });
+    expect(result).toEqual({ status: 'partial' });
+    expect(ids.slice(-4)).toEqual(['build', 'persist', 'emit', 'finalize']);
+    expect(ids).not.toContain('defer');
+    expect(defers).toEqual([]);
+    expect(events.map((e) => e.id)).toEqual(['emit']);
+  });
+
+  it('ends gone, sending nothing, when the defer finds the check no longer this run’s', async () => {
+    const { result, ids, events } = await drive({ build: DEFER, deferred: false });
+    expect(result).toEqual({ status: 'gone' });
+    expect(ids.slice(-2)).toEqual(['build', 'defer']);
+    expect(events).toEqual([]);
+  });
+
+  it('resumes a continuation’s check before it claims, and numbers its batches from firstBatch', async () => {
+    const { result, ids, resumes, posts } = await drive({}, T0, CONTINUATION);
+    expect(result).toEqual({ status: 'finished' });
+    expect(ids.slice(0, 2)).toEqual(['resume', 'claim']);
+    expect(resumes).toEqual([EVENT.checkId]);
+    expect([...new Set(posts.map((p) => `${p.at.kind}:${p.at.batch}`))]).toEqual([
+      'crawl:5',
+      'crawl:6',
+      'crawl:7',
+      'access:7',
+      'access:8',
+    ]);
+  });
+
+  it('ends gone, claiming nothing, when the resume finds the check not deferred', async () => {
+    const { result, ids, events } = await drive({ resumed: false }, T0, CONTINUATION);
+    expect(result).toEqual({ status: 'gone' });
+    expect(ids).toEqual(['resume']);
+    expect(events).toEqual([]);
+  });
+
+  it('does not resume a first run’s check', async () => {
+    const { ids, resumes } = await drive();
+    expect(ids[0]).toBe('claim');
+    expect(resumes).toEqual([]);
+  });
+
+  it('sends the second continuation under its own id, numbered past the first’s batches', async () => {
+    const { result, events } = await drive(
+      { build: { ...DEFER, defer: { continuation: 2, resumeInMs: HOUR } } },
+      T0,
+      CONTINUATION,
+    );
+    expect(result).toEqual({ status: 'deferred' });
+    expect(events.at(-1)).toMatchObject({
+      payload: {
+        id: `check-continue:${EVENT.checkId}:2`,
+        data: { ...EVENT, continuation: { n: 2, firstBatch: 8 } },
+      },
+    });
+  });
+
+  it('carries a retried run’s check into its continuation without the retry', async () => {
+    const { events } = await drive({ build: DEFER }, T0, { ...EVENT, retry: { firstBatch: 7 } });
+    const sent = events.at(-1)!.payload as { data: CheckRequested };
+    expect(sent.data).toEqual({ ...EVENT, continuation: { n: 1, firstBatch: 10 } });
+    expect('retry' in sent.data).toBe(false);
+  });
+
+  // A requeue would delete the earlier runs' batch rows, which the continuation builds on.
+  it('fails a continuation that meets another worker release worker_redeployed, requeueing nothing', async () => {
+    const { result, requeues } = await drive(
+      {
+        read: (at) =>
+          at.batch === 6
+            ? {
+                status: 'read',
+                pages: 50,
+                links: 0,
+                access_tests: 0,
+                partial: false,
+                release: '0123456789ab',
+              }
+            : undefined,
+      },
+      T0,
+      CONTINUATION,
+    );
+    expect(result).toEqual({ status: 'failed', reason: 'worker_redeployed' });
+    expect(requeues).toEqual([]);
+  });
+});
+
 describe('runCheck: step outputs', () => {
   it('every output of a whole run is under 4 KB as JSON', async () => {
     const { outputs } = await drive({ stage2: true });
@@ -800,16 +946,18 @@ describe('runCheck: replays (Inngest re-runs the function for every step)', () =
    * The fakes keep their own clock, moved only by a sleep the first time it runs, so their outputs
    * are the same in every case.
    */
-  async function replayed(move: number) {
+  async function replayed(move: number, extra: Script = {}) {
     vi.useFakeTimers({ toFake: ['Date'] });
     const clock = { now: T0 };
     const memo = new Map<string, unknown>();
     const order: string[] = [];
+    const sent: unknown[] = [];
     let i = 0;
     const fake = fakeSteps(clock, {
       stage2: true,
       // Two batches run past their first polls, so the deadline is compared on every replay.
       poll: (at) => (at.batch <= 2 && i++ % 3 < 2 ? 'running' : 'done'),
+      ...extra,
     });
     for (let invocation = 0; invocation < 500; invocation++) {
       vi.setSystemTime(T0 + invocation * move);
@@ -831,13 +979,17 @@ describe('runCheck: replays (Inngest re-runs the function for every step)', () =
           clock.now += ms;
           return record(id, null);
         },
-        sendEvent: async (id) => (memo.has(id) ? undefined : record(id, null)),
+        sendEvent: async (id, payload) => {
+          if (memo.has(id)) return;
+          sent.push(payload);
+          return record(id, null);
+        },
       };
       const outcome = await Promise.race([
         runCheck({ event: { data: EVENT }, step: tools, runId: 'r' }, fake.steps),
         newStep,
       ]);
-      if (outcome !== 'new step') return { order, result: outcome };
+      if (outcome !== 'new step') return { order, result: outcome, memo, sent };
     }
     throw new Error('the run did not end');
   }
@@ -848,6 +1000,24 @@ describe('runCheck: replays (Inngest re-runs the function for every step)', () =
     expect(still.order).toContain('crawl-1-poll-3');
     expect(moving.order).toEqual(still.order);
     expect(moving.result).toEqual({ status: 'finished' });
+  });
+
+  // R1: the continuation's time is the defer step's recorded output, not a clock read in the run.
+  it('sends the continuation at the defer step’s recorded time whatever the system clock reads', async () => {
+    const build: BuildOutput = {
+      status: 'partial',
+      pages: 100,
+      fixes: 3,
+      defer: { continuation: 1, resumeInMs: 3_600_000 },
+    };
+    const still = await replayed(0, { build });
+    const moving = await replayed(3_600_000, { build });
+    expect(moving.result).toEqual({ status: 'deferred' });
+    expect(moving.order).toEqual(still.order);
+    expect(moving.order.slice(-2)).toEqual(['defer', 'continue']);
+    expect(moving.sent).toEqual(still.sent);
+    const until = (moving.memo.get('defer') as { until: number }).until;
+    expect(moving.sent).toMatchObject([{ ts: until }]);
   });
 });
 

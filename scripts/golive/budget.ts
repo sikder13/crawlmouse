@@ -160,7 +160,7 @@ const ROWS: readonly RowInput[] = [
     file: 'inngest/check.ts',
     id: 'crawlmouse.check.run',
     onFailure: true,
-    callSites: 14,
+    callSites: 15,
     registration: 'V2_PIPELINE',
     trigger: 'check.requested',
     steps: 0,
@@ -175,7 +175,7 @@ const ROWS: readonly RowInput[] = [
     trigger: 'inngest/function.cancelled (checkFn)',
     steps: 2,
     stepsHow: 'fail, emit-failed',
-    stepAt: [693, 695],
+    stepAt: [759, 761],
   },
   {
     file: 'inngest/check-reaper.ts',
@@ -782,6 +782,9 @@ export async function checkExecutions(shape: CheckShape): Promise<number> {
     fail: async () => ({ failed: false }),
     // F-260's retry run is not modelled: it needs a worker deploy within the check, never here.
     requeue: async () => ({ requeued: false }),
+    // R1: this model's checks are never deferred or continued.
+    defer: async () => ({ deferred: false }),
+    resume: async () => ({ resumed: false }),
   };
   let result;
   try {

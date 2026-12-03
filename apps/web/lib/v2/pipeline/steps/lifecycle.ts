@@ -25,7 +25,7 @@ const NOTHING_YET = { pagesCrawled: 0, linksFound: 0, discovered: null, waitingS
 
 export function lifecycleSteps(
   deps: StepDeps,
-): Pick<CheckSteps, 'claim' | 'discover' | 'fail' | 'requeue'> {
+): Pick<CheckSteps, 'claim' | 'discover' | 'fail' | 'requeue' | 'defer' | 'resume'> {
   return {
     /**
      * CRAWL_PAUSED first (v1's rule, Q12), then `claim_check`. `at` is this attempt's time; the first
@@ -79,6 +79,27 @@ export function lifecycleSteps(
       }
       await deps.store.deleteBatches(event.checkId);
       return { requeued: true };
+    },
+
+    /**
+     * R1: the check deferred until `resumeInMs` from now, by the run that claimed it. A retried step
+     * whose first attempt deferred the check finds it deferred, and answers the time that attempt
+     * stored, so the continuation is sent for the time the check is deferred until.
+     */
+    async defer(event, runId, resumeInMs) {
+      const now = deps.now();
+      const until = now + resumeInMs;
+      if (await deps.store.defer(event.checkId, runId, iso(until), iso(now))) {
+        return { deferred: true, until };
+      }
+      const check = await deps.store.check(event.checkId);
+      if (check.status !== 'deferred' || check.deferred_until === null) return { deferred: false };
+      return { deferred: true, until: Date.parse(check.deferred_until) };
+    },
+
+    /** R1: a deferred check queued again for its continuation's run, which claims it next. */
+    async resume(event) {
+      return { resumed: await deps.store.resume(event.checkId, iso(deps.now())) };
     },
   };
 }

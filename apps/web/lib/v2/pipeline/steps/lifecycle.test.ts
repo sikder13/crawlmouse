@@ -12,6 +12,13 @@ import {
 } from '../limits';
 import type { PipelineStore } from '../store';
 import { memoryEvidenceStore } from '../test-support/memory-evidence';
+import { memoryStore, queuedCheck } from '../test-support/fakes';
+import { GRADE_VERSION } from '@crawlmouse/engine/v2/pipeline';
+import {
+  CHECK,
+  SITE_ID,
+  recordedInput,
+} from '../../../../../../packages/engine/fixtures/v2/build/recorded';
 import type { StepDeps } from './deps';
 import { failCancelled, failCheck, lifecycleSteps, reapCutoff, reapStalled } from './lifecycle';
 
@@ -273,5 +280,70 @@ describe('the reaper’s cutoff (D13)', () => {
     const reap = vi.fn(async () => []);
     await reapStalled({ reap }, () => T0);
     expect(reap).toHaveBeenCalledWith('2026-11-08T10:25:00.000Z');
+  });
+});
+
+// R1: a partial check deferred by the run that claimed it, and resumed for its continuation's run.
+describe('defer and resume (R1)', () => {
+  const HOUR = 3_600_000;
+  const R_EVENT: CheckRequested = { ...EVENT, checkId: CHECK, siteId: SITE_ID };
+
+  /** The recorded site's check on the memory store, claimed by run-1 at T0; the clock is movable. */
+  async function claimed() {
+    const clock = { now: T0 };
+    const iso = () => new Date(clock.now).toISOString();
+    const { store, rows } = memoryStore(
+      recordedInput().site,
+      [queuedCheck(CHECK, SITE_ID, '2026-11-08T11:59:00.000Z', GRADE_VERSION)],
+      iso,
+    );
+    expect(await store.claim(CHECK, 'run-1', null)).toBe('claimed');
+    const steps = lifecycleSteps({ store, now: () => clock.now } as unknown as StepDeps);
+    return { clock, store, rows, steps };
+  }
+
+  it('defers the check until resumeInMs from the step, and answers that time', async () => {
+    const { steps, rows } = await claimed();
+    expect(await steps.defer(R_EVENT, 'run-1', HOUR)).toEqual({ deferred: true, until: T0 + HOUR });
+    expect(rows.get(CHECK)).toMatchObject({
+      status: 'deferred',
+      deferred_until: new Date(T0 + HOUR).toISOString(),
+      inngest_run_id: null,
+    });
+  });
+
+  it('keeps the time its first attempt chose when the step is retried later', async () => {
+    const { steps, rows, clock } = await claimed();
+    await steps.defer(R_EVENT, 'run-1', HOUR);
+    clock.now += 45_000;
+    expect(await steps.defer(R_EVENT, 'run-1', HOUR)).toEqual({ deferred: true, until: T0 + HOUR });
+    expect(rows.get(CHECK)?.deferred_until).toBe(new Date(T0 + HOUR).toISOString());
+  });
+
+  it('defers nothing for a check that is another run’s or has ended', async () => {
+    const other = await claimed();
+    expect(await other.steps.defer(R_EVENT, 'run-2', HOUR)).toEqual({ deferred: false });
+    expect(other.rows.get(CHECK)?.status).toBe('running');
+    const ended = await claimed();
+    await ended.store.fail(CHECK, 'canceled', null);
+    expect(await ended.steps.defer(R_EVENT, 'run-1', HOUR)).toEqual({ deferred: false });
+    expect(ended.rows.get(CHECK)?.status).toBe('failed');
+  });
+
+  it('resumes a deferred check to queued, and answers so again when the step is retried', async () => {
+    const { steps, rows, clock } = await claimed();
+    await steps.defer(R_EVENT, 'run-1', HOUR);
+    clock.now += HOUR;
+    expect(await steps.resume(R_EVENT)).toEqual({ resumed: true });
+    expect(rows.get(CHECK)).toMatchObject({ status: 'queued', deferred_until: null });
+    expect(await steps.resume(R_EVENT)).toEqual({ resumed: true });
+  });
+
+  it('resumes nothing for a check cancelled while deferred', async () => {
+    const { steps, rows } = await claimed();
+    await steps.defer(R_EVENT, 'run-1', HOUR);
+    // fail_check moves a deferred check (migration 20261203000001); the memory store's fail does not.
+    Object.assign(rows.get(CHECK)!, { status: 'failed', deferred_until: null });
+    expect(await steps.resume(R_EVENT)).toEqual({ resumed: false });
   });
 });
