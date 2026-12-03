@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Button } from '../../Button';
 import { Card } from '../../Card';
 import { Heading } from '../../Heading';
@@ -77,14 +78,20 @@ export function AuditNotice({
   title,
   lines,
   action,
+  actions,
+  children,
 }: {
   domain: string;
   title: string;
   lines: readonly string[];
   action: { label: string; href: string } | null;
+  /** Controls for the page's header (ResultShell `actions`); none unless given. */
+  actions?: ReactNode;
+  /** Drawn after the lines, before the way forward. */
+  children?: ReactNode;
 }) {
   return (
-    <ResultShell>
+    <ResultShell actions={actions}>
       <section className={styles.state}>
         <div className={`${layout.mono} ${layout.mut}`}>{domain}</div>
         <Heading level={1} size="m">
@@ -95,6 +102,7 @@ export function AuditNotice({
             {l}
           </p>
         ))}
+        {children}
         {action ? (
           <div>
             <Button variant="primary" href={action.href}>

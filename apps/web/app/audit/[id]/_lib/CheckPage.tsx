@@ -7,6 +7,7 @@ import { dateTimeUtc, hourMinuteZoned } from '../../../../lib/v2/format';
 import type { CheckRead } from '../../../../lib/v2/pipeline/public';
 import { jobSentence, linesOfJobs } from '../../../../lib/v2/view/jobs';
 import { partialNotice, resultView } from '../../../../lib/v2/view/result';
+import { DeferredNotice } from '../_crawl/DeferredNotice';
 import { LiveCrawl } from '../_crawl/LiveCrawl';
 import { ResumeWatch } from '../_crawl/ResumeWatch';
 import { FAILURE_COPY, FAILURE_NEXT, FAILURE_NEXT_BACKOFF, FAILURE_TITLE } from './failure-copy';
@@ -119,11 +120,16 @@ export function CheckPage({
 
 function checkBody(read: CheckRead, now: number) {
   if (read.state === 'waiting' && read.status === 'deferred') {
-    // What finished, labelled partial, with when the rest resumes; never the running crawl, whose
-    // clock and copy say it is still going. The page is asked for again from the resume time.
+    // What finished, labelled partial, with when the rest resumes, and the running page's Cancel
+    // control; never the running crawl, whose clock and copy say it is still going. The page is asked
+    // for again from the resume time.
     return (
       <>
-        <AuditNotice domain={read.host} {...deferredNoticeOf(read, now)} action={null} />
+        <DeferredNotice
+          checkId={read.checkId}
+          domain={read.host}
+          {...deferredNoticeOf(read, now)}
+        />
         <ResumeWatch until={read.deferredUntil} />
       </>
     );

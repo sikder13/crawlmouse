@@ -45,6 +45,7 @@ import {
 } from '../../../../components/v2/screens/result/AuditPage';
 import { LiveCrawl } from '../_crawl/LiveCrawl';
 import { CheckPage, DEFERRED_TITLE, deferredNoticeOf, noticeOf, resultOf } from './CheckPage';
+import { DeferredNotice } from '../_crawl/DeferredNotice';
 import { ResumeWatch } from '../_crawl/ResumeWatch';
 import { partialNotice } from '../../../../lib/v2/view/result';
 import { FAILURE_COPY } from './failure-copy';
@@ -1194,6 +1195,18 @@ describe('/audit/[id]: a deferred check shows what finished, labelled partial, a
     for (const running of ['Auditing', 'elapsed', 'keeps building', 'did not finish'])
       expect(markup).not.toContain(running);
     expect(dead(markup)).toEqual([]);
+  });
+
+  it('offers the Cancel control the running page has, for this check', () => {
+    const node = CheckPage({
+      read: deferred('2026-11-06T14:20:00Z', kept(120, 300)),
+      now: NOW_D,
+    }) as ReactElement<{ children: ReactElement[] }>;
+    const notice = node.props.children.find((c) => isValidElement(c) && c.type === DeferredNotice);
+    expect((notice as ReactElement<{ checkId: string }>).props.checkId).toBe(FIRST);
+    expect(
+      html(<CheckPage read={deferred('2026-11-06T14:20:00Z', kept(120, 300))} now={NOW_D} />),
+    ).toContain('Cancel this audit');
   });
 
   it('the counts and the time are the row’s: another row reads otherwise', () => {
