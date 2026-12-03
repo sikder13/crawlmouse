@@ -295,6 +295,7 @@ Fixture collection: `checks`.
 | `without_js.reached_render_cap`                | `object`               | no   |                    |                     |
 | `without_js.reached_render_cap.pages`          | `integer`              | no   |                    |                     |
 | `without_js.reached_render_cap.of`             | `integer`              | no   |                    |                     |
+| `without_js.reached_render_cap.cap_ms`         | `integer`              | no   |                    |                     |
 | `content`                                      | `object`               | yes  |                    | Final-Seg-Content   |
 | `content.score`                                | `number`               | yes  |                    |                     |
 | `content.score_withheld`                       | `ContentScoreWithheld` | yes  |                    |                     |

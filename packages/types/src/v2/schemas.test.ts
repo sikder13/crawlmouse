@@ -1710,6 +1710,7 @@ const BOUNDS: Record<string, string> = {
   'Check.structure.hub_pagerank_share': '[0, 1]',
   'Check.structure.generic_anchor_share': '[0, 1]',
   'Check.without_js.site_text_share': '[0, 1]',
+  'Check.without_js.reached_render_cap.cap_ms': 'int [1, inf)',
   // Seconds of compute, so not a whole number.
   'UsageEvent.compute_seconds': '[0, inf)',
   'Check.content.score': '[0, 100]',

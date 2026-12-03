@@ -14,6 +14,7 @@ import { TOP_HUB_FRACTION } from '../../analysis/structure.js';
 import { declarationSignal, DECLARATIONS, type DeclarationKind } from '../access/declarations.js';
 import { isGraded } from '../grade/technical-seo.js';
 import { siteEstimate } from '../render/estimate.js';
+import { RENDER_TIMEOUT_MS } from '../render/client.js';
 import { readReachedRenderCap } from '../render/run.js';
 import type { Assembled } from './assemble.js';
 import type { Graded } from './grade.js';
@@ -205,6 +206,9 @@ export function checkRecord(
             reached_render_cap: {
               pages: measured.filter((p) => capped.has(p.url)).length,
               of: measured.length,
+              // The cap of the engine that builds the check: the one that rendered it, unless a
+              // deploy fell between the pipeline's render and build steps.
+              cap_ms: RENDER_TIMEOUT_MS,
             },
           },
     content: grades.content,

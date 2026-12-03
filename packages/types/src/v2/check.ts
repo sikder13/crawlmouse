@@ -356,11 +356,13 @@ export const CheckSchema = z
         site_text_share: ShareSchema,
         /**
          * Of the graded pages with a measurement (`of`), the ones a side of whose render reached the
-         * render cap (`pages`): Browser Run reported at least the wait's cap in browser time, so the page
-         * may have been read while still loading. It changes no score. Absent on a check stored before
-         * it was recorded.
+         * render cap (`pages`): Browser Run reported at least the cap, `cap_ms`, in browser time, so the
+         * page may have been read while still loading. It changes no score. Absent on a check stored
+         * before it was recorded.
          */
-        reached_render_cap: z.strictObject({ pages: CountSchema, of: CountSchema }).optional(),
+        reached_render_cap: z
+          .strictObject({ pages: CountSchema, of: CountSchema, cap_ms: CountSchema.min(1) })
+          .optional(),
       })
       .check(
         rules((w, rule) => {
