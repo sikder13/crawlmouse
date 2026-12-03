@@ -292,6 +292,9 @@ Fixture collection: `checks`.
 | `structure.generic_anchor_share`               | `number`               | no   |                    |                     |
 | `without_js`                                   | `object`               | yes  |                    | Final-Seg-JS        |
 | `without_js.site_text_share`                   | `number`               | no   |                    |                     |
+| `without_js.reached_render_cap`                | `object`               | no   |                    |                     |
+| `without_js.reached_render_cap.pages`          | `integer`              | no   |                    |                     |
+| `without_js.reached_render_cap.of`             | `integer`              | no   |                    |                     |
 | `content`                                      | `object`               | yes  |                    | Final-Seg-Content   |
 | `content.score`                                | `number`               | yes  |                    |                     |
 | `content.score_withheld`                       | `ContentScoreWithheld` | yes  |                    |                     |
@@ -1497,6 +1500,7 @@ Every rule a schema enforces beyond shape, from `rules.ts`. A two-way rule ("X e
 | `fix_gone`                  | a fix whose page is gone was last measured indeterminate                                                                                                  | one way   |
 | `coverage_gradeable`        | gradeable and excluded pages cannot exceed the pages crawled                                                                                              | one way   |
 | `coverage_crawled`          | pages_crawled cannot exceed pages_discovered                                                                                                              | one way   |
+| `render_cap_pages`          | pages at the render cap cannot exceed the pages measured                                                                                                  | one way   |
 | `coverage_sampled`          | pages_sampled cannot exceed the crawl or the sample cap                                                                                                   | one way   |
 | `coverage_robots`           | pages crawled and pages excluded by robots.txt cannot exceed the pages discovered                                                                         | one way   |
 | `crawler_scored`            | exactly the ai_search crawlers are scored (FACTS I6)                                                                                                      | both ways |

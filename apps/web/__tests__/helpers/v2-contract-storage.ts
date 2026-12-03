@@ -235,6 +235,7 @@ export const RULES_AT_WRITE: Record<string, string> = {
   i4_withheld: 'counts measured crawlers across checks.crawlers',
   coverage_gradeable: 'sums an array inside checks.coverage',
   coverage_crawled: 'compares two counts inside checks.coverage',
+  render_cap_pages: 'compares two counts inside checks.without_js',
   check_coverage_jobs: 'compares checks.status with the jobs inside checks.coverage',
   job_progress_total: 'compares two counts inside checks.progress',
   job_progress_eta: 'per job inside checks.progress',
