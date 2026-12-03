@@ -4,7 +4,7 @@
  */
 export { assemble, SAMPLE_MAX_PAGES, type Assembled } from './assemble.js';
 export { readBatches, type Batches } from './batches.js';
-export { buildCheck, serialiseBuilt } from './build.js';
+export { buildCheck, buildCheckWithStatus, serialiseBuilt } from './build.js';
 export { DETECTORS_RUN } from './diff.js';
 export {
   answeredAt,
@@ -16,7 +16,7 @@ export {
   type Sample,
   type SampledPage,
 } from './plan.js';
-export { PARTIAL_RULE } from './status.js';
+export { PARTIAL_RULE, type StatusDecision } from './status.js';
 export {
   CONTINUE_RULE,
   MAX_CONTINUATIONS,
