@@ -106,6 +106,10 @@ export class StripeFake implements StripeReads {
   failReads: Error | null = null;
   /** Runs once, inside the next subscription read, before it answers. */
   onNextRead: (() => Promise<void>) | null = null;
+  /** Each customer's card as `cardLast4` answers it: the last four, or null for none on file. */
+  readonly cards = new Map<string, string | null>();
+  /** The customers whose card was read, in order. */
+  readonly cardReads: string[] = [];
 
   put(sub: FakeSubscription): FakeSubscription {
     this.subscriptions.set(sub.id, sub);
@@ -140,6 +144,12 @@ export class StripeFake implements StripeReads {
     if (this.failReads) throw this.failReads;
     if (!this.charges.has(id)) throw new Error(`the fake holds no ${id}`);
     return { id, object: 'charge', customer: this.charges.get(id) } as unknown as Stripe.Charge;
+  }
+
+  async cardLast4(customerId: string, _subscriptionId: string | null): Promise<string | null> {
+    this.cardReads.push(customerId);
+    if (this.failReads) throw this.failReads;
+    return this.cards.get(customerId) ?? null;
   }
 
   sinks(): EffectSinks {
