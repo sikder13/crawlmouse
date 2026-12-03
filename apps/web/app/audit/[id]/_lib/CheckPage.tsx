@@ -3,10 +3,12 @@ import type { ReactNode } from 'react';
 import { AuditEvent, AuditPageProvider } from '../../../../components/v2/screens/result/AuditPage';
 import { ResultScreen } from '../../../../components/v2/screens/result/ResultScreen';
 import { AuditNotice } from '../../../../components/v2/screens/result/ResultStates';
-import { dateTimeUtc } from '../../../../lib/v2/format';
+import { dateTimeUtc, hourMinuteZoned } from '../../../../lib/v2/format';
 import type { CheckRead } from '../../../../lib/v2/pipeline/public';
+import { jobSentence, linesOfJobs } from '../../../../lib/v2/view/jobs';
 import { partialNotice, resultView } from '../../../../lib/v2/view/result';
 import { LiveCrawl } from '../_crawl/LiveCrawl';
+import { ResumeWatch } from '../_crawl/ResumeWatch';
 import { FAILURE_COPY, FAILURE_NEXT, FAILURE_NEXT_BACKOFF, FAILURE_TITLE } from './failure-copy';
 import { auditPage, viewOptions, type ReadyCheck } from './page-data';
 
@@ -55,19 +57,56 @@ export function noticeOf(read: Extract<CheckRead, { state: 'failed' | 'expired' 
   };
 }
 
+/** The partial label of a deferred check's page (R1, owner choice d). */
+export const DEFERRED_TITLE = 'This audit is partly done';
+
+/** An instant as the check page gives it: the same on the server and in the browser. */
+const utcClock = (iso: string) => hourMinuteZoned(iso, 'UTC');
+
+/**
+ * The lines of the page of a deferred check (R1, owner choice d): when the rest resumes, then each
+ * job as far as the last run took it, from the progress the check kept. A resume time at or before
+ * `now` (the continuation is late) is not given as a time.
+ */
+export function deferredNoticeOf(
+  read: Extract<CheckRead, { state: 'waiting' }>,
+  now: number,
+): { title: string; lines: string[] } {
+  const until = read.deferredUntil;
+  const resumes =
+    until !== null && Date.parse(until) > now
+      ? `The rest resumes at about ${utcClock(until)}.`
+      : 'The rest is resuming shortly.';
+  const jobs = read.progress?.jobs;
+  return {
+    title: DEFERRED_TITLE,
+    lines: [
+      resumes,
+      ...(jobs
+        ? linesOfJobs(jobs, utcClock, true).map(jobSentence)
+        : ['What it read so far was not kept, so none is shown here.']),
+      'This page shows the rest as it runs. You can leave it and come back.',
+    ],
+  };
+}
+
 /**
  * A v2 check's overview (CC-22b D4), at `/audit/[id]/overview`: the crawl while it waits or runs,
- * the result once it is graded, and a notice for one that failed or expired.
+ * what finished while it is deferred, the result once it is graded, and a notice for one that
+ * failed or expired.
  */
 export function CheckPage({
   read,
   theme = null,
+  now = Date.now(),
 }: {
   read: CheckRead;
   /** The signed-in seat's theme (`sessionTheme`), applied in every state; null for none. */
   theme?: ReactNode;
+  /** Milliseconds since the epoch: whether a deferred check's resume time has passed. */
+  now?: number;
 }) {
-  const body = checkBody(read);
+  const body = checkBody(read, now);
   return theme ? (
     <>
       {theme}
@@ -78,7 +117,17 @@ export function CheckPage({
   );
 }
 
-function checkBody(read: CheckRead) {
+function checkBody(read: CheckRead, now: number) {
+  if (read.state === 'waiting' && read.status === 'deferred') {
+    // What finished, labelled partial, with when the rest resumes; never the running crawl, whose
+    // clock and copy say it is still going. The page is asked for again from the resume time.
+    return (
+      <>
+        <AuditNotice domain={read.host} {...deferredNoticeOf(read, now)} action={null} />
+        <ResumeWatch until={read.deferredUntil} />
+      </>
+    );
+  }
   if (read.state === 'waiting') {
     // The row's stored counts, drawn when the stream goes silent (note 019); router.refresh reads
     // them again.
