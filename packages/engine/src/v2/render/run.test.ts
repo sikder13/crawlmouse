@@ -279,6 +279,8 @@ describe('a render whose browser time is not known', () => {
       ok: true,
       html: '<body><main><p>a b</p></main></body>',
       browserMs: REQUEST_TIMEOUT_MS,
+      // Unknown browser time is counted at the request timeout; it is not a reported time at the cap.
+      reachedCap: false,
     };
     const client = fakeClient(FIXTURES.values(), { before: () => unknown });
     const out = await renderCheck(
@@ -706,6 +708,7 @@ describe('a render that fails', () => {
       ok: true,
       html: '<html><head><title>Just a moment...</title></head><body></body></html>',
       browserMs: 10,
+      reachedCap: false,
     };
     const client = fakeClient(FIXTURES.values(), { before: () => challenge });
     const out = await renderCheck(input({ client, candidates: [THREE[0]!] }));
@@ -943,7 +946,7 @@ describe('the step deadline', () => {
     const client = fakeClient(FIXTURES.values(), {
       before: () => {
         clock.now += REQUEST_TIMEOUT_MS;
-        return { ok: true, html, browserMs: 5 };
+        return { ok: true, html, browserMs: 5, reachedCap: false };
       },
     });
     const out = await renderCheck(
@@ -965,7 +968,12 @@ describe('the step deadline', () => {
     const client = fakeClient(FIXTURES.values(), {
       before: () => {
         clock.now += REQUEST_TIMEOUT_MS - 1;
-        return { ok: true, html: `<html><body><p>${big}</p></body></html>`, browserMs: 5 };
+        return {
+          ok: true,
+          html: `<html><body><p>${big}</p></body></html>`,
+          browserMs: 5,
+          reachedCap: false,
+        };
       },
     });
     const out = await renderCheck(
@@ -989,7 +997,7 @@ describe('the step deadline', () => {
     const client = fakeClient(FIXTURES.values(), {
       before: () => {
         clock.now += REQUEST_TIMEOUT_MS;
-        return { ok: true, html, browserMs: 5 };
+        return { ok: true, html, browserMs: 5, reachedCap: false };
       },
     });
     const bytes = 2 * html.length;
@@ -1083,7 +1091,13 @@ describe('the render window', () => {
       content: () =>
         new Promise<RenderReply>((resolve) =>
           setTimeout(
-            () => resolve({ ok: true, html: '<p>some words here</p>', browserMs: requestMs }),
+            () =>
+              resolve({
+                ok: true,
+                html: '<p>some words here</p>',
+                browserMs: requestMs,
+                reachedCap: false,
+              }),
             requestMs,
           ),
         ),

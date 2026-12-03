@@ -236,6 +236,31 @@ The `js_only_navigation` detector (detectors/js-only-navigation.ts) reads them: 
 `links` is evidence, whether or not its kept list was cut, and a page with no `links` is not. A record
 keeps at most 20 of a page's targets, with its whole count.
 
+## A page read at the render cap
+
+With `bestAttempt`, a page still loading when the wait reaches 5 s is read as it stands, and
+Browser Run answers 200 as for any other page. Its documentation names no field for a wait that ran out
+(the `/content` API reference, read 2026-12-03: `bestAttempt` is "Attempt to proceed when 'awaited'
+events fail or timeout", and the reply holds `meta`, `success` and `errors`). What a reply does
+report is the browser time it used, in `x-browser-ms-used`, so that is what is recorded: a side **reached
+the render cap** when Browser Run reported at least 5000 ms for it (client.ts
+`reachedRenderCap`). Measured on 2026-12-01 against the lab's pages:
+
+| Page                                 | Wait cap                               | Reported browser time |
+| ------------------------------------ | -------------------------------------- | --------------------- |
+| never goes quiet (`/busy/`)          | 5 s                                    | 5067.8 ms             |
+| never goes quiet (`/busy/`)          | 15 s                                   | 15073 ms              |
+| went quiet (ten renders, five pages) | 15 s (the earlier `networkidle0` wait) | 1272.6 to 4528.7 ms   |
+
+Each never-quiet reply reported more than its cap, so the reported time counts more than the wait,
+and a page that went quiet just under the cap may reach it as well: the rule counts the pages read at
+the cap and may count some that finished close to it. A reply that reported no time is counted at the request timeout for the caps, and has not reached
+the render cap here.
+
+A measured page's outcome carries `reached_render_cap`, the sides that reached it, when either did;
+a page with neither carries none, and so does every page of an outcome stored before this. It changes
+no measurement: the page keeps its `without_js`, and the estimate and Readable read it as before.
+
 ## The site estimate
 
 ```text

@@ -5,6 +5,7 @@ import {
   clientFromEnv,
   MAX_REPLY_BYTES,
   reachedRenderCap,
+  RENDER_CAP_MEASURED,
   RENDER_TIMEOUT_MS,
   REQUEST_TIMEOUT_MS,
   RENDER_USER_AGENT,
@@ -291,8 +292,8 @@ describe('a reply', () => {
 // /content reference's Returns, read 2026-12-03, has `meta` with the origin's status, headers, final
 // URL and title, `success` and `errors`; no field for a wait that ran out). What it reports is the
 // browser time, and a never-quiet page at the 5 s cap reported 5,067.8 ms, at a 15 s cap 15,073.0 ms,
-// where pages that went quiet reported 1,272.6 to 4,528.7 ms (evidence/pr4-busy.json and
-// pr4-measured.json, 2026-12-01 and 2026-12-02). So the reply records whether its reported browser
+// where pages that went quiet reported 1,272.6 to 4,528.7 ms (evidence pr4-busy.json and
+// pr4-measured.json, 2026-12-01). So the reply records whether its reported browser
 // time reached the cap, and is named for that.
 describe('whether a reply reached the render cap', () => {
   const at = (headers: Record<string, string>) =>
@@ -328,6 +329,14 @@ describe('whether a reply reached the render cap', () => {
       expect(r).toMatchObject({ ok: true, reachedCap: false });
     },
   );
+
+  it('separates the measured never-quiet replies from the measured quiet ones', () => {
+    for (const m of RENDER_CAP_MEASURED.never_quiet_ms) {
+      expect(m.reported_ms).toBeGreaterThanOrEqual(m.cap_ms);
+      expect(reachedRenderCap(m.reported_ms)).toBe(true);
+    }
+    expect(reachedRenderCap(RENDER_CAP_MEASURED.went_quiet_ms.most)).toBe(false);
+  });
 
   it('keys on the wait the request sends, not a copy of it', () => {
     expect(
