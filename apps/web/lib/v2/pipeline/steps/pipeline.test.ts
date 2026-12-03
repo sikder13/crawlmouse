@@ -20,6 +20,7 @@ import { AFTER_RENDER_MIN_S, RENDER_SHARE_S, RESERVE_S } from '../limits';
 import { REQUEST_TIMEOUT_MS } from '@crawlmouse/engine/v2/pipeline';
 import { RENDER_STEP_MS } from './deps';
 import { NO_DAILY_BUDGET, checkSteps, type StepDeps } from './index';
+import { failCheck } from './lifecycle';
 import type { WorkerClient } from '../../../worker-client/types';
 import type { RowTarget } from '../types';
 
@@ -188,7 +189,7 @@ function recordedRig(over: RecordedOver = {}) {
     const result = await runCheck({ event: { data: event }, step: tools, runId }, steps);
     return { result, ids, sent };
   };
-  return { run, posted, results, evidence, batches, rows, clock };
+  return { run, posted, results, evidence, batches, rows, clock, store };
 }
 
 describe('checkSteps under runCheck, on the recorded worker batches', () => {
@@ -747,6 +748,70 @@ describe('R1: a partial check the build step defers', () => {
     expect(last.built.page_results).toEqual(oneRun.built.page_results);
     expect(last.built.link_edges).toEqual(oneRun.built.link_edges);
   });
+});
+
+// R1 step 7: what a check sends when it ends, it sends after its last run only. The email and the
+// alerts are sent by the functions on check.finished and check.failed (inngest/mail.ts, alerts.ts), so
+// one end event is one email and one round of alerts.
+describe('R1 step 7: a deferred check ends once, in its last run', () => {
+  const HOUR = 3_600_000;
+  type Run = { ids: string[]; sent: unknown[] };
+  const names = (r: Run) => r.sent.map((e) => (e as { name: string }).name);
+  const continued = (r: Run) => (r.sent[0] as { data: CheckRequested }).data;
+  const END_STEPS = ['persist', 'emit', 'finalize', 'fail', 'emit-failed'];
+
+  it('over a deferred first run and both continuations: persist, check.finished and finalize once, after the last', async () => {
+    const rig = recordedRig({ firstOutOfTime: true });
+    const runs: Run[] = [await rig.run(EVENT, 'run-1')];
+    expect(rig.rows.get(CHECK)!.status).toBe('deferred');
+    rig.clock.now += HOUR;
+    runs.push(await rig.run(continued(runs[0]!), 'run-2'));
+    expect(rig.rows.get(CHECK)!.status).toBe('deferred');
+    rig.clock.now += HOUR;
+    runs.push(await rig.run(continued(runs[1]!), 'run-3'));
+
+    // The deferred runs end nothing: each sends its continuation and nothing else.
+    for (const r of runs.slice(0, 2)) {
+      expect(names(r)).toEqual(['check.requested']);
+      for (const id of END_STEPS) expect(r.ids).not.toContain(id);
+    }
+    // The last run persists, sends check.finished and finalizes, once each.
+    const last = runs[2]!;
+    expect(names(last)).toEqual(['check.finished']);
+    expect(last.sent).toMatchObject([
+      { id: `check-finished:${CHECK}`, data: { checkId: CHECK, status: 'partial' } },
+    ]);
+    for (const id of ['persist', 'emit', 'finalize']) {
+      expect(runs.flatMap((r) => r.ids).filter((i) => i === id)).toEqual([id]);
+    }
+    expect(last.ids.slice(-3)).toEqual(['persist', 'emit', 'finalize']);
+    expect(persisted).toHaveLength(1);
+    expect(runs.flatMap(names).filter((n) => n === 'check.failed')).toEqual([]);
+  });
+
+  for (const reason of ['canceled', 'not_resumed'] as const) {
+    it(`a check failed ${reason} while deferred: its continuation sends nothing and ends nothing`, async () => {
+      const rig = recordedRig({ firstOutOfTime: true });
+      const first = await rig.run(EVENT, 'run-1');
+      expect(first.result).toEqual({ status: 'deferred' });
+      // The cancel route and the reaper fail it through fail_check, and each sends the one
+      // check.failed (cancel.test.ts, check-reaper.test.ts).
+      expect(await failCheck(rig.store, CHECK, reason)).toMatchObject({ failed: true });
+      expect(rig.rows.get(CHECK)).toMatchObject({
+        status: 'failed',
+        failure_reason: reason,
+        deferred_until: null,
+      });
+      persisted.length = 0;
+      rig.clock.now += HOUR;
+      const late = await rig.run(continued(first), 'run-2');
+      expect(late.result).toEqual({ status: 'gone' });
+      expect(late.ids).toEqual(['resume']);
+      expect(late.sent).toEqual([]);
+      expect(persisted).toEqual([]);
+      expect(rig.rows.get(CHECK)).toMatchObject({ status: 'failed', failure_reason: reason });
+    });
+  }
 });
 
 describe('F-260: a worker deploy in the middle of a check', () => {

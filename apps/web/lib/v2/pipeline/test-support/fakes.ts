@@ -75,6 +75,7 @@ export function memoryStore(site: Site, checks: Check[], now: () => string) {
       finished_at: now(),
       started_at: r.started_at ?? now(),
       progress: null,
+      deferred_until: null,
     });
   const release = (checkId: string) => {
     for (const b of batches.values()) {
@@ -106,7 +107,10 @@ export function memoryStore(site: Site, checks: Check[], now: () => string) {
         : [...rows.values()].find((o) => o.inngest_run_id === runId);
       // fail_check's answer: true for a check already failed with this reason (a retried call).
       if (r?.status === 'failed' && r.failure_reason === reason) return true;
-      if (!r || (r.status !== 'queued' && r.status !== 'running')) return false;
+      // fail_check moves a queued, a running or (R1, migration 20261203000001) a deferred check.
+      if (!r || (r.status !== 'queued' && r.status !== 'running' && r.status !== 'deferred')) {
+        return false;
+      }
       end(r, reason);
       release(r.id);
       return true;
