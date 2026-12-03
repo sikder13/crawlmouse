@@ -64,6 +64,11 @@ export const FAILURE_REASONS = [
   'stalled',
   /** The reaper found a check no run ever claimed. */
   'not_started',
+  /**
+   * R1: the reaper found a deferred check whose continuation had not resumed it RESUME_GRACE_S
+   * after its resume time (the scheduled event never arrived).
+   */
+  'not_resumed',
   /** A batch came from another worker release than the check's first. */
   'worker_redeployed',
   /**

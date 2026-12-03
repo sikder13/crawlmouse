@@ -48,6 +48,7 @@ import {
   REAP_AFTER_S,
   RENDER_SHARE_S,
   RESERVE_S,
+  RESUME_GRACE_S,
   SITEMAP_URL_CAP,
 } from './limits';
 import { EVIDENCE_BUCKET, evidencePath } from './types';
@@ -70,6 +71,7 @@ const REASONS: Readonly<Record<FailureReason, string>> = {
   canceled: 'the run was cancelled or passed its finish timeout (Inngest reports both alike)',
   stalled: 'the reaper found a claimed check with no heartbeat within its bound',
   not_started: 'the reaper found a check that no run claimed within its bound',
+  not_resumed: `the reaper found a deferred check that its continuation had not resumed ${RESUME_GRACE_S / 60} minutes after its resume time`,
   worker_redeployed:
     'a batch came from another worker release than the check’s first (Q10), in the check’s one retry run: a first run that meets one is queued again and retried from the start (F-260)',
   worker_unavailable:
