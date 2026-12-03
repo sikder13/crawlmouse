@@ -846,6 +846,26 @@ describe('runCheck: a partial check that continues later (R1)', () => {
     ]);
   });
 
+  // The earlier runs tested stage 1's pages; stage 2 is the continuation's post step to plan.
+  it('goes on to stage 2 when stage 1 plans nothing the earlier runs did not test', async () => {
+    const stage1Done = (at: BatchAt): PostOutput | undefined =>
+      at.kind === 'access' && at.stage === 1 ? { status: 'none', why: 'done' } : undefined;
+    const continued = await drive(
+      { crawlBatches: 0, stage2: true, post: stage1Done },
+      T0,
+      CONTINUATION,
+    );
+    expect(continued.ids).toContain('access-2-read');
+    expect(continued.posts.map((p) => `${p.at.kind}:${p.at.batch}:${p.at.stage}`)).toEqual([
+      'crawl:5:null',
+      'access:5:1',
+      'access:5:2',
+    ]);
+    // A first run's stage 1 that plans nothing ends the crawler tests, as before.
+    const first = await drive({ stage2: true, post: stage1Done });
+    expect(first.ids.filter((id) => id.startsWith('access-'))).toEqual(['access-1-post']);
+  });
+
   it('still fails a first run whose crawl read no batch worker_unavailable', async () => {
     const { result } = await drive({ crawlBatches: 0 });
     expect(result).toEqual({ status: 'failed', reason: 'worker_unavailable' });

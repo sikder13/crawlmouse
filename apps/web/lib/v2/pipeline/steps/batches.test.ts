@@ -393,6 +393,36 @@ describe('post: a continuation continues the crawl the earlier runs stored (R1)'
     ).toEqual({ status: 'none', why: 'done' });
     expect(full.posted).toHaveLength(1);
   });
+
+  it('tests no page again that the earlier runs’ crawler tests covered', async () => {
+    // The first run read the recorded crawl (1, 2) and the crawler tests' stage 1 (3).
+    const s = await setup(new Map(recorded.map((b, i) => [i + 1, renumbered(b, i + 1)])));
+    const first: BatchAt[] = [
+      CRAWL_1,
+      { kind: 'crawl', batch: 2, stage: null },
+      { kind: 'access', batch: 3, stage: 1 },
+    ];
+    for (const at of first) {
+      await s.steps.post(EVENT, at, SO);
+      expect(await s.steps.read(EVENT, at, SO)).toMatchObject({ status: 'read' });
+    }
+    const tested = (b: BatchResult) =>
+      b.kind === 'access' ? [...new Set(b.access_tests.map((t) => t.page_url))].sort() : [];
+    const CONTINUED_5 = { ...EVENT, continuation: { n: 1, firstBatch: 5 } };
+    // Stage 1's pages all hold crawler tests: nothing is planned for it.
+    expect(await s.steps.post(CONTINUED_5, { kind: 'access', batch: 5, stage: 1 }, SO)).toEqual({
+      status: 'none',
+      why: 'done',
+    });
+    expect(s.posted).toHaveLength(3);
+    // Stage 2's pages hold none, so they are planned: the pages the recording's stage 2 tested.
+    expect(
+      await s.steps.post(CONTINUED_5, { kind: 'access', batch: 5, stage: 2 }, SO),
+    ).toMatchObject({ status: 'posted' });
+    const asked = (s.posted[3] as unknown as { pages: { url: string }[] }).pages.map((p) => p.url);
+    expect([...asked].sort()).toEqual(tested(recorded[3]!));
+    for (const url of tested(recorded[2]!)) expect(asked).not.toContain(url);
+  });
 });
 
 describe('stagePages', () => {
@@ -422,6 +452,17 @@ describe('stagePages', () => {
     expect(stagePages({ stage1: [], stage2_needed: null, stage2: [] }, 1, new Map())).toEqual({
       none: 'done',
     });
+  });
+
+  // R1 step 5: a continuation does not test again a page an earlier run's crawler tests covered.
+  it('leaves out a page the check already holds a crawler test of, and plans nothing when none is left', () => {
+    const other = { ...page, url: 'https://x.test/b', picked_for: 'template' as const };
+    const s = { stage1: [page, other], stage2_needed: null, stage2: [] };
+    expect(stagePages(s, 1, new Map(), new Set([page.url]))).toEqual({
+      kind: 'access',
+      pages: [{ url: other.url, template_key: '/' }],
+    });
+    expect(stagePages(s, 1, new Map(), new Set([page.url, other.url]))).toEqual({ none: 'done' });
   });
 });
 

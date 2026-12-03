@@ -556,7 +556,11 @@ export async function runCheck(
   // ── access: stage 1, then stage 2 when the post step finds it needed and time is left ──
   for (const stage of [1, 2] as const) {
     const end = await runBatch(`access-${stage}`, { kind: 'access', batch, stage });
-    // `capacity` needs a check with no crawl batch accepted, and the crawl above read one.
+    // R1: a continuation's stage 1 plans nothing when the earlier runs tested its pages; its
+    // stage 2 is still the post step's to plan or find not needed. A first run's ends here.
+    if (end.end === 'none' && stage === 1 && event.continuation !== undefined) continue;
+    // `capacity` needs a run with no crawl batch accepted: a continuation whose crawl the earlier
+    // runs finished. It ends the crawler tests, and the build reads what the check stored.
     if (end.end === 'none' || end.end === 'capacity') break;
     batch += 1;
     if (end.end === 'paused') return endFailed('paused');

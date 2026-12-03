@@ -76,14 +76,21 @@ type Planned =
 /**
  * An access stage's pages from the sample, each asked where the crawl found it answering (F-252,
  * engine `answeredAt`): the worker keys its rows on the canonical spelling, as the sample names them.
+ *
+ * R1: a page in `tested`, which the check already holds a crawler test of, is left out, so a
+ * continuation does not test again what an earlier run tested. It is the build's own reading of a
+ * tested page (engine build.ts, `sampleDone`): a row for a crawler on it, measured or not. A first
+ * run's stage 1 is planned before any test is stored, and its stage 2 holds no stage-1 page, so a
+ * first run plans what it planned before.
  */
 export function stagePages(
   s: Sample,
   stage: 1 | 2,
   rows: ReadonlyMap<string, Parameters<typeof answeredAt>[0]>,
+  tested: ReadonlySet<string> = new Set(),
 ): Planned {
   if (stage === 2 && s.stage2_needed !== true) return { none: 'not_needed' };
-  const picked = stage === 1 ? s.stage1 : s.stage2;
+  const picked = (stage === 1 ? s.stage1 : s.stage2).filter((p) => !tested.has(p.url));
   if (picked.length === 0) return { none: 'done' };
   return {
     kind: 'access',
@@ -172,7 +179,10 @@ export function batchSteps(
       loadResultsForBuild(deps, event),
     ]);
     const { assembled } = await assembledSoFar(deps, event, seeds, results);
-    return stagePages(sample(assembled), at.stage ?? 1, assembled.rows);
+    const tested = new Set(
+      assembled.access_tests.filter((t) => t.identity_role === 'crawler').map((t) => t.page_url),
+    );
+    return stagePages(sample(assembled), at.stage ?? 1, assembled.rows, tested);
   }
 
   /** True when the worker took the batch; otherwise the output the orchestration acts on. */

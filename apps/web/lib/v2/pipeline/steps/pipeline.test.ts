@@ -94,17 +94,29 @@ function recordedFromOne(): Map<number, BatchResult> {
   );
 }
 
-async function runRecorded(
-  over: {
-    /** The render deps, or a function of the step's clock that gives them (QA B1's moving clock). */
-    render?: Partial<StepDeps['render']> | ((clock: { now: number }) => object);
-    measure?: NonNullable<WorkerClient['measureRendered']>;
-    /** The event the run is for; EVENT when unset. */
-    event?: CheckRequested;
-    /** R1: the first crawl batch says it ran out of time, which leaves the check partial. */
-    firstOutOfTime?: boolean;
-  } = {},
-) {
+interface RecordedOver {
+  /** The render deps, or a function of the step's clock that gives them (QA B1's moving clock). */
+  render?: Partial<StepDeps['render']> | ((clock: { now: number }) => object);
+  measure?: NonNullable<WorkerClient['measureRendered']>;
+  /** The event the run is for; EVENT when unset. */
+  event?: CheckRequested;
+  /** R1: the first crawl batch says it ran out of time, which leaves the check partial. */
+  firstOutOfTime?: boolean;
+}
+
+async function runRecorded(over: RecordedOver = {}) {
+  const rig = recordedRig(over);
+  const { result, ids, sent } = await rig.run(over.event ?? EVENT, 'run-1');
+  const { posted, results, evidence, batches, rows, clock } = rig;
+  return { result, ids, posted, results, evidence, batches, rows, sent, clock };
+}
+
+/**
+ * The recorded check's store, evidence, worker and clock, and `run`, which runs the check's steps
+ * under runCheck for an event: once for a first run, or again on the same state for its continuation
+ * (R1).
+ */
+function recordedRig(over: RecordedOver = {}) {
   persisted.length = 0;
   const clock = { now: T0 };
   const iso = () => new Date(clock.now).toISOString();
@@ -156,27 +168,27 @@ async function runRecorded(
       at: clock.now,
     };
   };
-  const ids: string[] = [];
-  const sent: unknown[] = [];
-  const tools: CheckStepTools = {
-    run: async (id, fn) => {
-      ids.push(id);
-      return JSON.parse(JSON.stringify(await fn()));
-    },
-    sleep: async (id, ms) => {
-      ids.push(id);
-      clock.now += ms;
-    },
-    sendEvent: async (id, payload) => {
-      ids.push(id);
-      sent.push(payload);
-    },
+  const run = async (event: CheckRequested, runId: string) => {
+    const ids: string[] = [];
+    const sent: unknown[] = [];
+    const tools: CheckStepTools = {
+      run: async (id, fn) => {
+        ids.push(id);
+        return JSON.parse(JSON.stringify(await fn()));
+      },
+      sleep: async (id, ms) => {
+        ids.push(id);
+        clock.now += ms;
+      },
+      sendEvent: async (id, payload) => {
+        ids.push(id);
+        sent.push(payload);
+      },
+    };
+    const result = await runCheck({ event: { data: event }, step: tools, runId }, steps);
+    return { result, ids, sent };
   };
-  const result = await runCheck(
-    { event: { data: over.event ?? EVENT }, step: tools, runId: 'run-1' },
-    steps,
-  );
-  return { result, ids, posted, results, evidence, batches, rows, sent, clock };
+  return { run, posted, results, evidence, batches, rows, clock };
 }
 
 describe('checkSteps under runCheck, on the recorded worker batches', () => {
@@ -685,6 +697,55 @@ describe('R1: a partial check the build step defers', () => {
     expect(ids).not.toContain('defer');
     expect(sent).toMatchObject([{ name: 'check.finished', data: { status: 'partial' } }]);
     expect(persisted).toHaveLength(1);
+  });
+
+  // R1 step 5: the continuations run on what the first run stored. The first run crawled every URL
+  // and tested every sampled page, so they fetch nothing again, and the last builds from the same
+  // batches what one run builds from them.
+  it('continues on the stored batches: nothing is fetched again, and the last run builds what one run builds', async () => {
+    type Built = { built: { page_results: unknown[]; link_edges: unknown[] } };
+    await runRecorded({
+      firstOutOfTime: true,
+      event: { ...EVENT, continuation: { n: 2, firstBatch: 1 } },
+    });
+    const oneRun = structuredClone(persisted[0]) as Built;
+
+    const rig = recordedRig({ firstOutOfTime: true });
+    const first = await rig.run(EVENT, 'run-1');
+    expect(first.result).toEqual({ status: 'deferred' });
+    const continued = (out: { sent: unknown[] }) => (out.sent[0] as { data: CheckRequested }).data;
+
+    rig.clock.now += HOUR;
+    const second = await rig.run(continued(first), 'run-2');
+    expect(second.result).toEqual({ status: 'deferred' });
+    expect(second.ids).toEqual([
+      'resume',
+      'claim',
+      'discover',
+      'crawl-1-post',
+      'access-1-post',
+      'access-2-post',
+      'render',
+      'build',
+      'defer',
+      'continue',
+    ]);
+    expect(continued(second).continuation).toEqual({ n: 2, firstBatch: 5 });
+
+    rig.clock.now += HOUR;
+    const third = await rig.run(continued(second), 'run-3');
+    expect(third.result).toEqual({ status: 'partial' });
+    // Every batch the worker was sent is the first run's.
+    expect(rig.posted.map((p) => [p.kind, p.batch])).toEqual([
+      ['crawl', 1],
+      ['crawl', 2],
+      ['access', 3],
+      ['access', 4],
+    ]);
+    expect(persisted).toHaveLength(1);
+    const last = persisted[0] as Built;
+    expect(last.built.page_results).toEqual(oneRun.built.page_results);
+    expect(last.built.link_edges).toEqual(oneRun.built.link_edges);
   });
 });
 
