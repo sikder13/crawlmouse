@@ -548,7 +548,10 @@ export async function runCheck(
     if (!take(end.out)) return redeployed();
     crawlRead += 1;
   }
-  if (crawlRead === 0) return endFailed('worker_unavailable');
+  // R1: a continuation builds on the crawl batches the earlier runs stored, so one whose planner
+  // has nothing left to ask, or whose worker read it nothing, goes on; the build step fails a check
+  // that holds no crawl batch at all (`worker_unavailable`, steps/finish.ts).
+  if (crawlRead === 0 && event.continuation === undefined) return endFailed('worker_unavailable');
 
   // ── access: stage 1, then stage 2 when the post step finds it needed and time is left ──
   for (const stage of [1, 2] as const) {

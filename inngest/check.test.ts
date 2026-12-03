@@ -816,6 +816,40 @@ describe('runCheck: a partial check that continues later (R1)', () => {
     expect(result).toEqual({ status: 'failed', reason: 'worker_redeployed' });
     expect(requeues).toEqual([]);
   });
+
+  // R1 step 5: the earlier runs crawled every URL (the check was left partial by its crawler tests),
+  // so the continuation's crawl planner has nothing to ask. It goes on to the crawler tests and the
+  // build, which reads the earlier runs' stored batches.
+  it('goes on past a crawl the earlier runs finished, to the crawler tests and the build', async () => {
+    const { result, ids, posts } = await drive({ crawlBatches: 0 }, T0, CONTINUATION);
+    expect(result).toEqual({ status: 'finished' });
+    expect(ids).toEqual([
+      'resume',
+      'claim',
+      'discover',
+      'crawl-1-post',
+      'access-1-post',
+      'access-1-wait-1',
+      'access-1-poll-1',
+      'access-1-read',
+      'access-2-post',
+      'render',
+      'build',
+      'persist',
+      'emit',
+      'finalize',
+    ]);
+    expect([...new Set(posts.map((p) => `${p.at.kind}:${p.at.batch}`))]).toEqual([
+      'crawl:5',
+      'access:5',
+      'access:6',
+    ]);
+  });
+
+  it('still fails a first run whose crawl read no batch worker_unavailable', async () => {
+    const { result } = await drive({ crawlBatches: 0 });
+    expect(result).toEqual({ status: 'failed', reason: 'worker_unavailable' });
+  });
 });
 
 describe('runCheck: step outputs', () => {
