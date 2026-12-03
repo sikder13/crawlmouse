@@ -14,7 +14,7 @@ import { readAccount } from '@/lib/v2/account/pages';
 import { loadViewer } from '@/lib/v2/account/viewer';
 import { settingsNotice } from '@/lib/v2/copy/settings-notices';
 import { withSwitcher } from '@/lib/v2/view/account-shell';
-import { slackFailure } from '@/lib/v2/account/slack-failure';
+import { slackFailureForPage } from '@/lib/v2/account/slack-failure';
 import { mailPepper } from '@/lib/v2/mail/address-hash';
 import { alertsView } from '@/lib/v2/view/alerts';
 import { withSlackConnected } from '@/lib/v2/view/integrations';
@@ -55,10 +55,11 @@ export default async function AlertsPage({
   const { d, viewer } = await readAccount(await supabaseServer(), account.id, seat.id, new Date());
   const last4 = await supabaseAlertRulePorts(supabaseAdmin()).slackLast4(account.id);
   // The last alert to that webhook, if it failed: read on the server, its address never sent on.
+  // A failed read costs that line alone (slackFailureForPage).
   const failure =
     last4 === null
       ? null
-      : await slackFailure(supabaseAdmin(), account.id, mailPepper(), new Date());
+      : await slackFailureForPage(supabaseAdmin(), account.id, mailPepper(), new Date());
   return (
     <LiveActions>
       <AlertsScreen
