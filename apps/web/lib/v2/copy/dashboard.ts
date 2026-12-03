@@ -376,17 +376,17 @@ const DAY0: CopyChange[] = [
     screen: 'dashboard-day0',
     kind: 'ruling',
     locked: 'before each deploy Add All four stop',
-    rendered: 'before each deploy Both stop',
+    rendered: 'after each staging deploy Add All three stop',
     source:
-      'V2R register, F-279 (QA dashboard walk D-16) and FACTS l.57: the foot counts the items the card offers, here the Slack and competitor rows, so "Both stop"; the count is the items’',
+      'V2R register, F-279 (QA dashboard walk D-16) and FACTS l.57: the foot counts the items the card offers, here the Slack, competitor and staging rows, so "All three stop"; the count is the items’. Staging runs after a deploy, not before one: a deploy calls the staging site’s hook (row 20, note 033)',
   },
   {
     screen: 'dashboard-day0',
     kind: 'ruling',
-    locked: 'Add a staging URL so audits run before each deploy',
-    rendered: '',
+    locked: 'Add a staging URL so audits run after each staging deploy',
+    rendered: 'not done Add a staging URL so audits run after each staging deploy',
     source:
-      'V2R register, F-279 (QA dashboard walk D-16): the set-up card offers an item only when its capability is built and shown (CAPABILITIES, the Goal 1 switch) and its control has a page: staging is "coming"; Search Console and observed crawler visits are not offered (CTO ruling 047, 23 Nov)',
+      'V2R register, F-279 (QA dashboard walk D-16): the set-up card offers an item only when its capability is built and shown (CAPABILITIES, the Goal 1 switch) and its control has a page. Staging is built (note 033), and at day 0 no deploy has been audited, so the row is offered and not done',
   },
   {
     screen: 'dashboard-day0',
@@ -452,14 +452,6 @@ const DAY0: CopyChange[] = [
     rendered: 'from their collections · about 20 minutes +4 SEO',
     source:
       'Owner ruling 2026-11-08 (ruling 1): the effort is data, so a phone shows it, where the locked page hides it',
-  },
-  {
-    screen: 'dashboard-day0',
-    kind: 'ruling',
-    locked: 'Worth doing while Pro is on',
-    rendered: 'Everything is set up',
-    source:
-      'V2R register, F-269 (QA dashboard walk D-06, review M1): the title claims only what the card lists, and its one listed row, Slack, is connected',
   },
 ];
 
@@ -654,9 +646,9 @@ const HOME: CopyChange[] = [
     kind: 'ruling',
     locked:
       "done One competitor added 2 min Connect Search Console to lay Google's AI-feature impressions over these pages Connect 1 min",
-    rendered: 'done One competitor added',
+    rendered: 'done One competitor added done Staging audited on each deploy',
     source:
-      'V2R register, F-279 (QA dashboard walk D-16): the set-up card offers an item only when its capability is built and shown (CAPABILITIES, the Goal 1 switch) and its control has a page: staging is "coming"; Search Console and observed crawler visits are not offered (CTO ruling 047, 23 Nov); the efforts "2 min" and "1 min" are in no record',
+      'V2R register, F-279 (QA dashboard walk D-16): the set-up card offers an item only when its capability is built and shown (CAPABILITIES, the Goal 1 switch) and its control has a page. Staging is built (note 033) and done here, since the fixture’s staging copy has a deploy check with a result; Search Console and observed crawler visits are not offered (CTO ruling 047, 23 Nov); the efforts "2 min" and "1 min" are in no record',
   },
   {
     screen: 'dashboard',
