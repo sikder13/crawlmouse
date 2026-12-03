@@ -53,8 +53,16 @@ export function claimFromNext(next: string | null | undefined): string | null {
   return m && isUuid(m[1]) ? m[1] : null;
 }
 
-/** Where a sign-in lands after a claim the landing could not make. CC-26 renders the code. */
+/**
+ * Where a sign-in lands when the account has no room for the site it asked for (a claim refused at
+ * the limit, or a site named on sign-up): the dashboard's notice for a refused add, which it says as
+ * `sitesFullMessage`, the add-site form's own sentence (note 032).
+ */
+export const SITES_FULL_DEST = `${DASHBOARD}?notice=upgrade_required`;
+
+/** Where a sign-in lands after a claim the landing could not make. */
 export function claimRefusedDest(code: string): string {
+  if (code === 'site_limit') return SITES_FULL_DEST;
   return `${DASHBOARD}?claim=${encodeURIComponent(code)}`;
 }
 

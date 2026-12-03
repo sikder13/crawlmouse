@@ -307,6 +307,29 @@ describe.each(PORTS)('through the %s port', (p) => {
 
   // ─── Order ─────────────────────────────────────────────────────────────────────────────────────────
 
+  describe('the portal’s cancel at period end, and its withdrawal (note 032)', () => {
+    it('the mirror takes the flag from an in-order delivery and clears it again; the account keeps Pro', async () => {
+      const { accountId, current } = await account('pro');
+      const before = await accountRow(accountId);
+      w.stripe.update(current!.id, { cancelAtPeriodEnd: true });
+      const scheduled = updated(w.stripe.get(current!.id), BASE + 200);
+      expect((await w.deliver(scheduled)).outcome).toBe('ignored');
+      expect(await mirrorRow(current!.id)).toMatchObject({
+        cancel_at_period_end: true,
+        last_event_id: scheduled.id,
+      });
+      w.stripe.update(current!.id, { cancelAtPeriodEnd: false });
+      const renewed = updated(w.stripe.get(current!.id), BASE + 300);
+      expect((await w.deliver(renewed)).outcome).toBe('ignored');
+      expect(await mirrorRow(current!.id)).toMatchObject({
+        cancel_at_period_end: false,
+        last_event_id: renewed.id,
+      });
+      // Neither is an entitlement change: the plan and its version stand.
+      expect(await accountRow(accountId)).toEqual(before);
+    });
+  });
+
   describe('order: the out-of-order guard and the superseded rule', () => {
     it('an older event after a newer one updates the ledger and not the mirror or the account', async () => {
       const { accountId, current } = await account('pro');

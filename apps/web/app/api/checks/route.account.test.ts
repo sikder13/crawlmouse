@@ -285,7 +285,7 @@ describe('POST /api/checks, a person acting in an account (F-001)', () => {
     expect(h.sent).toEqual([]);
   });
 
-  it('at the Free limit: 409 `site_limit` in words, and nothing is written or sent', async () => {
+  it('at the Free limit: 409 `site_limit` in words, with the dashboard’s sentence, and nothing is written or sent', async () => {
     const p = await person(h.db, 'limit');
     const kept = await keptSite(h.db, p.accountId);
     as(p);
@@ -294,7 +294,7 @@ describe('POST /api/checks, a person acting in an account (F-001)', () => {
       body: {
         code: 'site_limit',
         error:
-          'This account’s Free plan keeps one site, and it is already taken. Open your dashboard to check it again.',
+          'This account’s Free plan keeps one site, and it is already taken. Open your dashboard to check it again. Free keeps 1 site. Pro keeps 5 sites: Pro is $19 a month.',
       },
     });
     expect((await sitesOf(p.accountId)).map((s) => s.id)).toEqual([kept.id]);
@@ -303,7 +303,7 @@ describe('POST /api/checks, a person acting in an account (F-001)', () => {
     expect(h.captured).toEqual([]);
   });
 
-  it('at the Pro limit the sentence names Pro’s five sites', async () => {
+  it('at the Pro limit the sentence names Pro’s five sites, and the plan that keeps more (note 032)', async () => {
     const p = await person(h.db, 'prolimit');
     await makePaid(h.db, p.accountId, 'pro');
     for (let i = 0; i < 5; i++) await keptSite(h.db, p.accountId);
@@ -313,7 +313,7 @@ describe('POST /api/checks, a person acting in an account (F-001)', () => {
       body: {
         code: 'site_limit',
         error:
-          'This account’s Pro plan keeps five sites, and they are already taken. Open your dashboard to check one of them again.',
+          'This account’s Pro plan keeps five sites, and they are already taken. Open your dashboard to check one of them again. Pro keeps 5 sites. Agency keeps 25 sites: Agency is $99 a month.',
       },
     });
   });

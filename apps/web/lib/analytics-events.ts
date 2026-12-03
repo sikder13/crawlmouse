@@ -108,11 +108,13 @@ export const FUNNEL_EVENTS = [
   // amounts read from the Stripe event: `subscription_started {plan, interval, trial, amount_cents,
   // currency}`, `trial_converted {plan, via}` (`checkout`: a no-card trial's paying checkout;
   // `subscription`: a card trial's subscription turning active), `plan_changed {from, to}`, `subscription_canceled {plan,
-  // at_period_end}`, `subscription_ended {plan}` and `payment_failed {plan, attempt}`.
+  // at_period_end}`, `subscription_uncanceled {plan}` (a scheduled end withdrawn, note 032),
+  // `subscription_ended {plan}` and `payment_failed {plan, attempt}`.
   'subscription_started',
   'trial_converted',
   'plan_changed',
   'subscription_canceled',
+  'subscription_uncanceled',
   'subscription_ended',
   'payment_failed',
   // CC-41 — the sign-up: `account_created {}`, named by the first login (lib/auth/first-login.ts)
