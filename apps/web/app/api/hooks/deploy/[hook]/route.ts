@@ -13,8 +13,14 @@ import { readEntitlement } from '@/lib/v2/account/viewer';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-/** Calls one address may make in an hour: well above a project's deploys. */
-const PER_IP_HOUR = 60;
+/**
+ * Signed calls one staging site may take in an hour (well above a project's deploys), and failed
+ * calls one address may make. A deploy provider sends every customer's deploys from its own few
+ * addresses, so a signed call is counted against its site alone: one busy customer cannot spend
+ * another's hour (note 030).
+ */
+const PER_SITE_HOUR = 60;
+const FAILED_PER_IP_HOUR = 60;
 const HOUR_MS = 60 * 60 * 1000;
 
 /**
@@ -25,12 +31,14 @@ const HOUR_MS = 60 * 60 * 1000;
  * - 404 with V2_CHECKS_PUBLIC unset;
  * - 503 `not_configured` with no `DEPLOY_HOOK_SECRET`;
  * - 404 for an address that is not a hook's shape;
- * - 429 over the per-address hour, before any read;
  * - 503 while crawls are paused or the pipeline is off;
- * - the same 404 for no such site, a signature that is not the site's (compared in constant time), a
- *   site that is not a live staging site, or a site nobody keeps (which the `sites_staging_kept`
- *   constraint already forbids for a staging site; the check narrows the type), so the answer says
- *   nothing about which;
+ * - for no such site or a signature that is not the site's (compared in constant time): a 404,
+ *   counted against the calling address, and 429 once that address is over its failed calls;
+ * - the same 404 for a site that is not a live staging site, or a site nobody keeps (which the
+ *   `sites_staging_kept` constraint already forbids for a staging site; the check narrows the type),
+ *   so the answer says nothing about which;
+ * - 429 over the site's hour of signed calls, counted only once the signature is the site's, so a
+ *   forged call naming a site cannot spend that site's hour;
  * - the same 404 when the account's deletion is confirmed (its owner can still restore it): the
  *   service role reads past row security, whose `is_member` refuses the signed-in paths, and the
  *   schedule tick's claim leaves such an account out;
@@ -46,9 +54,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ hook: s
   if (secret === null) return refuse(503, 'not_configured');
   const parsed = parseDeployHook((await params).hook);
   if (parsed === null) return notFound();
-
-  const limit = await checkRateLimit(`deploy-hook:ip:${getClientIp(req)}`, PER_IP_HOUR, HOUR_MS);
-  if (!limit.allowed) return refuse(429, 'rate_limited');
   if (isCrawlPaused()) return refuse(503, 'paused');
   if (!pipelineEnabled()) return refuse(503, 'unavailable');
 
@@ -61,11 +66,18 @@ export async function POST(req: Request, { params }: { params: Promise<{ hook: s
   if (error) throw new Error(`deploy hook: sites read failed: ${error.message}`);
   if (
     site === null ||
-    !verifyDeployHook(parsed.signature, site.id as string, site.created_at as string, secret) ||
-    site.staging_of_site_id === null ||
-    site.removed_at !== null ||
-    site.account_id === null
+    !verifyDeployHook(parsed.signature, site.id as string, site.created_at as string, secret)
   ) {
+    const failed = await checkRateLimit(
+      `deploy-hook:fail:ip:${getClientIp(req)}`,
+      FAILED_PER_IP_HOUR,
+      HOUR_MS,
+    );
+    return failed.allowed ? notFound() : refuse(429, 'rate_limited');
+  }
+  const limit = await checkRateLimit(`deploy-hook:site:${site.id}`, PER_SITE_HOUR, HOUR_MS);
+  if (!limit.allowed) return refuse(429, 'rate_limited');
+  if (site.staging_of_site_id === null || site.removed_at !== null || site.account_id === null) {
     return notFound();
   }
 

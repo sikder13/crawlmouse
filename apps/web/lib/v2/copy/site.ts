@@ -32,6 +32,30 @@ export const SITE_COPY = {
   deployHook: 'Deploy hook',
   deployHookValue: (url: string) =>
     `POST ${url} after each staging deploy · deploys in the same ${DEPLOY_BUCKET_MINUTES}-minute window share one check`,
+  /**
+   * How a deploy calls the hook (note 030), in the providers' own words as their pages read on 2 Dec:
+   * Vercel (vercel.com/docs/webhooks: account webhooks are on Pro and Enterprise) and Netlify
+   * (docs.netlify.com, deploy notifications). Where a page is silent (Netlify's plans, either one
+   * limiting the call to a branch or to production) the copy says nothing. The curl line works
+   * anywhere a deploy can run a command.
+   */
+  deployFrom: {
+    vercel: {
+      label: 'From Vercel',
+      value:
+        'Needs Vercel Pro or Enterprise. Team Settings › Webhooks: the event Deployment Succeeded, your staging project, and this address as the endpoint.',
+    },
+    netlify: {
+      label: 'From Netlify',
+      value:
+        'Project configuration › Notifications › Deploy notifications › HTTP Post Request: the event Deploy succeeded, and this address as the URL.',
+    },
+    other: {
+      label: 'From anything else',
+      value: (url: string) =>
+        `curl -X POST '${url}' as the last step of your staging deploy. Each call checks the staging address above, not a preview’s own address.`,
+    },
+  },
   /** How long a re-check takes is the site's last check's, or unsaid without one (journey 6b). */
   fixesSub: (minutes: number | null) =>
     `Mark one done and it is re-checked${minutes === null ? '' : ` in ${aboutMinutes(minutes)}, like its last check`}; it closes only when the next crawl agrees.`,
