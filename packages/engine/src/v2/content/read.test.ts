@@ -493,6 +493,37 @@ describe("a JSON-LD node is the page's own unless it names another page (rule-ch
 describe('a visible byline and citation dates (rule-changes §2)', () => {
   const author = (body: string) => readPage(page(body)).byline.visible_author;
 
+  // Q1 gate on #273 (CTO note 046): "By" opens a byline only when a run of names follows it, ending the
+  // line, a comma, a separator or a date; not a month, a day or a time word, and not a clause.
+  it.each([
+    'By Jane Doe',
+    'By J. R. Smith and Ana Lima',
+    'By Ana de la Cruz',
+    'BY JANE DOE',
+    'By Jane Doe, Staff Writer',
+    'By Jane Doe | 3 March 2026',
+    'By Jane Doe · 5 min read',
+    'By Jane Doe & Bo Chan',
+    'By Jane Doe Published 3 March 2026',
+  ])('a byline naming people is kept: %s', (line) => {
+    expect(author(`<h1>T</h1><p>${line}</p>${prose(30)}`)).toBe(true);
+  });
+
+  it.each([
+    'By March the river had risen above the old bridge.',
+    'By Monday morning the team had moved on.',
+    'By Then we had left the city.',
+    'By Using a filter you keep the water clean.',
+    'By The end of the year the plan was done.',
+    'By Spring the garden is full.',
+    // a month or a day followed by a date or a comma: only the first-word rule tells these from a name
+    'By March 2026 the river had risen above the old bridge.',
+    'By Monday, the team had moved on.',
+    'By Tonight | the last train leaves.',
+  ])('a sentence that opens with "By" is not a byline: %s', (line) => {
+    expect(author(`<h1>T</h1><p>${line}</p>${prose(30)}`)).toBe(false);
+  });
+
   it.each([
     `<h1>T</h1><p class="meta">By Jane Doe</p>${prose(30)}`,
     `<h1>T</h1><div>By<span><a href="/a">Jane Doe</a></span></div>${prose(30)}`,

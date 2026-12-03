@@ -258,6 +258,43 @@ function openingWindow(blocks: readonly Block[]): Block[] {
 
 const isHeading = (b: Block) => b.tag === 'h2' || b.tag === 'h3';
 
+/** Month and day names, seasons, time words and determiners: what a sentence opening "By" names, never a person. */
+const NOT_A_NAME =
+  /^(?:January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Spring|Summer|Autumn|Fall|Winter|Today|Tomorrow|Yesterday|Tonight|Now|Then|Noon|Midnight|Morning|Afternoon|Evening|Night|The|This|That|These|Those|A|An)$/i;
+/** A name's word: capitalised, or an initial. */
+const NAME_WORD = /^(?:\p{Lu}\.|\p{Lu}[\p{L}'’-]*\.?)$/u;
+/** Lower-case words inside a name (de la Cruz, van Dyk, bin Zayed), never its first or last word. */
+const NAME_PARTICLE = /^(?:de|del|della|der|den|di|da|das|dos|du|la|le|van|von|bin|ibn|al|el|y)$/;
+/** What may end a byline's run of names: a separator, a bracket, or a date's or reading time's digit. */
+const AFTER_NAMES = /^(?:[|·•—–\-/(:]|\p{N})/u;
+
+/**
+ * Whether a short line is a byline (BYLINE, at most BYLINE_WORDS words). An "Author:" label is one by
+ * its label. "By" is one only when a run of names follows it (names joined by "and", "&" or a comma)
+ * that ends the line, a comma, a separator or a digit, and whose first word is not a month, a day, a
+ * season, a time word or a determiner: "By March the river had risen" is a sentence, not a byline (Q1
+ * gate on #273, CTO note 046).
+ */
+export function bylineText(t: string): boolean {
+  if (!BYLINE.test(t) || wordsIn(t) > BYLINE_WORDS) return false;
+  const by = /^(?:by|By|BY)\s*/.exec(t);
+  if (!by) return true;
+  const words = t.slice(by[0].length).split(/\s+/).filter(Boolean);
+  const bare = (w: string) => w.replace(/[,;]$/, '');
+  let names = 0;
+  for (const w of words) {
+    if (names === 0 && NOT_A_NAME.test(bare(w))) return false;
+    if (NAME_WORD.test(bare(w))) {
+      names++;
+      if (w.endsWith(',') || w.endsWith(';')) return true;
+      continue;
+    }
+    if (names > 0 && (w === 'and' || w === '&' || NAME_PARTICLE.test(w))) continue;
+    return names > 0 && AFTER_NAMES.test(w);
+  }
+  return names > 0 && !NAME_PARTICLE.test(words[words.length - 1] ?? '');
+}
+
 /**
  * Removes site chrome from a parsed page: what CHROME matches, except what CHROME_KEPT keeps, and except
  * a match by name (CHROME_BY_NAME) that holds the page's first H1 with words (CTO note 044). Chrome inside
@@ -384,10 +421,7 @@ export function readPage(html: string, texts?: string[], opts: ReadOptions = {})
   // per block: an h2 or h3 that links to another page or sits in a list item, never a section heading
   const notSection: boolean[] = [];
   let linkedAfter = 0;
-  const isByline = (el: cheerio.Element) => {
-    const t = squash($(el).text());
-    return BYLINE.test(t) && wordsIn(t) <= BYLINE_WORDS;
-  };
+  const isByline = (el: cheerio.Element) => bylineText(squash($(el).text()));
   if (h1.length) {
     byline.visible_author = h1
       .prevAll()

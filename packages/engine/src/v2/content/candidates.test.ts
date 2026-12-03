@@ -388,6 +388,8 @@ describe('opens_with_subject reads the first prose block as the lead (rule-chang
   });
 
   it('the first sentence keeps a dotted abbreviation whole, and does not end at a "?" before a lower-case word', () => {
+    // The sentence below is adapted from the shape of one drawn page's opening (a figure, then "U.S."),
+    // not quoted from it: the words are this test's own (CTO note 046.2).
     expect(
       leadOf(
         '<h1>Veterans</h1><p>Out of 9 million U.S. veterans, about half live in rural areas. More follows.</p>',
