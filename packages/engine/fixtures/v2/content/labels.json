@@ -34,7 +34,7 @@
     "criteria_silent_on_cta": "every question heading on the page is a call to action, and the criteria do not say whether a call to action is a content heading; the first reading went both ways on such pages, so each is unsure",
     "view_missed_byline": "the labelling view scanned for a byline and missed one marked up as schema.org Person microdata"
   },
-  "reader_sha256": "52ef873fb22c8781eda073ca7dde5e231cb29ff9252f06f5a4ab28a03fc331a3",
+  "reader_sha256": "28e2ce0e1582be47ca4b6d3bfa2c9950f5b7a025f4352fadd3da8180ae69bf43",
   "pages": [
     {
       "url": "https://ablepackers.com/blog/industrial-packing-specialised-packing-services-in-saudi-arabia",

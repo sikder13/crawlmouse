@@ -12,6 +12,7 @@ import * as cheerio from 'cheerio';
 import { looksJsRendered } from '../../analysis/js-detect.js';
 import {
   ANSWER_SENTENCE_WORDS,
+  AUTHOR_PATHS,
   BYLINE,
   CALL_TO_ACTION,
   CHROME,
@@ -264,37 +265,88 @@ const HEADING = 'h1, h2, h3, h4, h5, h6';
 /** Elements that make a block of their own; a byline is a line, so it holds none of them. */
 const BLOCK =
   'address, article, aside, blockquote, dd, details, div, dl, dt, fieldset, figcaption, figure, footer, form, h1, h2, h3, h4, h5, h6, header, hr, li, main, nav, ol, p, pre, section, table, tbody, td, tfoot, th, thead, tr, ul';
-/** A date the date rule reads: a `<time>`, or an element whose itemprop is datePublished. */
-const DATE = 'time, [itemprop~="datePublished"]';
-/** A part of a class or id token, split at - and _, that marks an author: `byline`, `post-author`, `c-byline__name`. */
-const AUTHOR_PART = /^(?:author|authors|byline|bylines)$/;
+/** A month's name, written out or shortened. */
+const MONTH =
+  '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?';
+/** A calendar date written out: 3 March 2026, March 3, 2026, 2026-03-03, 3/3/26. Never a time of day. */
+const WRITTEN_DATE = new RegExp(
+  `(?:^|[^\\p{L}\\p{N}])(?:\\d{1,2}(?:st|nd|rd|th)?\\s+${MONTH},?\\s+\\d{4}|${MONTH}\\s+\\d{1,2}(?:st|nd|rd|th)?,?\\s+\\d{4}|\\d{4}-\\d{2}-\\d{2}|\\d{1,2}[/.]\\d{1,2}[/.]\\d{2,4})(?![\\p{L}\\p{N}])`,
+  'iu',
+);
+/** A `datetime` that is a calendar date: YYYY-MM-DD, with or without a time after it. */
+const DATETIME_DATE = /^\s*\d{4}-\d{2}-\d{2}(?:$|[T\s])/;
+
+/**
+ * Whether an element is a date the date rule would accept (CTO note 049): an itemprop datePublished, or a
+ * `<time>` whose `datetime` is a calendar date, or, with no `datetime`, whose text is a written date.
+ * A time of day, or a month alone, is not one.
+ */
+function isDate($: cheerio.CheerioAPI, el: cheerio.Element): boolean {
+  const e = $(el);
+  if (tokens(e.attr('itemprop')).includes('datepublished')) return true;
+  if (el.tagName !== 'time') return false;
+  const dt = e.attr('datetime');
+  return dt !== undefined ? DATETIME_DATE.test(dt) : WRITTEN_DATE.test(squash(e.text()));
+}
 
 const tokens = (v: string | undefined) => (v ?? '').toLowerCase().split(/\s+/).filter(Boolean);
 
-/** Whether the element itself marks an author: rel or itemprop `author`, or a class or id token part. */
+/**
+ * Whether a class or id token names an author (CTO note 049), by its parts split at - and _: a part
+ * `byline` or `bylines` anywhere (`byline`, `c-byline__meta`), or `author` or `authors` as the last part
+ * or before `name` (`author`, `entry-author`, `author-name`). A token about authors that names none
+ * (`author-notes`, `author-bio`, `author-page`) does not.
+ */
+function namesAuthor(token: string): boolean {
+  const parts = token.split(/[-_]+/).filter(Boolean);
+  return parts.some(
+    (p, i) =>
+      /^bylines?$/.test(p) ||
+      (/^authors?$/.test(p) && (i === parts.length - 1 || /^names?$/.test(parts[i + 1]!))),
+  );
+}
+
+/** Whether the element itself marks an author: rel or itemprop `author`, or a class or id token naming one. */
 function marksAuthor($: cheerio.CheerioAPI, el: cheerio.Element): boolean {
   const e = $(el);
   if (tokens(e.attr('rel')).includes('author') || tokens(e.attr('itemprop')).includes('author')) {
     return true;
   }
-  return [...tokens(e.attr('class')), ...tokens(e.attr('id'))].some((t) =>
-    t.split(/[-_]+/).some((part) => AUTHOR_PART.test(part)),
+  return [...tokens(e.attr('class')), ...tokens(e.attr('id'))].some(namesAuthor);
+}
+
+/** Whether a link's path is an author's own page: an AUTHOR_PATHS segment, then the person's segment. */
+function authorPath(href: string | undefined): boolean {
+  if (!href) return false;
+  let path: string;
+  try {
+    path = new URL(href, 'https://page.invalid/').pathname;
+  } catch {
+    return false;
+  }
+  const segments = path
+    .split('/')
+    .filter(Boolean)
+    .map((s) => s.toLowerCase());
+  return segments.some(
+    (s, i) => (AUTHOR_PATHS as readonly string[]).includes(s) && i < segments.length - 1,
   );
 }
 
 /**
- * Whether an element is a byline the page marks (CTO note 048). Text alone never decides it: "By
+ * Whether an element is a byline the page marks (CTO notes 048, 049). Text alone never decides it: "By
  * Appointment Only" and "By Jane Doe" have the same shape, so a line counts only when all hold:
  * - its text opens as BYLINE reads it;
  * - it is not a heading and sits in none;
  * - it is a line: it holds no element of its own block (BLOCK), so a section that opens "By March …"
  *   is not read as one;
  * - the page marks it, in one of these ways:
- *   - it, or an ancestor below the body, marks an author (marksAuthor);
- *   - the name, the text straight after the opening, is a link's text or the text of an element that
- *     marks an author: a link that holds the "By" as well ("By Car" as a menu item) is not a name;
- *   - a date (DATE) sits in its block: the line itself when it is a block, else the nearest block
- *     holding it.
+ *   - the line, or an ancestor up to its block parent (the nearest BLOCK holding it), marks an author
+ *     (marksAuthor); the block parent only when it holds no heading, since a block around a title is
+ *     a page wrapper, not a byline (`div.single-author` around the article);
+ *   - the name, the text straight after the opening, is the text of an element that marks an author, or
+ *     of a link to an author's page (authorPath); a link that holds the "By" too is not a name;
+ *   - a date (isDate) sits in its block: the line itself when it is a block, else its block parent.
  */
 export function markedByline($: cheerio.CheerioAPI, el: cheerio.Element): boolean {
   const line = $(el);
@@ -302,18 +354,28 @@ export function markedByline($: cheerio.CheerioAPI, el: cheerio.Element): boolea
   if (!BYLINE.test(text)) return false;
   if (line.is(HEADING) || line.parents(HEADING).length > 0) return false;
   if (line.find(BLOCK).length > 0) return false;
-  const above = line.parentsUntil('body').toArray();
-  if ([el, ...above].some((e) => marksAuthor($, e))) return true;
+  const scope: cheerio.Element[] = [el];
+  for (let p = el.parent; p && p.type === 'tag' && p.tagName !== 'body'; p = p.parent) {
+    const block = $(p).is(BLOCK);
+    if (block && $(p).find(HEADING).length > 0) break;
+    scope.push(p);
+    if (block) break;
+  }
+  if (scope.some((e) => marksAuthor($, e))) return true;
   const name = text.replace(BYLINE_OPENING, '');
   const holdsName = (e: cheerio.Element) => {
     const s = squash($(e).text());
     return s !== '' && name.startsWith(s);
   };
   const inside = line.find('*').toArray();
-  if (inside.some((e) => holdsName(e) && ($(e).is('a[href]') || marksAuthor($, e)))) return true;
+  const named = (e: cheerio.Element) =>
+    marksAuthor($, e) || ($(e).is('a[href]') && authorPath($(e).attr('href')));
+  if (inside.some((e) => holdsName(e) && named(e))) return true;
   const block = line.closest(BLOCK);
   const within = block.length > 0 ? block : line;
-  return within.is(DATE) || within.find(DATE).length > 0;
+  return [...within.toArray(), ...within.find('time, [itemprop]').toArray()].some((e) =>
+    isDate($, e as cheerio.Element),
+  );
 }
 
 /**

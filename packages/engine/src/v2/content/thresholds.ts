@@ -149,6 +149,30 @@ export const CALL_TO_ACTION =
 export const BYLINE =
   /^(?:(?:by|By|BY)\s+\p{Lu}|By(?=\p{Lu})|(?:Author|AUTHOR)(?:s|S|\(s\))?\s*:?\s*\p{Lu})/u;
 
+/**
+ * Path segments of an author's own page (CTO note 049). A link after "By" names the author when its path
+ * holds one of these followed by a segment for the person (/author/jane-doe/), never the index alone:
+ * - `author`, `authors`: the author archive of WordPress and most blog engines;
+ * - `writer`, `writers`, `contributor`, `contributors`: news and magazine bylines;
+ * - `people`, `staff`, `team`: newsroom and company staff pages;
+ * - `profile`, `profiles`: publishing platforms' member profiles.
+ * Left out: `by`, which is also a browse-by path (/by/category/…), and `user`, `users` and `u`, which are
+ * also account paths (/user/login).
+ */
+export const AUTHOR_PATHS = [
+  'author',
+  'authors',
+  'writer',
+  'writers',
+  'contributor',
+  'contributors',
+  'people',
+  'staff',
+  'team',
+  'profile',
+  'profiles',
+] as const;
+
 /** A specifications line count from which a page shows its specifications as text. */
 export const MIN_SPEC_LINES = 2;
 

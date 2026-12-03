@@ -1,6 +1,7 @@
 /** readPage on small synthetic pages: what each feature is read from, and what is set aside. */
 import { describe, expect, it } from 'vitest';
 import { judgePage } from './checks.js';
+import { AUTHOR_PATHS } from './thresholds.js';
 import { readPage } from './read.js';
 
 const page = (body: string, head = '') =>
@@ -590,7 +591,7 @@ describe('a visible byline and citation dates (rule-changes §2)', () => {
     ['a name that is a link', '<p>By <a href="/people/jane">Jane Doe</a></p>'],
     [
       'a name that is a link, run together with By',
-      '<div>By<span><a href="/a">Jane Doe</a></span></div>',
+      '<div>By<span><a href="/author/jane-doe">Jane Doe</a></span></div>',
     ],
     ['a <time> in the same block', '<p>By Jane Doe · <time>3 March 2026</time></p>'],
     [
@@ -604,6 +605,15 @@ describe('a visible byline and citation dates (rule-changes §2)', () => {
     [
       'a datePublished in the same block',
       '<p>By Jane Doe <span itemprop="datePublished">3 March 2026</span></p>',
+    ],
+    ['a class token author-name', '<p class="author-name">By Jane Doe</p>'],
+    [
+      'a link with itemprop=url inside an itemprop=author scope',
+      '<p>By <span itemprop="author" itemscope><a itemprop="url" href="/x">Jane Doe</a></span></p>',
+    ],
+    [
+      'a <time> whose datetime is a date and a time',
+      '<p>By Jane Doe <time datetime="2026-03-03T09:00">3 March, 9:00</time></p>',
     ],
     ['an Author: label, marked', '<span class="author">Authors: Ann Lee and Bo Chan</span>'],
   ])('a marked byline names the author: %s', (_, line) => {
@@ -659,6 +669,89 @@ describe('a visible byline and citation dates (rule-changes §2)', () => {
     const head = ld({ '@type': 'Article', headline: 'T', datePublished: '2026-03-03' });
     const f = readPage(page(`<h1>T</h1>${line}${prose(200)}`, head));
     expect(judgePage(f).author_and_date).toBe('fail');
+  });
+
+  // CTO note 049: a link counts as the author's when its path is an author's page: one of these segments,
+  // then the person's own segment.
+  it('the author paths are these, and no others', () => {
+    expect([...AUTHOR_PATHS]).toEqual([
+      'author',
+      'authors',
+      'writer',
+      'writers',
+      'contributor',
+      'contributors',
+      'people',
+      'staff',
+      'team',
+      'profile',
+      'profiles',
+    ]);
+  });
+
+  it.each(AUTHOR_PATHS)('a link to /%s/<person> is an author link', (seg) => {
+    expect(
+      author(
+        `<h1>T</h1><p>By <a href="https://a.test/${seg}/jane-doe/">Jane Doe</a></p>${prose(30)}`,
+      ),
+    ).toBe(true);
+    expect(
+      author(
+        `<h1>T</h1><p>By <a href="/${seg.toUpperCase()}/jane-doe">Jane Doe</a></p>${prose(30)}`,
+      ),
+    ).toBe(true);
+  });
+
+  it.each([
+    ['an index with no person after it', '<p>By <a href="/people/">Our People</a></p>'],
+    ['a browse-by path', '<p>By <a href="/by/category">Category</a></p>'],
+    ['an author segment only in the query', '<p>By <a href="/shop?author=1">Category</a></p>'],
+    ['an author segment as part of a word', '<p>By <a href="/coauthors/acme">Acme</a></p>'],
+    ['a <time> whose text is a time of day', '<p>By Car <time>9:00</time></p>'],
+    ['a <time> whose datetime is a month', '<p>By Car <time datetime="2026-03">March</time></p>'],
+    ['a token about authors, not naming one', '<div class="author-bio"><p>By Car</p></div>'],
+    ['a mark two blocks up', '<div class="byline"><section><p>By Car</p></section></div>'],
+    [
+      'a marked block that holds a heading',
+      '<div class="byline"><h2>Our writers</h2><p>By Car</p></div>',
+    ],
+  ])('not an author mark: %s', (_, line) => {
+    expect(author(`<h1>T</h1>${line}${prose(30)}`)).toBe(false);
+  });
+
+  // Q1's 16 pages on 8062c3bc8 (qa/gate/273.md, 05:31): an Article with a publication date and no
+  // author anywhere, but in the line after the H1.
+  const article = (body: string) =>
+    judgePage(
+      readPage(page(body, ld({ '@type': 'Article', headline: 'T', datePublished: '2026-03-03' }))),
+    ).author_and_date;
+  const after = (line: string, wrap = '') =>
+    wrap
+      ? `<${wrap}><h1>T</h1>${line}${prose(200)}</${wrap.split(' ')[0]}>`
+      : `<h1>T</h1>${line}${prose(200)}`;
+  it.each([
+    ['<p>By <a href="/book">Appointment Only</a></p>', ''],
+    ['<p>By <a href="/book">Appointment</a> only, call ahead.</p>', ''],
+    ['<ul><li>By <a href="/shop?c=1">Category</a></li></ul>', ''],
+    ['<p>By Car: 20 minutes, open from <time datetime="09:00">9:00</time></p>', ''],
+    ['<div class="author-notes"><p>By Appointment Only</p></div>', ''],
+    ['<p>By Appointment Only</p>', 'main class="author-page"'],
+    ['<p>By Car</p>', 'div class="single-author"'],
+    ['<p>By <a href="/brands/acme">Acme</a></p>', ''],
+    ['<p>By Appointment Only</p>', ''],
+    ['<h2>By Car</h2>', ''],
+    ['<div class="post-meta"><p>By Car</p></div>', ''],
+    ['<p>By Jane Doe</p>', ''],
+  ])('Q1: no author is asserted: %s %s', (line, wrap) => {
+    expect(article(after(line, wrap))).toBe('fail');
+  });
+  it.each([
+    '<p class="byline">By Jane Doe</p>',
+    '<p>By <a rel="author" href="/x">Jane Doe</a></p>',
+    '<p>By <span class="author vcard">Jane Doe</span></p>',
+    '<p>By Jane Doe · <time datetime="2026-01-02">2 January 2026</time></p>',
+  ])('Q1: a marked byline names the author: %s', (line) => {
+    expect(article(after(line))).toBe('pass');
   });
 
   it('author_and_date passes on the same article with a marked byline', () => {
