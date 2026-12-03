@@ -510,6 +510,18 @@ const CASES: RuleCase[] = [
     },
   },
   {
+    rule: 'render_cap_pages',
+    breaks: 'more pages at the render cap than pages measured',
+    schema: CheckSchema,
+    input: () => {
+      const c = finished();
+      return {
+        ...c,
+        without_js: { ...c.without_js!, reached_render_cap: { pages: 3, of: 2 } },
+      };
+    },
+  },
+  {
     rule: 'coverage_crawled',
     breaks: 'more crawled than discovered',
     schema: CoverageSchema,
@@ -2098,6 +2110,39 @@ describe('CC-12b contract additions', () => {
     expect(AccessTestSchema.safeParse({ ...t, method: null, http_version: null }).success).toBe(
       true,
     );
+  });
+});
+
+describe("a check's count of pages read at the render cap (CTO notes 040.2 and 044.4)", () => {
+  const withCap = (cap: unknown) => {
+    const c = finished();
+    return { ...c, without_js: { ...c.without_js!, reached_render_cap: cap } };
+  };
+
+  it('parses without it, as a check stored before it was recorded', () => {
+    const c = finished();
+    expect(c.without_js).not.toBeNull();
+    expect('reached_render_cap' in c.without_js!).toBe(false);
+    expect(CheckSchema.safeParse(c).success).toBe(true);
+  });
+
+  it.each([
+    [{ pages: 0, of: 0 }],
+    [{ pages: 0, of: 8 }],
+    [{ pages: 2, of: 8 }],
+    [{ pages: 8, of: 8 }],
+  ])('parses with %j', (cap) => {
+    expect(CheckSchema.safeParse(withCap(cap)).success).toBe(true);
+  });
+
+  it.each([
+    [{ pages: 2 }],
+    [{ pages: -1, of: 8 }],
+    [{ pages: 1.5, of: 8 }],
+    [{ pages: 2, of: 8, sides: ['rendered'] }],
+    [null],
+  ])('refuses %j', (cap) => {
+    expect(CheckSchema.safeParse(withCap(cap)).success).toBe(false);
   });
 });
 
