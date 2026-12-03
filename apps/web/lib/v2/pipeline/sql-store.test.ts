@@ -239,6 +239,97 @@ describe('sqlPipelineStore on PGlite (migration 008)', () => {
     expect(await store.resume(id, at)).toBe(false);
   });
 
+  // R1 step 5: `checksPerSiteDay` is counted by request_capped_check over the site's check rows
+  // queued in the last 24 hours (migration 20261124000001). A continuation is the same row, deferred
+  // and resumed: it writes no row and leaves queued_at alone, so it takes no slot, and no global one.
+  it('counts a check its continuations run under once against the daily cap, and takes no global slot for them', async () => {
+    const { db, store } = await fresh();
+    const { rows: acc } = await db.query<{ id: string }>(
+      `insert into public.accounts (kind, state, tier, seat_limit, site_limit, state_history)
+       values ('agency', 'free', 'free', 5, 5, '[{"state":"free","since":"2026-11-01T00:00:00.000Z"}]'::jsonb)
+       returning id`,
+    );
+    const account = acc[0]!.id;
+    const prod = (
+      await db.query<{ id: string }>(
+        `insert into public.sites (host, account_id) values ('prod.example', $1) returning id`,
+        [account],
+      )
+    ).rows[0]!.id;
+    const staging = (
+      await db.query<{ id: string }>(
+        `insert into public.sites (host, account_id, staging_of_site_id)
+         values ('staging.example', $1, $2) returning id`,
+        [account, prod],
+      )
+    ).rows[0]!.id;
+    // request_capped_check compares with the database's now(), so these times are the real clock's.
+    const now = Date.now();
+    const realIso = (ms: number) => new Date(ms).toISOString();
+    const slot = { bucket: 'global:audits:day', window_start: realIso(now - 60 * MIN), limit: 100 };
+    const request = async (id: string, queuedAt: string) =>
+      (
+        await asRole(db, 'service_role', null, (tx) =>
+          tx.query<{ out: { outcome: string; next_allowed_at?: string } }>(
+            `select public.request_capped_check($1::jsonb, $2, $3::jsonb) as out`,
+            [
+              JSON.stringify({
+                id,
+                site_id: staging,
+                trigger: 'deploy',
+                grade_version: '2.0.0',
+                queued_at: queuedAt,
+                heartbeat_at: queuedAt,
+                expires_at: null,
+              }),
+              2,
+              JSON.stringify(slot),
+            ],
+          ),
+        )
+      ).rows[0]!.out;
+    const globalTaken = async () =>
+      (
+        await db.query<{ n: number }>(
+          `select coalesce(sum(request_count), 0)::int as n from public.rate_limits
+            where bucket_key = $1`,
+          [slot.bucket],
+        )
+      ).rows[0]!.n;
+
+    const first = '00000000-0000-4000-8000-0000000000b1';
+    const firstQueued = realIso(now - 30 * MIN);
+    expect(await request(first, firstQueued)).toEqual({ outcome: 'created' });
+    expect(await globalTaken()).toBe(1);
+    // The first run, then its two continuations: each claims, the first two defer, each resumes.
+    const at = realIso(now);
+    expect(await store.claim(first, 'run-1', PROGRESS as never)).toBe('claimed');
+    for (const n of [1, 2]) {
+      expect(await store.defer(first, `run-${n}`, realIso(now + n * 60 * MIN), at)).toBe(true);
+      expect(await store.resume(first, at)).toBe(true);
+      expect(await store.claim(first, `run-${n + 1}`, PROGRESS as never)).toBe('claimed');
+    }
+    const { rows: kept } = await db.query<{ n: number; queued_at: string }>(
+      `select count(*)::int as n, min(queued_at)::text as queued_at from public.checks
+        where site_id = $1`,
+      [staging],
+    );
+    expect(kept[0]!.n).toBe(1);
+    expect(new Date(kept[0]!.queued_at).toISOString()).toBe(firstQueued);
+    expect(await globalTaken()).toBe(1);
+
+    // Under a cap of 2 the site has one slot left: one more check is written, a third is capped,
+    // and its next slot is 24 hours after the first check's own queueing.
+    const second = '00000000-0000-4000-8000-0000000000b2';
+    const third = '00000000-0000-4000-8000-0000000000b3';
+    expect(await request(second, realIso(now - 10 * MIN))).toEqual({ outcome: 'created' });
+    expect(await request(third, realIso(now - 5 * MIN))).toEqual({
+      outcome: 'capped',
+      next_allowed_at: realIso(Date.parse(firstQueued) + 24 * 60 * MIN),
+    });
+    expect(await globalTaken()).toBe(2);
+  });
+
   it('reaps a heartbeat older than REAP_AFTER_S, not one exactly that old or a second younger (D13)', async () => {
     const { db, store } = await fresh();
     const R = REAP_AFTER_S * 1000;

@@ -357,6 +357,44 @@ describe('post (finding 2)', () => {
   });
 });
 
+// R1 step 5: a continuation's run plans its crawl from every batch the check stored, the earlier
+// runs' included. Batch 1 is read by the first run; the continuation numbers its batches from 3.
+describe('post: a continuation continues the crawl the earlier runs stored (R1)', () => {
+  const recorded = readRecorded('batches');
+  const CONTINUED: CheckRequested = { ...EVENT, continuation: { n: 1, firstBatch: 3 } };
+  const CRAWL_3: BatchAt = { kind: 'crawl', batch: 3, stage: null };
+  const urlsOf = (b: BatchResult) => (b.kind === 'crawl' ? b.pages.map((p) => p.url).sort() : []);
+
+  /** The first run's batch 1 posted and read, as the continuation's run finds it. */
+  async function afterFirstRun() {
+    const s = await setup(new Map([[1, renumbered(recorded[0]!, 1)]]));
+    await s.steps.post(EVENT, CRAWL_1, SO);
+    expect(await s.steps.read(EVENT, CRAWL_1, SO)).toMatchObject({ status: 'read', pages: 50 });
+    return s;
+  }
+
+  it('asks for the URLs after the earlier runs’ batches, and none of theirs again', async () => {
+    const s = await afterFirstRun();
+    expect(await s.steps.post(CONTINUED, CRAWL_3, SO)).toMatchObject({ status: 'posted' });
+    const asked = (s.posted[1] as unknown as { urls: string[] }).urls;
+    for (const url of urlsOf(recorded[0]!)) expect(asked).not.toContain(url);
+    // Independent truth: the recorded crawl's second batch is what came after its first.
+    expect([...asked].sort()).toEqual(urlsOf(recorded[1]!));
+  });
+
+  it('keeps the page cap across runs: the earlier runs’ pages count against it', async () => {
+    const s = await afterFirstRun();
+    expect(
+      await s.steps.post({ ...CONTINUED, pageCap: 54 }, CRAWL_3, { ...SO, pageCap: 54 }),
+    ).toMatchObject({ status: 'posted', urls: 4 });
+    const full = await afterFirstRun();
+    expect(
+      await full.steps.post({ ...CONTINUED, pageCap: 50 }, CRAWL_3, { ...SO, pageCap: 50 }),
+    ).toEqual({ status: 'none', why: 'done' });
+    expect(full.posted).toHaveLength(1);
+  });
+});
+
 describe('stagePages', () => {
   const page = {
     url: 'https://x.test/a',
