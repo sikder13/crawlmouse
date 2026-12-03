@@ -1497,7 +1497,7 @@ Every rule a schema enforces beyond shape, from `rules.ts`. A two-way rule ("X e
 | `coverage_sampled`          | pages_sampled cannot exceed the crawl or the sample cap                                                                                                   | one way   |
 | `coverage_robots`           | pages crawled and pages excluded by robots.txt cannot exceed the pages discovered                                                                         | one way   |
 | `crawler_scored`            | exactly the ai_search crawlers are scored (FACTS I6)                                                                                                      | both ways |
-| `check_progress`            | progress is present exactly while running                                                                                                                 | both ways |
+| `check_progress`            | progress is present while running, and otherwise only on a deferred check that has started                                                                | both ways |
 | `check_not_started`         | not started yet                                                                                                                                           | one way   |
 | `check_started`             | started_at is required                                                                                                                                    | one way   |
 | `check_finished_at`         | finished_at is set exactly when the check has ended                                                                                                       | both ways |
