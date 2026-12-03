@@ -52,10 +52,10 @@
     {
       "key": "heading_order",
       "question": "Do the page's headings go in order?",
-      "how": "Use the headings list in pages.jsonl, which gives each heading's level, and ignore headings in menus, footers and sidebars.",
-      "yes": "There is exactly one H1, and no heading is more than one level deeper than the heading before it. H2 then H4 skips a level; going back up any number of levels is fine.",
-      "no": "There is no H1, more than one H1, or a skipped level.",
-      "na": "Fewer than two headings outside menus, footers and sidebars.",
+      "how": "Use the headings list in pages.jsonl, which gives each heading's level, and ignore the headings in: the site header and logo, menus, sidebars, footer and pre-footer bands, hidden dialogs, related or recent posts, comments, share and author boxes, and post pagination.",
+      "yes": "There is exactly one H1 with words, and no heading is more than one level deeper than the heading before it. H2 then H4 skips a level; going back up any number of levels is fine.",
+      "no": "There is no H1 with words, more than one H1 with words, or a skipped level.",
+      "na": "Fewer than two headings outside the parts listed above.",
       "quote": "the levels in order, e.g. h1, h2, h3, h2"
     }
   ]

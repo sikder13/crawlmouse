@@ -392,3 +392,20 @@ describe('opens_with_subject reads the first prose block as the lead (rule-chang
     ).toBe('Is a kettle worth it? not always, as the cheaper pans boil water too.');
   });
 });
+
+describe('heading_order counts an H1 only with words (sheet Q5: exactly one H1 with words)', () => {
+  it('an H1 of a lone symbol is not an H1: beside the title it is no second H1', () => {
+    expect(readOutline(page(`<h1>“</h1><h1>T</h1>${prose}<h2>A</h2>`))).toEqual({ levels: [1, 2] });
+    expect(verdict(`<h1>“</h1><h1>T</h1>${prose}<h2>A</h2>`)).toBe('pass');
+  });
+
+  it('a page whose only H1 is a symbol has no H1, and fails', () => {
+    expect(verdict(`<h1>*</h1>${prose}<h2>A</h2><h3>B</h3>`)).toBe('fail');
+  });
+
+  it('a lower heading of a symbol is kept as it was', () => {
+    expect(readOutline(page(`<h1>T</h1>${prose}<h2>*</h2><h3>B</h3>`))).toEqual({
+      levels: [1, 2, 3],
+    });
+  });
+});

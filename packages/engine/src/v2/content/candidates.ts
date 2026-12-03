@@ -20,9 +20,10 @@ const squash = (s: string) => s.replace(/\s+/g, ' ').trim();
 
 /**
  * The page's heading outline as the content reader sees the page: script, style and site chrome
- * (read.ts setAsideChrome) set aside, and a heading without text skipped. Null for a page served for JavaScript to fill
- * in (readPage's `client_rendered`), whose headings are not in the HTML that was read, and for a shell
- * (readPage's `gate.shell`, rule-changes §1).
+ * (read.ts setAsideChrome) set aside, a heading without text skipped, and an H1 without a letter or
+ * a digit skipped. Null for a page served for JavaScript to fill in (readPage's `client_rendered`),
+ * whose headings are not in the HTML that was read, and for a shell (readPage's `gate.shell`,
+ * rule-changes §1).
  */
 export function readOutline(html: string): Outline | null {
   const f = readPage(html);
@@ -34,13 +35,17 @@ export function readOutline(html: string): Outline | null {
   $('body')
     .find('h1, h2, h3, h4, h5, h6')
     .each((_, el) => {
-      if (squash($(el).text()) !== '') levels.push(Number(el.tagName.toLowerCase().charAt(1)));
+      const text = squash($(el).text());
+      const level = Number(el.tagName.toLowerCase().charAt(1));
+      // an H1 counts only with words: a letter or a digit (sheet Q5, "exactly one H1 with words")
+      if (text === '' || (level === 1 && !/[\p{L}\p{N}]/u.test(text))) return;
+      levels.push(level);
     });
   return { levels };
 }
 
 /**
- * Heading levels in order: exactly one H1, and no heading more than one level deeper than the heading
+ * Heading levels in order: exactly one H1 with words, and no heading more than one level deeper than the heading
  * before it (an h2 followed by an h4 skips a level; going back up by any number does not). Applies to a
  * page with two headings or more; a page with fewer has no order to judge.
  */
