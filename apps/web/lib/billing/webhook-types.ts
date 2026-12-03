@@ -11,6 +11,11 @@ import type { EffectSinks } from './effects';
 export interface StripeReads {
   retrieveSubscription(id: string): Promise<Stripe.Subscription>;
   retrieveCharge(id: string): Promise<Stripe.Charge>;
+  /**
+   * The last four of the card Stripe would charge the customer: the subscription's default payment
+   * method, else the customer's invoice default. Null with none, or for a method that is not a card.
+   */
+  cardLast4(customerId: string, subscriptionId: string | null): Promise<string | null>;
 }
 
 export type WebhookOutcome =
