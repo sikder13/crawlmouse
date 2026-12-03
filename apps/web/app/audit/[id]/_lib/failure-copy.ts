@@ -30,6 +30,13 @@ export const FAILURE_TITLE: Partial<Record<FailureReason, string>> = {
   nothing_read: 'We could not read this site',
 };
 
+/**
+ * What a check that read nothing says when our crawl stopped because the site kept answering 429: our
+ * own back-off, at the site's request, which robots.txt and a firewall have nothing to do with.
+ */
+export const FAILURE_NEXT_BACKOFF =
+  'The site kept answering our crawler "too many requests" (HTTP 429), so we stopped and waited, as it asked. No grade was given. Run it again in a few minutes; a new audit is free.';
+
 /** What the reader can do about it, where that is more than running it again. */
 export const FAILURE_NEXT: Partial<Record<FailureReason, string>> = {
   capacity_wait_exceeded:
@@ -39,3 +46,8 @@ export const FAILURE_NEXT: Partial<Record<FailureReason, string>> = {
   nothing_read:
     'No grade was given. If robots.txt or a firewall keeps crawlers out, that is the first place to look. A new audit is free.',
 };
+
+/** An audit page whose reads stalled twice (lib/supabase/bounded-fetch.ts): the error boundary's words. */
+export const AUDIT_ERROR_TITLE = 'This page did not load in time';
+export const AUDIT_ERROR_LINE =
+  'Reading this audit took longer than it should, so we stopped rather than keep you waiting. Nothing about the audit changed.';

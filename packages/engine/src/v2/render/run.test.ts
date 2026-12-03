@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RenderReply } from './client.js';
 import { REQUEST_TIMEOUT_MS } from './client.js';
 import { fakeClient, memoryDailyBudget, replyFixtures, type ReplyFixture } from './fakes.js';
@@ -344,7 +344,8 @@ describe('the per-day cap', () => {
       }),
     );
     expect(out.pages.every((p) => p.rendered)).toBe(true);
-    expect(settle.mock.calls).toEqual([[600_000, 8 * 1000]]);
+    // Eight pages at two renders of 35 s each: 560 s, under the 600 s cap.
+    expect(settle.mock.calls).toEqual([[560_000, 8 * 1000]]);
     expect(out.browser_ms).toBe(8 * 1000);
     expect(out.settle_failed).toBe(false);
   });
@@ -998,5 +999,45 @@ describe('measuring a page somewhere bounded (questions/042, design C)', () => {
     const inline = await renderCheck(input());
     const given = await renderCheck(input({ read: async (s, r, u) => readRendered(s, r, u) }));
     expect(given.pages).toEqual(inline.pages);
+  });
+});
+
+describe('the render window', () => {
+  afterEach(() => void vi.useRealTimers());
+
+  /** A check of `n` templates, one page each, whose every request takes `requestMs`. */
+  async function windowOf(n: number, requestMs: number, loadedMs: number) {
+    vi.useFakeTimers({ now: 1_000_000 });
+    const candidates = Array.from({ length: n }, (_, i) =>
+      candidate({ url: `https://site.example/t${i}` }, `/t${String(i).padStart(2, '0')}`),
+    );
+    const client = {
+      content: () =>
+        new Promise<RenderReply>((resolve) =>
+          setTimeout(
+            () => resolve({ ok: true, html: '<p>some words here</p>', browserMs: requestMs }),
+            requestMs,
+          ),
+        ),
+    };
+    const out = renderCheck(
+      input({
+        candidates,
+        client,
+        inFlight: RENDER_IN_FLIGHT_MAX,
+        caps: { perCheckMs: 900_000, perDayMs: 7_200_000 },
+        now: Date.now,
+        // The step's 90 s (apps/web/lib/v2/pipeline/limits.ts RENDER_SHARE_S), less what its loads took.
+        deadlineAt: Date.now() + 90_000 - loadedMs,
+      }),
+    );
+    await vi.advanceTimersByTimeAsync(200_000);
+    return (await out).pages;
+  }
+
+  it('renders a page of each of 25 templates at 5 s a request, after 30 s of loading', async () => {
+    const pages = await windowOf(25, 5_000, 30_000);
+    expect(pages).toHaveLength(25);
+    expect(pages.filter((p) => p.rendered)).toHaveLength(25);
   });
 });

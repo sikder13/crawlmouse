@@ -208,7 +208,7 @@ const byRank = (a: PageResult, b: PageResult) =>
  *
  * Stage 2 is needed when, on the stage-1 pages, a scored crawler's verdict on some page differs from
  * its verdict on the homepage (on the first stage-1 page when the homepage is not in the sample), or
- * a browser control was not served. It adds the top hubs by PageRank, the deepest pages, the newest by
+ * a browser control was not served. A page the batch did not ask for is not compared. It adds the top hubs by PageRank, the deepest pages, the newest by
  * sitemap lastmod, then one page per template round-robin, largest template first, to STAGE2_MAX_PAGES.
  */
 export function sample(
@@ -279,7 +279,50 @@ function templatesBySize(pages: readonly PageResult[]): [string, PageResult[]][]
     .sort((a, b) => b[1].length - a[1].length || byText(a[0], b[0]));
 }
 
+/**
+ * A row written for a page or crawler the batch did not ask for (its budget was spent, or the site was
+ * stopped): not measured, with no request in it. A request that failed keeps its timing. Rows of a
+ * worker release before CC-12d have no timing on any row; they keep a status where one came back.
+ */
+const notAsked = (t: AccessTest): boolean =>
+  t.verdict === 'not_measured' && t.raw_status === null && t.timing === null;
+
+/**
+ * The rows a stage measured. When it left anything unasked, its last request is left out too if it
+ * measured nothing: the batch asks one request at a time, and the one in flight when the time ends has
+ * its own deadline cut to what was left, so it fails with timing. Every row that shows that request
+ * carries its moment (a control's, shown on each crawler's row of the page).
+ */
+function measured(rows: readonly AccessTest[]): AccessTest[] {
+  const asked = rows.filter((t) => !notAsked(t));
+  if (asked.length === rows.length) return asked;
+  const last = asked.reduce((at, t) => Math.max(at, Date.parse(t.tested_at)), 0);
+  return asked.filter((t) => t.verdict !== 'not_measured' || Date.parse(t.tested_at) !== last);
+}
+
+/**
+ * Stage 2 looks closer at a difference stage 1 found. A row nothing was asked for shows none, and
+ * asking for more pages cannot finish a batch that ran out of time, so those rows are left out.
+ *
+ * A check whose stage 2 was already asked for under the rule that counted them keeps it, so its tests
+ * stay inside the sample `buildCheck` recomputes.
+ */
 function stage2Needed(
+  stage1: readonly SampledPage[],
+  tests: readonly AccessTest[],
+  homepage: string,
+): boolean | null {
+  const on = new Set(stage1.map((p) => p.url));
+  const stage2Ran = tests.some((t) => !on.has(t.page_url));
+  const stage1Rows = tests.filter((t) => on.has(t.page_url));
+  const needed = differs(stage1, measured(stage1Rows), homepage);
+  if (needed !== true && stage2Ran) return differs(stage1, tests, homepage);
+  // With stage-1 rows but none of them measured, there is no difference to look at.
+  return needed ?? (stage1Rows.length > 0 ? false : null);
+}
+
+/** Null when no stage-1 page has a row. */
+function differs(
   stage1: readonly SampledPage[],
   tests: readonly AccessTest[],
   homepage: string,

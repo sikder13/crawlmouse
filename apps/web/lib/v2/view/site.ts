@@ -818,6 +818,22 @@ export function siteView(
                       action: null,
                       secret: true as const,
                     },
+                    // How a deploy calls it (note 030).
+                    ...[SITE_COPY.deployFrom.vercel, SITE_COPY.deployFrom.netlify].map((p) => ({
+                      label: p.label,
+                      value: p.value,
+                      mono: false,
+                      muted: false,
+                      action: null,
+                    })),
+                    {
+                      label: SITE_COPY.deployFrom.other.label,
+                      value: SITE_COPY.deployFrom.other.value(deployHookUrl),
+                      mono: true,
+                      muted: false,
+                      action: null,
+                      secret: true as const,
+                    },
                   ]
                 : []),
             ]

@@ -15,6 +15,7 @@ import { z } from 'zod';
 import { effectiveTier, GATES, type EntitlementClock } from '../../entitlement-v2';
 import { gunzipJson } from './evidence';
 import { loadCheck, withSiteHistory, type EdgeRead } from './load';
+import { linksNotAllHeld } from '../view/segment/links-facts';
 import {
   isExpired,
   readableCheck,
@@ -24,7 +25,7 @@ import {
   type PublicCheckDeps,
   type Viewer,
 } from './public';
-import type { CheckDataset } from './types';
+import type { CheckDataset, CheckReader } from './types';
 
 const PointSchema = z.strictObject({ x: z.number().finite(), y: z.number().finite() });
 const MapDrawingSchema = z.strictObject({
@@ -97,7 +98,7 @@ export async function readAccountClock(
 }
 
 async function readyDataset(
-  deps: Pick<PublicCheckDeps, 'read'>,
+  deps: Pick<PublicCheckDeps, 'read' | 'keepHeld'>,
   access: CheckAccess,
   edges: EdgeRead,
 ): Promise<CheckDataset> {
@@ -105,7 +106,42 @@ async function readyDataset(
     loadCheck(deps.read, access.checkId, edges),
     deps.read.rows('checks', 'site_id', [access.siteId]),
   ]);
+  keepHeldOnce(deps, dataset, access.checkId, edges);
   return withSiteHistory(dataset, access.checkId, siteChecks);
+}
+
+/**
+ * A check built before #259 has no `links_not_all_held`, so a page asking `into-errors` read every
+ * edge of it (load.ts). With the whole graph in hand, its count is the page's own rule over it, and it
+ * is kept for the check's next page (keep-held.ts, e1 note 036). Nothing else waits on it.
+ */
+function keepHeldOnce(
+  deps: Pick<PublicCheckDeps, 'keepHeld'>,
+  dataset: CheckDataset,
+  checkId: string,
+  edges: EdgeRead,
+): void {
+  if (edges !== 'into-errors' || !deps.keepHeld) return;
+  const check = dataset.checks.find((c) => c.id === checkId);
+  if (!check?.coverage || check.coverage.links_not_all_held !== null) return;
+  const count = linksNotAllHeld(
+    dataset.page_results.filter((p) => p.check_id === checkId),
+    dataset.link_edges.filter((e) => e.check_id === checkId),
+  ).length;
+  deps.keepHeld(checkId, count);
+}
+
+/**
+ * Whether a crawl batch of the check was stopped by the site's 429s: our own back-off, which the
+ * batch's read summary keeps (`stopped_by`, steps/batches.ts). A row read before that was kept, or a
+ * stop for challenged pages, is not one.
+ */
+async function stoppedByBackoff(read: CheckReader, checkId: string): Promise<boolean> {
+  const rows = await read.rows('crawl_batches', 'check_id', [checkId]);
+  return rows.some((r) => {
+    const summary = r.summary as { stopped_by?: unknown } | null;
+    return r.kind === 'crawl' && summary?.stopped_by === 'three_429_responses';
+  });
 }
 
 /** `edges`: which link edges the page draws (pipeline/load.ts EdgeRead); every edge unless it says. */
@@ -145,14 +181,16 @@ export async function loadCheckFor(
     };
   }
   if (status === 'failed') {
+    // A stored word that is not one of the pipeline's reasons is shown as its catch-all.
+    const reason = access.failureReason ?? 'internal';
     return {
       state: 'failed',
       checkId,
       host,
       failedAt: access.finishedAt ?? access.queuedAt,
-      // A stored word that is not one of the pipeline's reasons is shown as its catch-all.
-      reason: access.failureReason ?? 'internal',
+      reason,
       kept,
+      backoff: reason === 'nothing_read' && (await stoppedByBackoff(deps.read, checkId)),
     };
   }
   const [dataset, map, tier] = await Promise.all([

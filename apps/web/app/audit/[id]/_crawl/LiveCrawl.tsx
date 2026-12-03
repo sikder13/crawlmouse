@@ -30,6 +30,8 @@ export interface LiveCrawlProps {
    * silent and they are above what it gave; the page is read again every SILENT_MS while it is.
    */
   stored?: { pages_crawled: number; links_found: number } | null;
+  /** When the check started, from its row; null while it is queued. The elapsed time counts from it. */
+  startedAt?: string | null;
   /**
    * Each job of the check as the pipeline stored it (owner rule R2): read with the page, never from
    * the stream, so the screen says what each job has done even when no stream arrives.
@@ -61,6 +63,7 @@ export function LiveCrawl({
   crawlers = NO_CRAWLERS,
   stored = null,
   jobs = null,
+  startedAt = null,
 }: LiveCrawlProps) {
   const router = useRouter();
   // The page is asked again through the latest router, without the stream reopening when it changes.
@@ -76,6 +79,9 @@ export function LiveCrawl({
   useEffect(() => {
     if (stored) source.stored(stored.pages_crawled, stored.links_found);
   }, [source, stored]);
+  useEffect(() => {
+    source.started(startedAt === null ? null : Date.parse(startedAt));
+  }, [source, startedAt]);
   useEffect(() => {
     let askedAt = -Infinity;
     const watch = window.setInterval(() => {

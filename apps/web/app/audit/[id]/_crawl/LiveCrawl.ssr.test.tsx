@@ -37,16 +37,22 @@ describe('LiveCrawl on the server', () => {
         checkId="0b0e7a52-5f0b-4b53-9c0e-0d4a3a1f2c11"
         host="shop.example"
         jobs={{
-          crawl: { state: 'done', done: 60, total: 60, eta_at: null },
-          crawler_tests: { state: 'now', done: 24, total: 50, eta_at: '2026-12-02T15:42:10.000Z' },
-          render: { state: 'next', done: 0, total: null, eta_at: null },
+          crawl: { state: 'done', done: 60, total: 60, eta_at: null, latest_at: null },
+          crawler_tests: {
+            state: 'now',
+            done: 24,
+            total: 50,
+            eta_at: '2026-12-02T15:42:10.000Z',
+            latest_at: '2026-12-02T15:58:00.000Z',
+          },
+          render: { state: 'next', done: 0, total: null, eta_at: null, latest_at: null },
         }}
       />,
     );
     expect(html).toContain('data-v2-jobs');
     expect(html).toContain('<li>Crawl: done, 60 of 60 pages</li>');
     expect(html).toContain(
-      '<li>Crawler tests: running, 24 of 50 pages tested, expected by 15:42 UTC</li>',
+      '<li>Crawler tests: running, 24 of 50 pages tested, expected between 15:40 UTC and 15:50 UTC</li>',
     );
     expect(html).toContain('<li>Rendering: waiting</li>');
   });

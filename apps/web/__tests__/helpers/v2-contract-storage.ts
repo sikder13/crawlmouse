@@ -238,6 +238,7 @@ export const RULES_AT_WRITE: Record<string, string> = {
   check_coverage_jobs: 'compares checks.status with the jobs inside checks.coverage',
   job_progress_total: 'compares two counts inside checks.progress',
   job_progress_eta: 'per job inside checks.progress',
+  job_progress_latest: 'per job inside checks.progress',
   coverage_sampled: 'compares counts inside checks.coverage',
   crawler_scored: 'per element of checks.crawlers',
   score_grade_pair: 'inside checks.technical_seo and checks.ai_readability',

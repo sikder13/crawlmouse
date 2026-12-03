@@ -348,6 +348,23 @@ describe('budgets and stops', () => {
     expect(result.pages.filter((p) => p.outcome === 'not_requested')).toHaveLength(2);
   });
 
+  // What packages/engine/src/v2/build/plan.ts reads as "not asked for": stage 2 of the access sample
+  // is not called for these rows.
+  it('an access row the spent budget kept from being requested holds no response and no timing', async () => {
+    const s = await serve({});
+    const { result } = await run(accessReq(s.base, ['/a', '/b'], { ...roomy, max_requests: 4 }));
+    if (result.kind !== 'access') throw new Error('access');
+    const unasked = result.access_tests.filter((t) => t.verdict === 'not_measured');
+    // robots.txt, the control and two crawlers were asked for; the other crawlers on /a, and all of /b.
+    expect(unasked).toHaveLength(CRAWLERS.length - 2 + CRAWLERS.length);
+    for (const t of unasked) {
+      expect(t).toMatchObject({ raw_status: null, timing: null });
+      expect(t.limitations[0]).toContain("Not requested: the batch's requests budget was spent.");
+    }
+    for (const t of result.access_tests.filter((x) => x.verdict !== 'not_measured'))
+      expect(t.timing).not.toBeNull();
+  });
+
   it('four pages in a row with a challenged control stop the site, recorded as a finding', async () => {
     const s = await serve({
       page: (_path, _ua, res) => {
@@ -1236,7 +1253,7 @@ describe('review round 2: behaviour the tests did not pin', () => {
     const s = await serve({});
     const clock = new InstantClock();
     const sites = new Sites(clock);
-    for (let i = 0; i < STOP_AFTER_429S; i++) sites.record429('127.0.0.1');
+    for (let i = 0; i < STOP_AFTER_429S; i++) sites.record429('127.0.0.1', 'crawl');
     const result = await runBatch(crawlReq(s.base, ['/']), {
       clock,
       sites,
@@ -1536,7 +1553,7 @@ describe('round 4: behaviour review round 3 found unpinned', () => {
         // of 429s; this test is about a stop cutting a chain, so the run is kept through it.
         sites.recordAnswer = () => {};
         for (let i = 1; i < STOP_AFTER_429S; i++)
-          sites.record429(siteKeyOf('https://example.com'), '0');
+          sites.record429(siteKeyOf('https://example.com'), 'crawl', '0');
       },
     );
     return { result, targetRequested: requested.includes('https://www.example.com/t') };
@@ -1556,13 +1573,25 @@ describe('round 4: behaviour review round 3 found unpinned', () => {
     );
   });
 
-  it('an access batch whose control redirect a site stop cut is partial for the stop, and says how the control ended', async () => {
+  // R3b (e1 note 031): a stop is kept per class. The robots.txt answers that stop our crawl do not
+  // cut the crawler tests' control, which goes on to its redirect's target.
+  it('an access batch is not cut by a stop our crawl earned: the control follows its redirect', async () => {
     const { result, targetRequested } = await stopMidChain('access');
-    expect(targetRequested).toBe(false);
-    expect(result.partial?.reasons).toEqual(['site_stopped']);
-    expect(rowOf(result, 'GPTBot').limitations[0]).toBe(
-      "The browser control was not served (it ended on a redirect that was not followed), so there is no baseline to read the crawler's response against.",
+    expect(targetRequested).toBe(true);
+    expect(result.partial?.reasons ?? []).not.toContain('site_stopped');
+  });
+
+  it('an access batch at a site whose crawler tests are stopped is refused, and partial for the stop', async () => {
+    const { result, requested } = await runFake(
+      accessReq('https://example.com', ['/a']),
+      toWww(() => html200('<p>t</p>')),
+      (sites) => {
+        for (let i = 0; i < STOP_AFTER_429S; i++)
+          sites.record429(siteKeyOf('https://example.com'), 'tests', '0');
+      },
     );
+    expect(result.partial?.reasons).toEqual(['site_stopped']);
+    expect(requested.filter((u) => !u.endsWith('/robots.txt'))).toEqual([]);
   });
 
   it('a 0-word control and a crawler response of another type are not compared, and the row says why', async () => {

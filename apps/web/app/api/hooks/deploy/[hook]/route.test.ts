@@ -12,7 +12,8 @@ const h = vi.hoisted(() => ({
   db: null as unknown as PGlite,
   log: [] as string[],
   send: vi.fn(async (_e: unknown) => undefined),
-  ipAllowed: true,
+  /** Each bucket's count in this case: the limiter counts for real, as increment_rate_limit does. */
+  counts: new Map<string, number>(),
 }));
 
 vi.mock('server-only', () => ({}));
@@ -32,9 +33,11 @@ vi.mock('@/lib/supabase/admin', () => ({
 }));
 vi.mock('../../../../../../../inngest/client', () => ({ inngest: { send: h.send } }));
 vi.mock('@/lib/rate-limit', () => ({
-  checkRateLimit: async () => {
-    h.log.push('rateLimit');
-    return { allowed: h.ipAllowed, remaining: 0, resetAt: new Date(Date.now() + 60_000) };
+  checkRateLimit: async (key: string, limit: number) => {
+    h.log.push(`rateLimit:${key}`);
+    const n = (h.counts.get(key) ?? 0) + 1;
+    h.counts.set(key, n);
+    return { allowed: n <= limit, remaining: Math.max(0, limit - n), resetAt: new Date() };
   },
 }));
 
@@ -52,7 +55,7 @@ afterAll(async () => {
 beforeEach(() => {
   h.log.length = 0;
   h.send.mockClear();
-  h.ipAllowed = true;
+  h.counts.clear();
   vi.stubEnv('V2_CHECKS_PUBLIC', '1');
   vi.stubEnv('V2_PIPELINE', '1');
   vi.stubEnv('CRAWL_PAUSED', '');
@@ -67,10 +70,20 @@ const hookOf = async (siteId: string) => {
   );
   return deployHookPath(siteId, rows[0]!.created_at.toISOString(), SECRET).split('/').at(-1)!;
 };
-const post = (hook: string) =>
-  POST(new Request(`https://crawlmouse.com/api/hooks/deploy/${hook}`, { method: 'POST' }), {
-    params: Promise.resolve({ hook }),
-  });
+/** A deploy provider's sending address: many of its customers' deploys arrive from it. */
+const PROVIDER_IP = '76.76.21.21';
+const post = (hook: string, ip = PROVIDER_IP) =>
+  POST(
+    new Request(`https://crawlmouse.com/api/hooks/deploy/${hook}`, {
+      method: 'POST',
+      headers: { 'x-forwarded-for': ip },
+    }),
+    { params: Promise.resolve({ hook }) },
+  );
+/** A signature that is not the site's: the hook with its last character changed. */
+const forge = (hook: string) => `${hook.slice(0, -1)}${hook.endsWith('a') ? 'b' : 'a'}`;
+/** The limit the route sets on one site's signed calls, and on one address's failed ones. */
+const PER_HOUR = 60;
 const answer = async (res: Response) => [res.status, await res.json()] as const;
 const deploysOf = async (siteId: string) =>
   (
@@ -194,11 +207,65 @@ describe('POST /api/hooks/deploy/[hook]', () => {
     expect(h.log).not.toContain('supabaseAdmin');
   });
 
-  it('too many calls from one address: 429 before any read', async () => {
-    h.ipAllowed = false;
-    const { staging } = await staged();
-    expect((await post(await hookOf(staging.id))).status).toBe(429);
-    expect(h.log).not.toContain('supabaseAdmin');
+  describe('the hour limits (note 030: a provider sends many customers’ deploys from one address)', () => {
+    it('two sites behind one address: one site over its hour does not stop the other', async () => {
+      const a = await staged();
+      const b = await staged();
+      const hookA = await hookOf(a.staging.id);
+      // Site A spends its hour from the provider's address (each finds the check it queued).
+      for (let i = 0; i < PER_HOUR; i++) expect((await post(hookA)).status).toBe(202);
+      expect(await answer(await post(hookA))).toEqual([429, { code: 'rate_limited' }]);
+      const [status] = await answer(await post(await hookOf(b.staging.id)));
+      expect(status).toBe(202);
+      expect(await deploysOf(b.staging.id)).toBe(1);
+      expect(await deploysOf(a.staging.id)).toBe(1);
+    });
+
+    it('signed calls are never counted against the sending address', async () => {
+      const { staging } = await staged();
+      const hook = await hookOf(staging.id);
+      for (let i = 0; i < PER_HOUR + 5; i++) await post(hook);
+      expect(h.counts.get(`deploy-hook:fail:ip:${PROVIDER_IP}`) ?? 0).toBe(0);
+      expect(h.counts.get(`deploy-hook:site:${staging.id}`)).toBe(PER_HOUR + 5);
+    });
+
+    it('failed signatures are limited per address: 404s, then 429, and nothing is queued', async () => {
+      const { staging } = await staged();
+      const forged = forge(await hookOf(staging.id));
+      for (let i = 0; i < PER_HOUR; i++) {
+        expect((await post(forged, '203.0.113.9')).status).toBe(404);
+      }
+      expect(await answer(await post(forged, '203.0.113.9'))).toEqual([
+        429,
+        { code: 'rate_limited' },
+      ]);
+      // An unknown site is a failure too, counted the same way.
+      expect(
+        (
+          await post(
+            `${'1'.repeat(8)}-1111-4111-8111-${'1'.repeat(12)}.${'a'.repeat(32)}`,
+            '203.0.113.9',
+          )
+        ).status,
+      ).toBe(429);
+      expect(await deploysOf(staging.id)).toBe(0);
+    });
+
+    it('an address over its failures still delivers a deploy whose signature is right', async () => {
+      const { staging } = await staged();
+      const hook = await hookOf(staging.id);
+      h.counts.set(`deploy-hook:fail:ip:${PROVIDER_IP}`, PER_HOUR * 3);
+      expect((await post(hook)).status).toBe(202);
+      expect(await deploysOf(staging.id)).toBe(1);
+    });
+
+    it('forged calls naming a site do not spend that site’s hour', async () => {
+      const { staging } = await staged();
+      const hook = await hookOf(staging.id);
+      for (let i = 0; i < PER_HOUR + 1; i++) await post(forge(hook), `198.51.100.${i % 250}`);
+      expect(h.counts.get(`deploy-hook:site:${staging.id}`) ?? 0).toBe(0);
+      expect((await post(hook)).status).toBe(202);
+    });
   });
 
   it('with V2_CHECKS_PUBLIC unset: 404 before anything else runs', async () => {

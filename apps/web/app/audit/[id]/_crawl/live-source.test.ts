@@ -209,6 +209,51 @@ describe('the live source', () => {
   });
 });
 
+// Q1's break 4d (note 030): with no stream the running page said "0:00 elapsed" four minutes in.
+describe('the elapsed time when no stream arrives', () => {
+  const started = Date.parse('2026-12-02T18:00:00Z');
+  const wallAt = (ms: number) => ({ now: () => ms });
+
+  it('counts from the row’s started_at, by the wall clock, with no event at all', () => {
+    const { clock } = clockAt(0);
+    const source = createLiveSource(clock, wallAt(started + 4 * 60_000));
+    source.tick();
+    expect(source.getState().elapsed_ms).toBe(0);
+    source.started(started);
+    expect(source.getState().elapsed_ms).toBe(4 * 60_000);
+  });
+
+  it('a queued check, with no start yet, stays at 0:00; a start in the future does not count backwards', () => {
+    const { clock } = clockAt(0);
+    const source = createLiveSource(clock, wallAt(started));
+    source.started(null);
+    source.tick();
+    expect(source.getState().elapsed_ms).toBe(0);
+    source.started(started + 60_000);
+    expect(source.getState().elapsed_ms).toBe(0);
+  });
+
+  it('takes the later of the stream’s clock and the row’s, and stops when the check ends', () => {
+    const { c, clock } = clockAt(50_000);
+    let wall = started + 2_000;
+    const source = createLiveSource(clock, { now: () => wall });
+    const all = groups();
+    let id = deliver(source, frame(all[0]!.events, all[0]!.cursor));
+    source.started(started);
+    expect(source.getState().elapsed_ms).toBe(2_000);
+    // The stream goes quiet; the wall clock moves on.
+    c.now += 1000;
+    wall += 30_000;
+    source.tick();
+    expect(source.getState().elapsed_ms).toBe(32_000);
+    for (const g of all.slice(1)) id = deliver(source, frame(g.events, g.cursor), id);
+    wall += 600_000;
+    source.tick();
+    expect(source.getState().elapsed_ms).toBe(60_000);
+    expect(id).toBeTruthy();
+  });
+});
+
 // Q1's gate on #247 (note 022): the stored count moves once a batch (about 50 pages), so when the
 // stream goes silent it can be BELOW the live count it last drew (live 450, stored 400). Counts may
 // not fall (lib/v2/progress.ts), so `stored` must leave such a count alone: no throw, no event

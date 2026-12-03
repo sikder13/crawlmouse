@@ -86,6 +86,9 @@ export const RULES = {
   check_coverage: two('coverage is set exactly when the crawl has finished'),
   job_progress_total: one('a job has done no more than its total, when the total is known'),
   job_progress_eta: two('a job has an expected finish exactly while it runs (state now)'),
+  job_progress_latest: one(
+    'a job has a latest finish only while it runs, and its expected finish is not after it',
+  ),
   check_coverage_jobs: two(
     'coverage.jobs, when known, says both jobs finished exactly when the check is finished',
   ),

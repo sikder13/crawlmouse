@@ -15,7 +15,12 @@
  */
 import type { CrawlBatchRow } from '../types';
 import { answeredAt, nextCrawlBatch, sample, type Sample } from '@crawlmouse/engine/v2/pipeline';
-import { BatchResultSchema, BatchTimingSchema, type BatchResult } from '@crawlmouse/types/v2';
+import {
+  BatchResultSchema,
+  BatchTimingSchema,
+  SiteStopReasonSchema,
+  type BatchResult,
+} from '@crawlmouse/types/v2';
 import { z } from 'zod';
 import type { BatchAt, CheckSteps, PostOutput, RunSoFar } from '../../../../../../inngest/check';
 import { CheckFailure, type CheckRequested } from '../../../../../../inngest/check-events';
@@ -56,6 +61,8 @@ const ReadSummarySchema = z.strictObject({
   release: z.string().nullable(),
   /** The worker's request timing (F-247); absent from a worker that does not send it yet. */
   timing: BatchTimingSchema.optional(),
+  /** What stopped the batch at its site (`stoppedBy`); absent from a row read before it was kept. */
+  stopped_by: SiteStopReasonSchema.nullable().optional(),
 });
 
 /** The worker did not answer; asking it again may. */
@@ -95,7 +102,18 @@ export function countsOf(result: BatchResult) {
     access_tests: isCrawl(result) ? 0 : result.access_tests.length,
     access_pages: isCrawl(result) ? 0 : new Set(result.access_tests.map((t) => t.page_url)).size,
     partial: result.partial !== null,
+    stopped_by: stoppedBy(result),
   };
+}
+
+/**
+ * What stopped the batch at its site, from the worker's finding: a run of 429s (our own back-off,
+ * at the site's request) or of challenged pages; null when no stop was met. Kept so a check that read
+ * nothing can say which it was, rather than blame robots.txt or a firewall (Q1's break R3b).
+ */
+export function stoppedBy(result: BatchResult): z.infer<typeof SiteStopReasonSchema> | null {
+  for (const f of result.findings) if (f.kind === 'site_stopped') return f.reason;
+  return null;
 }
 
 /**
@@ -103,15 +121,22 @@ export function countsOf(result: BatchResult) {
  * read counts the pages it tested, one posted and not yet read the pages it was planned to test.
  * A row read before `access_pages` was kept counts none.
  */
-export function accessCounts(rows: readonly CrawlBatchRow[]): { done: number; total: number } {
+export function accessCounts(rows: readonly CrawlBatchRow[]): {
+  done: number;
+  total: number;
+  from: number | null;
+} {
   let done = 0;
   let waiting = 0;
+  let from: number | null = null;
   for (const r of rows) {
     if (r.kind !== 'access') continue;
+    const posted = Date.parse(r.posted_at);
+    if (Number.isFinite(posted) && (from === null || posted < from)) from = posted;
     if (r.status === 'done') done += ReadSummarySchema.safeParse(r.summary).data?.access_pages ?? 0;
     else if (r.status === 'posted') waiting += PlannedSchema.safeParse(r.summary).data?.urls ?? 0;
   }
-  return { done, total: done + waiting };
+  return { done, total: done + waiting, from };
 }
 
 export function batchSteps(

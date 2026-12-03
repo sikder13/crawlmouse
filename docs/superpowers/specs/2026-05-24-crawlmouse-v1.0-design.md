@@ -115,7 +115,7 @@ crawlmouse/
 | Live graph viz | Sigma.js + `@react-sigma/core` | WebGL; smooth at 2k+ nodes; full brand customization |
 | Internal API | tRPC | End-to-end type safety; zero glue between Next.js client and server |
 | External API (v1.2 CLI, future integrations) | REST + OpenAPI (auto-gen via `trpc-openapi`) | One source of truth (tRPC), two consumption surfaces |
-| LLM (v1.1 only) | Claude Haiku 4.5 (`claude-haiku-4-5-20251001`) | $1/$5 per M tokens; sufficient for ranking + short anchor-text writing |
+| LLM (v1.1 only) | a small model | $1/$5 per M tokens; sufficient for ranking + short anchor-text writing |
 | Embeddings (v1.1 only) | OpenAI `text-embedding-3-small` ($0.02/M) | Cheapest viable; 1536 dims = pgvector-native |
 | Payments | Stripe Checkout + Customer Portal | Hosted = minimal PCI; webhook-driven entitlement + daily reconciliation |
 | Email | Resend (free 3k/mo) | Best Next.js DX; React-based templates |
@@ -942,7 +942,7 @@ STRIPE_WEBHOOK_SECRET
 RESEND_API_KEY
 TURNSTILE_SECRET_KEY
 NEXT_PUBLIC_TURNSTILE_SITE_KEY
-ANTHROPIC_API_KEY                   # v1.1 only
+LLM_API_KEY                         # v1.1 only (an LLM API key)
 OPENAI_API_KEY                      # v1.1 only (embeddings)
 POSTHOG_KEY
 SENTRY_DSN

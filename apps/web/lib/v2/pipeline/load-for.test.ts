@@ -1,13 +1,14 @@
 import { gzipSync } from 'node:zlib';
 import type { PGlite } from '@electric-sql/pglite';
 import { checkMap, type BuiltCheck } from '@crawlmouse/engine/v2/pipeline';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { recordedBuild } from '../../../../../packages/engine/fixtures/v2/build/recorded';
 import { accountOf, anonymousCheck, doorDb, signUp } from '../../../__tests__/v2/_lib/door-pglite';
 import { FAILURE_REASONS } from '../../../../../inngest/check-events';
 import type { EntitlementClock } from '../../entitlement-v2';
 import { gzipJson } from './evidence';
 import { loadCheck } from './load';
+import { linksNotAllHeld } from '../view/segment/links-facts';
 import { fixPlanOf, loadCheckFor, storedDrawing } from './load-for';
 import type { Viewer } from './public';
 import {
@@ -99,6 +100,51 @@ describe('loadCheckFor: the five states', () => {
     );
   });
 
+  // Q1's break R3b: a check that read nothing because our crawl backed off at the site's 429s.
+  it.each([
+    ['three_429_responses', 'crawl', true],
+    ['four_consecutive_challenged_pages', 'crawl', false],
+    ['three_429_responses', 'access', false],
+    [null, 'crawl', false],
+  ] as const)(
+    'a nothing_read check whose %s batch (%s) stopped it: backoff %s',
+    async (stoppedBy, kind, backoff) => {
+      const { checkId } = await anonymousCheck(
+        db,
+        `backoff-${stoppedBy}-${kind}.example`,
+        new Date(NOW + 60_000),
+      );
+      await db.query(
+        `update public.checks set status = 'failed', failure_reason = 'nothing_read',
+                started_at = '2026-11-06T11:59:00Z', finished_at = '2026-11-06T12:00:00Z'
+          where id = $1`,
+        [checkId],
+      );
+      await db.query(
+        `insert into public.crawl_batches (check_id, batch, kind, nonce, status, posted_at,
+                                           finished_at, summary)
+         values ($1, 1, $2, 'nonce-nonce-nonce-1', 'done', now(), now(), $3::jsonb)`,
+        [
+          checkId,
+          kind,
+          JSON.stringify({
+            pages: 0,
+            links: 0,
+            access_tests: 0,
+            partial: true,
+            release: null,
+            stopped_by: stoppedBy,
+          }),
+        ],
+      );
+      expect(await loadCheckFor(deps, checkId, anonymous)).toMatchObject({
+        state: 'failed',
+        reason: 'nothing_read',
+        backoff,
+      });
+    },
+  );
+
   it('an expired check is expired whatever its status, at the instant it expires and after', async () => {
     const expiry = new Date(NOW - 1);
     const queued = await anonymousCheck(db, 'expired-queued.example', expiry);
@@ -173,6 +219,63 @@ describe('loadCheckFor: a finished check built by the engine and persisted', () 
     owner = await signUp(db, 'owner@example.com');
     stranger = await signUp(db, 'stranger@example.com');
   }, 180_000);
+
+  // e1 note 036: a check built before #259 keeps its count the first time a page reads it whole.
+  describe('a check stored before links_not_all_held was kept', () => {
+    let stored: unknown;
+    beforeEach(async () => {
+      stored = (
+        await db.query<{ v: unknown }>(
+          `select coverage -> 'links_not_all_held' as v from public.checks where id = $1`,
+          [FIRST],
+        )
+      ).rows[0]!.v;
+      await db.query(
+        `update public.checks set coverage = coverage - 'links_not_all_held' where id = $1`,
+        [FIRST],
+      );
+    });
+    afterEach(async () => {
+      await db.query(
+        `update public.checks set coverage = jsonb_set(coverage, '{links_not_all_held}', $2::jsonb) where id = $1`,
+        [FIRST, JSON.stringify(stored)],
+      );
+    });
+    /** What the page counts for it: the view's rule over every stored row of the check. */
+    const counted = async () => {
+      const pages = await db.query(`select * from public.page_results where check_id = $1`, [
+        FIRST,
+      ]);
+      const edges = await db.query(`select * from public.link_edges where check_id = $1`, [FIRST]);
+      const d = await loadCheck(deps.read, FIRST, 'all');
+      expect(d.page_results).toHaveLength(pages.rows.length);
+      expect(d.link_edges).toHaveLength(edges.rows.length);
+      return linksNotAllHeld(d.page_results, d.link_edges).length;
+    };
+
+    it('a page reading the edges into error pages keeps the count it counted, once', async () => {
+      const kept: [string, number][] = [];
+      const withKeep = { ...deps, keepHeld: (id: string, n: number) => void kept.push([id, n]) };
+      expect(await loadCheckFor(withKeep, FIRST, anonymous, 'into-errors')).toMatchObject({
+        state: 'ready',
+      });
+      expect(kept).toEqual([[FIRST, await counted()]]);
+    });
+
+    it('a page that reads every edge or none keeps nothing; nor does a check that has its count', async () => {
+      const kept: [string, number][] = [];
+      const withKeep = { ...deps, keepHeld: (id: string, n: number) => void kept.push([id, n]) };
+      await loadCheckFor(withKeep, FIRST, anonymous, 'all');
+      await loadCheckFor(withKeep, FIRST, anonymous, 'none');
+      expect(kept).toEqual([]);
+      await db.query(
+        `update public.checks set coverage = jsonb_set(coverage, '{links_not_all_held}', '0') where id = $1`,
+        [FIRST],
+      );
+      await loadCheckFor(withKeep, FIRST, anonymous, 'into-errors');
+      expect(kept).toEqual([]);
+    });
+  });
 
   it('once expired, a finished and a partial check carry the time each finished', async () => {
     // Both were persisted to expire on 6 Dec 2026 (test-support/public-checks.ts).

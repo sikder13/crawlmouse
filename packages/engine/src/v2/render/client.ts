@@ -51,9 +51,14 @@ export const BROWSER_RUN = {
 export const RENDER_USER_AGENT =
   'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 export const RENDER_VIEWPORT = { width: 1366, height: 768 } as const;
-/** No network connection for 500 ms, or the cap, whichever comes first. */
-export const RENDER_WAIT_UNTIL = 'networkidle0';
-export const RENDER_TIMEOUT_MS = 15_000;
+/**
+ * At most two network connections for 500 ms, or the cap, whichever comes first. Browser Run's documentation
+ * gives a 422 when the cap passes (FAQ and timeouts reference, read 2026-12-01), so the body also sends
+ * `bestAttempt`, which asks it to go on with the page as it stands. Measured 2026-12-01 on the lab's
+ * never-quiet `/busy/` page: at a 5 s cap, 422 without it and 200 with the rendered page with it.
+ */
+export const RENDER_WAIT_UNTIL = 'networkidle2';
+export const RENDER_TIMEOUT_MS = 5_000;
 /** The most reply bytes read; a longer reply is not a page this measures. */
 export const MAX_REPLY_BYTES = 10 * 1024 * 1024;
 /**
@@ -82,6 +87,7 @@ export function renderRequestBody(url: string, side: RenderSide) {
     userAgent: RENDER_USER_AGENT,
     viewport: { ...RENDER_VIEWPORT },
     gotoOptions: { waitUntil: RENDER_WAIT_UNTIL, timeout: RENDER_TIMEOUT_MS },
+    bestAttempt: true as const,
     rejectResourceTypes: [
       ...(side === 'static' ? STATIC_REJECTED_RESOURCE_TYPES : REJECTED_RESOURCE_TYPES),
     ] as string[],
