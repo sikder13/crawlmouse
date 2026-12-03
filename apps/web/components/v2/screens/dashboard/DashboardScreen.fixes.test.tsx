@@ -47,6 +47,7 @@ describe('the set-up card (home)', () => {
     expect(rows.map((r) => r.querySelector('td:nth-child(2)')!.textContent)).toEqual([
       'Slack alerts connected',
       'One competitor added',
+      'Staging audited on each deploy',
     ]);
     expect(rows.filter((r) => r.querySelector('td')!.textContent === 'not done')).toEqual([]);
   });
