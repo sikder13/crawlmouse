@@ -34,7 +34,7 @@
     "criteria_silent_on_cta": "every question heading on the page is a call to action, and the criteria do not say whether a call to action is a content heading; the first reading went both ways on such pages, so each is unsure",
     "view_missed_byline": "the labelling view scanned for a byline and missed one marked up as schema.org Person microdata"
   },
-  "reader_sha256": "7dd81888562c08343905abbccda4377114f467864375ea599dc65a5770051e5c",
+  "reader_sha256": "52ef873fb22c8781eda073ca7dde5e231cb29ff9252f06f5a4ab28a03fc331a3",
   "pages": [
     {
       "url": "https://ablepackers.com/blog/industrial-packing-specialised-packing-services-in-saudi-arabia",
@@ -1750,7 +1750,7 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": true,
+          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -1821,7 +1821,7 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": true,
+          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -2847,7 +2847,7 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": true,
+          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -2937,7 +2937,7 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": true,
+          "visible_author": false,
           "meta_date": false
         },
         "gate": {
@@ -9017,7 +9017,7 @@
           "itemprop_author": false,
           "itemprop_date": false,
           "time_datetime": false,
-          "visible_author": true,
+          "visible_author": false,
           "meta_date": false
         },
         "gate": {

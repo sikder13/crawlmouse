@@ -141,23 +141,13 @@ export const CALL_TO_ACTION =
   /^(?:(?:are you )?ready (?:to|for)\b|looking for\b|why (?:choose us|wait)\b|(?:still )?(?:have|got) (?:a |any |more )?questions?\b|questions?\s*[?？]|interested in\b|need help\b|want to\b|new customer\b)/i;
 
 /**
- * A visible byline (rule-changes §2): a line that opens with "By" and a capitalised name ("By Jane
- * Doe", "by Jane Doe", "ByJane" where markup runs the two together) or with "Author", "Authors" or
- * "Author(s)", a colon allowed, and a capitalised name. English only.
+ * How a visible byline opens (rule-changes §2): "By" and a capitalised word ("By Jane Doe", "by Jane
+ * Doe", "ByJane" where markup runs the two together), or "Author", "Authors" or "Author(s)", a colon
+ * allowed, and a capitalised word. English only. The opening alone never makes a byline: the page
+ * must mark the line (read.ts markedByline, CTO note 048).
  */
 export const BYLINE =
   /^(?:(?:by|By|BY)\s+\p{Lu}|By(?=\p{Lu})|(?:Author|AUTHOR)(?:s|S|\(s\))?\s*:?\s*\p{Lu})/u;
-
-/**
- * A byline is a line naming people, not a sentence: at most this many words. Two names with a role and
- * a date fit ("By Sam Lee and Jo Park, Staff Writers | 3 March 2026" is 10); a sentence that opens
- * with "By" runs past it. (CTO note 047: decided by shape, not by a list of words.)
- */
-export const BYLINE_WORDS = 12;
-/** A "By" line longer than this that ends as a sentence (. ! ?) is a sentence, not a byline. */
-export const SHORT_BYLINE_WORDS = 6;
-/** After a comma, a role or an affiliation ("staff writer", "Senior Editor at Acme"): at most this many words, not ending as a sentence. */
-export const ROLE_WORDS = 4;
 
 /** A specifications line count from which a page shows its specifications as text. */
 export const MIN_SPEC_LINES = 2;

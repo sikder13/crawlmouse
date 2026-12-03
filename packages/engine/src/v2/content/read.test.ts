@@ -1,6 +1,7 @@
 /** readPage on small synthetic pages: what each feature is read from, and what is set aside. */
 import { describe, expect, it } from 'vitest';
-import { bylineText, readPage } from './read.js';
+import { judgePage } from './checks.js';
+import { readPage } from './read.js';
 
 const page = (body: string, head = '') =>
   `<!doctype html><html><head>${head}</head><body>${body}</body></html>`;
@@ -493,27 +494,11 @@ describe("a JSON-LD node is the page's own unless it names another page (rule-ch
 describe('a visible byline and citation dates (rule-changes §2)', () => {
   const author = (body: string) => readPage(page(body)).byline.visible_author;
 
-  // Q1 gate on #273 (CTO notes 046, 047): a "By" line is a byline by its shape, not by a list of words.
-  // Q1's 16 probe lines (qa/gate/273.md), 8 of each, then 4 of each Q1 had not seen.
-  it.each([
-    'By Jane Doe',
-    'By J. Smith',
-    'By Jane Doe and Sam Lee',
-    'By Jane Doe | 3 min read',
-    'By Jane Doe, staff writer',
-    'By Maria de la Cruz',
-    'By Reuters',
-    'Author: Sam Lee',
-    // not seen by Q1
-    'By Ana Lima, Senior Editor',
-    'By Sam Lee and Jo Park — Updated 3 March 2026',
-    'By J. R. R. Tolkien',
-    'BY ANA LIMA | THE TIMES',
-  ])('a byline naming people is kept: %s', (line) => {
-    expect(author(`<h1>T</h1><p>${line}</p>${prose(30)}`)).toBe(true);
-  });
-
-  it.each([
+  // CTO note 048, after three Q1 gates on #273 (qa/gate/273.md): from text alone "By Appointment Only"
+  // and "By Jane Doe" have the same shape, so no text counts as a byline on its own. These are Q1's
+  // probe lines, sentences, title-case phrases and real names alike: as plain text, every one refuses.
+  const PLAIN = [
+    // Q1's first 16
     'By March the river had risen past the old mill wall.',
     'By Monday, the bridge was closed to traffic for repairs.',
     'By Christmas, the shops along the river were empty.',
@@ -522,55 +507,165 @@ describe('a visible byline and citation dates (rule-changes §2)', () => {
     'By Sunset, the tide had turned.',
     "By Google's own estimate, half of searches end without a click.",
     'By Law, every tenant must be told in writing.',
-    // not seen by Q1
-    'By Easter, prices had doubled again.',
-    'By Design, every room faces the sea.',
-    'By Then, nobody was left in the square.',
-    'By Midnight the crowd had gone home.',
-  ])('a sentence that opens with "By" is not a byline: %s', (line) => {
+    'By Jane Doe',
+    'By J. Smith',
+    'By Jane Doe and Sam Lee',
+    'By Jane Doe | 3 min read',
+    'By Jane Doe, staff writer',
+    'By Maria de la Cruz',
+    'By Reuters',
+    'Author: Sam Lee',
+    // Q1's 33
+    'By Appointment Only',
+    'BY APPOINTMENT ONLY',
+    'By Appointment',
+    'By Invitation Only',
+    'By Request',
+    'By Car',
+    'By Train',
+    'By Bus',
+    'By Car (20 min)',
+    'By Bike — 15 minutes',
+    'By The Numbers',
+    'BY THE NUMBERS',
+    'By Design',
+    'By Land, Sea and Air',
+    'By Hand',
+    'By Friday.',
+    'By Noon.',
+    'By Christmas.',
+    'By Default',
+    'By Email',
+    'By Region',
+    'By Category',
+    'By Price',
+    'By Day, By Night',
+    'By Season, 2026.',
+    'By Air:',
+    'By the numbers',
+    'By Popular Demand: the return of the mug',
+    'Made By Hand',
+    'By Order of the Board',
+    'By Kelly Blue Book estimates, prices rose sharply.',
+    'By Mail or In Person',
+    'By Phone: 555 0100.',
+    // Q1's real bylines, unmarked
+    'By Jean-Luc Picard',
+    'BY JANE DOE',
+    'By José Martínez García',
+    'By Nguyễn Văn An',
+    'By A. B. Clarke',
+    'By Jane Doe · 4 min read',
+    'By Jane Doe (Reuters)',
+    'By Jane Doe, Senior Editor',
+    'by jane doe',
+  ];
+
+  it.each(PLAIN)('plain text is not a byline: %s', (line) => {
     expect(author(`<h1>T</h1><p>${line}</p>${prose(30)}`)).toBe(false);
+    expect(author(`<p>${line}</p><h1>T</h1>${prose(30)}`)).toBe(false);
   });
 
-  // One line per condition, each refused by that condition alone.
-  it('over BYLINE_WORDS words is not a byline, even after a separator', () => {
-    expect(bylineText('By Ann Lee | one two three four five six seven eight nine ten')).toBe(false);
-    expect(bylineText('By Ann Lee | one two three four five six seven eight')).toBe(true);
+  // One case per mark, each accepted by that mark alone.
+  it.each([
+    ['a class token byline', '<p class="byline">By Jane Doe</p>'],
+    [
+      'a class token author, as a part of a hyphenated token',
+      '<p class="entry-author">By Jane Doe</p>',
+    ],
+    ['an id token', '<p id="post-byline">By Jane Doe</p>'],
+    [
+      'an ancestor with a class token, BEM-style',
+      '<div class="c-byline__meta"><span>By Jane Doe</span></div>',
+    ],
+    [
+      'an ancestor with itemprop=author',
+      '<div itemprop="author" itemscope><p>By Jane Doe</p></div>',
+    ],
+    ['a name inside rel=author', '<p>By <a rel="author">Jane Doe</a></p>'],
+    [
+      'a name inside an element marked author',
+      '<p>By <span class="author vcard">Jane Doe</span></p>',
+    ],
+    ['a name that is a link', '<p>By <a href="/people/jane">Jane Doe</a></p>'],
+    [
+      'a name that is a link, run together with By',
+      '<div>By<span><a href="/a">Jane Doe</a></span></div>',
+    ],
+    ['a <time> in the same block', '<p>By Jane Doe · <time>3 March 2026</time></p>'],
+    [
+      'a <time> in the block holding the line',
+      '<div><span>By Jane Doe</span> <time datetime="2026-03-03">3 March</time></div>',
+    ],
+    [
+      'a <time> earlier in the paragraph holding the line',
+      '<p><time>3 March 2026</time> · <span>By Jane Doe</span></p>',
+    ],
+    [
+      'a datePublished in the same block',
+      '<p>By Jane Doe <span itemprop="datePublished">3 March 2026</span></p>',
+    ],
+    ['an Author: label, marked', '<span class="author">Authors: Ann Lee and Bo Chan</span>'],
+  ])('a marked byline names the author: %s', (_, line) => {
+    expect(author(`<h1>T</h1>${line}${prose(30)}`)).toBe(true);
   });
-  it('a line over SHORT_BYLINE_WORDS words that ends as a sentence is not a byline, even after a separator', () => {
-    expect(bylineText('By Ann Lee — the river rose past the mill.')).toBe(false);
-    expect(bylineText('By Ann Lee — the river rose past the mill')).toBe(true);
-  });
-  it('a lower-case word straight after the names is a clause, not a byline', () => {
-    expect(bylineText('By Ramadan the city changed')).toBe(false);
-  });
-  it('after a comma, a tail of more than ROLE_WORDS words, or one that ends as a sentence, is not a role', () => {
-    expect(bylineText('By Ann Lee, the long tale of a mill')).toBe(false);
-    expect(bylineText('By Sunset, the tide had turned.')).toBe(false);
-    expect(bylineText('By Ann Lee, the long tale')).toBe(true);
+
+  it('a marked byline beside the H1, before it, names the author', () => {
+    expect(author(`<div><span class="byline">by Jane Doe</span><h1>T</h1></div>${prose(30)}`)).toBe(
+      true,
+    );
   });
 
   it.each([
-    `<h1>T</h1><p class="meta">By Jane Doe</p>${prose(30)}`,
-    `<h1>T</h1><div>By<span><a href="/a">Jane Doe</a></span></div>${prose(30)}`,
-    `<h1>T</h1><h5>Author: Levent Özkan</h5>${prose(30)}`,
-    `<h1>T</h1><dl><dt>Author(s)</dt><dd>Ann Lee, Bo Chan</dd></dl>${prose(30)}`,
-    `<h1>T</h1><span>Authors: Ann Lee and Bo Chan</span>${prose(30)}`,
-    `<div><span>by Jane Doe</span><h1>T</h1></div>${prose(30)}`,
-  ])('a byline after the H1, or beside it, names the author: %s', (body) => {
-    expect(author(body)).toBe(true);
+    ['a heading with a class byline', '<h2 class="byline">By Jane Doe</h2>'],
+    ['a marked line inside a heading', '<h3><span class="byline">By Jane Doe</span></h3>'],
+    ['a heading whose name is a link', '<h2>By <a href="/people/jane">Jane Doe</a></h2>'],
+    ['a heading holding a <time>', '<h4>By Car <time>3 March</time></h4>'],
+    ['a link that holds the "By" too', '<ul><li><a href="/shop/by-car">By Car</a></li></ul>'],
+    ['a <time> in another block', '<p>By Car</p><p><time>3 March 2026</time></p>'],
+    ['a token that only contains the word', '<div class="authority"><p>By Car</p></div>'],
+    ['a token part that is not the word', '<p class="coauthors-note">By Car</p>'],
+    [
+      'a block holding other blocks is not a line',
+      '<div><p>By March the river had risen.</p><p>Since <time>3 March</time> <a href="/x">More</a></p></div>',
+    ],
+    ['a mark on a word that is not the name', '<p>By Car <span class="author">x</span></p>'],
+    ['a link on a word that is not the name', '<p>By Car to <a href="/x">Leeds</a></p>'],
+  ])('not a byline: %s', (_, line) => {
+    expect(author(`<h1>T</h1>${line}${prose(30)}`)).toBe(false);
+  });
+
+  it('a mark on the body is not one on the line: an author archive classes its body author', () => {
+    const html = `<!doctype html><html><body class="archive author author-jane"><h1>T</h1><p>By Car</p>${prose(30)}</body></html>`;
+    expect(readPage(html).byline.visible_author).toBe(false);
   });
 
   it.each([
-    `<h1>T</h1><p>By continuing you agree to the terms of this site.</p>${prose(30)}`,
-    `<h1>T</h1><p>By 2030 the town will need twice the water it uses.</p>`,
-    `<h1>T</h1><p>By Christmas the harbour fills with boats from every island nearby, and the ferries run late into each night while visitors walk the long quay.</p>`,
-    `<h1>T</h1>${prose(160)}<p>By Jane Doe</p>`,
-    `<p>By Jane Doe</p><div><h1>T</h1></div>${prose(30)}`,
-    `<h1>T</h1><footer>By Jane Doe</footer>${prose(30)}`,
-  ])('not a byline: a sentence, past the opening, away from the H1, or in chrome: %s', (body) => {
+    `<h1>T</h1>${prose(160)}<p class="byline">By Jane Doe</p>`,
+    `<p class="byline">By Jane Doe</p><div><h1>T</h1></div>${prose(30)}`,
+    `<h1>T</h1><footer class="byline">By Jane Doe</footer>${prose(30)}`,
+  ])('not a byline: past the opening, away from the H1, or in chrome: %s', (body) => {
     expect(author(body)).toBe(false);
   });
 
+  // Q1's end-to-end pages: an Article with a publication date and no author anywhere.
+  it.each([
+    '',
+    '<h2>By Car</h2>',
+    '<p>By Appointment Only</p>',
+    '<h2>By The Numbers</h2>',
+    '<h2 class="byline">By Car</h2>',
+  ])('author_and_date fails on an article with no author: %s', (line) => {
+    const head = ld({ '@type': 'Article', headline: 'T', datePublished: '2026-03-03' });
+    const f = readPage(page(`<h1>T</h1>${line}${prose(200)}`, head));
+    expect(judgePage(f).author_and_date).toBe('fail');
+  });
+
+  it('author_and_date passes on the same article with a marked byline', () => {
+    const head = ld({ '@type': 'Article', headline: 'T', datePublished: '2026-03-03' });
+    const f = readPage(page(`<h1>T</h1><p class="byline">By Jane Doe</p>${prose(200)}`, head));
+    expect(judgePage(f).author_and_date).toBe('pass');
+  });
   it('citation_date and DC.date name the publication date, in any case', () => {
     for (const head of [
       '<meta name="citation_date" content="2019">',

@@ -13,9 +13,6 @@ import { looksJsRendered } from '../../analysis/js-detect.js';
 import {
   ANSWER_SENTENCE_WORDS,
   BYLINE,
-  BYLINE_WORDS,
-  ROLE_WORDS,
-  SHORT_BYLINE_WORDS,
   CALL_TO_ACTION,
   CHROME,
   CHROME_BY_NAME,
@@ -95,9 +92,9 @@ export interface ContentFeatures {
     itemprop_date: boolean;
     time_datetime: boolean;
     /**
-     * A visible byline (BYLINE, at most BYLINE_WORDS words) near the H1: in an element before it
-     * among its siblings, or after it within the first OPENING_WORDS words of its blocks, outside
-     * site chrome. Absent on a row read before the reader recorded it.
+     * A visible byline the page marks (markedByline) near the H1: in an element before it among its
+     * siblings, or after it within the first OPENING_WORDS words of its blocks, outside site chrome.
+     * Absent on a row read before the reader recorded it.
      */
     visible_author?: boolean;
     /** A `citation_date` or `DC.date` meta element with content, in any case. Absent on older rows. */
@@ -260,49 +257,63 @@ function openingWindow(blocks: readonly Block[]): Block[] {
 
 const isHeading = (b: Block) => b.tag === 'h2' || b.tag === 'h3';
 
-/** A name's word: capitalised, or an initial. */
-const NAME_WORD = /^(?:\p{Lu}\.|\p{Lu}[\p{L}'’-]*\.?)$/u;
-/** Lower-case words inside a name (de la Cruz, van Dyk, bin Zayed), never its first or last word. */
-const NAME_PARTICLE = /^(?:de|del|della|der|den|di|da|das|dos|du|la|le|van|von|bin|ibn|al|el|y)$/;
-/** What may end a byline's run of names: a separator, a bracket, or a date's or reading time's digit. */
-const AFTER_NAMES = /^(?:[|·•—–\-/(:]|\p{N})/u;
-/** A line that ends as a sentence: . ! or ?, with any closing quotes or brackets after it. */
-const SENTENCE_END = /[.!?]["'”’)\]]*$/;
+/** A byline's opening, as BYLINE reads it: "By", or an "Author", "Authors" or "Author(s)" label. */
+const BYLINE_OPENING = /^(?:by|By|BY)\s*|^(?:Author|AUTHOR)(?:s|S|\(s\))?\s*:?\s*/;
+/** Headings: a byline is never one, whatever marks it ("By The Numbers" as a section title). */
+const HEADING = 'h1, h2, h3, h4, h5, h6';
+/** Elements that make a block of their own; a byline is a line, so it holds none of them. */
+const BLOCK =
+  'address, article, aside, blockquote, dd, details, div, dl, dt, fieldset, figcaption, figure, footer, form, h1, h2, h3, h4, h5, h6, header, hr, li, main, nav, ol, p, pre, section, table, tbody, td, tfoot, th, thead, tr, ul';
+/** A date the date rule reads: a `<time>`, or an element whose itemprop is datePublished. */
+const DATE = 'time, [itemprop~="datePublished"]';
+/** A part of a class or id token, split at - and _, that marks an author: `byline`, `post-author`, `c-byline__name`. */
+const AUTHOR_PART = /^(?:author|authors|byline|bylines)$/;
+
+const tokens = (v: string | undefined) => (v ?? '').toLowerCase().split(/\s+/).filter(Boolean);
+
+/** Whether the element itself marks an author: rel or itemprop `author`, or a class or id token part. */
+function marksAuthor($: cheerio.CheerioAPI, el: cheerio.Element): boolean {
+  const e = $(el);
+  if (tokens(e.attr('rel')).includes('author') || tokens(e.attr('itemprop')).includes('author')) {
+    return true;
+  }
+  return [...tokens(e.attr('class')), ...tokens(e.attr('id'))].some((t) =>
+    t.split(/[-_]+/).some((part) => AUTHOR_PART.test(part)),
+  );
+}
 
 /**
- * Whether a short line is a byline, by its shape (CTO notes 046, 047; no list of words decides it):
- * - at most BYLINE_WORDS words, and BYLINE's opening ("By", "Author:", "Authors:", "Author(s)");
- * - an "Author:" label is a byline by its label;
- * - a "By" line over SHORT_BYLINE_WORDS words that ends as a sentence is a sentence;
- * - after "By", a run of names (capitalised words or initials, joined by "and", "&" or a comma) must
- *   end the line, or meet a separator, a bracket or a digit; a lower-case word straight after it opens
- *   a clause;
- * - after a comma, capitalised words go on naming; anything else is a role or an affiliation of at most
- *   ROLE_WORDS words that does not end as a sentence ("By Sunset, the tide had turned." is a sentence).
+ * Whether an element is a byline the page marks (CTO note 048). Text alone never decides it: "By
+ * Appointment Only" and "By Jane Doe" have the same shape, so a line counts only when all hold:
+ * - its text opens as BYLINE reads it;
+ * - it is not a heading and sits in none;
+ * - it is a line: it holds no element of its own block (BLOCK), so a section that opens "By March …"
+ *   is not read as one;
+ * - the page marks it, in one of these ways:
+ *   - it, or an ancestor below the body, marks an author (marksAuthor);
+ *   - the name, the text straight after the opening, is a link's text or the text of an element that
+ *     marks an author: a link that holds the "By" as well ("By Car" as a menu item) is not a name;
+ *   - a date (DATE) sits in its block: the line itself when it is a block, else the nearest block
+ *     holding it.
  */
-export function bylineText(t: string): boolean {
-  if (!BYLINE.test(t) || wordsIn(t) > BYLINE_WORDS) return false;
-  const by = /^(?:by|By|BY)\s*/.exec(t);
-  if (!by) return true;
-  if (SENTENCE_END.test(t) && wordsIn(t) > SHORT_BYLINE_WORDS) return false;
-  const words = t.slice(by[0].length).split(/\s+/).filter(Boolean);
-  const bare = (w: string) => w.replace(/[,;]$/, '');
-  let names = 0;
-  for (let i = 0; i < words.length; i++) {
-    const w = words[i]!;
-    if (NAME_WORD.test(bare(w))) {
-      names++;
-      if (bare(w) !== w) {
-        const rest = words.slice(i + 1);
-        if (rest.length > 0 && NAME_WORD.test(bare(rest[0]!))) continue;
-        return rest.length <= ROLE_WORDS && !SENTENCE_END.test(rest.join(' '));
-      }
-      continue;
-    }
-    if (names > 0 && (w === 'and' || w === '&' || NAME_PARTICLE.test(w))) continue;
-    return names > 0 && AFTER_NAMES.test(w);
-  }
-  return names > 0 && !NAME_PARTICLE.test(words[words.length - 1] ?? '');
+export function markedByline($: cheerio.CheerioAPI, el: cheerio.Element): boolean {
+  const line = $(el);
+  const text = squash(line.text());
+  if (!BYLINE.test(text)) return false;
+  if (line.is(HEADING) || line.parents(HEADING).length > 0) return false;
+  if (line.find(BLOCK).length > 0) return false;
+  const above = line.parentsUntil('body').toArray();
+  if ([el, ...above].some((e) => marksAuthor($, e))) return true;
+  const name = text.replace(BYLINE_OPENING, '');
+  const holdsName = (e: cheerio.Element) => {
+    const s = squash($(e).text());
+    return s !== '' && name.startsWith(s);
+  };
+  const inside = line.find('*').toArray();
+  if (inside.some((e) => holdsName(e) && ($(e).is('a[href]') || marksAuthor($, e)))) return true;
+  const block = line.closest(BLOCK);
+  const within = block.length > 0 ? block : line;
+  return within.is(DATE) || within.find(DATE).length > 0;
 }
 
 /**
@@ -431,7 +442,7 @@ export function readPage(html: string, texts?: string[], opts: ReadOptions = {})
   // per block: an h2 or h3 that links to another page or sits in a list item, never a section heading
   const notSection: boolean[] = [];
   let linkedAfter = 0;
-  const isByline = (el: cheerio.Element) => bylineText(squash($(el).text()));
+  const isByline = (el: cheerio.Element) => markedByline($, el);
   if (h1.length) {
     byline.visible_author = h1
       .prevAll()
