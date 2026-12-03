@@ -570,6 +570,10 @@ const INVENTORY: [entry: string, why: string][] = [
     'ARRAY slice over Array.from() code points \u2014 cannot split a surrogate pair; RENDER-only, never persisted',
   ],
   [
+    'packages/engine/src/v2/content/read.ts :: const rest = words.slice(i + 1);',
+    'ARRAY slice of whitespace-split words: no string is indexed, so no surrogate pair can be split; the byline test reads it and persists nothing',
+  ],
+  [
     'packages/engine/src/v2/content/read.ts :: const words = t.slice(by[0].length).split(/\\s+/).filter(Boolean);',
     'a cut after a regex match of an ASCII "By" and the spaces after it, so it cannot fall inside a surrogate pair; the byline test reads the words and persists nothing',
   ],
