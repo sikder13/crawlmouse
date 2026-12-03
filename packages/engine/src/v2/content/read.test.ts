@@ -402,6 +402,30 @@ describe('site chrome (rule-changes §2)', () => {
     }
   });
 
+  it("a match by name (a hidden element, a dialog, a class or id token) that holds the page's first H1 with words is kept, its other chrome still set aside (CTO note 044)", () => {
+    const blog = readPage(
+      page(
+        `<div class="widget Blog"><h1>Post</h1>${prose(10)}<div class="widget">${prose(20)}</div></div><div class="sidebar">${prose(5)}</div>`,
+      ),
+    );
+    expect([blog.has_h1, blog.words_after_h1]).toEqual([true, 10]);
+    for (const open of [
+      '<div hidden>',
+      '<div id="secondary">',
+      '<div class="x footer">',
+      '<dialog>',
+    ]) {
+      const close = open === '<dialog>' ? '</dialog>' : '</div>';
+      const f = readPage(page(`${open}<h1>Post</h1>${prose(10)}${close}`));
+      expect([f.has_h1, f.words_after_h1], open).toEqual([true, 10]);
+    }
+    // an H1 without words keeps nothing: the widget around it is set aside, and the page's titled H1 is read
+    expect(
+      readPage(page(`<div class="widget"><h1> </h1>${prose(10)}</div><h1>T</h1>${prose(3)}`))
+        .words_after_h1,
+    ).toBe(3);
+  });
+
   it('a <nav> that holds an H1 and is not a breadcrumb, such as a logo in the menu, stays chrome', () => {
     expect(readPage(page(`<nav><h1>Site</h1></nav>${prose(10)}`)).has_h1).toBe(false);
     expect(

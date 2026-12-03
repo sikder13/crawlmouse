@@ -55,10 +55,10 @@ describe('the content checks on the labelled pages', () => {
     expect(labels.pages).toHaveLength(141);
     expect(t).toEqual({
       direct_answer_150: T(109, 81, 11, 0, 0, 62, 50),
-      // CTO note 044: one more confirmed pass for question_headings (an article ending in related posts
-      // is judged, not taken for a listing).
+      // CTO note 044's two guards: one more confirmed pass for question_headings (an article ending in
+      // related posts is judged), and two fewer schema firings (a page whose H1 a named chrome match held).
       question_headings: T(107, 55, 31, 20, 19, 21, 21),
-      schema_with_description: T(113, 81, 17, 45, 17, 60, 60),
+      schema_with_description: T(113, 81, 17, 43, 17, 60, 60),
       author_and_date: T(141, 63, 2, 2, 2, 59, 59),
       specs_as_text: T(113, 26, 0, 0, 0, 28, 26),
     });
@@ -69,7 +69,7 @@ describe('the content checks on the labelled pages', () => {
     expect(tallies(true)).toEqual({
       direct_answer_150: T(109, 81, 11, 0, 0, 62, 50),
       question_headings: T(112, 60, 36, 22, 20, 21, 19),
-      schema_with_description: T(113, 80, 16, 45, 16, 60, 60),
+      schema_with_description: T(113, 80, 16, 43, 16, 60, 60),
       author_and_date: T(141, 63, 3, 2, 2, 59, 58),
       specs_as_text: T(113, 26, 0, 0, 0, 28, 26),
     });
@@ -93,10 +93,10 @@ describe('the content checks on the labelled pages', () => {
     ]);
   });
 
-  it('the schema rule changed after the labelling: 27 of its 45 firings are on pages labelled na, each with no JSON-LD', () => {
-    expect(naFirings().schema_with_description).toEqual({ fires: 27, without_json_ld: 27 });
+  it('the schema rule changed after the labelling: 25 of its 43 firings are on pages labelled na, each with no JSON-LD', () => {
+    expect(naFirings().schema_with_description).toEqual({ fires: 25, without_json_ld: 25 });
     // the one other unconfirmed firing is labelled pass: its only page-typed node names another page
-    expect(t.schema_with_description.fires - t.schema_with_description.confirmed).toBe(27 + 1);
+    expect(t.schema_with_description.fires - t.schema_with_description.confirmed).toBe(25 + 1);
   });
 
   it('this label set is neither independent nor held out, so no check counts in Quotable', () => {

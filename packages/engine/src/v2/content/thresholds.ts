@@ -26,6 +26,21 @@ export const CHROME = [
 ].join(', ');
 
 /**
+ * The part of CHROME matched by name rather than by element (rule-changes §2): dialogs, hidden elements
+ * and the id or class tokens. Such a match is kept when it holds the page's first H1 with words (CTO note
+ * 044): a blog engine can wrap the whole post in a `widget`, and a page can ship its article `hidden`.
+ */
+export const CHROME_BY_NAME = [
+  'dialog',
+  '[role="dialog"]',
+  '[hidden]',
+  ...['sidebar', 'widget', 'widget-area', 'secondary', 'footer'].flatMap((t) => [
+    `[id="${t}" i]`,
+    `[class~="${t}" i]`,
+  ]),
+].join(', ');
+
+/**
  * Of what CHROME matches, the elements kept: an article's own <footer>, and a breadcrumb <nav> (by its
  * aria-label or a `breadcrumb` or `breadcrumbs` class token) that holds an H1.
  */

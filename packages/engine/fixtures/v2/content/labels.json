@@ -34,7 +34,7 @@
     "criteria_silent_on_cta": "every question heading on the page is a call to action, and the criteria do not say whether a call to action is a content heading; the first reading went both ways on such pages, so each is unsure",
     "view_missed_byline": "the labelling view scanned for a byline and missed one marked up as schema.org Person microdata"
   },
-  "reader_sha256": "8c8dcbd8c2f758d8934f22a8d376335f5fc6b589fbafe34d02700c88652d71c1",
+  "reader_sha256": "f47ce647cabc4396ca8764dcb7d65ebfb8c00b7df9efdea1e2972424eb9cb3ba",
   "pages": [
     {
       "url": "https://ablepackers.com/blog/industrial-packing-specialised-packing-services-in-saudi-arabia",
@@ -4394,7 +4394,7 @@
       "excerpt_sha256": "14b26319fecec3c8ae5916b2a4ab9f00ff58075859f4d85812eb6f04c749c7e3",
       "features": {
         "client_rendered": false,
-        "has_h1": false,
+        "has_h1": true,
         "words_after_h1": 0,
         "opening": [],
         "headings": { "count": 0, "questions": 0, "section_questions": 0 },
@@ -4410,7 +4410,7 @@
           "meta_date": false
         },
         "gate": {
-          "shell": false,
+          "shell": true,
           "prose_words": 0,
           "headings": 0,
           "linked_headings": 0,
@@ -4436,7 +4436,7 @@
       "excerpt_sha256": "4308c4b461b944a3c5adc2462bc79170d08e2ac05ebf1e0ba01e324fbff6673e",
       "features": {
         "client_rendered": false,
-        "has_h1": false,
+        "has_h1": true,
         "words_after_h1": 0,
         "opening": [],
         "headings": { "count": 0, "questions": 0, "section_questions": 0 },
@@ -4452,7 +4452,7 @@
           "meta_date": false
         },
         "gate": {
-          "shell": false,
+          "shell": true,
           "prose_words": 0,
           "headings": 0,
           "linked_headings": 0,

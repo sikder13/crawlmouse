@@ -16,6 +16,7 @@ import {
   BYLINE_WORDS,
   CALL_TO_ACTION,
   CHROME,
+  CHROME_BY_NAME,
   CHROME_KEPT,
   LEAD_FURNITURE,
   MIN_BLOCK_WORDS,
@@ -257,9 +258,26 @@ function openingWindow(blocks: readonly Block[]): Block[] {
 
 const isHeading = (b: Block) => b.tag === 'h2' || b.tag === 'h3';
 
-/** Removes site chrome from a parsed page: what CHROME matches, except what CHROME_KEPT keeps. */
+/**
+ * Removes site chrome from a parsed page: what CHROME matches, except what CHROME_KEPT keeps, and except
+ * a match by name (CHROME_BY_NAME) that holds the page's first H1 with words (CTO note 044). Chrome inside
+ * such a match is still set aside, and a menu, footer or aside element is set aside as before.
+ */
 export function setAsideChrome($: cheerio.CheerioAPI): void {
-  $(CHROME).not(CHROME_KEPT).remove();
+  const title = $('h1')
+    .filter((_, e) => squash($(e).text()) !== '')
+    .get(0);
+  const holdsTitle = (el: object) =>
+    title !== undefined &&
+    (el === title ||
+      $(title)
+        .parents()
+        .toArray()
+        .some((p) => p === el));
+  $(CHROME)
+    .not(CHROME_KEPT)
+    .filter((_, el) => !($(el).is(CHROME_BY_NAME) && holdsTitle(el)))
+    .remove();
 }
 
 /** A link that leads off this page: an href that is not empty, a fragment of this page, or a script. */
