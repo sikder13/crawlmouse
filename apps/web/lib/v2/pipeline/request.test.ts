@@ -54,6 +54,40 @@ function harness(site: RequestSite = SITE, account: EntitlementClock = FREE) {
   return { deps, rows, sent, clocks, at: (ms: number) => (clock = ms) };
 }
 
+// Row 17: a full render is a manual check under the id its request took the month's use for, never
+// a bucket's, and its event says so.
+describe('requestCheck for a full render (row 17)', () => {
+  const ID = '55555555-5555-4555-8555-555555555555';
+
+  it('queues the check under the id it is given, with fullRender on its event and a fresh event id', async () => {
+    const h = harness();
+    const out = await requestCheck(h.deps, {
+      siteId: SITE.id,
+      trigger: 'manual',
+      fullRender: { checkId: ID },
+    });
+    expect(out).toEqual({ checkId: ID, created: true });
+    expect([...h.rows.keys()]).toEqual([ID]);
+    expect(h.sent).toHaveLength(1);
+    expect(h.sent[0]!.data).toMatchObject({ checkId: ID, trigger: 'manual', fullRender: true });
+    expect(h.sent[0]!.id).not.toMatch(/:manual:/);
+  });
+
+  it('a second full render in the same bucket is its own check, not the bucket’s', async () => {
+    const h = harness();
+    const bucketed = await requestCheck(h.deps, { siteId: SITE.id, trigger: 'manual' });
+    const full = await requestCheck(h.deps, {
+      siteId: SITE.id,
+      trigger: 'manual',
+      fullRender: { checkId: ID },
+    });
+    expect(full.checkId).toBe(ID);
+    expect(full.checkId).not.toBe(bucketed.checkId);
+    expect(h.sent[0]!.data.fullRender).toBeUndefined();
+    expect(h.sent[1]!.data.fullRender).toBe(true);
+  });
+});
+
 describe('requestCheck (D13)', () => {
   it('two manual requests in one 2-minute bucket make one row and one event id', async () => {
     const h = harness();

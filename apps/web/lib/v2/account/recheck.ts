@@ -31,6 +31,11 @@ export interface RecheckRequest {
   cap: number;
   /** The member who asked; none for a deploy, which a hook asks for. */
   requestedByUserId?: string;
+  /**
+   * Row 17: a full render, queued under the check id the route took the month's use for
+   * (`requestCheck`'s `fullRender`).
+   */
+  fullRender?: { checkId: string };
 }
 
 export type RequestRecheck = (req: RecheckRequest) => Promise<RecheckOutcome>;

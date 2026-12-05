@@ -157,6 +157,7 @@ export function supabaseRequestRecheck(
         siteId: req.siteId,
         trigger: req.trigger,
         requestedByUserId: req.requestedByUserId,
+        ...(req.fullRender === undefined ? {} : { fullRender: req.fullRender }),
       });
       return { queued: true, checkId: r.checkId, created: r.created };
     } catch (e) {
