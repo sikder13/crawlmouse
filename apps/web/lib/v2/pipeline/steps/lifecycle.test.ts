@@ -318,7 +318,10 @@ describe('a failed check gives its full render back (row 17)', () => {
       { checkId: 'c-1', siteId: 's', reason: 'stalled' as const },
       { checkId: 'c-2', siteId: 's', reason: 'not_started' as const },
     ];
-    const s = { reap: vi.fn(async () => reaped), giveBackFullRender: vi.fn(async () => undefined) };
+    const s = {
+      reap: vi.fn(async () => reaped),
+      giveBackFullRender: vi.fn(async (_checkId: string) => undefined),
+    };
     expect(await reapStalled(s, () => T0)).toEqual(reaped);
     expect(s.giveBackFullRender.mock.calls.map((c) => c[0])).toEqual(['c-1', 'c-2']);
   });
