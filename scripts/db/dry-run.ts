@@ -3,7 +3,7 @@ import { basename } from 'node:path';
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import { failed, formatResults, listChecks, runChecks, type Check } from './check';
-import { connect, readOnlyApi, type Db } from './db';
+import { connect, openReady, readOnlyApi, type Db } from './db';
 import { alignExtensions, formatAlignment } from './extensions';
 import { listMigrations, rollbackPath, sha256, type MigrationFile } from './files';
 import {
@@ -62,6 +62,8 @@ export interface DryRunDeps {
   connect(url: string): Db;
   push(url: string, options: { dryRun: boolean }): Promise<{ files: string[] }>;
   log(line: string): void;
+  /** The wait between connection probes after a push (openReady); a real timer when absent. */
+  sleep?(ms: number): Promise<void>;
 }
 
 export class StepFailed extends Error {}
@@ -276,11 +278,16 @@ export async function dryRun(
       // The pooler can close a connection held across the CLI's push: run 47544052739 failed 12 ms
       // after the push returned, with `write CONNECTION_CLOSED`, on a connection last used 3 s
       // before. Everything after a push, reads and writes alike, runs on a connection opened after
-      // it. A write is never retried.
+      // it. That one can be refused too for a moment (run 47548909841), so it is opened by
+      // openReady, which retries only its `select 1` probe. A statement is never retried.
       const stale = db!;
-      db = deps.connect(created!.url);
+      db = undefined;
       await stale.close().catch((err: unknown) => {
         deps.log(`closing the branch connection held across the push: ${String(err)}`);
+      });
+      db = await openReady(() => deps.connect(created!.url), {
+        sleep: deps.sleep,
+        log: deps.log,
       });
     };
     const checks = async () => {
@@ -440,6 +447,7 @@ function liveDeps(token: string): DryRunDeps {
     connect,
     push: (url, { dryRun }) => dbPush(url, { dryRun }),
     log: (line) => console.log(line),
+    sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   };
 }
 

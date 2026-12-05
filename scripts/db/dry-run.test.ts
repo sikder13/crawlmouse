@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import type { PGlite } from '@electric-sql/pglite';
 import { describe, expect, it } from 'vitest';
 import { listChecks } from './check';
-import type { Db, Row } from './db';
+import { PROBE_DELAYS_MS, type Db, type Row } from './db';
 import {
   createDryRunBranch,
   dryRun,
@@ -166,6 +166,7 @@ async function harness(
     log: (line) => {
       logged.push(line);
     },
+    sleep: async () => {},
   };
   return { deps, calls, deleted, logged };
 }
@@ -419,22 +420,37 @@ describe('the dry run', () => {
   }, 300_000);
 
   /**
-   * The pooler as run 47544052739 met it: a connection opened before a CLI call is closed by the time
-   * the call returns, and its next use fails. Every CLI call closes it here, the `--dry-run` listing
-   * included.
+   * The pooler as runs 47544052739 and 47548909841 met it. A connection opened before a CLI call is
+   * closed by the time the call returns, and its next use fails; every CLI call closes it here, the
+   * `--dry-run` listing included. And after each CLI call, the first `refusedAfterEachCall`
+   * connections opened fail their first statement the same way (the second run's failure: a
+   * connection opened after the push).
    */
-  function poolerClosesAcrossEachCliCall(h: Harness) {
-    const counts = { cliCalls: 0, opened: 0, closed: 0, refused: 0 };
+  function poolerClosesAcrossEachCliCall(h: Harness, refusedAfterEachCall = 0) {
+    const counts = { cliCalls: 0, opened: 0, closed: 0, refused: 0, probesRefused: 0 };
+    const slept: number[] = [];
+    let openedSinceCall = 0;
+    const closedError = () =>
+      Object.assign(new Error('write CONNECTION_CLOSED aws-2-us-east-1.pooler.supabase.com:5432'), {
+        code: 'CONNECTION_CLOSED',
+      });
     const deps: DryRunDeps = {
       ...h.deps,
       connect: (url) => {
         const db = h.deps.connect(url);
         const openedAt = counts.cliCalls;
         counts.opened += 1;
+        openedSinceCall += 1;
+        let refuseFirst = counts.cliCalls > 0 && openedSinceCall <= refusedAfterEachCall;
         const live = () => {
+          if (refuseFirst) {
+            refuseFirst = false;
+            counts.probesRefused += 1;
+            throw closedError();
+          }
           if (counts.cliCalls > openedAt) {
             counts.refused += 1;
-            throw new Error('write CONNECTION_CLOSED aws-2-us-east-1.pooler.supabase.com:5432');
+            throw closedError();
           }
         };
         return {
@@ -458,15 +474,19 @@ describe('the dry run', () => {
       push: async (url, options) => {
         const result = await h.deps.push(url, options);
         counts.cliCalls += 1;
+        openedSinceCall = 0;
         return result;
       },
+      sleep: async (ms) => {
+        slept.push(ms);
+      },
     };
-    return { deps, counts };
+    return { deps, counts, slept };
   }
 
   it('passes when the pooler closes the branch connection across each CLI push', async () => {
     const h = await harness();
-    const { deps, counts } = poolerClosesAcrossEachCliCall(h);
+    const { deps, counts, slept } = poolerClosesAcrossEachCliCall(h);
     const summary = await dryRun(deps, {
       files,
       checkFiles: V2_SET_CHECKS,
@@ -477,7 +497,9 @@ describe('the dry run', () => {
     expect(summary.passed).toBe(true);
     expect(h.calls).toEqual(['create pr-8', 'push --dry-run', 'push', 'push --dry-run', 'push']);
     // One connection at the start and one after each of the two pushes, each closed once.
-    expect(counts).toEqual({ cliCalls: 4, opened: 3, closed: 3, refused: 0 });
+    expect(counts).toEqual({ cliCalls: 4, opened: 3, closed: 3, refused: 0, probesRefused: 0 });
+    // Each new connection is probed after the first wait, and answers.
+    expect(slept).toEqual([500, 500]);
   }, 300_000);
 
   it('passes step 11 too when the pooler closes the branch connection across each CLI push', async () => {
@@ -496,7 +518,45 @@ describe('the dry run', () => {
       'Changed rollbacks of applied migrations revert and re-apply',
     );
     // Three pushes: the first, the second, and step 11's.
-    expect(counts).toEqual({ cliCalls: 6, opened: 4, closed: 4, refused: 0 });
+    expect(counts).toEqual({ cliCalls: 6, opened: 4, closed: 4, refused: 0, probesRefused: 0 });
+  }, 300_000);
+
+  it('passes when the pooler refuses the first five connections opened after each push', async () => {
+    const h = await harness();
+    const { deps, counts, slept } = poolerClosesAcrossEachCliCall(h, 5);
+    const summary = await dryRun(deps, {
+      files,
+      checkFiles: V2_SET_CHECKS,
+      branch: 'pr-10',
+      commit: 'abc',
+    });
+    expect(summary.steps.filter((s) => s.result.startsWith('FAILED'))).toEqual([]);
+    expect(summary.passed).toBe(true);
+    // The start's connection, then five refused and one that answers after each of two pushes.
+    expect(counts).toEqual({ cliCalls: 4, opened: 13, closed: 13, refused: 0, probesRefused: 10 });
+    expect(slept).toEqual([...PROBE_DELAYS_MS, ...PROBE_DELAYS_MS]);
+    expect(
+      h.logged.filter((l) => l.startsWith('a new connection answered on try 6 of 6')),
+    ).toHaveLength(2);
+  }, 300_000);
+
+  it('fails at the push, listing the tries, when the pooler refuses six connections after it', async () => {
+    const h = await harness();
+    const { deps, counts } = poolerClosesAcrossEachCliCall(h, 6);
+    const summary = await dryRun(deps, {
+      files,
+      checkFiles: V2_SET_CHECKS,
+      branch: 'pr-11',
+      commit: 'abc',
+    });
+    expect(summary.passed).toBe(false);
+    const last = summary.steps.at(-1)!;
+    expect(last.step).toBe('supabase db push');
+    expect(last.result).toMatch(
+      /^FAILED: no usable connection after 6 tries over 15\.5 s: try 1 after 500 ms: write CONNECTION_CLOSED .*; try 6 after 4000 ms: write CONNECTION_CLOSED aws-2-us-east-1\.pooler\.supabase\.com:5432$/,
+    );
+    expect(counts).toEqual({ cliCalls: 2, opened: 7, closed: 7, refused: 0, probesRefused: 6 });
+    expect(h.deleted).toEqual(['branchref']);
   }, 300_000);
 
   it('fails when a pending migration has no rollback', async () => {
