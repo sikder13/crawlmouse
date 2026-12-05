@@ -7,7 +7,15 @@ import { dateTimeUtc } from '../../../../lib/v2/format';
 import type { CheckRead } from '../../../../lib/v2/pipeline/public';
 import { partialNotice, resultView } from '../../../../lib/v2/view/result';
 import { LiveCrawl } from '../_crawl/LiveCrawl';
-import { FAILURE_COPY, FAILURE_NEXT, FAILURE_NEXT_BACKOFF, FAILURE_TITLE } from './failure-copy';
+import {
+  FAILURE_COPY,
+  FAILURE_NEXT,
+  FAILURE_NEXT_BACKOFF,
+  FAILURE_TITLE,
+  REFUSED_NEXT,
+  REFUSED_TITLE,
+  refusedLine,
+} from './failure-copy';
 import { auditPage, viewOptions, type ReadyCheck } from './page-data';
 
 /** Where a reader of an audit that cannot be read any more starts another. */
@@ -28,6 +36,18 @@ export function resultOf(read: ReadyCheck) {
 /** The lines of the page that stands in for a failed or an expired check. */
 export function noticeOf(read: Extract<CheckRead, { state: 'failed' | 'expired' }>) {
   if (read.state === 'failed') {
+    // Every page answered, none with a 2xx: the site refused us, and the page says what it answered.
+    // Our own back-off at its 429s keeps its own words.
+    if (read.reason === 'nothing_read' && read.refusals.length > 0 && !read.backoff) {
+      return {
+        title: REFUSED_TITLE,
+        lines: [
+          refusedLine(read.refusals),
+          `It stopped on ${dateTimeUtc(read.failedAt)}.`,
+          REFUSED_NEXT,
+        ],
+      };
+    }
     return {
       title: FAILURE_TITLE[read.reason] ?? 'This audit did not finish',
       lines: [

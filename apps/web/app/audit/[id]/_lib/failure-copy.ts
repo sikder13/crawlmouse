@@ -4,6 +4,8 @@
  * not compile until it has a phrase here. The stored word itself is never shown.
  */
 import type { FailureReason } from '../../../../../../inngest/check-events';
+import { listOf } from '../../../../lib/v2/format';
+import type { Refusal } from '../../../../lib/v2/pipeline/statuses';
 
 export const FAILURE_COPY: Record<FailureReason, string> = {
   paused: 'audits were paused on our side when this one was due to run',
@@ -47,6 +49,34 @@ export const FAILURE_NEXT: Partial<Record<FailureReason, string>> = {
   nothing_read:
     'No grade was given. If robots.txt or a firewall keeps crawlers out, that is the first place to look. A new audit is free.',
 };
+
+/**
+ * A nothing_read check none of whose pages answered 2xx (ebay, staging check fe4ab547: 500 pages,
+ * all 403): the site answered, and refused. Its heading, its "What happened" line and what to do.
+ */
+export const REFUSED_TITLE = 'This site refused our crawler';
+export const REFUSED_NEXT =
+  'No grade was given. If a firewall or bot protection turns crawlers away, that is the first place to look; it may still let a browser in. A new audit is free.';
+
+const count = (n: number) => n.toLocaleString('en-GB');
+
+/**
+ * What happened to a check whose pages all answered without a 2xx, built from what they answered
+ * (`refusals`, non-empty), so it names each status the data holds and no other.
+ */
+export function refusedLine(refusals: readonly Refusal[]): string {
+  const total = refusals.reduce((n, r) => n + r.pages, 0);
+  const [only] = refusals;
+  const detail =
+    refusals.length === 1 && only
+      ? total === 1
+        ? `The one page that answered gave HTTP ${only.status}`
+        : `All ${count(total)} pages answered HTTP ${only.status}`
+      : `Of the ${count(total)} pages that answered, ${listOf(
+          refusals.map((r) => `${count(r.pages)} gave HTTP ${r.status}`),
+        )}`;
+  return `What happened: the site refused our crawler on every page that answered. ${detail}, so there is nothing to grade.`;
+}
 
 /** An audit page whose reads stalled twice (lib/supabase/bounded-fetch.ts): the error boundary's words. */
 export const AUDIT_ERROR_TITLE = 'This page did not load in time';
