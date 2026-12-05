@@ -74,19 +74,22 @@ export const NOJS_PERTURB: PerturbTable = {
       ],
       'checks[].without_js.readable.covered_pages': [
         {
-          change: set({ covered_pages: 21, below_floor: { coverage: true, renders: false } }),
+          change: set({
+            covered_pages: 21,
+            below_floor: { coverage: true, renders: false, large_group: false },
+          }),
           expect: { nojs: ['the measured groups hold 21 of the 52 pages'] },
         },
       ],
       'checks[].without_js.readable.below_floor.coverage': [
         {
-          change: set({ below_floor: { coverage: true, renders: false } }),
+          change: set({ below_floor: { coverage: true, renders: false, large_group: false } }),
           expect: { nojs: ['covered under 50%'] },
         },
       ],
       'checks[].without_js.readable.below_floor.renders': [
         {
-          change: set({ below_floor: { coverage: false, renders: true } }),
+          change: set({ below_floor: { coverage: false, renders: true, large_group: false } }),
           expect: {
             nojs: ['fewer than 5 renders (22 pages measured, and 2 of the 12 groups have none)'],
           },
