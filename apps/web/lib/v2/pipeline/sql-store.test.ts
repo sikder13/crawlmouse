@@ -11,7 +11,7 @@ import type { CheckRequested } from '../../../../../inngest/check-events';
 import { recordedBuild } from '../../../../../packages/engine/fixtures/v2/build/recorded';
 import { applyAllMigrations, asRole, freshDb } from '../../../__tests__/helpers/pglite-migrations';
 import { putJson } from './evidence';
-import { REAP_AFTER_S } from './limits';
+import { REAP_AFTER_S, RESUME_GRACE_S } from './limits';
 import { pageVantage, persistBuiltCheck } from './persist';
 import { reapStalled, type StepDeps } from './steps';
 import { finishSteps } from './steps/finish';
@@ -181,6 +181,155 @@ describe('sqlPipelineStore on PGlite (migration 008)', () => {
     expect(await store.requeue(id, 'run-retry', at)).toBe(false);
   });
 
+  // R1: a check that would end partial waits, keeping what it did, and later resumes by itself.
+  it('defers a check running under its run, keeping its start, progress and batch rows; resumes it to queued, then claimable', async () => {
+    const { db, store } = await fresh();
+    const s = await site(db);
+    const id = await check(db, s, { status: 'running', heartbeat: ago(10 * MIN), run: 'run-1' });
+    for (const batch of [1, 2]) {
+      await db.query(
+        `insert into public.crawl_batches (check_id, batch, kind, nonce, status, posted_at)
+         values ($1, $2, 'crawl', $3, 'posted', now())`,
+        [id, batch, `nonce-defer-${batch}-00000`],
+      );
+    }
+    const at = new Date(NOW).toISOString();
+    const until = new Date(NOW + 60 * MIN).toISOString();
+    const row = async () =>
+      (
+        await db.query<Record<string, unknown>>(
+          `select status, started_at, progress, inngest_run_id, heartbeat_at, deferred_until
+             from public.checks where id = $1`,
+          [id],
+        )
+      ).rows[0]!;
+    // Another run's check is not deferred.
+    expect(await store.defer(id, 'run-2', until, at)).toBe(false);
+    expect((await row()).status).toBe('running');
+    expect(await store.defer(id, 'run-1', until, at)).toBe(true);
+    const deferred = await row();
+    expect(deferred).toMatchObject({
+      status: 'deferred',
+      inngest_run_id: null,
+      progress: PROGRESS,
+    });
+    expect(new Date(deferred.started_at as string).toISOString()).toBe(ago(50 * MIN));
+    expect(new Date(deferred.deferred_until as string).toISOString()).toBe(until);
+    expect(new Date(deferred.heartbeat_at as string).toISOString()).toBe(at);
+    expect((await store.batches(id)).map((b) => b.batch)).toEqual([1, 2]);
+    // A retried step finds it deferred until the same time, and answers true again.
+    expect(await store.defer(id, 'run-1', until, at)).toBe(true);
+    // The reaper does not take a deferred check, however old its heartbeat.
+    expect(await store.reap(new Date(NOW + 24 * 60 * MIN).toISOString())).toEqual([]);
+    // The continuation's run resumes it: queued as the constraints ask, its rows kept.
+    expect(await store.resume(id, at)).toBe(true);
+    expect(await row()).toMatchObject({
+      status: 'queued',
+      started_at: null,
+      progress: null,
+      inngest_run_id: null,
+      deferred_until: null,
+    });
+    expect((await store.batches(id)).map((b) => b.batch)).toEqual([1, 2]);
+    expect(await store.resume(id, at)).toBe(true);
+    expect(await store.claim(id, 'run-continue', PROGRESS as never)).toBe('claimed');
+    // A check that has ended is neither deferred nor resumed.
+    expect(await store.fail(id, 'internal', null)).toBe(true);
+    expect(await store.defer(id, 'run-continue', until, at)).toBe(false);
+    expect(await store.resume(id, at)).toBe(false);
+  });
+
+  // R1 step 5: `checksPerSiteDay` is counted by request_capped_check over the site's check rows
+  // queued in the last 24 hours (migration 20261124000001). A continuation is the same row, deferred
+  // and resumed: it writes no row and leaves queued_at alone, so it takes no slot, and no global one.
+  it('counts a check its continuations run under once against the daily cap, and takes no global slot for them', async () => {
+    const { db, store } = await fresh();
+    const { rows: acc } = await db.query<{ id: string }>(
+      `insert into public.accounts (kind, state, tier, seat_limit, site_limit, state_history)
+       values ('agency', 'free', 'free', 5, 5, '[{"state":"free","since":"2026-11-01T00:00:00.000Z"}]'::jsonb)
+       returning id`,
+    );
+    const account = acc[0]!.id;
+    const prod = (
+      await db.query<{ id: string }>(
+        `insert into public.sites (host, account_id) values ('prod.example', $1) returning id`,
+        [account],
+      )
+    ).rows[0]!.id;
+    const staging = (
+      await db.query<{ id: string }>(
+        `insert into public.sites (host, account_id, staging_of_site_id)
+         values ('staging.example', $1, $2) returning id`,
+        [account, prod],
+      )
+    ).rows[0]!.id;
+    // request_capped_check compares with the database's now(), so these times are the real clock's.
+    const now = Date.now();
+    const realIso = (ms: number) => new Date(ms).toISOString();
+    const slot = { bucket: 'global:audits:day', window_start: realIso(now - 60 * MIN), limit: 100 };
+    const request = async (id: string, queuedAt: string) =>
+      (
+        await asRole(db, 'service_role', null, (tx) =>
+          tx.query<{ out: { outcome: string; next_allowed_at?: string } }>(
+            `select public.request_capped_check($1::jsonb, $2, $3::jsonb) as out`,
+            [
+              JSON.stringify({
+                id,
+                site_id: staging,
+                trigger: 'deploy',
+                grade_version: '2.0.0',
+                queued_at: queuedAt,
+                heartbeat_at: queuedAt,
+                expires_at: null,
+              }),
+              2,
+              JSON.stringify(slot),
+            ],
+          ),
+        )
+      ).rows[0]!.out;
+    const globalTaken = async () =>
+      (
+        await db.query<{ n: number }>(
+          `select coalesce(sum(request_count), 0)::int as n from public.rate_limits
+            where bucket_key = $1`,
+          [slot.bucket],
+        )
+      ).rows[0]!.n;
+
+    const first = '00000000-0000-4000-8000-0000000000b1';
+    const firstQueued = realIso(now - 30 * MIN);
+    expect(await request(first, firstQueued)).toEqual({ outcome: 'created' });
+    expect(await globalTaken()).toBe(1);
+    // The first run, then its two continuations: each claims, the first two defer, each resumes.
+    const at = realIso(now);
+    expect(await store.claim(first, 'run-1', PROGRESS as never)).toBe('claimed');
+    for (const n of [1, 2]) {
+      expect(await store.defer(first, `run-${n}`, realIso(now + n * 60 * MIN), at)).toBe(true);
+      expect(await store.resume(first, at)).toBe(true);
+      expect(await store.claim(first, `run-${n + 1}`, PROGRESS as never)).toBe('claimed');
+    }
+    const { rows: kept } = await db.query<{ n: number; queued_at: string }>(
+      `select count(*)::int as n, min(queued_at)::text as queued_at from public.checks
+        where site_id = $1`,
+      [staging],
+    );
+    expect(kept[0]!.n).toBe(1);
+    expect(new Date(kept[0]!.queued_at).toISOString()).toBe(firstQueued);
+    expect(await globalTaken()).toBe(1);
+
+    // Under a cap of 2 the site has one slot left: one more check is written, a third is capped,
+    // and its next slot is 24 hours after the first check's own queueing.
+    const second = '00000000-0000-4000-8000-0000000000b2';
+    const third = '00000000-0000-4000-8000-0000000000b3';
+    expect(await request(second, realIso(now - 10 * MIN))).toEqual({ outcome: 'created' });
+    expect(await request(third, realIso(now - 5 * MIN))).toEqual({
+      outcome: 'capped',
+      next_allowed_at: realIso(Date.parse(firstQueued) + 24 * 60 * MIN),
+    });
+    expect(await globalTaken()).toBe(2);
+  });
+
   it('reaps a heartbeat older than REAP_AFTER_S, not one exactly that old or a second younger (D13)', async () => {
     const { db, store } = await fresh();
     const R = REAP_AFTER_S * 1000;
@@ -223,6 +372,74 @@ describe('sqlPipelineStore on PGlite (migration 008)', () => {
     expect((await statusOf(db, edge)).status).toBe('running');
     expect(await statusOf(db, old)).toEqual({ status: 'failed', failure_reason: 'stalled' });
     expect((await store.batch(old, 1))!.status).toBe('released');
+  });
+
+  // R1 gap 2b: a deferred check's continuation is a future-dated event. One that never arrives
+  // would leave the check deferred for good, its page reading "resuming shortly".
+  it('fails not_resumed a deferred check its continuation has not resumed RESUME_GRACE_S after its resume time, not one exactly that late or a second less', async () => {
+    const { db, store } = await fresh();
+    const G = RESUME_GRACE_S * 1000;
+    const at = ago(2 * 60 * MIN);
+    const deferredUntil = async (host: string, until: string) => {
+      const run = `run-${host}`;
+      const id = await check(db, await site(db, host), { status: 'running', heartbeat: at, run });
+      expect(await store.defer(id, run, until, at)).toBe(true);
+      return id;
+    };
+    const lost = await deferredUntil('lost.test', ago(G + 1_000));
+    const edge = await deferredUntil('edge.test', ago(G));
+    const late = await deferredUntil('late.test', ago(G - 1_000));
+    const ahead = await deferredUntil('ahead.test', ago(-60 * MIN));
+    await store.upsertBatch({
+      check_id: lost,
+      batch: 3,
+      kind: 'crawl',
+      nonce: 'l'.repeat(24),
+      posted_at: at,
+      summary: { urls: 1, max_seconds: 60 },
+    });
+    const lostSite = await store.siteOf(lost);
+
+    expect(await reapStalled(store, () => NOW)).toEqual([
+      { checkId: lost, siteId: lostSite, reason: 'not_resumed' },
+    ]);
+    const row = (
+      await db.query<Record<string, unknown>>(
+        `select status, failure_reason, deferred_until, progress, finished_at, started_at
+           from public.checks where id = $1`,
+        [lost],
+      )
+    ).rows[0]!;
+    expect(row).toMatchObject({
+      status: 'failed',
+      failure_reason: 'not_resumed',
+      deferred_until: null,
+      progress: null,
+    });
+    expect(row.finished_at).not.toBeNull();
+    expect(new Date(row.started_at as string).toISOString()).toBe(ago(50 * MIN));
+    expect((await store.batch(lost, 3))!.status).toBe('released');
+    for (const id of [edge, late, ahead]) expect((await statusOf(db, id)).status).toBe('deferred');
+    // The next run of the reaper takes nothing it took before.
+    expect(await reapStalled(store, () => NOW)).toEqual([]);
+    // A continuation that arrives after all finds the check ended, and resumes nothing.
+    expect(await store.resume(lost, ago(0))).toBe(false);
+  });
+
+  it('reads the deferred checks whose resume time is before a cutoff, and no other status', async () => {
+    const { db, store } = await fresh();
+    const s = await site(db);
+    const deferred = await check(db, s, { status: 'running', heartbeat: ago(0), run: 'run-d' });
+    expect(await store.defer(deferred, 'run-d', ago(10 * MIN), ago(70 * MIN))).toBe(true);
+    // Queued and running checks with old heartbeats are the stalled reaper's, not this read's.
+    await check(db, await site(db, 'q.test'), { status: 'queued', heartbeat: ago(10 * 60 * MIN) });
+    await check(db, await site(db, 'r.test'), {
+      status: 'running',
+      heartbeat: ago(10 * 60 * MIN),
+      run: 'run-r',
+    });
+    expect(await store.unresumed(ago(10 * MIN - 1))).toEqual([deferred]);
+    expect(await store.unresumed(ago(10 * MIN))).toEqual([]);
   });
 
   it('upserts a batch row over an earlier attempt, and ends it only while posted', async () => {
@@ -519,6 +736,8 @@ describe('sqlPipelineStore on PGlite (migration 008)', () => {
       homepageUrl: input.homepage_url,
       trigger: 'manual',
       pageCap: input.check.page_cap,
+      // With no access batch the check is partial; as its last continuation it is persisted now (R1).
+      continuation: { n: 2, firstBatch: 1 },
     };
     const evidence = memoryEvidenceStore();
     await putJson(evidence, pathOf(event, 'seeds'), input.seeds);

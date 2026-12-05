@@ -39,7 +39,7 @@ import { excludedByRobots } from '../detectors/scope.js';
 import type { DetectorInput } from '../detectors/types.js';
 import { isGraded, type TechnicalSeoInput } from '../grade/technical-seo.js';
 import type { RenderOutcome } from '../render/run.js';
-import type { Batches } from './batches.js';
+import { batchNumber, type Batches } from './batches.js';
 import { fileEdges, landingsOf } from './filing.js';
 import { crawlableDiscovered, crawlableSeeds, landedOn, nextCrawlBatch } from './plan.js';
 import { linksNotAllHeldCount } from './links-held.js';
@@ -61,6 +61,14 @@ export interface Assembled {
   filed_edges: LinkEdge[];
   disallowed: DetectorInput['disallowed'];
   access_tests: AccessTest[];
+  /**
+   * R1: the pages an earlier run's crawler tests tested, which the sample keeps (plan.ts `sample`):
+   * those of an access batch numbered before a crawl batch, including one that batch asked nothing on
+   * and a later batch tested again (`Batches.retested`). A run crawls before it tests, and a
+   * continuation numbers its batches after every batch of the runs before it, so only a continuation
+   * that crawled more has any.
+   */
+  tested_earlier: ReadonlySet<string>;
   /** The crawl row behind each page, by URL. */
   rows: ReadonlyMap<string, CrawlPage>;
   /** What readPage read of each page read whole, by URL (the worker's `content_features`). */
@@ -144,6 +152,15 @@ export function assemble(
       );
     }
   }
+  const lastCrawl = Math.max(-1, ...batches.crawl.map(batchNumber));
+  // A page such a batch asked nothing on and a later batch tested again (readBatches dropped its
+  // earlier rows) was planned then too: it stays, so the sample the later test was planned from holds.
+  const tested_earlier = new Set([
+    ...batches.access
+      .filter((b) => batchNumber(b) < lastCrawl)
+      .flatMap((b) => b.access_tests.map((t) => t.page_url)),
+    ...[...(batches.retested ?? [])].filter(([, n]) => n < lastCrawl).map(([url]) => url),
+  ]);
 
   const home = rows.get(homepage);
   const cms = home?.stack_signals?.cms ?? null;
@@ -325,6 +342,7 @@ export function assemble(
     filed_edges: filed,
     disallowed,
     access_tests,
+    tested_earlier,
     rows,
     content,
     cms,

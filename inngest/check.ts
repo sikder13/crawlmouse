@@ -11,7 +11,9 @@
  *
  * Step order: claim (with `claim-wait-{i}` / `claim-{i}` while the site is busy) → discover → crawl
  * batches `crawl-{n}` → access batches `access-{stage}` → render → build → persist (and
- * `persist-{k}` while rows are left to write) → emit → finalize. A batch is `{p}-post` (busy: `{p}-post-busy-{k}`, `{p}-post-{k}`), then `{p}-wait-{i}` and
+ * `persist-{k}` while rows are left to write) → emit → finalize. R1: a continuation's run first
+ * resumes its check (`resume`); a build that defers the check ends the run with `defer` and
+ * `continue` in place of persist, emit and finalize. A batch is `{p}-post` (busy: `{p}-post-busy-{k}`, `{p}-post-{k}`), then `{p}-wait-{i}` and
  * `{p}-poll-{i}` until the batch is done, failed or past its deadline, then `{p}-read`. A worker
  * that signals a batch's end replaces the wait with `{p}-done-{i}`, and a poll follows only a wait
  * that timed out. A batch the worker lost is posted once more (`{p}-repost`), and a later read is
@@ -24,6 +26,7 @@ import {
   CheckFailure,
   checkFailedEventId,
   checkFinishedEventId,
+  checkContinueEventId,
   checkRetryEventId,
   failureReasonOf,
   type CheckFailed,
@@ -147,7 +150,10 @@ export interface RunSoFar {
   crawlFrom: number | null;
   pagesCrawled: number;
   linksFound: number;
-  /** The worker release of the check's first batch read; null before one is read. */
+  /**
+   * The worker release the check's batches are held to: the first this run reads names it, or, on
+   * a continuation, the earlier runs' batches did (R1). Null until a batch names one.
+   */
   release: string | null;
   /** Milliseconds spent on the worker's busy answers so far, before and after `crawlFrom`. */
   busyMs: number;
@@ -205,7 +211,19 @@ export type ReadOutput =
   /** Read on a stale signal, and the worker says this batch failed: as a failed poll. */
   | { status: 'failed' };
 export type RenderOutput = { rendered: number; not_rendered: number };
-export type BuildOutput = { status: 'finished' | 'partial'; pages: number; fixes: number };
+/**
+ * `defer` (R1): the check is partial and continues later, as its `continuation`th continuation, at
+ * least `resumeInMs` from now (decideContinue). Absent when it is persisted now, and on an output a
+ * release before R1 stored.
+ */
+export type BuildOutput = {
+  status: 'finished' | 'partial';
+  pages: number;
+  fixes: number;
+  defer?: { continuation: number; resumeInMs: number };
+};
+/** R1: whether the defer step deferred the check, and if so the time it is deferred until (ms). */
+export type DeferOutput = { deferred: false } | { deferred: true; until: number };
 /**
  * `next`: the first piece of rows a further persist step writes (F-330), or null when the check is
  * persisted. An output stored by a release before it has none, and reads as null.
@@ -249,6 +267,20 @@ export interface CheckSteps {
    * so), false when the check is another run's or has ended, and then nothing is changed.
    */
   requeue(event: CheckRequested, runId: string): Promise<{ requeued: boolean }>;
+  /**
+   * R1: the check deferred, from running under `runId`, until `resumeInMs` from the step's first
+   * attempt, keeping its batches and progress. `until` is that time; a retried step answers the time
+   * it stored. `deferred` false when the check is another run's or has ended, and then nothing is
+   * changed.
+   */
+  defer(event: CheckRequested, runId: string, resumeInMs: number): Promise<DeferOutput>;
+  /**
+   * R1: a deferred check back to queued for its continuation's run to claim; true when it is queued
+   * with no run after the call (a retried step finds it so), false when it is neither. `release`:
+   * the worker release the earlier runs' read batches name, null when none names one; absent from
+   * an output a release before it stored, and then read as null.
+   */
+  resume(event: CheckRequested): Promise<{ resumed: boolean; release?: string | null }>;
 }
 
 /** The part of Inngest's `step` the orchestration uses. */
@@ -266,7 +298,8 @@ export interface CheckStepTools {
     payload:
       | { id: string; name: 'check.finished'; data: CheckFinished }
       | { id: string; name: 'check.failed'; data: CheckFailed }
-      | { id: string; name: 'check.requested'; data: CheckRequested },
+      /** `ts` in the future: Inngest starts the run it triggers at that time (R1). */
+      | { id: string; name: 'check.requested'; data: CheckRequested; ts?: number },
   ): Promise<unknown>;
 }
 
@@ -276,7 +309,9 @@ export type CheckRunResult =
   /** The claim found the check gone: cancelled, already ended, or another run's. */
   | { status: 'gone' }
   /** F-260: a worker deploy met this run; the check is queued again and its retry run requested. */
-  | { status: 'retried' };
+  | { status: 'retried' }
+  /** R1: the check is deferred, and its continuation's run is scheduled. */
+  | { status: 'deferred' };
 
 /** Throws, naming the step, when its output is not under STEP_OUTPUT_BYTES as JSON. */
 export function sized<T>(id: string, output: T): T {
@@ -312,6 +347,23 @@ export async function runCheck(
     return { status: 'failed', reason };
   };
 
+  // ── resume: a continuation's check, deferred → queued, before it is claimed (R1) ──
+  // The release rule (R1 step 5): a check is measured under one worker release, the one its first
+  // read batch names, across all of its runs. The build reads every run's batches together and
+  // names one release in the check's lineage (engine readBatches refuses a batch of another), and a
+  // grade put together from two releases' measurements is not one a re-check reproduces. So a
+  // continuation holds its batches to the release the earlier runs' batches name, which resume reads
+  // off their rows. One from another release fails the check `worker_redeployed` at that batch, as
+  // a deploy within a run does: before it crawls more, rather than at the build an hour of requests
+  // later. It is not requeued, which would delete the batches the earlier runs stored.
+  let earlierRelease: string | null = null;
+  if (event.continuation !== undefined) {
+    const resumed = await run('resume', () => steps.resume(event));
+    // Cancelled while deferred, or another run's: nothing is left for this run to do.
+    if (!resumed.resumed) return { status: 'gone' };
+    earlierRelease = resumed.release ?? null;
+  }
+
   // ── claim ──
   let claim = await run('claim', () => steps.claim(event, { runId, startedAt: null }));
   const startedAt = claim.at;
@@ -334,7 +386,7 @@ export async function runCheck(
     crawlFrom: null,
     pagesCrawled: 0,
     linksFound: 0,
-    release: null,
+    release: earlierRelease,
     busyMs: 0,
     busyBeforeCrawlMs: 0,
     waitingSince: null,
@@ -467,7 +519,10 @@ export async function runCheck(
       posted = await post(`${p}-repost`, at);
     }
   };
-  /** A read batch adds to the run; a batch from another release than the first fails the check. */
+  /**
+   * A read batch adds to the run; a batch from another release than the check's (`so.release`: the
+   * first read, or the earlier runs') fails the check.
+   */
   const take = (out: Extract<ReadOutput, { status: 'read' }>): boolean => {
     if (out.release !== null && so.release !== null && out.release !== so.release) return false;
     so.release ??= out.release;
@@ -482,7 +537,11 @@ export async function runCheck(
    * requested, numbered past every batch this run posted. A retry that meets one fails as before.
    */
   const redeployed = async (): Promise<CheckRunResult> => {
-    if (event.retry !== undefined) return endFailed('worker_redeployed');
+    // A continuation is not retried: the requeue would delete the batch rows of the runs before it,
+    // which it builds on.
+    if (event.retry !== undefined || event.continuation !== undefined) {
+      return endFailed('worker_redeployed');
+    }
     const { requeued } = await run('requeue', () => steps.requeue(event, runId));
     // Another run's check, or one already ended: this run fails nothing (QA's gate on #190, F4).
     if (!requeued) return { status: 'gone' };
@@ -495,7 +554,7 @@ export async function runCheck(
   };
 
   // ── crawl ──
-  let batch = event.retry?.firstBatch ?? 1;
+  let batch = event.continuation?.firstBatch ?? event.retry?.firstBatch ?? 1;
   let crawlRead = 0;
   for (let n = 1; n <= PACE.maxCrawlBatches; n++) {
     const end = await runBatch(`crawl-${n}`, { kind: 'crawl', batch, stage: null });
@@ -507,12 +566,19 @@ export async function runCheck(
     if (!take(end.out)) return redeployed();
     crawlRead += 1;
   }
-  if (crawlRead === 0) return endFailed('worker_unavailable');
+  // R1: a continuation builds on the crawl batches the earlier runs stored, so one whose planner
+  // has nothing left to ask, or whose worker read it nothing, goes on; the build step fails a check
+  // that holds no crawl batch at all (`worker_unavailable`, steps/finish.ts).
+  if (crawlRead === 0 && event.continuation === undefined) return endFailed('worker_unavailable');
 
   // ── access: stage 1, then stage 2 when the post step finds it needed and time is left ──
   for (const stage of [1, 2] as const) {
     const end = await runBatch(`access-${stage}`, { kind: 'access', batch, stage });
-    // `capacity` needs a check with no crawl batch accepted, and the crawl above read one.
+    // R1: a continuation's stage 1 plans nothing when the earlier runs tested its pages; its
+    // stage 2 is still the post step's to plan or find not needed. A first run's ends here.
+    if (end.end === 'none' && stage === 1 && event.continuation !== undefined) continue;
+    // `capacity` needs a run with no crawl batch accepted: a continuation whose crawl the earlier
+    // runs finished. It ends the crawler tests, and the build reads what the check stored.
     if (end.end === 'none' || end.end === 'capacity') break;
     batch += 1;
     if (end.end === 'paused') return endFailed('paused');
@@ -525,6 +591,7 @@ export async function runCheck(
   const built = await failingAs('build_failed', () =>
     run('build', () => steps.build(data, soFar())),
   );
+  if (built.defer !== undefined) return deferred(built.defer);
   await persistAll(run, steps, data);
   // Before finalize: a finalize that fails after the check is persisted cannot cost its event.
   await step.sendEvent('emit', {
@@ -539,6 +606,30 @@ export async function runCheck(
   });
   await run('finalize', () => steps.finalize(data));
   return { status: built.status };
+
+  /**
+   * R1: the check deferred, and its continuation's run requested for the time the defer step chose,
+   * numbered past every batch this run posted. No persist, no check.finished and no finalize: they
+   * come after the check's last run.
+   */
+  async function deferred(next: NonNullable<BuildOutput['defer']>): Promise<CheckRunResult> {
+    const out = await run('defer', () => steps.defer(data, runId, next.resumeInMs));
+    // Cancelled, or another run's: no continuation is sent for it.
+    if (!out.deferred) return { status: 'gone' };
+    // A retry run's check continues as a continuation, not as that retry.
+    const continued: CheckRequested = {
+      ...data,
+      continuation: { n: next.continuation, firstBatch: batch },
+    };
+    delete continued.retry;
+    await step.sendEvent('continue', {
+      id: checkContinueEventId(data.checkId, next.continuation),
+      name: 'check.requested',
+      ts: out.until,
+      data: continued,
+    });
+    return { status: 'deferred' };
+  }
 }
 
 /** check.failed for a check a fail step failed, naming the site the database holds it under. */

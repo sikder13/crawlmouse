@@ -23,6 +23,12 @@ interface BatchCommon {
   /** Single use: 16 to 128 of `[A-Za-z0-9_-]`. */
   nonce: string;
   budget: BatchBudget;
+  /**
+   * R1, owner choice (a): set on a continuation's batches only. The worker paces the batch's sites at
+   * least this far apart, and never faster than it would have. A worker that does not have the field
+   * refuses the whole batch, so the worker release that adds it ships before the app sends it.
+   */
+  pace?: { min_gap_ms: number };
 }
 
 export type BatchPost =
