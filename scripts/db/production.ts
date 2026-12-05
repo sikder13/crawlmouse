@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import { failed, formatResults, runChecks } from './check';
-import { connect, readOnlyApi, type Db } from './db';
+import { connect, connectionLevelFailure, openReady, readOnlyApi, type Db } from './db';
 import { listMigrations, rollbackPath, sha256, type MigrationFile } from './files';
 import { formatFingerprint, readFingerprint } from './fingerprint';
 import { diffHistory, formatDiff, readHistory } from './history';
@@ -185,17 +185,11 @@ export interface ApplyResult {
 }
 
 /**
- * A connection the other end closed: postgres.js's CONNECTION_CLOSED (the pooler's, in run
- * 47544052739), or the socket's ECONNRESET or EPIPE.
+ * The lock's connection failed rather than the unlock statement: the other end closed it
+ * (postgres.js's CONNECTION_CLOSED, the pooler's in run 47544052739) or another connection-level
+ * failure (`CONNECTION_LEVEL_CODES` in db.ts).
  */
-export function connectionClosed(err: unknown): boolean {
-  if (!(err instanceof Error)) return false;
-  const code = (err as { code?: unknown }).code;
-  return (
-    ['CONNECTION_CLOSED', 'ECONNRESET', 'EPIPE'].includes(String(code)) ||
-    /\b(CONNECTION_CLOSED|ECONNRESET|EPIPE)\b/.test(err.message)
-  );
-}
+export const connectionClosed = connectionLevelFailure;
 
 /**
  * Where `pg_advisory_lock(bigint)` puts its key in `pg_locks`: the high 32 bits in `classid`, the
@@ -371,7 +365,7 @@ async function apply(
       'read-only Management API: the history records every file below, and no session holds the lock.'
     : '';
   await report(
-    url,
+    () => connect(url),
     `### Applied to production (${PRODUCTION_REF})${closedNote}\n\n${filesTable(manifest)}`,
   );
 }
@@ -423,18 +417,34 @@ async function rollback(
     await db.close();
   }
   await report(
-    url,
+    () => connect(url),
     `### Rolled back on production (${PRODUCTION_REF})\n\n\`${file}\` reverted \`${migration.file}\`.`,
   );
 }
 
-/** Runs the checks and the fingerprint, writes both to the job summary, and fails on a check. */
-async function report(url: string, heading: string): Promise<void> {
-  const db = connect(url);
+/**
+ * Runs the checks and the fingerprint, writes both to the job summary, and fails on a check. It runs
+ * right after a push or a rollback, when the pooler can refuse a new session for a moment (run
+ * 47548909841), so its connection comes from openReady, which retries only the probe.
+ */
+export async function report(
+  open: () => Db,
+  heading: string,
+  {
+    sleep,
+    log = console.log,
+    write = (markdown: string) => publish(markdown),
+  }: {
+    sleep?: (ms: number) => Promise<void>;
+    log?: (line: string) => void;
+    write?: (markdown: string) => void;
+  } = {},
+): Promise<void> {
+  const db = await openReady(open, { sleep, log });
   try {
     const results = await runChecks(db);
     const fp = await readFingerprint(db);
-    publish(
+    write(
       [
         heading,
         '',

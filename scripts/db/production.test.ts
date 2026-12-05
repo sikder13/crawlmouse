@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { describe, expect, it } from 'vitest';
-import type { Db, Row } from './db';
+import { PROBE_DELAYS_MS, type Db, type Row } from './db';
 import { DOC_PATH } from './docs';
 import { listMigrations } from './files';
 import {
@@ -15,12 +15,13 @@ import {
   manifestProblems,
   oneDryRun,
   recordedVersions,
+  report,
   sessionLock,
   type ApplySteps,
 } from './production';
 import { DB_OPS_LOCK_KEY, rollbackOrderProblem } from './rollback';
 import { parseSummary, type DryRunSummary } from './summary';
-import { HISTORY_TABLE, pgliteDb } from './test-support';
+import { HISTORY_TABLE, migratedDb, pgliteDb } from './test-support';
 
 // The v2 set as it stood when production recorded 006b. Later files are left out: P1
 // (20261106000001_service_role_parity) is applied to production before any dry run sees it, and its
@@ -445,4 +446,86 @@ describe('the production apply when the pooler closes the lock connection across
     expect(logged[1]).toContain(`select pg_terminate_backend(${pid});`);
     await pg.close();
   });
+});
+
+describe('the report after a push opens its connection through openReady', () => {
+  /**
+   * Production as a migrated PGlite, behind a pooler that refuses the first `refused` connections
+   * the report opens: each fails its first statement with `write CONNECTION_CLOSED`, as the
+   * connection opened after the push did in run 47548909841.
+   */
+  async function pooler(refused: number) {
+    const pg = await migratedDb();
+    const record = {
+      opened: 0,
+      closed: 0,
+      refusedStatements: [] as string[],
+      slept: [] as number[],
+    };
+    const open = (): Db => {
+      const db = pgliteDb(pg);
+      const n = ++record.opened;
+      let refuse = n <= refused;
+      const live = (text: string) => {
+        if (refuse) {
+          refuse = false;
+          record.refusedStatements.push(text);
+          throw closed();
+        }
+      };
+      return {
+        async query<T extends Row>(text: string, params?: readonly unknown[]) {
+          live(text);
+          return db.query<T>(text, params);
+        },
+        async exec(text: string) {
+          live(text);
+          return db.exec(text);
+        },
+        async transaction<T>(fn: (tx: Db) => Promise<T>) {
+          live('begin');
+          return db.transaction(fn);
+        },
+        close: async () => {
+          record.closed += 1;
+        },
+      };
+    };
+    const written: string[] = [];
+    const options = {
+      sleep: async (ms: number) => {
+        record.slept.push(ms);
+      },
+      log: () => {},
+      write: (markdown: string) => {
+        written.push(markdown);
+      },
+    };
+    return { pg, open, record, written, options };
+  }
+
+  it('writes the checks and the fingerprint when the first five connections are refused', async () => {
+    const { pg, open, record, written, options } = await pooler(5);
+    await report(open, '### Applied to production', options);
+    expect(record.opened).toBe(6);
+    expect(record.closed).toBe(6);
+    // Only the probe was refused, never a check or the fingerprint.
+    expect(record.refusedStatements).toEqual(Array(5).fill('select 1'));
+    expect(record.slept).toEqual(PROBE_DELAYS_MS);
+    expect(written).toHaveLength(1);
+    expect(written[0]).toMatch(/^### Applied to production\n/);
+    expect(written[0]).toContain('Fingerprint:');
+    await pg.close();
+  }, 300_000);
+
+  it('fails listing the tries, and writes nothing, when six are refused', async () => {
+    const { pg, open, record, written, options } = await pooler(6);
+    await expect(report(open, '### Applied to production', options)).rejects.toThrow(
+      /^no usable connection after 6 tries over 15\.5 s: try 1 after 500 ms: write CONNECTION_CLOSED .*; try 6 after 4000 ms: write CONNECTION_CLOSED aws-2-us-east-1\.pooler\.supabase\.com:5432$/,
+    );
+    expect(record.opened).toBe(6);
+    expect(record.closed).toBe(6);
+    expect(written).toEqual([]);
+    await pg.close();
+  }, 300_000);
 });
