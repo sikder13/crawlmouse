@@ -1,7 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { selectGroupRenders } from './group-sample.js';
-import { selectRenders, type RenderCandidate } from './sample.js';
+import type { RenderCandidate } from './sample.js';
 
 const page = (
   url: string,
@@ -38,13 +38,30 @@ const short = (xs: { url: string; picked_for: string }[]) =>
   xs.map((p) => [p.url.slice(20) || '/', p.picked_for]);
 
 describe('the group-aware render pick (readable-design.md §2.2)', () => {
-  it('takes one page of each group, largest group first, by PageRank within it, then PageRank', () => {
+  it('takes one page of each group, largest group first, then a second to each group by size', () => {
     expect(short(selectGroupRenders(pages, groups, [], 5))).toEqual([
       ['/f', 'template'],
       ['/blog/y-1', 'template'],
       ['/', 'template'],
-      ['/blog/x-1', 'pagerank'],
-      ['/e', 'pagerank'],
+      ['/e', 'group_round'],
+      ['/blog/x-1', 'group_round'],
+    ]);
+  });
+
+  it('goes round the groups by size until the cap or the pages run out, each URL once', () => {
+    // Round 1: /f, /blog/y-1, /; round 2: /e, /blog/x-1 (/ has no second page); round 3: /d,
+    // /blog/z-1; then /{page} alone: /c, /b, /a.
+    expect(short(selectGroupRenders(pages, groups, [], 25))).toEqual([
+      ['/f', 'template'],
+      ['/blog/y-1', 'template'],
+      ['/', 'template'],
+      ['/e', 'group_round'],
+      ['/blog/x-1', 'group_round'],
+      ['/d', 'group_round'],
+      ['/blog/z-1', 'group_round'],
+      ['/c', 'group_round'],
+      ['/b', 'group_round'],
+      ['/a', 'group_round'],
     ]);
   });
 
@@ -81,27 +98,36 @@ describe('the group-aware render pick (readable-design.md §2.2)', () => {
     expect(() => selectGroupRenders(pages, groups, [], -1)).toThrow(RangeError);
   });
 
-  it('picks as selectRenders does when each page is its own template’s group (property)', () => {
-    const key = fc.constantFrom('/', '/a', '/b/{slug}', '/c/{n}');
+  it('keeps the groups level: no group gets an r-th render while a larger or equal group with pages left has fewer than r (property)', () => {
     const cand = fc.record({
-      path: fc.constantFrom('/', '/a', '/b', '/c', '/d', '/e', '/f', '/g'),
-      template_key: key,
+      path: fc.constantFrom('/', '/a', '/b', '/c', '/d', '/e', '/f', '/g', '/h', '/i'),
+      group: fc.constantFrom('/g1', '/g2', '/g3', '/g4'),
       pr: fc.option(fc.double({ min: 0, max: 1, noNaN: true }), { nil: null }),
     });
     fc.assert(
-      fc.property(fc.array(cand, { maxLength: 20 }), fc.nat({ max: 10 }), (cs, max) => {
-        const ps = cs.map((c) => page(c.path, c.template_key, c.pr));
-        const self = new Map(ps.map((p) => [p.url, p.template_key]));
-        // A URL listed twice keeps one key; selectRenders picks it by the same rule (oncePerUrl).
-        const firstKey = new Map<string, string>();
-        for (const p of [...ps].sort(
-          (a, b) =>
-            (b.pagerank_share ?? -1) - (a.pagerank_share ?? -1) ||
-            (a.template_key < b.template_key ? -1 : 1),
-        ))
-          if (!firstKey.has(p.url)) firstKey.set(p.url, p.template_key);
-        for (const [u, k] of firstKey) self.set(u, k);
-        expect(selectGroupRenders(ps, self, ['/a'], max)).toEqual(selectRenders(ps, ['/a'], max));
+      fc.property(fc.array(cand, { maxLength: 20 }), fc.nat({ max: 12 }), (cs, max) => {
+        const ps = cs.map((c) => page(c.path, c.path, c.pr));
+        // One group per URL: the first listing's.
+        const g = new Map<string, string>();
+        cs.forEach((c, i) => g.has(ps[i]!.url) || g.set(ps[i]!.url, c.group));
+        const picked = selectGroupRenders(ps, g, [], max);
+        const urls = picked.map((p) => p.url);
+        expect(new Set(urls).size).toBe(urls.length);
+        expect(urls.length).toBe(Math.min(max, new Set(ps.map((p) => p.url)).size));
+        const size = new Map<string, number>();
+        for (const u of new Set(ps.map((p) => p.url)))
+          size.set(g.get(u)!, (size.get(g.get(u)!) ?? 0) + 1);
+        const got = new Map<string, number>();
+        for (const u of urls) got.set(g.get(u)!, (got.get(g.get(u)!) ?? 0) + 1);
+        for (const [a, na] of size)
+          for (const [b, nb] of size) {
+            const ca = got.get(a) ?? 0;
+            const cb = got.get(b) ?? 0;
+            // b has pages left and is at least as large (ties by key): a cannot be two ahead, nor
+            // one ahead when b comes first.
+            const bFirst = nb > na || (nb === na && b < a);
+            if (cb < nb) expect(ca - cb <= (bFirst ? 0 : 1), `${a} ${ca} vs ${b} ${cb}`).toBe(true);
+          }
       }),
       { numRuns: 300 },
     );

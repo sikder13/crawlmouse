@@ -45,7 +45,7 @@ import { siteEstimate, type SiteEstimate } from './estimate.js';
 import type { RenderLinks } from './links.js';
 import { measureReading, readRendered, type RenderedReading, type WithoutJs } from './page.js';
 import { selectEmptyRoots, type EmptyRootCandidate } from './empty-root.js';
-import { selectGroupRenders } from './group-sample.js';
+import { selectGroupRenders, type GroupPickedFor } from './group-sample.js';
 import { oncePerUrl, selectRenders, type PickedFor, type RenderCandidate } from './sample.js';
 import type { JsTextState } from './state.js';
 
@@ -113,7 +113,7 @@ interface Picked {
   url: string;
   template_key: string;
   /** `empty_root` for a page of the empty-root phase (empty-root.ts). */
-  picked_for: PickedFor | 'empty_root';
+  picked_for: PickedFor | GroupPickedFor | 'empty_root';
 }
 
 export type RenderedPage =

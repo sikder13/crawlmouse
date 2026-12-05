@@ -1,17 +1,22 @@
 /**
- * The graded phase's picks behind the Readable-point switch (readable-design.md §2.2, CTO note 058
- * condition 1): render/sample.ts `selectRenders` with the Readable groups (readable-groups.ts) in place
- * of templates for its second step. In order, until `maxRenders`:
+ * The graded phase's picks behind the Readable-point switch (readable-design.md §2.2, CTO notes 058
+ * condition 1 and 059): render/sample.ts `selectRenders`' first step, then the Readable groups
+ * (readable-groups.ts) in place of templates. In order, until `maxRenders`:
  *
  *   1. PAGES_PER_FIX_TEMPLATE pages of each template that carries an open client-rendered fix (fixes
  *      name crawl templates, so this step reads template keys, as selectRenders does);
- *   2. one page of every group none of whose pages is picked yet, largest group first;
- *   3. the highest-PageRank pages not yet picked.
+ *   2. round 1: one page of every group none of whose pages is picked yet, largest group first
+ *      (`template`);
+ *   3. round 2, 3, …: one more page to each group that has fewer than that many picked and a page
+ *      left, groups in the same order, largest first (`group_round`), until the cap or no page is left.
  *
- * Within a template or a group, pages go by PageRank, highest first; ties by URL, then group or template
- * key. The pool is the candidates the caller passes: with the switch on, every graded page of the
- * finished crawl (build/plan.ts `renderCandidates`), not the crawler-test sample. `groups` gives each
- * candidate's group by URL; a candidate it does not name is its own template's group.
+ * One render of a group is one page's share, and inside groups the panel measured more than once the
+ * shares spread widely (CTO note 059), so the renders left after round 1 go to the groups by size
+ * rather than by PageRank. Within a template or a group, pages go by PageRank, highest first; ties by
+ * URL, then group or template key. A URL is picked at most once. The pool is the candidates the caller
+ * passes: with the switch on, every graded page of the finished crawl (build/plan.ts
+ * `renderCandidates`), not the crawler-test sample. `groups` gives each candidate's group by URL; a
+ * candidate it does not name is its own template's group.
  */
 import {
   oncePerUrl,
@@ -19,8 +24,16 @@ import {
   renderable,
   type PickedFor,
   type RenderCandidate,
-  type SampledPage,
 } from './sample.js';
+
+/** Why a page was picked: selectRenders' reasons, and `group_round` for a group's second or later page. */
+export type GroupPickedFor = PickedFor | 'group_round';
+
+export interface GroupSampledPage {
+  url: string;
+  template_key: string;
+  picked_for: GroupPickedFor;
+}
 
 const order = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
@@ -32,7 +45,7 @@ export function selectGroupRenders(
   groups: ReadonlyMap<string, string>,
   openFixTemplates: readonly string[],
   maxRenders: number,
-): SampledPage[] {
+): GroupSampledPage[] {
   if (!Number.isInteger(maxRenders) || maxRenders < 0) {
     throw new RangeError(`maxRenders must be a whole number of renders, got ${maxRenders}`);
   }
@@ -47,13 +60,13 @@ export function selectGroupRenders(
   const templates = listed((p) => p.template_key);
   const byGroup = listed(groupOf);
 
-  const picked: SampledPage[] = [];
+  const picked: GroupSampledPage[] = [];
   const taken = new Set<string>();
-  const covered = new Set<string>();
-  const take = (p: RenderCandidate, picked_for: PickedFor) => {
+  const inGroup = new Map<string, number>();
+  const take = (p: RenderCandidate, picked_for: GroupPickedFor) => {
     if (picked.length >= maxRenders || taken.has(p.url)) return;
     taken.add(p.url);
-    covered.add(groupOf(p));
+    inGroup.set(groupOf(p), (inGroup.get(groupOf(p)) ?? 0) + 1);
     picked.push({ url: p.url, template_key: p.template_key, picked_for });
   };
 
@@ -67,7 +80,17 @@ export function selectGroupRenders(
   const largestFirst = [...byGroup.keys()].sort(
     (a, b) => byGroup.get(b)!.length - byGroup.get(a)!.length || order(a, b),
   );
-  for (const key of largestFirst) if (!covered.has(key)) take(byGroup.get(key)![0]!, 'template');
-  for (const p of pool) take(p, 'pagerank');
+  // Round r gives each group with fewer than r picks its next unpicked page, largest group first.
+  for (let round = 1; picked.length < maxRenders; round += 1) {
+    let took = false;
+    for (const key of largestFirst) {
+      if ((inGroup.get(key) ?? 0) >= round) continue;
+      const next = byGroup.get(key)!.find((p) => !taken.has(p.url));
+      if (next === undefined) continue;
+      take(next, round === 1 ? 'template' : 'group_round');
+      took = true;
+    }
+    if (!took) break;
+  }
   return picked;
 }
