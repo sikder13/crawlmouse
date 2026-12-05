@@ -5,8 +5,8 @@
  * for JavaScript to fill in (client_rendered) keeps its JSON-LD and byline markup; its text features
  * are empty.
  *
- * Site chrome (CHROME) is set aside first, so a menu's links and headings are not taken for the
- * page's own. A <header> is kept: on article templates it holds the H1.
+ * Site chrome (CHROME, less CHROME_KEPT) is set aside first, so a menu's links and headings are not
+ * taken for the page's own. A <header> is kept: on article templates it holds the H1.
  */
 import * as cheerio from 'cheerio';
 import { looksJsRendered } from '../../analysis/js-detect.js';
@@ -14,9 +14,13 @@ import {
   ANSWER_SENTENCE_WORDS,
   CALL_TO_ACTION,
   CHROME,
+  CHROME_BY_NAME,
+  CHROME_KEPT,
+  LEAD_FURNITURE,
   MIN_BLOCK_WORDS,
   OPENING_BLOCKS,
   OPENING_WORDS,
+  PRODUCT_MARKUP,
   PROSE_BLOCKS,
   QUESTION_MARK,
   SPEC_IMAGE,
@@ -31,6 +35,12 @@ export interface JsonLdNode {
   has_author: boolean;
   /** datePublished is present and names a four-digit year. */
   has_dated_publication: boolean;
+  /**
+   * The node is the page's own (rule-changes §2): it names no other page. False when the node names
+   * a URL (its `url`, its `@id` or its `mainEntityOfPage`, absolute or from the root) and none of them
+   * is the page's (pageAddresses). Absent on a row read before the reader recorded it.
+   */
+  own?: boolean;
 }
 
 /** A block of text after the H1, in document order. */
@@ -57,19 +67,19 @@ export interface ContentFeatures {
   /** Those blocks, up to and including the one that reaches OPENING_WORDS words. */
   opening: Block[];
   /**
-   * After the H1: `count` is the section headings (an h2 or h3 followed by a prose block of
-   * MIN_BLOCK_WORDS words); `questions` is every h2 or h3 phrased as a question, section heading or
-   * not, so a related-post title outside CHROME that asks a question counts. The rule that counts
-   * only section headings (`section_questions`) is measured against the label set beside it, and
-   * SPEC 17 renders both (label-set.ts VARIANTS).
+   * After the H1, leaving out an h2 or h3 that is a link to another page or sits in a list item
+   * (rule-changes §2): `count` is the section headings (an h2 or h3 followed by a prose block of
+   * MIN_BLOCK_WORDS words); `questions` is every h2 or h3 left phrased as a question, section heading
+   * or not.
    */
   headings: {
     count: number;
-    questions: number;
     /**
-     * Of the section headings, those phrased as a question. No check reads it: the label set measures
-     * the rule that counts only these against the one question_headings uses (SPEC 17).
+     * No check reads it since question_headings passes on `section_questions`; the label set measures
+     * the old rule, which passed on it, beside the rule kept (label-set.ts VARIANTS, SPEC 17).
      */
+    questions: number;
+    /** Of the section headings, those phrased as a question: what question_headings passes on. */
     section_questions: number;
   };
   json_ld: JsonLdNode[];
@@ -80,6 +90,32 @@ export interface ContentFeatures {
     itemprop_author: boolean;
     itemprop_date: boolean;
     time_datetime: boolean;
+    /** A `citation_date` or `DC.date` meta element with content, in any case. Absent on older rows. */
+    meta_date?: boolean;
+  };
+  /**
+   * What the shared does-not-apply gate reads (rule-changes §1). Absent on a row read before the
+   * reader recorded it: the checks then judge the page as they did before the gate.
+   */
+  gate?: {
+    /**
+     * Nothing of the page's own was read: an H1 is marked up outside site chrome but none holds text,
+     * or an H1 with text is followed by no prose block (PROSE_BLOCKS) of MIN_BLOCK_WORDS words. A page
+     * with no H1 markup at all is not a shell: it is judged as a page without an H1.
+     */
+    shell: boolean;
+    /**
+     * Words in the p and blockquote blocks after the H1, leaving out those in a list item, a table
+     * cell or a link to another page, and teasers: the blocks after a heading that is a link to
+     * another page, up to the next heading that is not.
+     */
+    prose_words: number;
+    /** The h2 and h3 with text after the H1. */
+    headings: number;
+    /** Of those, the ones that are links to another page: inside one, or all their text one. */
+    linked_headings: number;
+    /** Markup outside site chrome that offers the page's subject for sale (PRODUCT_MARKUP). */
+    product_markup: boolean;
   };
   specs: {
     /** Tables and description lists outside site chrome. */
@@ -117,8 +153,57 @@ function fileName(src: string): string {
   }
 }
 
+/**
+ * A URL as the comparison of addresses keys it: host without `www.`, in lower case, and path decoded
+ * and without a trailing slash; scheme, query and fragment ignored. Null for a value that is not an http(s) URL,
+ * absolute or from the root (`/…`, `#…`), so a blank-node id such as `_:b0` names no page.
+ */
+function addressKey(value: unknown, base: string | undefined): string | null {
+  if (typeof value !== 'string') return null;
+  const v = value.trim();
+  if (!/^(?:https?:\/\/|\/|#)/i.test(v)) return null;
+  try {
+    const u = new URL(v, base);
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
+    let path = u.pathname.replace(/\/+$/, '');
+    try {
+      path = decodeURIComponent(path);
+    } catch {
+      // a path that does not decode is compared as written
+    }
+    return `${u.host.toLowerCase().replace(/^www\./, '')}${path}`;
+  } catch {
+    return null;
+  }
+}
+
+/** The page's own addresses, as its HTML declares them: the canonical link and og:url. */
+function pageAddresses($: cheerio.CheerioAPI): { base: string | undefined; keys: Set<string> } {
+  const declared = [
+    $('link[rel~="canonical" i]').first().attr('href'),
+    $('meta[property="og:url"]').first().attr('content'),
+  ].filter((u): u is string => !!u && /^https?:\/\//i.test(u.trim()));
+  const base = declared[0]?.trim();
+  const keys = new Set(declared.map((u) => addressKey(u, base)).filter((k): k is string => !!k));
+  return { base, keys };
+}
+
+/** The URLs a node names for itself: `url`, `@id`, and `mainEntityOfPage` as a URL or a node. */
+function namedAddresses(o: Record<string, unknown>, base: string | undefined): string[] {
+  const values: unknown[] = [o['@id']];
+  const url = o.url;
+  values.push(...(Array.isArray(url) ? url : [url]));
+  const main = o.mainEntityOfPage;
+  if (main && typeof main === 'object') {
+    const m = main as Record<string, unknown>;
+    values.push(m['@id'], m.url);
+  } else values.push(main);
+  return values.map((v) => addressKey(v, base)).filter((k): k is string => k !== null);
+}
+
 function jsonLd($: cheerio.CheerioAPI): JsonLdNode[] {
   const nodes: JsonLdNode[] = [];
+  const page = pageAddresses($);
   const visit = (n: unknown): void => {
     if (Array.isArray(n)) return n.forEach(visit);
     if (!n || typeof n !== 'object') return;
@@ -131,6 +216,8 @@ function jsonLd($: cheerio.CheerioAPI): JsonLdNode[] {
       .map(typeName);
     if (types.length === 0) return;
     const author = o.author;
+    const named = namedAddresses(o, page.base);
+    const own = page.keys.size === 0 || named.length === 0 || named.some((k) => page.keys.has(k));
     nodes.push({
       types,
       has_description: typeof o.description === 'string' && o.description.trim() !== '',
@@ -141,6 +228,7 @@ function jsonLd($: cheerio.CheerioAPI): JsonLdNode[] {
             ? author.length > 0
             : !!author && typeof author === 'object',
       has_dated_publication: typeof o.datePublished === 'string' && /\d{4}/.test(o.datePublished),
+      own,
     });
   };
   $('script[type="application/ld+json"]').each((_, s) => {
@@ -163,17 +251,99 @@ function openingWindow(blocks: readonly Block[]): Block[] {
 const isHeading = (b: Block) => b.tag === 'h2' || b.tag === 'h3';
 
 /**
+ * Removes site chrome from a parsed page: what CHROME matches, except what CHROME_KEPT keeps, and except
+ * a match by name (CHROME_BY_NAME) that holds the page's first H1 with words (CTO note 044). Chrome inside
+ * such a match is still set aside, and a menu, footer or aside element is set aside as before.
+ */
+export function setAsideChrome($: cheerio.CheerioAPI): void {
+  const title = $('h1')
+    .filter((_, e) => squash($(e).text()) !== '')
+    .get(0);
+  const holdsTitle = (el: object) =>
+    title !== undefined &&
+    (el === title ||
+      $(title)
+        .parents()
+        .toArray()
+        .some((p) => p === el));
+  $(CHROME)
+    .not(CHROME_KEPT)
+    .filter((_, el) => !($(el).is(CHROME_BY_NAME) && holdsTitle(el)))
+    .remove();
+}
+
+/** A link that leads off this page: an href that is not empty, a fragment of this page, or a script. */
+function leadsElsewhere(href: string | undefined): boolean {
+  const h = (href ?? '').trim();
+  return h !== '' && !h.startsWith('#') && !/^javascript:/i.test(h);
+}
+
+/** A heading that is a link to another page: inside one, or all of its text one or more. */
+function isLinkedHeading($: cheerio.CheerioAPI, el: cheerio.Element): boolean {
+  const off = (_: number, a: cheerio.Element) => leadsElsewhere($(a).attr('href'));
+  if ($(el).parents('a[href]').filter(off).length > 0) return true;
+  const linkText = squash(
+    $(el)
+      .find('a[href]')
+      .filter(off)
+      .map((_, a) => $(a).text())
+      .get()
+      .join(' '),
+  );
+  return linkText !== '' && linkText === squash($(el).text());
+}
+
+/** What a caller may ask of readPage beyond the features: only candidates.ts asks. */
+export interface ReadOptions {
+  /**
+   * Receives, per block read after the H1 and in the order of the blocks, whether it is furniture
+   * rather than body text: inside LEAD_FURNITURE (a caption, a notice), or a dek, inside the
+   * <header> that holds the H1.
+   */
+  furniture?: boolean[];
+  /**
+   * Takes as the H1 the first with text that is not the site's name or a symbol (isSiteTitle), when
+   * the first is one and a later H1 is not (rule-changes §2, opens_with_subject).
+   */
+  pastSiteTitle?: boolean;
+}
+
+/**
+ * An H1 that names the site rather than the page: no letter or digit (a symbol), the page's
+ * og:site_name in any case, or a link to the site's root, as the H1's link or all of its text.
+ */
+function isSiteTitle($: cheerio.CheerioAPI, el: cheerio.Element, siteName: string): boolean {
+  const text = squash($(el).text());
+  if (!/[\p{L}\p{N}]/u.test(text)) return true;
+  if (siteName !== '' && text.toLowerCase() === siteName.toLowerCase()) return true;
+  const root = (_: number, a: cheerio.Element) =>
+    /^(?:\/|https?:\/\/[^/?#]+\/?)$/i.test(($(a).attr('href') ?? '').trim());
+  if ($(el).parents('a[href]').filter(root).length > 0) return true;
+  const links = $(el).find('a[href]').filter(root);
+  return (
+    links.length > 0 &&
+    squash(
+      links
+        .map((_, a) => $(a).text())
+        .get()
+        .join(' '),
+    ) === text
+  );
+}
+
+/**
  * `texts`, when given, receives the text of each block read after the H1, in the order of the blocks
  * (the opening is the first `opening.length` of them). Only candidates.ts asks for it: the features
  * themselves hold no page text.
  */
-export function readPage(html: string, texts?: string[]): ContentFeatures {
+export function readPage(html: string, texts?: string[], opts: ReadOptions = {}): ContentFeatures {
   const $ = cheerio.load(html);
   const json_ld = jsonLd($);
   const served = looksJsRendered(html);
   $('script, style, noscript, template, svg').remove();
-  $(CHROME).remove();
+  setAsideChrome($);
   const body = $('body');
+  const product_markup = $(PRODUCT_MARKUP).length > 0;
   const byline = {
     meta_author: !!$('meta[name="author"]').attr('content')?.trim(),
     published_time: !!$('meta[property="article:published_time"]').attr('content')?.trim(),
@@ -181,6 +351,10 @@ export function readPage(html: string, texts?: string[]): ContentFeatures {
     itemprop_author: body.find('[itemprop="author"]').length > 0,
     itemprop_date: body.find('[itemprop="datePublished"]').length > 0,
     time_datetime: body.find('time[datetime]').length > 0,
+    meta_date:
+      $('meta[name="citation_date" i], meta[name="dc.date" i]').filter(
+        (_, m) => !!$(m).attr('content')?.trim(),
+      ).length > 0,
   };
 
   // A block that holds another reading block is read through the inner one, so its text counts once.
@@ -188,19 +362,53 @@ export function readPage(html: string, texts?: string[]): ContentFeatures {
   body.find([...OPENING_BLOCKS].join(',')).each((_, el) => {
     for (let p = el.parent; p && p !== body[0]; p = p.parent) holders.add(p);
   });
-  const h1 = body
-    .find('h1')
-    .filter((_, e) => squash($(e).text()) !== '')
-    .first();
+  const titled = body.find('h1').filter((_, e) => squash($(e).text()) !== '');
+  const siteName = squash($('meta[property="og:site_name"]').attr('content') ?? '');
+  const ownTitle = opts.pastSiteTitle
+    ? titled.filter((_, e) => !isSiteTitle($, e, siteName)).first()
+    : titled.first();
+  const h1 = ownTitle.length > 0 ? ownTitle : titled.first();
+  const titleHeader = h1.closest('header');
   const blocks: Block[] = [];
+  let prose_words = 0;
+  let headingsAfter = 0;
+  // per block: an h2 or h3 that links to another page or sits in a list item, never a section heading
+  const notSection: boolean[] = [];
+  let linkedAfter = 0;
   if (h1.length) {
     let after = false;
+    // inside a teaser: after a heading that links to another page, until a heading that does not
+    let teaser = false;
     body.find('*').each((_, el) => {
       if (el === h1[0]) after = true;
-      else if (after && OPENING_BLOCKS.has(el.tagName) && !holders.has(el)) {
+      if (el !== h1[0] && after && OPENING_BLOCKS.has(el.tagName) && !holders.has(el)) {
         const text = squash($(el).text());
         if (!text) return;
+        let setAside = false;
+        if (/^h[2-6]$/.test(el.tagName)) {
+          const linked = isLinkedHeading($, el);
+          teaser = linked;
+          if (el.tagName === 'h2' || el.tagName === 'h3') {
+            headingsAfter++;
+            if (linked) linkedAfter++;
+            setAside = linked || $(el).closest('li').length > 0;
+          }
+        } else if (
+          (el.tagName === 'p' || el.tagName === 'blockquote') &&
+          !teaser &&
+          $(el).closest('li, td, th').length === 0 &&
+          $(el)
+            .parents('a[href]')
+            .filter((_, a) => leadsElsewhere($(a).attr('href'))).length === 0
+        ) {
+          prose_words += wordsIn(text);
+        }
         texts?.push(text);
+        opts.furniture?.push(
+          $(el).closest(LEAD_FURNITURE).length > 0 ||
+            (titleHeader.length > 0 && $(el).closest('header')[0] === titleHeader[0]),
+        );
+        notSection.push(setAside);
         blocks.push({
           tag: el.tagName,
           words: wordsIn(text),
@@ -214,6 +422,16 @@ export function readPage(html: string, texts?: string[]): ContentFeatures {
     });
   }
   const words_after_h1 = blocks.reduce((n, b) => n + b.words, 0);
+  const gate = {
+    shell:
+      h1.length === 0
+        ? body.find('h1').length > 0
+        : !blocks.some((b) => PROSE_BLOCKS.has(b.tag) && b.words >= MIN_BLOCK_WORDS),
+    prose_words,
+    headings: headingsAfter,
+    linked_headings: linkedAfter,
+    product_markup,
+  };
 
   // Served for JavaScript to fill in: the page looks like an app shell and has no title and text of its own.
   if (served && (h1.length === 0 || words_after_h1 < MIN_BLOCK_WORDS)) {
@@ -225,13 +443,15 @@ export function readPage(html: string, texts?: string[]): ContentFeatures {
       headings: { count: 0, questions: 0, section_questions: 0 },
       json_ld,
       byline,
+      gate,
       specs: { structured: 0, label_value_lines: 0, spec_images: 0 },
     };
   }
+  const counted = (b: Block, i: number) => isHeading(b) && !notSection[i];
   const headings = blocks.filter((b, i) => {
     const next = blocks[i + 1];
     return (
-      isHeading(b) &&
+      counted(b, i) &&
       next !== undefined &&
       PROSE_BLOCKS.has(next.tag) &&
       next.words >= MIN_BLOCK_WORDS
@@ -248,11 +468,12 @@ export function readPage(html: string, texts?: string[]): ContentFeatures {
     opening: openingWindow(blocks),
     headings: {
       count: headings.length,
-      questions: blocks.filter((b) => isHeading(b) && b.question).length,
+      questions: blocks.filter((b, i) => counted(b, i) && b.question).length,
       section_questions: headings.filter((b) => b.question).length,
     },
     json_ld,
     byline,
+    gate,
     specs: {
       structured: body.find('table, dl').length,
       label_value_lines: new Set(lines.filter((l) => SPEC_LINE.test(l))).size,

@@ -138,6 +138,73 @@ describe('a check whose renders all succeed', () => {
   });
 });
 
+describe('a page whose reported browser time reached the render cap', () => {
+  /** Replays the fixtures, with `reached` saying which side of which page reached the cap. */
+  const capped = (reached: Record<string, readonly ('static' | 'rendered')[]>) =>
+    fakeClient(FIXTURES.values(), {
+      before: (_n, url, side) => {
+        const f = [...FIXTURES.values()].find((x) => x.url === url)!;
+        return reached[url]?.includes(side)
+          ? { ok: true, html: f[side].html, browserMs: f[side].browser_ms, reachedCap: true }
+          : undefined;
+      },
+    });
+
+  it('records the sides that reached it on the measured page, and nothing on the others', async () => {
+    const out = await renderCheck(
+      input({
+        client: capped({
+          [urlOf('client-rendered')]: ['rendered'],
+          [urlOf('partial')]: ['static', 'rendered'],
+        }),
+      }),
+    );
+    const byUrl = new Map(out.pages.map((p) => [p.url, p]));
+    expect(byUrl.get(urlOf('client-rendered'))).toMatchObject({
+      rendered: true,
+      reached_render_cap: ['rendered'],
+    });
+    expect(byUrl.get(urlOf('partial'))).toMatchObject({
+      rendered: true,
+      reached_render_cap: ['static', 'rendered'],
+    });
+    expect('reached_render_cap' in byUrl.get(urlOf('server-rendered'))!).toBe(false);
+  });
+
+  it('records the static side alone when only it reached the cap', async () => {
+    const out = await renderCheck(
+      input({
+        candidates: [THREE[0]!],
+        client: capped({ [urlOf('server-rendered')]: ['static'] }),
+      }),
+    );
+    expect(out.pages[0]).toMatchObject({ reached_render_cap: ['static'] });
+  });
+
+  it('changes no measurement, no estimate and no browser time', async () => {
+    const plain = await renderCheck(input());
+    const flagged = await renderCheck(
+      input({
+        client: capped({
+          [urlOf('client-rendered')]: ['rendered'],
+          [urlOf('partial')]: ['static', 'rendered'],
+          [urlOf('server-rendered')]: ['static'],
+        }),
+      }),
+    );
+    const strip = (o: typeof plain) =>
+      o.pages.map((p) => {
+        const rest: Record<string, unknown> = { ...p };
+        delete rest.reached_render_cap;
+        return rest;
+      });
+    expect(flagged.pages.filter((p) => 'reached_render_cap' in p)).toHaveLength(3);
+    expect(strip(flagged)).toEqual(strip(plain));
+    expect(flagged.estimate).toEqual(plain.estimate);
+    expect(flagged.browser_ms).toBe(plain.browser_ms);
+  });
+});
+
 describe('a check that renders nothing, and does not fail', () => {
   it('is not_configured without a client', async () => {
     const out = await renderCheck(input({ client: null }));
@@ -211,6 +278,8 @@ describe('a render whose browser time is not known', () => {
       ok: true,
       html: '<body><main><p>a b</p></main></body>',
       browserMs: REQUEST_TIMEOUT_MS,
+      // Unknown browser time is counted at the request timeout; it is not a reported time at the cap.
+      reachedCap: false,
     };
     const client = fakeClient(FIXTURES.values(), { before: () => unknown });
     const out = await renderCheck(
@@ -638,6 +707,7 @@ describe('a render that fails', () => {
       ok: true,
       html: '<html><head><title>Just a moment...</title></head><body></body></html>',
       browserMs: 10,
+      reachedCap: false,
     };
     const client = fakeClient(FIXTURES.values(), { before: () => challenge });
     const out = await renderCheck(input({ client, candidates: [THREE[0]!] }));
@@ -875,7 +945,7 @@ describe('the step deadline', () => {
     const client = fakeClient(FIXTURES.values(), {
       before: () => {
         clock.now += REQUEST_TIMEOUT_MS;
-        return { ok: true, html, browserMs: 5 };
+        return { ok: true, html, browserMs: 5, reachedCap: false };
       },
     });
     const out = await renderCheck(
@@ -897,7 +967,12 @@ describe('the step deadline', () => {
     const client = fakeClient(FIXTURES.values(), {
       before: () => {
         clock.now += REQUEST_TIMEOUT_MS - 1;
-        return { ok: true, html: `<html><body><p>${big}</p></body></html>`, browserMs: 5 };
+        return {
+          ok: true,
+          html: `<html><body><p>${big}</p></body></html>`,
+          browserMs: 5,
+          reachedCap: false,
+        };
       },
     });
     const out = await renderCheck(
@@ -921,7 +996,7 @@ describe('the step deadline', () => {
     const client = fakeClient(FIXTURES.values(), {
       before: () => {
         clock.now += REQUEST_TIMEOUT_MS;
-        return { ok: true, html, browserMs: 5 };
+        return { ok: true, html, browserMs: 5, reachedCap: false };
       },
     });
     const bytes = 2 * html.length;
@@ -1015,7 +1090,13 @@ describe('the render window', () => {
       content: () =>
         new Promise<RenderReply>((resolve) =>
           setTimeout(
-            () => resolve({ ok: true, html: '<p>some words here</p>', browserMs: requestMs }),
+            () =>
+              resolve({
+                ok: true,
+                html: '<p>some words here</p>',
+                browserMs: requestMs,
+                reachedCap: false,
+              }),
             requestMs,
           ),
         ),

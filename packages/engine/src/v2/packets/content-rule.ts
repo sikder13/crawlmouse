@@ -10,7 +10,7 @@
 import type { ContentCheck } from '@crawlmouse/types/v2';
 import type { ContentDetection } from '../content/aggregate.js';
 import { CONTENT_CHECKS } from '../content/checks.js';
-import { CHROME } from '../content/thresholds.js';
+import { CHROME, CHROME_KEPT } from '../content/thresholds.js';
 import { userAgentOf, verifyCrawler } from './crawler.js';
 import { readAt, servedAt } from './served-at.js';
 import { sh, url, word, type Command } from './shell.js';
@@ -31,9 +31,6 @@ export function mark(text: string): Safe {
   if (text.includes('`')) throw new Error('packets: markup of ours holds a backtick');
   return ours(`\`${text}\``);
 }
-
-/** The elements the content checks set aside before they read a page (thresholds.ts CHROME). */
-export const SET_ASIDE = mark(CHROME);
 
 export const template = (fix: ContentDetection): Safe => code(fix.template_key, TEMPLATE_CHARS);
 
@@ -108,6 +105,18 @@ const SELECTORS = CHROME.split(', ');
 const CHROME_ELEMENTS = SELECTORS.filter((s) => /^[a-z]+$/.test(s));
 /** The rest (attribute selectors), which it cannot. */
 const CHROME_ATTRIBUTES = SELECTORS.filter((s) => !CHROME_ELEMENTS.includes(s));
+/** The attribute names those selectors read, once each, in CHROME's order. */
+const CHROME_ATTRIBUTE_NAMES = [
+  ...new Set(CHROME_ATTRIBUTES.map((s) => /^\[([a-z-]+)/.exec(s)?.[1] ?? s)),
+];
+/** The element each CHROME_KEPT selector keeps: the last element name in it. */
+const KEPT_ELEMENTS = [
+  ...new Set(
+    CHROME_KEPT.split(', ').map(
+      (s) => [...s.matchAll(/(?:^|\s)([a-z][a-z0-9]*)(?=[[:]|$)/g)].pop()?.[1] ?? s,
+    ),
+  ),
+];
 
 /**
  * The opening rules of an awk program that reads visible markup, after `tagProbe`'s split: `l` is the
@@ -118,7 +127,16 @@ export const AWK_VISIBLE = `{l=tolower($0)}l~/^(${CHROME_ELEMENTS.join('|')})[ \
 
 /** For `expect`: how far a command built on AWK_VISIBLE follows the check's set-aside list. */
 export const CHROME_GAP = ours(
-  `The command sets aside \`${CHROME_ELEMENTS.join(', ')}\` elements as the check does, but not \`${CHROME_ATTRIBUTES.join(', ')}\`.`,
+  `It sets aside \`${CHROME_ELEMENTS.join(', ')}\`; the check also finds chrome by \`${CHROME_ATTRIBUTE_NAMES.join(', ')}\` and keeps some \`${KEPT_ELEMENTS.join(', ')}\`.`,
+);
+
+/**
+ * The elements the content checks set aside before they read a page (thresholds.ts CHROME, less
+ * CHROME_KEPT), in words: the element names, the attributes the rest are found by, and what is kept
+ * (content-rule.test.ts pins CHROME_KEPT, so a change to it fails there before this text goes stale).
+ */
+export const SET_ASIDE = ours(
+  `site chrome (\`${CHROME_ELEMENTS.join(', ')}\` elements other than an article's own footer and a breadcrumb nav that holds the H1, and elements found by \`${CHROME_ATTRIBUTE_NAMES.join(', ')}\`)`,
 );
 
 /** For `expect`: an error status fails; the command reads one page, and the audit's next check is the full proof. */

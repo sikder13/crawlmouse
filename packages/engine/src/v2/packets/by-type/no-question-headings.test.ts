@@ -122,7 +122,7 @@ describe('no_question_headings: the command and the engine’s check agree', () 
     expect(engineVerdict(TYPE, html)).toBe('fail');
     expect((await statusesOn(TYPE, { '/role': html }))['/role']).toBe(0);
     expect(writePacket(TYPE, contentRecord(TYPE), contentFacts())!.verify.expect).toContain(
-      'but not `[role="navigation"], [aria-hidden="true"]`',
+      'the check also finds chrome by `role, aria-hidden, hidden, id, class`',
     );
   });
 });

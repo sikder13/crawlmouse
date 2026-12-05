@@ -16,9 +16,12 @@ import {
 
 export type PageVerdict = 'pass' | 'fail' | 'not_applicable' | 'unread';
 
-/** The JSON-LD types that describe the page's own subject, not the site or the business behind it. */
+/**
+ * The JSON-LD types that describe the page's own subject, not the site or the business behind it,
+ * matched in any case (rule-changes §2: `article` is an Article).
+ */
 const PAGE_SUBJECT =
-  /(?:Page|Article|BlogPosting|SocialMediaPosting)$|^(?:Product|ProductModel|IndividualProduct|Service|Event|Recipe|HowTo|Course|TouristTrip|Car|Vehicle)$/;
+  /(?:Page|Article|BlogPosting|SocialMediaPosting)$|^(?:Product|ProductModel|IndividualProduct|Service|Event|Recipe|HowTo|Course|TouristTrip|Car|Vehicle|SoftwareApplication|CreativeWork|Place|Dataset)$/i;
 /** The JSON-LD types of an article. */
 const ARTICLE =
   /(?:Article|BlogPosting|LiveBlogPosting|SocialMediaPosting|DiscussionForumPosting|Report)$/;
@@ -32,6 +35,43 @@ const typed = (nodes: readonly JsonLdNode[], re: RegExp) =>
 export function isProse(p: ContentFeatures): boolean {
   return p.has_h1 && p.words_after_h1 >= MIN_BODY_WORDS && typed(p.json_ld, PRODUCT).length === 0;
 }
+
+/** The JSON-LD types of a page that lists other pages, or profiles one person or organisation. */
+const LISTING = /^(?:CollectionPage|ProfilePage|SearchResultsPage)$/;
+/** The JSON-LD types of an offer to sell: a product page without a Product node can still carry one. */
+const OFFER = /^(?:Offer|AggregateOffer)$/;
+
+/**
+ * The shared does-not-apply gate (rule-changes §1) for the checks that read a page's text
+ * (question_headings here, opens_with_subject in candidates.ts): true for an archive, listing or
+ * profile page (CollectionPage, ProfilePage or SearchResultsPage JSON-LD); a product page without a
+ * Product node (an Offer node, or product markup); and a page with under MIN_BODY_WORDS words of its own
+ * prose (`gate.prose_words`, which leaves out the teasers under headings that link to other pages, so a
+ * list of linked posts is this case). Mostly linked headings make a listing only under that count (CTO
+ * note 044): an article ending in related posts is judged. False on a row read before the reader
+ * recorded the gate.
+ */
+export function doesNotApply(p: ContentFeatures): boolean {
+  const g = p.gate;
+  if (!g) return false;
+  return (
+    typed(p.json_ld, LISTING).length > 0 ||
+    typed(p.json_ld, OFFER).length > 0 ||
+    g.product_markup ||
+    g.prose_words < MIN_BODY_WORDS
+  );
+}
+
+/**
+ * The checks a shell (`gate.shell`) leaves unread, as a page served for JavaScript to fill in is:
+ * rule-changes §1 names these three and the two candidates (candidates.ts). direct_answer_150 and
+ * specs_as_text are judged as before.
+ */
+const SHELL_GATED: ReadonlySet<ContentCheck> = new Set([
+  'question_headings',
+  'schema_with_description',
+  'author_and_date',
+]);
 
 /**
  * Within the first OPENING_WORDS words after the H1, a block of prose holds a statement that can be
@@ -50,31 +90,40 @@ function directAnswer(p: ContentFeatures): PageVerdict {
   return 'fail';
 }
 
-/** A page of prose with MIN_HEADINGS section headings or more has one phrased as a question. */
+/**
+ * A page of prose with MIN_HEADINGS section headings or more has a section heading phrased as a
+ * question; a question heading that is not a section heading does not pass it (rule-changes §2).
+ */
 function questionHeadings(p: ContentFeatures): PageVerdict {
-  if (!isProse(p) || p.headings.count < MIN_HEADINGS) return 'not_applicable';
-  return p.headings.questions > 0 ? 'pass' : 'fail';
+  if (!isProse(p) || doesNotApply(p) || p.headings.count < MIN_HEADINGS) return 'not_applicable';
+  return p.headings.section_questions > 0 ? 'pass' : 'fail';
 }
 
 /**
- * A node about the page's own subject has a description. A page with no JSON-LD at all fails: it
- * describes nothing (owner ruling, 2026-11-05).
+ * A node about the page's own subject has a description, and it is the page's own node: one that
+ * names another page (`own` false, rule-changes §2), such as a listed article's teaser, does not
+ * count. A page with no JSON-LD at all fails: it describes nothing (owner ruling, 2026-11-05).
  */
 function schemaWithDescription(p: ContentFeatures): PageVerdict {
-  return typed(p.json_ld, PAGE_SUBJECT).some((n) => n.has_description) ? 'pass' : 'fail';
+  return typed(p.json_ld, PAGE_SUBJECT).some((n) => n.has_description && n.own !== false)
+    ? 'pass'
+    : 'fail';
 }
 
 function authorAndDate(p: ContentFeatures): PageVerdict {
   const articles = typed(p.json_ld, ARTICLE);
   if (articles.length === 0) return 'not_applicable';
   const b = p.byline;
+  // the author from markup only: a visible "By …" line is not read (CTO note 050). citation_date and
+  // DC.date count as the date (rule-changes §2).
   const author =
     articles.some((n) => n.has_author) || b.meta_author || b.rel_author || b.itemprop_author;
   const date =
     articles.some((n) => n.has_dated_publication) ||
     b.published_time ||
     b.itemprop_date ||
-    b.time_datetime;
+    b.time_datetime ||
+    b.meta_date === true;
   return author && date ? 'pass' : 'fail';
 }
 
@@ -175,7 +224,8 @@ export const CONTENT_CHECKS: Readonly<Record<ContentCheck, CheckDefinition>> = {
 export function judgePage(p: ContentFeatures): Record<ContentCheck, PageVerdict> {
   const out = {} as Record<ContentCheck, PageVerdict>;
   for (const [check, def] of Object.entries(CONTENT_CHECKS) as [ContentCheck, CheckDefinition][]) {
-    out[check] = p.client_rendered ? def.onShell(p) : def.judge(p);
+    const shell = p.client_rendered || (p.gate?.shell === true && SHELL_GATED.has(check));
+    out[check] = shell ? def.onShell(p) : def.judge(p);
   }
   return out;
 }

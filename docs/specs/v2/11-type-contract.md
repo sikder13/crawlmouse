@@ -292,6 +292,10 @@ Fixture collection: `checks`.
 | `structure.generic_anchor_share`               | `number`               | no   |                    |                     |
 | `without_js`                                   | `object`               | yes  |                    | Final-Seg-JS        |
 | `without_js.site_text_share`                   | `number`               | no   |                    |                     |
+| `without_js.reached_render_cap`                | `object`               | no   |                    |                     |
+| `without_js.reached_render_cap.pages`          | `integer`              | no   |                    |                     |
+| `without_js.reached_render_cap.of`             | `integer`              | no   |                    |                     |
+| `without_js.reached_render_cap.cap_ms`         | `integer`              | no   |                    |                     |
 | `content`                                      | `object`               | yes  |                    | Final-Seg-Content   |
 | `content.score`                                | `number`               | yes  |                    |                     |
 | `content.score_withheld`                       | `ContentScoreWithheld` | yes  |                    |                     |
@@ -976,6 +980,7 @@ The whole result (`worker-batch.ts`), parsed with `BatchResultSchema`: one of tw
 | `pages[].content_features.json_ld[].has_description`       | `boolean`                 | no   |
 | `pages[].content_features.json_ld[].has_author`            | `boolean`                 | no   |
 | `pages[].content_features.json_ld[].has_dated_publication` | `boolean`                 | no   |
+| `pages[].content_features.json_ld[].own`                   | `boolean`                 | no   |
 | `pages[].content_features.byline`                          | `object`                  | no   |
 | `pages[].content_features.byline.meta_author`              | `boolean`                 | no   |
 | `pages[].content_features.byline.published_time`           | `boolean`                 | no   |
@@ -983,6 +988,13 @@ The whole result (`worker-batch.ts`), parsed with `BatchResultSchema`: one of tw
 | `pages[].content_features.byline.itemprop_author`          | `boolean`                 | no   |
 | `pages[].content_features.byline.itemprop_date`            | `boolean`                 | no   |
 | `pages[].content_features.byline.time_datetime`            | `boolean`                 | no   |
+| `pages[].content_features.byline.meta_date`                | `boolean`                 | no   |
+| `pages[].content_features.gate`                            | `object`                  | no   |
+| `pages[].content_features.gate.shell`                      | `boolean`                 | no   |
+| `pages[].content_features.gate.prose_words`                | `integer`                 | no   |
+| `pages[].content_features.gate.headings`                   | `integer`                 | no   |
+| `pages[].content_features.gate.linked_headings`            | `integer`                 | no   |
+| `pages[].content_features.gate.product_markup`             | `boolean`                 | no   |
 | `pages[].content_features.specs`                           | `object`                  | no   |
 | `pages[].content_features.specs.structured`                | `integer`                 | no   |
 | `pages[].content_features.specs.label_value_lines`         | `integer`                 | no   |
@@ -1202,6 +1214,7 @@ One URL of a crawl batch, as our crawler fetched it; the check builder assembles
 | `content_features.json_ld[].has_description`       | `boolean`               | no   |
 | `content_features.json_ld[].has_author`            | `boolean`               | no   |
 | `content_features.json_ld[].has_dated_publication` | `boolean`               | no   |
+| `content_features.json_ld[].own`                   | `boolean`               | no   |
 | `content_features.byline`                          | `object`                | no   |
 | `content_features.byline.meta_author`              | `boolean`               | no   |
 | `content_features.byline.published_time`           | `boolean`               | no   |
@@ -1209,6 +1222,13 @@ One URL of a crawl batch, as our crawler fetched it; the check builder assembles
 | `content_features.byline.itemprop_author`          | `boolean`               | no   |
 | `content_features.byline.itemprop_date`            | `boolean`               | no   |
 | `content_features.byline.time_datetime`            | `boolean`               | no   |
+| `content_features.byline.meta_date`                | `boolean`               | no   |
+| `content_features.gate`                            | `object`                | no   |
+| `content_features.gate.shell`                      | `boolean`               | no   |
+| `content_features.gate.prose_words`                | `integer`               | no   |
+| `content_features.gate.headings`                   | `integer`               | no   |
+| `content_features.gate.linked_headings`            | `integer`               | no   |
+| `content_features.gate.product_markup`             | `boolean`               | no   |
 | `content_features.specs`                           | `object`                | no   |
 | `content_features.specs.structured`                | `integer`               | no   |
 | `content_features.specs.label_value_lines`         | `integer`               | no   |
@@ -1497,6 +1517,7 @@ Every rule a schema enforces beyond shape, from `rules.ts`. A two-way rule ("X e
 | `fix_gone`                  | a fix whose page is gone was last measured indeterminate                                                                                                  | one way   |
 | `coverage_gradeable`        | gradeable and excluded pages cannot exceed the pages crawled                                                                                              | one way   |
 | `coverage_crawled`          | pages_crawled cannot exceed pages_discovered                                                                                                              | one way   |
+| `render_cap_pages`          | pages at the render cap cannot exceed the pages measured                                                                                                  | one way   |
 | `coverage_sampled`          | pages_sampled cannot exceed the crawl or the sample cap                                                                                                   | one way   |
 | `coverage_robots`           | pages crawled and pages excluded by robots.txt cannot exceed the pages discovered                                                                         | one way   |
 | `crawler_scored`            | exactly the ai_search crawlers are scored (FACTS I6)                                                                                                      | both ways |

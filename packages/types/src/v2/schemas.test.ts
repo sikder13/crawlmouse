@@ -510,6 +510,18 @@ const CASES: RuleCase[] = [
     },
   },
   {
+    rule: 'render_cap_pages',
+    breaks: 'more pages at the render cap than pages measured',
+    schema: CheckSchema,
+    input: () => {
+      const c = finished();
+      return {
+        ...c,
+        without_js: { ...c.without_js!, reached_render_cap: { pages: 3, of: 2, cap_ms: 5000 } },
+      };
+    },
+  },
+  {
     rule: 'coverage_crawled',
     breaks: 'more crawled than discovered',
     schema: CoverageSchema,
@@ -1695,6 +1707,7 @@ const BOUNDS: Record<string, string> = {
   'Check.structure.hub_pagerank_share': '[0, 1]',
   'Check.structure.generic_anchor_share': '[0, 1]',
   'Check.without_js.site_text_share': '[0, 1]',
+  'Check.without_js.reached_render_cap.cap_ms': 'int [1, inf)',
   // Seconds of compute, so not a whole number.
   'UsageEvent.compute_seconds': '[0, inf)',
   'Check.content.score': '[0, 100]',
@@ -2095,6 +2108,41 @@ describe('CC-12b contract additions', () => {
     expect(AccessTestSchema.safeParse({ ...t, method: null, http_version: null }).success).toBe(
       true,
     );
+  });
+});
+
+describe("a check's count of pages read at the render cap (CTO notes 040.2 and 044.4)", () => {
+  const withCap = (cap: unknown) => {
+    const c = finished();
+    return { ...c, without_js: { ...c.without_js!, reached_render_cap: cap } };
+  };
+
+  it('parses without it, as a check stored before it was recorded', () => {
+    const c = finished();
+    expect(c.without_js).not.toBeNull();
+    expect('reached_render_cap' in c.without_js!).toBe(false);
+    expect(CheckSchema.safeParse(c).success).toBe(true);
+  });
+
+  it.each([
+    [{ pages: 0, of: 0, cap_ms: 5000 }],
+    [{ pages: 0, of: 8, cap_ms: 5000 }],
+    [{ pages: 2, of: 8, cap_ms: 5000 }],
+    [{ pages: 8, of: 8, cap_ms: 15000 }],
+  ])('parses with %j', (cap) => {
+    expect(CheckSchema.safeParse(withCap(cap)).success).toBe(true);
+  });
+
+  it.each([
+    [{ pages: 2, cap_ms: 5000 }],
+    [{ pages: 2, of: 8 }],
+    [{ pages: 2, of: 8, cap_ms: 0 }],
+    [{ pages: -1, of: 8, cap_ms: 5000 }],
+    [{ pages: 1.5, of: 8, cap_ms: 5000 }],
+    [{ pages: 2, of: 8, cap_ms: 5000, sides: ['rendered'] }],
+    [null],
+  ])('refuses %j', (cap) => {
+    expect(CheckSchema.safeParse(withCap(cap)).success).toBe(false);
   });
 });
 

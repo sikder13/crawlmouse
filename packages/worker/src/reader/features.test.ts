@@ -33,6 +33,7 @@ describe('content features', () => {
         has_description: true,
         has_author: false,
         has_dated_publication: false,
+        own: true,
       },
     ]);
     expect(r.featuresNote).toBeNull();
