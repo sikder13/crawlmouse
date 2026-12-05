@@ -84,6 +84,8 @@ const READ_SCOPE: Record<string, ReadScope> = {
   // V2R A2: the daily render budget. Service only.
   render_budget_days: 'none',
   render_reservations: 'none',
+  // V2R row 17: the full renders an account took this month. Service only.
+  full_render_uses: 'none',
 };
 
 let db: PGlite;
