@@ -43,6 +43,13 @@ export {
 export type { Baselines, CheckSide } from './diff/types.js';
 export { stableId } from './diff/ids.js';
 export { GRADE_VERSION } from './grade/weights.js';
+// The Readable-point switch (CTO note 058): the version a check is created at, on or off.
+export {
+  gradeVersionFor,
+  isReadablePoint,
+  READABLE_FLOOR,
+  READABLE_POINT_GRADE_VERSION,
+} from './build/readable-point.js';
 export { renderCheck, inFlightFromEnv } from './render/run.js';
 export type { RenderOutcome } from './render/run.js';
 export { clientFromEnv, REQUEST_TIMEOUT_MS } from './render/client.js';

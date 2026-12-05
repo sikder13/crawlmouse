@@ -22,12 +22,19 @@ import { readRenderLinks, type RenderLinks } from '../render/links.js';
 import { detectStructure } from '../detectors/index.js';
 import type { Detection } from '../detectors/types.js';
 import type { DetectorOutcome } from '../diff/types.js';
-import { gradeCheck, type Grades } from '../grade/index.js';
+import { aiFrom, gradeCheck, type Grades } from '../grade/index.js';
+import { isGraded } from '../grade/technical-seo.js';
 import { detectorOutcomes } from '../grade/outcomes.js';
 import type { PacketFacts } from '../packets/types.js';
 import { writtenFrom } from '../packets/written.js';
 import type { Assembled } from './assemble.js';
 import { awaitingShellTemplates, awaitingTemplates, emptyRootUrls } from './plan.js';
+import {
+  isReadablePoint,
+  READABLE_POINT_GRADE_VERSION,
+  readablePoint,
+  type ReadableSample,
+} from './readable-point.js';
 import { stackOf } from './record.js';
 import type { BuildInput } from './types.js';
 
@@ -41,6 +48,8 @@ export interface Graded {
   outcomes: DetectorOutcome[];
   /** The detected fixes whose packet builder threw: each carries no packet. */
   packet_faults: { type: FixType; fingerprint: string }[];
+  /** What Readable was measured on, at the Readable-point grade version; null at any other. */
+  readable: ReadableSample | null;
 }
 
 export function gradeAssembled(
@@ -74,7 +83,7 @@ export function gradeAssembled(
     is_orphan: orphans.has(p.url),
     suggested_parent_url: parents.get(p.url) ?? null,
   }));
-  const grades = gradeCheck({
+  const graded = gradeCheck({
     pages: withOrphans,
     // Filed under the page they were found on, as the detectors file them for themselves (filing.ts).
     edges: assembled.filed_edges,
@@ -85,6 +94,18 @@ export function gradeAssembled(
     robots_txt,
     refusal: assembled.refusal,
   });
+  // At the Readable-point grade version, Readable is computed over the Readable groups before the fix
+  // effects are, so the effects recompute it from the same inputs (build/readable-point.ts).
+  const point = isReadablePoint(input.check.grade_version)
+    ? readablePoint(
+        withOrphans.filter(isGraded).map((p) => ({
+          url: p.url,
+          template_key: p.template_key,
+          text_share: p.without_js?.text_share ?? null,
+        })),
+      )
+    : null;
+  const grades: Grades = point === null ? graded : withReadable(graded, point.inputs);
   // What a fix's packet is written from besides its own record (packets/types.ts).
   const facts: PacketFacts = {
     homepage_url: assembled.homepage_url,
@@ -118,7 +139,30 @@ export function gradeAssembled(
     ...p,
     content_failures: grades.content_failures.get(p.url) ?? null,
   }));
-  return { pages, robots_txt, access, structure, grades, outcomes, packet_faults };
+  return {
+    pages,
+    robots_txt,
+    access,
+    structure,
+    grades,
+    outcomes,
+    packet_faults,
+    readable: point?.sample ?? null,
+  };
+}
+
+/**
+ * The grades with Readable from `readable` (one input per graded page, in gradeCheck's order) and the
+ * AI readability grade recomputed from it, at the Readable-point grade version. Nothing else moves.
+ */
+function withReadable(grades: Grades, readable: Grades['inputs']['ai']['readable']): Grades {
+  const ai = { ...grades.inputs.ai, readable };
+  return {
+    ...grades,
+    grade_version: READABLE_POINT_GRADE_VERSION,
+    ai_readability: aiFrom(ai),
+    inputs: { ...grades.inputs, ai },
+  };
 }
 
 /**

@@ -22,9 +22,11 @@ import {
   selectEmptyRoots,
   type EmptyRootCandidate,
 } from '../render/empty-root.js';
+import { readableGroups } from '../render/readable-groups.js';
 import { FREE_MAX_RENDERS, type RenderCandidate } from '../render/sample.js';
 import type { RenderCheckInput } from '../render/run.js';
 import type { JsTextState } from '../render/state.js';
+import { isGraded } from '../grade/technical-seo.js';
 import type { Assembled } from './assemble.js';
 import type { Seed } from './types.js';
 
@@ -342,7 +344,7 @@ function differs(
 /** CC-14's RenderCheckInput, less what only the network step holds: client, caps, budget, pacing. */
 export type RenderPlan = Pick<
   RenderCheckInput,
-  'candidates' | 'openFixTemplates' | 'maxRenders' | 'previousStates'
+  'candidates' | 'openFixTemplates' | 'maxRenders' | 'previousStates' | 'groups'
 > &
   Required<Pick<RenderCheckInput, 'emptyRootCandidates' | 'maxEmptyRootRenders'>>;
 
@@ -413,32 +415,40 @@ export const awaitingShellTemplates = (
  * templates of the site's client-rendered fixes still waiting on rendering, FREE_MAX_RENDERS, the
  * pages' states in the previous check, which CC-20b reads from that check's PageResults, and, for the
  * empty-root phase, every crawled page with EMPTY_ROOT_MAX_RENDERS.
+ *
+ * With `readablePoint` (a check at the Readable-point grade version, build/readable-point.ts), the
+ * graded-phase candidates are every graded page of the finished crawl instead of the sampled ones, and
+ * `groups` gives each its Readable group, so the graded phase picks one page per group, largest first
+ * (render/group-sample.ts). Without it the plan is today's, and carries no `groups`.
  */
 export function renderCandidates(
   assembled: Pick<Assembled, 'pages' | 'content'>,
   sampled: readonly SampledPage[],
   fixes: readonly Pick<Fix, 'type' | 'status' | 'template_key'>[],
   previousStates: ReadonlyMap<string, JsTextState>,
+  options: { readablePoint?: boolean } = {},
 ): RenderPlan {
   const inSample = new Set(sampled.map((s) => s.url));
-  const candidates: RenderCandidate[] = assembled.pages
-    .filter((p) => inSample.has(p.url))
-    .map((p) => ({
-      url: p.url,
-      template_key: p.template_key,
-      kind: p.kind,
-      status_code: p.status_code,
-      is_html: p.is_html,
-      pagerank_share: p.pagerank_share,
-      // A page is a PageResult only when our crawler fetched it under our robots.txt group.
-      fetched_under_our_robots: true,
-    }));
+  const graded = assembled.pages.filter(isGraded);
+  const pool =
+    options.readablePoint === true ? graded : assembled.pages.filter((p) => inSample.has(p.url));
+  const candidates: RenderCandidate[] = pool.map((p) => ({
+    url: p.url,
+    template_key: p.template_key,
+    kind: p.kind,
+    status_code: p.status_code,
+    is_html: p.is_html,
+    pagerank_share: p.pagerank_share,
+    // A page is a PageResult only when our crawler fetched it under our robots.txt group.
+    fetched_under_our_robots: true,
+  }));
   const openFixTemplates = awaitingShellTemplates(fixes);
   return {
     candidates,
     openFixTemplates,
     maxRenders: FREE_MAX_RENDERS,
     previousStates,
+    ...(options.readablePoint === true ? { groups: readableGroups(graded) } : {}),
     emptyRootCandidates: emptyRootPool(assembled),
     maxEmptyRootRenders: EMPTY_ROOT_MAX_RENDERS,
   };

@@ -21,7 +21,6 @@ import {
   PageResultSchema,
   UsageEventSchema,
 } from '@crawlmouse/types/v2';
-import { GRADE_VERSION } from '../grade/weights.js';
 import { assemble } from './assemble.js';
 import { readBatches } from './batches.js';
 import { diffBuilt, diffInputsOf } from './diff.js';
@@ -29,6 +28,7 @@ import { gradeAssembled } from './grade.js';
 import { lineagesOf, usageOf } from './lineage.js';
 import { renderable } from '../render/sample.js';
 import { plannedEmptyRoots, renderCandidates, sample } from './plan.js';
+import { GRADE_VERSIONS, isReadablePoint } from './readable-point.js';
 import { decideStatus } from './status.js';
 import { checkRecord, robotsText } from './record.js';
 import { summariesOf } from './summaries.js';
@@ -55,11 +55,12 @@ function valid<T>(schema: Schema<T>, collection: string, rows: readonly unknown[
 }
 
 export function buildCheck(input: BuildInput): BuiltCheck {
-  if (input.check.grade_version !== GRADE_VERSION) {
+  if (!GRADE_VERSIONS.includes(input.check.grade_version)) {
     throw new Error(
-      `buildCheck: the check asks for grade ${input.check.grade_version}; this engine grades ${GRADE_VERSION}`,
+      `buildCheck: the check asks for grade ${input.check.grade_version}; this engine grades ${GRADE_VERSIONS.join(' or ')}`,
     );
   }
+  const readablePoint = isReadablePoint(input.check.grade_version);
   const batches = readBatches(input.batches, input.check, input.lineage.worker_release);
   const assembledOf = assemble(input, batches);
 
@@ -85,11 +86,14 @@ export function buildCheck(input: BuildInput): BuiltCheck {
   const assembled = sampleDone
     ? assembledOf
     : { ...assembledOf, status, coverage: { ...assembledOf.coverage, jobs: status.jobs } };
-  // The graded phase renders sampled pages it may render (render/sample.ts `renderable`), and the
+  // The graded phase renders sampled pages it may render (render/sample.ts `renderable`), or, at the
+  // Readable-point grade version, any graded page it may render (build/readable-point.ts); the
   // empty-root phase the empty-root pages `selectEmptyRoots` picks from this crawl
   // (render/empty-root.ts); nothing else is admitted.
   const gradedPhase = new Set(
-    renderCandidates(assembledOf, [...planned.stage1, ...planned.stage2], [], new Map())
+    renderCandidates(assembledOf, [...planned.stage1, ...planned.stage2], [], new Map(), {
+      readablePoint,
+    })
       .candidates.filter(renderable)
       .map((c) => c.url),
   );

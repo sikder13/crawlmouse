@@ -210,6 +210,9 @@ export function checkRecord(
               // deploy fell between the pipeline's render and build steps.
               cap_ms: RENDER_TIMEOUT_MS,
             },
+            // At the Readable-point grade version, what Readable was measured on and which floor, if
+            // any, withheld it (build/readable-point.ts); absent at any other.
+            ...(graded.readable === null ? {} : { readable: graded.readable }),
           },
     content: grades.content,
     signals: [
