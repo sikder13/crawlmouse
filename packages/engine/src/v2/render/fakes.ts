@@ -3,7 +3,12 @@
  * by the tests only; production passes a real client and CC-20's store.
  */
 import { readdirSync, readFileSync } from 'node:fs';
-import type { BrowserRunClient, RenderReply, RenderSide } from './client.js';
+import {
+  reachedRenderCap,
+  type BrowserRunClient,
+  type RenderReply,
+  type RenderSide,
+} from './client.js';
 import type { DailyBudget } from './budget.js';
 
 export interface ReplyFixture {
@@ -59,7 +64,13 @@ export function fakeClient(
         if (forced) return forced;
         const f = byUrl.get(url);
         if (!f) return { ok: false, reason: 'page_failed', retryAfterMs: null, browserMs: 100 };
-        return { ok: true, html: f[side].html, browserMs: f[side].browser_ms };
+        // A fixture's `browser_ms` stands for the time Browser Run reported for the reply.
+        return {
+          ok: true,
+          html: f[side].html,
+          browserMs: f[side].browser_ms,
+          reachedCap: reachedRenderCap(f[side].browser_ms),
+        };
       } finally {
         open -= 1;
       }

@@ -4,6 +4,8 @@ import {
   browserRunClient,
   clientFromEnv,
   MAX_REPLY_BYTES,
+  reachedRenderCap,
+  RENDER_CAP_MEASURED,
   RENDER_TIMEOUT_MS,
   REQUEST_TIMEOUT_MS,
   RENDER_USER_AGENT,
@@ -123,6 +125,7 @@ describe('a reply', () => {
       ok: true,
       html: '<p>hello</p>',
       browserMs: 2345,
+      reachedCap: false,
     });
   });
 
@@ -282,6 +285,65 @@ describe('a reply', () => {
     expect(r).toMatchObject({ ok: false, reason: 'oversize', browserMs: 50 });
     expect(cancelled).toBe(true);
     expect(pulled).toBeLessThanOrEqual(MAX_REPLY_BYTES + 2 * chunk.length);
+  });
+});
+
+// What Browser Run says when the wait runs out under bestAttempt: nothing its reply documents (the
+// /content reference's Returns, read 2026-12-03, has `meta` with the origin's status, headers, final
+// URL and title, `success` and `errors`; no field for a wait that ran out). What it reports is the
+// browser time, and a never-quiet page at the 5 s cap reported 5,067.8 ms, at a 15 s cap 15,073.0 ms,
+// where pages that went quiet reported 1,272.6 to 4,528.7 ms (evidence pr4-busy.json and
+// pr4-measured.json, 2026-12-01). So the reply records whether its reported browser
+// time reached the cap, and is named for that.
+describe('whether a reply reached the render cap', () => {
+  const at = (headers: Record<string, string>) =>
+    clientWith(async () => reply(200, { success: true, result: '<p>x</p>' }, headers)).client;
+
+  it.each([
+    ['5067.75390625', true],
+    [String(RENDER_TIMEOUT_MS), true],
+    ['15072.96142578125', true],
+    [String(RENDER_TIMEOUT_MS - 1), false],
+    ['4528.740966796875', false],
+    ['1348.654052734375', false],
+  ])('is %s ms of reported browser time: %s', async (ms, reached) => {
+    const r = await at({ [BROWSER_RUN.browser_ms_header]: ms }).content(
+      'https://site.example/',
+      'rendered',
+    );
+    expect(r).toMatchObject({ ok: true, reachedCap: reached });
+  });
+
+  it('is false when the reply reports no browser time, though it is counted at the request timeout', async () => {
+    const r = await at({}).content('https://site.example/', 'rendered');
+    expect(r).toMatchObject({ ok: true, browserMs: REQUEST_TIMEOUT_MS, reachedCap: false });
+  });
+
+  it.each(['soon', '-1', 'NaN'])(
+    'is false when the reported browser time is %j, which is not a number of milliseconds',
+    async (ms) => {
+      const r = await at({ [BROWSER_RUN.browser_ms_header]: ms }).content(
+        'https://site.example/',
+        'static',
+      );
+      expect(r).toMatchObject({ ok: true, reachedCap: false });
+    },
+  );
+
+  it('separates the measured never-quiet replies from the measured quiet ones', () => {
+    for (const m of RENDER_CAP_MEASURED.never_quiet_ms) {
+      expect(m.reported_ms).toBeGreaterThanOrEqual(m.cap_ms);
+      expect(reachedRenderCap(m.reported_ms)).toBe(true);
+    }
+    expect(reachedRenderCap(RENDER_CAP_MEASURED.went_quiet_ms.most)).toBe(false);
+  });
+
+  it('keys on the wait the request sends, not a copy of it', () => {
+    expect(
+      reachedRenderCap(renderRequestBody('https://a.test/', 'rendered').gotoOptions.timeout),
+    ).toBe(true);
+    expect(reachedRenderCap(RENDER_TIMEOUT_MS - 0.5)).toBe(false);
+    expect(reachedRenderCap(null)).toBe(false);
   });
 });
 

@@ -106,8 +106,48 @@ export const RENDER_FAILURES = [
 ] as const;
 export type RenderFailure = (typeof RENDER_FAILURES)[number];
 
+/**
+ * What was measured of the browser time Browser Run reports for a reply (`x-browser-ms-used`), against
+ * the lab's pages (evidence pr4-busy.json and pr4-measured.json in the step's notes).
+ */
+export const RENDER_CAP_MEASURED = {
+  on: '2026-12-01',
+  /** The lab's `/busy/` page, which never goes quiet, under `bestAttempt`, by `gotoOptions.timeout`. */
+  never_quiet_ms: [
+    { cap_ms: 5_000, reported_ms: 5067.8 },
+    { cap_ms: 15_000, reported_ms: 15073.0 },
+  ],
+  /**
+   * The least and most of ten renders, both sides of five lab pages, that went quiet; taken under the
+   * wait before this one (`networkidle0`, 15 s), so none of them ran to a cap.
+   */
+  went_quiet_ms: { least: 1272.6, most: 4528.7 },
+} as const;
+
+/**
+ * Whether a reply's reported browser time reached the render cap: Browser Run reported a number of
+ * milliseconds for it (`x-browser-ms-used`) of at least RENDER_TIMEOUT_MS. That is the rule, and all a
+ * reply says about its wait. Browser Run's documentation names no field for a wait that ran out under
+ * `bestAttempt` (the `/content` API reference gives it as "Attempt to proceed when 'awaited' events
+ * fail or timeout", and its Returns hold `meta`, `success` and `errors`; read 2026-12-03), and the
+ * reply is a 200 either way. RENDER_CAP_MEASURED holds what the browser time was measured to be: each
+ * never-quiet reply reported more than its cap, so the time counts more than the wait, and a page that
+ * went quiet just under the cap may reach it as well. So this counts the pages read at the cap and may
+ * count some that finished close to it. A reply that reported no time (it is counted at the request
+ * timeout) does not reach it here.
+ */
+export function reachedRenderCap(reportedMs: number | null): boolean {
+  return reportedMs !== null && reportedMs >= RENDER_TIMEOUT_MS;
+}
+
 export type RenderReply =
-  | { ok: true; html: string; browserMs: number }
+  | {
+      ok: true;
+      html: string;
+      browserMs: number;
+      /** `reachedRenderCap` of the browser time Browser Run reported for this reply. */
+      reachedCap: boolean;
+    }
   | { ok: false; reason: RenderFailure; retryAfterMs: number | null; browserMs: number };
 
 export interface BrowserRunClient {
@@ -130,9 +170,14 @@ export interface ClientOptions {
  * that no browser time was used.
  */
 function browserMsOf(res: Response, unknownMs: number): number {
+  return reportedMsOf(res) ?? unknownMs;
+}
+
+/** The browser time the reply reports, in milliseconds; null when it reports none it can be read as. */
+function reportedMsOf(res: Response): number | null {
   const raw = res.headers.get(BROWSER_RUN.browser_ms_header);
   const ms = raw === null ? NaN : Number(raw);
-  return Number.isFinite(ms) && ms >= 0 ? ms : unknownMs;
+  return Number.isFinite(ms) && ms >= 0 ? ms : null;
 }
 
 /** RFC 7231's preferred HTTP date, e.g. `Wed, 05 Nov 2026 14:00:00 GMT`; the only date form read. */
@@ -217,7 +262,12 @@ export function browserRunClient(opts: ClientOptions): BrowserRunClient {
       if (envelope?.success !== true || typeof envelope.result !== 'string') {
         return failure('bad_reply', browserMs);
       }
-      return { ok: true, html: envelope.result, browserMs };
+      return {
+        ok: true,
+        html: envelope.result,
+        browserMs,
+        reachedCap: reachedRenderCap(reportedMsOf(res)),
+      };
     },
   };
 }

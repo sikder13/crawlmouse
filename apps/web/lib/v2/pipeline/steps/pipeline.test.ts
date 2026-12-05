@@ -339,7 +339,7 @@ describe('checkSteps under runCheck, on the recorded worker batches', () => {
             content: async () => {
               starts.push(clock.now);
               clock.now += requestMs;
-              return { ok: true, html: HTML, browserMs: requestMs };
+              return { ok: true, html: HTML, browserMs: requestMs, reachedCap: false };
             },
           },
           // Called once the step has loaded what it reads: the loads took `loadsMs`.
@@ -386,7 +386,12 @@ describe('checkSteps under runCheck, on the recorded worker batches', () => {
       let used = 0;
       return {
         client: {
-          content: async () => ({ ok: true, html: '<p>a b c</p>', browserMs: 50 }),
+          content: async () => ({
+            ok: true,
+            html: '<p>a b c</p>',
+            browserMs: 50,
+            reachedCap: false,
+          }),
         } as never,
         // The recorded host does not resolve; admission is the engine's to test, not this one's.
         admit: async () => {},

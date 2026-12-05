@@ -351,7 +351,26 @@ export const CheckSchema = z
     technical_seo: TechnicalSeoSchema.nullable(),
     ai_readability: AiReadabilitySchema.nullable(),
     structure: StructureSchema.nullable(),
-    without_js: z.strictObject({ site_text_share: ShareSchema }).nullable(),
+    without_js: z
+      .strictObject({
+        site_text_share: ShareSchema,
+        /**
+         * Of the graded pages with a measurement (`of`), the ones a side of whose render reached the
+         * render cap (`pages`): Browser Run reported at least the cap, `cap_ms`, in browser time, so the
+         * page may have been read while still loading. It changes no score. Absent on a check stored
+         * before it was recorded.
+         */
+        reached_render_cap: z
+          .strictObject({ pages: CountSchema, of: CountSchema, cap_ms: CountSchema.min(1) })
+          .optional(),
+      })
+      .check(
+        rules((w, rule) => {
+          const cap = w.reached_render_cap;
+          if (cap && cap.pages > cap.of) rule.fail('render_cap_pages');
+        }),
+      )
+      .nullable(),
     content: ContentSummarySchema.nullable(),
     signals: z.array(SignalResultSchema),
     crawlers: z.array(CrawlerResultSchema),
