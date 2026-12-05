@@ -140,6 +140,10 @@ export async function openReady(
       await db.close().catch(() => {});
       if (!connectionLevelFailure(err)) throw err;
       refused.push(`try ${i + 1} after ${ms} ms: ${(err as Error).message}`);
+      // One line per refusal as it happens, so a close is visible in the job log while the step waits.
+      log(
+        `a new connection was refused on try ${i + 1} of ${delaysMs.length}: ${(err as Error).message}`,
+      );
       continue;
     }
     if (refused.length > 0) {

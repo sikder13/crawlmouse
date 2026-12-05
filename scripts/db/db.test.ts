@@ -218,7 +218,13 @@ describe('openReady probes a new connection before it is used', () => {
     expect(record.closed).toEqual([1, 2, 3, 4, 5]);
     expect(record.texts).toEqual(Array(6).fill('select 1'));
     expect(record.slept).toEqual(PROBE_DELAYS_MS);
-    expect(logged).toEqual([
+    expect(logged.slice(0, 5)).toEqual(
+      [1, 2, 3, 4, 5].map(
+        (n) =>
+          `a new connection was refused on try ${n} of 6: write CONNECTION_CLOSED aws-2-us-east-1.pooler.supabase.com:5432`,
+      ),
+    );
+    expect(logged.slice(5)).toEqual([
       'a new connection answered on try 6 of 6; refused before: try 1 after 500 ms: write CONNECTION_CLOSED aws-2-us-east-1.pooler.supabase.com:5432; try 2 after 1000 ms: write CONNECTION_CLOSED aws-2-us-east-1.pooler.supabase.com:5432; try 3 after 2000 ms: write CONNECTION_CLOSED aws-2-us-east-1.pooler.supabase.com:5432; try 4 after 4000 ms: write CONNECTION_CLOSED aws-2-us-east-1.pooler.supabase.com:5432; try 5 after 4000 ms: write CONNECTION_CLOSED aws-2-us-east-1.pooler.supabase.com:5432',
     ]);
   });
