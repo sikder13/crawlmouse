@@ -1247,6 +1247,39 @@ function buildSites() {
     );
     sites.push(site);
   }
+
+  // sentinel-blip — a blip for an alert's second read (owner rule R4; api/sentinel.mjs): its pages are
+  // refused to GPTBot (403) in minutes 0 to 9 of each UTC hour and served the rest of it, and its
+  // robots.txt allows every agent throughout. A check that meets the refusal and ends in minutes 0 to 49
+  // of the hour has its alert's second read, ten minutes later, in minutes 10 to 59: GPTBot served, so
+  // the alert is held. A check ending in minutes 50 to 59 has its second read in the next window.
+  {
+    const site = {
+      label: 'sentinel-blip',
+      name: 'Quillford Bindery',
+      town: 'Quillford',
+      tagline: 'Books rebound, repaired and boxed by hand.',
+      homeTitle: 'Bookbinding in Quillford',
+      homeTopic: 'bookbinding',
+      palette: 'plum',
+      words: ['spine', 'boards', 'endpapers', 'sewing', 'leather', 'cloth', 'gilding'],
+      sitemap: true,
+      llms: false,
+      schema: true,
+      robots: 'open',
+      nav: [{ href: '/repairs/', text: 'Repairs' }],
+    };
+    site.pages = hierarchy(
+      site,
+      [
+        { title: 'Repairs', leaves: ['Rebinding', 'Spine repair', 'Boxes'] },
+        { title: 'Books', leaves: ['Bibles', 'Ledgers', 'Cookbooks'] },
+        { title: 'Visit', leaves: ['Opening hours', 'Finding us'] },
+      ],
+      {},
+    );
+    sites.push(site);
+  }
   return sites;
 }
 
@@ -1512,8 +1545,8 @@ function vercelJson(sites) {
     routes.push({
       src: '/(.*)',
       has: [{ type: 'host', value: host }],
-      // The slow site is served by its function, which answers late, and the two sentinel sites by
-      // theirs, whose robots.txt changes with the clock; every other site is static files.
+      // The slow site is served by its function, which answers late, and the three sentinel sites by
+      // theirs, whose answers change with the clock; every other site is static files.
       dest: FUNCTION_SITES[s.label]
         ? `/api/${FUNCTION_SITES[s.label]}?path=/$1`
         : `/sites/${s.label}/$1`,
@@ -1574,7 +1607,12 @@ function vercelJson(sites) {
 }
 
 /** The sites served by a function under `api/` rather than as static files: site label → function. */
-const FUNCTION_SITES = { slow: 'slow', sentinel: 'sentinel', 'sentinel-b': 'sentinel' };
+const FUNCTION_SITES = {
+  slow: 'slow',
+  sentinel: 'sentinel',
+  'sentinel-b': 'sentinel',
+  'sentinel-blip': 'sentinel',
+};
 
 /**
  * A user agent that discloses Crawlmouse: the engine's and the worker's, except the worker's browser
