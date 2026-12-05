@@ -274,6 +274,49 @@ describe('supabaseSummaryStore.sites: a baseline is not a change (S2, D6)', () =
     }
     expect((await store.sites(a.accountId, ...week))[0]!.checked).toBe(2);
   });
+
+  // Q1's gate on #289: with the status filter removed, nothing failed. A week whose only check
+  // failed is not "checked, nothing changed": it counts no check, so with no change it sends nothing.
+  it('does not count a failed check, so a week whose only check failed sends nothing', async () => {
+    const store = supabaseSummaryStore(client(), () => {});
+    const a = await paidAccount();
+    const s = await site(a.accountId);
+    const week = ['2026-11-09T00:00:00.000Z', '2026-11-16T00:00:00.000Z'] as const;
+    // A failed check as the schema holds one: no lineage, coverage or grades, and a reason.
+    await insertRow(db, 'checks', {
+      ...ROWS.checks(randomUUID(), s),
+      status: 'failed',
+      lineage_id: null,
+      coverage: null,
+      technical_seo: null,
+      ai_readability: null,
+      failure_reason: 'timeout',
+      finished_at: '2026-11-12T06:20:00.000Z',
+    });
+    expect((await store.sites(a.accountId, ...week))[0]!.checked).toBe(0);
+    const unused = () => {
+      throw new Error('reached past the empty-week rule');
+    };
+    const answer = await sendSummary(
+      {
+        store,
+        mail: {
+          ledger: unused,
+          transport: unused,
+          pepper: 'p',
+          now: () => new Date(),
+          log: () => {},
+        },
+        linkSecret: 's'.repeat(40),
+        unsubscribeLinks: unused,
+        capture: unused,
+        log: () => {},
+        now: () => new Date(),
+      } as unknown as SummaryDeps,
+      { accountId: a.accountId, weekKey: '2026-W46', weekStart: week[1] },
+    );
+    expect(answer).toEqual({ skip: 'empty' });
+  });
 });
 
 describe('the recipients through PostgREST’s set-returning calls (review r1, security S1)', () => {
