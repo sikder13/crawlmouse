@@ -213,8 +213,15 @@ describe('supabaseSummaryStore.sites: a baseline is not a change (S2, D6)', () =
       detected_at: '2026-11-10T00:00:00.000Z',
     });
     const week = ['2026-11-09T00:00:00.000Z', '2026-11-16T00:00:00.000Z'] as const;
+    const { rows: next } = await db.query<{ next_check_at: Date | null }>(
+      `select next_check_at from public.sites where id = $1`,
+      [s],
+    );
+    const nextCheckAt =
+      next[0]!.next_check_at === null ? null : next[0]!.next_check_at.toISOString();
+    // Its check finished on 20 Oct (the fixture's), outside this week: none checked.
     expect(await store.sites(a.accountId, ...week)).toEqual([
-      { siteId: s, host: `${s.slice(0, 8)}.example`, changes: [] },
+      { siteId: s, host: `${s.slice(0, 8)}.example`, changes: [], checked: 0, nextCheckAt },
     ]);
     const unused = () => {
       throw new Error('reached past the empty-week rule');
@@ -245,6 +252,27 @@ describe('supabaseSummaryStore.sites: a baseline is not a change (S2, D6)', () =
     });
     const read = await store.sites(a.accountId, ...week);
     expect(read[0]!.changes.map((x) => x.kind)).toEqual(['opened']);
+  });
+
+  it('counts the checks that ended in the week, finished or partial, inside its bounds only', async () => {
+    const store = supabaseSummaryStore(client(), () => {});
+    const a = await paidAccount();
+    const s = await site(a.accountId);
+    const week = ['2026-11-09T00:00:00.000Z', '2026-11-16T00:00:00.000Z'] as const;
+    for (const [status, at] of [
+      ['finished', '2026-11-10T06:20:00.000Z'],
+      ['partial', '2026-11-15T23:59:59.000Z'],
+      ['finished', '2026-11-16T00:00:00.000Z'], // the next week's first instant
+      ['finished', '2026-11-08T23:59:59.000Z'], // the week before
+    ] as const) {
+      const id = await check(s);
+      await db.query(`update public.checks set status = $2, finished_at = $3 where id = $1`, [
+        id,
+        status,
+        at,
+      ]);
+    }
+    expect((await store.sites(a.accountId, ...week))[0]!.checked).toBe(2);
   });
 });
 

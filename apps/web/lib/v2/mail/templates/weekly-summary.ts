@@ -1,14 +1,17 @@
 /**
  * The weekly summary (CC-28 D6): one email per account per week, to one recipient seat, listing the
  * week's changes by site. Sites with a problem come first; within a site, problems first; each site
- * says how its grades moved over the week. It is never rendered empty: a week with no change sends
- * nothing (the caller's rule), and this refuses one.
+ * says how its grades moved over the week.
+ *
+ * A quiet week (no change on any site the seat reads, and at least one of them checked) is said as
+ * such: how many sites were checked, and each site's next check, read from `sites.next_check_at`. A
+ * week with no change and no check is not rendered: this refuses one, and the caller sends nothing.
  *
  * Outside strings are bounded and escaped as in the alert (alert.ts); the only links are pages of the
  * mail origin (`mailOrigin()`, links.ts) built from ids, and the signed unsubscribe URL.
  */
 import type { GradeName } from '@crawlmouse/types/v2';
-import { dayMonth } from '../../format';
+import { dayDate, dayMonth } from '../../format';
 import { count, plural } from '../../words';
 import { html, oneLine } from '../escape';
 import { layout } from '../layout';
@@ -28,6 +31,7 @@ import {
 } from './alert';
 import { listedChanges } from '../../view/listed-changes';
 import { mailOrigin } from '../links';
+import { clockTime } from './when';
 
 /** The rows one site lists before it says how many more there are. */
 export const SUMMARY_SITE_ROWS = 10;
@@ -38,6 +42,10 @@ export interface SummarySite {
   siteId: string;
   host: string;
   changes: readonly SummaryChange[];
+  /** The site's checks that ended (finished or partial) in the week; absent counts as none. */
+  checked?: number;
+  /** `sites.next_check_at`; null when none is scheduled (a paused site). */
+  nextCheckAt?: string | null;
 }
 
 export interface WeeklySummaryInput {
@@ -93,6 +101,13 @@ export const SUMMARY_COPY = {
       ? `Grades: ${moves.map((m) => `${GRADE_NAMES[m.grade]} ${m.from} ${m.fromScore} → ${m.to} ${m.toScore}`).join(', ')}`
       : 'No grade moved.',
   more: (n: number) => `And ${count(n)} more on the site’s page.`,
+  /** A quiet week: no change on any site the reader sees, and at least one site checked. */
+  quietSubject: (checked: number) =>
+    `Your week on Crawlmouse: ${count(checked)} ${plural(checked, 'site', 'sites')} checked, nothing changed`,
+  quietIntro: (checked: number, since: string, until: string) =>
+    `${count(checked)} ${plural(checked, 'site', 'sites')} checked this week, nothing changed (${since} to ${until}).`,
+  nextCheck: (host: string, when: string | null) =>
+    when === null ? `${host}: no check scheduled` : `${host}: next check ${when}`,
   openSite: 'Open the site',
   log: 'See every change',
   why: 'You get this weekly summary because it is on for you in a Crawlmouse account.',
@@ -107,7 +122,7 @@ export const weeklySummaryTemplate: Template<WeeklySummaryInput> = (input): Rend
   const sites = input.sites
     .map((s) => ({ ...s, changes: listedChanges(s.changes) }))
     .filter((s) => s.changes.length > 0);
-  if (sites.length === 0) throw new RangeError('a weekly summary with no change');
+  if (sites.length === 0) return quietWeek(input);
   const ordered = [...sites].sort(siteOrder);
   const total = sites.reduce((n, s) => n + s.changes.length, 0);
   const problems = sites.reduce((n, s) => n + s.changes.filter(isProblem).length, 0);
@@ -163,3 +178,42 @@ export const weeklySummaryTemplate: Template<WeeklySummaryInput> = (input): Rend
     }),
   };
 };
+
+/** The week with no change on the reader's sites: how many were checked, and when each is next. */
+function quietWeek(input: WeeklySummaryInput): RenderedMail {
+  const checked = input.sites.filter((s) => (s.checked ?? 0) > 0).length;
+  if (checked === 0) throw new RangeError('a weekly summary with no change and no check');
+  const lastDay = new Date(Date.parse(input.until) - 1).toISOString();
+  const intro = SUMMARY_COPY.quietIntro(
+    checked,
+    dayMonth(input.since, input.zone),
+    dayMonth(lastDay, input.zone),
+  );
+  const htmlParts: string[] = [`<p style="margin:0 0 16px">${html(intro)}</p>`];
+  const textParts: string[] = [SUMMARY_COPY.title, '', intro];
+  for (const s of [...input.sites].sort((a, b) => a.host.localeCompare(b.host))) {
+    const host = oneLine(s.host, BOUNDS.host);
+    const at = s.nextCheckAt ?? null;
+    const line = SUMMARY_COPY.nextCheck(
+      host,
+      at === null ? null : `${dayDate(at, input.zone)}, ${clockTime(at, input.zone)}`,
+    );
+    const href = pageUrl('/sites/', s.siteId);
+    htmlParts.push(
+      `<p style="margin:0 0 8px">${html(line)}</p>`,
+      link(href, SUMMARY_COPY.openSite),
+    );
+    textParts.push('', line, `${SUMMARY_COPY.openSite}: ${href}`);
+  }
+  textParts.push('', SUMMARY_COPY.why, `Unsubscribe: ${input.unsubscribeUrl}`);
+  return {
+    subject: SUMMARY_COPY.quietSubject(checked),
+    text: textParts.join('\n'),
+    html: layout({
+      title: SUMMARY_COPY.title,
+      body: htmlParts.join(''),
+      why: SUMMARY_COPY.why,
+      unsubscribeUrl: input.unsubscribeUrl,
+    }),
+  };
+}
