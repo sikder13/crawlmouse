@@ -20,6 +20,11 @@ import { linkSecret } from '../mail/unsubscribe-token';
 import { deliverAlert, planAlert, type AlertDeps } from './alerts';
 import { supabaseAlertStore } from './alerts-store';
 import { slackPoster } from './slack';
+import { randomBytes } from 'node:crypto';
+import { isCrawlPaused } from '../../crawl-pause';
+import { workerClientFromEnv } from '../../worker-client/client';
+import { confirmWork, type ConfirmDeps } from './confirm-work';
+import { supabaseConfirmStore } from './confirm-store';
 import { duePage, sendSummary, type SummaryDeps } from './summary';
 import { supabaseSummaryStore } from './summary-store';
 import { unsubscribeLinks } from '../mail/links';
@@ -66,6 +71,18 @@ export function alertDeps(env: Env): AlertDeps {
   };
 }
 
+/** Owner rule R4: the second read's store, worker and crawl pause, built when a step runs. */
+export function confirmDeps(env: Env): ConfirmDeps {
+  return {
+    store: supabaseConfirmStore(serviceClient(env)),
+    paused: () => isCrawlPaused(env),
+    now: Date.now,
+    worker: () => workerClientFromEnv(env),
+    // 32 characters of [A-Za-z0-9_-], which the worker's nonce rule takes.
+    nonce: () => randomBytes(24).toString('base64url'),
+  };
+}
+
 export function summaryDeps(env: Env): SummaryDeps {
   const sb = serviceClient(env);
   return {
@@ -90,7 +107,9 @@ export function monitorFunctions(env: Env = process.env): InngestFunction.Like[]
     createAlertFn(
       {
         plan: (checkId) => planAlert(alertDeps(env), checkId),
-        deliver: (checkId, channel) => deliverAlert(alertDeps(env), checkId, channel),
+        post: (checkId, n) => confirmWork(confirmDeps(env)).post(checkId, n),
+        read: (checkId, batchId, ids) => confirmWork(confirmDeps(env)).read(checkId, batchId, ids),
+        deliver: (checkId, channel, reads) => deliverAlert(alertDeps(env), checkId, channel, reads),
       },
       env,
     ),

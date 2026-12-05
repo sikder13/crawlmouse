@@ -19,9 +19,11 @@ import { oneLine } from '../mail/escape';
 import {
   BOUNDS,
   capRows,
+  confirmationText,
   pageUrl,
   problemsFirst,
   rowText,
+  type ConfirmationLine,
   type MailChange,
 } from '../mail/templates/alert';
 
@@ -46,6 +48,8 @@ export interface SlackAlertInput {
   checkedAt: string;
   zone: string;
   changes: readonly MailChange[];
+  /** Owner rule R4 (alert.ts `confirmationText`); absent or null when no change waited. */
+  confirmation?: ConfirmationLine;
 }
 
 export function slackAlertText(input: SlackAlertInput): string {
@@ -58,6 +62,7 @@ export function slackAlertText(input: SlackAlertInput): string {
     .map((r) => `• ${r.label}: ${slackEscape(r.line)} (${slackEscape(r.detail)})`);
   return [
     `Crawlmouse: ${count(all.length)} ${plural(all.length, 'change', 'changes')} on ${host} at the check that finished ${when}`,
+    ...(confirmationText(input.confirmation) ? [confirmationText(input.confirmation)!] : []),
     ...rows,
     ...(more ? [`And ${count(more)} more.`] : []),
     `Open the check: ${pageUrl('/audit/', input.checkId)}`,
