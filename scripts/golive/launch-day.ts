@@ -37,6 +37,8 @@ export const REASON_COUNTED: Readonly<Record<FailureReason, true | { notCounted:
   canceled: true,
   stalled: true,
   not_started: true,
+  // A continuation that never arrived is our scheduling's fault, not the site's.
+  not_resumed: true,
   worker_redeployed: true,
   worker_unavailable: true,
   capacity_wait_exceeded: true,
