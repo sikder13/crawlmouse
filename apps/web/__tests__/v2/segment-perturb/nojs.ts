@@ -45,6 +45,54 @@ export const NOJS_PERTURB: PerturbTable = {
       },
     ],
   },
+  'nojs-readable-sample': (() => {
+    // The fixture's audits record no sample (today's grade version), so each change sets one.
+    const base = {
+      measured_pages: 22,
+      graded_pages: 52,
+      groups_measured: 10,
+      groups_total: 12,
+      covered_pages: 40,
+      below_floor: { coverage: false, renders: false },
+    };
+    const set = (o: Partial<typeof base>) => (c: Check) => {
+      c.without_js!.readable = { ...base, ...o };
+    };
+    return {
+      'checks[].without_js.readable.measured_pages': [
+        { change: set({ measured_pages: 17 }), expect: { nojs: ['measured on 17 of 52 pages'] } },
+      ],
+      'checks[].without_js.readable.graded_pages': [
+        { change: set({ graded_pages: 61 }), expect: { nojs: ['measured on 22 of 61 pages'] } },
+      ],
+      'checks[].without_js.readable.groups_measured': [
+        { change: set({ groups_measured: 7 }), expect: { nojs: ['across 7 of 12 groups'] } },
+      ],
+      'checks[].without_js.readable.groups_total': [
+        { change: set({ groups_total: 19 }), expect: { nojs: ['across 10 of 19 groups'] } },
+      ],
+      'checks[].without_js.readable.covered_pages': [
+        {
+          change: set({ covered_pages: 21, below_floor: { coverage: true, renders: false } }),
+          expect: { nojs: ['the measured groups hold 21 of the 52 pages'] },
+        },
+      ],
+      'checks[].without_js.readable.below_floor.coverage': [
+        {
+          change: set({ below_floor: { coverage: true, renders: false } }),
+          expect: { nojs: ['covered under 50%'] },
+        },
+      ],
+      'checks[].without_js.readable.below_floor.renders': [
+        {
+          change: set({ below_floor: { coverage: false, renders: true } }),
+          expect: {
+            nojs: ['fewer than 5 renders (22 pages measured, and 2 of the 12 groups have none)'],
+          },
+        },
+      ],
+    };
+  })(),
   'nojs-rows': {
     'page_results[].without_js.raw_words': [
       {

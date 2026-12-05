@@ -19,6 +19,20 @@ export const NOJS_INVENTORY: SegmentInventoryEntry[] = [
     ],
   ),
   entry(
+    'nojs-readable-sample',
+    ['nojs'],
+    'What Readable was measured on (pages and groups), and the floor that withheld it as a range',
+    [
+      'checks[].without_js.readable.measured_pages',
+      'checks[].without_js.readable.graded_pages',
+      'checks[].without_js.readable.groups_measured',
+      'checks[].without_js.readable.groups_total',
+      'checks[].without_js.readable.covered_pages',
+      'checks[].without_js.readable.below_floor.coverage',
+      'checks[].without_js.readable.below_floor.renders',
+    ],
+  ),
+  entry(
     'nojs-rows',
     ['nojs'],
     'Each measured page: its words without and with JavaScript, share and state',

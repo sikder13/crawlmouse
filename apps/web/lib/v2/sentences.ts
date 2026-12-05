@@ -411,3 +411,38 @@ export function aiWithheldSummary(check: Check, measured: number): string {
   const access = range ? `Access is somewhere between ${range.min} and ${range.max} of 40.` : '';
   return [why, unmeasured, testedSentence, access].filter(Boolean).join(' ');
 }
+
+/**
+ * The floors the Readable copy names (CTO note 058): the engine's READABLE_FLOOR
+ * (packages/engine/src/v2/build/readable-point.ts), which readable-floor.test.ts pins this to. Kept
+ * here so the view does not load the engine.
+ */
+export const READABLE_FLOOR_COPY = { min_covered_share: 0.5, min_measured_pages: 5 } as const;
+
+/**
+ * What Readable was measured on, from the check's `without_js.readable` (recorded only for a check at
+ * the Readable-point grade version): "Readable measured on N of M pages across G of H groups.", and,
+ * when a floor held, that it is shown as a range and which floor, with the record's counts. Null when
+ * the check records no sample.
+ */
+export function readableSampleSentence(check: Pick<Check, 'without_js'>): string | null {
+  const r = check.without_js?.readable;
+  if (!r) return null;
+  const sampleLine = `Readable measured on ${count(r.measured_pages)} of ${count(r.graded_pages)} ${plural(r.graded_pages, 'page', 'pages')} across ${count(r.groups_measured)} of ${count(r.groups_total)} ${plural(r.groups_total, 'group', 'groups')}`;
+  const unmeasured = r.groups_total - r.groups_measured;
+  const floors = [
+    ...(r.below_floor.coverage
+      ? [
+          `covered under ${READABLE_FLOOR_COPY.min_covered_share * 100}% (the measured groups hold ${count(r.covered_pages)} of the ${count(r.graded_pages)} ${plural(r.graded_pages, 'page', 'pages')})`,
+        ]
+      : []),
+    ...(r.below_floor.renders
+      ? [
+          `fewer than ${READABLE_FLOOR_COPY.min_measured_pages} renders (${count(r.measured_pages)} ${plural(r.measured_pages, 'page', 'pages')} measured, and ${count(unmeasured)} of the ${count(r.groups_total)} ${plural(r.groups_total, 'group', 'groups')} ${plural(unmeasured, 'has', 'have')} none)`,
+        ]
+      : []),
+  ];
+  return floors.length === 0
+    ? `${sampleLine}.`
+    : `${sampleLine}, so it is shown as a range: ${floors.join('; ')}.`;
+}
