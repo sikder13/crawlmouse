@@ -41,6 +41,11 @@ export const NOTICE_LINES: Record<NoticeCode, (at: string | null) => string> = {
   unavailable: () => 'Checks are not running yet, so nothing was started.',
   capacity: () => 'Today’s checks are all taken, so nothing was started. Try again later.',
   check_running: () => 'A check of this site is already running. Ask for another once it ends.',
+  full_renders_used: () =>
+    'This month’s full renders are used, so none was started. They return on the first of next month (UTC).',
+  render_day_full: () =>
+    'Today’s render time is used, so the full render was not started. Full renders start again at 00:00 UTC.',
+  full_render_unavailable: () => 'Full renders are not running yet, so nothing was started.',
   recently_checked: (at) =>
     // The bucket's check may have finished, failed or been deferred: the line names the request only.
     `A check of this site was asked for in the last few minutes, so no new one was started.${at ? ` Ask again from ${at}.` : ''}`,
