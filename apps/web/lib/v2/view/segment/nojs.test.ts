@@ -176,8 +176,28 @@ describe('nojsView: which templates arrive empty, by the one shared rule', () =>
   it('does not say every template ships its text when no AI crawler got in', () => {
     const { d, id } = edited('bad-site', blockAll);
     const v = nojsView(d, id, { asFirstSeen: true });
-    expect(v.headline.title).toBe('31% of the text is in the HTML before JavaScript runs.');
+    // The measured product pages are empty shells, so the template is named without a verdict.
+    expect(v.headline.title).toBe(
+      'Your product template keeps 11–12% of its text without JavaScript.',
+    );
     expect(v.headline.body).toContain('Not every template was read by an AI crawler');
+    expect(JSON.stringify(v)).not.toContain('Every template ships');
+    const door = resultView(d, id, { map: { nodes: [], positions: {} }, asFirstSeen: true })
+      .doors[1]!;
+    expect(door.body).toBe(
+      'Your product template keeps 11–12% of its text without JavaScript. Homepage, collections and blog are fine.',
+    );
+  });
+
+  it('says the share, measured with a browser, when no AI crawler got in and no page names a template', () => {
+    const { d, id } = edited('bad-site', (c, data) => {
+      blockAll(c);
+      for (const p of data.page_results.filter((r) => r.check_id === c.id && r.without_js)) {
+        p.without_js!.state = 'readable';
+      }
+    });
+    const v = nojsView(d, id, { asFirstSeen: true });
+    expect(v.headline.title).toBe('31% of the text is in the HTML before JavaScript runs.');
     expect(JSON.stringify(v)).not.toContain('Every template ships');
     const door = resultView(d, id, { map: { nodes: [], positions: {} }, asFirstSeen: true })
       .doors[1]!;
@@ -185,7 +205,9 @@ describe('nojsView: which templates arrive empty, by the one shared rule', () =>
   });
 
   it('names the same thin templates as the Result door when a kept-out crawler reads one', () => {
-    // GPTBot is kept out overall but read product pages in full: proof the HTML holds their text.
+    // GPTBot is kept out overall but read product pages in full, so the verdicts name no template;
+    // the measured product pages are empty shells at a 31% site share, so both screens name it
+    // (CTO note 062: before, both said every template ships its text).
     const { d, id } = edited('bad-site', (c) => {
       c.crawlers
         .find((x) => x.ua === 'GPTBot')!
@@ -194,8 +216,12 @@ describe('nojsView: which templates arrive empty, by the one shared rule', () =>
     const v = nojsView(d, id, { asFirstSeen: true });
     const door = resultView(d, id, { map: { nodes: [], positions: {} }, asFirstSeen: true })
       .doors[1]!;
-    expect(v.headline.title).toBe('Every template ships its text without JavaScript.');
-    expect(door.body).toMatch(/^Every template ships its text/);
+    expect(v.headline.title).toBe(
+      'Your product template keeps 11–12% of its text without JavaScript.',
+    );
+    expect(door.body).toBe(
+      'Your product template keeps 11–12% of its text without JavaScript. Homepage, collections and blog are fine.',
+    );
   });
 });
 
@@ -211,7 +237,10 @@ describe('nojsView: a template no AI crawler read', () => {
       }
     });
     const v = nojsView(d, id, { asFirstSeen: true });
-    expect(v.headline.title).toBe('31% of the text is in the HTML before JavaScript runs.');
+    // The unread template's measured pages are empty shells, so it is named from them.
+    expect(v.headline.title).toBe(
+      'Your product template keeps 11–12% of its text without JavaScript.',
+    );
     expect(v.headline.body).toContain('Not every template was read by an AI crawler');
     expect(JSON.stringify(v)).not.toContain('Every template ships');
   });

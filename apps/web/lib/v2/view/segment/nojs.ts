@@ -9,10 +9,12 @@ import { AI_WAITING } from '../effect-headline';
 import { listOf, percent, templateNoun, testedAt, timeOfDay } from '../../format';
 import {
   EDGE_SENTENCE,
+  READABLE_SHARE,
   clientRenderedTemplates,
   isAi,
   isAllowed,
   meetsEdge,
+  withoutJsTitle,
 } from '../../sentences';
 import { capitalise, count, numberWord, plural } from '../../words';
 import { sampledCoverage, type CoverageView, type DoorView } from '../result';
@@ -78,9 +80,6 @@ const STATUS: Record<JsTextState, NoJsRow['status']> = {
   empty_shell: { state: 'bad', label: 'empty shell' },
 };
 
-/** A site whose text arrives this share or more without JavaScript is fine (the Result door's line). */
-const READABLE = 0.9;
-
 const pathOf = (url: string) => new URL(url).pathname;
 
 /** In place of the browser's text the audit does not keep: the count the render step recorded. */
@@ -130,36 +129,14 @@ function capLineOf(w: NonNullable<Check['without_js']>): string | null {
   return `${count(cap.pages)} of the ${count(cap.of)} rendered ${plural(cap.of, 'page', 'pages')} behind this share reached the ${cap.cap_ms / 1000} s render limit and ${plural(cap.pages, 'was read as it stood', 'were read as they stood')}, possibly still loading.`;
 }
 
-/** "11–12%", or "12%" when the pages agree. */
-function range(rows: readonly PageResult[]): string {
-  const shares = rows.map((r) => percent(r.without_js!.text_share));
-  const lo = Math.min(...shares);
-  const hi = Math.max(...shares);
-  return lo === hi ? `${lo}%` : `${lo}–${hi}%`;
-}
-
-/** `known` is null when no AI crawler read a template, so the thin ones cannot be told. */
-function headline(check: Check, known: string[] | null, rows: readonly PageResult[]) {
-  const thin = known ?? [];
+/** The headline: its title from the rule the Result door shares (`withoutJsTitle`), and the pill. */
+function headline(check: Check, rows: readonly PageResult[]) {
   const share = check.without_js!.site_text_share;
   const pill: DoorView['pill'] = {
-    state: share >= READABLE ? 'ok' : 'warn',
+    state: share >= READABLE_SHARE ? 'ok' : 'warn',
     label: `${percent(share)}% site-wide`,
   };
-  const labelOf = (k: string) => check.coverage!.templates.find((t) => t.template_key === k)!.label;
-  if (known === null) {
-    return { pill, title: `${percent(share)}% of the text is in the HTML before JavaScript runs.` };
-  }
-  if (!thin.length) return { pill, title: 'Every template ships its text without JavaScript.' };
-  const names = listOf(thin.map((k) => templateNoun(labelOf(k)).adjective));
-  const measured = rows.filter((r) => thin.includes(r.template_key));
-  const keeps = thin.length === 1 ? `template keeps` : `templates keep`;
-  return {
-    pill,
-    title: measured.length
-      ? `Your ${names} ${keeps} ${range(measured)} of ${plural(thin.length, 'its', 'their')} text without JavaScript.`
-      : `Your ${names} ${plural(thin.length, 'template is', 'templates are')} near-empty without JavaScript.`,
-  };
+  return { pill, title: withoutJsTitle(check, rows) };
 }
 
 function body(check: Check, known: string[] | null, rows: readonly PageResult[]): string {
@@ -343,7 +320,7 @@ export function nojsView(d: ViewDataset, checkId: string, options: SegmentOption
   return {
     frame,
     headline: {
-      ...headline(check, known, measured),
+      ...headline(check, measured),
       body: body(check, known, measured),
     },
     tiles: [
