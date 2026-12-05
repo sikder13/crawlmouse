@@ -125,8 +125,32 @@ export type RenderedPage =
        * Never copied into `without_js`.
        */
       links?: RenderLinks;
+      /**
+       * The sides whose reply reached the render cap (client.ts `reachedRenderCap`): Browser Run
+       * reported at least RENDER_TIMEOUT_MS of browser time for them, so they may have been read as
+       * they stood while still loading. Absent when neither side did, and on every page of an outcome
+       * stored before it was recorded. Never copied into `without_js`, and nothing measured reads it.
+       */
+      reached_render_cap?: RenderSide[];
     })
   | (Picked & { rendered: false; reason: NotRenderedReason; detail?: string });
+
+/**
+ * Whether a page of a stored render outcome reached the render cap: it was rendered and its
+ * `reached_render_cap` names at least one side, each `static` or `rendered`. Anything else, including
+ * an outcome stored before the field was recorded, reads as not.
+ */
+export function readReachedRenderCap(page: unknown): boolean {
+  if (typeof page !== 'object' || page === null) return false;
+  const p = page as { rendered?: unknown; reached_render_cap?: unknown };
+  const sides = p.reached_render_cap;
+  return (
+    p.rendered === true &&
+    Array.isArray(sides) &&
+    sides.length > 0 &&
+    sides.every((s) => s === 'static' || s === 'rendered')
+  );
+}
 
 export interface RenderOutcome {
   /** The graded phase's pages, then the empty-root phase's, each in the order they were picked. */
@@ -411,8 +435,19 @@ async function renderPhase(
     if (!m.measured) return notRendered(p, m.reason);
     // A page whose links cannot be read keeps its measurement and carries no links: it is not
     // evidence for js_only_navigation, and nothing else reads them.
-    if (reading.links === null) return { ...p, rendered: true, without_js: m.without_js };
-    return { ...p, rendered: true, without_js: m.without_js, links: reading.links };
+    const capped = (
+      [
+        ['static', staticSide],
+        ['rendered', renderedSide],
+      ] as const
+    ).flatMap(([s, reply]) => (reply.reachedCap ? [s] : []));
+    return {
+      ...p,
+      rendered: true,
+      without_js: m.without_js,
+      ...(reading.links === null ? {} : { links: reading.links }),
+      ...(capped.length ? { reached_render_cap: capped } : {}),
+    };
   }
 
   /**

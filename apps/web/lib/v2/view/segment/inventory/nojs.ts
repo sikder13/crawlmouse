@@ -9,6 +9,16 @@ export const NOJS_INVENTORY: SegmentInventoryEntry[] = [
     ['checks[].without_js.site_text_share'],
   ),
   entry(
+    'nojs-render-cap',
+    ['nojs'],
+    'How many of the rendered pages behind the share reached the render cap, and that cap',
+    [
+      'checks[].without_js.reached_render_cap.pages',
+      'checks[].without_js.reached_render_cap.of',
+      'checks[].without_js.reached_render_cap.cap_ms',
+    ],
+  ),
+  entry(
     'nojs-rows',
     ['nojs'],
     'Each measured page: its words without and with JavaScript, share and state',

@@ -177,7 +177,12 @@
         "generic_anchor_share": 0
       },
       "without_js": {
-        "site_text_share": 1
+        "site_text_share": 1,
+        "reached_render_cap": {
+          "pages": 0,
+          "of": 25,
+          "cap_ms": 5000
+        }
       },
       "content": {
         "score": null,
