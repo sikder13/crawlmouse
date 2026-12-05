@@ -444,6 +444,12 @@ export const ROWS = {
     day,
     reserved_ms: 100,
   }),
+  // V2R row 17: a full render an account took this month, one row per check; service only.
+  full_render_uses: (accountId: string, checkId: string, month: string): Row => ({
+    account_id: accountId,
+    month,
+    check_id: checkId,
+  }),
   // CC-41: a check's ledger draft, held until the writer records it; service only.
   check_ledger_drafts: (checkId: string): Row => ({
     check_id: checkId,
@@ -608,6 +614,8 @@ export const TABLES_RENDER_BUDGET: readonly NewTable[] = [
   'render_budget_days',
   'render_reservations',
 ];
+/** The public table row 17's full-render migration creates. */
+export const TABLES_FULL_RENDER: readonly NewTable[] = ['full_render_uses'];
 /** The tables 003 creates. */
 export const NEW_TABLES = (Object.keys(ROWS) as NewTable[])
   .filter(
@@ -621,7 +629,8 @@ export const NEW_TABLES = (Object.keys(ROWS) as NewTable[])
       !TABLES_033.includes(t) &&
       !TABLES_038.includes(t) &&
       !TABLES_041.includes(t) &&
-      !TABLES_RENDER_BUDGET.includes(t),
+      !TABLES_RENDER_BUDGET.includes(t) &&
+      !TABLES_FULL_RENDER.includes(t),
   )
   .sort();
 /** Every public table 003, 006b, 008, 026b, 027b, 028, 029, 033, CC-38's and CC-41's migrations create. */
@@ -703,6 +712,11 @@ export async function seedWorld(db: Db, tag: string): Promise<World> {
     `select to_regclass('public.render_reservations')::text as t`,
   );
   const withRenderBudget = rb[0]!.t !== null;
+  // Nor, migrated before row 17's full-render migration, full_render_uses.
+  const { rows: fr } = await db.query<{ t: string | null }>(
+    `select to_regclass('public.full_render_uses')::text as t`,
+  );
+  const withFullRender = fr[0]!.t !== null;
   // A database migrated before 006d (the revert tests of 003 to 006c) has no identity columns.
   const { rows: identity } = await db.query<{ n: number }>(
     `select count(*)::int as n from pg_attribute
@@ -950,6 +964,15 @@ export async function seedWorld(db: Db, tag: string): Promise<World> {
       'render_reservations',
       ROWS.render_reservations(id, randomUUID(), day),
       { id },
+      'account',
+    );
+  }
+  if (withFullRender) {
+    const usedBy = randomUUID();
+    await put(
+      'full_render_uses',
+      ROWS.full_render_uses(accountId, usedBy, '2026-11-01'),
+      { account_id: accountId, month: '2026-11-01', check_id: usedBy },
       'account',
     );
   }
