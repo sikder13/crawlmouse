@@ -46,7 +46,23 @@ export interface AlertMailInput {
   changes: readonly AlertMailChange[];
   /** The alert rules that sent this message, as the Alerts screen names them (F-254). */
   rules: readonly string[];
+  /**
+   * Owner rule R4: what the second read said about the changes shown, when any waited for one;
+   * absent or null when none did.
+   */
+  confirmation?: ConfirmationLine;
   unsubscribeUrl: string;
+}
+
+/** Owner rule R4: a second read confirmed the changes at `at` (ISO), or could not be taken. */
+export type ConfirmationLine = { kind: 'confirmed'; at: string } | { kind: 'seen_once' } | null;
+
+/** The sentence for a confirmation line; null when there is none. The time is UTC, as HH:MM. */
+export function confirmationText(line: ConfirmationLine | undefined): string | null {
+  if (!line) return null;
+  return line.kind === 'confirmed'
+    ? ALERT_COPY.confirmed(line.at.slice(11, 16))
+    : ALERT_COPY.seenOnce;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -222,6 +238,10 @@ export const ALERT_COPY = {
   /** A fix marked done and found again at this check: when it was marked done (F-254). */
   markedDone: (day: string) => `Marked done ${day}; found again at this check.`,
   more: (n: number) => `And ${count(n)} more on the check’s page.`,
+  /** Owner rule R4: the change was read again and seen again. */
+  confirmed: (hhmm: string) => `Confirmed by a second look at ${hhmm} UTC.`,
+  /** Owner rule R4: the change could not be read again, so it is sent unconfirmed. */
+  seenOnce: 'Seen once: a second look could not be taken, so this is not confirmed.',
   open: 'Open the check',
   rules: 'Change your alert rules',
   why: 'You get this because email alerts are on for you in a Crawlmouse account that watches this site.',
@@ -242,11 +262,13 @@ export const alertTemplate: Template<AlertMailInput> = (input): RenderedMail => 
   const rules = `${mailOrigin()}/alerts`;
   const problems = all.filter(isProblem).length;
   const intro = ALERT_COPY.intro(when, problems, all.length - problems);
+  const confirmed = confirmationText(input.confirmation);
   const moves = letterMoves(all);
   const grades = moves.length ? ALERT_COPY.grades(moves) : null;
   const title = ALERT_COPY.title(host);
   const body = [
     `<p style="margin:0 0 16px">${html(intro)}</p>`,
+    confirmed ? `<p style="margin:0 0 16px">${html(confirmed)}</p>` : '',
     sentFor ? `<p style="margin:0 0 16px">${html(sentFor)}</p>` : '',
     grades ? `<p style="margin:0 0 16px"><strong>${html(grades)}</strong></p>` : '',
     rowsHtml(rows),
@@ -259,6 +281,7 @@ export const alertTemplate: Template<AlertMailInput> = (input): RenderedMail => 
     '',
     intro,
     '',
+    ...(confirmed ? [confirmed, ''] : []),
     ...(sentFor ? [sentFor, ''] : []),
     ...(grades ? [grades, ''] : []),
     rowsText(rows),
