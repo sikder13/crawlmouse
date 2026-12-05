@@ -25,6 +25,12 @@ export type CheckRequested = {
    * for an hour under (check, batch number), and would hand an earlier number's back as posted.
    */
   retry?: { firstBatch: number };
+  /**
+   * Row 17: a Pro or Agency member asked for a full render of this check (POST
+   * /api/sites/[id]/checks with `full_render`), and the request took one of the month's for it.
+   * Absent on every other check: a full render is never started on its own.
+   */
+  fullRender?: true;
 };
 
 /** The worker's note that a batch ended (PR 5a): a hint to read it now. The result is still read. */

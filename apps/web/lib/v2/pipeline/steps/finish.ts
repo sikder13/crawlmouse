@@ -38,6 +38,7 @@ import { getJson, putJson } from '../evidence';
 import { PIECE_CUT, pageVantage, persistStep, readOfFixes, type PieceCut } from '../persist';
 import type { FixRead, PageVantage } from '../types';
 import type { StepDeps } from './deps';
+import { fullRenderGranted } from './full-render';
 import { renderEndsAt } from './time';
 import {
   assembledSoFar,
@@ -134,10 +135,16 @@ export function finishSteps(
         }),
         iso(ended),
       );
-      return { rendered, not_rendered: outcome.pages.length - rendered };
+      // Row 17: decided here, after the sample is stored, so a check without one runs no extra step.
+      const full = await fullRenderGranted(deps, event, check.grade_version);
+      return {
+        rendered,
+        not_rendered: outcome.pages.length - rendered,
+        ...(full && { full_render: true }),
+      };
     },
 
-    async build(event) {
+    async build(event, so) {
       const sha = deps.env.VERCEL_GIT_COMMIT_SHA?.trim() ?? '';
       if (!SHA.test(sha)) throw new CheckFailure('build_failed');
       const check = await deps.store.check(event.checkId);
@@ -161,7 +168,11 @@ export function finishSteps(
         // Owner rule R3: each family of rows compares with the latest check whose job finished.
         deps.store.baselines(event.siteId, event.checkId),
         deps.store.fixes(event.siteId),
-        getJson(deps.evidence, pathOf(event, 'render')) as Promise<RenderOutcome>,
+        // Row 17: the full render when it merged; the sampled render otherwise.
+        getJson(
+          deps.evidence,
+          pathOf(event, so?.fullRendered === true ? 'render-full' : 'render'),
+        ) as Promise<RenderOutcome>,
       ]);
       const events = await deps.store.fixEvents(fixes.map((f) => f.id));
       const now = iso(deps.now());

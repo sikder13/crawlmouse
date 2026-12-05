@@ -66,6 +66,8 @@ export function memoryStore(site: Site, checks: Check[], now: () => string) {
   );
   const batches = new Map<string, CrawlBatchRow>();
   const key = (c: string, n: number) => `${c}:${n}`;
+  /** Row 17: each account's plan, Free when unset. */
+  const tiers = new Map<string, 'free' | 'pro' | 'agency'>();
   /** Row 17: the checks that hold a full render, by account. */
   const fullRenders = new Map<string, Set<string>>();
   const fixes: Fix[] = [];
@@ -169,11 +171,13 @@ export function memoryStore(site: Site, checks: Check[], now: () => string) {
     async requestSite(): Promise<RequestSite> {
       return { id: site.id, account_id: site.account_id, host: site.host, next_check_at: null };
     },
-    // A Free account: the step tests do not read the page cap.
-    async accountClock() {
+    // A Free account unless `tiers` names it (row 17's full render reads the plan); the step tests
+    // do not read the page cap.
+    async accountClock(accountId) {
+      const tier = tiers.get(accountId) ?? 'free';
       return {
-        state: 'free' as const,
-        tier: 'free' as const,
+        state: tier,
+        tier,
         pastDueTier: null,
         pastDueSince: null,
         trialVariant: null,
@@ -230,7 +234,7 @@ export function memoryStore(site: Site, checks: Check[], now: () => string) {
       return true;
     },
   };
-  return { store, rows, batches, fullRenders };
+  return { store, rows, batches, fullRenders, tiers };
 }
 
 /**
