@@ -92,7 +92,13 @@ export interface Delivery {
   provider_message_id: string | null;
   slack_channel: string | null;
   sent_at: string;
-  rules: { rule_id: string; change_ids: string[] }[];
+  rules: {
+    rule_id: string;
+    change_ids: string[];
+    /** Owner rule R4: the rule's standing with the second read (migration 20261203000003). */
+    confirmation: Standing;
+    confirmed_at: string | null;
+  }[];
 }
 
 export interface AlertStore {
@@ -147,6 +153,12 @@ export interface ConfirmReads {
   second: Readonly<Record<string, Reading>> | null;
   secondAt: string | null;
 }
+
+/** How a rule stood with the second read, as `alert_events.confirmation` records it. */
+export type Standing = 'not_needed' | 'confirmed' | 'unconfirmed_sent' | 'unconfirmed_held';
+
+/** A fired rule with its standing, which `base` records beside it. */
+type WithStanding = { standing?: Standing; confirmedAt?: string | null };
 
 /** What the message says about the second read: confirmed when, or seen once. */
 export type ConfirmLine = ConfirmationLine;
@@ -221,6 +233,33 @@ export async function planAlert(deps: AlertDeps, checkId: string): Promise<PlanA
   return { fired: l.fired.length, channels, confirm };
 }
 
+/**
+ * The fired rules a second read leaves with nothing to send: each of their changes was dropped. A rule
+ * with no change is not held, whatever `dropped` holds: \`every\` is true of an empty list.
+ */
+export function heldRules<T extends { changeIds: readonly string[] }>(
+  all: readonly T[],
+  dropped: ReadonlySet<string>,
+): T[] {
+  return all.filter((a) => a.changeIds.length > 0 && a.changeIds.every((id) => dropped.has(id)));
+}
+
+/**
+ * A sent rule's standing from its changes: none waited for a second read, one was sent unconfirmed
+ * (seen once), or they were confirmed, at the time the confirming read was taken.
+ */
+function standingOf(
+  changeIds: readonly string[],
+  waited: ReadonlySet<string>,
+  c: Confirmation | null,
+): WithStanding {
+  const mine = changeIds.filter((id) => waited.has(id));
+  if (c === null || mine.length === 0) return { standing: 'not_needed' };
+  if (mine.some((id) => c.seenOnce.includes(id)) || c.confirmedAt === null)
+    return { standing: 'unconfirmed_sent' };
+  return { standing: 'confirmed', confirmedAt: c.confirmedAt };
+}
+
 /** The line for the changes a message shows: seen once wins over confirmed; none when none waited. */
 function confirmLine(c: Confirmation | null, shown: readonly StoredChange[]): ConfirmLine {
   if (c === null) return null;
@@ -230,7 +269,7 @@ function confirmLine(c: Confirmation | null, shown: readonly StoredChange[]): Co
   return c.confirmedAt === null ? null : { kind: 'confirmed', at: c.confirmedAt };
 }
 
-function base(ctx: Kept, channel: Channel, fired: FiredAlert[], now: Date) {
+function base(ctx: Kept, channel: Channel, fired: (FiredAlert & WithStanding)[], now: Date) {
   return {
     check_id: ctx.checkId,
     site_id: ctx.siteId,
@@ -241,7 +280,12 @@ function base(ctx: Kept, channel: Channel, fired: FiredAlert[], now: Date) {
         ? ctx.slackChannel
         : null,
     sent_at: now.toISOString(),
-    rules: fired.map((a) => ({ rule_id: a.ruleId, change_ids: a.changeIds })),
+    rules: fired.map((a) => ({
+      rule_id: a.ruleId,
+      change_ids: a.changeIds,
+      confirmation: a.standing ?? 'not_needed',
+      confirmed_at: a.standing === 'confirmed' ? (a.confirmedAt ?? null) : null,
+    })),
   };
 }
 
@@ -299,13 +343,22 @@ export async function deliverAlert(
   const confirmation =
     reads === null ? null : settle(reads.first, reads.firstAt ?? '', reads.second, reads.secondAt);
   const dropped = new Set(confirmation?.dropped ?? []);
-  const held = all.filter((a) => a.changeIds.every((id) => dropped.has(id)));
+  const held = heldRules(all, dropped);
+  const waited = new Set(reads === null ? [] : Object.keys(reads.first));
   const fired = all
     .filter((a) => !held.includes(a))
-    .map((a) => ({ ...a, changeIds: a.changeIds.filter((id) => !dropped.has(id)) }));
+    .map((a) => {
+      const changeIds = a.changeIds.filter((id) => !dropped.has(id));
+      return { ...a, changeIds, ...standingOf(changeIds, waited, confirmation) };
+    });
   if (held.length > 0) {
     await deps.store.record({
-      ...base(l.ctx, channel, held, deps.now()),
+      ...base(
+        l.ctx,
+        channel,
+        held.map((a) => ({ ...a, standing: 'unconfirmed_held' as const })),
+        deps.now(),
+      ),
       status: 'suppressed',
       reason: 'unconfirmed',
       destination_hash: NO_DESTINATION,

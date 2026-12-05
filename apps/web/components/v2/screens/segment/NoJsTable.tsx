@@ -18,7 +18,9 @@ const FILL = { bad: own.fillBad, warn: own.fillWarn } as Record<string, string |
 /**
  * The measured pages and their evidence band. Each row's status is a button: selecting it (click,
  * or Enter or Space on a focused button) shows what the server sent beside what a browser shows,
- * in a band that announces the change. A page whose responses are not in the record says so.
+ * in a band; the status line announces the selection and the band says what the record holds. A
+ * page whose browser text is not kept shows the server's side and the browser's count; a page whose
+ * responses are not in the record says so, once.
  */
 export function NoJsTable({
   rows,
@@ -98,13 +100,7 @@ export function NoJsTable({
           </tbody>
         </table>
       </ScrollRegion>
-      <SelectionStatus
-        text={
-          row
-            ? `${row.path}: ${shown ? 'what the server sent and what a browser shows are below' : missing}`
-            : ''
-        }
-      />
+      <SelectionStatus text={row ? `${row.path}: the comparison is below` : ''} />
       <div id="nojs-evidence" className={styles.evidence} data-v2-evidence-band="">
         {shown ? (
           <>
@@ -112,11 +108,19 @@ export function NoJsTable({
               <Heading level={3} size="s" className={styles.evidenceTitle}>
                 {shown.title} <span className={styles.evidenceCaption}>· {shown.caption}</span>
               </Heading>
-              <CopyText text={`${shown.raw}\n\n${shown.rendered}`}>Copy</CopyText>
+              <CopyText text={`${shown.raw}\n\n${shown.rendered ?? shown.browserNote}`}>
+                Copy
+              </CopyText>
             </div>
             <div className={styles.g2}>
               <RawBlock label="What the server sent">{shown.raw}</RawBlock>
-              <RawBlock label="What a browser shows">{shown.rendered}</RawBlock>
+              {shown.rendered !== null ? (
+                <RawBlock label="What a browser shows">{shown.rendered}</RawBlock>
+              ) : (
+                <p className={`${styles.small} ${styles.muted}`} data-v2-addition="">
+                  {shown.browserNote}
+                </p>
+              )}
             </div>
           </>
         ) : (

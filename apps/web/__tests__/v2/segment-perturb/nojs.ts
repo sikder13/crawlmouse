@@ -142,6 +142,14 @@ export const NOJS_PERTURB: PerturbTable = {
         change: (_, d) => (page(d, '/blog/winter-camping').without_js!.rendered_words = 2077),
         expect: { nojs: ['2,077'] },
       },
+      {
+        // A record with the server's response and no browser text: the count is the browser's side.
+        change: (_, d) => {
+          d.access_tests = d.access_tests.filter((t) => t !== render(d));
+          page(d, '/products/ridge-2p').without_js!.rendered_words = 1150;
+        },
+        expect: { nojs: ['A browser showed 1,150 words'] },
+      },
     ],
     'page_results[].without_js.text_share': [
       {
