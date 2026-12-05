@@ -17,9 +17,11 @@ every page says so in its footer (app-shell's footer is built by its script).
   `*.lab` resolves but has no certificate, so a request to it fails at TLS.
 - **Two small functions.** A static file cannot answer late, so `slow.lab.crawlmouse.com` is rewritten to `api/slow.mjs`,
   which serves the files of `sites/slow/` by looking the path up in that folder's list. A static file cannot change
-  by itself either, so `sentinel.lab.crawlmouse.com` and `sentinel-b.lab.crawlmouse.com` are rewritten to
-  `api/sentinel.mjs`, which tells them apart by the `Host` header, does the same for each host's own folder
-  (`sites/sentinel/`, `sites/sentinel-b/`) and writes robots.txt from the clock. Each host must be added to the
+  by itself either, so `sentinel.lab.crawlmouse.com`, `sentinel-b.lab.crawlmouse.com` and
+  `sentinel-blip.lab.crawlmouse.com` are rewritten to `api/sentinel.mjs`, which tells them apart by the `Host`
+  header, does the same for each host's own folder (`sites/sentinel/`, `sites/sentinel-b/`,
+  `sites/sentinel-blip/`), writes robots.txt from the clock, and on the blip host refuses GPTBot (403) in
+  minutes 0 to 9 of each UTC hour (owner rule R4: the blip an alert's second read must not confirm). Each host must be added to the
   Vercel project before it answers; `/api/*` answers 404 on every host when requested directly.
 - **Redirects.** A site may list moved addresses (`site.redirects` in `generate.mjs`). Each becomes a route that
   answers 301 with the absolute address it moved to, ahead of the host's rewrite, so a moved address has no page.

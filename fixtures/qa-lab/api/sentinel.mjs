@@ -3,8 +3,12 @@
  * sentinel. A static file cannot change by itself, so `vercel.json` rewrites both hosts here, and this
  * function tells them apart by the `Host` header:
  *
- *   sentinel.lab.crawlmouse.com    disallows GPTBot during an odd UTC hour (journey J2.4i)
- *   sentinel-b.lab.crawlmouse.com  disallows GPTBot on an even UTC day (days since 1970-01-01)
+ *   sentinel.lab.crawlmouse.com       disallows GPTBot during an odd UTC hour (journey J2.4i)
+ *   sentinel-b.lab.crawlmouse.com     disallows GPTBot on an even UTC day (days since 1970-01-01)
+ *   sentinel-blip.lab.crawlmouse.com  refuses GPTBot (403) in minutes 0 to 9 of each UTC hour, with
+ *                                     robots.txt allowing it throughout: the blip an alert's second
+ *                                     read, ten minutes after a check ends, must not confirm (owner
+ *                                     rule R4)
  *
  * A site's daily look falls in the same hour every day, set by its id (`sentinelHour`,
  * apps/web/lib/v2/monitor/sentinel.ts), so on the hourly host a site whose look falls in an even hour
@@ -38,15 +42,28 @@ export const gptbotBlockedAt = (ms) => new Date(ms).getUTCHours() % 2 === 1;
 /** Whether the daily host disallows GPTBot at `ms`: on an even UTC day, counted from 1970-01-01 (day 0). */
 export const gptbotBlockedOnDayAt = (ms) => Math.floor(ms / DAY_MS) % 2 === 0;
 
-/** The two hosts, each with its folder under `sites/` and its rule. */
+/** Whether the blip host refuses GPTBot at `ms`: in minutes 0 to 9 of each UTC hour. */
+export const gptbotRefusedAt = (ms) => new Date(ms).getUTCMinutes() < 10;
+
+const never = () => false;
+
+/** The three hosts, each with its folder under `sites/`, its robots.txt rule and its refusal rule. */
 export const HOSTS = {
   hourly: 'sentinel.lab.crawlmouse.com',
   daily: 'sentinel-b.lab.crawlmouse.com',
+  blip: 'sentinel-blip.lab.crawlmouse.com',
 };
 const SITES = {
-  [HOSTS.hourly]: { folder: 'sentinel', blockedAt: gptbotBlockedAt },
-  [HOSTS.daily]: { folder: 'sentinel-b', blockedAt: gptbotBlockedOnDayAt },
+  [HOSTS.hourly]: { folder: 'sentinel', blockedAt: gptbotBlockedAt, refusedAt: never },
+  [HOSTS.daily]: { folder: 'sentinel-b', blockedAt: gptbotBlockedOnDayAt, refusedAt: never },
+  [HOSTS.blip]: { folder: 'sentinel-blip', blockedAt: never, refusedAt: gptbotRefusedAt },
 };
+
+/** GPTBot's own token in a user agent, as the worker sends it. */
+const GPTBOT = /\bGPTBot\b/;
+const REFUSED =
+  '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Forbidden</title></head>' +
+  '<body><h1>Forbidden</h1><p>This agent is not served at the moment.</p></body></html>\n';
 
 /** robots.txt at `ms` on `host` (the hourly host when not given). */
 export function robotsAt(ms, host = HOSTS.hourly) {
@@ -70,12 +87,15 @@ export function fileFor(path, files) {
 }
 
 /**
- * What a site answers for a path at `now`: `files` and `read` are that host's folder, and parameters so
- * the rule can be tested. `host` picks the robots.txt rule (the hourly host when not given).
+ * What a site answers for a path at `now` to the agent `ua`: `files` and `read` are that host's folder,
+ * and parameters so the rule can be tested. `host` picks the rules (the hourly host when not given).
+ * robots.txt is answered to every agent; a page is refused to GPTBot while the host's refusal rule holds.
  */
-export function answer(path, { files, read, now, host = HOSTS.hourly }) {
+export function answer(path, { files, read, now, host = HOSTS.hourly, ua = '' }) {
   if (path === '/robots.txt')
     return { status: 200, type: TYPES['.txt'], body: robotsAt(now, host) };
+  if (SITES[host].refusedAt(now) && GPTBOT.test(String(ua)))
+    return { status: 403, type: TYPES['.html'], body: REFUSED };
   const file = fileFor(path, files);
   if (file === null) return { status: 404, type: TYPES['.html'], body: NOT_FOUND };
   return {
@@ -116,10 +136,12 @@ export default function handler(req, res) {
     read: (f) => readFileSync(join(root, f), 'utf8'),
     now: Date.now(),
     host,
+    ua: req.headers['user-agent'] ?? '',
   });
   res.statusCode = out.status;
   res.setHeader('content-type', out.type);
-  // robots.txt changes with the clock, so no cache may hold it across a turn.
-  if (raw === '/robots.txt') res.setHeader('cache-control', 'no-store');
+  // robots.txt changes with the clock, and so do the blip host's pages: no cache may hold them across a turn.
+  if (raw === '/robots.txt' || SITES[host].refusedAt !== never)
+    res.setHeader('cache-control', 'no-store');
   res.end(out.body);
 }
