@@ -28,7 +28,11 @@ const MissSchema = z.strictObject({
   why: z.enum(ROBOTS_MISS_WHYS),
   status: z.int().min(100).max(599).nullable(),
 });
-export const RobotsMissesSchema = z.array(MissSchema).max(64);
+/**
+ * Not bounded here: the worker's batch contract does not bound a batch's robots findings either, and
+ * the page reads one origin's entry, so a cut could drop the very one it reads (CTO note 068).
+ */
+export const RobotsMissesSchema = z.array(MissSchema);
 
 /** The homepage origin's robots.txt, as its page reads it. */
 export type RobotsMiss = Omit<z.infer<typeof MissSchema>, 'origin'>;
@@ -42,7 +46,7 @@ export function robotsMissesOf(result: BatchResult): z.infer<typeof RobotsMisses
     const evidence = result.robots.find((r) => r.origin === f.origin && r.state === 'unreachable');
     out.push({ origin: f.origin, why: f.why, status: evidence?.status ?? null });
   }
-  return out.slice(0, 64);
+  return out;
 }
 
 /**

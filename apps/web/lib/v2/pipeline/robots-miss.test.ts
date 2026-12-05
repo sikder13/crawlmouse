@@ -42,6 +42,21 @@ describe('robotsMissesOf: a batch’s robots.txt that could not be used', () => 
     ]);
   });
 
+  // CTO note 068: no cut. The page reads one origin's entry (the homepage's), so a cut could drop the
+  // very entry it reads and fall back to words that say less, without saying anything was withheld.
+  it('keeps every finding, however many origins missed, so the homepage origin is never cut', () => {
+    const origins = Array.from({ length: 200 }, (_, i) => `https://s${i}.bombas.test`);
+    const kept = robotsMissesOf(
+      result(
+        origins.map((o) => finding(o, 'challenged')),
+        origins.map((o) => evidence(o, 429)),
+      ),
+    );
+    expect(kept).toHaveLength(200);
+    const row = { kind: 'crawl', summary: { pages: 0, robots_unreachable: kept } };
+    expect(robotsMissOf([row], origins[199]!)).toEqual({ why: 'challenged', status: 429 });
+  });
+
   it('is empty for a batch whose robots.txt was usable, and for an access batch', () => {
     expect(robotsMissesOf(result([], [evidence('https://a.test', 200, 'rules')]))).toEqual([]);
     const access = { kind: 'access', findings: [finding('https://a.test', 'network')], robots: [] };
