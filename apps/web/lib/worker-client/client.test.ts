@@ -556,6 +556,53 @@ describe('against the worker, in process', () => {
   });
 });
 
+// R1, owner choice (a): a continuation's batches carry `pace`. The worker's body is strict, so this is
+// sent to the worker in process: a worker without the field refuses the batch (`invalid`), which is
+// why the worker release ships first.
+describe('a continuation’s pace', () => {
+  it('is sent, field by field, after the budget, and the worker takes it', async () => {
+    const w = await worker();
+    const sent: Array<Record<string, unknown>> = [];
+    const client = clientOf(w, {
+      fetch: async (input, init) => {
+        sent.push(JSON.parse(new TextDecoder().decode(init!.body as Uint8Array)));
+        return fetch(input, init);
+      },
+    });
+    const paced = { ...crawl(), pace: { min_gap_ms: 850, stray: 1 } } as unknown as BatchPost;
+    expect(await client.postBatch(paced)).toMatchObject({ batch_id: `${CHECK}:${paced.batch}` });
+    expect(Object.keys(sent[0]!)).toEqual([
+      'kind',
+      'check_id',
+      'site_id',
+      'batch',
+      'nonce',
+      'jwt',
+      'budget',
+      'pace',
+      'urls',
+    ]);
+    expect(sent[0]!.pace).toEqual({ min_gap_ms: 850 });
+    await w.worker.idle();
+    expect(await clientOf(w).pollBatch(batchIdOf(CHECK, paced.batch))).toMatchObject({
+      status: 'done',
+    });
+  });
+
+  it('is not sent when the batch has none', async () => {
+    const w = await worker();
+    const sent: Array<Record<string, unknown>> = [];
+    const client = clientOf(w, {
+      fetch: async (input, init) => {
+        sent.push(JSON.parse(new TextDecoder().decode(init!.body as Uint8Array)));
+        return fetch(input, init);
+      },
+    });
+    await client.postBatch(crawl());
+    expect(Object.hasOwn(sent[0]!, 'pace')).toBe(false);
+  });
+});
+
 describe('ids the worker cannot route', () => {
   it('refuses them before sending anything', async () => {
     const calls: string[] = [];

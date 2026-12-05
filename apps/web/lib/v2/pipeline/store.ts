@@ -75,8 +75,27 @@ export interface PipelineStore {
   requeue(checkId: string, runId: string, at: string): Promise<boolean>;
   /** F-260: a requeued check's batch rows, deleted once their stored results are removed. */
   deleteBatches(checkId: string): Promise<void>;
+  /**
+   * R1: a check running under `runId` to deferred until `until`, keeping its start, its progress and
+   * its batch rows (migration 20261203000001), with no run and its heartbeat at `at`. True when the
+   * check is deferred until `until` after the call: a retried call finds it so. False when it is
+   * another run's or has ended, and then nothing is changed.
+   */
+  defer(checkId: string, runId: string, until: string, at: string): Promise<boolean>;
+  /**
+   * R1: a deferred check back to queued for its continuation's run, as a queued check must be (no
+   * start, no progress, no run, no deferred_until), its batch rows kept. True when the check is queued
+   * with no run after the call; false when it is neither deferred nor so.
+   */
+  resume(checkId: string, at: string): Promise<boolean>;
+
   /** `reap_stalled_checks`: checks whose heartbeat (or queue time) is before `cutoff`. */
   reap(cutoff: string): Promise<ReapedCheck[]>;
+  /**
+   * R1: the ids of the deferred checks whose `deferred_until` is before `cutoff`: their continuation
+   * has not resumed them. A read only; the reaper fails each through `fail` (steps/lifecycle.ts).
+   */
+  unresumed(cutoff: string): Promise<string[]>;
   /** The check a run claimed, if any. */
   checkOfRun(runId: string): Promise<{ checkId: string; siteId: string } | null>;
   /** The site a check belongs to, as its row holds it; null when there is no such check. */
@@ -198,6 +217,19 @@ export function supabasePipelineStore(sb: SupabaseClient): PipelineStore {
       });
     },
 
+    async unresumed(cutoff) {
+      const rows = await paged('unresumed', (from, to) =>
+        sb
+          .from('checks')
+          .select('id')
+          .eq('status', 'deferred')
+          .lt('deferred_until', cutoff)
+          .order('id')
+          .range(from, to),
+      );
+      return rows.map((r) => String(r.id));
+    },
+
     async checkOfRun(runId) {
       const row = must<Row | null>(
         'check of run',
@@ -244,6 +276,59 @@ export function supabasePipelineStore(sb: SupabaseClient): PipelineStore {
 
     async deleteBatches(checkId) {
       must('delete batches', await sb.from('crawl_batches').delete().eq('check_id', checkId));
+    },
+    async defer(checkId, runId, until, at) {
+      const moved = must<Row[]>(
+        'defer',
+        await sb
+          .from('checks')
+          .update({
+            status: 'deferred',
+            deferred_until: until,
+            inngest_run_id: null,
+            heartbeat_at: at,
+          })
+          .eq('id', checkId)
+          .eq('status', 'running')
+          .eq('inngest_run_id', runId)
+          .select('id'),
+      );
+      if ((moved ?? []).length > 0) return true;
+      const now = must<Row[]>(
+        'defer status',
+        await sb.from('checks').select('status, deferred_until').eq('id', checkId),
+      );
+      const r = (now ?? [])[0];
+      return (
+        r?.status === 'deferred' &&
+        r.deferred_until !== null &&
+        new Date(String(r.deferred_until)).getTime() === new Date(until).getTime()
+      );
+    },
+
+    async resume(checkId, at) {
+      const moved = must<Row[]>(
+        'resume',
+        await sb
+          .from('checks')
+          .update({
+            status: 'queued',
+            started_at: null,
+            progress: null,
+            deferred_until: null,
+            heartbeat_at: at,
+          })
+          .eq('id', checkId)
+          .eq('status', 'deferred')
+          .select('id'),
+      );
+      if ((moved ?? []).length > 0) return true;
+      const now = must<Row[]>(
+        'resume status',
+        await sb.from('checks').select('status, inngest_run_id').eq('id', checkId),
+      );
+      const r = (now ?? [])[0];
+      return r?.status === 'queued' && r.inngest_run_id === null;
     },
 
     async progress(checkId, progress, at) {

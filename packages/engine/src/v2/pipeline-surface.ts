@@ -6,6 +6,8 @@
 export {
   assemble,
   buildCheck,
+  buildCheckWithStatus,
+  decideContinue,
   DETECTORS_RUN,
   answeredAt,
   askedAs,
@@ -14,17 +16,20 @@ export {
   renderCandidates,
   sample,
   serialiseBuilt,
+  testedPages,
   SUMMARY_BYTES,
 } from './build/index.js';
 export type {
   Assembled,
   BuildInput,
   BuiltCheck,
+  ContinueDecision,
   DiffInputs,
   PhaseSummary,
   Sample,
   SampledPage,
   Seed,
+  StatusDecision,
 } from './build/index.js';
 export { nothingReadReason } from './build/nothing-read.js';
 export {

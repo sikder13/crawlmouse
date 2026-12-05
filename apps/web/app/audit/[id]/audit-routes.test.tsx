@@ -86,6 +86,7 @@ const waiting: CheckRead = {
   queuedAt: '2026-11-06T10:00:00Z',
   startedAt: null,
   progress: null,
+  deferredUntil: null,
   kept: false,
 };
 
