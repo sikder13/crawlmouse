@@ -234,6 +234,17 @@ export async function planAlert(deps: AlertDeps, checkId: string): Promise<PlanA
 }
 
 /**
+ * The fired rules a second read leaves with nothing to send: each of their changes was dropped. A rule
+ * with no change is not held, whatever `dropped` holds: \`every\` is true of an empty list.
+ */
+export function heldRules<T extends { changeIds: readonly string[] }>(
+  all: readonly T[],
+  dropped: ReadonlySet<string>,
+): T[] {
+  return all.filter((a) => a.changeIds.length > 0 && a.changeIds.every((id) => dropped.has(id)));
+}
+
+/**
  * A sent rule's standing from its changes: none waited for a second read, one was sent unconfirmed
  * (seen once), or they were confirmed, at the time the confirming read was taken.
  */
@@ -332,9 +343,7 @@ export async function deliverAlert(
   const confirmation =
     reads === null ? null : settle(reads.first, reads.firstAt ?? '', reads.second, reads.secondAt);
   const dropped = new Set(confirmation?.dropped ?? []);
-  const held = all.filter(
-    (a) => a.changeIds.length > 0 && a.changeIds.every((id) => dropped.has(id)),
-  );
+  const held = heldRules(all, dropped);
   const waited = new Set(reads === null ? [] : Object.keys(reads.first));
   const fired = all
     .filter((a) => !held.includes(a))
