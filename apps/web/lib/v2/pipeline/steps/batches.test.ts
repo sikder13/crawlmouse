@@ -593,3 +593,62 @@ describe('stoppedBy: what stopped a batch at its site (Q1’s break R3b)', () =>
     expect(countsOf(access).stopped_by).toBe('three_429_responses');
   });
 });
+
+describe('countsOf: the statuses a crawl batch’s pages answered with', () => {
+  const page = (outcome: string, status_code: number | null) => ({ outcome, status_code });
+  const crawl = (pages: unknown[]) =>
+    ({
+      kind: 'crawl',
+      pages,
+      link_edges: [],
+      findings: [],
+      partial: null,
+    }) as unknown as Parameters<typeof countsOf>[0];
+
+  // ebay (staging fe4ab547): 500 pages answered 403. The failed page says so from these counts.
+  it('counts the fetched pages by status, and leaves out the rows that got no response', () => {
+    const counts = countsOf(
+      crawl([
+        page('fetched', 403),
+        page('fetched', 403),
+        page('fetched', 404),
+        page('failed', null),
+        page('not_requested', null),
+        // A URL robots.txt kept us from carries robots.txt's own status: not the page's answer.
+        page('robots_disallowed', 200),
+      ]),
+    );
+    expect(counts.statuses).toEqual({ '403': 2, '404': 1 });
+    expect(counts.pages).toBe(3);
+  });
+
+  it('is empty for a batch that fetched nothing, and for an access batch', () => {
+    expect(countsOf(crawl([page('failed', null)])).statuses).toEqual({});
+    const access = {
+      kind: 'access',
+      access_tests: [],
+      findings: [],
+      partial: null,
+    } as unknown as Parameters<typeof countsOf>[0];
+    expect(countsOf(access).statuses).toEqual({});
+  });
+
+  it('is kept on the batch row when the batch is read, and a retry reads the row back', async () => {
+    const recorded = readRecorded('batches');
+    const s = await setup(new Map([[1, renumbered(recorded[0]!, 1)]]));
+    await s.steps.post(EVENT, CRAWL_1, SO);
+    const first = await s.steps.read(EVENT, CRAWL_1, SO);
+    // Counted here from the recorded rows, independently of countsOf.
+    const expected: Record<string, number> = {};
+    for (const p of (recorded[0] as { pages: { outcome: string; status_code: number }[] }).pages) {
+      if (p.outcome === 'fetched') expected[p.status_code] = (expected[p.status_code] ?? 0) + 1;
+    }
+    expect(Object.keys(expected).length).toBeGreaterThan(0);
+    expect(s.batches.get(`${CHECK}:1`)).toMatchObject({ summary: { statuses: expected } });
+    expect(first).not.toHaveProperty('statuses');
+    s.worker.pollBatch = async () => {
+      throw new Error('read asked the worker for a batch it had read');
+    };
+    expect(await s.steps.read(EVENT, CRAWL_1, SO)).toEqual(first);
+  });
+});
