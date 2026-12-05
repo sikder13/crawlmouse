@@ -28,3 +28,14 @@ describe('the link lifetime the form names is the one constant (note 010 b)', ()
     expect(src).not.toMatch(/\b\d+\s*minutes\b/);
   });
 });
+
+describe('the page title (Q1, pages-free-pro row 24)', () => {
+  it('names the page, not the root layout’s v1 default "Grade your site’s internal linking"', async () => {
+    const { metadata } = await import('./page');
+    expect(metadata).toEqual({
+      title: 'Sign in',
+      robots: { index: false, follow: true },
+      alternates: { canonical: '/login' },
+    });
+  });
+});

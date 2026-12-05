@@ -25,6 +25,8 @@ export const dynamic = 'force-dynamic';
 
 // Signed-in application surface, as v1's /dashboard: never a search result.
 export const metadata = {
+  // Its own title: the root layout's default is v1's "Grade your site's internal linking".
+  title: 'Dashboard',
   robots: { index: false, follow: true },
   alternates: { canonical: '/dashboard' },
 };
