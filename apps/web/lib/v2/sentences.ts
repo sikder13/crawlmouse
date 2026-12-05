@@ -11,6 +11,7 @@
 import {
   VerdictSchema,
   type AccessCause,
+  type AiReadability,
   type Check,
   type CrawlerResult,
   type Fix,
@@ -316,6 +317,43 @@ export function aiShortSummary(check: Check, withThin = true): string {
   const thin = withThin ? thinSentence(check) : null;
   if (!out.length && !thin) return allInSentence(scoredOf(check), withThin);
   return [out.length ? `${capitalise(out.join('; '))}.` : null, thin].filter(Boolean).join(' ');
+}
+
+/** What a part of the AI letter is called where the letter says what it is from. */
+const LETTER_PART = {
+  access: 'crawler access',
+  readable: 'what a reader gets without JavaScript',
+  quotable: 'the content checks',
+  signals: 'AI signals',
+} as const;
+type LetterPart = keyof typeof LETTER_PART;
+/** The parts whose name takes a plural verb. */
+const PLURAL_PART: ReadonlySet<LetterPart> = new Set(['quotable', 'signals']);
+
+/** How a part the AI letter's total is not from is labelled (owner, CTO note 061). */
+export const NOT_YET_IN_THE_SCORE = 'not yet in the score';
+
+/** The parts of the AI grade its total is not from: none for a grade from all four. */
+export function partsNotInScore(ai: AiReadability): LetterPart[] {
+  const from = ai.total_from;
+  if (!from) return [];
+  return (Object.keys(LETTER_PART) as LetterPart[]).filter((k) => !Object.hasOwn(from, k));
+}
+
+/**
+ * What the AI letter is from, built from the grade's `total_from` (CTO notes 058 and 061): "From crawler
+ * access, what a reader gets without JavaScript and AI signals. The content checks are not yet in the
+ * score." Null for a grade from all four parts, which carries no `total_from`.
+ */
+export function aiLetterBasis(ai: AiReadability): string | null {
+  const from = ai.total_from;
+  if (!from) return null;
+  const parts = (Object.keys(LETTER_PART) as LetterPart[]).filter((k) => Object.hasOwn(from, k));
+  const out = partsNotInScore(ai);
+  const lead = `From ${listOf(parts.map((k) => LETTER_PART[k]))}.`;
+  if (!out.length) return lead;
+  const verb = out.length === 1 && !PLURAL_PART.has(out[0]!) ? 'is' : 'are';
+  return `${lead} ${capitalise(listOf(out.map((k) => LETTER_PART[k])))} ${verb} ${NOT_YET_IN_THE_SCORE}.`;
 }
 
 /** FACTS I4: the scored crawlers a grade needs measured. The engine's MIN_MEASURED_CRAWLERS. */

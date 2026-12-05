@@ -12,7 +12,7 @@ import type { CrawlState } from '../progress';
 import type { MapDrawing } from './map';
 import { AI_READABILITY_LABEL, type GradeView } from './result';
 import { isFreeFix } from './free-fixes';
-import { aiShortSummary, seoShortSummary } from '../sentences';
+import { aiLetterBasis, aiShortSummary, seoShortSummary } from '../sentences';
 import { capitalise } from '../words';
 import type { ViewDataset } from '../fixtures';
 
@@ -199,6 +199,7 @@ export function homeView(
           tone: toneOf(t.grade),
           withheld: false,
           summary: seoShortSummary(check, fixes, isOpen),
+          basis: null,
         },
         ...(features.ai_letter
           ? [
@@ -209,6 +210,7 @@ export function homeView(
                 tone: toneOf(ai.grade),
                 withheld: false,
                 summary: aiShortSummary(check, features.nojs),
+                basis: aiLetterBasis(ai),
               },
             ]
           : []),

@@ -47,8 +47,11 @@ import { linksFacts } from './segment/links-facts';
 import {
   EDGE_PILL,
   EDGE_SENTENCE,
+  aiLetterBasis,
   aiSummary,
   aiWithheldSummary,
+  NOT_YET_IN_THE_SCORE,
+  partsNotInScore,
   isAi,
   isAllowed,
   isBlocked,
@@ -73,6 +76,11 @@ export interface GradeView {
   tone: 'default' | 'bad';
   withheld: boolean;
   summary: string;
+  /**
+   * What the letter is from, when its total is not from every part (`aiLetterBasis`, from the grade's
+   * `total_from`); null otherwise, and for Technical SEO.
+   */
+  basis: string | null;
 }
 
 export interface CoverageView {
@@ -251,6 +259,7 @@ function grade(
       summary: notServed
         ? 'No page was served, so nothing was graded.'
         : seoSummary(check, fixes, isOpen),
+      basis: null,
     },
     ai.withheld
       ? {
@@ -260,6 +269,7 @@ function grade(
           tone: 'default',
           withheld: true,
           summary: aiWithheldSummary(check, scoredCrawlersMeasured(check.crawlers)),
+          basis: aiLetterBasis(ai),
         }
       : {
           label: AI_READABILITY_LABEL,
@@ -268,6 +278,7 @@ function grade(
           tone: toneOf(ai.grade),
           withheld: false,
           summary: aiSummary(check),
+          basis: aiLetterBasis(ai),
         },
   ];
 }
@@ -592,6 +603,9 @@ function schemaSentence(check: Check, rows: readonly ContentRow[]): string | nul
 }
 
 function contentDoor(check: Check, fixes: readonly Fix[], isOpen: (f: Fix) => boolean): DoorView {
+  // An AI letter whose total is not from Quotable (`total_from`): the content checks are not yet in it.
+  const outOfLetter =
+    check.ai_readability !== null && partsNotInScore(check.ai_readability).includes('quotable');
   const footer = `Per-page structure score · ${fixCount(check, fixes, SECTIONS.content!, isOpen)}`;
   const content = check.content;
   if (!content) {
@@ -631,7 +645,12 @@ function contentDoor(check: Check, fixes: readonly Fix[], isOpen: (f: Fix) => bo
     title: 'Content an answer engine can quote',
     // no score until a content check counts (score_withheld says why): no bar, as for structure
     ...(content.score === null
-      ? { pill: { state: 'neutral' as const, label: 'not scored yet' } }
+      ? {
+          pill: {
+            state: 'neutral' as const,
+            label: outOfLetter ? NOT_YET_IN_THE_SCORE : 'not scored yet',
+          },
+        }
       : {
           pill: {
             state: content.score >= 80 ? ('ok' as const) : ('warn' as const),
@@ -643,7 +662,10 @@ function contentDoor(check: Check, fixes: readonly Fix[], isOpen: (f: Fix) => bo
           },
         }),
     body: body.filter(Boolean).join(' '),
-    footer,
+    footer:
+      outOfLetter && content.score !== null
+        ? `${footer} · Not yet in the AI readability score`
+        : footer,
     coverage: {
       pages: {
         tested: perTemplate.reduce((n, p) => n + p, 0),

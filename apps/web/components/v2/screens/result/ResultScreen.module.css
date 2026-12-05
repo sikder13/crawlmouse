@@ -36,6 +36,13 @@
   padding: 22px 24px;
 }
 
+/* What the AI letter is from, when its total is not from every part (CTO notes 058 and 061). */
+.gradeBasis {
+  margin: 10px 0 0;
+  font-size: var(--v2-text-micro);
+  color: var(--v2-mut);
+}
+
 .fixFirst {
   display: flex;
   flex-direction: column;
