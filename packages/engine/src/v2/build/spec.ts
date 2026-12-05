@@ -19,7 +19,7 @@ import {
   recordedInput,
 } from '../../../fixtures/v2/build/recorded.js';
 import { code, table } from '../detectors/spec.js';
-import { GRADE_VERSION } from '../grade/weights.js';
+import { AI_WEIGHTS, GRADE_VERSION } from '../grade/weights.js';
 import { fingerprintOf } from '../detectors/fingerprint.js';
 import { EMPTY_ROOT_MAX_RENDERS } from '../render/empty-root.js';
 import { FREE_MAX_RENDERS } from '../render/sample.js';
@@ -37,6 +37,14 @@ import {
   STAGE2_PICKS,
 } from './plan.js';
 import { READABLE_FLOOR, READABLE_POINT_GRADE_VERSION } from './readable-point.js';
+import { AI_LETTER_OUT_OF, AI_LETTER_PARTS, AI_LETTER_REASONS } from './ai-letter.js';
+import { gradeVersionOf, type GradeSwitches } from './grade-versions.js';
+
+/** Each setting of the two grading switches, both off first. */
+const SWITCH_SETTINGS: GradeSwitches[] = [false, true].flatMap((aiLetter) =>
+  [false, true].map((readablePoint) => ({ readablePoint, aiLetter })),
+);
+
 import { FRONTENDS } from './record.js';
 import { PARTIAL_RULE } from './status.js';
 import { SUMMARY_BYTES } from './summaries.js';
@@ -347,6 +355,27 @@ export function renderBuildSpec(): string {
       `- Readable is withheld as a range when the groups with a measured page hold under ${READABLE_FLOOR.min_covered_share * 100}% of the graded pages (\`coverage\`), when fewer than ${READABLE_FLOOR.min_measured_pages} pages were measured and some group has none (\`renders\`), or when a group of ${READABLE_FLOOR.large_group_share * 100}% or more of the graded pages was measured on fewer than ${READABLE_FLOOR.large_group_min_measured} pages, or fewer than all of its pages when it has fewer (\`large_group\`, whose groups the range counts at 0 and at 1);`,
       `- the check records what Readable was measured on in \`without_js.readable\`: measured and graded pages, measured and total groups, covered pages, which floors held, and the groups the large-group floor names;`,
       `- the fix effects recompute Readable from the same inputs. The grade files (\`grade/\`) are not changed, so \`grade/expected.json\` holds; the first check at \`${READABLE_POINT_GRADE_VERSION}\` after one at \`${GRADE_VERSION}\` writes one baseline row and no other.`,
+    ].join('\n'),
+    '## The AI-letter grade versions',
+    [
+      `Off by default. A check created with \`V2_AI_LETTER_THREE_PARTS=1\` (apps/web/lib/v2/ai-letter.ts) is graded at an AI-letter version (\`grade-versions.ts\`), one per setting of the two switches:`,
+      '',
+      table(
+        ['Readable-point switch', 'AI-letter switch', 'Grade version'],
+        SWITCH_SETTINGS.map((s) => [
+          s.readablePoint ? 'on' : 'off',
+          s.aiLetter ? 'on' : 'off',
+          code(gradeVersionOf(s)),
+        ]),
+      ),
+      '',
+      `At an AI-letter version (\`ai-letter.ts\`):`,
+      '',
+      `- the AI letter is from ${AI_LETTER_PARTS.map((k) => `${k} (${AI_WEIGHTS[k]})`).join(', ')}: total = their sum × 100 / ${AI_LETTER_OUT_OF}, on the letter scale every grade uses. The check records the parts and their maxima in \`ai_readability.total_from\`;`,
+      `- Quotable is not a part of the total: its component is kept as measured, its checks stay findings, and \`quotable_unmeasured\` withholds nothing;`,
+      `- the letter is withheld when a part of the total has no score: ${AI_LETTER_REASONS.map(code).join(', ')}, as the four-part grade names them;`,
+      `- each detected fix's effect, rank and absorbing fix are recomputed over the letter (\`ai-letter-effects.ts\`); a content fix's AI effect waits on \`check_not_scored\` while its check does not count;`,
+      `- the first check at a new version after one at another writes one baseline row and no grade, crawler or fix row (\`diff/diff.ts\`). The grade files (\`grade/\`) are not changed, so \`grade/expected.json\` holds.`,
     ].join('\n'),
     '## Where the fields come from',
     '### PageResult',
