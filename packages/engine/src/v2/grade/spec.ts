@@ -97,22 +97,22 @@ const CHECK_RULES: Readonly<
     shell: 'unread',
   },
   question_headings: {
-    applies: `a page of prose with ${T.MIN_HEADINGS} section headings or more: an h2 or h3 after the H1 followed by a ${list([...T.PROSE_BLOCKS])} block of ${T.MIN_BLOCK_WORDS} words or more`,
+    applies: `a page of prose with ${T.MIN_HEADINGS} section headings or more: an h2 or h3 after the H1 followed by a ${list([...T.PROSE_BLOCKS])} block of ${T.MIN_BLOCK_WORDS} words or more. Not a listing (\`CollectionPage\`, \`ProfilePage\` or \`SearchResultsPage\` JSON-LD, or more than half of the h2/h3 after the H1, and more than one, are links to other pages), not a product page (an \`Offer\` node, or product markup), and ${T.MIN_BODY_WORDS} words or more of p and blockquote prose after the H1 outside list items, table cells, links and teasers (checks.ts \`doesNotApply\`)`,
     passes:
-      'an h2 or h3 after the H1 has a clause ending in a question mark (`?`, the Arabic `؟`, or the full-width form)',
+      'a section heading has a clause ending in a question mark (`?`, the Arabic `؟`, or the full-width form); an h2 or h3 that is a link to another page, or sits in a list item, is not a section heading',
     shell: 'unread',
   },
   schema_with_description: {
     applies: 'every page read: a page with no JSON-LD fails (owner ruling, 2026-11-05)',
     passes:
-      'a node of a type about the page itself (`…Page`, `…Article`, `BlogPosting`, `Product`, `Service`, `Event`, `TouristTrip` and the others in checks.ts) has a non-empty `description`',
+      "a node of a type about the page itself, in any case (`…Page`, `…Article`, `BlogPosting`, `Product`, `Service`, `Event`, `TouristTrip`, `SoftwareApplication`, `CreativeWork`, `Place`, `Dataset` and the others in checks.ts) has a non-empty `description`, and names no other page: a node whose `url`, `@id` or `mainEntityOfPage` names a URL that is not the page's canonical link or `og:url` does not count",
     shell: 'unread',
   },
   author_and_date: {
     applies:
       'a page whose JSON-LD has an Article-family node (`og:type=article` alone does not count)',
     passes:
-      'an author (JSON-LD `author`, `meta[name=author]`, `rel=author`, `itemprop=author`) and a date (JSON-LD `datePublished` with a four-digit year, `article:published_time`, `itemprop=datePublished`, `time[datetime]`)',
+      'an author (JSON-LD `author`, `meta[name=author]`, `rel=author`, `itemprop=author`) and a date (JSON-LD `datePublished` with a four-digit year, `article:published_time`, `itemprop=datePublished`, `time[datetime]`, `citation_date` or `DC.date`)',
     shell: 'not applicable without an Article-family node; otherwise unread',
   },
   specs_as_text: {
@@ -513,7 +513,7 @@ ${siteWideRedirect()} The refusal is v1's \`decideRefusal\` (SPEC 5.1a), with ${
     '',
     '## Content checks',
     '',
-    `Site chrome (${code(T.CHROME)}) is set aside before a page is read. A page served for JavaScript to fill in is judged as the column "Client-rendered" says. "Counted" is whether the check counts in Quotable.`,
+    `Site chrome (${code(T.CHROME)}, except ${code(T.CHROME_KEPT)}) is set aside before a page is read. A page served for JavaScript to fill in is judged as the column "Client-rendered" says, and so is a shell (an H1 marked up with no text, or no prose block of ${T.MIN_BLOCK_WORDS} words after the H1) for \`question_headings\`, \`schema_with_description\` and \`author_and_date\`. "Counted" is whether the check counts in Quotable.`,
     '',
     table(
       [

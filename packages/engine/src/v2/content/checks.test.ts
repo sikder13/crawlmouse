@@ -230,3 +230,130 @@ describe('a client-rendered page', () => {
     expect(v.schema_with_description).toBe('unread');
   });
 });
+
+describe('the shared does-not-apply gate (rule-changes §1)', () => {
+  const GATE = {
+    shell: false,
+    prose_words: 400,
+    headings: 4,
+    linked_headings: 0,
+    product_markup: false,
+  };
+  const qh = { headings: { count: 4, questions: 1, section_questions: 1 } };
+  const v = (over: Partial<ContentFeatures>, gate: Partial<typeof GATE> = {}) =>
+    judgePage(features({ ...qh, ...over, gate: { ...GATE, ...gate } }));
+
+  it('with the gate open, question_headings judges the page as before', () => {
+    expect(v({}).question_headings).toBe('pass');
+  });
+
+  it('a shell is unread for question_headings, schema_with_description and author_and_date', () => {
+    const marked = node(['Article'], {
+      has_description: true,
+      has_author: true,
+      has_dated_publication: true,
+    });
+    const out = v({ json_ld: [marked] }, { shell: true });
+    expect([out.question_headings, out.schema_with_description, out.author_and_date]).toEqual([
+      'unread',
+      'unread',
+      'unread',
+    ]);
+    // without an Article-family node, author_and_date does not apply to a shell, as on a client-rendered page
+    expect(v({}, { shell: true }).author_and_date).toBe('not_applicable');
+  });
+
+  it('the shell gate leaves the two checks the rule changes do not name as they were', () => {
+    const product = node(['Product'], { has_description: true });
+    const out = v({ json_ld: [product] }, { shell: true });
+    expect(out.specs_as_text).toBe('pass');
+    expect(out.direct_answer_150).toBe('not_applicable');
+    expect(v({}, { shell: true }).direct_answer_150).toBe('pass');
+  });
+
+  it.each(['CollectionPage', 'ProfilePage', 'SearchResultsPage'])(
+    'question_headings does not apply to a page whose JSON-LD says %s',
+    (t) => {
+      expect(v({ json_ld: [node([t])] }).question_headings).toBe('not_applicable');
+    },
+  );
+
+  // CTO note 044: mostly linked headings make a listing only when the page also has under 150 words of
+  // its own prose. Its own prose already leaves out the teasers under linked headings, so a listing is
+  // the under-150-words case, and an article ending in a list of related posts is judged.
+  it('an article whose h2/h3 are mostly links (related posts) is judged when it has 150 words or more of its own prose', () => {
+    expect(v({}, { headings: 5, linked_headings: 3 }).question_headings).toBe('pass');
+    expect(v({}, { headings: 5, linked_headings: 5, prose_words: 150 }).question_headings).toBe(
+      'pass',
+    );
+    expect(v({}, { headings: 5, linked_headings: 5, prose_words: 149 }).question_headings).toBe(
+      'not_applicable',
+    );
+  });
+
+  it('question_headings does not apply to a product page without a Product node: an Offer node, or product markup', () => {
+    expect(v({ json_ld: [node(['Offer'])] }).question_headings).toBe('not_applicable');
+    expect(v({ json_ld: [node(['AggregateOffer'])] }).question_headings).toBe('not_applicable');
+    expect(v({}, { product_markup: true }).question_headings).toBe('not_applicable');
+  });
+
+  it('question_headings does not apply under 150 words of prose, however many words the blocks hold', () => {
+    expect(v({}, { prose_words: 149 }).question_headings).toBe('not_applicable');
+    expect(v({}, { prose_words: 150 }).question_headings).toBe('pass');
+  });
+
+  it('a row read before the gate existed (no `gate`) is judged as before', () => {
+    expect(judgePage(features(qh)).question_headings).toBe('pass');
+  });
+});
+
+describe('question_headings passes on a section heading phrased as a question (rule-changes §2)', () => {
+  const judge = (h: ContentFeatures['headings']) =>
+    judgePage(features({ headings: h })).question_headings;
+
+  it('a question heading that is not a section heading does not pass the page', () => {
+    expect(judge({ count: 3, questions: 1, section_questions: 0 })).toBe('fail');
+    expect(judge({ count: 3, questions: 1, section_questions: 1 })).toBe('pass');
+  });
+});
+
+describe('schema_with_description: types and whose node it is (rule-changes §2)', () => {
+  const judge = (json_ld: JsonLdNode[]) => judgePage(features({ json_ld })).schema_with_description;
+
+  it('matches types in any case', () => {
+    for (const t of ['article', 'WEBPAGE', 'blogPosting', 'product']) {
+      expect(judge([node([t], { has_description: true })]), t).toBe('pass');
+    }
+  });
+
+  it('counts SoftwareApplication, CreativeWork, Place and Dataset as about the page itself', () => {
+    for (const t of ['SoftwareApplication', 'CreativeWork', 'Place', 'Dataset']) {
+      expect(judge([node([t], { has_description: true })]), t).toBe('pass');
+    }
+  });
+
+  it("a described node that names another page is not the page's own, and does not pass it", () => {
+    const teaser = node(['Article'], { has_description: true, own: false });
+    expect(judge([node(['WebPage']), teaser])).toBe('fail');
+    expect(judge([node(['WebPage'], { has_description: true, own: true }), teaser])).toBe('pass');
+  });
+
+  it('a node read before the reader recorded whose it is (no `own`) counts as before', () => {
+    expect(judge([node(['Article'], { has_description: true })])).toBe('pass');
+  });
+});
+
+describe('author_and_date reads citation dates (rule-changes §2)', () => {
+  const judge = (f: Partial<ContentFeatures>) => judgePage(features(f)).author_and_date;
+  const article = (over: Partial<JsonLdNode> = {}) => [node(['Article'], over)];
+
+  it('citation_date or DC.date is the date', () => {
+    expect(
+      judge({ json_ld: article({ has_author: true }), byline: { ...NO_BYLINE, meta_date: true } }),
+    ).toBe('pass');
+  });
+
+  it('a row read before the reader recorded them is judged as before', () => {
+    expect(judge({ json_ld: article({ has_dated_publication: true }) })).toBe('fail');
+  });
+});

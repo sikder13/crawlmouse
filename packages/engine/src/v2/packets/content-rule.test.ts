@@ -1,10 +1,11 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { CHROME } from '../content/thresholds.js';
+import { CHROME, CHROME_KEPT } from '../content/thresholds.js';
 import {
   AWK_SCRIPTS,
   AWK_VISIBLE,
   CHROME_GAP,
+  SET_ASIDE,
   contentContext,
   EXAMPLE_PAGES,
   firstFailingPage,
@@ -136,12 +137,20 @@ describe('what a command sets aside', () => {
   it('is each element the check sets aside; the attribute selectors are named as not followed', () => {
     const selectors = CHROME.split(', ');
     const elements = selectors.filter((s) => /^[a-z]+$/.test(s));
-    expect(elements).toEqual(['nav', 'footer', 'aside', 'form']);
+    expect(elements).toEqual(['nav', 'footer', 'aside', 'dialog']);
     expect(AWK_VISIBLE).toContain(`^(${elements.join('|')})[ \\t>]`);
+    expect(selectors.filter((s) => !elements.includes(s))).toHaveLength(14);
+    expect(CHROME_KEPT.split(', ')).toHaveLength(4);
     expect(CHROME_GAP.text).toBe(
-      'The command sets aside `nav, footer, aside, form` elements as the check does, but not `[role="navigation"], [aria-hidden="true"]`.',
+      'It sets aside `nav, footer, aside, dialog`; the check also finds chrome by `role, aria-hidden, hidden, id, class` and keeps some `footer, nav`.',
     );
-    expect(selectors).toHaveLength(elements.length + 2);
+    // SET_ASIDE describes the kept elements in words: this pin fails first when they change
+    expect(CHROME_KEPT).toBe(
+      'article footer, nav[aria-label~="breadcrumb" i]:has(h1), nav[class~="breadcrumb" i]:has(h1), nav[class~="breadcrumbs" i]:has(h1)',
+    );
+    expect(SET_ASIDE.text).toBe(
+      "site chrome (`nav, footer, aside, dialog` elements other than an article's own footer and a breadcrumb nav that holds the H1, and elements found by `role, aria-hidden, hidden, id, class`)",
+    );
   });
 });
 

@@ -1,5 +1,6 @@
 /** readPage on small synthetic pages: what each feature is read from, and what is set aside. */
 import { describe, expect, it } from 'vitest';
+import { judgePage } from './checks.js';
 import { readPage } from './read.js';
 
 const page = (body: string, head = '') =>
@@ -33,10 +34,10 @@ describe('the opening', () => {
     expect(f.words_after_h1).toBe(300);
   });
 
-  it('text in site chrome is not read: nav, footer, aside, forms', () => {
+  it('text in site chrome is not read: nav, footer, aside, dialog', () => {
     const f = readPage(
       page(
-        `<h1>T</h1><nav>${prose(20)}</nav><aside>${prose(20)}</aside><form>${prose(20)}</form><footer>${prose(20)}</footer>`,
+        `<h1>T</h1><nav>${prose(20)}</nav><aside>${prose(20)}</aside><dialog>${prose(20)}</dialog><footer>${prose(20)}</footer>`,
       ),
     );
     expect(f.words_after_h1).toBe(0);
@@ -147,12 +148,14 @@ describe('JSON-LD', () => {
         has_description: false,
         has_author: false,
         has_dated_publication: false,
+        own: true,
       },
       {
         types: ['Article', 'NewsArticle'],
         has_description: true,
         has_author: true,
         has_dated_publication: true,
+        own: true,
       },
     ]);
   });
@@ -169,6 +172,7 @@ describe('JSON-LD', () => {
         has_description: false,
         has_author: false,
         has_dated_publication: false,
+        own: true,
       },
     ]);
   });
@@ -182,7 +186,9 @@ describe('byline markup', () => {
         '<meta name="author" content="A"><meta property="article:published_time" content="2025-01-01">',
       ),
     );
-    expect(Object.values(f.byline).every(Boolean)).toBe(true);
+    const { meta_date, ...markup } = f.byline;
+    expect(Object.values(markup).every(Boolean)).toBe(true);
+    expect(meta_date).toBe(false);
     expect(
       readPage(page('<footer><time datetime="2025-01-01">x</time></footer>')).byline.time_datetime,
     ).toBe(false);
@@ -269,5 +275,287 @@ describe('round-1 review cases', () => {
     const words = Array.from({ length: 10 }, (_, i) => `w${i}`).join(' ');
     const f = readPage(page(`<h1>T</h1><p>“${words}.” ${words} (${words}.) ${words}</p>`));
     expect(f.opening[0]!.answer_sentences).toBe(2);
+  });
+});
+
+describe('what the does-not-apply gate reads (rule-changes §1)', () => {
+  const gateOf = (body: string, head = '') => readPage(page(body, head)).gate!;
+
+  it('a shell: an H1 is marked up but none outside site chrome holds text, or no prose block follows the H1', () => {
+    expect(gateOf(`<h1> </h1><div>${prose(40)}</div>`).shell).toBe(true);
+    expect(
+      gateOf('<h1>T</h1><ul><li>Share this on every network</li></ul><p>one two</p>').shell,
+    ).toBe(true);
+    expect(gateOf(`<h1>T</h1>${prose(5)}`).shell).toBe(false);
+  });
+
+  it('a page with no H1 markup at all is not a shell: it is judged as having no H1', () => {
+    expect(gateOf(prose(40)).shell).toBe(false);
+  });
+
+  it('prose words: p and blockquote after the H1, leaving out list items, table cells, teasers and links', () => {
+    const g = gateOf(
+      `${prose(30)}<h1>T</h1>${prose(10)}<blockquote>${prose(7)}</blockquote>` +
+        `<ul><li>${prose(20)}</li></ul><table><tr><td>${prose(20)}</td></tr></table>` +
+        `<a href="/card">${prose(20)}</a>` +
+        `<h2><a href="/other-post">Another post</a></h2>${prose(20)}${prose(20)}` +
+        `<h2>Back to this page</h2>${prose(6)}`,
+    );
+    expect(g.prose_words).toBe(10 + 7 + 6);
+  });
+
+  it('h2 and h3 after the H1, and those that are links to another page: in a link, or all their text a link', () => {
+    const g = gateOf(
+      `<h2><a href="/before">Before the title</a></h2><h1>T</h1>` +
+        `<h2><a href="/a">Post A</a></h2><a href="/b"><h3>Post B</h3></a>` +
+        `<h2><a href="/c">Post</a> C</h2><h2><a href="#section">Anchor</a></h2><h3>Plain</h3><h4><a href="/d">Deep</a></h4>`,
+    );
+    expect([g.headings, g.linked_headings]).toEqual([5, 2]);
+  });
+
+  it('product markup: price, SKU or stock microdata, a Product or Offer item, OpenGraph product tags, a cart form or button', () => {
+    for (const [body, head] of [
+      ['<span itemprop="price">9.99</span>', ''],
+      ['<span itemprop="sku">A-1</span>', ''],
+      ['<link itemprop="availability" href="https://schema.org/InStock">', ''],
+      ['<div itemscope itemtype="https://schema.org/Product"></div>', ''],
+      ['<div itemscope itemtype="http://schema.org/Offer"></div>', ''],
+      ['', '<meta property="og:type" content="product">'],
+      ['', '<meta property="product:price:amount" content="9.99">'],
+      ['<button name="add-to-cart" value="12">Add to cart</button>', ''],
+    ] as const) {
+      expect(gateOf(`<h1>T</h1>${prose(20)}${body}`, head).product_markup, body || head).toBe(true);
+    }
+    expect(
+      gateOf(`<h1>T</h1>${prose(20)}`, '<meta property="og:type" content="article">')
+        .product_markup,
+    ).toBe(false);
+    expect(
+      gateOf(`<h1>T</h1>${prose(20)}<aside><span itemprop="price">9.99</span></aside>`)
+        .product_markup,
+    ).toBe(false);
+  });
+
+  it('a page served for JavaScript to fill in still carries the gate', () => {
+    expect(readPage(page('<div id="root"></div>')).gate).toBeDefined();
+  });
+});
+
+describe('question_headings: headings that are not section headings of the page (rule-changes §2)', () => {
+  it('an h2 or h3 that is a link to another page, or that sits in a list item, is not counted at all', () => {
+    const f = readPage(
+      page(
+        `<h1>T</h1><h2><a href="/other">Linked post?</a></h2>${prose(6)}` +
+          `<a href="/card"><h3>Card title?</h3></a>${prose(6)}` +
+          `<ul><li><h3>Up next?</h3>${prose(6)}</li></ul>` +
+          `<h2><a href="#why">Why this?</a></h2>${prose(6)}<h2>Own section</h2>${prose(6)}`,
+      ),
+    );
+    expect(f.headings).toEqual({ count: 2, questions: 1, section_questions: 1 });
+  });
+});
+
+describe('site chrome (rule-changes §2)', () => {
+  const wordsOf = (body: string) => readPage(page(body)).words_after_h1;
+
+  it('dialogs, hidden elements and whole id or class tokens sidebar, widget, widget-area, secondary, footer are set aside, in any case', () => {
+    const aside = [
+      `<dialog>${prose(20)}</dialog>`,
+      `<div role="dialog">${prose(20)}</div>`,
+      `<div hidden>${prose(20)}</div>`,
+      `<div id="sidebar">${prose(20)}</div>`,
+      `<div id="Secondary">${prose(20)}</div>`,
+      `<div class="col sideBar">${prose(20)}</div>`,
+      `<section class="widget">${prose(20)}</section>`,
+      `<div class="widget-area x">${prose(20)}</div>`,
+      `<div class="site footer">${prose(20)}</div>`,
+    ];
+    for (const a of aside) expect(wordsOf(`<h1>T</h1>${prose(10)}${a}`), a).toBe(10);
+  });
+
+  it('a token is matched whole, never as part of a longer class or id', () => {
+    for (const kept of [
+      '<div class="content-sidebar-wrap">',
+      '<div class="widgets-wrap">',
+      '<div id="footer-cta">',
+      '<div class="secondary-text">',
+    ]) {
+      expect(wordsOf(`<h1>T</h1>${kept}${prose(10)}</div>`), kept).toBe(10);
+    }
+  });
+
+  it("an article's own <footer>, a form and a breadcrumb <nav> that holds the H1 are kept", () => {
+    expect(
+      wordsOf(
+        `<article><h1>T</h1>${prose(10)}<footer>${prose(7)}</footer></article><footer>${prose(20)}</footer>`,
+      ),
+    ).toBe(17);
+    expect(wordsOf(`<h1>T</h1><form>${prose(10)}</form>`)).toBe(10);
+    for (const nav of [
+      '<nav aria-label="Breadcrumb">',
+      '<nav class="breadcrumbs">',
+      '<nav class="x breadcrumb">',
+    ]) {
+      const f = readPage(
+        page(`${nav}<ol><li>Home</li><li><h1>Title</h1></li></ol></nav>${prose(10)}`),
+      );
+      expect([f.has_h1, f.words_after_h1], nav).toEqual([true, 10]);
+    }
+  });
+
+  it("a match by name (a hidden element, a dialog, a class or id token) that holds the page's first H1 with words is kept, its other chrome still set aside (CTO note 044)", () => {
+    const blog = readPage(
+      page(
+        `<div class="widget Blog"><h1>Post</h1>${prose(10)}<div class="widget">${prose(20)}</div></div><div class="sidebar">${prose(5)}</div>`,
+      ),
+    );
+    expect([blog.has_h1, blog.words_after_h1]).toEqual([true, 10]);
+    for (const open of [
+      '<div hidden>',
+      '<div id="secondary">',
+      '<div class="x footer">',
+      '<dialog>',
+    ]) {
+      const close = open === '<dialog>' ? '</dialog>' : '</div>';
+      const f = readPage(page(`${open}<h1>Post</h1>${prose(10)}${close}`));
+      expect([f.has_h1, f.words_after_h1], open).toEqual([true, 10]);
+    }
+    // an H1 without words keeps nothing: the widget around it is set aside, and the page's titled H1 is read
+    expect(
+      readPage(page(`<div class="widget"><h1> </h1>${prose(10)}</div><h1>T</h1>${prose(3)}`))
+        .words_after_h1,
+    ).toBe(3);
+  });
+
+  it('a <nav> that holds an H1 and is not a breadcrumb, such as a logo in the menu, stays chrome', () => {
+    expect(readPage(page(`<nav><h1>Site</h1></nav>${prose(10)}`)).has_h1).toBe(false);
+    expect(
+      readPage(page(`<nav class="breadcrumbs"><ol><li>Home</li></ol></nav><h1>T</h1>${prose(10)}`))
+        .words_after_h1,
+    ).toBe(10);
+  });
+});
+
+describe("a JSON-LD node is the page's own unless it names another page (rule-changes §2)", () => {
+  const ownOf = (
+    nodes: unknown[],
+    head = '<link rel="canonical" href="https://www.a.test/post/">',
+  ) => readPage(page('', `${head}${nodes.map(ld).join('')}`)).json_ld.map((n) => n.own);
+
+  it('by url, @id or mainEntityOfPage, against the canonical URL, relative or absolute, ignoring scheme, www, query, fragment and a trailing slash', () => {
+    expect(
+      ownOf([
+        { '@type': 'Article', url: '/post/' },
+        { '@type': 'Article', url: 'http://a.test/post?x=1' },
+        { '@type': 'Article', '@id': 'https://www.a.test/post/#article' },
+        { '@type': 'Article', '@id': '#article' },
+        { '@type': 'Article', mainEntityOfPage: { '@id': 'https://a.test/post' } },
+        { '@type': 'Article', url: '/other-post/' },
+        { '@type': 'Article', url: 'https://b.test/post/' },
+        { '@type': 'WebPage', mainEntityOfPage: 'https://a.test/elsewhere' },
+      ]),
+    ).toEqual([true, true, true, true, true, false, false, false]);
+  });
+
+  it('a path compares decoded: Unicode, upper- or lower-case percent-encoding name the same page', () => {
+    expect(
+      ownOf(
+        [
+          { '@type': 'Product', url: 'https://a.test/product/%d8%a2%da%86/' },
+          { '@type': 'Product', url: 'https://a.test/product/%D8%A2%DA%86' },
+          { '@type': 'Product', url: 'https://a.test/product/%d8%a2' },
+        ],
+        '<link rel="canonical" href="https://a.test/product/آچ/">',
+      ),
+    ).toEqual([true, true, false]);
+  });
+
+  it('a node that names the page in any of its URLs is its own, and one that names no URL is too', () => {
+    expect(
+      ownOf([
+        { '@type': 'Article', url: '/other/', mainEntityOfPage: 'https://a.test/post/' },
+        { '@type': 'Article', headline: 'h' },
+        { '@type': 'Article', '@id': '_:b0' },
+      ]),
+    ).toEqual([true, true, true]);
+  });
+
+  it('og:url names the page too; with neither it and no canonical, no node names another page', () => {
+    expect(
+      ownOf(
+        [{ '@type': 'Article', url: 'https://c.test/x' }],
+        '<meta property="og:url" content="https://c.test/x/">',
+      ),
+    ).toEqual([true]);
+    expect(ownOf([{ '@type': 'Article', url: 'https://c.test/y' }], '')).toEqual([true]);
+  });
+});
+
+describe('the author from markup only, and citation dates (rule-changes §2, CTO note 050)', () => {
+  // A visible "By …" line was read as the author for four Q1 gates and dropped (CTO note 050): from text
+  // alone "By Appointment Only" reads as "By Jane Doe", and each mark that told them apart was a way to
+  // assert an author that is not there. On the 291-page dev set it changed no verdict. These are the pages
+  // Q1 used against it, and the bylines it accepted: an Article with a date and no author in its markup
+  // fails author_and_date whatever its text says.
+  const article = (line: string, author?: string) =>
+    judgePage(
+      readPage(
+        page(
+          `<h1>T</h1>${line}${prose(200)}`,
+          ld({
+            '@type': 'Article',
+            headline: 'T',
+            datePublished: '2026-03-03',
+            ...(author ? { author: { '@type': 'Person', name: author } } : {}),
+          }),
+        ),
+      ),
+    ).author_and_date;
+
+  it.each([
+    // Q1's false authors
+    '<p>By Appointment Only</p>',
+    '<p>By March the river had risen past the old mill wall.</p>',
+    '<p>By Christmas, the shops along the river were empty.</p>',
+    '<h2>By Car</h2>',
+    '<h2>By The Numbers</h2>',
+    '<p>By <a href="/book">Appointment Only</a></p>',
+    '<ul><li>By <a href="/shop?c=1">Category</a></li></ul>',
+    '<p>By Car: 20 minutes, open from <time datetime="09:00">9:00</time></p>',
+    '<div class="author-notes"><p>By Appointment Only</p></div>',
+    '<p>By <a href="/brands/acme">Acme</a></p>',
+    '<div class="post-meta"><p>By Car</p></div>',
+    '<p class="byline">By Car</p>',
+    // bylines, marked or not: visible text is not read
+    '<p>By Jane Doe</p>',
+    '<p class="byline">By Jane Doe</p>',
+    '<p>By <a href="/author/jane-doe">Jane Doe</a></p>',
+    '<p>By Jane Doe · <time datetime="2026-01-02">2 January 2026</time></p>',
+  ])('no author in the markup fails, whatever the text says: %s', (line) => {
+    expect(article(line)).toBe('fail');
+  });
+
+  it('the same article with an author in its JSON-LD passes', () => {
+    expect(article('<p>By Appointment Only</p>', 'Jane Doe')).toBe('pass');
+  });
+
+  it('the reader records no visible author', () => {
+    expect(readPage(page('<h1>T</h1><p class="byline">By Jane Doe</p>')).byline).not.toHaveProperty(
+      'visible_author',
+    );
+  });
+
+  it('citation_date and DC.date name the publication date, in any case', () => {
+    for (const head of [
+      '<meta name="citation_date" content="2019">',
+      '<meta name="DC.date" content="2019-04-01">',
+      '<meta name="dc.Date" content="2019">',
+    ]) {
+      expect(readPage(page(`<h1>T</h1>${prose(30)}`, head)).byline.meta_date, head).toBe(true);
+    }
+    expect(
+      readPage(page(`<h1>T</h1>${prose(30)}`, '<meta name="DC.date" content=" ">')).byline
+        .meta_date,
+    ).toBe(false);
   });
 });

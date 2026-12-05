@@ -3,8 +3,61 @@
  * rendered from this module, and grade-guard.test.ts fails when it changes without expected.json.
  */
 
-/** Site chrome, set aside before a page is read: its headings and text are not the page's own. */
-export const CHROME = 'nav, footer, aside, form, [role="navigation"], [aria-hidden="true"]';
+/**
+ * Site chrome, set aside before a page is read: its headings and text are not the page's own. Menus,
+ * footers and sidebars as elements; dialogs and hidden elements; and an element whose id, or one of
+ * whose class tokens, is `sidebar`, `widget`, `widget-area`, `secondary` or `footer` in any case. The
+ * tokens are matched whole (`~=`), so `content-sidebar-wrap`, which wraps an article, is not chrome.
+ * A form is not chrome: it can hold a page's filters, or the whole page (rule-changes §2).
+ */
+export const CHROME = [
+  'nav',
+  'footer',
+  'aside',
+  'dialog',
+  '[role="navigation"]',
+  '[role="dialog"]',
+  '[aria-hidden="true"]',
+  '[hidden]',
+  ...['sidebar', 'widget', 'widget-area', 'secondary', 'footer'].flatMap((t) => [
+    `[id="${t}" i]`,
+    `[class~="${t}" i]`,
+  ]),
+].join(', ');
+
+/**
+ * The part of CHROME matched by name rather than by element (rule-changes §2): dialogs, hidden elements
+ * and the id or class tokens. Such a match is kept when it holds the page's first H1 with words (CTO note
+ * 044): a blog engine can wrap the whole post in a `widget`, and a page can ship its article `hidden`.
+ */
+export const CHROME_BY_NAME = [
+  'dialog',
+  '[role="dialog"]',
+  '[hidden]',
+  ...['sidebar', 'widget', 'widget-area', 'secondary', 'footer'].flatMap((t) => [
+    `[id="${t}" i]`,
+    `[class~="${t}" i]`,
+  ]),
+].join(', ');
+
+/**
+ * Of what CHROME matches, the elements kept: an article's own <footer>, and a breadcrumb <nav> (by its
+ * aria-label or a `breadcrumb` or `breadcrumbs` class token) that holds an H1.
+ */
+export const CHROME_KEPT = [
+  'article footer',
+  'nav[aria-label~="breadcrumb" i]:has(h1)',
+  'nav[class~="breadcrumb" i]:has(h1)',
+  'nav[class~="breadcrumbs" i]:has(h1)',
+].join(', ');
+
+/**
+ * Where a block is not an opening's lead (rule-changes §2): a figure or its caption, WordPress's
+ * caption text, and a notice (ARIA alert or status). A dek is found by its place, in the <header>
+ * that holds the H1 (read.ts), and an epigraph by its shape (candidates.ts).
+ */
+export const LEAD_FURNITURE =
+  'figure, figcaption, [class~="wp-caption-text" i], [role="alert"], [role="status"]';
 
 /** The elements whose text is read after the H1, in document order. */
 export const OPENING_BLOCKS: ReadonlySet<string> = new Set([
@@ -17,6 +70,24 @@ export const OPENING_BLOCKS: ReadonlySet<string> = new Set([
   'dd',
   'td',
 ]);
+
+/**
+ * Markup that offers the page's subject for sale (rule-changes §1): schema.org price, SKU or stock
+ * microdata, a microdata Product or Offer item, OpenGraph product tags, or a cart button or form
+ * (WooCommerce's `add-to-cart`, Shopify's `/cart/add`). Read outside site chrome, so a sidebar's
+ * product widget does not make a post a product page.
+ */
+export const PRODUCT_MARKUP = [
+  '[itemprop="price"]',
+  '[itemprop="sku"]',
+  '[itemprop="availability"]',
+  '[itemtype$="schema.org/Product" i]',
+  '[itemtype$="schema.org/Offer" i]',
+  'meta[property="og:type"][content="product" i]',
+  'meta[property="product:price:amount"]',
+  '[name="add-to-cart"]',
+  'form[action*="/cart/add"]',
+].join(', ');
 
 /** The elements whose own text may hold a "Label: value" specification line. */
 export const SPEC_LINE_BLOCKS = 'p, li, dd, td, span';

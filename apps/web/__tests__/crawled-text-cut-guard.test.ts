@@ -570,6 +570,14 @@ const INVENTORY: [entry: string, why: string][] = [
     'ARRAY slice over Array.from() code points \u2014 cannot split a surrogate pair; RENDER-only, never persisted',
   ],
   [
+    'packages/engine/src/v2/content/candidates.ts :: const left = text.slice(0, m.index + m[0].length - m[2]!.length);',
+    'a sentence split at a regex match on ASCII sentence punctuation, so it cannot fall inside a surrogate pair; the candidate check judges the piece and persists nothing',
+  ],
+  [
+    "packages/engine/src/v2/content/candidates.ts :: if (m[1] !== '.' && m[1] !== '!' && /^\\p{Ll}/u.test(text.slice(m.index + m[0].length)))",
+    'scan buffer only \u2014 matched by a regex, never persisted',
+  ],
+  [
     'packages/engine/src/analysis/ai-readiness/classify.ts :: if (NOSCRIPT_JS_NOTICE.test($(el).text().slice(0, NOTICE_SCAN_CAP))) notice = true;',
     'scan buffer only \u2014 matched by a regex, never persisted',
   ],

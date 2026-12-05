@@ -249,7 +249,8 @@
             ],
             "has_description": true,
             "has_author": false,
-            "has_dated_publication": false
+            "has_dated_publication": false,
+            "own": true
           }
         ],
         "byline": {
@@ -258,7 +259,15 @@
           "rel_author": false,
           "itemprop_author": false,
           "itemprop_date": false,
-          "time_datetime": false
+          "time_datetime": false,
+          "meta_date": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 159,
+          "headings": 0,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": {
           "structured": 1,
@@ -406,7 +415,8 @@
             ],
             "has_description": true,
             "has_author": false,
-            "has_dated_publication": false
+            "has_dated_publication": false,
+            "own": true
           }
         ],
         "byline": {
@@ -415,7 +425,15 @@
           "rel_author": false,
           "itemprop_author": false,
           "itemprop_date": false,
-          "time_datetime": false
+          "time_datetime": false,
+          "meta_date": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 159,
+          "headings": 0,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": {
           "structured": 1,
@@ -559,7 +577,8 @@
             ],
             "has_description": true,
             "has_author": false,
-            "has_dated_publication": false
+            "has_dated_publication": false,
+            "own": true
           }
         ],
         "byline": {
@@ -568,7 +587,15 @@
           "rel_author": false,
           "itemprop_author": false,
           "itemprop_date": false,
-          "time_datetime": false
+          "time_datetime": false,
+          "meta_date": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 159,
+          "headings": 0,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": {
           "structured": 1,
@@ -712,7 +739,8 @@
             ],
             "has_description": true,
             "has_author": false,
-            "has_dated_publication": false
+            "has_dated_publication": false,
+            "own": true
           }
         ],
         "byline": {
@@ -721,7 +749,15 @@
           "rel_author": false,
           "itemprop_author": false,
           "itemprop_date": false,
-          "time_datetime": false
+          "time_datetime": false,
+          "meta_date": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 159,
+          "headings": 0,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": {
           "structured": 1,
@@ -865,7 +901,8 @@
             ],
             "has_description": true,
             "has_author": false,
-            "has_dated_publication": false
+            "has_dated_publication": false,
+            "own": true
           }
         ],
         "byline": {
@@ -874,7 +911,15 @@
           "rel_author": false,
           "itemprop_author": false,
           "itemprop_date": false,
-          "time_datetime": false
+          "time_datetime": false,
+          "meta_date": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 159,
+          "headings": 0,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": {
           "structured": 1,
@@ -1018,7 +1063,8 @@
             ],
             "has_description": true,
             "has_author": false,
-            "has_dated_publication": false
+            "has_dated_publication": false,
+            "own": true
           }
         ],
         "byline": {
@@ -1027,7 +1073,15 @@
           "rel_author": false,
           "itemprop_author": false,
           "itemprop_date": false,
-          "time_datetime": false
+          "time_datetime": false,
+          "meta_date": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 159,
+          "headings": 0,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": {
           "structured": 1,
@@ -1171,7 +1225,8 @@
             ],
             "has_description": true,
             "has_author": false,
-            "has_dated_publication": false
+            "has_dated_publication": false,
+            "own": true
           }
         ],
         "byline": {
@@ -1180,7 +1235,15 @@
           "rel_author": false,
           "itemprop_author": false,
           "itemprop_date": false,
-          "time_datetime": false
+          "time_datetime": false,
+          "meta_date": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 159,
+          "headings": 0,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": {
           "structured": 1,
@@ -1411,7 +1474,15 @@
           "rel_author": false,
           "itemprop_author": false,
           "itemprop_date": false,
-          "time_datetime": false
+          "time_datetime": false,
+          "meta_date": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 176,
+          "headings": 2,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": {
           "structured": 0,
@@ -1566,7 +1637,8 @@
             ],
             "has_description": true,
             "has_author": false,
-            "has_dated_publication": false
+            "has_dated_publication": false,
+            "own": true
           }
         ],
         "byline": {
@@ -1575,7 +1647,15 @@
           "rel_author": false,
           "itemprop_author": false,
           "itemprop_date": false,
-          "time_datetime": false
+          "time_datetime": false,
+          "meta_date": false
+        },
+        "gate": {
+          "shell": false,
+          "prose_words": 156,
+          "headings": 0,
+          "linked_headings": 0,
+          "product_markup": false
         },
         "specs": {
           "structured": 1,

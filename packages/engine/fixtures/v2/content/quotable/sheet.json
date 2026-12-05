@@ -17,9 +17,9 @@
       "key": "opens_with_subject",
       "question": "Does the page's opening go straight to its subject?",
       "how": "Find the first paragraph of the main text under the page's title, skipping dates, bylines, breadcrumbs, prices, buttons, forms and lists. Read its first sentence.",
-      "yes": "That sentence states or describes what the page is about.",
-      "no": "It opens with a hook instead: a scene, a story, a question to the reader, \"If you…\", \"Imagine…\", a sweeping general intro, or the company's history. Also no when there is no such paragraph near the top.",
-      "na": "Not a page of prose: a product page, a page with under about 150 words of text after its title, or a page with no visible title.",
+      "yes": "That sentence states or describes what the page is about. A plain sentence about the subject's wider topic is yes.",
+      "no": "It opens with a hook instead: a scene, a story, a question to the reader, \"If you…\", \"Imagine…\", a sweeping general intro, or the company's history. A greeting, a tagline, a value statement or an instruction is no, unless it names the page's subject. Also no when there is no such paragraph near the top.",
+      "na": "Not a page of prose: an archive, tag, category, author, search or listing page; a data page (schedules, results); a product page, including a software landing page and a booking, rental or shop-item page; a page with under 150 words of the page's own paragraphs after its title; or a page with no visible title.",
       "quote": "the first sentence you read"
     },
     {
@@ -28,7 +28,7 @@
       "how": "Look at the section headings of the main content (H2 and H3). Ignore headings in menus, footers, sidebars and lists of related posts.",
       "yes": "At least one of them is phrased as a question a reader would ask.",
       "no": "None is. A call to action (\"Ready to book?\", \"Have questions?\", \"Looking for a quote?\") is not a content heading and does not count.",
-      "na": "Fewer than three such headings, or not a page of prose (see the first question).",
+      "na": "Fewer than three such headings, or not a page of prose: an archive, tag, category, author, search or listing page; a data page (schedules, results); a product page, including a software landing page and a booking, rental or shop-item page; or a page with under 150 words of the page's own paragraphs after its title.",
       "quote": "the question heading, or the headings you counted"
     },
     {
@@ -37,7 +37,7 @@
       "how": "Read the JSON-LD line in pages.jsonl.",
       "yes": "A node about this page's own subject (the page, the article, the product, the service, the event, the trip) states a description.",
       "no": "Only the website or the business describes itself, no node has a description, or the page has no JSON-LD at all.",
-      "na": "Only for a page with no real content (see above).",
+      "na": "Only for a page with no real content (see above): such a page is na even when its JSON-LD names it.",
       "quote": "the node you read"
     },
     {
@@ -45,17 +45,17 @@
       "question": "Are an author and a publication date both given?",
       "how": "Applies when the JSON-LD names an article type (Article, BlogPosting, NewsArticle and the like). Look in the JSON-LD and on the page itself.",
       "yes": "Both an author and a publication date are given, in the markup or visibly.",
-      "no": "Either is missing.",
+      "no": "Either is missing. A date labelled Updated or Modified is not a publication date.",
       "na": "The JSON-LD names no article type.",
       "quote": "the byline or the markup"
     },
     {
       "key": "heading_order",
       "question": "Do the page's headings go in order?",
-      "how": "Use the headings list in pages.jsonl, which gives each heading's level, and ignore headings in menus, footers and sidebars.",
-      "yes": "There is exactly one H1, and no heading is more than one level deeper than the heading before it. H2 then H4 skips a level; going back up any number of levels is fine.",
-      "no": "There is no H1, more than one H1, or a skipped level.",
-      "na": "Fewer than two headings outside menus, footers and sidebars.",
+      "how": "Use the headings list in pages.jsonl, which gives each heading's level, and ignore the headings in: the site header and logo, menus, sidebars, footer and pre-footer bands, hidden dialogs, related or recent posts, comments, share and author boxes, and post pagination.",
+      "yes": "There is exactly one H1 with words, and no heading is more than one level deeper than the heading before it. H2 then H4 skips a level; going back up any number of levels is fine.",
+      "no": "There is no H1 with words, more than one H1 with words, or a skipped level.",
+      "na": "Fewer than two headings outside the parts listed above.",
       "quote": "the levels in order, e.g. h1, h2, h3, h2"
     }
   ]

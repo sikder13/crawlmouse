@@ -111,6 +111,8 @@ export const ContentFeaturesSchema = z.strictObject({
         has_description: z.boolean(),
         has_author: z.boolean(),
         has_dated_publication: z.boolean(),
+        /** The node names no other page (engine content/read.ts). Optional: absent on older rows. */
+        own: z.boolean().optional(),
       }),
     )
     .max(MAX_JSON_LD_NODES),
@@ -121,7 +123,22 @@ export const ContentFeaturesSchema = z.strictObject({
     itemprop_author: z.boolean(),
     itemprop_date: z.boolean(),
     time_datetime: z.boolean(),
+    /** A citation_date or DC.date meta element (engine content/read.ts). Optional: absent on older rows. */
+    meta_date: z.boolean().optional(),
   }),
+  /**
+   * What the content checks' does-not-apply gate reads (engine content/read.ts `gate`). Optional: a
+   * row from a worker that predates it parses, and the checks judge it as they did before the gate.
+   */
+  gate: z
+    .strictObject({
+      shell: z.boolean(),
+      prose_words: CountSchema,
+      headings: CountSchema,
+      linked_headings: CountSchema,
+      product_markup: z.boolean(),
+    })
+    .optional(),
   specs: z.strictObject({
     structured: CountSchema,
     label_value_lines: CountSchema,
