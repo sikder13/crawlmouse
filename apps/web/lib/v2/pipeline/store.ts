@@ -67,6 +67,16 @@ export interface PipelineStore {
    */
   fail(checkId: string | null, reason: FailureReason, runId: string | null): Promise<boolean>;
   /**
+   * Row 17: `take_full_render`, true when the check holds one of its account's full renders this
+   * month after the call: this call took it, or an earlier call for the same check did.
+   */
+  takeFullRender(accountId: string, checkId: string, limit: number): Promise<boolean>;
+  /**
+   * Row 17: `give_back_full_render` for the check's use, whichever account holds it; nothing when the
+   * check holds none. A repeat changes nothing.
+   */
+  giveBackFullRender(checkId: string): Promise<void>;
+  /**
    * F-260: a check running under `runId` back to queued, as `checks`' constraints require of a queued
    * check (no start, no progress, no run), with its heartbeat at `at` so the reaper counts from now.
    * True when the check is queued with no run after the call: a retried call finds it so. False when
@@ -212,6 +222,34 @@ export function supabasePipelineStore(sb: SupabaseClient): PipelineStore {
         await sb.from('checks').select('site_id').eq('id', checkId).maybeSingle(),
       );
       return row ? String(row.site_id) : null;
+    },
+
+    async takeFullRender(accountId, checkId, limit) {
+      const out = must(
+        'take_full_render',
+        await sb.rpc('take_full_render', {
+          p_account: accountId,
+          p_check: checkId,
+          p_limit: limit,
+        }),
+      );
+      return out === true;
+    },
+
+    async giveBackFullRender(checkId) {
+      const held = must<Row[]>(
+        'full_render_uses',
+        await sb.from('full_render_uses').select('account_id').eq('check_id', checkId),
+      );
+      for (const row of held) {
+        must(
+          'give_back_full_render',
+          await sb.rpc('give_back_full_render', {
+            p_account: row.account_id as string,
+            p_check: checkId,
+          }),
+        );
+      }
     },
 
     async requeue(checkId, runId, at) {

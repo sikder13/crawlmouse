@@ -66,6 +66,8 @@ export function memoryStore(site: Site, checks: Check[], now: () => string) {
   );
   const batches = new Map<string, CrawlBatchRow>();
   const key = (c: string, n: number) => `${c}:${n}`;
+  /** Row 17: the checks that hold a full render, by account. */
+  const fullRenders = new Map<string, Set<string>>();
   const fixes: Fix[] = [];
   const events: FixEvent[] = [];
   const end = (r: CheckRow, reason: FailureReason) =>
@@ -110,6 +112,17 @@ export function memoryStore(site: Site, checks: Check[], now: () => string) {
       end(r, reason);
       release(r.id);
       return true;
+    },
+    async takeFullRender(accountId, checkId, limit) {
+      const used = fullRenders.get(accountId) ?? new Set<string>();
+      fullRenders.set(accountId, used);
+      if (used.has(checkId)) return true;
+      if (limit <= 0 || used.size >= limit) return false;
+      used.add(checkId);
+      return true;
+    },
+    async giveBackFullRender(checkId) {
+      for (const used of fullRenders.values()) used.delete(checkId);
     },
     async requeue(checkId, runId, at) {
       const r = rows.get(checkId);
@@ -217,7 +230,7 @@ export function memoryStore(site: Site, checks: Check[], now: () => string) {
       return true;
     },
   };
-  return { store, rows, batches };
+  return { store, rows, batches, fullRenders };
 }
 
 /**

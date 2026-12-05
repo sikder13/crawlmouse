@@ -217,6 +217,27 @@ describe('supabasePipelineStore: each method’s statements, whole (quality 2)',
         },
       ],
     },
+    takeFullRender: {
+      answers: [ok(true)],
+      call: (s) => s.takeFullRender(C, S, 10),
+      calls: [
+        { root: ['rpc', 'take_full_render', { p_account: C, p_check: S, p_limit: 10 }], chain: [] },
+      ],
+    },
+    giveBackFullRender: {
+      answers: [ok([{ account_id: C }]), ok(null)],
+      call: (s) => s.giveBackFullRender(S),
+      calls: [
+        {
+          root: ['from', 'full_render_uses'],
+          chain: [
+            ['select', ['account_id']],
+            ['eq', ['check_id', S]],
+          ],
+        },
+        { root: ['rpc', 'give_back_full_render', { p_account: C, p_check: S }], chain: [] },
+      ],
+    },
     requeue: {
       answers: [ok([{ id: C }])],
       call: (s) => s.requeue(C, 'run-1', 'T'),

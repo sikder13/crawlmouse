@@ -67,6 +67,27 @@ export function sqlPipelineStore(db: SqlDb): PipelineStore {
       return r[0]!.moved === true;
     },
 
+    async takeFullRender(accountId, checkId, limit) {
+      const { rows: r } = await db.query<{ ok: boolean }>(
+        `select public.take_full_render($1::uuid, $2::uuid, $3) as ok`,
+        [accountId, checkId, limit],
+      );
+      return r[0]!.ok === true;
+    },
+
+    async giveBackFullRender(checkId) {
+      const { rows: held } = await db.query<{ account_id: string }>(
+        `select account_id from public.full_render_uses where check_id = $1::uuid`,
+        [checkId],
+      );
+      for (const { account_id } of held) {
+        await db.query(`select public.give_back_full_render($1::uuid, $2::uuid)`, [
+          account_id,
+          checkId,
+        ]);
+      }
+    },
+
     async requeue(checkId, runId, at) {
       const { rows: moved } = await db.query(
         `update public.checks
