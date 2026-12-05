@@ -9,8 +9,11 @@
 # Entries added after CC-00 carry their own date, reason and approval in a comment above them.
 # Any advisory NOT listed here fails CI immediately. Delete an entry when the upgrade that fixes it lands.
 
-# Re-accepted 2026-11-24 to 2026-12-10, approved by the owner in the QA chat ("Yes, re-accept the 16
-# advisories to 10 December with their reasons"; v2r/qa/findings/osv-left-for-owner.md). The 14 below are the
+# Re-accepted 2026-12-05 to 2027-01-10, approved by the owner ("re-accept 16", 08:54 ET, relayed in v2r/s1
+# note 038, on v2r/s1/osv-2026-12-05.md). Before that, re-accepted 2026-11-24 to 2026-12-10 in the QA chat
+# ("Yes, re-accept the 16 advisories to 10 December with their reasons"; v2r/qa/findings/osv-left-for-owner.md).
+# Still no drop-in fix on 2026-12-05: every fixed version is Vitest 3/4, Vite 6, esbuild 0.25 or tinypool 2,
+# which Vitest 2 and Vite 5 pin (pnpm-lock.yaml on 68454634e still resolves each version below). The 14 below are the
 # Vitest 2 toolchain: vitest 2.1.9, @vitest/mocker 2.1.9, vite 5.4.21, esbuild 0.21.5 and tinypool 1.1.1,
 # build and test only (pnpm why -r --prod vitest prints no path). Only Vitest 4 clears them, a migration
 # of every package's test config with its own PR. Not used: the Vitest UI (no @vitest/ui in any
@@ -18,78 +21,79 @@
 
 [[IgnoredVulns]]
 id = "GHSA-82fw-gwwq-j7x9"
-ignoreUntil = 2026-12-10
-reason = "Re-accepted to 2026-12-10 by the owner on 2026-11-24. Present at the CC-00 baseline: @vitest/mocker@2.1.9 (fixed: 4.1.11); vitest@2.1.9 (fixed: 4.1.11)"
+ignoreUntil = 2027-01-10
+reason = "Re-accepted to 2027-01-10 by the owner on 2026-12-05 (before: to 2026-12-10 on 2026-11-24). Present at the CC-00 baseline: @vitest/mocker@2.1.9 (fixed: 4.1.11); vitest@2.1.9 (fixed: 4.1.11)"
 
 [[IgnoredVulns]]
 id = "GHSA-qxg6-89mg-rqv8"
-ignoreUntil = 2026-12-10
-reason = "Re-accepted to 2026-12-10 by the owner on 2026-11-24. Present at the CC-00 baseline: @vitest/mocker@2.1.9 (fixed: 4.1.12)"
+ignoreUntil = 2027-01-10
+reason = "Re-accepted to 2027-01-10 by the owner on 2026-12-05 (before: to 2026-12-10 on 2026-11-24). Present at the CC-00 baseline: @vitest/mocker@2.1.9 (fixed: 4.1.12)"
 
 [[IgnoredVulns]]
 id = "GHSA-67mh-4wv8-2f99"
-ignoreUntil = 2026-12-10
-reason = "Re-accepted to 2026-12-10 by the owner on 2026-11-24. Present at the CC-00 baseline: esbuild@0.21.5 (fixed: 0.25.0)"
+ignoreUntil = 2027-01-10
+reason = "Re-accepted to 2027-01-10 by the owner on 2026-12-05 (before: to 2026-12-10 on 2026-11-24). Present at the CC-00 baseline: esbuild@0.21.5 (fixed: 0.25.0)"
 
 [[IgnoredVulns]]
 id = "GHSA-5gmw-xhrv-c9v3"
-ignoreUntil = 2026-12-10
-reason = "Re-accepted to 2026-12-10 by the owner on 2026-11-24. Present at the CC-00 baseline: tinypool@1.1.1 (fixed: 2.1.1)"
+ignoreUntil = 2027-01-10
+reason = "Re-accepted to 2027-01-10 by the owner on 2026-12-05 (before: to 2026-12-10 on 2026-11-24). Present at the CC-00 baseline: tinypool@1.1.1 (fixed: 2.1.1)"
 
 [[IgnoredVulns]]
 id = "GHSA-85c8-ppgw-ccpr"
-ignoreUntil = 2026-12-10
-reason = "Re-accepted to 2026-12-10 by the owner on 2026-11-24. Present at the CC-00 baseline: tinypool@1.1.1 (fixed: 2.1.2)"
+ignoreUntil = 2027-01-10
+reason = "Re-accepted to 2027-01-10 by the owner on 2026-12-05 (before: to 2026-12-10 on 2026-11-24). Present at the CC-00 baseline: tinypool@1.1.1 (fixed: 2.1.2)"
 
 [[IgnoredVulns]]
 id = "GHSA-4w7w-66w2-5vf9"
-ignoreUntil = 2026-12-10
-reason = "Re-accepted to 2026-12-10 by the owner on 2026-11-24. Present at the CC-00 baseline: vite@5.4.21 (fixed: 6.4.2)"
+ignoreUntil = 2027-01-10
+reason = "Re-accepted to 2027-01-10 by the owner on 2026-12-05 (before: to 2026-12-10 on 2026-11-24). Present at the CC-00 baseline: vite@5.4.21 (fixed: 6.4.2)"
 
 [[IgnoredVulns]]
 id = "GHSA-587h-7wmj-h5pm"
-ignoreUntil = 2026-12-10
-reason = "Re-accepted to 2026-12-10 by the owner on 2026-11-24. Present at the CC-00 baseline: vite@5.4.21 (fixed: 6.4.4)"
+ignoreUntil = 2027-01-10
+reason = "Re-accepted to 2027-01-10 by the owner on 2026-12-05 (before: to 2026-12-10 on 2026-11-24). Present at the CC-00 baseline: vite@5.4.21 (fixed: 6.4.4)"
 
 [[IgnoredVulns]]
 id = "GHSA-698v-4r3x-3vcv"
-ignoreUntil = 2026-12-10
-reason = "Re-accepted to 2026-12-10 by the owner on 2026-11-24. Present at the CC-00 baseline: vite@5.4.21 (fixed: 6.4.4)"
+ignoreUntil = 2027-01-10
+reason = "Re-accepted to 2027-01-10 by the owner on 2026-12-05 (before: to 2026-12-10 on 2026-11-24). Present at the CC-00 baseline: vite@5.4.21 (fixed: 6.4.4)"
 
 [[IgnoredVulns]]
 id = "GHSA-9jrq-w75r-8gcw"
-ignoreUntil = 2026-12-10
-reason = "Re-accepted to 2026-12-10 by the owner on 2026-11-24. Present at the CC-00 baseline: vite@5.4.21 (fixed: 6.4.4)"
+ignoreUntil = 2027-01-10
+reason = "Re-accepted to 2027-01-10 by the owner on 2026-12-05 (before: to 2026-12-10 on 2026-11-24). Present at the CC-00 baseline: vite@5.4.21 (fixed: 6.4.4)"
 
 [[IgnoredVulns]]
 id = "GHSA-fx2h-pf6j-xcff"
-ignoreUntil = 2026-12-10
-reason = "Re-accepted to 2026-12-10 by the owner on 2026-11-24. Present at the CC-00 baseline: vite@5.4.21 (fixed: 6.4.3)"
+ignoreUntil = 2027-01-10
+reason = "Re-accepted to 2027-01-10 by the owner on 2026-12-05 (before: to 2026-12-10 on 2026-11-24). Present at the CC-00 baseline: vite@5.4.21 (fixed: 6.4.3)"
 
 [[IgnoredVulns]]
 id = "GHSA-r825-w8mm-5pxw"
-ignoreUntil = 2026-12-10
-reason = "Re-accepted to 2026-12-10 by the owner on 2026-11-24. Present at the CC-00 baseline: vite@5.4.21 (fixed: 6.4.4)"
+ignoreUntil = 2027-01-10
+reason = "Re-accepted to 2027-01-10 by the owner on 2026-12-05 (before: to 2026-12-10 on 2026-11-24). Present at the CC-00 baseline: vite@5.4.21 (fixed: 6.4.4)"
 
 [[IgnoredVulns]]
 id = "GHSA-rq7h-c2jc-7f22"
-ignoreUntil = 2026-12-10
-reason = "Re-accepted to 2026-12-10 by the owner on 2026-11-24. Present at the CC-00 baseline: vite@5.4.21 (fixed: 6.4.4)"
+ignoreUntil = 2027-01-10
+reason = "Re-accepted to 2027-01-10 by the owner on 2026-12-05 (before: to 2026-12-10 on 2026-11-24). Present at the CC-00 baseline: vite@5.4.21 (fixed: 6.4.4)"
 
 [[IgnoredVulns]]
 id = "GHSA-v6wh-96g9-6wx3"
-ignoreUntil = 2026-12-10
-reason = "Re-accepted to 2026-12-10 by the owner on 2026-11-24. Present at the CC-00 baseline: vite@5.4.21 (fixed: 6.4.3)"
+ignoreUntil = 2027-01-10
+reason = "Re-accepted to 2027-01-10 by the owner on 2026-12-05 (before: to 2026-12-10 on 2026-11-24). Present at the CC-00 baseline: vite@5.4.21 (fixed: 6.4.3)"
 
 [[IgnoredVulns]]
 id = "GHSA-5xrq-8626-4rwp"
-ignoreUntil = 2026-12-10
-reason = "Re-accepted to 2026-12-10 by the owner on 2026-11-24. Present at the CC-00 baseline: vitest@2.1.9 (fixed: 3.2.6)"
+ignoreUntil = 2027-01-10
+reason = "Re-accepted to 2027-01-10 by the owner on 2026-12-05 (before: to 2026-12-10 on 2026-11-24). Present at the CC-00 baseline: vitest@2.1.9 (fixed: 3.2.6)"
 
 # Published after the baseline and recorded on 2026-10-31, the day CI first reported them. Not from the
 # CC-00 scan: the only fixed versions are new majors, pulled in transitively by eslint, typescript-eslint,
 # @sentry/nextjs's bundler plugin and crawlee, which pin the old majors. Re-accepted 2026-11-24 to
-# 2026-12-10 with the 14 above, by the same owner approval. minimatch 9.0.9 is in production through
+# 2026-12-10 with the 14 above, then 2026-12-05 to 2027-01-10 with them ("re-accept 16"); on 2026-12-05
+# crawlee and eslint still pin pre-11 majors, so there is no drop-in fix. minimatch 9.0.9 is in production through
 # @crawlee/core: each enqueueLinks call compiles `http{s,}://<origin>/**` from the page's own origin,
 # unescaped (enqueue_links.js:99; packages/engine/src/crawler.ts, `same-hostname`). WHATWG URL parsing
 # keeps braces and `*` in a hostname, and nothing in our code refuses them (normalizeDomain,
@@ -101,16 +105,17 @@ reason = "Re-accepted to 2026-12-10 by the owner on 2026-11-24. Present at the C
 
 [[IgnoredVulns]]
 id = "GHSA-g3hv-75wg-m249"
-ignoreUntil = 2026-12-10
-reason = "Re-accepted to 2026-12-10 by the owner on 2026-11-24; the crawl path is not reached while Node refuses brace hostnames (comment above). Published 2026-10-31 (medium): minimatch@3.1.5 via eslint, minimatch@9.0.9 via crawlee, minimatch@10.2.5 via typescript-eslint (fixed: 11.0.1, a new major)"
+ignoreUntil = 2027-01-10
+reason = "Re-accepted to 2027-01-10 by the owner on 2026-12-05 (before: to 2026-12-10 on 2026-11-24); the crawl path is not reached while Node refuses brace hostnames (comment above). Published 2026-10-31 (medium): minimatch@3.1.5 via eslint, minimatch@9.0.9 via crawlee, minimatch@10.2.5 via typescript-eslint (fixed: 11.0.1, a new major)"
 
 # Added 2026-12-01, approved by the owner at 14:10 ET ("approve the minimatch exception until 10
-# December", v2r/s1 note 003). Published 2026-12-01 (medium): minimatch.escape() output matches more or
+# December", v2r/s1 note 003); re-accepted 2026-12-05 to 2027-01-10 ("re-accept 16", note 038), the fix
+# still being minimatch 11 only. Published 2026-12-01 (medium): minimatch.escape() output matches more or
 # less than the literal input. The only fixed version is a new major, and 9.0.9 is in the crawl path, so
 # it is not overridden. @crawlee/core and @typescript-eslint/typescript-estree call no escape() of it
 # (rg '\.escape\(' in both packages' .js prints nothing).
 
 [[IgnoredVulns]]
 id = "GHSA-c859-jr93-m5j4"
-ignoreUntil = 2026-12-10
-reason = "Added 2026-12-01 with owner approval: minimatch@9.0.9 via crawlee, minimatch@10.2.5 via typescript-eslint (fixed: 11.0.8, a new major)"
+ignoreUntil = 2027-01-10
+reason = "Added 2026-12-01 with owner approval; re-accepted to 2027-01-10 by the owner on 2026-12-05: minimatch@9.0.9 via crawlee, minimatch@10.2.5 via typescript-eslint (fixed: 11.0.8, a new major)"
