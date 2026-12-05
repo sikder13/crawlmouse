@@ -3,7 +3,7 @@ import { basename } from 'node:path';
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import { failed, formatResults, listChecks, runChecks, type Check } from './check';
-import { connect, readOnlyApi, type Db } from './db';
+import { connect, openReady, readOnlyApi, type Db } from './db';
 import { alignExtensions, formatAlignment } from './extensions';
 import { listMigrations, rollbackPath, sha256, type MigrationFile } from './files';
 import {
@@ -62,6 +62,8 @@ export interface DryRunDeps {
   connect(url: string): Db;
   push(url: string, options: { dryRun: boolean }): Promise<{ files: string[] }>;
   log(line: string): void;
+  /** The wait between connection probes after a push (openReady); a real timer when absent. */
+  sleep?(ms: number): Promise<void>;
 }
 
 export class StepFailed extends Error {}
@@ -174,13 +176,15 @@ export async function dryRun(
       return [b, `branch ${b.ref}`];
     });
     db = deps.connect(created.url);
-    const branchDb = db;
+    // The branch connection in use. `push` replaces it after each CLI push, so this is read at each
+    // use and never kept.
+    const branchDb = () => db!;
     const createdRef = created.ref;
 
     await step('Branch replayed every recorded migration', async () => {
       const replay = await deps.waitForReplay(createdRef);
       const recorded = await readHistory(prodDb);
-      const onBranch = new Set((await readHistory(branchDb)).map((r) => r.version));
+      const onBranch = new Set((await readHistory(branchDb())).map((r) => r.version));
       const missing = recorded.filter((r) => !onBranch.has(r.version));
       if (replay.settled && replay.failed.length === 0 && missing.length === 0) {
         return [
@@ -201,7 +205,7 @@ export async function dryRun(
           `the branch has not recorded ${missing.length} of ${recorded.length} migrations; ` +
             `first missing: ${first.version} ${first.name ?? ''}`.trimEnd(),
         );
-        problems.push(`error: ${await firstError(createdRef, branchDb, first)}`);
+        problems.push(`error: ${await firstError(createdRef, branchDb(), first)}`);
       }
       if (replay.settled && replay.failed.length === 0)
         problems.push(`replay steps: ${replay.steps}`);
@@ -210,14 +214,14 @@ export async function dryRun(
 
     await step("Branch extensions match production's", async () => [
       undefined,
-      formatAlignment(await alignExtensions(prodDb, branchDb, deps.log)),
+      formatAlignment(await alignExtensions(prodDb, branchDb(), deps.log)),
     ]);
 
     const production = await step(
       'Branch fingerprint equals the production fingerprint',
       async () => {
         const prod = await readFingerprint(prodDb);
-        same(prod, await readFingerprint(branchDb), {
+        same(prod, await readFingerprint(branchDb()), {
           expected: 'production',
           actual: 'the branch',
         });
@@ -229,7 +233,7 @@ export async function dryRun(
     const pending = await step(
       'History is clean and each pending file has a rollback',
       async () => {
-        const rows = await readHistory(branchDb);
+        const rows = await readHistory(branchDb());
         const diff = diffHistory(files, rows);
         if (diff.misversioned.length + diff.orphans.length + diff.withoutStatements.length > 0) {
           throw new Error(
@@ -271,15 +275,29 @@ export async function dryRun(
         );
       }
       await deps.push(created!.url, { dryRun: false });
+      // The pooler can close a connection held across the CLI's push: run 47544052739 failed 12 ms
+      // after the push returned, with `write CONNECTION_CLOSED`, on a connection last used 3 s
+      // before. Everything after a push, reads and writes alike, runs on a connection opened after
+      // it. That one can be refused too for a moment (run 47548909841), so it is opened by
+      // openReady, which retries only its `select 1` probe. A statement is never retried.
+      const stale = db!;
+      db = undefined;
+      await stale.close().catch((err: unknown) => {
+        deps.log(`closing the branch connection held across the push: ${String(err)}`);
+      });
+      db = await openReady(() => deps.connect(created!.url), {
+        sleep: deps.sleep,
+        log: deps.log,
+      });
     };
     const checks = async () => {
-      const results = await runChecks(branchDb, checkFiles);
+      const results = await runChecks(branchDb(), checkFiles);
       if (failed(results)) throw new Error(formatResults(results));
       return `${results.length} checks pass`;
     };
 
     const revertAll = async (migrations: MigrationFile[]) => {
-      await revert(branchDb, migrations, deps.log);
+      await revert(branchDb(), migrations, deps.log);
       for (const m of migrations) {
         summary.rollbacks.push({
           file: basename(rollbackPath(m)),
@@ -293,11 +311,11 @@ export async function dryRun(
       `applied ${pending.length} file(s)`,
     ]);
     await step('Checks', async () => [undefined, await checks()]);
-    const applied = await readFingerprint(branchDb);
+    const applied = await readFingerprint(branchDb());
 
     await step('Each file runs again and changes nothing', async () => {
-      await rerun(branchDb, pending, deps.log);
-      same(applied, await readFingerprint(branchDb), {
+      await rerun(branchDb(), pending, deps.log);
+      same(applied, await readFingerprint(branchDb()), {
         expected: 'after the push',
         actual: 'after the re-run',
       });
@@ -306,7 +324,7 @@ export async function dryRun(
 
     await step('Rollbacks in reverse order restore the production fingerprint', async () => {
       await revertAll([...pending].reverse());
-      same(production, await readFingerprint(branchDb), {
+      same(production, await readFingerprint(branchDb()), {
         expected: 'production',
         actual: 'after the rollbacks',
       });
@@ -315,7 +333,7 @@ export async function dryRun(
 
     await step('supabase db push again', async () => {
       await push(pending);
-      same(applied, await readFingerprint(branchDb), {
+      same(applied, await readFingerprint(branchDb()), {
         expected: 'the first push',
         actual: 'the second push',
       });
@@ -334,10 +352,10 @@ export async function dryRun(
         if (missing.length > 0) {
           throw new Error(`no rollback for ${missing.map((m) => m.file).join(', ')}`);
         }
-        const before = await readFingerprint(branchDb);
+        const before = await readFingerprint(branchDb());
         await revertAll([...range].reverse());
         await push(range);
-        same(before, await readFingerprint(branchDb), {
+        same(before, await readFingerprint(branchDb()), {
           expected: 'before the rollbacks',
           actual: 'after the rollbacks and the push',
         });
@@ -429,6 +447,7 @@ function liveDeps(token: string): DryRunDeps {
     connect,
     push: (url, { dryRun }) => dbPush(url, { dryRun }),
     log: (line) => console.log(line),
+    sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   };
 }
 
