@@ -10,7 +10,7 @@
  * The articles are built when called, from the values the modules hold then.
  */
 import { MIN_GRADEABLE_PAGES } from '@crawlmouse/types';
-import type { WithheldReason } from '@crawlmouse/types/v2';
+import { ALERT_CONFIRM_DELAY_MS, type WithheldReason } from '@crawlmouse/types/v2';
 import {
   AUTH_LINK_MINUTES,
   RESEND_HINT_MINUTES,
@@ -236,6 +236,15 @@ function crawlerShownAsBlocked(): HelpArticle {
         ),
         s(
           `Our request differs from it: it carries our tag after the user agent and a ${FROM_HEADER} header, and it comes from our servers. A rule that matches the exact user-agent string, reads the ${FROM_HEADER} header, or looks at where a request comes from can answer the two differently.`,
+        ),
+      ),
+      p(
+        s(
+          `Before an alert about a crawler is sent, we read the same pages again ${numberWord(ALERT_CONFIRM_DELAY_MS / 60_000)} minutes after the check, and send it only if that second look sees the same. An alert we could not read again says so.`,
+          'change_emails',
+        ),
+        s(
+          'Both reads come from the same servers, so the second read rules out a passing answer, such as a timeout or a challenge page, but not a rule that refuses our servers alone.',
         ),
       ),
       see('how-we-crawl'),

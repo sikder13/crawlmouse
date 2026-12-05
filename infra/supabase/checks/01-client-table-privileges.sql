@@ -51,8 +51,8 @@ declared(rel, role, privilege, columns) as (
       'sender_domain', 'sender_domain_status', 'sender_from', 'spf_passes', 'updated_at',
       'vercel_domain_added_at']),
     ('public.alert_events', 'authenticated', 'SELECT', array[
-      'change_ids', 'channel', 'check_id', 'destination_hash', 'id', 'provider_message_id',
-      'reason', 'rule_id', 'sent_at', 'site_id', 'status']),
+      'change_ids', 'channel', 'check_id', 'confirmation', 'confirmed_at', 'destination_hash', 'id',
+      'provider_message_id', 'reason', 'rule_id', 'sent_at', 'site_id', 'status']),
     ('public.alert_rules', 'authenticated', 'DELETE', null),
     ('public.alert_rules', 'authenticated', 'SELECT', array[
       'account_id', 'channels', 'enabled', 'id', 'kind', 'last_fired_at',
