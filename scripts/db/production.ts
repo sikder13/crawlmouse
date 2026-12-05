@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import { failed, formatResults, runChecks } from './check';
-import { connect, readOnlyApi } from './db';
+import { connect, connectionLevelFailure, openReady, readOnlyApi, type Db } from './db';
 import { listMigrations, rollbackPath, sha256, type MigrationFile } from './files';
 import { formatFingerprint, readFingerprint } from './fingerprint';
 import { diffHistory, formatDiff, readHistory } from './history';
@@ -168,32 +168,150 @@ export interface ApplySteps {
   /** The files `supabase db push --dry-run` lists. */
   listed(): Promise<string[]>;
   push(): Promise<void>;
+  /** The versions production's history records, read on a connection other than the lock's. */
+  recorded(): Promise<string[]>;
+  /** The pids holding the advisory lock, read on a connection other than the lock's. */
+  lockHolders(): Promise<number[]>;
+}
+
+export interface ApplyResult {
+  /** False when nothing was pending. */
+  applied: boolean;
+  /**
+   * The lock's connection was closed by the time the push returned, and the recovery below found
+   * every manifest file recorded and the lock free.
+   */
+  lockConnectionClosed: boolean;
+}
+
+/**
+ * The lock's connection failed rather than the unlock statement: the other end closed it
+ * (postgres.js's CONNECTION_CLOSED, the pooler's in run 47544052739) or another connection-level
+ * failure (`CONNECTION_LEVEL_CODES` in db.ts).
+ */
+export const connectionClosed = connectionLevelFailure;
+
+/**
+ * Where `pg_advisory_lock(bigint)` puts its key in `pg_locks`: the high 32 bits in `classid`, the
+ * low 32 in `objid`, with `objsubid` 1 (the two-int4 form uses 2).
+ */
+export function advisoryLockIds(key: number): { classid: number; objid: number } {
+  if (!Number.isSafeInteger(key) || key < 0) {
+    throw new Error(`${key} is not a non-negative safe integer`);
+  }
+  return { classid: Math.floor(key / 2 ** 32), objid: key % 2 ** 32 };
+}
+
+const DB_OPS_LOCK_IDS = advisoryLockIds(DB_OPS_LOCK_KEY);
+
+/** The sessions holding DB_OPS_LOCK_KEY. No parameters: the read-only Management API takes none. */
+export const LOCK_HOLDERS =
+  "select pid from pg_catalog.pg_locks where locktype = 'advisory' " +
+  `and classid = ${DB_OPS_LOCK_IDS.classid} and objid = ${DB_OPS_LOCK_IDS.objid} ` +
+  'and objsubid = 1 and granted order by pid';
+
+export async function lockHolders(db: Db): Promise<number[]> {
+  return (await db.query<{ pid: number }>(LOCK_HOLDERS)).map((r) => Number(r.pid));
+}
+
+export async function recordedVersions(db: Db): Promise<string[]> {
+  return (await readHistory(db)).map((r) => r.version);
+}
+
+/**
+ * Takes the session lock on `conn` and returns its release, which unlocks explicitly on the same
+ * connection: a pooler that keeps the server connection after the client leaves must not keep the
+ * lock with it. The release closes `conn`.
+ */
+export async function sessionLock(conn: Db): Promise<() => Promise<void>> {
+  await conn.query('select pg_advisory_lock($1)', [DB_OPS_LOCK_KEY]);
+  return async () => {
+    try {
+      const [row] = await conn.query<{ released: boolean }>(
+        'select pg_advisory_unlock($1) as released',
+        [DB_OPS_LOCK_KEY],
+      );
+      if (row?.released !== true) {
+        throw new Error(
+          'the advisory lock was not held at the end of the push; a rollback may have run during it',
+        );
+      }
+    } finally {
+      await conn.close();
+    }
+  };
+}
+
+/** The owner's next step when a session still holds the lock; null when none does. */
+function heldBy(pids: number[]): string | null {
+  if (pids.length === 0) return null;
+  return (
+    `the advisory lock ${DB_OPS_LOCK_KEY} is still held by pid ${pids.join(', ')}, so a ` +
+    'production rollback would wait for it and fail. End it in the SQL editor, after checking ' +
+    `that no apply is running: ${pids.map((p) => `select pg_terminate_backend(${p});`).join(' ')}`
+  );
+}
+
+/**
+ * The release failed because the lock's connection was closed. The push has run by then, so the
+ * apply stands if production records every manifest file and no session holds the lock; otherwise
+ * it fails, naming what is wrong.
+ */
+async function afterLockConnectionClosed(
+  manifest: Manifest,
+  steps: ApplySteps,
+  closedErr: Error,
+  log: (line: string) => void,
+): Promise<void> {
+  const recorded = new Set(await steps.recorded());
+  const missing = manifest.filter((m) => !recorded.has(m.file.slice(0, 14)));
+  const problems = [
+    ...(missing.length > 0
+      ? [`production's history does not record ${missing.map((m) => m.file).join(', ')}`]
+      : []),
+    ...[heldBy(await steps.lockHolders())].filter((p): p is string => p !== null),
+  ];
+  const what = `the connection holding the advisory lock closed after the push (${closedErr.message})`;
+  if (problems.length > 0) throw new Error(`${what}; ${problems.join('; ')}`);
+  log(`${what}; production records every manifest file and no session holds the lock`);
 }
 
 /**
  * Takes the lock first and holds it to the end of the push, so every check below reads production
- * as the push will find it: a rollback cannot commit between a check and the push. Returns false
- * when nothing is pending.
+ * as the push will find it: a rollback cannot commit between a check and the push. `applied` is
+ * false when nothing is pending.
  */
 export async function applyUnderLock(
   manifest: Manifest,
   planned: Record<string, string>,
   steps: ApplySteps,
   log: (line: string) => void = console.error,
-): Promise<boolean> {
+): Promise<ApplyResult> {
   const release = await steps.lock();
   let applied: boolean;
   try {
     applied = await checkAndPush(manifest, planned, steps);
   } catch (err) {
-    // The refusal or the push failure is the error to report; a failed release is logged.
-    await release().catch((releaseErr: unknown) =>
-      log(`releasing the lock also failed: ${String(releaseErr)}`),
-    );
+    // The refusal or the push failure is the error to report; a failed release is logged, with
+    // the session still holding the lock when its connection was closed.
+    await release().catch(async (releaseErr: unknown) => {
+      log(`releasing the lock also failed: ${String(releaseErr)}`);
+      if (!connectionClosed(releaseErr)) return;
+      const held = await steps.lockHolders().then(heldBy, (e: unknown) => {
+        return `could not read who holds the advisory lock: ${String(e)}`;
+      });
+      if (held) log(held);
+    });
     throw err;
   }
-  await release();
-  return applied;
+  try {
+    await release();
+  } catch (err) {
+    if (!connectionClosed(err)) throw err;
+    await afterLockConnectionClosed(manifest, steps, err as Error, log);
+    return { applied, lockConnectionClosed: true };
+  }
+  return { applied, lockConnectionClosed: false };
 }
 
 async function checkAndPush(
@@ -226,40 +344,30 @@ async function apply(
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as Manifest;
   const planned = JSON.parse(readFileSync(productionPath, 'utf8')) as Record<string, string>;
   const url = await new ManagementApi(token).poolerUrl(PRODUCTION_REF, password);
-  const applied = await applyUnderLock(manifest, planned, {
-    async lock() {
-      // A connection of its own, holding a session lock. The release unlocks explicitly: a pooler
-      // that keeps the server connection after the client leaves must not keep the lock with it.
-      const conn = connect(url, { recycle: false });
-      await conn.query('select pg_advisory_lock($1)', [DB_OPS_LOCK_KEY]);
-      return async () => {
-        try {
-          const [row] = await conn.query<{ released: boolean }>(
-            'select pg_advisory_unlock($1) as released',
-            [DB_OPS_LOCK_KEY],
-          );
-          if (row?.released !== true) {
-            throw new Error(
-              'the advisory lock was not held at the end of the push; a rollback may have run during it',
-            );
-          }
-        } finally {
-          await conn.close();
-        }
-      };
-    },
+  const { applied, lockConnectionClosed } = await applyUnderLock(manifest, planned, {
+    // A connection of its own, holding a session lock (sessionLock).
+    lock: () => sessionLock(connect(url, { recycle: false })),
     pending: () => pendingOnProduction(token),
     fingerprint: async () => digests(await readFingerprint(readOnlyApi(PRODUCTION_REF, token))),
     listed: async () => (await dbPush(url, { dryRun: true })).files,
     push: async () => {
       await dbPush(url, { dryRun: false });
     },
+    recorded: () => recordedVersions(readOnlyApi(PRODUCTION_REF, token)),
+    lockHolders: () => lockHolders(readOnlyApi(PRODUCTION_REF, token)),
   });
   if (!applied) {
     publish('### Nothing to apply\n\nProduction has no pending migration files.');
     return;
   }
-  await report(url, `### Applied to production (${PRODUCTION_REF})\n\n${filesTable(manifest)}`);
+  const closedNote = lockConnectionClosed
+    ? '\n\nThe connection holding the advisory lock closed after the push. Read through the ' +
+      'read-only Management API: the history records every file below, and no session holds the lock.'
+    : '';
+  await report(
+    () => connect(url),
+    `### Applied to production (${PRODUCTION_REF})${closedNote}\n\n${filesTable(manifest)}`,
+  );
 }
 
 /**
@@ -309,18 +417,34 @@ async function rollback(
     await db.close();
   }
   await report(
-    url,
+    () => connect(url),
     `### Rolled back on production (${PRODUCTION_REF})\n\n\`${file}\` reverted \`${migration.file}\`.`,
   );
 }
 
-/** Runs the checks and the fingerprint, writes both to the job summary, and fails on a check. */
-async function report(url: string, heading: string): Promise<void> {
-  const db = connect(url);
+/**
+ * Runs the checks and the fingerprint, writes both to the job summary, and fails on a check. It runs
+ * right after a push or a rollback, when the pooler can refuse a new session for a moment (run
+ * 47548909841), so its connection comes from openReady, which retries only the probe.
+ */
+export async function report(
+  open: () => Db,
+  heading: string,
+  {
+    sleep,
+    log = console.log,
+    write = (markdown: string) => publish(markdown),
+  }: {
+    sleep?: (ms: number) => Promise<void>;
+    log?: (line: string) => void;
+    write?: (markdown: string) => void;
+  } = {},
+): Promise<void> {
+  const db = await openReady(open, { sleep, log });
   try {
     const results = await runChecks(db);
     const fp = await readFingerprint(db);
-    publish(
+    write(
       [
         heading,
         '',
