@@ -6,7 +6,7 @@
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import fc from 'fast-check';
-import type { Change, Verdict } from '@crawlmouse/types/v2';
+import { AlertRuleKindSchema, type Change, type Verdict } from '@crawlmouse/types/v2';
 import { describe, expect, it } from 'vitest';
 import { FIX_SUBJECT } from '../../../../../packages/engine/src/v2/diff/subjects';
 import { fixture } from '../fixtures';
@@ -541,5 +541,23 @@ describe('properties', () => {
         }
       }),
     );
+  });
+});
+
+describe('the first check at the Readable-point grade version (CTO note 058)', () => {
+  it('alerts nothing, on any rule: the diff gives it one baseline row and no grade delta', () => {
+    // packages/engine/src/v2/build/readable-point-build.test.ts builds the pair: the only row is this.
+    const boundary = change({ kind: 'baseline', subject: 'grade', grade_deltas: [] });
+    const kinds = AlertRuleKindSchema.options;
+    expect(kinds.length).toBeGreaterThan(0);
+    expect(
+      evaluateAlerts(
+        input({
+          changes: [boundary],
+          rules: kinds.map((k) => rule(k, { channels: ['email', 'slack'] })),
+          textShare: { before: 0.9, now: 0.1 },
+        }),
+      ),
+    ).toEqual([]);
   });
 });
