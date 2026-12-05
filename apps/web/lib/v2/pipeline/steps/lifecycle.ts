@@ -129,12 +129,14 @@ async function failWith(
  * whatever the event said (security 6).
  */
 export async function failCheck(
-  store: Pick<PipelineStore, 'fail' | 'siteOf'>,
+  store: Pick<PipelineStore, 'fail' | 'siteOf' | 'giveBackFullRender'>,
   checkId: string,
   reason: FailureReason,
 ): Promise<FailOutput> {
   const { failed, as } = await failWith(store, checkId, reason);
   if (!failed) return { failed: false };
+  // Row 17: a full render is refunded when its run fails (CTO note 064); none held, nothing given.
+  await store.giveBackFullRender(checkId);
   const siteId = await store.siteOf(checkId);
   if (siteId === null) throw new Error(`fail: check ${checkId} has no row after it failed`);
   return as ? { failed: true, siteId, as } : { failed: true, siteId };
@@ -145,7 +147,7 @@ export async function failCheck(
  * claimed it; without that id, the check the run claimed. Null when no check is failed `canceled`.
  */
 export async function failCancelled(
-  store: Pick<PipelineStore, 'checkOfRun' | 'fail' | 'siteOf'>,
+  store: Pick<PipelineStore, 'checkOfRun' | 'fail' | 'siteOf' | 'giveBackFullRender'>,
   run: CancelledRun,
 ): Promise<CancelledCheck | null> {
   if (run.checkId !== null) {
@@ -154,13 +156,20 @@ export async function failCancelled(
   }
   const claimed = await store.checkOfRun(run.runId);
   if (claimed === null) return null;
-  return (await store.fail(null, 'canceled', run.runId)) ? claimed : null;
+  if (!(await store.fail(null, 'canceled', run.runId))) return null;
+  await store.giveBackFullRender(claimed.checkId);
+  return claimed;
 }
 
 /** The reaper's cutoff: a heartbeat before it is REAP_AFTER_S old. */
 export const reapCutoff = (now: number): string => iso(now - REAP_AFTER_S * 1000);
 
-export const reapStalled = (
-  store: Pick<PipelineStore, 'reap'>,
+export async function reapStalled(
+  store: Pick<PipelineStore, 'reap' | 'giveBackFullRender'>,
   now: () => number,
-): Promise<ReapedCheck[]> => store.reap(reapCutoff(now()));
+): Promise<ReapedCheck[]> {
+  const reaped = await store.reap(reapCutoff(now()));
+  // Row 17: each reaped check's full render back, as any failed check's.
+  for (const r of reaped) await store.giveBackFullRender(r.checkId);
+  return reaped;
+}
