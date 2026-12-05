@@ -23,7 +23,9 @@ v2_tables(rel) as (
     ('public.usage_events'), ('public.account_attribution'), ('public.check_ledger_drafts'),
     ('public.founder_notices'),
     -- The daily render budget: no client role holds anything on either.
-    ('public.render_budget_days'), ('public.render_reservations')
+    ('public.render_budget_days'), ('public.render_reservations'),
+    -- Row 17's full renders a month: no client role holds anything on it.
+    ('public.full_render_uses')
 ),
 -- (relation, role, privilege, columns); null columns is a grant on the whole table.
 declared(rel, role, privilege, columns) as (
@@ -51,8 +53,8 @@ declared(rel, role, privilege, columns) as (
       'sender_domain', 'sender_domain_status', 'sender_from', 'spf_passes', 'updated_at',
       'vercel_domain_added_at']),
     ('public.alert_events', 'authenticated', 'SELECT', array[
-      'change_ids', 'channel', 'check_id', 'destination_hash', 'id', 'provider_message_id',
-      'reason', 'rule_id', 'sent_at', 'site_id', 'status']),
+      'change_ids', 'channel', 'check_id', 'confirmation', 'confirmed_at', 'destination_hash', 'id',
+      'provider_message_id', 'reason', 'rule_id', 'sent_at', 'site_id', 'status']),
     ('public.alert_rules', 'authenticated', 'DELETE', null),
     ('public.alert_rules', 'authenticated', 'SELECT', array[
       'account_id', 'channels', 'enabled', 'id', 'kind', 'last_fired_at',

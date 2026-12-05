@@ -243,6 +243,8 @@ async function freshRow(table: NewTable): Promise<Record<string, unknown>> {
       );
     case 'render_reservations':
       return ROWS.render_reservations(randomUUID(), check, '2021-01-01');
+    case 'full_render_uses':
+      return ROWS.full_render_uses(world.accountId, randomUUID(), '2026-11-01');
   }
 }
 
@@ -358,6 +360,8 @@ const HIDDEN: Record<NewTable, string[] | null> = {
   // V2R A2's daily render budget: service only.
   render_budget_days: null,
   render_reservations: null,
+  // V2R row 17: service only.
+  full_render_uses: null,
 };
 const ALERT_INSERT = ['account_id', 'site_id', 'kind', 'enabled', 'threshold_points', 'channels'];
 const ALERT_UPDATE = ['enabled', 'threshold_points', 'channels'];
@@ -436,6 +440,8 @@ async function postureViolations(d: Db, table: NewTable): Promise<string[]> {
   // V2R A2: the render budget's functions run as the service role; a day's row is never deleted.
   if (table === 'render_budget_days') expectedTable.service_role = 'arw';
   if (table === 'render_reservations') expectedTable.service_role = 'arwd';
+  // V2R row 17: its functions take and give back a use; the service reads the count.
+  if (table === 'full_render_uses') expectedTable.service_role = 'ard';
   // 028 lets service_role read its ledgers and suppressions; its functions write them.
   if (['email_sends', 'email_suppressions', 'slack_sends'].includes(table))
     expectedTable.service_role = 'r';
@@ -1061,6 +1067,11 @@ const RULE_CASES: Record<
   alert_events_reason: {
     table: 'alert_events',
     row: async () => ({ ...(await freshRow('alert_events')), reason: 'provider_500' }),
+  },
+  // Owner rule R4 (migration 20261203000003): a held standing on a row that was sent.
+  alert_events_confirmation: {
+    table: 'alert_events',
+    row: async () => ({ ...(await freshRow('alert_events')), confirmation: 'unconfirmed_held' }),
   },
   alert_rules_fired_pair: {
     table: 'alert_rules',

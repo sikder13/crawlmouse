@@ -401,7 +401,7 @@ const ROWS: readonly RowInput[] = [
     steps: 1,
     stepsHow:
       "plan; then one per channel ('email', 'slack') when an alert fires; a crawler-access alert first adds confirm-wait, confirm-1 and confirm-poll-1-p with confirm-result-1-p until the read ends (owner rule R4), and confirm-again with a second read when the first left a change unread",
-    stepAt: [83, 133],
+    stepAt: [84, 134],
   },
   {
     file: 'inngest/competitors.ts',

@@ -72,7 +72,7 @@ const allHosts = (): string[] => Object.values(QA_HOSTS).flat();
 const labHosts = (): string[] => allHosts().filter((h) => h.endsWith(LAB_ZONE));
 const label = (host: string): string => host.slice(0, -LAB_ZONE.length);
 
-/** The large lab's four hosts: one function renders their pages (api/large.mjs), so they have no folder. */
+/** The large lab's five hosts: one function renders their pages (api/large.mjs), so they have no folder. */
 const largeHosts = (): string[] => Object.values(LARGE as Record<string, string>);
 /** The dense lab's host: its function renders its pages (api/dense.mjs), so it has no folder either. */
 const denseHosts = (): string[] => Object.values(DENSE as Record<string, string>);
@@ -181,7 +181,7 @@ const taggedUserAgents = (): string[] => [
 ];
 
 describe('QA_HOSTS', () => {
-  it('names the twenty-three lab sites under lab.crawlmouse.com, and the owner’s two domains', () => {
+  it('names the twenty-four lab sites under lab.crawlmouse.com, and the owner’s two domains', () => {
     expect(allHosts()).toEqual([
       'nahltech.com',
       'crawlmouse.com',
@@ -206,6 +206,7 @@ describe('QA_HOSTS', () => {
       'large-slow.lab.crawlmouse.com',
       'large-throttle.lab.crawlmouse.com',
       'large-throttle-bare.lab.crawlmouse.com',
+      'large-crawl-slow.lab.crawlmouse.com',
       'dense.lab.crawlmouse.com',
       'fixme.lab.crawlmouse.com',
     ]);
@@ -225,6 +226,7 @@ describe('the lab serves every lab host', () => {
         QA_HOSTS.largeSlow,
         QA_HOSTS.largeThrottle,
         QA_HOSTS.largeThrottleBare,
+        QA_HOSTS.largeCrawlSlow,
       ].sort(),
     );
     expect(denseHosts()).toEqual([QA_HOSTS.dense]);
@@ -518,11 +520,11 @@ describe('the lab serves every lab host', () => {
     }
   });
 
-  // The large lab's four hosts and the dense lab exist to be crawled past 500 pages, so they alone are
+  // The large lab's five hosts and the dense lab exist to be crawled past 500 pages, so they alone are
   // exempt, each held to 2,600 (scripts/qa/large-lab.test.ts holds large's 2,400 floor,
   // scripts/qa/dense-lab.test.ts dense's 2,000), and row 22's fixme, rendered too, is counted by its
   // own list. Every host with a folder stays under 500 in all.
-  it('holds under 500 pages across every host but the six rendered ones, and each of those to 2,600', () => {
+  it('holds under 500 pages across every host but the seven rendered ones, and each of those to 2,600', () => {
     const pages = (dir: string): number =>
       readdirSync(dir, { withFileTypes: true }).reduce(
         (n, e) =>
@@ -538,12 +540,13 @@ describe('the lab serves every lab host', () => {
         'large-slow.lab.crawlmouse.com',
         'large-throttle.lab.crawlmouse.com',
         'large-throttle-bare.lab.crawlmouse.com',
+        'large-crawl-slow.lab.crawlmouse.com',
       ].sort(),
     );
     const served = (host: string): number =>
       exempt.has(host) ? renderedPaths(host).length : pages(join(SITES, label(host)));
     const others = labHosts().filter((h) => !exempt.has(h));
-    expect(others.length).toBe(labHosts().length - 6);
+    expect(others.length).toBe(labHosts().length - 7);
     expect(others.reduce((n, h) => n + served(h), 0)).toBeLessThan(500);
     // Nothing else under sites/ escapes the count: the folders are the other hosts' and no more.
     expect(pages(SITES)).toBe(others.reduce((n, h) => n + served(h), 0));
