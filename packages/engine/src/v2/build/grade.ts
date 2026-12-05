@@ -48,8 +48,11 @@ export interface Graded {
   outcomes: DetectorOutcome[];
   /** The detected fixes whose packet builder threw: each carries no packet. */
   packet_faults: { type: FixType; fingerprint: string }[];
-  /** What Readable was measured on, at the Readable-point grade version; null at any other. */
-  readable: ReadableSample | null;
+  /**
+   * At the Readable-point grade version, what Readable was measured on and the site share over the
+   * same groups (null when no page was measured); null at any other version.
+   */
+  readable: { sample: ReadableSample; site_text_share: number | null } | null;
 }
 
 export function gradeAssembled(
@@ -147,7 +150,8 @@ export function gradeAssembled(
     grades,
     outcomes,
     packet_faults,
-    readable: point?.sample ?? null,
+    readable:
+      point === null ? null : { sample: point.sample, site_text_share: point.site_text_share },
   };
 }
 

@@ -368,7 +368,8 @@ export const CheckSchema = z
          * (readable-design.md §2): graded pages with a measured share of all graded pages, Readable
          * groups with a measured page of all groups, the graded pages inside those groups, and which
          * floor withheld Readable as a range (`coverage`: those pages are under half the graded pages;
-         * `renders`: fewer than 5 pages were measured and some group has none), neither when it is a
+         * `renders`: fewer than 5 pages were measured and some group has none; `large_group`: a group
+         * of 20 % or more of the graded pages was measured on fewer than 2 pages), none when it is a
          * point. Absent on a check graded at any other version.
          */
         readable: z
@@ -378,7 +379,20 @@ export const CheckSchema = z
             groups_measured: CountSchema,
             groups_total: CountSchema,
             covered_pages: CountSchema,
-            below_floor: z.strictObject({ coverage: z.boolean(), renders: z.boolean() }),
+            below_floor: z.strictObject({
+              coverage: z.boolean(),
+              renders: z.boolean(),
+              large_group: z.boolean(),
+            }),
+            /**
+             * The groups the large-group floor names (CTO note 059): each holds 20 % or more of the
+             * graded pages and was measured on fewer than 2 of them (or fewer than all, if it has
+             * fewer than 2); its key, its graded pages, its measured pages. Empty when the floor holds
+             * for none.
+             */
+            large_groups: z.array(
+              z.strictObject({ key: TemplateKeySchema, pages: CountSchema, measured: CountSchema }),
+            ),
           })
           .optional(),
       })

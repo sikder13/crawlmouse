@@ -35,18 +35,19 @@ const assembledOf = (input: BuildInput) =>
   assemble(input, readBatches(input.batches, input.check, input.lineage.worker_release));
 
 /**
- * 15 graded pages: the home page, 8 top-level pages (each its own crawl template, one group `/{page}`
- * because / has 8 children) and 6 `/docs/{slug}` pages. Rendered: the home page at 0.9 and five
- * top-level pages at 0.2, 0.4, 0.6, 0.8 and 1.0.
+ * 11 graded pages: the home page, 8 top-level pages (each its own crawl template, one group `/{page}`
+ * because / has 8 children) and 2 `/docs/{slug}` pages (18 % of the graded pages, under the
+ * large-group floor's 20 %). Rendered: the home page at 0.9 and five top-level pages at 0.2, 0.4, 0.6,
+ * 0.8 and 1.0.
  *
- * Today (by crawl template): known = 0.9 + 0.2 + 0.4 + 0.6 + 0.8 + 1.0 = 3.9 over 6 templates; 9 pages
- * in templates with no render (3 top-level, 6 docs) → the range 30 × 3.9/15 = 7.8 to 30 × 12.9/15 = 25.8.
- * Readable point: /{page} takes median 0.6 for 8 pages, / takes 0.9; covered 9 of 15 (60 %), 6 measured;
- * share = (0.9 + 4.8) / 9; Readable = 30 × 5.7 / 9 = 19.
+ * Today (by crawl template): known = 0.9 + 0.2 + 0.4 + 0.6 + 0.8 + 1.0 = 3.9 over 6 templates; 5 pages
+ * in templates with no render (3 top-level, 2 docs) → the range 30 × 3.9/11 = 10.636… to
+ * 30 × 8.9/11 = 24.272…. Readable point: /{page} takes median 0.6 for 8 pages, / takes 0.9; covered 9
+ * of 11, 6 measured, /{page} (73 %) measured on 5; share = (0.9 + 4.8) / 9; Readable = 30 × 5.7 / 9 = 19.
  */
 const H = 'https://group-site.test';
 const TOP = ['/alpha', '/beta', '/gamma', '/delta', '/epsilon', '/zeta', '/eta', '/theta'];
-const DOCS = ['a', 'b', 'c', 'd', 'e', 'f'].map((s) => `/docs/page-${s}`);
+const DOCS = ['a', 'b'].map((s) => `/docs/page-${s}`);
 const SHARES: [string, number][] = [
   ['', 0.9],
   ['/alpha', 0.2],
@@ -130,7 +131,7 @@ describe('condition 1: the render pool', () => {
     expect(on.outcome.pages.map((p) => p.url)).toEqual(
       selectGroupRenders(on.plan.candidates, on.plan.groups!, [], 2).map((p) => p.url),
     );
-    // The largest group is /{page} (8 pages), then /docs/{slug} (6).
+    // The largest group is /{page} (8 pages), then /docs/{slug} (2).
     expect(on.outcome.pages.map((p) => p.url.slice(H.length))).toEqual([
       expect.stringMatching(/^\/[a-z]+$/),
       expect.stringMatching(/^\/docs\//),
@@ -173,18 +174,32 @@ describe('the builder at the Readable-point grade version', () => {
     const on = buildCheck(at(groupSite(), READABLE_POINT_GRADE_VERSION));
     expect(off.check.ai_readability!.components.readable).toMatchObject({
       score: null,
-      range: { min: 7.8, max: 25.8 },
+      range: { min: 10.64, max: 24.27 },
     });
     expect(on.check.ai_readability!.components.readable).toMatchObject({ score: 19, range: null });
     expect(on.check.without_js!.readable).toEqual({
       measured_pages: 6,
-      graded_pages: 15,
+      graded_pages: 11,
       groups_measured: 2,
       groups_total: 3,
       covered_pages: 9,
-      below_floor: { coverage: false, renders: false },
+      below_floor: { coverage: false, renders: false, large_group: false },
+      large_groups: [],
     });
     expect(off.check.without_js!).not.toHaveProperty('readable');
+  });
+
+  it('gives the site share over the same groups as Readable on, and over templates off', () => {
+    // Off: the six rendered templates' shares, each one page: 3.9 / 6 = 0.65.
+    // On: (0.9 + 8 × 0.6) / 9 = 5.7 / 9, the share Readable is 30 times.
+    const off = buildCheck(groupSite());
+    const on = buildCheck(at(groupSite(), READABLE_POINT_GRADE_VERSION));
+    expect(off.check.without_js!.site_text_share).toBeCloseTo(0.65, 12);
+    expect(on.check.without_js!.site_text_share).toBeCloseTo(5.7 / 9, 12);
+    expect(30 * on.check.without_js!.site_text_share).toBeCloseTo(
+      on.check.ai_readability!.components.readable.score!,
+      2,
+    );
   });
 });
 
@@ -275,7 +290,13 @@ describe('condition 4: off is today, on moves Readable and the AI total only', (
     [
       'a site whose top-level pages group (Readable a range today, a point on)',
       async () => [groupSite(), at(groupSite(), READABLE_POINT_GRADE_VERSION)],
-      [...RECORD, ...READABLE_MOVED].sort(),
+      [
+        ...RECORD,
+        ...READABLE_MOVED,
+        // The site share is taken over the same groups as Readable on; the grading summary logs it.
+        '.check.without_js.site_text_share',
+        '.summaries[].site_text_share',
+      ].sort(),
     ],
     [
       'the empty-shell site, rendered under each pick',

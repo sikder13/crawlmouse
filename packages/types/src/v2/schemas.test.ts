@@ -2156,7 +2156,8 @@ describe("a check's Readable sample at the Readable-point grade version (CTO not
     groups_measured: 2,
     groups_total: 3,
     covered_pages: 9,
-    below_floor: { coverage: false, renders: false },
+    below_floor: { coverage: false, renders: false, large_group: false },
+    large_groups: [],
   };
   const withSample = (readable: unknown) => {
     const c = finished();
@@ -2171,7 +2172,14 @@ describe("a check's Readable sample at the Readable-point grade version (CTO not
 
   it.each([
     [sample],
-    [{ ...sample, below_floor: { coverage: true, renders: true } }],
+    [{ ...sample, below_floor: { coverage: true, renders: true, large_group: true } }],
+    [
+      {
+        ...sample,
+        below_floor: { coverage: false, renders: false, large_group: true },
+        large_groups: [{ key: '/products/{slug}', pages: 142, measured: 1 }],
+      },
+    ],
     [{ ...sample, measured_pages: 0, groups_measured: 0, covered_pages: 0 }],
   ])('parses with %j', (readable) => {
     expect(CheckSchema.safeParse(withSample(readable)).success).toBe(true);
@@ -2180,6 +2188,9 @@ describe("a check's Readable sample at the Readable-point grade version (CTO not
   it.each([
     [{ ...sample, below_floor: ['coverage'] }],
     [{ ...sample, below_floor: { coverage: false } }],
+    [{ ...sample, below_floor: { coverage: false, renders: false } }],
+    [{ ...sample, large_groups: [{ key: 'products', pages: 1, measured: 0 }] }],
+    [{ ...sample, large_groups: [{ key: '/p', pages: 1 }] }],
     [{ ...sample, measured_pages: -1 }],
     [{ ...sample, groups_total: 1.5 }],
     [{ ...sample, share: 0.6 }],

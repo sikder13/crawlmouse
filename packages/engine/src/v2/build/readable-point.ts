@@ -15,7 +15,12 @@
  *   - `coverage`: the pages in groups with a measured page are under READABLE_FLOOR.min_covered_share
  *     of the graded pages;
  *   - `renders`: fewer than READABLE_FLOOR.min_measured_pages pages were measured and some group has
- *     none (a site whose every group has a measured page is a census, whatever its size).
+ *     none (a site whose every group has a measured page is a census, whatever its size);
+ *   - `large_group` (CTO note 059): a group holding READABLE_FLOOR.large_group_share or more of the
+ *     graded pages has fewer than READABLE_FLOOR.large_group_min_measured measured pages (or fewer than
+ *     its own page count, for a smaller group). One page's share does not stand for a large section:
+ *     inside groups the panel measured more than once, shares spread widely. Withheld this way, the
+ *     range counts that group's pages at 0 and at 1.
  *
  * The result is given to the grade as ReadablePage inputs (`inputs`) that grade/readable.ts's
  * `readableScore` turns into exactly that number or range: each page carries its group's value (the
@@ -41,8 +46,17 @@ export const isReadablePoint = (gradeVersion: string): boolean =>
 export const gradeVersionFor = (readablePointOn: boolean): string =>
   readablePointOn ? READABLE_POINT_GRADE_VERSION : GRADE_VERSION;
 
-/** The two floors of §2.4. Proposals the panel tests; not tuned from it. */
-export const READABLE_FLOOR = { min_covered_share: 0.5, min_measured_pages: 5 } as const;
+/**
+ * The floors: §2.4's two, and CTO note 059's large group (a group holding `large_group_share` or more
+ * of the graded pages needs `large_group_min_measured` measured pages, or all of its pages when it has
+ * fewer). Proposals the panel tests; not tuned from it.
+ */
+export const READABLE_FLOOR = {
+  min_covered_share: 0.5,
+  min_measured_pages: 5,
+  large_group_share: 0.2,
+  large_group_min_measured: 2,
+} as const;
 
 /** Which floor withheld Readable; both false when it is a point. */
 export interface ReadableFloors {
@@ -50,6 +64,15 @@ export interface ReadableFloors {
   coverage: boolean;
   /** Fewer than min_measured_pages pages were measured, and some group has none. */
   renders: boolean;
+  /** A group of large_group_share or more of the graded pages has too few measured pages. */
+  large_group: boolean;
+}
+
+/** A group the large-group floor names: its key, its graded pages and its measured pages. */
+export interface ShortGroup {
+  key: string;
+  pages: number;
+  measured: number;
 }
 
 /** What Readable was measured on, as the check records it (`Check.without_js.readable`). */
@@ -62,8 +85,10 @@ export interface ReadableSample {
   groups_total: number;
   /** Graded pages in groups with a measured page. */
   covered_pages: number;
-  /** The floors that withheld Readable as a range; neither when it is a point. */
+  /** The floors that withheld Readable as a range; none when it is a point. */
   below_floor: ReadableFloors;
+  /** The groups the large-group floor names, largest first (ties by key); none when it does not hold. */
+  large_groups: ShortGroup[];
 }
 
 export interface ReadablePointPage {
@@ -111,15 +136,30 @@ export function readablePoint(pages: readonly ReadablePointPage[]): ReadablePoin
     .reduce((n, g) => n + g.pages, 0);
   const n = pages.length;
   const uncovered = n - covered;
+  const short = [...byGroup]
+    .filter(
+      ([, g]) =>
+        g.pages >= READABLE_FLOOR.large_group_share * n &&
+        g.shares.length < Math.min(READABLE_FLOOR.large_group_min_measured, g.pages),
+    )
+    .map(([key, g]) => ({ key, pages: g.pages, measured: g.shares.length }))
+    .sort((a, b) => b.pages - a.pages || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
   const below_floor: ReadableFloors = {
     coverage: n === 0 || covered / n < READABLE_FLOOR.min_covered_share,
     renders: estimate.measured_pages < READABLE_FLOOR.min_measured_pages && uncovered > 0,
+    large_group: short.length > 0,
   };
   const share = estimate.site_text_share;
-  const point = !below_floor.coverage && !below_floor.renders;
+  const point = !below_floor.coverage && !below_floor.renders && !below_floor.large_group;
   const fill = point && share !== null ? share : null;
+  // Withheld, a group with no measured page, and a large group measured on too few pages, carry no
+  // value: Readable's range counts their pages at 0 and at 1.
+  const unsure = new Set(short.map((g) => g.key));
   const value = new Map(
-    [...byGroup].map(([k, g]) => [k, g.shares.length > 0 ? median(g.shares) : fill]),
+    [...byGroup].map(([k, g]) => [
+      k,
+      g.shares.length > 0 && !unsure.has(k) ? median(g.shares) : fill,
+    ]),
   );
   // A template whose pages fall in more than one group is keyed per group (see the header).
   const groupsOfTemplate = new Map<string, Set<string>>();
@@ -144,6 +184,7 @@ export function readablePoint(pages: readonly ReadablePointPage[]): ReadablePoin
       groups_total: estimate.templates_total,
       covered_pages: covered,
       below_floor,
+      large_groups: short,
     },
     groups,
     site_text_share: share,

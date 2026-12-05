@@ -166,11 +166,17 @@ export function checkRecord(
   graded: Graded,
 ): Check {
   const { grades } = graded;
-  const estimate = siteEstimate(
-    graded.pages
-      .filter(isGraded)
-      .map((p) => ({ template_key: p.template_key, text_share: p.without_js?.text_share ?? null })),
-  );
+  // The site share: over the crawl's templates, or, at the Readable-point grade version, over the
+  // Readable groups Readable is computed on (build/readable-point.ts), so the two agree.
+  const siteShare =
+    graded.readable === null
+      ? siteEstimate(
+          graded.pages.filter(isGraded).map((p) => ({
+            template_key: p.template_key,
+            text_share: p.without_js?.text_share ?? null,
+          })),
+        ).site_text_share
+      : graded.readable.site_text_share;
   const tested = access.map((b) => b.finished_at).sort((a, b) => Date.parse(a) - Date.parse(b));
   // The pages Readable reads a share from, the graded pages with a measurement, and of those the ones
   // whose render outcome reached the render cap (render/run.ts `readReachedRenderCap`). Counted for the
@@ -199,10 +205,10 @@ export function checkRecord(
     ai_readability: grades.ai_readability,
     structure: structureOf(graded.pages, assembled),
     without_js:
-      estimate.site_text_share === null
+      siteShare === null
         ? null
         : {
-            site_text_share: estimate.site_text_share,
+            site_text_share: siteShare,
             reached_render_cap: {
               pages: measured.filter((p) => capped.has(p.url)).length,
               of: measured.length,
@@ -212,7 +218,7 @@ export function checkRecord(
             },
             // At the Readable-point grade version, what Readable was measured on and which floor, if
             // any, withheld it (build/readable-point.ts); absent at any other.
-            ...(graded.readable === null ? {} : { readable: graded.readable }),
+            ...(graded.readable === null ? {} : { readable: graded.readable.sample }),
           },
     content: grades.content,
     signals: [
