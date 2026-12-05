@@ -16,6 +16,11 @@ import { SignalsScreen } from '../../../../components/v2/screens/segment/Signals
 import { StructureScreen } from '../../../../components/v2/screens/segment/StructureScreen';
 import { SeatTheme } from '../../../../components/v2/SeatTheme';
 import { sessionTheme } from '../../../../lib/v2/account/session-theme';
+import {
+  readFullRenderControl,
+  type FullRenderControlView,
+} from '../../../../lib/v2/account/full-render';
+import { supabaseAdmin } from '../../../../lib/supabase/admin';
 import { findCheck } from '../../../../lib/v2/fixtures';
 import { supportMailto } from '../../../../lib/v2/support/mailto';
 import { emailDeveloperAction } from '../../../../lib/v2/view/account-actions';
@@ -51,13 +56,17 @@ export async function readyAudit(id: string, edges: EdgeRead): Promise<ReadyChec
 }
 
 /** One segment's screen for a ready check. */
-export function segmentScreen(read: ReadyCheck, segment: SegmentKey): ReactNode {
+export function segmentScreen(
+  read: ReadyCheck,
+  segment: SegmentKey,
+  fullRender: FullRenderControlView | null = null,
+): ReactNode {
   const args = [read.dataset, read.checkId, viewOptions(read)] as const;
   switch (segment) {
     case 'access':
       return <AccessScreen data={accessView(...args)} />;
     case 'nojs':
-      return <NoJsScreen data={nojsView(...args)} />;
+      return <NoJsScreen data={nojsView(...args)} fullRender={fullRender} />;
     case 'structure':
       return <StructureScreen data={structureView(...args, read.map)} />;
     case 'links':
@@ -72,12 +81,37 @@ export function segmentScreen(read: ReadyCheck, segment: SegmentKey): ReactNode 
 }
 
 /** A segment page's body: the screen, told which audit page it is on. */
-export function SegmentBody({ read, segment }: { read: ReadyCheck; segment: SegmentKey }) {
+export function SegmentBody({
+  read,
+  segment,
+  fullRender = null,
+}: {
+  read: ReadyCheck;
+  segment: SegmentKey;
+  fullRender?: FullRenderControlView | null;
+}) {
   return (
     <AuditPageProvider page={auditPage(read.checkId, 'segment')}>
-      {segmentScreen(read, segment)}
+      {segmentScreen(read, segment, fullRender)}
     </AuditPageProvider>
   );
+}
+
+/**
+ * Row 17: the full-render control (Pro, Agency) or the plan line (Free) on the Without-JS page of a
+ * kept site's audit, whose reader `readableCheck` has found to be a member; none on an anonymous one.
+ * A read that fails shows no control and never fails the page, as the seat theme's does.
+ */
+async function nojsFullRender(read: ReadyCheck): Promise<FullRenderControlView | null> {
+  if (!read.kept) return null;
+  const check = findCheck(read.dataset, read.checkId);
+  const accountId = read.dataset.sites.find((s) => s.id === check.site_id)?.account_id ?? null;
+  if (accountId === null) return null;
+  try {
+    return await readFullRenderControl(supabaseAdmin(), accountId, check.site_id, Date.now());
+  } catch {
+    return null;
+  }
 }
 
 export async function SegmentPage({ id, segment }: { id: string; segment: SegmentKey }) {
@@ -87,7 +121,11 @@ export async function SegmentPage({ id, segment }: { id: string; segment: Segmen
   return (
     <>
       {theme ? <SeatTheme theme={theme} /> : null}
-      <SegmentBody read={read} segment={segment} />
+      <SegmentBody
+        read={read}
+        segment={segment}
+        fullRender={segment === 'nojs' ? await nojsFullRender(read) : null}
+      />
     </>
   );
 }

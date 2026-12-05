@@ -365,7 +365,7 @@ export function nojsView(d: ViewDataset, checkId: string, options: SegmentOption
       ? coverage.pages_sampled === coverage.pages_discovered
         ? 'Every page was measured without JavaScript.'
         : 'Every page crawled was measured without JavaScript.'
-      : `${count(coverage.pages_sampled)} pages (at most ${coverage.sample_strategy.max_pages}), chosen across every template, measured without JavaScript; every page with Pro (10 full renders a month; Agency 30).`,
+      : `${count(coverage.pages_sampled)} pages (at most ${coverage.sample_strategy.max_pages}), chosen across every template, measured without JavaScript; every page, up to 500 pages a run, with Pro (10 full renders a month; Agency 30).`,
     recordLine:
       rows.length < coverage.pages_sampled
         ? `${count(rows.length)} of the ${count(coverage.pages_sampled)} measured pages are in this record.`

@@ -89,6 +89,10 @@ const INVENTORY: [entry: string, why: string][] = [
     'array slice of the render plan into chunks \u2014 cannot split a surrogate pair',
   ],
   [
+    'apps/web/lib/v2/account/full-render.ts :: const day = new Date(nowMs).toISOString().slice(0, 10);',
+    'the YYYY-MM-DD of an ISO timestamp we built \u2014 ASCII, no crawled text',
+  ],
+  [
     'packages/engine/src/v2/render/full.ts :: .slice(0, room);',
     'array slice of the full render plan to its page cap \u2014 cannot split a surrogate pair',
   ],

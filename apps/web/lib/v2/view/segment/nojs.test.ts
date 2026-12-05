@@ -72,7 +72,7 @@ describe('nojsView: tiles, rows and the measured set', () => {
   it('says the measured set in FACTS’ words, and how much of it the record holds', () => {
     const v = view('bad-site');
     expect(v.measuredSet).toBe(
-      '50 pages (at most 50), chosen across every template, measured without JavaScript; every page with Pro (10 full renders a month; Agency 30).',
+      '50 pages (at most 50), chosen across every template, measured without JavaScript; every page, up to 500 pages a run, with Pro (10 full renders a month; Agency 30).',
     );
     expect(v.recordLine).toBe('5 of the 50 measured pages are in this record.');
     expect(view('clean-site').measuredSet).toBe('Every page was measured without JavaScript.');
