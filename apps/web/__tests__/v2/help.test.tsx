@@ -14,6 +14,7 @@
  * - with V2_CHECKS_PUBLIC off, the index and each article are 404s.
  */
 import { MIN_GRADEABLE_PAGES } from '@crawlmouse/types';
+import { ALERT_CONFIRM_DELAY_MS } from '@crawlmouse/types/v2';
 import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -177,7 +178,7 @@ const shows = (text: string, n: number) =>
 // count in `PROSE_USES`, and as another word it is left over.
 // Owners altered: prices.ts; each GATES number the pages show; TRIAL_DAYS; the sign-in constants;
 // MAGIC_LINK_PER_EMAIL_PER_HOUR; ANONYMOUS_EXPIRY_HOURS; CANCEL_CLICKS; MIN_GRADEABLE_PAGES; the
-// re-check window (pinned.ts); the restore window (copy/restore-window.ts, which the deletion pages'
+// re-check window (pinned.ts); ALERT_CONFIRM_DELAY_MS (in minutes); the restore window (copy/restore-window.ts, which the deletion pages'
 // sentences print as a numeral and as a word). One module's sentences are quoted whole, and are
 // built when it loads, so the build rewrites their figure as that module would print it: the
 // crawlers AI_WAITING names ("two"). Not altered: the grade weights and the number of their parts,
@@ -218,6 +219,7 @@ describe('the figures follow the modules that own them, not the values typed tod
     recheckWindowHours: 28,
     restoreDays: 16,
     scoredCrawlers: 17,
+    confirmMinutes: 47,
   };
 
   /** Today's value of each owner the build alters, beside its altered value. */
@@ -251,6 +253,7 @@ describe('the figures follow the modules that own them, not the values typed tod
     ['RECHECK_WINDOW_HOURS', RECHECK_WINDOW_HOURS, ALTERED.recheckWindowHours],
     ['the restore window (copy/restore-window.ts)', TODAY_RESTORE, ALTERED.restoreDays],
     ['the scored crawlers AI_WAITING names', 2, ALTERED.scoredCrawlers],
+    ['ALERT_CONFIRM_DELAY_MS, in minutes', ALERT_CONFIRM_DELAY_MS / 60_000, ALTERED.confirmMinutes],
   ];
 
   /**
@@ -293,6 +296,7 @@ describe('the figures follow the modules that own them, not the values typed tod
     RECHECK_WINDOW_HOURS: 4,
     'the restore window (copy/restore-window.ts)': 3,
     'the scored crawlers AI_WAITING names': 1,
+    'ALERT_CONFIRM_DELAY_MS, in minutes': 1,
   };
   const wordTimes = (text: string, word: string) =>
     (text.match(new RegExp(`\\b${word}\\b`, 'gi')) ?? []).length;
@@ -343,6 +347,10 @@ describe('the figures follow the modules that own them, not the values typed tod
       ...(await importOriginal<typeof import('@crawlmouse/types')>()),
       MIN_GRADEABLE_PAGES: ALTERED.minGradeablePages,
     }));
+    vi.doMock('@crawlmouse/types/v2', async (importOriginal) => ({
+      ...(await importOriginal<typeof import('@crawlmouse/types/v2')>()),
+      ALERT_CONFIRM_DELAY_MS: ALTERED.confirmMinutes * 60_000,
+    }));
     vi.doMock('@/lib/v2/help/pinned', async (importOriginal) => ({
       ...(await importOriginal<typeof import('@/lib/v2/help/pinned')>()),
       RECHECK_WINDOW_HOURS: ALTERED.recheckWindowHours,
@@ -372,6 +380,7 @@ describe('the figures follow the modules that own them, not the values typed tod
       '@/lib/v2/pipeline/limits',
       '@/lib/v2/copy/settings',
       '@crawlmouse/types',
+      '@crawlmouse/types/v2',
       '@/lib/v2/help/pinned',
       '@/lib/v2/copy/restore-window',
       '@/lib/v2/view/effect-headline',

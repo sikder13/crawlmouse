@@ -340,6 +340,16 @@
       "has": [
         {
           "type": "host",
+          "value": "large-crawl-slow.lab.crawlmouse.com"
+        }
+      ],
+      "dest": "/api/large?path=/$1"
+    },
+    {
+      "src": "/(.*)",
+      "has": [
+        {
+          "type": "host",
           "value": "dense.lab.crawlmouse.com"
         }
       ],

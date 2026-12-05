@@ -26,6 +26,8 @@ export const dynamic = 'force-dynamic';
 
 // A signed-in page: never a search result.
 export const metadata: Metadata = {
+  // Its own title: the root layout's default is v1's "Grade your site's internal linking".
+  title: 'Site',
   robots: { index: false, follow: false },
   alternates: { canonical: null },
 };
