@@ -177,6 +177,18 @@ describe('requestCheck (D13)', () => {
     expect(h.rows.get(a.checkId)!.expires_at).toBe('2026-11-09T12:00:00.000Z');
   });
 
+  it('creates the check at the Readable-point grade version only with V2_READABLE_POINT=1', async () => {
+    const off = harness();
+    const a = await requestCheck(off.deps, { siteId: SITE.id, trigger: 'manual' });
+    expect(off.rows.get(a.checkId)!.grade_version).toBe(GRADE_VERSION);
+    const on = harness();
+    const b = await requestCheck(
+      { ...on.deps, env: { V2_READABLE_POINT: '1' } },
+      { siteId: SITE.id, trigger: 'manual' },
+    );
+    expect(on.rows.get(b.checkId)!.grade_version).toBe('2.1.0');
+  });
+
   it('writes the queued row and the event the run reads', async () => {
     const h = harness();
     const { checkId } = await requestCheck(h.deps, {

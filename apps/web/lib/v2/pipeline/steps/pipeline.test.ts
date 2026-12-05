@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { GRADE_VERSION } from '@crawlmouse/engine/v2/pipeline';
-import type { AccessBatchResult, BatchResult, CrawlBatchResult } from '@crawlmouse/types/v2';
+import type {
+  AccessBatchResult,
+  BatchResult,
+  Check,
+  CrawlBatchResult,
+  PageResult,
+} from '@crawlmouse/types/v2';
 import { runCheck, type CheckStepTools } from '../../../../../../inngest/check';
 import type { CheckRequested } from '../../../../../../inngest/check-events';
 import {
@@ -99,6 +105,9 @@ async function runRecorded(
     /** The render deps, or a function of the step's clock that gives them (QA B1's moving clock). */
     render?: Partial<StepDeps['render']> | ((clock: { now: number }) => object);
     measure?: NonNullable<WorkerClient['measureRendered']>;
+    /** The queued check's grade version, and the environment the steps read (the switch). */
+    gradeVersion?: string;
+    env?: Record<string, string>;
   } = {},
 ) {
   persisted.length = 0;
@@ -111,7 +120,12 @@ async function runRecorded(
     recordedInput().site,
     [
       {
-        ...queuedCheck(CHECK, SITE_ID, '2026-11-05T02:29:58.000Z', GRADE_VERSION),
+        ...queuedCheck(
+          CHECK,
+          SITE_ID,
+          '2026-11-05T02:29:58.000Z',
+          over.gradeVersion ?? GRADE_VERSION,
+        ),
         trigger: 'first_audit',
       },
     ],
@@ -126,7 +140,7 @@ async function runRecorded(
     worker: () => worker,
     now: () => clock.now,
     nonce: () => `nonce-${String(++nonces).padStart(16, '0')}`,
-    env: { VERCEL_GIT_COMMIT_SHA: 'a'.repeat(40) },
+    env: { VERCEL_GIT_COMMIT_SHA: 'a'.repeat(40), ...over.env },
     render: {
       // Configured, so the refusing daily budget is what stops rendering (Q7).
       client: { content: async () => ({ ok: false }) } as never,
@@ -513,6 +527,40 @@ describe('checkSteps under runCheck, on the recorded worker batches', () => {
     expect(jobs.render.eta_at).toBeNull();
     expect(jobs.render.done).toBe(outcome.pages.filter((p) => p.rendered).length);
     expect(jobs.render.total).toBeGreaterThanOrEqual(jobs.render.done);
+  });
+});
+
+describe('the Readable-point switch through the steps (CTO note 058)', () => {
+  const graded = () =>
+    (persisted[0] as { built: { page_results: PageResult[] } }).built.page_results.filter(
+      (p) => p.kind === 'content' && p.status_code === 200 && p.is_html,
+    ).length;
+  const built = () => (persisted[0] as { built: { check: Check } }).built.check;
+
+  it('off: renders from the sample and builds at today’s grade version', async () => {
+    const { rows } = await runRecorded();
+    expect(built().grade_version).toBe(GRADE_VERSION);
+    expect(rows.get(CHECK)!.progress!.jobs!.render.total).toBeLessThan(graded());
+  });
+
+  it('on: a check at 2.1.0 renders from every graded page and builds at 2.1.0', async () => {
+    const { rows } = await runRecorded({
+      gradeVersion: '2.1.0',
+      env: { V2_READABLE_POINT: '1' },
+    });
+    expect(built().grade_version).toBe('2.1.0');
+    // The budget refuses every render here (NO_DAILY_BUDGET): nothing measured, so no share and no
+    // sample are recorded, and Readable is the range 0 to 30, as today.
+    expect(built().without_js).toBeNull();
+    expect(built().ai_readability!.components.readable.range).toEqual({ min: 0, max: 30 });
+    expect(rows.get(CHECK)!.progress!.jobs!.render.total).toBe(graded());
+  });
+
+  it('a check at 2.1.0 fails build_failed when the switch is off at its build, as a version bump did', async () => {
+    await expect(runRecorded({ gradeVersion: '2.1.0' })).rejects.toThrow(
+      'check failed: build_failed',
+    );
+    expect(persisted).toHaveLength(0);
   });
 });
 
