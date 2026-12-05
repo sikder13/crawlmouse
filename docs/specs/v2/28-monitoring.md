@@ -168,8 +168,20 @@ names a crawler-access change; the other subjects are sent as before.
   an unreachable file, a file too large to read and a refusal all count as `unread`, never as agreement.
 - **The message.** It says "Confirmed by a second look at HH:MM UTC.", or "Seen once: a second look could not be
   taken, so this is not confirmed.", after its first line.
+- **What is recorded** (migration `20261203000003`): each `alert_events` row's `confirmation`, the rule's
+  standing with the second read, and `confirmed_at`.
+  - `not_needed`: no change of the rule waited.
+  - `confirmed`: with the time of the read that confirmed it.
+  - `unconfirmed_sent`: sent, marked seen once.
+  - `unconfirmed_held`: not sent; the row is `suppressed`, reason `unconfirmed`.
+
+  Rows before the migration hold null in both. The standing travels in each element of
+  `record_alert_delivery`'s `rules`, which migration 028's function does not read. So the app may run
+  ahead of the migration, and the standing is dropped until the owner applies it.
+
+- **Help:** the article on a crawler shown as blocked states the second read and its limit (same servers).
 - **Tests and mutations:**
-  `pnpm --filter @crawlmouse/web exec vitest run lib/v2/monitor/confirm.test.ts lib/v2/monitor/confirm-work.test.ts lib/v2/monitor/alerts.test.ts`
+  `pnpm --filter @crawlmouse/web exec vitest run lib/v2/monitor/confirm.test.ts lib/v2/monitor/confirm-work.test.ts lib/v2/monitor/alerts.test.ts __tests__/v2-r4-alert-confirmation.test.ts`
   and `pnpm --filter @crawlmouse/inngest exec vitest run alerts.test.ts`.
 
 ## Erasure (D9)
