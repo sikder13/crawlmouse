@@ -29,7 +29,8 @@ describe('the Readable page, what Readable was measured on', () => {
       groups_measured: 10,
       groups_total: 10,
       covered_pages: 52,
-      below_floor: { coverage: false, renders: false },
+      below_floor: { coverage: false, renders: false, large_group: false },
+      large_groups: [],
     });
     expect(out).toMatch(
       /<p[^>]*data-v2-addition=""[^>]*>Readable measured on 22 of 52 pages across 10 of 10 groups\.<\/p>/,
@@ -43,11 +44,15 @@ describe('the Readable page, what Readable was measured on', () => {
       groups_measured: 2,
       groups_total: 7,
       covered_pages: 3,
-      below_floor: { coverage: true, renders: true },
+      below_floor: { coverage: true, renders: true, large_group: true },
+      large_groups: [{ key: '/products/{slug}', pages: 120, measured: 1 }],
     });
     expect(out).toContain('so it is shown as a range: covered under 50%');
     expect(out).toContain(
       'fewer than 5 renders (2 pages measured, and 5 of the 7 groups have none)',
+    );
+    expect(out).toContain(
+      'a large section was measured on one page (/products/{slug}: 120 of the 150 pages)',
     );
   });
 

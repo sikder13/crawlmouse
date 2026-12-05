@@ -30,6 +30,10 @@ export const NOJS_INVENTORY: SegmentInventoryEntry[] = [
       'checks[].without_js.readable.covered_pages',
       'checks[].without_js.readable.below_floor.coverage',
       'checks[].without_js.readable.below_floor.renders',
+      'checks[].without_js.readable.below_floor.large_group',
+      'checks[].without_js.readable.large_groups[].key',
+      'checks[].without_js.readable.large_groups[].pages',
+      'checks[].without_js.readable.large_groups[].measured',
     ],
   ),
   entry(

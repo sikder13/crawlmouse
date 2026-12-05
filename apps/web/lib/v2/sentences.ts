@@ -417,13 +417,19 @@ export function aiWithheldSummary(check: Check, measured: number): string {
  * (packages/engine/src/v2/build/readable-point.ts), which readable-floor.test.ts pins this to. Kept
  * here so the view does not load the engine.
  */
-export const READABLE_FLOOR_COPY = { min_covered_share: 0.5, min_measured_pages: 5 } as const;
+export const READABLE_FLOOR_COPY = {
+  min_covered_share: 0.5,
+  min_measured_pages: 5,
+  large_group_share: 0.2,
+  large_group_min_measured: 2,
+} as const;
 
 /**
  * What Readable was measured on, from the check's `without_js.readable` (recorded only for a check at
  * the Readable-point grade version): "Readable measured on N of M pages across G of H groups.", and,
- * when a floor held, that it is shown as a range and which floor, with the record's counts. Null when
- * the check records no sample.
+ * when a floor held, that it is shown as a range and which floor, with the record's counts: covered
+ * under 50%, fewer than 5 renders, or a large section measured on one page (one clause per section the
+ * record names). Null when the check records no sample.
  */
 export function readableSampleSentence(check: Pick<Check, 'without_js'>): string | null {
   const r = check.without_js?.readable;
@@ -440,6 +446,18 @@ export function readableSampleSentence(check: Pick<Check, 'without_js'>): string
       ? [
           `fewer than ${READABLE_FLOOR_COPY.min_measured_pages} renders (${count(r.measured_pages)} ${plural(r.measured_pages, 'page', 'pages')} measured, and ${count(unmeasured)} of the ${count(r.groups_total)} ${plural(r.groups_total, 'group', 'groups')} ${plural(unmeasured, 'has', 'have')} none)`,
         ]
+      : []),
+    // CTO note 059: one clause per section the record names; each was measured on one page or none.
+    ...(r.below_floor.large_group && r.large_groups.length === 0
+      ? [
+          `a large section was measured on fewer than ${READABLE_FLOOR_COPY.large_group_min_measured} pages`,
+        ]
+      : []),
+    ...(r.below_floor.large_group
+      ? r.large_groups.map(
+          (g) =>
+            `a large section was measured on ${g.measured === 0 ? 'no page' : g.measured === 1 ? 'one page' : `${count(g.measured)} pages`} (${g.key}: ${count(g.pages)} of the ${count(r.graded_pages)} ${plural(r.graded_pages, 'page', 'pages')})`,
+        )
       : []),
   ];
   return floors.length === 0

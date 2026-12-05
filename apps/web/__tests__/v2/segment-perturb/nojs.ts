@@ -53,7 +53,8 @@ export const NOJS_PERTURB: PerturbTable = {
       groups_measured: 10,
       groups_total: 12,
       covered_pages: 40,
-      below_floor: { coverage: false, renders: false },
+      below_floor: { coverage: false, renders: false, large_group: false },
+      large_groups: [] as { key: string; pages: number; measured: number }[],
     };
     const set = (o: Partial<typeof base>) => (c: Check) => {
       c.without_js!.readable = { ...base, ...o };
@@ -89,6 +90,39 @@ export const NOJS_PERTURB: PerturbTable = {
           expect: {
             nojs: ['fewer than 5 renders (22 pages measured, and 2 of the 12 groups have none)'],
           },
+        },
+      ],
+      'checks[].without_js.readable.below_floor.large_group': [
+        {
+          change: set({ below_floor: { coverage: false, renders: false, large_group: true } }),
+          expect: { nojs: ['so it is shown as a range'] },
+        },
+      ],
+      'checks[].without_js.readable.large_groups[].key': [
+        {
+          change: set({
+            below_floor: { coverage: false, renders: false, large_group: true },
+            large_groups: [{ key: '/shop/{slug}', pages: 30, measured: 1 }],
+          }),
+          expect: { nojs: ['(/shop/{slug}: 30 of the 52 pages)'] },
+        },
+      ],
+      'checks[].without_js.readable.large_groups[].pages': [
+        {
+          change: set({
+            below_floor: { coverage: false, renders: false, large_group: true },
+            large_groups: [{ key: '/p/{slug}', pages: 27, measured: 1 }],
+          }),
+          expect: { nojs: [': 27 of the 52 pages'] },
+        },
+      ],
+      'checks[].without_js.readable.large_groups[].measured': [
+        {
+          change: set({
+            below_floor: { coverage: false, renders: false, large_group: true },
+            large_groups: [{ key: '/p/{slug}', pages: 27, measured: 0 }],
+          }),
+          expect: { nojs: ['a large section was measured on no page'] },
         },
       ],
     };
