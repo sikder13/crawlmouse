@@ -1,15 +1,26 @@
+import { readFileSync } from 'node:fs';
+import { PGlite } from '@electric-sql/pglite';
 import { describe, expect, it } from 'vitest';
+import type { Db, Row } from './db';
+import { DOC_PATH } from './docs';
 import { listMigrations } from './files';
 import {
+  LOCK_HOLDERS,
+  advisoryLockIds,
   applyUnderLock,
+  connectionClosed,
   driftProblems,
   gateProblems,
+  lockHolders,
   manifestProblems,
   oneDryRun,
+  recordedVersions,
+  sessionLock,
   type ApplySteps,
 } from './production';
-import { rollbackOrderProblem } from './rollback';
+import { DB_OPS_LOCK_KEY, rollbackOrderProblem } from './rollback';
 import { parseSummary, type DryRunSummary } from './summary';
+import { HISTORY_TABLE, pgliteDb } from './test-support';
 
 // The v2 set as it stood when production recorded 006b. Later files are left out: P1
 // (20261106000001_service_role_parity) is applied to production before any dry run sees it, and its
@@ -190,6 +201,8 @@ describe('the production apply holds the lock across every check and the push', 
       push: async () => {
         calls.push('push');
       },
+      recorded: async () => (calls.push('recorded'), pending.map((f) => f.version)),
+      lockHolders: async () => (calls.push('lockHolders'), []),
       ...over,
     };
     return { s, calls };
@@ -197,7 +210,10 @@ describe('the production apply holds the lock across every check and the push', 
 
   it('locks before it reads anything and releases after the push', async () => {
     const { s, calls } = steps();
-    expect(await applyUnderLock(manifest, PRODUCTION, s)).toBe(true);
+    expect(await applyUnderLock(manifest, PRODUCTION, s)).toEqual({
+      applied: true,
+      lockConnectionClosed: false,
+    });
     expect(calls).toEqual(['lock', 'pending', 'fingerprint', 'listed', 'push', 'release']);
   });
 
@@ -237,11 +253,196 @@ describe('the production apply holds the lock across every check and the push', 
   });
 
   it('a failed release after a successful push fails the apply', async () => {
-    const { s: st } = steps({
+    const { s: st, calls } = steps({
       lock: async () => async () => {
         throw new Error('the advisory lock was not held at the end of the push');
       },
     });
     await expect(applyUnderLock(manifest, PRODUCTION, st)).rejects.toThrow(/was not held/);
+    // Only a closed connection takes the recovery's reads.
+    expect(calls).not.toContain('recorded');
+    expect(calls).not.toContain('lockHolders');
+  });
+});
+
+describe('the advisory lock as pg_locks shows it', () => {
+  it('splits the key into classid (high 32 bits) and objid (low 32 bits)', () => {
+    // 7_406_230_501 = 1 * 2^32 + 3_111_263_205
+    expect(advisoryLockIds(DB_OPS_LOCK_KEY)).toEqual({ classid: 1, objid: 3_111_263_205 });
+    expect(advisoryLockIds(5)).toEqual({ classid: 0, objid: 5 });
+    expect(() => advisoryLockIds(-1)).toThrow(/not a non-negative safe integer/);
+  });
+
+  it('LOCK_HOLDERS finds the session pg_advisory_lock gave it to, and none once it is released', async () => {
+    const pg = new PGlite();
+    const db = pgliteDb(pg);
+    expect(await lockHolders(db)).toEqual([]);
+    await pg.query('select pg_advisory_lock($1)', [DB_OPS_LOCK_KEY]);
+    const [{ pid }] = (await pg.query<{ pid: number }>('select pg_backend_pid() as pid')).rows as [
+      { pid: number },
+    ];
+    expect(await lockHolders(db)).toEqual([pid]);
+    // Another key's lock is not this one, whichever half it shares.
+    await pg.query('select pg_advisory_unlock_all()');
+    await pg.query('select pg_advisory_lock($1)', [3_111_263_205]);
+    await pg.query('select pg_advisory_lock(1, $1)', [-1_183_704_091]);
+    expect(await lockHolders(db)).toEqual([]);
+    // The read-only Management API takes no parameters: the query carries its constants.
+    expect(LOCK_HOLDERS).not.toMatch(/\$\d/);
+    await pg.close();
+  });
+
+  it('docs/ops/db-migrations.md gives the owner the same lock to look for', () => {
+    const { classid, objid } = advisoryLockIds(DB_OPS_LOCK_KEY);
+    const doc = readFileSync(DOC_PATH, 'utf8');
+    expect(doc).toContain(
+      `locktype = 'advisory' and classid = ${classid} and objid = ${objid} and objsubid = 1`,
+    );
+    expect(doc).toContain(`(key \`${DB_OPS_LOCK_KEY}\`)`);
+  });
+});
+
+describe('connectionClosed', () => {
+  it.each([
+    ['postgres.js, the pooler closed it', closed()],
+    ['a reset socket', Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' })],
+    ['a broken pipe', Object.assign(new Error('write EPIPE'), { code: 'EPIPE' })],
+  ])('is true for %s', (_label, err) => {
+    expect(connectionClosed(err)).toBe(true);
+  });
+
+  it.each([
+    [
+      'a lock that was not held',
+      new Error('the advisory lock was not held at the end of the push'),
+    ],
+    ['a statement timeout', Object.assign(new Error('canceling statement'), { code: '57014' })],
+    ['a string', 'CONNECTION_CLOSED'],
+  ])('is false for %s', (_label, err) => {
+    expect(connectionClosed(err)).toBe(false);
+  });
+});
+
+function closed(): Error {
+  return Object.assign(
+    new Error('write CONNECTION_CLOSED aws-2-us-east-1.pooler.supabase.com:5432'),
+    { code: 'CONNECTION_CLOSED' },
+  );
+}
+
+describe('the production apply when the pooler closes the lock connection across the push', () => {
+  const manifest = pending.map((f) => ({ file: f.file, sha256: f.sha256 }));
+
+  /**
+   * PGlite stands for production: its one backend takes the advisory lock through `sessionLock`,
+   * and the history table is the one the CLI writes. The lock connection refuses every use once the
+   * push has run, as the pooler's did in run 47544052739. `serverSession` says whether the server
+   * session ended with it (the lock is gone) or the pooler kept it (the lock is still held).
+   */
+  async function production(options: { serverSession: 'ended' | 'kept'; records?: number }) {
+    const pg = new PGlite();
+    await pg.exec(HISTORY_TABLE);
+    const db = pgliteDb(pg);
+    let pushed = false;
+    const live = () => {
+      if (pushed) throw closed();
+    };
+    const lockConnection: Db = {
+      async query<T extends Row>(text: string, params?: readonly unknown[]) {
+        live();
+        return db.query<T>(text, params);
+      },
+      async exec(text: string) {
+        live();
+        return db.exec(text);
+      },
+      async transaction<T>(fn: (tx: Db) => Promise<T>) {
+        live();
+        return db.transaction(fn);
+      },
+      close: async () => {},
+    };
+    const steps: ApplySteps = {
+      lock: () => sessionLock(lockConnection),
+      pending: async () => pending,
+      fingerprint: async () => ({ ...PRODUCTION }),
+      listed: async () => pending.map((f) => f.file),
+      push: async () => {
+        for (const f of pending.slice(0, options.records ?? pending.length)) {
+          await pg.query(
+            'insert into supabase_migrations.schema_migrations (version, name, statements) values ($1, $2, $3)',
+            [f.version, f.name, [f.sql]],
+          );
+        }
+        pushed = true;
+        if (options.serverSession === 'ended') await pg.query('select pg_advisory_unlock_all()');
+      },
+      recorded: () => recordedVersions(db),
+      lockHolders: () => lockHolders(db),
+    };
+    const [{ pid }] = (await pg.query<{ pid: number }>('select pg_backend_pid() as pid')).rows as [
+      { pid: number },
+    ];
+    return { pg, steps, pid };
+  }
+
+  it('reports applied, with the closed connection named, when every file is recorded and the lock is gone', async () => {
+    const { pg, steps } = await production({ serverSession: 'ended' });
+    const logged: string[] = [];
+    expect(await applyUnderLock(manifest, PRODUCTION, steps, (l) => logged.push(l))).toEqual({
+      applied: true,
+      lockConnectionClosed: true,
+    });
+    expect(logged).toEqual([
+      'the connection holding the advisory lock closed after the push (write CONNECTION_CLOSED aws-2-us-east-1.pooler.supabase.com:5432); production records every manifest file and no session holds the lock',
+    ]);
+    await pg.close();
+  });
+
+  it('fails naming the pid, and the statement that ends it, when the lock is still held', async () => {
+    const { pg, steps, pid } = await production({ serverSession: 'kept' });
+    const failure = applyUnderLock(manifest, PRODUCTION, steps, () => {});
+    await expect(failure).rejects.toThrow(
+      `the advisory lock ${DB_OPS_LOCK_KEY} is still held by pid ${pid}`,
+    );
+    await expect(failure).rejects.toThrow(`select pg_terminate_backend(${pid});`);
+    await pg.close();
+  });
+
+  it('fails naming the file production does not record, as a failed release did before', async () => {
+    const { pg, steps } = await production({ serverSession: 'ended', records: pending.length - 1 });
+    const failure = applyUnderLock(manifest, PRODUCTION, steps, () => {});
+    await expect(failure).rejects.toThrow(
+      `production's history does not record ${pending.at(-1)!.file}`,
+    );
+    await expect(failure).rejects.toThrow(/write CONNECTION_CLOSED/);
+    await pg.close();
+  });
+
+  it('the release throws when the lock was not held at the end of the push', async () => {
+    const pg = new PGlite();
+    const db = pgliteDb(pg);
+    const release = await sessionLock(db);
+    await pg.query('select pg_advisory_unlock_all()');
+    await expect(release()).rejects.toThrow(/was not held at the end of the push/);
+    await pg.close();
+  });
+
+  it('after a failed push, a closed lock connection logs the pid holding the lock', async () => {
+    const { pg, steps, pid } = await production({ serverSession: 'kept' });
+    const logged: string[] = [];
+    const failing: ApplySteps = {
+      ...steps,
+      push: async () => {
+        await steps.push();
+        throw new Error('supabase db push exited with 1');
+      },
+    };
+    await expect(
+      applyUnderLock(manifest, PRODUCTION, failing, (l) => logged.push(l)),
+    ).rejects.toThrow('supabase db push exited with 1');
+    expect(logged[0]).toMatch(/^releasing the lock also failed: Error: write CONNECTION_CLOSED/);
+    expect(logged[1]).toContain(`select pg_terminate_backend(${pid});`);
+    await pg.close();
   });
 });
