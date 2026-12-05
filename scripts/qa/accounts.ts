@@ -40,6 +40,9 @@ export const QA_HOSTS = {
   // The same function's daily twin: its robots.txt disallows GPTBot on even UTC days, so a site whose
   // daily look falls in an even hour meets a block too (inbox c/025). No account holds it yet.
   sentinelDaily: 'sentinel-b.lab.crawlmouse.com',
+  // The same function's blip (owner rule R4): GPTBot refused in minutes 0 to 9 of each UTC hour, for an
+  // alert's second read to disagree with. No account holds it yet.
+  sentinelBlip: 'sentinel-blip.lab.crawlmouse.com',
   // No account holds these either: the large lab, about 2,500 pages rendered by one function
   // (fixtures/qa-lab/api/large.mjs), on four hosts that answer fast, slowly, and throttled with and
   // without Retry-After. For the large-crawl design study (inbox 067).

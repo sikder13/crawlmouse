@@ -4,7 +4,16 @@ import { describe, expect, it } from 'vitest';
 // @ts-expect-error a plain .mjs served by Vercel as it is, with no declaration file
 import * as lab from '../../fixtures/qa-lab/api/sentinel.mjs';
 
-const { answer, fileFor, gptbotBlockedAt, gptbotBlockedOnDayAt, hostOf, robotsAt, HOSTS } = lab;
+const {
+  answer,
+  fileFor,
+  gptbotBlockedAt,
+  gptbotBlockedOnDayAt,
+  gptbotRefusedAt,
+  hostOf,
+  robotsAt,
+  HOSTS,
+} = lab;
 const handler = lab.default;
 
 const SITES = join(__dirname, '..', '..', 'fixtures', 'qa-lab', 'sites');
@@ -100,7 +109,11 @@ describe('the daily sentinel lab site (sentinel-b)', () => {
   const blockedLine = 'User-agent: GPTBot\nDisallow: /';
 
   it('names its two hosts', () => {
-    expect(HOSTS).toEqual({ hourly: 'sentinel.lab.crawlmouse.com', daily: B });
+    expect(HOSTS).toEqual({
+      hourly: 'sentinel.lab.crawlmouse.com',
+      daily: B,
+      blip: 'sentinel-blip.lab.crawlmouse.com',
+    });
   });
 
   it('disallows GPTBot on an even UTC day and on no odd one, whatever the hour', () => {
@@ -203,5 +216,99 @@ describe('the daily sentinel lab site (sentinel-b)', () => {
       body: read('index.html'),
     });
     expect(served('other.lab.crawlmouse.com', '/').status).toBe(404);
+  });
+});
+
+// Owner rule R4: a blip for an alert's second read to catch. GPTBot is refused (403) during the first
+// ten minutes of each UTC hour, and served the rest of it; robots.txt always allows it. A check that
+// sees the refusal and ends in minutes 0 to 49 has its second read, ten minutes after it ends, in
+// minutes 10 to 59, so it sees GPTBot served and the alert is held; one ending in minutes 50 to 59
+// has its second read in the next hour's window, so a proof run ends before minute 50.
+describe('the blip lab site (sentinel-blip)', () => {
+  const B = 'sentinel-b.lab.crawlmouse.com';
+  const X = 'sentinel-blip.lab.crawlmouse.com';
+  const SITE_X = join(SITES, 'sentinel-blip');
+  const filesX = walk(SITE_X);
+  const readX = (f: string) => readFileSync(join(SITE_X, f), 'utf8');
+  const GPTBOT =
+    'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; GPTBot/1.2; +https://openai.com/gptbot';
+  const BROWSER = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36';
+
+  it('refuses GPTBot in minutes 0 to 9 of every UTC hour, and in no other minute', () => {
+    for (let h = 0; h < 24; h += 5) {
+      for (let m = 0; m < 60; m++) {
+        expect([h, m, gptbotRefusedAt(Date.UTC(2026, 11, 5, h, m, 30))]).toEqual([h, m, m < 10]);
+      }
+    }
+  });
+
+  it('turns at minute 10 and at the hour, to the millisecond', () => {
+    expect(gptbotRefusedAt(at('2026-12-05T15:09:59.999Z'))).toBe(true);
+    expect(gptbotRefusedAt(at('2026-12-05T15:10:00.000Z'))).toBe(false);
+    expect(gptbotRefusedAt(at('2026-12-05T15:59:59.999Z'))).toBe(false);
+    expect(gptbotRefusedAt(at('2026-12-05T16:00:00.000Z'))).toBe(true);
+  });
+
+  it('a check ending in minutes 0 to 49 has its second read, ten minutes on, outside the window', () => {
+    // The alert's wait is CONFIRM_DELAY_MS, ten minutes (inngest/alerts.ts); checked here by value.
+    const wait = 10 * 60 * 1000;
+    for (let s = 0; s < 60 * 60; s += 7) {
+      const end = Date.UTC(2026, 11, 5, 15, 0, s);
+      expect([s, gptbotRefusedAt(end + wait)]).toEqual([s, s >= 50 * 60]);
+    }
+  });
+
+  it('answers GPTBot 403 in the window, and every other agent the page', () => {
+    const inside = at('2026-12-05T15:04:00Z');
+    const outside = at('2026-12-05T15:24:00Z');
+    const page = (ua: string, now: number) =>
+      answer('/', { files: filesX, read: readX, now, host: X, ua });
+    expect(page(GPTBOT, inside).status).toBe(403);
+    expect(page(GPTBOT, outside)).toEqual({
+      status: 200,
+      type: 'text/html; charset=utf-8',
+      body: readX('index.html'),
+    });
+    expect(page(BROWSER, inside).status).toBe(200);
+    expect(page('Crawlmouse/1.0', inside).status).toBe(200);
+  });
+
+  it('allows every agent in robots.txt, at every minute, so the refusal is the server’s, not robots.txt’s', () => {
+    for (const iso of ['2026-12-05T15:04:00Z', '2026-12-05T15:24:00Z']) {
+      const body = answer('/robots.txt', {
+        files: filesX,
+        read: readX,
+        now: at(iso),
+        host: X,
+        ua: GPTBOT,
+      }).body;
+      expect(body).toBe(`User-agent: *\nAllow: /\n\nSitemap: https://${X}/sitemap.xml\n`);
+    }
+  });
+
+  it('the two clock sites refuse no agent at any minute', () => {
+    const inside = at('2026-12-05T15:04:00Z');
+    expect(answer('/', { files, read, now: inside, ua: GPTBOT }).status).toBe(200);
+    expect(
+      answer('/', { files: filesB, read: readB, now: inside, host: B, ua: GPTBOT }).status,
+    ).toBe(200);
+  });
+
+  it('serves through the handler with the request’s user agent', () => {
+    const served = (ua: string) => {
+      const res = {
+        statusCode: 0,
+        body: '',
+        setHeader: () => {},
+        end(b: string) {
+          this.body = b;
+        },
+      };
+      handler({ url: '/api/sentinel?path=%2F', headers: { host: X, 'user-agent': ua } }, res);
+      return res.statusCode;
+    };
+    const minute = new Date().getUTCMinutes();
+    expect(served(GPTBOT)).toBe(minute < 10 ? 403 : 200);
+    expect(served(BROWSER)).toBe(200);
   });
 });
