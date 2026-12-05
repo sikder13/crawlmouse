@@ -154,6 +154,9 @@ The pull request comment names the failed step. The job log has the full output.
   needs the repair in §5, or a pending migration has no rollback file.
 - **supabase db push** failed. The CLI's error is in the log. A file that fails to apply leaves
   the files before it applied on the branch, which is discarded.
+  `no usable connection after 6 tries`, here or at a later push, means the pooler refused every
+  new connection probed over the 15.5 s after that push (`scripts/db/db.ts` `openReady`); the
+  tries are listed. Re-run the dry run.
 - **Checks** failed. Each finding names an object and what is wrong with it (§6).
 - **Each file runs again and changes nothing** failed. A migration is not re-runnable: the second
   run errored, or it changed the catalog.
@@ -190,6 +193,12 @@ committed by then, and the failure says what the revert restored.
   checks and holds it to the end of `supabase db push`, and the rollback waits for it (two minutes
   at most, then it fails) before it locks the history table and checks the order, so it sees any
   migration the push recorded. A rollback that commits first is seen by the apply's checks.
+- If the pooler closes the apply's lock connection during the push, the apply passes when the
+  history records the manifest's files and no session holds the lock, and its summary says the
+  connection closed. While a session holds it, the apply fails naming the pid. Find it with
+  `select pid from pg_locks where locktype = 'advisory' and classid = 1 and objid = 3111263205 and objsubid = 1;`
+  (key `7406230501`) and, with no apply running, end it with `select pg_terminate_backend(<pid>);`
+  (`pnpm --filter @crawlmouse/scripts exec vitest run db/production.test.ts`).
 - 007's rollback refuses while the `evidence` or `reports` bucket holds objects, and gives the
   count per bucket. Empty them through the Storage API first. It sets
   `storage.allow_delete_query` for its own transaction, which `storage.protect_delete()` requires.
