@@ -94,9 +94,12 @@ export function selectGroupRenders(
     candidates.filter((p) => p.kind === 'content' && p.status_code === 200 && p.is_html),
   );
   const gradedIn = new Map<string, number>();
-  for (const p of graded) gradedIn.set(groupOf(p), (gradedIn.get(groupOf(p)) ?? 0) + 1);
+  for (const p of graded) {
+    const key = groupOf(p);
+    gradedIn.set(key, gradedIn.has(key) ? gradedIn.get(key)! + 1 : 1);
+  }
   for (const key of largestFirst) {
-    const pages = gradedIn.get(key) ?? 0;
+    const pages = gradedIn.has(key) ? gradedIn.get(key)! : 0;
     if (pages < READABLE_FLOOR.large_group_share * graded.length) continue;
     // A group with fewer renderable pages gives all it has: the loop ends with its pages.
     for (const p of byGroup.get(key)!) {

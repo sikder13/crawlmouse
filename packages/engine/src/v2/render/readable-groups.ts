@@ -37,7 +37,7 @@ function segmentsOf(url: string): string[] {
 /** `/a/b` for `/a/b/c`, `/` for a top-level page, null for the home page. */
 function parentOf(url: string): string | null {
   const segs = segmentsOf(url);
-  return segs.length === 0 ? null : `/${segs.slice(0, -1).join('/')}`;
+  return segs.length === 0 ? null : `/${segs.filter((_, i) => i < segs.length - 1).join('/')}`;
 }
 
 const endsInPlaceholder = (key: string): boolean => (key.split('/').at(-1) ?? '').includes('{');
