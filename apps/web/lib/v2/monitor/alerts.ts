@@ -28,7 +28,7 @@ import { hashMailAddress } from '../mail/address-hash';
 import { unsubscribeHeaders } from '../mail/headers';
 import type { UnsubscribeLinks } from '../mail/links';
 import { send, type MailDeps, type SendOutcome } from '../mail/send';
-import { alertTemplate, type MailChange } from '../mail/templates/alert';
+import { alertTemplate, type ConfirmationLine, type MailChange } from '../mail/templates/alert';
 import type { Claim } from '../mail/ledger';
 import {
   evaluateAlerts,
@@ -40,6 +40,7 @@ import {
 } from './alert-rules';
 import { ALERT_LABELS } from '../copy/site';
 import { slackAlertText, type PostSlack } from './slack';
+import { needsConfirming, settle, type Confirmation, type Reading } from './confirm';
 import type { Verdict } from '@crawlmouse/types/v2';
 
 export type Channel = 'email' | 'slack';
@@ -133,7 +134,22 @@ export interface AlertDeps {
 
 export type PlanAnswer =
   | { skip: 'no_check' | 'not_finished' | 'unkept' | 'marked' | 'first_check' | 'nothing_fired' }
-  | { fired: number; channels: Channel[] };
+  | { fired: number; channels: Channel[]; confirm: string[] };
+
+/**
+ * Owner rule R4: the second reads `crawlmouse.alert.dispatch` took of the changes `plan` named in
+ * `confirm` (confirm.ts). `first` holds every one of them; `second` the ones the first left unread,
+ * or null when none was. A time is null when that read gave no answer.
+ */
+export interface ConfirmReads {
+  first: Readonly<Record<string, Reading>>;
+  firstAt: string | null;
+  second: Readonly<Record<string, Reading>> | null;
+  secondAt: string | null;
+}
+
+/** What the message says about the second read: confirmed when, or seen once. */
+export type ConfirmLine = ConfirmationLine;
 
 export type ChannelAnswer =
   | { status: 'none' }
@@ -197,7 +213,21 @@ export async function planAlert(deps: AlertDeps, checkId: string): Promise<PlanA
   const channels = (['email', 'slack'] as const).filter((ch) =>
     l.fired.some((a) => a.channels.includes(ch)),
   );
-  return { fired: l.fired.length, channels };
+  // Owner rule R4: the fired changes a second read must confirm before they are sent.
+  const fired = new Set(l.fired.flatMap((a) => a.changeIds));
+  const confirm = l.data.changes
+    .filter((c) => fired.has(c.id) && needsConfirming(c))
+    .map((c) => c.id);
+  return { fired: l.fired.length, channels, confirm };
+}
+
+/** The line for the changes a message shows: seen once wins over confirmed; none when none waited. */
+function confirmLine(c: Confirmation | null, shown: readonly StoredChange[]): ConfirmLine {
+  if (c === null) return null;
+  const waited = shown.filter(needsConfirming);
+  if (waited.length === 0) return null;
+  if (waited.some((x) => c.seenOnce.includes(x.id))) return { kind: 'seen_once' };
+  return c.confirmedAt === null ? null : { kind: 'confirmed', at: c.confirmedAt };
 }
 
 function base(ctx: Kept, channel: Channel, fired: FiredAlert[], now: Date) {
@@ -258,16 +288,36 @@ export async function deliverAlert(
   deps: AlertDeps,
   checkId: string,
   channel: Channel,
+  reads: ConfirmReads | null = null,
 ): Promise<ChannelAnswer> {
   const l = await load(deps, checkId);
   if ('skip' in l) return { status: 'none' };
-  const fired = l.fired.filter((a) => a.channels.includes(channel));
-  if (fired.length === 0) return { status: 'none' };
+  const all = l.fired.filter((a) => a.channels.includes(channel));
+  if (all.length === 0) return { status: 'none' };
+  // Owner rule R4: a change a second read disagreed with is not sent. A rule left with no change is
+  // recorded as held (`suppressed`, `unconfirmed`), naming the changes that were held.
+  const confirmation =
+    reads === null ? null : settle(reads.first, reads.firstAt ?? '', reads.second, reads.secondAt);
+  const dropped = new Set(confirmation?.dropped ?? []);
+  const held = all.filter((a) => a.changeIds.every((id) => dropped.has(id)));
+  const fired = all
+    .filter((a) => !held.includes(a))
+    .map((a) => ({ ...a, changeIds: a.changeIds.filter((id) => !dropped.has(id)) }));
+  if (held.length > 0) {
+    await deps.store.record({
+      ...base(l.ctx, channel, held, deps.now()),
+      status: 'suppressed',
+      reason: 'unconfirmed',
+      destination_hash: NO_DESTINATION,
+    });
+  }
+  if (fired.length === 0) return { status: 'suppressed', reason: 'unconfirmed' };
   const ids = new Set(fired.flatMap((a) => a.changeIds));
   const changes = l.data.changes.filter((c) => ids.has(c.id));
+  const line = confirmLine(confirmation, changes);
   return channel === 'email'
-    ? deliverEmail(deps, l.ctx, fired, changes, mailNotes(l.ctx, l.data, fired))
-    : deliverSlack(deps, l.ctx, fired, changes);
+    ? deliverEmail(deps, l.ctx, fired, changes, mailNotes(l.ctx, l.data, fired), line)
+    : deliverSlack(deps, l.ctx, fired, changes, line);
 }
 
 /**
@@ -290,6 +340,7 @@ async function deliverEmail(
   fired: FiredAlert[],
   changes: StoredChange[],
   notes: ReturnType<typeof mailNotes>,
+  line: ConfirmLine = null,
 ): Promise<ChannelAnswer> {
   const now = deps.now();
   const record = async (
@@ -338,6 +389,7 @@ async function deliverEmail(
                 : null,
           })),
           rules: notes.rules,
+          confirmation: line,
           unsubscribeUrl: links.page,
         }),
       headers: () => unsubscribeHeaders({ url: links.oneClick }),
@@ -374,6 +426,7 @@ async function deliverSlack(
   ctx: Kept,
   fired: FiredAlert[],
   changes: StoredChange[],
+  line: ConfirmLine = null,
 ): Promise<ChannelAnswer> {
   const now = deps.now();
   const record = async (d: Pick<Delivery, 'status' | 'reason' | 'destination_hash'>) => {
@@ -422,6 +475,7 @@ async function deliverSlack(
       checkedAt: ctx.finishedAt ?? now.toISOString(),
       zone: ctx.zone,
       changes,
+      confirmation: line,
     }),
   );
   if (result.ok) {

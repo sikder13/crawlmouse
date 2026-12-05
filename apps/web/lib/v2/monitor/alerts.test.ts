@@ -284,6 +284,8 @@ describe('what alerts nothing', () => {
     expect(await planAlert(harness().deps, CHECK)).toEqual({
       fired: 2,
       channels: ['email', 'slack'],
+      // Owner rule R4: the crawler-access change waits for a second read; the content change does not.
+      confirm: [block.id],
     });
   });
 });
@@ -658,5 +660,93 @@ describe('a failure stops neither the other seats nor the record (review r1 B2, 
     expect(h.captures).toEqual([
       { accountId: ACCOUNT, properties: { channel: 'slack', changes: 1 } },
     ]);
+  });
+});
+
+describe('owner rule R4: what the second read changes in a delivery', () => {
+  const AT = '2026-12-05T15:10:42.000Z';
+  const agree = {
+    first: { [block.id]: 'agree' as const },
+    firstAt: AT,
+    second: null,
+    secondAt: null,
+  };
+  const disagree = {
+    first: { [block.id]: 'disagree' as const },
+    firstAt: AT,
+    second: null,
+    secondAt: null,
+  };
+  const twiceUnread = {
+    first: { [block.id]: 'unread' as const },
+    firstAt: null,
+    second: { [block.id]: 'unread' as const },
+    secondAt: null,
+  };
+
+  it('holds a rule whose only change a second read disagreed with: no Slack post, a suppressed row', async () => {
+    const h = harness();
+    expect(await deliverAlert(h.deps, CHECK, 'slack', disagree)).toEqual({
+      status: 'suppressed',
+      reason: 'unconfirmed',
+    });
+    expect(h.posts).toEqual([]);
+    expect(h.records).toEqual([
+      expect.objectContaining({
+        channel: 'slack',
+        status: 'suppressed',
+        reason: 'unconfirmed',
+        rules: [{ rule_id: RULE_BLOCK, change_ids: [block.id] }],
+      }),
+    ]);
+  });
+
+  it('sends the rest of a message without the held change, and records each rule as it went', async () => {
+    const h = harness();
+    expect(await deliverAlert(h.deps, CHECK, 'email', disagree)).toEqual({
+      status: 'sent',
+      reason: null,
+    });
+    expect(h.records.map((r) => [r.status, r.reason, r.rules])).toEqual([
+      ['suppressed', 'unconfirmed', [{ rule_id: RULE_BLOCK, change_ids: [block.id] }]],
+      ['sent', null, [{ rule_id: RULE_ANY, change_ids: [content.id] }]],
+    ]);
+    expect(h.sent.length).toBeGreaterThan(0);
+    for (const m of h.sent) {
+      expect(m.text).not.toContain(block.summary);
+      expect(m.text).toContain(content.summary);
+      // Nothing shown waited for a second read, so the message says nothing about one.
+      expect(m.text).not.toMatch(/second look/);
+    }
+  });
+
+  it('says a confirmed change was confirmed, and when, in UTC, after the first line', async () => {
+    const h = harness();
+    await deliverAlert(h.deps, CHECK, 'email', agree);
+    await deliverAlert(h.deps, CHECK, 'slack', agree);
+    for (const m of h.sent) {
+      expect(m.text).toContain('Confirmed by a second look at 15:10 UTC.');
+      expect(m.html).toContain('Confirmed by a second look at 15:10 UTC.');
+    }
+    const lines = h.posts[0]!.text.split('\n');
+    expect(lines[0]).toMatch(/^Crawlmouse: /);
+    expect(lines[1]).toBe('Confirmed by a second look at 15:10 UTC.');
+  });
+
+  it('sends a change no read could answer for, marked seen once', async () => {
+    const h = harness();
+    expect(await deliverAlert(h.deps, CHECK, 'slack', twiceUnread)).toEqual({
+      status: 'sent',
+      reason: null,
+    });
+    expect(h.posts[0]!.text.split('\n')[1]).toBe(
+      'Seen once: a second look could not be taken, so this is not confirmed.',
+    );
+  });
+
+  it('without reads, sends as before, with no line about a second look', async () => {
+    const h = harness();
+    await deliverAlert(h.deps, CHECK, 'slack');
+    expect(h.posts[0]!.text).not.toMatch(/second look/);
   });
 });

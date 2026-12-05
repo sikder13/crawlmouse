@@ -99,7 +99,7 @@ export async function renderBudget(): Promise<string> {
     ),
     '',
     `A finished check starts ${FINISHED_FAN_OUT.length} of them (${FINISHED_FAN_OUT.map((id) => `\`${id}\``).join(', ')}): ${finishedFanOut()} executions.`,
-    `One alert that fires on both channels: ${alertFiring()}. One mail: ${oneMail()}.`,
+    `One crawler-access alert that fires on both channels, with its second read: ${alertFiring()}. One mail: ${oneMail()}.`,
     '',
     '## One check, by shape',
     '',

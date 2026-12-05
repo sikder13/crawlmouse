@@ -158,7 +158,7 @@ describe('the function rows against the code', () => {
     'inngest/mail.ts': 8, // 115 126 137 153 164 182 195 210
     'inngest/report-schedules.ts': 1, // 30
     'inngest/schedule.ts': 5, // 98 104 113 122 139
-    'inngest/alerts.ts': 2, // 51 57
+    'inngest/alerts.ts': 7, // 83 95 100 101 113 118 133 (owner rule R4)
     'inngest/summary.ts': 4, // 52 57 61 88
     'inngest/founder.ts': 4, // 71 95 109 110 (CC-33)
     'inngest/signin-canary.ts': 4, // 54 62 74 77 (CC-33)
