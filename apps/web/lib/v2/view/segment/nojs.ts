@@ -9,10 +9,12 @@ import { AI_WAITING } from '../effect-headline';
 import { listOf, percent, templateNoun, testedAt, timeOfDay } from '../../format';
 import {
   EDGE_SENTENCE,
+  READABLE_SHARE,
   clientRenderedTemplates,
   isAi,
   isAllowed,
   meetsEdge,
+  withoutJsTitle,
 } from '../../sentences';
 import { capitalise, count, numberWord, plural } from '../../words';
 import { sampledCoverage, type CoverageView, type DoorView } from '../result';
@@ -25,8 +27,10 @@ export interface NoJsEvidence {
   caption: string;
   /** What the server sent: the control fetch's start, then its word count. */
   raw: string;
-  /** What a browser shows after scripts run. */
-  rendered: string;
+  /** What a browser shows after scripts run; null when the record holds no browser response. */
+  rendered: string | null;
+  /** Said in place of `rendered` when it is null: the browser's count, and that its text is not kept. */
+  browserNote: string | null;
 }
 
 export interface NoJsRow {
@@ -76,28 +80,45 @@ const STATUS: Record<JsTextState, NoJsRow['status']> = {
   empty_shell: { state: 'bad', label: 'empty shell' },
 };
 
-/** A site whose text arrives this share or more without JavaScript is fine (the Result door's line). */
-const READABLE = 0.9;
-
 const pathOf = (url: string) => new URL(url).pathname;
 
-function evidenceOf(tests: readonly AccessTest[], url: string): NoJsEvidence | null {
+/** In place of the browser's text the audit does not keep: the count the render step recorded. */
+function browserNoteOf(renderedWords: number): string {
+  if (renderedWords === 0)
+    return 'A browser showed no words; the audit does not keep a browser’s text.';
+  return `A browser showed ${count(renderedWords)} ${plural(renderedWords, 'word', 'words')}; the audit counted ${plural(renderedWords, 'it', 'them')} but does not keep a browser’s text.`;
+}
+
+/**
+ * The page's two responses: the untagged control's (not the tagged canary's, also sent with no
+ * crawler `ua`) and the rendering browser's. With the control's alone, the browser side is said
+ * from the page's rendered count; with no control, there is nothing to show.
+ */
+function evidenceOf(tests: readonly AccessTest[], page: PageResult): NoJsEvidence | null {
+  const url = page.url;
   const control = tests.find(
-    (t) => t.ua === null && t.page_url === url && t.source_ip_class === 'fly_egress',
+    (t) =>
+      t.ua === null &&
+      t.page_url === url &&
+      t.source_ip_class === 'fly_egress' &&
+      t.identity_role === 'control',
   );
   const render = tests.find(
     (t) => t.ua === null && t.page_url === url && t.source_ip_class === 'browser_rendering',
   );
-  if (!control || !render) return null;
+  if (!control) return null;
   const side = (t: AccessTest) =>
     [t.body_excerpt ?? '', t.word_count === null ? null : `${count(t.word_count)} words.`]
       .filter((x) => x !== null)
       .join('\n\n');
   return {
-    title: `Evidence · ${pathOf(url)} · ${timeOfDay(render.tested_at)}`,
-    caption: 'left, what the server sent · right, what a browser shows after scripts run',
+    title: `Evidence · ${pathOf(url)} · ${timeOfDay((render ?? control).tested_at)}`,
+    caption: render
+      ? 'left, what the server sent · right, what a browser shows after scripts run'
+      : 'left, what the server sent · right, what the audit kept of what a browser shows',
     raw: side(control),
-    rendered: side(render),
+    rendered: render ? side(render) : null,
+    browserNote: render ? null : browserNoteOf(page.without_js!.rendered_words),
   };
 }
 
@@ -108,36 +129,14 @@ function capLineOf(w: NonNullable<Check['without_js']>): string | null {
   return `${count(cap.pages)} of the ${count(cap.of)} rendered ${plural(cap.of, 'page', 'pages')} behind this share reached the ${cap.cap_ms / 1000} s render limit and ${plural(cap.pages, 'was read as it stood', 'were read as they stood')}, possibly still loading.`;
 }
 
-/** "11–12%", or "12%" when the pages agree. */
-function range(rows: readonly PageResult[]): string {
-  const shares = rows.map((r) => percent(r.without_js!.text_share));
-  const lo = Math.min(...shares);
-  const hi = Math.max(...shares);
-  return lo === hi ? `${lo}%` : `${lo}–${hi}%`;
-}
-
-/** `known` is null when no AI crawler read a template, so the thin ones cannot be told. */
-function headline(check: Check, known: string[] | null, rows: readonly PageResult[]) {
-  const thin = known ?? [];
+/** The headline: its title from the rule the Result door shares (`withoutJsTitle`), and the pill. */
+function headline(check: Check, rows: readonly PageResult[]) {
   const share = check.without_js!.site_text_share;
   const pill: DoorView['pill'] = {
-    state: share >= READABLE ? 'ok' : 'warn',
+    state: share >= READABLE_SHARE ? 'ok' : 'warn',
     label: `${percent(share)}% site-wide`,
   };
-  const labelOf = (k: string) => check.coverage!.templates.find((t) => t.template_key === k)!.label;
-  if (known === null) {
-    return { pill, title: `${percent(share)}% of the text is in the HTML before JavaScript runs.` };
-  }
-  if (!thin.length) return { pill, title: 'Every template ships its text without JavaScript.' };
-  const names = listOf(thin.map((k) => templateNoun(labelOf(k)).adjective));
-  const measured = rows.filter((r) => thin.includes(r.template_key));
-  const keeps = thin.length === 1 ? `template keeps` : `templates keep`;
-  return {
-    pill,
-    title: measured.length
-      ? `Your ${names} ${keeps} ${range(measured)} of ${plural(thin.length, 'its', 'their')} text without JavaScript.`
-      : `Your ${names} ${plural(thin.length, 'template is', 'templates are')} near-empty without JavaScript.`,
-  };
+  return { pill, title: withoutJsTitle(check, rows) };
 }
 
 function body(check: Check, known: string[] | null, rows: readonly PageResult[]): string {
@@ -299,7 +298,7 @@ export function nojsView(d: ViewDataset, checkId: string, options: SegmentOption
       share: `${percent(w.text_share)}%`,
       percent: percent(w.text_share),
       status: STATUS[w.state],
-      evidence: evidenceOf(tests, p.url),
+      evidence: evidenceOf(tests, p),
     };
   });
   const featured =
@@ -321,7 +320,7 @@ export function nojsView(d: ViewDataset, checkId: string, options: SegmentOption
   return {
     frame,
     headline: {
-      ...headline(check, known, measured),
+      ...headline(check, measured),
       body: body(check, known, measured),
     },
     tiles: [
@@ -358,7 +357,7 @@ export function nojsView(d: ViewDataset, checkId: string, options: SegmentOption
       ? coverage.pages_sampled === coverage.pages_discovered
         ? 'Every page was measured without JavaScript.'
         : 'Every page crawled was measured without JavaScript.'
-      : `${count(coverage.pages_sampled)} pages (at most ${coverage.sample_strategy.max_pages}), chosen across every template, measured without JavaScript; every page with Pro (10 full renders a month; Agency 30).`,
+      : `${count(coverage.pages_sampled)} pages (at most ${coverage.sample_strategy.max_pages}), chosen across every template, measured without JavaScript; full renders of every page are coming to Pro (10 a month; Agency 30).`,
     recordLine:
       rows.length < coverage.pages_sampled
         ? `${count(rows.length)} of the ${count(coverage.pages_sampled)} measured pages are in this record.`
