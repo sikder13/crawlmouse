@@ -81,3 +81,76 @@ export function readOnlyApi(ref: string, token: string, fetchImpl: typeof fetch 
     close: async () => {},
   };
 }
+
+/**
+ * Error codes for a connection that failed, rather than a statement: postgres.js's own (its
+ * `Errors.connection` in src/errors.js) and the socket's. A statement that fails with one of these
+ * may or may not have run; a server error (a SQLSTATE such as 42P01) means it ran and failed.
+ */
+export const CONNECTION_LEVEL_CODES = [
+  'CONNECTION_CLOSED',
+  'CONNECTION_ENDED',
+  'CONNECTION_DESTROYED',
+  'CONNECT_TIMEOUT',
+  'ECONNRESET',
+  'EPIPE',
+  'ECONNREFUSED',
+] as const;
+
+const CONNECTION_LEVEL = new RegExp(`\\b(${CONNECTION_LEVEL_CODES.join('|')})\\b`);
+
+export function connectionLevelFailure(err: unknown): boolean {
+  if (!(err instanceof Error)) return false;
+  const code = (err as { code?: unknown }).code;
+  if (typeof code === 'string') return (CONNECTION_LEVEL_CODES as readonly string[]).includes(code);
+  return CONNECTION_LEVEL.test(err.message);
+}
+
+/** The wait before each try of `openReady`: six tries, 15.5 s of waiting in all. */
+export const PROBE_DELAYS_MS: readonly number[] = [500, 1000, 2000, 4000, 4000, 4000];
+
+const sleepMs = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/**
+ * A connection that has answered `select 1`. The pooler can refuse or drop a session for a moment
+ * after `supabase db push` returns (run 47548909841: a connection opened after the push failed with
+ * `write CONNECTION_CLOSED`), so each try waits, opens a new connection and probes it; a try that
+ * fails at the connection level is closed and the next one opened. Only the probe is ever retried:
+ * the caller's statements run on the connection returned, once. Any other error is thrown at once.
+ */
+export async function openReady(
+  open: () => Db,
+  {
+    delaysMs = PROBE_DELAYS_MS,
+    sleep = sleepMs,
+    log = console.log,
+  }: {
+    delaysMs?: readonly number[];
+    sleep?: (ms: number) => Promise<void>;
+    log?: (line: string) => void;
+  } = {},
+): Promise<Db> {
+  const refused: string[] = [];
+  for (const [i, ms] of delaysMs.entries()) {
+    await sleep(ms);
+    const db = open();
+    try {
+      await db.query('select 1');
+    } catch (err) {
+      await db.close().catch(() => {});
+      if (!connectionLevelFailure(err)) throw err;
+      refused.push(`try ${i + 1} after ${ms} ms: ${(err as Error).message}`);
+      continue;
+    }
+    if (refused.length > 0) {
+      log(
+        `a new connection answered on try ${i + 1} of ${delaysMs.length}; refused before: ${refused.join('; ')}`,
+      );
+    }
+    return db;
+  }
+  const total = delaysMs.reduce((a, b) => a + b, 0) / 1000;
+  throw new Error(
+    `no usable connection after ${delaysMs.length} tries over ${total} s: ${refused.join('; ')}`,
+  );
+}
