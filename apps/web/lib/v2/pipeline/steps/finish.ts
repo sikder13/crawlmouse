@@ -25,6 +25,7 @@ import {
   checkMap,
   decideContinue,
   GRADE_VERSION,
+  isReadablePoint,
   nothingReadReason,
   renderCandidates,
   renderCheck,
@@ -36,6 +37,7 @@ import {
 import type { CheckSteps } from '../../../../../../inngest/check';
 import { CheckFailure } from '../../../../../../inngest/check-events';
 import { storeLedgerDraft } from '../../ledger/draft-step';
+import { checkGradeVersion } from '../../readable-point';
 import { getJson, putJson } from '../evidence';
 import { PIECE_CUT, pageVantage, persistStep, readOfFixes, type PieceCut } from '../persist';
 import type { FixRead, PageVantage } from '../types';
@@ -81,9 +83,10 @@ export function finishSteps(
       ]);
       const { assembled } = await assembledSoFar(deps, event, seeds, results);
       const sampled = sample(assembled);
-      const [fixes, previous] = await Promise.all([
+      const [fixes, previous, check] = await Promise.all([
         deps.store.fixes(event.siteId),
         deps.store.previousGraded(event.siteId, event.checkId),
+        deps.store.check(event.checkId),
       ]);
       const states = previous ? await deps.store.pageStates(previous.check.id) : new Map();
       // Each rendered page is read on the worker's reader thread, which stops a read at its deadline
@@ -96,11 +99,14 @@ export function finishSteps(
         // A worker client that cannot be built reads no page: each records measure_failed.
       }
       const { dailyFor, ...render } = deps.render;
+      // A check created at the Readable-point grade version (V2_READABLE_POINT, readable-point.ts)
+      // renders from every graded page, one per Readable group first; any other, from the sample.
       const candidates = renderCandidates(
         assembled,
         [...sampled.stage1, ...sampled.stage2],
         fixes,
         states,
+        { readablePoint: isReadablePoint(check.grade_version) },
       );
       // R2: the render runs, with the pages it may render as its total; the crawler tests are done.
       const tests = accessCounts(await deps.store.batches(event.checkId));
@@ -139,7 +145,9 @@ export function finishSteps(
       const sha = deps.env.VERCEL_GIT_COMMIT_SHA?.trim() ?? '';
       if (!SHA.test(sha)) throw new CheckFailure('build_failed');
       const check = await deps.store.check(event.checkId);
-      if (check.grade_version !== GRADE_VERSION || check.started_at === null) {
+      // The version the switches give now: GRADE_VERSION, or that of the grading switches that are on
+      // (readable-point.ts `checkGradeVersion`).
+      if (check.grade_version !== checkGradeVersion(deps.env) || check.started_at === null) {
         throw new CheckFailure('build_failed');
       }
       const [site, seeds, results] = await Promise.all([

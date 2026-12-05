@@ -86,6 +86,35 @@ R1, crawler tests: a continuation tests again a page an earlier run's access bat
 | Render candidates                    | the sampled pages; `maxRenders` 25; open fix templates from client-rendered fixes in `open`, `reopened`, `marked_done`                                                                                                                                                                     |
 | Empty-root candidates                | every crawled page, with its row's `content_features.client_rendered`; `maxEmptyRootRenders` 5                                                                                                                                                                                             |
 
+## The Readable-point grade version
+
+Off by default. A check created with `V2_READABLE_POINT=1` (apps/web/lib/v2/readable-point.ts) names `2.1.0`; any other names `2.0.0` and is built exactly as before. `buildCheck` builds either and refuses any other version. At `2.1.0` (`readable-point.ts`):
+
+- the graded phase's renders may be any graded page of the crawl, not only sampled ones (SPEC 14);
+- Readable is computed over the Readable groups: a group with a measured page takes their median share, a group with none takes the site share over the groups, and Readable, when it is a point, is 30 × that share; the check's `without_js.site_text_share` is that same share;
+- Readable is withheld as a range when the groups with a measured page hold under 50% of the graded pages (`coverage`), when fewer than 5 pages were measured and some group has none (`renders`), or when a group of 20% or more of the graded pages was measured on fewer than 2 pages, or fewer than all of its pages when it has fewer (`large_group`, whose groups the range counts at 0 and at 1);
+- the check records what Readable was measured on in `without_js.readable`: measured and graded pages, measured and total groups, covered pages, which floors held, and the groups the large-group floor names;
+- the fix effects recompute Readable from the same inputs. The grade files (`grade/`) are not changed, so `grade/expected.json` holds; the first check at `2.1.0` after one at `2.0.0` writes one baseline row and no other.
+
+## The AI-letter grade versions
+
+Off by default. A check created with `V2_AI_LETTER_THREE_PARTS=1` (apps/web/lib/v2/ai-letter.ts) is graded at an AI-letter version (`grade-versions.ts`), one per setting of the two switches:
+
+| Readable-point switch | AI-letter switch | Grade version |
+| --------------------- | ---------------- | ------------- |
+| off                   | off              | `2.0.0`       |
+| on                    | off              | `2.1.0`       |
+| off                   | on               | `2.2.0`       |
+| on                    | on               | `2.3.0`       |
+
+At an AI-letter version (`ai-letter.ts`):
+
+- the AI letter is from access (40), readable (30), signals (10): total = their sum × 100 / 80, on the letter scale every grade uses. The check records the parts and their maxima in `ai_readability.total_from`;
+- Quotable is not a part of the total: its component is kept as measured, its checks stay findings, and `quotable_unmeasured` withholds nothing;
+- the letter is withheld when a part of the total has no score: `too_few_crawlers_measured`, `blocked_by_choice`, `readable_unmeasured`, `signals_unmeasured`, as the four-part grade names them;
+- each detected fix's effect, rank and absorbing fix are recomputed over the letter (`ai-letter-effects.ts`); a content fix's AI effect waits on `check_not_scored` while its check does not count;
+- the first check at a new version after one at another writes one baseline row and no grade, crawler or fix row (`diff/diff.ts`). The grade files (`grade/`) are not changed, so `grade/expected.json` holds.
+
 ## Where the fields come from
 
 ### PageResult

@@ -54,7 +54,15 @@ function percent(x: number): string {
   return `${x > 0 && p === 0 ? '<1' : x < 1 && p === 100 ? '>99' : p} %`;
 }
 
-export function siteEstimate(pages: readonly GradedPageShare[]): SiteEstimate {
+/**
+ * `unit` is what the label calls the pages' keys: `template` for crawl template keys (today's
+ * Readable), `group` for Readable groups (readable-groups.ts, behind the Readable-point switch). The
+ * figures do not depend on it.
+ */
+export function siteEstimate(
+  pages: readonly GradedPageShare[],
+  unit: 'template' | 'group' = 'template',
+): SiteEstimate {
   const templates = new Map<string, { pages: number; shares: number[] }>();
   for (const p of pages) {
     const t = templates.get(p.template_key) ?? { pages: 0, shares: [] };
@@ -80,13 +88,13 @@ export function siteEstimate(pages: readonly GradedPageShare[]): SiteEstimate {
   const unrendered_share = pages.length === 0 ? 1 : (pages.length - renderedWeight) / pages.length;
   const single_render_weight = renderedWeight === 0 ? 0 : singleWeight / renderedWeight;
   const clauses = [
-    `estimated from ${plural(measuredPages, 'measured page')} across ${templatesMeasured} of ${plural(total, 'template')}`,
+    `estimated from ${plural(measuredPages, 'measured page')} across ${templatesMeasured} of ${plural(total, unit)}`,
     ...(unrendered_share > 0
-      ? [`${percent(unrendered_share)} of graded pages are in templates with no measured page`]
+      ? [`${percent(unrendered_share)} of graded pages are in ${unit}s with no measured page`]
       : []),
     ...(single_render_weight > 0
       ? [
-          `${percent(single_render_weight)} of the estimate's weight rests on one measured page per template`,
+          `${percent(single_render_weight)} of the estimate's weight rests on one measured page per ${unit}`,
         ]
       : []),
   ];

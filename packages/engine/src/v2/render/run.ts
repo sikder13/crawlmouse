@@ -45,6 +45,7 @@ import { siteEstimate, type SiteEstimate } from './estimate.js';
 import type { RenderLinks } from './links.js';
 import { measureReading, readRendered, type RenderedReading, type WithoutJs } from './page.js';
 import { selectEmptyRoots, type EmptyRootCandidate } from './empty-root.js';
+import { selectGroupRenders, type GroupPickedFor } from './group-sample.js';
 import { oncePerUrl, selectRenders, type PickedFor, type RenderCandidate } from './sample.js';
 import type { JsTextState } from './state.js';
 
@@ -112,7 +113,7 @@ interface Picked {
   url: string;
   template_key: string;
   /** `empty_root` for a page of the empty-root phase (empty-root.ts). */
-  picked_for: PickedFor | 'empty_root';
+  picked_for: PickedFor | GroupPickedFor | 'empty_root';
 }
 
 export type RenderedPage =
@@ -174,6 +175,12 @@ export interface RenderCheckInput {
   /** Template keys of the site's open client-rendered fixes. */
   openFixTemplates: readonly string[];
   maxRenders: number;
+  /**
+   * Each candidate's Readable group, by URL (readable-groups.ts), for a check at the Readable-point
+   * grade version: the graded phase then picks one page per group (group-sample.ts) and the estimate
+   * is taken over the groups. Left out, it picks one page per template, as before.
+   */
+  groups?: ReadonlyMap<string, string>;
   /** Every crawled page, for the empty-root phase (empty-root.ts); none when left out. */
   emptyRootCandidates?: readonly EmptyRootCandidate[];
   /** The most pages the empty-root phase renders; 0 when left out. */
@@ -224,7 +231,15 @@ const graded = (p: RenderCandidate) => p.kind === 'content' && p.status_code ===
 const PAGE_RESERVE_MS = 2 * RESERVE_PER_RENDER_MS;
 
 export async function renderCheck(input: RenderCheckInput): Promise<RenderOutcome> {
-  const sample = selectRenders(input.candidates, input.openFixTemplates, input.maxRenders);
+  const sample =
+    input.groups === undefined
+      ? selectRenders(input.candidates, input.openFixTemplates, input.maxRenders)
+      : selectGroupRenders(
+          input.candidates,
+          input.groups,
+          input.openFixTemplates,
+          input.maxRenders,
+        );
   const inSample = new Set(sample.map((p) => p.url));
   // A URL the graded sample took is not rendered again.
   const emptyRoots = selectEmptyRoots(
@@ -261,11 +276,13 @@ export async function renderCheck(input: RenderCheckInput): Promise<RenderOutcom
       r.rendered ? [[r.url, r.without_js.text_share] as const] : [],
     ),
   );
+  const groups = input.groups;
   const estimate = siteEstimate(
     oncePerUrl(input.candidates.filter(graded)).map((c) => ({
-      template_key: c.template_key,
+      template_key: groups === undefined ? c.template_key : (groups.get(c.url) ?? c.template_key),
       text_share: shares.get(c.url) ?? null,
     })),
+    groups === undefined ? 'template' : 'group',
   );
   return {
     pages: [...gradedPhase.results, ...emptyRootResults],

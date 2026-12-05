@@ -48,6 +48,20 @@ export {
 export type { Baselines, CheckSide } from './diff/types.js';
 export { stableId } from './diff/ids.js';
 export { GRADE_VERSION } from './grade/weights.js';
+// The Readable-point switch (CTO note 058): the version a check is created at, on or off.
+export {
+  gradeVersionFor,
+  isReadablePoint,
+  READABLE_FLOOR,
+  READABLE_POINT_GRADE_VERSION,
+} from './build/readable-point.js';
+// The AI-letter switch (CTO notes 058 and 061): the version a check is created at under both switches.
+export {
+  AI_LETTER_GRADE_VERSION,
+  gradeVersionOf,
+  isAiLetter,
+  READABLE_POINT_AI_LETTER_GRADE_VERSION,
+} from './build/grade-versions.js';
 export { renderCheck, inFlightFromEnv } from './render/run.js';
 export type { RenderOutcome } from './render/run.js';
 export { clientFromEnv, REQUEST_TIMEOUT_MS } from './render/client.js';

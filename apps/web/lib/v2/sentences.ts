@@ -11,6 +11,7 @@
 import {
   VerdictSchema,
   type AccessCause,
+  type AiReadability,
   type Check,
   type CrawlerResult,
   type Fix,
@@ -318,6 +319,43 @@ export function aiShortSummary(check: Check, withThin = true): string {
   return [out.length ? `${capitalise(out.join('; '))}.` : null, thin].filter(Boolean).join(' ');
 }
 
+/** What a part of the AI letter is called where the letter says what it is from. */
+const LETTER_PART = {
+  access: 'crawler access',
+  readable: 'what a reader gets without JavaScript',
+  quotable: 'the content checks',
+  signals: 'AI signals',
+} as const;
+type LetterPart = keyof typeof LETTER_PART;
+/** The parts whose name takes a plural verb. */
+const PLURAL_PART: ReadonlySet<LetterPart> = new Set(['quotable', 'signals']);
+
+/** How a part the AI letter's total is not from is labelled (owner, CTO note 061). */
+export const NOT_YET_IN_THE_SCORE = 'not yet in the score';
+
+/** The parts of the AI grade its total is not from: none for a grade from all four. */
+export function partsNotInScore(ai: AiReadability): LetterPart[] {
+  const from = ai.total_from;
+  if (!from) return [];
+  return (Object.keys(LETTER_PART) as LetterPart[]).filter((k) => !Object.hasOwn(from, k));
+}
+
+/**
+ * What the AI letter is from, built from the grade's `total_from` (CTO notes 058 and 061): "From crawler
+ * access, what a reader gets without JavaScript and AI signals. The content checks are not yet in the
+ * score." Null for a grade from all four parts, which carries no `total_from`.
+ */
+export function aiLetterBasis(ai: AiReadability): string | null {
+  const from = ai.total_from;
+  if (!from) return null;
+  const parts = (Object.keys(LETTER_PART) as LetterPart[]).filter((k) => Object.hasOwn(from, k));
+  const out = partsNotInScore(ai);
+  const lead = `From ${listOf(parts.map((k) => LETTER_PART[k]))}.`;
+  if (!out.length) return lead;
+  const verb = out.length === 1 && !PLURAL_PART.has(out[0]!) ? 'is' : 'are';
+  return `${lead} ${capitalise(listOf(out.map((k) => LETTER_PART[k])))} ${verb} ${NOT_YET_IN_THE_SCORE}.`;
+}
+
 /** FACTS I4: the scored crawlers a grade needs measured. The engine's MIN_MEASURED_CRAWLERS. */
 export const I4_MEASURED_CRAWLERS = 2;
 
@@ -410,4 +448,57 @@ export function aiWithheldSummary(check: Check, measured: number): string {
   const range = ai.access_range;
   const access = range ? `Access is somewhere between ${range.min} and ${range.max} of 40.` : '';
   return [why, unmeasured, testedSentence, access].filter(Boolean).join(' ');
+}
+
+/**
+ * The floors the Readable copy names (CTO note 058): the engine's READABLE_FLOOR
+ * (packages/engine/src/v2/build/readable-point.ts), which readable-floor.test.ts pins this to. Kept
+ * here so the view does not load the engine.
+ */
+export const READABLE_FLOOR_COPY = {
+  min_covered_share: 0.5,
+  min_measured_pages: 5,
+  large_group_share: 0.2,
+  large_group_min_measured: 2,
+} as const;
+
+/**
+ * What Readable was measured on, from the check's `without_js.readable` (recorded only for a check at
+ * the Readable-point grade version): "Readable measured on N of M pages across G of H groups.", and,
+ * when a floor held, that it is shown as a range and which floor, with the record's counts: covered
+ * under 50%, fewer than 5 renders, or a large section measured on one page (one clause per section the
+ * record names). Null when the check records no sample.
+ */
+export function readableSampleSentence(check: Pick<Check, 'without_js'>): string | null {
+  const r = check.without_js?.readable;
+  if (!r) return null;
+  const sampleLine = `Readable measured on ${count(r.measured_pages)} of ${count(r.graded_pages)} ${plural(r.graded_pages, 'page', 'pages')} across ${count(r.groups_measured)} of ${count(r.groups_total)} ${plural(r.groups_total, 'group', 'groups')}`;
+  const unmeasured = r.groups_total - r.groups_measured;
+  const floors = [
+    ...(r.below_floor.coverage
+      ? [
+          `covered under ${READABLE_FLOOR_COPY.min_covered_share * 100}% (the measured groups hold ${count(r.covered_pages)} of the ${count(r.graded_pages)} ${plural(r.graded_pages, 'page', 'pages')})`,
+        ]
+      : []),
+    ...(r.below_floor.renders
+      ? [
+          `fewer than ${READABLE_FLOOR_COPY.min_measured_pages} renders (${count(r.measured_pages)} ${plural(r.measured_pages, 'page', 'pages')} measured, and ${count(unmeasured)} of the ${count(r.groups_total)} ${plural(r.groups_total, 'group', 'groups')} ${plural(unmeasured, 'has', 'have')} none)`,
+        ]
+      : []),
+    // CTO note 059: one clause per section the record names; each was measured on one page or none.
+    ...(r.below_floor.large_group && r.large_groups.length === 0
+      ? [
+          `a large section was measured on fewer than ${READABLE_FLOOR_COPY.large_group_min_measured} pages`,
+        ]
+      : []),
+    ...(r.below_floor.large_group
+      ? r.large_groups.map(
+          (g) =>
+            `a large section was measured on ${g.measured === 0 ? 'no page' : g.measured === 1 ? 'one page' : `${count(g.measured)} pages`} (${g.key}: ${count(g.pages)} of the ${count(r.graded_pages)} ${plural(r.graded_pages, 'page', 'pages')})`,
+        )
+      : []),
+  ];
+  return floors.length === 0
+    ? `${sampleLine}.`
+    : `${sampleLine}, so it is shown as a range: ${floors.join('; ')}.`;
 }

@@ -5,6 +5,7 @@
 import type { CrawlerResult } from '@crawlmouse/types/v2';
 import { clock } from '../format';
 import { toneOf } from '../letters';
+import { aiLetterBasis } from '../sentences';
 import { mapIsComplete, type CheckPhase, type CrawlState, type FetchEvent } from '../progress';
 import { capitalise, count, numberWord, plural } from '../words';
 import { SITEMAP_URL_CAP } from '../sitemap-cap';
@@ -377,6 +378,7 @@ function gradeViews(g: NonNullable<CrawlState['grades']>): [GradeView, GradeView
       tone: t.grade ? toneOf(t.grade) : 'default',
       withheld: t.grade === null,
       summary: '',
+      basis: null,
     },
     ai.withheld
       ? {
@@ -386,6 +388,7 @@ function gradeViews(g: NonNullable<CrawlState['grades']>): [GradeView, GradeView
           tone: 'default',
           withheld: true,
           summary: '',
+          basis: aiLetterBasis(ai),
         }
       : {
           label: 'AI readability',
@@ -394,6 +397,7 @@ function gradeViews(g: NonNullable<CrawlState['grades']>): [GradeView, GradeView
           tone: toneOf(ai.grade),
           withheld: false,
           summary: '',
+          basis: aiLetterBasis(ai),
         },
   ];
 }

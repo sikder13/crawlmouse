@@ -110,6 +110,11 @@ export const NOJS_ADDITIONS: Addition[] = [
   },
   {
     screen: 'segment-nojs',
+    what: 'What Readable was measured on (pages and groups), and the floor that withheld it as a range, for a check at the Readable-point grade version',
+    source: 'CTO note 058, condition 3 (the floor is categorical and rendered from data)',
+  },
+  {
+    screen: 'segment-nojs',
     what: 'The coverage line, and the recommendation class beside each fix',
     source: 'CC-23 brief, scopes 1 and 5',
   },

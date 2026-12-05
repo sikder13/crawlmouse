@@ -11,6 +11,12 @@ import type { Verdict } from '@crawlmouse/types/v2';
 /** AI readability's four parts and their maxima. */
 export const AI_WEIGHTS = { access: 40, readable: 30, quotable: 20, signals: 10 } as const;
 
+/**
+ * The parts the AI letter is from with the AI-letter switch on (lib/v2/ai-letter.ts): the engine's
+ * AI_LETTER_PARTS (packages/engine/src/v2/build/ai-letter.ts).
+ */
+export const AI_LETTER_PARTS = ['access', 'readable', 'signals'] as const;
+
 /** Technical SEO's two parts and their weights. */
 export const SEO_WEIGHTS = { structure: 60, crawlability: 40 } as const;
 

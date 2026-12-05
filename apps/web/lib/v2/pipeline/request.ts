@@ -3,12 +3,13 @@
  * sends `check.requested` with ARCH-2 §4.1's idempotency id. Caps are not enforced here (CC-26b's
  * route does), and no route calls it in this step.
  */
-import { canonicalizeUrl, GRADE_VERSION } from '@crawlmouse/engine/v2/pipeline';
+import { canonicalizeUrl } from '@crawlmouse/engine/v2/pipeline';
 import type { Check } from '@crawlmouse/types/v2';
 import type { CheckRequested } from '../../../../../inngest/check-events';
 import { bucketedKey, checkIdOfKey, freshKey } from './ids';
 import { ANONYMOUS_EXPIRY_HOURS, MANUAL_BUCKET_S } from './limits';
 import { pageCapFor } from './page-cap';
+import { checkGradeVersion } from '../readable-point';
 import type { PipelineStore } from './store';
 
 export interface RequestDeps {
@@ -18,6 +19,11 @@ export interface RequestDeps {
   now(): number;
   /** A fresh check id, for a request that is not bucketed. */
   newId(): string;
+  /**
+   * Where V2_READABLE_POINT and V2_AI_LETTER_THREE_PARTS are read (readable-point.ts, ai-letter.ts);
+   * the process environment when left out.
+   */
+  env?: Readonly<Record<string, string | undefined>>;
 }
 
 export interface CheckRequest {
@@ -86,7 +92,8 @@ export async function requestCheck(
     id: checkId,
     site_id: site.id,
     trigger: req.trigger,
-    grade_version: GRADE_VERSION,
+    // The engine's GRADE_VERSION, or the version of the grading switches that are on.
+    grade_version: checkGradeVersion(deps.env),
     queued_at: at,
     // Q9: a queued check has a heartbeat from the start, so the reaper can tell it is waiting.
     heartbeat_at: at,

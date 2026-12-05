@@ -1,5 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { READABLE_FLOOR } from '../build/readable-point.js';
+import { READABLE_GROUP_MIN_SIBLINGS } from './readable-groups.js';
+import { FREE_MAX_RENDERS } from './sample.js';
 import { renderRenderSpec, SPEC_URL } from './spec.js';
 
 describe('docs/specs/v2/14-render.md', () => {
@@ -117,5 +120,20 @@ describe('withdrawn claims', () => {
   it('reads the files it says it reads', () => {
     expect(texts.map(([f]) => f)).toContain('run.ts');
     expect(texts.length).toBeGreaterThan(10);
+  });
+});
+
+describe('the Readable-point switch (CTO notes 058 and 059)', () => {
+  it('is documented beside the graded phase it changes, with the numbers the code holds', () => {
+    const spec = flat(renderRenderSpec());
+    expect(spec).toContain('V2_READABLE_POINT');
+    expect(spec).toContain('every graded page of the finished crawl');
+    expect(spec).toContain(`${READABLE_GROUP_MIN_SIBLINGS} or more graded children`);
+    expect(spec).toContain('`group_round`');
+    expect(spec).toContain('`large_group`');
+    expect(spec).toContain(
+      `${READABLE_FLOOR.large_group_share * 100}% or more of the graded pages`,
+    );
+    expect(spec).toContain(`at most ${FREE_MAX_RENDERS}`);
   });
 });

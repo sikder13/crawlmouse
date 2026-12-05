@@ -233,10 +233,12 @@ Fixture collection: `checks`.
 | `ai_readability.components.readable.heuristic` | `false`                | no   | `withheld = false` |                     |
 | `ai_readability.components.readable.range`     | `null`                 | no   | `withheld = false` |                     |
 | `ai_readability.components.quotable`           | `object`               | no   | `withheld = false` |                     |
-| `ai_readability.components.quotable.score`     | `number`               | no   | `withheld = false` |                     |
+| `ai_readability.components.quotable.score`     | `number`               | yes  | `withheld = false` |                     |
 | `ai_readability.components.quotable.max`       | `20`                   | no   | `withheld = false` |                     |
 | `ai_readability.components.quotable.heuristic` | `true`                 | no   | `withheld = false` |                     |
-| `ai_readability.components.quotable.range`     | `null`                 | no   | `withheld = false` |                     |
+| `ai_readability.components.quotable.range`     | `object`               | yes  | `withheld = false` |                     |
+| `ai_readability.components.quotable.range.min` | `number`               | no   | `withheld = false` |                     |
+| `ai_readability.components.quotable.range.max` | `number`               | no   | `withheld = false` |                     |
 | `ai_readability.components.signals`            | `object`               | no   | `withheld = false` |                     |
 | `ai_readability.components.signals.score`      | `number`               | no   | `withheld = false` |                     |
 | `ai_readability.components.signals.max`        | `10`                   | no   | `withheld = false` |                     |
@@ -244,6 +246,10 @@ Fixture collection: `checks`.
 | `ai_readability.components.signals.range`      | `null`                 | no   | `withheld = false` |                     |
 | `ai_readability.access_range`                  | `null`                 | no   | `withheld = false` |                     |
 | `ai_readability.scored_from_fewer_crawlers`    | `integer`              | yes  | `withheld = false` |                     |
+| `ai_readability.total_from`                    | `object`               | no   | `withheld = false` |                     |
+| `ai_readability.total_from.access`             | `40`                   | no   | `withheld = false` |                     |
+| `ai_readability.total_from.readable`           | `30`                   | no   | `withheld = false` |                     |
+| `ai_readability.total_from.signals`            | `10`                   | no   | `withheld = false` |                     |
 | `ai_readability.withheld`                      | `true`                 | no   | `withheld = true`  |                     |
 | `ai_readability.withheld_reasons`              | `WithheldReason[]`     | no   | `withheld = true`  |                     |
 | `ai_readability.total`                         | `null`                 | no   | `withheld = true`  |                     |
@@ -281,6 +287,10 @@ Fixture collection: `checks`.
 | `ai_readability.access_range.min`              | `number`               | no   | `withheld = true`  |                     |
 | `ai_readability.access_range.max`              | `number`               | no   | `withheld = true`  |                     |
 | `ai_readability.scored_from_fewer_crawlers`    | `integer`              | yes  | `withheld = true`  |                     |
+| `ai_readability.total_from`                    | `object`               | no   | `withheld = true`  |                     |
+| `ai_readability.total_from.access`             | `40`                   | no   | `withheld = true`  |                     |
+| `ai_readability.total_from.readable`           | `30`                   | no   | `withheld = true`  |                     |
+| `ai_readability.total_from.signals`            | `10`                   | no   | `withheld = true`  |                     |
 | `structure`                                    | `object`               | yes  |                    | Final-Seg-Structure |
 | `structure.internal_links`                     | `integer`              | no   |                    |                     |
 | `structure.orphan_pages`                       | `integer`              | no   |                    |                     |
@@ -296,6 +306,20 @@ Fixture collection: `checks`.
 | `without_js.reached_render_cap.pages`          | `integer`              | no   |                    |                     |
 | `without_js.reached_render_cap.of`             | `integer`              | no   |                    |                     |
 | `without_js.reached_render_cap.cap_ms`         | `integer`              | no   |                    |                     |
+| `without_js.readable`                          | `object`               | no   |                    |                     |
+| `without_js.readable.measured_pages`           | `integer`              | no   |                    |                     |
+| `without_js.readable.graded_pages`             | `integer`              | no   |                    |                     |
+| `without_js.readable.groups_measured`          | `integer`              | no   |                    |                     |
+| `without_js.readable.groups_total`             | `integer`              | no   |                    |                     |
+| `without_js.readable.covered_pages`            | `integer`              | no   |                    |                     |
+| `without_js.readable.below_floor`              | `object`               | no   |                    |                     |
+| `without_js.readable.below_floor.coverage`     | `boolean`              | no   |                    |                     |
+| `without_js.readable.below_floor.renders`      | `boolean`              | no   |                    |                     |
+| `without_js.readable.below_floor.large_group`  | `boolean`              | no   |                    |                     |
+| `without_js.readable.large_groups`             | `object[]`             | no   |                    |                     |
+| `without_js.readable.large_groups[].key`       | `string`               | no   |                    |                     |
+| `without_js.readable.large_groups[].pages`     | `integer`              | no   |                    |                     |
+| `without_js.readable.large_groups[].measured`  | `integer`              | no   |                    |                     |
 | `content`                                      | `object`               | yes  |                    | Final-Seg-Content   |
 | `content.score`                                | `number`               | yes  |                    |                     |
 | `content.score_withheld`                       | `ContentScoreWithheld` | yes  |                    |                     |
@@ -1538,7 +1562,7 @@ Every rule a schema enforces beyond shape, from `rules.ts`. A two-way rule ("X e
 | `i4_withheld`               | AI readability is withheld when fewer than two scored crawlers were measured (I4)                                                                         | one way   |
 | `score_grade_pair`          | score and grade are both present or both null                                                                                                             | both ways |
 | `refusal_score`             | a refused grade has no score; a given one has                                                                                                             | both ways |
-| `total_sum`                 | total is not the sum of its components                                                                                                                    | one way   |
+| `total_sum`                 | total is the sum of the components it is from (all four, or those total_from names, scaled to 100)                                                        | one way   |
 | `withheld_reasons`          | a withheld grade names why, and a given one names no reason                                                                                               | both ways |
 | `component_range`           | a component without a score carries the range it could take, and a scored one none                                                                        | both ways |
 | `range_order`               | a component range's min must not exceed its max                                                                                                           | one way   |

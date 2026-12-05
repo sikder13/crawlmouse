@@ -6,7 +6,7 @@
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import fc from 'fast-check';
-import type { Change, Verdict } from '@crawlmouse/types/v2';
+import { AlertRuleKindSchema, type Change, type Verdict } from '@crawlmouse/types/v2';
 import { describe, expect, it } from 'vitest';
 import { FIX_SUBJECT } from '../../../../../packages/engine/src/v2/diff/subjects';
 import { fixture } from '../fixtures';
@@ -541,5 +541,67 @@ describe('properties', () => {
         }
       }),
     );
+  });
+});
+
+describe('the first check at the Readable-point grade version (CTO note 058)', () => {
+  it('alerts nothing, on any rule: the diff gives it one baseline row and no grade delta', () => {
+    // packages/engine/src/v2/build/readable-point-build.test.ts builds the pair: the only row is this.
+    const boundary = change({ kind: 'baseline', subject: 'grade', grade_deltas: [] });
+    const kinds = AlertRuleKindSchema.options;
+    expect(kinds.length).toBeGreaterThan(0);
+    expect(
+      evaluateAlerts(
+        input({
+          changes: [boundary],
+          rules: kinds.map((k) => rule(k, { channels: ['email', 'slack'] })),
+          textShare: { before: 0.9, now: 0.1 },
+        }),
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe('the first check at an AI-letter grade version (CTO notes 058 and 061)', () => {
+  it('alerts nothing on any rule: the engine’s own rows for a 2.0.0 check then a 2.2.0 one', async () => {
+    const { recordedBuild } =
+      await import('../../../../../packages/engine/fixtures/v2/build/recorded');
+    const { buildCheck } = await import('../../../../../packages/engine/src/v2/build/build');
+    const { AI_LETTER_GRADE_VERSION } =
+      await import('../../../../../packages/engine/src/v2/build/grade-versions');
+    const earlier = buildCheck(recordedBuild());
+    const base = recordedBuild();
+    const prevId = 'b0000000-0000-4000-8000-0000000000c0';
+    const built = buildCheck({
+      ...base,
+      check: { ...base.check, previous_check_id: prevId, grade_version: AI_LETTER_GRADE_VERSION },
+      previous: {
+        ...earlier.diff_inputs,
+        check: {
+          ...earlier.check,
+          id: prevId,
+          queued_at: '2026-11-04T02:29:58Z',
+          started_at: '2026-11-04T02:30:00Z',
+          finished_at: '2026-11-04T02:41:00Z',
+          tested_at: '2026-11-04T02:40:00Z',
+        },
+      },
+    });
+    // the letter moved from withheld to a 96.5 A, and the only row is the version's baseline
+    expect(earlier.check.ai_readability!.withheld).toBe(true);
+    expect(built.check.ai_readability).toMatchObject({ withheld: false, total: 96.5 });
+    expect(built.changes.map((c) => [c.kind, c.subject, c.grade_deltas])).toEqual([
+      ['baseline', 'grade', []],
+    ]);
+    const kinds = AlertRuleKindSchema.options;
+    expect(
+      evaluateAlerts(
+        input({
+          checkId: built.check.id,
+          changes: built.changes.map((c) => ({ ...c, site_id: SITE })),
+          rules: kinds.map((k) => rule(k, { channels: ['email', 'slack'] })),
+        }),
+      ),
+    ).toEqual([]);
   });
 });

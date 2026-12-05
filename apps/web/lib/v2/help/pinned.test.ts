@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { VERDICTS } from '../../../components/v2/verdicts';
 import * as WEIGHTS from '../../../../../packages/engine/src/v2/grade/weights';
+import { AI_LETTER_PARTS } from '../../../../../packages/engine/src/v2/build/ai-letter';
 import * as WORKER from '../../../../../packages/worker/src/identities';
 import * as FACTS from './pinned';
 
@@ -14,6 +15,10 @@ describe('the help articles’ pinned facts', () => {
   it('are the grade formulas’ weights', () => {
     expect(FACTS.AI_WEIGHTS).toEqual(WEIGHTS.AI_WEIGHTS);
     expect(FACTS.SEO_WEIGHTS).toEqual(WEIGHTS.SEO_WEIGHTS);
+  });
+
+  it('name the parts the AI letter is from at the AI-letter grade versions', () => {
+    expect(FACTS.AI_LETTER_PARTS).toEqual(AI_LETTER_PARTS);
   });
 
   it('name the declarations that score, and only those', () => {
