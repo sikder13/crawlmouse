@@ -25,8 +25,10 @@ export interface NoJsEvidence {
   caption: string;
   /** What the server sent: the control fetch's start, then its word count. */
   raw: string;
-  /** What a browser shows after scripts run. */
-  rendered: string;
+  /** What a browser shows after scripts run; null when the record holds no browser response. */
+  rendered: string | null;
+  /** Said in place of `rendered` when it is null: the browser's count, and that its text is not kept. */
+  browserNote: string | null;
 }
 
 export interface NoJsRow {
@@ -81,23 +83,43 @@ const READABLE = 0.9;
 
 const pathOf = (url: string) => new URL(url).pathname;
 
-function evidenceOf(tests: readonly AccessTest[], url: string): NoJsEvidence | null {
+/** In place of the browser's text the audit does not keep: the count the render step recorded. */
+function browserNoteOf(renderedWords: number): string {
+  if (renderedWords === 0)
+    return 'A browser showed no words; the audit does not keep a browser’s text.';
+  return `A browser showed ${count(renderedWords)} ${plural(renderedWords, 'word', 'words')}; the audit counted ${plural(renderedWords, 'it', 'them')} but does not keep a browser’s text.`;
+}
+
+/**
+ * The page's two responses: the untagged control's (not the tagged canary's, also sent with no
+ * crawler `ua`) and the rendering browser's. With the control's alone, the browser side is said
+ * from the page's rendered count; with no control, there is nothing to show.
+ */
+function evidenceOf(tests: readonly AccessTest[], page: PageResult): NoJsEvidence | null {
+  const url = page.url;
   const control = tests.find(
-    (t) => t.ua === null && t.page_url === url && t.source_ip_class === 'fly_egress',
+    (t) =>
+      t.ua === null &&
+      t.page_url === url &&
+      t.source_ip_class === 'fly_egress' &&
+      t.identity_role === 'control',
   );
   const render = tests.find(
     (t) => t.ua === null && t.page_url === url && t.source_ip_class === 'browser_rendering',
   );
-  if (!control || !render) return null;
+  if (!control) return null;
   const side = (t: AccessTest) =>
     [t.body_excerpt ?? '', t.word_count === null ? null : `${count(t.word_count)} words.`]
       .filter((x) => x !== null)
       .join('\n\n');
   return {
-    title: `Evidence · ${pathOf(url)} · ${timeOfDay(render.tested_at)}`,
-    caption: 'left, what the server sent · right, what a browser shows after scripts run',
+    title: `Evidence · ${pathOf(url)} · ${timeOfDay((render ?? control).tested_at)}`,
+    caption: render
+      ? 'left, what the server sent · right, what a browser shows after scripts run'
+      : 'left, what the server sent · right, what the audit kept of what a browser shows',
     raw: side(control),
-    rendered: side(render),
+    rendered: render ? side(render) : null,
+    browserNote: render ? null : browserNoteOf(page.without_js!.rendered_words),
   };
 }
 
@@ -299,7 +321,7 @@ export function nojsView(d: ViewDataset, checkId: string, options: SegmentOption
       share: `${percent(w.text_share)}%`,
       percent: percent(w.text_share),
       status: STATUS[w.state],
-      evidence: evidenceOf(tests, p.url),
+      evidence: evidenceOf(tests, p),
     };
   });
   const featured =

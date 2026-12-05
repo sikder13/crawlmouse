@@ -104,6 +104,12 @@ export const NOJS_ADDITIONS: Addition[] = [
   },
   {
     screen: 'segment-nojs',
+    what: 'For a selected page whose server response the record holds and whose browser text it does not, the browser’s word count in place of its text',
+    source:
+      'E1 brief on finding f-nojs-kept-no-response: the production checks read on 5 Dec 2026 held the control’s responses and no browser_rendering row',
+  },
+  {
+    screen: 'segment-nojs',
     what: 'How many of the rendered pages behind the share reached the render cap and were read as they stood, when any did',
     source:
       'CTO notes 040.2 and 044.4 (the condition on reading a page at the render cap, owner step 4)',

@@ -7,6 +7,8 @@ import { join } from 'node:path';
 import { ContentScreen } from '../../components/v2/screens/segment/ContentScreen';
 import { NoJsScreen } from '../../components/v2/screens/segment/NoJsScreen';
 import { SEGMENT_PREVIEWS } from '../../app/(v2-preview)/v2-preview/_preview/segments';
+import { nojsView } from '../../lib/v2/view/segment/nojs';
+import { edited } from '../../lib/v2/view/segment/test-helpers';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -130,5 +132,63 @@ describe('the selectable rows and cells point at the band they fill', () => {
     expect(buttons.length).toBeGreaterThan(0);
     for (const b of buttons) expect(b.getAttribute('aria-controls')).toBe(band);
     expect(host.querySelector(`#${band}`)).not.toBeNull();
+  });
+});
+
+/**
+ * The production checks read on 5 Dec 2026 held the server's responses and no browser text
+ * (finding f-nojs-kept-no-response). Each case's sentence is said once: the status line announces
+ * the selection and the panel says what the record holds.
+ */
+describe('Readable without JavaScript, a check that keeps no browser text', () => {
+  const RIDGE = '/products/ridge-2p';
+  const production = (keepControl: boolean) => {
+    const { d, id } = edited('bad-site', (c, data) => {
+      data.access_tests = data.access_tests.filter(
+        (t) =>
+          t.check_id !== c.id ||
+          (t.source_ip_class !== 'browser_rendering' &&
+            (keepControl || t.identity_role !== 'control')),
+      );
+      data.withheld = data.withheld.filter((w) => w.check_id !== c.id);
+    });
+    return mount(<NoJsScreen data={nojsView(d, id, { asFirstSeen: true })} />);
+  };
+  const occurrences = (text: string, of: string) => text.split(of).length - 1;
+  const status = (host: HTMLElement) => host.querySelector('[role="status"]')!.textContent;
+
+  it('shows what the server sent, and the browser’s count in one sentence, said once', () => {
+    const host = production(true);
+    const band = host.querySelector('[data-v2-evidence-band]')!;
+    expect(status(host)).toBe(`${RIDGE}: the comparison is below`);
+    expect(band.querySelector('[aria-label="What the server sent"]')!.textContent).toBe(
+      '<title>Ridge 2P Tent – Example Outfitter</title>\n\n134 words.',
+    );
+    expect(band.querySelector('[aria-label="What a browser shows"]')).toBeNull();
+    const note =
+      'A browser showed 1,120 words; the audit counted them but does not keep a browser’s text.';
+    expect(occurrences(host.textContent!, note)).toBe(1);
+    expect(host.textContent).not.toContain('kept no response');
+  });
+
+  it('says once that no response was kept for a page with neither', () => {
+    const host = production(false);
+    const ridge = host.querySelector<HTMLButtonElement>(
+      `[data-v2-row="https://example-outfitter.com${RIDGE}"]`,
+    )!;
+    act(() => ridge.click());
+    const sentence = 'The audit kept no response for this page.';
+    expect(status(host)).toBe(`${RIDGE}: the comparison is below`);
+    expect(host.querySelector('[data-v2-evidence-band]')!.textContent).toBe(sentence);
+    expect(occurrences(host.textContent!, sentence)).toBe(1);
+  });
+
+  it('still shows both sides from a record that holds the browser’s response', () => {
+    const host = mount(<NoJsScreen data={SEGMENT_PREVIEWS.nojs('bad-site')} />);
+    const band = host.querySelector('[data-v2-evidence-band]')!;
+    expect(band.querySelector('[aria-label="What a browser shows"]')!.textContent).toBe(
+      'Ridge 2P Tent · $329 Two-person, three-season backpacking tent.\n\n1,120 words.',
+    );
+    expect(band.textContent).not.toContain('does not keep a browser’s text');
   });
 });
