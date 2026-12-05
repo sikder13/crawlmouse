@@ -60,9 +60,10 @@ export type ConfirmationLine = { kind: 'confirmed'; at: string } | { kind: 'seen
 /** The sentence for a confirmation line; null when there is none. The time is UTC, as HH:MM. */
 export function confirmationText(line: ConfirmationLine | undefined): string | null {
   if (!line) return null;
-  return line.kind === 'confirmed'
-    ? ALERT_COPY.confirmed(line.at.slice(11, 16))
-    : ALERT_COPY.seenOnce;
+  if (line.kind === 'seen_once') return ALERT_COPY.seenOnce;
+  const at = new Date(line.at);
+  const two = (n: number) => String(n).padStart(2, '0');
+  return ALERT_COPY.confirmed(`${two(at.getUTCHours())}:${two(at.getUTCMinutes())}`);
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
