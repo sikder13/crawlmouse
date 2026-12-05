@@ -290,6 +290,16 @@
       "has": [
         {
           "type": "host",
+          "value": "sentinel-blip.lab.crawlmouse.com"
+        }
+      ],
+      "dest": "/api/sentinel?path=/$1"
+    },
+    {
+      "src": "/(.*)",
+      "has": [
+        {
+          "type": "host",
           "value": "large.lab.crawlmouse.com"
         }
       ],
