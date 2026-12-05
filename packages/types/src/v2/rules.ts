@@ -76,7 +76,9 @@ export const RULES = {
   ),
   crawler_scored: two('exactly the ai_search crawlers are scored (FACTS I6)'),
   // Check
-  check_progress: two('progress is present exactly while running'),
+  check_progress: two(
+    'progress is present while running, and otherwise only on a deferred check that has started',
+  ),
   check_not_started: one('not started yet'),
   check_started: one('started_at is required'),
   check_finished_at: two('finished_at is set exactly when the check has ended'),

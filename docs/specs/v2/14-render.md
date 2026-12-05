@@ -191,8 +191,11 @@ segment is literal joins its siblings as `<parent>/{page}` when its parent path 
 made, at most 25 in all (`group-sample.ts`):
 
 1. 2 pages of each template with an open client-rendered fix, as above;
-2. round 1: one page of each group none of whose pages is picked yet, largest group first (`template`);
-3. round 2, 3, …: one more page to each group with fewer than that many picked and a page left, groups in
+2. each group holding 20% or more of the graded pages, largest first, up to 2 pages or all of
+   its pages if it has fewer (`large_group`), so the renders can meet SPEC 20a's large-group floor even on a
+   site with more groups than renders;
+3. round 1: one page of each group none of whose pages is picked yet, largest group first (`template`);
+4. round 2, 3, …: one more page to each group with fewer than that many picked and a page left, groups in
    the same order (`group_round`), until the cap or no page is left.
 
 A URL is picked once. The estimate is then taken over the groups, and its label names groups.

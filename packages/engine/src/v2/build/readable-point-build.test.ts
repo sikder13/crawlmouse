@@ -107,7 +107,7 @@ describe('condition 1: the render pool', () => {
     expect(off.length).toBeLessThan(graded.length);
   });
 
-  it('on: renderCheck picks one page per group, largest first, from the whole graded set', async () => {
+  it('on: renderCheck picks a large group’s two first, then one page per group, largest first, from the whole graded set', async () => {
     const input = groupSite();
     const ga = assembledOf(input);
     const gs = sample(ga);
@@ -117,7 +117,7 @@ describe('condition 1: the render pool', () => {
       });
       const outcome = await renderCheck({
         ...plan,
-        maxRenders: 2,
+        maxRenders: 3,
         maxEmptyRootRenders: 0,
         client: fakeClient([]),
         admit: async () => {},
@@ -129,17 +129,18 @@ describe('condition 1: the render pool', () => {
     };
     const on = await run(true);
     expect(on.outcome.pages.map((p) => p.url)).toEqual(
-      selectGroupRenders(on.plan.candidates, on.plan.groups!, [], 2).map((p) => p.url),
+      selectGroupRenders(on.plan.candidates, on.plan.groups!, [], 3).map((p) => p.url),
     );
-    // The largest group is /{page} (8 pages), then /docs/{slug} (2).
+    // /{page} holds 8 of 11 pages (a large group): two of its pages, then /docs/{slug} (2 pages).
     expect(on.outcome.pages.map((p) => p.url.slice(H.length))).toEqual([
+      expect.stringMatching(/^\/[a-z]+$/),
       expect.stringMatching(/^\/[a-z]+$/),
       expect.stringMatching(/^\/docs\//),
     ]);
     expect(on.outcome.estimate.templates_total).toBe(3);
     const off = await run(false);
     expect(off.outcome.pages.map((p) => p.url)).toEqual(
-      selectRenders(off.plan.candidates, [], 2).map((p) => p.url),
+      selectRenders(off.plan.candidates, [], 3).map((p) => p.url),
     );
   });
 });
