@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import type { PGlite } from '@electric-sql/pglite';
 import { describe, expect, it } from 'vitest';
 import { listChecks } from './check';
+import type { Db, Row } from './db';
 import {
   createDryRunBranch,
   dryRun,
@@ -415,6 +416,87 @@ describe('the dry run', () => {
       '20261101000001_v2_001_entitlement_tables.revert.sql',
     );
     expect(h.calls.slice(-2)).toEqual(['push --dry-run', 'push']);
+  }, 300_000);
+
+  /**
+   * The pooler as run 47544052739 met it: a connection opened before a CLI call is closed by the time
+   * the call returns, and its next use fails. Every CLI call closes it here, the `--dry-run` listing
+   * included.
+   */
+  function poolerClosesAcrossEachCliCall(h: Harness) {
+    const counts = { cliCalls: 0, opened: 0, closed: 0, refused: 0 };
+    const deps: DryRunDeps = {
+      ...h.deps,
+      connect: (url) => {
+        const db = h.deps.connect(url);
+        const openedAt = counts.cliCalls;
+        counts.opened += 1;
+        const live = () => {
+          if (counts.cliCalls > openedAt) {
+            counts.refused += 1;
+            throw new Error('write CONNECTION_CLOSED aws-2-us-east-1.pooler.supabase.com:5432');
+          }
+        };
+        return {
+          async query<T extends Row>(text: string, params?: readonly unknown[]) {
+            live();
+            return db.query<T>(text, params);
+          },
+          async exec(text: string) {
+            live();
+            return db.exec(text);
+          },
+          async transaction<T>(fn: (tx: Db) => Promise<T>) {
+            live();
+            return db.transaction(fn);
+          },
+          async close() {
+            counts.closed += 1;
+          },
+        };
+      },
+      push: async (url, options) => {
+        const result = await h.deps.push(url, options);
+        counts.cliCalls += 1;
+        return result;
+      },
+    };
+    return { deps, counts };
+  }
+
+  it('passes when the pooler closes the branch connection across each CLI push', async () => {
+    const h = await harness();
+    const { deps, counts } = poolerClosesAcrossEachCliCall(h);
+    const summary = await dryRun(deps, {
+      files,
+      checkFiles: V2_SET_CHECKS,
+      branch: 'pr-8',
+      commit: 'abc',
+    });
+    expect(summary.steps.filter((s) => s.result.startsWith('FAILED'))).toEqual([]);
+    expect(summary.passed).toBe(true);
+    expect(h.calls).toEqual(['create pr-8', 'push --dry-run', 'push', 'push --dry-run', 'push']);
+    // One connection at the start and one after each of the two pushes, each closed once.
+    expect(counts).toEqual({ cliCalls: 4, opened: 3, closed: 3, refused: 0 });
+  }, 300_000);
+
+  it('passes step 11 too when the pooler closes the branch connection across each CLI push', async () => {
+    const h = await harness();
+    const { deps, counts } = poolerClosesAcrossEachCliCall(h);
+    const summary = await dryRun(deps, {
+      files,
+      checkFiles: V2_SET_CHECKS,
+      branch: 'pr-9',
+      commit: 'abc',
+      changed: ['infra/supabase/rollbacks/20261101000001_v2_001_entitlement_tables.revert.sql'],
+    });
+    expect(summary.steps.filter((s) => s.result.startsWith('FAILED'))).toEqual([]);
+    expect(summary.passed).toBe(true);
+    expect(summary.steps.at(-1)!.step).toBe(
+      'Changed rollbacks of applied migrations revert and re-apply',
+    );
+    // Three pushes: the first, the second, and step 11's.
+    expect(counts).toEqual({ cliCalls: 6, opened: 4, closed: 4, refused: 0 });
   }, 300_000);
 
   it('fails when a pending migration has no rollback', async () => {
