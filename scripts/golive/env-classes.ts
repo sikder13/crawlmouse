@@ -63,6 +63,8 @@ export const OPTIONAL_ENV: Why = {
     'unset shows every feature; a name hides that feature, `name:coming` marks it "Coming soon" (Goal 1 rule 2, lib/feature-switch.ts)',
   V2_READABLE_POINT:
     'unset grades each new check at GRADE_VERSION (2.0.0) as before; `1` creates it at 2.1.0, Readable as a point over Readable groups (CTO note 058, lib/v2/readable-point.ts); on on staging only until the owner signs the panel',
+  V2_AI_LETTER_THREE_PARTS:
+    'unset grades the AI letter from its four parts as before; `1` creates each new check at 2.2.0 (2.3.0 with V2_READABLE_POINT), the letter from Access, Readable and Signals × 100/80, content checks not yet in the score (CTO notes 058 and 061, lib/v2/ai-letter.ts); on on staging only until the owner signs the panel',
   ADMIN_SECRET: 'unset, the admin takedown route refuses every request (closed by default)',
   DEPLOY_HOOK_SECRET:
     'unset or under 32 characters, every deploy hook answers 503 not_configured (closed by default)',
