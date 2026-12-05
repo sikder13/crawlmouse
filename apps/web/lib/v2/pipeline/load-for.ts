@@ -14,6 +14,8 @@ import type { MapDrawing } from '@crawlmouse/engine/v2/pipeline';
 import { z } from 'zod';
 import { effectiveTier, GATES, type EntitlementClock } from '../../entitlement-v2';
 import { gunzipJson } from './evidence';
+import { homepageOf } from './request';
+import { robotsMissOf } from './robots-miss';
 import { loadCheck, withSiteHistory, type EdgeRead } from './load';
 import { linksNotAllHeld } from '../view/segment/links-facts';
 import {
@@ -25,7 +27,7 @@ import {
   type PublicCheckDeps,
   type Viewer,
 } from './public';
-import type { CheckDataset, CheckReader } from './types';
+import type { CheckDataset } from './types';
 
 const PointSchema = z.strictObject({ x: z.number().finite(), y: z.number().finite() });
 const MapDrawingSchema = z.strictObject({
@@ -136,8 +138,7 @@ function keepHeldOnce(
  * batch's read summary keeps (`stopped_by`, steps/batches.ts). A row read before that was kept, or a
  * stop for challenged pages, is not one.
  */
-async function stoppedByBackoff(read: CheckReader, checkId: string): Promise<boolean> {
-  const rows = await read.rows('crawl_batches', 'check_id', [checkId]);
+function stoppedByBackoff(rows: readonly Readonly<Record<string, unknown>>[]): boolean {
   return rows.some((r) => {
     const summary = r.summary as { stopped_by?: unknown } | null;
     return r.kind === 'crawl' && summary?.stopped_by === 'three_429_responses';
@@ -183,6 +184,11 @@ export async function loadCheckFor(
   if (status === 'failed') {
     // A stored word that is not one of the pipeline's reasons is shown as its catch-all.
     const reason = access.failureReason ?? 'internal';
+    // A check that read nothing: what its crawl batches kept of why says what happened.
+    const rows =
+      reason === 'nothing_read' || reason === 'site_unreachable'
+        ? await deps.read.rows('crawl_batches', 'check_id', [checkId])
+        : [];
     return {
       state: 'failed',
       checkId,
@@ -190,7 +196,8 @@ export async function loadCheckFor(
       failedAt: access.finishedAt ?? access.queuedAt,
       reason,
       kept,
-      backoff: reason === 'nothing_read' && (await stoppedByBackoff(deps.read, checkId)),
+      backoff: reason === 'nothing_read' && stoppedByBackoff(rows),
+      robots: robotsMissOf(rows, new URL(homepageOf(host)).origin),
     };
   }
   const [dataset, map, tier] = await Promise.all([

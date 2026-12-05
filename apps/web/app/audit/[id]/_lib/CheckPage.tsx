@@ -7,7 +7,13 @@ import { dateTimeUtc } from '../../../../lib/v2/format';
 import type { CheckRead } from '../../../../lib/v2/pipeline/public';
 import { partialNotice, resultView } from '../../../../lib/v2/view/result';
 import { LiveCrawl } from '../_crawl/LiveCrawl';
-import { FAILURE_COPY, FAILURE_NEXT, FAILURE_NEXT_BACKOFF, FAILURE_TITLE } from './failure-copy';
+import {
+  FAILURE_COPY,
+  FAILURE_NEXT,
+  FAILURE_NEXT_BACKOFF,
+  FAILURE_TITLE,
+  robotsMissCopy,
+} from './failure-copy';
 import { auditPage, viewOptions, type ReadyCheck } from './page-data';
 
 /** Where a reader of an audit that cannot be read any more starts another. */
@@ -28,6 +34,20 @@ export function resultOf(read: ReadyCheck) {
 /** The lines of the page that stands in for a failed or an expired check. */
 export function noticeOf(read: Extract<CheckRead, { state: 'failed' | 'expired' }>) {
   if (read.state === 'failed') {
+    // A check that read nothing because its robots.txt could not be used says what was recorded of
+    // it. Our own back-off at the site's 429s keeps its own words.
+    const readNothing = read.reason === 'nothing_read' || read.reason === 'site_unreachable';
+    if (readNothing && read.robots !== null && !read.backoff) {
+      const copy = robotsMissCopy(read.robots);
+      return {
+        title: copy.title,
+        lines: [
+          `What happened: ${copy.what}.`,
+          `It stopped on ${dateTimeUtc(read.failedAt)}.`,
+          copy.next,
+        ],
+      };
+    }
     return {
       title: FAILURE_TITLE[read.reason] ?? 'This audit did not finish',
       lines: [

@@ -314,6 +314,7 @@ describe('/audit/[id]: the states around a result', () => {
       reason,
       kept: false,
       backoff: false,
+      robots: null,
     };
     const markup = html(<CheckPage read={read} />);
     const heading =
@@ -342,6 +343,7 @@ describe('/audit/[id]: the states around a result', () => {
         reason,
         kept: false,
         backoff: false,
+        robots: null,
       });
     const lines = failed('capacity_wait_exceeded').lines.join(' ');
     expect(lines).toContain('our crawlers were all busy');
@@ -363,6 +365,7 @@ describe('/audit/[id]: the states around a result', () => {
         reason: 'nothing_read',
         kept: false,
         backoff,
+        robots: null,
       }).lines.join(' ');
     expect(notice(true)).toContain('too many requests');
     expect(notice(true)).not.toMatch(/robots\.txt|firewall/);

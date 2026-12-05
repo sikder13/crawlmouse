@@ -12,6 +12,7 @@ import { stableId, type MapDrawing } from '@crawlmouse/engine/v2/pipeline';
 import type { Check } from '@crawlmouse/types/v2';
 import { isFailureReason, type FailureReason } from '../../../../../inngest/check-events';
 import type { CheckDataset, CheckReader, EvidenceStore } from './types';
+import type { RobotsMiss } from './robots-miss';
 import type { Tier } from '../../entitlement-v2';
 
 /** What a viewer's plan opens of a check's fixes: the Free three, or each of them. */
@@ -99,6 +100,12 @@ export type CheckRead =
        * it asked (Q1's break R3b): its page says so rather than blame robots.txt or a firewall.
        */
       backoff: boolean;
+      /**
+       * A nothing_read or site_unreachable check's homepage robots.txt that could not be used, as its
+       * crawl batches recorded it (`robotsMissOf`, robots-miss.ts); null for any other check, and for
+       * one whose batches kept none.
+       */
+      robots: RobotsMiss | null;
     }
   | {
       state: 'expired';
