@@ -2,7 +2,7 @@
 /**
  * The QA lab's sites, generated (CC-QA). Every `*.lab.crawlmouse.com` host the QA accounts audit is a
  * static site written by this file into `sites/<label>/`, and `vercel.json` routes each host to its
- * folder. The output is committed, so what Vercel serves is what review read. The large lab's four hosts,
+ * folder. The output is committed, so what Vercel serves is what review read. The large lab's five hosts,
  * which no account audits, are not folders: `api/large.mjs` renders their pages, and this file writes
  * only their routes.
  *
@@ -1552,7 +1552,7 @@ function vercelJson(sites) {
         : `/sites/${s.label}/$1`,
     });
   }
-  // The large lab: one function renders the same ~2,500 pages on four hosts and answers each host its
+  // The large lab: one function renders the same ~2,500 pages on five hosts and answers each host its
   // own way (api/large.mjs); it tells them apart by the Host header, so the route is the same for all.
   for (const host of Object.values(LARGE_HOSTS)) {
     routes.push({
