@@ -102,7 +102,7 @@ export function SegmentBody({
  * kept site's audit, whose reader `readableCheck` has found to be a member; none on an anonymous one.
  * A read that fails shows no control and never fails the page, as the seat theme's does.
  */
-async function nojsFullRender(read: ReadyCheck): Promise<FullRenderControlView | null> {
+export async function nojsFullRender(read: ReadyCheck): Promise<FullRenderControlView | null> {
   if (!read.kept) return null;
   const check = findCheck(read.dataset, read.checkId);
   const accountId = read.dataset.sites.find((s) => s.id === check.site_id)?.account_id ?? null;
