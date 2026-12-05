@@ -592,13 +592,10 @@ const CASES: RuleCase[] = [
     },
   },
   {
-    rule: 'check_not_started',
-    breaks: 'a deferred check that started',
+    rule: 'check_progress',
+    breaks: 'progress on a deferred check that never started',
     schema: CheckSchema,
-    input: () => {
-      const c = check(challenged, 'deferred');
-      return { ...c, started_at: c.queued_at };
-    },
+    input: () => ({ ...check(challenged, 'deferred'), progress: running().progress }),
   },
   {
     rule: 'check_started',
@@ -2265,5 +2262,28 @@ describe('CC-17 contract additions', () => {
     for (const entry of ['readable', '0F1E000000000001', '0f1e00000000001', '']) {
       expect(EffectSchema.safeParse(waiting([entry])).success, entry).toBe(false);
     }
+  });
+});
+
+describe('R1: a deferred check keeps what it had done', () => {
+  const deferred = () => check(challenged, 'deferred');
+
+  it('parses a deferred check that started, with its progress', () => {
+    const c = deferred();
+    const r = CheckSchema.safeParse({
+      ...c,
+      started_at: c.queued_at,
+      progress: running().progress,
+    });
+    expect(r.success, JSON.stringify(r.error?.issues)).toBe(true);
+  });
+
+  it('parses a deferred check that started, without progress', () => {
+    const c = deferred();
+    expect(CheckSchema.safeParse({ ...c, started_at: c.queued_at }).success).toBe(true);
+  });
+
+  it('parses a deferred check that never started, as before', () => {
+    expect(CheckSchema.safeParse(deferred()).success).toBe(true);
   });
 });
