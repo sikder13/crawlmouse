@@ -118,6 +118,14 @@ describe('the builder at the AI-letter grade versions', () => {
       expect(f.effect.ai_readability, f.type).not.toBeNull();
       expect(f.effect.ai_readability_pending_on, f.type).toEqual([]);
     }
+    // A fix whose AI effect is stated ranks above one whose effect waits, whatever their sizes: a
+    // stated structure fix here is estimated below 0, under the content fixes' 0.
+    expect(Math.max(...other.map((f) => f.rank))).toBeLessThan(
+      Math.min(...content.map((f) => f.rank)),
+    );
+    expect(other.some((f) => (f.effect.technical_seo ?? 0) + f.effect.ai_readability! < 0)).toBe(
+      true,
+    );
   });
 });
 
