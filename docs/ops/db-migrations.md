@@ -154,6 +154,9 @@ The pull request comment names the failed step. The job log has the full output.
   needs the repair in §5, or a pending migration has no rollback file.
 - **supabase db push** failed. The CLI's error is in the log. A file that fails to apply leaves
   the files before it applied on the branch, which is discarded.
+  `no usable connection after 6 tries`, here or at a later push, means the pooler refused every
+  new connection probed over the 15.5 s after that push (`scripts/db/db.ts` `openReady`); the
+  tries are listed. Re-run the dry run.
 - **Checks** failed. Each finding names an object and what is wrong with it (§6).
 - **Each file runs again and changes nothing** failed. A migration is not re-runnable: the second
   run errored, or it changed the catalog.
