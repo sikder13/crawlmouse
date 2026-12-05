@@ -148,6 +148,30 @@ reads (`app/sites/[id]/page.tsx`), and before Settings and the trial screen read
 rule yet. Verify:
 `grep -rn "seedDefaultAlertRules\|seedDefaultRules(" apps/web/app apps/web/lib --include=*.ts --include=*.tsx | grep -v test`.
 
+## A crawler-access alert is confirmed before it is sent (owner rule R4)
+
+`crawlmouse.alert.dispatch` (`inngest/alerts.ts`) takes a second read before it sends any alert that
+names a crawler-access change; the other subjects are sent as before.
+
+- **Which changes wait:** `plan` names the fired `crawler_access` changes (`needsConfirming`, `lib/v2/monitor/confirm.ts`).
+- **The read:** the run sleeps `CONFIRM_DELAY_MS` (10 minutes), then reads the check's own pages again, one per
+  template, as a worker access batch, the way the daily sentinel looks (`lib/v2/monitor/confirm-work.ts`). It
+  is polled on the sentinel look's schedule (`LOOK_POLLS_S`). Nothing of the read is stored.
+- **Its answer for each change:**
+  - `agree`, the crawler's verdict class on a template the check tested is unchanged: sent.
+  - `disagree`: the change is not sent. A rule left with no change gets its channel row as `suppressed`,
+    reason `unconfirmed`; a rule with other changes is sent without it.
+  - `unread`, no usable answer: read once more after the same sleep. Unread twice, it is sent, marked
+    seen once.
+- **robots.txt.** A change through robots.txt counts as read only when every origin's robots.txt was fetched
+  afresh and answered with rules, or with a 4xx other than 429. A copy from the worker's cache, a 429, a 5xx,
+  an unreachable file, a file too large to read and a refusal all count as `unread`, never as agreement.
+- **The message.** It says "Confirmed by a second look at HH:MM UTC.", or "Seen once: a second look could not be
+  taken, so this is not confirmed.", after its first line.
+- **Tests and mutations:**
+  `pnpm --filter @crawlmouse/web exec vitest run lib/v2/monitor/confirm.test.ts lib/v2/monitor/confirm-work.test.ts lib/v2/monitor/alerts.test.ts`
+  and `pnpm --filter @crawlmouse/inngest exec vitest run alerts.test.ts`.
+
 ## Erasure (D9)
 
 `erase.ts` adds the mail step to the sequence: the plan gains `erase_mail_records(hashes, false)`'s counts, the
@@ -168,6 +192,12 @@ account mail with no unsubscribe, and honours `email_trial_reminder` (Q8, correc
 link is minted only after the claim (Q10); unsubscribe and recipients are per seat (Q11).
 
 ## Known gaps
+
+- R4's second read goes through the same worker, in one region, from the same address. It rules out a
+  one-off answer, not a block of that address alone. Text without JavaScript, grades, orphans, structure,
+  content and the stack are not read twice yet. A check the sentinel started is read again too, although
+  the sentinel's own looks saw its move twice: the looks store nothing, so the alert cannot tell which
+  templates they saw.
 
 - After Resend has accepted an account email, any failure before `finish` records it as sent (a worker that
   dies, a `finish` that fails, or a timeout or proxy 5xx on the send itself) makes the retry mint a new link

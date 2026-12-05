@@ -1714,6 +1714,12 @@ const WRITERS: Readonly<Record<string, readonly string[]>> = {
     'changes',
     'site_fixes',
   ],
+  // R1: fail_check is redefined to fail a deferred check too; like 008's, it deletes the failed check's
+  // staged rows. Its rollback restores 008's body, which does the same.
+  'infra/supabase/migrations/20261203000001_v2_r1_deferred_keeps_progress.sql': ['persist_chunks'],
+  'infra/supabase/rollbacks/20261203000001_v2_r1_deferred_keeps_progress.revert.sql': [
+    'persist_chunks',
+  ],
 };
 
 const named = (names: Set<string>) => `(?:"?public"?\\s*\\.\\s*)?"?(${[...names].join('|')})"?\\b`;

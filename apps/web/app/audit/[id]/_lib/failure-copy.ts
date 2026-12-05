@@ -11,6 +11,7 @@ export const FAILURE_COPY: Record<FailureReason, string> = {
   canceled: 'the audit was cancelled, or ran past its time limit',
   stalled: 'the audit stopped responding part-way through and was ended',
   not_started: 'the audit was queued and never began',
+  not_resumed: 'the audit stopped part-way through to resume later, and did not resume',
   worker_redeployed:
     'our crawler was updated part-way through, so its results could not be combined',
   worker_unavailable: 'our crawler could not be reached',

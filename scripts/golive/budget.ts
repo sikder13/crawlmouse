@@ -395,12 +395,13 @@ const ROWS: readonly RowInput[] = [
     file: 'inngest/alerts.ts',
     id: 'crawlmouse.alert.dispatch',
     onFailure: false,
-    callSites: 2,
+    callSites: 7,
     registration: 'V2_PIPELINE+V2_CHECKS_PUBLIC',
     trigger: 'check.finished',
     steps: 1,
-    stepsHow: "plan; then one per channel ('email', 'slack') when an alert fires",
-    stepAt: [51, 57],
+    stepsHow:
+      "plan; then one per channel ('email', 'slack') when an alert fires; a crawler-access alert first adds confirm-wait, confirm-1 and confirm-poll-1-p with confirm-result-1-p until the read ends (owner rule R4), and confirm-again with a second read when the first left a change unread",
+    stepAt: [83, 133],
   },
   {
     file: 'inngest/competitors.ts',
@@ -815,8 +816,17 @@ export const FINISHED_FAN_OUT = [
 export const finishedFanOut = (): number =>
   FINISHED_FAN_OUT.reduce((sum, id) => sum + perRun(id), 0);
 
-/** One alert that fires on both channels: the run, its plan, and a step per channel. */
-export const alertFiring = (): number => perRun('crawlmouse.alert.dispatch') + 2;
+/**
+ * The steps owner rule R4 adds to a crawler-access alert whose first read answers at its second poll:
+ * confirm-wait, confirm-1, and two of confirm-poll-1-p with confirm-result-1-p (inngest/alerts.ts).
+ */
+export const ALERT_CONFIRM_STEPS = 6;
+/**
+ * One crawler-access alert that fires on both channels: the run, its plan, its second read
+ * (ALERT_CONFIRM_STEPS) and a step per channel. An alert on another subject has no second read.
+ */
+export const alertFiring = (): number =>
+  perRun('crawlmouse.alert.dispatch') + ALERT_CONFIRM_STEPS + 2;
 /** One mail: a run and its send step. */
 export const oneMail = (): number => perRun('crawlmouse.mail.account');
 /** A scheduled re-check adds the tick's `request:{site}` step to the check and its fan-out. */
