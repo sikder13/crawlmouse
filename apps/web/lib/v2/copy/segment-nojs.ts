@@ -28,7 +28,7 @@ export const NOJS_CHANGES: CopyChange[] = [
     kind: 'facts',
     locked: 'Top 25 pages measured; all 214 with Pro.',
     rendered:
-      '50 pages (at most 50), chosen across every template, measured without JavaScript; every page with Pro (10 full renders a month; Agency 30).',
+      '50 pages (at most 50), chosen across every template, measured without JavaScript; full renders of every page are coming to Pro (10 a month; Agency 30).',
     source:
       'FACTS K9 and I1 (the measured-set wording, “Wording fixed by the locked pages, revised”).',
   },
