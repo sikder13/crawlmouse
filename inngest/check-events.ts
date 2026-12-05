@@ -77,7 +77,10 @@ export const FAILURE_REASONS = [
   'capacity_wait_exceeded',
   /** No page was read, robots.txt on the homepage's origin got no answer, and no robots.txt read did. */
   'site_unreachable',
-  /** No page was read for any other reason (nothingReadReason in the engine). */
+  /**
+   * No page was read for any other reason, or pages answered and none with a 2xx (nothingReadReason
+   * in the engine).
+   */
   'nothing_read',
   'build_failed',
   'persist_failed',

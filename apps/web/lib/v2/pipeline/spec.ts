@@ -80,7 +80,7 @@ const REASONS: Readonly<Record<FailureReason, string>> = {
   site_unreachable:
     'no page was read, robots.txt on the homepage’s origin got no answer (a network failure or a timeout), and no robots.txt read got a status',
   nothing_read:
-    'no page was read for another reason, such as a robots.txt that could not be used or disallows every page, a refused address, a failed request, a spent budget, or another origin of the site that stopped the batch',
+    'no page was read for another reason, such as a robots.txt that could not be used or disallows every page, a refused address, a failed request, a spent budget, or another origin of the site that stopped the batch; or pages answered and none with a 2xx, which the failed page reports by status from the batch summaries’ `statuses`',
   build_failed: '`buildCheck` threw',
   persist_failed: 'persisting the built check threw',
   internal: 'anything else',
