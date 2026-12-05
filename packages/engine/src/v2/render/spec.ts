@@ -39,6 +39,7 @@ import { EMPTY_ROOT_MAX_RENDERS, EMPTY_ROOT_PER_TEMPLATE } from './empty-root.js
 import { MAX_RENDER_LINK_CHARS, MAX_RENDER_LINKS } from './links.js';
 import { MAX_URL_LENGTH } from '../batch-bounds.js';
 import { MAX_JS_ONLY_TARGETS } from '../detectors/js-only-navigation.js';
+import { READABLE_FLOOR } from '../build/readable-point.js';
 import { READABLE_GROUP_MIN_SIBLINGS } from './readable-groups.js';
 import { FREE_MAX_RENDERS, PAGES_PER_FIX_TEMPLATE } from './sample.js';
 import { EMPTY_SHELL_BELOW, EMPTY_SHELL_LEAVES_ABOVE, READABLE_FROM } from './state.js';
@@ -247,8 +248,11 @@ segment is literal joins its siblings as \`<parent>/{page}\` when its parent pat
 made, at most ${FREE_MAX_RENDERS} in all (\`group-sample.ts\`):
 
 1. ${PAGES_PER_FIX_TEMPLATE} pages of each template with an open client-rendered fix, as above;
-2. round 1: one page of each group none of whose pages is picked yet, largest group first (\`template\`);
-3. round 2, 3, …: one more page to each group with fewer than that many picked and a page left, groups in
+2. each group holding ${READABLE_FLOOR.large_group_share * 100}% or more of the graded pages, largest first, up to ${READABLE_FLOOR.large_group_min_measured} pages or all of
+   its pages if it has fewer (\`large_group\`), so the renders can meet SPEC 20a's large-group floor even on a
+   site with more groups than renders;
+3. round 1: one page of each group none of whose pages is picked yet, largest group first (\`template\`);
+4. round 2, 3, …: one more page to each group with fewer than that many picked and a page left, groups in
    the same order (\`group_round\`), until the cap or no page is left.
 
 A URL is picked once. The estimate is then taken over the groups, and its label names groups.
