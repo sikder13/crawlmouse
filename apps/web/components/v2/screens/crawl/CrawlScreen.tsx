@@ -305,7 +305,8 @@ function CrawlBody({
   );
 }
 
-const CANCEL = 'Cancel this audit';
+/** The Cancel control's words: the running page's and the deferred page's (R1). */
+export const CANCEL = 'Cancel this audit';
 const SEE_RESULT = 'See the result';
 
 /**

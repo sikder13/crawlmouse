@@ -9,6 +9,7 @@ import type { EmailOutcome } from '../../../../components/v2/screens/crawl/Email
 import { auditHref } from '../../../../lib/v2/view/audit-hrefs';
 import { liveNotices, type CrawlContext } from '../../../../lib/v2/view/crawl';
 import { createLiveSource } from './live-source';
+import { useCancelCheck } from './use-cancel';
 
 /**
  * The crawl screen of a real check: it follows `GET /api/checks/[id]/stream` and draws what the
@@ -94,8 +95,7 @@ export function LiveCrawl({
     }, 1000);
     return () => window.clearInterval(watch);
   }, [source]);
-  const [cancelling, setCancelling] = useState(false);
-  const [cancelFailed, setCancelFailed] = useState(false);
+  const { onCancel, cancelling, cancelFailed } = useCancelCheck(checkId);
   const state = useSyncExternalStore(source.subscribe, source.getState, source.getState);
 
   useEffect(() => {
@@ -171,19 +171,6 @@ export function LiveCrawl({
       window.clearInterval(clock);
     };
   }, [checkId, source]);
-
-  const onCancel = useCallback(() => {
-    setCancelling(true);
-    setCancelFailed(false);
-    fetch(`/api/checks/${checkId}/cancel`, { method: 'POST' })
-      .then((res) => {
-        // 409: it ended before the cancel arrived. Either way the page has something new to show.
-        if (res.ok || res.status === 409) refresh.current();
-        else setCancelFailed(true);
-      })
-      .catch(() => setCancelFailed(true))
-      .finally(() => setCancelling(false));
-  }, [checkId]);
 
   const sendEmail = useCallback(
     async (email: string): Promise<EmailOutcome> => {
