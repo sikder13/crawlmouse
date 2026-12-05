@@ -1,8 +1,10 @@
 /**
  * Trial ending over generated two-account datasets, read by the bad-site account at any moment of
- * its trial: "Checks run" and "Changes caught" are the reader's checks finished and changes opened or
- * resolved between the trial's start and `now`, worked out from the raw dataset; the stays and
- * pauses together name every site the reader holds; nothing of the other account appears.
+ * its trial: "Checks run" is the reader's checks finished between the trial's start and `now`; of the
+ * changes opened or resolved in that window, those from a site's first check (no previous check) are
+ * "First audit" and the rest "Changes caught", "none" when there are none (note 049); all worked out
+ * from the raw dataset. The stays and pauses together name every site the reader holds; nothing of
+ * the other account appears.
  */
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
@@ -14,7 +16,14 @@ describe('Trial ending, generated', () => {
   it('counts the window’s checks and changes from the rows, and names every site the reader holds', () => {
     const reached = new Set<string>();
     fc.assert(
-      fc.property(accountReads, ({ d, viewer, other }) => {
+      // The fixtures' changes in a trial all follow an earlier check; a random subset is made a first
+      // check's findings (no previous check), so "First audit" is reached too.
+      fc.property(accountReads, fc.array(fc.boolean(), { maxLength: 400 }), (read, first) => {
+        const { viewer, other } = read;
+        const d = {
+          ...read.d,
+          changes: read.d.changes.map((c, i) => (first[i] ? { ...c, previous_check_id: null } : c)),
+        };
         const now = instant(viewer.now);
         const mine = sitesOf(d, BAD);
         const live = d.sites.filter((s) => mine.has(s.id) && instant(s.created_at) <= now);
@@ -45,9 +54,16 @@ describe('Trial ending, generated', () => {
             instant(c.detected_at) >= start &&
             instant(c.detected_at) <= now,
         );
-        const [checks, changes] = v.did.rows;
-        expect(checks!.value).toBe(String(ended.length));
-        expect(changes!.value).toBe(String(caught.length));
+        const row = (label: string) => v.did.rows.find((r) => r.label === label);
+        const firstAudit = caught.filter((c) => c.previous_check_id === null);
+        const monitored = caught.filter((c) => c.previous_check_id !== null);
+        expect(row('Checks run')!.value).toBe(String(ended.length));
+        expect(row('First audit')?.value ?? null).toBe(
+          firstAudit.length ? String(firstAudit.length) : null,
+        );
+        expect(row('Changes caught')!.value).toBe(
+          monitored.length ? String(monitored.length) : 'none',
+        );
 
         const named = [...v.stays, ...v.pauses].map((r) => r.what).join(' | ');
         for (const s of live)
@@ -56,10 +72,12 @@ describe('Trial ending, generated', () => {
           expect(named.includes(s.host), s.host).toBe(false);
         }
         reached.add(ended.length ? 'checks' : 'no checks');
-        if (caught.length) reached.add('changes');
+        if (monitored.length) reached.add('changes');
+        if (firstAudit.length) reached.add('first audit');
+        if (!monitored.length) reached.add('quiet');
       }),
       { numRuns: 300 },
     );
-    expect([...reached].sort()).toEqual(['changes', 'checks', 'no checks']);
+    expect([...reached].sort()).toEqual(['changes', 'checks', 'first audit', 'no checks', 'quiet']);
   });
 });
