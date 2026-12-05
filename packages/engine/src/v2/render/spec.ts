@@ -9,6 +9,7 @@ import {
   BROWSER_RUN,
   ENV,
   MAX_REPLY_BYTES,
+  RENDER_CAP_MEASURED,
   RENDER_TIMEOUT_MS,
   RENDER_USER_AGENT,
   RENDER_VIEWPORT,
@@ -289,6 +290,44 @@ The build reads \`links\` back from evidence JSON through \`readRenderLinks\`: a
 The \`js_only_navigation\` detector (detectors/js-only-navigation.ts) reads them: a measured page with
 \`links\` is evidence, whether or not its kept list was cut, and a page with no \`links\` is not. A record
 keeps at most ${MAX_JS_ONLY_TARGETS} of a page's targets, with its whole count.`,
+
+    `## A page read at the render cap
+
+With \`bestAttempt\`, a page still loading when the wait reaches ${seconds(RENDER_TIMEOUT_MS)} is read as it stands, and
+Browser Run answers 200 as for any other page. Its documentation names no field for a wait that ran out
+(the \`/content\` API reference, read 2026-12-03: \`bestAttempt\` is "Attempt to proceed when 'awaited'
+events fail or timeout", and the reply holds \`meta\`, \`success\` and \`errors\`). What a reply does
+report is the browser time it used, in ${code(BROWSER_RUN.browser_ms_header)}, so that is what is recorded: a side **reached
+the render cap** when Browser Run reported at least ${RENDER_TIMEOUT_MS} ms for it (client.ts
+\`reachedRenderCap\`). Measured on ${RENDER_CAP_MEASURED.on} against the lab's pages:
+
+${table(
+  ['Page', 'Wait cap', 'Reported browser time'],
+  [
+    ...RENDER_CAP_MEASURED.never_quiet_ms.map((m) => [
+      'never goes quiet (`/busy/`)',
+      seconds(m.cap_ms),
+      `${m.reported_ms} ms`,
+    ]),
+    [
+      'went quiet (ten renders, five pages)',
+      '15 s (the earlier \`networkidle0\` wait)',
+      `${RENDER_CAP_MEASURED.went_quiet_ms.least} to ${RENDER_CAP_MEASURED.went_quiet_ms.most} ms`,
+    ],
+  ],
+)}
+
+Each never-quiet reply reported more than its cap, so the reported time counts more than the wait,
+and a page that went quiet just under the cap may reach it as well: the rule counts the pages read at
+the cap and may count some that finished close to it. A reply that reported no time is counted at the request timeout for the caps, and has not reached
+the render cap here.
+
+A measured page's outcome carries \`reached_render_cap\`, the sides that reached it, when either did;
+a page with neither carries none, and so does every page of an outcome stored before this. It changes
+no measurement: the page keeps its \`without_js\`, and the estimate and Readable read it as before.
+The check's \`without_js.reached_render_cap\` counts, of the graded pages with a measurement, those
+whose outcome names a side (build/record.ts), with the cap; the Readable page says how many when any
+did (apps/web/lib/v2/view/segment/nojs.ts \`capLine\`).`,
 
     `## The site estimate
 

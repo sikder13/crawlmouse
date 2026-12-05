@@ -97,6 +97,51 @@ describe('nojsView: tiles, rows and the measured set', () => {
   });
 });
 
+describe('nojsView: pages read at the render cap (CTO notes 040.2 and 044.4)', () => {
+  const capped = (cap: { pages: number; of: number; cap_ms: number }) =>
+    view('bad-site', (c) => {
+      c.without_js!.reached_render_cap = cap;
+    });
+
+  it('says how many of the rendered pages behind the share reached the cap', () => {
+    expect(capped({ pages: 2, of: 8, cap_ms: 5000 }).capLine).toBe(
+      '2 of the 8 rendered pages behind this share reached the 5 s render limit and were read as they stood, possibly still loading.',
+    );
+  });
+
+  it('renders each number from the record', () => {
+    expect(capped({ pages: 1234, of: 2000, cap_ms: 7500 }).capLine).toBe(
+      '1,234 of the 2,000 rendered pages behind this share reached the 7.5 s render limit and were read as they stood, possibly still loading.',
+    );
+    expect(capped({ pages: 1, of: 1, cap_ms: 15000 }).capLine).toBe(
+      '1 of the 1 rendered page behind this share reached the 15 s render limit and was read as it stood, possibly still loading.',
+    );
+  });
+
+  it('is absent when no page reached it, and when the check holds no count', () => {
+    expect(capped({ pages: 0, of: 8, cap_ms: 5000 }).capLine).toBeNull();
+    const plain = view('bad-site');
+    expect(plain.capLine).toBeNull();
+    expect(view('built-site').capLine).toBeNull();
+  });
+
+  it('is absent when the check has no share', () => {
+    const v = view('bad-site', (c) => {
+      c.without_js = null;
+    });
+    expect(v.headline.title).toBe('Text without JavaScript was not measured in this audit.');
+    expect(v.capLine).toBeNull();
+  });
+
+  it('changes nothing else on the page', () => {
+    const { capLine: a, ...plain } = view('bad-site');
+    const { capLine: b, ...flagged } = capped({ pages: 2, of: 8, cap_ms: 5000 });
+    expect(a).toBeNull();
+    expect(b).not.toBeNull();
+    expect(flagged).toEqual(plain);
+  });
+});
+
 describe('nojsView: fixes and the keep bar', () => {
   it('says there is no Pro fix here and names the other free fixes from the data', () => {
     const v = view('bad-site');

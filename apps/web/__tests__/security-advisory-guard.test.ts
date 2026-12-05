@@ -92,7 +92,7 @@ const UNPARSED_HINT =
   'overrides: entry with a version selector)';
 
 // Checked 2026-10-27: `gh api "advisories?affects=<pkg>@<floor>" --jq length` prints 0 for
-// next@15.5.28, next@16.4.1, sharp@0.35.5 and dompurify@3.4.17.
+// next@15.5.28, next@16.4.1 and sharp@0.35.5; checked 2026-12-05, it prints 0 for dompurify@3.5.0.
 const FLOORS: ReadonlyArray<{
   name: string;
   floors: Readonly<Record<string, string>>;
@@ -111,18 +111,20 @@ const FLOORS: ReadonlyArray<{
   },
   {
     name: 'dompurify',
-    floors: { '3': '3.4.17' },
-    advisories: 'GHSA-cg2g-xh64-v4q7 and GHSA-mrv2-3pqr-j5jr set this floor',
+    floors: { '3': '3.5.0' },
+    advisories:
+      'GHSA-cg2g-xh64-v4q7 and GHSA-mrv2-3pqr-j5jr, then GHSA-hrxw-jjj6-2g2j and GHSA-qm7q-q8h9-jg8q, set this floor',
   },
 ];
 
 // Independent truth for the floor values: the last vulnerable release on each line, taken from the
 // advisory ranges. Checked 2026-10-27: `gh api "advisories?affects=<pkg>@<version>" --jq length`
-// prints a non-zero count for next@15.5.27, next@16.4.0, sharp@0.35.4 and dompurify@3.4.16.
+// prints a non-zero count for next@15.5.27, next@16.4.0 and sharp@0.35.4; checked 2026-12-05, it
+// prints 1 for dompurify@3.4.18 (GHSA-hrxw-jjj6-2g2j, fixed in 3.5.0).
 const LAST_VULNERABLE: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   next: { '15': '15.5.27', '16': '16.4.0' },
   sharp: { '0.35': '0.35.4' },
-  dompurify: { '3': '3.4.16' },
+  dompurify: { '3': '3.4.18' },
 };
 
 function floorsFor(name: string): Readonly<Record<string, string>> {

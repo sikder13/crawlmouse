@@ -69,6 +69,7 @@ export const RULES = {
   // Coverage and crawler results
   coverage_gradeable: one('gradeable and excluded pages cannot exceed the pages crawled'),
   coverage_crawled: one('pages_crawled cannot exceed pages_discovered'),
+  render_cap_pages: one('pages at the render cap cannot exceed the pages measured'),
   coverage_sampled: one('pages_sampled cannot exceed the crawl or the sample cap'),
   coverage_robots: one(
     'pages crawled and pages excluded by robots.txt cannot exceed the pages discovered',

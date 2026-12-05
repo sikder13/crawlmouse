@@ -136,7 +136,7 @@ describe('every fixture parses with its schema', () => {
 describe('every required field is load-bearing', () => {
   // The sweep below asks the schema which keys are required, so it cannot notice a key that has been
   // made optional. This rule is independent of that: a value that can be absent is written as null, so a
-  // record has every key. The one optional key is named in the test below.
+  // record has every key. The optional keys are named in the test below.
   it('the dataset schema adds no rule of its own, so a record can be checked on its own', () => {
     expect(ownCheckCount(FixtureDatasetSchema)).toBe(0);
     const arrays = Object.entries(DATASET_SHAPE).filter(([, f]) => schemaType(f) === 'array');
@@ -144,16 +144,20 @@ describe('every required field is load-bearing', () => {
     for (const [name, field] of arrays) expect(ownCheckCount(field), name).toBe(0);
   });
 
-  // The one exception (CTO ruling, V2R inbox 032). A crawler row stored before `pages_served` existed
-  // has no count, and a required key would make every stored check and minted snapshot fail to parse.
-  it("no field anywhere in the contract is optional, except a crawler row's pages_served", () => {
+  // The exceptions. A crawler row stored before `pages_served` existed has no count (CTO ruling, V2R
+  // inbox 032), and a check stored before `without_js.reached_render_cap` existed has none either (CTO
+  // notes 040.2 and 044.4, which ask for a stored field old rows satisfy). A required key would make
+  // every stored check and minted snapshot fail to parse.
+  it("no field anywhere in the contract is optional, except a crawler row's pages_served and a check's reached_render_cap", () => {
     const optional = [FixtureDatasetSchema, ...ENTITIES.map((e) => e.schema)]
       .flatMap((s) => nodes(s))
       .filter((n) => schemaType(n.schema) === 'optional')
       .map((n) => n.path);
     expect([...optional].sort()).toEqual([
       'checks[].crawlers[].pages_served',
+      'checks[].without_js.reached_render_cap',
       'crawlers[].pages_served',
+      'without_js.reached_render_cap',
     ]);
   });
 

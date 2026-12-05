@@ -14,6 +14,8 @@ import { TOP_HUB_FRACTION } from '../../analysis/structure.js';
 import { declarationSignal, DECLARATIONS, type DeclarationKind } from '../access/declarations.js';
 import { isGraded } from '../grade/technical-seo.js';
 import { siteEstimate } from '../render/estimate.js';
+import { RENDER_TIMEOUT_MS } from '../render/client.js';
+import { readReachedRenderCap } from '../render/run.js';
 import type { Assembled } from './assemble.js';
 import type { Graded } from './grade.js';
 import type { BuildInput } from './types.js';
@@ -157,7 +159,7 @@ export function structureOf(
 }
 
 export function checkRecord(
-  input: Pick<BuildInput, 'check'>,
+  input: Pick<BuildInput, 'check' | 'render'>,
   crawl: readonly CrawlBatchResult[],
   access: readonly { finished_at: string }[],
   assembled: Assembled,
@@ -170,6 +172,13 @@ export function checkRecord(
       .map((p) => ({ template_key: p.template_key, text_share: p.without_js?.text_share ?? null })),
   );
   const tested = access.map((b) => b.finished_at).sort((a, b) => Date.parse(a) - Date.parse(b));
+  // The pages Readable reads a share from, the graded pages with a measurement, and of those the ones
+  // whose render outcome reached the render cap (render/run.ts `readReachedRenderCap`). Counted for the
+  // Readable page; nothing graded reads it.
+  const measured = graded.pages.filter((p) => isGraded(p) && p.without_js !== null);
+  const capped = new Set(
+    (input.render?.pages ?? []).filter(readReachedRenderCap).map((p) => p.url),
+  );
   return {
     id: input.check.id,
     site_id: input.check.site_id,
@@ -190,7 +199,18 @@ export function checkRecord(
     ai_readability: grades.ai_readability,
     structure: structureOf(graded.pages, assembled),
     without_js:
-      estimate.site_text_share === null ? null : { site_text_share: estimate.site_text_share },
+      estimate.site_text_share === null
+        ? null
+        : {
+            site_text_share: estimate.site_text_share,
+            reached_render_cap: {
+              pages: measured.filter((p) => capped.has(p.url)).length,
+              of: measured.length,
+              // The cap of the engine that builds the check: the one that rendered it, unless a
+              // deploy fell between the pipeline's render and build steps.
+              cap_ms: RENDER_TIMEOUT_MS,
+            },
+          },
     content: grades.content,
     signals: [
       ...grades.signals,
