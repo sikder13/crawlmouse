@@ -382,10 +382,16 @@ export const CheckSchema = z
     rules((c, rule) => {
       const ended = c.status === 'finished' || c.status === 'partial' || c.status === 'failed';
       const graded = c.status === 'finished' || c.status === 'partial';
-      rule.exactlyWhen('check_progress', c.status === 'running', c.progress !== null);
-      if ((c.status === 'queued' || c.status === 'deferred') && c.started_at !== null) {
-        rule.fail('check_not_started');
-      }
+      // A running check has progress. A deferred check may keep what it had (R1), and then it has
+      // started. No other status has progress.
+      const keptWhileDeferred =
+        c.status === 'deferred' && c.started_at !== null && c.progress !== null;
+      rule.exactlyWhen(
+        'check_progress',
+        c.status === 'running' || keptWhileDeferred,
+        c.progress !== null,
+      );
+      if (c.status === 'queued' && c.started_at !== null) rule.fail('check_not_started');
       if ((c.status === 'running' || ended) && c.started_at === null) rule.fail('check_started');
       rule.exactlyWhen('check_finished_at', ended, c.finished_at !== null);
       rule.exactlyWhen('check_deferred_until', c.status === 'deferred', c.deferred_until !== null);
