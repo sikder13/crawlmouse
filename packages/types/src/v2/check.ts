@@ -363,6 +363,24 @@ export const CheckSchema = z
         reached_render_cap: z
           .strictObject({ pages: CountSchema, of: CountSchema, cap_ms: CountSchema.min(1) })
           .optional(),
+        /**
+         * What Readable was measured on, for a check graded at the Readable-point grade version
+         * (readable-design.md §2): graded pages with a measured share of all graded pages, Readable
+         * groups with a measured page of all groups, the graded pages inside those groups, and which
+         * floor withheld Readable as a range (`coverage`: those pages are under half the graded pages;
+         * `renders`: fewer than 5 pages were measured and some group has none), neither when it is a
+         * point. Absent on a check graded at any other version.
+         */
+        readable: z
+          .strictObject({
+            measured_pages: CountSchema,
+            graded_pages: CountSchema,
+            groups_measured: CountSchema,
+            groups_total: CountSchema,
+            covered_pages: CountSchema,
+            below_floor: z.strictObject({ coverage: z.boolean(), renders: z.boolean() }),
+          })
+          .optional(),
       })
       .check(
         rules((w, rule) => {

@@ -2149,6 +2149,46 @@ describe("a check's count of pages read at the render cap (CTO notes 040.2 and 0
   });
 });
 
+describe("a check's Readable sample at the Readable-point grade version (CTO note 058)", () => {
+  const sample = {
+    measured_pages: 6,
+    graded_pages: 15,
+    groups_measured: 2,
+    groups_total: 3,
+    covered_pages: 9,
+    below_floor: { coverage: false, renders: false },
+  };
+  const withSample = (readable: unknown) => {
+    const c = finished();
+    return { ...c, without_js: { ...c.without_js!, readable } };
+  };
+
+  it('parses without it, as every check at another grade version', () => {
+    const c = finished();
+    expect('readable' in c.without_js!).toBe(false);
+    expect(CheckSchema.safeParse(c).success).toBe(true);
+  });
+
+  it.each([
+    [sample],
+    [{ ...sample, below_floor: { coverage: true, renders: true } }],
+    [{ ...sample, measured_pages: 0, groups_measured: 0, covered_pages: 0 }],
+  ])('parses with %j', (readable) => {
+    expect(CheckSchema.safeParse(withSample(readable)).success).toBe(true);
+  });
+
+  it.each([
+    [{ ...sample, below_floor: ['coverage'] }],
+    [{ ...sample, below_floor: { coverage: false } }],
+    [{ ...sample, measured_pages: -1 }],
+    [{ ...sample, groups_total: 1.5 }],
+    [{ ...sample, share: 0.6 }],
+    [null],
+  ])('refuses %j', (readable) => {
+    expect(CheckSchema.safeParse(withSample(readable)).success).toBe(false);
+  });
+});
+
 describe('CC-17 contract additions', () => {
   it('a grade withheld for Readable alone keeps a measured Access score, with no access_range', () => {
     const g = withheldAi() as { components: Record<string, object> };

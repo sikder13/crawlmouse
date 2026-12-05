@@ -147,8 +147,9 @@ describe('every required field is load-bearing', () => {
   // The exceptions. A crawler row stored before `pages_served` existed has no count (CTO ruling, V2R
   // inbox 032), and a check stored before `without_js.reached_render_cap` existed has none either (CTO
   // notes 040.2 and 044.4, which ask for a stored field old rows satisfy). A required key would make
-  // every stored check and minted snapshot fail to parse.
-  it("no field anywhere in the contract is optional, except a crawler row's pages_served and a check's reached_render_cap", () => {
+  // every stored check and minted snapshot fail to parse. `without_js.readable` is recorded only on a
+  // check graded at the Readable-point grade version (CTO note 058), so every other check has none.
+  it("no field anywhere in the contract is optional, except a crawler row's pages_served and a check's reached_render_cap and readable", () => {
     const optional = [FixtureDatasetSchema, ...ENTITIES.map((e) => e.schema)]
       .flatMap((s) => nodes(s))
       .filter((n) => schemaType(n.schema) === 'optional')
@@ -156,8 +157,10 @@ describe('every required field is load-bearing', () => {
     expect([...optional].sort()).toEqual([
       'checks[].crawlers[].pages_served',
       'checks[].without_js.reached_render_cap',
+      'checks[].without_js.readable',
       'crawlers[].pages_served',
       'without_js.reached_render_cap',
+      'without_js.readable',
     ]);
   });
 
