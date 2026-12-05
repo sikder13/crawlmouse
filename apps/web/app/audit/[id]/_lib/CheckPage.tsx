@@ -12,9 +12,7 @@ import {
   FAILURE_NEXT,
   FAILURE_NEXT_BACKOFF,
   FAILURE_TITLE,
-  REFUSED_NEXT,
-  REFUSED_TITLE,
-  refusedLine,
+  answeredNotice,
 } from './failure-copy';
 import { auditPage, viewOptions, type ReadyCheck } from './page-data';
 
@@ -36,17 +34,11 @@ export function resultOf(read: ReadyCheck) {
 /** The lines of the page that stands in for a failed or an expired check. */
 export function noticeOf(read: Extract<CheckRead, { state: 'failed' | 'expired' }>) {
   if (read.state === 'failed') {
-    // Every page answered, none with a 2xx: the site refused us, and the page says what it answered.
-    // Our own back-off at its 429s keeps its own words.
-    if (read.reason === 'nothing_read' && read.refusals.length > 0 && !read.backoff) {
-      return {
-        title: REFUSED_TITLE,
-        lines: [
-          refusedLine(read.refusals),
-          `It stopped on ${dateTimeUtc(read.failedAt)}.`,
-          REFUSED_NEXT,
-        ],
-      };
+    // Every page answered, none with a 2xx: the page says what the site answered, by kind (refused,
+    // not found, server errors, moved). Our own back-off at its 429s keeps its own words.
+    if (read.reason === 'nothing_read' && read.answered.length > 0 && !read.backoff) {
+      const { title, line, next } = answeredNotice(read.answered);
+      return { title, lines: [line, `It stopped on ${dateTimeUtc(read.failedAt)}.`, next] };
     }
     return {
       title: FAILURE_TITLE[read.reason] ?? 'This audit did not finish',

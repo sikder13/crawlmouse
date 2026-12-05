@@ -1,20 +1,23 @@
 /**
  * A check whose every page answered without a 2xx (ebay, staging check fe4ab547: 500 pages, all 403)
- * fails nothing_read, and its page says the site refused our crawler, with the statuses the pages
- * gave, built from the data (`refusals`, lib/v2/pipeline/load-for.ts).
+ * fails nothing_read, and its page says what the site answered, built from the data (`answered`,
+ * lib/v2/pipeline/load-for.ts), keyed on the kind of answer (CTO note 068): 401, 403, 429 or a
+ * challenge refused our crawler; 404 and 410 were not found; a 5xx is a server error; a 3xx that led
+ * to another site moved (named); anything else is named by its status alone. Only a refusal is called
+ * one, and only a refusal gets the firewall advice.
  */
 import fc from 'fast-check';
 import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { CheckRead } from '../../../../lib/v2/pipeline/public';
+import type { Answer } from '../../../../lib/v2/pipeline/statuses';
 import { CheckPage, noticeOf } from './CheckPage';
 import { FAILURE_COPY, FAILURE_NEXT } from './failure-copy';
 
 type Failed = Extract<CheckRead, { state: 'failed' }>;
-type Refusal = Failed['refusals'][number];
 
-const failed = (refusals: Refusal[], over: Partial<Failed> = {}): Failed => ({
+const failed = (answered: Answer[], over: Partial<Failed> = {}): Failed => ({
   state: 'failed',
   checkId: '00000000-0000-4000-8000-000000000001',
   host: 'shop.example',
@@ -22,101 +25,175 @@ const failed = (refusals: Refusal[], over: Partial<Failed> = {}): Failed => ({
   reason: 'nothing_read',
   kept: false,
   backoff: false,
-  refusals,
+  answered,
   ...over,
 });
+const a = (status: number, pages: number, more: Partial<Answer> = {}): Answer => ({
+  status,
+  challenged: false,
+  moved_to: null,
+  pages,
+  ...more,
+});
+const FIREWALL =
+  'No grade was given. If a firewall or bot protection turns crawlers away, that is the first place to look; it may still let a browser in. A new audit is free.';
 
-describe('the page of a check whose every page was refused', () => {
-  it('names the one status every page gave, and the page count', () => {
-    const notice = noticeOf(failed([{ status: 403, pages: 500 }]));
-    expect(notice.title).toBe('This site refused our crawler');
-    expect(notice.lines[0]).toBe(
-      'What happened: the site refused our crawler on every page that answered. All 500 pages answered HTTP 403, so there is nothing to grade.',
+describe('a check whose every page answered without a 2xx, by the kind of answer', () => {
+  it('refused (403): says so, with the status and the count, and points at the firewall', () => {
+    const n = noticeOf(failed([a(403, 500)]));
+    expect(n.title).toBe('This site refused our crawler');
+    expect(n.lines[0]).toBe(
+      'What happened: all 500 pages refused our crawler (HTTP 403), so there is nothing to grade.',
     );
-    expect(notice.lines[1]).toBe('It stopped on 6 Nov 2026, 12:00 UTC.');
+    expect(n.lines[1]).toBe('It stopped on 6 Nov 2026, 12:00 UTC.');
+    expect(n.lines[2]).toBe(FIREWALL);
   });
 
-  it('says "the one page" for a single page', () => {
-    expect(noticeOf(failed([{ status: 404, pages: 1 }])).lines[0]).toContain(
-      'The one page that answered gave HTTP 404, so there is nothing to grade.',
+  it.each([401, 429])('refused (%i) too', (status) => {
+    const n = noticeOf(failed([a(status, 3)]));
+    expect(n.title).toBe('This site refused our crawler');
+    expect(n.lines[0]).toContain(`refused our crawler (HTTP ${status})`);
+  });
+
+  it('a challenge is a refusal whatever its status, a 503 included', () => {
+    const n = noticeOf(failed([a(503, 40, { challenged: true })]));
+    expect(n.title).toBe('This site refused our crawler');
+    expect(n.lines[0]).toBe(
+      'What happened: all 40 pages refused our crawler (a challenge page, HTTP 503), so there is nothing to grade.',
+    );
+    expect(n.lines[2]).toBe(FIREWALL);
+  });
+
+  it('not found (404, 410): not a refusal, and no firewall advice', () => {
+    const n = noticeOf(failed([a(404, 1)]));
+    expect(n.title).toBe('This site’s pages were not found');
+    expect(n.lines[0]).toBe(
+      'What happened: the one page that answered was not found (HTTP 404), so there is nothing to grade.',
+    );
+    expect(n.lines.join(' ')).not.toMatch(/refused|firewall/);
+    expect(n.lines[2]).toBe(
+      'No grade was given. Check that the address is right and that the site is live. A new audit is free.',
+    );
+    expect(noticeOf(failed([a(410, 7), a(404, 2)])).lines[0]).toBe(
+      'What happened: all 9 pages were not found (HTTP 404 and HTTP 410), so there is nothing to grade.',
     );
   });
 
-  it('lists each status with its pages when they differ', () => {
-    expect(
-      noticeOf(
-        failed([
-          { status: 403, pages: 1480 },
-          { status: 404, pages: 20 },
-          { status: 503, pages: 1 },
-        ]),
-      ).lines[0],
-    ).toBe(
-      'What happened: the site refused our crawler on every page that answered. Of the 1,501 pages that answered, 1,480 gave HTTP 403, 20 gave HTTP 404 and 1 gave HTTP 503, so there is nothing to grade.',
+  it('server errors (5xx): not a refusal', () => {
+    const n = noticeOf(failed([a(503, 12), a(500, 1)]));
+    expect(n.title).toBe('This site answered with server errors');
+    expect(n.lines[0]).toBe(
+      'What happened: all 13 pages answered with server errors (HTTP 500 and HTTP 503), so there is nothing to grade.',
+    );
+    expect(n.lines.join(' ')).not.toMatch(/refused|firewall/);
+    expect(n.lines[2]).toBe(
+      'No grade was given. The site’s server answered with errors; run it again once it answers normally. A new audit is free.',
     );
   });
 
-  it('names exactly the statuses the data holds, with their counts and total', () => {
-    const refusals = fc
-      .uniqueArray(fc.integer({ min: 300, max: 599 }), { minLength: 1, maxLength: 6 })
-      .chain((statuses) =>
-        fc.tuple(
-          ...statuses.map((status) =>
-            // Small counts too, so the one-page wording is reached.
-            fc.oneof(fc.constant(1), fc.integer({ min: 1, max: 5000 })).map((pages) => ({
-              status,
-              pages,
-            })),
-          ),
-        ),
-      );
+  it('moved (a 3xx to another site): names the host', () => {
+    const n = noticeOf(failed([a(301, 1, { moved_to: 'www.newshop.example' })]));
+    expect(n.title).toBe('This site has moved to www.newshop.example');
+    expect(n.lines[0]).toBe(
+      'What happened: the one page that answered redirected to another site, www.newshop.example (HTTP 301), so there is nothing to grade.',
+    );
+    expect(n.lines[2]).toBe(
+      'No grade was given. Run the audit on www.newshop.example, where it redirects. A new audit is free.',
+    );
+  });
+
+  it('moved to several sites: names three hosts and counts the rest', () => {
+    const hosts = ['a.example', 'b.example', 'c.example', 'd.example', 'e.example'];
+    const n = noticeOf(failed(hosts.map((h, i) => a(302, 10 - i, { moved_to: h }))));
+    expect(n.title).toBe('This site redirected to other sites');
+    expect(n.lines[0]).toBe(
+      'What happened: all 40 pages redirected to other sites, a.example, b.example, c.example and 2 other hosts (HTTP 302), so there is nothing to grade.',
+    );
+    expect(n.lines[2]).toBe('No grade was given. A new audit is free.');
+  });
+
+  it('anything else is named by its status alone', () => {
+    const n = noticeOf(failed([a(400, 2), a(304, 1)]));
+    expect(n.title).toBe('We could not read this site');
+    expect(n.lines[0]).toBe(
+      'What happened: all 3 pages answered HTTP 304 and HTTP 400, so there is nothing to grade.',
+    );
+    expect(n.lines[2]).toBe('No grade was given. A new audit is free.');
+  });
+
+  it('a mix: each kind with its count, most pages first, and the firewall advice when one refused', () => {
+    const n = noticeOf(
+      failed([a(403, 1480), a(404, 20), a(503, 1), a(301, 4, { moved_to: 'elsewhere.example' })]),
+    );
+    expect(n.title).toBe('No page of this site could be read');
+    expect(n.lines[0]).toBe(
+      'What happened: of the 1,505 pages that answered, 1,480 refused our crawler (HTTP 403), 20 were not found (HTTP 404), 4 redirected to another site, elsewhere.example (HTTP 301) and 1 answered with a server error (HTTP 503), so there is nothing to grade.',
+    );
+    expect(n.lines[2]).toBe(FIREWALL);
+  });
+
+  it('a mix with no refusal gets no firewall advice', () => {
+    const n = noticeOf(failed([a(404, 3), a(500, 2)]));
+    expect(n.title).toBe('No page of this site could be read');
+    expect(n.lines.join(' ')).not.toMatch(/refused|firewall/);
+    expect(n.lines[2]).toBe('No grade was given. A new audit is free.');
+  });
+
+  it('names exactly the statuses and hosts the data holds, with the total, and calls only a refusal one', () => {
+    const HOSTS = ['x.example', 'y.example', 'z.example'];
+    const answer = fc.record({
+      status: fc.integer({ min: 300, max: 599 }),
+      challenged: fc.boolean(),
+      moved_to: fc.option(fc.constantFrom(...HOSTS), { nil: null }),
+      pages: fc.oneof(fc.constant(1), fc.integer({ min: 1, max: 5000 })),
+    });
     fc.assert(
-      fc.property(refusals, (rs) => {
-        const line = noticeOf(failed(rs)).lines[0]!;
-        const named = [...line.matchAll(/HTTP (\d{3})/g)].map((m) => Number(m[1])).sort();
-        expect(named).toEqual(rs.map((r) => r.status).sort());
-        const total = rs.reduce((n, r) => n + r.pages, 0);
-        // The count is written out, except for one page, which is "the one page".
-        if (total === 1) expect(line).toContain('The one page that answered');
-        else expect(line).toContain(` ${total.toLocaleString('en-GB')} pages`);
-        if (rs.length > 1) {
-          for (const r of rs) {
-            expect(line).toContain(`${r.pages.toLocaleString('en-GB')} gave HTTP ${r.status}`);
+      fc.property(
+        fc.uniqueArray(answer, {
+          minLength: 1,
+          maxLength: 6,
+          selector: (x) => `${x.status}|${x.challenged}|${x.moved_to}`,
+        }),
+        (as) => {
+          const line = noticeOf(failed(as)).lines[0]!;
+          const named = new Set([...line.matchAll(/HTTP (\d{3})/g)].map((m) => Number(m[1])));
+          expect(named).toEqual(new Set(as.map((x) => x.status)));
+          // A challenge is read first: a challenged page is a refusal, wherever it led.
+          for (const host of HOSTS) {
+            const held = as.some((x) => x.moved_to === host && !x.challenged);
+            expect(line.includes(host)).toBe(held);
           }
-        }
-      }),
-    );
-  });
-
-  it('points at what turns crawlers away, not robots.txt, which it read', () => {
-    const notice = noticeOf(failed([{ status: 403, pages: 500 }]));
-    const text = notice.lines.join(' ');
-    expect(text).not.toContain('robots.txt');
-    expect(notice.lines[2]).toBe(
-      'No grade was given. If a firewall or bot protection turns crawlers away, that is the first place to look; it may still let a browser in. A new audit is free.',
+          expect(line.includes('challenge page')).toBe(as.some((x) => x.challenged));
+          const total = as.reduce((n, x) => n + x.pages, 0);
+          if (total === 1) expect(line).toContain('the one page that answered');
+          else expect(line).toContain(` ${total.toLocaleString('en-GB')} pages`);
+          const refused = as.some(
+            (x) => x.challenged || (x.moved_to === null && [401, 403, 429].includes(x.status)),
+          );
+          expect(line.includes('refused our crawler')).toBe(refused);
+        },
+      ),
     );
   });
 
   it('renders the title and the line on the page', () => {
-    const markup = renderToStaticMarkup(
-      CheckPage({ read: failed([{ status: 403, pages: 500 }]) }) as ReactElement,
-    );
+    const markup = renderToStaticMarkup(CheckPage({ read: failed([a(403, 500)]) }) as ReactElement);
     expect(markup).toContain('This site refused our crawler');
-    expect(markup).toContain('All 500 pages answered HTTP 403');
+    expect(markup).toContain('all 500 pages refused our crawler (HTTP 403)');
   });
 
-  it('keeps today’s words with no refusals, and the back-off words when we backed off', () => {
+  it('keeps today’s words with nothing answered, and the back-off words when we backed off', () => {
     const none = noticeOf(failed([]));
     expect(none.title).toBe('We could not read this site');
     expect(none.lines[0]).toBe(`What happened: ${FAILURE_COPY.nothing_read}.`);
     expect(none.lines[2]).toBe(FAILURE_NEXT.nothing_read);
-    const backedOff = noticeOf(failed([{ status: 429, pages: 3 }], { backoff: true }));
+    const backedOff = noticeOf(failed([a(429, 3)], { backoff: true }));
     expect(backedOff.lines.join(' ')).toContain('too many requests');
     expect(backedOff.title).toBe('We could not read this site');
   });
 
   it('applies to nothing_read only', () => {
-    const other = noticeOf(failed([{ status: 403, pages: 2 }], { reason: 'internal' }));
+    const other = noticeOf(failed([a(403, 2)], { reason: 'internal' }));
     expect(other.title).toBe('This audit did not finish');
     expect(other.lines[0]).toBe(`What happened: ${FAILURE_COPY.internal}.`);
   });

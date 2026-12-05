@@ -3,7 +3,7 @@
  * its row has the outcome `fetched` and a 2xx status; grading reads only 200s (assemble.ts), so a crawl
  * with none has nothing to grade. A site that answered every page 403 (ebay, staging check fe4ab547:
  * 500 pages) is `nothing_read`: it answered, so it is not `site_unreachable`, and the statuses it gave
- * are what its page reports (the batch summary's `statuses`, apps/web steps/batches.ts).
+ * are what its page reports (the batch summary's `answers`, apps/web steps/batches.ts).
  *
  * `site_unreachable` says the site is down, so it needs that shown of the site's own address:
  * robots.txt on the homepage's origin got no answer (`network`, the worker's class for a DNS or

@@ -32,7 +32,7 @@ import {
   type WorkerErrorKind,
 } from '../../../worker-client/types';
 import { putJson } from '../evidence';
-import { StatusesSchema, statusesOf } from '../statuses';
+import { AnswersSchema, answersOf } from '../statuses';
 import { ACCESS_BATCH_BUDGET, CRAWL_BATCH_BUDGET } from '../limits';
 import type { StepDeps } from './deps';
 import { phaseOf, progressOf } from './progress';
@@ -64,8 +64,11 @@ const ReadSummarySchema = z.strictObject({
   timing: BatchTimingSchema.optional(),
   /** What stopped the batch at its site (`stoppedBy`); absent from a row read before it was kept. */
   stopped_by: SiteStopReasonSchema.nullable().optional(),
-  /** A crawl batch's fetched pages by status (statuses.ts); absent from a row read before it was kept. */
-  statuses: StatusesSchema.optional(),
+  /**
+   * A crawl batch's fetched pages by what they answered: status, challenge, the host a redirect away
+   * led to (statuses.ts); absent from a row read before it was kept.
+   */
+  answers: AnswersSchema.optional(),
 });
 
 /** The worker did not answer; asking it again may. */
@@ -106,7 +109,7 @@ export function countsOf(result: BatchResult) {
     access_pages: isCrawl(result) ? 0 : new Set(result.access_tests.map((t) => t.page_url)).size,
     partial: result.partial !== null,
     stopped_by: stoppedBy(result),
-    statuses: isCrawl(result) ? statusesOf(result.pages) : {},
+    answers: isCrawl(result) ? answersOf(result.pages) : [],
   };
 }
 

@@ -14,7 +14,7 @@ import type { MapDrawing } from '@crawlmouse/engine/v2/pipeline';
 import { z } from 'zod';
 import { effectiveTier, GATES, type EntitlementClock } from '../../entitlement-v2';
 import { gunzipJson } from './evidence';
-import { refusalsOf } from './statuses';
+import { answeredOf } from './statuses';
 import { loadCheck, withSiteHistory, type EdgeRead } from './load';
 import { linksNotAllHeld } from '../view/segment/links-facts';
 import {
@@ -193,7 +193,7 @@ export async function loadCheckFor(
       reason,
       kept,
       backoff: stoppedByBackoff(rows),
-      refusals: refusalsOf(rows),
+      answered: answeredOf(rows),
     };
   }
   const [dataset, map, tier] = await Promise.all([

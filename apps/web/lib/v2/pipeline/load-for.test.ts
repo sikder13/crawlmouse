@@ -145,13 +145,21 @@ describe('loadCheckFor: the five states', () => {
     },
   );
 
-  // ebay (staging fe4ab547): every page answered 403. The failed page names the statuses, read
-  // from the crawl batches' summaries; anything short of every crawl batch saying so names none.
-  describe('a nothing_read check’s refusals: what its pages answered, when none answered 2xx', () => {
+  // ebay (staging fe4ab547): every page answered 403. The failed page names what the pages answered,
+  // read from the crawl batches' summaries; anything short of every crawl batch saying so names none.
+  describe('a nothing_read check’s answers: what its pages answered, when none answered 2xx', () => {
+    type A = { status: number; challenged: boolean; moved_to: string | null; pages: number };
+    const ans = (status: number, pages: number, more: Partial<A> = {}): A => ({
+      status,
+      challenged: false,
+      moved_to: null,
+      pages,
+      ...more,
+    });
     const failedWith = async (
       name: string,
       reason: string,
-      batches: { kind: 'crawl' | 'access'; statuses?: Record<string, number> }[],
+      batches: { kind: 'crawl' | 'access'; answers?: A[] }[],
     ) => {
       const { checkId } = await anonymousCheck(db, `${name}.example`, new Date(NOW + 60_000));
       await db.query(
@@ -177,26 +185,34 @@ describe('loadCheckFor: the five states', () => {
               partial: false,
               release: null,
               stopped_by: null,
-              ...(b.statuses && { statuses: b.statuses }),
+              ...(b.answers && { answers: b.answers }),
             }),
           ],
         );
       }
       const read = await loadCheckFor(deps, checkId, anonymous);
-      return read?.state === 'failed' ? read.refusals : 'not failed';
+      return read?.state === 'failed' ? read.answered : 'not failed';
     };
 
-    it('sums every crawl batch’s statuses, most pages first', async () => {
+    it('sums every crawl batch’s answers by status, challenge and host, most pages first', async () => {
       expect(
         await failedWith('refused-403', 'nothing_read', [
-          { kind: 'crawl', statuses: { '403': 480 } },
-          { kind: 'crawl', statuses: { '403': 2, '404': 18 } },
+          {
+            kind: 'crawl',
+            answers: [ans(403, 480), ans(503, 4, { challenged: true })],
+          },
+          {
+            kind: 'crawl',
+            answers: [ans(403, 2), ans(404, 18), ans(301, 1, { moved_to: 'new.example' })],
+          },
           // An access batch's pages are the crawler tests', not the crawl's: never counted.
-          { kind: 'access', statuses: { '200': 5 } },
+          { kind: 'access', answers: [ans(200, 5)] },
         ]),
       ).toEqual([
-        { status: 403, pages: 482 },
-        { status: 404, pages: 18 },
+        ans(403, 482),
+        ans(404, 18),
+        ans(503, 4, { challenged: true }),
+        ans(301, 1, { moved_to: 'new.example' }),
       ]);
     });
 
@@ -205,24 +221,24 @@ describe('loadCheckFor: the five states', () => {
         'a 2xx answered',
         'refused-2xx',
         'nothing_read',
-        [{ kind: 'crawl', statuses: { '403': 3, '200': 1 } }],
+        [{ kind: 'crawl', answers: [ans(403, 3), ans(200, 1)] }],
       ],
       [
-        'a crawl batch was read before statuses were kept',
+        'a crawl batch was read before answers were kept',
         'refused-old',
         'nothing_read',
-        [{ kind: 'crawl', statuses: { '403': 3 } }, { kind: 'crawl' }],
+        [{ kind: 'crawl', answers: [ans(403, 3)] }, { kind: 'crawl' }],
       ],
-      ['no page answered', 'refused-none', 'nothing_read', [{ kind: 'crawl', statuses: {} }]],
+      ['no page answered', 'refused-none', 'nothing_read', [{ kind: 'crawl', answers: [] }]],
       ['there is no crawl batch', 'refused-nobatch', 'nothing_read', []],
       [
         'the check failed for another reason',
         'refused-other',
         'internal',
-        [{ kind: 'crawl', statuses: { '403': 3 } }],
+        [{ kind: 'crawl', answers: [ans(403, 3)] }],
       ],
     ] as const)('is empty when %s', async (_, name, reason, batches) => {
-      expect(await failedWith(name, reason, [...batches])).toEqual([]);
+      expect(await failedWith(name, reason, [...batches] as never)).toEqual([]);
     });
   });
 

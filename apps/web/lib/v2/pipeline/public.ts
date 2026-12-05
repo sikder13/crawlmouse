@@ -12,7 +12,7 @@ import { stableId, type MapDrawing } from '@crawlmouse/engine/v2/pipeline';
 import type { Check } from '@crawlmouse/types/v2';
 import { isFailureReason, type FailureReason } from '../../../../../inngest/check-events';
 import type { CheckDataset, CheckReader, EvidenceStore } from './types';
-import type { Refusal } from './statuses';
+import type { Answer } from './statuses';
 import type { Tier } from '../../entitlement-v2';
 
 /** What a viewer's plan opens of a check's fixes: the Free three, or each of them. */
@@ -101,11 +101,11 @@ export type CheckRead =
        */
       backoff: boolean;
       /**
-       * A nothing_read check none of whose pages answered 2xx: what they answered, by status, most
-       * pages first (`refusalsOf`, statuses.ts). Empty for any other check, and for one with a crawl
-       * batch read before its statuses were kept.
+       * A nothing_read check none of whose pages answered 2xx: what they answered, by status, challenge
+       * and the host a redirect away led to, most pages first (`answeredOf`, statuses.ts). Empty for any
+       * other check, and for one with a crawl batch read before its answers were kept.
        */
-      refusals: Refusal[];
+      answered: Answer[];
     }
   | {
       state: 'expired';
