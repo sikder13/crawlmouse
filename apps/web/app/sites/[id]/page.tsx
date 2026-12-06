@@ -20,6 +20,7 @@ import { readerRole, viewAt } from '@/lib/v2/view/account';
 import { accountShellView, withSwitcher } from '@/lib/v2/view/account-shell';
 import { sitePage, wantsAllFixes } from '@/lib/v2/view/site';
 import { noticeLine } from '@/lib/v2/copy/notices';
+import { readFullRenderControl } from '@/lib/v2/account/full-render';
 import { loginPath } from '@/lib/auth/login-path';
 
 export const dynamic = 'force-dynamic';
@@ -97,6 +98,11 @@ export default async function SitePage({
         : null,
   });
   const notice = noticeLine(query, d.accounts[0]!.timezone);
+  // Row 17: the full-render control (Pro, Agency) or the plan line (Free), for the site's account.
+  const fullRender =
+    page.kind === 'site'
+      ? await readFullRenderControl(supabaseAdmin(), site.accountId, id, now.getTime())
+      : null;
   const account = viewAt(d, viewer);
   return (
     <LiveActions>
@@ -108,6 +114,7 @@ export default async function SitePage({
             ...reader,
           })}
           notice={notice}
+          fullRender={fullRender}
         />
       ) : (
         <FirstCheckScreen

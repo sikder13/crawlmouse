@@ -53,6 +53,7 @@ function deps(env: Record<string, string> = {}, now = T0) {
     fail: vi.fn(async () => true),
     siteOf: vi.fn(async (): Promise<string | null> => EVENT.siteId),
     progress: vi.fn(async () => {}),
+    giveBackFullRender: vi.fn(async () => {}),
   };
   const evidence = memoryEvidenceStore();
   const d = {
@@ -186,7 +187,11 @@ describe('failCheck, with a word the database refuses', () => {
       if (reason !== 'internal') throw new Error(message);
       return true;
     });
-    return { fail, siteOf: vi.fn(async () => EVENT.siteId) };
+    return {
+      fail,
+      siteOf: vi.fn(async () => EVENT.siteId),
+      giveBackFullRender: vi.fn(async () => undefined),
+    };
   };
   const REFUSED =
     'pipeline store: fail_check: fail_check: the reason is not one of check_failure_reasons()';
@@ -224,6 +229,7 @@ describe('failCancelled (finding 4, correctness 2)', () => {
     checkOfRun: vi.fn(async () => claimed),
     fail: vi.fn(async () => moved),
     siteOf: vi.fn(async (): Promise<string | null> => 's-in-db'),
+    giveBackFullRender: vi.fn(async () => undefined),
   });
 
   it('fails the triggering event’s check by its id, claimed or not, with canceled', async () => {
@@ -257,9 +263,9 @@ describe('failCancelled (finding 4, correctness 2)', () => {
 });
 
 describe('the reaper’s cutoff (D13)', () => {
-  it('is ninety-five minutes before now', () => {
-    expect(REAP_AFTER_S).toBe(95 * 60);
-    expect(reapCutoff(T0)).toBe('2026-11-08T10:25:00.000Z');
+  it('is a hundred and thirty minutes before now', () => {
+    expect(REAP_AFTER_S).toBe(130 * 60);
+    expect(reapCutoff(T0)).toBe('2026-11-08T09:50:00.000Z');
   });
 
   it('fails no check whose run may still be alive: REAP_AFTER_S is above the finish timeout plus the longest wait between heartbeats (correctness 10)', () => {
@@ -287,8 +293,11 @@ describe('the reaper’s cutoff (D13)', () => {
   it('is what reapStalled asks the store for', async () => {
     const reap = vi.fn(async () => []);
     const unresumed = vi.fn(async () => []);
-    await reapStalled({ reap, unresumed, fail: vi.fn(), siteOf: vi.fn() }, () => T0);
-    expect(reap).toHaveBeenCalledWith('2026-11-08T10:25:00.000Z');
+    await reapStalled(
+      { reap, unresumed, fail: vi.fn(), siteOf: vi.fn(), giveBackFullRender: vi.fn() },
+      () => T0,
+    );
+    expect(reap).toHaveBeenCalledWith('2026-11-08T09:50:00.000Z');
   });
 });
 
@@ -301,6 +310,7 @@ describe('the reaper and a deferred check that did not resume (R1)', () => {
     unresumed: vi.fn(async () => ids),
     fail: vi.fn(fail),
     siteOf: vi.fn(async (id: string) => `site-of-${id}`),
+    giveBackFullRender: vi.fn(async (_checkId: string) => undefined),
   });
 
   it('is thirty minutes past the resume time', () => {
@@ -440,5 +450,56 @@ describe('defer and resume (R1)', () => {
     // fail_check moves a deferred check (migration 20261203000001); the memory store's fail does not.
     Object.assign(rows.get(CHECK)!, { status: 'failed', deferred_until: null });
     expect(await steps.resume(R_EVENT)).toEqual({ resumed: false });
+  });
+});
+
+// Row 17 (CTO note 064): a full render is refunded when its run fails. The store gives back by the
+// check, and a check that holds none gives nothing back, so every failed check is handed over.
+describe('a failed check gives its full render back (row 17)', () => {
+  const failing = (moved: boolean, claimed: { checkId: string; siteId: string } | null = null) => ({
+    fail: vi.fn(async () => moved),
+    siteOf: vi.fn(async (): Promise<string | null> => 's-in-db'),
+    checkOfRun: vi.fn(async () => claimed),
+    giveBackFullRender: vi.fn(async () => undefined),
+  });
+
+  it('failCheck gives back the failed check’s use', async () => {
+    const s = failing(true);
+    await failCheck(s, 'c-1', 'worker_unavailable');
+    expect(s.giveBackFullRender).toHaveBeenCalledWith('c-1');
+  });
+
+  it('failCheck gives nothing back for a check that had already ended otherwise', async () => {
+    const s = failing(false);
+    await failCheck(s, 'c-1', 'worker_unavailable');
+    expect(s.giveBackFullRender).not.toHaveBeenCalled();
+  });
+
+  it('failCancelled gives back the cancelled check’s use, by its id or by its run', async () => {
+    const byId = failing(true);
+    await failCancelled(byId, { checkId: 'c-1', runId: 'run-9' });
+    expect(byId.giveBackFullRender).toHaveBeenCalledWith('c-1');
+    const byRun = failing(true, { checkId: 'c-2', siteId: 's' });
+    await failCancelled(byRun, { checkId: null, runId: 'run-9' });
+    expect(byRun.giveBackFullRender).toHaveBeenCalledWith('c-2');
+  });
+
+  // Both of the reaper's sweeps: a stalled check (store.reap) and a deferred one that did not
+  // resume (R1, through failCheck).
+  it('the reaper gives back each check it failed, stalled or not resumed', async () => {
+    const reaped = [
+      { checkId: 'c-1', siteId: 's', reason: 'stalled' as const },
+      { checkId: 'c-2', siteId: 's', reason: 'not_started' as const },
+    ];
+    const s = {
+      reap: vi.fn(async () => reaped),
+      unresumed: vi.fn(async () => ['c-3']),
+      fail: vi.fn(async () => true),
+      siteOf: vi.fn(async (): Promise<string | null> => 's'),
+      giveBackFullRender: vi.fn(async (_checkId: string) => undefined),
+    };
+    const out = await reapStalled(s, () => T0);
+    expect(out.map((r) => r.checkId)).toEqual(['c-3', 'c-1', 'c-2']);
+    expect(s.giveBackFullRender.mock.calls.map((c) => c[0]).sort()).toEqual(['c-1', 'c-2', 'c-3']);
   });
 });

@@ -1,0 +1,18 @@
+.panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin: 12px 0 0;
+}
+
+.title {
+  font-weight: 600;
+}
+
+.line {
+  margin: 4px 0 0;
+  font-size: var(--v2-text-micro);
+  color: var(--v2-mut);
+}

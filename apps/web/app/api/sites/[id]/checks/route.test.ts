@@ -13,6 +13,9 @@ import {
 } from '@/lib/v2/account/sites-test-support';
 import { globalSlot } from '@/lib/v2/account/sites-store';
 import { GLOBAL_AUDITS_PER_DAY } from '@/lib/limits';
+import { GATES } from '@/lib/entitlement-v2';
+
+const GATES_AGENCY_MANUAL = GATES.agency.manualChecksPerSiteDay;
 
 // POST /api/sites/[id]/checks, the re-check (CC-26b D4). The session and service-role clients are the
 // PostgREST stand-in over PGlite with every migration applied, so membership, row security and
@@ -384,5 +387,138 @@ describe('POST /api/sites/[id]/checks', () => {
     expect(await queued(s.id)).toEqual([]);
     expect(h.send).not.toHaveBeenCalled();
     expect(h.capture).not.toHaveBeenCalled();
+  });
+});
+
+// Row 17 (CTO notes 064, 065): a full render, asked for with `full_render` by a Pro or Agency member.
+describe('POST /api/sites/[id]/checks with full_render', () => {
+  const READY = {
+    V2_READABLE_POINT: '1',
+    CLOUDFLARE_ACCOUNT_ID: 'acct',
+    CLOUDFLARE_BROWSER_RENDERING_TOKEN: 'tok',
+    RENDER_MAX_BROWSER_SECONDS_PER_CHECK: '900',
+    RENDER_MAX_BROWSER_SECONDS_PER_DAY: '36000',
+  };
+  beforeEach(() => {
+    for (const [k, v] of Object.entries(READY)) vi.stubEnv(k, v);
+    vi.stubEnv('V2_HIDE_FEATURES', '');
+  });
+  const full = (id: string, form = false) =>
+    form
+      ? recheck(id, 'application/x-www-form-urlencoded', 'full_render=1')
+      : recheck(id, 'application/json', '{"full_render":true}');
+  const uses = async (accountId: string) =>
+    (
+      await h.db.query<{ check_id: string }>(
+        `select check_id from public.full_render_uses where account_id = $1 order by taken_at`,
+        [accountId],
+      )
+    ).rows.map((r) => r.check_id);
+  const paid = async (tag: string, tier: 'pro' | 'agency' = 'pro') => {
+    const p = await person(h.db, tag);
+    await makePaid(h.db, p.accountId, tier);
+    const s = await keptSite(h.db, p.accountId);
+    as(p);
+    return { p, s };
+  };
+
+  it('Pro: takes one of the month’s under a new check, queues it, and sends fullRender', async () => {
+    const { p, s } = await paid('full-pro');
+    const res = await full(s.id);
+    expect(res.status).toBe(202);
+    const { checkId } = (await res.json()) as { checkId: string };
+    expect(await queued(s.id)).toEqual([{ id: checkId, trigger: 'manual' }]);
+    expect(await uses(p.accountId)).toEqual([checkId]);
+    expect(h.send).toHaveBeenCalledTimes(1);
+    const sent = h.send.mock.calls[0]![0] as { data: { checkId: string; fullRender?: boolean } };
+    expect(sent.data).toMatchObject({ checkId, fullRender: true });
+  });
+
+  it('a form post from the page asks the same and goes back to the site', async () => {
+    const { p, s } = await paid('full-form');
+    const res = await full(s.id, true);
+    expect(res.status).toBe(303);
+    expect(res.headers.get('location')).toBe(`/sites/${s.id}`);
+    expect(await uses(p.accountId)).toHaveLength(1);
+  });
+
+  it('Free: 402, nothing taken, queued or sent', async () => {
+    const p = await person(h.db, 'full-free');
+    const s = await keptSite(h.db, p.accountId);
+    as(p);
+    const res = await full(s.id);
+    expect([res.status, await res.json()]).toEqual([
+      402,
+      { code: 'upgrade_required', gate: 'fullRendersPerMonth' },
+    ]);
+    expect(await uses(p.accountId)).toEqual([]);
+    expect(await queued(s.id)).toEqual([]);
+    expect(h.send).not.toHaveBeenCalled();
+  });
+
+  it('the month spent: 409 full_renders_used, nothing queued', async () => {
+    const { p, s } = await paid('full-spent');
+    for (let i = 0; i < 10; i++) {
+      await h.db.query(`select public.take_full_render($1, $2, 10)`, [p.accountId, randomUUID()]);
+    }
+    const res = await full(s.id);
+    expect([res.status, await res.json()]).toEqual([409, { code: 'full_renders_used' }]);
+    expect(await queued(s.id)).toEqual([]);
+    expect(h.send).not.toHaveBeenCalled();
+  });
+
+  it('a check of the site already running: 409 check_running, nothing taken', async () => {
+    const { p, s } = await paid('full-busy');
+    expect((await recheck(s.id)).status).toBe(202);
+    h.send.mockClear();
+    const res = await full(s.id);
+    expect([res.status, (await res.json()).code]).toEqual([409, 'check_running']);
+    expect(await uses(p.accountId)).toEqual([]);
+    expect(h.send).not.toHaveBeenCalled();
+  });
+
+  it('today’s render time cannot hold one: 503 render_day_full until 00:00 UTC, nothing taken', async () => {
+    const { p, s } = await paid('full-day');
+    const day = new Date().toISOString().slice(0, 10);
+    await h.db.query(
+      `insert into public.render_budget_days (day, committed_ms) values ($1, 33000000)
+       on conflict (day) do update set committed_ms = 33000000`,
+      [day],
+    );
+    try {
+      const res = await full(s.id);
+      expect([res.status, (await res.json()).code]).toEqual([503, 'render_day_full']);
+      expect(Number(res.headers.get('retry-after'))).toBeGreaterThan(0);
+      expect(Number(res.headers.get('retry-after'))).toBeLessThanOrEqual(86_400);
+      expect(await uses(p.accountId)).toEqual([]);
+    } finally {
+      await h.db.query(`delete from public.render_budget_days where day = $1`, [day]);
+    }
+  });
+
+  it('not ready here (the Readable-point switch off): 503 full_render_unavailable, nothing taken', async () => {
+    vi.stubEnv('V2_READABLE_POINT', '');
+    const { p, s } = await paid('full-off');
+    const res = await full(s.id);
+    expect([res.status, (await res.json()).code]).toEqual([503, 'full_render_unavailable']);
+    expect(await uses(p.accountId)).toEqual([]);
+  });
+
+  it('refused by the re-check cap after the take: 429, and the use given back', async () => {
+    const { p, s } = await paid('full-capped', 'agency');
+    for (let i = 0; i < GATES_AGENCY_MANUAL; i++) await pastRecheck(s.id, 1);
+    const res = await full(s.id);
+    expect(res.status).toBe(429);
+    expect(await uses(p.accountId)).toEqual([]);
+    expect(h.send).not.toHaveBeenCalled();
+  });
+
+  it('any other field, or full_render with another value, is 400', async () => {
+    const { s } = await paid('full-bad');
+    expect((await recheck(s.id, 'application/json', '{"full_render":"yes"}')).status).toBe(400);
+    expect((await recheck(s.id, 'application/json', '{"full_render":true,"x":1}')).status).toBe(
+      400,
+    );
+    expect(await queued(s.id)).toEqual([]);
   });
 });

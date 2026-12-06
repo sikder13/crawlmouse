@@ -198,15 +198,10 @@ export const CAPABILITIES: Readonly<Record<CapabilityKey, Capability>> = {
     proof: { kind: 'exists', path: 'apps/web/app/api/hooks/deploy/[hook]/route.ts' },
   },
   renders: {
-    status: 'coming',
+    status: 'built',
     risk: 'rendering',
-    what: 'Full JavaScript renders counted against the plan’s monthly allowance: the pipeline runs with no render budget.',
-    proof: {
-      kind: 'holds',
-      path: 'apps/web/lib/v2/pipeline/functions.ts',
-      text: 'daily: NO_DAILY_BUDGET,',
-    },
-    named: /\brenders\b|JavaScript renders?|full renders?/i,
+    what: 'Full renders of every graded page, up to 500 pages a run, counted against the plan’s monthly allowance (Pro 10, Agency 30) and refunded when a run fails: the request on the site and Without-JS pages, and its own function (row 17).',
+    proof: { kind: 'exists', path: 'inngest/full-render.ts' },
   },
   trial_reminder: {
     status: 'built',

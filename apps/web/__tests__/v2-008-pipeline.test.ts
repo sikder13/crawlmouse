@@ -448,6 +448,7 @@ describe('the failure reasons', () => {
           }
         },
         siteOf: async () => site,
+        giveBackFullRender: async () => {},
       };
       const out = await failCheck(store, check, 'nothing_read');
       expect(out).toEqual({ failed: true, siteId: site, as: 'internal' });

@@ -17,6 +17,8 @@ import { CardHead } from '../account/parts';
 import { verdictCell } from '../account/verdict-cells';
 import { CopyText } from '../segment/CopyText';
 import { AlertSwitch } from './AlertSwitch';
+import { FullRenderControl } from '../full-render/FullRenderControl';
+import type { FullRenderControlView } from '../../../../lib/v2/account/full-render-view';
 import { FIX_PLACE_HEADER, SITE_COPY } from '../../../../lib/v2/copy/site';
 import shared from '../account/AccountScreen.module.css';
 import styles from './SiteScreen.module.css';
@@ -61,11 +63,14 @@ export function SiteScreen({
   data,
   shell,
   notice,
+  fullRender = null,
 }: {
   data: SiteView;
   shell: ShellView;
   /** A refused form's notice, on a live page. */
   notice?: NoticeView | null;
+  /** Row 17: the full-render control or the plan line; none on a preview. */
+  fullRender?: FullRenderControlView | null;
 }) {
   const { header, grades, crawlers, fixes, settings, alerts } = data;
   return (
@@ -81,6 +86,7 @@ export function SiteScreen({
           ))}
         </div>
       </header>
+      {fullRender ? <FullRenderControl data={fullRender} /> : null}
       <Notice notice={notice} />
 
       <Card as="section" className={shared.panel}>

@@ -166,13 +166,15 @@ async function failWith(
  * `fallback` (AWAITING_MIGRATION).
  */
 export async function failCheck(
-  store: Pick<PipelineStore, 'fail' | 'siteOf'>,
+  store: Pick<PipelineStore, 'fail' | 'siteOf' | 'giveBackFullRender'>,
   checkId: string,
   reason: FailureReason,
   fallback: FailureReason = 'internal',
 ): Promise<FailOutput> {
   const { failed, as } = await failWith(store, checkId, reason, fallback);
   if (!failed) return { failed: false };
+  // Row 17: a full render is refunded when its run fails (CTO note 064); none held, nothing given.
+  await store.giveBackFullRender(checkId);
   const siteId = await store.siteOf(checkId);
   if (siteId === null) throw new Error(`fail: check ${checkId} has no row after it failed`);
   return as ? { failed: true, siteId, as } : { failed: true, siteId };
@@ -183,7 +185,7 @@ export async function failCheck(
  * claimed it; without that id, the check the run claimed. Null when no check is failed `canceled`.
  */
 export async function failCancelled(
-  store: Pick<PipelineStore, 'checkOfRun' | 'fail' | 'siteOf'>,
+  store: Pick<PipelineStore, 'checkOfRun' | 'fail' | 'siteOf' | 'giveBackFullRender'>,
   run: CancelledRun,
 ): Promise<CancelledCheck | null> {
   if (run.checkId !== null) {
@@ -192,7 +194,9 @@ export async function failCancelled(
   }
   const claimed = await store.checkOfRun(run.runId);
   if (claimed === null) return null;
-  return (await store.fail(null, 'canceled', run.runId)) ? claimed : null;
+  if (!(await store.fail(null, 'canceled', run.runId))) return null;
+  await store.giveBackFullRender(claimed.checkId);
+  return claimed;
 }
 
 /** The reaper's cutoff: a heartbeat before it is REAP_AFTER_S old. */
@@ -215,7 +219,7 @@ export const unresumedCutoff = (now: number): string => iso(now - RESUME_GRACE_S
  * is left out (`fail_check` answers false).
  */
 async function reapUnresumed(
-  store: Pick<PipelineStore, 'unresumed' | 'fail' | 'siteOf'>,
+  store: Pick<PipelineStore, 'unresumed' | 'fail' | 'siteOf' | 'giveBackFullRender'>,
   now: number,
 ): Promise<ReapedCheck[]> {
   const reaped: ReapedCheck[] = [];
@@ -236,10 +240,14 @@ async function reapUnresumed(
  * queued and running checks that stopped moving (`reap_stalled_checks`), at one reading of the clock.
  */
 export async function reapStalled(
-  store: Pick<PipelineStore, 'reap' | 'unresumed' | 'fail' | 'siteOf'>,
+  store: Pick<PipelineStore, 'reap' | 'unresumed' | 'fail' | 'siteOf' | 'giveBackFullRender'>,
   now: () => number,
 ): Promise<ReapedCheck[]> {
   const at = now();
+  // A not-resumed check's full render goes back through failCheck, as any failed check's.
   const unresumed = await reapUnresumed(store, at);
-  return [...unresumed, ...(await store.reap(reapCutoff(at)))];
+  const reaped = await store.reap(reapCutoff(at));
+  // Row 17: each reaped check's full render back, as any failed check's.
+  for (const r of reaped) await store.giveBackFullRender(r.checkId);
+  return [...unresumed, ...reaped];
 }

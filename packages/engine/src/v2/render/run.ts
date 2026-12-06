@@ -168,6 +168,11 @@ export interface RenderOutcome {
    * its reservation; CC-20 decides how the store is corrected.
    */
   settle_failed: boolean;
+  /**
+   * Row 17: a full render (full.ts), the sample and every page after it up to 500. Absent on a
+   * sampled render.
+   */
+  full?: true;
 }
 
 export interface RenderCheckInput {

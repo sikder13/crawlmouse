@@ -36,6 +36,12 @@ export interface CheckRequest {
    * check per site per day at most, and never takes the id of the site's coming scheduled check.
    */
   sentinelDay?: string;
+  /**
+   * Row 17: a full render a member asked for. The request has already taken the month's use under
+   * `checkId` (`take_full_render` is keyed on the check), so the check is queued under that id, never
+   * a bucket's, and its event carries `fullRender`.
+   */
+  fullRender?: { checkId: string };
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -70,7 +76,7 @@ export async function requestCheck(
     req.sentinelDay !== undefined
       ? `check:${site.id}:sentinel:${req.sentinelDay}`
       : bucketedKey({ ...keyed, trigger: req.trigger, now: at, nextCheckAt: site.next_check_at });
-  let bucketed = key(now);
+  let bucketed = req.fullRender === undefined ? key(now) : null;
   // D11: a re-check whose bucket's check has left `queued` (started or ended) goes to the next
   // bucket, so asking again is a new check rather than the one already under way. Only when the
   // store reads statuses (`checkStatus`); without it the bucket is kept.
@@ -82,7 +88,12 @@ export async function requestCheck(
     const status = await deps.store.checkStatus(checkIdOfKey(bucketed));
     if (status !== null && status !== 'queued') bucketed = key(now + MANUAL_BUCKET_S * 1000);
   }
-  const checkId = bucketed === null ? deps.newId() : checkIdOfKey(bucketed);
+  const checkId =
+    req.fullRender !== undefined
+      ? req.fullRender.checkId
+      : bucketed === null
+        ? deps.newId()
+        : checkIdOfKey(bucketed);
   const at = new Date(now).toISOString();
   // Row 16: the cap is the keeping account's plan's, read before the insert, so a read that fails
   // leaves no queued check without its event.
@@ -111,6 +122,7 @@ export async function requestCheck(
       trigger: req.trigger,
       pageCap,
       ...(req.requestedByUserId === undefined ? {} : { requestedByUserId: req.requestedByUserId }),
+      ...(req.fullRender === undefined ? {} : { fullRender: true as const }),
     },
   });
   return { checkId, created };

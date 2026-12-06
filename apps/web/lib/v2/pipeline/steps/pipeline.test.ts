@@ -1,4 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
+import { runFullRender } from '../../../../../../inngest/full-render';
+import {
+  fakeClient,
+  memoryDailyBudget,
+  type ReplyFixture,
+} from '../../../../../../packages/engine/src/v2/render/fakes';
+import { servedSite } from '../../../../../../packages/engine/fixtures/v2/build/site/serve';
+import { CLIENT_RENDERED } from '../../../../../../packages/engine/fixtures/v2/build/site/site';
+import { readRendered } from '../../../../../../packages/engine/src/v2/render/page';
 import { GRADE_VERSION } from '@crawlmouse/engine/v2/pipeline';
 import type {
   AccessBatchResult,
@@ -25,7 +34,7 @@ import { memoryEvidenceStore } from '../test-support/memory-evidence';
 import { AFTER_RENDER_MIN_S, RENDER_SHARE_S, RESERVE_S } from '../limits';
 import { REQUEST_TIMEOUT_MS } from '@crawlmouse/engine/v2/pipeline';
 import { RENDER_STEP_MS } from './deps';
-import { NO_DAILY_BUDGET, checkSteps, type StepDeps } from './index';
+import { NO_DAILY_BUDGET, checkSteps, fullRenderSteps, type StepDeps } from './index';
 import { failCheck } from './lifecycle';
 import { loadResults, loadResultsForBuild, loadResultsForPlanning } from './stored';
 import type { WorkerClient } from '../../../worker-client/types';
@@ -33,6 +42,8 @@ import type { RowTarget } from '../types';
 
 // persist.ts and checkMap are workstreams A's and D's: stand-ins here, so this test is about the
 // steps and the orchestration. The persist stand-in records what the persist step hands it.
+// The full render's decision reads the hide switch, which is server-only.
+vi.mock('server-only', () => ({}));
 const persisted = vi.hoisted(() => [] as unknown[]);
 vi.mock('../persist', () => ({
   PIECE_CUT: { rows: 2_000, bytes: 1024 * 1024, perStep: 50 },
@@ -556,6 +567,220 @@ describe('checkSteps under runCheck, on the recorded worker batches', () => {
   });
 });
 
+const ACCOUNT = 'b0000000-0000-4000-8000-0000000000ac';
+const READABLE_POINT = '2.1.0';
+
+/** The built site's own HTML, as generate.ts replies with it; the guides' rendered side filled in. */
+function builtSiteReplies(): ReplyFixture[] {
+  const site = servedSite({ linkRedirectTarget: false });
+  return [...site.pages.keys()].map((path) => {
+    const html = site.pages.get(path)!.body;
+    const rendered = (CLIENT_RENDERED as readonly string[]).includes(path)
+      ? site.renderedGuide(path)
+      : html;
+    return {
+      provenance: 'built-site',
+      url: path === '/' ? HOST : `${HOST}${path}`,
+      static: { html, browser_ms: 1200 },
+      rendered: { html: rendered, browser_ms: 2400 },
+    };
+  });
+}
+
+/**
+ * Row 17 end to end (CTO notes 064, 065): an account's check on the recorded site, at the
+ * Readable-point grade version, asked for a full render or not. The full-render function runs its
+ * plan, chunks and merge through the real step bodies, and the build reads it. The Browser Run client
+ * is the engine's fake over the site's own HTML, the daily budget a memory one.
+ */
+async function runWithFullRender(opts: {
+  tier: 'free' | 'pro' | 'agency';
+  asked?: boolean;
+  hide?: string;
+  failFullRender?: boolean;
+  gradeVersion?: string;
+}) {
+  persisted.length = 0;
+  const clock = { now: T0 };
+  const iso = () => new Date(clock.now).toISOString();
+  const results = recordedFromOne();
+  const { worker: plain } = fakeWorker(results);
+  // The worker's reader (questions/042), reading as the worker does; it records each page it read,
+  // so a page read anywhere else is seen.
+  const readUrls = new Set<string>();
+  const worker: WorkerClient = {
+    ...plain,
+    measureRendered: async (staticHtml, renderedHtml, pageUrl) => {
+      readUrls.add(pageUrl);
+      return readRendered(staticHtml, renderedHtml, pageUrl);
+    },
+  };
+  const gradeVersion = opts.gradeVersion ?? READABLE_POINT;
+  const memory = memoryStore(
+    { ...recordedInput().site, account_id: ACCOUNT },
+    [
+      {
+        ...queuedCheck(CHECK, SITE_ID, '2026-11-05T02:29:58.000Z', gradeVersion),
+        trigger: 'manual',
+      },
+    ],
+    iso,
+  );
+  memory.tiers.set(ACCOUNT, opts.tier);
+  const asked = opts.asked ?? true;
+  // The request took the month's use before the check was queued (POST /api/sites/[id]/checks).
+  if (asked) await memory.store.takeFullRender(ACCOUNT, CHECK, 10);
+  const evidence = memoryEvidenceStore();
+  let nonces = 0;
+  const deps: StepDeps = {
+    store: memory.store,
+    evidence,
+    persistDb: UNUSED_DB,
+    worker: () => worker,
+    now: () => clock.now,
+    nonce: () => `nonce-${String(++nonces).padStart(16, '0')}`,
+    env: {
+      VERCEL_GIT_COMMIT_SHA: 'a'.repeat(40),
+      ...(gradeVersion === READABLE_POINT ? { V2_READABLE_POINT: '1' } : {}),
+      ...(opts.hide ? { V2_HIDE_FEATURES: opts.hide } : {}),
+    },
+    render: {
+      client: fakeClient(builtSiteReplies()),
+      caps: { perCheckMs: 3_600_000, perDayMs: 36_000_000 },
+      daily: memoryDailyBudget(),
+      inFlight: 2,
+      // The fixture's host is not resolved: every page is admitted, as the engine's render tests do.
+      admit: async () => {},
+    } as StepDeps['render'],
+    discover: { fetch: (async () => ({})) as never, userAgent: 'UA', now: () => clock.now },
+  };
+  const steps = checkSteps(deps);
+  steps.discover = async () => {
+    await putJson(evidence, `${ACCOUNT}/${SITE_ID}/${CHECK}/seeds.json.gz`, seedsOf(HOST));
+    return {
+      seeds: seedsOf(HOST).length,
+      sitemap_urls: seedsOf(HOST).length - 1,
+      robots_txt: 'found',
+      at: clock.now,
+    };
+  };
+  const event: CheckRequested = {
+    ...EVENT,
+    accountId: ACCOUNT,
+    trigger: 'manual',
+    ...(asked ? { fullRender: true as const } : {}),
+  };
+  const ids: string[] = [];
+  let done: { data: { checkId: string; merged: boolean } } | null = null;
+  const fullIds: string[] = [];
+  const tools: CheckStepTools = {
+    run: async (id, fn) => {
+      ids.push(id);
+      return JSON.parse(JSON.stringify(await fn()));
+    },
+    sleep: async (id, ms) => {
+      ids.push(id);
+      clock.now += ms;
+    },
+    sendEvent: async (id, payload) => {
+      ids.push(id);
+      if (payload.name !== 'check.render-full.requested') return;
+      // The full-render function, run here as Inngest would run it on the event.
+      const full = fullRenderSteps(deps);
+      try {
+        if (opts.failFullRender) throw new Error('the full render failed');
+        await runFullRender(
+          {
+            event: { data: payload.data },
+            step: {
+              run: async (sid, fn) => {
+                fullIds.push(sid);
+                return JSON.parse(JSON.stringify(await fn()));
+              },
+              sendEvent: async (_sid, p) => {
+                done = { data: p.data };
+              },
+            },
+          },
+          full,
+        );
+      } catch {
+        // Its failure handler: the use back, and the check told at once.
+        await memory.store.giveBackFullRender(CHECK);
+        done = { data: { checkId: CHECK, merged: false } };
+      }
+    },
+    waitForFullRender: async (id) => {
+      ids.push(id);
+      return done;
+    },
+  };
+  const result = await runCheck({ event: { data: event }, step: tools, runId: 'run-1' }, steps);
+  const held = memory.fullRenders.get(ACCOUNT) ?? new Set<string>();
+  return { result, ids, fullIds, held, evidence, readUrls };
+}
+
+const measured = () => {
+  const input = persisted[0] as { built: { page_results: { without_js: unknown }[] } };
+  return input.built.page_results.filter((p) => p.without_js !== null).length;
+};
+const fullOutcome = async (evidence: Awaited<ReturnType<typeof runWithFullRender>>['evidence']) =>
+  (await getJson(evidence, `${ACCOUNT}/${SITE_ID}/${CHECK}/render-full.json.gz`)) as {
+    full: boolean;
+    pages: { url: string; rendered: boolean; picked_for: string }[];
+  } | null;
+
+describe('row 17: a full render, asked for, end to end', () => {
+  it('a Pro check that asked renders every graded page it may, and the build reads it', async () => {
+    const sampleOnly = await runWithFullRender({ tier: 'pro', asked: false });
+    const sampled = measured();
+    const { result, ids, fullIds, held, evidence, readUrls } = await runWithFullRender({
+      tier: 'pro',
+    });
+    expect(result.status === 'finished' || result.status === 'partial').toBe(true);
+    expect(ids.indexOf('full-render')).toBeGreaterThan(ids.indexOf('render'));
+    expect(ids.indexOf('full-render-done')).toBeLessThan(ids.indexOf('build'));
+    expect(fullIds[0]).toBe('plan');
+    expect(fullIds.at(-1)).toBe('merge');
+    expect([...held]).toEqual([CHECK]);
+    const full = (await fullOutcome(evidence))!;
+    expect(full.full).toBe(true);
+    // Every page the full outcome rendered is a page the build measured, and it measured more than
+    // the same check rendering its sample alone.
+    expect(measured()).toBe(full.pages.filter((p) => p.rendered).length);
+    expect(measured()).toBeGreaterThan(sampled);
+    expect(sampleOnly.ids).not.toContain('full-render');
+    // Every rendered page, the chunks' included, was read by the worker's reader (questions/042).
+    for (const p of full.pages.filter((q) => q.rendered)) expect(readUrls.has(p.url)).toBe(true);
+  });
+
+  it('a Pro check that did not ask runs no full render and takes none: none is ever automatic', async () => {
+    const { ids, held, evidence } = await runWithFullRender({ tier: 'pro', asked: false });
+    expect(ids).not.toContain('full-render');
+    expect(held.size).toBe(0);
+    await expect(fullOutcome(evidence)).rejects.toThrow();
+  });
+
+  it.each([
+    ['a Free account', { tier: 'free' as const }],
+    ['rendering hidden (V2_HIDE_FEATURES)', { tier: 'pro' as const, hide: 'rendering' }],
+    [
+      'a check below the Readable-point grade version',
+      { tier: 'pro' as const, gradeVersion: GRADE_VERSION },
+    ],
+  ])('%s: asked for, not run, and the use given back', async (_name, opts) => {
+    const { ids, held } = await runWithFullRender(opts);
+    expect(ids).not.toContain('full-render');
+    expect(held.size).toBe(0);
+  });
+
+  it('a full render that fails gives the use back, and the check builds from its sample', async () => {
+    const { result, held } = await runWithFullRender({ tier: 'agency', failFullRender: true });
+    expect(result.status === 'finished' || result.status === 'partial').toBe(true);
+    expect(held.size).toBe(0);
+  });
+});
+
 describe('the Readable-point switch through the steps (CTO note 058)', () => {
   const graded = () =>
     (persisted[0] as { built: { page_results: PageResult[] } }).built.page_results.filter(
@@ -718,6 +943,29 @@ async function runAcrossADeploy(honourFirstBatch = true) {
 }
 
 // R1: the build step decides, through decideContinue, whether a partial check continues later.
+// R1 meets row 17: a run that took the check's full render (merged, or the wait timed out) is not
+// deferred. Its continuation would decide the full render again, and could give back a use the run
+// spent; so the check ends now, partial if it is, with what it read.
+describe('R1: a partial check that took its full render', () => {
+  it('is persisted now, not deferred', async () => {
+    for (const fullRendered of [true, false]) {
+      const rig = recordedRig({ firstOutOfTime: true });
+      // The first run, told nothing of a full render, defers as R1 does.
+      expect((await rig.run(EVENT, 'run-1')).result).toEqual({ status: 'deferred' });
+      // A merged full render's outcome; the sample's stands in for it (what it holds is not tested).
+      const base = `anon/${SITE_ID}/${CHECK}`;
+      await putJson(
+        rig.evidence,
+        `${base}/render-full.json.gz`,
+        await getJson(rig.evidence, `${base}/render.json.gz`),
+      );
+      const out = await rig.steps.build(EVENT, { fullRendered } as never);
+      expect(out.defer, String(fullRendered)).toBeUndefined();
+      expect(out.status).toBe('partial');
+    }
+  });
+});
+
 describe('R1: a partial check the build step defers', () => {
   const HOUR = 3_600_000;
   const base = `anon/${SITE_ID}/${CHECK}`;

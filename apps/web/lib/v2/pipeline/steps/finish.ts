@@ -41,6 +41,7 @@ import { getJson, putJson } from '../evidence';
 import { PIECE_CUT, pageVantage, persistStep, readOfFixes, type PieceCut } from '../persist';
 import type { FixRead, PageVantage } from '../types';
 import type { StepDeps } from './deps';
+import { fullRenderGranted } from './full-render';
 import { renderEndsAt } from './time';
 import {
   assembledSoFar,
@@ -137,7 +138,13 @@ export function finishSteps(
         }),
         iso(ended),
       );
-      return { rendered, not_rendered: outcome.pages.length - rendered };
+      // Row 17: decided here, after the sample is stored, so a check without one runs no extra step.
+      const full = await fullRenderGranted(deps, event, check.grade_version);
+      return {
+        rendered,
+        not_rendered: outcome.pages.length - rendered,
+        ...(full && { full_render: true }),
+      };
     },
 
     async build(event, so) {
@@ -165,7 +172,11 @@ export function finishSteps(
         // Owner rule R3: each family of rows compares with the latest check whose job finished.
         deps.store.baselines(event.siteId, event.checkId),
         deps.store.fixes(event.siteId),
-        getJson(deps.evidence, pathOf(event, 'render')) as Promise<RenderOutcome>,
+        // Row 17: the full render when it merged; the sampled render otherwise.
+        getJson(
+          deps.evidence,
+          pathOf(event, so?.fullRendered === true ? 'render-full' : 'render'),
+        ) as Promise<RenderOutcome>,
       ]);
       const events = await deps.store.fixEvents(fixes.map((f) => f.id));
       const now = iso(deps.now());
@@ -201,9 +212,13 @@ export function finishSteps(
       // R1: a partial check continues later, or is persisted now. `retryAfterMs` is null: the worker
       // does not report a site's Retry-After to the web yet, which comes with a worker release.
       const next = decideContinue(decision, event.continuation?.n ?? 0, null);
-      // A run that met another worker release (a deploy during the pause) is not deferred again:
-      // its next run would meet the same release. It ends now with what the earlier release read.
-      if (next.action === 'defer' && so?.redeployed !== true) {
+      // Not deferred, either of them, since its next run would meet the same thing again:
+      // - a run that took the check's full render (merged, or its wait timed out): its continuation
+      //   would decide the full render again, and could give back the use this run spent (row 17;
+      //   check.ts drops the request from a continuation's event);
+      // - a run that met another worker release (a deploy during the pause): it ends now with what
+      //   the earlier release read.
+      if (next.action === 'defer' && so?.fullRendered === undefined && so?.redeployed !== true) {
         const { continuation, resumeInMs } = next;
         return {
           status,

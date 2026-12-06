@@ -138,6 +138,35 @@ describe('sqlPipelineStore on PGlite (migration 008)', () => {
     expect(await statusOf(db, b)).toEqual({ status: 'failed', failure_reason: 'canceled' });
   });
 
+  // Row 17: a full render is taken once per check against the plan's limit, and given back by the
+  // check alone, whichever account took it.
+  it('takes a full render once per check, and gives it back by the check', async () => {
+    const { db, store } = await fresh();
+    const { rows: u } = await db.query<{ id: string }>(
+      `insert into auth.users (id, email) values (gen_random_uuid(), 'full@example.com') returning id`,
+    );
+    const { rows: a } = await db.query<{ id: string }>(
+      `select default_account_id as id from public.users where id = $1`,
+      [u[0]!.id],
+    );
+    const account = a[0]!.id;
+    const one = '11111111-1111-4111-8111-111111111111';
+    const two = '22222222-2222-4222-8222-222222222222';
+    expect(await store.takeFullRender(account, one, 1)).toBe(true);
+    expect(await store.takeFullRender(account, one, 1)).toBe(true);
+    expect(await store.takeFullRender(account, two, 1)).toBe(false);
+    await store.giveBackFullRender(one);
+    await store.giveBackFullRender(one);
+    expect(await store.takeFullRender(account, two, 1)).toBe(true);
+    // A check that took none gives nothing back.
+    await store.giveBackFullRender('33333333-3333-4333-8333-333333333333');
+    const { rows: n } = await db.query<{ n: number }>(
+      `select count(*)::int as n from public.full_render_uses where account_id = $1`,
+      [account],
+    );
+    expect(n[0]!.n).toBe(1);
+  });
+
   // F-260: a check a worker deploy met is queued again for its one retry run.
   it('requeues a check running under its run: queued as the constraints ask, its rows kept for the step, then deleted, then claimable', async () => {
     const { db, store } = await fresh();

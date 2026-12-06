@@ -105,7 +105,6 @@ describe('the capability table', () => {
 // Tier B TB-N1: each coming capability's pattern, varied over the ways the pages and FACTS name it.
 // Pricing's plan rows and FACTS's tier line are in this list, not only the copy written to pass it.
 const PARAPHRASES: Partial<Record<CapabilityKey, readonly string[]>> = {
-  renders: ['10 full renders a month', '30 renders', 'Full JavaScript renders a month'],
   renewal_reminders: [
     'We email you 45 and 20 days before an annual renewal',
     'renewal reminders at 45 and 20 days',

@@ -160,7 +160,7 @@ const ROWS: readonly RowInput[] = [
     file: 'inngest/check.ts',
     id: 'crawlmouse.check.run',
     onFailure: true,
-    callSites: 15,
+    callSites: 17,
     registration: 'V2_PIPELINE',
     trigger: 'check.requested',
     steps: 0,
@@ -175,7 +175,20 @@ const ROWS: readonly RowInput[] = [
     trigger: 'inngest/function.cancelled (checkFn)',
     steps: 2,
     stepsHow: 'fail, emit-failed',
-    stepAt: [804, 806],
+    stepAt: [842, 844],
+  },
+  {
+    // Row 17: one run per full render a Pro or Agency member asks for (10 or 30 a month), not per
+    // check. A full render is at most 500 pages: plan, 20 chunks of 25 pages, merge, done.
+    file: 'inngest/full-render.ts',
+    id: 'crawlmouse.check.render-full',
+    onFailure: true,
+    callSites: 8,
+    registration: 'V2_PIPELINE',
+    trigger: 'check.render-full.requested',
+    steps: 23,
+    stepsHow: 'plan, a chunk per 25 pages (20 at 500), merge, done',
+    stepAt: [74, 91, 95, 96],
   },
   {
     file: 'inngest/check-reaper.ts',

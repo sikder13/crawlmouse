@@ -51,7 +51,8 @@ describe('Pricing names only capabilities it can account for', () => {
   it.each(pages)('%s', (_name, html) => {
     const r = capabilitySweep(html);
     expect(r.tagged).toBeGreaterThan(20);
-    expect(r.seen).toBeGreaterThan(10);
+    // Row 17 took `renders` out of the coming set, so its plan rows no longer count here.
+    expect(r.seen).toBeGreaterThan(6);
     expect(r.unknown).toEqual([]);
     expect(r.unmarked).toEqual([]);
     expect(r.overMarked).toEqual([]);

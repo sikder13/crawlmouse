@@ -1,8 +1,15 @@
+import { randomUUID } from 'node:crypto';
 import { checksPublicEnabled, pipelineEnabled } from '@/lib/auth/flags';
 import { isCrawlPaused } from '@/lib/crawl-pause';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { supabaseServer } from '@/lib/supabase/server';
 import { captureFor, checkStarted } from '@/lib/v2/account/events';
+import {
+  fullRenderDayRoom,
+  fullRenderReadiness,
+  nextUtcMidnight,
+  siteCheckInProgress,
+} from '@/lib/v2/account/full-render';
 import {
   isId,
   notFound,
@@ -28,6 +35,13 @@ export const dynamic = 'force-dynamic';
  * capped request is 429 with Retry-After. A request over the day's `global:audits:day` ceiling,
  * counted in the same statement, is 503 `capacity`. A repeat inside the 2-minute bucket finds the
  * queued check and is answered with it, `created: false`.
+ *
+ * Row 17: with `full_render` (the only field accepted), a full render (CTO notes 064, 065): 402 for a
+ * plan without full renders; 503 `full_render_unavailable` when they cannot run here; 409
+ * `check_running` while a check of the site is queued or running; 503 `render_day_full`, with
+ * Retry-After until 00:00 UTC, when today's render time cannot hold one; 409 `full_renders_used` when
+ * the month's are taken. Otherwise it takes one of the month's (`take_full_render`) under a new check
+ * id and queues that check; a request the re-check refuses gives the use back.
  */
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   if (!checksPublicEnabled()) return notFound();
@@ -55,17 +69,64 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const entitlement = await readEntitlement(sb, site.account_id, new Date());
   if (entitlement === null) return notFound();
 
-  // A button posts an empty form; a script may post `{}`. Neither carries a field.
+  // A button posts an empty form; a script may post `{}`. Neither carries a field. The full-render
+  // button posts `full_render=1`; a script may post `{"full_render": true}`. Nothing else is accepted.
   const body = await readBody(req);
-  if (body !== null && Object.keys(body.fields).length > 0)
-    return refuseTo(req, back, 400, 'invalid');
+  const fields = body === null ? [] : Object.entries(body.fields);
+  const full =
+    fields.length === 1 &&
+    fields[0]![0] === 'full_render' &&
+    (fields[0]![1] === '1' || fields[0]![1] === true);
+  if (fields.length > 0 && !full) return refuseTo(req, back, 400, 'invalid');
 
-  const outcome = await supabaseRequestRecheck(supabaseAdmin())({
+  const admin = supabaseAdmin();
+  let fullRender: { checkId: string } | undefined;
+  if (full) {
+    const limit = entitlement.gates.fullRendersPerMonth;
+    if (limit <= 0)
+      return refuseTo(req, back, 402, 'upgrade_required', { gate: 'fullRendersPerMonth' });
+    const { ready, perDayMs } = fullRenderReadiness(process.env);
+    if (!ready) return refuseTo(req, back, 503, 'full_render_unavailable');
+    if (await siteCheckInProgress(admin, id)) return refuseTo(req, back, 409, 'check_running');
+    const now = Date.now();
+    if (!(await fullRenderDayRoom(admin, perDayMs, now))) {
+      const at = nextUtcMidnight(now);
+      const seconds = Math.max(1, Math.ceil((Date.parse(at) - now) / 1000));
+      return refuseTo(
+        req,
+        back,
+        503,
+        'render_day_full',
+        { nextAllowedAt: at },
+        { 'retry-after': String(seconds) },
+      );
+    }
+    const checkId = randomUUID();
+    const { data: taken, error: takeError } = await admin.rpc('take_full_render', {
+      p_account: site.account_id,
+      p_check: checkId,
+      p_limit: limit,
+    });
+    if (takeError) throw new Error(`take_full_render failed: ${takeError.message}`);
+    if (taken !== true) return refuseTo(req, back, 409, 'full_renders_used');
+    fullRender = { checkId };
+  }
+
+  const outcome = await supabaseRequestRecheck(admin)({
     siteId: id,
     trigger: 'manual',
     cap: entitlement.gates.manualChecksPerSiteDay,
     requestedByUserId: user.id,
+    ...(fullRender === undefined ? {} : { fullRender }),
   });
+  if (!outcome.queued && fullRender !== undefined) {
+    // The re-check refused the request: the month's use goes back.
+    const { error } = await admin.rpc('give_back_full_render', {
+      p_account: site.account_id,
+      p_check: fullRender.checkId,
+    });
+    if (error) throw new Error(`give_back_full_render failed: ${error.message}`);
+  }
   if (outcome.queued) {
     if (outcome.created) {
       await captureFor(req)(

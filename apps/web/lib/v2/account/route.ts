@@ -80,6 +80,11 @@ export const NOTICE_CODES = [
   // re-check
   'capped',
   'check_running',
+  // Row 17: a full render asked for when the month's are used, today's render time is used, or
+  // full renders cannot run here.
+  'full_renders_used',
+  'render_day_full',
+  'full_render_unavailable',
   'recently_checked',
   'site_paused',
   // add, edit and remove a site

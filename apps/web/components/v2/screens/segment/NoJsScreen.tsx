@@ -9,12 +9,22 @@ import { SegmentShell } from './SegmentShell';
 import layout from '../../layout.module.css';
 import styles from './SegmentScreen.module.css';
 import own from './NoJsScreen.module.css';
+import { FullRenderControl } from '../full-render/FullRenderControl';
+import type { FullRenderControlView } from '../../../../lib/v2/account/full-render-view';
 
 /**
  * Readable without JavaScript (Final-Seg-JS): the verdict, then how much of each measured page
  * survives without scripts, with the two responses behind the selected page, then the fixes.
  */
-export function NoJsScreen({ data }: { data: NoJsView }) {
+
+export function NoJsScreen({
+  data,
+  fullRender = null,
+}: {
+  data: NoJsView;
+  /** Row 17: on a kept site's audit, the full-render control or the plan line. */
+  fullRender?: FullRenderControlView | null;
+}) {
   const { frame, headline } = data;
   return (
     <SegmentShell frame={frame} keep={data.keep} nextPrimary={!hasPacketToCopy(data.fixes)}>
@@ -36,6 +46,7 @@ export function NoJsScreen({ data }: { data: NoJsView }) {
               {data.measuredSet}
               {data.rows.length ? ' Select a row to compare the two.' : ''}
             </div>
+            {fullRender ? <FullRenderControl data={fullRender} /> : null}
             {data.recordLine ? (
               <p className={own.recordLine} data-v2-addition="">
                 {data.recordLine}

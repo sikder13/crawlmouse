@@ -1521,7 +1521,8 @@ const ENTRIES: readonly Spec[] = [
       'another account’s site, a removed site, a missing site and a malformed id are each a 404',
     ),
     // The fourth, `siteLinkGate`: whether a new public link may be offered, once the site is the caller's (F-123).
-    calls: 4,
+    // The fifth, `readFullRenderControl`: the site's account's full-render count, once the site is the caller's (row 17).
+    calls: 5,
   },
   {
     path: 'apps/web/app/agency/page.tsx',
@@ -1909,6 +1910,20 @@ const LIBS: readonly Spec[] = [
     calls: 1,
   },
   {
+    path: 'apps/web/app/audit/[id]/_lib/ReadyPage.tsx',
+    v2: true,
+    identity: 'a member of the account that keeps the check',
+    gate: 'member',
+    detail:
+      'The Without-JS page’s full-render control (row 17): read with the service role only for a kept check, after `readableCheck` has found its reader a member of the keeping account; an unkept check reads nothing.',
+    check: at('lib/v2/pipeline/load-for.ts', 'readableCheck'),
+    proof: by(
+      'app/audit/[id]/_lib/full-render-read.test.ts',
+      'an unkept check opens no service-role client and shows no control',
+    ),
+    calls: 1,
+  },
+  {
     path: 'apps/web/app/api/checks/[id]/_lib/deps.ts',
     v2: true,
     identity: 'its callers',
@@ -2236,6 +2251,7 @@ const LIBS: readonly Spec[] = [
       'apps/web/app/api/webhooks/resend/route.ts',
       'apps/web/app/api/webhooks/stripe-account/route.ts',
       'apps/web/app/api/webhooks/stripe/route.ts',
+      'apps/web/app/audit/[id]/_lib/ReadyPage.tsx',
       'apps/web/app/audit/[id]/page.tsx',
       'apps/web/app/compare/[a]/[b]/page.tsx',
       'apps/web/app/dashboard/page.tsx',

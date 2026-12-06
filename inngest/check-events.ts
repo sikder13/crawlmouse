@@ -26,6 +26,12 @@ export type CheckRequested = {
    */
   retry?: { firstBatch: number };
   /**
+   * Row 17: a Pro or Agency member asked for a full render of this check (POST
+   * /api/sites/[id]/checks with `full_render`), and the request took one of the month's for it.
+   * Absent on every other check: a full render is never started on its own.
+   */
+  fullRender?: true;
+  /**
    * R1: this run continues a deferred check, as its `n`th continuation (1 or 2; absent on the first
    * run and on F-260's retry, which count as 0). Its batches are numbered from `firstBatch`, past every
    * batch the earlier runs stored, for the reason `retry` gives. A field of its own and not `retry`:

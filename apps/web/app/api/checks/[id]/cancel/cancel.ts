@@ -31,7 +31,8 @@ export type CancelEvent =
 export interface CancelDeps {
   read: CheckReader;
   isMember(siteId: string, userId: string): Promise<boolean>;
-  store: Pick<PipelineStore, 'fail' | 'siteOf'>;
+  /** Row 17: a cancelled check's full render is given back, as any failed check's. */
+  store: Pick<PipelineStore, 'fail' | 'siteOf' | 'giveBackFullRender'>;
   send(event: CancelEvent): Promise<unknown>;
   now(): number;
 }
