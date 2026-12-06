@@ -52,13 +52,37 @@ export async function loadSeeds(deps: StepDeps, event: CheckRequested): Promise<
   return SeedsSchema.parse(await getJson(deps.evidence, pathOf(event, 'seeds')));
 }
 
-/** The results of the check's batches read so far, in batch order. */
-export async function loadResults(deps: StepDeps, event: CheckRequested): Promise<BatchResult[]> {
+/** The check's read batch rows, in batch order. */
+async function doneRows(deps: StepDeps, event: CheckRequested) {
   const rows = await deps.store.batches(event.checkId);
-  const done = rows.filter((r) => r.status === 'done' && r.result_path !== null);
-  return Promise.all(
+  return rows
+    .filter((r) => r.status === 'done' && r.result_path !== null)
+    .sort((a, b) => a.batch - b.batch);
+}
+
+/**
+ * Whether each result, taken in batch order, is of the check's release: the first that names one. A
+ * check is measured under one release (R1 step 5), so a batch from another is left out. Only a
+ * continuation that met a deploy during its pause stores one (inngest/check.ts `redeployed`): it ends
+ * with what the earlier release read, and that batch is not built (Q1's finding on R1).
+ */
+function ofTheCheckRelease(): (b: BatchResult) => boolean {
+  let first: string | null = null;
+  return (b) => {
+    const release = releaseOf(b);
+    if (release === null) return true;
+    first ??= release;
+    return release === first;
+  };
+}
+
+/** The results of the check's batches read so far, in batch order, of the check's release. */
+export async function loadResults(deps: StepDeps, event: CheckRequested): Promise<BatchResult[]> {
+  const done = await doneRows(deps, event);
+  const all = await Promise.all(
     done.map(async (r) => BatchResultSchema.parse(await getJson(deps.evidence, r.result_path!))),
   );
+  return all.filter(ofTheCheckRelease());
 }
 
 export const isCrawl = (b: BatchResult): b is CrawlBatchResult => b.kind === 'crawl';
@@ -72,11 +96,12 @@ export async function loadResultsForPlanning(
   deps: StepDeps,
   event: CheckRequested,
 ): Promise<BatchResult[]> {
-  const rows = await deps.store.batches(event.checkId);
-  const done = rows.filter((r) => r.status === 'done' && r.result_path !== null);
+  const done = await doneRows(deps, event);
+  const kept = ofTheCheckRelease();
   const out: BatchResult[] = [];
   for (const r of done) {
     const b = BatchResultSchema.parse(await getJson(deps.evidence, r.result_path!));
+    if (!kept(b)) continue;
     out.push(isCrawl(b) ? { ...b, link_edges: [] } : b);
   }
   return out;
@@ -117,14 +142,18 @@ export async function loadResultsForBuild(
   maxOwn: number = ownEdgeBound(buildMemoryMb()),
   maxOther: number = otherEdgesPerPage(event.pageCap),
 ): Promise<BatchResult[]> {
-  const rows = await deps.store.batches(event.checkId);
-  const done = rows.filter((r) => r.status === 'done' && r.result_path !== null);
+  const done = await doneRows(deps, event);
   const read = async (path: string) => BatchResultSchema.parse(await getJson(deps.evidence, path));
+  // The rows of the check's release, decided once here, in batch order, for both reads below.
+  const ofCheck = ofTheCheckRelease();
+  const ofRelease: typeof done = [];
   const addresses = new Set<string>();
   let edges = 0;
   let held: BatchResult[] | null = [];
   for (const r of done) {
     const b = await read(r.result_path!);
+    if (!ofCheck(b)) continue;
+    ofRelease.push(r);
     if (isCrawl(b)) {
       for (const a of rowAddresses(b.pages)) addresses.add(a);
       edges += b.link_edges.length;
@@ -150,7 +179,7 @@ export async function loadResultsForBuild(
   // new targets short; the structure facts then state fewer links than the uncut build would.
   const sources = new Set<string>();
   const out: BatchResult[] = [];
-  for (const r of done) {
+  for (const r of ofRelease) {
     const b = await read(r.result_path!);
     if (!isCrawl(b)) {
       out.push(b);
