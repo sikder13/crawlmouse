@@ -163,6 +163,12 @@ export interface RunSoFar {
   waitingSince: number | null;
   /** What discovery found that a visitor can read; null until discovery has ended. */
   discovered: { sitemap_urls: number; robots_txt: RobotsStatus | null } | null;
+  /**
+   * Set when a continuation met a batch from another worker release than `release` (a deploy during
+   * the check's pause): the run asks for no more batches and builds what the earlier release read,
+   * and the build does not defer the check again (Q1's finding on R1). Absent otherwise.
+   */
+  redeployed?: true;
 }
 
 /** What discovery's robots.txt request answered (the engine's RobotsStatus, RobotsTxtState). */
@@ -535,13 +541,18 @@ export async function runCheck(
    * F-260: a batch from another worker release than the first means a deploy met this run. The first
    * run of a check is retried once, from the start: the check is queued again and the retry run
    * requested, numbered past every batch this run posted. A retry that meets one fails as before.
+   *
+   * A continuation is not retried: the requeue would delete the batch rows of the runs before it,
+   * which it builds on. It answers `build` instead: it asks for no more batches and builds what the
+   * earlier release read (`so.redeployed`), so a deploy during the pause loses none of it (Q1's
+   * finding: staging check 47ce5b59 lost 199 pages and two hours to `worker_redeployed`).
    */
-  const redeployed = async (): Promise<CheckRunResult> => {
-    // A continuation is not retried: the requeue would delete the batch rows of the runs before it,
-    // which it builds on.
-    if (event.retry !== undefined || event.continuation !== undefined) {
-      return endFailed('worker_redeployed');
+  const redeployed = async (): Promise<CheckRunResult | 'build'> => {
+    if (event.continuation !== undefined) {
+      so.redeployed = true;
+      return 'build';
     }
+    if (event.retry !== undefined) return endFailed('worker_redeployed');
     const { requeued } = await run('requeue', () => steps.requeue(event, runId));
     // Another run's check, or one already ended: this run fails nothing (QA's gate on #190, F4).
     if (!requeued) return { status: 'gone' };
@@ -563,7 +574,11 @@ export async function runCheck(
     batch += 1;
     if (end.end === 'paused') return endFailed('paused');
     if (end.end === 'failed') break;
-    if (!take(end.out)) return redeployed();
+    if (!take(end.out)) {
+      const ended = await redeployed();
+      if (ended !== 'build') return ended;
+      break;
+    }
     crawlRead += 1;
   }
   // R1: a continuation builds on the crawl batches the earlier runs stored, so one whose planner
@@ -572,7 +587,8 @@ export async function runCheck(
   if (crawlRead === 0 && event.continuation === undefined) return endFailed('worker_unavailable');
 
   // ── access: stage 1, then stage 2 when the post step finds it needed and time is left ──
-  for (const stage of [1, 2] as const) {
+  // None after a continuation met another release: it builds what the earlier release read.
+  for (const stage of so.redeployed ? [] : ([1, 2] as const)) {
     const end = await runBatch(`access-${stage}`, { kind: 'access', batch, stage });
     // R1: a continuation's stage 1 plans nothing when the earlier runs tested its pages; its
     // stage 2 is still the post step's to plan or find not needed. A first run's ends here.
@@ -583,7 +599,11 @@ export async function runCheck(
     batch += 1;
     if (end.end === 'paused') return endFailed('paused');
     if (end.end === 'failed') break;
-    if (!take(end.out)) return redeployed();
+    if (!take(end.out)) {
+      const ended = await redeployed();
+      if (ended !== 'build') return ended;
+      break;
+    }
   }
 
   // ── render, build, persist, finalize, emit ──
