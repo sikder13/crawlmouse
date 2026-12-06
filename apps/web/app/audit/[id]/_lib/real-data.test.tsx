@@ -214,6 +214,13 @@ describe('/audit/[id]: the result of a measured check, read by a visitor', () =>
     expect(markup.indexOf('This audit is partial')).toBeLessThan(markup.indexOf(CRAWLER_UPDATED));
   });
 
+  // Q1 on #301: the batch rows show that two releases read the check, not whether the update came
+  // during the pause or during a continuation's own run, so the line names neither.
+  it('says the crawler was updated while the audit was in progress, not "paused"', () => {
+    expect(CRAWLER_UPDATED).not.toMatch(/paused/);
+    expect(CRAWLER_UPDATED).toContain('while this audit was in progress');
+  });
+
   it('a partial check says what was not measured, from its own figures', () => {
     // The re-check finishes (owner rule R3 compares only finished checks), so this case reads it as a
     // partial one would be stored: an AI crawler's tests did not finish.

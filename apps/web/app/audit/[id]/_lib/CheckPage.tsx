@@ -90,12 +90,13 @@ export const DEFERRED_TITLE = 'This audit is partly done';
 
 /**
  * #299: a continuation that meets a crawler update ends the check with what the earlier crawler read,
- * rather than failing it. The paused page says this can happen; the result page says it did.
+ * rather than failing it. The paused page says this can happen; the result page says it did, without
+ * saying when: the batch rows show two releases, not whether the update came during the pause.
  */
 export const UPDATE_DURING_PAUSE =
   'If our crawler is updated while this audit is paused, it ends with what it has read so far.';
 export const CRAWLER_UPDATED =
-  'Our crawler was updated while this audit was paused, so it ended with what was read before the update.';
+  'Our crawler was updated while this audit was in progress, so it ended with what was read before the update.';
 
 /** An instant as the check page gives it: the same on the server and in the browser. */
 const utcClock = (iso: string) => hourMinuteZoned(iso, 'UTC');
