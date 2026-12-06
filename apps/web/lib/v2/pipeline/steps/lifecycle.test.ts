@@ -8,12 +8,27 @@ import {
   PACE,
   REAP_AFTER_S,
   RESERVE_S,
+  RESUME_GRACE_S,
   reserveS,
 } from '../limits';
 import type { PipelineStore } from '../store';
 import { memoryEvidenceStore } from '../test-support/memory-evidence';
+import { memoryStore, queuedCheck } from '../test-support/fakes';
+import { GRADE_VERSION } from '@crawlmouse/engine/v2/pipeline';
+import {
+  CHECK,
+  SITE_ID,
+  recordedInput,
+} from '../../../../../../packages/engine/fixtures/v2/build/recorded';
 import type { StepDeps } from './deps';
-import { failCancelled, failCheck, lifecycleSteps, reapCutoff, reapStalled } from './lifecycle';
+import {
+  failCancelled,
+  failCheck,
+  lifecycleSteps,
+  reapCutoff,
+  reapStalled,
+  unresumedCutoff,
+} from './lifecycle';
 
 const EVENT: CheckRequested = {
   checkId: 'c0000000-0000-4000-8000-000000000001',
@@ -271,7 +286,159 @@ describe('the reaper’s cutoff (D13)', () => {
 
   it('is what reapStalled asks the store for', async () => {
     const reap = vi.fn(async () => []);
-    await reapStalled({ reap }, () => T0);
+    const unresumed = vi.fn(async () => []);
+    await reapStalled({ reap, unresumed, fail: vi.fn(), siteOf: vi.fn() }, () => T0);
     expect(reap).toHaveBeenCalledWith('2026-11-08T10:25:00.000Z');
+  });
+});
+
+// R1 gap 2b: a deferred check whose continuation event never arrived.
+describe('the reaper and a deferred check that did not resume (R1)', () => {
+  const REFUSED =
+    'pipeline store: fail_check: fail_check: the reason is not one of check_failure_reasons()';
+  const sweepStore = (ids: string[], fail: (id: string | null, r: string) => Promise<boolean>) => ({
+    reap: vi.fn(async () => [{ checkId: 'c-stalled', siteId: 's-1', reason: 'stalled' as const }]),
+    unresumed: vi.fn(async () => ids),
+    fail: vi.fn(fail),
+    siteOf: vi.fn(async (id: string) => `site-of-${id}`),
+  });
+
+  it('is thirty minutes past the resume time', () => {
+    expect(RESUME_GRACE_S).toBe(30 * 60);
+    expect(unresumedCutoff(T0)).toBe('2026-11-08T11:30:00.000Z');
+  });
+
+  it('fails each one not_resumed by its id, naming the site the database holds it under, beside the stalled ones', async () => {
+    const store = sweepStore(['c-a', 'c-b'], async () => true);
+    expect(await reapStalled(store, () => T0)).toEqual([
+      { checkId: 'c-a', siteId: 'site-of-c-a', reason: 'not_resumed' },
+      { checkId: 'c-b', siteId: 'site-of-c-b', reason: 'not_resumed' },
+      { checkId: 'c-stalled', siteId: 's-1', reason: 'stalled' },
+    ]);
+    expect(store.unresumed).toHaveBeenCalledWith('2026-11-08T11:30:00.000Z');
+    expect(store.fail.mock.calls).toEqual([
+      ['c-a', 'not_resumed', null],
+      ['c-b', 'not_resumed', null],
+    ]);
+  });
+
+  it('leaves out one that ended another way between the read and the write', async () => {
+    const store = sweepStore(['c-a', 'c-gone'], async (id) => id !== 'c-gone');
+    expect((await reapStalled(store, () => T0)).map((r) => r.checkId)).toEqual([
+      'c-a',
+      'c-stalled',
+    ]);
+  });
+
+  it('stores stalled until the migration listing not_resumed is applied, and says so', async () => {
+    const store = sweepStore(['c-a'], async (_id, reason) => {
+      if (reason === 'not_resumed') throw new Error(REFUSED);
+      return true;
+    });
+    expect(await reapStalled(store, () => T0)).toEqual([
+      { checkId: 'c-a', siteId: 'site-of-c-a', reason: 'stalled' },
+      { checkId: 'c-stalled', siteId: 's-1', reason: 'stalled' },
+    ]);
+    expect(store.fail.mock.calls.map((c) => c[1])).toEqual(['not_resumed', 'stalled']);
+  });
+});
+
+// R1: a partial check deferred by the run that claimed it, and resumed for its continuation's run.
+describe('defer and resume (R1)', () => {
+  const HOUR = 3_600_000;
+  const R_EVENT: CheckRequested = { ...EVENT, checkId: CHECK, siteId: SITE_ID };
+
+  /** The recorded site's check on the memory store, claimed by run-1 at T0; the clock is movable. */
+  async function claimed() {
+    const clock = { now: T0 };
+    const iso = () => new Date(clock.now).toISOString();
+    const { store, rows } = memoryStore(
+      recordedInput().site,
+      [queuedCheck(CHECK, SITE_ID, '2026-11-08T11:59:00.000Z', GRADE_VERSION)],
+      iso,
+    );
+    expect(await store.claim(CHECK, 'run-1', null)).toBe('claimed');
+    const steps = lifecycleSteps({ store, now: () => clock.now } as unknown as StepDeps);
+    return { clock, store, rows, steps };
+  }
+
+  it('defers the check until resumeInMs from the step, and answers that time', async () => {
+    const { steps, rows } = await claimed();
+    expect(await steps.defer(R_EVENT, 'run-1', HOUR)).toEqual({ deferred: true, until: T0 + HOUR });
+    expect(rows.get(CHECK)).toMatchObject({
+      status: 'deferred',
+      deferred_until: new Date(T0 + HOUR).toISOString(),
+      inngest_run_id: null,
+    });
+  });
+
+  it('keeps the time its first attempt chose when the step is retried later', async () => {
+    const { steps, rows, clock } = await claimed();
+    await steps.defer(R_EVENT, 'run-1', HOUR);
+    clock.now += 45_000;
+    expect(await steps.defer(R_EVENT, 'run-1', HOUR)).toEqual({ deferred: true, until: T0 + HOUR });
+    expect(rows.get(CHECK)?.deferred_until).toBe(new Date(T0 + HOUR).toISOString());
+  });
+
+  it('defers nothing for a check that is another run’s or has ended', async () => {
+    const other = await claimed();
+    expect(await other.steps.defer(R_EVENT, 'run-2', HOUR)).toEqual({ deferred: false });
+    expect(other.rows.get(CHECK)?.status).toBe('running');
+    const ended = await claimed();
+    await ended.store.fail(CHECK, 'canceled', null);
+    expect(await ended.steps.defer(R_EVENT, 'run-1', HOUR)).toEqual({ deferred: false });
+    expect(ended.rows.get(CHECK)?.status).toBe('failed');
+  });
+
+  it('resumes a deferred check to queued, and answers so again when the step is retried', async () => {
+    const { steps, rows, clock } = await claimed();
+    await steps.defer(R_EVENT, 'run-1', HOUR);
+    clock.now += HOUR;
+    // No batch was read, so no release is named.
+    expect(await steps.resume(R_EVENT)).toEqual({ resumed: true, release: null });
+    expect(rows.get(CHECK)).toMatchObject({ status: 'queued', deferred_until: null });
+    expect(await steps.resume(R_EVENT)).toEqual({ resumed: true, release: null });
+  });
+
+  // R1 step 5: the release the earlier runs measured under, for the continuation to hold its own
+  // batches to (runCheck's `take`).
+  it('answers the worker release the earlier runs’ read batches name', async () => {
+    const { steps, store, clock } = await claimed();
+    const at = new Date(T0).toISOString();
+    const read = { pages: 1, links: 0, access_tests: 0, partial: false };
+    const batches = [
+      { batch: 1, summary: { ...read, release: null } },
+      { batch: 2, summary: { ...read, release: 'rel-2026-12-01' } },
+      { batch: 3, summary: null },
+    ];
+    for (const b of batches) {
+      await store.upsertBatch({
+        check_id: CHECK,
+        batch: b.batch,
+        kind: 'crawl',
+        nonce: `nonce-${b.batch}`.padEnd(22, '0'),
+        posted_at: at,
+        summary: { urls: 1, max_seconds: 60 },
+      });
+      if (b.summary !== null) {
+        await store.endBatch(CHECK, b.batch, {
+          status: 'done',
+          finished_at: at,
+          summary: b.summary,
+          result_path: `batch-${b.batch}`,
+        });
+      }
+    }
+    await steps.defer(R_EVENT, 'run-1', HOUR);
+    clock.now += HOUR;
+    expect(await steps.resume(R_EVENT)).toEqual({ resumed: true, release: 'rel-2026-12-01' });
+  });
+
+  it('resumes nothing for a check cancelled while deferred', async () => {
+    const { steps, rows } = await claimed();
+    await steps.defer(R_EVENT, 'run-1', HOUR);
+    // fail_check moves a deferred check (migration 20261203000001); the memory store's fail does not.
+    Object.assign(rows.get(CHECK)!, { status: 'failed', deferred_until: null });
+    expect(await steps.resume(R_EVENT)).toEqual({ resumed: false });
   });
 });

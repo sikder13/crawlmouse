@@ -533,7 +533,7 @@ export const PRICING_COPY = {
           {
             q: 'Which emails will I get?',
             a: {
-              text: 'A sign-in link, a note when a check finds a change, and, on Pro or during its trial, a weekly summary when something changed.',
+              text: 'A sign-in link, a note when a check finds a change, and, on Pro or during its trial, a weekly summary of what your checks found, a quiet week included.',
               capabilities: ['change_emails'],
             },
           },

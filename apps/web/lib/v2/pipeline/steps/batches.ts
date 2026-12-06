@@ -14,11 +14,18 @@
  * row already done answers with that summary, without asking the worker.
  */
 import type { CrawlBatchRow } from '../types';
-import { answeredAt, nextCrawlBatch, sample, type Sample } from '@crawlmouse/engine/v2/pipeline';
+import {
+  answeredAt,
+  nextCrawlBatch,
+  sample,
+  testedPages,
+  type Sample,
+} from '@crawlmouse/engine/v2/pipeline';
 import {
   BatchResultSchema,
   BatchTimingSchema,
   SiteStopReasonSchema,
+  type AccessBatchResult,
   type BatchResult,
 } from '@crawlmouse/types/v2';
 import { z } from 'zod';
@@ -33,7 +40,8 @@ import {
 } from '../../../worker-client/types';
 import { putJson } from '../evidence';
 import { RobotsMissesSchema, robotsMissesOf } from '../robots-miss';
-import { ACCESS_BATCH_BUDGET, CRAWL_BATCH_BUDGET } from '../limits';
+import { AnswersSchema, answersOf } from '../statuses';
+import { ACCESS_BATCH_BUDGET, CONTINUATION_MIN_GAP_MS, CRAWL_BATCH_BUDGET } from '../limits';
 import type { StepDeps } from './deps';
 import { phaseOf, progressOf } from './progress';
 import { batchSeconds, phaseEndsAt, tailOf } from './time';
@@ -66,6 +74,11 @@ const ReadSummarySchema = z.strictObject({
   stopped_by: SiteStopReasonSchema.nullable().optional(),
   /** The robots.txt the batch could not use (robots-miss.ts); absent from a row read before it was kept. */
   robots_unreachable: RobotsMissesSchema.optional(),
+  /**
+   * A crawl batch's fetched pages by what they answered: status, challenge, the host a redirect away
+   * led to (statuses.ts); absent from a row read before it was kept.
+   */
+  answers: AnswersSchema.optional(),
 });
 
 /** The worker did not answer; asking it again may. */
@@ -79,14 +92,21 @@ type Planned =
 /**
  * An access stage's pages from the sample, each asked where the crawl found it answering (F-252,
  * engine `answeredAt`): the worker keys its rows on the canonical spelling, as the sample names them.
+ *
+ * R1: a page in `tested`, which the check already holds a crawler test of, is left out, so a
+ * continuation does not test again what an earlier run tested. It is engine `testedPages`: the
+ * build's own reading of a tested page (build.ts, `sampleDone`), a row for a crawler on it, less a
+ * page an earlier run's batch asked nothing on. A first run's stage 1 is planned before any test is
+ * stored, and its stage 2 holds no stage-1 page, so a first run plans what it planned before.
  */
 export function stagePages(
   s: Sample,
   stage: 1 | 2,
   rows: ReadonlyMap<string, Parameters<typeof answeredAt>[0]>,
+  tested: ReadonlySet<string> = new Set(),
 ): Planned {
   if (stage === 2 && s.stage2_needed !== true) return { none: 'not_needed' };
-  const picked = stage === 1 ? s.stage1 : s.stage2;
+  const picked = (stage === 1 ? s.stage1 : s.stage2).filter((p) => !tested.has(p.url));
   if (picked.length === 0) return { none: 'done' };
   return {
     kind: 'access',
@@ -107,6 +127,7 @@ export function countsOf(result: BatchResult) {
     partial: result.partial !== null,
     stopped_by: stoppedBy(result),
     robots_unreachable: robotsMissesOf(result),
+    answers: isCrawl(result) ? answersOf(result.pages) : [],
   };
 }
 
@@ -143,6 +164,19 @@ export function accessCounts(rows: readonly CrawlBatchRow[]): {
   return { done, total: done + waiting, from };
 }
 
+/**
+ * The worker release the check's read batches name, from their rows' read summaries: the first in
+ * batch order that names one; null when none does (R1: the release a continuation is held to).
+ */
+export function releaseOfRows(rows: readonly CrawlBatchRow[]): string | null {
+  for (const r of [...rows].sort((x, y) => x.batch - y.batch)) {
+    if (r.status !== 'done') continue;
+    const release = ReadSummarySchema.safeParse(r.summary).data?.release ?? null;
+    if (release !== null) return release;
+  }
+  return null;
+}
+
 export function batchSteps(
   deps: StepDeps,
 ): Pick<CheckSteps, 'post' | 'poll' | 'read' | 'failBatch'> {
@@ -168,7 +202,14 @@ export function batchSteps(
         loadSeeds(deps, event),
         loadResultsForPlanning(deps, event),
       ]);
-      const urls = nextCrawlBatch(seeds, results.filter(isCrawl), event.pageCap);
+      // R1: a continuation asks again what an earlier run's batch did not request (its
+      // `not_requested` rows), from the batch it starts at; a run never asks again its own.
+      const urls = nextCrawlBatch(
+        seeds,
+        results.filter(isCrawl),
+        event.pageCap,
+        event.continuation?.firstBatch,
+      );
       return urls === null ? { none: 'done' } : { kind: 'crawl', urls };
     }
     const [seeds, results] = await Promise.all([
@@ -176,7 +217,13 @@ export function batchSteps(
       loadResultsForBuild(deps, event),
     ]);
     const { assembled } = await assembledSoFar(deps, event, seeds, results);
-    return stagePages(sample(assembled), at.stage ?? 1, assembled.rows);
+    // R1: a continuation tests again a page an earlier run's cut access batch asked nothing on
+    // (engine `testedPages`, from the batch it starts at); a run does not test again its own.
+    const tested = testedPages(
+      results.filter((b): b is AccessBatchResult => b.kind === 'access'),
+      event.continuation?.firstBatch,
+    );
+    return stagePages(sample(assembled), at.stage ?? 1, assembled.rows, tested);
   }
 
   /** True when the worker took the batch; otherwise the output the orchestration acts on. */
@@ -268,6 +315,9 @@ export function batchSteps(
       batch: at.batch,
       nonce,
       budget: { ...budget, max_seconds: seconds },
+      // R1, owner choice (a): a continuation asks the site more gently; a first run, and F-260's
+      // retry, send no pace and run as before.
+      ...(event.continuation !== undefined && { pace: { min_gap_ms: CONTINUATION_MIN_GAP_MS } }),
     };
     const body: BatchPost =
       planned.kind === 'crawl'

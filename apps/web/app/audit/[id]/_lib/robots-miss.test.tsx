@@ -23,6 +23,7 @@ const failed = (robots: RobotsMiss | null, over: Partial<Failed> = {}): Failed =
   kept: false,
   backoff: false,
   robots,
+  answered: [],
   ...over,
 });
 const text = (n: ReturnType<typeof noticeOf>) => [n.title, ...n.lines].join(' ');

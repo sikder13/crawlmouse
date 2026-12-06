@@ -351,6 +351,52 @@ describe('check notify (v1’s rules, D2)', () => {
   });
 });
 
+// R1 step 7: a deferred check has not ended. The visitor's email goes out once, after the check's last
+// run, whichever end it reaches and however many of the events that call this arrive.
+describe('check notify for a check that continues later (R1)', () => {
+  /** A check whose status the test moves, read as the store reads it each time. */
+  function moving(status: NotifyCheck['status']) {
+    const at = { status };
+    const s = store({
+      notifyCheck: vi.fn(async () => ({
+        status: at.status,
+        notifyEmail: 'visitor@example.com',
+        host: 'example.com',
+        accountId: null,
+      })),
+    });
+    return { at, ...setup(s) };
+  }
+
+  it('waits while the check is deferred, and sends once when its last run ends it', async () => {
+    const t = moving('deferred');
+    // check.notify_requested while the check waits for its continuation: nothing is claimed.
+    expect(await t.h.checkNotify(CHECK)).toBe('waiting');
+    expect(t.ledger.claims).toEqual([]);
+    t.at.status = 'running';
+    expect(await t.h.checkNotify(CHECK)).toBe('waiting');
+    t.at.status = 'deferred';
+    expect(await t.h.checkNotify(CHECK)).toBe('waiting');
+    expect(t.transport.sent).toEqual([]);
+    // The last run's check.finished, and any second delivery after it.
+    t.at.status = 'partial';
+    expect(await t.h.checkNotify(CHECK)).toBe('sent');
+    expect(await t.h.checkNotify(CHECK)).toBe('done');
+    expect(t.transport.sent).toHaveLength(1);
+  });
+
+  it('sends the failed copy once for a check failed while deferred, however many check.failed arrive', async () => {
+    const t = moving('deferred');
+    expect(await t.h.checkNotify(CHECK)).toBe('waiting');
+    // Cancelled (or reaped) while deferred: the route's check.failed, then the cancelled run's.
+    t.at.status = 'failed';
+    expect(await t.h.checkNotify(CHECK)).toBe('sent');
+    expect(await t.h.checkNotify(CHECK)).toBe('done');
+    expect(t.transport.sent).toHaveLength(1);
+    expect(t.transport.sent[0]!.subject).toContain('has ended');
+  });
+});
+
 describe('the fix to a developer', () => {
   it('sends the packet as the fix page copies it, then records sent_at, once', async () => {
     const s = store();

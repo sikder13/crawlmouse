@@ -28,7 +28,7 @@ export const NOJS_CHANGES: CopyChange[] = [
     kind: 'facts',
     locked: 'Top 25 pages measured; all 214 with Pro.',
     rendered:
-      '50 pages (at most 50), chosen across every template, measured without JavaScript; every page with Pro (10 full renders a month; Agency 30).',
+      '50 pages (at most 50), chosen across every template, measured without JavaScript; full renders of every page are coming to Pro (10 a month; Agency 30).',
     source:
       'FACTS K9 and I1 (the measured-set wording, “Wording fixed by the locked pages, revised”).',
   },
@@ -101,6 +101,12 @@ export const NOJS_ADDITIONS: Addition[] = [
     screen: 'segment-nojs',
     what: 'How many of the measured pages the record holds, and what a selected page with no response in the record says',
     source: 'CC-23 brief, scope 3; OPERATING-RULES §10 (no silent truncation)',
+  },
+  {
+    screen: 'segment-nojs',
+    what: 'For a selected page whose server response the record holds and whose browser text it does not, the browser’s word count in place of its text',
+    source:
+      'E1 brief on finding f-nojs-kept-no-response: the production checks read on 5 Dec 2026 held the control’s responses and no browser_rendering row',
   },
   {
     screen: 'segment-nojs',

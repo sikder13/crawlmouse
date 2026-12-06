@@ -86,6 +86,7 @@ const waiting: CheckRead = {
   queuedAt: '2026-11-06T10:00:00Z',
   startedAt: null,
   progress: null,
+  deferredUntil: null,
   kept: false,
 };
 
@@ -139,6 +140,8 @@ describe('the route files', () => {
       generateMetadata(p: { params: ReturnType<typeof params> }): Promise<unknown>;
     };
     expect(await route.generateMetadata({ params: params(file) })).toEqual({
+      // v2's own title, not the root layout's v1 default ("Grade your site's internal linking").
+      title: 'Check results',
       robots: { index: false, follow: true },
       alternates: { canonical: pathOf(file) },
     });

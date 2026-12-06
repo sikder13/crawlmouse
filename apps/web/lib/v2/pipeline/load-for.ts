@@ -16,6 +16,7 @@ import { effectiveTier, GATES, type EntitlementClock } from '../../entitlement-v
 import { gunzipJson } from './evidence';
 import { homepageOf } from './request';
 import { robotsMissOf } from './robots-miss';
+import { answeredOf } from './statuses';
 import { loadCheck, withSiteHistory, type EdgeRead } from './load';
 import { linksNotAllHeld } from '../view/segment/links-facts';
 import {
@@ -178,6 +179,7 @@ export async function loadCheckFor(
       queuedAt: access.queuedAt,
       startedAt: access.startedAt,
       progress: access.progress,
+      deferredUntil: access.deferredUntil,
       kept,
     };
   }
@@ -198,6 +200,7 @@ export async function loadCheckFor(
       kept,
       backoff: reason === 'nothing_read' && stoppedByBackoff(rows),
       robots: robotsMissOf(rows, new URL(homepageOf(host)).origin),
+      answered: reason === 'nothing_read' ? answeredOf(rows) : [],
     };
   }
   const [dataset, map, tier] = await Promise.all([

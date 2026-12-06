@@ -22,14 +22,55 @@ const robots = (
 const notRequested = () => crawlRow({ url: URL_A, outcome: 'not_requested' });
 const failed = () => crawlRow({ url: URL_A, outcome: 'failed' });
 
-describe('nothingReadReason: a crawl that got no response from any page', () => {
-  it.each([200, 403, 404, 429, 500, 503])(
-    'is null when a page answered, even with %i: that is a response to report',
+describe('nothingReadReason: a crawl that read no page', () => {
+  it.each([200, 201, 204, 299])('is null when a page answered %i', (status) => {
+    const row = crawlRow({ url: URL_A, outcome: 'fetched', status });
+    expect(nothingReadReason([batch([row])], HOME)).toBeNull();
+  });
+
+  // ebay (staging fe4ab547): every one of 500 pages answered 403, and the check read `finished`
+  // with nothing measured. A page that answered with no 2xx gave us nothing to grade.
+  it.each([199, 300, 301, 304, 403, 404, 410, 429, 500, 503])(
+    'is nothing_read when every page answered %i: a response, and nothing to grade',
     (status) => {
-      const row = crawlRow({ url: URL_A, outcome: 'fetched', status });
-      expect(nothingReadReason([batch([row])], HOME)).toBeNull();
+      const rows = [URL_A, `${URL_A}b`, `${URL_A}c`].map((url) =>
+        crawlRow({ url, outcome: 'fetched', status }),
+      );
+      expect(nothingReadReason([batch(rows)], HOME)).toBe('nothing_read');
     },
   );
+
+  it('is nothing_read when the pages answered several statuses, none of them 2xx', () => {
+    const rows = [
+      crawlRow({ url: URL_A, outcome: 'fetched', status: 403 }),
+      crawlRow({ url: `${URL_A}b`, outcome: 'fetched', status: 404 }),
+      crawlRow({ url: `${URL_A}c`, outcome: 'failed' }),
+    ];
+    expect(nothingReadReason([batch(rows)], HOME)).toBe('nothing_read');
+  });
+
+  it('is nothing_read, never site_unreachable, when pages answered 403 and the homepage robots.txt did not', () => {
+    const row = crawlRow({ url: URL_A, outcome: 'fetched', status: 403 });
+    expect(nothingReadReason([batch([row], [robots('network')])], HOME)).toBe('nothing_read');
+  });
+
+  it.each([
+    ['one 200 among many 403s', [403, 403, 200, 403]],
+    ['some 200s', [200, 404, 200, 500]],
+    ['one page, 200', [200]],
+  ] as const)('is null for %s: today’s behaviour', (_, statuses) => {
+    const rows = statuses.map((status, i) =>
+      crawlRow({ url: `${URL_A}p${i}`, outcome: 'fetched', status }),
+    );
+    expect(nothingReadReason([batch(rows)], HOME)).toBeNull();
+  });
+
+  it('is null when the 2xx page is in another batch than the 403s', () => {
+    const refused = batch([crawlRow({ url: `${URL_A}b`, outcome: 'fetched', status: 403 })]);
+    const read = batch([crawlRow({ url: URL_A, outcome: 'fetched', status: 200 })]);
+    expect(nothingReadReason([refused, read], HOME)).toBeNull();
+    expect(nothingReadReason([read, refused], HOME)).toBeNull();
+  });
 
   it('is null when one batch read a page and another read none', () => {
     const read = batch([crawlRow({ url: URL_A, outcome: 'fetched', status: 200 })]);

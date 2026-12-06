@@ -25,7 +25,7 @@ every page says so in its footer (app-shell's footer is built by its script).
   Vercel project before it answers; `/api/*` answers 404 on every host when requested directly.
 - **Redirects.** A site may list moved addresses (`site.redirects` in `generate.mjs`). Each becomes a route that
   answers 301 with the absolute address it moved to, ahead of the host's rewrite, so a moved address has no page.
-- **The large lab's function.** The four `large*` hosts are rewritten to `api/large.mjs`, which renders
+- **The large lab's function.** The five `large*` hosts are rewritten to `api/large.mjs`, which renders
   about 2,500 pages from the request path and fixed tables, so none is a committed file. It tells the hosts
   apart by the `Host` header. Each host must be added to the Vercel project before it answers (see
   [The large lab](#the-large-lab)).
@@ -52,7 +52,7 @@ pnpm --filter @crawlmouse/scripts exec vitest run qa/accounts.test.ts
 ```
 
 The test fails when the committed output is not what the generator writes, when a lab host in
-`QA_HOSTS` has no folder or route, or when the pages pass 500. The four `large*` hosts are exempt from
+`QA_HOSTS` has no folder or route, or when the pages pass 500. The five `large*` hosts are exempt from
 the 500, and only they: the test names them, holds each to 2,600, and keeps every other host under 500
 together. `api/large.mjs` is edited by hand; its tests are `scripts/qa/large-lab.test.ts`.
 
@@ -86,6 +86,7 @@ pnpm smoke -- --url=https://healthy.lab.crawlmouse.com
 | `large-slow`          | the same pages, each HTML page answered after 1 second                                                                                                                                                                               |
 | `large-throttle`      | the same pages; 429 with `Retry-After` above the throttle rule below                                                                                                                                                                 |
 | `large-throttle-bare` | the same pages; 429 without `Retry-After` above the same rule                                                                                                                                                                        |
+| `large-crawl-slow`    | the same pages, each HTML page answered after 4 seconds, so a check runs out of time before it reads the site (owner rule R1)                                                                                                        |
 | `dense`               | 2,000 pages, about 100 links each, about 200,000 edges, the same on every check (`api/dense.mjs`)                                                                                                                                    |
 | `fixme`               | a small blog whose article byline is gone on even UTC days and back on odd ones, so a check raises `missing_author_date` and the next day's proves it fixed (`api/fixme.mjs`, row 22)                                                |
 
@@ -132,12 +133,13 @@ pnpm --filter @crawlmouse/scripts exec vitest run qa/large-lab.test.ts 2>&1 | gr
 
 **How each host answers.**
 
-| Host                                     | Answer                                                                 |
-| ---------------------------------------- | ---------------------------------------------------------------------- |
-| `large.lab.crawlmouse.com`               | at once                                                                |
-| `large-slow.lab.crawlmouse.com`          | each HTML page after 1,000 ms; robots.txt, the sitemap and CSS at once |
-| `large-throttle.lab.crawlmouse.com`      | the throttle rule, with `Retry-After`                                  |
-| `large-throttle-bare.lab.crawlmouse.com` | the throttle rule, with no `Retry-After`                               |
+| Host                                     | Answer                                                                            |
+| ---------------------------------------- | --------------------------------------------------------------------------------- |
+| `large.lab.crawlmouse.com`               | at once                                                                           |
+| `large-slow.lab.crawlmouse.com`          | each HTML page after 1,000 ms; robots.txt, the sitemap and CSS at once            |
+| `large-throttle.lab.crawlmouse.com`      | the throttle rule, with `Retry-After`                                             |
+| `large-throttle-bare.lab.crawlmouse.com` | the throttle rule, with no `Retry-After`                                          |
+| `large-crawl-slow.lab.crawlmouse.com`    | each HTML page after 4,000 ms, so a check runs out of time (R1); the rest at once |
 
 **The throttle rule** (`THROTTLE_LIMIT` and `THROTTLE_WINDOW_MS` in `api/large.mjs`): requests are
 counted per client address and per host, in fixed 10-second windows that start at whole multiples of
@@ -161,7 +163,7 @@ this, on both throttle hosts: `recovers: after many 429s…` in `scripts/qa/larg
 **The count is per function instance.** It lives in the instance's memory and is not shared, so when
 Vercel runs two instances a client's requests are split between two counts and it can send more than
 18 in a window without a 429. What the site really did is therefore in the runtime logs, not in the
-rule: every request to the four hosts writes one JSON line to the function's output.
+rule: every request to the five hosts writes one JSON line to the function's output.
 
 ```json
 {
@@ -188,7 +190,7 @@ rather than anonymisation. `instance` tells instances apart, and `count` is that
 measurement, read the lines for the crawl's time span from the project's runtime logs, group them by
 `instance`, and compare each 429 and 200 with what the crawler recorded.
 
-**Domains.** Each of the four hosts must be added to the Vercel project `crawlmouse-qa-lab` before it
+**Domains.** Each of the five hosts must be added to the Vercel project `crawlmouse-qa-lab` before it
 answers; until then a request fails at TLS like any other unnamed `*.lab` host. The `*.lab` DNS record
 already covers them.
 
@@ -196,7 +198,7 @@ Check the hosts answer, as the crawler (the `Crawlmouse` user agent gets no `X-R
 
 ```bash
 UA="CrawlmouseBot/1.0 (+https://crawlmouse.com/bot)"
-for h in large large-slow large-throttle large-throttle-bare; do
+for h in large large-slow large-throttle large-throttle-bare large-crawl-slow; do
   curl -s -o /dev/null -A "$UA" -w "$h %{http_code} %{time_total}s\n" "https://$h.lab.crawlmouse.com/about/"
 done
 for i in $(seq 1 22); do
@@ -204,7 +206,7 @@ for i in $(seq 1 22); do
 done; echo
 ```
 
-The first loop prints 200 for each host, `large-slow` about a second slower than the rest. The second
+The first loop prints 200 for each host, `large-slow` about a second slower than the rest and `large-crawl-slow` about four. The second
 prints 200s then 429s once a window passes 18, if the 22 requests reach one instance inside one window.
 
 ## The dense lab

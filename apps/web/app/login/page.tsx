@@ -8,6 +8,8 @@ import { LoginForm } from './LoginForm';
 // Sign-in is an application surface: it was being indexed, and it must never compete with the
 // public report pages. `follow` so the links out of it still carry.
 export const metadata = {
+  // Its own title: the root layout's default is v1's "Grade your site's internal linking".
+  title: 'Sign in',
   robots: { index: false, follow: true },
   alternates: { canonical: '/login' },
 };

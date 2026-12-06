@@ -29,3 +29,9 @@ export const AlertRuleSchema = z
   );
 
 export type AlertRule = z.infer<typeof AlertRuleSchema>;
+
+/**
+ * Owner rule R4: how long after a check ends its crawler-access alert's second read is taken, and
+ * again when that read could not answer (inngest/alerts.ts). The help centre states it.
+ */
+export const ALERT_CONFIRM_DELAY_MS = 10 * 60 * 1000;

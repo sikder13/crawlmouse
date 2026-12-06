@@ -16,8 +16,20 @@ import {
 } from '../../../../../../packages/engine/fixtures/v2/build/recorded';
 import { WorkerError } from '../../../worker-client/types';
 import { putJson } from '../evidence';
-import { CRAWL_CEILING_S, MIN_BATCH_S } from '../limits';
+import {
+  ACCESS_BATCH_BUDGET,
+  ACCESS_SLICE_S,
+  CONTINUATION_MIN_GAP_MS,
+  CRAWL_CEILING_S,
+  FIRST_ACCEPT_BY_S,
+  MAX_PAGE_CAP,
+  MIN_BATCH_S,
+} from '../limits';
+import { CRAWLER_REGISTRY_V2 } from '@crawlmouse/engine/v2/pipeline';
+import { STAGE1_MAX_PAGES } from '../../../../../../packages/engine/src/v2/build/plan';
+import { batchSeconds, phaseEndsAt, tailOf } from './time';
 import { fakeWorker, memoryStore, queuedCheck } from '../test-support/fakes';
+import { crawlRow as unrequestedRow } from '../../../../../../packages/engine/fixtures/v2/build/rows';
 import { memoryEvidenceStore } from '../test-support/memory-evidence';
 import { accessCounts, batchSteps, countsOf, stagePages, stoppedBy } from './batches';
 import type { StepDeps } from './deps';
@@ -45,6 +57,9 @@ const SO: RunSoFar = {
   discovered: null,
 };
 const CRAWL_1: BatchAt = { kind: 'crawl', batch: 1, stage: null };
+
+/** A crawl row for a URL a batch did not request. */
+const unrequested = (url: string) => unrequestedRow({ url, outcome: 'not_requested' });
 
 const renumbered = (b: BatchResult, n: number): BatchResult => ({
   ...b,
@@ -357,6 +372,279 @@ describe('post (finding 2)', () => {
   });
 });
 
+// R1 step 5: a continuation's run plans its crawl from every batch the check stored, the earlier
+// runs' included. Batch 1 is read by the first run; the continuation numbers its batches from 3.
+describe('post: a continuation continues the crawl the earlier runs stored (R1)', () => {
+  const recorded = readRecorded('batches');
+  const CONTINUED: CheckRequested = { ...EVENT, continuation: { n: 1, firstBatch: 3 } };
+  const CRAWL_3: BatchAt = { kind: 'crawl', batch: 3, stage: null };
+  const urlsOf = (b: BatchResult) => (b.kind === 'crawl' ? b.pages.map((p) => p.url).sort() : []);
+
+  /** The first run's batch 1 posted and read, as the continuation's run finds it. */
+  async function afterFirstRun() {
+    const s = await setup(new Map([[1, renumbered(recorded[0]!, 1)]]));
+    await s.steps.post(EVENT, CRAWL_1, SO);
+    expect(await s.steps.read(EVENT, CRAWL_1, SO)).toMatchObject({ status: 'read', pages: 50 });
+    return s;
+  }
+
+  it('asks for the URLs after the earlier runs’ batches, and none of theirs again', async () => {
+    const s = await afterFirstRun();
+    expect(await s.steps.post(CONTINUED, CRAWL_3, SO)).toMatchObject({ status: 'posted' });
+    const asked = (s.posted[1] as unknown as { urls: string[] }).urls;
+    for (const url of urlsOf(recorded[0]!)) expect(asked).not.toContain(url);
+    // Independent truth: the recorded crawl's second batch is what came after its first.
+    expect([...asked].sort()).toEqual(urlsOf(recorded[1]!));
+  });
+
+  it('keeps the page cap across runs: the earlier runs’ pages count against it', async () => {
+    const s = await afterFirstRun();
+    expect(
+      await s.steps.post({ ...CONTINUED, pageCap: 54 }, CRAWL_3, { ...SO, pageCap: 54 }),
+    ).toMatchObject({ status: 'posted', urls: 4 });
+    const full = await afterFirstRun();
+    expect(
+      await full.steps.post({ ...CONTINUED, pageCap: 50 }, CRAWL_3, { ...SO, pageCap: 50 }),
+    ).toEqual({ status: 'none', why: 'done' });
+    expect(full.posted).toHaveLength(1);
+  });
+
+  // R1 step 5b: a batch cut short writes a `not_requested` row for each URL it did not request. A
+  // continuation asks those again; the run that wrote them does not.
+  it('asks again the URLs an earlier run’s cut batch did not request, and the run that cut it does not', async () => {
+    const CUT_URLS = 5;
+    const b1 = structuredClone(recorded[0]!);
+    if (b1.kind !== 'crawl') throw new Error('the recorded first batch is a crawl');
+    const cut = new Set(b1.pages.slice(-CUT_URLS).map((p) => p.url));
+    b1.pages = b1.pages.map((p) =>
+      cut.has(p.url) ? { ...unrequested(p.url), check_id: p.check_id } : p,
+    );
+    b1.link_edges = b1.link_edges.filter((e) => !cut.has(e.from_url));
+    b1.partial = { reasons: ['budget_seconds'] };
+    const s = await setup(new Map([[1, renumbered(b1, 1)]]));
+    await s.steps.post(EVENT, CRAWL_1, SO);
+    expect(await s.steps.read(EVENT, CRAWL_1, SO)).toMatchObject({ status: 'read', partial: true });
+
+    // The same run's next batch asks none of them: they count as asked within it.
+    expect(await s.steps.post(EVENT, { kind: 'crawl', batch: 2, stage: null }, SO)).toMatchObject({
+      status: 'posted',
+    });
+    const sameRun = (s.posted[1] as unknown as { urls: string[] }).urls;
+    for (const url of cut) expect(sameRun).not.toContain(url);
+
+    // A continuation, its batches from 3, asks every one of them again.
+    const s2 = await setup(new Map([[1, renumbered(b1, 1)]]));
+    await s2.steps.post(EVENT, CRAWL_1, SO);
+    await s2.steps.read(EVENT, CRAWL_1, SO);
+    expect(await s2.steps.post(CONTINUED, CRAWL_3, SO)).toMatchObject({ status: 'posted' });
+    const continued = (s2.posted[1] as unknown as { urls: string[] }).urls;
+    for (const url of cut) expect(continued).toContain(url);
+    // Independent truth: with them, what the recorded crawl's second batch asked for, and nothing else.
+    expect([...continued].sort()).toEqual([...cut, ...urlsOf(recorded[1]!)].sort());
+  });
+
+  it('tests no page again that the earlier runs’ crawler tests covered', async () => {
+    // The first run read the recorded crawl (1, 2) and the crawler tests' stage 1 (3).
+    const s = await setup(new Map(recorded.map((b, i) => [i + 1, renumbered(b, i + 1)])));
+    const first: BatchAt[] = [
+      CRAWL_1,
+      { kind: 'crawl', batch: 2, stage: null },
+      { kind: 'access', batch: 3, stage: 1 },
+    ];
+    for (const at of first) {
+      await s.steps.post(EVENT, at, SO);
+      expect(await s.steps.read(EVENT, at, SO)).toMatchObject({ status: 'read' });
+    }
+    const tested = (b: BatchResult) =>
+      b.kind === 'access' ? [...new Set(b.access_tests.map((t) => t.page_url))].sort() : [];
+    const CONTINUED_5 = { ...EVENT, continuation: { n: 1, firstBatch: 5 } };
+    // Stage 1's pages all hold crawler tests: nothing is planned for it.
+    expect(await s.steps.post(CONTINUED_5, { kind: 'access', batch: 5, stage: 1 }, SO)).toEqual({
+      status: 'none',
+      why: 'done',
+    });
+    expect(s.posted).toHaveLength(3);
+    // Stage 2's pages hold none, so they are planned: the pages the recording's stage 2 tested.
+    expect(
+      await s.steps.post(CONTINUED_5, { kind: 'access', batch: 5, stage: 2 }, SO),
+    ).toMatchObject({ status: 'posted' });
+    const asked = (s.posted[3] as unknown as { pages: { url: string }[] }).pages.map((p) => p.url);
+    expect([...asked].sort()).toEqual(tested(recorded[3]!));
+    for (const url of tested(recorded[2]!)) expect(asked).not.toContain(url);
+  });
+});
+
+// R1, owner choice (a): a continuation asks the site more gently than the first run did. Every batch
+// of a continuation carries `pace`; a first run's, and F-260's retry's, carry none, as before.
+describe('post: a continuation asks more gently (R1, owner choice (a))', () => {
+  const recorded = readRecorded('batches');
+  const paceOf = (posted: unknown) =>
+    Object.hasOwn(posted as object, 'pace') ? (posted as { pace: unknown }).pace : 'absent';
+
+  it('a first run’s and a retry’s crawl and access posts carry no pace', async () => {
+    for (const event of [EVENT, { ...EVENT, retry: { firstBatch: 1 } }]) {
+      const s = await setup(new Map(recorded.map((b, i) => [i + 1, renumbered(b, i + 1)])));
+      const runs: BatchAt[] = [
+        CRAWL_1,
+        { kind: 'crawl', batch: 2, stage: null },
+        { kind: 'access', batch: 3, stage: 1 },
+      ];
+      for (const at of runs) {
+        expect(await s.steps.post(event, at, SO)).toMatchObject({ status: 'posted' });
+        await s.steps.read(event, at, SO);
+      }
+      expect(s.posted.map((p) => (p as { kind: string }).kind)).toEqual([
+        'crawl',
+        'crawl',
+        'access',
+      ]);
+      for (const p of s.posted) expect(paceOf(p)).toBe('absent');
+    }
+  });
+
+  it('each continuation’s crawl and access posts carry pace, at 850 ms between request starts', async () => {
+    expect(CONTINUATION_MIN_GAP_MS).toBe(850);
+    for (const n of [1, 2]) {
+      // The first run read batch 1; the continuation, from batch 3, reads the recorded crawl's second.
+      const s = await setup(
+        new Map([
+          [1, renumbered(recorded[0]!, 1)],
+          [3, renumbered(recorded[1]!, 3)],
+        ]),
+      );
+      await s.steps.post(EVENT, CRAWL_1, SO);
+      await s.steps.read(EVENT, CRAWL_1, SO);
+      const CONTINUED = { ...EVENT, continuation: { n, firstBatch: 3 } };
+      const crawl: BatchAt = { kind: 'crawl', batch: 3, stage: null };
+      expect(await s.steps.post(CONTINUED, crawl, SO)).toMatchObject({ status: 'posted' });
+      expect(await s.steps.read(CONTINUED, crawl, SO)).toMatchObject({ status: 'read' });
+      const access: BatchAt = { kind: 'access', batch: 4, stage: 1 };
+      expect(await s.steps.post(CONTINUED, access, SO)).toMatchObject({ status: 'posted' });
+      expect(s.posted.map((p) => (p as { kind: string }).kind)).toEqual([
+        'crawl',
+        'crawl',
+        'access',
+      ]);
+      expect(paceOf(s.posted[0])).toBe('absent');
+      expect(paceOf(s.posted[1])).toEqual({ min_gap_ms: 850 });
+      expect(paceOf(s.posted[2])).toEqual({ min_gap_ms: 850 });
+    }
+  });
+
+  // The gap is chosen so that stage 1's crawler tests still fit one access batch of a continuation
+  // whose crawl ran to its end: the access slice, less the access batch's own grace and poll. Each
+  // page asks the control, each testable crawler and the canary; robots.txt on up to four origins.
+  // Starts are measured start to start, so n requests need (n - 1) gaps.
+  it('fits stage 1’s crawler tests in the access window at every page cap, and the next 50 ms would not at the largest', () => {
+    const perPage = 1 + CRAWLER_REGISTRY_V2.filter((e) => e.testable).length + 1;
+    const starts = STAGE1_MAX_PAGES * perPage + 4;
+    const windowMs = (pageCap: number) => {
+      const so: RunSoFar = {
+        ...SO,
+        pageCap,
+        crawlFrom: SO.startedAt + FIRST_ACCEPT_BY_S * 1000,
+      };
+      // The crawl's last batch is read as it ends (the worker's done signal), and stage 1 is posted.
+      const now = phaseEndsAt({ kind: 'crawl' }, so, so.crawlFrom!);
+      const seconds = batchSeconds(
+        phaseEndsAt({ kind: 'access' }, so, now),
+        now,
+        ACCESS_BATCH_BUDGET.max_seconds,
+        tailOf('access'),
+        pageCap,
+      );
+      expect(seconds).not.toBeNull();
+      return seconds! * 1000;
+    };
+    for (const cap of [PAGE_CAP, MAX_PAGE_CAP]) {
+      expect((starts - 1) * CONTINUATION_MIN_GAP_MS).toBeLessThanOrEqual(windowMs(cap));
+    }
+    expect((starts - 1) * (CONTINUATION_MIN_GAP_MS + 50)).toBeGreaterThan(windowMs(MAX_PAGE_CAP));
+    // Independent truth: 25 pages of 8 requests and 4 robots.txt reads, in 300 s less 60 s and 60 s.
+    expect([starts, windowMs(MAX_PAGE_CAP)]).toEqual([204, (ACCESS_SLICE_S - 120) * 1000]);
+  });
+});
+
+// R1 step 7: an access batch cut short writes, for each page it did not reach, one row per crawler
+// with no request in it. A continuation tests those pages again; the run that cut them does not.
+describe('post: a continuation tests the pages an earlier run’s cut access batch did not test (R1)', () => {
+  const recorded = readRecorded('batches');
+  const stage1 = recorded[2]!;
+  if (stage1.kind !== 'access') throw new Error('the recorded third batch is stage 1’s tests');
+  const pagesOf = (b: BatchResult) =>
+    b.kind === 'access' ? [...new Set(b.access_tests.map((t) => t.page_url))] : [];
+  const CUT = new Set(pagesOf(stage1).slice(-2));
+  let n = 0;
+  const cutStage1: BatchResult = {
+    ...stage1,
+    access_tests: stage1.access_tests.flatMap((t) =>
+      !CUT.has(t.page_url)
+        ? [t]
+        : t.identity_role !== 'crawler'
+          ? []
+          : [
+              {
+                ...t,
+                id: `f1000000-0000-4000-8000-${String(++n).padStart(12, '0')}`,
+                verdict: 'not_measured' as const,
+                evidence_class: 'simulated' as const,
+                cause: null,
+                limitations: ['was not requested, because the batch ran out of time'],
+                request_headers: [],
+                raw_status: null,
+                final_url: null,
+                headers: [],
+                byte_count: null,
+                word_count: null,
+                body_excerpt: null,
+                method: null,
+                http_version: null,
+                witness: null,
+                timing: null,
+              },
+            ],
+    ),
+    partial: { reasons: ['budget_seconds'] },
+  };
+  const ACCESS_4: BatchAt = { kind: 'access', batch: 4, stage: 1 };
+
+  /** The first run read the recorded crawl (1, 2) and stage 1 cut before its last two pages (3). */
+  async function afterFirstRun() {
+    const s = await setup(
+      new Map<number, unknown>([
+        [1, renumbered(recorded[0]!, 1)],
+        [2, renumbered(recorded[1]!, 2)],
+        [3, renumbered(cutStage1, 3)],
+      ]),
+    );
+    const first: BatchAt[] = [
+      CRAWL_1,
+      { kind: 'crawl', batch: 2, stage: null },
+      { kind: 'access', batch: 3, stage: 1 },
+    ];
+    for (const at of first) {
+      await s.steps.post(EVENT, at, SO);
+      expect(await s.steps.read(EVENT, at, SO)).toMatchObject({ status: 'read' });
+    }
+    return s;
+  }
+
+  it('tests again exactly the pages the cut batch did not reach, and the run that cut it tests none', async () => {
+    const same = await afterFirstRun();
+    expect(await same.steps.post(EVENT, ACCESS_4, SO)).toEqual({ status: 'none', why: 'done' });
+    expect(same.posted).toHaveLength(3);
+
+    const s = await afterFirstRun();
+    const CONTINUED_4 = { ...EVENT, continuation: { n: 1, firstBatch: 4 } };
+    expect(await s.steps.post(CONTINUED_4, ACCESS_4, SO)).toMatchObject({
+      status: 'posted',
+      urls: CUT.size,
+    });
+    const asked = (s.posted[3] as unknown as { pages: { url: string }[] }).pages.map((p) => p.url);
+    expect([...asked].sort()).toEqual([...CUT].sort());
+  });
+});
+
 describe('stagePages', () => {
   const page = {
     url: 'https://x.test/a',
@@ -384,6 +672,17 @@ describe('stagePages', () => {
     expect(stagePages({ stage1: [], stage2_needed: null, stage2: [] }, 1, new Map())).toEqual({
       none: 'done',
     });
+  });
+
+  // R1 step 5: a continuation does not test again a page an earlier run's crawler tests covered.
+  it('leaves out a page the check already holds a crawler test of, and plans nothing when none is left', () => {
+    const other = { ...page, url: 'https://x.test/b', picked_for: 'template' as const };
+    const s = { stage1: [page, other], stage2_needed: null, stage2: [] };
+    expect(stagePages(s, 1, new Map(), new Set([page.url]))).toEqual({
+      kind: 'access',
+      pages: [{ url: other.url, template_key: '/' }],
+    });
+    expect(stagePages(s, 1, new Map(), new Set([page.url, other.url]))).toEqual({ none: 'done' });
   });
 });
 
@@ -591,6 +890,97 @@ describe('stoppedBy: what stopped a batch at its site (Q1’s break R3b)', () =>
       partial: { reasons: ['site_stopped'] },
     } as unknown as Parameters<typeof countsOf>[0];
     expect(countsOf(access).stopped_by).toBe('three_429_responses');
+  });
+});
+
+describe('countsOf: what a crawl batch’s pages answered', () => {
+  const page = (
+    outcome: string,
+    status_code: number | null,
+    response: string | null = null,
+    final_url: string | null = null,
+  ) => ({ outcome, status_code, response, final_url, url: 'https://shop.example/a' });
+  const crawl = (pages: unknown[]) =>
+    ({
+      kind: 'crawl',
+      pages,
+      link_edges: [],
+      findings: [],
+      partial: null,
+    }) as unknown as Parameters<typeof countsOf>[0];
+
+  // ebay (staging fe4ab547): 500 pages answered 403. The failed page says so from these counts.
+  it('counts the fetched pages by status, challenge and the host a redirect away led to', () => {
+    const counts = countsOf(
+      crawl([
+        page('fetched', 403, 'refused'),
+        page('fetched', 403, 'refused'),
+        page('fetched', 404, 'gone'),
+        // A challenge can come as a 503: kept apart from a server error.
+        page('fetched', 503, 'challenged'),
+        page('fetched', 503, 'error'),
+        page('fetched', 301, 'redirected_away', 'https://www.newshop.example/a'),
+        // A redirect within the site that stopped (too many hops) names no host.
+        page('fetched', 302, 'error', 'https://shop.example/b'),
+        page('failed', null),
+        page('not_requested', null),
+        // A URL robots.txt kept us from carries robots.txt's own status: not the page's answer.
+        page('robots_disallowed', 200),
+      ]),
+    );
+    expect(counts.answers).toEqual([
+      { status: 403, challenged: false, moved_to: null, pages: 2 },
+      { status: 301, challenged: false, moved_to: 'www.newshop.example', pages: 1 },
+      { status: 302, challenged: false, moved_to: null, pages: 1 },
+      { status: 404, challenged: false, moved_to: null, pages: 1 },
+      { status: 503, challenged: false, moved_to: null, pages: 1 },
+      { status: 503, challenged: true, moved_to: null, pages: 1 },
+    ]);
+    expect(counts.pages).toBe(7);
+  });
+
+  it('is empty for a batch that fetched nothing, and for an access batch', () => {
+    expect(countsOf(crawl([page('failed', null)])).answers).toEqual([]);
+    const access = {
+      kind: 'access',
+      access_tests: [],
+      findings: [],
+      partial: null,
+    } as unknown as Parameters<typeof countsOf>[0];
+    expect(countsOf(access).answers).toEqual([]);
+  });
+
+  it('is kept on the batch row when the batch is read, and a retry reads the row back', async () => {
+    const recorded = readRecorded('batches');
+    const s = await setup(new Map([[1, renumbered(recorded[0]!, 1)]]));
+    await s.steps.post(EVENT, CRAWL_1, SO);
+    const first = await s.steps.read(EVENT, CRAWL_1, SO);
+    // Counted here from the recorded rows, independently of countsOf.
+    const expected = new Map<string, number>();
+    for (const p of (
+      recorded[0] as { pages: { outcome: string; status_code: number; response: string }[] }
+    ).pages) {
+      if (p.outcome !== 'fetched') continue;
+      const k = `${p.status_code}|${p.response === 'challenged'}`;
+      expected.set(k, (expected.get(k) ?? 0) + 1);
+    }
+    expect(expected.size).toBeGreaterThan(0);
+    const kept = (
+      s.batches.get(`${CHECK}:1`) as {
+        summary: { answers: { status: number; challenged: boolean; pages: number }[] };
+      }
+    ).summary.answers;
+    const got = new Map<string, number>();
+    for (const a of kept) {
+      const k = `${a.status}|${a.challenged}`;
+      got.set(k, (got.get(k) ?? 0) + a.pages);
+    }
+    expect(got).toEqual(expected);
+    expect(first).not.toHaveProperty('answers');
+    s.worker.pollBatch = async () => {
+      throw new Error('read asked the worker for a batch it had read');
+    };
+    expect(await s.steps.read(EVENT, CRAWL_1, SO)).toEqual(first);
   });
 });
 
