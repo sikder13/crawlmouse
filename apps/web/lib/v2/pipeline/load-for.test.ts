@@ -150,6 +150,103 @@ describe('loadCheckFor: the five states', () => {
     },
   );
 
+  // ebay (staging fe4ab547): every page answered 403. The failed page names what the pages answered,
+  // read from the crawl batches' summaries; anything short of every crawl batch saying so names none.
+  describe('a nothing_read check’s answers: what its pages answered, when none answered 2xx', () => {
+    type A = { status: number; challenged: boolean; moved_to: string | null; pages: number };
+    const ans = (status: number, pages: number, more: Partial<A> = {}): A => ({
+      status,
+      challenged: false,
+      moved_to: null,
+      pages,
+      ...more,
+    });
+    const failedWith = async (
+      name: string,
+      reason: string,
+      batches: { kind: 'crawl' | 'access'; answers?: A[] }[],
+    ) => {
+      const { checkId } = await anonymousCheck(db, `${name}.example`, new Date(NOW + 60_000));
+      await db.query(
+        `update public.checks set status = 'failed', failure_reason = $2,
+                started_at = '2026-11-06T11:59:00Z', finished_at = '2026-11-06T12:00:00Z'
+          where id = $1`,
+        [checkId, reason],
+      );
+      for (const [i, b] of batches.entries()) {
+        await db.query(
+          `insert into public.crawl_batches (check_id, batch, kind, nonce, status, posted_at,
+                                             finished_at, summary)
+           values ($1, $2, $3, $4, 'done', now(), now(), $5::jsonb)`,
+          [
+            checkId,
+            i + 1,
+            b.kind,
+            `nonce-nonce-nonce-${i + 1}`,
+            JSON.stringify({
+              pages: 0,
+              links: 0,
+              access_tests: 0,
+              partial: false,
+              release: null,
+              stopped_by: null,
+              ...(b.answers && { answers: b.answers }),
+            }),
+          ],
+        );
+      }
+      const read = await loadCheckFor(deps, checkId, anonymous);
+      return read?.state === 'failed' ? read.answered : 'not failed';
+    };
+
+    it('sums every crawl batch’s answers by status, challenge and host, most pages first', async () => {
+      expect(
+        await failedWith('refused-403', 'nothing_read', [
+          {
+            kind: 'crawl',
+            answers: [ans(403, 480), ans(503, 4, { challenged: true })],
+          },
+          {
+            kind: 'crawl',
+            answers: [ans(403, 2), ans(404, 18), ans(301, 1, { moved_to: 'new.example' })],
+          },
+          // An access batch's pages are the crawler tests', not the crawl's: never counted.
+          { kind: 'access', answers: [ans(200, 5)] },
+        ]),
+      ).toEqual([
+        ans(403, 482),
+        ans(404, 18),
+        ans(503, 4, { challenged: true }),
+        ans(301, 1, { moved_to: 'new.example' }),
+      ]);
+    });
+
+    it.each([
+      [
+        'a 2xx answered',
+        'refused-2xx',
+        'nothing_read',
+        [{ kind: 'crawl', answers: [ans(403, 3), ans(200, 1)] }],
+      ],
+      [
+        'a crawl batch was read before answers were kept',
+        'refused-old',
+        'nothing_read',
+        [{ kind: 'crawl', answers: [ans(403, 3)] }, { kind: 'crawl' }],
+      ],
+      ['no page answered', 'refused-none', 'nothing_read', [{ kind: 'crawl', answers: [] }]],
+      ['there is no crawl batch', 'refused-nobatch', 'nothing_read', []],
+      [
+        'the check failed for another reason',
+        'refused-other',
+        'internal',
+        [{ kind: 'crawl', answers: [ans(403, 3)] }],
+      ],
+    ] as const)('is empty when %s', async (_, name, reason, batches) => {
+      expect(await failedWith(name, reason, [...batches] as never)).toEqual([]);
+    });
+  });
+
   it('an expired check is expired whatever its status, at the instant it expires and after', async () => {
     const expiry = new Date(NOW - 1);
     const queued = await anonymousCheck(db, 'expired-queued.example', expiry);

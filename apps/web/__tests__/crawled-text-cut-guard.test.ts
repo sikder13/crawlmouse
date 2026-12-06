@@ -180,6 +180,12 @@ const INVENTORY: [entry: string, why: string][] = [
       '(CC-20a). No string is indexed.',
   ],
   [
+    'apps/web/app/audit/[id]/_lib/failure-copy.ts :: const named = hosts.slice(0, HOSTS_NAMED);',
+    'ARRAY slice of whole host names a failed check redirected to: the first three are named in the ' +
+      'sentence and the rest are COUNTED in it ("and 2 other hosts", CTO note 068), so nothing is ' +
+      'withheld silently. No string is indexed.',
+  ],
+  [
     "apps/web/lib/v2/pipeline/expire.ts :: cause instanceof Error ? cause.message.slice(0, 200) : 'not an Error';",
     'NOT A CUT of crawled text. errorSnippet: the message of an error thrown by the evidence store or ' +
       'the database when the expiry or the removed-site purge (CC-GL D2) could not delete a site, ' +

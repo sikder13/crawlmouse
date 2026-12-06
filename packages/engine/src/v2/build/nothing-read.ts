@@ -1,7 +1,9 @@
 /**
- * Whether a crawl read no page at all, and why, in the two words a check can fail with. A row with
- * the outcome `fetched` got a response, whatever its status, so a site that answers 403 to everything
- * is not here: that is a response to report.
+ * Whether a crawl read no page, and why, in the two words a check can fail with. A page is read when
+ * its row has the outcome `fetched` and a 2xx status; grading reads only 200s (assemble.ts), so a crawl
+ * with none has nothing to grade. A site that answered every page 403 (ebay, staging check fe4ab547:
+ * 500 pages) is `nothing_read`: it answered, so it is not `site_unreachable`, and the statuses it gave
+ * are what its page reports (the batch summary's `answers`, apps/web steps/batches.ts).
  *
  * `site_unreachable` says the site is down, so it needs that shown of the site's own address:
  * robots.txt on the homepage's origin got no answer (`network`, the worker's class for a DNS or
@@ -19,7 +21,10 @@ export function nothingReadReason(
   crawl: readonly CrawlBatchResult[],
   homepageUrl: string,
 ): NothingRead | null {
-  if (crawl.some((b) => b.pages.some((p) => p.outcome === 'fetched'))) return null;
+  const fetched = crawl.flatMap((b) => b.pages.filter((p) => p.outcome === 'fetched'));
+  if (fetched.some((p) => isSuccess(p.status_code))) return null;
+  // A page answered: the site is up, whatever its robots.txt did.
+  if (fetched.length > 0) return 'nothing_read';
   const home = new URL(homepageUrl).origin;
   const homeSilent = crawl.some((b) =>
     b.findings.some(
@@ -33,3 +38,7 @@ export function nothingReadReason(
   const answered = crawl.some((b) => b.robots.some((r) => r.status !== null));
   return homeSilent && !answered ? 'site_unreachable' : 'nothing_read';
 }
+
+/** A 2xx status. A fetched row always has one (assemble.ts throws on a fetched row without). */
+const isSuccess = (status: number | null): boolean =>
+  status !== null && status >= 200 && status < 300;
