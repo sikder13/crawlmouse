@@ -175,7 +175,7 @@ const ROWS: readonly RowInput[] = [
     trigger: 'inngest/function.cancelled (checkFn)',
     steps: 2,
     stepsHow: 'fail, emit-failed',
-    stepAt: [784, 786],
+    stepAt: [804, 806],
   },
   {
     file: 'inngest/check-reaper.ts',

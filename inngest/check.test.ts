@@ -96,6 +96,7 @@ interface Script {
 /** Fake step bodies; each returns the clock's time where the real one returns its own. */
 function fakeSteps(clock: { now: number }, script: Script = {}) {
   const posts: { at: BatchAt; so: RunSoFar }[] = [];
+  const builds: RunSoFar[] = [];
   const failed: string[] = [];
   const requeues: { checkId: string; runId: string }[] = [];
   const defers: { checkId: string; runId: string; resumeInMs: number }[] = [];
@@ -140,7 +141,10 @@ function fakeSteps(clock: { now: number }, script: Script = {}) {
       return {};
     },
     render: async () => ({ rendered: 0, not_rendered: 0 }),
-    build: async () => script.build ?? { status: 'finished', pages: 100, fixes: 3 },
+    build: async (_e, so) => {
+      builds.push(so);
+      return script.build ?? { status: 'finished', pages: 100, fixes: 3 };
+    },
     persist: async () => ({ written: true }),
     finalize: async () => ({}),
     fail: async () => ({ failed: true, siteId: EVENT.siteId }),
@@ -162,7 +166,7 @@ function fakeSteps(clock: { now: number }, script: Script = {}) {
         : { resumed, release: script.resumeRelease };
     },
   };
-  return { steps, posts, failed, requeues, defers, resumes };
+  return { steps, posts, failed, requeues, defers, resumes, builds };
 }
 
 async function drive(script: Script = {}, start = T0, event: CheckRequested = EVENT) {
@@ -799,27 +803,58 @@ describe('runCheck: a partial check that continues later (R1)', () => {
     expect('retry' in sent.data).toBe(false);
   });
 
-  // A requeue would delete the earlier runs' batch rows, which the continuation builds on.
-  it('fails a continuation that meets another worker release worker_redeployed, requeueing nothing', async () => {
-    const { result, requeues } = await drive(
-      {
-        read: (at) =>
-          at.batch === 6
-            ? {
-                status: 'read',
-                pages: 50,
-                links: 0,
-                access_tests: 0,
-                partial: false,
-                release: '0123456789ab',
-              }
-            : undefined,
-      },
+  // Q1's finding (staging 47ce5b59): a worker deploy during a check's pause used to fail the whole
+  // check, discarding every batch the earlier runs read. A continuation that meets another release
+  // now stops asking for batches and builds what the earlier release read; a requeue would delete
+  // the earlier runs' batch rows, so it requeues nothing.
+  const OTHER: ReadOutput = {
+    status: 'read',
+    pages: 50,
+    links: 0,
+    access_tests: 0,
+    partial: false,
+    release: '0123456789ab',
+  };
+  const BUILT_TAIL = ['render', 'build', 'persist', 'emit', 'finalize'];
+
+  it('a continuation that meets another release in its crawl builds what the earlier release read', async () => {
+    const { result, ids, requeues, posts, builds } = await drive(
+      { read: (at) => (at.batch === 6 ? OTHER : undefined) },
       T0,
       CONTINUATION,
     );
-    expect(result).toEqual({ status: 'failed', reason: 'worker_redeployed' });
+    expect(result).toEqual({ status: 'finished' });
+    expect(ids).not.toContain('fail');
+    expect(ids.slice(-6)).toEqual(['crawl-2-read', ...BUILT_TAIL]);
+    // No batch is asked for after the one from the other release: no crawl 7, no crawler tests.
+    expect(posts.map((p) => `${p.at.kind}:${p.at.batch}`)).toEqual(['crawl:5', 'crawl:6']);
     expect(requeues).toEqual([]);
+    // The build is told the run ended at a redeploy, and is held to the earlier release.
+    expect(builds).toHaveLength(1);
+    expect(builds[0]).toMatchObject({ redeployed: true, release: RELEASE });
+    // The other release's pages are not counted as the check's.
+    expect(builds[0]!.pagesCrawled).toBe(50);
+  });
+
+  it('a continuation that meets another release in its crawler tests builds without stage 2', async () => {
+    const { result, ids, posts, builds } = await drive(
+      { stage2: true, read: (at) => (at.kind === 'access' ? OTHER : undefined) },
+      T0,
+      CONTINUATION,
+    );
+    expect(result).toEqual({ status: 'finished' });
+    expect(ids).not.toContain('fail');
+    expect(ids).not.toContain('access-2-post');
+    expect(ids.slice(-6)).toEqual(['access-1-read', ...BUILT_TAIL]);
+    expect(posts.filter((p) => p.at.kind === 'access').map((p) => p.at.stage)).toEqual([1]);
+    expect(builds[0]).toMatchObject({ redeployed: true, release: RELEASE });
+  });
+
+  it('a run that meets no other release tells the build nothing of a redeploy', async () => {
+    for (const event of [EVENT, CONTINUATION]) {
+      const { builds } = await drive({}, T0, event);
+      expect(builds[0]?.redeployed, String(event.continuation?.n)).toBeUndefined();
+    }
   });
 
   // R1 step 5: the earlier runs crawled every URL (the check was left partial by its crawler tests),
@@ -873,16 +908,17 @@ describe('runCheck: a partial check that continues later (R1)', () => {
 
   // R1 step 5, the release rule: a check is measured under one worker release. The continuation
   // holds its batches to the release the earlier runs' batches name, which resume reads.
-  it('fails a continuation whose first batch comes from another release than the earlier runs’, at that batch', async () => {
-    const { result, ids, requeues, posts } = await drive(
+  it('a continuation whose first batch comes from another release than the earlier runs’ builds theirs', async () => {
+    const { result, ids, requeues, posts, builds } = await drive(
       { resumeRelease: '0123456789ab' },
       T0,
       CONTINUATION,
     );
-    expect(result).toEqual({ status: 'failed', reason: 'worker_redeployed' });
-    expect(ids.slice(-3)).toEqual(['crawl-1-read', 'fail', 'emit-failed']);
+    expect(result).toEqual({ status: 'finished' });
+    expect(ids.slice(-6)).toEqual(['crawl-1-read', ...BUILT_TAIL]);
     expect(posts.map((p) => p.at.batch)).toEqual([5]);
     expect(requeues).toEqual([]);
+    expect(builds[0]).toMatchObject({ redeployed: true, release: '0123456789ab', pagesCrawled: 0 });
   });
 
   it('goes on when the continuation’s batches name the earlier runs’ release, or when resume names none', async () => {

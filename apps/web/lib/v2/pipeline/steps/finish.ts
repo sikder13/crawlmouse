@@ -140,7 +140,7 @@ export function finishSteps(
       return { rendered, not_rendered: outcome.pages.length - rendered };
     },
 
-    async build(event) {
+    async build(event, so) {
       const sha = deps.env.VERCEL_GIT_COMMIT_SHA?.trim() ?? '';
       if (!SHA.test(sha)) throw new CheckFailure('build_failed');
       const check = await deps.store.check(event.checkId);
@@ -200,7 +200,9 @@ export function finishSteps(
       // R1: a partial check continues later, or is persisted now. `retryAfterMs` is null: the worker
       // does not report a site's Retry-After to the web yet, which comes with a worker release.
       const next = decideContinue(decision, event.continuation?.n ?? 0, null);
-      if (next.action === 'defer') {
+      // A run that met another worker release (a deploy during the pause) is not deferred again:
+      // its next run would meet the same release. It ends now with what the earlier release read.
+      if (next.action === 'defer' && so?.redeployed !== true) {
         const { continuation, resumeInMs } = next;
         return {
           status,
