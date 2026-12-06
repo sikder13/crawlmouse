@@ -655,6 +655,10 @@ export async function runCheck(
       continuation: { n: next.continuation, firstBatch: batch },
     };
     delete continued.retry;
+    // Row 17: a continuation never decides a full render again. A run that took one is not deferred
+    // (the build step's rule), and one that did not gave its use back, so carrying the request on
+    // would take a use given back, or give back one a run spent.
+    delete continued.fullRender;
     await step.sendEvent('continue', {
       id: checkContinueEventId(data.checkId, next.continuation),
       name: 'check.requested',

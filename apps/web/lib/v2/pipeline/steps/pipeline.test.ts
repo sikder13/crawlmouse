@@ -214,7 +214,7 @@ function recordedRig(over: RecordedOver = {}) {
     const result = await runCheck({ event: { data: event }, step: tools, runId }, steps);
     return { result, ids, sent };
   };
-  return { run, posted, results, evidence, batches, rows, clock, store };
+  return { run, posted, results, evidence, batches, rows, clock, store, steps };
 }
 
 describe('checkSteps under runCheck, on the recorded worker batches', () => {
@@ -918,6 +918,29 @@ async function runAcrossADeploy(honourFirstBatch = true) {
 }
 
 // R1: the build step decides, through decideContinue, whether a partial check continues later.
+// R1 meets row 17: a run that took the check's full render (merged, or the wait timed out) is not
+// deferred. Its continuation would decide the full render again, and could give back a use the run
+// spent; so the check ends now, partial if it is, with what it read.
+describe('R1: a partial check that took its full render', () => {
+  it('is persisted now, not deferred', async () => {
+    for (const fullRendered of [true, false]) {
+      const rig = recordedRig({ firstOutOfTime: true });
+      // The first run, told nothing of a full render, defers as R1 does.
+      expect((await rig.run(EVENT, 'run-1')).result).toEqual({ status: 'deferred' });
+      // A merged full render's outcome; the sample's stands in for it (what it holds is not tested).
+      const base = `anon/${SITE_ID}/${CHECK}`;
+      await putJson(
+        rig.evidence,
+        `${base}/render-full.json.gz`,
+        await getJson(rig.evidence, `${base}/render.json.gz`),
+      );
+      const out = await rig.steps.build(EVENT, { fullRendered } as never);
+      expect(out.defer, String(fullRendered)).toBeUndefined();
+      expect(out.status).toBe('partial');
+    }
+  });
+});
+
 describe('R1: a partial check the build step defers', () => {
   const HOUR = 3_600_000;
   const base = `anon/${SITE_ID}/${CHECK}`;

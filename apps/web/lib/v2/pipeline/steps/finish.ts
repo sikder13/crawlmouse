@@ -211,7 +211,10 @@ export function finishSteps(
       // R1: a partial check continues later, or is persisted now. `retryAfterMs` is null: the worker
       // does not report a site's Retry-After to the web yet, which comes with a worker release.
       const next = decideContinue(decision, event.continuation?.n ?? 0, null);
-      if (next.action === 'defer') {
+      // Row 17: a run that took the check's full render (merged, or its wait timed out) is not
+      // deferred. Its continuation would decide the full render again, and could give back the use
+      // this run spent (check.ts drops the request from a continuation's event).
+      if (next.action === 'defer' && so?.fullRendered === undefined) {
         const { continuation, resumeInMs } = next;
         return {
           status,

@@ -175,7 +175,7 @@ const ROWS: readonly RowInput[] = [
     trigger: 'inngest/function.cancelled (checkFn)',
     steps: 2,
     stepsHow: 'fail, emit-failed',
-    stepAt: [818, 820],
+    stepAt: [822, 824],
   },
   {
     // Row 17: one run per full render a Pro or Agency member asks for (10 or 30 a month), not per

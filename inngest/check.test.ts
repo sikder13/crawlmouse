@@ -1210,6 +1210,23 @@ describe('runCheck: a full render (row 17)', () => {
     }
   });
 
+  // R1 meets row 17: a continuation would decide the full render again, and could take one the first
+  // run gave back, or give back one the first run used. So a continuation never carries it: a run
+  // that took the full render is not deferred (the build step's rule), and one that did not gave
+  // its use back.
+  it('a deferred check’s continuation carries no full render', async () => {
+    const defer: BuildOutput = {
+      status: 'partial',
+      pages: 50,
+      fixes: 1,
+      defer: { continuation: 1, resumeInMs: 3_600_000 },
+    };
+    const { events } = await drive({ build: defer }, T0, { ...EVENT, fullRender: true });
+    const sent = events.at(-1)!.payload as { data: CheckRequested };
+    expect(sent.data.continuation).toEqual({ n: 1, firstBatch: 4 });
+    expect('fullRender' in sent.data).toBe(false);
+  });
+
   it('asks for none when the render step did not take one', async () => {
     const { ids } = await drive();
     expect(ids).not.toContain('full-render');
