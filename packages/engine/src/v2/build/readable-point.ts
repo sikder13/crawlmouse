@@ -28,23 +28,17 @@
  * crawl template key, so a fix's effect that names a template still finds its pages; a template whose
  * pages fall in more than one group is keyed per group, so each key's pages carry one value.
  */
-import { GRADE_VERSION } from '../grade/weights.js';
 import type { ReadablePage } from '../grade/readable.js';
 import { siteEstimate, type SiteEstimate } from '../render/estimate.js';
 import { readableGroups } from '../render/readable-groups.js';
+import { gradeVersionOf } from './grade-versions.js';
 
-/** The grade version a check created with the Readable-point switch on is graded at. */
-export const READABLE_POINT_GRADE_VERSION = '2.1.0';
+// The versions, one per setting of this switch and the AI-letter one, are in grade-versions.ts.
+export { GRADE_VERSIONS, isReadablePoint, READABLE_POINT_GRADE_VERSION } from './grade-versions.js';
 
-/** The grade versions this engine builds: today's, and the Readable-point one. */
-export const GRADE_VERSIONS: readonly string[] = [GRADE_VERSION, READABLE_POINT_GRADE_VERSION];
-
-export const isReadablePoint = (gradeVersion: string): boolean =>
-  gradeVersion === READABLE_POINT_GRADE_VERSION;
-
-/** The version a new check is created at, with the switch on or off. */
+/** The version a new check is created at, with this switch on or off and the AI-letter one off. */
 export const gradeVersionFor = (readablePointOn: boolean): string =>
-  readablePointOn ? READABLE_POINT_GRADE_VERSION : GRADE_VERSION;
+  gradeVersionOf({ readablePoint: readablePointOn, aiLetter: false });
 
 /**
  * The floors: §2.4's two, and CTO note 059's large group (a group holding `large_group_share` or more

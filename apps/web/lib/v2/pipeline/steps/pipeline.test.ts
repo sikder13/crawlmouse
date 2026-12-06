@@ -582,6 +582,30 @@ describe('the Readable-point switch through the steps (CTO note 058)', () => {
     expect(rows.get(CHECK)!.progress!.jobs!.render.total).toBe(graded());
   });
 
+  it('AI letter on: a check at 2.2.0 builds at 2.2.0, its letter naming the three parts it is from', async () => {
+    await runRecorded({ gradeVersion: '2.2.0', env: { V2_AI_LETTER_THREE_PARTS: '1' } });
+    expect(built().grade_version).toBe('2.2.0');
+    expect(built().ai_readability!.total_from).toEqual({ access: 40, readable: 30, signals: 10 });
+    expect(built().ai_readability!.withheld_reasons).not.toContain('quotable_unmeasured');
+  });
+
+  it('both on: a check at 2.3.0 renders from every graded page and builds at 2.3.0', async () => {
+    const { rows } = await runRecorded({
+      gradeVersion: '2.3.0',
+      env: { V2_READABLE_POINT: '1', V2_AI_LETTER_THREE_PARTS: '1' },
+    });
+    expect(built().grade_version).toBe('2.3.0');
+    expect(built().ai_readability!.total_from).toEqual({ access: 40, readable: 30, signals: 10 });
+    expect(rows.get(CHECK)!.progress!.jobs!.render.total).toBe(graded());
+  });
+
+  it('a check at 2.2.0 fails build_failed when the AI-letter switch is off at its build', async () => {
+    await expect(runRecorded({ gradeVersion: '2.2.0' })).rejects.toThrow(
+      'check failed: build_failed',
+    );
+    expect(persisted).toHaveLength(0);
+  });
+
   it('a check at 2.1.0 fails build_failed when the switch is off at its build, as a version bump did', async () => {
     await expect(runRecorded({ gradeVersion: '2.1.0' })).rejects.toThrow(
       'check failed: build_failed',

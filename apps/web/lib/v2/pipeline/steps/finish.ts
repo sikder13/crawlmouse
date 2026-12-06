@@ -144,7 +144,8 @@ export function finishSteps(
       const sha = deps.env.VERCEL_GIT_COMMIT_SHA?.trim() ?? '';
       if (!SHA.test(sha)) throw new CheckFailure('build_failed');
       const check = await deps.store.check(event.checkId);
-      // The version the switch gives now: GRADE_VERSION, or the Readable-point one (readable-point.ts).
+      // The version the switches give now: GRADE_VERSION, or that of the grading switches that are on
+      // (readable-point.ts `checkGradeVersion`).
       if (check.grade_version !== checkGradeVersion(deps.env) || check.started_at === null) {
         throw new CheckFailure('build_failed');
       }

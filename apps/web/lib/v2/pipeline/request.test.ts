@@ -189,6 +189,20 @@ describe('requestCheck (D13)', () => {
     expect(on.rows.get(b.checkId)!.grade_version).toBe('2.1.0');
   });
 
+  it('creates the check at an AI-letter grade version only with V2_AI_LETTER_THREE_PARTS=1', async () => {
+    const at = async (env: Record<string, string>) => {
+      const h = harness();
+      const { checkId } = await requestCheck(
+        { ...h.deps, env },
+        { siteId: SITE.id, trigger: 'manual' },
+      );
+      return h.rows.get(checkId)!.grade_version;
+    };
+    expect(await at({})).toBe(GRADE_VERSION);
+    expect(await at({ V2_AI_LETTER_THREE_PARTS: '1' })).toBe('2.2.0');
+    expect(await at({ V2_AI_LETTER_THREE_PARTS: '1', V2_READABLE_POINT: '1' })).toBe('2.3.0');
+  });
+
   it('writes the queued row and the event the run reads', async () => {
     const h = harness();
     const { checkId } = await requestCheck(h.deps, {

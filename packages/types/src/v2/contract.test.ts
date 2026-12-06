@@ -149,12 +149,16 @@ describe('every required field is load-bearing', () => {
   // notes 040.2 and 044.4, which ask for a stored field old rows satisfy). A required key would make
   // every stored check and minted snapshot fail to parse. `without_js.readable` is recorded only on a
   // check graded at the Readable-point grade version (CTO note 058), so every other check has none.
-  it("no field anywhere in the contract is optional, except a crawler row's pages_served and a check's reached_render_cap and readable", () => {
+  it("no field anywhere in the contract is optional, except a crawler row's pages_served, a check's reached_render_cap and readable, and an AI grade's total_from", () => {
     const optional = [FixtureDatasetSchema, ...ENTITIES.map((e) => e.schema)]
       .flatMap((s) => nodes(s))
       .filter((n) => schemaType(n.schema) === 'optional')
       .map((n) => n.path);
     expect([...optional].sort()).toEqual([
+      'ai_readability<0>.total_from',
+      'ai_readability<1>.total_from',
+      'checks[].ai_readability<0>.total_from',
+      'checks[].ai_readability<1>.total_from',
       'checks[].crawlers[].pages_served',
       'checks[].without_js.reached_render_cap',
       'checks[].without_js.readable',
