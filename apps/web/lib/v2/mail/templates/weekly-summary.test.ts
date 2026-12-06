@@ -170,11 +170,35 @@ describe('the weekly summary (D6)', () => {
     expect(m.text).not.toContain('Technical SEO A 90 → A 91');
   });
 
-  it('is never rendered empty', () => {
+  it('is never rendered with no change and no check', () => {
     expect(() => weeklySummaryTemplate(input([]))).toThrow(RangeError);
     expect(() =>
       weeklySummaryTemplate(input([{ siteId: A, host: 'a.example', changes: [] }])),
     ).toThrow(RangeError);
+    expect(() =>
+      weeklySummaryTemplate(
+        input([{ siteId: A, host: 'a.example', changes: [], checked: 0, nextCheckAt: null }]),
+      ),
+    ).toThrow(RangeError);
+  });
+
+  it('renders a checked, quiet week: the count, each site’s next check, escaped, with its link', () => {
+    const mail = weeklySummaryTemplate(
+      input([
+        {
+          siteId: A,
+          host: '<b>a.example</b>',
+          changes: [],
+          checked: 1,
+          nextCheckAt: '2026-11-23T11:14:00.000Z',
+        },
+      ]),
+    );
+    expect(mail.subject).toBe('Your week on Crawlmouse: 1 site checked, nothing changed');
+    expect(mail.text).toMatch(/1 site checked this week, nothing changed \(/);
+    expect(mail.text).toMatch(/: next check Mon 23 Nov, /);
+    expect(mail.html).not.toContain('<b>a.example</b>');
+    expect(mail.html).toContain(`/sites/${A}`);
   });
 });
 

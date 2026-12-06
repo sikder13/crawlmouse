@@ -237,12 +237,64 @@ describe('sendSummary (D6)', () => {
     expect(mail.text).not.toContain('A → A');
   });
 
-  it('is never sent empty', async () => {
-    for (const sites of [[], [{ siteId: SITE, host: 'shop.example', changes: [] }]]) {
+  it('is never sent for a week with no change and no check', async () => {
+    for (const sites of [
+      [],
+      [{ siteId: SITE, host: 'shop.example', changes: [] }],
+      [{ siteId: SITE, host: 'shop.example', changes: [], checked: 0, nextCheckAt: null }],
+    ]) {
       const h = harness({ sites });
       expect(await sendSummary(h.deps, DUE)).toEqual({ skip: 'empty' });
       expect(h.sent).toEqual([]);
     }
+  });
+
+  // Gap 1 of the trial loop (note 044): a paying customer whose sites were checked and did not change
+  // heard nothing for the week. A checked, quiet week is now said as such.
+  const QUIET_AT = '2026-11-23T11:14:00.000Z';
+  it('says a checked, quiet week: how many sites were checked, and when each is next', async () => {
+    const OTHER = '50000000-0000-4000-8000-000000000002';
+    const h = harness({
+      sites: [
+        { siteId: SITE, host: 'shop.example', changes: [], checked: 1, nextCheckAt: QUIET_AT },
+        { siteId: OTHER, host: 'blog.example', changes: [held], checked: 2, nextCheckAt: null },
+      ],
+    });
+    expect(await sendSummary(h.deps, DUE)).toEqual({ sent: 2, outcomes: ['sent', 'sent'] });
+    const mail = h.sent[0]!;
+    expect(mail.subject).toBe('Your week on Crawlmouse: 2 sites checked, nothing changed');
+    expect(mail.text).toContain('2 sites checked this week, nothing changed (9 Nov to 15 Nov).');
+    expect(mail.text).toContain('shop.example: next check Mon 23 Nov, 06:14 EST');
+    expect(mail.text).toContain('blog.example: no check scheduled');
+    expect(mail.text).not.toContain('A → A');
+    expect(h.captures).toEqual([{ accountId: ACCOUNT, properties: { sites: 0, changes: 0 } }]);
+  });
+
+  it('gives each seat its own sites: their changes, or their quiet week, or nothing', async () => {
+    const OTHER = '50000000-0000-4000-8000-000000000002';
+    const IDLE = '50000000-0000-4000-8000-000000000003';
+    const h = harness({
+      sites: [
+        { siteId: SITE, host: 'shop.example', changes: [change], checked: 1, nextCheckAt: null },
+        { siteId: OTHER, host: 'quiet.example', changes: [], checked: 1, nextCheckAt: QUIET_AT },
+        { siteId: IDLE, host: 'idle.example', changes: [], checked: 0, nextCheckAt: null },
+      ],
+      recipients: [
+        { seatId: SEAT_1, email: 'one@agency.example', sites: null },
+        { seatId: SEAT_2, email: 'two@agency.example', sites: [OTHER] },
+        { seatId: SEAT_3, email: 'three@agency.example', sites: [IDLE] },
+      ],
+    });
+    await sendSummary(h.deps, DUE);
+    const to = (a: string) => h.sent.find((m) => m.to === a);
+    expect(to('one@agency.example')!.subject).toBe(
+      'Your week on Crawlmouse: 1 change on 1 site, 1 problem',
+    );
+    expect(to('two@agency.example')!.subject).toBe(
+      'Your week on Crawlmouse: 1 site checked, nothing changed',
+    );
+    expect(to('two@agency.example')!.text).not.toContain('shop.example');
+    expect(to('three@agency.example')).toBeUndefined();
   });
 
   it('is never sent to an account marked for deletion', async () => {
