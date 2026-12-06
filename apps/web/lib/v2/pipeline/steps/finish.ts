@@ -151,7 +151,8 @@ export function finishSteps(
       const sha = deps.env.VERCEL_GIT_COMMIT_SHA?.trim() ?? '';
       if (!SHA.test(sha)) throw new CheckFailure('build_failed');
       const check = await deps.store.check(event.checkId);
-      // The version the switch gives now: GRADE_VERSION, or the Readable-point one (readable-point.ts).
+      // The version the switches give now: GRADE_VERSION, or that of the grading switches that are on
+      // (readable-point.ts `checkGradeVersion`).
       if (check.grade_version !== checkGradeVersion(deps.env) || check.started_at === null) {
         throw new CheckFailure('build_failed');
       }
@@ -211,10 +212,13 @@ export function finishSteps(
       // R1: a partial check continues later, or is persisted now. `retryAfterMs` is null: the worker
       // does not report a site's Retry-After to the web yet, which comes with a worker release.
       const next = decideContinue(decision, event.continuation?.n ?? 0, null);
-      // Row 17: a run that took the check's full render (merged, or its wait timed out) is not
-      // deferred. Its continuation would decide the full render again, and could give back the use
-      // this run spent (check.ts drops the request from a continuation's event).
-      if (next.action === 'defer' && so?.fullRendered === undefined) {
+      // Not deferred, either of them, since its next run would meet the same thing again:
+      // - a run that took the check's full render (merged, or its wait timed out): its continuation
+      //   would decide the full render again, and could give back the use this run spent (row 17;
+      //   check.ts drops the request from a continuation's event);
+      // - a run that met another worker release (a deploy during the pause): it ends now with what
+      //   the earlier release read.
+      if (next.action === 'defer' && so?.fullRendered === undefined && so?.redeployed !== true) {
         const { continuation, resumeInMs } = next;
         return {
           status,

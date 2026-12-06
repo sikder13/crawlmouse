@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { AI_LETTER_OUT_OF } from './ai-letter.js';
+import { gradeVersionOf } from './grade-versions.js';
 import { READABLE_FLOOR, READABLE_POINT_GRADE_VERSION } from './readable-point.js';
 import { renderBuildSpec, SPEC_URL } from './spec.js';
 
@@ -21,3 +23,29 @@ describe('the Readable-point grade version (CTO notes 058 and 059)', () => {
     expect(spec).toContain('`without_js.readable`');
   });
 });
+
+describe('the AI-letter grade versions (CTO notes 058 and 061)', () => {
+  it('are documented with the switch, each version, the formula and what withholds the letter', () => {
+    const spec = renderBuildSpec();
+    expect(spec).toContain('## The AI-letter grade versions');
+    expect(spec).toContain('V2_AI_LETTER_THREE_PARTS');
+    for (const s of SETTINGS) expect(spec).toContain(`\`${gradeVersionOf(s)}\``);
+    expect(spec).toContain(`× 100 / ${AI_LETTER_OUT_OF}`);
+    expect(spec).toContain('`ai_readability.total_from`');
+    expect(spec).toContain('`check_not_scored`');
+    for (const r of [
+      'too_few_crawlers_measured',
+      'blocked_by_choice',
+      'readable_unmeasured',
+      'signals_unmeasured',
+    ])
+      expect(spec).toContain(`\`${r}\``);
+  });
+});
+
+const SETTINGS = [
+  { readablePoint: false, aiLetter: false },
+  { readablePoint: true, aiLetter: false },
+  { readablePoint: false, aiLetter: true },
+  { readablePoint: true, aiLetter: true },
+];

@@ -28,7 +28,7 @@ import { gradeAssembled } from './grade.js';
 import { lineagesOf, usageOf } from './lineage.js';
 import { renderable } from '../render/sample.js';
 import { plannedEmptyRoots, renderCandidates, sample } from './plan.js';
-import { GRADE_VERSIONS, isReadablePoint } from './readable-point.js';
+import { GRADE_VERSIONS, isReadablePoint } from './grade-versions.js';
 import { decideStatus, type StatusDecision } from './status.js';
 import { checkRecord, robotsText } from './record.js';
 import { summariesOf } from './summaries.js';

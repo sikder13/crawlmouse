@@ -19,7 +19,10 @@ export interface RequestDeps {
   now(): number;
   /** A fresh check id, for a request that is not bucketed. */
   newId(): string;
-  /** Where V2_READABLE_POINT is read (readable-point.ts); the process environment when left out. */
+  /**
+   * Where V2_READABLE_POINT and V2_AI_LETTER_THREE_PARTS are read (readable-point.ts, ai-letter.ts);
+   * the process environment when left out.
+   */
   env?: Readonly<Record<string, string | undefined>>;
 }
 
@@ -100,7 +103,7 @@ export async function requestCheck(
     id: checkId,
     site_id: site.id,
     trigger: req.trigger,
-    // The engine's GRADE_VERSION, or the Readable-point version with V2_READABLE_POINT=1.
+    // The engine's GRADE_VERSION, or the version of the grading switches that are on.
     grade_version: checkGradeVersion(deps.env),
     queued_at: at,
     // Q9: a queued check has a heartbeat from the start, so the reaper can tell it is waiting.

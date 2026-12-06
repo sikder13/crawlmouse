@@ -36,6 +36,7 @@ import { REQUEST_TIMEOUT_MS } from '@crawlmouse/engine/v2/pipeline';
 import { RENDER_STEP_MS } from './deps';
 import { NO_DAILY_BUDGET, checkSteps, fullRenderSteps, type StepDeps } from './index';
 import { failCheck } from './lifecycle';
+import { loadResults, loadResultsForBuild, loadResultsForPlanning } from './stored';
 import type { WorkerClient } from '../../../worker-client/types';
 import type { RowTarget } from '../types';
 
@@ -214,7 +215,7 @@ function recordedRig(over: RecordedOver = {}) {
     const result = await runCheck({ event: { data: event }, step: tools, runId }, steps);
     return { result, ids, sent };
   };
-  return { run, posted, results, evidence, batches, rows, clock, store, steps };
+  return { run, posted, results, evidence, batches, rows, clock, store, steps, deps };
 }
 
 describe('checkSteps under runCheck, on the recorded worker batches', () => {
@@ -806,6 +807,30 @@ describe('the Readable-point switch through the steps (CTO note 058)', () => {
     expect(rows.get(CHECK)!.progress!.jobs!.render.total).toBe(graded());
   });
 
+  it('AI letter on: a check at 2.2.0 builds at 2.2.0, its letter naming the three parts it is from', async () => {
+    await runRecorded({ gradeVersion: '2.2.0', env: { V2_AI_LETTER_THREE_PARTS: '1' } });
+    expect(built().grade_version).toBe('2.2.0');
+    expect(built().ai_readability!.total_from).toEqual({ access: 40, readable: 30, signals: 10 });
+    expect(built().ai_readability!.withheld_reasons).not.toContain('quotable_unmeasured');
+  });
+
+  it('both on: a check at 2.3.0 renders from every graded page and builds at 2.3.0', async () => {
+    const { rows } = await runRecorded({
+      gradeVersion: '2.3.0',
+      env: { V2_READABLE_POINT: '1', V2_AI_LETTER_THREE_PARTS: '1' },
+    });
+    expect(built().grade_version).toBe('2.3.0');
+    expect(built().ai_readability!.total_from).toEqual({ access: 40, readable: 30, signals: 10 });
+    expect(rows.get(CHECK)!.progress!.jobs!.render.total).toBe(graded());
+  });
+
+  it('a check at 2.2.0 fails build_failed when the AI-letter switch is off at its build', async () => {
+    await expect(runRecorded({ gradeVersion: '2.2.0' })).rejects.toThrow(
+      'check failed: build_failed',
+    );
+    expect(persisted).toHaveLength(0);
+  });
+
   it('a check at 2.1.0 fails build_failed when the switch is off at its build, as a version bump did', async () => {
     await expect(runRecorded({ gradeVersion: '2.1.0' })).rejects.toThrow(
       'check failed: build_failed',
@@ -1049,6 +1074,91 @@ describe('R1: a partial check the build step defers', () => {
     expect(last.built.page_results).toEqual(oneRun.built.page_results);
     expect(last.built.link_edges).toEqual(oneRun.built.link_edges);
   });
+});
+
+// Q1's finding on R1 (staging 47ce5b59): a worker deploy during a check's pause failed the whole
+// check. A continuation that meets another release now stops asking for batches (inngest/check.ts
+// `redeployed`) and its build reads what the earlier release read: the other release's stored batch is
+// not built, and the check is not deferred again, since its next run would meet the same release.
+describe('R1: a continuation that met another worker release', () => {
+  const NEW_RELEASE = 'f9c759a8ff5d';
+
+  /** A crawl batch of the recording, stored as batch `n` as if read from another release. */
+  async function storeOtherRelease(rig: ReturnType<typeof recordedRig>, n: number): Promise<void> {
+    const source = readRecorded('batches').find((b) => b.kind === 'crawl') as CrawlBatchResult;
+    const other: CrawlBatchResult = {
+      ...source,
+      batch_id: `${CHECK}:${n}`,
+      pages: source.pages.map((p) => ({ ...p, worker_release: NEW_RELEASE })),
+    };
+    const path = `anon/${SITE_ID}/${CHECK}/batch-${n}.json.gz`;
+    await putJson(rig.evidence, path, other);
+    const at = new Date(rig.clock.now).toISOString();
+    await rig.store.upsertBatch({
+      check_id: CHECK,
+      batch: n,
+      kind: 'crawl',
+      nonce: `nonce-other-${n}`.padEnd(22, '0'),
+      posted_at: at,
+    } as never);
+    await rig.store.endBatch(CHECK, n, {
+      status: 'done',
+      result_path: path,
+      finished_at: at,
+      summary: { release: NEW_RELEASE },
+    } as never);
+  }
+
+  it('is built from the earlier release’s batches only, and not deferred again', async () => {
+    type Built = { built: { page_results: unknown[]; link_edges: unknown[] } };
+    // What one run builds from the recording, left partial the same way.
+    await runRecorded({
+      firstOutOfTime: true,
+      event: { ...EVENT, continuation: { n: 2, firstBatch: 1 } },
+    });
+    const oneRun = structuredClone(persisted[0]) as Built;
+    persisted.length = 0;
+
+    const rig = recordedRig({ firstOutOfTime: true });
+    expect((await rig.run(EVENT, 'run-1')).result).toEqual({ status: 'deferred' });
+    // The continuation's read stored a batch from the new release (batch 5, past the first run's).
+    await storeOtherRelease(rig, 5);
+    const continuation: CheckRequested = { ...EVENT, continuation: { n: 1, firstBatch: 5 } };
+
+    // Told nothing of a redeploy, the build defers the partial check again, as R1 does.
+    const control = await rig.steps.build(continuation, {} as never);
+    expect(control.defer).toBeDefined();
+
+    const out = await rig.steps.build(continuation, { redeployed: true } as never);
+    expect(out.defer).toBeUndefined();
+    expect(out.status).toBe('partial');
+    const built = (await getJson(rig.evidence, `anon/${SITE_ID}/${CHECK}/built.json.gz`)) as Built;
+    // Exactly what one run builds: the new release's batch is not in it.
+    expect(built.built.page_results).toEqual(oneRun.built.page_results);
+    expect(built.built.link_edges).toEqual(oneRun.built.link_edges);
+  });
+
+  it.each([5, 6, 12])(
+    'every loader leaves out a batch of another release stored as batch %i',
+    async (n) => {
+      const rig = recordedRig({ firstOutOfTime: true });
+      await rig.run(EVENT, 'run-1');
+      const loaders = [loadResults, loadResultsForPlanning, loadResultsForBuild] as const;
+      const before = await Promise.all(loaders.map((load) => load(rig.deps, EVENT)));
+      await storeOtherRelease(rig, n);
+      const after = await Promise.all(loaders.map((load) => load(rig.deps, EVENT)));
+      for (const [i, load] of loaders.entries()) {
+        expect(
+          after[i]!.map((b) => b.batch_id),
+          load.name,
+        ).toEqual(before[i]!.map((b) => b.batch_id));
+        expect(
+          after[i]!.some((b) => b.batch_id === `${CHECK}:${n}`),
+          load.name,
+        ).toBe(false);
+      }
+    },
+  );
 });
 
 // R1 step 7: what a check sends when it ends, it sends after its last run only. The email and the

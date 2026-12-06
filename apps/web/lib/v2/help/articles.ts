@@ -29,7 +29,10 @@ import { CAPABILITIES, type CapabilityKey } from '../view/agencies';
 import { AI_WAITING } from '../view/effect-headline';
 import { SEGMENT_KEYS, SEGMENTS } from '../view/segment/frame';
 import { capitalise, count, numberWord, plural } from '../words';
+import { aiLetterEnabled } from '../ai-letter';
+import { NOT_YET_IN_THE_SCORE } from '../sentences';
 import {
+  AI_LETTER_PARTS,
   AI_WEIGHTS,
   CRAWL_USER_AGENT,
   CRAWLER_TAG,
@@ -156,9 +159,21 @@ function whatAnAuditMeasures(): HelpArticle {
   };
 }
 
-function howGradesAreCalculated(): HelpArticle {
+/**
+ * With the AI-letter switch on (`aiLetter`), the letter is from AI_LETTER_PARTS scaled to 100, and each
+ * other part is listed as shown and not yet in the score; its reason no longer withholds the grade.
+ */
+function howGradesAreCalculated(aiLetter: boolean): HelpArticle {
   const part = ([name, what]: [string, string], weight: number) =>
     s(`${name}, up to ${weight} points: ${what}.`);
+  const keys = Object.keys(AI_WEIGHTS) as (keyof typeof AI_WEIGHTS)[];
+  const inLetter = (k: keyof typeof AI_WEIGHTS) =>
+    !aiLetter || (AI_LETTER_PARTS as readonly string[]).includes(k);
+  const scored = keys.filter(inLetter);
+  const outOf = scored.reduce((n, k) => n + AI_WEIGHTS[k], 0);
+  const unscored = keys.filter((k) => !inLetter(k));
+  // the reason that names a part not in the letter withholds nothing
+  const withheldBy = GRADE_WITHHELD.filter((r) => !unscored.some((k) => r === `${k}_unmeasured`));
   return {
     slug: 'how-grades-are-calculated',
     question: HELP_QUESTIONS['how-grades-are-calculated'],
@@ -166,10 +181,19 @@ function howGradesAreCalculated(): HelpArticle {
       'The parts of AI readability and Technical SEO, their weights, and when a grade is withheld.',
     blocks: [
       { kind: 'heading', text: 'AI readability' },
-      p(s(`AI readability adds ${numberWord(Object.keys(AI_WEIGHTS).length)} parts:`)),
+      p(
+        s(
+          unscored.length
+            ? `AI readability adds ${numberWord(scored.length)} parts, scaled from ${outOf} points to 100:`
+            : `AI readability adds ${numberWord(scored.length)} parts:`,
+        ),
+      ),
       list(
-        ...(Object.keys(AI_WEIGHTS) as (keyof typeof AI_WEIGHTS)[]).map((k) =>
-          part(AI_PARTS[k], AI_WEIGHTS[k]),
+        ...scored.map((k) => part(AI_PARTS[k], AI_WEIGHTS[k])),
+        ...unscored.map((k) =>
+          s(
+            `${AI_PARTS[k][0]}, up to ${AI_WEIGHTS[k]} points: ${AI_PARTS[k][1]}. It is shown, and ${NOT_YET_IN_THE_SCORE}.`,
+          ),
         ),
       ),
       p(
@@ -188,7 +212,7 @@ function howGradesAreCalculated(): HelpArticle {
           'When a part cannot be measured, the grade is withheld rather than guessed, and the result says why. For AI readability it says which of these apply:',
         ),
       ),
-      list(...GRADE_WITHHELD.map((r) => s(`${AI_WAITING[r]}.`))),
+      list(...withheldBy.map((r) => s(`${AI_WAITING[r]}.`))),
       p(
         s(
           `Technical SEO is not graded when the audit has too little to grade, for example fewer than ${numberWord(MIN_GRADEABLE_PAGES)} pages it could grade.`,
@@ -615,11 +639,16 @@ function deleteAccount(): HelpArticle {
   };
 }
 
-/** The twelve articles, in the index's order. */
-export function helpArticles(): HelpArticle[] {
+/**
+ * The twelve articles, in the index's order. `aiLetter` is the AI-letter switch (lib/v2/ai-letter.ts),
+ * read from the environment unless given.
+ */
+export function helpArticles({
+  aiLetter = aiLetterEnabled(),
+}: { aiLetter?: boolean } = {}): HelpArticle[] {
   return [
     whatAnAuditMeasures(),
-    howGradesAreCalculated(),
+    howGradesAreCalculated(aiLetter),
     crawlerShownAsBlocked(),
     fixStillOpen(),
     auditExpired(),

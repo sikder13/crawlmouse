@@ -14,6 +14,8 @@ import type { MapDrawing } from '@crawlmouse/engine/v2/pipeline';
 import { z } from 'zod';
 import { effectiveTier, GATES, type EntitlementClock } from '../../entitlement-v2';
 import { gunzipJson } from './evidence';
+import { homepageOf } from './request';
+import { robotsMissOf } from './robots-miss';
 import { answeredOf } from './statuses';
 import { loadCheck, withSiteHistory, type EdgeRead } from './load';
 import { linksNotAllHeld } from '../view/segment/links-facts';
@@ -184,8 +186,11 @@ export async function loadCheckFor(
   if (status === 'failed') {
     // A stored word that is not one of the pipeline's reasons is shown as its catch-all.
     const reason = access.failureReason ?? 'internal';
+    // A check that read nothing: what its crawl batches kept of why says what happened.
     const rows =
-      reason === 'nothing_read' ? await deps.read.rows('crawl_batches', 'check_id', [checkId]) : [];
+      reason === 'nothing_read' || reason === 'site_unreachable'
+        ? await deps.read.rows('crawl_batches', 'check_id', [checkId])
+        : [];
     return {
       state: 'failed',
       checkId,
@@ -193,8 +198,9 @@ export async function loadCheckFor(
       failedAt: access.finishedAt ?? access.queuedAt,
       reason,
       kept,
-      backoff: stoppedByBackoff(rows),
-      answered: answeredOf(rows),
+      backoff: reason === 'nothing_read' && stoppedByBackoff(rows),
+      robots: robotsMissOf(rows, new URL(homepageOf(host)).origin),
+      answered: reason === 'nothing_read' ? answeredOf(rows) : [],
     };
   }
   const [dataset, map, tier] = await Promise.all([

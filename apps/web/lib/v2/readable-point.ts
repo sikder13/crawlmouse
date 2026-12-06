@@ -11,7 +11,8 @@
  * created at. On for the value `1` only, whitespace ignored, like CRAWL_PAUSED. Vercel applies a
  * change on the next deployment. Not a NEXT_PUBLIC_ variable.
  */
-import { gradeVersionFor } from '@crawlmouse/engine/v2/pipeline';
+import { gradeVersionOf } from '@crawlmouse/engine/v2/pipeline';
+import { aiLetterEnabled } from './ai-letter';
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -19,6 +20,9 @@ export function readablePointEnabled(env: Env = process.env): boolean {
   return env.V2_READABLE_POINT?.trim() === '1';
 }
 
-/** The grade version a check created now is graded at: what `GRADE_VERSION` reads under the switch. */
+/**
+ * The grade version a check created now is graded at: what `GRADE_VERSION` reads under this switch and
+ * the AI-letter one (ai-letter.ts), one version per setting of the two.
+ */
 export const checkGradeVersion = (env: Env = process.env): string =>
-  gradeVersionFor(readablePointEnabled(env));
+  gradeVersionOf({ readablePoint: readablePointEnabled(env), aiLetter: aiLetterEnabled(env) });

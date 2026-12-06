@@ -39,6 +39,7 @@ import {
   type WorkerErrorKind,
 } from '../../../worker-client/types';
 import { putJson } from '../evidence';
+import { RobotsMissesSchema, robotsMissesOf } from '../robots-miss';
 import { AnswersSchema, answersOf } from '../statuses';
 import { ACCESS_BATCH_BUDGET, CONTINUATION_MIN_GAP_MS, CRAWL_BATCH_BUDGET } from '../limits';
 import type { StepDeps } from './deps';
@@ -71,6 +72,8 @@ const ReadSummarySchema = z.strictObject({
   timing: BatchTimingSchema.optional(),
   /** What stopped the batch at its site (`stoppedBy`); absent from a row read before it was kept. */
   stopped_by: SiteStopReasonSchema.nullable().optional(),
+  /** The robots.txt the batch could not use (robots-miss.ts); absent from a row read before it was kept. */
+  robots_unreachable: RobotsMissesSchema.optional(),
   /**
    * A crawl batch's fetched pages by what they answered: status, challenge, the host a redirect away
    * led to (statuses.ts); absent from a row read before it was kept.
@@ -123,6 +126,7 @@ export function countsOf(result: BatchResult) {
     access_pages: isCrawl(result) ? 0 : new Set(result.access_tests.map((t) => t.page_url)).size,
     partial: result.partial !== null,
     stopped_by: stoppedBy(result),
+    robots_unreachable: robotsMissesOf(result),
     answers: isCrawl(result) ? answersOf(result.pages) : [],
   };
 }

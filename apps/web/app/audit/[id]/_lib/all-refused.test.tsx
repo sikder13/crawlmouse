@@ -26,6 +26,7 @@ const failed = (answered: Answer[], over: Partial<Failed> = {}): Failed => ({
   kept: false,
   backoff: false,
   answered,
+  robots: null,
   ...over,
 });
 const a = (status: number, pages: number, more: Partial<Answer> = {}): Answer => ({
@@ -190,6 +191,17 @@ describe('a check whose every page answered without a 2xx, by the kind of answer
     const backedOff = noticeOf(failed([a(429, 3)], { backoff: true }));
     expect(backedOff.lines.join(' ')).toContain('too many requests');
     expect(backedOff.title).toBe('We could not read this site');
+  });
+
+  // The two kinds of words cannot both be due in practice (a robots.txt that could not be used means
+  // no page was fetched), so the order is a rule, pinned here: what the pages answered comes first.
+  it('what the pages answered comes before a robots.txt finding', () => {
+    const n = noticeOf(failed([a(403, 5)], { robots: { why: 'challenged', status: 429 } }));
+    expect(n.title).toBe('This site refused our crawler');
+    expect(n.lines[0]).toContain('all 5 pages refused our crawler (HTTP 403)');
+    expect(noticeOf(failed([], { robots: { why: 'challenged', status: 429 } })).title).toBe(
+      'This site challenged our crawler',
+    );
   });
 
   it('applies to nothing_read only', () => {

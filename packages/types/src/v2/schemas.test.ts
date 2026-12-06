@@ -178,6 +178,42 @@ const robotsEvidence = () => ({
   body_complete: true,
 });
 
+/**
+ * An AI letter from Access, Readable and Signals (CTO notes 058 and 061): 37.2 + 30 + 10 = 77.2 of 80,
+ * × 100 / 80 = 96.5; Quotable shown, unscored.
+ */
+const threePartLetter = () => ({
+  withheld: false as const,
+  withheld_reasons: [],
+  total: 96.5,
+  grade: 'A',
+  components: {
+    access: { score: 37.2, max: 40, heuristic: false, range: null },
+    readable: { score: 30, max: 30, heuristic: false, range: null },
+    quotable: { score: null, max: 20, heuristic: true, range: { min: 0, max: 20 } },
+    signals: { score: 10, max: 10, heuristic: false, range: null },
+  },
+  access_range: null,
+  scored_from_fewer_crawlers: null,
+  total_from: { access: 40 as const, readable: 30 as const, signals: 10 as const },
+});
+
+/** The same letter withheld for Readable, a range under its floor. */
+const threePartWithheld = () => {
+  const g = threePartLetter();
+  return {
+    ...g,
+    withheld: true as const,
+    withheld_reasons: ['readable_unmeasured'],
+    total: null,
+    grade: null,
+    components: {
+      ...g.components,
+      readable: { score: null, max: 30, heuristic: false, range: { min: 10.64, max: 24.27 } },
+    },
+  };
+};
+
 const CASES: RuleCase[] = [
   // ── Account ──────────────────────────────────────────────────────────────────────────────────
   {
@@ -962,6 +998,47 @@ const CASES: RuleCase[] = [
       return { ...g, total: g.total + 3 };
     },
   },
+  {
+    rule: 'total_sum',
+    breaks: 'a total from Access, Readable and Signals, summed and not scaled to 100',
+    schema: AiReadabilitySchema,
+    input: () => ({ ...threePartLetter(), total: 77.2, grade: 'B' }),
+  },
+  {
+    rule: 'total_sum',
+    breaks: 'a total from all four with Quotable unscored',
+    schema: AiReadabilitySchema,
+    input: () => {
+      const g: Partial<ReturnType<typeof threePartLetter>> = threePartLetter();
+      delete g.total_from;
+      return { ...g, total: 77.2, grade: 'B' };
+    },
+  },
+  {
+    rule: 'withheld_reasons_match',
+    breaks: 'a letter from three parts withheld for Quotable',
+    schema: AiReadabilitySchema,
+    input: () => ({
+      ...threePartWithheld(),
+      withheld_reasons: ['readable_unmeasured', 'quotable_unmeasured'],
+    }),
+  },
+  {
+    rule: 'withheld_unmeasured',
+    breaks: 'a letter from three parts withheld while each of the three is scored',
+    schema: AiReadabilitySchema,
+    input: () => {
+      const g = threePartWithheld();
+      return {
+        ...g,
+        withheld_reasons: ['quotable_unmeasured'],
+        components: {
+          ...g.components,
+          readable: { score: 30, max: 30, heuristic: false, range: null },
+        },
+      };
+    },
+  },
   // ── Site ────────────────────────────────────────────────────────────────────────────────────
   {
     rule: 'schedule_timed',
@@ -1604,6 +1681,30 @@ describe('every rule is defined in rules.ts, with a case for each way it breaks'
     });
     expect(Object.keys(RULES).length).toBeGreaterThan(40);
     expect(missing).toEqual([]);
+  });
+});
+
+describe('an AI letter from Access, Readable and Signals (total_from)', () => {
+  it('parses given, with Quotable unscored or scored, its total the three scaled to 100', () => {
+    expect(AiReadabilitySchema.safeParse(threePartLetter()).success).toBe(true);
+    const scored = threePartLetter();
+    const quotable = { score: 20, max: 20, heuristic: true, range: null };
+    expect(
+      AiReadabilitySchema.safeParse({ ...scored, components: { ...scored.components, quotable } })
+        .success,
+    ).toBe(true);
+  });
+
+  it('parses withheld for a part of its total, naming no quotable_unmeasured', () => {
+    expect(AiReadabilitySchema.safeParse(threePartWithheld()).success).toBe(true);
+  });
+
+  it('is absent from the grades of the three fixtures read here: a four-part grade reads as before', () => {
+    const grades = [bad, clean, challenged].flatMap((d) =>
+      d.checks.flatMap((c) => (c.ai_readability ? [c.ai_readability] : [])),
+    );
+    expect(grades.length).toBeGreaterThan(0);
+    expect(grades.filter((g) => 'total_from' in g)).toEqual([]);
   });
 });
 

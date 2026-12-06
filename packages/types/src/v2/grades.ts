@@ -12,6 +12,12 @@
  * read it. `scored_from_fewer_crawlers` says when Access was scored from fewer than two crawlers
  * because the rest are disallowed by robots.txt. The engine scores letters on v1's scale; the
  * contract does not pin AI letters to scores.
+ *
+ * `total_from`, when present, names the components the total is from, each with its maximum: Access,
+ * Readable and Signals, the AI letter of the engine's AI-letter grade versions (CTO notes 058 and 061).
+ * The total is then their sum scaled from their maxima to 100 (× 100 / 80, `total_sum`), Quotable is shown and not in the score (scored or not, it
+ * withholds nothing), and a withheld grade names no `quotable_unmeasured`. Absent, the total is the sum
+ * of all four, as every check graded before it carries.
  */
 import { z } from 'zod';
 import { ScoreSchema, ShareSchema } from './common.js';
@@ -83,6 +89,23 @@ function maybeScored<Max extends number, H extends boolean>(max: Max, heuristic:
 const reasons = z.array(WithheldReasonSchema);
 
 /**
+ * The components an AI-letter total is from, each with its maximum (see the header): Access 40,
+ * Readable 30 and Signals 10. Absent, the total is from all four.
+ */
+const totalFrom = z
+  .strictObject({ access: z.literal(40), readable: z.literal(30), signals: z.literal(10) })
+  .optional();
+
+/** The four components' maxima, which a total from some of them is scaled by to 100. */
+const AI_MAX = { access: 40, readable: 30, quotable: 20, signals: 10 } as const;
+type AiPart = keyof typeof AI_MAX;
+const AI_PARTS = Object.keys(AI_MAX) as AiPart[];
+
+/** The parts a grade's total is from: those `total_from` names, or all four. */
+const partsOf = (g: { total_from?: object | undefined }): readonly AiPart[] =>
+  g.total_from ? AI_PARTS.filter((k) => k in g.total_from!) : AI_PARTS;
+
+/**
  * How many scored crawlers Access was scored from, when that is fewer than two (FACTS I4): every
  * other scored crawler is disallowed by robots.txt, the site's stated choice. Null otherwise.
  */
@@ -96,11 +119,13 @@ const measured = z.strictObject({
   components: z.strictObject({
     access: component(40, false),
     readable: component(30, false),
-    quotable: component(20, true),
+    // Scored in a total from all four; in a total from three (`total_from`), shown as it was measured.
+    quotable: maybeScored(20, true),
     signals: component(10, false),
   }),
   access_range: z.null(),
   scored_from_fewer_crawlers: fewer,
+  total_from: totalFrom,
 });
 
 const withheld = z
@@ -117,11 +142,13 @@ const withheld = z
     }),
     access_range: rangeOf(40).nullable(),
     scored_from_fewer_crawlers: fewer,
+    total_from: totalFrom,
   })
   .check(
     rules((g, rule) => {
       const c = g.components;
-      const parts = [c?.access, c?.readable, c?.quotable, c?.signals];
+      // the components the total is from: a grade withheld names one of those without a score
+      const parts = partsOf(g).map((k) => c?.[k]);
       if (parts.every((p) => p && p.score !== null)) rule.fail('withheld_unmeasured');
       const range = c?.access?.range ?? null;
       const same =
@@ -132,7 +159,9 @@ const withheld = z
       const named: readonly string[] = g.withheld_reasons ?? [];
       const expected: string[] = [
         c?.readable?.score === null ? 'readable_unmeasured' : null,
-        c?.quotable?.score === null ? 'quotable_unmeasured' : null,
+        c?.quotable?.score === null && partsOf(g).includes('quotable')
+          ? 'quotable_unmeasured'
+          : null,
         c?.signals?.score === null ? 'signals_unmeasured' : null,
       ].filter((r): r is string => r !== null);
       const access: readonly string[] = named.filter(
@@ -158,7 +187,15 @@ export const AiReadabilitySchema = z.discriminatedUnion('withheld', [measured, w
     }
     if (g.withheld) return;
     const c = g.components;
-    const sum = c.access.score + c.readable.score + c.quotable.score + c.signals.score;
+    // A total from all four needs Quotable's score; one from three is scaled from their maxima to 100.
+    const from = partsOf(g);
+    const scores = from.map((k) => c[k].score);
+    const outOf = from.reduce((n, k) => n + AI_MAX[k], 0);
+    if (scores.some((x) => x === null)) {
+      rule.fail('total_sum');
+      return;
+    }
+    const sum = ((scores as number[]).reduce((n, x) => n + x, 0) * 100) / outOf;
     if (Math.abs(g.total - sum) > 0.01) rule.fail('total_sum');
   }),
 );

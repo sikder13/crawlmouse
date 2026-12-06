@@ -107,6 +107,11 @@ function GradeCard({ g }: { g: GradeView }) {
           {g.summary}
         </Grade>
       )}
+      {g.basis ? (
+        <p className={styles.gradeBasis} data-v2-addition="" data-v2-letter-basis="">
+          {g.basis}
+        </p>
+      ) : null}
     </Card>
   );
 }

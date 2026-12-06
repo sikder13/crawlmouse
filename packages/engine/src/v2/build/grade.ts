@@ -4,6 +4,9 @@
  *   detectAccess → detectStructure → (orphans and their parents onto the pages) → gradeCheck →
  *   detectorOutcomes (which computes the fix effects, effectsOf, itself)
  *
+ * At an AI-letter grade version (grade-versions.ts) the AI letter is recomputed from Access, Readable
+ * and Signals, and the detected fixes' effects over it (ai-letter.ts, ai-letter-effects.ts).
+ *
  * Each is called once, on the same pages and the same links: the detectors read the links as recorded
  * and file a redirected page's under it themselves (detectors/scope.ts); the grade reads them filed by
  * the same rule (filing.ts). build.calls.test.ts counts the calls and holds the grade's links to
@@ -28,13 +31,11 @@ import { detectorOutcomes } from '../grade/outcomes.js';
 import type { PacketFacts } from '../packets/types.js';
 import { writtenFrom } from '../packets/written.js';
 import type { Assembled } from './assemble.js';
+import { aiLetterFrom } from './ai-letter.js';
+import { fixRecordsOf, withEffects } from './ai-letter-effects.js';
+import { isAiLetter } from './grade-versions.js';
 import { awaitingShellTemplates, awaitingTemplates, emptyRootUrls } from './plan.js';
-import {
-  isReadablePoint,
-  READABLE_POINT_GRADE_VERSION,
-  readablePoint,
-  type ReadableSample,
-} from './readable-point.js';
+import { isReadablePoint, readablePoint, type ReadableSample } from './readable-point.js';
 import { stackOf } from './record.js';
 import type { BuildInput } from './types.js';
 
@@ -108,7 +109,18 @@ export function gradeAssembled(
         })),
       )
     : null;
-  const grades: Grades = point === null ? graded : withReadable(graded, point.inputs);
+  const readableGrades: Grades =
+    point === null ? graded : withReadable(graded, point.inputs, input.check.grade_version);
+  // At an AI-letter grade version, the AI letter is from Access, Readable and Signals, and the fix
+  // effects below are recomputed over it (build/ai-letter.ts).
+  const letter = isAiLetter(input.check.grade_version);
+  const grades: Grades = letter
+    ? {
+        ...readableGrades,
+        grade_version: input.check.grade_version,
+        ai_readability: aiLetterFrom(readableGrades.inputs.ai),
+      }
+    : readableGrades;
   // What a fix's packet is written from besides its own record (packets/types.ts).
   const facts: PacketFacts = {
     homepage_url: assembled.homepage_url,
@@ -122,22 +134,31 @@ export function gradeAssembled(
   // counts them, so a fault is seen where the check's steps are logged.
   const packet_faults: Graded['packet_faults'] = [];
   const emptyRoots = emptyRootUrls(assembled);
-  const { outcomes } = detectorOutcomes(
+  const rendered = [
+    ...detectRendered(withOrphans, {
+      emptyRoots,
+      openTemplates: awaitingShellTemplates(input.fixes),
+    }),
+    ...detectJsOnlyNavigation(withOrphans, renderLinksOf(input.render), {
+      emptyRoots,
+      openTemplates: awaitingTemplates(input.fixes, 'js_only_navigation'),
+    }),
+  ];
+  const fourPart = detectorOutcomes(
     grades,
     access.detections,
     structure,
-    [
-      ...detectRendered(withOrphans, {
-        emptyRoots,
-        openTemplates: awaitingShellTemplates(input.fixes),
-      }),
-      ...detectJsOnlyNavigation(withOrphans, renderLinksOf(input.render), {
-        emptyRoots,
-        openTemplates: awaitingTemplates(input.fixes, 'js_only_navigation'),
-      }),
-    ],
+    rendered,
     writtenFrom(facts, ({ type, fingerprint }) => packet_faults.push({ type, fingerprint })),
-  );
+  ).outcomes;
+  const outcomes = letter
+    ? withEffects(
+        fourPart,
+        fixRecordsOf(grades, access.detections, structure, rendered),
+        grades.inputs,
+        aiLetterFrom,
+      )
+    : fourPart;
   const pages = withOrphans.map((p) => ({
     ...p,
     content_failures: grades.content_failures.get(p.url) ?? null,
@@ -157,13 +178,18 @@ export function gradeAssembled(
 
 /**
  * The grades with Readable from `readable` (one input per graded page, in gradeCheck's order) and the
- * AI readability grade recomputed from it, at the Readable-point grade version. Nothing else moves.
+ * AI readability grade recomputed from it, at a Readable-point grade version (`gradeVersion`). Nothing
+ * else moves.
  */
-function withReadable(grades: Grades, readable: Grades['inputs']['ai']['readable']): Grades {
+function withReadable(
+  grades: Grades,
+  readable: Grades['inputs']['ai']['readable'],
+  gradeVersion: string,
+): Grades {
   const ai = { ...grades.inputs.ai, readable };
   return {
     ...grades,
-    grade_version: READABLE_POINT_GRADE_VERSION,
+    grade_version: gradeVersion,
     ai_readability: aiFrom(ai),
     inputs: { ...grades.inputs, ai },
   };

@@ -983,3 +983,37 @@ describe('countsOf: what a crawl batch’s pages answered', () => {
     expect(await s.steps.read(EVENT, CRAWL_1, SO)).toEqual(first);
   });
 });
+
+describe('countsOf: the robots.txt a crawl batch could not use', () => {
+  it('is kept in the batch’s read summary, which the failed page reads', () => {
+    const crawl = {
+      kind: 'crawl',
+      pages: [],
+      link_edges: [],
+      partial: { reasons: ['robots_unreachable'] },
+      findings: [{ kind: 'robots_unreachable', origin: 'https://bombas.test', why: 'challenged' }],
+      robots: [{ origin: 'https://bombas.test', state: 'unreachable', status: 429 }],
+    } as unknown as Parameters<typeof countsOf>[0];
+    expect(countsOf(crawl).robots_unreachable).toEqual([
+      { origin: 'https://bombas.test', why: 'challenged', status: 429 },
+    ]);
+  });
+
+  it('a retry reads the kept field back from the row', async () => {
+    const recorded = readRecorded('batches');
+    const withMiss = {
+      ...renumbered(recorded[0]!, 1),
+      findings: [{ kind: 'robots_unreachable', origin: HOST, why: 'server_error' }],
+    };
+    const s = await setup(new Map([[1, withMiss]]));
+    await s.steps.post(EVENT, CRAWL_1, SO);
+    const first = await s.steps.read(EVENT, CRAWL_1, SO);
+    expect(s.batches.get(`${CHECK}:1`)).toMatchObject({
+      summary: { robots_unreachable: [{ origin: HOST, why: 'server_error' }] },
+    });
+    s.worker.pollBatch = async () => {
+      throw new Error('read asked the worker for a batch it had read');
+    };
+    expect(await s.steps.read(EVENT, CRAWL_1, SO)).toEqual(first);
+  });
+});

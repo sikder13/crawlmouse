@@ -247,6 +247,95 @@ describe('loadCheckFor: the five states', () => {
     });
   });
 
+  // bombas (staging 719094c5): robots.txt answered 429, read as a challenge. webflow (cd710b21): the
+  // request failed with no status. The failed page reads what the crawl batches kept of it.
+  describe('a check that read nothing: the homepage robots.txt it could not use', () => {
+    const failedWith = async (
+      name: string,
+      reason: string,
+      batches: { kind: 'crawl' | 'access'; robots?: readonly unknown[] }[],
+    ) => {
+      const { checkId } = await anonymousCheck(db, `${name}.example`, new Date(NOW + 60_000));
+      await db.query(
+        `update public.checks set status = 'failed', failure_reason = $2,
+                started_at = '2026-11-06T11:59:00Z', finished_at = '2026-11-06T12:00:00Z'
+          where id = $1`,
+        [checkId, reason],
+      );
+      for (const [i, b] of batches.entries()) {
+        await db.query(
+          `insert into public.crawl_batches (check_id, batch, kind, nonce, status, posted_at,
+                                             finished_at, summary)
+           values ($1, $2, $3, $4, 'done', now(), now(), $5::jsonb)`,
+          [
+            checkId,
+            i + 1,
+            b.kind,
+            `nonce-nonce-nonce-${i + 1}`,
+            JSON.stringify({
+              pages: 0,
+              links: 0,
+              access_tests: 0,
+              partial: true,
+              release: null,
+              stopped_by: null,
+              ...(b.robots && { robots_unreachable: b.robots }),
+            }),
+          ],
+        );
+      }
+      const read = await loadCheckFor(deps, checkId, anonymous);
+      return read?.state === 'failed' ? read.robots : 'not failed';
+    };
+    const home = (name: string) => `https://${name}.example`;
+
+    it.each([
+      ['nothing_read', 'robots-challenged', 'challenged', 429],
+      ['site_unreachable', 'robots-network', 'network', null],
+    ] as const)(
+      'a %s check reads its homepage origin’s (%s)',
+      async (reason, name, why, status) => {
+        expect(
+          await failedWith(name, reason, [
+            {
+              kind: 'crawl',
+              robots: [{ origin: `https://www.${name}.example`, why: 'timeout', status: null }],
+            },
+            { kind: 'crawl', robots: [{ origin: home(name), why, status }] },
+          ]),
+        ).toEqual({ why, status });
+      },
+    );
+
+    it.each([
+      [
+        'another reason',
+        'robots-other',
+        'internal',
+        [
+          {
+            kind: 'crawl',
+            robots: [{ origin: home('robots-other'), why: 'network', status: null }],
+          },
+        ],
+      ],
+      ['a row read before it was kept', 'robots-old', 'nothing_read', [{ kind: 'crawl' }]],
+      [
+        'only an access batch’s',
+        'robots-access',
+        'nothing_read',
+        [
+          {
+            kind: 'access',
+            robots: [{ origin: home('robots-access'), why: 'network', status: null }],
+          },
+        ],
+      ],
+    ] as const)('is null for %s', async (_, name, reason, batches) => {
+      expect(await failedWith(name, reason, [...batches])).toBeNull();
+    });
+  });
+
   it('an expired check is expired whatever its status, at the instant it expires and after', async () => {
     const expiry = new Date(NOW - 1);
     const queued = await anonymousCheck(db, 'expired-queued.example', expiry);

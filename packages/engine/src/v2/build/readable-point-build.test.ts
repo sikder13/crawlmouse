@@ -146,9 +146,9 @@ describe('condition 1: the render pool', () => {
 });
 
 describe('the builder at the Readable-point grade version', () => {
-  it('refuses a version it does not grade, naming the two it does', () => {
+  it('refuses a version it does not grade, naming each it does', () => {
     expect(() => buildCheck(at(recordedBuild(), '9.9.9'))).toThrow(
-      'buildCheck: the check asks for grade 9.9.9; this engine grades 2.0.0 or 2.1.0',
+      'buildCheck: the check asks for grade 9.9.9; this engine grades 2.0.0 or 2.1.0 or 2.2.0 or 2.3.0',
     );
   });
 
