@@ -84,13 +84,17 @@ async function buildOver(
     env: { VERCEL_GIT_COMMIT_SHA: 'a'.repeat(40) },
     render: { daily: NO_DAILY_BUDGET },
   } as unknown as StepDeps;
+  let deferred = false;
   const error = await checkSteps(deps)
     .build(event, {} as never)
     .then(
-      () => null,
+      (out) => {
+        deferred = (out as { defer?: unknown } | undefined)?.defer !== undefined;
+        return null;
+      },
       (e: unknown) => e,
     );
-  return { error, built: evidence.objects.has(pathOf(event, 'built')) };
+  return { error, built: evidence.objects.has(pathOf(event, 'built')), deferred };
 }
 
 const dead = (why: 'network' | 'server_error'): CrawlBatchResult => ({
@@ -146,9 +150,14 @@ describe('the build step, on a crawl whose every page answered without a 2xx', (
   it.each([
     ['some pages 200', [200, 403, 200, 404]],
     ['one page, 200', [200]],
-  ] as const)('builds as before for %s', async (_, statuses) => {
-    const { error, built } = await buildOver(answered(statuses), undefined, AT_ROOT);
-    expect(error).toBeNull();
-    expect(built).toBe(true);
-  });
+  ] as const)(
+    'goes on as before for %s: built, or deferred to continue (R1)',
+    async (_, statuses) => {
+      const { error, built, deferred } = await buildOver(answered(statuses), undefined, AT_ROOT);
+      expect(error).toBeNull();
+      // R1: a first run whose crawl or sample is unfinished continues later instead of storing a
+      // built check now. Either way it is not failed: a page answered 200.
+      expect(built || deferred).toBe(true);
+    },
+  );
 });

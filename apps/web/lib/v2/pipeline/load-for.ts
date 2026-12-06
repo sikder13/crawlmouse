@@ -177,6 +177,7 @@ export async function loadCheckFor(
       queuedAt: access.queuedAt,
       startedAt: access.startedAt,
       progress: access.progress,
+      deferredUntil: access.deferredUntil,
       kept,
     };
   }

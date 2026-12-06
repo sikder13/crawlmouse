@@ -8,5 +8,10 @@
 import type { Metadata } from 'next';
 
 export function auditMetadata(path: string): Metadata {
-  return { robots: { index: false, follow: true }, alternates: { canonical: path } };
+  // Its own title: the root layout's default is v1's "Grade your site's internal linking".
+  return {
+    title: 'Check results',
+    robots: { index: false, follow: true },
+    alternates: { canonical: path },
+  };
 }

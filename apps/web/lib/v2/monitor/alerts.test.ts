@@ -10,6 +10,7 @@ import type { MailTransport } from '../mail/transport';
 import type { OutgoingMail } from '../mail/types';
 import {
   deliverAlert,
+  heldRules,
   emailDestinationHash,
   NO_DESTINATION,
   planAlert,
@@ -418,8 +419,18 @@ describe('email (D5, D7)', () => {
         slack_channel: null,
         sent_at: NOW.toISOString(),
         rules: [
-          { rule_id: RULE_BLOCK, change_ids: [block.id] },
-          { rule_id: RULE_ANY, change_ids: [block.id, content.id] },
+          {
+            rule_id: RULE_BLOCK,
+            change_ids: [block.id],
+            confirmation: 'not_needed',
+            confirmed_at: null,
+          },
+          {
+            rule_id: RULE_ANY,
+            change_ids: [block.id, content.id],
+            confirmation: 'not_needed',
+            confirmed_at: null,
+          },
         ],
       },
     ]);
@@ -520,7 +531,14 @@ describe('Slack (D5)', () => {
         status: 'sent',
         slack_channel: '#seo',
         destination_hash: slackDestinationHash(PEPPER, HOOK),
-        rules: [{ rule_id: RULE_BLOCK, change_ids: [block.id] }],
+        rules: [
+          {
+            rule_id: RULE_BLOCK,
+            change_ids: [block.id],
+            confirmation: 'not_needed',
+            confirmed_at: null,
+          },
+        ],
       }),
     ]);
     expect(h.captures).toEqual([
@@ -696,7 +714,14 @@ describe('owner rule R4: what the second read changes in a delivery', () => {
         channel: 'slack',
         status: 'suppressed',
         reason: 'unconfirmed',
-        rules: [{ rule_id: RULE_BLOCK, change_ids: [block.id] }],
+        rules: [
+          {
+            rule_id: RULE_BLOCK,
+            change_ids: [block.id],
+            confirmation: 'unconfirmed_held',
+            confirmed_at: null,
+          },
+        ],
       }),
     ]);
   });
@@ -708,8 +733,30 @@ describe('owner rule R4: what the second read changes in a delivery', () => {
       reason: null,
     });
     expect(h.records.map((r) => [r.status, r.reason, r.rules])).toEqual([
-      ['suppressed', 'unconfirmed', [{ rule_id: RULE_BLOCK, change_ids: [block.id] }]],
-      ['sent', null, [{ rule_id: RULE_ANY, change_ids: [content.id] }]],
+      [
+        'suppressed',
+        'unconfirmed',
+        [
+          {
+            rule_id: RULE_BLOCK,
+            change_ids: [block.id],
+            confirmation: 'unconfirmed_held',
+            confirmed_at: null,
+          },
+        ],
+      ],
+      [
+        'sent',
+        null,
+        [
+          {
+            rule_id: RULE_ANY,
+            change_ids: [content.id],
+            confirmation: 'not_needed',
+            confirmed_at: null,
+          },
+        ],
+      ],
     ]);
     expect(h.sent.length).toBeGreaterThan(0);
     for (const m of h.sent) {
@@ -748,5 +795,87 @@ describe('owner rule R4: what the second read changes in a delivery', () => {
     const h = harness();
     await deliverAlert(h.deps, CHECK, 'slack');
     expect(h.posts[0]!.text).not.toMatch(/second look/);
+  });
+});
+
+describe('owner rule R4, increment 2: each rule is recorded with its standing', () => {
+  const AT = '2026-12-05T15:10:42.000Z';
+  const standing = (h: ReturnType<typeof harness>) =>
+    h.records.flatMap((r) => r.rules.map((x) => [x.rule_id, x.confirmation, x.confirmed_at]));
+
+  it('a confirmed rule carries the time of the read that confirmed it', async () => {
+    const h = harness();
+    await deliverAlert(h.deps, CHECK, 'slack', {
+      first: { [block.id]: 'agree' },
+      firstAt: AT,
+      second: null,
+      secondAt: null,
+    });
+    expect(standing(h)).toEqual([[RULE_BLOCK, 'confirmed', AT]]);
+  });
+
+  it('a rule sent with a change no read answered for is unconfirmed_sent', async () => {
+    const h = harness();
+    await deliverAlert(h.deps, CHECK, 'slack', {
+      first: { [block.id]: 'unread' },
+      firstAt: null,
+      second: { [block.id]: 'unread' },
+      secondAt: null,
+    });
+    expect(standing(h)).toEqual([[RULE_BLOCK, 'unconfirmed_sent', null]]);
+  });
+
+  it('every rule holding a confirmed change is confirmed, and every rule with no reads is not_needed', async () => {
+    const h = harness();
+    await deliverAlert(h.deps, CHECK, 'email', {
+      first: { [block.id]: 'agree' },
+      firstAt: AT,
+      second: null,
+      secondAt: null,
+    });
+    expect(standing(h)).toEqual([
+      [RULE_BLOCK, 'confirmed', AT],
+      [RULE_ANY, 'confirmed', AT],
+    ]);
+    const none = harness();
+    await deliverAlert(none.deps, CHECK, 'email');
+    expect(standing(none)).toEqual([
+      [RULE_BLOCK, 'not_needed', null],
+      [RULE_ANY, 'not_needed', null],
+    ]);
+  });
+});
+
+describe('owner rule R4, increment 2: Q1’s gate on #285 (note 048)', () => {
+  const AT = '2026-12-05T15:10:42.000Z';
+  const second: StoredChange = {
+    ...block,
+    id: '90000000-0000-4000-8000-000000000003',
+    ua: 'ClaudeBot',
+    summary: 'ClaudeBot: allowed → disallowed by robots.txt',
+  };
+
+  it('a rule holding one confirmed change and one seen once is unconfirmed_sent, not confirmed', async () => {
+    const h = harness({ data: data({ changes: [block, second, content] }) });
+    await deliverAlert(h.deps, CHECK, 'email', {
+      first: { [block.id]: 'agree', [second.id]: 'unread' },
+      firstAt: AT,
+      second: { [second.id]: 'unread' },
+      secondAt: null,
+    });
+    const standing = Object.fromEntries(
+      h.records.flatMap((r) => r.rules.map((x) => [x.rule_id, [x.confirmation, x.confirmed_at]])),
+    );
+    // any_change holds both crawler changes: one confirmed, one seen once, so it was not confirmed.
+    expect(standing[RULE_ANY]).toEqual(['unconfirmed_sent', null]);
+    // crawler_blocked fires on GPTBot's change alone (the verdicts name GPTBot only), which agreed.
+    expect(standing[RULE_BLOCK]).toEqual(['confirmed', AT]);
+  });
+
+  it('holds no rule that has no change, whatever was dropped', () => {
+    const empty = { ruleId: RULE_ANY, changeIds: [] as string[] };
+    const one = { ruleId: RULE_BLOCK, changeIds: [block.id] };
+    expect(heldRules([empty, one], new Set([block.id]))).toEqual([one]);
+    expect(heldRules([empty], new Set())).toEqual([]);
   });
 });

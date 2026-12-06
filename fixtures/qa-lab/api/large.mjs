@@ -1,12 +1,14 @@
 /**
  * The large lab site: about 2,500 pages of an invented garden-supply business, rendered from the request
- * path by this one function rather than committed as files. `vercel.json` rewrites four hosts here, and
+ * path by this one function rather than committed as files. `vercel.json` rewrites five hosts here, and
  * they serve the same pages, differing only in how they answer:
  *
  *   large.lab.crawlmouse.com                at once
  *   large-slow.lab.crawlmouse.com           each HTML page after SLOW_DELAY_MS
  *   large-throttle.lab.crawlmouse.com       429 with Retry-After above the throttle rule
  *   large-throttle-bare.lab.crawlmouse.com  429 without Retry-After above the same rule
+ *   large-crawl-slow.lab.crawlmouse.com     each HTML page after CRAWL_SLOW_DELAY_MS, so a check runs out
+ *                                           of time before it reads the site (owner rule R1, note 046)
  *
  * THE THROTTLE RULE. Requests are counted per client address and per host, in fixed windows of
  * THROTTLE_WINDOW_MS that start at whole multiples of ten seconds of Unix time. A request whose count in
@@ -29,10 +31,13 @@ export const HOSTS = {
   slow: 'large-slow.lab.crawlmouse.com',
   throttle: 'large-throttle.lab.crawlmouse.com',
   throttleBare: 'large-throttle-bare.lab.crawlmouse.com',
+  crawlSlow: 'large-crawl-slow.lab.crawlmouse.com',
 };
 const VARIANT = Object.fromEntries(Object.entries(HOSTS).map(([k, h]) => [h, k]));
 
 export const SLOW_DELAY_MS = 1000;
+/** Four seconds a page: inside the function's 10 s, and well past a check's per-page time. */
+export const CRAWL_SLOW_DELAY_MS = 4000;
 /** 18 in 10 s is 1.8 a second: a client at a steady 2 a second gets 429 on 2 requests in every 20. */
 export const THROTTLE_LIMIT = 18;
 export const THROTTLE_WINDOW_MS = 10_000;
@@ -790,9 +795,9 @@ export function createLab({
       } else if (!found) {
         out = { status: 404, headers: { 'content-type': HTML }, body: NOT_FOUND };
       } else {
-        if (variant === 'slow' && found.page) {
-          delayMs = SLOW_DELAY_MS;
-          await wait(SLOW_DELAY_MS);
+        if ((variant === 'slow' || variant === 'crawlSlow') && found.page) {
+          delayMs = variant === 'slow' ? SLOW_DELAY_MS : CRAWL_SLOW_DELAY_MS;
+          await wait(delayMs);
         }
         out = { status: 200, headers: { 'content-type': found.type }, body: found.body };
       }

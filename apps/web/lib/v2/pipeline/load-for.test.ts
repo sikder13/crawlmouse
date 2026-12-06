@@ -49,6 +49,7 @@ describe('loadCheckFor: the five states', () => {
       status: 'queued',
       startedAt: null,
       progress: null,
+      deferredUntil: null,
       kept: false,
     });
   });
@@ -72,17 +73,21 @@ describe('loadCheckFor: the five states', () => {
       state: 'waiting',
       status: 'running',
       progress,
+      deferredUntil: null,
     });
 
     const deferred = await anonymousCheck(db, 'deferred.example', new Date(NOW + 60_000));
     await db.query(
-      `update public.checks set status = 'deferred', deferred_until = now() where id = $1`,
+      `update public.checks set status = 'deferred', deferred_until = '2026-11-07T01:20:00Z'
+        where id = $1`,
       [deferred.checkId],
     );
-    expect(await loadCheckFor(deps, deferred.checkId, anonymous)).toMatchObject({
-      state: 'waiting',
-      status: 'deferred',
-    });
+    const read = await loadCheckFor(deps, deferred.checkId, anonymous);
+    expect(read).toMatchObject({ state: 'waiting', status: 'deferred' });
+    // When the rest resumes, as the row holds it (R1): the deferred page says it.
+    expect(
+      read?.state === 'waiting' && read.deferredUntil !== null && Date.parse(read.deferredUntil),
+    ).toBe(Date.parse('2026-11-07T01:20:00Z'));
   });
 
   it.each(FAILURE_REASONS)('a check failed as %s is failed with that reason', async (reason) => {

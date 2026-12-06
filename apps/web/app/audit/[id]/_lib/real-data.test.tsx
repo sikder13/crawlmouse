@@ -44,13 +44,20 @@ import {
   type AuditPage,
 } from '../../../../components/v2/screens/result/AuditPage';
 import { LiveCrawl } from '../_crawl/LiveCrawl';
-import { CheckPage, noticeOf, resultOf } from './CheckPage';
+import { CheckPage, DEFERRED_TITLE, deferredNoticeOf, noticeOf, resultOf } from './CheckPage';
+import { DeferredNotice } from '../_crawl/DeferredNotice';
+import { ResumeWatch } from '../_crawl/ResumeWatch';
 import { partialNotice } from '../../../../lib/v2/view/result';
 import { FAILURE_COPY } from './failure-copy';
 import { auditHrefs } from './hrefs';
 import type { ReadyCheck } from './page-data';
 
 vi.mock('server-only', () => ({}));
+// The deferred page's ResumeWatch asks the router; the markup is read with no app router mounted.
+vi.mock('next/navigation', async (actual) => ({
+  ...(await actual<typeof import('next/navigation')>()),
+  useRouter: () => ({ refresh: () => undefined }),
+}));
 // ReadyPage's request-bound reader is not called here: the tests pass the check they loaded.
 const { FixBody, MapBody, SegmentBody, fixOf, mapOf, segmentScreen } = await import('./ReadyPage');
 
@@ -246,8 +253,8 @@ function resultScreenAlone(read: ReadyCheck) {
 describe('/audit/[id]: the states around a result', () => {
   const base = { checkId: FIRST, host: 'built-site.test' };
 
-  it('a queued, running or deferred check renders the live crawl with its id and host', () => {
-    for (const status of ['queued', 'running', 'deferred'] as const) {
+  it('a queued or running check renders the live crawl with its id and host', () => {
+    for (const status of ['queued', 'running'] as const) {
       const read: CheckRead = {
         ...base,
         state: 'waiting',
@@ -255,6 +262,7 @@ describe('/audit/[id]: the states around a result', () => {
         queuedAt: '2026-11-06T10:00:00Z',
         startedAt: null,
         progress: null,
+        deferredUntil: null,
         kept: false,
       };
       const node = CheckPage({ read });
@@ -1141,4 +1149,106 @@ describe('a challenged crawler is said as the rows hold it (D11)', () => {
       expect(markup).not.toContain('was served');
     },
   );
+});
+
+describe('/audit/[id]: a deferred check shows what finished, labelled partial, and when the rest resumes (R1, owner choice d)', () => {
+  const NOW_D = Date.parse('2026-11-06T13:00:00Z');
+  const jobs = (crawled: number, found: number) => ({
+    crawl: {
+      state: 'now',
+      done: crawled,
+      total: found,
+      eta_at: '2026-11-06T12:40:00.000Z',
+      latest_at: '2026-11-06T12:50:00.000Z',
+    },
+    crawler_tests: { state: 'next', done: 0, total: null, eta_at: null },
+    render: { state: 'next', done: 0, total: null, eta_at: null },
+  });
+  const deferred = (until: string | null, progress: unknown): CheckRead =>
+    ({
+      state: 'waiting',
+      checkId: FIRST,
+      host: 'built-site.test',
+      status: 'deferred',
+      queuedAt: '2026-11-06T12:00:00Z',
+      startedAt: '2026-11-06T12:00:03Z',
+      progress,
+      deferredUntil: until,
+      kept: false,
+    }) as CheckRead;
+  const kept = (crawled: number, found: number) => ({
+    pages_crawled: crawled,
+    links_found: crawled * 10,
+    jobs: jobs(crawled, found),
+  });
+
+  it('names each job as far as it got, the partial label and the resume time, and no running copy', () => {
+    const markup = html(
+      <CheckPage read={deferred('2026-11-06T14:20:00Z', kept(120, 300))} now={NOW_D} />,
+    );
+    expect(markup).toContain('built-site.test');
+    expect(markup).toContain(DEFERRED_TITLE);
+    expect(markup).toContain('The rest resumes at about 14:20 UTC.');
+    expect(markup).toContain('Crawl: not finished, 120 of 300 pages');
+    expect(markup).toContain('Crawler tests: waiting');
+    expect(markup).toContain('Rendering: waiting');
+    // The run that deferred is not running: no estimate of a finish it will not make.
+    expect(markup).not.toContain('expected');
+    expect(markup).not.toContain('at the latest');
+    for (const running of ['Auditing', 'elapsed', 'keeps building', 'did not finish'])
+      expect(markup).not.toContain(running);
+    expect(dead(markup)).toEqual([]);
+  });
+
+  it('offers the Cancel control the running page has, for this check', () => {
+    const node = CheckPage({
+      read: deferred('2026-11-06T14:20:00Z', kept(120, 300)),
+      now: NOW_D,
+    }) as ReactElement<{ children: ReactElement[] }>;
+    const notice = node.props.children.find((c) => isValidElement(c) && c.type === DeferredNotice);
+    expect((notice as ReactElement<{ checkId: string }>).props.checkId).toBe(FIRST);
+    expect(
+      html(<CheckPage read={deferred('2026-11-06T14:20:00Z', kept(120, 300))} now={NOW_D} />),
+    ).toContain('Cancel this audit');
+  });
+
+  it('the counts and the time are the row’s: another row reads otherwise', () => {
+    const { title, lines } = deferredNoticeOf(
+      deferred('2026-11-06T18:05:00Z', kept(7, 9)) as Extract<CheckRead, { state: 'waiting' }>,
+      NOW_D,
+    );
+    expect(title).toBe(DEFERRED_TITLE);
+    expect(lines[0]).toBe('The rest resumes at about 18:05 UTC.');
+    expect(lines).toContain('Crawl: not finished, 7 of 9 pages');
+    expect(lines.join(' ')).not.toContain('14:20');
+  });
+
+  it('a resume time that has passed reads "resuming shortly", never a time in the past', () => {
+    for (const until of ['2026-11-06T12:59:00Z', '2026-11-06T13:00:00Z', null]) {
+      const markup = html(<CheckPage read={deferred(until, kept(120, 300))} now={NOW_D} />);
+      expect(markup).toContain('The rest is resuming shortly.');
+      expect(markup).not.toContain('resumes at about');
+      expect(markup).not.toContain('12:59');
+    }
+    // A minute ahead is still a time.
+    expect(
+      html(<CheckPage read={deferred('2026-11-06T13:01:00Z', kept(120, 300))} now={NOW_D} />),
+    ).toContain('The rest resumes at about 13:01 UTC.');
+  });
+
+  it('a deferred check that kept no progress is not an empty page', () => {
+    const markup = html(<CheckPage read={deferred('2026-11-06T14:20:00Z', null)} now={NOW_D} />);
+    expect(markup).toContain(DEFERRED_TITLE);
+    expect(markup).toContain('The rest resumes at about 14:20 UTC.');
+    expect(markup).toContain('What it read so far was not kept, so none is shown here.');
+  });
+
+  it('asks for the page again from the resume time, so the running view returns when the rest runs', () => {
+    const until = '2026-11-06T14:20:00Z';
+    const node = CheckPage({ read: deferred(until, kept(120, 300)), now: NOW_D }) as ReactElement<{
+      children: ReactElement[];
+    }>;
+    const watch = node.props.children.find((c) => isValidElement(c) && c.type === ResumeWatch);
+    expect((watch as ReactElement<{ until: string | null }>).props.until).toBe(until);
+  });
 });

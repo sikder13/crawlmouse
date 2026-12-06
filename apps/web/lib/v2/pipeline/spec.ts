@@ -193,7 +193,7 @@ export function buildSpec20b(): string {
         [
           code(CHECK_REAPER_FN_ID),
           'cron `*/10 * * * *`',
-          `fails a queued or running check whose heartbeat (or, unclaimed, its queue time) is older than ${REAP_AFTER_S / 60} minutes, and releases its posted batches`,
+          `fails a queued or running check whose heartbeat (or, unclaimed, its queue time) is older than ${REAP_AFTER_S / 60} minutes, and a deferred check whose resume time is more than ${RESUME_GRACE_S / 60} minutes past (\`not_resumed\`), and releases their posted batches`,
         ],
       ],
     ),

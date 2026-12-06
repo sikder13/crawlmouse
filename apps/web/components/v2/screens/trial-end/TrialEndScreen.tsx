@@ -42,6 +42,43 @@ function List({
   );
 }
 
+/** What the trial did: its checks, its first audit, what it caught after, the fixes. */
+function DidCard({
+  did,
+  tables,
+  columns,
+}: {
+  did: TrialEndView['did'];
+  tables: TrialEndView['tables'];
+  columns: TrialEndView['columns'];
+}) {
+  return (
+    <Card as="section" className={shared.panel}>
+      <CardHead title={did.title} sub={did.sub} />
+      <Table
+        label={tables.did}
+        headersHidden
+        rowHeader
+        columns={[
+          { header: columns.item },
+          { header: columns.value, numeric: true, mono: true },
+          { header: columns.detail },
+        ]}
+        rows={did.rows.map((r) => ({
+          key: r.label,
+          cells: [
+            r.label,
+            r.value,
+            <span key="d" className={styles.muted} data-v2-verdicts={r.verdicts.join(' ')}>
+              {r.detail}
+            </span>,
+          ],
+        }))}
+      />
+    </Card>
+  );
+}
+
 /**
  * Final-TrialEnd, read at the reminder three days before the trial ends: what changes and what does
  * not, what the trial did, and the two choices. On a trial with no card the orange element keeps the
@@ -86,29 +123,7 @@ export function TrialEndScreen({ data }: { data: TrialEndView }) {
         </div>
       </Card>
 
-      <Card as="section" className={shared.panel}>
-        <CardHead title={did.title} sub={did.sub} />
-        <Table
-          label={tables.did}
-          headersHidden
-          rowHeader
-          columns={[
-            { header: columns.item },
-            { header: columns.value, numeric: true, mono: true },
-            { header: columns.detail },
-          ]}
-          rows={did.rows.map((r) => ({
-            key: r.label,
-            cells: [
-              r.label,
-              r.value,
-              <span key="d" className={styles.muted} data-v2-verdicts={r.verdicts.join(' ')}>
-                {r.detail}
-              </span>,
-            ],
-          }))}
-        />
-      </Card>
+      <DidCard did={did} tables={tables} columns={columns} />
 
       <div className={`${shared.two} ${shared.twoWide}`}>
         <Card as="section" className={shared.panel}>
@@ -129,7 +144,7 @@ export function TrialEndScreen({ data }: { data: TrialEndView }) {
  * plan to choose again, the page's one orange element.
  */
 export function TrialEndedScreen({ data }: { data: TrialEndedView }) {
-  const { header, banner, columns, tables } = data;
+  const { header, banner, did, columns, tables } = data;
   return (
     <AccountFrame shell={data.shell} currentIs="location">
       <header className={shared.header}>
@@ -138,6 +153,11 @@ export function TrialEndedScreen({ data }: { data: TrialEndedView }) {
           <div className={shared.line}>{header.line}</div>
         </div>
       </header>
+
+      {/* What the trial did, above the plan to choose again (note 049); an addition to the lock. */}
+      <div data-v2-addition="">
+        <DidCard did={did} tables={tables} columns={columns} />
+      </div>
 
       <Card as="section" className={styles.banner}>
         <div className={styles.bannerHead}>

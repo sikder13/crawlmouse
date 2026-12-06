@@ -269,6 +269,7 @@ export function createWorkerClient(opts: WorkerClientOptions): WorkerClient {
         max_bytes: batch.budget.max_bytes,
         max_seconds: batch.budget.max_seconds,
       },
+      ...(batch.pace && { pace: { min_gap_ms: batch.pace.min_gap_ms } }),
     };
     const body =
       batch.kind === 'crawl'
