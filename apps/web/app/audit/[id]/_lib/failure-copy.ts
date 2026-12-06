@@ -4,6 +4,8 @@
  * not compile until it has a phrase here. The stored word itself is never shown.
  */
 import type { FailureReason } from '../../../../../../inngest/check-events';
+import { listOf } from '../../../../lib/v2/format';
+import type { Answer } from '../../../../lib/v2/pipeline/statuses';
 
 export const FAILURE_COPY: Record<FailureReason, string> = {
   paused: 'audits were paused on our side when this one was due to run',
@@ -47,6 +49,139 @@ export const FAILURE_NEXT: Partial<Record<FailureReason, string>> = {
   nothing_read:
     'No grade was given. If robots.txt or a firewall keeps crawlers out, that is the first place to look. A new audit is free.',
 };
+
+/**
+ * A nothing_read check none of whose pages answered 2xx: what the site answered, by the kind of answer
+ * (CTO note 068). 401, 403, 429 or a challenge (whatever its status) refused our crawler; 404 and 410
+ * were not found; a 5xx is a server error; a redirect to another site moved (the host is named); any
+ * other status is named alone. Built from `answered` (statuses.ts), so it names the statuses and hosts
+ * the data holds and no other, and calls only a refusal one.
+ */
+type Kind = 'refused' | 'not_found' | 'server_error' | 'moved' | 'other';
+
+/** A challenge is read first, as the worker reads it (worker verdict/response.ts), then a redirect away. */
+export function kindOf(a: Answer): Kind {
+  if (a.challenged) return 'refused';
+  if (a.moved_to !== null) return 'moved';
+  if (a.status === 401 || a.status === 403 || a.status === 429) return 'refused';
+  if (a.status === 404 || a.status === 410) return 'not_found';
+  if (a.status >= 500 && a.status < 600) return 'server_error';
+  return 'other';
+}
+
+export const REFUSED_NEXT =
+  'No grade was given. If a firewall or bot protection turns crawlers away, that is the first place to look; it may still let a browser in. A new audit is free.';
+const PLAIN_NEXT = 'No grade was given. A new audit is free.';
+/** The most redirect hosts a sentence names; the rest are counted. */
+const HOSTS_NAMED = 3;
+
+const count = (n: number) => n.toLocaleString('en-GB');
+const total = (as: readonly Answer[]) => as.reduce((n, a) => n + a.pages, 0);
+const distinct = <T>(xs: readonly T[]) => [...new Set(xs)];
+
+/** The statuses of a kind's answers, lowest first; a challenge says so. */
+function statusesIn(as: readonly Answer[]): string {
+  const parts = distinct(
+    [...as]
+      .sort((x, y) => x.status - y.status || Number(x.challenged) - Number(y.challenged))
+      .map((a) => (a.challenged ? `a challenge page, HTTP ${a.status}` : `HTTP ${a.status}`)),
+  );
+  return listOf(parts);
+}
+
+/** The hosts a kind's redirects led to, most pages first: three named, the rest counted. */
+function hostsOf(as: readonly Answer[]): string[] {
+  const pages = new Map<string, number>();
+  for (const a of as) if (a.moved_to) pages.set(a.moved_to, (pages.get(a.moved_to) ?? 0) + a.pages);
+  return [...pages].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0])).map(([h]) => h);
+}
+
+function hostsText(hosts: readonly string[]): string {
+  if (hosts.length === 1) return `another site, ${hosts[0]}`;
+  const named = hosts.slice(0, HOSTS_NAMED);
+  const rest = hosts.length - named.length;
+  return `other sites, ${listOf(rest > 0 ? [...named, `${rest} other host${rest === 1 ? '' : 's'}`] : named)}`;
+}
+
+/** What a kind's pages did, after their count: "refused our crawler (HTTP 403)". */
+function didWhat(kind: Kind, as: readonly Answer[]): string {
+  const one = total(as) === 1;
+  const statuses = statusesIn(as);
+  switch (kind) {
+    case 'refused':
+      return `refused our crawler (${statuses})`;
+    case 'not_found':
+      return `${one ? 'was' : 'were'} not found (${statuses})`;
+    case 'server_error':
+      return `answered with ${one ? 'a server error' : 'server errors'} (${statuses})`;
+    case 'moved':
+      return `redirected to ${hostsText(hostsOf(as))} (${statuses})`;
+    case 'other':
+      return `answered ${statuses}`;
+  }
+}
+
+const TITLE: Record<Exclude<Kind, 'moved'>, string> = {
+  refused: 'This site refused our crawler',
+  not_found: 'This site’s pages were not found',
+  server_error: 'This site answered with server errors',
+  other: 'We could not read this site',
+};
+
+/** A check's answers grouped by kind, the kind with the most pages first. */
+function byKind(answered: readonly Answer[]): [Kind, Answer[]][] {
+  const groups = new Map<Kind, Answer[]>();
+  for (const a of answered) groups.set(kindOf(a), [...(groups.get(kindOf(a)) ?? []), a]);
+  return [...groups].sort((x, y) => total(y[1]) - total(x[1]));
+}
+
+/**
+ * The page of a check none of whose pages answered 2xx (`answered`, non-empty): its heading, its
+ * "What happened" line and what to do.
+ */
+export function answeredNotice(answered: readonly Answer[]): {
+  title: string;
+  line: string;
+  next: string;
+} {
+  const kinds = byKind(answered);
+  const n = total(answered);
+  const [only] = kinds;
+  const detail =
+    kinds.length === 1 && only
+      ? `${n === 1 ? 'the one page that answered' : `all ${count(n)} pages`} ${didWhat(...only)}`
+      : `of the ${count(n)} pages that answered, ${listOf(
+          kinds.map(([kind, as]) => `${count(total(as))} ${didWhat(kind, as)}`),
+        )}`;
+  const line = `What happened: ${detail}, so there is nothing to grade.`;
+  if (kinds.length > 1 || !only) {
+    return {
+      title: 'No page of this site could be read',
+      line,
+      next: kinds.some(([k]) => k === 'refused') ? REFUSED_NEXT : PLAIN_NEXT,
+    };
+  }
+  const [kind, as] = only;
+  if (kind === 'moved') {
+    const hosts = hostsOf(as);
+    return hosts.length === 1
+      ? {
+          title: `This site has moved to ${hosts[0]}`,
+          line,
+          next: `No grade was given. Run the audit on ${hosts[0]}, where it redirects. A new audit is free.`,
+        }
+      : { title: 'This site redirected to other sites', line, next: PLAIN_NEXT };
+  }
+  const next =
+    kind === 'refused'
+      ? REFUSED_NEXT
+      : kind === 'not_found'
+        ? 'No grade was given. Check that the address is right and that the site is live. A new audit is free.'
+        : kind === 'server_error'
+          ? 'No grade was given. The site’s server answered with errors; run it again once it answers normally. A new audit is free.'
+          : PLAIN_NEXT;
+  return { title: TITLE[kind], line, next };
+}
 
 /** An audit page whose reads stalled twice (lib/supabase/bounded-fetch.ts): the error boundary's words. */
 export const AUDIT_ERROR_TITLE = 'This page did not load in time';

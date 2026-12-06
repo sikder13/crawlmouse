@@ -892,3 +892,94 @@ describe('stoppedBy: what stopped a batch at its site (Q1’s break R3b)', () =>
     expect(countsOf(access).stopped_by).toBe('three_429_responses');
   });
 });
+
+describe('countsOf: what a crawl batch’s pages answered', () => {
+  const page = (
+    outcome: string,
+    status_code: number | null,
+    response: string | null = null,
+    final_url: string | null = null,
+  ) => ({ outcome, status_code, response, final_url, url: 'https://shop.example/a' });
+  const crawl = (pages: unknown[]) =>
+    ({
+      kind: 'crawl',
+      pages,
+      link_edges: [],
+      findings: [],
+      partial: null,
+    }) as unknown as Parameters<typeof countsOf>[0];
+
+  // ebay (staging fe4ab547): 500 pages answered 403. The failed page says so from these counts.
+  it('counts the fetched pages by status, challenge and the host a redirect away led to', () => {
+    const counts = countsOf(
+      crawl([
+        page('fetched', 403, 'refused'),
+        page('fetched', 403, 'refused'),
+        page('fetched', 404, 'gone'),
+        // A challenge can come as a 503: kept apart from a server error.
+        page('fetched', 503, 'challenged'),
+        page('fetched', 503, 'error'),
+        page('fetched', 301, 'redirected_away', 'https://www.newshop.example/a'),
+        // A redirect within the site that stopped (too many hops) names no host.
+        page('fetched', 302, 'error', 'https://shop.example/b'),
+        page('failed', null),
+        page('not_requested', null),
+        // A URL robots.txt kept us from carries robots.txt's own status: not the page's answer.
+        page('robots_disallowed', 200),
+      ]),
+    );
+    expect(counts.answers).toEqual([
+      { status: 403, challenged: false, moved_to: null, pages: 2 },
+      { status: 301, challenged: false, moved_to: 'www.newshop.example', pages: 1 },
+      { status: 302, challenged: false, moved_to: null, pages: 1 },
+      { status: 404, challenged: false, moved_to: null, pages: 1 },
+      { status: 503, challenged: false, moved_to: null, pages: 1 },
+      { status: 503, challenged: true, moved_to: null, pages: 1 },
+    ]);
+    expect(counts.pages).toBe(7);
+  });
+
+  it('is empty for a batch that fetched nothing, and for an access batch', () => {
+    expect(countsOf(crawl([page('failed', null)])).answers).toEqual([]);
+    const access = {
+      kind: 'access',
+      access_tests: [],
+      findings: [],
+      partial: null,
+    } as unknown as Parameters<typeof countsOf>[0];
+    expect(countsOf(access).answers).toEqual([]);
+  });
+
+  it('is kept on the batch row when the batch is read, and a retry reads the row back', async () => {
+    const recorded = readRecorded('batches');
+    const s = await setup(new Map([[1, renumbered(recorded[0]!, 1)]]));
+    await s.steps.post(EVENT, CRAWL_1, SO);
+    const first = await s.steps.read(EVENT, CRAWL_1, SO);
+    // Counted here from the recorded rows, independently of countsOf.
+    const expected = new Map<string, number>();
+    for (const p of (
+      recorded[0] as { pages: { outcome: string; status_code: number; response: string }[] }
+    ).pages) {
+      if (p.outcome !== 'fetched') continue;
+      const k = `${p.status_code}|${p.response === 'challenged'}`;
+      expected.set(k, (expected.get(k) ?? 0) + 1);
+    }
+    expect(expected.size).toBeGreaterThan(0);
+    const kept = (
+      s.batches.get(`${CHECK}:1`) as {
+        summary: { answers: { status: number; challenged: boolean; pages: number }[] };
+      }
+    ).summary.answers;
+    const got = new Map<string, number>();
+    for (const a of kept) {
+      const k = `${a.status}|${a.challenged}`;
+      got.set(k, (got.get(k) ?? 0) + a.pages);
+    }
+    expect(got).toEqual(expected);
+    expect(first).not.toHaveProperty('answers');
+    s.worker.pollBatch = async () => {
+      throw new Error('read asked the worker for a batch it had read');
+    };
+    expect(await s.steps.read(EVENT, CRAWL_1, SO)).toEqual(first);
+  });
+});
