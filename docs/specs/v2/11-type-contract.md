@@ -296,6 +296,20 @@ Fixture collection: `checks`.
 | `without_js.reached_render_cap.pages`          | `integer`              | no   |                    |                     |
 | `without_js.reached_render_cap.of`             | `integer`              | no   |                    |                     |
 | `without_js.reached_render_cap.cap_ms`         | `integer`              | no   |                    |                     |
+| `without_js.readable`                          | `object`               | no   |                    |                     |
+| `without_js.readable.measured_pages`           | `integer`              | no   |                    |                     |
+| `without_js.readable.graded_pages`             | `integer`              | no   |                    |                     |
+| `without_js.readable.groups_measured`          | `integer`              | no   |                    |                     |
+| `without_js.readable.groups_total`             | `integer`              | no   |                    |                     |
+| `without_js.readable.covered_pages`            | `integer`              | no   |                    |                     |
+| `without_js.readable.below_floor`              | `object`               | no   |                    |                     |
+| `without_js.readable.below_floor.coverage`     | `boolean`              | no   |                    |                     |
+| `without_js.readable.below_floor.renders`      | `boolean`              | no   |                    |                     |
+| `without_js.readable.below_floor.large_group`  | `boolean`              | no   |                    |                     |
+| `without_js.readable.large_groups`             | `object[]`             | no   |                    |                     |
+| `without_js.readable.large_groups[].key`       | `string`               | no   |                    |                     |
+| `without_js.readable.large_groups[].pages`     | `integer`              | no   |                    |                     |
+| `without_js.readable.large_groups[].measured`  | `integer`              | no   |                    |                     |
 | `content`                                      | `object`               | yes  |                    | Final-Seg-Content   |
 | `content.score`                                | `number`               | yes  |                    |                     |
 | `content.score_withheld`                       | `ContentScoreWithheld` | yes  |                    |                     |

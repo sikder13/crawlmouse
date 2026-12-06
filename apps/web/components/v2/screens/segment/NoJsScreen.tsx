@@ -46,6 +46,11 @@ export function NoJsScreen({ data }: { data: NoJsView }) {
                 {data.capLine}
               </p>
             ) : null}
+            {data.readableLine ? (
+              <p className={own.recordLine} data-v2-addition="">
+                {data.readableLine}
+              </p>
+            ) : null}
           </div>
           <div className={`${layout.row} ${styles.hdActions}`}>
             <Button variant="quiet" size="sm" href={frame.keepHref}>

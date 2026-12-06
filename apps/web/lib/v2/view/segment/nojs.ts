@@ -14,6 +14,7 @@ import {
   isAi,
   isAllowed,
   meetsEdge,
+  readableSampleSentence,
   withoutJsTitle,
 } from '../../sentences';
 import { capitalise, count, numberWord, plural } from '../../words';
@@ -59,6 +60,11 @@ export interface NoJsView {
    * while still loading (`without_js.reached_render_cap`); null when none did or the check holds no count.
    */
   capLine: string | null;
+  /**
+   * What Readable was measured on, and the floor that withheld it as a range, from the check's
+   * `without_js.readable` (CTO note 058); null when the check records none.
+   */
+  readableLine: string | null;
   /** The Pro offer's label: every page, and the CSV. */
   proLabel: string;
   rows: NoJsRow[];
@@ -249,6 +255,7 @@ function notMeasured(
         : `${pages} measured without JavaScript; no site-wide share was recorded.`,
     recordLine: null,
     capLine: null,
+    readableLine: null,
     proLabel: 'CSV with Pro',
     rows: [],
     initial: null,
@@ -363,6 +370,7 @@ export function nojsView(d: ViewDataset, checkId: string, options: SegmentOption
         ? `${count(rows.length)} of the ${count(coverage.pages_sampled)} measured pages are in this record.`
         : null,
     capLine: capLineOf(check.without_js),
+    readableLine: readableSampleSentence(check),
     proLabel: census
       ? 'CSV with Pro'
       : `All ${count(coverage.pages_discovered)} pages and CSV with Pro`,

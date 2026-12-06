@@ -86,6 +86,16 @@ R1, crawler tests: a continuation tests again a page an earlier run's access bat
 | Render candidates                    | the sampled pages; `maxRenders` 25; open fix templates from client-rendered fixes in `open`, `reopened`, `marked_done`                                                                                                                                                                     |
 | Empty-root candidates                | every crawled page, with its row's `content_features.client_rendered`; `maxEmptyRootRenders` 5                                                                                                                                                                                             |
 
+## The Readable-point grade version
+
+Off by default. A check created with `V2_READABLE_POINT=1` (apps/web/lib/v2/readable-point.ts) names `2.1.0`; any other names `2.0.0` and is built exactly as before. `buildCheck` builds either and refuses any other version. At `2.1.0` (`readable-point.ts`):
+
+- the graded phase's renders may be any graded page of the crawl, not only sampled ones (SPEC 14);
+- Readable is computed over the Readable groups: a group with a measured page takes their median share, a group with none takes the site share over the groups, and Readable, when it is a point, is 30 × that share; the check's `without_js.site_text_share` is that same share;
+- Readable is withheld as a range when the groups with a measured page hold under 50% of the graded pages (`coverage`), when fewer than 5 pages were measured and some group has none (`renders`), or when a group of 20% or more of the graded pages was measured on fewer than 2 pages, or fewer than all of its pages when it has fewer (`large_group`, whose groups the range counts at 0 and at 1);
+- the check records what Readable was measured on in `without_js.readable`: measured and graded pages, measured and total groups, covered pages, which floors held, and the groups the large-group floor names;
+- the fix effects recompute Readable from the same inputs. The grade files (`grade/`) are not changed, so `grade/expected.json` holds; the first check at `2.1.0` after one at `2.0.0` writes one baseline row and no other.
+
 ## Where the fields come from
 
 ### PageResult

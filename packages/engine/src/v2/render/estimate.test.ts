@@ -165,3 +165,14 @@ describe('the site estimate, over any graded pages', () => {
     );
   });
 });
+
+describe('the estimate over Readable groups (readable-design.md §2.5)', () => {
+  it('names groups where it names templates, with the same counts', () => {
+    const input = [...pages('/a/{page}', [0.5, null]), ...pages('/b', [null])];
+    const e = siteEstimate(input, 'group');
+    expect(e.label).toBe(
+      "estimated from 1 measured page across 1 of 2 groups; 33 % of graded pages are in groups with no measured page; 100 % of the estimate's weight rests on one measured page per group",
+    );
+    expect({ ...e, label: null }).toEqual({ ...siteEstimate(input), label: null });
+  });
+});
