@@ -31,6 +31,14 @@ export type CheckRequested = {
    * Absent on every other check: a full render is never started on its own.
    */
   fullRender?: true;
+  /**
+   * R1: this run continues a deferred check, as its `n`th continuation (1 or 2; absent on the first
+   * run and on F-260's retry, which count as 0). Its batches are numbered from `firstBatch`, past every
+   * batch the earlier runs stored, for the reason `retry` gives. A field of its own and not `retry`:
+   * a run whose event has `retry` is the check's one deploy retry, and fails worker_redeployed when it
+   * meets a deploy (check.ts `redeployed`), so reusing it would spend that retry on a continuation.
+   */
+  continuation?: { n: number; firstBatch: number };
 };
 
 /** The worker's note that a batch ended (PR 5a): a hint to read it now. The result is still read. */
@@ -111,6 +119,9 @@ export const checkFailedEventId = (checkId: string): string => `check-failed:${c
 export const checkFinishedEventId = (checkId: string): string => `check-finished:${checkId}`;
 /** F-260: the one retry of a check. Inngest keeps an event id 24 hours, so a second send starts nothing. */
 export const checkRetryEventId = (checkId: string): string => `check-retry:${checkId}`;
+/** R1: a check's `n`th continuation. One id each, so a retried send schedules no second run. */
+export const checkContinueEventId = (checkId: string, n: number): string =>
+  `check-continue:${checkId}:${n}`;
 
 const FAILURE_PREFIX = 'check failed: ';
 const FAILURE_MESSAGE = /^check failed: ([a-z_]+)$/;

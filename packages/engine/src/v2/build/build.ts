@@ -29,7 +29,7 @@ import { lineagesOf, usageOf } from './lineage.js';
 import { renderable } from '../render/sample.js';
 import { plannedEmptyRoots, renderCandidates, sample } from './plan.js';
 import { GRADE_VERSIONS, isReadablePoint } from './readable-point.js';
-import { decideStatus } from './status.js';
+import { decideStatus, type StatusDecision } from './status.js';
 import { checkRecord, robotsText } from './record.js';
 import { summariesOf } from './summaries.js';
 import type { BuildInput, BuiltCheck } from './types.js';
@@ -55,6 +55,18 @@ function valid<T>(schema: Schema<T>, collection: string, rows: readonly unknown[
 }
 
 export function buildCheck(input: BuildInput): BuiltCheck {
+  return buildCheckWithStatus(input).built;
+}
+
+/**
+ * buildCheck's rows, and the status decision the check's status was taken from: the reasons it is
+ * partial for and what it left unfinished, which the rows do not keep. R1 decides from it whether a
+ * partial check continues later (continue.ts `decideContinue`).
+ */
+export function buildCheckWithStatus(input: BuildInput): {
+  built: BuiltCheck;
+  status: StatusDecision;
+} {
   if (!GRADE_VERSIONS.includes(input.check.grade_version)) {
     throw new Error(
       `buildCheck: the check asks for grade ${input.check.grade_version}; this engine grades ${GRADE_VERSIONS.join(' or ')}`,
@@ -125,7 +137,7 @@ export function buildCheck(input: BuildInput): BuiltCheck {
       }
     : null;
 
-  return {
+  const built: BuiltCheck = {
     check: valid(CheckSchema, 'check', [check])[0]!,
     page_results: valid(PageResultSchema, 'page_results', graded.pages),
     link_edges: valid(LinkEdgeSchema, 'link_edges', assembled.edges),
@@ -150,6 +162,7 @@ export function buildCheck(input: BuildInput): BuiltCheck {
       rendered,
     ),
   };
+  return { built, status: assembled.status };
 }
 
 /**

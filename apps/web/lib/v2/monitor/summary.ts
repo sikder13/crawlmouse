@@ -4,11 +4,12 @@
  * starts it; the summary covers the week before, from the Monday before that, read in the same zone
  * (`weekBefore`, so a week that crosses a clock change is still Monday to Monday).
  *
- * `sendSummary` sends nothing to an account marked for deletion, nothing for a week with no change
- * (a `baseline` row is not a change of the site), and nothing without `EMAIL_LINK_SECRET` (Q6, logged);
- * otherwise one email per recipient seat (`summary_recipients`), keyed
+ * `sendSummary` sends nothing to an account marked for deletion, nothing for a week with no change and
+ * no check (a `baseline` row is not a change of the site), and nothing without `EMAIL_LINK_SECRET` (Q6,
+ * logged); otherwise one email per recipient seat (`summary_recipients`), keyed
  * `summary:<accountId>:<weekKey>:<seatId>`, with List-Unsubscribe for that seat. A seat's summary
- * lists only the sites its client scope covers, and a seat none of whose sites changed gets none.
+ * reads only the sites its client scope covers: their changes when any changed, else a quiet week when
+ * any of them was checked, else nothing.
  */
 import { unsubscribeHeaders } from '../mail/headers';
 import type { UnsubscribeLinks } from '../mail/links';
@@ -108,22 +109,30 @@ export async function sendSummary(deps: SummaryDeps, due: SummaryDue): Promise<S
   if (account === null) return { skip: 'no_account' };
   if (account.marked) return { skip: 'marked' };
   const since = weekBefore(due.weekStart, account.zone);
-  // The changes a reader is shown and counted (F-302): a week of letter-held grade rows only is empty.
-  const sites = (await deps.store.sites(due.accountId, since, due.weekStart))
-    .map((s) => ({ ...s, changes: listedChanges(s.changes) }))
-    .filter((s) => s.changes.length > 0);
-  if (sites.length === 0) return { skip: 'empty' };
+  // The changes a reader is shown and counted (F-302): a week of letter-held grade rows only is quiet.
+  const all = (await deps.store.sites(due.accountId, since, due.weekStart)).map((s) => ({
+    ...s,
+    changes: listedChanges(s.changes),
+  }));
+  const sites = all.filter((s) => s.changes.length > 0);
+  const said = (list: typeof all) =>
+    list.some((s) => s.changes.length > 0)
+      ? list.filter((s) => s.changes.length > 0)
+      : list.some((s) => (s.checked ?? 0) > 0)
+        ? list
+        : [];
+  if (said(all).length === 0) return { skip: 'empty' };
   if (deps.linkSecret === null) {
     deps.log('summary.no_link_secret', { account: due.accountId });
     return { skip: 'no_link_secret' };
   }
   const secret = deps.linkSecret;
-  // Each seat reads only the sites its client scope covers; a seat none of whose sites changed this
-  // week gets nothing.
+  // Each seat reads only the sites its client scope covers: their changes, or a quiet week when none
+  // of them changed and one was checked, or nothing.
   const recipients = (await deps.store.recipients(due.accountId))
     .map((r) => ({
       ...r,
-      sites: r.sites === null ? sites : sites.filter((s) => r.sites!.includes(s.siteId)),
+      sites: said(r.sites === null ? all : all.filter((s) => r.sites!.includes(s.siteId))),
     }))
     .filter((r) => r.sites.length > 0);
   if (recipients.length === 0) return { skip: 'no_recipients' };

@@ -10,6 +10,7 @@ import handler, {
   HOSTS,
   paths,
   SLOW_DELAY_MS,
+  CRAWL_SLOW_DELAY_MS,
   THROTTLE_LIMIT,
   THROTTLE_WINDOW_MS,
   // @ts-expect-error a plain .mjs served by Vercel as it is, with no declaration file
@@ -22,7 +23,13 @@ interface Answer {
 }
 type Lab = { answer: (r: { host: string; path: unknown; client: string }) => Promise<Answer> };
 
-const ALL_HOSTS: string[] = [HOSTS.fast, HOSTS.slow, HOSTS.throttle, HOSTS.throttleBare];
+const ALL_HOSTS: string[] = [
+  HOSTS.fast,
+  HOSTS.slow,
+  HOSTS.throttle,
+  HOSTS.throttleBare,
+  HOSTS.crawlSlow,
+];
 /** A whole window boundary, so offsets below read as "n ms into a window". */
 const T0 = 1_700_000_000_000;
 
@@ -195,8 +202,10 @@ describe('the large lab site: its pages', () => {
 });
 
 describe('the large lab site: how each host answers', () => {
-  it('makes the slow host wait SLOW_DELAY_MS before each HTML page, and nothing else wait', async () => {
+  it('makes the slow host wait SLOW_DELAY_MS and the crawl-slow host CRAWL_SLOW_DELAY_MS before each HTML page, and nothing else wait', async () => {
     expect(SLOW_DELAY_MS).toBe(1000);
+    // Note 046: slow enough that a check runs out of time before it reads the site (owner rule R1).
+    expect(CRAWL_SLOW_DELAY_MS).toBe(4000);
     const pages = (paths() as string[]).filter((_, i) => i % 50 === 0);
     for (const host of ALL_HOSTS) {
       for (const path of pages) {
@@ -205,7 +214,11 @@ describe('the large lab site: how each host answers', () => {
         expect([host, path, l.waits]).toEqual([
           host,
           path,
-          host === HOSTS.slow ? [SLOW_DELAY_MS] : [],
+          host === HOSTS.slow
+            ? [SLOW_DELAY_MS]
+            : host === HOSTS.crawlSlow
+              ? [CRAWL_SLOW_DELAY_MS]
+              : [],
         ]);
       }
       for (const path of ['/robots.txt', '/sitemap.xml', '/style.css', '/no-such-page/']) {
@@ -229,6 +242,16 @@ describe('the large lab site: how each host answers', () => {
     expect(slow).toBeLessThan(1500);
     expect(await time(HOSTS.fast)).toBeLessThan(200);
   });
+
+  it('really takes about four seconds for a page on the crawl-slow host, inside the function’s 10 s', async () => {
+    const real = createLab({ log: () => {} }) as Lab;
+    const t = performance.now();
+    const out = await real.answer({ host: HOSTS.crawlSlow, path: '/about/', client: 'timing' });
+    const took = performance.now() - t;
+    expect(out.status).toBe(200);
+    expect(took).toBeGreaterThanOrEqual(3950);
+    expect(took).toBeLessThan(5000);
+  }, 10_000);
 
   it('answers 429 on the throttle hosts above THROTTLE_LIMIT requests a window per client, and 200 at or below it', async () => {
     expect([THROTTLE_LIMIT, THROTTLE_WINDOW_MS]).toEqual([18, 10_000]);
@@ -314,8 +337,8 @@ describe('the large lab site: how each host answers', () => {
     }
   });
 
-  it('never throttles the fast or the slow host', async () => {
-    for (const host of [HOSTS.fast, HOSTS.slow]) {
+  it('never throttles the fast, the slow or the crawl-slow host', async () => {
+    for (const host of [HOSTS.fast, HOSTS.slow, HOSTS.crawlSlow]) {
       const l = lab();
       for (let i = 0; i < 100; i++) {
         expect((await l.answer({ host, path: '/robots.txt', client: 'burst' })).status).toBe(200);

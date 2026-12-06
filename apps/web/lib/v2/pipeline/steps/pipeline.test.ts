@@ -35,6 +35,7 @@ import { AFTER_RENDER_MIN_S, RENDER_SHARE_S, RESERVE_S } from '../limits';
 import { REQUEST_TIMEOUT_MS } from '@crawlmouse/engine/v2/pipeline';
 import { RENDER_STEP_MS } from './deps';
 import { NO_DAILY_BUDGET, checkSteps, fullRenderSteps, type StepDeps } from './index';
+import { failCheck } from './lifecycle';
 import type { WorkerClient } from '../../../worker-client/types';
 import type { RowTarget } from '../types';
 
@@ -111,20 +112,39 @@ function recordedFromOne(): Map<number, BatchResult> {
   );
 }
 
-async function runRecorded(
-  over: {
-    /** The render deps, or a function of the step's clock that gives them (QA B1's moving clock). */
-    render?: Partial<StepDeps['render']> | ((clock: { now: number }) => object);
-    measure?: NonNullable<WorkerClient['measureRendered']>;
-    /** The queued check's grade version, and the environment the steps read (the switch). */
-    gradeVersion?: string;
-    env?: Record<string, string>;
-  } = {},
-) {
+interface RecordedOver {
+  /** The render deps, or a function of the step's clock that gives them (QA B1's moving clock). */
+  render?: Partial<StepDeps['render']> | ((clock: { now: number }) => object);
+  measure?: NonNullable<WorkerClient['measureRendered']>;
+  /** The event the run is for; EVENT when unset. */
+  event?: CheckRequested;
+  /** R1: the first crawl batch says it ran out of time, which leaves the check partial. */
+  firstOutOfTime?: boolean;
+  /** The queued check's grade version, and the environment the steps read (the switch). */
+  gradeVersion?: string;
+  env?: Record<string, string>;
+}
+
+async function runRecorded(over: RecordedOver = {}) {
+  const rig = recordedRig(over);
+  const { result, ids, sent } = await rig.run(over.event ?? EVENT, 'run-1');
+  const { posted, results, evidence, batches, rows, clock } = rig;
+  return { result, ids, posted, results, evidence, batches, rows, sent, clock };
+}
+
+/**
+ * The recorded check's store, evidence, worker and clock, and `run`, which runs the check's steps
+ * under runCheck for an event: once for a first run, or again on the same state for its continuation
+ * (R1).
+ */
+function recordedRig(over: RecordedOver = {}) {
   persisted.length = 0;
   const clock = { now: T0 };
   const iso = () => new Date(clock.now).toISOString();
   const results = recordedFromOne();
+  if (over.firstOutOfTime) {
+    results.set(1, { ...results.get(1)!, partial: { reasons: ['budget_seconds'] } } as BatchResult);
+  }
   const { worker: plain, posted } = fakeWorker(results);
   const worker: WorkerClient = over.measure ? { ...plain, measureRendered: over.measure } : plain;
   const { store, batches, rows } = memoryStore(
@@ -174,22 +194,27 @@ async function runRecorded(
       at: clock.now,
     };
   };
-  const ids: string[] = [];
-  const tools: CheckStepTools = {
-    run: async (id, fn) => {
-      ids.push(id);
-      return JSON.parse(JSON.stringify(await fn()));
-    },
-    sleep: async (id, ms) => {
-      ids.push(id);
-      clock.now += ms;
-    },
-    sendEvent: async (id) => {
-      ids.push(id);
-    },
+  const run = async (event: CheckRequested, runId: string) => {
+    const ids: string[] = [];
+    const sent: unknown[] = [];
+    const tools: CheckStepTools = {
+      run: async (id, fn) => {
+        ids.push(id);
+        return JSON.parse(JSON.stringify(await fn()));
+      },
+      sleep: async (id, ms) => {
+        ids.push(id);
+        clock.now += ms;
+      },
+      sendEvent: async (id, payload) => {
+        ids.push(id);
+        sent.push(payload);
+      },
+    };
+    const result = await runCheck({ event: { data: event }, step: tools, runId }, steps);
+    return { result, ids, sent };
   };
-  const result = await runCheck({ event: { data: EVENT }, step: tools, runId: 'run-1' }, steps);
-  return { result, ids, posted, results, evidence, batches, rows };
+  return { run, posted, results, evidence, batches, rows, clock, store };
 }
 
 describe('checkSteps under runCheck, on the recorded worker batches', () => {
@@ -891,6 +916,181 @@ async function runAcrossADeploy(honourFirstBatch = true) {
     evidence,
   };
 }
+
+// R1: the build step decides, through decideContinue, whether a partial check continues later.
+describe('R1: a partial check the build step defers', () => {
+  const HOUR = 3_600_000;
+  const base = `anon/${SITE_ID}/${CHECK}`;
+
+  it('is a check the recording leaves finished, so only the planted reason makes it partial', async () => {
+    expect((await runRecorded()).result).toEqual({ status: 'finished' });
+  });
+
+  it('defers a first run left partial for lack of time, and sends its first continuation an hour on', async () => {
+    const { result, ids, sent, rows, clock, evidence, posted } = await runRecorded({
+      firstOutOfTime: true,
+    });
+    // Numbered past every batch this run posted.
+    const firstBatch = Math.max(...posted.map((p) => p.batch)) + 1;
+    expect(firstBatch).toBe(5);
+    expect(result).toEqual({ status: 'deferred' });
+    expect(ids.slice(-3)).toEqual(['build', 'defer', 'continue']);
+    expect(persisted).toEqual([]);
+    // The worker does not report Retry-After yet, so the wait is the least one: an hour.
+    expect(sent).toEqual([
+      {
+        id: `check-continue:${CHECK}:1`,
+        name: 'check.requested',
+        ts: clock.now + HOUR,
+        data: { ...EVENT, continuation: { n: 1, firstBatch } },
+      },
+    ]);
+    expect(rows.get(CHECK)).toMatchObject({
+      status: 'deferred',
+      deferred_until: new Date(clock.now + HOUR).toISOString(),
+    });
+    // Nothing persist reads is stored for a deferred check: no built check and no map.
+    expect(evidence.objects.has(`${base}/built.json.gz`)).toBe(false);
+    expect(evidence.objects.has(`${base}/map.json.gz`)).toBe(false);
+  });
+
+  it('defers the first continuation again, as the second', async () => {
+    const { result, sent } = await runRecorded({
+      firstOutOfTime: true,
+      event: { ...EVENT, continuation: { n: 1, firstBatch: 1 } },
+    });
+    expect(result).toEqual({ status: 'deferred' });
+    expect(sent).toMatchObject([
+      { id: `check-continue:${CHECK}:2`, data: { continuation: { n: 2, firstBatch: 5 } } },
+    ]);
+  });
+
+  it('persists the second continuation left partial: it never sends a third', async () => {
+    const { result, ids, sent } = await runRecorded({
+      firstOutOfTime: true,
+      event: { ...EVENT, continuation: { n: 2, firstBatch: 1 } },
+    });
+    expect(result).toEqual({ status: 'partial' });
+    expect(ids[0]).toBe('resume');
+    expect(ids.slice(-4)).toEqual(['build', 'persist', 'emit', 'finalize']);
+    expect(ids).not.toContain('defer');
+    expect(sent).toMatchObject([{ name: 'check.finished', data: { status: 'partial' } }]);
+    expect(persisted).toHaveLength(1);
+  });
+
+  // R1 step 5: the continuations run on what the first run stored. The first run crawled every URL
+  // and tested every sampled page, so they fetch nothing again, and the last builds from the same
+  // batches what one run builds from them.
+  it('continues on the stored batches: nothing is fetched again, and the last run builds what one run builds', async () => {
+    type Built = { built: { page_results: unknown[]; link_edges: unknown[] } };
+    await runRecorded({
+      firstOutOfTime: true,
+      event: { ...EVENT, continuation: { n: 2, firstBatch: 1 } },
+    });
+    const oneRun = structuredClone(persisted[0]) as Built;
+
+    const rig = recordedRig({ firstOutOfTime: true });
+    const first = await rig.run(EVENT, 'run-1');
+    expect(first.result).toEqual({ status: 'deferred' });
+    const continued = (out: { sent: unknown[] }) => (out.sent[0] as { data: CheckRequested }).data;
+
+    rig.clock.now += HOUR;
+    const second = await rig.run(continued(first), 'run-2');
+    expect(second.result).toEqual({ status: 'deferred' });
+    expect(second.ids).toEqual([
+      'resume',
+      'claim',
+      'discover',
+      'crawl-1-post',
+      'access-1-post',
+      'access-2-post',
+      'render',
+      'build',
+      'defer',
+      'continue',
+    ]);
+    expect(continued(second).continuation).toEqual({ n: 2, firstBatch: 5 });
+
+    rig.clock.now += HOUR;
+    const third = await rig.run(continued(second), 'run-3');
+    expect(third.result).toEqual({ status: 'partial' });
+    // Every batch the worker was sent is the first run's.
+    expect(rig.posted.map((p) => [p.kind, p.batch])).toEqual([
+      ['crawl', 1],
+      ['crawl', 2],
+      ['access', 3],
+      ['access', 4],
+    ]);
+    expect(persisted).toHaveLength(1);
+    const last = persisted[0] as Built;
+    expect(last.built.page_results).toEqual(oneRun.built.page_results);
+    expect(last.built.link_edges).toEqual(oneRun.built.link_edges);
+  });
+});
+
+// R1 step 7: what a check sends when it ends, it sends after its last run only. The email and the
+// alerts are sent by the functions on check.finished and check.failed (inngest/mail.ts, alerts.ts), so
+// one end event is one email and one round of alerts.
+describe('R1 step 7: a deferred check ends once, in its last run', () => {
+  const HOUR = 3_600_000;
+  type Run = { ids: string[]; sent: unknown[] };
+  const names = (r: Run) => r.sent.map((e) => (e as { name: string }).name);
+  const continued = (r: Run) => (r.sent[0] as { data: CheckRequested }).data;
+  const END_STEPS = ['persist', 'emit', 'finalize', 'fail', 'emit-failed'];
+
+  it('over a deferred first run and both continuations: persist, check.finished and finalize once, after the last', async () => {
+    const rig = recordedRig({ firstOutOfTime: true });
+    const runs: Run[] = [await rig.run(EVENT, 'run-1')];
+    expect(rig.rows.get(CHECK)!.status).toBe('deferred');
+    rig.clock.now += HOUR;
+    runs.push(await rig.run(continued(runs[0]!), 'run-2'));
+    expect(rig.rows.get(CHECK)!.status).toBe('deferred');
+    rig.clock.now += HOUR;
+    runs.push(await rig.run(continued(runs[1]!), 'run-3'));
+
+    // The deferred runs end nothing: each sends its continuation and nothing else.
+    for (const r of runs.slice(0, 2)) {
+      expect(names(r)).toEqual(['check.requested']);
+      for (const id of END_STEPS) expect(r.ids).not.toContain(id);
+    }
+    // The last run persists, sends check.finished and finalizes, once each.
+    const last = runs[2]!;
+    expect(names(last)).toEqual(['check.finished']);
+    expect(last.sent).toMatchObject([
+      { id: `check-finished:${CHECK}`, data: { checkId: CHECK, status: 'partial' } },
+    ]);
+    for (const id of ['persist', 'emit', 'finalize']) {
+      expect(runs.flatMap((r) => r.ids).filter((i) => i === id)).toEqual([id]);
+    }
+    expect(last.ids.slice(-3)).toEqual(['persist', 'emit', 'finalize']);
+    expect(persisted).toHaveLength(1);
+    expect(runs.flatMap(names).filter((n) => n === 'check.failed')).toEqual([]);
+  });
+
+  for (const reason of ['canceled', 'not_resumed'] as const) {
+    it(`a check failed ${reason} while deferred: its continuation sends nothing and ends nothing`, async () => {
+      const rig = recordedRig({ firstOutOfTime: true });
+      const first = await rig.run(EVENT, 'run-1');
+      expect(first.result).toEqual({ status: 'deferred' });
+      // The cancel route and the reaper fail it through fail_check, and each sends the one
+      // check.failed (cancel.test.ts, check-reaper.test.ts).
+      expect(await failCheck(rig.store, CHECK, reason)).toMatchObject({ failed: true });
+      expect(rig.rows.get(CHECK)).toMatchObject({
+        status: 'failed',
+        failure_reason: reason,
+        deferred_until: null,
+      });
+      persisted.length = 0;
+      rig.clock.now += HOUR;
+      const late = await rig.run(continued(first), 'run-2');
+      expect(late.result).toEqual({ status: 'gone' });
+      expect(late.ids).toEqual(['resume']);
+      expect(late.sent).toEqual([]);
+      expect(persisted).toEqual([]);
+      expect(rig.rows.get(CHECK)).toMatchObject({ status: 'failed', failure_reason: reason });
+    });
+  }
+});
 
 describe('F-260: a worker deploy in the middle of a check', () => {
   it('queues the check again and sends its one retry, numbered past the first run’s batches', async () => {

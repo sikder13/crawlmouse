@@ -174,7 +174,8 @@ Notify stores `checks.notify_email` while the check is queued, running or deferr
 step (CC-28). Limits are v1's numbers; the per-address bucket key holds a hash of the address.
 Cancel sends `check.cancel.requested`, then fails the check `canceled` through the pipeline's
 `failCheck`, and sends `check.failed` under the id the run's own handler uses. A deferred check
-answers 409: `fail_check` moves queued and running checks.
+(R1) is cancelled the same way, since migration `20261203000001` lets `fail_check` move one; its
+scheduled continuation finds it failed at its `resume` step and ends there.
 
 ## Keep, first audits, expiry (D7, D8)
 

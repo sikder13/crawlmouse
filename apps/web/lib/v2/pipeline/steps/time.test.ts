@@ -376,6 +376,9 @@ function simulate(opts: {
     finalize: async () => ({}),
     fail: async () => ({ failed: true, siteId: 's' }),
     requeue: async () => ({ requeued: false }),
+    // R1: this model's checks are never deferred or continued.
+    defer: async () => ({ deferred: false }),
+    resume: async () => ({ resumed: false }),
   };
   const event = {
     ...SITE,

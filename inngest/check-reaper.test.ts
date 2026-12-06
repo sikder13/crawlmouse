@@ -70,14 +70,38 @@ describe('createCheckReaperFn (D13)', () => {
         },
       ],
     ]);
-    expect(out).toEqual({ stalled: 1, not_started: 1 });
+    expect(out).toEqual({ stalled: 1, not_started: 1, not_resumed: 0 });
+  });
+
+  // R1 gap 2b: a deferred check whose continuation never arrived, failed by the same step.
+  it('sends check.failed not_resumed for a deferred check that did not resume, and counts it apart', async () => {
+    const { sent, ids, out } = await reapWith([
+      { checkId: 'c3', siteId: 's3', reason: 'not_resumed' },
+      { checkId: 'c1', siteId: 's1', reason: 'stalled' },
+    ]);
+    expect(ids).toEqual(['reap']);
+    expect(sent).toEqual([
+      [
+        {
+          id: 'check-failed:c3',
+          name: 'check.failed',
+          data: { checkId: 'c3', siteId: 's3', reason: 'not_resumed' },
+        },
+        {
+          id: 'check-failed:c1',
+          name: 'check.failed',
+          data: { checkId: 'c1', siteId: 's1', reason: 'stalled' },
+        },
+      ],
+    ]);
+    expect(out).toEqual({ stalled: 1, not_started: 0, not_resumed: 1 });
   });
 
   it('sends nothing when nothing was reaped', async () => {
     const { sent, ids, out } = await reapWith([]);
     expect(ids).toEqual(['reap']);
     expect(sent).toEqual([]);
-    expect(out).toEqual({ stalled: 0, not_started: 0 });
+    expect(out).toEqual({ stalled: 0, not_started: 0, not_resumed: 0 });
   });
 
   it('returns counts from the reap step, under the step output bound, however many it reaped (correctness 9)', async () => {
@@ -89,7 +113,7 @@ describe('createCheckReaperFn (D13)', () => {
     // The list itself is over the bound: the step must not return it.
     expect(Buffer.byteLength(JSON.stringify(reaped))).toBeGreaterThan(STEP_OUTPUT_BYTES);
     const { outputs, sent } = await reapWith(reaped);
-    expect(outputs).toEqual([{ stalled: 2500, not_started: 2500 }]);
+    expect(outputs).toEqual([{ stalled: 2500, not_started: 2500, not_resumed: 0 }]);
     expect(Buffer.byteLength(JSON.stringify(outputs[0]))).toBeLessThan(STEP_OUTPUT_BYTES);
     expect(sent.flat()).toHaveLength(5000);
   });

@@ -50,6 +50,9 @@ export const QA_HOSTS = {
   largeSlow: 'large-slow.lab.crawlmouse.com',
   largeThrottle: 'large-throttle.lab.crawlmouse.com',
   largeThrottleBare: 'large-throttle-bare.lab.crawlmouse.com',
+  // The large lab's pages each after 4 s (note 046), so a check runs out of time before it reads the
+  // site: the lab for owner rule R1. No account holds it.
+  largeCrawlSlow: 'large-crawl-slow.lab.crawlmouse.com',
   // No account holds this one either: 2,000 pages of about 100 links each, about 200,000 edges,
   // rendered by one function (fixtures/qa-lab/api/dense.mjs), for the persist work (c/038).
   dense: 'dense.lab.crawlmouse.com',

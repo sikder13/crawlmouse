@@ -176,8 +176,28 @@ describe('nojsView: which templates arrive empty, by the one shared rule', () =>
   it('does not say every template ships its text when no AI crawler got in', () => {
     const { d, id } = edited('bad-site', blockAll);
     const v = nojsView(d, id, { asFirstSeen: true });
-    expect(v.headline.title).toBe('31% of the text is in the HTML before JavaScript runs.');
+    // The measured product pages are empty shells, so the template is named without a verdict.
+    expect(v.headline.title).toBe(
+      'Your product template keeps 11–12% of its text without JavaScript.',
+    );
     expect(v.headline.body).toContain('Not every template was read by an AI crawler');
+    expect(JSON.stringify(v)).not.toContain('Every template ships');
+    const door = resultView(d, id, { map: { nodes: [], positions: {} }, asFirstSeen: true })
+      .doors[1]!;
+    expect(door.body).toBe(
+      'Your product template keeps 11–12% of its text without JavaScript. Homepage, collections and blog are fine.',
+    );
+  });
+
+  it('says the share, measured with a browser, when no AI crawler got in and no page names a template', () => {
+    const { d, id } = edited('bad-site', (c, data) => {
+      blockAll(c);
+      for (const p of data.page_results.filter((r) => r.check_id === c.id && r.without_js)) {
+        p.without_js!.state = 'readable';
+      }
+    });
+    const v = nojsView(d, id, { asFirstSeen: true });
+    expect(v.headline.title).toBe('31% of the text is in the HTML before JavaScript runs.');
     expect(JSON.stringify(v)).not.toContain('Every template ships');
     const door = resultView(d, id, { map: { nodes: [], positions: {} }, asFirstSeen: true })
       .doors[1]!;
@@ -185,7 +205,9 @@ describe('nojsView: which templates arrive empty, by the one shared rule', () =>
   });
 
   it('names the same thin templates as the Result door when a kept-out crawler reads one', () => {
-    // GPTBot is kept out overall but read product pages in full: proof the HTML holds their text.
+    // GPTBot is kept out overall but read product pages in full, so the verdicts name no template;
+    // the measured product pages are empty shells at a 31% site share, so both screens name it
+    // (CTO note 062: before, both said every template ships its text).
     const { d, id } = edited('bad-site', (c) => {
       c.crawlers
         .find((x) => x.ua === 'GPTBot')!
@@ -194,8 +216,12 @@ describe('nojsView: which templates arrive empty, by the one shared rule', () =>
     const v = nojsView(d, id, { asFirstSeen: true });
     const door = resultView(d, id, { map: { nodes: [], positions: {} }, asFirstSeen: true })
       .doors[1]!;
-    expect(v.headline.title).toBe('Every template ships its text without JavaScript.');
-    expect(door.body).toMatch(/^Every template ships its text/);
+    expect(v.headline.title).toBe(
+      'Your product template keeps 11–12% of its text without JavaScript.',
+    );
+    expect(door.body).toBe(
+      'Your product template keeps 11–12% of its text without JavaScript. Homepage, collections and blog are fine.',
+    );
   });
 });
 
@@ -211,8 +237,99 @@ describe('nojsView: a template no AI crawler read', () => {
       }
     });
     const v = nojsView(d, id, { asFirstSeen: true });
-    expect(v.headline.title).toBe('31% of the text is in the HTML before JavaScript runs.');
+    // The unread template's measured pages are empty shells, so it is named from them.
+    expect(v.headline.title).toBe(
+      'Your product template keeps 11–12% of its text without JavaScript.',
+    );
     expect(v.headline.body).toContain('Not every template was read by an AI crawler');
     expect(JSON.stringify(v)).not.toContain('Every template ships');
+  });
+});
+
+/**
+ * The production checks read on 5 Dec 2026 held the untagged control's responses and no
+ * `browser_rendering` row (finding f-nojs-kept-no-response).
+ * The page's rendered count comes from the render step, on `page_results[].without_js`.
+ */
+describe('nojsView: a page whose server response was kept and whose browser text was not', () => {
+  const RIDGE = 'https://example-outfitter.com/products/ridge-2p';
+  const asProduction = (keepControl: boolean) =>
+    view('bad-site', (c, d) => {
+      d.access_tests = d.access_tests.filter(
+        (t) =>
+          t.check_id !== c.id ||
+          (t.source_ip_class !== 'browser_rendering' &&
+            (keepControl || t.identity_role !== 'control')),
+      );
+      d.withheld = d.withheld.filter((w) => w.check_id !== c.id);
+      const control = d.access_tests.find(
+        (t) => t.check_id === c.id && t.page_url === RIDGE && t.identity_role === 'control',
+      );
+      if (control) control.tested_at = '2026-10-25T02:33:07Z';
+    });
+
+  it('shows what the server sent, and in place of the browser side a sentence with its count', () => {
+    const v = asProduction(true);
+    const row = v.rows.find((r) => r.id === RIDGE)!;
+    expect(row.evidence).toEqual({
+      title: 'Evidence · /products/ridge-2p · 02:33:07 UTC',
+      caption: 'left, what the server sent · right, what the audit kept of what a browser shows',
+      raw: '<title>Ridge 2P Tent – Example Outfitter</title>\n\n134 words.',
+      rendered: null,
+      browserNote:
+        'A browser showed 1,120 words; the audit counted them but does not keep a browser’s text.',
+    });
+    expect(v.initial).toBe(RIDGE);
+  });
+
+  it('reads the browser’s count from the page’s rendered words, not from copy', () => {
+    const noteFor = (words: number) =>
+      view('bad-site', (c, d) => {
+        d.access_tests = d.access_tests.filter((t) => t.source_ip_class !== 'browser_rendering');
+        d.page_results.find(
+          (p) => p.check_id === c.id && p.url === RIDGE,
+        )!.without_js!.rendered_words = words;
+      }).rows.find((r) => r.id === RIDGE)!.evidence!.browserNote;
+    expect(noteFor(1)).toBe(
+      'A browser showed 1 word; the audit counted it but does not keep a browser’s text.',
+    );
+    expect(noteFor(2077)).toBe(
+      'A browser showed 2,077 words; the audit counted them but does not keep a browser’s text.',
+    );
+    expect(noteFor(0)).toBe('A browser showed no words; the audit does not keep a browser’s text.');
+  });
+
+  it('keeps one sentence, true for that case, when neither response was kept', () => {
+    const v = asProduction(false);
+    expect(v.rows.find((r) => r.id === RIDGE)!.evidence).toBeNull();
+    expect(v.missing).toBe('The audit kept no response for this page.');
+  });
+
+  it('does not take the tagged canary’s response for the server’s untagged one', () => {
+    // The canary is also stored with no crawler `ua` and sent from Fly; only its role tells it apart.
+    const v = view('bad-site', (c, d) => {
+      const control = d.access_tests.find(
+        (t) => t.check_id === c.id && t.page_url === RIDGE && t.identity_role === 'control',
+      )!;
+      d.access_tests.push({
+        ...control,
+        id: 'canary-on-home',
+        page_url: 'https://example-outfitter.com/',
+        identity_role: 'canary',
+        tagged: true,
+      });
+    });
+    expect(v.rows.find((r) => r.path === '/')!.evidence).toBeNull();
+  });
+
+  it('still shows both sides where the record holds the browser’s response', () => {
+    const e = view('bad-site').rows.find((r) => r.id === RIDGE)!.evidence!;
+    expect(e.caption).toBe(
+      'left, what the server sent · right, what a browser shows after scripts run',
+    );
+    expect(e.rendered).toBe(
+      'Ridge 2P Tent · $329 Two-person, three-season backpacking tent.\n\n1,120 words.',
+    );
+    expect(e.browserNote).toBeNull();
   });
 });

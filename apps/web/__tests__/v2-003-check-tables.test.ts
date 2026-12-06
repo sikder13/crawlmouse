@@ -1068,6 +1068,11 @@ const RULE_CASES: Record<
     table: 'alert_events',
     row: async () => ({ ...(await freshRow('alert_events')), reason: 'provider_500' }),
   },
+  // Owner rule R4 (migration 20261203000003): a held standing on a row that was sent.
+  alert_events_confirmation: {
+    table: 'alert_events',
+    row: async () => ({ ...(await freshRow('alert_events')), confirmation: 'unconfirmed_held' }),
+  },
   alert_rules_fired_pair: {
     table: 'alert_rules',
     row: async () => ({

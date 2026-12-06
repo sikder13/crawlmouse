@@ -16,7 +16,12 @@ export async function generateMetadata({
   params: Promise<{ id: string }>;
 }): Promise<Metadata> {
   const { id } = await params;
-  return { robots: { index: false, follow: true }, alternates: { canonical: `/audit/${id}` } };
+  return {
+    // Its own title: the root layout's default is v1's "Grade your site's internal linking".
+    title: 'Check results',
+    robots: { index: false, follow: true },
+    alternates: { canonical: `/audit/${id}` },
+  };
 }
 
 export default async function AuditPage({

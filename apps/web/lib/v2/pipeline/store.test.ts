@@ -189,6 +189,20 @@ describe('supabasePipelineStore: each method’s statements, whole (quality 2)',
       call: (s) => s.reap('T'),
       calls: [{ root: ['rpc', 'reap_stalled_checks', { p_cutoff: 'T' }], chain: [] }],
     },
+    unresumed: {
+      answers: [ok([{ id: C }]), ok([])],
+      call: (s) => s.unresumed('T'),
+      calls: [0, 1].map((from) => ({
+        root: ['from', 'checks'],
+        chain: [
+          ['select', ['id']],
+          ['eq', ['status', 'deferred']],
+          ['lt', ['deferred_until', 'T']],
+          ['order', ['id']],
+          page(from),
+        ],
+      })),
+    },
     checkOfRun: {
       answers: [ok(null)],
       call: (s) => s.checkOfRun('run-9'),
@@ -213,6 +227,58 @@ describe('supabasePipelineStore: each method’s statements, whole (quality 2)',
             ['select', ['site_id']],
             ['eq', ['id', C]],
             ['maybeSingle', []],
+          ],
+        },
+      ],
+    },
+    defer: {
+      answers: [ok([{ id: C }])],
+      call: (s) => s.defer(C, 'run-1', 'U', 'T'),
+      calls: [
+        {
+          root: ['from', 'checks'],
+          chain: [
+            [
+              'update',
+              [
+                {
+                  status: 'deferred',
+                  deferred_until: 'U',
+                  inngest_run_id: null,
+                  heartbeat_at: 'T',
+                },
+              ],
+            ],
+            ['eq', ['id', C]],
+            ['eq', ['status', 'running']],
+            ['eq', ['inngest_run_id', 'run-1']],
+            ['select', ['id']],
+          ],
+        },
+      ],
+    },
+    resume: {
+      answers: [ok([{ id: C }])],
+      call: (s) => s.resume(C, 'T'),
+      calls: [
+        {
+          root: ['from', 'checks'],
+          chain: [
+            [
+              'update',
+              [
+                {
+                  status: 'queued',
+                  started_at: null,
+                  progress: null,
+                  deferred_until: null,
+                  heartbeat_at: 'T',
+                },
+              ],
+            ],
+            ['eq', ['id', C]],
+            ['eq', ['status', 'deferred']],
+            ['select', ['id']],
           ],
         },
       ],
@@ -562,6 +628,38 @@ describe('supabasePipelineStore: each method’s statements, whole (quality 2)',
     const { sb, calls } = recorder(ok([]), ok([row]));
     expect(await supabasePipelineStore(sb).requeue(C, 'run-1', 'T')).toBe(false);
     expect(calls.map((c) => c.root[1])).toEqual(['checks', 'checks']);
+  });
+});
+
+describe('supabasePipelineStore: defer and resume, retried (R1)', () => {
+  const U = '2026-12-03T16:00:00.000Z';
+  it('defer: true for a check already deferred until the same time (a retried step)', async () => {
+    const { sb } = recorder(
+      ok([]),
+      ok([{ status: 'deferred', deferred_until: '2026-12-03T16:00:00+00:00' }]),
+    );
+    expect(await supabasePipelineStore(sb).defer(C, 'run-1', U, 'T')).toBe(true);
+  });
+  it.each([
+    [
+      'deferred until another time',
+      { status: 'deferred', deferred_until: '2026-12-03T17:00:00+00:00' },
+    ],
+    ['running under another run', { status: 'running', deferred_until: null }],
+    ['ended', { status: 'partial', deferred_until: null }],
+  ])('defer: false, changing nothing, for a check %s', async (_, row) => {
+    const { sb } = recorder(ok([]), ok([row]));
+    expect(await supabasePipelineStore(sb).defer(C, 'run-1', U, 'T')).toBe(false);
+  });
+  it('resume: true for a check already queued with no run, false once a run has it or it ended', async () => {
+    for (const [row, want] of [
+      [{ status: 'queued', inngest_run_id: null }, true],
+      [{ status: 'running', inngest_run_id: 'run-2' }, false],
+      [{ status: 'failed', inngest_run_id: null }, false],
+    ] as const) {
+      const { sb } = recorder(ok([]), ok([row]));
+      expect(await supabasePipelineStore(sb).resume(C, 'T')).toBe(want);
+    }
   });
 });
 
