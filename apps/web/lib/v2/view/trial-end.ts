@@ -128,9 +128,6 @@ export function trialEndView(
   // No card and no checkout: the trial simply ends, so there is nothing to choose between.
   const nothingToChoose = !billingOpen && !onFile && a.renews_at === null;
   const otherSeats = v.d.seats.filter((s) => s.accepted_at !== null && s.role !== 'owner').length;
-  const hostOf = new Map(v.d.sites.map((s) => [s.id, s.host]));
-  const checkSite = new Map(v.d.checks.map((c) => [c.id, c.site_id]));
-
   // ── the header ──
   const days = calendarDays(v.now, end, zone);
   const last = [...v.d.checks].sort((x, y) => at(y.finished_at!) - at(x.finished_at!))[0];
@@ -174,64 +171,7 @@ export function trialEndView(
           : ACCOUNT_COPY.cardManagedByOwner;
   const dashboard = ACCOUNT_NAV[0];
 
-  const {
-    site,
-    others,
-    staging,
-    free,
-    freeThree,
-    open,
-    withPacket,
-    freeWithPacket,
-    stays,
-    pauses,
-  } = staysAndPauses(v, plan);
-
-  // ── what Pro did, between the trial's start and now ──
-  // From the trial's start; `viewAt` already keeps nothing later than `now`.
-  const inWindow = (ts: string) => at(ts) >= at(start);
-  const checks = v.d.checks
-    .filter((c) => inWindow(c.finished_at!))
-    .sort((x, y) => at(x.finished_at!) - at(y.finished_at!));
-  const onSite = checks.filter((c) => c.site_id === site.id);
-  const elsewhere = checks.filter((c) => c.site_id !== site.id);
-  const stagingIds = new Set(staging.map((s) => s.id));
-  const elsewherePrimary = new Set(
-    elsewhere.filter((c) => !stagingIds.has(c.site_id)).map((c) => c.site_id),
-  ).size;
-  const elsewhereStaging = new Set(
-    elsewhere.filter((c) => stagingIds.has(c.site_id)).map((c) => c.site_id),
-  ).size;
-  const fixOfRecheck = (checkId: string) => {
-    const e = v.d.fix_events.find((x) => 'check_id' in x && x.check_id === checkId);
-    return e ? (v.d.fixes.find((f) => f.id === e.fix_id)?.number ?? null) : null;
-  };
-  const checkDates = onSite.map((c) =>
-    c.trigger === 'fix_recheck'
-      ? COPY.recheck(dayDate(c.finished_at!, zone), fixOfRecheck(c.id))
-      : dayDate(c.finished_at!, zone),
-  );
-  const caught = v.d.changes
-    .filter((c) => (c.kind === 'opened' || c.kind === 'resolved') && inWindow(c.detected_at))
-    // Problems found before problems fixed, each in the order they were found.
-    .sort(
-      (x, y) =>
-        Number(x.kind === 'resolved') - Number(y.kind === 'resolved') ||
-        at(x.detected_at) - at(y.detected_at) ||
-        x.id.localeCompare(y.id),
-    );
-  const caughtText = describeChanges(caught, zone);
-  const caughtVerdicts = [
-    ...new Set(
-      caught.flatMap((c) => {
-        const crawler = c.ua
-          ? v.d.checks.find((k) => k.id === c.check_id)?.crawlers.find((x) => x.ua === c.ua)
-          : undefined;
-        return crawler ? [crawler.verdict] : [];
-      }),
-    ),
-  ];
-  const closed = caught.filter((c) => c.kind === 'resolved' && c.fix_id !== null);
+  const { site, others, staging, free, freeThree, stays, pauses } = staysAndPauses(v, plan);
 
   return {
     // Reached from the dashboard's banner: it sits under Sites, as Final-TrialEnd marks it.
@@ -275,61 +215,7 @@ export function trialEndView(
     stays,
     pausesTitle: COPY.pausesTitle(plan),
     pauses,
-    did: {
-      title: COPY.didTitle(plan, calendarDays(start, v.now, zone)),
-      sub: COPY.didSub(dayDate(start, zone), dayDate(v.now, zone)),
-      rows: [
-        {
-          label: COPY.checksRun,
-          value: count(checks.length),
-          detail:
-            [
-              ...(onSite.length ? [COPY.checksOn(onSite.length, site.host, checkDates)] : []),
-              ...(elsewhere.length
-                ? [COPY.checksElsewhere(elsewhere.length, elsewherePrimary, elsewhereStaging)]
-                : []),
-            ].join(' · ') || COPY.none,
-          verdicts: [],
-        },
-        {
-          label: COPY.changesCaught,
-          value: count(caught.length),
-          detail: caughtText || COPY.none,
-          verdicts: caughtVerdicts,
-        },
-        {
-          label: COPY.fixesClosed,
-          value: count(closed.length),
-          detail:
-            closed
-              .map((c) =>
-                COPY.closedDetail(
-                  c.where,
-                  hostOf.get(checkSite.get(c.check_id)!)!,
-                  dayDate(c.detected_at, zone),
-                  c.grade_deltas.map(
-                    (g) =>
-                      `${GRADES[g.grade]} ${g.from_grade} ${g.from_score} → ${g.to_grade} ${g.to_score}`,
-                  ),
-                ),
-              )
-              .join(' · ') || COPY.none,
-          verdicts: [],
-        },
-        {
-          label: COPY.openWithPackets,
-          value: count(withPacket.length),
-          detail: open.length
-            ? COPY.openDetail(
-                freeWithPacket.length,
-                withPacket.length - freeWithPacket.length,
-                open.length - withPacket.length,
-              )
-            : COPY.none,
-          verdicts: [],
-        },
-      ],
-    },
+    did: didBlock(v, { plan, start, until: v.now, zone }),
     keepTitle: nothingToChoose
       ? COPY.plansTitle
       : !onFile
@@ -392,6 +278,8 @@ export interface TrialEndedView {
   header: { title: string; line: string };
   /** `keep`: the checkout for the plan the trial was of, the page's orange action; the owner's only. */
   banner: { title: string; sub: string; keep: ActionView | null };
+  /** What the trial did, from its start to its end: the same block as before the end (note 049). */
+  did: TrialEndView['did'];
   staysTitle: string;
   stays: TrialRowView[];
   pausesTitle: string;
@@ -421,6 +309,13 @@ export function trialEndedView(
   const plan = PLAN_NAMES[tier];
   const zone = a.timezone;
   const { stays, pauses } = staysAndPauses(v, plan, true);
+  // The trial's own window: from the state it started in to the move back to Free.
+  const did = didBlock(v, {
+    plan,
+    start: a.state_history.at(-2)!.since,
+    until: a.state_history.at(-1)!.since,
+    zone,
+  });
   return {
     shell: accountShellView(v, 'Sites', { plan: 'page', role, billingOpen }),
     header: {
@@ -440,6 +335,7 @@ export function trialEndedView(
               { primary: true, fields: { plan: tier, interval: 'month', accountId: v.account.id } },
             ),
     },
+    did,
     staysTitle: COPY.staysTitle,
     stays,
     pausesTitle: COPY.ended.pausesTitle(plan),
@@ -587,6 +483,138 @@ function staysAndPauses(v: AccountView, plan: string, ended = false) {
  * "Claude-SearchBot and ClaudeBot blocked Fri 30 Oct, after robots.txt changed Thu 19:40"; any
  * other change by its summary.
  */
+/**
+ * "What the plan did" between the trial's start and `until` (now before the end, the end after it):
+ * the checks run, what the first audit found, what monitoring caught after it, the fixes closed and
+ * the fixes open with packets. Every count is the length of the rows it lists.
+ *
+ * The first audit's findings are said apart from what monitoring caught (gap 4, note 049): a change
+ * from a site's first check (`previous_check_id` null) is what that check found, not a change. On a
+ * site where nothing changed after it, the monitoring line says how many checks ran and that nothing
+ * changed, in words, never a zero dressed as a result.
+ */
+function didBlock(
+  v: AccountView,
+  { plan, start, until, zone }: { plan: string; start: string; until: string; zone: string },
+): TrialEndView['did'] {
+  const at = (ts: string) => instant(ts);
+  const { site, staging, open, withPacket, freeWithPacket } = staysAndPauses(v, plan);
+  const hostOf = new Map(v.d.sites.map((s) => [s.id, s.host]));
+  const checkSite = new Map(v.d.checks.map((c) => [c.id, c.site_id]));
+  const inWindow = (ts: string) => at(ts) >= at(start) && at(ts) <= at(until);
+  const checks = v.d.checks
+    .filter((c) => c.finished_at !== null && inWindow(c.finished_at))
+    .sort((x, y) => at(x.finished_at!) - at(y.finished_at!));
+  const onSite = checks.filter((c) => c.site_id === site.id);
+  const elsewhere = checks.filter((c) => c.site_id !== site.id);
+  const stagingIds = new Set(staging.map((s) => s.id));
+  const elsewherePrimary = new Set(
+    elsewhere.filter((c) => !stagingIds.has(c.site_id)).map((c) => c.site_id),
+  ).size;
+  const elsewhereStaging = new Set(
+    elsewhere.filter((c) => stagingIds.has(c.site_id)).map((c) => c.site_id),
+  ).size;
+  const fixOfRecheck = (checkId: string) => {
+    const e = v.d.fix_events.find((x) => 'check_id' in x && x.check_id === checkId);
+    return e ? (v.d.fixes.find((f) => f.id === e.fix_id)?.number ?? null) : null;
+  };
+  const checkDates = onSite.map((c) =>
+    c.trigger === 'fix_recheck'
+      ? COPY.recheck(dayDate(c.finished_at!, zone), fixOfRecheck(c.id))
+      : dayDate(c.finished_at!, zone),
+  );
+  const inTrial = v.d.changes
+    .filter((c) => (c.kind === 'opened' || c.kind === 'resolved') && inWindow(c.detected_at))
+    // Problems found before problems fixed, each in the order they were found.
+    .sort(
+      (x, y) =>
+        Number(x.kind === 'resolved') - Number(y.kind === 'resolved') ||
+        at(x.detected_at) - at(y.detected_at) ||
+        x.id.localeCompare(y.id),
+    );
+  const firstAudit = inTrial.filter((c) => c.previous_check_id === null);
+  const caught = inTrial.filter((c) => c.previous_check_id !== null);
+  const firstAuditSites = new Set(firstAudit.map((c) => c.site_id)).size;
+  // The checks that could have caught a change: every one after a site's first.
+  const afterFirst = checks.filter((c) => c.previous_check_id !== null).length;
+  const caughtVerdicts = [
+    ...new Set(
+      caught.flatMap((c) => {
+        const crawler = c.ua
+          ? v.d.checks.find((k) => k.id === c.check_id)?.crawlers.find((x) => x.ua === c.ua)
+          : undefined;
+        return crawler ? [crawler.verdict] : [];
+      }),
+    ),
+  ];
+  const closed = caught.filter((c) => c.kind === 'resolved' && c.fix_id !== null);
+  return {
+    title: COPY.didTitle(plan, calendarDays(start, until, zone)),
+    sub: COPY.didSub(dayDate(start, zone), dayDate(until, zone)),
+    rows: [
+      {
+        label: COPY.checksRun,
+        value: count(checks.length),
+        detail:
+          [
+            ...(onSite.length ? [COPY.checksOn(onSite.length, site.host, checkDates)] : []),
+            ...(elsewhere.length
+              ? [COPY.checksElsewhere(elsewhere.length, elsewherePrimary, elsewhereStaging)]
+              : []),
+          ].join(' · ') || COPY.none,
+        verdicts: [],
+      },
+      ...(firstAudit.length
+        ? [
+            {
+              label: COPY.firstAudit,
+              value: count(firstAudit.length),
+              detail: COPY.firstAuditDetail(firstAudit.length, firstAuditSites),
+              verdicts: [],
+            },
+          ]
+        : []),
+      {
+        label: COPY.changesCaught,
+        value: caught.length ? count(caught.length) : COPY.none,
+        detail: caught.length ? describeChanges(caught, zone) : COPY.quiet(afterFirst),
+        verdicts: caughtVerdicts,
+      },
+      {
+        label: COPY.fixesClosed,
+        value: count(closed.length),
+        detail:
+          closed
+            .map((c) =>
+              COPY.closedDetail(
+                c.where,
+                hostOf.get(checkSite.get(c.check_id)!)!,
+                dayDate(c.detected_at, zone),
+                c.grade_deltas.map(
+                  (g) =>
+                    `${GRADES[g.grade]} ${g.from_grade} ${g.from_score} → ${g.to_grade} ${g.to_score}`,
+                ),
+              ),
+            )
+            .join(' · ') || COPY.none,
+        verdicts: [],
+      },
+      {
+        label: COPY.openWithPackets,
+        value: count(withPacket.length),
+        detail: open.length
+          ? COPY.openDetail(
+              freeWithPacket.length,
+              withPacket.length - freeWithPacket.length,
+              open.length - withPacket.length,
+            )
+          : COPY.none,
+        verdicts: [],
+      },
+    ],
+  };
+}
+
 function describeChanges(changes: readonly Change[], zone: string): string {
   const parts: string[] = [];
   const groups = new Map<string, Change[]>();
