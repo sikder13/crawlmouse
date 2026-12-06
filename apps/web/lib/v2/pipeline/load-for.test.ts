@@ -411,6 +411,44 @@ describe('loadCheckFor: a finished check built by the engine and persisted', () 
     stranger = await signUp(db, 'stranger@example.com');
   }, 180_000);
 
+  // #299's follow-up: a partial check whose continuation met another worker release kept that batch's
+  // row (not built). Its page reads that from the rows, and only a partial check's are read.
+  describe('a check whose pause met a crawler update', () => {
+    const batchRow = (checkId: string, batch: number, release: string) =>
+      db.query(
+        `insert into public.crawl_batches (check_id, batch, kind, nonce, status, posted_at,
+                                           finished_at, summary)
+         values ($1, $2, 'crawl', $3, 'done', now(), now(), $4::jsonb)`,
+        [
+          checkId,
+          batch,
+          `nonce-redeploy-${batch}`.padEnd(22, '0'),
+          JSON.stringify({ pages: 1, links: 0, partial: false, release, stopped_by: null }),
+        ],
+      );
+    afterEach(async () => {
+      await db.query(`delete from public.crawl_batches where nonce like 'nonce-redeploy-%'`);
+    });
+
+    it('a partial check with a batch of another release reads crawlerUpdated', async () => {
+      await batchRow(SECOND, 101, 'aaaaaaaaaaaa');
+      await batchRow(SECOND, 102, 'bbbbbbbbbbbb');
+      expect(await loadCheckFor(deps, SECOND, anonymous)).toMatchObject({
+        state: 'ready',
+        crawlerUpdated: true,
+      });
+    });
+
+    it('one release reads nothing of it; nor does a finished check, whose rows are not read', async () => {
+      await batchRow(SECOND, 101, 'aaaaaaaaaaaa');
+      await batchRow(SECOND, 102, 'aaaaaaaaaaaa');
+      expect(await loadCheckFor(deps, SECOND, anonymous)).not.toHaveProperty('crawlerUpdated');
+      await batchRow(FIRST, 101, 'aaaaaaaaaaaa');
+      await batchRow(FIRST, 102, 'bbbbbbbbbbbb');
+      expect(await loadCheckFor(deps, FIRST, anonymous)).not.toHaveProperty('crawlerUpdated');
+    });
+  });
+
   // e1 note 036: a check built before #259 keeps its count the first time a page reads it whole.
   describe('a check stored before links_not_all_held was kept', () => {
     let stored: unknown;

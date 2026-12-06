@@ -17,6 +17,7 @@ import { gunzipJson } from './evidence';
 import { homepageOf } from './request';
 import { robotsMissOf } from './robots-miss';
 import { answeredOf } from './statuses';
+import { crawlerUpdated } from './redeploy';
 import { loadCheck, withSiteHistory, type EdgeRead } from './load';
 import { linksNotAllHeld } from '../view/segment/links-facts';
 import {
@@ -210,5 +211,20 @@ export async function loadCheckFor(
   ]);
   const plan = tier === 'free' ? 'free' : 'pro';
   const competitors = GATES[tier].competitorsPerSite;
-  return { state: 'ready', checkId, host, kept, plan, competitors, dataset, map };
+  // A check that met a crawler update during its pause ends partial (its crawl or crawler tests
+  // unfinished), so only a partial check's batch rows are read for it.
+  const updated =
+    status === 'partial' &&
+    crawlerUpdated(await deps.read.rows('crawl_batches', 'check_id', [checkId]));
+  return {
+    state: 'ready',
+    checkId,
+    host,
+    kept,
+    plan,
+    competitors,
+    dataset,
+    map,
+    ...(updated && { crawlerUpdated: true as const }),
+  };
 }

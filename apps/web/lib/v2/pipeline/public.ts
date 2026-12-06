@@ -95,6 +95,11 @@ export type CheckRead =
       dataset: CheckDataset;
       /** The drawing stored when the check was built; null when there is none to read. */
       map: MapDrawing | null;
+      /**
+       * A partial check whose pause met a crawler update (another worker release): it ended with what
+       * the earlier release read (`crawlerUpdated`, redeploy.ts). Absent otherwise.
+       */
+      crawlerUpdated?: true;
     }
   | {
       state: 'failed';

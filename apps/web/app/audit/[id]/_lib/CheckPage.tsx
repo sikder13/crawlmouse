@@ -88,6 +88,15 @@ export function noticeOf(read: Extract<CheckRead, { state: 'failed' | 'expired' 
 /** The partial label of a deferred check's page (R1, owner choice d). */
 export const DEFERRED_TITLE = 'This audit is partly done';
 
+/**
+ * #299: a continuation that meets a crawler update ends the check with what the earlier crawler read,
+ * rather than failing it. The paused page says this can happen; the result page says it did.
+ */
+export const UPDATE_DURING_PAUSE =
+  'If our crawler is updated while this audit is paused, it ends with what it has read so far.';
+export const CRAWLER_UPDATED =
+  'Our crawler was updated while this audit was paused, so it ended with what was read before the update.';
+
 /** An instant as the check page gives it: the same on the server and in the browser. */
 const utcClock = (iso: string) => hourMinuteZoned(iso, 'UTC');
 
@@ -113,9 +122,19 @@ export function deferredNoticeOf(
       ...(jobs
         ? linesOfJobs(jobs, utcClock, true).map(jobSentence)
         : ['What it read so far was not kept, so none is shown here.']),
+      UPDATE_DURING_PAUSE,
       'This page shows the rest as it runs. You can leave it and come back.',
     ],
   };
+}
+
+/** A graded check's notice: what was not measured, and that its pause met a crawler update. */
+function noticeOfReady(read: ReadyCheck): string | null {
+  const parts = [
+    partialNotice(read.dataset, read.checkId),
+    read.crawlerUpdated ? CRAWLER_UPDATED : null,
+  ].filter((x): x is string => x !== null);
+  return parts.length ? parts.join(' ') : null;
 }
 
 /**
@@ -189,7 +208,7 @@ function checkBody(read: CheckRead, now: number) {
         event="result_viewed"
         props={{ variant: data.variant, check_ref: page.checkRef }}
       />
-      <ResultScreen data={data} notice={partialNotice(read.dataset, read.checkId)} />
+      <ResultScreen data={data} notice={noticeOfReady(read)} />
     </AuditPageProvider>
   );
 }
