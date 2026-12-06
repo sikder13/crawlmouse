@@ -39,9 +39,12 @@ export function ResultShell({
   rerun = false,
   signedIn = false,
   mainClassName,
+  actions,
 }: {
   children: React.ReactNode;
   keep?: React.ReactNode;
+  /** Controls drawn first in the header, before the page's own links (a deferred check's Cancel). */
+  actions?: React.ReactNode;
   /** Replaces the result page's spacing for main (the segment pages set their own). */
   mainClassName?: string;
   /** Offer to share the result; `keptUntil` is null once it is kept. */
@@ -58,6 +61,7 @@ export function ResultShell({
       header="app"
       actions={
         <>
+          {actions}
           {share ? (
             <AuditLink to="share" variant="quiet" size="sm" title={shareNote(share.keptUntil)}>
               Share

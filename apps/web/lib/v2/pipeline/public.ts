@@ -58,6 +58,8 @@ export interface CheckAccess {
   expiresAt: string | null;
   failureReason: FailureReason | null;
   progress: Check['progress'];
+  /** When a deferred check's continuation is due to start (R1); null in every other status. */
+  deferredUntil: string | null;
   /** The stored map drawing's path in the evidence bucket; null when none was drawn. */
   mapPath: string | null;
 }
@@ -72,6 +74,11 @@ export type CheckRead =
       queuedAt: string;
       startedAt: string | null;
       progress: Check['progress'];
+      /**
+       * When the rest of a deferred check resumes, as its row holds it (R1); null while it is queued
+       * or running. The continuation starts at or shortly after it.
+       */
+      deferredUntil: string | null;
       kept: boolean;
     }
   | {
@@ -149,6 +156,7 @@ export async function readableCheck(
     expiresAt: text(check.expires_at),
     failureReason: isFailureReason(reason) ? reason : null,
     progress: (check.progress ?? null) as Check['progress'],
+    deferredUntil: text(check.deferred_until),
     mapPath: text(check.map_path),
   };
 }

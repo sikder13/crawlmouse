@@ -13,14 +13,18 @@
  * with it, so the check row and its changes name the same check; the page cap is the event's). It
  * stores the built check with the pages' vantage (pageVantage), and the map drawing (D10). persist
  * hands that to persistBuiltCheck, the one writer (D5). build also stores the check's research-ledger
- * draft (CC-41 D4, lib/v2/ledger/draft-step.ts), which never fails or changes the step.
+ * draft (CC-41 D4, lib/v2/ledger/draft-step.ts), which never fails or changes the step. R1: a partial
+ * check that decideContinue says continues later is deferred by the run instead, so build stores none
+ * of these for it and returns the decision (`defer`).
  * finalize deletes the built check, which is scratch; the map drawing stays.
  */
 import { accessCounts } from './batches';
 import { progressOf } from './progress';
 import {
-  buildCheck,
+  buildCheckWithStatus,
   checkMap,
+  decideContinue,
+  GRADE_VERSION,
   isReadablePoint,
   nothingReadReason,
   renderCandidates,
@@ -166,7 +170,7 @@ export function finishSteps(
       const events = await deps.store.fixEvents(fixes.map((f) => f.id));
       const now = iso(deps.now());
 
-      const built = buildCheck({
+      const { built, status: decision } = buildCheckWithStatus({
         check: {
           id: check.id,
           site_id: check.site_id,
@@ -194,6 +198,18 @@ export function finishSteps(
       });
       const status = built.check.status;
       if (status !== 'finished' && status !== 'partial') throw new CheckFailure('build_failed');
+      // R1: a partial check continues later, or is persisted now. `retryAfterMs` is null: the worker
+      // does not report a site's Retry-After to the web yet, which comes with a worker release.
+      const next = decideContinue(decision, event.continuation?.n ?? 0, null);
+      if (next.action === 'defer') {
+        const { continuation, resumeInMs } = next;
+        return {
+          status,
+          pages: built.page_results.length,
+          fixes: built.fixes.length,
+          defer: { continuation, resumeInMs },
+        };
+      }
 
       const vantage = pageVantage(results.filter(isCrawl).flatMap((b) => b.pages));
       await putJson(

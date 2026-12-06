@@ -49,7 +49,7 @@ import { renderable } from '../render/sample.js';
 import { assemble } from './assemble.js';
 import { renderCandidates, sample } from './plan.js';
 import { readBatches } from './batches.js';
-import { buildCheck, serialiseBuilt } from './build.js';
+import { buildCheck, buildCheckWithStatus, serialiseBuilt } from './build.js';
 import { registryVersion } from './lineage.js';
 import { SUMMARY_BYTES } from './summaries.js';
 import { stackOf } from './record.js';
@@ -621,6 +621,18 @@ describe('a check the pipeline did not finish', () => {
     const noStage2 = buildCheck(edited((i) => (i.batches = i.batches.slice(0, -1))));
     expect(noStage2.check.status).toBe('partial');
     expect(built.check.status).toBe('finished');
+  });
+
+  // R1: whether a partial check continues later is decided from the reasons it is partial for.
+  it('hands back, with buildCheck’s rows, the status decision its status came from (R1)', () => {
+    const input = edited((i) => (i.batches = i.batches.slice(0, -1)));
+    const { built: rows, status } = buildCheckWithStatus(input);
+    expect(rows).toEqual(buildCheck(input));
+    expect(status).toMatchObject({ status: 'partial', reasons: [], unfinished: ['sample'] });
+    expect(buildCheckWithStatus(recordedBuild()).status).toMatchObject({
+      status: 'finished',
+      unfinished: [],
+    });
   });
 
   it('counts no crawler on a page where one crawler test of several measured nothing', () => {

@@ -27,6 +27,7 @@ import {
   sample,
   STAGE1_CHALLENGED,
   STAGE1_MAX_PAGES,
+  STAGE2_MAX_PAGES,
 } from './plan.js';
 import type { Seed } from './types.js';
 
@@ -713,5 +714,70 @@ describe('coverage.stopped: why the crawl ended', () => {
       ).coverage.stopped;
     expect(coverage(3)?.at_cap).toBe(true);
     expect(coverage(4)?.at_cap).toBe(false);
+  });
+});
+
+// R1: a continuation that crawled more keeps the pages an earlier run tested in its sample. They count
+// toward the sample's bounds: the continuation picks new pages only up to what they leave.
+describe('R1: kept pages count toward the sample’s bounds', () => {
+  /** Pages `from`..`to - 1`, one template each for `templates` > 0, else all in template t0. */
+  const pagesIn = (from: number, to: number, templates: number) =>
+    Array.from({ length: to - from }, (_, k) => ok(`/t${(from + k) % templates}/page-${from + k}`));
+  /**
+   * An earlier run crawled the homepage and 60 pages in 3 templates (0) and tested `kept` of them (1);
+   * the continuation crawled 40 pages in 40 templates of their own (2).
+   */
+  function continued(kept: number) {
+    const first = [crawlRow({ url: HOME, outcome: 'fetched', status: 200 }), ...pagesIn(0, 60, 3)];
+    const more = Array.from({ length: 40 }, (_, k) => ok(`/n${k}/page-${k}`));
+    let id = 0;
+    const tested = [HOME, ...first.slice(1, kept).map((r) => r.url)];
+    const tests = tested.flatMap((u) => [
+      accessRow(++id, u, null, 'allowed', 'control'),
+      accessRow(++id, u, 'OAI-SearchBot', u.endsWith('page-1') ? 'rate_limited' : 'allowed'),
+    ]);
+    const batches = [
+      crawlBatch(
+        0,
+        first,
+        first.slice(1).map((r) => edge(HOME, r.url)),
+      ),
+      accessBatch(1, tests),
+      crawlBatch(
+        2,
+        more,
+        more.map((r) => edge(HOME, r.url)),
+      ),
+    ];
+    const s = sample(
+      assemble(
+        {
+          check: { id: CHECK, site_id: SITE, page_cap: 500 } as never,
+          homepage_url: HOME,
+          seeds: [],
+          render: null,
+        },
+        readBatches(batches, { id: CHECK, site_id: SITE }, 'unreleased'),
+      ),
+    );
+    return { s, kept: new Set(tested) };
+  }
+
+  it('takes no new page when the kept pages fill the whole sample', () => {
+    const { s, kept } = continued(STAGE2_MAX_PAGES);
+    expect(kept.size).toBe(STAGE2_MAX_PAGES);
+    const all = [...s.stage1, ...s.stage2].map((p) => p.url);
+    expect(new Set(all)).toEqual(kept);
+  });
+
+  it(`picks new stage-1 pages only up to what the kept pages leave of ${STAGE1_MAX_PAGES}`, () => {
+    const { s, kept } = continued(10);
+    expect(kept.size).toBe(10);
+    const stage1 = s.stage1.map((p) => p.url);
+    for (const u of kept) expect(stage1).toContain(u);
+    expect(stage1).toHaveLength(STAGE1_MAX_PAGES);
+    // The kept page that differs calls for stage 2, which fills the rest to the whole bound.
+    expect(s.stage2_needed).toBe(true);
+    expect([...s.stage1, ...s.stage2]).toHaveLength(STAGE2_MAX_PAGES);
   });
 });

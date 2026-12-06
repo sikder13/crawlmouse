@@ -108,10 +108,17 @@ function finishOf(
   return `expected between ${clock(iso(from))} and ${clock(iso(to))}`;
 }
 
-/** A running check's three jobs as lines, from its stored `progress.jobs` (owner rule R2). */
+/**
+ * A running check's three jobs as lines, from its stored `progress.jobs` (owner rule R2).
+ *
+ * `paused`: the check is deferred (R1) and its progress is what its last run kept. No job runs
+ * until the continuation starts, so a job that was under way is "not finished", with the count it
+ * reached, and no job names a finish: the kept estimate was the stopped run's.
+ */
 export function linesOfJobs(
   jobs: NonNullable<NonNullable<Check['progress']>['jobs']>,
   clock: (iso: string) => string,
+  paused = false,
 ): JobLine[] {
   return (['crawl', 'crawler_tests', 'render'] as const).map((job) => {
     const j = jobs[job];
@@ -119,13 +126,20 @@ export function linesOfJobs(
     return {
       job,
       label: LABEL[job],
-      state: j.state === 'next' ? 'waiting' : j.state === 'now' ? 'running' : 'done',
+      state:
+        j.state === 'next'
+          ? 'waiting'
+          : j.state === 'done'
+            ? 'done'
+            : paused
+              ? 'not finished'
+              : 'running',
       count: !started
         ? null
         : j.total === null
           ? `${j.done} ${UNIT[job]}`
           : `${j.done} of ${j.total} ${UNIT[job]}`,
-      finish: finishOf(j, clock),
+      finish: paused ? null : finishOf(j, clock),
     };
   });
 }

@@ -81,17 +81,42 @@ describe('POST /api/checks/[id]/cancel', () => {
     expect((await checkRow(db, ids.checkId)).failure_reason).toBe('stalled');
   });
 
-  it('409 for a deferred check, which fail_check does not move', async () => {
+  // R1: a deferred check is cancelled as a running one is. Its continuation's run is scheduled,
+  // not started: the cancel request reaches no run, and the continuation finds the check gone at
+  // its `resume` step.
+  it('a deferred check: failed canceled, with both events in order; its continuation resumes nothing', async () => {
     const h = harness(db);
-    const ids = await queued(db, 'cancel-deferred.example');
-    await db.query(
-      `update public.checks set status = 'deferred', deferred_until = now() + interval '1 hour'
-        where id = $1`,
+    const ids = await running(db, h, 'cancel-deferred.example');
+    const until = new Date(NOW + 60 * 60_000).toISOString();
+    expect(
+      await h.pipeline.defer(ids.checkId, `run-${ids.checkId}`, until, new Date(NOW).toISOString()),
+    ).toBe(true);
+    expect((await checkRow(db, ids.checkId)).status).toBe('deferred');
+    const res = await post(h, ids);
+    expect([res.status, await res.json()]).toEqual([200, { status: 'canceled' }]);
+    expect(await checkRow(db, ids.checkId)).toMatchObject({
+      status: 'failed',
+      failure_reason: 'canceled',
+    });
+    const { rows } = await db.query<{ deferred_until: unknown; progress: unknown }>(
+      `select deferred_until, progress from public.checks where id = $1`,
       [ids.checkId],
     );
+    expect(rows).toEqual([{ deferred_until: null, progress: null }]);
+    expect(h.sent).toEqual([
+      { name: 'check.cancel.requested', data: { checkId: ids.checkId } },
+      {
+        id: checkFailedEventId(ids.checkId),
+        name: 'check.failed',
+        data: { checkId: ids.checkId, siteId: ids.siteId, reason: 'canceled' },
+      },
+    ]);
+    // The continuation's run, at its resume time: nothing to resume, so it ends there.
+    expect(await h.pipeline.resume(ids.checkId, until)).toBe(false);
+    expect((await checkRow(db, ids.checkId)).status).toBe('failed');
+    // A second cancel finds it ended.
     expect((await post(h, ids)).status).toBe(409);
-    expect(h.sent).toEqual([]);
-    expect((await checkRow(db, ids.checkId)).status).toBe('deferred');
+    expect(h.sent).toHaveLength(2);
   });
 
   it('a cancel request that cannot be sent leaves the check as it was', async () => {

@@ -195,6 +195,55 @@ describe('sample', () => {
     );
   });
 
+  // R1 step 7: a continuation's kept pages (`tested_earlier`) count toward the bounds.
+  it(`keeps every kept page, picks new stage-1 pages only up to what they leave of ${STAGE1_MAX_PAGES}, and holds at most ${STAGE2_MAX_PAGES} in all`, () => {
+    fc.assert(
+      fc.property(
+        shape,
+        fc.boolean(),
+        fc.array(fc.nat(119), { maxLength: STAGE2_MAX_PAGES }),
+        ({ n, t, challenged }, differ, picks) => {
+          const blocked = `${HOME}/t1/page-1`;
+          const { at } = crawled(
+            n,
+            t,
+            challenged.filter((c) => c < n),
+            (u) => (differ && u === blocked ? 'rate_limited' : 'allowed'),
+          );
+          const a = at();
+          const kept = new Set(picks.filter((i) => i < n).map((i) => a.pages[i]!.url));
+          const s = sample({ ...a, tested_earlier: kept });
+          const stage1 = s.stage1.map((p) => p.url);
+          const all = [...stage1, ...s.stage2.map((p) => p.url)];
+          for (const u of kept) expect(stage1).toContain(u);
+          expect(stage1.filter((u) => !kept.has(u)).length).toBeLessThanOrEqual(
+            Math.max(0, STAGE1_MAX_PAGES - kept.size),
+          );
+          expect(all.length).toBeLessThanOrEqual(STAGE2_MAX_PAGES);
+          expect(new Set(all).size).toBe(all.length);
+          // No kept page: the sample as before.
+          if (kept.size === 0) expect(s).toEqual(sample({ ...a, tested_earlier: new Set() }));
+        },
+      ),
+    );
+  });
+
+  it('samples a check with no kept page as one without the field', () => {
+    fc.assert(
+      fc.property(shape, fc.boolean(), ({ n, t, challenged }, differ) => {
+        const { at } = crawled(
+          n,
+          t,
+          challenged.filter((c) => c < n),
+          (u) => (differ && u === `${HOME}/t1/page-1` ? 'rate_limited' : 'allowed'),
+        );
+        const { tested_earlier, ...a } = at();
+        expect(tested_earlier.size).toBe(0);
+        expect(sample({ ...a, tested_earlier })).toEqual(sample(a));
+      }),
+    );
+  });
+
   it('offers only sampled pages as render candidates', () => {
     fc.assert(
       fc.property(shape, ({ n, t }) => {
