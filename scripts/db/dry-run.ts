@@ -46,6 +46,13 @@ import { PRODUCTION_REF, refOfUrl } from './target';
  * Any failed step stops the run, and the summary says which step and why. The branch is deleted
  * at the end, pass or fail.
  *
+ * The files it applies are the ones pending in the pull request's own tree, against production as it
+ * is when the run starts. A pull request merged with a passed dry run can therefore stop being a
+ * usable `dry_run_pr` when production records a migration that tree lacks, or when production's
+ * catalog changes after that run read it. A pull request from `main` that touches `scripts/db` or
+ * `infra/supabase` and changes no migration then gets a fresh dry run of what is pending
+ * (docs/ops/db-migrations.md, "One migration pull request at a time").
+ *
  *   SUPABASE_ACCESS_TOKEN=... tsx scripts/db/dry-run.ts --branch pr-<digits> --commit <sha> \
  *     --summary-json <path> [--summary-md <path>] [--changed <file listing changed paths>]
  */
