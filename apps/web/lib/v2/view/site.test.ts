@@ -72,6 +72,43 @@ describe('Site page, example-outfitter.com at as_of', () => {
     expect(ai!.parts).toBe('Crawlers blocked 3 of 6 · Text without JS 31% · Quotable 58');
   });
 
+  // CTO note 079: a check graded under another grade_version (the AI-letter switch-on, 2.0.0 to
+  // 2.3.0) is a new baseline, not a move: the diff writes no delta between them, so the cards draw
+  // none either, for both letters.
+  describe('across a grading change', () => {
+    const siteChecks = (d: typeof bad) =>
+      d.checks
+        .filter((c) => c.site_id === OUTFITTER && c.finished_at !== null)
+        .sort((a, b) => a.finished_at!.localeCompare(b.finished_at!));
+    const cardsWith = (versions: { latest?: string; earlier?: string }) => {
+      const d = structuredClone(bad);
+      const checks = siteChecks(d);
+      for (const c of checks.slice(0, -1)) if (versions.earlier) c.grade_version = versions.earlier;
+      if (versions.latest) checks.at(-1)!.grade_version = versions.latest;
+      return siteView(d, { accountId: BAD_ACCOUNT, now: bad.as_of }, OUTFITTER).grades.cards;
+    };
+
+    it.each([
+      ['the latest check is graded differently', { latest: '2.3.0' }],
+      ['the earlier checks are graded differently', { earlier: '2.1.0' }],
+    ])('draws no move for either letter when %s', (_, versions) => {
+      const [seo, ai] = cardsWith(versions);
+      expect(seo!.move).toBeNull();
+      expect(ai!.move).toBeNull();
+      // The letters and scores are still the check's own.
+      expect(seo).toMatchObject({ letter: 'B', score: 79 });
+      expect(ai).toMatchObject({ letter: 'F', score: 22 });
+    });
+
+    it('draws the move when both checks are graded the same, at any version', () => {
+      for (const v of ['2.0.0', '2.3.0']) {
+        const [seo, ai] = cardsWith({ latest: v, earlier: v });
+        expect(seo!.move, v).toBe('−1 since Thu');
+        expect(ai!.move, v).toBe('−19 since Thu');
+      }
+    });
+  });
+
   it('lays the eight crawlers out by check, with the cause now', () => {
     expect(v.crawlers.columns).toEqual([
       '24 Oct',

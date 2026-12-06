@@ -58,6 +58,7 @@ import {
   sinceDay,
   whenAgo,
   zoneOf,
+  type GradeCell,
 } from './checks';
 import { action, type ActionInput, type ActionView } from './account-actions';
 import { accountShellView, type ShellView } from './account-shell';
@@ -257,6 +258,24 @@ function checksLine(checks: readonly Check[], site: Site, zone: string): string 
   return parts.join(', ');
 }
 
+/**
+ * A grade's move since the previous check, or null. Null too when the two checks were graded under
+ * different `grade_version`s (the AI-letter switch-on, 2.0.0 to 2.3.0): that is a new baseline, and
+ * the diff writes no grade delta between them (engine diff/diff.ts), so neither does this card
+ * (CTO note 079).
+ */
+function cardMove(
+  g: GradeCell | null,
+  was: GradeCell | null,
+  c: Check,
+  prev: Check | null,
+  zone: string,
+  now: string,
+): string | null {
+  if (!g || !was || !prev || prev.grade_version !== c.grade_version) return null;
+  return `${move(was.score, g.score)} since ${sinceDay(prev.finished_at!, c.finished_at!, now, zone)}`;
+}
+
 function seoCard(c: Check, prev: Check | null, zone: string, now: string): GradeCardView {
   const g = seoOf(c);
   const was = prev ? seoOf(prev) : null;
@@ -272,10 +291,7 @@ function seoCard(c: Check, prev: Check | null, zone: string, now: string): Grade
     letter: g?.letter ?? null,
     score: g?.score ?? null,
     tone: g?.tone ?? 'default',
-    move:
-      g && was
-        ? `${move(was.score, g.score)} since ${sinceDay(prev!.finished_at!, c.finished_at!, now, zone)}`
-        : null,
+    move: cardMove(g, was, c, prev, zone, now),
     parts: parts.length ? parts.join(' · ') : null,
     withheld: g ? null : 'Technical SEO was not graded at this check.',
     verdicts: [],
@@ -297,10 +313,7 @@ function aiCard(c: Check, prev: Check | null, zone: string, now: string): GradeC
     letter: g?.letter ?? null,
     score: g?.score ?? null,
     tone: g?.tone ?? 'default',
-    move:
-      g && was
-        ? `${move(was.score, g.score)} since ${sinceDay(prev!.finished_at!, c.finished_at!, now, zone)}`
-        : null,
+    move: cardMove(g, was, c, prev, zone, now),
     parts: parts.join(' · '),
     withheld: c.ai_readability?.withheld
       ? aiWithheldSummary(c, scoredCrawlersMeasured(c.crawlers))
