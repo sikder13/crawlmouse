@@ -16,6 +16,7 @@ import {
   FAILURE_NEXT_BACKOFF,
   FAILURE_TITLE,
   answeredNotice,
+  robotsMissCopy,
 } from './failure-copy';
 import { auditPage, viewOptions, type ReadyCheck } from './page-data';
 
@@ -42,6 +43,20 @@ export function noticeOf(read: Extract<CheckRead, { state: 'failed' | 'expired' 
     if (read.reason === 'nothing_read' && read.answered.length > 0 && !read.backoff) {
       const { title, line, next } = answeredNotice(read.answered);
       return { title, lines: [line, `It stopped on ${dateTimeUtc(read.failedAt)}.`, next] };
+    }
+    // A check that read nothing because its robots.txt could not be used says what was recorded of
+    // it. Our own back-off at the site's 429s keeps its own words.
+    const readNothing = read.reason === 'nothing_read' || read.reason === 'site_unreachable';
+    if (readNothing && read.robots !== null && !read.backoff) {
+      const copy = robotsMissCopy(read.robots);
+      return {
+        title: copy.title,
+        lines: [
+          `What happened: ${copy.what}.`,
+          `It stopped on ${dateTimeUtc(read.failedAt)}.`,
+          copy.next,
+        ],
+      };
     }
     return {
       title: FAILURE_TITLE[read.reason] ?? 'This audit did not finish',
