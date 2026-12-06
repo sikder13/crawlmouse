@@ -24,7 +24,6 @@ import {
   buildCheckWithStatus,
   checkMap,
   decideContinue,
-  GRADE_VERSION,
   isReadablePoint,
   nothingReadReason,
   renderCandidates,
