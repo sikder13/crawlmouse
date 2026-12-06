@@ -1,7 +1,9 @@
 /**
  * `crawlmouse.check.reaper` (CC-20b D13): every ten minutes, fails the checks that stopped moving and
- * sends check.failed for each. `reap` does the work in one statement (`reap_stalled_checks`, which also
- * releases their posted batches) and reads its own clock.
+ * sends check.failed for each. `reap` does the work and reads its own clock: the queued and running
+ * checks in one statement (`reap_stalled_checks`, which also releases their posted batches), and (R1)
+ * each deferred check whose continuation has not resumed it RESUME_GRACE_S after its resume time,
+ * through `fail_check` (`reapStalled`, apps/web/lib/v2/pipeline/steps/lifecycle.ts).
  *
  * The events are sent inside the `reap` step, and the step returns counts: a list of the reaped
  * checks would grow with the number reaped, past the step output bound (correctness 9). Each event
@@ -16,11 +18,14 @@ import { checkFailedEventId, type CheckFailed, type FailureReason } from './chec
 
 export const CHECK_REAPER_FN_ID = 'crawlmouse.check.reaper';
 
-/** A check the reaper failed: `stalled` when a run had claimed it, `not_started` when none had. */
+/**
+ * A check the reaper failed: `stalled` when a run had claimed it, `not_started` when none had, and
+ * `not_resumed` (R1) when it was deferred and its continuation did not resume it.
+ */
 export type ReapedCheck = {
   checkId: string;
   siteId: string;
-  reason: Extract<FailureReason, 'stalled' | 'not_started'>;
+  reason: Extract<FailureReason, 'stalled' | 'not_started' | 'not_resumed'>;
 };
 
 /** The `reap` step's output: how many checks it failed, by reason. */
@@ -49,7 +54,11 @@ export function createCheckReaperFn(
         }
         const count = (reason: ReapedCheck['reason']) =>
           reaped.filter((r) => r.reason === reason).length;
-        return sized('reap', { stalled: count('stalled'), not_started: count('not_started') });
+        return sized('reap', {
+          stalled: count('stalled'),
+          not_started: count('not_started'),
+          not_resumed: count('not_resumed'),
+        });
       }),
   );
 }

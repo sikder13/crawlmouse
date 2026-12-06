@@ -14,6 +14,7 @@ import {
   type CrawlerResult,
   type Fix,
   type FixSection,
+  type PageResult,
 } from '@crawlmouse/types/v2';
 import { findCheck, fixesAsOf, siteOf } from '../dataset-lookups';
 import {
@@ -62,6 +63,8 @@ import {
   clientRenderedTemplates,
   crawledAll,
   verbFor,
+  withoutJsTemplates,
+  withoutJsTitle,
 } from '../sentences';
 import { capitalise, count, numberWord, plural } from '../words';
 import type { ViewDataset } from '../dataset-lookups';
@@ -389,6 +392,7 @@ function withoutJsDoor(
   fixes: readonly Fix[],
   isOpen: (f: Fix) => boolean,
   coverage: CoverageView,
+  measured: readonly PageResult[],
 ): DoorView {
   // FACTS K9: the free result measures a sample; Pro measures every page. A sample that was
   // every page leaves Pro nothing more to offer here.
@@ -410,23 +414,29 @@ function withoutJsDoor(
   }
   const share = check.without_js.site_text_share;
   const templates = check.coverage!.templates;
-  const known = clientRenderedTemplates(check);
-  const thin = known ?? [];
+  // The segment's headline rule (CTO note 062): the crawlers' verdicts, or the measured pages.
+  const { known, thin, everyShips } = withoutJsTemplates(check, measured);
   const label = (key: string) => templates.find((t) => t.template_key === key)!.label;
+  const fine = templates
+    .filter((t) => !thin.includes(t.template_key))
+    .map((t) => templateNoun(t.label).inList);
+  const fineLine = fine.length
+    ? ` ${capitalise(listOf(fine))} ${fine.length === 1 ? 'is' : 'are'} fine.`
+    : '';
   let body: string;
   // No AI crawler read a template (the edge, or every one kept out): only the browser measured it.
-  if (known === null) {
+  if (known === null && !thin.length) {
     body = `Measured with a rendering browser: ${percent(share)}% of the text is in the HTML before JavaScript runs.`;
-  } else if (thin.length) {
+  } else if (thin.length && thin.every((k) => known?.includes(k))) {
     const thinPages = templates
       .filter((t) => thin.includes(t.template_key))
       .reduce((n, t) => n + t.pages, 0);
-    const fine = templates
-      .filter((t) => !thin.includes(t.template_key))
-      .map((t) => templateNoun(t.label).inList);
-    body = `The ${listOf(thin.map((k) => templateNoun(label(k)).adjective))} ${plural(thin.length, 'template renders', 'templates render')} client-side, so ${count(thinPages)} pages are near-empty to any bot that doesn't run scripts.${fine.length ? ` ${capitalise(listOf(fine))} ${fine.length === 1 ? 'is' : 'are'} fine.` : ''}`;
-  } else {
+    body = `The ${listOf(thin.map((k) => templateNoun(label(k)).adjective))} ${plural(thin.length, 'template renders', 'templates render')} client-side, so ${count(thinPages)} pages are near-empty to any bot that doesn't run scripts.${fineLine}`;
+  } else if (everyShips) {
     body = `Every template ships its text: ${percent(share)}% of what a browser shows is there without JavaScript.`;
+  } else {
+    // A template thin by its measured pages alone, or a share under the line with none to name.
+    body = `${withoutJsTitle(check, measured)}${thin.length ? fineLine : ''}`;
   }
   return {
     title: 'Readable without JavaScript',
@@ -923,7 +933,12 @@ function unmeasuredCard(check: Check, kept: boolean): NoFixCard {
  * The third card when there is nothing to fix: what the AI crawlers' verdicts and the templates
  * show, what would change it, and how the site is watched.
  */
-function allClear(check: Check, kept: boolean, cadence: string | null): NoFixCard {
+function allClear(
+  check: Check,
+  kept: boolean,
+  cadence: string | null,
+  measured: readonly PageResult[],
+): NoFixCard {
   const ai = check.crawlers.filter(isAi);
   const inside = ai.filter((c) => isAllowed(c.verdict));
   const out = keptOutClauses(ai);
@@ -936,11 +951,18 @@ function allClear(check: Check, kept: boolean, cadence: string | null): NoFixCar
     (k) => templateNoun(check.coverage!.templates.find((t) => t.template_key === k)!.label).pages,
   );
   // What the crawlers that got in read; with none in, nothing was read to say it of.
+  // "Every template ships its text" by the Without-JS headline's rule (CTO note 062); short of it,
+  // the measured share, or nothing when there is none.
+  const share = check.without_js?.site_text_share ?? null;
   const text = !inside.length
     ? ''
     : thin.length
       ? `, and ${listOf(thin)} ${verbFor(thin, 'is', 'are')} empty without JavaScript`
-      : ' and every template ships its text';
+      : withoutJsTemplates(check, measured).everyShips
+        ? ' and every template ships its text'
+        : share === null
+          ? ''
+          : `, and ${percent(share)}% of the text is in the HTML before JavaScript runs`;
   const watch = !kept
     ? 'kept, this audit is re-run monthly and you hear when one lands.'
     : cadence
@@ -1237,6 +1259,8 @@ export function resultView(
   const opened = new Set(openFixes(d, check, plan).map((f) => f.id));
   const isOpen = (f: Fix) => opened.has(f.id);
   const pageRows = d.page_results.filter((p) => p.check_id === check.id);
+  // The pages the Without-JS segment lists: sampled, with a measurement.
+  const measuredWithoutJs = pageRows.filter((p) => p.sampled && p.without_js);
   const statuses = pageRows.map((p) => p.status_code);
   const notFound = statuses.filter((s) => s !== null && NOT_FOUND_STATUSES.includes(s)).length;
   const noFix = noFixKind({
@@ -1284,10 +1308,10 @@ export function resultView(
         ? notServedCard(check, statuses, kept)
         : noFix === 'unmeasured'
           ? unmeasuredCard(check, kept)
-          : allClear(check, kept, cadence),
+          : allClear(check, kept, cadence, measuredWithoutJs),
     doors: [
       accessDoor(check, fixes, isOpen, sampled),
-      withoutJsDoor(check, fixes, isOpen, sampled),
+      withoutJsDoor(check, fixes, isOpen, sampled, measuredWithoutJs),
       structureDoor(check, fixes, isOpen, notServed),
       linksDoor(d, check),
       contentDoor(check, fixes, isOpen),

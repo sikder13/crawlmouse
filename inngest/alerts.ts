@@ -19,6 +19,7 @@
  * each of its changes unread.
  */
 import { NonRetriableError } from 'inngest';
+import { ALERT_CONFIRM_DELAY_MS } from '@crawlmouse/types/v2';
 import { inngest } from './client';
 import { sized } from './check';
 import type { CheckFinished } from './check-events';
@@ -35,7 +36,7 @@ export const ALERT_FN_ID = 'crawlmouse.alert.dispatch';
 export const ALERT_RETRIES = 4;
 
 /** How long after the plan the second read is taken, and again before a third (note 040). */
-export const CONFIRM_DELAY_MS = 10 * 60 * 1000;
+export const CONFIRM_DELAY_MS = ALERT_CONFIRM_DELAY_MS;
 
 type Env = Readonly<Record<string, string | undefined>>;
 

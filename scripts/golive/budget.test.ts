@@ -148,7 +148,7 @@ describe('the function rows against the code', () => {
   const HAND: Record<string, number> = {
     'inngest/audit.ts': 5, // 357 361 376 378 386
     'inngest/billing.ts': 5, // 65 77 95 116 120
-    'inngest/check.ts': 16, // 293 297 305 367 411 420 475 516 581 582 592 593 594 595 648 650
+    'inngest/check.ts': 17, // 337 341 356 418 462 471 530 572 600 692 693 703 704 705 706 759 761
     'inngest/check-reaper.ts': 1, // 39
     'inngest/check-expiry.ts': 3, // 51 54 58 (CC-GL D2)
     'inngest/trial-lifecycle.ts': 6, // 87 89 99 102 103 113
@@ -158,7 +158,7 @@ describe('the function rows against the code', () => {
     'inngest/mail.ts': 8, // 115 126 137 153 164 182 195 210
     'inngest/report-schedules.ts': 1, // 30
     'inngest/schedule.ts': 5, // 98 104 113 122 139
-    'inngest/alerts.ts': 7, // 83 95 100 101 113 118 133 (owner rule R4)
+    'inngest/alerts.ts': 7, // 84 96 101 102 114 119 134 (owner rule R4)
     'inngest/summary.ts': 4, // 52 57 61 88
     'inngest/founder.ts': 4, // 71 95 109 110 (CC-33)
     'inngest/signin-canary.ts': 4, // 54 62 74 77 (CC-33)

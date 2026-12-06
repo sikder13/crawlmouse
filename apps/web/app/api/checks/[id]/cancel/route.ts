@@ -7,7 +7,7 @@ import { cancel } from './cancel';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-/** Cancels a queued or running check (CC-22b D9): see cancel.ts. 404 with V2_CHECKS_PUBLIC unset. */
+/** Cancels a queued, running or deferred check (CC-22b D9): see cancel.ts. 404 with V2_CHECKS_PUBLIC unset. */
 export async function POST(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   if (!checksPublicEnabled()) return Response.json({ code: 'not_found' }, { status: 404 });
   const sb = await supabaseServer();

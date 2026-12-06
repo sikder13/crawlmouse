@@ -11,7 +11,13 @@
  * graded phase may render (`renderable`) nor one of the empty-root picks (`plannedEmptyRoots`). It does
  * not recompute which of those sampled pages the graded phase picked under its cap.
  */
-import type { AccessTest, CrawlBatchResult, Fix, PageResult } from '@crawlmouse/types/v2';
+import type {
+  AccessBatchResult,
+  AccessTest,
+  CrawlBatchResult,
+  Fix,
+  PageResult,
+} from '@crawlmouse/types/v2';
 import { inSiteScope } from '../../extract.js';
 import { MAX_TEMPLATE_KEY_LENGTH, MAX_URL_LENGTH } from '../batch-bounds.js';
 import { canonicalizeUrl } from '../../url-canonical.js';
@@ -28,6 +34,7 @@ import type { RenderCheckInput } from '../render/run.js';
 import type { JsTextState } from '../render/state.js';
 import { isGraded } from '../grade/technical-seo.js';
 import type { Assembled } from './assemble.js';
+import { batchNumber, notAsked } from './batches.js';
 import type { Seed } from './types.js';
 
 /** URLs per crawl batch: the worker's MAX_URLS_PER_BATCH. */
@@ -57,21 +64,35 @@ const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
  * Every URL is compared in canonical spelling; a URL a request landed on counts as asked for, and one a
  * stopped redirect only names (its row still answers 3xx) does not. Seeds on another host than the
  * homepage's are not crawled (`crawlableSeeds`).
+ *
+ * R1: `runFrom` is a continuation's first batch number. A row an earlier run's batch (numbered below
+ * it) wrote for a URL it did not request (`not_requested`, as a batch cut short writes) is not an ask:
+ * the URL is asked again, and the row does not count against `pageCap`. A row of the run's own batches
+ * still counts as asked, so a run does not ask again what it could not ask a moment before. Without
+ * `runFrom`, every row is an ask, as before.
  */
 export function nextCrawlBatch(
   seeds: readonly Seed[],
-  crawl: readonly Pick<CrawlBatchResult, 'pages' | 'discovered_urls'>[],
+  crawl: readonly (Pick<CrawlBatchResult, 'pages' | 'discovered_urls'> &
+    Partial<Pick<CrawlBatchResult, 'batch_id'>>)[],
   pageCap: number,
+  runFrom?: number,
 ): string[] | null {
   const asked = new Set<string>();
+  let requested = 0;
   for (const b of crawl) {
+    const earlier =
+      runFrom !== undefined &&
+      b.batch_id !== undefined &&
+      batchNumber({ batch_id: b.batch_id }) < runFrom;
     for (const p of b.pages) {
+      if (earlier && p.outcome === 'not_requested') continue;
+      requested += 1;
       asked.add(canonicalizeUrl(p.url));
       const read = landedOn(p);
       if (read !== null) asked.add(read);
     }
   }
-  const requested = crawl.reduce((n, b) => n + b.pages.length, 0);
   const room = Math.min(CRAWL_BATCH_URLS, pageCap - requested);
   if (room <= 0) return null;
   const crawlable = crawlableSeeds(seeds);
@@ -171,6 +192,36 @@ export function answeredAt(
   return p.final_url !== null && landedOn(p) === p.url ? askedAs(p.final_url, p.url) : p.url;
 }
 
+/**
+ * The pages a check holds a crawler test of, which an access stage does not plan again: a page with a
+ * crawler's row on it, measured or not (the build's own reading, build.ts `sampleDone`).
+ *
+ * R1: `runFrom` is a continuation's first batch number. A page an earlier run's batch (numbered below
+ * it) wrote rows for with no request in any of them (`notAsked`: the batch was cut before the page)
+ * is not counted, so the continuation tests it; readBatches then reads the later rows. A page on which
+ * a request was made counts as tested however few of its crawlers were asked, so the continuation does
+ * not post it (continued-build.test.ts, "never plans again a page a request was made on"). A page of
+ * the run's own batches counts as tested, so a run does not test again what it could not test a
+ * moment before. Without `runFrom`, a page with a crawler row counts, as before.
+ */
+export function testedPages(
+  access: readonly Pick<AccessBatchResult, 'batch_id' | 'access_tests'>[],
+  runFrom?: number,
+): Set<string> {
+  const tested = new Set<string>();
+  for (const b of access) {
+    const earlier = runFrom !== undefined && batchNumber(b) < runFrom;
+    const byPage = new Map<string, AccessTest[]>();
+    for (const t of b.access_tests) byPage.set(t.page_url, [...(byPage.get(t.page_url) ?? []), t]);
+    for (const [url, rows] of byPage) {
+      if (!rows.some((t) => t.identity_role === 'crawler')) continue;
+      if (earlier && rows.every(notAsked)) continue;
+      tested.add(url);
+    }
+  }
+  return tested;
+}
+
 export type SampleReason =
   | 'homepage'
   | 'challenged'
@@ -178,7 +229,8 @@ export type SampleReason =
   | 'hub'
   | 'deepest'
   | 'newest'
-  | 'template_fill';
+  | 'template_fill'
+  | 'tested_earlier';
 
 export interface SampledPage {
   url: string;
@@ -212,9 +264,26 @@ const byRank = (a: PageResult, b: PageResult) =>
  * its verdict on the homepage (on the first stage-1 page when the homepage is not in the sample), or
  * a browser control was not served. A page the batch did not ask for is not compared. It adds the top hubs by PageRank, the deepest pages, the newest by
  * sitemap lastmod, then one page per template round-robin, largest template first, to STAGE2_MAX_PAGES.
+ *
+ * R1: a page an earlier run's crawler tests tested (`tested_earlier`) stays in the sample, so the
+ * evidence that run paid for is kept and not asked for again. A continuation that crawls more can move
+ * the templates' sizes and the PageRank the picks read, and a tested page the picks no longer hold
+ * would be refused by `buildCheck`. Such a page joins stage 1 after its own picks, before stage 2 is
+ * decided: the earlier run's verdicts on it are read as they were then.
+ *
+ * The bounds (R1 step 7): a kept page counts toward them. Stage 1 makes a pick (the homepage, a
+ * challenged page, a template's page) only while its picks and the kept pages it has not picked come to
+ * fewer than STAGE1_MAX_PAGES, and stage 2 fills to STAGE2_MAX_PAGES counting them, as it counts every
+ * stage-1 page. So a continuation picks new pages only up to what the kept pages leave. The kept pages
+ * are what an earlier sample posted; with at most STAGE2_MAX_PAGES of them the sample holds at most
+ * STAGE2_MAX_PAGES (plan.property.test.ts, "keeps every kept page, picks new stage-1 pages only up
+ * to…"). Why this rule: a kept page cannot be dropped (the build would refuse its tests), so the
+ * bound gives way on new picks, the smallest change that keeps both. A check no continuation crawled
+ * more has no kept page, the bound checks read as before, and it is sampled as before.
  */
 export function sample(
-  assembled: Pick<Assembled, 'pages' | 'rows' | 'homepage_url' | 'access_tests'>,
+  assembled: Pick<Assembled, 'pages' | 'rows' | 'homepage_url' | 'access_tests'> &
+    Partial<Pick<Assembled, 'tested_earlier'>>,
 ): Sample {
   const { pages, rows, homepage_url } = assembled;
   // A page whose template key the worker would refuse in an access batch is not tested, whichever
@@ -230,17 +299,23 @@ export function sample(
     covered.add(p.template_key);
     picked.push({ url: p.url, template_key: p.template_key, stage, picked_for });
   };
+  // R1: the kept pages hold places in stage 1 before any pick is made (see above).
+  const earlier = assembled.tested_earlier ?? new Set<string>();
+  const kept = pages.filter((p) => earlier.has(p.url));
+  const keptLeft = () => kept.filter((p) => !taken.has(p.url)).length;
+  const room1 = () => picked.length + keptLeft() < STAGE1_MAX_PAGES;
   const home = eligible.find((p) => p.url === homepage_url);
-  if (home) take(home, 1, 'homepage');
+  if (home && room1()) take(home, 1, 'homepage');
   pages
     .filter((p) => rows.get(p.url)?.response === 'challenged' && testable(p))
     .slice(0, STAGE1_CHALLENGED)
-    .forEach((p) => take(p, 1, 'challenged'));
+    .forEach((p) => room1() && take(p, 1, 'challenged'));
   const templates = templatesBySize(eligible);
   for (const [key, members] of templates) {
-    if (picked.length >= STAGE1_MAX_PAGES || covered.size >= STAGE1_TEMPLATES) break;
+    if (!room1() || covered.size >= STAGE1_TEMPLATES) break;
     if (!covered.has(key)) take(members[0]!, 1, 'template');
   }
+  kept.forEach((p) => take(p, 1, 'tested_earlier'));
   const stage1 = [...picked];
 
   const stage2_needed = stage2Needed(stage1, assembled.access_tests, homepage_url);
@@ -280,14 +355,6 @@ function templatesBySize(pages: readonly PageResult[]): [string, PageResult[]][]
     .map(([k, ms]) => [k, ms.sort(byRank)] as [string, PageResult[]])
     .sort((a, b) => b[1].length - a[1].length || byText(a[0], b[0]));
 }
-
-/**
- * A row written for a page or crawler the batch did not ask for (its budget was spent, or the site was
- * stopped): not measured, with no request in it. A request that failed keeps its timing. Rows of a
- * worker release before CC-12d have no timing on any row; they keep a status where one came back.
- */
-const notAsked = (t: AccessTest): boolean =>
-  t.verdict === 'not_measured' && t.raw_status === null && t.timing === null;
 
 /**
  * The rows a stage measured. When it left anything unasked, its last request is left out too if it

@@ -24,7 +24,7 @@ import { fingerprintOf } from '../detectors/fingerprint.js';
 import { EMPTY_ROOT_MAX_RENDERS } from '../render/empty-root.js';
 import { FREE_MAX_RENDERS } from '../render/sample.js';
 import { assemble, SAMPLE_MAX_PAGES } from './assemble.js';
-import { readBatches } from './batches.js';
+import { ASKED_AGAIN_RESOLVES, readBatches } from './batches.js';
 import { buildCheck } from './build.js';
 import { DETECTORS_RUN } from './diff.js';
 import {
@@ -310,7 +310,7 @@ export function renderBuildSpec(): string {
     'Each contract row is parsed with its schema before it is returned; a row that does not parse throws with the collection, the row and the field.',
     '## Order',
     [
-      '1. `readBatches`: parse each batch; keep a batch that arrived twice once, refuse two different results for one batch id, a URL crawled in two batches, a non-canonical URL, and a row from another worker build than `lineage.worker_release`.',
+      '1. `readBatches`: parse each batch; keep a batch that arrived twice once, refuse two different results for one batch id, a URL crawled in two batches, a page tested in two batches where the earlier batch made a request on it, a non-canonical URL, and a row from another worker build than `lineage.worker_release`.',
       '2. `assemble`: crawl rows to pages by `outcome`, links, classification, depth, PageRank, coverage and the refusal evidence.',
       '3. Refuse an access test of a page outside the sample, and a render of a page that is neither a sampled page the graded phase may render (`renderable`) nor one of the empty-root picks (`plannedEmptyRoots`).',
       '4. `detectAccess`, then `detectStructure`, then orphans and their parents onto the pages, then `gradeCheck`, then `detectorOutcomes` (which runs `effectsOf`).',
@@ -322,6 +322,8 @@ export function renderBuildSpec(): string {
     '## Status',
     'A check is `partial` when a batch carries a reason marked partial below, when the crawl planner still has URLs to fetch (`nextCrawlBatch` is not null: the crawl was stopped, or a batch was lost), or when a page the sample planned has no crawler test. The structure detectors read `partial` as "the crawl was cut short" (`detectors/scope.ts` `isTruncated`), so they are told `partial` only for a reason marked as cutting the crawl on a crawl batch, or for a crawl the planner would go on with.',
     table(['Reason', 'Check', 'Cuts the crawl', 'Why'], rule),
+    `R1: a continuation asks again the URLs an earlier run's crawl batch did not request (\`not_requested\` rows), and the build reads the later row. A batch that so had every URL it did not request asked again, and holds no redirect it stopped, has these reasons cleared: ${[...ASKED_AGAIN_RESOLVES].map(code).join(', ')}. Any other reason it gave stays; a batch that still holds an unrequested row or a redirect it stopped keeps its reasons (\`continued-build.test.ts\`).`,
+    `R1, crawler tests: a continuation tests again a page an earlier run's access batch wrote rows for with no request in any of them (\`testedPages\`), and the build reads the later rows; a page on which a request was made is not tested again. An access batch that so had every page it did not test tested again has the same reasons cleared; one that still holds a row with no request in it keeps them.`,
     '## The planners',
     table(
       ['Bound', 'Value'],
@@ -334,6 +336,10 @@ export function renderBuildSpec(): string {
         [
           'Stage 2',
           `when a scored crawler's verdict on a stage-1 page differs from the homepage's, or a browser control was not served (a page the batch did not ask for is not compared): top ${STAGE2_PICKS.hubs} hubs, ${STAGE2_PICKS.deepest} deepest, ${STAGE2_PICKS.newest} newest by lastmod, then templates round-robin, to ${STAGE2_MAX_PAGES} pages`,
+        ],
+        [
+          'Kept (R1)',
+          `a page an earlier run tested (an access batch numbered before a crawl batch) stays in stage 1 after its picks, before stage 2 is decided. It counts toward both bounds: stage 1 picks only while its picks and the kept pages come to fewer than ${STAGE1_MAX_PAGES}, and stage 2 fills to ${STAGE2_MAX_PAGES} counting them`,
         ],
         ['Coverage `sample_strategy.max_pages`', `${SAMPLE_MAX_PAGES}`],
         [

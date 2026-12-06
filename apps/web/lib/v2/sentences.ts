@@ -15,6 +15,7 @@ import {
   type Check,
   type CrawlerResult,
   type Fix,
+  type PageResult,
   type Verdict,
   type WithheldReason,
 } from '@crawlmouse/types/v2';
@@ -161,6 +162,71 @@ export function thinSentence(check: Check): string | null {
   const names = thinTemplates(check, scoredOf(check)).map((k) => pagesOf(check, k));
   if (!names.length) return null;
   return `${capitalise(listOf(names))} ${verbFor(names, 'is', 'are')} empty without JavaScript.`;
+}
+
+/** A site whose text arrives this share or more without JavaScript is fine (the Result door's line). */
+export const READABLE_SHARE = 0.9;
+
+type Measured = Pick<PageResult, 'template_key' | 'without_js'>;
+
+/**
+ * What the Without-JS headline and its Result door say of the templates, from one rule so the two
+ * cannot differ (CTO note 062). `pages` are the check's measured pages (`page_results[].without_js`).
+ *
+ * - `known`: the AI crawlers' verdicts (`clientRenderedTemplates`).
+ * - `thin`: in the coverage's order, the templates thin by those verdicts, or with a measured page
+ *   the render step did not put in `readable` (`empty_shell` or `partial`, engine render/state.ts).
+ *   A JavaScript shell answers 200, so the crawlers read it `allowed`; its pages still measure empty.
+ * - `everyShips`: whether "every template ships its text" may be said: the verdicts read every
+ *   template, no template is thin, and the site share is READABLE_SHARE or more. With no share
+ *   recorded, the verdicts alone decide it.
+ */
+export function withoutJsTemplates(
+  check: Check,
+  pages: readonly Measured[],
+): { known: string[] | null; thin: string[]; everyShips: boolean } {
+  const known = clientRenderedTemplates(check);
+  const measured = new Set(
+    pages
+      .filter((p) => p.without_js !== null && p.without_js.state !== 'readable')
+      .map((p) => p.template_key),
+  );
+  const thin = (check.coverage?.templates ?? [])
+    .map((t) => t.template_key)
+    .filter((k) => (known ?? []).includes(k) || measured.has(k));
+  const share = check.without_js?.site_text_share ?? null;
+  return {
+    known,
+    thin,
+    everyShips: known !== null && !thin.length && (share === null || share >= READABLE_SHARE),
+  };
+}
+
+/** "11–12%", or "12%" when the pages agree. */
+function shareRange(pages: readonly Measured[]): string {
+  const shares = pages.map((p) => percent(p.without_js!.text_share));
+  const lo = Math.min(...shares);
+  const hi = Math.max(...shares);
+  return lo === hi ? `${lo}%` : `${lo}–${hi}%`;
+}
+
+/**
+ * The Without-JS headline: the thin templates by name, with the share their measured pages keep;
+ * "every template ships its text" only where `withoutJsTemplates` allows it; otherwise the site's
+ * share. For a check with a site share (`without_js`).
+ */
+export function withoutJsTitle(check: Check, pages: readonly Measured[]): string {
+  const { thin, everyShips } = withoutJsTemplates(check, pages);
+  if (thin.length) {
+    const names = listOf(thin.map((k) => templateNoun(labelOf(check, k)).adjective));
+    const measured = pages.filter((p) => p.without_js !== null && thin.includes(p.template_key));
+    const keeps = thin.length === 1 ? `template keeps` : `templates keep`;
+    return measured.length
+      ? `Your ${names} ${keeps} ${shareRange(measured)} of ${plural(thin.length, 'its', 'their')} text without JavaScript.`
+      : `Your ${names} ${plural(thin.length, 'template is', 'templates are')} near-empty without JavaScript.`;
+  }
+  if (everyShips) return 'Every template ships its text without JavaScript.';
+  return `${percent(check.without_js!.site_text_share)}% of the text is in the HTML before JavaScript runs.`;
 }
 
 // ─── Grades ───────────────────────────────────────────────────────────────────────────────────

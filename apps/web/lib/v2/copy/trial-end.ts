@@ -85,7 +85,16 @@ export const TRIAL_END_COPY = {
         : copies
     }`;
   },
+  /** What each site's first check found: said apart, so it is not counted as a change (note 049). */
+  firstAudit: 'First audit',
+  firstAuditDetail: (n: number, sites: number) =>
+    `${count(n)} ${plural(n, 'finding', 'findings')} on the first check of ${count(sites)} ${plural(sites, 'site', 'sites')}`,
   changesCaught: 'Changes caught',
+  /** No change after the first audit: how many checks ran, and that nothing changed. */
+  quiet: (checks: number) =>
+    checks === 0
+      ? 'No check after the first audit yet'
+      : `${count(checks)} ${plural(checks, 'check', 'checks')} after the first audit; nothing changed`,
   blocked: (uas: readonly string[], date: string) => `${listOf(uas)} blocked ${date}`,
   after: (where: string, when: string) => `after ${where} changed ${when}`,
   fixesClosed: 'Fixes closed',
@@ -339,4 +348,16 @@ export const TRIAL_END_CHANGES: CopyChange[] = [
   },
 ];
 
-export const TRIAL_END_ADDITIONS: Addition[] = [];
+export const TRIAL_END_ADDITIONS: Addition[] = [
+  {
+    screen: 'trial-end',
+    what: 'The "First audit" row, and "Changes caught" counting only changes after a site’s first check, "none" with the checks run when nothing changed',
+    source:
+      'Note 049 (gap 4): on production’s one full trial all 80 "changes caught" were the first check’s findings',
+  },
+  {
+    screen: 'trial-ended',
+    what: 'What the trial did, kept on the page after the end, above the plan to choose again',
+    source: 'Note 049 (gap 4): after the end the page showed no result of the trial',
+  },
+];

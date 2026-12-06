@@ -15,7 +15,7 @@ registered before. The SQL is migration `20261113000001_v2_028_monitoring.sql` (
 | D3  | Crawled and user text in mail is escaped and bounded; our markup makes no crawled string a link target (a mail client may autolink text: known gaps); the recipient is never in the copy; headers are built from validated values (`headers.ts`).                                                                                                                                                                          |
 | D4  | `scheduleTickFn`, every ten minutes, claims due sites in SQL (`claim_due_sites`) and calls `requestCheck` with `scheduled`.                                                                                                                                                                                                                                                                                                |
 | D5  | `alertFn` on `check.finished` applies the account's rules and sends one message per site, check, channel and recipient.                                                                                                                                                                                                                                                                                                    |
-| D6  | The weekly summary, for paid tiers, Monday 08:00 in the account's zone, never empty.                                                                                                                                                                                                                                                                                                                                       |
+| D6  | The weekly summary, for paid tiers, Monday 08:00 in the account's zone. A week with a change lists the changes; a checked week with none says so, with each site's next check; a week with neither sends nothing.                                                                                                                                                                                                          |
 | D7  | Alert and summary mail carry `List-Unsubscribe` and `List-Unsubscribe-Post`; account mail does not. Bounces and complaints suppress non-account mail.                                                                                                                                                                                                                                                                      |
 | D8  | `/alerts`, `/changes` and the per-site rule route on real data.                                                                                                                                                                                                                                                                                                                                                            |
 | D9  | Every table this step adds joins the erasure.                                                                                                                                                                                                                                                                                                                                                                              |
@@ -98,7 +98,7 @@ site id and slot) and the tick goes on to the next site; that site keeps its mov
 | `check.notify_requested`, `check.finished`, `check.failed` | same                          | `check-notify`                                                  | `check_notify:<check>`                              | `checks.notify_email`, once the check has ended; a cancelled check is told as failed          |
 | `fix.email_developer_requested`                            | same                          | `fix-to-developer`                                              | `fix_to_developer:<request>`                        | the request row's address; `sent_at` set after the send; the body is the packet as text       |
 | `check.finished`                                           | `lib/v2/monitor/functions.ts` | `alert`                                                         | `alert:<check>:email:<seat>`, `alert:<check>:slack` | `alert_email_recipients`; Slack through the account's URL at send time                        |
-| `summary.requested` (from the hourly summary tick)         | same                          | `weekly-summary`                                                | `summary:<account>:<ISO week>:<seat>`               | `summary_recipients`, never for an empty week                                                 |
+| `summary.requested` (from the hourly summary tick)         | same                          | `weekly-summary`                                                | `summary:<account>:<ISO week>:<seat>`               | `summary_recipients`, never for a week with no change and no check                            |
 
 `check_finished` is sent once per check from the `check.finished` listener, with the owner read from the
 database and `source: 'pipeline'`; Inngest's idempotency on the check id holds it to one for 24 hours.
@@ -168,8 +168,20 @@ names a crawler-access change; the other subjects are sent as before.
   an unreachable file, a file too large to read and a refusal all count as `unread`, never as agreement.
 - **The message.** It says "Confirmed by a second look at HH:MM UTC.", or "Seen once: a second look could not be
   taken, so this is not confirmed.", after its first line.
+- **What is recorded** (migration `20261203000003`): each `alert_events` row's `confirmation`, the rule's
+  standing with the second read, and `confirmed_at`.
+  - `not_needed`: no change of the rule waited.
+  - `confirmed`: with the time of the read that confirmed it.
+  - `unconfirmed_sent`: sent, marked seen once.
+  - `unconfirmed_held`: not sent; the row is `suppressed`, reason `unconfirmed`.
+
+  Rows before the migration hold null in both. The standing travels in each element of
+  `record_alert_delivery`'s `rules`, which migration 028's function does not read. So the app may run
+  ahead of the migration, and the standing is dropped until the owner applies it.
+
+- **Help:** the article on a crawler shown as blocked states the second read and its limit (same servers).
 - **Tests and mutations:**
-  `pnpm --filter @crawlmouse/web exec vitest run lib/v2/monitor/confirm.test.ts lib/v2/monitor/confirm-work.test.ts lib/v2/monitor/alerts.test.ts`
+  `pnpm --filter @crawlmouse/web exec vitest run lib/v2/monitor/confirm.test.ts lib/v2/monitor/confirm-work.test.ts lib/v2/monitor/alerts.test.ts __tests__/v2-r4-alert-confirmation.test.ts`
   and `pnpm --filter @crawlmouse/inngest exec vitest run alerts.test.ts`.
 
 ## Erasure (D9)

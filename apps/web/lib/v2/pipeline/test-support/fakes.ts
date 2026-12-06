@@ -75,6 +75,7 @@ export function memoryStore(site: Site, checks: Check[], now: () => string) {
       finished_at: now(),
       started_at: r.started_at ?? now(),
       progress: null,
+      deferred_until: null,
     });
   const release = (checkId: string) => {
     for (const b of batches.values()) {
@@ -106,7 +107,10 @@ export function memoryStore(site: Site, checks: Check[], now: () => string) {
         : [...rows.values()].find((o) => o.inngest_run_id === runId);
       // fail_check's answer: true for a check already failed with this reason (a retried call).
       if (r?.status === 'failed' && r.failure_reason === reason) return true;
-      if (!r || (r.status !== 'queued' && r.status !== 'running')) return false;
+      // fail_check moves a queued, a running or (R1, migration 20261203000001) a deferred check.
+      if (!r || (r.status !== 'queued' && r.status !== 'running' && r.status !== 'deferred')) {
+        return false;
+      }
       end(r, reason);
       release(r.id);
       return true;
@@ -127,8 +131,46 @@ export function memoryStore(site: Site, checks: Check[], now: () => string) {
     async deleteBatches(checkId) {
       for (const [k, b] of batches) if (b.check_id === checkId) batches.delete(k);
     },
+    async defer(checkId, runId, until, at) {
+      const r = rows.get(checkId);
+      if (r?.status === 'running' && r.inngest_run_id === runId) {
+        Object.assign(r, {
+          status: 'deferred',
+          deferred_until: until,
+          inngest_run_id: null,
+          heartbeat_at: at,
+        });
+        return true;
+      }
+      return r?.status === 'deferred' && r.deferred_until === until;
+    },
+    async resume(checkId, at) {
+      const r = rows.get(checkId);
+      if (r?.status === 'deferred') {
+        Object.assign(r, {
+          status: 'queued',
+          started_at: null,
+          progress: null,
+          deferred_until: null,
+          heartbeat_at: at,
+        });
+        return true;
+      }
+      return r?.status === 'queued' && r.inngest_run_id === null;
+    },
     async reap() {
       throw new Error('memoryStore: reap is tested on PGlite');
+    },
+    async unresumed(cutoff) {
+      return [...rows.values()]
+        .filter(
+          (r) =>
+            r.status === 'deferred' &&
+            r.deferred_until !== null &&
+            Date.parse(r.deferred_until) < Date.parse(cutoff),
+        )
+        .map((r) => r.id)
+        .sort();
     },
     async checkOfRun(runId) {
       const r = [...rows.values()].find((o) => o.inngest_run_id === runId);

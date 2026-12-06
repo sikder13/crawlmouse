@@ -54,14 +54,16 @@ export function supabaseSummaryStore(
     },
 
     async sites(accountId, since, until): Promise<SummarySite[]> {
-      const sites = await pagedRows<{ id: string; host: string }>('sites', (from, to) =>
-        sb
-          .from('sites')
-          .select('id, host')
-          .eq('account_id', accountId)
-          .is('removed_at', null)
-          .order('id')
-          .range(from, to),
+      const sites = await pagedRows<{ id: string; host: string; next_check_at: string | null }>(
+        'sites',
+        (from, to) =>
+          sb
+            .from('sites')
+            .select('id, host, next_check_at')
+            .eq('account_id', accountId)
+            .is('removed_at', null)
+            .order('id')
+            .range(from, to),
       );
       if (!sites.length) return [];
       // One row past the most a summary reads, so a week with more is logged, not cut silently.
@@ -92,10 +94,28 @@ export function supabaseSummaryStore(
         list.length = SUMMARY_READ_MAX;
         log('summary.read_capped', { account: accountId, rows: SUMMARY_READ_MAX });
       }
+      // The checks that ended in the week, per site, for a quiet week's "N sites checked".
+      const ended = new Map<string, number>();
+      for (const ids of inLists(sites.map((s) => s.id))) {
+        const rows = await pagedRows<{ site_id: string }>('checks', (from, to) =>
+          sb
+            .from('checks')
+            .select('site_id')
+            .in('site_id', ids)
+            .in('status', ['finished', 'partial'])
+            .gte('finished_at', since)
+            .lt('finished_at', until)
+            .order('id')
+            .range(from, to),
+        );
+        for (const r of rows) ended.set(r.site_id, (ended.get(r.site_id) ?? 0) + 1);
+      }
       return sites.map((s) => ({
         siteId: s.id,
         host: s.host,
         changes: list.filter((c) => c.site_id === s.id).map(({ site_id: _site, ...c }) => c),
+        checked: ended.get(s.id) ?? 0,
+        nextCheckAt: s.next_check_at === null ? null : new Date(s.next_check_at).toISOString(),
       }));
     },
 

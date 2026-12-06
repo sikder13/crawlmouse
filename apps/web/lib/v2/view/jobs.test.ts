@@ -1,7 +1,7 @@
 /** view/jobs.ts jobLinesOf: each job of a check, from what is stored, never the stream (owner rule R2). */
 import { describe, expect, it } from 'vitest';
 import { fixture, type ViewDataset } from '../fixtures';
-import { jobLinesOf } from './jobs';
+import { jobLinesOf, linesOfJobs } from './jobs';
 
 const clock = (iso: string) => iso.slice(11, 16);
 
@@ -73,5 +73,47 @@ describe('jobLinesOf, the crawl’s count on an ended check', () => {
     expect(jobLinesOf(d, partial, (iso) => iso, 3)![0]!.count).toBe(
       `${crawled - 3} of ${found - 3} pages`,
     );
+  });
+});
+
+describe('linesOfJobs, paused: a deferred check’s jobs as far as they got (R1, owner choice d)', () => {
+  const jobs = {
+    crawl: {
+      state: 'now' as const,
+      done: 120,
+      total: 300,
+      eta_at: '2026-10-27T15:52:00.000Z',
+      latest_at: '2026-10-27T15:52:00.000Z',
+    },
+    crawler_tests: { state: 'done' as const, done: 40, total: 40, eta_at: null, latest_at: null },
+    render: { state: 'next' as const, done: 0, total: null, eta_at: null, latest_at: null },
+  };
+
+  it('a job that was under way is not finished, keeps its count, and names no finish', () => {
+    expect(linesOfJobs(jobs, clock, true)).toEqual([
+      {
+        job: 'crawl',
+        label: 'Crawl',
+        state: 'not finished',
+        count: '120 of 300 pages',
+        finish: null,
+      },
+      {
+        job: 'crawler_tests',
+        label: 'Crawler tests',
+        state: 'done',
+        count: '40 of 40 pages tested',
+        finish: null,
+      },
+      { job: 'render', label: 'Rendering', state: 'waiting', count: null, finish: null },
+    ]);
+  });
+
+  it('a running check’s lines are as before', () => {
+    expect(linesOfJobs(jobs, clock).map((l) => [l.state, l.finish])).toEqual([
+      ['running', 'by 15:52 at the latest'],
+      ['done', null],
+      ['waiting', null],
+    ]);
   });
 });

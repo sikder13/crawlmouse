@@ -132,6 +132,18 @@ export const CRAWL_BATCH_BUDGET = {
 } as const;
 
 /**
+ * R1, owner choice (a): the gap between request starts a continuation asks the worker to keep at the
+ * site (`BatchPost.pace`), on every batch of either continuation. A first run sends none and starts
+ * at the worker's floor, 500 ms. 850 is the largest step of 50 ms at which stage 1's crawler tests
+ * (25 pages of the control, each testable crawler and the canary, and robots.txt on four origins:
+ * 204 starts) still fit the access batch of a run whose crawl ran to its end, at a page cap of 500
+ * and of 2,000, one of each poll cadence; the window is 210 s and 180 s (steps/batches.test.ts).
+ * Doubling the floor (1,000 ms) would not fit the 180 s, nor would a second continuation slower than
+ * the first, so both use this.
+ */
+export const CONTINUATION_MIN_GAP_MS = 850;
+
+/**
  * An access batch's budget; `max_seconds` as above. Requests: up to 50 pages, each with the control,
  * six crawlers and the canary, and robots.txt.
  */

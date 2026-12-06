@@ -12,6 +12,7 @@ import { stableId, type MapDrawing } from '@crawlmouse/engine/v2/pipeline';
 import type { Check } from '@crawlmouse/types/v2';
 import { isFailureReason, type FailureReason } from '../../../../../inngest/check-events';
 import type { CheckDataset, CheckReader, EvidenceStore } from './types';
+import type { Answer } from './statuses';
 import type { Tier } from '../../entitlement-v2';
 
 /** What a viewer's plan opens of a check's fixes: the Free three, or each of them. */
@@ -58,6 +59,8 @@ export interface CheckAccess {
   expiresAt: string | null;
   failureReason: FailureReason | null;
   progress: Check['progress'];
+  /** When a deferred check's continuation is due to start (R1); null in every other status. */
+  deferredUntil: string | null;
   /** The stored map drawing's path in the evidence bucket; null when none was drawn. */
   mapPath: string | null;
 }
@@ -72,6 +75,11 @@ export type CheckRead =
       queuedAt: string;
       startedAt: string | null;
       progress: Check['progress'];
+      /**
+       * When the rest of a deferred check resumes, as its row holds it (R1); null while it is queued
+       * or running. The continuation starts at or shortly after it.
+       */
+      deferredUntil: string | null;
       kept: boolean;
     }
   | {
@@ -99,6 +107,12 @@ export type CheckRead =
        * it asked (Q1's break R3b): its page says so rather than blame robots.txt or a firewall.
        */
       backoff: boolean;
+      /**
+       * A nothing_read check none of whose pages answered 2xx: what they answered, by status, challenge
+       * and the host a redirect away led to, most pages first (`answeredOf`, statuses.ts). Empty for any
+       * other check, and for one with a crawl batch read before its answers were kept.
+       */
+      answered: Answer[];
     }
   | {
       state: 'expired';
@@ -149,6 +163,7 @@ export async function readableCheck(
     expiresAt: text(check.expires_at),
     failureReason: isFailureReason(reason) ? reason : null,
     progress: (check.progress ?? null) as Check['progress'],
+    deferredUntil: text(check.deferred_until),
     mapPath: text(check.map_path),
   };
 }

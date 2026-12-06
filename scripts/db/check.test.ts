@@ -130,6 +130,10 @@ describe('each check fails on what it guards', () => {
       'public.page_results: crawl_worker is declared to hold INSERT',
     ],
     [
+      'grant select (check_id) on public.full_render_uses to authenticated',
+      'public.full_render_uses.check_id: authenticated holds SELECT on the column',
+    ],
+    [
       'grant select on research.check_runs to authenticated',
       'research.check_runs: authenticated holds SELECT on the table',
     ],

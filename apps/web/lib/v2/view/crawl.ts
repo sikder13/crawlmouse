@@ -411,6 +411,9 @@ export interface LiveCondition {
   stored?: boolean;
 }
 
+/** What a check's page says when a cancel did not go through: the running page and the deferred one. */
+export const CANCEL_FAILED = 'The audit could not be cancelled. Try again.';
+
 /** What the screen says while it draws the stored count because the stream went silent (note 019). */
 export const STORED_NOTICE =
   'Live updates have stopped, so the count shown is the one stored with the audit, read again every 15 seconds. The audit keeps running.';
@@ -437,6 +440,6 @@ export function liveNotices(state: CrawlState, live: LiveCondition): string[] {
       `The map shows ${count(drawn)} of the ${count(state.pages_crawled)} ${plural(state.pages_crawled, 'page', 'pages')} fetched so far.`,
     );
   }
-  if (live.cancelFailed) notices.push('The audit could not be cancelled. Try again.');
+  if (live.cancelFailed) notices.push(CANCEL_FAILED);
   return notices;
 }
