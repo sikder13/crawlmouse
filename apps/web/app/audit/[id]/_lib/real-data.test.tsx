@@ -1242,7 +1242,9 @@ describe('/audit/[id]: a deferred check shows what finished, labelled partial, a
     );
     expect(lines).toContain(UPDATE_DURING_PAUSE);
     // Before the closing line, which stays last.
-    expect(lines.at(-1)).toBe('This page shows the rest as it runs. You can leave it and come back.');
+    expect(lines.at(-1)).toBe(
+      'This page shows the rest as it runs. You can leave it and come back.',
+    );
   });
 
   it('the counts and the time are the row’s: another row reads otherwise', () => {
