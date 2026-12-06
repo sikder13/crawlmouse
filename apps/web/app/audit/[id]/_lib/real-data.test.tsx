@@ -44,7 +44,15 @@ import {
   type AuditPage,
 } from '../../../../components/v2/screens/result/AuditPage';
 import { LiveCrawl } from '../_crawl/LiveCrawl';
-import { CheckPage, DEFERRED_TITLE, deferredNoticeOf, noticeOf, resultOf } from './CheckPage';
+import {
+  CheckPage,
+  CRAWLER_UPDATED,
+  DEFERRED_TITLE,
+  deferredNoticeOf,
+  noticeOf,
+  resultOf,
+  UPDATE_DURING_PAUSE,
+} from './CheckPage';
 import { DeferredNotice } from '../_crawl/DeferredNotice';
 import { ResumeWatch } from '../_crawl/ResumeWatch';
 import { partialNotice } from '../../../../lib/v2/view/result';
@@ -192,6 +200,18 @@ describe('/audit/[id]: the result of a measured check, read by a visitor', () =>
     const markup = html(<CheckPage read={one} />);
     expect(markup).toContain('aria-label="Keep this audit"');
     expect(markup).not.toMatch(/<input[^>]*type="email"/);
+  });
+
+  // #299's follow-up: a partial check whose pause met a crawler update says so, after what it says
+  // was not measured; one that met none does not.
+  it('a partial check that met a crawler update during its pause says so', () => {
+    const partial = structuredClone(two);
+    partial.dataset.checks.find((c) => c.id === SECOND)!.status = 'partial';
+    expect(html(<CheckPage read={partial} />)).not.toContain(CRAWLER_UPDATED);
+    const markup = html(<CheckPage read={{ ...partial, crawlerUpdated: true }} />);
+    expect(markup).toContain('This audit is partial: ');
+    expect(markup).toContain(CRAWLER_UPDATED);
+    expect(markup.indexOf('This audit is partial')).toBeLessThan(markup.indexOf(CRAWLER_UPDATED));
   });
 
   it('a partial check says what was not measured, from its own figures', () => {
@@ -1213,6 +1233,18 @@ describe('/audit/[id]: a deferred check shows what finished, labelled partial, a
     expect(
       html(<CheckPage read={deferred('2026-11-06T14:20:00Z', kept(120, 300))} now={NOW_D} />),
     ).toContain('Cancel this audit');
+  });
+
+  it('says a crawler update during the pause ends the audit with what it has read', () => {
+    const { lines } = deferredNoticeOf(
+      deferred('2026-11-06T18:05:00Z', kept(7, 9)) as Extract<CheckRead, { state: 'waiting' }>,
+      NOW_D,
+    );
+    expect(lines).toContain(UPDATE_DURING_PAUSE);
+    // Before the closing line, which stays last.
+    expect(lines.at(-1)).toBe(
+      'This page shows the rest as it runs. You can leave it and come back.',
+    );
   });
 
   it('the counts and the time are the row’s: another row reads otherwise', () => {
