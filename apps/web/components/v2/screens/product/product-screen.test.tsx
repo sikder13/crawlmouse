@@ -131,4 +131,9 @@ describe('the user agent at phone widths', () => {
   it('is left whole when it is already short', () => {
     expect(shortUa('Googlebot/2.1')).toBe('Googlebot/2.1');
   });
+
+  it('is left whole when its first word alone is too long, so no word is split', () => {
+    const one = `Bot/${'x'.repeat(70)} (+https://example.test)`;
+    expect(shortUa(one)).toBe(one);
+  });
 });

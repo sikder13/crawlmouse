@@ -10,11 +10,22 @@ const L = COPY.crawlers.labels;
 /** How much of a user agent string is printed before "Show" at phone widths: about two lines. */
 const UA_SHORT = 56;
 
-/** The user agent cut at the last space within `UA_SHORT` characters, with an ellipsis. */
+/**
+ * The user agent's first whole words that fit in `UA_SHORT` characters, with an ellipsis. Built from
+ * words, not a character index, so no character is split. A first word longer than that is
+ * printed whole.
+ */
 export const shortUa = (ua: string): string => {
   if (ua.length <= UA_SHORT) return ua;
-  const cut = ua.lastIndexOf(' ', UA_SHORT);
-  return `${ua.slice(0, cut > 0 ? cut : UA_SHORT)}…`;
+  const kept: string[] = [];
+  let used = 0;
+  for (const word of ua.split(' ')) {
+    const next = kept.length ? used + 1 + word.length : word.length;
+    if (next > UA_SHORT) break;
+    kept.push(word);
+    used = next;
+  }
+  return kept.length ? `${kept.join(' ')}…` : ua;
 };
 
 /** The response the audit kept for the chosen crawler, or what it says when it kept none. */
