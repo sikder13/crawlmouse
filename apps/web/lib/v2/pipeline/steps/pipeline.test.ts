@@ -36,9 +36,10 @@ import { AFTER_RENDER_MIN_S, RENDER_SHARE_S, RESERVE_S } from '../limits';
 import { REQUEST_TIMEOUT_MS } from '@crawlmouse/engine/v2/pipeline';
 import { RENDER_STEP_MS } from './deps';
 import { NO_DAILY_BUDGET, checkSteps, fullRenderSteps, type StepDeps } from './index';
+import { storedFullRenderSummary } from './full-render';
 import type { FullRenderReport } from './deps';
 import { failCheck } from './lifecycle';
-import { loadResults, loadResultsForBuild, loadResultsForPlanning } from './stored';
+import { loadResults, loadResultsForBuild, loadResultsForPlanning, pathOf } from './stored';
 import type { WorkerClient } from '../../../worker-client/types';
 import type { RowTarget } from '../types';
 
@@ -850,6 +851,42 @@ describe('row 17: a full render, asked for, end to end', () => {
     expect(record.rendered).toBe(0);
     expect(record.not_rendered).toEqual([{ reason: 'measure_failed', pages: record.planned }]);
     expect(reports).toEqual([{ checkId: CHECK, summary: record }]);
+  });
+
+  // Note 105: the build reads the summary back and records the check without it when it cannot.
+  describe('a summary the build cannot read is logged, and the check is built without it (note 105)', () => {
+    const lines = async (put?: unknown) => {
+      const evidence = memoryEvidenceStore();
+      if (put !== undefined) await putJson(evidence, pathOf(EVENT, 'render-full-progress'), put);
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      try {
+        const got = await storedFullRenderSummary({ evidence } as unknown as StepDeps, EVENT);
+        return { got, logged: warn.mock.calls.map((c) => JSON.parse(String(c[0])) as object) };
+      } finally {
+        warn.mockRestore();
+      }
+    };
+
+    it('no progress object: undefined, and one line with the read error', async () => {
+      const { got, logged } = await lines();
+      expect(got).toBeUndefined();
+      expect(logged).toHaveLength(1);
+      expect(logged[0]).toMatchObject({ msg: 'full_render.no_summary', checkId: EVENT.checkId });
+      expect((logged[0] as { read_error?: string }).read_error).toMatch(/./);
+    });
+
+    it('progress that no merge finished: undefined, and one line with no read error', async () => {
+      const { got, logged } = await lines({ plan: [], done: { pages: [], browser_ms: 0 } });
+      expect(got).toBeUndefined();
+      expect(logged).toEqual([{ msg: 'full_render.no_summary', checkId: EVENT.checkId }]);
+    });
+
+    it('a stored summary is returned, and nothing is logged', async () => {
+      const summary = { planned: 2, rendered: 2, not_rendered: [] };
+      const { got, logged } = await lines({ plan: [], done: { pages: [] }, summary });
+      expect(got).toEqual(summary);
+      expect(logged).toEqual([]);
+    });
   });
 
   it('a Pro check that did not ask runs no full render and takes none: none is ever automatic', async () => {

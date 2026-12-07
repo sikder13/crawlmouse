@@ -61,16 +61,32 @@ interface Progress {
 /**
  * The full render's summary, as the build step reads it for the check (`without_js.full_render`):
  * undefined when no merge wrote one (the full render failed, or never planned).
+ *
+ * When there is none, it logs `full_render.no_summary` with the check id, and the read's error when
+ * the read failed (note 105). It does not throw: no grade reads the summary, so failing the build
+ * over it would cost the member the check to lose a record about it. The log is what says it is
+ * missing. Storage answers a missing object and a failed request with the same error, so the log
+ * carries the message rather than a cause.
  */
 export async function storedFullRenderSummary(
   deps: StepDeps,
   event: CheckRequested,
 ): Promise<FullRenderSummary | undefined> {
+  let readError: string | undefined;
   try {
-    return (await readProgress(deps, event)).summary;
-  } catch {
-    return undefined;
+    const summary = (await readProgress(deps, event)).summary;
+    if (summary !== undefined) return summary;
+  } catch (err) {
+    readError = err instanceof Error ? err.message : String(err);
   }
+  console.warn(
+    JSON.stringify({
+      msg: 'full_render.no_summary',
+      checkId: event.checkId,
+      ...(readError === undefined ? {} : { read_error: readError }),
+    }),
+  );
+  return undefined;
 }
 
 const NOTHING: Progress['done'] = { pages: [], browser_ms: 0, settle_failed: false };
