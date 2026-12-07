@@ -124,7 +124,7 @@ export const combine = (structure: number, crawlability: number): number =>
  * a 404 or a redirect is a crawl outcome, not a node, so it neither holds PageRank nor counts as a
  * page; links to or from it drop out of the graph. The graded population within it is `isGraded`.
  */
-function structureOf(input: TechnicalSeoInput) {
+export function structureOf(input: TechnicalSeoInput) {
   const graded = new Set(input.pages.filter(isGraded).map((p) => p.url));
   const nodes = input.pages.filter((p) => p.status_code === 200);
   const analyse = (edges: readonly LinkEdge[]) =>
@@ -159,9 +159,65 @@ function structureOf(input: TechnicalSeoInput) {
   return { ga, grade: computeGrade(inputs) };
 }
 
-/** The grade's formula value and refusal, from one link graph: what technicalSeo and effects.ts read. */
-export function seoParts(input: TechnicalSeoInput) {
-  const { ga, grade: structure } = structureOf(input);
+/** What structureOf returns: v1's analysis of the graph and its structure grade. */
+export type Structure = ReturnType<typeof structureOf>;
+
+/** structureOf, or a function giving what it gives (structureOnce). */
+export type StructureOf = (input: TechnicalSeoInput) => Structure;
+
+/**
+ * The fields of TechnicalSeoInput that structureOf reads. structure-once.test.ts fails when its source
+ * reads another, or hands `input` on whole.
+ */
+export const STRUCTURE_READS = [
+  'pages',
+  'edges',
+  'added_links',
+  'homepage_url',
+  'homepage_client_rendered',
+] as const satisfies readonly (keyof TechnicalSeoInput)[];
+
+/**
+ * structureOf, keeping each result for the next input with the same STRUCTURE_READS: an array or an
+ * object by reference, a string or a boolean by value. A fix's counterfactual regrades the whole
+ * check (effects.ts), and many fixes leave the link graph as it was: a canonical, pagination or
+ * hreflang fix, a content, an access or a client-rendered template fix keeps the `pages`, `edges`
+ * and `added_links` arrays it was given (applyFix spreads its input and replaces only what the fix
+ * changes). Such a regrade reuses the structure
+ * instead of building the graph again, which on a 2,000-page check with 1,431 canonical fixes was
+ * about 3,000 graph builds.
+ *
+ * By reference means an array changed in place would read as unchanged. applyFix builds new arrays
+ * and writes none it is given: structure-once.test.ts runs it over deep-frozen inputs, where a write
+ * throws, through the effects of every example site of the grade guard, a site with a canonical fix
+ * on every page, and one call on each branch those sites do not reach.
+ */
+export function structureOnce(compute: StructureOf = structureOf): StructureOf {
+  const ids = new WeakMap<object, number>();
+  let next = 0;
+  const idOf = (o: object) => {
+    let id = ids.get(o);
+    if (id === undefined) ids.set(o, (id = ++next));
+    return id;
+  };
+  const kept = new Map<string, Structure>();
+  return (input) => {
+    const key = STRUCTURE_READS.map((f) => {
+      const v: unknown = input[f];
+      return typeof v === 'object' && v !== null ? `#${idOf(v)}` : JSON.stringify(v);
+    }).join('|');
+    let s = kept.get(key);
+    if (s === undefined) kept.set(key, (s = compute(input)));
+    return s;
+  };
+}
+
+/**
+ * The grade's formula value and refusal, from one link graph: what technicalSeo and effects.ts read.
+ * `structureFor` is structureOf, or structureOnce's memo of it when one check is regraded many times.
+ */
+export function seoParts(input: TechnicalSeoInput, structureFor: StructureOf = structureOf) {
+  const { ga, grade: structure } = structureFor(input);
   const refusal = decideRefusal({
     gradeablePageCount: ga.gradeableCount,
     observedEdgeCount: ga.observedEdgeCount,

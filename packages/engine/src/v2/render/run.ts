@@ -27,6 +27,15 @@
  * pages a binding cap leaves unrendered depends on how long the earlier renders took. A throw out of a
  * graded page is passed on after its phase settled, and the empty-root phase does not run.
  *
+ * A CONTINUATION. A check deferred and resumed runs this step in each run, and each run's outcome
+ * replaces the last at the same path. A continuation is given the earlier runs' outcome (`earlier`):
+ * a page they rendered is kept, not rendered again, when either phase picks it, or, unpicked, while it
+ * is still a graded candidate (an empty-root page: still an empty-root candidate); any other rendered
+ * page is dropped and counted. Only the pages left are rendered, so today's budget is asked for those
+ * alone, and the check's cap is what the earlier runs' `browser_ms` leaves. `browser_ms` is the
+ * check's total over its runs. A continuation whose earlier outcome could not be read renders as a
+ * first run, and its outcome says so (`resumed.earlier_unreadable`).
+ *
  * RATE LIMITS. At most `inFlight` requests are open at once (RENDER_MAX_IN_FLIGHT in the environment,
  * read by inFlightFromEnv). A 429 is retried no sooner than its Retry-After asks, in seconds or as a
  * date, or with exponential backoff when it gives neither, up to RENDER_RETRY.attempts tries; a page
@@ -173,9 +182,19 @@ export interface RenderOutcome {
    * sampled render.
    */
   full?: true;
+  /**
+   * A continuation's render (`earlier` given): the earlier runs' rendered pages kept and dropped, and
+   * whether their outcome could not be read. Absent on a first run.
+   */
+  resumed?: { kept: number; dropped: number; earlier_unreadable?: true };
 }
 
 export interface RenderCheckInput {
+  /**
+   * A continuation's earlier runs' stored outcome, or `'unreadable'` when it could not be read. Left
+   * out on a first run.
+   */
+  earlier?: RenderOutcome | 'unreadable';
   candidates: readonly RenderCandidate[];
   /** Template keys of the site's open client-rendered fixes. */
   openFixTemplates: readonly string[];
@@ -258,28 +277,55 @@ export async function renderCheck(input: RenderCheckInput): Promise<RenderOutcom
     read: input.read ?? readHere,
   };
 
-  const gradedPhase = await renderPhase(run, sample, (n) =>
-    Math.min(input.caps.perCheckMs, n * PAGE_RESERVE_MS),
+  // A continuation: the pages the earlier runs rendered, and the browser time they used.
+  const earlier = input.earlier === 'unreadable' ? undefined : input.earlier;
+  const kept = new Map(earlier?.pages.flatMap((p) => (p.rendered ? [[p.url, p] as const] : [])));
+  const earlierMs = earlier?.browser_ms ?? 0;
+  const toRender = (picks: readonly Picked[]) => picks.filter((p) => !kept.has(p.url));
+  /** The picks in their order: a kept page as the earlier runs measured it, the rest as rendered. */
+  const merged = (picks: readonly Picked[], fresh: readonly RenderedPage[]): RenderedPage[] => {
+    let i = 0;
+    return picks.map((p) => {
+      const k = kept.get(p.url);
+      return k ? { ...k, picked_for: p.picked_for, template_key: p.template_key } : fresh[i++]!;
+    });
+  };
+
+  const gradedPicks = toRender(sample);
+  const gradedPhase = await renderPhase(run, gradedPicks, (n) =>
+    Math.min(input.caps.perCheckMs - earlierMs, n * PAGE_RESERVE_MS),
   );
   if (gradedPhase.thrown) throw gradedPhase.thrown.reason;
   // The empty-root phase starts once the graded phase has settled, under its own allowance: what the
   // check's cap leaves after the graded phase, or what its own pages could reserve, whichever is less.
   // When today's budget refused the graded phase, or could not be read, it is not asked again.
+  const emptyRootPicks = toRender(emptyRoots);
   const emptyRootPhase = await renderPhase(
     run,
-    emptyRoots,
-    (n) => Math.min(input.caps.perCheckMs - gradedPhase.browserMs, n * PAGE_RESERVE_MS),
+    emptyRootPicks,
+    (n) => Math.min(input.caps.perCheckMs - earlierMs - gradedPhase.browserMs, n * PAGE_RESERVE_MS),
     gradedPhase.stoppedAtBudget,
   );
   // A throw in the empty-root phase leaves that phase's pages unrendered; the graded phase stands.
-  const emptyRootResults = emptyRootPhase.thrown
-    ? emptyRoots.map((p): RenderedPage => ({ ...p, rendered: false, reason: 'phase_threw' }))
+  const emptyRootFresh = emptyRootPhase.thrown
+    ? emptyRootPicks.map((p): RenderedPage => ({ ...p, rendered: false, reason: 'phase_threw' }))
     : emptyRootPhase.results;
 
+  // The earlier runs' rendered pages neither phase picked: kept while still a candidate of their phase.
+  const picked = new Set([...sample, ...emptyRoots].map((p) => p.url));
+  const gradedUrls = new Set(input.candidates.filter(graded).map((c) => c.url));
+  const emptyRootUrls = new Set((input.emptyRootCandidates ?? []).map((c) => c.url));
+  const unpicked = [...kept.values()].filter((p) => !picked.has(p.url));
+  const keptGraded = unpicked.filter((p) => p.picked_for !== 'empty_root' && gradedUrls.has(p.url));
+  const keptEmptyRoot = unpicked.filter(
+    (p) => p.picked_for === 'empty_root' && emptyRootUrls.has(p.url),
+  );
+  const gradedResults = [...merged(sample, gradedPhase.results), ...keptGraded];
+  const emptyRootResults = [...merged(emptyRoots, emptyRootFresh), ...keptEmptyRoot];
+  const keptCount = kept.size - unpicked.length + keptGraded.length + keptEmptyRoot.length;
+
   const shares = new Map(
-    gradedPhase.results.flatMap((r) =>
-      r.rendered ? [[r.url, r.without_js.text_share] as const] : [],
-    ),
+    gradedResults.flatMap((r) => (r.rendered ? [[r.url, r.without_js.text_share] as const] : [])),
   );
   const groups = input.groups;
   const estimate = siteEstimate(
@@ -290,10 +336,17 @@ export async function renderCheck(input: RenderCheckInput): Promise<RenderOutcom
     groups === undefined ? 'template' : 'group',
   );
   return {
-    pages: [...gradedPhase.results, ...emptyRootResults],
-    browser_ms: gradedPhase.browserMs + emptyRootPhase.browserMs,
+    pages: [...gradedResults, ...emptyRootResults],
+    browser_ms: earlierMs + gradedPhase.browserMs + emptyRootPhase.browserMs,
     estimate,
     settle_failed: gradedPhase.settleFailed || emptyRootPhase.settleFailed,
+    ...(input.earlier !== undefined && {
+      resumed: {
+        kept: keptCount,
+        dropped: kept.size - keptCount,
+        ...(input.earlier === 'unreadable' && { earlier_unreadable: true as const }),
+      },
+    }),
   };
 }
 

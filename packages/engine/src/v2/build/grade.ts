@@ -27,6 +27,7 @@ import type { Detection } from '../detectors/types.js';
 import type { DetectorOutcome } from '../diff/types.js';
 import { aiFrom, gradeCheck, type Grades } from '../grade/index.js';
 import { isGraded } from '../grade/technical-seo.js';
+import { regradesOnce, type Regrades } from '../grade/effects.js';
 import { detectorOutcomes } from '../grade/outcomes.js';
 import type { PacketFacts } from '../packets/types.js';
 import { writtenFrom } from '../packets/written.js';
@@ -56,10 +57,16 @@ export interface Graded {
   readable: { sample: ReadableSample; site_text_share: number | null } | null;
 }
 
+/**
+ * `regrades`: what the fix effects' regrades share. One serves both passes at an AI-letter version
+ * (detectorOutcomes', then withEffects'), so the second builds no link graph the first did; the
+ * tests pass their own to count the builds.
+ */
 export function gradeAssembled(
   input: Pick<BuildInput, 'check' | 'previous' | 'fixes' | 'render'>,
   assembled: Assembled,
   robots_txt: string | null,
+  regrades: Regrades = regradesOnce(),
 ): Graded {
   const access = detectAccess({ access_tests: assembled.access_tests, pages: assembled.pages });
   const structure = detectStructure({
@@ -154,6 +161,7 @@ export function gradeAssembled(
     structure,
     rendered,
     writtenFrom(facts, ({ type, fingerprint }) => packet_faults.push({ type, fingerprint })),
+    regrades,
   ).outcomes;
   const outcomes = letter
     ? withEffects(
@@ -161,6 +169,7 @@ export function gradeAssembled(
         fixRecordsOf(grades, access.detections, structure, rendered),
         grades.inputs,
         aiLetterFrom,
+        regrades,
       )
     : fourPart;
   const pages = withOrphans.map((p) => ({

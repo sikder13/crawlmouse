@@ -58,12 +58,20 @@ export function buildCheck(input: BuildInput): BuiltCheck {
   return buildCheckWithStatus(input).built;
 }
 
+/** The builder's phases, in the order they end. */
+export const BUILD_PHASES = ['assemble', 'grade', 'diff', 'validate'] as const;
+export type BuildPhase = (typeof BUILD_PHASES)[number];
+
 /**
  * buildCheck's rows, and the status decision the check's status was taken from: the reasons it is
  * partial for and what it left unfinished, which the rows do not keep. R1 decides from it whether a
- * partial check continues later (continue.ts `decideContinue`).
+ * partial check continues later (continue.ts `decideContinue`). `ended` is told as each of
+ * BUILD_PHASES ends, so a caller can time them; the builder reads no clock.
  */
-export function buildCheckWithStatus(input: BuildInput): {
+export function buildCheckWithStatus(
+  input: BuildInput,
+  ended: (phase: BuildPhase) => void = () => {},
+): {
   built: BuiltCheck;
   status: StatusDecision;
 } {
@@ -117,8 +125,10 @@ export function buildCheckWithStatus(input: BuildInput): {
       );
   }
 
+  ended('assemble');
   const robots = robotsText(batches.crawl, assembled.homepage_url);
   const graded = gradeAssembled(input, assembled, robots);
+  ended('grade');
   const check = checkRecord(input, batches.crawl, batches.access, assembled, graded);
   const diff_inputs = diffInputsOf(
     input.check.page_cap,
@@ -136,6 +146,7 @@ export function buildCheckWithStatus(input: BuildInput): {
         not_rendered: input.render.pages.filter((p) => !p.rendered).length,
       }
     : null;
+  ended('diff');
 
   const built: BuiltCheck = {
     check: valid(CheckSchema, 'check', [check])[0]!,
@@ -162,6 +173,7 @@ export function buildCheckWithStatus(input: BuildInput): {
       rendered,
     ),
   };
+  ended('validate');
   return { built, status: assembled.status };
 }
 
