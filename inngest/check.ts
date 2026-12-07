@@ -756,10 +756,34 @@ type Env = Readonly<Record<string, string | undefined>>;
  * (concurrency.ts). Inngest counts executing steps, so a run asleep between polls holds no slot:
  * `claim_check` keeps one check per site running in the database (plan §10, finding 1).
  */
+/**
+ * The failures that are the pipeline's own: a step that threw something unnamed (`internal`, which
+ * a function past its time limit also is), the build and the write. The rest are the site's
+ * answer, the worker's or the queue's, which the check's page states, and are not reported.
+ */
+export const REPORTED_FAILURES: readonly FailureReason[] = [
+  'internal',
+  'build_failed',
+  'persist_failed',
+];
+
+/** What onFailure gives the error tracker: the check, its reason, and the error as Inngest gave it. */
+export interface CheckFailureReport {
+  checkId: string;
+  reason: FailureReason;
+  error: { name: string; message: string };
+}
+
+/**
+ * `report` sends a REPORTED_FAILURES failure to the error tracker (the web app gives Sentry's, so this
+ * package stays free of it). It runs in its own step, after the check is marked failed, so a retried
+ * onFailure reports once.
+ */
 export function createCheckFn(
   steps: () => CheckSteps,
   fail: (checkId: string, reason: FailureReason) => Promise<FailOutput>,
   env: Env = process.env,
+  report?: (r: CheckFailureReport) => Promise<void>,
 ) {
   return inngest.createFunction(
     {
@@ -772,6 +796,18 @@ export function createCheckFn(
         const { checkId } = event.data.event.data;
         const reason = failureReasonOf(error);
         const out = await step.run('fail', () => fail(checkId, reason));
+        if (out.failed && report !== undefined && REPORTED_FAILURES.includes(reason)) {
+          await step.run('report-failure', () =>
+            report({
+              checkId,
+              reason,
+              error: {
+                name: error instanceof Error ? error.name : typeof error,
+                message: error instanceof Error ? error.message : String(error),
+              },
+            }),
+          );
+        }
         if (out.failed) await step.sendEvent('emit-failed', failedEvent(checkId, out, reason));
       },
     },
