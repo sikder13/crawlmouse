@@ -364,6 +364,8 @@ async function crawlPage(
     title: read.title,
     meta_description: read.description,
     content_features: recorded ? read.features : null,
+    // Only for a page read in part, which has no features; a few bytes, whatever room is left.
+    ...(read.jsonLdKept !== null && { json_ld_kept: read.jsonLdKept }),
     stack_signals: read.stack
       ? {
           cms: read.stack.cms,
@@ -499,6 +501,7 @@ type ReadFields = Pick<
   | 'title'
   | 'meta_description'
   | 'content_features'
+  | 'json_ld_kept'
   | 'stack_signals'
   | 'main_text_chars'
   | 'noindex'

@@ -217,15 +217,17 @@ function pastTagLimit(html: string): number {
 export function readHtml(f: Pick<FetchOutcome, 'body' | 'bodyCut'>): {
   $: cheerio.CheerioAPI | null;
   note: string | null;
+  /** The HTML parsed: the body, or the part of it read when it was read in part. */
+  html: string;
 } {
   const over = f.body.length > MAX_KEPT_BYTES;
   let html = over ? f.body.slice(0, MAX_KEPT_BYTES) : f.body;
   const past = pastTagLimit(html);
   if (past !== -1) html = html.slice(0, past);
   const $ = parseHtml(html);
-  if (!$) return { $: null, note: TOO_DEEP };
-  if (past !== -1) return { $, note: READ_IN_PART_TAGS };
-  return { $, note: f.bodyCut || over ? READ_IN_PART : null };
+  if (!$) return { $: null, note: TOO_DEEP, html };
+  if (past !== -1) return { $, note: READ_IN_PART_TAGS, html };
+  return { $, note: f.bodyCut || over ? READ_IN_PART : null, html };
 }
 
 export const NOT_HTML = 'The response was not HTML, so it carries no page text: 0 words.';

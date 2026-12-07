@@ -148,6 +148,14 @@ export const ContentFeaturesSchema = z.strictObject({
 
 export type ContentFeaturesRow = z.infer<typeof ContentFeaturesSchema>;
 
+/**
+ * What the part read of a page read only in part says of JSON-LD: a complete block names a type
+ * (`present`); the head was read and none does (`absent`); the cut fell inside a block
+ * (`cut_in_block`) or before the head ended (`cut_in_head`), which say neither.
+ */
+export const JsonLdKeptSchema = z.enum(['present', 'absent', 'cut_in_block', 'cut_in_head']);
+export type JsonLdKept = z.infer<typeof JsonLdKeptSchema>;
+
 const MARKER_ORDER = FrontendMarkerSchema.options;
 
 /**
@@ -231,6 +239,12 @@ export const CrawlPageSchema = z.strictObject({
    * bounds above (the row's limitations say which), or the batch had used its room for page text.
    */
   content_features: ContentFeaturesSchema.nullable(),
+  /**
+   * For a page read only in part: what the part read says of JSON-LD (the worker's `jsonLdKept`), so
+   * the schema.org declaration can count it as read. Null for a page read whole or not read; absent
+   * on a row from a worker before it was recorded.
+   */
+  json_ld_kept: JsonLdKeptSchema.nullable().optional(),
   /** Read on a batch's first URL only, when it was read as HTML; null on every other row. */
   stack_signals: StackSignalsSchema.nullable(),
   /**

@@ -1023,6 +1023,7 @@ The whole result (`worker-batch.ts`), parsed with `BatchResultSchema`: one of tw
 | `pages[].content_features.specs.structured`                | `integer`                 | no   |
 | `pages[].content_features.specs.label_value_lines`         | `integer`                 | no   |
 | `pages[].content_features.specs.spec_images`               | `integer`                 | no   |
+| `pages[].json_ld_kept`                                     | `enum`                    | yes  |
 | `pages[].stack_signals`                                    | `object`                  | yes  |
 | `pages[].stack_signals.cms`                                | `CmsName`                 | no   |
 | `pages[].stack_signals.detected_from`                      | `string`                  | no   |
@@ -1257,6 +1258,7 @@ One URL of a crawl batch, as our crawler fetched it; the check builder assembles
 | `content_features.specs.structured`                | `integer`               | no   |
 | `content_features.specs.label_value_lines`         | `integer`               | no   |
 | `content_features.specs.spec_images`               | `integer`               | no   |
+| `json_ld_kept`                                     | `enum`                  | yes  |
 | `stack_signals`                                    | `object`                | yes  |
 | `stack_signals.cms`                                | `CmsName`               | no   |
 | `stack_signals.detected_from`                      | `string`                | no   |

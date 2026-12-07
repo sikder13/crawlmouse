@@ -8,6 +8,7 @@ import {
   CONTENT_FEATURES_BYTES,
   ContentFeaturesSchema,
   type ContentFeaturesRow,
+  type JsonLdKept,
   type FrontendMarker,
 } from '@crawlmouse/types/v2';
 import { bounded, CAPS } from '../rows/bounded.js';
@@ -82,6 +83,8 @@ export interface PageRead {
     /** What the content checks read (see `contentFeatures`); null with `featuresNote` saying why. */
     features: ContentFeaturesRow | null;
     featuresNote: string | null;
+    /** For a page read in part, what its kept part says of JSON-LD (`jsonLdKept`); null when read whole. */
+    jsonLdKept: JsonLdKept | null;
     /**
      * When the caller asked (a batch's first URL): the CMS the page's HTML and headers point to, and
      * the front-end markers found in them (frontend-markers.ts).
@@ -150,13 +153,35 @@ export function contentFeatures(body: string): {
   return { features: parsed.data, note: null };
 }
 
+/** An opening `<script>` tag whose type is JSON-LD, however it is spelled or quoted. */
+const LD_OPEN = /<script\b[^>]*\btype\s*=\s*["']?application\/ld\+json/gi;
+
+/**
+ * What the part of a page that was read says of JSON-LD, for the schema.org declaration (note 090).
+ * `present`: a complete block names a type. A block whose closing tag was not reached is left out, so
+ * a block cut mid-way is never read as present; with none complete, it is `cut_in_block`, neither
+ * present nor absent. `cut_in_head`: the cut fell before the head ended (no `</head>` and no `<body>`
+ * read). `absent`: the head was read and no complete block names a type.
+ */
+export function jsonLdKept(html: string): JsonLdKept {
+  let lastOpen = -1;
+  for (const m of html.matchAll(LD_OPEN)) lastOpen = m.index;
+  const unclosed = lastOpen !== -1 && !/<\/script/i.test(html.slice(lastOpen));
+  // The engine's reading of JSON-LD, as content features read it (typed nodes only).
+  if (readContentFeatures(unclosed ? html.slice(0, lastOpen) : html).json_ld.length > 0)
+    return 'present';
+  if (unclosed) return 'cut_in_block';
+  if (!/<\/head\s*>|<body[\s>]/i.test(html)) return 'cut_in_head';
+  return 'absent';
+}
+
 export const FEATURES_OVER_BOUNDS =
   "This page's content features were not kept: its JSON-LD is past the row's bounds, or names a type that cannot be stored as written, so the content checks treat it as not read.";
 
 export function readPage(
   req: PageRequest & { finalUrl: string; stackHeaders?: StackHeaders | null },
 ): PageRead {
-  const { $, note } = readHtml(req);
+  const { $, note, html } = readHtml(req);
   if (!$) return { note, read: null };
   const {
     mainTextStart,
@@ -187,6 +212,7 @@ export function readPage(
       metaNoindex: whole ? metaNoindex : null,
       features: features.features,
       featuresNote: features.note,
+      jsonLdKept: whole ? null : jsonLdKept(html),
       stack: req.stackHeaders
         ? {
             cms: detectCms(req.body, req.stackHeaders).cms,

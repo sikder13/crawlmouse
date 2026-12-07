@@ -153,6 +153,7 @@ const FIELDS: Record<string, Field> = {
     'meta_description.text': 'description',
     'content_features.opening[].tag': 'tag',
     'content_features.json_ld[].types[]': 'jsonLdType',
+    json_ld_kept: 'enum',
     'stack_signals.cms': 'enum',
     'stack_signals.detected_from': 'stack_source',
     'stack_signals.frontend_markers[]': 'frontend_marker',
@@ -389,10 +390,10 @@ describe('stored fields', () => {
       ...schemaStrings(LinkEdgeSchema).map((p) => `link_edges[].${p}`),
       ...schemaStrings(AccessTestSchema).map((p) => `access_tests[].${p}`),
     ];
-    // 35 in CrawlPage, 4 in LinkEdge, 26 in AccessTest: the walk reaches the nested header, page
+    // 36 in CrawlPage, 4 in LinkEdge, 26 in AccessTest: the walk reaches the nested header, page
     // fact, content feature and stack fields. AccessTest's request line is two literals, a fixed
     // format the walk does not list.
-    expect(declared).toHaveLength(65);
+    expect(declared).toHaveLength(66);
     expect(declared.filter((p) => !(p in FIELDS))).toEqual([]);
   });
 
