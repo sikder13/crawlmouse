@@ -111,9 +111,11 @@ export const RULES = {
   ),
   range_order: one("a component range's min must not exceed its max"),
   access_range_mirror: one("access_range is the Access component's range"),
-  withheld_unmeasured: one('a withheld grade has at least one component without a score'),
+  withheld_unmeasured: one(
+    'a withheld grade has at least one component without a score, unless it names too_few_pages_read',
+  ),
   withheld_reasons_match: one(
-    'withheld_reasons names each unscored component once: one Access reason, and readable_unmeasured, quotable_unmeasured or signals_unmeasured for the others',
+    'withheld_reasons names each unscored component once: one Access reason, and readable_unmeasured, quotable_unmeasured or signals_unmeasured for the others; too_few_pages_read may stand beside them',
   ),
   fewer_crawlers: one(
     'scored_from_fewer_crawlers is set only when Access has a score, and counts fewer than two crawlers (I4)',
