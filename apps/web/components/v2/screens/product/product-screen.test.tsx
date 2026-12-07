@@ -12,6 +12,7 @@ import { PRODUCT_COPY } from '../../../../lib/v2/copy/product';
 import { productView, type HeroKey } from '../../../../lib/v2/view/product';
 import { ProductScreen } from './ProductScreen';
 import { shortUa } from './CrawlerTable';
+import { BrandLink } from '../../BrandLink';
 
 vi.mock('server-only', () => ({}));
 const { shownFeatures } = await import('../../../../lib/feature-switch');
@@ -58,6 +59,13 @@ describe('the hero’s evidence', () => {
 });
 
 describe('the page', () => {
+  it('carries the product’s logo: the header’s and the footer’s brand are the shared BrandLink', () => {
+    const shared = new JSDOM(renderToStaticMarkup(<BrandLink />)).window.document.body.innerHTML;
+    const brands = [...render().querySelectorAll('a[aria-label="Crawlmouse home"]')];
+    expect(brands).toHaveLength(2);
+    for (const b of brands) expect(b.outerHTML).toBe(shared);
+  });
+
   it('has one h1', () => {
     expect(render().querySelectorAll('h1')).toHaveLength(1);
   });
