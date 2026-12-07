@@ -892,6 +892,8 @@
     display: block;
     overflow-x: auto;
     white-space: normal;
+    /* Room for a focus ring (2px offset + 2px wide) inside the scroll box, which would clip it. */
+    padding: 6px;
   }
 }
 @media (max-width: 760px) {
@@ -2286,12 +2288,13 @@
   gap: 12px;
   padding: 6px 28px;
   border-top: 1px solid var(--v2-m2-line2);
-  /* Unprinted lines are not drawn at all: dimmed text would be text below contrast. */
-  opacity: 0;
-  transition: opacity 0.25s;
+  /* Unprinted lines are not drawn at all, and a line prints whole: a line seen part-faded would be
+     text below contrast, so the print is a step in visibility after the line's delay, not a fade. */
+  visibility: hidden;
+  transition: visibility 0s;
 }
 .m2 .tl-lines li.on {
-  opacity: 1;
+  visibility: visible;
 }
 .m2 .tl-lines .lt {
   color: var(--v2-m2-mut);
@@ -2804,7 +2807,9 @@
   .m2 .tt-p .bar i {
     width: calc(var(--v2-m2-f) * 100%);
   }
-  .m2 .tl-lines li,
+  .m2 .tl-lines li {
+    visibility: visible;
+  }
   .m2 .packet .ln {
     opacity: 1;
   }
