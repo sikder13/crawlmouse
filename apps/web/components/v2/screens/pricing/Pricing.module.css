@@ -1,4 +1,4 @@
-.m2 * {
+.m2 main * {
   box-sizing: border-box;
 }
 .m2 {
@@ -8,15 +8,19 @@
 .m2 {
   margin: 0;
   background: var(--v2-m2-bg);
+}
+/* Type lives on Pricing's own content: the palette class also wraps the shared header and footer,
+   which keep the shell's own type. */
+.m2 main {
   color: var(--v2-m2-fg);
   font: 400 16px/1.55 var(--v2-m2-text);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
-.m2 a {
+.m2 main a {
   color: inherit;
 }
-.m2 button {
+.m2 main button {
   font: inherit;
 }
 .m2 .wrap {
@@ -24,31 +28,31 @@
   margin: 0 auto;
   padding: 0 40px;
 }
-.m2 h1,
-.m2 h2,
-.m2 h3 {
+.m2 main h1,
+.m2 main h2,
+.m2 main h3 {
   font-family: var(--v2-m2-display);
   font-weight: 600;
   letter-spacing: -0.02em;
   margin: 0;
   font-optical-sizing: auto;
 }
-.m2 h1 {
+.m2 main h1 {
   font-size: 54px;
   line-height: 1.04;
   text-wrap: balance;
 }
-.m2 h2 {
+.m2 main h2 {
   font-size: 36px;
   line-height: 1.1;
   text-wrap: balance;
   max-width: 22ch;
 }
-.m2 h3 {
+.m2 main h3 {
   font-size: 20px;
   line-height: 1.25;
 }
-.m2 p {
+.m2 main p {
   margin: 0;
 }
 .m2 .mut {
@@ -148,7 +152,7 @@
   font: 600 11px var(--v2-m2-text);
   letter-spacing: 0.01em;
 }
-.m2 section {
+.m2 main section {
   padding: 120px 0 0;
 }
 .m2 .lead {
@@ -176,17 +180,11 @@
 .m2 .final h2 {
   margin: 0 auto;
 }
-.m2 footer {
-  border-top: 1px solid var(--v2-m2-line);
-  padding: 56px 0;
-  font-size: 14px;
-  color: var(--v2-m2-mut);
-}
 @media (max-width: 760px) {
   .m2 .wrap {
     padding: 0 16px;
   }
-  .m2 h1 {
+  .m2 main h1 {
     font-size: 38px;
   }
   .m2 .sub {
@@ -206,10 +204,10 @@
   .m2 .acc .lead {
     display: none;
   }
-  .m2 section {
+  .m2 main section {
     padding: 84px 0 0;
   }
-  .m2 h2 {
+  .m2 main h2 {
     font-size: 28px;
   }
   .m2 .grid2 {
@@ -317,9 +315,9 @@
   color: var(--v2-m2-mut);
   letter-spacing: 0.01em;
 }
-.m2 h1,
-.m2 h2,
-.m2 h3,
+.m2 main h1,
+.m2 main h2,
+.m2 main h3,
 .m2 .amt {
   font-family: var(--v2-m2-display) !important;
   font-weight: var(--v2-m2-dw) !important;
@@ -362,7 +360,7 @@
       0 10px 26px -14px rgba(20, 30, 60, 0.16);
   }
 }
-.m2 a.pc {
+.m2 main a.pc {
   text-decoration: none;
   color: inherit;
   cursor: pointer;
@@ -393,8 +391,8 @@
 .m2 .btn:focus-visible,
 .m2 .field:focus-visible,
 .m2 .pc:focus-visible,
-.m2 a:focus-visible,
-.m2 summary:focus-visible {
+.m2 main a:focus-visible,
+.m2 main summary:focus-visible {
   outline: 2px solid var(--v2-m2-sec);
   outline-offset: 2px;
 }
@@ -841,9 +839,9 @@
 
 /* Reduced motion: nothing animates; HomeMotion shows the final frame (rule: a11y reduced motion). */
 @media (prefers-reduced-motion: reduce) {
-  .m2 *,
-  .m2 *::before,
-  .m2 *::after {
+  .m2 main *,
+  .m2 main *::before,
+  .m2 main *::after {
     animation: none !important;
   }
 }
@@ -930,12 +928,12 @@
 }
 /* The plan cards are a labelled section here and a div in the design, so they do not take the
    design's section spacing. */
-.m2 section.cards3 {
+.m2 main section.cards3 {
   padding-top: 0;
 }
 /* "Included in every plan" is the section's heading here (a span in the design): a pill, so it
    does not take the headings' 22ch measure. */
-.m2 h2.tag {
+.m2 main h2.tag {
   max-width: none;
 }
 /* On a phone the table scrolls sideways, and its row of plan buttons would sit half out of view
