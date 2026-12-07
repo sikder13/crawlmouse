@@ -42,6 +42,7 @@ import {
   weekdayTimeZoned,
 } from '../format';
 import { CHECKS } from '../recordings';
+import { letterFor } from '../letters';
 import { capitalise, count, numberWord, plural } from '../words';
 import { comingLabel, footerComing, taggedWith } from './agencies';
 import { pricingView, type PlanAction, type PricingFlags } from './pricing';
@@ -558,7 +559,7 @@ function auditLog(d: FixtureDataset, check: Check, ai: { letter: string; score: 
       time: clock(total),
       what: 'graded',
       text: COPY.log.graded(
-        `${check.technical_seo!.grade} ${check.technical_seo!.score}`,
+        `${technicalOf(check).letter} ${technicalOf(check).score}`,
         ai && `${ai.letter} ${ai.score}`,
         opened,
       ),
@@ -601,6 +602,18 @@ function recheckOf(d: FixtureDataset, siteId: string): ProductView['recheck'] {
   return null;
 }
 
+/**
+ * A check's Technical SEO letter: the engine's scale (`letterFor`, pinned to `scoreToLetter`) over the
+ * stored score, so a letter stored beside it cannot reach the page. Grade versions 2.0.0 to 2.3.0 grade
+ * Technical SEO alike (engine build/grade-versions.ts: the switches touch Readable and the AI letter).
+ */
+export function technicalOf(check: Pick<Check, 'technical_seo'>) {
+  const score = check.technical_seo?.score;
+  if (score === null || score === undefined)
+    throw new Error('The example check has no Technical SEO score');
+  return { letter: letterFor(score), score };
+}
+
 /** The AI letter a check shows at 2.3.0, or null where it withholds one. */
 const letterOrNull = (stored: AiReadability | null) =>
   stored && !stored.withheld ? exampleAiLetter(stored) : null;
@@ -633,7 +646,7 @@ function agencyOf(features: Features): ProductView['agency'] {
     return {
       host: site.host,
       client: site.client_name ?? site.host,
-      technical: { letter: check.technical_seo!.grade!, score: check.technical_seo!.score! },
+      technical: technicalOf(check),
       ai: ai && { letter: ai.letter, score: ai.score },
       aiNote: ai ? null : check.status === 'partial' ? COPY.agency.partial : null,
       since: opened ? COPY.agency.opened(opened) : COPY.agency.noChange,
@@ -898,7 +911,7 @@ export function productView(flags: ProductFlags, features: Features = ALL_SHOWN)
     },
     crawlers: crawlerRows(d, check),
     grade: {
-      technical: { letter: check.technical_seo!.grade!, score: check.technical_seo!.score! },
+      technical: technicalOf(check),
       ai: features.ai_letter ? ai : null,
       aiMark: isSoon(features, 'ai_letter') ? soon : null,
       parts: (['access', 'readable', 'signals'] as const).map((key) => ({
@@ -963,6 +976,6 @@ export function productView(flags: ProductFlags, features: Features = ALL_SHOWN)
       GATES.free.fixesVisible as number,
       TRIAL_REMINDER_DAYS_BEFORE_END,
     ),
-    closing: { technical: check.technical_seo!.grade!, score: check.technical_seo!.score! },
+    closing: { technical: technicalOf(check).letter, score: technicalOf(check).score },
   };
 }

@@ -5,6 +5,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import { aiLetter } from '@crawlmouse/engine/v2/pipeline';
+import { scoreToLetter } from '../../../../../packages/engine/src/grade';
 import { AGENCY_MONTHLY, PRO_MONTHLY, usd } from '../../billing/prices';
 import { TRIAL_DAYS } from '../../billing/state-machine';
 import { GATES } from '../../entitlement-v2';
@@ -61,6 +62,7 @@ describe('the example’s AI letter', () => {
           range: stored.components.quotable.range,
         },
         signals: { score: 10, range: null },
+        cut_short: false,
       }).grade,
     );
   });
@@ -68,6 +70,35 @@ describe('the example’s AI letter', () => {
   it('is shown in the log with the same score', () => {
     const v = view(SWITCHED_ON);
     expect(v.log.lines.some((l) => JSON.stringify(l).includes('F 38.75'))).toBe(true);
+  });
+});
+
+describe('every letter the page shows is the engine’s at grade version 2.3.0 (note 042)', () => {
+  const check = findCheck(fixture('bad-site'), CHECKS.badFirstAudit);
+
+  it('the example’s Technical SEO: 79 on the published scale is B (75 up to 80)', () => {
+    // Independent of the engine and of the page: the stored score, and the scale's B band by hand.
+    expect(check.technical_seo!.score).toBe(79);
+    const v = view(SWITCHED_ON);
+    expect(v.grade.technical).toEqual({ letter: 'B', score: 79 });
+    expect(v.closing).toEqual({ technical: 'B', score: 79 });
+    expect(v.log.lines.some((l) => JSON.stringify(l).includes('B 79'))).toBe(true);
+  });
+
+  it('the example’s Technical SEO letter is the engine’s scoreToLetter over its score', () => {
+    const v = view(SWITCHED_ON);
+    expect(v.grade.technical.letter).toBe(scoreToLetter(v.grade.technical.score));
+  });
+
+  it('chapter 07’s client sites: each Technical SEO and AI letter is the engine’s for its total', () => {
+    const rows = view(SWITCHED_ON).agency!.rows;
+    expect(rows.length).toBeGreaterThan(0);
+    for (const r of rows) {
+      expect(r.technical.letter, r.host).toBe(scoreToLetter(r.technical.score));
+      if (r.ai) expect(r.ai.letter, r.host).toBe(scoreToLetter(r.ai.score));
+    }
+    // The AI letter is checked on at least one row, so the loop above is not vacuous for it.
+    expect(rows.some((r) => r.ai)).toBe(true);
   });
 });
 
