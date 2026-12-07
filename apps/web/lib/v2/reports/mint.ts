@@ -133,7 +133,11 @@ export async function mintV2(
       return answer(slug, false);
     }
     if (isUndefinedColumnError(error)) return refuse(503, 'minting_unavailable');
-    if (error.code !== UNIQUE_VIOLATION) return refuse(500, 'could not mint');
+    // Thrown, not answered: the route reports it to Sentry and answers 500 'could not mint' (an
+    // unreported 500 here was invisible, note 083).
+    if (error.code !== UNIQUE_VIOLATION) {
+      throw new Error(`public_reports insert failed: ${error.code} ${error.message}`);
+    }
     // A report for this check was minted meanwhile: answer it. Otherwise the slug collided.
     const first = await deps.slugForCheck(checkId);
     if (first) return answer(first, true);

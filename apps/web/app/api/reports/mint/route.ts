@@ -24,6 +24,8 @@ const v2Schema = z.strictObject({
   turnstileToken: z.string().optional(),
 });
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** How long a reported throw may take to reach Sentry before the 500 is answered. */
+const REPORT_FLUSH_MS = 2000;
 const MAX_SLUG_ATTEMPTS = 3;
 
 type SupabaseAdmin = ReturnType<typeof supabaseAdmin>;
@@ -83,6 +85,9 @@ async function mintCheck(req: Request, body: unknown): Promise<Response> {
     // A throw (F-261 was one) is reported and answered with mintV2's own 500, which the site's
     // control words as "The link could not be made", rather than an empty 500.
     Sentry.captureException(err, { tags: { route: 'api/reports/mint', mint: 'v2' } });
+    // A serverless function may freeze once it has answered, with the event unsent: production's
+    // 500s of 6 Dec reached no Sentry issue (note 083).
+    await Sentry.flush(REPORT_FLUSH_MS);
     return NextResponse.json({ error: 'could not mint' }, { status: 500 });
   }
 }

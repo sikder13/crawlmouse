@@ -434,13 +434,15 @@ async function deliverEmail(
           checkId: ctx.checkId,
           checkedAt: ctx.finishedAt ?? now.toISOString(),
           zone: ctx.zone,
-          changes: changes.map((c) => ({
-            ...c,
-            markedDoneAt:
-              c.kind === 'opened' && c.fix_id !== null
-                ? (notes.markedDone.get(c.fix_id) ?? null)
-                : null,
-          })),
+          changes: changes.map((c) => {
+            const r =
+              c.kind === 'opened' && c.fix_id !== null ? notes.markedDone.get(c.fix_id) : undefined;
+            return {
+              ...c,
+              markedDoneAt: r?.markedDoneAt ?? null,
+              verifiedAt: r?.verifiedAt ?? null,
+            };
+          }),
           rules: notes.rules,
           confirmation: line,
           unsubscribeUrl: links.page,

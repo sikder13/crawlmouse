@@ -20,7 +20,10 @@ const s = vi.hoisted(() => ({
   session: [] as string[],
 }));
 
-const sentry = vi.hoisted(() => ({ captureException: vi.fn() }));
+const sentry = vi.hoisted(() => ({
+  captureException: vi.fn(),
+  flush: vi.fn(async () => true),
+}));
 vi.mock('@sentry/nextjs', () => sentry);
 vi.mock('@/lib/client-ip', () => ({ getClientIp: () => '9.9.9.9' }));
 vi.mock('@/lib/rate-limit', () => ({
@@ -93,6 +96,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllEnvs();
   sentry.captureException.mockClear();
+  sentry.flush.mockClear();
 });
 
 describe('POST /api/reports/mint, the body union', () => {
@@ -150,6 +154,12 @@ describe('POST /api/reports/mint, a throw (F-261)', () => {
     const [err, context] = sentry.captureException.mock.calls[0]!;
     expect((err as Error).message).toBe('is_member_for_site failed: connection reset');
     expect(context).toEqual({ tags: { route: 'api/reports/mint', mint: 'v2' } });
+    // Sent before the function returns: a serverless function may freeze once it has answered, and
+    // production's 500s of 6 Dec (note 083) reached no Sentry issue.
+    expect(sentry.flush).toHaveBeenCalledTimes(1);
+    expect(sentry.flush.mock.invocationCallOrder[0]).toBeGreaterThan(
+      sentry.captureException.mock.invocationCallOrder[0]!,
+    );
   });
 
   it('a refusal is not reported', async () => {

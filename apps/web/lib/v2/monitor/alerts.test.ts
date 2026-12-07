@@ -363,6 +363,51 @@ describe('email (D5, D7)', () => {
     expect(text.match(/Marked done/g)).toHaveLength(1);
   });
 
+  it('sends the alert for a verified fix that broke, saying it was marked done and verified (note 055)', async () => {
+    const FIX = 'f0000000-0000-4000-8000-000000000001';
+    const regressed: StoredChange = {
+      ...content,
+      id: '90000000-0000-4000-8000-000000000003',
+      kind: 'opened',
+      subject: 'content',
+      summary: 'No author or date on pages under /articles/',
+      where: '/articles/*',
+      fix_id: FIX,
+    };
+    const h = harness({
+      data: data({
+        changes: [regressed],
+        rules: [
+          {
+            id: '70000000-0000-4000-8000-000000000005',
+            site_id: null,
+            kind: 'fix_regressed',
+            enabled: true,
+            threshold_points: null,
+            channels: ['email'],
+          },
+        ],
+        // Production's d4e03e40 on fixme.lab: marked done, verified the same minute, reopened 5 days on.
+        fixEvents: [
+          { fix_id: FIX, kind: 'marked_done', at: '2026-11-10T15:00:00.000Z', check_id: null },
+          {
+            fix_id: FIX,
+            kind: 'verified',
+            at: '2026-11-10T15:00:30.000Z',
+            check_id: 'c0000000-0000-4000-8000-0000000000ff',
+          },
+          { fix_id: FIX, kind: 'reopened', at: '2026-11-15T10:58:00.000Z', check_id: CHECK },
+        ],
+      }),
+    });
+    expect(await deliverAlert(h.deps, CHECK, 'email')).toEqual({ status: 'sent', reason: null });
+    const text = h.sent[0]!.text;
+    expect(text).toContain('Sent for your alert rule: “A fix you marked done regresses”.');
+    expect(text).toContain(
+      'Marked done Tue 10 Nov and verified Tue 10 Nov; found again at this check.',
+    );
+  });
+
   it('names only the rules that fired for email, each with its threshold (F-254)', async () => {
     const drop: StoredChange = {
       ...block,
