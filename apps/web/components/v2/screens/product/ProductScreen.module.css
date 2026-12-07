@@ -927,11 +927,11 @@
 .m2 .story {
   position: relative;
 }
+/* As wide as its width attribute: the script sizes it to the gutter the thread is drawn in. */
 .m2 .thread {
   position: absolute;
   left: 0px;
   top: 0px;
-  width: 100%;
   pointer-events: none;
   z-index: 0;
 }
@@ -1801,8 +1801,9 @@
   color: var(--v2-m2-fg2);
   position: relative;
 }
-.m2 .ev-render::after {
-  content: '';
+/* The pane's crop fades out under an element of its own, not a pseudo-element: a contrast checker
+   cannot tell what a pseudo-element covers, so it leaves every line of text in the pane undecided. */
+.m2 .ev-fade {
   position: absolute;
   left: 0px;
   right: 0px;
@@ -2427,6 +2428,11 @@
 @media (max-width: 760px) {
   .m2 .ev-render {
     height: 150px;
+  }
+  /* At this height the pane's text reaches its last few pixels, so the crop is a plain edge: the
+     fade would lie over text, which a contrast checker cannot decide. */
+  .m2 .ev-fade {
+    display: none;
   }
 }
 @media (max-width: 760px) {

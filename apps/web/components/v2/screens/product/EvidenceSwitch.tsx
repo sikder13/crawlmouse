@@ -227,6 +227,7 @@ export function EvidenceSwitch({
                   </div>
                   <div className={c('ev-render')} aria-hidden="true">
                     <Render page={st.page} />
+                    <div className={c('ev-fade')} />
                   </div>
                 </div>
                 <div className={c('ev-c ev-c2')}>

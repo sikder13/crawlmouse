@@ -8,8 +8,8 @@ const SVG = 'http://www.w3.org/2000/svg';
 /** The delay between log lines as they print, in ms. */
 const LINE_MS = 260;
 
-const svgEl = (name: string, attrs: Record<string, string | number>) => {
-  const el = document.createElementNS(SVG, name);
+const svgEl = (name: string, attrs: Record<string, string | number>): SVGElement => {
+  const el = document.createElementNS(SVG, name) as SVGElement;
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
   return el;
 };
@@ -39,9 +39,6 @@ export function ProductMotion({ rootId }: { rootId: string }) {
       const sr = root.getBoundingClientRect();
       const W = root.clientWidth;
       const H = root.scrollHeight;
-      svg.setAttribute('width', String(W));
-      svg.setAttribute('height', String(H));
-      svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       const x = Math.max(16, (W - 1200) / 2 + 40) - 22;
       const ev = from.getBoundingClientRect();
       const ey = ev.bottom - sr.top;
@@ -52,34 +49,39 @@ export function ProductMotion({ rootId }: { rootId: string }) {
         return { pk, y: r.top - sr.top + r.height / 2, px: r.left - sr.left };
       });
       if (!nodes.length) return;
-      const d = `M${ex} ${ey} C ${ex} ${ey + 60}, ${x} ${ey + 30}, ${x} ${ey + 110} L ${x} ${nodes[nodes.length - 1]!.y}`;
+      const join = ey + 110; // where the hero's curve meets the gutter's line
+      const last = nodes[nodes.length - 1]!.y;
+      const curve = `M${ex} ${ey} C ${ex} ${ey + 60}, ${x} ${ey + 30}, ${x} ${join}`;
+      const line = `M${x} ${join} L ${x} ${last}`;
       const litY = reduce ? H : -sr.top + window.innerHeight * 0.6;
-      const clipId = `${rootId}-lit`;
-      svg.replaceChildren();
-      svg.append(svgEl('path', { class: c('trail'), d }));
-      const clip = svgEl('clipPath', { id: clipId });
-      clip.append(svgEl('rect', { x: 0, y: 0, width: W, height: Math.max(ey, litY) }));
-      svg.append(clip, svgEl('path', { class: c('lit'), d, 'clip-path': `url(#${clipId})` }));
+      nodes.forEach((n) => {
+        if (n.pk.hasAttribute('data-kicker')) n.pk.classList.toggle(c('on'), litY > n.y);
+      });
+
+      // The thread is drawn in pieces, each an svg over only the strip it draws in and holding only
+      // what is drawn there: the hero's curve, the gutter's line with its nodes and twigs, and each
+      // branch out to its chapter. One svg across the page, or a path whose box reaches past its
+      // strip, would sit under the text, and a picture under text leaves a contrast checker unable
+      // to tell the text's background.
+      const lit = (d: string, clipId: string): SVGElement[] => {
+        const clip = svgEl('clipPath', { id: clipId });
+        clip.append(svgEl('rect', { x: 0, y: 0, width: W, height: Math.max(ey, litY) }));
+        return [
+          svgEl('path', { class: c('trail'), d }),
+          clip,
+          svgEl('path', { class: c('lit'), d, 'clip-path': `url(#${clipId})` }),
+        ];
+      };
+      const gutter: SVGElement[] = lit(line, `${rootId}-lit-line`);
       nodes.forEach((n, i) => {
         const on = litY > n.y;
-        if (n.pk.hasAttribute('data-kicker')) n.pk.classList.toggle(c('on'), on);
-        if (n.px > x + 8)
-          svg.append(
-            svgEl('line', {
-              class: c(`branch${on ? ' on' : ''}`),
-              x1: x,
-              y1: n.y,
-              x2: n.px,
-              y2: n.y,
-            }),
-          );
-        svg.append(svgEl('circle', { class: c(`node${on ? ' on' : ''}`), cx: x, cy: n.y, r: 5 }));
+        gutter.push(svgEl('circle', { class: c(`node${on ? ' on' : ''}`), cx: x, cy: n.y, r: 5 }));
         const next = nodes[i + 1];
         if (!next) return;
         for (let k = 1; k < 4; k++) {
           const ty = n.y + ((next.y - n.y) * k) / 4;
           const len = 8 + ((i * 7 + k * 5) % 14);
-          svg.append(
+          gutter.push(
             svgEl('line', { class: c('twig'), x1: x, y1: ty, x2: x - len, y2: ty - len * 0.6 }),
             svgEl('circle', {
               class: c(`twig${litY > ty ? ' on' : ''}`),
@@ -89,6 +91,44 @@ export function ProductMotion({ rootId }: { rootId: string }) {
             }),
           );
         }
+      });
+      // [left, top, width, height, what is drawn there], in the story's coordinates.
+      const GX = x + 14; // the line, the nodes' 5px radius and the lit path's 6px glow
+      const pieces: [number, number, number, number, SVGElement[]][] = [
+        [0, join - 6, GX, H - (join - 6), gutter],
+        [0, ey - 10, Math.max(GX, ex + 14), join - (ey - 10), lit(curve, `${rootId}-lit-curve`)],
+        ...nodes
+          .filter((n) => n.px > x + 8)
+          .map((n): [number, number, number, number, SVGElement[]] => [
+            x,
+            n.y - 4,
+            n.px + 2 - x,
+            8,
+            [
+              svgEl('line', {
+                class: c(`branch${litY > n.y ? ' on' : ''}`),
+                x1: x,
+                y1: n.y,
+                x2: n.px,
+                y2: n.y,
+              }),
+            ],
+          ]),
+      ];
+      root.querySelectorAll('[data-thread-piece]').forEach((p) => p.remove());
+      pieces.forEach(([x0, y0, w, h, drawn], k) => {
+        const piece =
+          k === 0
+            ? svg
+            : svgEl('svg', { class: c('thread'), 'aria-hidden': 'true', 'data-thread-piece': '' });
+        const width = Math.max(0, w);
+        const height = Math.max(0, h);
+        piece.setAttribute('width', String(width));
+        piece.setAttribute('height', String(height));
+        piece.setAttribute('viewBox', `${x0} ${y0} ${width} ${height}`);
+        piece.setAttribute('style', `left:${x0}px;top:${y0}px`);
+        piece.replaceChildren(...drawn);
+        if (k > 0) svg.after(piece);
       });
     };
 
