@@ -123,6 +123,31 @@ describe('POST /api/hooks/deploy/[hook]', () => {
     expect(await deploysOf(staging.id)).toBe(1);
   });
 
+  // Finding f-deploy-hook-409-while-running (row 20): deploys in one window share one check, so a
+  // repeat answers 202 with that check whatever state it is in; a CI step reads a 4xx as a failure.
+  // The states a row can take here without a built check; finished and partial are the store's
+  // (sites-store.test.ts), since request_capped_check answers every state the same way.
+  const moveTo: Record<string, string> = {
+    running: `status = 'running', started_at = queued_at, progress = '{}'::jsonb`,
+    deferred: `status = 'deferred', started_at = queued_at, deferred_until = now() + interval '1 hour'`,
+    failed: `status = 'failed', started_at = queued_at, finished_at = now(), failure_reason = 'internal'`,
+  };
+  for (const [state, set] of Object.entries(moveTo)) {
+    it(`a second deploy inside the bucket shares the check while it is ${state}: 202, the same id`, async () => {
+      const { staging } = await staged();
+      const hook = await hookOf(staging.id);
+      const first = (await answer(await post(hook)))[1];
+      await h.db.query(`update public.checks set ${set} where id = $1`, [first.checkId]);
+      h.send.mockClear();
+      const [status, again] = await answer(await post(hook));
+      expect(status).toBe(202);
+      expect(again).toEqual({ checkId: first.checkId, created: false });
+      expect(await deploysOf(staging.id)).toBe(1);
+      // the check has left `queued`: no run is to start, so nothing is sent
+      expect(h.send).not.toHaveBeenCalled();
+    });
+  }
+
   it('a wrong signature is the same 404 as no site, and queues nothing', async () => {
     const { staging } = await staged();
     const hook = await hookOf(staging.id);

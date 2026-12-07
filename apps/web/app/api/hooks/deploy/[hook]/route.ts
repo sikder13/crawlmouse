@@ -45,7 +45,9 @@ const HOUR_MS = 60 * 60 * 1000;
  * - 402 when the account's plan has no deploy hooks.
  *
  * The check goes through `request_capped_check`, under the plan's `checksPerSiteDay` counted over
- * deploy checks alone; a repeat inside the deploy bucket finds the check it queued. There is no
+ * deploy checks alone; a repeat inside the deploy bucket finds the check it queued and answers 202
+ * with it, `created: false`, whether it is queued, running, deferred or ended (row 20: deploys in one
+ * window share one check, and a deploy's caller reads a 4xx as a failed step). There is no
  * Turnstile, because a deploy cannot solve one: the signature is the credential.
  */
 export async function POST(req: Request, { params }: { params: Promise<{ hook: string }> }) {
