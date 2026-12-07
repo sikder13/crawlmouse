@@ -11,6 +11,7 @@ import { GATES } from '../../entitlement-v2';
 import { COMING_SOON, type Features } from '../features';
 import { findCheck, fixture } from '../fixtures';
 import { CHECKS } from '../recordings';
+import { ALERT_LABELS } from '../copy/site';
 import { PRODUCT_COPY } from '../copy/product';
 import { exampleAiLetter, productView, type ProductFlags } from './product';
 
@@ -125,6 +126,32 @@ describe('marks, from the switch production uses', () => {
     const has = [GATES.free, GATES.pro, GATES.agency].map((g) => g.fullRendersPerMonth > 0);
     expect(marks(TODAY)).toEqual(has.map((h) => (h ? COMING_SOON : null)));
     expect(marks(SWITCHED_ON)).toEqual([null, null, null]);
+  });
+
+  it('the watch rule "text without JavaScript drops" is marked and off today, live after the switch-on', () => {
+    const d = fixture('bad-site');
+    const stored = d.alert_rules.find(
+      (r) => r.kind === 'text_drop' && r.account_id === d.accounts[0]!.id && r.site_id === null,
+    )!;
+    const text = ALERT_LABELS.text_drop(stored.threshold_points);
+    const marks = (value: string) =>
+      view(value).watch.rules.map((r) => [r.text === text, r.mark] as const);
+    expect(view(TODAY).watch.rules.find((r) => r.text === text)).toMatchObject({
+      mark: COMING_SOON,
+      on: false,
+    });
+    // Every other rule is live under either value, and after the switch-on this one is too.
+    expect(marks(TODAY).filter(([isDrop]) => !isDrop)).toEqual(
+      marks(TODAY)
+        .filter(([isDrop]) => !isDrop)
+        .map(() => [false, null]),
+    );
+    expect(marks(SWITCHED_ON).map(([, m]) => m)).toEqual(marks(SWITCHED_ON).map(() => null));
+    expect(marks(SWITCHED_ON).some(([isDrop]) => isDrop)).toBe(true);
+  });
+
+  it('the shared footer line is not marked: checking again and the change email are built', () => {
+    for (const value of [TODAY, SWITCHED_ON]) expect(view(value).footerComing).toBeNull();
   });
 
   it('Slack is live: never marked', () => {

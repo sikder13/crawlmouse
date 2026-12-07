@@ -193,7 +193,7 @@ export function ProductScreen({
         </Button>
       }
     >
-      <main className={s.m2}>
+      <main className={s.m2} data-v2-product="">
         <div className={c('story')} id={ROOT_ID}>
           <svg className={c('thread')} data-thread="" aria-hidden="true" />
 
