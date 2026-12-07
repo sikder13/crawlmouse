@@ -421,6 +421,34 @@ describe('grade rows', () => {
     expect(withheldAfter[0]!.grade_deltas.map((d) => d.grade)).toEqual(['technical_seo']);
     expect(rows(graded([null, null], null), graded([84, 'B+'], [22, 'F']))).toEqual([]);
   });
+
+  it('writes no row when a check measures Signals that the one before could not: the AI letter was withheld (note 094)', () => {
+    // The shape a page read in part leaves (note 090): schema.org undecided, so Signals is a range
+    // and the letter is withheld for it alone; the next check, same grade version, reads the kept
+    // part and decides it.
+    const signalsUnmeasured = (c: Check) => {
+      graded([79, 'B'], [58, 'C-'])(c);
+      const a = c.ai_readability!;
+      c.ai_readability = {
+        ...a,
+        withheld: true,
+        withheld_reasons: ['signals_unmeasured'],
+        total: null,
+        grade: null,
+        components: {
+          ...a.components,
+          signals: { score: null, max: 10, heuristic: false, range: { min: 0, max: 5 } },
+        },
+      } as never;
+    };
+    const before = side(1, signalsUnmeasured);
+    const after = side(2, graded([79, 'B'], [58, 'C-']));
+    expect(before.check.grade_version).toBe(after.check.grade_version);
+    expect(after.check.ai_readability).toMatchObject({ withheld: false, grade: 'C-' });
+    expect(
+      diff({ previous: before, current: after, fixes: [], events: [], outcomes: [] }).changes,
+    ).toEqual([]);
+  });
 });
 
 describe('a fix the owner touched after this check finished', () => {
