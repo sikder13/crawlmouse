@@ -30,6 +30,7 @@ const components = (over: Partial<AiLetterComponents> = {}): AiLetterComponents 
   access: access(point(37.2)),
   readable: point(30),
   quotable: UNSCORED_QUOTABLE,
+  cut_short: false,
   signals: point(10),
   ...over,
 });
@@ -126,7 +127,7 @@ describe('the withheld reasons stay categorical', () => {
     expect(AiReadabilitySchema.safeParse(g).success).toBe(true);
   });
 
-  it('names exactly the reasons AI_LETTER_REASONS lists, over every way a part can be unscored', () => {
+  it('names exactly the reasons AI_LETTER_REASONS lists, over every way a part can be unscored and a crawl cut short', () => {
     const seen = new Set(
       [
         { access: access(range(0, 30), 'too_few_crawlers_measured') },
@@ -134,6 +135,7 @@ describe('the withheld reasons stay categorical', () => {
         { readable: range(0, 30) },
         { signals: range(0, 10) },
         { quotable: range(0, 20) },
+        { cut_short: true },
       ].flatMap((over) => aiLetter(components(over)).withheld_reasons),
     );
     expect([...seen].sort()).toEqual([...AI_LETTER_REASONS].sort());

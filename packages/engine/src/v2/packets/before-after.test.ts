@@ -130,6 +130,7 @@ describe('beforeAfterOf: an edge rule that blocks a crawler', () => {
           readable: undefined as never,
           quotable: { checks: {} },
           signals: undefined as never,
+          cut_short: false,
         },
       },
       { family: 'access', record },
@@ -194,6 +195,7 @@ describe('beforeAfterOf: a template whose opening is not quotable', () => {
           readable: undefined as never,
           quotable: { checks: { direct_answer_150: tally } },
           signals: undefined as never,
+          cut_short: false,
         },
       },
       f,
@@ -270,7 +272,13 @@ describe('renderedBeforeAfter: a client-rendered template', () => {
     const after = applyFix(
       {
         seo: undefined as never,
-        ai: { crawlers: [], readable, quotable: { checks: {} }, signals: undefined as never },
+        ai: {
+          crawlers: [],
+          readable,
+          quotable: { checks: {} },
+          signals: undefined as never,
+          cut_short: false,
+        },
       },
       fix,
     );

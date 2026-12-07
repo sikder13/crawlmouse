@@ -1,6 +1,8 @@
 /**
- * The AI readability grade from its four components: given only when every component has a score,
- * as their sum on the engine's letter scale; otherwise withheld, naming each component that has none.
+ * The AI readability grade from its four components: given only when every component has a score
+ * and the crawl was not cut short before five gradeable pages, as their sum on the engine's letter
+ * scale; otherwise withheld, naming `too_few_pages_read` first when it was cut short, then each
+ * component that has no score.
  */
 import type { AiReadability, GradeLetter, WithheldReason } from '@crawlmouse/types/v2';
 import { scoreToLetter } from '../../grade.js';
@@ -13,6 +15,8 @@ export interface AiComponents {
   readable: Measure;
   quotable: Measure;
   signals: Measure;
+  /** The crawl was cut short before five gradeable pages (AiInputs.cut_short). */
+  cut_short: boolean;
 }
 
 export function aiReadability(c: AiComponents): AiReadability {
@@ -23,6 +27,7 @@ export function aiReadability(c: AiComponents): AiReadability {
     range: m.range,
   });
   const reasons: WithheldReason[] = [
+    ...(c.cut_short ? (['too_few_pages_read'] as const) : []),
     ...(c.access.reason ? [c.access.reason] : []),
     ...(c.readable.score === null ? (['readable_unmeasured'] as const) : []),
     ...(c.quotable.score === null ? (['quotable_unmeasured'] as const) : []),
