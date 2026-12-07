@@ -232,6 +232,64 @@ describe('supabaseRequestRecheck', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
+  // Finding f-deploy-hook-409-while-running (row 20): the deploys inside one deploy bucket share its
+  // check, so a deploy that finds the bucket's check answers with it in every state. The database
+  // answers `exists` with the status; each status is given here, finished and partial among them,
+  // which need a built check to stand in a row.
+  describe('a deploy that finds its bucket’s check', () => {
+    const answering = (status: string) => {
+      const admin = adminOver(db);
+      const rpc = admin.rpc.bind(admin);
+      return Object.assign(admin, {
+        rpc: (fn: string, args?: Record<string, unknown>) =>
+          fn === 'request_capped_check'
+            ? Promise.resolve({ data: { outcome: 'exists', status }, error: null })
+            : rpc(fn, args),
+      }) as typeof admin;
+    };
+    const STATES = ['queued', 'running', 'deferred', 'finished', 'partial', 'failed'] as const;
+
+    for (const status of STATES) {
+      it(`shares it while it is ${status}: queued, the bucket's id, not created`, async () => {
+        pinBucket();
+        const a = await account();
+        const s = await site(a.accountId);
+        const send = vi.fn(async () => undefined);
+        const req = { siteId: s.id, trigger: 'deploy' as const, cap: 10 };
+        // the bucket's id, from the event a queued check is sent again under
+        await supabaseRequestRecheck(answering('queued'), send)(req);
+        const [[event]] = send.mock.calls as unknown as [[{ id: string }]];
+        expect(event.id).toMatch(new RegExp(`^check:${s.id}:deploy:\\d+$`));
+        send.mockClear();
+        expect(await supabaseRequestRecheck(answering(status), send)(req)).toEqual({
+          queued: true,
+          checkId: checkIdOfKey(event.id),
+          created: false,
+        });
+        // a check that has left `queued` has no run to start: nothing is sent for it
+        expect(send).toHaveBeenCalledTimes(status === 'queued' ? 1 : 0);
+      });
+    }
+
+    it('a manual request that finds a running check still answers check_running', async () => {
+      pinBucket();
+      const a = await account();
+      const s = await site(a.accountId);
+      const send = vi.fn(async () => undefined);
+      const r = await supabaseRequestRecheck(
+        answering('running'),
+        send,
+      )({
+        siteId: s.id,
+        trigger: 'manual',
+        cap: 10,
+        requestedByUserId: a.userId,
+      });
+      expect(r).toEqual({ queued: false, reason: 'check_running', checkId: expect.any(String) });
+      expect(send).not.toHaveBeenCalled();
+    });
+  });
+
   it('a removed site and a paused one are refused, with nothing sent', async () => {
     const a = await account();
     const removed = await site(a.accountId);
