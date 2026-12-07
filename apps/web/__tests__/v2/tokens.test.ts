@@ -246,6 +246,17 @@ describe('v2 tokens: values match their stated source', () => {
     expect(plex).toEqual([]);
   });
 
+  it("names palette 1's families outright: a --v2-m2-* token never reads a next/font variable", () => {
+    // MarketingFonts sets --font-plex-* on its wrapper, below :root, so a root token that read
+    // one resolved to nothing and every heading fell back to the site's face (note 060). The
+    // faces' own names, as next/font declares them, hold at :root.
+    const m2 = decls.filter((d) => d.name.startsWith('--v2-m2-'));
+    expect(m2.filter((d) => /var\(--font-/.test(d.value)).map((d) => d.name)).toEqual([]);
+    expect(root.get('--v2-m2-display')?.value).toMatch(/^'IBM Plex Sans Condensed', /);
+    expect(root.get('--v2-m2-text')?.value).toMatch(/^'IBM Plex Sans', /);
+    expect(root.get('--v2-m2-num')?.value).toMatch(/^'IBM Plex Mono', /);
+  });
+
   it('keeps the locked radii: controls 5px, surfaces 8px (rule 9)', () => {
     expect(root.get('--v2-radius-control')?.value).toBe('5px');
     expect(root.get('--v2-radius-surface')?.value).toBe('8px');
