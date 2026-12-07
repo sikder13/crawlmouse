@@ -271,17 +271,15 @@ export function PricingScreen({ view, contact }: { view: PricingView; contact?: 
               </div>
               <div className={c('evg')}>
                 {view.included.items.map((item) => (
-                  <div key={item.title}>
+                  // The title names what the text does, so it sits inside what carries the tags.
+                  <div key={item.title} data-capability={item.text.capabilities.join(' ')}>
                     <b>{item.title}</b>
                     <Capability as="p" item={item.text} comingLabel={coming} />
                   </div>
                 ))}
               </div>
               <p className={c('evn micro mut')}>
-                <Sentences
-                  items={view.crawlers.filter((t) => t.capabilities.includes('observed_crawlers'))}
-                  coming={coming}
-                />
+                <Sentences items={view.observed} coming={coming} />
               </p>
             </div>
           </section>
