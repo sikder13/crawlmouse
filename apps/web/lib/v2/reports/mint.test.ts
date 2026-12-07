@@ -216,14 +216,19 @@ describe('mintV2', () => {
     expect(inserted.map((r) => r.slug)).toEqual(['slug-a', 'slug-b']);
   });
 
-  it('three collisions, an unknown column and any other write error are refused', async () => {
+  it('three collisions are refused, and an unknown column is minting_unavailable', async () => {
     const dup = { code: '23505' };
     state.insertErrors = [dup, dup, dup];
     expect((await mint()).status).toBe(500);
     state.insertErrors = [{ code: 'PGRST204', message: "Could not find the 'check_id' column" }];
     expect(await mint()).toEqual({ status: 503, body: { error: 'minting_unavailable' } });
+  });
+
+  // Note 083: this answer was a 500 nobody saw. It now throws, so the route reports it to Sentry and
+  // answers the same 500 'could not mint'.
+  it('any other write error throws, naming its code and message, for the route to report', async () => {
     state.insertErrors = [{ code: '42501', message: 'permission denied' }];
-    expect((await mint()).status).toBe(500);
+    await expect(mint()).rejects.toThrow('public_reports insert failed: 42501 permission denied');
   });
 });
 
