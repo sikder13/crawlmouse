@@ -4,7 +4,9 @@
  * render runs CC-14's renderCheck over renderCandidates with the check's daily budget, and stops
  * RENDER_STEP_MS after the earlier of the step's start and the end of the fetching phases
  * (`renderEndsAt`), so a retry cannot render past its share of the reserve. With the two render caps
- * unset, nothing renders.
+ * unset, nothing renders. A continuation (R1) gives renderCheck the earlier runs' outcome, stored at the
+ * same path, so the pages they rendered are kept and not rendered or charged again (note 089: a
+ * continuation's empty outcome had replaced them); one it cannot read is recorded on the outcome.
  *
  * build calls buildCheck on what the check stored and what the database holds (finding 14: the
  * engine SHA is VERCEL_GIT_COMMIT_SHA, 40 hex, or the step fails; the worker release is the batches'
@@ -119,9 +121,12 @@ export function finishSteps(
         }),
         iso(startedAt),
       );
+      const earlier =
+        event.continuation === undefined ? undefined : await earlierRender(deps, event);
       const outcome = await renderCheck({
         ...candidates,
         ...render,
+        ...(earlier !== undefined && { earlier }),
         daily: dailyFor?.(event.checkId) ?? render.daily,
         deadlineAt: renderEndsAt(startedAt, so),
         now: deps.now,
@@ -284,4 +289,21 @@ export function finishSteps(
       return {};
     },
   };
+}
+
+/**
+ * A continuation's earlier runs' render outcome, at the path each run writes it to; `'unreadable'`
+ * when it is missing, cannot be read, or is not an outcome's shape (pages and browser time).
+ */
+async function earlierRender(
+  deps: StepDeps,
+  event: Parameters<CheckSteps['render']>[0],
+): Promise<RenderOutcome | 'unreadable'> {
+  try {
+    const o = (await getJson(deps.evidence, pathOf(event, 'render'))) as Partial<RenderOutcome>;
+    if (Array.isArray(o?.pages) && typeof o.browser_ms === 'number') return o as RenderOutcome;
+  } catch {
+    // Read below as unreadable: the continuation renders as a first run and its outcome says so.
+  }
+  return 'unreadable';
 }
