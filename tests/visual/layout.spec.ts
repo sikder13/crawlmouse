@@ -286,6 +286,11 @@ for (const width of LAYOUT_WIDTHS) {
 
     for (const p of PREVIEWS) {
       test(`${p.name}: no horizontal scroll, and text fits where it is shown`, async ({ page }) => {
+        // A page that plays a timeline (registry `capture: 'screen'`, Home) is measured at its final
+        // frame: mid-timeline a scene is sliding in (28px, inside a box that hides overflow), and
+        // whether the check lands in that slide depends on the runner's speed (seen at 1000px in CI).
+        if ('capture' in p && p.capture === 'screen')
+          await page.emulateMedia({ reducedMotion: 'reduce' });
         await openPreview(page, p.path);
         const { scrollWidth, innerWidth } = await page.evaluate(() => ({
           scrollWidth: document.documentElement.scrollWidth,
