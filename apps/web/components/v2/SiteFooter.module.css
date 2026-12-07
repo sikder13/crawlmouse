@@ -29,7 +29,9 @@
 }
 
 .line {
-  max-width: 34ch;
+  /* 340px, not 34ch: a ch is the face's zero, and a page that sets the shell's font tokens to another
+     face would get a different measure from the same rule. 34ch of Geist at 14px is 340px. */
+  max-width: 340px;
   color: var(--v2-fg2);
 }
 
