@@ -1,400 +1,1012 @@
-import { Button } from '../../Button';
-import { Card } from '../../Card';
-import { Heading } from '../../Heading';
+import type { CSSProperties, ReactNode } from 'react';
 import { PageShell } from '../../PageShell';
-import { Table } from '../../Table';
-import { VerdictCell } from '../../VerdictCell';
-import { FOR_AGENCIES, LOG_IN, MARKETING_NAV } from '../../footer-links';
-import { GATES } from '../../../../lib/entitlement-v2';
-import type { Tagged } from '../../../../lib/v2/copy/agencies';
-import { PRICING_COPY, planPages } from '../../../../lib/v2/copy/pricing';
-import { COMING_SOON, isSoon, soonSuffix, type Features } from '../../../../lib/v2/features';
-import { shown, taggedWith } from '../../../../lib/v2/view/agencies';
-import type { HomeView } from '../../../../lib/v2/view/home';
-import { formatPlanPrice } from '../../../../lib/v2/copy/plan-price';
-import { count, numberWord, plural } from '../../../../lib/v2/words';
-import { ComingMark } from '../agencies/Capability';
+import { Button } from '../../Button';
+import { LOG_IN, MARKETING_NAV } from '../../footer-links';
+import { linkMap, type MapNode } from '../../../../lib/v2/view/home-graph';
+import type { HomeStory, Tone } from '../../../../lib/v2/view/home-story';
+import { TRIAL_DAYS } from '../../../../lib/v2/copy/account';
+import type { HomePlan } from '../../../../lib/v2/view/home-plans';
+import type { RealAudit } from '../../../../lib/v2/real-audit';
+import { comingLabel } from '../../../../lib/v2/view/agencies';
+import { readout } from '../../../../lib/v2/view/readout';
+import { HOME_COPY } from '../../../../lib/v2/copy/home';
+import { count } from '../../../../lib/v2/words';
 import { AuditForm } from './AuditForm';
-import { Stage } from './Stage';
-import layout from '../../layout.module.css';
-import styles from './HomeScreen.module.css';
+import { HomeMotion } from './HomeMotion';
+import s from './Home.module.css';
 
-/** "a and b", "a, b, and c": the serial comma the locked card uses. */
-const andList = (items: readonly string[]) =>
-  items.length === 2
-    ? `${items[0]} and ${items[1]}`
-    : items
-        .map((x, i) => (i === 0 ? x : i === items.length - 1 ? `, and ${x}` : `, ${x}`))
-        .join('');
+/** The design's class names, through the module. A name with no rule adds nothing. */
+const c = (names: string) =>
+  names
+    .split(' ')
+    .map((n) => s[n])
+    .filter(Boolean)
+    .join(' ');
 
-/**
- * The phrases of a card the Goal 1 switch shows. Each phrase names its capabilities, and
- * `CAPABILITIES[key].risk` (lib/v2/view/agencies.ts) names the switch that hides it, as on Pricing.
- */
-const said = (f: Features, phrases: Tagged[]) =>
-  shown(phrases.map(taggedWith(f))).map((t) => `${t.text}${soonSuffix(t.soon)}`);
+/** The dot-matrix grade (the design's readout), drawn finished; the page's script animates it. */
+export function Readout({ text, className }: { text: string; className?: string }) {
+  const r = readout(text);
+  return (
+    <svg
+      className={`${c('mx')} ${className ?? ''}`}
+      viewBox={r.viewBox}
+      role="img"
+      aria-label={r.label}
+      data-mx={text}
+    >
+      {r.dots.map((d, i) => (
+        <circle
+          key={i}
+          cx={d.cx}
+          cy={d.cy}
+          r={r.r}
+          className={d.on ? c('on') : undefined}
+          data-v={d.on ? 1 : 0}
+          data-y={d.row}
+        />
+      ))}
+    </svg>
+  );
+}
 
-/** "up to 2,000 pages a site", or nothing while `pages_2000` is hidden (Pricing's `planPages`). */
-const pageLimit = (tier: 'pro' | 'agency', f: Features): Tagged[] => {
-  const pages = planPages(tier, f.pages_2000);
-  return pages === null ? [] : [{ text: `up to ${pages} a site`, capabilities: [] }];
+const FILL: Record<MapNode['kind'], string> = {
+  hub: 'var(--hub)',
+  n: 'var(--node)',
+  js: 'var(--js)',
+  orphan: 'var(--orphan)',
 };
 
-interface PlanCard {
-  name: string;
-  price: string;
-  per: string | null;
-  body: string;
-  /** Null: the card has no button. */
-  action: string | null;
-  note: string;
-  /** A link after the note, its label saying where it leads. */
-  noteLink?: { label: string; href: string };
+/** The map drawn finished: every page and link shown. `live` marks the marks the script reveals. */
+function MapMarks({ nodes, live }: { nodes: MapNode[]; live: boolean }) {
+  return (
+    <>
+      {nodes.map((n, i) =>
+        n.parent === null ? null : (
+          <line
+            key={`e${i}`}
+            className={c('edge2')}
+            x1={nodes[n.parent]!.x}
+            y1={nodes[n.parent]!.y}
+            x2={n.x}
+            y2={n.y}
+            data-i={live ? n.order : undefined}
+          />
+        ),
+      )}
+      {nodes.map((n, i) =>
+        n.kind === 'js' ? (
+          <path
+            key={`n${i}`}
+            d={`M${n.x} ${n.y - 4}L${n.x + 4} ${n.y + 3}L${n.x - 4} ${n.y + 3}Z`}
+            fill={FILL[n.kind]}
+            data-n={live ? n.order : undefined}
+          />
+        ) : (
+          <circle
+            key={`n${i}`}
+            cx={n.x}
+            cy={n.y}
+            r={n.r}
+            fill={FILL[n.kind]}
+            data-n={live ? n.order : undefined}
+          />
+        ),
+      )}
+    </>
+  );
 }
 
-/** The closed Agency card's link: where the plan is described, named for what is there. */
-const AGENCY_DETAILS = { label: 'See what Agency includes', href: FOR_AGENCIES.href };
+/** The atmosphere behind the hero: the same kind of map, very dim and larger than the window. */
+function Atmosphere({ nodes }: { nodes: MapNode[] }) {
+  const k = (v: number, off: number) => Math.round((v * 2.6 - off) * 10) / 10;
+  return (
+    <svg viewBox="0 0 1400 900" preserveAspectRatio="xMidYMid slice">
+      {nodes.map((n, i) =>
+        n.parent === null ? null : (
+          <line
+            key={`a${i}`}
+            x1={k(n.x, 180)}
+            y1={k(n.y, 160)}
+            x2={k(nodes[n.parent]!.x, 180)}
+            y2={k(nodes[n.parent]!.y, 160)}
+          />
+        ),
+      )}
+      {nodes.map((n, i) => (
+        <circle key={`b${i}`} cx={k(n.x, 180)} cy={k(n.y, 160)} r={Math.round(n.r * 8) / 10} />
+      ))}
+    </svg>
+  );
+}
 
-/**
- * The plan cards, without what the Goal 1 switch hides; with nothing hidden, the locked words and
- * the paid plans' page limit. `agencyOpen` false (Agency not on sale): its card offers no trial and
- * says the plan opens, then links to For agencies. `billingOpen` false (V2_BILLING not public): Pro
- * cannot be bought, so its note is Pricing's billing-off note and names no price.
- */
-function plans(f: Features, agencyOpen: boolean, billingOpen: boolean): PlanCard[] {
-  const competitors = GATES.pro.competitorsPerSite;
-  const pro = said(f, [
-    { text: 'Every fix with a copy-paste packet', capabilities: ['fix_packets'] },
-    { text: 'alerts to Slack', capabilities: ['slack_alerts'] },
+const Pill = ({ tone, children }: { tone: Tone; children: ReactNode }) => (
+  <span className={c(`pill ${tone}`)}>{children}</span>
+);
+
+/** A "coming" mark: rendered only where the switch marks a feature coming. */
+const Coming = ({ label }: { label: string }) => (
+  <span className={c('coming')} data-v2-coming="">
+    {label}
+  </span>
+);
+
+function AiParts({ story, legend }: { story: HomeStory; legend: 'g' | 'l' }) {
+  const parts = story.ai.parts;
+  return (
+    <>
+      <div className={c('parts')}>
+        {parts.map((p) => (
+          <div key={p.label}>
+            <i style={{ width: `${Math.round(((p.score ?? 0) / p.max) * 100)}%` }} />
+          </div>
+        ))}
+      </div>
+      {legend === 'g' ? (
+        <div className={c('partg')}>
+          {parts.map((p) => (
+            <span key={p.label}>
+              {p.label}{' '}
+              <b className={c('tn')}>
+                {p.score ?? '–'}/{p.max}
+              </b>
+            </span>
+          ))}
+        </div>
+      ) : (
+        <div className={c('partl')}>
+          {parts.map((p) => (
+            <span key={p.label}>
+              {p.label} {p.score ?? '–'}/{p.max}
+            </span>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+/** "AI readability" and its letter; "letter coming" while the switch marks the letter coming. */
+function AiHead({ story }: { story: HomeStory }) {
+  return (
+    <div className={c('k2')} style={{ display: 'flex', justifyContent: 'space-between' }}>
+      <span>{HOME_COPY.aiLabel}</span>
+      {story.ai.soon ? (
+        <Coming label={HOME_COPY.letterComing(comingLabel(story.features))} />
+      ) : (
+        <span>
+          {story.ai.letter} · {story.ai.total}
+        </span>
+      )}
+    </div>
+  );
+}
+
+const GRID = (cols: number, text: boolean): CSSProperties => ({
+  gridTemplateColumns: [
+    '1.25fr',
+    '1.3fr',
+    ...Array(cols - 1).fill('1fr'),
+    ...(text ? ['.55fr'] : []),
+    '1.5fr',
+  ].join(' '),
+});
+
+export interface HomeScreenProps {
+  story: HomeStory;
+  plans: HomePlan[];
+  real: RealAudit;
+  /** The forms start an audit; false (the preview), they post nowhere. */
+  start?: boolean;
+  /** Where the header's sign-up button goes; null, it is not shown. */
+  signupHref: string | null;
+}
+
+/** The approved Home (note 057): the example audit as a demo, its story in steps, the plans. */
+export function HomeScreen({ story, plans, real, start = false, signupHref }: HomeScreenProps) {
+  /** The site's mark: "Coming soon" while the switch marks a feature so, else "coming". */
+  const mark = comingLabel(story.features);
+  const map = linkMap(story.mapShape);
+  const atmo = linkMap(story.mapShape, 11);
+  const fix = story.fix;
+  const fixLine = [
+    fix.minutes === null ? null : HOME_COPY.aboutMinutesSentence(fix.minutes),
+    fix.aiEffect > 0 && !story.ai.hidden
+      ? `+${fix.aiEffect} ${HOME_COPY.aiLabel}, estimated`
+      : null,
+    fix.seoEffect > 0 ? `+${fix.seoEffect} Technical SEO, estimated` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  const showAi = !story.ai.hidden;
+  const templates = story.templates;
+  const nojs = story.features.nojs;
+  const grid = GRID(templates.length, nojs);
+  const step = (n: number) => String(n).padStart(2, '0');
+  let chapter = 0;
+  const next = () => step(++chapter);
+  const finds: { n: string; what: string; detail: string; color: string; soon?: boolean }[] = [
     {
-      text: `${numberWord(competitors)} ${plural(competitors, 'competitor', 'competitors')} per site`,
-      capabilities: ['competitors'],
+      n: count(story.orphans),
+      what: HOME_COPY.finds.orphans,
+      detail: HOME_COPY.finds.orphansDetail,
+      color: 'var(--orphan)',
     },
-    { text: 'PDF and CSV export', capabilities: ['exports'] },
-  ]);
-  const proLimit = pageLimit('pro', f)
-    .map((p) => `, ${p.text}`)
-    .join('');
-  const agency = said(f, [
-    { text: 'Twenty-five client sites', capabilities: ['sites'] },
-    ...pageLimit('agency', f),
-    { text: 'five seats', capabilities: ['seats'] },
-    // The client report page (row 24) on the agency's domain (row 25): either hidden drops it.
-    { text: 'reports on your domain with your logo', capabilities: ['client_report_page'] },
-    { text: 'a one-page audit you can hand to a prospect', capabilities: ['one_pagers'] },
-  ]);
-  return [
+    ...(story.emptyPages
+      ? [
+          {
+            n: count(story.emptyPages.count),
+            what: HOME_COPY.finds.empty(story.emptyPages.noun),
+            detail: HOME_COPY.finds.emptyDetail,
+            color: 'var(--warn)',
+            soon: story.nojsSoon,
+          },
+        ]
+      : []),
     {
-      name: 'Free',
-      price: formatPlanPrice('free'),
-      per: null,
-      body: 'One site, checked monthly. The full crawler matrix, three complete fixes per audit, history kept.',
-      action: 'Create a free account',
-      note: 'Includes 14 days of Pro',
-    },
-    {
-      name: 'Pro',
-      price: formatPlanPrice('pro'),
-      per: ' a month',
-      body: `Five sites${proLimit}, checked weekly. ${pro.join(', ')}.`,
-      action: 'Start with 14 days of Pro',
-      note: billingOpen
-        ? `The same free account; ${formatPlanPrice('pro')} a month only if you keep Pro`
-        : PRICING_COPY.buttons.proTrialBillingOff.note,
-    },
-    {
-      name: 'Agency',
-      price: formatPlanPrice('agency'),
-      per: ' a month',
-      body: `${andList(agency)}.`,
-      ...(agencyOpen
-        ? { action: 'Start a 14-day trial', note: 'Card required; nothing charged for 14 days' }
-        : {
-            action: null,
-            note: `${PRICING_COPY.buttons.agencyStartFree.note}.`,
-            noteLink: AGENCY_DETAILS,
-          }),
+      n: `${story.aiSearchNothing.count} of ${story.aiSearchNothing.of}`,
+      what: HOME_COPY.finds.nothing,
+      detail: story.aiSearchNothing.who,
+      color: 'var(--bad)',
     },
   ];
-}
-
-/**
- * The locked Home screen (Final-Home). The example audit, the crawler table, the words card and the
- * alert come from the bad-site fixture through `homeView`; the marketing copy is the lock's.
- */
-export function HomeScreen({
-  data,
-  start = false,
-  planHref,
-  agencyOpen = true,
-  billingOpen = true,
-}: {
-  data: HomeView;
-  /** The forms start an audit (`POST /api/checks`); omitted (the preview), they post nowhere. */
-  start?: boolean;
-  /**
-   * Where a plan's button goes on a page that has a route for it. Given, a plan it names no route
-   * for has no button; omitted (the preview), each button renders as the locked screen shows it.
-   */
-  planHref?: Partial<Record<string, string>>;
-  /**
-   * Whether Agency is on sale (`billingPublic() && agencySalesOpen()`, read by the entry point).
-   * Omitted (the preview), it is, as the locked screen shows it.
-   */
-  agencyOpen?: boolean;
-  /**
-   * Whether a paid plan can be bought (`billingPublic()`, read by the entry point). Omitted (the
-   * preview), it can, as the locked screen shows it.
-   */
-  billingOpen?: boolean;
-}) {
-  const { crawlers, withoutJs, alert } = data;
-  // `nojs` hidden: the crawler table loses its "Text it can read" column, header and cells together.
-  const nojs = data.features.nojs;
-  const nojsSoon = isSoon(data.features, 'nojs');
 
   return (
-    <PageShell
-      nav={MARKETING_NAV}
-      actions={
-        <Button variant="quiet" href={LOG_IN.href}>
-          {LOG_IN.label}
-        </Button>
-      }
-    >
-      <main>
-        <section className={`${layout.wrap} ${styles.hero}`}>
-          <Heading level={1} size="xl" className={styles.heroTitle}>
-            Can ChatGPT, Claude and Google actually read your site?
-          </Heading>
-          <p className={styles.heroSub}>
-            Crawlmouse crawls your site as each of them, shows you what they got back, and keeps
-            checking so you hear about the next broken plugin before anyone else does.
-          </p>
-          <AuditForm
-            fieldId="url"
-            label="Start an audit"
-            primary
-            start={start}
-            className={styles.heroForm}
-            inputClassName={styles.heroInput}
-            buttonClassName={styles.heroButton}
-          />
-          <p className={`${layout.mut} ${styles.heroNote}`}>
-            Free · up to 500 pages · about two minutes · nothing to install · the result is kept 24
-            hours; one email keeps it longer
-          </p>
-        </section>
-
-        <section className={layout.wrap}>
-          <Stage
-            example={data.example}
-            nojs={nojs}
-            nojsSoon={nojsSoon}
-            aiLetterSoon={isSoon(data.features, 'ai_letter')}
-          />
-          <div className={`${layout.row} ${styles.stageNotes}`}>
-            <span className={layout.mut}>
-              An example audit, replayed. Yours builds the same way while you watch.
-            </span>
-            <span className={layout.mut}>
-              No language model in the engine: the same site gets the same grade every time.
-            </span>
-          </div>
-        </section>
-
-        <section className={`${layout.wrap} ${styles.sec}`}>
-          <Heading level={2} size="l" className={styles.narrow}>
-            robots.txt says what you intend. It doesn&apos;t say what happened.
-          </Heading>
-          <p className={styles.sub}>
-            {/* FACTS I1, I6: AI crawlers are tested on a sample from every template, not every page. */}
-            {/* `nojs` hidden: the table names no client-rendered row, so this does not promise one. */}
-            {`${nojs ? 'Firewalls, bot managers and client-side rendering' : 'Firewalls and bot managers'} never show up in that file. Crawlmouse requests a sample of pages from every template as each AI crawler and keeps the answer: status, headers, first bytes. If a bot got a challenge page, you'll see the challenge page.`}
-          </p>
-          <Card className={styles.tableCard}>
-            <Table
-              label="What each crawler got back"
-              columns={[
-                { header: 'Crawler' },
-                { header: 'Homepage' },
-                { header: crawlers.productHeader },
-                ...(nojs
-                  ? [
-                      {
-                        header: `Text it can read${soonSuffix(nojsSoon)}`,
-                        numeric: true,
-                        mono: true,
-                      },
-                    ]
-                  : []),
-                { header: "What's in the way", muted: true },
-              ]}
-              rows={crawlers.rows.map((r) => ({
-                key: r.crawler,
-                cells: [
-                  r.crawler,
-                  <VerdictCell
-                    key="h"
-                    verdict={r.homepage.verdict}
-                    evidence={r.homepage.evidence}
-                  />,
-                  <VerdictCell
-                    key="p"
-                    verdict={r.products.verdict}
-                    evidence={r.products.evidence}
-                  />,
-                  ...(nojs ? [r.text] : []),
-                  r.obstacle,
-                ],
-              }))}
-            />
-          </Card>
-          {/* FACTS D1: one line under every crawler table. */}
-          <p className={`${layout.mut} ${styles.tableNote}`}>
-            Tested with tagged user agents from published IPs —{' '}
-            <a href="/bot">crawlmouse.com/bot</a>.
-          </p>
-        </section>
-
-        {/* `nojs` hidden drops this whole section, its h2 ("GPTBot and ClaudeBot don't run
-            JavaScript…") with it: the heading introduces the words card's figure. */}
-        {nojs ? (
-          <section className={`${layout.wrap} ${styles.sec} ${styles.g2}`}>
-            <div>
-              <Heading level={2} size="l">
-                GPTBot and ClaudeBot don&apos;t run JavaScript. How much of your page is left?
-              </Heading>
-              <p className={styles.sub}>
-                We compare what a browser renders with the raw response the bot receives, page by
-                page, and give you the number.
-                {nojsSoon ? (
-                  <>
-                    {' '}
-                    <ComingMark label={COMING_SOON} />
-                  </>
-                ) : null}
-              </p>
+    <div className={c('m2')} data-v2-home="">
+      <PageShell
+        nav={MARKETING_NAV}
+        actions={
+          <>
+            <Button variant="quiet" href={LOG_IN.href}>
+              {LOG_IN.label}
+            </Button>
+            {signupHref ? (
+              <a className={c('btn inv')} href={signupHref}>
+                {HOME_COPY.startFree}
+              </a>
+            ) : null}
+          </>
+        }
+      >
+        <main>
+          <div className={c('fs')}>
+            <div className={c('atmo')} aria-hidden="true">
+              <Atmosphere nodes={atmo} />
             </div>
-            <Card className={styles.wordsCard}>
-              <div className={`${layout.mono} ${layout.mut}`}>{withoutJs.path}</div>
-              <div className={`${layout.row} ${styles.words}`}>
-                <div>
-                  <div className={`${layout.mut} ${styles.small}`}>A browser sees</div>
-                  <div className={styles.bigNumber}>{count(withoutJs.browserWords)}</div>
-                  <div className={`${layout.mut} ${styles.micro}`}>words</div>
+            <div className={c('lede')} data-h="lede">
+              <h1>{HOME_COPY.h1}</h1>
+              <p className={c('sub')}>{HOME_COPY.sub}</p>
+              <AuditForm
+                fieldId="url"
+                label="Start an audit"
+                primary
+                start={start}
+                className={c('form heroform')}
+                inputClassName={c('fstack')}
+                buttonClassName={c('btn acc')}
+              />
+              <p className={c('foot')}>{HOME_COPY.formNote}</p>
+              <div className={c('lane lane-out')} data-h="lane" aria-hidden="true">
+                <div className={c('lc')} data-h="c1">
+                  <span className={c('d')} style={{ background: 'var(--sec)' }} />
+                  <span data-h="c1t">
+                    {count(story.pages)} pages read · <span className={c('tn')}>{story.clock}</span>
+                  </span>
                 </div>
-                <div>
-                  <div className={`${layout.mut} ${styles.small}`}>{withoutJs.bot} sees</div>
-                  <div className={`${styles.bigNumber} ${styles.bad}`}>
-                    {count(withoutJs.botWords)}
+                <div className={c('lc')} data-h="c2">
+                  <span className={c('d')} style={{ background: 'var(--orphan)' }} />
+                  {HOME_COPY.lane.orphans(story.orphans)}
+                </div>
+                <div className={c('lc')} data-h="c3">
+                  <span className={c('d')} style={{ background: 'var(--bad)' }} />
+                  {story.lane.blocked}
+                </div>
+                <div className={c('lc')} data-h="c4">
+                  <span className={c('d')} style={{ background: 'var(--ok)' }} />
+                  Technical SEO: {story.seo.letter} · {story.seo.score}
+                </div>
+              </div>
+            </div>
+            <div className={c('stage2')}>
+              <div
+                className={c('win2')}
+                data-h="win"
+                role="group"
+                aria-label={HOME_COPY.demoLabel(story.domain)}
+              >
+                <div className={c('chrome2')}>
+                  <span className={c('brand')} style={{ fontSize: '15px' }} data-v2-brand="">
+                    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+                      <circle cx="6.5" cy="7" r="3.2" fill="var(--acc)" />
+                      <circle cx="17.5" cy="7" r="3.2" fill="var(--acc)" />
+                      <circle cx="12" cy="15" r="5.2" fill="var(--acc)" />
+                    </svg>
+                    <span>
+                      crawl<b>mouse</b>
+                    </span>
+                  </span>
+                  <span className={c('badge')}>
+                    <span className={c('pulse')} />
+                    {HOME_COPY.example}
+                  </span>
+                  <span className={c('host')}>{story.domain}</span>
+                  <span className={c('steps2')} data-h="steps2">
+                    <span data-s="crawl" className={c('done')}>
+                      Crawl
+                    </span>
+                    <span data-s="crawlers" className={c('done')}>
+                      Crawlers
+                    </span>
+                    <span data-s="reveal" className={c('done')}>
+                      Grade
+                    </span>
+                    <button type="button" className={c('replay2 on')} data-h="replay">
+                      {HOME_COPY.replay}
+                    </button>
+                  </span>
+                </div>
+                <div className={c('body2')}>
+                  <div className={c('sc s-crawl gone')} data-h="s-crawl" aria-hidden="true">
+                    <div className={c('l')}>
+                      <div className={c('k2')}>Auditing {story.domain}</div>
+                      <div className={c('fact count')}>
+                        Reading page{' '}
+                        <span className={c('tn')} data-h="pg">
+                          {count(story.pages)}
+                        </span>{' '}
+                        of {count(story.pages)}
+                      </div>
+                      <div className={c('supp')}>
+                        <span className={c('tn')} data-h="lk">
+                          {count(story.links)}
+                        </span>{' '}
+                        links ·{' '}
+                        <span className={c('tn')} data-h="el">
+                          {story.clock}
+                        </span>{' '}
+                        elapsed
+                      </div>
+                      <div className={c('now')}>
+                        <span className={c('sp')} />
+                        <span data-h="nowt">{story.crawlSteps[story.crawlSteps.length - 1]}</span>
+                      </div>
+                    </div>
+                    <svg
+                      className={c('map')}
+                      data-h="map"
+                      viewBox="0 0 640 430"
+                      preserveAspectRatio="xMidYMid meet"
+                      aria-hidden="true"
+                    >
+                      <MapMarks nodes={map} live />
+                    </svg>
                   </div>
-                  <div className={`${layout.mut} ${styles.micro}`}>words · {withoutJs.share}%</div>
+                  <div className={c('sc s-crawlers gone')} data-h="s-crawlers" aria-hidden="true">
+                    <div>
+                      <div className={c('k2')}>{HOME_COPY.crawlersScene}</div>
+                      <div className={c('fact')}>{story.lane.crawlersFact}</div>
+                      <div className={c('supp')}>{story.lane.crawlersSupp}</div>
+                    </div>
+                    <div className={c('cr2')} data-h="cr2">
+                      {story.aiRows.map((r) => (
+                        <div className={c('r')} key={r.ua}>
+                          <div className={c('rt')}>
+                            <span>
+                              {r.ua}
+                              <span className={c('g')}>{r.groupLabel}</span>
+                            </span>
+                            <span
+                              className={c(`pill ${r.overall.tone}`)}
+                              data-tone={r.overall.tone}
+                              data-label={r.overall.label}
+                            >
+                              {r.overall.label}
+                            </span>
+                          </div>
+                          <div className={c('rb on')}>
+                            {r.text !== null ? (
+                              <>
+                                <b className={c('tn')}>{r.text}</b> text read ·{' '}
+                              </>
+                            ) : null}
+                            {r.cause}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  <div className={c('sc s-reveal on settled')} data-h="s-reveal">
+                    <svg
+                      className={c('ghostmap on')}
+                      data-h="ghostmap"
+                      viewBox="0 0 640 430"
+                      preserveAspectRatio="xMidYMid meet"
+                      aria-hidden="true"
+                    >
+                      <MapMarks nodes={map} live={false} />
+                    </svg>
+                    <div className={c('rv')}>
+                      <div className={c('rvl')}>
+                        <div className={c('k2')}>Technical SEO · {story.domain}</div>
+                        <div className={c('gl on')} data-h="gl" aria-hidden="true">
+                          {story.seo.letter}
+                        </div>
+                        <Readout text={story.seo.letter} />
+                        <div className={c('meter2')}>
+                          <i data-h="m2" style={{ width: `${story.seo.score}%` }} />
+                        </div>
+                        <div className={c('sc79')}>
+                          <span className={c('tn')} data-h="n2">
+                            {story.seo.score}
+                          </span>{' '}
+                          / 100 · {count(story.pages)} pages
+                        </div>
+                      </div>
+                      <div className={c('finds done')} data-h="finds">
+                        {finds.map((f) => (
+                          <div key={f.what} className={c('on')}>
+                            <b className={c('tn')}>{f.n}</b>
+                            <span>
+                              {f.what}
+                              {f.soon ? (
+                                <>
+                                  {' '}
+                                  <Coming label={mark} />
+                                </>
+                              ) : null}
+                              <br />
+                              <em>{f.detail}</em>
+                            </span>
+                            <i style={{ background: f.color }} />
+                          </div>
+                        ))}
+                        {showAi ? (
+                          <p className={c('ai2')}>
+                            {HOME_COPY.aiLabel} ·{' '}
+                            {story.ai.soon ? (
+                              <Coming label={HOME_COPY.letterComing(comingLabel(story.features))} />
+                            ) : (
+                              <>
+                                {story.ai.letter} · {story.ai.total}
+                              </>
+                            )}
+                          </p>
+                        ) : null}
+                      </div>
+                      <div className={c('setr')}>
+                        {showAi ? (
+                          <div className={c('sk')}>
+                            <AiHead story={story} />
+                            <AiParts story={story} legend="g" />
+                          </div>
+                        ) : null}
+                        <div className={c('sk')}>
+                          <div className={c('k2')}>{HOME_COPY.fixOneThing}</div>
+                          <div className={c('t')}>{fix.title}</div>
+                          <p>{fixLine}</p>
+                        </div>
+                        <div className={c('sk mini')}>
+                          {finds.map((f) => (
+                            <span key={f.what}>
+                              <b className={c('tn')}>{f.n}</b> {f.what}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
-              <div className={styles.shareTrack}>
-                <div className={styles.shareFill} style={{ width: `${withoutJs.share}%` }} />
-              </div>
-              <div className={`${layout.mut} ${styles.micro} ${styles.shareNote}`}>
-                {count(withoutJs.templatePages)} {withoutJs.templateNoun} pages share this template.
-              </div>
-            </Card>
-          </section>
-        ) : null}
-
-        <section className={`${layout.wrap} ${styles.sec} ${styles.g2}`}>
-          <Card className={styles.alertCard}>
-            <div className={`${layout.row} ${styles.alertHead}`}>
-              <strong className={styles.alertTitle}>{alert.title}</strong>
-              <span className={`${layout.mono} ${layout.mut}`}>{alert.time}</span>
             </div>
-            <div className={`${layout.mut} ${styles.alertMeta}`}>
-              {alert.domain} · {alert.changedFile} changed
-              {alert.changedAt ? ` ${alert.changedAt}` : ''} · {count(alert.pagesAffected)} pages
-              affected
-            </div>
-            <div className={`${layout.mono} ${styles.diff}`}>
-              {alert.diff.removed.map((line) => (
-                <div key={`-${line}`}>- {line}</div>
-              ))}
-              {alert.diff.added.map((line) => (
-                <div key={`+${line}`}>
-                  <strong className={styles.diffAdded}>+ {line}</strong>
-                </div>
-              ))}
-            </div>
-            <div className={`${layout.row} ${styles.alertActions}`} aria-hidden="true">
-              <Button presentational size="sm">
-                Open the diff
-              </Button>
-              <Button presentational size="sm">
-                Copy the fix
-              </Button>
-            </div>
-          </Card>
-          <div>
-            <Heading level={2} size="l">
-              Things break quietly, after a plugin update.
-            </Heading>
-            <p className={styles.sub}>
-              Crawlmouse re-checks on a schedule and writes to you only when something changed. One
-              line, one diff, one fix.
-            </p>
           </div>
-        </section>
 
-        <section className={`${layout.wrap} ${styles.sec}`}>
-          <Heading level={2} size="l" className={styles.narrow}>
-            Free to look. Paid when you want it watched.
-          </Heading>
-          <p className={styles.sub}>
-            Every new account gets Pro for 14 days. When that ends, nothing you can see is deleted.
-          </p>
-          <div className={styles.g3}>
-            {plans(data.features, agencyOpen, billingOpen).map((p) => (
-              <Card key={p.name} className={styles.plan}>
-                <div className={layout.mut}>{p.name}</div>
-                <div className={styles.price}>
-                  {p.price}
-                  {p.per ? <span className={`${layout.mut} ${styles.per}`}>{p.per}</span> : null}
+          <div className={c('story')} data-h="story">
+            <svg className={c('thread')} data-h="thread" aria-hidden="true" />
+            <section className={c('chap loopintro')} data-node="">
+              <div className={c('wrap')}>
+                <div className={c('hd')}>
+                  <div>
+                    <span className={c('pillk nosec')}>
+                      <b>{HOME_COPY.loop.kicker}</b> {HOME_COPY.loop.kickerNote(nojs ? 5 : 4)}
+                    </span>
+                    <h2>{HOME_COPY.loop.h2}</h2>
+                  </div>
+                  <p>{HOME_COPY.loop.sub(story.domain)}</p>
                 </div>
-                <p className={styles.planBody}>{p.body}</p>
-                {p.action === null || (planHref && planHref[p.name] === undefined) ? null : (
-                  <Button href={planHref?.[p.name] ?? '#'} className={styles.planButton}>
-                    {p.action}
-                  </Button>
-                )}
-                <div className={`${layout.mut} ${styles.planNote}`}>
-                  {p.note}
-                  {p.noteLink ? (
-                    <>
-                      {' '}
-                      <a href={p.noteLink.href}>{p.noteLink.label}</a>
-                    </>
-                  ) : null}
+              </div>
+            </section>
+
+            <section className={c('chap')} data-node="">
+              <div className={c('wrap')}>
+                <div className={c('hd')}>
+                  <div>
+                    <span className={c('pillk')}>
+                      <b>{next()}</b> Audit
+                    </span>
+                    <h2>{HOME_COPY.audit.h2}</h2>
+                  </div>
+                  <p>{HOME_COPY.audit.sub}</p>
                 </div>
-              </Card>
-            ))}
+                <div className={c('frame')}>
+                  <div className={c('fhd')}>
+                    <span className={c('badge')}>{HOME_COPY.example}</span>
+                    <span>
+                      Crawler access · {count(story.pagesSampled)} of {count(story.pages)} pages,{' '}
+                      {templates.length} templates · {story.testedAt}
+                    </span>
+                  </div>
+                  <div className={c('fbd')} style={{ padding: '6px 8px' }}>
+                    <div
+                      className={c('tbl')}
+                      style={{ margin: '0' }}
+                      role="table"
+                      aria-label={HOME_COPY.audit.tableLabel}
+                      data-h="tbl"
+                    >
+                      <div className={c('tr h')} style={grid} role="row">
+                        <span role="columnheader">Crawler</span>
+                        {templates.map((t) => (
+                          <span role="columnheader" key={t.label}>
+                            {t.pages > 1 ? `${t.label} · ${count(t.pages)}` : t.label}
+                          </span>
+                        ))}
+                        {nojs ? (
+                          <span className={c('pct')} role="columnheader">
+                            Text read
+                            {story.nojsSoon ? (
+                              <>
+                                {' '}
+                                <Coming label={mark} />
+                              </>
+                            ) : null}
+                          </span>
+                        ) : null}
+                        <span role="columnheader">Cause</span>
+                      </div>
+                      {story.groups.map((g) => (
+                        <div key={g.key} role="rowgroup">
+                          <div className={c('tr g')} role="row">
+                            <span role="cell" aria-colspan={templates.length + (nojs ? 3 : 2)}>
+                              <b>{g.title}</b>
+                              {g.note === null ? null : <> · {g.note}</>}
+                            </span>
+                          </div>
+                          {g.rows.map((r) => (
+                            <div className={c('tr big')} style={grid} key={r.ua} role="row">
+                              <span role="cell">{r.ua}</span>
+                              {r.cells.map((cell, i) => (
+                                <span role="cell" key={i}>
+                                  <Pill tone={cell.tone}>{cell.label}</Pill>
+                                </span>
+                              ))}
+                              {r.text !== null ? (
+                                <span className={c('pct')} role="cell">
+                                  {r.text}
+                                </span>
+                              ) : null}
+                              <span className={c('cause')} role="cell">
+                                {r.cause}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {nojs ? (
+              <section className={c('chap')} data-node="">
+                <div className={c('wrap')}>
+                  <div className={c('hd')}>
+                    <div>
+                      <span className={c('pillk')}>
+                        <b>{next()}</b> Grade
+                      </span>
+                      <h2>{HOME_COPY.words.h2}</h2>
+                    </div>
+                    <p>
+                      {HOME_COPY.words.sub}
+                      {story.nojsSoon ? (
+                        <>
+                          {' '}
+                          <Coming label={mark} />
+                        </>
+                      ) : null}
+                    </p>
+                  </div>
+                  <div className={c('frame')}>
+                    <div className={c('fhd')}>
+                      <span className={c('badge')}>{HOME_COPY.example}</span>
+                      <span>{story.words.path} · without JavaScript</span>
+                    </div>
+                    <div className={c('cmpbar in')} data-h="cmpbar">
+                      <div>
+                        <span className={c('k2')}>Browser</span>
+                        <i style={{ '--w': '100%' } as CSSProperties} />
+                        <b className={c('tn')}>{count(story.words.browser)}</b>
+                      </div>
+                      <div>
+                        <span className={c('k2')}>{story.words.bot}</span>
+                        <i
+                          className={c('low')}
+                          style={{ '--w': `${story.words.share}%` } as CSSProperties}
+                        />
+                        <b className={c('tn')}>{count(story.words.botWords)}</b>
+                      </div>
+                    </div>
+                    <div className={c('sbs')}>
+                      <div>
+                        <div className={c('k')}>
+                          <span>A browser renders</span>
+                        </div>
+                        <div className={c('w')}>
+                          {count(story.words.browser)} <span className={c('micro mut')}>words</span>
+                        </div>
+                        <div className={c('render')} style={{ height: '200px' }}>
+                          <div className={c('img')} aria-hidden="true" />
+                          <p className={c('h5')}>{story.words.title}</p>
+                        </div>
+                      </div>
+                      <div>
+                        <div className={c('k')}>
+                          <span>{story.words.bot} receives</span>
+                        </div>
+                        <div className={c('w low')}>
+                          {count(story.words.botWords)}{' '}
+                          <span className={c('micro mut')}>words · {story.words.share}%</span>
+                        </div>
+                        <div className={c('raw')} style={{ height: '200px' }}>
+                          {`${story.words.rawHead}\n`}
+                          {story.words.shellRoot ? (
+                            <span className={c('hl')}>{story.words.shellRoot}</span>
+                          ) : null}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            ) : null}
+
+            <section className={c('chap')} data-node="">
+              <div className={c('wrap')}>
+                <div className={c('hd')}>
+                  <div>
+                    <span className={c('pillk')}>
+                      <b>{next()}</b> Fix
+                    </span>
+                    <h2>{HOME_COPY.fix.h2}</h2>
+                  </div>
+                  <p>
+                    {HOME_COPY.fix.sub(fix.rank, fix.of)}
+                    <br />
+                    <span className={c('carry')}>
+                      <span className={c('dot')} />
+                      {[
+                        fix.title,
+                        fix.minutes === null ? null : HOME_COPY.aboutMinutes(fix.minutes),
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </span>
+                  </p>
+                </div>
+                <div className={c('frame')}>
+                  <div className={c('fhd')}>
+                    <span className={c('badge')}>{HOME_COPY.example}</span>
+                    <span>
+                      Fix {fix.rank}
+                      {fixLine ? ` · ${fixLine.replace(/^about [^·]* · /i, '')}` : ''} ·{' '}
+                      {count(fix.pages)} pages
+                    </span>
+                  </div>
+                  <div className={c('fbd')}>
+                    <div
+                      className={c('packet')}
+                      data-h="ppacket"
+                      style={{ height: 'auto', margin: '0' }}
+                    >
+                      {fix.packet.map((sec) => (
+                        <div key={sec.heading}>
+                          <div className={c('k ln on')}>{sec.heading}</div>
+                          {sec.lines.map((line, i) => (
+                            <div className={c('ln on')} key={i}>
+                              {line}
+                            </div>
+                          ))}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section className={c('chap')} data-node="">
+              <div className={c('wrap')}>
+                <div className={c('hd')}>
+                  <div>
+                    <span className={c('pillk')}>
+                      <b>{next()}</b> Proof
+                    </span>
+                    <h2>{HOME_COPY.proof.h2}</h2>
+                  </div>
+                  <p>{HOME_COPY.proof.sub}</p>
+                </div>
+                <div className={c('ba2')}>
+                  <div>
+                    <div className={c('micro mut')}>{HOME_COPY.proof.before(fix.rank)}</div>
+                    <div className={c('big tn')} style={{ fontFamily: 'var(--num)' }}>
+                      {story.proof.read} of {story.proof.of}
+                    </div>
+                    <div className={c('row')}>{HOME_COPY.proof.what}</div>
+                    <div className={c('row')}>{story.proof.notReading}</div>
+                  </div>
+                  <div>
+                    <div className={c('micro mut')}>{HOME_COPY.proof.closesLabel}</div>
+                    <div className={c('big ok')}>{HOME_COPY.proof.closes}</div>
+                    <div className={c('big tn')} style={{ fontFamily: 'var(--num)' }}>
+                      {story.proof.of} of {story.proof.of}
+                    </div>
+                    <div className={c('row')}>{HOME_COPY.proof.what}</div>
+                    <div className={c('row')}>{HOME_COPY.proof.closesNote(fix.verify.expect)}</div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section className={c('chap')} data-node="">
+              <div className={c('wrap')}>
+                <div className={c('hd')}>
+                  <div>
+                    <span className={c('pillk')}>
+                      <b>{next()}</b> Watched
+                    </span>
+                    <h2>{HOME_COPY.watched.h2}</h2>
+                  </div>
+                  <p>{HOME_COPY.watched.sub}</p>
+                </div>
+                <div className={c('split2')}>
+                  <div className={c('alert')} style={{ maxWidth: 'none', margin: '0' }}>
+                    <div className={c('hd')}>
+                      <span>From alerts@crawlmouse.com · {story.alert.from}</span>
+                      <span>Example</span>
+                    </div>
+                    <div className={c('bd')}>
+                      <p className={c('h4')}>{story.alert.title}</p>
+                      <p className={c('micro mut')} style={{ marginTop: '6px' }}>
+                        {story.alert.cause}
+                      </p>
+                      <div className={c('diff')}>
+                        {story.alert.diff.removed.map((l) => (
+                          <div className={c('del')} key={`-${l}`}>
+                            - {l}
+                          </div>
+                        ))}
+                        {story.alert.diff.added.map((l) => (
+                          <div className={c('add')} key={`+${l}`}>
+                            + {l}
+                          </div>
+                        ))}
+                      </div>
+                      <div
+                        style={{ display: 'flex', gap: '8px', marginTop: '14px' }}
+                        aria-hidden="true"
+                      >
+                        <span className={c('btn sm')}>Open the diff</span>
+                        <span className={c('btn sm')}>Copy the fix</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className={c('frame')}>
+                    <div className={c('fhd')}>
+                      <span className={c('badge')}>{HOME_COPY.exampleAccount}</span>
+                      <span>Watching</span>
+                    </div>
+                    <div className={c('fbd mon')} style={{ gridTemplateColumns: '1fr' }}>
+                      <div className={c('card')}>
+                        <div className={c('k')}>Next check</div>
+                        <div className={c('v')}>
+                          {story.watch.next} · {story.watch.cadence}
+                        </div>
+                        {story.watch.rules.map((r, i) => (
+                          <div
+                            className={c('rule')}
+                            key={r.label}
+                            style={i === 0 ? { marginTop: '10px' } : undefined}
+                          >
+                            <span>{r.label}</span>
+                            {r.soon ? (
+                              <Coming label={mark} />
+                            ) : (
+                              <span className={c('sw')} aria-label="on" role="img" />
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section className={c('chap')} data-node="">
+              <div className={c('wrap')}>
+                <div className={c('realcard')}>
+                  <div className={c('rl')}>
+                    <span className={c('tag cm')}>{HOME_COPY.real.tag}</span>
+                    <h3>{real.host}</h3>
+                    <p className={c('mut')}>{real.dateLabel} · production</p>
+                  </div>
+                  <div className={c('rs')}>
+                    <div>
+                      <b className={c('tn')}>{count(real.pages)}</b>
+                      <span>pages</span>
+                    </div>
+                    <div className={c('roc')}>
+                      <Readout text={real.letter} />
+                      <span>Technical SEO {real.score}</span>
+                    </div>
+                    <div>
+                      <b className={c('tn')}>
+                        {real.crawlersAllowed} of {real.crawlers}
+                      </b>
+                      <span>crawlers allowed</span>
+                    </div>
+                    <div>
+                      <b className={c('tn')}>{real.fixesOpen}</b>
+                      <span>{real.fixesOpen === 1 ? 'fix open' : 'fixes open'}</span>
+                    </div>
+                  </div>
+                  <div className={c('rn')}>
+                    <p>{HOME_COPY.real.note(real)}</p>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section className={c('chap')} data-node="">
+              <div className={c('wrap')}>
+                <div className={c('hd')}>
+                  <div>
+                    <span className={c('pillk nosec')}>
+                      <b>Pricing</b>
+                    </span>
+                    <h2>{HOME_COPY.pricing.h2}</h2>
+                  </div>
+                  <p>{HOME_COPY.pricing.sub(TRIAL_DAYS)}</p>
+                </div>
+                <div className={c('cards3')} style={{ marginTop: '0' }}>
+                  {plans.map((p) => (
+                    <div
+                      className={c(p.featured ? 'pc pro' : 'pc')}
+                      key={p.name}
+                      data-v2-plan={p.name}
+                    >
+                      <div className={c('pt')}>
+                        <span className={c('nm')}>{p.name}</span>
+                        <span className={c(p.featured ? 'pop' : 'mut micro')}>{p.tag}</span>
+                      </div>
+                      <div className={c('pp')}>
+                        <span className={c('amt tn')}>{p.price}</span>
+                        <span className={c('per')}>a month</span>
+                      </div>
+                      <div className={c('sitedots')}>
+                        <span className={c('k2')}>Sites</span>
+                        <span className={c('dr')} aria-hidden="true">
+                          {Array.from({ length: p.sites }, (_, i) => (
+                            <i key={i} />
+                          ))}
+                        </span>
+                        <b className={c('tn')}>{p.sites}</b>
+                      </div>
+                      <p className={c('pd')}>{p.body}</p>
+                      {p.action === null ? (
+                        p.closedLabel === null ? null : (
+                          <span
+                            className={c('btn')}
+                            aria-disabled="true"
+                            style={{ opacity: '.6', cursor: 'default' }}
+                          >
+                            {p.closedLabel}
+                          </span>
+                        )
+                      ) : (
+                        <a className={c(p.featured ? 'btn acc' : 'btn')} href={p.action.href}>
+                          {p.action.label}
+                        </a>
+                      )}
+                      <ul className={c('lim')}>
+                        {p.lines.map((l) => (
+                          <li key={l.text}>
+                            <LimitLine text={l.text} />
+                            {l.soon ? (
+                              <>
+                                {' '}
+                                <Coming label={mark} />
+                              </>
+                            ) : null}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+                <p className={c('micro mut')} style={{ marginTop: '16px', textAlign: 'center' }}>
+                  <a className={c('sec-link')} href="/pricing">
+                    {HOME_COPY.pricing.compare}
+                  </a>
+                </p>
+              </div>
+            </section>
+
+            <section className={c('close2')} data-node="">
+              <div className={c('wrap')}>
+                <div className={c('echo')} aria-hidden="true">
+                  <div className={c('ec')}>
+                    <div className={c('k2')}>Example · {story.domain}</div>
+                    <div className={c('eL')}>
+                      <Readout text={story.seo.letter} />
+                    </div>
+                    <div className={c('meter2')}>
+                      <i style={{ width: `${story.seo.score}%` }} />
+                    </div>
+                    <div className={c('sc79 tn')}>{story.seo.score} / 100</div>
+                  </div>
+                  <div className={c('ec you')}>
+                    <div className={c('k2')}>
+                      Yours · <span data-h="yourdom">yourdomain.com</span>
+                    </div>
+                    <div className={c('eL')}>
+                      <Readout text="withheld" />
+                    </div>
+                    <div className={c('meter2')}>
+                      <i />
+                    </div>
+                    <div className={c('sc79 prose')}>{HOME_COPY.close.yours}</div>
+                  </div>
+                </div>
+                <h2>{HOME_COPY.close.h2}</h2>
+                <p className={c('lead')} style={{ margin: '14px auto 0' }}>
+                  {HOME_COPY.formNote}.
+                </p>
+                <AuditForm
+                  fieldId="url2"
+                  primary
+                  start={start}
+                  className={c('form heroform')}
+                  inputClassName={c('fstack')}
+                  buttonClassName={c('btn acc')}
+                />
+              </div>
+            </section>
           </div>
-        </section>
+        </main>
+      </PageShell>
+      <HomeMotion
+        story={{
+          pages: story.pages,
+          links: story.links,
+          seconds: story.seconds,
+          clock: story.clock,
+          crawlSteps: story.crawlSteps,
+          seo: story.seo,
+        }}
+      />
+    </div>
+  );
+}
 
-        <section className={`${layout.wrap} ${styles.sec}`}>
-          <Card tone="sunken" className={styles.closing}>
-            <Heading level={2} size="m" className={styles.closingTitle}>
-              Two minutes from now you&apos;ll know what each crawler sees.
-            </Heading>
-            {/* Decision 2: the screen's one orange element is the hero button; this repeat is neutral. */}
-            <AuditForm
-              fieldId="url2"
-              primary={false}
-              start={start}
-              className={`${styles.heroForm} ${styles.closingForm}`}
-              inputClassName={styles.closingInput}
-              buttonClassName={`${styles.heroButton} ${styles.closingButton}`}
-            />
-          </Card>
-        </section>
-      </main>
-    </PageShell>
+/** "**5** sites · up to 2,000 pages": the leading figure or word set bold, as the design sets it. */
+function LimitLine({ text }: { text: string }) {
+  const m = /^([\d,]+|monthly|weekly|every)( .*)$/.exec(text);
+  if (!m) return <>{text}</>;
+  return (
+    <>
+      <b>{m[1]}</b>
+      {m[2]}
+    </>
   );
 }
