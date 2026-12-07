@@ -158,7 +158,7 @@ describe('plan figures, from the entitlement values and prices', () => {
   });
 
   it('the trial', () => {
-    expect(v.plans.trialDays).toBe(TRIAL_DAYS);
+    expect(v.plans.trialLengthDays).toBe(TRIAL_DAYS);
   });
 
   it('each plan’s button is the one /pricing gives a signed-out reader', () => {

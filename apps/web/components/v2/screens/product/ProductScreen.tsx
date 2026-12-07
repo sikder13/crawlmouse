@@ -490,7 +490,7 @@ export function ProductScreen({
                     <span>{COPY.example}</span>
                   </div>
                   <div className={c('bd')}>
-                    <h4>{data.watch.email.subject}</h4>
+                    <h3 className={c('h4')}>{data.watch.email.subject}</h3>
                     <p className={c('micro mut')}>{data.watch.email.cause}</p>
                     <div className={c('diff')}>
                       {data.watch.email.added.map((l) => (
@@ -740,7 +740,7 @@ export function ProductScreen({
                 n={ch.plans.n}
                 kicker={ch.plans.kicker}
                 h2={ch.plans.h2}
-                lead={ch.plans.lead(data.plans.trialDays)}
+                lead={ch.plans.lead(data.plans.trialLengthDays)}
               />
               <table className={c('ptab')}>
                 <thead>

@@ -219,7 +219,7 @@ export interface ProductView {
   plans: {
     head: { name: string; price: string }[];
     rows: { label: string; cells: PlanCell[] }[];
-    trialDays: number;
+    trialLengthDays: number;
     /** Each plan's button for a signed-out reader, as /pricing decides it (`pricingView`). */
     actions: PlanAction[];
   };
@@ -636,10 +636,7 @@ function agencyOf(features: Features): ProductView['agency'] {
       aiNote: ai ? null : check.status === 'partial' ? COPY.agency.partial : null,
       since: opened ? COPY.agency.opened(opened) : COPY.agency.noChange,
       sinceTone: opened ? ('thin' as const) : null,
-      report: COPY.agency.cadence(
-        report.cadence,
-        SHORT_DAYS[report.iso_weekday - 1]!,
-      ),
+      report: COPY.agency.cadence(report.cadence, SHORT_DAYS[report.iso_weekday - 1]!),
     };
   });
   const first = clients[0]!;
@@ -852,7 +849,7 @@ function plansOf(flags: PricingFlags, features: Features): ProductView['plans'] 
       { name: 'Agency', price: usd(AGENCY_MONTHLY) },
     ],
     rows: rows.filter((r) => !r.hidden).map(({ label, cells }) => ({ label, cells })),
-    trialDays: TRIAL_DAYS,
+    trialLengthDays: TRIAL_DAYS,
     actions: pricingView({ kind: 'signed_out' }, 'month', new Date(), flags, features).plans.map(
       (p) => p.action,
     ),
