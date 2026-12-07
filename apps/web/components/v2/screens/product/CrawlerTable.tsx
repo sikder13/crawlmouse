@@ -7,6 +7,16 @@ import { c } from './classes';
 
 const L = COPY.crawlers.labels;
 
+/** How much of a user agent string is printed before "Show" at phone widths: about two lines. */
+const UA_SHORT = 56;
+
+/** The user agent cut at the last space within `UA_SHORT` characters, with an ellipsis. */
+export const shortUa = (ua: string): string => {
+  if (ua.length <= UA_SHORT) return ua;
+  const cut = ua.lastIndexOf(' ', UA_SHORT);
+  return `${ua.slice(0, cut > 0 ? cut : UA_SHORT)}…`;
+};
+
 /** The response the audit kept for the chosen crawler, or what it says when it kept none. */
 function Evidence({ row }: { row: CrawlerRow }) {
   const [open, setOpen] = useState(false);
@@ -15,7 +25,7 @@ function Evidence({ row }: { row: CrawlerRow }) {
   return (
     <>
       <div className={c('t')}>
-        <h4>{row.ua}</h4>
+        <h3 className={c('h4')}>{row.ua}</h3>
         <span className={c(`pill ${row.tone}`)}>{row.verdict}</span>
       </div>
       {e ? (
@@ -38,8 +48,17 @@ function Evidence({ row }: { row: CrawlerRow }) {
             </span>
             <span>{L.sentAs}</span>
             <span>
-              <span className={open ? undefined : c('clamp2')} id={sentId}>
-                {e.sentAs}
+              <span id={sentId}>
+                {open ? (
+                  e.sentAs
+                ) : (
+                  <>
+                    {/* At phone widths the string is shortened in text, with an ellipsis, rather
+                        than cut off by a clamp; "Show" prints it whole. */}
+                    <span className={c('ua-short')}>{shortUa(e.sentAs)}</span>
+                    <span className={c('ua-full')}>{e.sentAs}</span>
+                  </>
+                )}
               </span>
               <button
                 type="button"

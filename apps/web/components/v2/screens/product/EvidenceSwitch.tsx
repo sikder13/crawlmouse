@@ -34,7 +34,8 @@ function Render({ page }: { page: HeroState['page'] }) {
             <div className={c('price tn')}>$329</div>
             <p>Two-person, three-season backpacking tent.</p>
             {lines(5)}
-            <div className={c('btnmock')}>Add to cart</div>
+            {/* A blank button: at the pane's smaller heights it falls below the crop. */}
+            <div className={c('btnmock')} />
           </div>
         </div>
         <div className={c('rp2')}>{lines(7)}</div>
@@ -52,10 +53,11 @@ function Render({ page }: { page: HeroState['page'] }) {
         <h5>Example Outfitter</h5>
         {lines(3)}
         <div className={c('tiles')}>
+          {/* Below the crop at every width, so drawn as shapes, not words. */}
           {TILES.map((t) => (
             <div key={t}>
               <i />
-              <span>{t}</span>
+              <span className={c('sk')} />
             </div>
           ))}
         </div>

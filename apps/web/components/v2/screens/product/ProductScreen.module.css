@@ -127,7 +127,7 @@
 }
 .page h1,
 .page h2,
-.page h3 {
+.page h3:not(.h4) {
   font-family: var(--display);
   font-weight: 600;
   letter-spacing: -0.02em;
@@ -145,7 +145,7 @@
   text-wrap: balance;
   max-width: 22ch;
 }
-.page h3 {
+.page h3:not(.h4) {
   font-size: 20px;
   line-height: 1.25;
 }
@@ -596,7 +596,7 @@
 .page .alert .bd {
   padding: 18px;
 }
-.page .alert h4 {
+.page .alert .h4 {
   font: 600 18px/1.3 var(--text);
   margin: 0px;
 }
@@ -649,8 +649,10 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 44px;
-  padding: 0px 16px;
+  /* At least the design's 44px; taller when a title wraps at phone widths, so it is not cut. */
+  min-height: 44px;
+  padding: 6px 16px;
+  box-sizing: border-box;
   border-bottom: 1px solid var(--line);
   font-size: 12.5px;
   color: var(--mut);
@@ -779,7 +781,7 @@
   align-items: baseline;
   gap: 10px;
 }
-.page .xev h4 {
+.page .xev .h4 {
   font: 600 17px var(--text);
   margin: 0px;
 }
@@ -1331,7 +1333,7 @@
 }
 .page h1,
 .page h2,
-.page h3,
+.page h3:not(.h4),
 .page .fact,
 .page .gl,
 .page .bL,
@@ -1647,6 +1649,7 @@
 .page .field:focus-visible,
 .page .pc:focus-visible,
 .page .xrow:focus-visible,
+.page .faq summary:focus-visible,
 .page a:focus-visible {
   outline: 2px solid var(--sec);
   outline-offset: 2px;
@@ -1749,11 +1752,9 @@
 .page .report {
   --pitch: calc(58px/9);
 }
-.page .clamp2 {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+/* The user agent: shortened in text at phone widths, whole above them. */
+.page .ua-short {
+  display: none;
 }
 .page .showmore {
   margin-left: 6px;
@@ -1764,11 +1765,12 @@
   cursor: pointer;
   padding: 0px;
 }
-@media (min-width: 761px) {
-  .page .clamp2 {
+@media (max-width: 760px) {
+  .page .ua-short {
     display: inline;
-    -webkit-line-clamp: unset;
-    overflow: visible;
+  }
+  .page .ua-full {
+    display: none;
   }
 }
 @media (min-width: 761px) {
@@ -2035,8 +2037,9 @@
   padding: 5px 10px;
   border-radius: 6px;
   background: var(--s3);
-  color: var(--fg2);
-  font-size: 11.5px;
+  /* Blank: the size the "Add to cart" label gave it. */
+  width: 84px;
+  height: 28px;
 }
 .page .rp2 {
   margin-top: 12px;
@@ -2479,7 +2482,8 @@
   gap: 12px;
   padding: 6px 28px;
   border-top: 1px solid var(--line2);
-  opacity: 0.28;
+  /* Unprinted lines are not drawn at all: dimmed text would be text below contrast. */
+  opacity: 0;
   transition: opacity 0.25s;
 }
 .page .tl-lines li.on {
@@ -3004,7 +3008,8 @@
   .page *,
   .page *::before,
   .page *::after {
-    transition: none;
-    animation: none;
+    /* Important: the caret rules (.fact::after, .acc.on .lx::after) are more specific than these. */
+    transition: none !important;
+    animation: none !important;
   }
 }

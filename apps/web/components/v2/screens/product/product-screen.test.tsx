@@ -11,6 +11,7 @@ import { COMING_SOON, type Features } from '../../../../lib/v2/features';
 import { PRODUCT_COPY } from '../../../../lib/v2/copy/product';
 import { productView, type HeroKey } from '../../../../lib/v2/view/product';
 import { ProductScreen } from './ProductScreen';
+import { shortUa } from './CrawlerTable';
 
 vi.mock('server-only', () => ({}));
 const { shownFeatures } = await import('../../../../lib/feature-switch');
@@ -101,5 +102,33 @@ describe('marks follow the switch', () => {
 
   it('with ai_letter hidden, no AI score is drawn', () => {
     expect(render('ai_letter').body.textContent).not.toContain('38.75');
+  });
+});
+
+describe('headings', () => {
+  it('never skip a level (axe heading-order): each is at most one below the last', () => {
+    const levels = [...render().querySelectorAll('h1, h2, h3, h4, h5, h6')]
+      .filter((h) => !h.closest('[aria-hidden="true"]'))
+      .map((h) => Number(h.tagName[1]));
+    expect(levels.length).toBeGreaterThan(3);
+    const skips = levels.filter((l, i) => i > 0 && l > levels[i - 1]! + 1);
+    expect(skips).toEqual([]);
+  });
+});
+
+describe('the user agent at phone widths', () => {
+  const UA =
+    'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)';
+
+  it('is cut in text at a space, with an ellipsis, so no clamp hides part of it', () => {
+    const short = shortUa(UA);
+    expect(short.endsWith('…')).toBe(true);
+    expect(short.length).toBeLessThanOrEqual(57);
+    expect(UA.startsWith(short.slice(0, -1))).toBe(true);
+    expect(UA[short.length - 1]).toBe(' ');
+  });
+
+  it('is left whole when it is already short', () => {
+    expect(shortUa('Googlebot/2.1')).toBe('Googlebot/2.1');
   });
 });
