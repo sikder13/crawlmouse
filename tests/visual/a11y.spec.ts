@@ -501,6 +501,32 @@ test.describe('reduced motion', () => {
 });
 
 /**
+ * Home's crawler table while it plays. Before a row's verdict lands each pill reads "testing" in its
+ * waiting colours, for up to five seconds, and a visitor reads it then. The page clock is held, so no
+ * verdict lands, and the fade is off, so axe reads the pills at full opacity: the state itself is
+ * checked, not whichever moment a runner happens to reach.
+ */
+test.describe("Home's crawler table while it plays", () => {
+  for (const colorScheme of SCHEMES) {
+    test(`the waiting pills pass axe, ${colorScheme}`, async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: HEIGHT[1280] });
+      await page.emulateMedia({ colorScheme, reducedMotion: 'no-preference' });
+      await page.clock.install();
+      await openPreview(page, '/v2-preview/screens/home');
+      await page.addStyleTag({ content: '[class*="Home_rise"]{transition:none !important}' });
+      const table = page.locator('[data-h="tbl"]');
+      await table.scrollIntoViewIfNeeded();
+      const waiting = table.getByText('testing', { exact: true });
+      // The waiting state is on screen: a pass here is about it, not about the verdicts.
+      await expect(waiting.first()).toBeVisible();
+      expect(await waiting.count()).toBeGreaterThan(8);
+      const { violations } = await axe(page, '[data-h="tbl"]');
+      expect(violations).toEqual([]);
+    });
+  }
+});
+
+/**
  * The two forms, used from the keyboard: an empty or wrong entry is refused with a message under
  * the field that the field names as its description, the field is marked invalid and keeps focus,
  * and axe finds nothing at any impact with the error showing. A good entry clears the error.
@@ -535,6 +561,11 @@ test.describe('the forms say what is wrong, where, and keep focus', () => {
       test('Home: the address is checked, the error is under the field, axe is clean', async ({
         page,
       }) => {
+        // At its final frame, as the page-level axe test checks Home: playing, Home's frames fade in
+        // as they reach the viewport, and axe reads a frame caught mid-fade at part opacity, so the
+        // result depended on the runner's speed (main went red at 76bcb5cce, green on b3f4b5b52).
+        // What a frame shows while it plays is checked on its own below, with time held still.
+        await page.emulateMedia({ reducedMotion: 'reduce' });
         await openPreview(page, '/v2-preview/screens/home');
         const field = page.locator('#url');
         await field.focus();
