@@ -8,6 +8,9 @@ import {
   nextUtcMidnight,
   readFullRenderControl,
 } from './full-render';
+import { fullRenderNote, NOT_RENDERED_WORDS } from './full-render-view';
+import { lastRender } from './full-render';
+import type { SupabaseClient } from '@supabase/supabase-js';
 
 const READY = {
   V2_READABLE_POINT: '1',
@@ -102,6 +105,171 @@ describe('fullRenderControl: what the Without-JS page and the site page show', (
     expect(fullRenderControl({ ...base, used: 12 })).toMatchObject({
       left: '0 of 10 left this month',
     });
+  });
+});
+
+const readable = (measured: number, graded: number) => ({
+  measured_pages: measured,
+  graded_pages: graded,
+  groups_measured: 1,
+  groups_total: 1,
+  covered_pages: graded,
+  below_floor: { coverage: false, renders: false, large_group: false },
+  large_groups: [],
+});
+
+describe('fullRenderControl after a check (CTO note 103)', () => {
+  const base = { limit: 10, used: 3, ready: true, running: false, dayRoom: true, siteId: 'site-1' };
+
+  it('the last check measured every graded page: it says so and offers no button (healthy.lab)', () => {
+    const c = fullRenderControl({ ...base, last: { readable: readable(25, 25) } });
+    expect(c).toMatchObject({
+      kind: 'control',
+      action: null,
+      disabled: 'Every graded page is already rendered: the last check measured all 25.',
+    });
+  });
+
+  it('a page left unmeasured: the button stays (nahltech.com, 25 of 62)', () => {
+    const c = fullRenderControl({ ...base, last: { readable: readable(25, 62) } });
+    expect(c).toMatchObject({ disabled: null, note: null });
+    expect(c.kind === 'control' && c.action).not.toBeNull();
+  });
+
+  it('no record, or a site with no graded page: the button stays', () => {
+    for (const last of [null, undefined, {}, { readable: readable(0, 0) }]) {
+      const c = fullRenderControl({ ...base, last });
+      expect(c).toMatchObject({ disabled: null, note: null });
+    }
+  });
+
+  it('not ready outranks covered; covered outranks a spent month', () => {
+    const last = { readable: readable(5, 5) };
+    expect(fullRenderControl({ ...base, ready: false, last })).toMatchObject({
+      disabled: 'Full renders are not running yet.',
+    });
+    expect(fullRenderControl({ ...base, used: 10, last })).toMatchObject({
+      disabled: 'Every graded page is already rendered: the last check measured all 5.',
+    });
+  });
+
+  it('a full render that read none of its pages: told, with the reason and the use given back', () => {
+    const full_render = {
+      planned: 37,
+      rendered: 0,
+      not_rendered: [{ reason: 'measure_failed', pages: 37 }],
+    };
+    const c = fullRenderControl({ ...base, last: { full_render, readable: readable(25, 62) } });
+    expect(c).toMatchObject({
+      note: 'The full render could not read 37 of 37 pages: 37 could not be measured. It was given back, so it does not count against this month.',
+    });
+  });
+
+  it('some read: the count and every reason, most first, and no give-back', () => {
+    expect(
+      fullRenderNote({
+        planned: 10,
+        rendered: 7,
+        not_rendered: [
+          { reason: 'challenged', pages: 2 },
+          { reason: 'out_of_time', pages: 1 },
+        ],
+      }),
+    ).toBe(
+      'The full render could not read 3 of 10 pages: 2 showed a challenge page, 1 ran out of time.',
+    );
+  });
+
+  it('all read, and nothing left to read', () => {
+    expect(fullRenderNote({ planned: 1, rendered: 1, not_rendered: [] })).toBe(
+      'The last full render rendered 1 page more.',
+    );
+    expect(fullRenderNote({ planned: 0, rendered: 0, not_rendered: [] })).toBe(
+      'The last full render had no page left to render: the check’s sample already held every graded page.',
+    );
+  });
+
+  it('names each reason the record holds and no other, for every reason (sweep)', () => {
+    const all = Object.keys(NOT_RENDERED_WORDS);
+    for (const reason of all) {
+      const note = fullRenderNote({
+        planned: 2,
+        rendered: 1,
+        not_rendered: [{ reason, pages: 1 }],
+      });
+      expect(note).toContain(`1 ${NOT_RENDERED_WORDS[reason as keyof typeof NOT_RENDERED_WORDS]}`);
+      for (const other of all) {
+        const words = NOT_RENDERED_WORDS[other as keyof typeof NOT_RENDERED_WORDS];
+        if (words !== NOT_RENDERED_WORDS[reason as keyof typeof NOT_RENDERED_WORDS]) {
+          expect(note).not.toContain(words);
+        }
+      }
+    }
+  });
+
+  it('a reason this build does not know is shown as recorded, a prototype key included', () => {
+    for (const reason of ['new_reason', '__proto__', 'constructor', 'toString']) {
+      expect(
+        fullRenderNote({ planned: 1, rendered: 0, not_rendered: [{ reason, pages: 1 }] }),
+      ).toBe(
+        `The full render could not read 1 of 1 page: 1 ${reason}. It was given back, so it does not count against this month.`,
+      );
+    }
+  });
+});
+
+describe('lastRender: the site’s last ended check’s render record', () => {
+  /** A client that records the query and answers `row`. */
+  const over = (row: unknown) => {
+    const calls: unknown[][] = [];
+    const chain: Record<string, (...a: unknown[]) => unknown> = {};
+    for (const m of ['select', 'eq', 'in', 'order', 'limit']) {
+      chain[m] = (...a: unknown[]) => {
+        calls.push([m, ...a]);
+        return chain;
+      };
+    }
+    chain.maybeSingle = async () => ({ data: row, error: null });
+    const sb = {
+      from: (t: string) => (calls.push(['from', t]), chain),
+    } as unknown as SupabaseClient;
+    return { sb, calls };
+  };
+  const full = {
+    planned: 37,
+    rendered: 0,
+    not_rendered: [{ reason: 'measure_failed', pages: 37 }],
+  };
+
+  it('reads the newest finished or partial check of the site', async () => {
+    const { sb, calls } = over({
+      without_js: { site_text_share: 1, readable: readable(25, 62), full_render: full },
+    });
+    expect(await lastRender(sb, 'site-1')).toEqual({
+      readable: readable(25, 62),
+      full_render: full,
+    });
+    expect(calls).toEqual([
+      ['from', 'checks'],
+      ['select', 'without_js'],
+      ['eq', 'site_id', 'site-1'],
+      ['in', 'status', ['finished', 'partial']],
+      ['order', 'finished_at', { ascending: false }],
+      ['limit', 1],
+    ]);
+  });
+
+  it('none when the site has no ended check, or it rendered nothing', async () => {
+    expect(await lastRender(over(null).sb, 's')).toBeNull();
+    expect(await lastRender(over({ without_js: null }).sb, 's')).toBeNull();
+    expect(await lastRender(over({ without_js: { site_text_share: 0.5 } }).sb, 's')).toEqual({});
+  });
+
+  it('a record that is not the stored shape is left out, not shown', async () => {
+    const bad = { ...full, rendered: 5 };
+    expect(
+      await lastRender(over({ without_js: { site_text_share: 1, full_render: bad } }).sb, 's'),
+    ).toBeNull();
   });
 });
 

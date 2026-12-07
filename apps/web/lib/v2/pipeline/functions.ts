@@ -56,6 +56,7 @@ import { opsFunctions } from '../ops/functions';
 import { ledgerWorkFromEnv } from '../ledger/functions';
 import { putLedgerDraft } from '../ledger/store';
 import { sentryCheckFailureReporter } from './check-failure-sentry';
+import { sentryFullRenderReporter } from './full-render-sentry';
 import { CRAWL_USER_AGENT } from './discover';
 import { supabaseEvidenceStore } from './evidence';
 import { expireUnkept, purgeRemoved, settleKept, type ExpireDeps } from './expire';
@@ -220,5 +221,6 @@ export function stepDeps(env: Env, stores: StepStores): StepDeps {
       inFlight: inFlightFromEnv(env),
     },
     discover: { fetch: safeFetch, userAgent: CRAWL_USER_AGENT, now: Date.now },
+    reportFullRender: sentryFullRenderReporter,
   };
 }

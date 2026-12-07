@@ -36,6 +36,7 @@ import { AFTER_RENDER_MIN_S, RENDER_SHARE_S, RESERVE_S } from '../limits';
 import { REQUEST_TIMEOUT_MS } from '@crawlmouse/engine/v2/pipeline';
 import { RENDER_STEP_MS } from './deps';
 import { NO_DAILY_BUDGET, checkSteps, fullRenderSteps, type StepDeps } from './index';
+import type { FullRenderReport } from './deps';
 import { failCheck } from './lifecycle';
 import { loadResults, loadResultsForBuild, loadResultsForPlanning } from './stored';
 import type { WorkerClient } from '../../../worker-client/types';
@@ -602,6 +603,8 @@ async function runWithFullRender(opts: {
   gradeVersion?: string;
   /** 'storage': the production evidence store over Storage and its CDN; memory otherwise. */
   evidence?: 'memory' | 'storage';
+  /** The worker's reader answers null for every page the full render reads (measure_failed). */
+  failFullRenderReads?: boolean;
 }) {
   persisted.length = 0;
   const clock = { now: T0 };
@@ -611,13 +614,16 @@ async function runWithFullRender(opts: {
   // The worker's reader (questions/042), reading as the worker does; it records each page it read,
   // so a page read anywhere else is seen.
   const readUrls = new Set<string>();
+  let inFullRender = false;
   const worker: WorkerClient = {
     ...plain,
     measureRendered: async (staticHtml, renderedHtml, pageUrl) => {
       readUrls.add(pageUrl);
+      if (opts.failFullRenderReads && inFullRender) return null;
       return readRendered(staticHtml, renderedHtml, pageUrl);
     },
   };
+  const reports: FullRenderReport[] = [];
   const gradeVersion = opts.gradeVersion ?? READABLE_POINT;
   const memory = memoryStore(
     { ...recordedInput().site, account_id: ACCOUNT },
@@ -658,6 +664,9 @@ async function runWithFullRender(opts: {
       admit: async () => {},
     } as StepDeps['render'],
     discover: { fetch: (async () => ({})) as never, userAgent: 'UA', now: () => clock.now },
+    reportFullRender: async (r) => {
+      reports.push(r);
+    },
   };
   const steps = checkSteps(deps);
   steps.discover = async () => {
@@ -691,6 +700,7 @@ async function runWithFullRender(opts: {
       ids.push(id);
       if (payload.name !== 'check.render-full.requested') return;
       // The full-render function, run here as Inngest would run it on the event.
+      inFullRender = true;
       const full = fullRenderSteps(deps);
       try {
         if (opts.failFullRender) throw new Error('the full render failed');
@@ -722,8 +732,16 @@ async function runWithFullRender(opts: {
   };
   const result = await runCheck({ event: { data: event }, step: tools, runId: 'run-1' }, steps);
   const held = memory.fullRenders.get(ACCOUNT) ?? new Set<string>();
-  return { result, ids, fullIds, held, evidence, readUrls, cdn };
+  return { result, ids, fullIds, held, evidence, readUrls, cdn, reports };
 }
+
+/** The check's record of its full render, as persisted (`without_js.full_render`). */
+const fullRecord = () => {
+  const input = persisted[0] as {
+    built: { check: { without_js: { full_render?: unknown } | null } };
+  };
+  return input.built.check.without_js?.full_render;
+};
 
 const measured = () => {
   const input = persisted[0] as { built: { page_results: { without_js: unknown }[] } };
@@ -783,6 +801,55 @@ describe('row 17: a full render, asked for, end to end', () => {
     expect(measured()).toBe(full!.pages.filter((p) => p.rendered).length);
     expect(measured()).toBeGreaterThan(sampled);
     expect(cdn!.staleReads()).toBe(0);
+  });
+
+  it('records what the full render did, counted from the stored outcomes, and reports nothing (note 103)', async () => {
+    const { evidence, reports } = await runWithFullRender({ tier: 'pro', evidence: 'storage' });
+    const full = (await fullOutcome(evidence))!;
+    const sample = (await getJson(evidence, `${ACCOUNT}/${SITE_ID}/${CHECK}/render.json.gz`)) as {
+      pages: { url: string }[];
+    };
+    // The plan's pages are the full outcome's pages the sample did not hold (mergeFullRender).
+    const held = new Set(sample.pages.map((p) => p.url));
+    const planned = full.pages.filter((p) => !held.has(p.url)) as {
+      rendered: boolean;
+      reason?: string;
+    }[];
+    const why = new Map<string, number>();
+    for (const p of planned.filter((q) => !q.rendered))
+      why.set(p.reason!, (why.get(p.reason!) ?? 0) + 1);
+    const record = fullRecord() as {
+      planned: number;
+      rendered: number;
+      not_rendered: { reason: string; pages: number }[];
+    };
+    expect(record.planned).toBe(planned.length);
+    expect(record.planned).toBeGreaterThan(0);
+    expect(record.rendered).toBe(planned.filter((p) => p.rendered).length);
+    expect(record.rendered).toBeGreaterThan(0);
+    expect(Object.fromEntries(record.not_rendered.map((r) => [r.reason, r.pages]))).toEqual(
+      Object.fromEntries(why),
+    );
+    expect(reports).toEqual([]);
+  });
+
+  it('a full render none of whose pages read: the use back, the reasons recorded, one report (note 103)', async () => {
+    const { held, evidence, reports } = await runWithFullRender({
+      tier: 'pro',
+      evidence: 'storage',
+      failFullRenderReads: true,
+    });
+    await expect(fullOutcome(evidence)).rejects.toThrow();
+    expect(held.size).toBe(0);
+    const record = fullRecord() as {
+      planned: number;
+      rendered: number;
+      not_rendered: { reason: string; pages: number }[];
+    };
+    expect(record.planned).toBeGreaterThan(0);
+    expect(record.rendered).toBe(0);
+    expect(record.not_rendered).toEqual([{ reason: 'measure_failed', pages: record.planned }]);
+    expect(reports).toEqual([{ checkId: CHECK, summary: record }]);
   });
 
   it('a Pro check that did not ask runs no full render and takes none: none is ever automatic', async () => {

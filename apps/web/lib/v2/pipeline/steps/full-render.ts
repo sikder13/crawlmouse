@@ -21,15 +21,19 @@
  * `chunk` renders its pages under the browser time the full render has left, adds them to it, and
  * writes the check's heartbeat with the check's own progress, so the reaper sees the run alive.
  * `merge` writes `render-full`, every planned page in it, and gives the month's use back when the full
- * render rendered no page.
+ * render rendered no page. Either way it adds the plan's summary to `render-full-progress` (planned,
+ * rendered, the rest by reason), which the build records as `without_js.full_render`, logs it, and
+ * reports a plan none of whose pages rendered (`reportFullRender`).
  */
 import {
   FULL_RENDER_CHUNK_PAGES,
   fullRenderPlan,
+  fullRenderSummary,
   isReadablePoint,
   mergeFullRender,
   renderCandidates,
   renderCheck,
+  type FullRenderSummary,
   type JsTextState,
   type RenderOutcome,
 } from '@crawlmouse/engine/v2/pipeline';
@@ -50,6 +54,23 @@ interface Progress {
   states: [string, JsTextState][];
   /** The pages rendered so far, every chunk's, as one outcome without the sample. */
   done: Pick<RenderOutcome, 'pages' | 'browser_ms' | 'settle_failed'>;
+  /** What the full render did with its plan, written by `merge`; the build records it. */
+  summary?: FullRenderSummary;
+}
+
+/**
+ * The full render's summary, as the build step reads it for the check (`without_js.full_render`):
+ * undefined when no merge wrote one (the full render failed, or never planned).
+ */
+export async function storedFullRenderSummary(
+  deps: StepDeps,
+  event: CheckRequested,
+): Promise<FullRenderSummary | undefined> {
+  try {
+    return (await readProgress(deps, event)).summary;
+  } catch {
+    return undefined;
+  }
 }
 
 const NOTHING: Progress['done'] = { pages: [], browser_ms: 0, settle_failed: false };
@@ -169,6 +190,16 @@ export function fullRenderSteps(deps: StepDeps): FullRenderSteps {
         readProgress(deps, event),
         getJson(deps.evidence, pathOf(event, 'render')) as Promise<RenderOutcome>,
       ]);
+      // What it did with its plan, counted by reason: stored for the check, logged, and reported when
+      // the plan held pages and none rendered (CTO note 103).
+      const summary = fullRenderSummary(progress.plan, progress.done, notReached);
+      await putJson(deps.evidence, pathOf(event, 'render-full-progress'), { ...progress, summary });
+      console.info(
+        JSON.stringify({ msg: 'full_render.summary', checkId: event.checkId, ...summary }),
+      );
+      if (summary.planned > 0 && summary.rendered === 0) {
+        await deps.reportFullRender?.({ checkId: event.checkId, summary });
+      }
       const rendered = progress.done.pages.filter((p) => p.rendered).length;
       if (rendered === 0) {
         // A full render that rendered no page does not count against the month.

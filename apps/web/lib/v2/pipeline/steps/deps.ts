@@ -2,7 +2,7 @@
  * What the step bodies run against. Built per invocation from the environment (functions.ts), or
  * from fakes and PGlite in the tests and the live run.
  */
-import type { DailyBudget, renderCheck } from '@crawlmouse/engine/v2/pipeline';
+import type { DailyBudget, FullRenderSummary, renderCheck } from '@crawlmouse/engine/v2/pipeline';
 import type { WorkerClient } from '../../../worker-client/types';
 import type { LedgerDraftSink } from '../../ledger/draft-step';
 import type { DiscoverDeps } from '../discover';
@@ -47,6 +47,16 @@ export interface StepDeps {
     admit?: RenderInput['admit'];
   };
   discover: DiscoverDeps;
+  /**
+   * Row 17 (CTO note 103): told when a full render's plan held pages and none of them rendered.
+   * Production's wiring reports it to Sentry (full-render-sentry.ts); left out, nothing is told.
+   */
+  reportFullRender?: (report: FullRenderReport) => Promise<void>;
+}
+
+export interface FullRenderReport {
+  checkId: string;
+  summary: FullRenderSummary;
 }
 
 /**
