@@ -341,6 +341,9 @@ export function HomeMotion({ story }: HomeMotionProps) {
       const thread = h<SVGSVGElement>('thread');
       const drawThread = () => {
         if (!thread) return;
+        // The thread is inside the story, so it is collapsed before the story is measured: measured
+        // at its old height, it would hold the page as tall as the tallest window it has been drawn in.
+        thread.setAttribute('height', '0');
         const sr = story$.getBoundingClientRect();
         const W = story$.clientWidth;
         const H = story$.scrollHeight;

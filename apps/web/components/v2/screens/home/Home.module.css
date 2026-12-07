@@ -1134,7 +1134,7 @@
 }
 .m2 .fs {
   position: relative;
-  min-height: calc(100svh - var(--v2-m2-hdr));
+  min-height: calc(var(--v2-m2-screen) - var(--v2-m2-hdr));
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -1163,10 +1163,10 @@
 }
 .m2 .fs .lede {
   text-align: center;
-  padding: clamp(14px, 3.2vh, 44px) 24px 0;
+  padding: clamp(14px, calc(var(--v2-m2-screen) * 0.032), 44px) 24px 0;
 }
 .m2 .fs h1 {
-  font-size: clamp(40px, 2.6vw + 2.4vh, 92px);
+  font-size: clamp(40px, 2.6vw + calc(var(--v2-m2-screen) * 0.024), 92px);
   line-height: 0.98;
   letter-spacing: -0.028em;
   max-width: 15.5em;
@@ -1174,13 +1174,13 @@
   text-wrap: balance;
 }
 .m2 .fs .sub {
-  font-size: clamp(16px, 0.55vw + 0.9vh, 20px);
-  margin: clamp(10px, 1.6vh, 18px) auto 0;
+  font-size: clamp(16px, 0.55vw + calc(var(--v2-m2-screen) * 0.009), 20px);
+  margin: clamp(10px, calc(var(--v2-m2-screen) * 0.016), 18px) auto 0;
   color: var(--v2-m2-fg2);
   max-width: 62ch;
 }
 .m2 .fs .form {
-  margin: clamp(14px, 2.4vh, 26px) auto 0;
+  margin: clamp(14px, calc(var(--v2-m2-screen) * 0.024), 26px) auto 0;
 }
 .m2 .fs .foot {
   margin-top: 8px;
@@ -1191,7 +1191,7 @@
   display: flex;
   justify-content: center;
   align-items: flex-start;
-  padding: clamp(14px, 2.6vh, 30px) 40px 20px;
+  padding: clamp(14px, calc(var(--v2-m2-screen) * 0.026), 30px) 40px 20px;
   min-height: 0;
 }
 .m2 .win2 {
@@ -1311,7 +1311,7 @@
 .m2 .sc {
   position: absolute;
   inset: 0;
-  padding: clamp(16px, 2.6vh, 30px) clamp(18px, 2.4vw, 36px);
+  padding: clamp(16px, calc(var(--v2-m2-screen) * 0.026), 30px) clamp(18px, 2.4vw, 36px);
   opacity: 0;
   visibility: hidden;
   transform: translateX(28px);
@@ -1338,7 +1338,7 @@
   letter-spacing: 0.01em;
 }
 .m2 .fact {
-  font: 600 clamp(26px, 1.2vw + 1.6vh, 44px)/1.08 var(--v2-m2-display);
+  font: 600 clamp(26px, 1.2vw + calc(var(--v2-m2-screen) * 0.016), 44px)/1.08 var(--v2-m2-display);
   letter-spacing: -0.02em;
   color: var(--v2-m2-fg);
   margin-top: 6px;
@@ -1350,7 +1350,7 @@
 }
 .m2 .supp {
   margin-top: 10px;
-  font-size: clamp(13px, 0.4vw + 0.5vh, 15.5px);
+  font-size: clamp(13px, 0.4vw + calc(var(--v2-m2-screen) * 0.005), 15.5px);
   color: var(--v2-m2-fg2);
 }
 .m2 .s-crawl {
@@ -1403,11 +1403,11 @@
   justify-content: space-between;
   align-items: center;
   gap: 10px;
-  padding: clamp(10px, 1.4vh, 16px) 14px;
+  padding: clamp(10px, calc(var(--v2-m2-screen) * 0.014), 16px) 14px;
   border-radius: 10px;
   background: color-mix(in srgb, var(--v2-m2-s1) 80%, transparent);
   border: 1px solid var(--v2-m2-line2);
-  font-size: clamp(13px, 0.35vw + 0.55vh, 15px);
+  font-size: clamp(13px, 0.35vw + calc(var(--v2-m2-screen) * 0.0055), 15px);
 }
 .m2 .cr2 .r .g {
   display: block;
@@ -1426,7 +1426,7 @@
   text-align: center;
 }
 .m2 .s-reveal .gl {
-  font: 600 clamp(110px, 6vw + 8vh, 220px)/0.9 var(--v2-m2-display);
+  font: 600 clamp(110px, 6vw + calc(var(--v2-m2-screen) * 0.08), 220px)/0.9 var(--v2-m2-display);
   letter-spacing: -0.04em;
   color: var(--v2-m2-fg);
   opacity: 0;
@@ -1444,7 +1444,7 @@
   height: 6px;
   border-radius: 6px;
   background: var(--v2-m2-line);
-  margin: clamp(10px, 1.8vh, 20px) auto 8px;
+  margin: clamp(10px, calc(var(--v2-m2-screen) * 0.018), 20px) auto 8px;
   overflow: hidden;
 }
 .m2 .s-reveal .meter2 i {
@@ -1464,7 +1464,7 @@
   gap: 10px;
   justify-content: center;
   flex-wrap: wrap;
-  margin-top: clamp(14px, 2.4vh, 28px);
+  margin-top: clamp(14px, calc(var(--v2-m2-screen) * 0.024), 28px);
 }
 .m2 .finds span {
   display: inline-flex;
@@ -1504,14 +1504,14 @@
   align-content: center;
 }
 .m2 .s-settle .card {
-  padding: clamp(14px, 2vh, 22px);
+  padding: clamp(14px, calc(var(--v2-m2-screen) * 0.02), 22px);
   background: var(--v2-m2-s1);
   border: 1px solid var(--v2-m2-line2);
   border-radius: 12px;
   min-width: 0;
 }
 .m2 .s-settle .bL {
-  font: 600 clamp(56px, 2.4vw + 3vh, 92px)/1 var(--v2-m2-display);
+  font: 600 clamp(56px, 2.4vw + calc(var(--v2-m2-screen) * 0.03), 92px)/1 var(--v2-m2-display);
   letter-spacing: -0.03em;
 }
 .m2 .s-settle .meter {
@@ -1597,7 +1597,7 @@
 }
 .m2 .fs h1 {
   margin: 0;
-  font-size: clamp(40px, 2.2vw + 2vh, 80px);
+  font-size: clamp(40px, 2.2vw + calc(var(--v2-m2-screen) * 0.02), 80px);
 }
 .m2 .fs .sub,
 .m2 .fs .form {
@@ -1707,10 +1707,10 @@
 }
 .m2 .fs {
   align-items: start;
-  padding-top: clamp(18px, 4vh, 56px);
+  padding-top: clamp(18px, calc(var(--v2-m2-screen) * 0.04), 56px);
 }
 .m2 .fs .lede {
-  padding-top: clamp(24px, 5vh, 72px);
+  padding-top: clamp(24px, calc(var(--v2-m2-screen) * 0.05), 72px);
 }
 .m2 .lane {
   right: auto;
@@ -2306,7 +2306,7 @@
   grid-template-columns: 1fr 1fr;
   align-items: center;
   gap: clamp(16px, 3vw, 48px);
-  padding: clamp(16px, 3vh, 36px) clamp(20px, 3vw, 48px) clamp(16px, 3vh, 36px)
+  padding: clamp(16px, calc(var(--v2-m2-screen) * 0.03), 36px) clamp(20px, 3vw, 48px) clamp(16px, calc(var(--v2-m2-screen) * 0.03), 36px)
     clamp(20px, 4vw, 64px);
 }
 .m2 .rvl {
@@ -2315,7 +2315,7 @@
   align-items: flex-start;
 }
 .m2 .rvl .gl {
-  font-size: clamp(120px, 7vw + 8vh, 260px);
+  font-size: clamp(120px, 7vw + calc(var(--v2-m2-screen) * 0.08), 260px);
   margin: 6px 0 0;
 }
 .m2 .rvl .meter2 {
@@ -2328,7 +2328,7 @@
 .m2 .finds {
   display: flex;
   flex-direction: column;
-  gap: clamp(8px, 1.4vh, 14px);
+  gap: clamp(8px, calc(var(--v2-m2-screen) * 0.014), 14px);
   margin: 0;
   justify-content: center;
   align-items: stretch;
@@ -2338,7 +2338,7 @@
   grid-template-columns: auto 1fr auto;
   align-items: center;
   gap: 14px;
-  padding: clamp(10px, 1.6vh, 16px) 16px;
+  padding: clamp(10px, calc(var(--v2-m2-screen) * 0.016), 16px) 16px;
   border-radius: 12px;
   border: 1px solid var(--v2-m2-line2);
   background: color-mix(in srgb, var(--v2-m2-s1) 82%, transparent);
@@ -2354,13 +2354,13 @@
   transform: none;
 }
 .m2 .finds b {
-  font: var(--v2-m2-dw) clamp(24px, 1.1vw + 1.4vh, 40px)/1 var(--v2-m2-num);
+  font: var(--v2-m2-dw) clamp(24px, 1.1vw + calc(var(--v2-m2-screen) * 0.014), 40px)/1 var(--v2-m2-num);
   letter-spacing: -0.03em;
   color: var(--v2-m2-fg);
   min-width: 2.6ch;
 }
 .m2 .finds > div > span {
-  font-size: clamp(13px, 0.4vw + 0.5vh, 15.5px);
+  font-size: clamp(13px, 0.4vw + calc(var(--v2-m2-screen) * 0.005), 15.5px);
   color: var(--v2-m2-fg);
   line-height: 1.3;
   height: auto;
@@ -2669,7 +2669,7 @@
   fill: var(--v2-m2-sec);
 }
 .m2 .rvl .mx {
-  height: clamp(110px, 6.5vw + 7vh, 240px);
+  height: clamp(110px, 6.5vw + calc(var(--v2-m2-screen) * 0.07), 240px);
   margin: 8px 0 0;
 }
 @container (max-width:640px) {
@@ -2687,7 +2687,7 @@
   }
 }
 .m2 .fact {
-  font-size: clamp(20px, 0.9vw + 1.2vh, 34px);
+  font-size: clamp(20px, 0.9vw + calc(var(--v2-m2-screen) * 0.012), 34px);
 }
 .m2 .s-crawl {
   grid-template-columns: minmax(260px, 36%) 1fr;
@@ -2697,7 +2697,7 @@
   overflow: visible;
 }
 .m2 .rvl .mx {
-  height: clamp(170px, 9vw + 9vh, 320px);
+  height: clamp(170px, 9vw + calc(var(--v2-m2-screen) * 0.09), 320px);
 }
 @container (max-width:640px) {
   .m2 .rvl .mx {
@@ -2742,7 +2742,7 @@
   display: none;
 }
 .m2 .rvl .mx {
-  height: clamp(150px, 8vw + 8vh, 290px);
+  height: clamp(150px, 8vw + calc(var(--v2-m2-screen) * 0.08), 290px);
   margin: 10px 0 0;
 }
 @container (max-width:640px) {
@@ -2847,7 +2847,7 @@
   height: 84px;
 }
 .m2 .rvl .mx {
-  height: clamp(190px, 10vw + 9vh, 340px);
+  height: clamp(190px, 10vw + calc(var(--v2-m2-screen) * 0.09), 340px);
 }
 .m2 .rvl .meter2 {
   margin: 16px 0 10px;
@@ -3697,7 +3697,7 @@
   .m2 .fs {
     align-items: center !important;
     padding-top: 0 !important;
-    min-height: calc(100svh - var(--v2-m2-hdr));
+    min-height: calc(var(--v2-m2-screen) - var(--v2-m2-hdr));
   }
   .m2 .fs .lede {
     padding-top: 0 !important;

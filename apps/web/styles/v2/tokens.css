@@ -124,6 +124,7 @@
   --v2-delay-late: 2.8s; /* base.css: .late animation[2] */
 
   /* Palette 1 (note 058: carried as tokens). Read only by the pages built on it (`.m2`), so no other page changes. */
+  --v2-m2-screen: 100svh; /* derived: the reader's screen height, which the approved Home sizes its first screen and type by; the visual harness pins it in pixels (registry capture 'screen') */
   --v2-m2-acc: #f0602a; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
   --v2-m2-bad: #b42335; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
   --v2-m2-badbg: #fbe2e5; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
