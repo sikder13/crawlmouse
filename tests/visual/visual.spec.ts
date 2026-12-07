@@ -37,7 +37,16 @@ for (const width of WIDTHS) {
 
       for (const p of PREVIEWS) {
         test(`${p.name}`, async ({ page }) => {
+          // A page laid out against the screen (registry `capture`) reads the screen's height from
+          // --v2-m2-screen: it is pinned to this test's screen in pixels, so growing the viewport to
+          // fit the page does not grow the page with it, and the page is shown at its final frame.
+          const screen = 'capture' in p && p.capture === 'screen';
+          if (screen) await page.emulateMedia({ reducedMotion: 'reduce' });
           await openPreview(page, p.path);
+          if (screen)
+            await page.evaluate((h) => {
+              document.documentElement.style.setProperty('--v2-m2-screen', `${h}px`);
+            }, HEIGHT[width]);
           await pinYear(page);
           await fitViewportToPage(page);
           await expect(page).toHaveScreenshot(`${p.slug}-${width}-${colorScheme}.png`);

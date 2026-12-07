@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { WEB_ROOT, parseTokens } from '../../__tests__/v2/_lib/tokens-css';
 import { MOTION, type MotionEntry } from './motion';
 
@@ -44,6 +44,9 @@ describe('the CSS transitions on the audit-flow screens', () => {
   const dir = join(WEB_ROOT, 'components', 'v2', 'screens');
   const sheets = readdirSync(dir, { recursive: true, encoding: 'utf8' })
     .filter((f) => f.endsWith('.css'))
+    // The approved Home (note 057) is a marketing page, not the audit flow, and its hover and
+    // pill transitions are the design's own; reduced motion turns them off with the rest of it.
+    .filter((f) => !f.startsWith(`home${sep}`))
     .map((f) => ({
       file: f,
       css: readFileSync(join(dir, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''),

@@ -22,7 +22,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AgenciesScreen } from '../../../components/v2/screens/agencies/AgenciesScreen';
 import { HomeScreen } from '../../../components/v2/screens/home/HomeScreen';
-import { homePreview } from '../../../app/(v2-preview)/v2-preview/_preview/screens';
+import { homePage } from '../../../components/v2/screens/home/home-page';
 import { v2KeyPages } from '../../seo/llms-v2';
 import { v2LlmsDescriptor } from '../../seo/site-copy';
 import type { RiskFeature } from '../../feature-switch';
@@ -30,7 +30,6 @@ import { ALL_SHOWN, NOJS_FIX_TYPES, type Features } from '../features';
 import { agenciesView } from './agencies';
 import { checkDescription, checkPageView } from './check-pages';
 import { pricingView } from './pricing';
-import mapStyles from '../../../components/v2/map/MapSvg.module.css';
 import type { Check } from '@crawlmouse/types/v2';
 import { findCheck, fixesAsOf, fixture } from '../fixtures';
 import { CHECKS } from '../recordings';
@@ -46,11 +45,6 @@ const WEB = join(__dirname, '..', '..', '..');
 const NOW = new Date('2026-11-24T12:00:00Z');
 const FLAGS = { billing: true, agencySales: true, checksPublic: true, accountDoor: true };
 const SAMPLE_AGENCY_NAME = 'Summit Digital';
-/**
- * Home's crawler rows under nojs, read by hand from bad-site.json: ClaudeBot's cause there is
- * client_rendered_template and its product verdict allowed_thin; the other three have neither.
- */
-const NOJS_HOME_ROWS = ['Googlebot', 'GPTBot', 'PerplexityBot'];
 
 /** Every feature shown, built from the switch's own list rather than from `ALL_SHOWN`. */
 const EVERY = Object.fromEntries(RISK_FEATURES.map((f) => [f, true])) as Record<RiskFeature, true>;
@@ -65,9 +59,10 @@ const agencies = (f?: Features) =>
 const text = (v: unknown) => JSON.stringify(v);
 const agenciesHtml = (f: Features) =>
   renderToStaticMarkup(createElement(AgenciesScreen, { data: agencies(f), audit: 'live' }));
-const homeHtml = (f?: Features) =>
-  renderToStaticMarkup(createElement(HomeScreen, { data: homePreview(f) }));
-const words = (html: string) => html.replace(/<[^>]+>/g, ' ');
+const homeHtml = (f: Features = EVERY) =>
+  renderToStaticMarkup(createElement(HomeScreen, homePage(f)));
+const homeStory = (f: Features = EVERY) => homePage(f).story;
+const words = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -83,7 +78,7 @@ describe('nothing hidden', () => {
   it('each view with no record equals the view with every feature passed as shown', () => {
     expect(text(pricing())).toBe(text(pricing(EVERY)));
     expect(text(agencies())).toBe(text(agencies(EVERY)));
-    expect(text(homePreview())).toBe(text(homePreview(EVERY)));
+    expect(text(homePage(ALL_SHOWN))).toBe(text(homePage(EVERY)));
     for (const q of ['gptbot', 'javascript', 'robots-ai'] as const) {
       expect(text(checkPageView(q))).toBe(text(checkPageView(q, EVERY)));
       expect(checkDescription(q)).toBe(checkDescription(q, EVERY));
@@ -412,35 +407,24 @@ describe('For agencies under nojs', () => {
 });
 
 describe('Home', () => {
-  it('nothing hidden: the locked plan cards, the words card, the text column and the legend', () => {
+  const jsNode = 'fill="var(--v2-m2-js)"';
+
+  it('nothing hidden: the plan lines, the words chapter, the text read and the JavaScript-only pages', () => {
     const t = words(homeHtml());
-    expect(t).toContain('alerts to Slack, one competitor per site, PDF and CSV export.');
-    expect(t).toContain(
-      'Twenty-five client sites, up to 2,000 pages a site, five seats, reports on your domain with your logo, and a one-page audit you can hand to a prospect.',
-    );
-    expect(t).toContain('A browser sees');
-    expect(t).toContain('Text it can read');
-    expect(t).toContain('only through JavaScript');
+    expect(t).toContain('1 competitor per site');
+    expect(t).toContain('3 competitors per site');
+    expect(t).toContain('your logo and domain');
+    expect(t).toContain('See how much of the page is left.');
+    expect(t).toContain('text read');
+    expect(homeHtml()).toContain(jsNode);
   });
 
   it('competitors, the agency features and nojs hidden: none of them is named', () => {
     const t = words(homeHtml(hide('competitors', 'agency_domain', 'agency_white_label', 'nojs')));
     expect(t).not.toMatch(/competitor/i);
-    expect(t).toContain('Twenty-five client sites, up to 2,000 pages a site, and five seats.');
-    expect(t).not.toContain('A browser sees');
-    expect(t).not.toContain('run JavaScript. How much');
-  });
-
-  it('agency_domain alone hidden: the one-page audit stays, the domain and logo go', () => {
-    expect(words(homeHtml(hide('agency_domain')))).toContain(
-      'Twenty-five client sites, up to 2,000 pages a site, five seats, and a one-page audit you can hand to a prospect.',
-    );
-  });
-
-  it('agency_white_label alone hidden: the domain, the logo and the one-page audit go', () => {
-    expect(words(homeHtml(hide('agency_white_label')))).toContain(
-      'Twenty-five client sites, up to 2,000 pages a site, and five seats.',
-    );
+    expect(t).not.toMatch(/logo|your domain/i);
+    expect(t).not.toContain('See how much of the page is left.');
+    expect(t).not.toContain('run JavaScript');
   });
 
   it.each(['agency_white_label', 'agency_domain'] as const)(
@@ -451,89 +435,31 @@ describe('Home', () => {
     },
   );
 
-  it('nojs hidden: the map draws no JavaScript-only node and its label names no JavaScript', () => {
-    const label = (html: string) => /<svg[^>]*data-v2-map[^>]*>/.exec(html)![0];
-    const shown = homeHtml();
-    expect(label(shown)).toContain('only through JavaScript');
-    expect(shown).toContain('data-v2-kind="js_only"');
+  it('nojs hidden: the map draws no JavaScript-only page, and no figure or finding names JavaScript', () => {
     const html = homeHtml(hide('nojs'));
-    expect(label(html)).toMatch(/aria-label="Map of the site/);
-    expect(label(html)).not.toMatch(/JavaScript/);
-    expect(html).not.toContain('data-v2-kind="js_only"');
-    expect(html).not.toContain('only through JavaScript');
-  });
-
-  it('nojs hidden: the map draws no dashed JavaScript edge', () => {
-    // The class MapSvg gives a link followed through JavaScript, read from its own CSS module.
-    const edgeJs = new RegExp(`class="[^"]*\\b${mapStyles.edgeJs}\\b`);
-    expect(mapStyles.edgeJs).toBeTruthy();
-    expect(homeHtml()).toMatch(edgeJs);
-    expect(homeHtml(hide('nojs'))).not.toMatch(edgeJs);
-    expect(homePreview(hide('nojs')).example.map.nodes.some((n) => n.via === 'javascript')).toBe(
-      false,
+    expect(html).not.toContain(jsNode);
+    expect(homeStory(hide('nojs')).mapShape.jsOnly).toBe(0);
+    expect(homeStory().mapShape.jsOnly).toBe(BAD.structure!.js_only_pages);
+    expect(words(html)).not.toContain('text read');
+    expect(words(html)).not.toMatch(
+      /allowed, thin|client-rendered|client-side|server-render|without their text/i,
     );
+    expect(homeStory(hide('nojs')).emptyPages).toBeNull();
+    expect(homeStory(hide('nojs')).lane.crawlersSupp).toBeNull();
   });
 
-  it('nojs hidden: the AI readability summary drops the empty-without-JavaScript sentence', () => {
-    const summary = (f?: Features) =>
-      homePreview(f).example.grades.find((g) => g.label === 'AI readability')!.summary;
-    expect(summary()).toBe(
-      'PerplexityBot gets a challenge page. Product pages are empty without JavaScript.',
-    );
-    // The fixture's one scored crawler kept out is PerplexityBot, challenged by Bot Fight Mode.
-    expect(keptOut(BAD.crawlers.filter((c) => c.scored))).toEqual([
-      ['PerplexityBot', 'challenged_ua'],
-    ]);
-    expect(summary(hide('nojs'))).toBe('PerplexityBot gets a challenge page.');
+  it('nojs hidden: the crawler table drops its text column whole', () => {
+    const table = (html: string) => {
+      const i = html.indexOf('data-h="tbl"');
+      return html.slice(i, html.indexOf('</section>', i));
+    };
+    expect(words(table(homeHtml()))).toMatch(/Text read/i);
+    expect(words(table(homeHtml(hide('nojs'))))).not.toMatch(/Text read/i);
   });
 
-  it('nojs hidden: the crawler table drops its text column whole, and the legend its item', () => {
-    const html = homeHtml(hide('nojs'));
-    expect(words(html)).not.toContain('Text it can read');
-    expect(words(html)).not.toContain('only through JavaScript');
-    expect(homePreview(hide('nojs')).crawlers.rows.every((r) => r.text === null)).toBe(true);
-    // The header and each row have the same number of cells: four, with the column gone.
-    const table = html.slice(html.indexOf('What each crawler got back'));
-    const head = table.slice(0, table.indexOf('</thead>'));
-    const body = table.slice(table.indexOf('<tbody'), table.indexOf('</tbody>'));
-    expect((head.match(/<th\b/g) ?? []).length).toBe(4);
-    const rows = body.split('</tr>').filter((r) => /<t[dh]\b/.test(r));
-    expect(rows.length).toBeGreaterThan(0);
-    for (const r of rows) expect((r.match(/<t[dh]\b/g) ?? []).length).toBe(4);
-  });
-
-  it('nojs hidden: the crawler table leaves out the without-JavaScript rows and rewords none', () => {
-    const rows = (f?: Features) => homePreview(f).crawlers.rows;
-    const claude = rows().find((r) => r.crawler === 'ClaudeBot')!;
-    // Nothing hidden: ClaudeBot reads the product template thin, and the cell says why.
-    expect(claude.products.verdict).toBe('allowed_thin');
-    expect(claude.obstacle).toBe('the product template is client-rendered');
-    expect(words(homeHtml())).toMatch(/allowed, thin/);
-    expect(words(homeHtml())).toMatch(/client-rendered/);
-    expect(words(homeHtml())).toMatch(/client-side rendering/);
-    // nojs hidden: the rows the fixture records as without-JavaScript findings are gone, by name.
-    expect(rows(hide('nojs')).map((r) => r.crawler)).toEqual(NOJS_HOME_ROWS);
-    // Each row left is the same row as with nothing hidden, but for its text column.
-    for (const r of rows(hide('nojs'))) {
-      const shown = rows().find((x) => x.crawler === r.crawler)!;
-      expect({ ...r, text: null }).toEqual({ ...shown, text: null });
-    }
-    expect(
-      rows(hide('nojs')).flatMap((r) => [r.homepage.verdict, r.products.verdict]),
-    ).not.toContain('allowed_thin');
-    expect(words(homeHtml(hide('nojs')))).not.toMatch(
-      /allowed, thin|client-rendered|client-side|server-render/i,
-    );
-  });
-
-  it('ai_letter hidden: the example shows Technical SEO alone', () => {
-    expect(homePreview().example.grades.map((g) => g.label)).toEqual([
-      'Technical SEO',
-      'AI readability',
-    ]);
-    expect(homePreview(hide('ai_letter')).example.grades.map((g) => g.label)).toEqual([
-      'Technical SEO',
-    ]);
+  it('ai_letter hidden: no AI readability anywhere on the example', () => {
+    expect(words(homeHtml())).toContain('AI readability');
+    expect(words(homeHtml(hide('ai_letter')))).not.toContain('AI readability');
   });
 });
 

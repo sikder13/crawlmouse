@@ -11,7 +11,8 @@ import { HEIGHT, WIDTHS, openPreview } from './pages';
  * table by table in page order, rendered side by side at each width.
  */
 const SCREENS = [
-  { path: '/v2-preview/screens/home', file: 'Final-Home.dc.html' },
+  // Home is not compared: the approved Home (note 057) replaces the Final-Home lock, and its crawler
+  // table is an ARIA table of rows, not a <table>.
   { path: '/v2-preview/screens/result', file: 'Final-Result.dc.html' },
   { path: '/v2-preview/screens/segment/access', file: 'Final-Segment.dc.html' },
   { path: '/v2-preview/screens/segment/nojs', file: 'Final-Seg-JS.dc.html' },

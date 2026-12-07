@@ -158,7 +158,7 @@ const PERTURB: Record<string, Record<string, Change[]>> = {
       {
         change: (c, d) => (siteOf(d, c).host = 'example-outdoors.com'),
         expect: {
-          Home: ['example-outdoors.com'],
+          Home: ['Auditing example-outdoors.com'],
           Result: ['example-outdoors.com'],
           Crawl: ['example-outdoors.com'],
         },
@@ -169,13 +169,13 @@ const PERTURB: Record<string, Record<string, Change[]>> = {
     'checks[].started_at': [
       {
         change: (c) => (c.started_at = '2026-10-25T02:31:40Z'),
-        expect: { Home: ['2 min 20 s'], Crawl: ['2:20 in all'] },
+        expect: { Home: ['214 pages read · 2:20'], Crawl: ['2:20 in all'] },
       },
     ],
     'checks[].finished_at': [
       {
         change: (c) => (c.finished_at = '2026-10-25T02:36:00Z'),
-        expect: { Home: ['4 min 11 s'], Crawl: ['4:11 in all'] },
+        expect: { Home: ['214 pages read · 4:11'], Crawl: ['4:11 in all'] },
       },
     ],
   },
@@ -210,7 +210,6 @@ const PERTURB: Record<string, Record<string, Change[]>> = {
       {
         change: (c) => (c.coverage!.pages_discovered = 230),
         expect: {
-          Home: ['214 of 230 pages'],
           Result: ['214 of 230 pages crawled', 'Tested 50 of 230 pages'],
         },
       },
@@ -226,11 +225,7 @@ const PERTURB: Record<string, Record<string, Change[]>> = {
           c.coverage!.pages_discovered = 216;
         },
         expect: {
-          Home: [
-            'Product pages · 160',
-            '160 product pages share this template',
-            '216 of 216 pages',
-          ],
+          Home: ['Products · 160', '160 product pages empty', 'Reading page 216 of 216'],
           Result: ['so 160 pages are near-empty'],
           Crawl: ['216 pages crawled'],
         },
@@ -250,7 +245,7 @@ const PERTURB: Record<string, Record<string, Change[]>> = {
       {
         change: (c) => (c.technical_seo!.grade = 'B-'),
         expect: {
-          Home: ['Technical SEO B- 79 / 100'],
+          Home: ['Technical SEO: B- · 79'],
           Result: ['Technical SEO B- 79 / 100'],
           Crawl: ['Technical SEO B- 79 / 100'],
         },
@@ -260,7 +255,7 @@ const PERTURB: Record<string, Record<string, Change[]>> = {
       {
         change: (c) => (c.technical_seo!.score = 78),
         expect: {
-          Home: ['Technical SEO B 78 / 100'],
+          Home: ['Technical SEO: B · 78'],
           Result: ['Technical SEO B 78 / 100'],
           Crawl: ['Technical SEO B 78 / 100'],
         },
@@ -275,7 +270,7 @@ const PERTURB: Record<string, Record<string, Change[]>> = {
           c.ai_readability!.grade = 'D-';
         },
         expect: {
-          Home: ['AI readability D- 41 / 100'],
+          Home: ['AI readability · D- · 41'],
           Result: ['AI readability D- 41 / 100'],
           Crawl: ['AI readability D- 41 / 100'],
         },
@@ -291,7 +286,7 @@ const PERTURB: Record<string, Record<string, Change[]>> = {
           ai.components.access.score += 6;
         },
         expect: {
-          Home: ['AI readability D 47 / 100'],
+          Home: ['AI readability · D · 47'],
           Result: ['AI readability D 47 / 100'],
           Crawl: ['AI readability D 47 / 100'],
         },
@@ -342,7 +337,7 @@ const PERTURB: Record<string, Record<string, Change[]>> = {
           }
         },
         expect: {
-          Home: ['Product pages and blog posts are empty without JavaScript'],
+          Home: ['OAI-SearchBot allowed allowed allowed, thin allowed, thin'],
           Result: ['product pages and blog posts are empty to the other three'],
           Crawl: ['Product pages and blog posts are empty without JavaScript'],
         },
@@ -354,7 +349,7 @@ const PERTURB: Record<string, Record<string, Change[]>> = {
       {
         change: (c) => (crawler(c, 'GPTBot').cause = 'robots_txt_disallow'),
         expect: {
-          Home: ['a robots.txt rule'],
+          Home: ['0% text read · a robots.txt rule'],
           Result: ['One robots.txt rule and one bot setting', 'GPTBot is blocked by a rule;'],
         },
       },
@@ -381,13 +376,13 @@ const PERTURB: Record<string, Record<string, Change[]>> = {
     'page_results[].without_js.rendered_words': [
       {
         change: (_, d) => (ridge(d).rendered_words = 1300),
-        expect: { Home: ['A browser sees 1,300 words'] },
+        expect: { Home: ['A browser renders 1,300 words'] },
       },
     ],
     'page_results[].without_js.raw_words': [
       {
         change: (_, d) => (ridge(d).raw_words = 150),
-        expect: { Home: ['sees 150 words · 13%'] },
+        expect: { Home: ['receives 150 words'] },
       },
     ],
   },
@@ -414,7 +409,7 @@ const PERTURB: Record<string, Record<string, Change[]>> = {
     'changes[].cause.changed_at': [
       {
         change: (_, d) => (d.changes[0]!.cause!.changed_at = '2026-10-29T21:05:00Z'),
-        expect: { Home: ['changed Thu 17:05'] },
+        expect: { Home: ['robots.txt changed Thu 17:05'] },
       },
     ],
     'changes[].cause.diff': [
@@ -426,7 +421,7 @@ const PERTURB: Record<string, Record<string, Change[]>> = {
     'changes[].pages_affected': [
       {
         change: (_, d) => (d.changes[0]!.pages_affected = 199),
-        expect: { Home: ['199 pages affected'] },
+        expect: { Home: ['· 199 pages'] },
       },
     ],
   },
@@ -464,7 +459,7 @@ const PERTURB: Record<string, Record<string, Change[]>> = {
         // More than the fixture's seven named orphans: the eighth is generated.
         change: (c) => (c.structure!.orphan_pages = 8),
         expect: {
-          Home: ['8 orphan pages'],
+          Home: ['8 orphan pages found'],
           Result: ['eight pages nobody links to', '8 orphans'],
           Crawl: ['8 orphan pages'],
         },
@@ -570,7 +565,6 @@ const PERTURB: Record<string, Record<string, Change[]>> = {
       {
         change: (_, d) => (fixRanked(d, 5).effect.technical_seo = 1),
         expect: {
-          Home: ['Three fixes take it to A-'],
           Result: ['Three fixes take it to A-'],
           Crawl: ['Three fixes take it to A-'],
         },

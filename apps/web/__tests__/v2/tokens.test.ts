@@ -237,8 +237,24 @@ describe('v2 tokens: values match their stated source', () => {
     expect(root.get('--v2-font-display')?.value).toMatch(/^var\(--font-fraunces\)/);
     expect(root.get('--v2-font-body')?.value).toMatch(/^var\(--font-geist\)/);
     expect(root.get('--v2-font-mono')?.value).toMatch(/^var\(--font-geist-mono\)/);
-    const plex = decls.filter((d) => /plex/i.test(d.value)).map((d) => d.name);
+    // The approved Home and Pricing (note 057) set their display face in palette 1's
+    // own condensed family; note 058 rules that palette is carried as `--v2-m2-*`
+    // tokens scoped to those pages, so only that prefix is exempt.
+    const plex = decls
+      .filter((d) => /plex/i.test(d.value) && !d.name.startsWith('--v2-m2-'))
+      .map((d) => d.name);
     expect(plex).toEqual([]);
+  });
+
+  it("names palette 1's families outright: a --v2-m2-* token never reads a next/font variable", () => {
+    // MarketingFonts sets --font-plex-* on its wrapper, below :root, so a root token that read
+    // one resolved to nothing and every heading fell back to the site's face (note 060). The
+    // faces' own names, as next/font declares them, hold at :root.
+    const m2 = decls.filter((d) => d.name.startsWith('--v2-m2-'));
+    expect(m2.filter((d) => /var\(--font-/.test(d.value)).map((d) => d.name)).toEqual([]);
+    expect(root.get('--v2-m2-display')?.value).toMatch(/^'IBM Plex Sans Condensed', /);
+    expect(root.get('--v2-m2-text')?.value).toMatch(/^'IBM Plex Sans', /);
+    expect(root.get('--v2-m2-num')?.value).toMatch(/^'IBM Plex Mono', /);
   });
 
   it('keeps the locked radii: controls 5px, surfaces 8px (rule 9)', () => {

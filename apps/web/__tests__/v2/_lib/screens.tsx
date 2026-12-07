@@ -3,6 +3,8 @@
  * what the preview serves.
  */
 import { HomeScreen } from '../../../components/v2/screens/home/HomeScreen';
+import { ALL_SHOWN } from '../../../lib/v2/features';
+import { homePage } from '../../../components/v2/screens/home/home-page';
 import { CrawlScreen } from '../../../components/v2/screens/crawl/CrawlScreen';
 import { ResultScreen } from '../../../components/v2/screens/result/ResultScreen';
 import { ResultState } from '../../../components/v2/screens/result/ResultStates';
@@ -21,7 +23,6 @@ import {
 import { crawlProps } from '../../../app/(v2-preview)/v2-preview/_preview/CrawlPreview';
 import {
   RESULT_PREVIEWS,
-  homePreview,
   type ResultPreview,
   alertsPreview,
   changesLogPreview,
@@ -83,9 +84,9 @@ import {
   type ClientReportsPreview,
 } from '../../../app/(v2-preview)/v2-preview/_preview/agency-reports';
 
-export const homeData = homePreview;
+export const homeData = () => homePage(ALL_SHOWN);
 
-export const homeElement = () => <HomeScreen data={homeData()} />;
+export const homeElement = () => <HomeScreen {...homePage(ALL_SHOWN)} />;
 
 export function resultElement(name: ResultPreview) {
   const data = RESULT_PREVIEWS[name]();

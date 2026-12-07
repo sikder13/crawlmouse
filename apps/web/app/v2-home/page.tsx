@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { MarketingFonts } from '@/components/v2/MarketingFonts';
 import { LiveHome } from '@/components/v2/screens/home/LiveHome';
 import { checksPublicEnabled } from '@/lib/auth/flags';
 import { JsonLd, softwareApplicationLd, websiteLd } from '@/lib/seo/jsonld';
@@ -58,7 +59,9 @@ export default function V2HomePage() {
   return (
     <>
       <JsonLd data={[websiteLd(), softwareApplicationLd()]} />
-      <LiveHome />
+      <MarketingFonts>
+        <LiveHome />
+      </MarketingFonts>
     </>
   );
 }
