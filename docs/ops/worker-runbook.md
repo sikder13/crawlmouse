@@ -305,7 +305,7 @@ Where each machine's CPU stopped keeping up (the first level Fly throttled it, w
 
 The first request to a site opens the connection and the next reuses it. On `cm42b-s-20` alone, robots.txt arrived 61 ms after its start and the next request 5 ms after its start, 500 ms later, so the arrivals were 444 ms apart. In the 16-site run the robots.txt starts were not recorded, so a longer connection setup under load is the explanation the probe supports, not a figure measured for each of those gaps.
 
-**Worst-case pages, in `src/load.test.ts`.** Measured 2026-11-18 at a 512 MB heap, on the test's 10 MB pages, with the result store full. Each peak is the highest of the runs on the date: one run of the file alone, one inside the full worker suite; the full-budget rows ran once. A level's bound is its highest peak × 1.35, rounded up to 10 MiB: 4: 911.4 → 1240 MiB (× 1.36); 8: 868.9 → 1180 MiB (× 1.36); 16: 1167.6 → 1580 MiB (× 1.35).
+**Worst-case pages, in `src/load.test.ts`.** Measured 2026-11-18 at a 512 MB heap, on the test's 10 MB pages, with the result store full. Each peak is the highest of the runs on the date: one run of the file alone, one inside the full worker suite; the full-budget rows ran once. largest_result_bytes was re-measured on 2026-12-07, when a page row read in part gained json_ld_kept (one run of src/load.test.ts alone). A level's bound is its highest peak × 1.35, rounded up to 10 MiB: 4: 911.4 → 1240 MiB (× 1.36); 8: 868.9 → 1180 MiB (× 1.36); 16: 1167.6 → 1580 MiB (× 1.35).
 
 | Batches | Case                                                | Peak RSS MiB | Heap used MiB | Bound MiB |
 | ------- | --------------------------------------------------- | ------------ | ------------- | --------- |

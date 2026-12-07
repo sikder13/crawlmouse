@@ -433,7 +433,7 @@
       "8": 1180,
       "16": 1580
     },
-    "largest_result_bytes": 8762394,
+    "largest_result_bytes": 8763719,
     "runs": [
       {
         "batches": 4,
@@ -508,7 +508,7 @@
         "heap_used_mib": 401.9
       }
     ],
-    "note": "Each peak is the highest of the runs on the date: one run of the file alone, one inside the full worker suite; the full-budget rows ran once."
+    "note": "Each peak is the highest of the runs on the date: one run of the file alone, one inside the full worker suite; the full-budget rows ran once. largest_result_bytes was re-measured on 2026-12-07, when a page row read in part gained json_ld_kept (one run of src/load.test.ts alone)."
   },
   "first_requests": {
     "measured": "2026-11-18",
