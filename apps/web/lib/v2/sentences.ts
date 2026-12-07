@@ -8,6 +8,7 @@
  * (sentences.test.ts sweeps the verdicts for it); a challenge is a challenge, and the real crawler
  * may pass it.
  */
+import { MIN_GRADEABLE_PAGES } from '@crawlmouse/types';
 import {
   VerdictSchema,
   type AccessCause,
@@ -425,6 +426,38 @@ export function aiLetterBasis(ai: AiReadability): string | null {
 /** FACTS I4: the scored crawlers a grade needs measured. The engine's MIN_MEASURED_CRAWLERS. */
 export const I4_MEASURED_CRAWLERS = 2;
 
+/**
+ * Why the AI letter is withheld as `too_few_pages_read`, from the check's coverage: how many pages it
+ * could grade, and what the record says stopped the crawl (the site, the time budget, the page cap),
+ * each cause named only when the record holds it. "The crawl was cut short (the site stopped it) after
+ * four pages we can grade. The AI readability letter needs at least five, so none is given." With no
+ * cause recorded it says only that the crawl did not finish; with no coverage, no count.
+ */
+export function pagesReadSentence(check: Pick<Check, 'coverage'>): string {
+  const floor = numberWord(MIN_GRADEABLE_PAGES);
+  const c = check.coverage;
+  if (!c) {
+    return `The crawl did not finish before it read ${floor} pages we can grade, so the AI readability letter is not given.`;
+  }
+  const s = c.stopped;
+  const causes = s
+    ? [
+        s.site_stopped ? 'the site stopped it' : null,
+        s.time_ran_out ? 'its time ran out' : null,
+        s.at_cap ? `it reached its page cap of ${count(s.page_cap)}` : null,
+      ].filter((x): x is string => x !== null)
+    : [];
+  const n = c.gradeable;
+  const read =
+    n === 0
+      ? 'before it read any page we can grade'
+      : `after ${numberWord(n)} ${plural(n, 'page', 'pages')} we can grade`;
+  const lead = causes.length
+    ? `The crawl was cut short (${listOf(causes)}) ${read}.`
+    : `The crawl did not finish: it stopped ${read}.`;
+  return `${lead} The AI readability letter needs at least ${floor}, so none is given.`;
+}
+
 /** What each unmeasured part of the AI grade is called, in a sentence about one audit. */
 const MISSING_PART: Partial<Record<WithheldReason, string>> = {
   readable_unmeasured: 'the JavaScript comparison',
@@ -448,14 +481,18 @@ const orList = (xs: readonly string[]) =>
  *     of crawlers, with the edge named when a crawler met it;
  *   - where the grade names the count and the contract's count is not under two, the reason's own
  *     sentence (`AI_WAITING`), after the edge's when a crawler met it;
- *   - for a grade that does not name the count, its first reason's sentence.
+ *   - for a grade that does not name the count, its first reason's sentence;
+ *   - before all of these, for a grade that names `too_few_pages_read`, `pagesReadSentence`, which is
+ *     not counted as a reason above (with no other reason, nothing follows it but the measured parts).
  */
 export function aiWithheldSummary(check: Check, measured: number): string {
   const ai = check.ai_readability!;
   if (!ai.withheld) throw new Error('Not withheld');
   if (ai.withheld_reasons.length === 0) throw new Error('A withheld grade names why');
   const scored = check.crawlers.filter((c) => c.scored).length;
-  const reasons = ai.withheld_reasons;
+  // A crawl cut short is said first, from the record; the other reasons are said as before.
+  const cutShort = ai.withheld_reasons.includes('too_few_pages_read');
+  const reasons = ai.withheld_reasons.filter((r) => r !== 'too_few_pages_read');
   const byCount = reasons.includes('too_few_crawlers_measured');
   const edge = meetsEdge(check);
   const few = `${measured === 0 ? 'none' : `only ${numberWord(measured)}`} of the ${numberWord(scored)} scored crawlers could be measured`;
@@ -464,13 +501,15 @@ export function aiWithheldSummary(check: Check, measured: number): string {
   const missing = reasons.includes('blocked_by_choice')
     ? []
     : reasons.flatMap((r) => MISSING_PART[r] ?? []);
-  const why = !byCount
-    ? missing.length && MISSING_PART[reasons[0]!]
-      ? ''
-      : `${AI_WAITING[reasons[0]!]}.`
-    : measured < I4_MEASURED_CRAWLERS
-      ? counted
-      : `${edge ? `${EDGE_SENTENCE}. ` : ''}${AI_WAITING.too_few_crawlers_measured}.`;
+  const why = !reasons.length
+    ? ''
+    : !byCount
+      ? missing.length && MISSING_PART[reasons[0]!]
+        ? ''
+        : `${AI_WAITING[reasons[0]!]}.`
+      : measured < I4_MEASURED_CRAWLERS
+        ? counted
+        : `${edge ? `${EDGE_SENTENCE}. ` : ''}${AI_WAITING.too_few_crawlers_measured}.`;
   // Said of this audit and built from what it holds, so a minted report's copy stays true (F-012).
   const unmeasured = missing.length
     ? `This audit did not measure ${orList(missing)}, which the AI readability grade needs.`
@@ -513,7 +552,8 @@ export function aiWithheldSummary(check: Check, measured: number): string {
       : '';
   const range = ai.access_range;
   const access = range ? `Access is somewhere between ${range.min} and ${range.max} of 40.` : '';
-  return [why, unmeasured, testedSentence, access].filter(Boolean).join(' ');
+  const pagesRead = cutShort ? pagesReadSentence(check) : '';
+  return [pagesRead, why, unmeasured, testedSentence, access].filter(Boolean).join(' ');
 }
 
 /**

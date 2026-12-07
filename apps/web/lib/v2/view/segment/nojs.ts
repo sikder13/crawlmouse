@@ -14,6 +14,7 @@ import {
   isAi,
   isAllowed,
   meetsEdge,
+  pagesReadSentence,
   readableSampleSentence,
   withoutJsTitle,
 } from '../../sentences';
@@ -128,6 +129,10 @@ function evidenceOf(tests: readonly AccessTest[], page: PageResult): NoJsEvidenc
   };
 }
 
+/** The AI letter is withheld because the crawl was cut short before it read enough pages. */
+const cutShort = (check: Check) =>
+  check.ai_readability?.withheld_reasons.includes('too_few_pages_read') ?? false;
+
 /** The line for pages read at the render cap, from the check's own count; null when there are none. */
 function capLineOf(w: NonNullable<Check['without_js']>): string | null {
   const cap = w.reached_render_cap;
@@ -193,6 +198,7 @@ function body(check: Check, known: string[] | null, rows: readonly PageResult[])
     );
   }
   if (check.tested_at) parts.push(`Measured ${testedAt(check.tested_at)}.`);
+  if (cutShort(check)) parts.push(pagesReadSentence(check));
   return parts.join(' ');
 }
 
@@ -240,7 +246,13 @@ function notMeasured(
     headline: {
       title: 'Text without JavaScript was not measured in this audit.',
       pill: { state: 'neutral', label: 'not measured' },
-      body: aiWaits ? `${record} ${AI_WAITING.readable_unmeasured}.` : record,
+      body: [
+        record,
+        aiWaits ? `${AI_WAITING.readable_unmeasured}.` : '',
+        cutShort(check) ? pagesReadSentence(check) : '',
+      ]
+        .filter(Boolean)
+        .join(' '),
     },
     tiles: [
       {

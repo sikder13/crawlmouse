@@ -112,6 +112,7 @@ const SIGNAL_NAMES: Record<(typeof SCORED_SIGNALS)[number], string> = {
 };
 /** The reasons that withhold AI readability itself; the others are a fix's own. */
 const GRADE_WITHHELD: readonly WithheldReason[] = [
+  'too_few_pages_read',
   'too_few_crawlers_measured',
   'blocked_by_choice',
   'readable_unmeasured',
@@ -209,7 +210,7 @@ function howGradesAreCalculated(aiLetter: boolean): HelpArticle {
       { kind: 'heading', text: 'When a grade is withheld' },
       p(
         s(
-          'When a part cannot be measured, the grade is withheld rather than guessed, and the result says why. For AI readability it says which of these apply:',
+          'When a part cannot be measured, or the crawl was cut short before it read enough pages, the grade is withheld rather than guessed, and the result says why. For AI readability it says which of these apply:',
         ),
       ),
       list(...withheldBy.map((r) => s(`${AI_WAITING[r]}.`))),

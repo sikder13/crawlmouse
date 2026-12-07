@@ -149,14 +149,16 @@ const withheld = z
       const c = g.components;
       // the components the total is from: a grade withheld names one of those without a score
       const parts = partsOf(g).map((k) => c?.[k]);
-      if (parts.every((p) => p && p.score !== null)) rule.fail('withheld_unmeasured');
+      const named: readonly string[] = g.withheld_reasons ?? [];
+      // a crawl cut short before five gradeable pages withholds the letter whatever was measured
+      const cutShort = named.includes('too_few_pages_read');
+      if (!cutShort && parts.every((p) => p && p.score !== null)) rule.fail('withheld_unmeasured');
       const range = c?.access?.range ?? null;
       const same =
         range === null || g.access_range === null
           ? range === g.access_range
           : range.min === g.access_range.min && range.max === g.access_range.max;
       if (!same) rule.fail('access_range_mirror');
-      const named: readonly string[] = g.withheld_reasons ?? [];
       const expected: string[] = [
         c?.readable?.score === null ? 'readable_unmeasured' : null,
         c?.quotable?.score === null && partsOf(g).includes('quotable')
@@ -167,14 +169,16 @@ const withheld = z
       const access: readonly string[] = named.filter(
         (r) => r === 'too_few_crawlers_measured' || r === 'blocked_by_choice',
       );
-      const others = named.filter((r) => !access.includes(r));
+      const others = named.filter((r) => !access.includes(r) && r !== 'too_few_pages_read');
       const matches =
         new Set(named).size === named.length &&
         access.length === (c?.access?.score === null ? 1 : 0) &&
         others.length === expected.length &&
         expected.every((r) => others.includes(r));
       const unscored = parts.some((p) => p && p.score === null);
-      if (named.length > 0 && unscored && !matches) rule.fail('withheld_reasons_match');
+      if (named.length > 0 && (unscored || cutShort) && !matches) {
+        rule.fail('withheld_reasons_match');
+      }
     }),
   );
 

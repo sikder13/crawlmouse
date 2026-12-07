@@ -421,6 +421,49 @@ describe('grade rows', () => {
     expect(withheldAfter[0]!.grade_deltas.map((d) => d.grade)).toEqual(['technical_seo']);
     expect(rows(graded([null, null], null), graded([84, 'B+'], [22, 'F']))).toEqual([]);
   });
+
+  describe('a letter, then a check cut short before five gradeable pages (too_few_pages_read)', () => {
+    // Technical SEO is refused as too_few_gradeable_pages and the AI letter withheld, every part of it
+    // scored. The crawl job did not finish when the site or the time budget stopped it; it did when
+    // only the page cap did (build/status.ts), so both are read. With the crawl job finished, a grade
+    // row would compare the letters; it is the withheld side that writes none (diff/changes.ts).
+    const cutShort = (c: Check) => {
+      c.technical_seo!.score = null;
+      c.technical_seo!.grade = null;
+      c.technical_seo!.refusal.refused = true;
+      c.technical_seo!.refusal.triggers = ['too_few_gradeable_pages'];
+      const ai = c.ai_readability!;
+      c.ai_readability = {
+        ...ai,
+        withheld: true,
+        withheld_reasons: ['too_few_pages_read'],
+        total: null,
+        grade: null,
+      } as Check['ai_readability'];
+    };
+    const after = (crawl: boolean) =>
+      diff({
+        previous: side(1, graded([79, 'B'], [40, 'D'])),
+        current: side(2, cutShort, { jobs: { crawl, crawler_tests: true } }),
+        fixes: [],
+        events: [],
+        outcomes: [],
+      }).changes;
+
+    it.each([false, true])('writes no grade row (crawl job finished: %s)', (finished) => {
+      expect(after(finished)).toEqual([]);
+    });
+
+    it('and the check it follows has its letter, so the move is from a letter to none', () => {
+      const before = side(1, graded([79, 'B'], [40, 'D']));
+      expect(before.check.ai_readability).toMatchObject({ withheld: false, grade: 'D' });
+      expect(side(2, cutShort).check.ai_readability).toMatchObject({
+        withheld: true,
+        grade: null,
+        withheld_reasons: ['too_few_pages_read'],
+      });
+    });
+  });
 });
 
 describe('a fix the owner touched after this check finished', () => {

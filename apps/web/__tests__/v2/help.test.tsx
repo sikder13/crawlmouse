@@ -292,7 +292,8 @@ describe('the figures follow the modules that own them, not the values typed tod
     MAGIC_LINK_PER_EMAIL_PER_HOUR: 1,
     ANONYMOUS_EXPIRY_HOURS: 1,
     CANCEL_CLICKS: 1,
-    MIN_GRADEABLE_PAGES: 1,
+    // the Technical SEO sentence, and AI_WAITING.too_few_pages_read in the withheld list
+    MIN_GRADEABLE_PAGES: 2,
     RECHECK_WINDOW_HOURS: 4,
     'the restore window (copy/restore-window.ts)': 3,
     'the scored crawlers AI_WAITING names': 1,

@@ -327,6 +327,7 @@ describe('Signals (max 10)', () => {
 describe('the AI readability grade', () => {
   it('T1: 20 + 14.70 + 12.69 + 10 = 57.39, on the engine letter scale (55 <= 57.39 < 60: C-)', () => {
     const g = aiReadability({
+      cut_short: false,
       access: { score: 20, range: null, reason: null, scored_from: null },
       readable: { score: 14.7, range: null },
       quotable: { score: 12.69, range: null },
@@ -339,6 +340,7 @@ describe('the AI readability grade', () => {
 
   it('T2: an unmeasured component withholds the grade, names why, and keeps the others', () => {
     const g = aiReadability({
+      cut_short: false,
       access: { score: 30, range: null, reason: null, scored_from: null },
       readable: { score: null, range: { min: 0, max: 30 } },
       quotable: { score: 12.69, range: null },
@@ -362,6 +364,7 @@ describe('the AI readability grade', () => {
 
   it('T3: Access withheld for too few crawlers mirrors its range into access_range', () => {
     const g = aiReadability({
+      cut_short: false,
       access: {
         score: null,
         range: { min: 10, max: 40 },
@@ -381,6 +384,7 @@ describe('the AI readability grade', () => {
 
   it('T4: Access scored from one crawler (the rest disallowed by robots.txt) says so on the grade', () => {
     const g = aiReadability({
+      cut_short: false,
       access: { score: 40, range: null, reason: null, scored_from: 1 },
       readable: { score: 9.3, range: null },
       quotable: { score: 12.69, range: null },
