@@ -196,12 +196,13 @@ describe('the waiting sentence, chosen from the first pending entry', () => {
   const MISSING_FOR_THIS_CHECK = WithheldReasonSchema.options.filter(
     (r) => !['readable_unmeasured', 'quotable_unmeasured', 'signals_unmeasured'].includes(r),
   );
-  it('leaves four reasons that head the fix with a sentence', () => {
+  it('leaves five reasons that head the fix with a sentence', () => {
     expect(MISSING_FOR_THIS_CHECK).toEqual([
       'too_few_crawlers_measured',
       'blocked_by_choice',
       'crawler_too_few_pages',
       'check_not_scored',
+      'too_few_pages_read',
     ]);
   });
 
@@ -214,7 +215,7 @@ describe('the waiting sentence, chosen from the first pending entry', () => {
     expect(row).toBe('AI not yet estimated');
   });
 
-  it('gives the seven reasons seven different sentences', () => {
+  it('gives each reason a sentence of its own', () => {
     expect(new Set(Object.values(AI_WAITING)).size).toBe(WithheldReasonSchema.options.length);
   });
 
