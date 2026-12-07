@@ -133,7 +133,7 @@
     ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
   --v2-m2-ctl: #7d8aa1; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
   --v2-m2-display:
-    var(--font-plex-condensed), ui-sans-serif, sans-serif; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+    'IBM Plex Sans Condensed', 'IBM Plex Sans Condensed Fallback', ui-sans-serif, sans-serif; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
   --v2-m2-ds: 100%; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
   --v2-m2-dt: -0.022em; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
   --v2-m2-dw: 600; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
@@ -177,7 +177,7 @@
   --v2-m2-neubg: #e6ecf5; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
   --v2-m2-node: #5a6880; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
   --v2-m2-num:
-    var(--font-plex-mono), ui-monospace, monospace; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+    'IBM Plex Mono', 'IBM Plex Mono Fallback', ui-monospace, monospace; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
   --v2-m2-ok: #11724a; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
   --v2-m2-okbg: #ddf3e7; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
   --v2-m2-on-acc: #1a1008; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
@@ -199,7 +199,7 @@
   --v2-m2-shadow:
     0 30px 80px rgba(19, 22, 27, 0.14), 0 2px 8px rgba(19, 22, 27, 0.06); /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
   --v2-m2-text:
-    var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+    'IBM Plex Sans', 'IBM Plex Sans Fallback', ui-sans-serif, system-ui, sans-serif; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
   --v2-m2-w: auto; /* derived: per-element value set by the page; this default is the fallback it replaced */
   --v2-m2-warn: #8a5a00; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
   --v2-m2-warnbg: #fbeccd; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
