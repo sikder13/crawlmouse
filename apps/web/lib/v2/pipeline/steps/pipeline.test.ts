@@ -974,6 +974,83 @@ describe('R1: a partial check the build step defers', () => {
     expect((await runRecorded()).result).toEqual({ status: 'finished' });
   });
 
+  // Note 089 (staging e504a896, e45760e3): the continuation rendered again, its reservation was
+  // refused at the day cap, and its empty outcome replaced the first run's at the same path: 0
+  // figures. A continuation keeps what the earlier runs rendered and renders only the rest.
+  describe('its continuation keeps the first run’s renders (note 089)', () => {
+    type Outcome = {
+      pages: { url: string; rendered: boolean; reason?: string }[];
+      browser_ms: number;
+      resumed?: { kept: number; dropped: number; earlier_unreadable?: true };
+    };
+    /** A rig whose day grants until `day.open` is set false, counting what it is asked. */
+    function rigOnce() {
+      const asked: number[] = [];
+      const day = { open: true };
+      const rig = recordedRig({
+        firstOutOfTime: true,
+        render: {
+          client: {
+            content: async () => ({
+              ok: true,
+              html: '<p>a b c</p>',
+              browserMs: 50,
+              reachedCap: false,
+            }),
+          } as never,
+          admit: async () => {},
+          daily: {
+            reserve: async (ms: number) => (asked.push(ms), day.open),
+            settle: async () => {},
+          },
+        },
+        measure: async () => ({ raw_words: 4, rendered_words: 8, challenged: false, links: null }),
+      });
+      return { rig, asked, day };
+    }
+    const renderOf = async (rig: ReturnType<typeof recordedRig>) =>
+      (await getJson(rig.evidence, `${base}/render.json.gz`)) as Outcome;
+    const continued = (out: { sent: unknown[] }) => (out.sent[0] as { data: CheckRequested }).data;
+
+    it('a refused day after the first run leaves every figure the first run measured', async () => {
+      const { rig, asked, day } = rigOnce();
+      const first = await rig.run(EVENT, 'run-1');
+      expect(first.result).toEqual({ status: 'deferred' });
+      const before = await renderOf(rig);
+      expect(before.pages.length).toBeGreaterThan(0);
+      expect(before.pages.filter((p) => !p.rendered).map((p) => p.reason)).toEqual([]);
+      const askedFirst = asked.length;
+
+      day.open = false;
+      rig.clock.now += HOUR;
+      await rig.run(continued(first), 'run-2');
+      const after = await renderOf(rig);
+      expect(after.pages).toEqual(before.pages);
+      expect(after.browser_ms).toBe(before.browser_ms);
+      expect(after.resumed).toEqual({ kept: before.pages.length, dropped: 0 });
+      // nothing was left to render, so the continuation asked the day for nothing
+      expect(asked).toHaveLength(askedFirst);
+    });
+
+    it('a continuation that cannot read the first run’s render says so on its outcome', async () => {
+      const { rig, day } = rigOnce();
+      const first = await rig.run(EVENT, 'run-1');
+      await rig.evidence.remove([`${base}/render.json.gz`]);
+      day.open = false;
+      rig.clock.now += HOUR;
+      await rig.run(continued(first), 'run-2');
+      const after = await renderOf(rig);
+      expect(after.resumed).toEqual({ kept: 0, dropped: 0, earlier_unreadable: true });
+      expect(after.pages.every((p) => !p.rendered && p.reason === 'daily_cap')).toBe(true);
+    });
+
+    it('a first run reads no earlier render', async () => {
+      const { rig } = rigOnce();
+      await rig.run(EVENT, 'run-1');
+      expect(await renderOf(rig)).not.toHaveProperty('resumed');
+    });
+  });
+
   it('defers a first run left partial for lack of time, and sends its first continuation an hour on', async () => {
     const { result, ids, sent, rows, clock, evidence, posted } = await runRecorded({
       firstOutOfTime: true,
