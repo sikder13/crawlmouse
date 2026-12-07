@@ -6,19 +6,18 @@ import { HEIGHT, openPreview } from './pages';
  * class (`.m2`); its element rules (`h2 { font-size: 36px }` and the rest) once reached the shell's
  * footer titles on production. Here the shell's header and footer text on each redesigned page must
  * compute as on For agencies, a page with the same shell and none of a redesign's styles: size,
- * weight, line height, spacing, margins and measure (in `ch`) equal, and the face drawn from the same
- * shell token.
+ * weight, line height, spacing, margins, padding, case and measure equal, and the face drawn from the
+ * same shell token.
  */
 const REFERENCE = '/v2-preview/screens/agencies';
 const REDESIGNED = ['/v2-preview/screens/home'];
 
-/** The shell's text: header brand and nav links, footer titles, lists, brand lines. */
+/** The shell: its header and footer and every element in them (`getClientRects` drops hidden ones). */
 const SHELL = [
-  '[data-v2-shell] > header a[aria-label="Crawlmouse home"]',
-  '[data-v2-shell] > header nav[aria-label="Primary"] a',
-  '[data-v2-footer] h2',
-  '[data-v2-footer] nav a',
-  '[data-v2-footer-brand] p',
+  '[data-v2-shell] > header',
+  '[data-v2-shell] > header *',
+  '[data-v2-footer]',
+  '[data-v2-footer] *',
 ];
 const PROPS = [
   'font-size',
@@ -27,6 +26,10 @@ const PROPS = [
   'letter-spacing',
   'margin-top',
   'margin-bottom',
+  'padding-top',
+  'padding-bottom',
+  'text-transform',
+  'max-width',
 ] as const;
 
 /**
@@ -53,26 +56,17 @@ async function shellStyles(page: import('./pw').Page) {
         }
         return `literal: ${family}`;
       };
-      // The shell sets its measure in `ch` (SiteFooter.module.css `max-width: 34ch`), and a `ch` is as
-      // wide as the face's zero, so the same rule computes to different pixels in another face. Read
-      // it back in the element's own `ch`: equal there means the same rule.
-      const measure = (el: Element) => {
-        const mw = getComputedStyle(el).maxWidth;
-        if (!mw.endsWith('px')) return mw;
-        const probe = document.createElement('span');
-        probe.style.cssText = 'position:absolute;visibility:hidden;width:1ch;font:inherit';
-        el.appendChild(probe);
-        const ch = probe.getBoundingClientRect().width;
-        probe.remove();
-        return `${(parseFloat(mw) / ch).toFixed(1)}ch`;
-      };
       return selectors.map((s) => ({
         selector: s,
-        styles: Array.from(document.querySelectorAll(s)).map((el) => {
-          const cs = getComputedStyle(el);
-          const own = props.map((p) => `${p}: ${cs.getPropertyValue(p)}`).join('; ');
-          return `${el.textContent?.trim().slice(0, 24)} | face ${face(el)}; ${own}; max-width: ${measure(el)}`;
-        }),
+        styles: Array.from(document.querySelectorAll(s))
+          .filter((el) => el.getClientRects().length > 0)
+          // The header's actions slot holds what the page passes in (Home's own "Start free"), not the shell.
+          .filter((el) => !el.closest('[class*="PageShell_actions"]'))
+          .map((el) => {
+            const cs = getComputedStyle(el);
+            const own = props.map((p) => `${p}: ${cs.getPropertyValue(p)}`).join('; ');
+            return `${el.tagName.toLowerCase()} "${el.textContent?.trim().slice(0, 24)}" | face ${face(el)}; ${own}`;
+          }),
       }));
     },
     { selectors: SHELL, props: [...PROPS], tokens: TOKENS },
@@ -92,6 +86,9 @@ for (const width of [1280, 390] as const) {
         await openPreview(page, path);
         const seen = await shellStyles(page);
         for (const r of reference) expect(r.styles.length, r.selector).toBeGreaterThan(0);
+        // The slot filter is live: Home's header does carry an actions slot for it to skip.
+        await expect(page.locator('[class*="PageShell_actions"]')).toHaveCount(1);
+        expect(reference.reduce((n, r) => n + r.styles.length, 0)).toBeGreaterThan(40);
         expect(seen).toEqual(reference);
       });
     }
