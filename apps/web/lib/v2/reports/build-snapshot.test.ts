@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fixture, FIXTURE_NAMES, findCheck, type FixtureName } from '../fixtures';
 import { freeFixes } from '../view/free-fixes';
+import { points } from '../view/result';
 import { FIRST_AUDIT } from '../view/segment/test-helpers';
 import { buildPublicSnapshot } from './build-snapshot';
 import { isV2Snapshot, PublicSnapshotV2Schema } from './snapshot';
@@ -61,5 +62,35 @@ describe('isV2Snapshot', () => {
     expect(isV2Snapshot({ grade: 'B', score: 79, sections: [] })).toBe(false);
     expect(isV2Snapshot(null)).toBe(false);
     expect(PublicSnapshotV2Schema.safeParse(v2).success).toBe(true);
+  });
+});
+
+// CTO note 083: production's mint answered 500 for every check whose fixes Free opens held a content
+// fix whose AI effect is not measured yet (fixme.lab's missing_author_date). The audit's fixes table
+// gives such a fix no figure (points ''), and the snapshot refused an empty one, so the build threw
+// before any insert. The snapshot now carries the fix as the table shows it.
+describe('buildPublicSnapshot, a free fix with no figure', () => {
+  const name: FixtureName = FIXTURE_NAMES[0]!;
+  const d = structuredClone(fixture(name));
+  const checkId = FIRST_AUDIT[name];
+  const check = findCheck(d, checkId);
+  const first = freeFixes(d, check)[0]!;
+  const fix = d.fixes.find((f) => f.id === first.id)!;
+  fix.section = 'content';
+  fix.effect = {
+    ...fix.effect,
+    technical_seo: 0,
+    ai_readability: null,
+    ai_readability_pending_on: ['check_not_scored', 'quotable_unmeasured'],
+  };
+
+  it('is the fix the table shows with no figure', () => {
+    expect(points(fix, d.fixes)).toBe('');
+  });
+
+  it('builds, and carries the fix with its empty figure, as the table does', () => {
+    const snapshot = buildPublicSnapshot(d, checkId, MINTED);
+    expect(isV2Snapshot(snapshot)).toBe(true);
+    expect(snapshot.topFixes[0]).toMatchObject({ title: first.title, points: '' });
   });
 });
