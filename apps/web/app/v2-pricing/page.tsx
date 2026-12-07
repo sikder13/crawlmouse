@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { after } from 'next/server';
+import { MarketingFonts } from '@/components/v2/MarketingFonts';
 import { PricingScreen } from '@/components/v2/screens/pricing/PricingScreen';
 import { accountDoorEnabled, checksPublicEnabled, v2PublicPagesEnabled } from '@/lib/auth/flags';
 import { agencySalesOpen, billingPublic } from '@/lib/billing/flags';
@@ -76,5 +77,9 @@ export default async function V2PricingPage({
     agencySales: agencySalesOpen(),
   };
   // The Goal 1 switch (V2_HIDE_FEATURES), read per request like the rest of this page.
-  return <PricingScreen view={pricingView(viewer, interval, now, flags, shownFeatures())} />;
+  return (
+    <MarketingFonts>
+      <PricingScreen view={pricingView(viewer, interval, now, flags, shownFeatures())} />
+    </MarketingFonts>
+  );
 }

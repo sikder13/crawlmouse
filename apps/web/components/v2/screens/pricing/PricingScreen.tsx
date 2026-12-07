@@ -1,167 +1,253 @@
-import { Fragment } from 'react';
-import type { PricingView } from '@/lib/v2/view/pricing';
+import { Fragment, type ReactNode } from 'react';
+import type { PlanAction, PlanView, PricingView } from '@/lib/v2/view/pricing';
+import type { TaggedView } from '@/lib/v2/view/agencies';
+import { PRICING_COPY } from '@/lib/v2/copy/pricing';
 import { Button } from '../../Button';
-import { Card } from '../../Card';
-import { Heading } from '../../Heading';
 import { PageShell } from '../../PageShell';
-import { Table } from '../../Table';
 import { VisuallyHidden } from '../../VisuallyHidden';
 import { LOG_IN, MARKETING_NAV } from '../../footer-links';
 import { ACCOUNT_NAV } from '@/lib/v2/view/account-actions';
-import layout from '../../layout.module.css';
 import { Capability, ComingMark } from '../agencies/Capability';
+import { AuditForm } from '../home/AuditForm';
 import { AgencyPlusForm, type ContactState } from './AgencyPlusForm';
-import { PlanButton } from './PlanButton';
-import styles from './Pricing.module.css';
+import s from './Pricing.module.css';
 
 export const AGENCY_PLUS_ANCHOR = 'agency-plus';
 
 /** The signed-in shell's first rail entry (Sites, the dashboard), offered in place of Log in. */
 const SIGNED_IN_ENTRY = ACCOUNT_NAV[0];
 
+/** The design's class names, through the module. A name with no rule adds nothing. */
+const c = (names: string) =>
+  names
+    .split(' ')
+    .map((n) => s[n])
+    .filter(Boolean)
+    .join(' ');
+
+/** Tagged sentences, a space between them, each with its "coming" mark when it needs one. */
+function Sentences({ items, coming }: { items: TaggedView[]; coming: string }) {
+  return (
+    <>
+      {items.map((t, i) => (
+        <Fragment key={t.text}>
+          {i > 0 ? ' ' : null}
+          <Capability item={t} comingLabel={coming} />
+        </Fragment>
+      ))}
+    </>
+  );
+}
+
 /**
- * Final-Pricing (CC-29 D2): the three plans on the chosen interval, the Agency Plus row with its
- * contact form under it, what happens when the trial ends, and the questions. Every sentence and
- * number comes from `pricingView`; `contact` fixes the form's state for previews. A sentence that
- * names a capability carries it (`data-capability`), with For agencies' "coming" mark when one of
- * them is not built.
+ * A plan's button, as `pricingView` decided it: a link, a form that posts to a billing route, the
+ * plan the account is on, or a sentence where a button would be. `small` is the feature table's,
+ * which repeats the cards' buttons without the orange: the page has one (DESIGN-LOCK rule 3).
+ */
+function PlanAct({ action, small = false }: { action: PlanAction; small?: boolean }) {
+  if (action.kind === 'note') return <p className={c('pn')}>{action.note}</p>;
+  const primary = !small && action.kind !== 'current' && action.primary;
+  const cls = c(`btn ${small ? 'sm' : ''} ${primary ? 'acc' : ''}`);
+  const button =
+    action.kind === 'link' ? (
+      <a className={cls} href={action.href} data-v2-primary={primary ? '' : undefined}>
+        {action.label}
+      </a>
+    ) : action.kind === 'form' ? (
+      <form method="post" action={action.action}>
+        {Object.entries(action.fields).map(([name, value]) => (
+          <input key={name} type="hidden" name={name} value={value} />
+        ))}
+        <button type="submit" className={cls} data-v2-primary={primary ? '' : undefined}>
+          {action.label}
+        </button>
+      </form>
+    ) : (
+      <span className={cls} aria-disabled="true">
+        {action.label}
+      </span>
+    );
+  return (
+    <>
+      {button}
+      {small ? null : <p className={c('pn')}>{action.note}</p>}
+    </>
+  );
+}
+
+function PlanCard({ plan, coming }: { plan: PlanView; coming: string }) {
+  return (
+    <div
+      className={c(`pc ${plan.tier === 'pro' ? 'pro' : ''}`)}
+      role="group"
+      aria-labelledby={`plan-${plan.tier}`}
+    >
+      <div className={c('pt')}>
+        <h2 className={c('nm')} id={`plan-${plan.tier}`}>
+          {plan.name}
+        </h2>
+        <span className={c(plan.tier === 'pro' ? 'pop' : 'mut micro')}>{plan.tag}</span>
+      </div>
+      <div className={c('pp')}>
+        <span className={c('amt tn')}>{plan.price}</span>
+        <span className={c('per')}>{plan.per}</span>
+        {plan.saved ? <span className={c('saved')}>{plan.saved}</span> : null}
+      </div>
+      <p className={c('who')}>{plan.who}</p>
+      <div className={c('sitedots')}>
+        <span className={c('k2')}>{PRICING_COPY.sites}</span>
+        <span className={c('dr')} aria-hidden="true">
+          {Array.from({ length: plan.sites }, (_, i) => (
+            <i key={i} />
+          ))}
+        </span>
+        <b className={c('tn')}>{plan.sites}</b>
+      </div>
+      <Capability as="p" className={c('pd')} item={plan.description} comingLabel={coming} />
+      <PlanAct action={plan.action} />
+      <ul className={c('lim')}>
+        {plan.rows.map((row) => (
+          <li key={row.label} data-capability={row.capabilities.join(' ')}>
+            <b>{row.label}</b> {row.text}
+            {row.coming ? (
+              <>
+                {' '}
+                <ComingMark label={coming} />
+              </>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** A feature table cell: the phrase, "included", or a dash; marked when its row is coming. */
+function Cell({
+  value,
+  coming,
+  label,
+}: {
+  value: string | true | null;
+  coming: boolean;
+  label: string;
+}): ReactNode {
+  if (value === null) {
+    return (
+      <>
+        <span aria-hidden="true">—</span>
+        <VisuallyHidden>Not included</VisuallyHidden>
+      </>
+    );
+  }
+  return (
+    <>
+      {value === true ? (
+        <>
+          <span aria-hidden="true">✓</span>
+          <VisuallyHidden>Included</VisuallyHidden>
+        </>
+      ) : (
+        value
+      )}
+      {coming ? (
+        <>
+          {' '}
+          <ComingMark label={label} />
+        </>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * Final-Pricing as approved on 7 Dec (note 057): the three plans on the chosen interval, Agency Plus
+ * with its request form, what every plan includes, the feature table, what happens when the trial
+ * ends, why the first audit is free, the questions, and a closing audit form. Every sentence and
+ * number comes from `pricingView`; `contact` fixes the request form's state for previews.
  */
 export function PricingScreen({ view, contact }: { view: PricingView; contact?: ContactState }) {
+  const coming = view.comingLabel;
+  const tiers = view.plans.map((p) => p.tier);
   return (
-    <PageShell
-      nav={MARKETING_NAV}
-      footerLineMark={view.footerComing ? <ComingMark label={view.footerComing} /> : null}
-      actions={
-        view.signedIn ? (
-          <Button variant="quiet" href={SIGNED_IN_ENTRY.href}>
-            {SIGNED_IN_ENTRY.label}
-          </Button>
-        ) : (
-          <Button variant="quiet" href={LOG_IN.href}>
-            {LOG_IN.label}
-          </Button>
-        )
-      }
-    >
-      <main>
-        <section className={`${layout.wrap} ${styles.hero}`}>
-          <Heading level={1} size="xl" className={styles.title}>
-            {view.h1}
-          </Heading>
-          <p className={styles.tagline}>
-            <Capability item={view.title} comingLabel={view.comingLabel} />
-          </p>
-          <p className={styles.lead}>
-            {view.lead.map((t, i) => (
-              <Fragment key={t.text}>
-                {i > 0 ? ' ' : null}
-                <Capability item={t} comingLabel={view.comingLabel} />
-              </Fragment>
-            ))}
-          </p>
-          <nav className={`${layout.row} ${styles.intervals}`} aria-label="Billing interval">
-            {view.intervals.map((i) =>
-              i.current ? (
-                <Button key={i.interval} presentational>
+    <div className={c('m2')} data-v2-pricing="">
+      <PageShell
+        nav={MARKETING_NAV}
+        footerLineMark={view.footerComing ? <ComingMark label={view.footerComing} /> : null}
+        actions={
+          view.signedIn ? (
+            <Button variant="quiet" href={SIGNED_IN_ENTRY.href}>
+              {SIGNED_IN_ENTRY.label}
+            </Button>
+          ) : (
+            <Button variant="quiet" href={LOG_IN.href}>
+              {LOG_IN.label}
+            </Button>
+          )
+        }
+      >
+        <main>
+          <div className={c('wrap prh')}>
+            <h1>{view.h1}</h1>
+            <p className={c('sub')}>
+              <Sentences items={view.lead} coming={coming} />
+            </p>
+            <nav className={c('bill')} aria-label="Billing interval">
+              {view.intervals.map((i) => (
+                <a
+                  key={i.interval}
+                  href={i.href}
+                  className={c(i.current ? 'on' : '')}
+                  aria-current={i.current ? 'page' : undefined}
+                >
                   {i.label}
-                  <VisuallyHidden>, shown</VisuallyHidden>
-                </Button>
-              ) : (
-                <Button key={i.interval} variant="quiet" href={i.href}>
-                  {i.label}
-                </Button>
-              ),
-            )}
-          </nav>
-        </section>
+                  {i.interval === 'year' ? <span className={c('save')}>{view.saveTag}</span> : null}
+                </a>
+              ))}
+            </nav>
+          </div>
 
-        <section className={`${layout.wrap} ${styles.plans}`} aria-label="Plans">
-          {view.plans.map((plan) => (
-            <Card key={plan.tier} className={styles.plan}>
-              <div className={`${layout.row} ${styles.planHead}`}>
-                <Heading level={2} size="s">
-                  {plan.name}
-                </Heading>
-                <span className={styles.tag}>{plan.tag}</span>
-              </div>
-              <div className={`${layout.row} ${styles.priceRow}`}>
-                <span className={styles.price}>{plan.price}</span>
-                <span className={styles.per}>{plan.per}</span>
-              </div>
-              <Capability
-                as="div"
-                className={styles.description}
-                item={plan.description}
-                comingLabel={view.comingLabel}
-              />
-              <ul className={styles.rows}>
-                {plan.rows.map((row) => (
-                  <li
-                    key={row.label}
-                    className={styles.row}
-                    data-capability={row.capabilities.join(' ')}
-                  >
-                    <span className={styles.rowLabel}>{row.label}</span>
-                    <span className={styles.rowText}>
-                      {row.text}
-                      {row.coming ? (
-                        <>
-                          {' '}
-                          <ComingMark label={view.comingLabel} />
-                        </>
-                      ) : null}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              <div className={styles.actionArea}>
-                <PlanButton action={plan.action} />
-              </div>
-            </Card>
-          ))}
-        </section>
+          <div className={c('wrap')}>
+            <section className={c('cards3')} aria-label="Plans">
+              {view.plans.map((plan) => (
+                <PlanCard key={plan.tier} plan={plan} coming={coming} />
+              ))}
+            </section>
+            <p className={c('yearnote micro mut')}>
+              <Sentences items={view.annual} coming={coming} />
+            </p>
 
-        <section className={`${layout.wrap} ${styles.plus}`} aria-label={view.agencyPlus.name}>
-          <Card className={styles.cardFlush}>
-            <Table
-              label={view.agencyPlus.name}
-              headersHidden
-              rowHeader
-              columns={[
-                { header: 'Plan' },
-                { header: 'Limits' },
-                { header: 'Price' },
-                { header: 'Contact' },
-              ]}
-              rows={[
-                {
-                  key: 'agency-plus',
-                  cells: [
-                    view.agencyPlus.name,
-                    <Capability
-                      key="limits"
-                      item={view.agencyPlus.limits}
-                      comingLabel={view.comingLabel}
-                    />,
-                    view.agencyPlus.price,
-                    <a key="link" href={`#${AGENCY_PLUS_ANCHOR}`}>
-                      {view.agencyPlus.link}
-                    </a>,
-                  ],
-                },
-              ]}
-            />
-            <section id={AGENCY_PLUS_ANCHOR} className={styles.contact}>
-              <Heading level={2} size="s">
-                {view.agencyPlus.formTitle}
-              </Heading>
+            <div className={c('plus')}>
+              <div>
+                <span className={c('nm')}>{view.agencyPlus.name}</span>
+                <span className={c('fg2')}>
+                  <Capability item={view.agencyPlus.limits} comingLabel={coming} />
+                  {' · '}
+                  {view.agencyPlus.price}
+                </span>
+              </div>
+              <a className={c('btn sm')} href={`#${AGENCY_PLUS_ANCHOR}`}>
+                {view.agencyPlus.link}
+              </a>
+            </div>
+            <section id={AGENCY_PLUS_ANCHOR} className={c('req on')} aria-labelledby="req-title">
+              <div>
+                <h2 className={c('reqt')} id="req-title">
+                  {view.agencyPlus.formTitle}
+                </h2>
+                {view.agencyPlus.form ? (
+                  <Capability
+                    as="p"
+                    className={c('micro mut')}
+                    item={view.agencyPlus.reply}
+                    comingLabel={coming}
+                  />
+                ) : null}
+              </div>
               {view.agencyPlus.form ? (
-                <>
-                  <Capability as="p" item={view.agencyPlus.reply} comingLabel={view.comingLabel} />
-                  <AgencyPlusForm initial={contact} />
-                </>
+                <AgencyPlusForm initial={contact} />
               ) : (
-                <p>
+                <p className={c('fg2')}>
                   {view.agencyPlus.inbox.before}{' '}
                   <a href={`mailto:${view.agencyPlus.inbox.address}`}>
                     {view.agencyPlus.inbox.address}
@@ -170,82 +256,148 @@ export function PricingScreen({ view, contact }: { view: PricingView; contact?: 
                 </p>
               )}
             </section>
-          </Card>
-        </section>
+          </div>
 
-        <div className={`${layout.wrap} ${styles.footnote}`}>
-          {[view.crawlers, view.annual].map((pieces) => (
-            <p key={pieces[0]!.text}>
-              {pieces.map((t, i) => (
-                <Fragment key={t.text}>
-                  {i > 0 ? ' ' : null}
-                  <Capability item={t} comingLabel={view.comingLabel} />
-                </Fragment>
-              ))}
-            </p>
-          ))}
-        </div>
+          <section className={c('every')} aria-labelledby="every-title">
+            <div className={c('wrap')}>
+              <div className={c('evk')}>
+                <h2 className={c('tag cm')} id="every-title">
+                  {view.included.title}
+                </h2>
+              </div>
+              <div className={c('evg')}>
+                {view.included.items.map((item) => (
+                  <div key={item.title}>
+                    <b>{item.title}</b>
+                    <Capability as="p" item={item.text} comingLabel={coming} />
+                  </div>
+                ))}
+              </div>
+              <p className={c('evn micro mut')}>
+                <Sentences
+                  items={view.crawlers.filter((t) => t.capabilities.includes('observed_crawlers'))}
+                  coming={coming}
+                />
+              </p>
+            </div>
+          </section>
 
-        <section className={`${layout.wrap} ${styles.section}`}>
-          <Card className={styles.cardFlush}>
-            <div className={styles.cardHead}>
-              <Heading level={2} size="s">
-                {view.after.title}
-              </Heading>
-              <div className={styles.cardLead}>
-                {view.after.lead.map((t, i) => (
-                  <Fragment key={t.text}>
-                    {i > 0 ? ' ' : null}
-                    <Capability item={t} comingLabel={view.comingLabel} />
-                  </Fragment>
+          <section className={c('cmpw')}>
+            <div className={c('wrap')}>
+              <h2>{view.compare.title}</h2>
+              <p className={c('lead')}>{view.compare.lead}</p>
+              <div className={c('tscroll')}>
+                <table className={c('ptab mat')}>
+                  <caption className={c('vh')}>{view.compare.title}</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">
+                        <VisuallyHidden>{PRICING_COPY.compare.feature}</VisuallyHidden>
+                      </th>
+                      {view.plans.map((p) => (
+                        <th key={p.tier} scope="col" className={c(p.tier === 'pro' ? 'pro' : '')}>
+                          {p.name}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {view.compare.groups.map((g) => (
+                      <Fragment key={g.name}>
+                        <tr className={c('grp')}>
+                          <th scope="colgroup" colSpan={tiers.length + 1}>
+                            {g.name}
+                          </th>
+                        </tr>
+                        {g.rows.map((r) => (
+                          <tr key={r.label.text} data-capability={r.label.capabilities.join(' ')}>
+                            <th scope="row">{r.label.text}</th>
+                            {tiers.map((t) => (
+                              <td
+                                key={t}
+                                className={c(
+                                  `${t === 'pro' ? 'pro' : ''} ${r.cells[t] === null ? 'no' : t === 'pro' ? 'y' : ''}`,
+                                )}
+                              >
+                                <Cell value={r.cells[t]} coming={r.label.coming} label={coming} />
+                              </td>
+                            ))}
+                          </tr>
+                        ))}
+                      </Fragment>
+                    ))}
+                    <tr>
+                      <td />
+                      {view.plans.map((p) => (
+                        <td key={p.tier} className={c(p.tier === 'pro' ? 'pro' : '')}>
+                          <PlanAct action={p.action} small />
+                        </td>
+                      ))}
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <section className={c('ends')}>
+            <div className={c('wrap grid2')}>
+              <div>
+                <h2>{view.after.title}</h2>
+                <p className={c('lead')}>
+                  <Sentences items={view.after.lead} coming={coming} />
+                </p>
+              </div>
+              <dl className={c('panel')}>
+                {view.after.rows.map(([what, happens]) => (
+                  <div key={what} className={c('er')}>
+                    <dt>{what}</dt>
+                    <dd>
+                      <Capability item={happens} comingLabel={coming} />
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          </section>
+
+          <section>
+            <div className={c('wrap grid2')}>
+              <div>
+                <h2>{view.why.title}</h2>
+                <p className={c('lead')}>
+                  <Sentences items={view.why.text} coming={coming} />
+                </p>
+              </div>
+              <div className={c('faq')}>
+                <h2 className={c('vh')}>{view.faq.title}</h2>
+                {view.faq.items.map((item, i) => (
+                  <details key={item.q} open={i === 0}>
+                    <summary>{item.q}</summary>
+                    <Capability as="p" item={item.a} comingLabel={coming} />
+                  </details>
                 ))}
               </div>
             </div>
-            <Table
-              label="After the trial"
-              columns={view.after.columns.map((header, i) => ({ header, muted: i === 0 }))}
-              rows={view.after.rows.map(([what, happens]) => ({
-                key: what,
-                cells: [
-                  what,
-                  <Capability key="happens" item={happens} comingLabel={view.comingLabel} />,
-                ],
-              }))}
-            />
-          </Card>
-        </section>
+          </section>
 
-        <section className={`${layout.wrap} ${styles.pair} ${styles.bottom}`}>
-          <Card className={styles.pairCard}>
-            <Heading level={2} size="s">
-              {view.why.title}
-            </Heading>
-            <p className={styles.text}>
-              {view.why.text.map((t, i) => (
-                <Fragment key={t.text}>
-                  {i > 0 ? ' ' : null}
-                  <Capability item={t} comingLabel={view.comingLabel} />
-                </Fragment>
-              ))}
-            </p>
-          </Card>
-          <Card className={styles.pairCard}>
-            <Heading level={2} size="s">
-              {view.faq.title}
-            </Heading>
-            <dl className={styles.faq}>
-              {view.faq.items.map((item) => (
-                <div key={item.q}>
-                  <dt>{item.q}</dt>
-                  <dd>
-                    <Capability item={item.a} comingLabel={view.comingLabel} />
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </Card>
-        </section>
-      </main>
-    </PageShell>
+          <section className={c('final')}>
+            <div className={c('wrap')}>
+              <h2>{view.close.title}</h2>
+              <p className={c('lead')}>{view.close.lead}</p>
+              <AuditForm
+                fieldId="pricing-url"
+                label="Start a free audit"
+                primary={false}
+                start={view.startsAudit}
+                className={c('form')}
+                inputClassName={c('fstack')}
+                buttonClassName={c('btn')}
+              />
+            </div>
+          </section>
+        </main>
+      </PageShell>
+    </div>
   );
 }
