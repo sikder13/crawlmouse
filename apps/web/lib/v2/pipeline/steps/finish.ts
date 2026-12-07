@@ -19,6 +19,7 @@
  * finalize deletes the built check, which is scratch; the map drawing stays.
  */
 import { accessCounts } from './batches';
+import { phaseTimer, warnIfSlow } from './build-timing';
 import { progressOf } from './progress';
 import {
   buildCheckWithStatus,
@@ -148,6 +149,7 @@ export function finishSteps(
     },
 
     async build(event, so) {
+      const timer = phaseTimer(deps.now);
       const sha = deps.env.VERCEL_GIT_COMMIT_SHA?.trim() ?? '';
       if (!SHA.test(sha)) throw new CheckFailure('build_failed');
       const check = await deps.store.check(event.checkId);
@@ -181,32 +183,40 @@ export function finishSteps(
       const events = await deps.store.fixEvents(fixes.map((f) => f.id));
       const now = iso(deps.now());
 
-      const { built, status: decision } = buildCheckWithStatus({
-        check: {
-          id: check.id,
-          site_id: check.site_id,
-          // The diff's baseline: the changes name it too (diffCheck's `previous_check_id`).
-          previous_check_id: previous?.check.id ?? null,
-          trigger: check.trigger,
-          queued_at: check.queued_at,
-          started_at: check.started_at,
-          finished_at: now,
-          expires_at: check.expires_at,
-          page_cap: event.pageCap,
-          grade_version: check.grade_version,
+      timer.end('load');
+      const { built, status: decision } = buildCheckWithStatus(
+        {
+          check: {
+            id: check.id,
+            site_id: check.site_id,
+            // The diff's baseline: the changes name it too (diffCheck's `previous_check_id`).
+            previous_check_id: previous?.check.id ?? null,
+            trigger: check.trigger,
+            queued_at: check.queued_at,
+            started_at: check.started_at,
+            finished_at: now,
+            expires_at: check.expires_at,
+            page_cap: event.pageCap,
+            grade_version: check.grade_version,
+          },
+          site,
+          homepage_url: event.homepageUrl,
+          seeds,
+          batches: results,
+          render,
+          previous,
+          baselines,
+          fixes,
+          events,
+          lineage: { engine_sha: sha, worker_release: release },
+          now,
         },
-        site,
-        homepage_url: event.homepageUrl,
-        seeds,
-        batches: results,
-        render,
-        previous,
-        baselines,
-        fixes,
-        events,
-        lineage: { engine_sha: sha, worker_release: release },
-        now,
-      });
+        (phase) => timer.end(phase),
+      );
+      warnIfSlow(
+        { checkId: check.id, gradeVersion: check.grade_version, pages: built.page_results.length },
+        timer.report(),
+      );
       const status = built.check.status;
       if (status !== 'finished' && status !== 'partial') throw new CheckFailure('build_failed');
       // R1: a partial check continues later, or is persisted now. `retryAfterMs` is null: the worker

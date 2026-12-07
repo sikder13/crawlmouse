@@ -20,7 +20,15 @@ import type { RenderedRecord } from '../detectors/js-only-navigation.js';
 import type { Detection } from '../detectors/types.js';
 import type { DetectorOutcome } from '../diff/types.js';
 import { crawlerShare } from '../grade/access.js';
-import { applyFix, COUNTED, shellOnly, type Effects, type FixRecord } from '../grade/effects.js';
+import {
+  applyKept,
+  COUNTED,
+  regradesOnce,
+  shellOnly,
+  type Effects,
+  type FixRecord,
+  type Regrades,
+} from '../grade/effects.js';
 import type { AiInputs, Grades } from '../grade/index.js';
 import { round } from '../grade/numbers.js';
 import { seoParts, type TechnicalSeoInput } from '../grade/technical-seo.js';
@@ -92,13 +100,14 @@ export function effectsWith(
   fixes: readonly FixRecord[],
   scorer: AiScorer,
   counted: ReadonlySet<ContentCheck> = COUNTED,
+  regrades: Regrades = regradesOnce(),
 ): Effects {
   const scoresOf = (i: Inputs): Scores => {
-    const { refusal, formula } = seoParts(i.seo);
+    const { refusal, formula } = seoParts(i.seo, regrades.structureFor);
     return { seo: refusal.refused ? null : formula, ai: scorer(i.ai) };
   };
   const base = scoresOf(inputs);
-  const apply = (i: Inputs, f: FixRecord) => applyFix(i, f, counted);
+  const apply = (i: Inputs, f: FixRecord) => applyKept(regrades, i, f, counted);
 
   const aiChange = (
     a: Scores,
@@ -194,9 +203,10 @@ export function withEffects(
   records: readonly FixRecord[],
   inputs: Inputs,
   scorer: AiScorer,
+  regrades: Regrades = regradesOnce(),
 ): DetectorOutcome[] {
   const fixes = records.filter((f) => f.record.state === 'detected');
-  const { byFix } = effectsWith(inputs, fixes, scorer);
+  const { byFix } = effectsWith(inputs, fixes, scorer, COUNTED, regrades);
   return outcomes.map((o) => {
     if (o.state !== 'detected') return o;
     const { effect, rank, absorbed_by } = byFix.get(o.fingerprint)!;

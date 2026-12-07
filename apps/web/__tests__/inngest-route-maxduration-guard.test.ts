@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
 const ROUTE = resolve(__dirname, '..', 'app/api/webhooks/inngest/route.ts');
 
 describe('inngest serve route maxDuration', () => {
-  it('exports a maxDuration high enough for large crawls (300s — the proven Vercel Pro value)', () => {
+  it('exports a maxDuration high enough for large crawls, at most Vercel Pro’s 800 s', () => {
     // Strip comments first so a commented-out `// export const maxDuration = 300` cannot satisfy the
     // match (which would silently revert the route to the ~60s default).
     const src = readFileSync(ROUTE, 'utf8')
@@ -24,10 +24,13 @@ describe('inngest serve route maxDuration', () => {
     ).toBeTruthy();
     const seconds = Number(m![1]);
     expect(seconds, 'maxDuration must be >= 300s for deep crawls').toBeGreaterThanOrEqual(300);
-    // Vercel Pro WITHOUT Fluid Compute caps at 300s; 300 is the proven-safe value (the SSE stream
-    // route already ships it). Keep the ceiling at 300 until Fluid Compute is confirmed enabled, so a
-    // future bump that would be rejected at deploy fails here first.
-    expect(seconds, 'maxDuration must stay <= 300s (non-Fluid Pro ceiling) unless Fluid Compute is confirmed').toBeLessThanOrEqual(300);
+    // Vercel Pro with Fluid compute caps at 800 s (note 086: a 2,000-page check's build step needs the
+    // margin); a higher value is rejected at deploy, so it fails here first. Without Fluid compute the
+    // cap is 300 s, and the deploy of the change that raised this is what shows Fluid is on.
+    expect(
+      seconds,
+      'maxDuration must stay <= 800s (Vercel Pro with Fluid compute)',
+    ).toBeLessThanOrEqual(800);
   });
 });
 

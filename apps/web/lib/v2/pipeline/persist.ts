@@ -87,9 +87,9 @@ const STAGED: readonly StagedCollection[] = ['access_tests'];
 export const PIECE_ROWS = 2_000;
 /**
  * The most pieces one persist step writes. At production's slowest piece measured (2,257 ms), 50 are
- * 113 s of inserts, which leaves at least 180 s of the Inngest route's 300 s (`maxDuration`,
- * app/api/webhooks/inngest/route.ts) for reading the built check from Storage and the finishing
- * call. At production's mean piece (509 ms) they are 25 s. A check whose rows are more pieces than
+ * 113 s of inserts, which leaves at least 180 s of 300 s for reading the built check from Storage
+ * and the finishing call. 300 s is what this was sized for; the Inngest route's `maxDuration`
+ * (app/api/webhooks/inngest/route.ts) is 800 s since note 086. At production's mean piece (509 ms) they are 25 s. A check whose rows are more pieces than
  * this takes further steps (inngest/check.ts), and a retry repeats one step's pieces, not all.
  */
 export const PIECES_PER_STEP = 50;
