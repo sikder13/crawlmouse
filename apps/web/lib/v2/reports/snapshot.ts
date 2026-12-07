@@ -37,8 +37,13 @@ const FixSnapshotSchema = z.strictObject({
   title: Text,
   /** "158 pages" for a fix to a whole template whose title does not count them; else null. */
   scope: Text.nullable(),
-  /** The estimated effect, as the overview prints it ("+4 SEO"). */
-  points: Text,
+  /**
+   * The estimated effect, as the overview prints it ("+4 SEO"). Empty for a fix the table gives no
+   * figure: an AI-section fix whose AI effect waits on an unmeasured part (`effectHeadline`'s `none`,
+   * a content fix while the content checks are not in the score). Refusing it made every such mint
+   * fail (note 083). The rule only widens, so a snapshot that parsed before still parses.
+   */
+  points: z.string(),
 });
 
 export const PublicSnapshotV2Schema = z.strictObject({
