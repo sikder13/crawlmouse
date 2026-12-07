@@ -254,11 +254,27 @@ describe('fix_regressed: a fix reopened at this check whose state before was mar
     at: '2026-11-09T12:00:00Z',
     check_id: PREV,
   };
+  const reopenedBefore = {
+    fix_id: FIX,
+    kind: 'reopened' as const,
+    at: '2026-11-09T14:00:00Z',
+    check_id: PREV,
+  };
+  // The state just before the reopen, varied over every kind a fix event has (§10, matcher class):
+  // marked_done, unable_to_verify and verified fire when the fix had been marked done; a verified
+  // fix nobody marked done, a reopen after a reopen and a reopen with nothing before do not.
   it.each<[string, AlertInput['fixEvents'], boolean]>([
     ['marked done, then found again', [marked, reopened()], true],
     ['marked done, unverifiable, then found again', [marked, unable, reopened()], true],
-    ['resolved by a check, then found again', [verified, reopened()], false],
-    ['marked done, verified, then found again', [marked, verified, reopened()], false],
+    // Note 055: we proved it fixed, then it broke. The strongest regression there is.
+    ['marked done, verified, then found again', [marked, verified, reopened()], true],
+    ['resolved by a check nobody marked done, then found again', [verified, reopened()], false],
+    [
+      'marked done, found again before, then found again',
+      [marked, reopenedBefore, reopened()],
+      false,
+    ],
+    ['found again with nothing before it', [reopened()], false],
     ['reopened at another check', [marked, reopened(OTHER_CHECK)], false],
     ['never reopened', [marked], false],
   ])('%s', (_, events, fires) => {
@@ -269,21 +285,29 @@ describe('fix_regressed: a fix reopened at this check whose state before was mar
   });
 
   it('says when each regressed fix was marked done, and names no other fix (F-254)', () => {
+    const at = (events: AlertInput['fixEvents']) => regressedFixes(CHECK, events).get(FIX);
     expect([...regressedFixes(CHECK, [marked, reopened()])]).toEqual([
-      [FIX, '2026-11-09T10:00:00Z'],
+      [FIX, { markedDoneAt: '2026-11-09T10:00:00Z', verifiedAt: null }],
     ]);
     // Marked done, then unverifiable, then found again: still the day it was marked done.
-    expect(regressedFixes(CHECK, [unable, reopened(), marked]).get(FIX)).toBe(
-      '2026-11-09T10:00:00Z',
-    );
+    expect(at([unable, reopened(), marked])?.markedDoneAt).toBe('2026-11-09T10:00:00Z');
     // A second marking done: the later one, the one the fix was in when it was found again.
     const again = { ...marked, at: '2026-11-09T18:00:00Z' };
-    expect(regressedFixes(CHECK, [marked, unable, again, reopened()]).get(FIX)).toBe(again.at);
+    expect(at([marked, unable, again, reopened()])?.markedDoneAt).toBe(again.at);
     // Marked done again after it was found again: still the marking it was found against.
     const later = { ...marked, at: '2026-11-11T09:00:00Z' };
-    expect(regressedFixes(CHECK, [marked, reopened(), later]).get(FIX)).toBe(marked.at);
+    expect(at([marked, reopened(), later])?.markedDoneAt).toBe(marked.at);
     expect(regressedFixes(CHECK, [verified, reopened()]).size).toBe(0);
     expect(regressedFixes(CHECK, [marked, reopened(OTHER_CHECK)]).size).toBe(0);
+  });
+
+  it('says when a regressed fix was verified, only when the check proved it before it broke (note 055)', () => {
+    expect(regressedFixes(CHECK, [marked, verified, reopened()]).get(FIX)).toEqual({
+      markedDoneAt: marked.at,
+      verifiedAt: verified.at,
+    });
+    // Unverifiable is not verified: no verified time.
+    expect(regressedFixes(CHECK, [marked, unable, reopened()]).get(FIX)?.verifiedAt).toBeNull();
   });
 
   it('orders the events by time, whatever order they are given in', () => {
