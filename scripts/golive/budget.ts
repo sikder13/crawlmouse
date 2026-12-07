@@ -160,7 +160,7 @@ const ROWS: readonly RowInput[] = [
     file: 'inngest/check.ts',
     id: 'crawlmouse.check.run',
     onFailure: true,
-    callSites: 17,
+    callSites: 18,
     registration: 'V2_PIPELINE',
     trigger: 'check.requested',
     steps: 0,
@@ -175,7 +175,7 @@ const ROWS: readonly RowInput[] = [
     trigger: 'inngest/function.cancelled (checkFn)',
     steps: 2,
     stepsHow: 'fail, emit-failed',
-    stepAt: [842, 844],
+    stepAt: [885, 887],
   },
   {
     // Row 17: one run per full render a Pro or Agency member asks for (10 or 30 a month), not per

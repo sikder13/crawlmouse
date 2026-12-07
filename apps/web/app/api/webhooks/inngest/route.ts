@@ -22,9 +22,10 @@ setCrawlHealthReporter(sentryCrawlHealthReporter);
 export const runtime = 'nodejs';
 
 // Each audit step runs as an HTTP invocation of this serve route, so the route's duration ceiling
-// bounds a single crawl step. The Hobby default (~60s) kills large-site crawls mid-run; on Vercel
-// Pro we raise it so deep crawls (near the 500-page free cap) can finish. Requires the Pro plan.
-export const maxDuration = 300;
+// bounds a single step. The Hobby default (~60s) kills large-site crawls mid-run. 800 s is Vercel
+// Pro's maximum with Fluid compute (300 s without it, where a higher value fails the deploy): margin
+// for a 2,000-page check's build step (note 086), whose budgets elsewhere are still sized under 300 s.
+export const maxDuration = 800;
 
 export const { GET, POST, PUT } = serve({
   client: workerInngest,

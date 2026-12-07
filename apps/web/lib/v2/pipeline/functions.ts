@@ -55,6 +55,7 @@ import { sentinelFunctions } from '../monitor/sentinel-functions';
 import { opsFunctions } from '../ops/functions';
 import { ledgerWorkFromEnv } from '../ledger/functions';
 import { putLedgerDraft } from '../ledger/store';
+import { sentryCheckFailureReporter } from './check-failure-sentry';
 import { CRAWL_USER_AGENT } from './discover';
 import { supabaseEvidenceStore } from './evidence';
 import { expireUnkept, purgeRemoved, settleKept, type ExpireDeps } from './expire';
@@ -155,6 +156,7 @@ export function inngestFunctions(
       () => checkStepsFromEnv(env, wiring.stores(env)),
       (checkId, reason) => failCheck(wiring.store(env), checkId, reason),
       env,
+      sentryCheckFailureReporter,
     ),
     createCheckCancelledFn((run) => failCancelled(wiring.store(env), run)),
     // Row 17: a check's full render, which the check function asks for and waits on.

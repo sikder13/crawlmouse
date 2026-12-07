@@ -1243,7 +1243,7 @@
       "path": "app/api/webhooks/inngest/route.ts",
       "ruling": "keep",
       "reason": "Inngest serve route; v2 functions register through it too",
-      "evidence": "apps/web/app/api/webhooks/inngest/route.ts:31",
+      "evidence": "apps/web/app/api/webhooks/inngest/route.ts:32",
       "checks": {
         "input": "pass — Inngest serve() verifies the signing key (inngest/next)",
         "output": "n/a — returns no data of its own",
@@ -1836,7 +1836,7 @@
       "id": "C-5",
       "severity": "minor",
       "items": ["app/api/webhooks/inngest/route.ts"],
-      "evidence": "apps/web/app/api/webhooks/inngest/route.ts:31",
+      "evidence": "apps/web/app/api/webhooks/inngest/route.ts:32",
       "what": "with INNGEST_DEV set in production the SDK accepts unsigned invocations; nothing in the repo sets it, production env could not be read.",
       "owner": "owner: confirm INNGEST_DEV is absent with vercel env ls production"
     },
