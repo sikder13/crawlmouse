@@ -13,6 +13,9 @@ import { productView, type HeroKey } from '../../../../lib/v2/view/product';
 import { ProductScreen } from './ProductScreen';
 import { shortUa } from './CrawlerTable';
 import { BrandLink } from '../../BrandLink';
+import s from './ProductScreen.module.css';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 vi.mock('server-only', () => ({}));
 const { shownFeatures } = await import('../../../../lib/feature-switch');
@@ -64,6 +67,45 @@ describe('the page', () => {
     const brands = [...render().querySelectorAll('a[aria-label="Crawlmouse home"]')];
     expect(brands).toHaveLength(2);
     for (const b of brands) expect(b.outerHTML).toBe(shared);
+  });
+
+  it('keeps its styles inside its content: the palette class is its own main, beside the shell’s header and footer (note 041)', () => {
+    const doc = render();
+    const scoped = [...doc.querySelectorAll('*')].filter((e) => e.classList.contains(s.m2!));
+    expect(scoped).toHaveLength(1);
+    expect(scoped[0]!.tagName).toBe('MAIN');
+    const header = doc.querySelector('[data-v2-shell] > header');
+    const footer = doc.querySelector('[data-v2-footer]');
+    expect(header).not.toBeNull();
+    expect(footer).not.toBeNull();
+    for (const shell of [header!, footer!]) {
+      expect(shell.closest(`.${s.m2}`)).toBeNull();
+      expect(scoped[0]!.contains(shell)).toBe(false);
+    }
+  });
+
+  it('every rule of its stylesheet starts at that palette class, so none can reach the shell', () => {
+    const css = readFileSync(join(__dirname, 'ProductScreen.module.css'), 'utf8').replace(
+      /\/\*[\s\S]*?\*\//g,
+      '',
+    );
+    const selectors: string[] = [];
+    for (const m of css.matchAll(/([^{}]+)\{/g)) {
+      const prelude = m[1]!.trim();
+      if (prelude.startsWith('@') || /^(from|to|\d+%)/.test(prelude)) continue;
+      selectors.push(...prelude.split(',').map((x) => x.trim().replace(/\s+/g, ' ')));
+    }
+    expect(selectors.length).toBeGreaterThan(100);
+    // A theme hook on <html> may come first; then the page's own class.
+    const own = (x: string) => /^(:global\(html(?:[^()]|\([^()]*\))*\) )?\.m2(?![\w-])/.test(x);
+    expect(selectors.filter((x) => !own(x))).toEqual([]);
+    // The check is live: a rule naming the shell's footer, or an element at the top, fails it.
+    expect(['footer h3', '.m2x h2', 'h2', ':global(html) h2'].map(own)).toEqual([
+      false,
+      false,
+      false,
+      false,
+    ]);
   });
 
   it('has one h1', () => {
