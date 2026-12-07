@@ -145,6 +145,11 @@ for (const width of WIDTHS) {
 
       for (const p of PREVIEWS) {
         test(`${p.name}: no violations at any impact`, async ({ page }) => {
+          // A page that plays a timeline (registry `capture: 'screen'`, Home) is checked at its
+          // final frame: mid-timeline a chapter is still fading in, and axe reads its text at part
+          // opacity, so the result would depend on the runner's speed (seen in CI, dark, Home).
+          if ('capture' in p && p.capture === 'screen')
+            await page.emulateMedia({ reducedMotion: 'reduce' });
           await openPreview(page, p.path);
           await expectWordmarkExclusionIsTheWordmarkOnly(page);
           const { violations, undecided } = await axePasses(page);

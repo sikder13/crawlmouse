@@ -944,7 +944,8 @@
   color: var(--v2-m2-mut);
 }
 .m2 .tag.cm {
-  background: color-mix(in srgb, var(--v2-m2-ok) 16%, transparent);
+  /* 8%, as on Pricing: at the design's 16% the green text is under 4.5:1 in light (axe). */
+  background: color-mix(in srgb, var(--v2-m2-ok) 8%, transparent);
   color: var(--v2-m2-ok);
 }
 .m2 .chap {
@@ -1072,7 +1073,10 @@
   padding: 0 9px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--v2-m2-acc) 16%, transparent);
-  color: var(--v2-m2-acc);
+  /* Text in the foreground colour: the accent on its own tint is under 4.5:1 in light (axe). The
+     accent stays on the label as its outline, so it is still one of Home's four orange elements. */
+  border: 1px solid var(--v2-m2-acc);
+  color: var(--v2-m2-fg);
   font: 600 11.5px var(--v2-m2-text);
 }
 .m2 .pp {
@@ -2941,6 +2945,17 @@
 }
 .m2 .tr.big .pill {
   font-size: 12px;
+  /* The product's verdict words can be long ("challenged: the real crawler may pass"); in the
+     table they wrap inside the cell rather than run past the frame. */
+  white-space: normal;
+  height: auto;
+  min-height: 22px;
+  padding: 3px 8px;
+  line-height: 1.3;
+  max-width: 100%;
+}
+.m2 .tr.big .pill::before {
+  flex: none;
 }
 .m2 .cmpbar {
   display: grid;
@@ -3003,7 +3018,7 @@
     grid-template-columns: 110px 1fr 50px;
   }
   .m2 .tr.big {
-    grid-template-columns: 1fr auto !important;
+    grid-template-columns: minmax(96px, 1fr) minmax(0, auto) !important;
   }
   .m2 .tr.big > span:nth-child(n + 3) {
     display: none;
