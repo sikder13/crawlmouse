@@ -111,6 +111,19 @@ export function sampledCoverage(d: ViewDataset, check: Check): CoverageView {
   };
 }
 
+/**
+ * The pages measured for text without JavaScript, and the groups they were drawn from (CTO notes
+ * 109, 110). A check at the Readable-point grade version records them in `without_js.readable`:
+ * the render step's own sample, or every graded page after a full render, of the graded pages,
+ * across the Readable groups. That is not the sample tested as the crawlers (`coverage.pages_sampled`).
+ * A check that records none measured the crawler sample, so it reads as `sampledCoverage`.
+ */
+export function measuredCoverage(d: ViewDataset, check: Check): CoverageView {
+  const r = check.without_js?.readable;
+  if (!r) return sampledCoverage(d, check);
+  return { tested: r.measured_pages, total: r.graded_pages, groups: r.groups_measured };
+}
+
 /** A door's pill tone. The same names as the StatusPill states, so the screen passes it straight on. */
 export type PillState = 'ok' | 'warn' | 'bad' | 'unverified' | 'neutral';
 
@@ -1259,8 +1272,9 @@ export function resultView(
   const opened = new Set(openFixes(d, check, plan).map((f) => f.id));
   const isOpen = (f: Fix) => opened.has(f.id);
   const pageRows = d.page_results.filter((p) => p.check_id === check.id);
-  // The pages the Without-JS segment lists: sampled, with a measurement.
-  const measuredWithoutJs = pageRows.filter((p) => p.sampled && p.without_js);
+  // The pages the Without-JS segment lists: every page with a measurement (a check at the
+  // Readable-point grade version measures pages outside the crawler sample; note 110).
+  const measuredWithoutJs = pageRows.filter((p) => p.without_js);
   const statuses = pageRows.map((p) => p.status_code);
   const notFound = statuses.filter((s) => s !== null && NOT_FOUND_STATUSES.includes(s)).length;
   const noFix = noFixKind({
@@ -1311,7 +1325,7 @@ export function resultView(
           : allClear(check, kept, cadence, measuredWithoutJs),
     doors: [
       accessDoor(check, fixes, isOpen, sampled),
-      withoutJsDoor(check, fixes, isOpen, sampled, measuredWithoutJs),
+      withoutJsDoor(check, fixes, isOpen, measuredCoverage(d, check), measuredWithoutJs),
       structureDoor(check, fixes, isOpen, notServed),
       linksDoor(d, check),
       contentDoor(check, fixes, isOpen),

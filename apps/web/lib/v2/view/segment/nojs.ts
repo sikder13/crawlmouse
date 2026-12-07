@@ -19,7 +19,7 @@ import {
   withoutJsTitle,
 } from '../../sentences';
 import { capitalise, count, numberWord, plural } from '../../words';
-import { sampledCoverage, type CoverageView, type DoorView } from '../result';
+import { measuredCoverage, type CoverageView, type DoorView } from '../result';
 import { sectionFixes, type SectionFixesView } from './fixes';
 import { SEGMENTS, segmentFrame, type SegmentFrame, type SegmentOptions } from './frame';
 import type { ViewDataset } from '../../fixtures';
@@ -300,7 +300,7 @@ export function nojsView(d: ViewDataset, checkId: string, options: SegmentOption
   const templates = coverage.templates;
   const order = (k: string) => templates.findIndex((t) => t.template_key === k);
   const measured = d.page_results
-    .filter((p) => p.check_id === check.id && p.sampled && p.without_js)
+    .filter((p) => p.check_id === check.id && p.without_js)
     .sort((a, b) => order(a.template_key) - order(b.template_key));
   const tests = d.access_tests.filter((t) => t.check_id === check.id);
   const known = clientRenderedTemplates(check);
@@ -332,6 +332,9 @@ export function nojsView(d: ViewDataset, checkId: string, options: SegmentOption
   const thinTemplate =
     thin.length === 1 ? templates.find((t) => t.template_key === thin[0]) : undefined;
   const census = coverage.sample_strategy.method === 'census';
+  // What was measured without JavaScript, not the crawler sample (notes 109, 110).
+  const tested = measuredCoverage(d, check);
+  const readable = check.without_js?.readable;
   const withheld = d.withheld.find(
     (w) => w.check_id === check.id && w.collection === 'access_tests',
   );
@@ -368,18 +371,22 @@ export function nojsView(d: ViewDataset, checkId: string, options: SegmentOption
         : []),
       {
         label: 'Pages measured',
-        value: `${count(coverage.pages_sampled)} of ${count(coverage.pages_discovered)}`,
+        value: `${count(tested.tested)} of ${count(tested.total)}`,
         note: null,
       },
     ],
-    measuredSet: census
-      ? coverage.pages_sampled === coverage.pages_discovered
-        ? 'Every page was measured without JavaScript.'
-        : 'Every page crawled was measured without JavaScript.'
-      : `${count(coverage.pages_sampled)} pages (at most ${coverage.sample_strategy.max_pages}), chosen across every template, measured without JavaScript; every page, up to 500 pages a run, with Pro (10 full renders a month; Agency 30).`,
+    measuredSet: readable
+      ? readable.measured_pages === readable.graded_pages
+        ? `Every graded page was measured without JavaScript: ${count(readable.measured_pages)} of ${count(readable.graded_pages)}.`
+        : `${count(readable.measured_pages)} of the ${count(readable.graded_pages)} graded ${plural(readable.graded_pages, 'page', 'pages')} ${plural(readable.measured_pages, 'was', 'were')} measured without JavaScript, across ${count(readable.groups_measured)} of ${count(readable.groups_total)} ${plural(readable.groups_total, 'group', 'groups')}; every page, up to 500 pages a run, with Pro (10 full renders a month; Agency 30).`
+      : census
+        ? coverage.pages_sampled === coverage.pages_discovered
+          ? 'Every page was measured without JavaScript.'
+          : 'Every page crawled was measured without JavaScript.'
+        : `${count(coverage.pages_sampled)} pages (at most ${coverage.sample_strategy.max_pages}), chosen across every template, measured without JavaScript; every page, up to 500 pages a run, with Pro (10 full renders a month; Agency 30).`,
     recordLine:
-      rows.length < coverage.pages_sampled
-        ? `${count(rows.length)} of the ${count(coverage.pages_sampled)} measured pages are in this record.`
+      rows.length < tested.tested
+        ? `${count(rows.length)} of the ${count(tested.tested)} measured pages are in this record.`
         : null,
     capLine: capLineOf(check.without_js),
     readableLine: readableSampleSentence(check),
@@ -391,7 +398,7 @@ export function nojsView(d: ViewDataset, checkId: string, options: SegmentOption
     missing: withheld
       ? `This record holds ${count(withheld.included)} of the ${count(withheld.total)} responses the audit kept, and this page’s are not among them.`
       : 'The audit kept no response for this page.',
-    coverage: sampledCoverage(d, check),
+    coverage: tested,
     fixes,
     fixesNote: fixesNote(fixes),
     keep: frame.keptUntil
