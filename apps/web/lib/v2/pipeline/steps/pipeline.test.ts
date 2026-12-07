@@ -27,9 +27,10 @@ import {
   recordedInput,
   seedsOf,
 } from '../../../../../../packages/engine/fixtures/v2/build/recorded';
-import { getJson, putJson } from '../evidence';
+import { getJson, putJson, supabaseEvidenceStore } from '../evidence';
 import { objectNames } from '../keep';
 import { fakeWorker, memoryStore, queuedCheck } from '../test-support/fakes';
+import { cdnStorage } from '../test-support/cdn-storage';
 import { memoryEvidenceStore } from '../test-support/memory-evidence';
 import { AFTER_RENDER_MIN_S, RENDER_SHARE_S, RESERVE_S } from '../limits';
 import { REQUEST_TIMEOUT_MS } from '@crawlmouse/engine/v2/pipeline';
@@ -599,6 +600,8 @@ async function runWithFullRender(opts: {
   hide?: string;
   failFullRender?: boolean;
   gradeVersion?: string;
+  /** 'storage': the production evidence store over Storage and its CDN; memory otherwise. */
+  evidence?: 'memory' | 'storage';
 }) {
   persisted.length = 0;
   const clock = { now: T0 };
@@ -630,7 +633,9 @@ async function runWithFullRender(opts: {
   const asked = opts.asked ?? true;
   // The request took the month's use before the check was queued (POST /api/sites/[id]/checks).
   if (asked) await memory.store.takeFullRender(ACCOUNT, CHECK, 10);
-  const evidence = memoryEvidenceStore();
+  // The production store over Storage's CDN (test-support/cdn-storage.ts), or one in memory.
+  const cdn = opts.evidence === 'storage' ? cdnStorage() : null;
+  const evidence = cdn ? supabaseEvidenceStore(cdn.client) : memoryEvidenceStore();
   let nonces = 0;
   const deps: StepDeps = {
     store: memory.store,
@@ -717,7 +722,7 @@ async function runWithFullRender(opts: {
   };
   const result = await runCheck({ event: { data: event }, step: tools, runId: 'run-1' }, steps);
   const held = memory.fullRenders.get(ACCOUNT) ?? new Set<string>();
-  return { result, ids, fullIds, held, evidence, readUrls };
+  return { result, ids, fullIds, held, evidence, readUrls, cdn };
 }
 
 const measured = () => {
@@ -752,6 +757,32 @@ describe('row 17: a full render, asked for, end to end', () => {
     expect(sampleOnly.ids).not.toContain('full-render');
     // Every rendered page, the chunks' included, was read by the worker's reader (questions/042).
     for (const p of full.pages.filter((q) => q.rendered)) expect(readUrls.has(p.url)).toBe(true);
+  });
+
+  it('on the production evidence store over the Storage CDN, merge counts the pages the chunks rendered (note 103)', async () => {
+    // Production check 4737c4c7 (nahltech.com, 7 Dec): the chunks spent browser time on the 37 pages
+    // the sample did not hold, the worker read them, and merge counted 0 and gave the use back. The
+    // chunks rewrite render-full-progress; read back through the CDN, a later step got the plan's
+    // copy, whose done.pages is empty.
+    const sampleOnly = await runWithFullRender({ tier: 'pro', asked: false, evidence: 'storage' });
+    const sampled = measured();
+    const { fullIds, held, evidence, readUrls, cdn } = await runWithFullRender({
+      tier: 'pro',
+      evidence: 'storage',
+    });
+    expect(sampleOnly.ids).not.toContain('full-render');
+    expect(fullIds.filter((id) => id.startsWith('chunk-')).length).toBeGreaterThan(0);
+    // The plan held pages the sample did not, and the worker's reader read them.
+    const full = await fullOutcome(evidence);
+    expect(full).not.toBeNull();
+    const chunkPages = full!.pages.filter((p) => p.rendered && p.picked_for !== 'empty_root');
+    expect(chunkPages.length).toBeGreaterThan(sampled);
+    for (const p of chunkPages) expect(readUrls.has(p.url)).toBe(true);
+    // The member keeps the use only because the full render rendered pages; the build measured them.
+    expect([...held]).toEqual([CHECK]);
+    expect(measured()).toBe(full!.pages.filter((p) => p.rendered).length);
+    expect(measured()).toBeGreaterThan(sampled);
+    expect(cdn!.staleReads()).toBe(0);
   });
 
   it('a Pro check that did not ask runs no full render and takes none: none is ever automatic', async () => {
