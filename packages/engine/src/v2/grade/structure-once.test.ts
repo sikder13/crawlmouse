@@ -10,7 +10,7 @@ import { blogSite } from '../../../fixtures/v2/grade/sites.js';
 import { aiLetterFrom } from '../build/ai-letter.js';
 import { effectsWith, fixRecordsOf } from '../build/ai-letter-effects.js';
 import type { Detection } from '../detectors/types.js';
-import { applyFix, COUNTED, effectsOf, type FixRecord } from './effects.js';
+import { applyFix, COUNTED, effectsOf, type FixRecord, type Regrades } from './effects.js';
 import { gradeCheck } from './index.js';
 import {
   STRUCTURE_READS,
@@ -19,6 +19,15 @@ import {
   type StructureOf,
   type TechnicalSeoInput,
 } from './technical-seo.js';
+
+/** Regrades that keep what they compute, building structures with `compute`. */
+const keptWith = (compute: StructureOf): Regrades => ({
+  structureFor: structureOnce(compute),
+  applied: new WeakMap(),
+});
+
+/** Regrades that keep nothing: every regrade applies its fix and builds its structure afresh. */
+const plainWith = (compute: StructureOf): Regrades => ({ structureFor: compute, applied: null });
 
 /** structureOf, counting its calls. */
 function counting() {
@@ -146,13 +155,33 @@ describe('the effects, with the structure kept', () => {
     it(`are what they are without it, on frozen inputs: ${name}`, () => {
       const plain = counting();
       const kept = counting();
-      expect(effectsOf(inputs, fixes, COUNTED, structureOnce(kept.compute))).toEqual(
-        effectsOf(inputs, fixes, COUNTED, plain.compute),
+      expect(effectsOf(inputs, fixes, COUNTED, keptWith(kept.compute))).toEqual(
+        effectsOf(inputs, fixes, COUNTED, plainWith(plain.compute)),
       );
       expect(effectsWith(inputs, fixes, aiLetterFrom)).toEqual(
-        effectsWith(inputs, fixes, aiLetterFrom, COUNTED, structureOf),
+        effectsWith(inputs, fixes, aiLetterFrom, COUNTED, plainWith(structureOf)),
       );
       expect(kept.calls.n).toBeLessThanOrEqual(plain.calls.n);
+    });
+
+    it(`one Regrades over both passes: the second rebuilds nothing the first built: ${name}`, () => {
+      const shared = counting();
+      const regrades = keptWith(shared.compute);
+      const four = effectsOf(inputs, fixes, COUNTED, regrades);
+      const first = shared.calls.n;
+      const letter = effectsWith(inputs, fixes, aiLetterFrom, COUNTED, regrades);
+      const extra = shared.calls.n - first;
+      // the same pass alone, sharing nothing, for what it would have built
+      const alone = counting();
+      effectsWith(inputs, fixes, aiLetterFrom, COUNTED, keptWith(alone.compute));
+      // the check and each fix alone are shared; a chain the letter ranks in another order is not
+      expect(extra).toBeLessThan(alone.calls.n);
+      const rank = (e: typeof four) => [...e.byFix].map(([k, v]) => [k, v.rank]).sort();
+      if (JSON.stringify(rank(four)) === JSON.stringify(rank(letter))) expect(extra).toBe(0);
+      expect(four).toEqual(effectsOf(inputs, fixes, COUNTED, plainWith(structureOf)));
+      expect(letter).toEqual(
+        effectsWith(inputs, fixes, aiLetterFrom, COUNTED, plainWith(structureOf)),
+      );
     });
   }
 
@@ -225,8 +254,8 @@ describe('the effects, with the structure kept', () => {
 
     const plain = counting();
     const kept = counting();
-    const once = effectsOf(withCanonicals, fixes, COUNTED, structureOnce(kept.compute));
-    const each = effectsOf(withCanonicals, fixes, COUNTED, plain.compute);
+    const once = effectsOf(withCanonicals, fixes, COUNTED, keptWith(kept.compute));
+    const each = effectsOf(withCanonicals, fixes, COUNTED, plainWith(plain.compute));
     expect(once).toEqual(each);
     // without it: the check, each fix alone, and each fix in the chain
     expect(plain.calls.n).toBeGreaterThanOrEqual(1 + 2 * fixes.length);
