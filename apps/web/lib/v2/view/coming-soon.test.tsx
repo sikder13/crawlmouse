@@ -149,7 +149,10 @@ describe('pricing and the plan comparison', () => {
 
   it('marks each sentence naming the grade', () => {
     // "Included in every plan" names it twice: the crawler matrix and "Both grades, the same way".
-    const p = [...pricing(SOON).querySelectorAll('[data-capability~="ai_letter"]')];
+    // Outermost only: an included item's title and text sit inside one element carrying its tags.
+    const p = [...pricing(SOON).querySelectorAll('[data-capability~="ai_letter"]')].filter(
+      (el) => !el.parentElement?.closest('[data-capability~="ai_letter"]'),
+    );
     expect(p).toHaveLength(2);
     for (const el of p) expect(el.textContent).toContain('Coming soon');
   });
