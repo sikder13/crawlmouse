@@ -11,8 +11,12 @@ export interface PreviewEntry {
    * as query strings, each with the number of orange elements it shows then (rule 3).
    */
   moments?: { name: string; query: string; orange: 0 | 1 }[];
-  /** A screen with no action for the reader shows no orange element; one otherwise. */
-  orange?: 0 | 1;
+  /**
+   * A screen with no action for the reader shows no orange element; one otherwise. The approved
+   * Home (note 057) shows four: its two "Start the audit" buttons, and the Pro plan's button and
+   * its "14 days free, no card" tag.
+   */
+  orange?: 0 | 1 | 4;
 }
 
 export const PREVIEWS: PreviewEntry[] = [
@@ -48,7 +52,7 @@ export const PREVIEWS: PreviewEntry[] = [
   { path: '/v2-preview/theme-control', name: 'ThemeControl', kind: 'primitive' },
   { path: '/v2-preview/grade-history', name: 'GradeHistory', kind: 'primitive' },
   { path: '/v2-preview/check-glyph-row', name: 'CheckGlyphRow', kind: 'primitive' },
-  { path: '/v2-preview/screens/home', name: 'Final-Home', kind: 'screen' },
+  { path: '/v2-preview/screens/home', name: 'Final-Home', kind: 'screen', orange: 4 },
   {
     path: '/v2-preview/screens/crawl',
     name: 'Final-Crawl',

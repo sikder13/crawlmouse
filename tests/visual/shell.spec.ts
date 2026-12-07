@@ -259,6 +259,8 @@ test.describe('footer links', () => {
     ),
     // The external links footer-links.ts declares; any other off-site address still fails.
     ...FOOTER_SOCIAL.map((l) => l.href),
+    // Home's header carries the account door ("Start free", note 057) where sign-up is open.
+    '/signup',
   ]);
 
   for (const p of PAGES) {

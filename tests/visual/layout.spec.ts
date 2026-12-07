@@ -90,7 +90,8 @@ async function textThatDoesNotFit(page: Page) {
  * box and text shadows, SVG fill and stroke — on each element and on its ::before and ::after when
  * they render. A border, outline or decoration whose style or width leaves it unpainted is not
  * counted. The brand link (mark and wordmark) is not counted (rule 3:
- * the logo is brand).
+ * the logo is brand), nor is a drawn brand that is not a link (`data-v2-brand`: the mark and
+ * wordmark in the chrome of Home's example window).
  */
 async function orangeElements(page: Page) {
   return page.evaluate((oranges) => {
@@ -104,7 +105,7 @@ async function orangeElements(page: Page) {
     const out: { tag: string; primary: boolean; props: string[] }[] = [];
     const rendered = (c: string) => c !== 'none' && c !== 'normal';
     for (const el of Array.from(document.querySelectorAll('body *'))) {
-      if (el.closest('a[aria-label="Crawlmouse home"], nextjs-portal')) continue;
+      if (el.closest('a[aria-label="Crawlmouse home"], [data-v2-brand], nextjs-portal')) continue;
       // The element, and its ::before and ::after when they render (their content is set).
       for (const pseudo of [null, '::before', '::after'] as const) {
         const s = getComputedStyle(el, pseudo);
@@ -321,7 +322,7 @@ for (const width of LAYOUT_WIDTHS) {
         }
       });
 
-      test(`${p.name}: orange paint on ${p.orange === null ? 'at most one element' : p.orange === 1 ? 'exactly one element, the primary action' : 'no element: nothing for the reader to do yet'} (rule 3)`, async ({
+      test(`${p.name}: orange paint on ${p.orange === null ? 'at most one element' : p.orange === 1 ? 'exactly one element, the primary action' : p.orange === 4 ? 'exactly four elements, the primary actions among them' : 'no element: nothing for the reader to do yet'} (rule 3)`, async ({
         page,
       }) => {
         await openPreview(page, p.path);
@@ -329,6 +330,9 @@ for (const width of LAYOUT_WIDTHS) {
         if (p.orange === 1) {
           expect(orange).toHaveLength(1);
           expect(orange[0]?.primary).toBe(true);
+        } else if (p.orange === 4) {
+          expect(orange).toHaveLength(4);
+          expect(orange.filter((o) => o.primary).length).toBeGreaterThan(0);
         } else if (p.orange === 0) {
           expect(orange).toEqual([]);
         } else {

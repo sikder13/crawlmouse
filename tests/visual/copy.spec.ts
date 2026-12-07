@@ -32,7 +32,9 @@ import {
  * components/v2/footer-links.ts instead.
  */
 const SCREENS: { path: string; file: string; scheme: 'light' | 'dark'; screen: LockedScreen }[] = [
-  { path: '/v2-preview/screens/home', file: 'Final-Home.dc.html', scheme: 'light', screen: 'home' },
+  // Home is not compared: the owner approved a new Home (note 057, d1/research/home-a-hifi.html)
+  // that replaces the Final-Home lock. Its words are pinned by apps/web/__tests__/v2/screens.test.tsx,
+  // lib/v2/view/goal1-switch.test.ts and the perturbation test, from lib/v2/copy/home.ts.
   {
     path: '/v2-preview/screens/result',
     file: 'Final-Result.dc.html',
