@@ -2,6 +2,7 @@ import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { evidenceDir, getJson, putJson, supabaseEvidenceStore } from './evidence';
+import { cdnStorage } from './test-support/cdn-storage';
 import { memoryEvidenceStore } from './test-support/memory-evidence';
 import { EVIDENCE_BUCKET, evidencePath } from './types';
 
@@ -34,8 +35,8 @@ describe('evidence (D7)', () => {
             calls.push(['remove', bucket, paths]);
             return { error: null };
           },
-          download: async (path: string) => {
-            calls.push(['download', bucket, path]);
+          download: async (path: string, options: { cacheNonce?: string }, fetch: unknown) => {
+            calls.push(['download', bucket, path, typeof options.cacheNonce, fetch]);
             return { data: new Blob([new Uint8Array([1, 2])]), error: null };
           },
         }),
@@ -55,8 +56,33 @@ describe('evidence (D7)', () => {
         { upsert: true, contentType: 'application/gzip' },
       ],
       ['remove', EVIDENCE_BUCKET, ['a/b.json.gz']],
-      ['download', EVIDENCE_BUCKET, 'a/b.json.gz'],
+      ['download', EVIDENCE_BUCKET, 'a/b.json.gz', 'string', { cache: 'no-store' }],
     ]);
+  });
+
+  it('a get after a put reads the object as it stands, not the CDN copy (note 103)', async () => {
+    const cdn = cdnStorage();
+    const store = supabaseEvidenceStore(cdn.client);
+    const path = evidencePath(OWNER, 'render-full-progress');
+    // As row 17's steps use the path: the plan writes, a chunk reads and writes, and so on.
+    for (let v = 1; v <= 6; v += 1) {
+      await putJson(store, path, { v });
+      expect(await getJson(store, path)).toEqual({ v });
+    }
+    expect(cdn.staleReads()).toBe(0);
+  });
+
+  it('the CDN double serves the first copy read to a download with no nonce, as Storage did', async () => {
+    // The double is what the test above is measured against: without a nonce it must go stale.
+    const cdn = cdnStorage();
+    const bucket = cdn.client.storage.from(EVIDENCE_BUCKET);
+    const text = async (r: { data: Blob | null }) => await r.data!.text();
+    await bucket.upload('p', new TextEncoder().encode('v1'), { upsert: true });
+    expect(await text(await bucket.download('p'))).toBe('v1');
+    await bucket.upload('p', new TextEncoder().encode('v2'), { upsert: true });
+    expect(await text(await bucket.download('p'))).toBe('v1');
+    expect(await text(await bucket.download('p', { cacheNonce: 'a' }))).toBe('v2');
+    expect(cdn.staleReads()).toBe(1);
   });
 
   it('throws on a Storage error, naming the path', async () => {
