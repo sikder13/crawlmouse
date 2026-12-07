@@ -357,7 +357,7 @@ describe('the AI readability grade', () => {
             quotable: quotableScore(q),
             signals: signalsScore({ schema_org, content_signals }),
           };
-          const g = aiReadability(parts);
+          const g = aiReadability({ ...parts, cut_short: false });
           expect(AiReadabilitySchema.safeParse(g).success).toBe(true);
           const unscored = Object.values(parts).some((m) => m.score === null);
           expect(g.withheld).toBe(unscored);

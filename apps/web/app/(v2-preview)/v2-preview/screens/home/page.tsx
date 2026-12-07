@@ -1,9 +1,14 @@
+import { MarketingFonts } from '../../../../../components/v2/MarketingFonts';
 import { HomeScreen } from '../../../../../components/v2/screens/home/HomeScreen';
 import { shownFeatures } from '../../../../../lib/feature-switch';
 import { previewOnly } from '../../_preview/guard';
-import { homePreview } from '../../_preview/screens';
+import { homePage } from '../../../../../components/v2/screens/home/home-page';
 
 export default function HomeScreenPreview() {
   previewOnly();
-  return <HomeScreen data={homePreview(shownFeatures())} />;
+  return (
+    <MarketingFonts>
+      <HomeScreen {...homePage(shownFeatures())} />
+    </MarketingFonts>
+  );
 }

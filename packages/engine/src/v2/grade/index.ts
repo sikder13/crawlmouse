@@ -50,6 +50,12 @@ export interface AiInputs {
   readable: readonly ReadablePage[];
   quotable: QuotableInput;
   signals: SignalStates;
+  /**
+   * The crawl was cut short before MIN_GRADEABLE_PAGES gradeable pages were read: Technical SEO is
+   * refused as `too_few_gradeable_pages`. The AI letter is then withheld as `too_few_pages_read`,
+   * whatever its parts measured. A fix reads no more pages, so a regrade keeps it.
+   */
+  cut_short: boolean;
 }
 
 export interface Grades {
@@ -72,6 +78,7 @@ export function aiFrom(inputs: AiInputs): AiReadability {
     readable: readableScore(inputs.readable),
     quotable: quotableScore(inputs.quotable),
     signals: signalsScore(inputs.signals),
+    cut_short: inputs.cut_short,
   });
 }
 
@@ -108,6 +115,7 @@ export function gradeCheck(input: GradeInput): Grades {
     ),
     contentSignals(input.robots_txt),
   ];
+  const technical_seo = technicalSeo(seo);
   const ai: AiInputs = {
     crawlers: input.crawlers,
     readable: graded.map((p) => ({
@@ -116,12 +124,13 @@ export function gradeCheck(input: GradeInput): Grades {
     })),
     quotable: content.quotable,
     signals: { schema_org: declarations[0]!.state, content_signals: declarations[1]!.state },
+    cut_short: technical_seo.refusal.triggers.includes('too_few_gradeable_pages'),
   };
   const ai_readability = aiFrom(ai);
   const rate = quotableRate(content.quotable);
   return {
     grade_version: GRADE_VERSION,
-    technical_seo: technicalSeo(seo),
+    technical_seo,
     ai_readability,
     content: {
       score: rate === null ? null : round(100 * rate),

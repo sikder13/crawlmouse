@@ -16,6 +16,11 @@ const AXE = createRequire(
  */
 const WORDMARK_ACCENT = '[data-v2-wordmark] > span';
 const BRAND_LINK = 'a[aria-label="Crawlmouse home"]';
+/**
+ * The same logotype drawn where it is not a link: the chrome of Home's example window
+ * (`data-v2-brand`), whose "mouse" is a <b>.
+ */
+const DRAWN_WORDMARK_ACCENT = '[data-v2-brand] b';
 
 /**
  * The proof page is the one page drawn without Crawlmouse's header: an agency shows it to its client
@@ -77,7 +82,7 @@ async function axe(
         }));
       return { violations: flat(r.violations), incomplete: flat(r.incomplete) };
     },
-    [WORDMARK_ACCENT, scope] as const,
+    [`${WORDMARK_ACCENT}, ${DRAWN_WORDMARK_ACCENT}`, scope] as const,
   );
 }
 
@@ -96,6 +101,18 @@ async function axePasses(page: Page, scope = 'body') {
   // text. Its labels are --v2-mut and --v2-fg2 on --v2-s1, pairs tokens.test.ts holds to 4.5:1.
   await page.addStyleTag({
     content: 'svg[data-v2-map], svg[data-v2-chart] { visibility: hidden !important; }',
+  });
+  // Home (data-v2-home) draws decoration over and behind its text: aria-hidden layers (the
+  // atmosphere, the crawler lanes, the thread between chapters, the closing echo), pseudo
+  // elements (pill dots, switch knobs, the counters' sweep, the plan cards' glow) and gradient
+  // washes (the phone readout's fade, the featured cards' tint). axe cannot find
+  // a background through them. The first pass runs with them; these passes take them away, so
+  // each text's contrast is measured against the surface it sits on, and a failure still counts.
+  await page.addStyleTag({
+    content:
+      '[data-v2-home] [aria-hidden="true"] { visibility: hidden !important; } ' +
+      '[data-v2-home] *::before, [data-v2-home] *::after { content: none !important; } ' +
+      '[data-v2-home] * { background-image: none !important; }',
   });
   await page.evaluate(() => {
     document.querySelectorAll('[data-v2-scroll-region]').forEach((r) => {
@@ -128,6 +145,11 @@ for (const width of WIDTHS) {
 
       for (const p of PREVIEWS) {
         test(`${p.name}: no violations at any impact`, async ({ page }) => {
+          // A page that plays a timeline (registry `capture: 'screen'`, Home) is checked at its
+          // final frame: mid-timeline a chapter is still fading in, and axe reads its text at part
+          // opacity, so the result would depend on the runner's speed (seen in CI, dark, Home).
+          if ('capture' in p && p.capture === 'screen')
+            await page.emulateMedia({ reducedMotion: 'reduce' });
           await openPreview(page, p.path);
           await expectWordmarkExclusionIsTheWordmarkOnly(page);
           const { violations, undecided } = await axePasses(page);
@@ -435,6 +457,73 @@ test.describe('reduced motion', () => {
     expect(animate).toBeGreaterThan(10);
     expect(transitions).toBeGreaterThan(0);
   });
+
+  // Home under reduced motion jumps its example window to the last step at once. globals.css
+  // shortens transition durations under the preference but not their delays, so a scene that keeps
+  // a delay still waits there, out of place and invisible; whether a check lands in that wait
+  // depends on the runner (seen in CI at 390px). Read from each element's computed style, so it
+  // does not depend on timing: duration plus delay, longest of its transitions.
+  const longTransitions = async (
+    browser: import('./pw').Browser,
+    reducedMotion: 'reduce' | 'no-preference',
+  ) => {
+    const context = await browser.newContext({
+      reducedMotion,
+      viewport: { width: 1280, height: 900 },
+    });
+    const page = await context.newPage();
+    await openPreview(page, '/v2-preview/screens/home');
+    const long = await page.evaluate(() =>
+      Array.from(document.querySelectorAll('[data-v2-shell] *'))
+        .filter((el) => {
+          const s = getComputedStyle(el);
+          const d = s.transitionDuration.split(',').map(parseFloat);
+          const l = s.transitionDelay.split(',').map(parseFloat);
+          return Math.max(...d.map((x, i) => x + (l[i % l.length] ?? 0))) > 0.001;
+        })
+        .map((el) => `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 60)}`),
+    );
+    await context.close();
+    return long;
+  };
+
+  test('Home: no element carries a transition longer than 1 ms under reduced motion', async ({
+    browser,
+  }) => {
+    expect(await longTransitions(browser, 'reduce')).toEqual([]);
+  });
+
+  test('Home without the preference does carry them, so the check above can fail', async ({
+    browser,
+  }) => {
+    expect((await longTransitions(browser, 'no-preference')).length).toBeGreaterThan(0);
+  });
+});
+
+/**
+ * Home's crawler table while it plays. Before a row's verdict lands each pill reads "testing" in its
+ * waiting colours, for up to five seconds, and a visitor reads it then. The page clock is held, so no
+ * verdict lands, and the fade is off, so axe reads the pills at full opacity: the state itself is
+ * checked, not whichever moment a runner happens to reach.
+ */
+test.describe("Home's crawler table while it plays", () => {
+  for (const colorScheme of SCHEMES) {
+    test(`the waiting pills pass axe, ${colorScheme}`, async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: HEIGHT[1280] });
+      await page.emulateMedia({ colorScheme, reducedMotion: 'no-preference' });
+      await page.clock.install();
+      await openPreview(page, '/v2-preview/screens/home');
+      await page.addStyleTag({ content: '[class*="Home_rise"]{transition:none !important}' });
+      const table = page.locator('[data-h="tbl"]');
+      await table.scrollIntoViewIfNeeded();
+      const waiting = table.getByText('testing', { exact: true });
+      // The waiting state is on screen: a pass here is about it, not about the verdicts.
+      await expect(waiting.first()).toBeVisible();
+      expect(await waiting.count()).toBeGreaterThan(8);
+      const { violations } = await axe(page, '[data-h="tbl"]');
+      expect(violations).toEqual([]);
+    });
+  }
 });
 
 /**
@@ -472,6 +561,11 @@ test.describe('the forms say what is wrong, where, and keep focus', () => {
       test('Home: the address is checked, the error is under the field, axe is clean', async ({
         page,
       }) => {
+        // At its final frame, as the page-level axe test checks Home: playing, Home's frames fade in
+        // as they reach the viewport, and axe reads a frame caught mid-fade at part opacity, so the
+        // result depended on the runner's speed (main went red at 76bcb5cce, green on b3f4b5b52).
+        // What a frame shows while it plays is checked on its own below, with time held still.
+        await page.emulateMedia({ reducedMotion: 'reduce' });
         await openPreview(page, '/v2-preview/screens/home');
         const field = page.locator('#url');
         await field.focus();
@@ -633,7 +727,6 @@ test.describe('forced colours', () => {
   const CASES = [
     { path: '/v2-preview/screens/crawl?at=128000', width: 1280, emptyFrame: 'transparent' },
     { path: '/v2-preview/screens/crawl?at=128000', width: 390, emptyFrame: 'text' },
-    { path: '/v2-preview/screens/home', width: 1280, emptyFrame: 'none' },
   ];
   for (const c of CASES) {
     test(`${c.path} at ${c.width}px: the legend's keys and the bar keep their marks, and no empty frame is drawn`, async ({

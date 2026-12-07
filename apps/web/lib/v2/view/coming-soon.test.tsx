@@ -19,15 +19,12 @@ import { v2LlmsDescriptor } from '../../seo/site-copy';
 import { alertDeps } from '../monitor/functions';
 import { ALL_SHOWN } from '../features';
 import { fixture } from '../fixtures';
-import { stateAt } from '../progress';
-import { CHECKS, recording } from '../recordings';
 import { agenciesView } from './agencies';
 import { alertsView } from './alerts';
 import { checkDescription, checkPageView } from './check-pages';
 import { dashboardView } from './dashboard';
-import { homeView } from './home';
+import { homePage } from '../../../components/v2/screens/home/home-page';
 import { integrationsView } from './integrations';
-import { mapDrawing } from './map';
 import { pricingView } from './pricing';
 import { siteView } from './site';
 
@@ -72,30 +69,17 @@ describe('the variable', () => {
   });
 });
 
-const home = (f: typeof SOON) =>
-  render(
-    <HomeScreen
-      data={homeView(
-        fixture('bad-site'),
-        CHECKS.badFirstAudit,
-        { map: mapDrawing('bad-site'), end: stateAt(recording('bad-site').events, Infinity) },
-        f,
-      )}
-    />,
-  ).body;
+const home = (f: typeof SOON) => render(<HomeScreen {...homePage(f)} />).body;
 
 describe('home', () => {
-  it('marks the letter, the figures, Slack and the reports under the agency’s brand', () => {
-    const text = home(SOON).textContent!;
-    expect(text).toContain('alerts to Slack (coming soon)');
-    expect(text).toContain('reports on your domain with your logo (coming soon)');
-    expect(text).toContain('Text it can read (coming soon)');
-    expect(text).toContain('only through JavaScript (coming soon)');
-    expect(home(SOON).querySelectorAll('[data-v2-coming]')).toHaveLength(2);
-    const card = [...home(SOON).querySelectorAll('[data-v2-grade]')].find((g) =>
-      g.textContent!.startsWith('AI readability'),
-    )!;
-    expect(card.parentElement!.textContent).toContain('Coming soon');
+  it('marks the letter, the text read, renders and the reports under the agency’s brand', () => {
+    const body = home(SOON);
+    const text = body.textContent!;
+    expect(text).toContain('your logo and domain Coming soon');
+    expect(text).toContain('10 full renders a month Coming soon');
+    expect(text).toContain('letter coming soon');
+    // The marks are the module's mark, and only where the switch says coming.
+    expect(body.querySelectorAll('[data-v2-coming]').length).toBeGreaterThan(0);
   });
 
   it('keeps each heading, and has no mark when nothing is coming', () => {

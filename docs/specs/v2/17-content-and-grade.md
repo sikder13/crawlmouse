@@ -79,15 +79,16 @@ The total is the sum of the four components, given when the four have a score; i
 | `D-`   | 40.00 or more |
 | `F`    | 0.00 or more  |
 
-| Reason                      | Means                                                                                                                                                                                                |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `too_few_crawlers_measured` | Fewer than two scored crawlers have enough measured pages to give Access a score.                                                                                                                    |
-| `blocked_by_choice`         | robots.txt disallows the scored crawlers on the pages whose rules were read: the site's stated choice, so Access is not scored.                                                                      |
-| `readable_unmeasured`       | A template of the graded pages has no page rendered in a browser, so the share of text served without JavaScript is not known.                                                                       |
-| `quotable_unmeasured`       | No content check counts in Quotable (a check counts once it clears the bar on an independent, held-out label set), or a counted check could not be read on some graded pages, or applied to no page. |
-| `signals_unmeasured`        | Whether schema.org markup or Content Signals are present could not be decided.                                                                                                                       |
-| `crawler_too_few_pages`     | For a fix's effect only: the fix's crawler has fewer than two pages that decide its share, so how much Access it adds is not known.                                                                  |
-| `check_not_scored`          | For a fix's effect only: the fix's content check is reported but not counted in Quotable (it has not cleared the bar on an independent, held-out label set), so it adds no points yet.               |
+| Reason                      | Means                                                                                                                                                                                                                                                  |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `too_few_crawlers_measured` | Fewer than two scored crawlers have enough measured pages to give Access a score.                                                                                                                                                                      |
+| `blocked_by_choice`         | robots.txt disallows the scored crawlers on the pages whose rules were read: the site's stated choice, so Access is not scored.                                                                                                                        |
+| `readable_unmeasured`       | A template of the graded pages has no page rendered in a browser, so the share of text served without JavaScript is not known.                                                                                                                         |
+| `quotable_unmeasured`       | No content check counts in Quotable (a check counts once it clears the bar on an independent, held-out label set), or a counted check could not be read on some graded pages, or applied to no page.                                                   |
+| `signals_unmeasured`        | Whether schema.org markup or Content Signals are present could not be decided.                                                                                                                                                                         |
+| `crawler_too_few_pages`     | For a fix's effect only: the fix's crawler has fewer than two pages that decide its share, so how much Access it adds is not known.                                                                                                                    |
+| `too_few_pages_read`        | The crawl was cut short, by the site, the page cap or the time budget, before five gradeable pages were read (Technical SEO is refused as too_few_gradeable_pages), so the letter would rest on too few pages. What each part measured is still shown. |
+| `check_not_scored`          | For a fix's effect only: the fix's content check is reported but not counted in Quotable (it has not cleared the bar on an independent, held-out label set), so it adds no points yet.                                                                 |
 
 ## Technical SEO
 

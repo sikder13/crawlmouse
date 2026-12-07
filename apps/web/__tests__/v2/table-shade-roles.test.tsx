@@ -29,7 +29,6 @@ const roled = (d: Document) => d.querySelectorAll('table [role], table[role]').l
 
 describe('the public pages’ tables are as they were', () => {
   it.each([
-    ['/', () => homeElement()],
     ['/pricing', () => <PricingScreen view={pricingSignedOut()} />],
     ['/r/', () => <PublicReportPreview name="bad-site" />],
   ] as const)('%s: no table shade and no added role', (_, el) => {
@@ -37,6 +36,21 @@ describe('the public pages’ tables are as they were', () => {
     expect(d.querySelectorAll('table').length).toBeGreaterThan(0);
     expect(shaded(d)).toBe(0);
     expect(roled(d)).toBe(0);
+  });
+
+  // The approved Home (note 057) draws its crawler table as the design's grid, not with Table: an
+  // ARIA table whose every row has the header's cells, and no shade.
+  it('/: the crawler table is one ARIA table, each row as wide as its header, with no shade', () => {
+    const d = doc(homeElement());
+    const t = d.querySelector('[role="table"]')!;
+    expect(t.getAttribute('aria-label')).toBe('What each crawler got back, by template');
+    const head = t.querySelectorAll('[role="row"]')[0]!.querySelectorAll('[role="columnheader"]');
+    const rows = [...t.querySelectorAll('[role="row"]')].filter((r) =>
+      r.querySelector('[role="cell"] ~ [role="cell"]'),
+    );
+    expect(rows.length).toBeGreaterThan(0);
+    for (const r of rows) expect(r.querySelectorAll('[role="cell"]').length).toBe(head.length);
+    expect(shaded(d)).toBe(0);
   });
 
   it('a Table given neither opt-in renders its scroll region, table and cells without them', () => {

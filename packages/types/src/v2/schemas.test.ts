@@ -966,6 +966,24 @@ const CASES: RuleCase[] = [
     }),
   },
   {
+    rule: 'withheld_reasons_match',
+    breaks: 'too_few_pages_read beside a reason for a part that has a score',
+    schema: AiReadabilitySchema,
+    input: () => ({
+      ...cutShort('three'),
+      withheld_reasons: ['too_few_pages_read', 'signals_unmeasured'],
+    }),
+  },
+  {
+    rule: 'withheld_reasons_match',
+    breaks: 'too_few_pages_read twice',
+    schema: AiReadabilitySchema,
+    input: () => ({
+      ...cutShort('four'),
+      withheld_reasons: ['too_few_pages_read', 'too_few_pages_read'],
+    }),
+  },
+  {
     rule: 'content_score_withheld',
     breaks: 'no score, and no reason',
     schema: ContentSummarySchema,
@@ -1705,6 +1723,48 @@ describe('an AI letter from Access, Readable and Signals (total_from)', () => {
     );
     expect(grades.length).toBeGreaterThan(0);
     expect(grades.filter((g) => 'total_from' in g)).toEqual([]);
+  });
+});
+
+/** A letter withheld because the crawl was cut short before five gradeable pages: every part scored. */
+const cutShort = (from: 'three' | 'four') => {
+  const g = threePartLetter();
+  const quotable = { score: 14.1, max: 20, heuristic: true, range: null };
+  const four: Record<string, unknown> = { ...g, components: { ...g.components, quotable } };
+  delete four.total_from;
+  return {
+    ...(from === 'three' ? g : four),
+    withheld: true as const,
+    withheld_reasons: ['too_few_pages_read'],
+    total: null,
+    grade: null,
+  };
+};
+
+describe('too_few_pages_read: a crawl cut short before five gradeable pages', () => {
+  it('parses a letter withheld for it alone, every part scored, from three parts or four', () => {
+    expect(AiReadabilitySchema.safeParse(cutShort('three')).success).toBe(true);
+    expect(AiReadabilitySchema.safeParse(cutShort('four')).success).toBe(true);
+  });
+
+  it('parses it named first, beside the reason an unscored part gives', () => {
+    const g = threePartWithheld();
+    const both = { ...g, withheld_reasons: ['too_few_pages_read', 'readable_unmeasured'] };
+    expect(AiReadabilitySchema.safeParse(both).success).toBe(true);
+  });
+
+  it('does not excuse a missing reason: an unscored part still names its own', () => {
+    const g = threePartWithheld();
+    const r = AiReadabilitySchema.safeParse({ ...g, withheld_reasons: ['too_few_pages_read'] });
+    expect(r.success).toBe(false);
+  });
+
+  it('does not let a given letter name it', () => {
+    const r = AiReadabilitySchema.safeParse({
+      ...threePartLetter(),
+      withheld_reasons: ['too_few_pages_read'],
+    });
+    expect(r.success).toBe(false);
   });
 });
 
