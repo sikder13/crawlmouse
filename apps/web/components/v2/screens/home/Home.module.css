@@ -1339,6 +1339,22 @@
   opacity: 0;
   transform: translateX(-28px);
 }
+/* Reduced motion: a scene changes in place, without the slide or the fade (the reduced-motion rule
+   above stops animations, not transitions). */
+.m2.rm .sc,
+.m2.rm .sc.on,
+.m2.rm .sc.gone {
+  transform: none;
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .m2 .sc,
+  .m2 .sc.on,
+  .m2 .sc.gone {
+    transform: none;
+    transition: none;
+  }
+}
 .m2 .k2 {
   font-size: 12.5px;
   color: var(--v2-m2-mut);

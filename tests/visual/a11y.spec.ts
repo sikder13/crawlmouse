@@ -457,6 +457,47 @@ test.describe('reduced motion', () => {
     expect(animate).toBeGreaterThan(10);
     expect(transitions).toBeGreaterThan(0);
   });
+
+  // Home under reduced motion jumps its example window to the last step at once. globals.css
+  // shortens transition durations under the preference but not their delays, so a scene that keeps
+  // a delay still waits there, out of place and invisible; whether a check lands in that wait
+  // depends on the runner (seen in CI at 390px). Read from each element's computed style, so it
+  // does not depend on timing: duration plus delay, longest of its transitions.
+  const longTransitions = async (
+    browser: import('./pw').Browser,
+    reducedMotion: 'reduce' | 'no-preference',
+  ) => {
+    const context = await browser.newContext({
+      reducedMotion,
+      viewport: { width: 1280, height: 900 },
+    });
+    const page = await context.newPage();
+    await openPreview(page, '/v2-preview/screens/home');
+    const long = await page.evaluate(() =>
+      Array.from(document.querySelectorAll('[data-v2-shell] *'))
+        .filter((el) => {
+          const s = getComputedStyle(el);
+          const d = s.transitionDuration.split(',').map(parseFloat);
+          const l = s.transitionDelay.split(',').map(parseFloat);
+          return Math.max(...d.map((x, i) => x + (l[i % l.length] ?? 0))) > 0.001;
+        })
+        .map((el) => `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 60)}`),
+    );
+    await context.close();
+    return long;
+  };
+
+  test('Home: no element carries a transition longer than 1 ms under reduced motion', async ({
+    browser,
+  }) => {
+    expect(await longTransitions(browser, 'reduce')).toEqual([]);
+  });
+
+  test('Home without the preference does carry them, so the check above can fail', async ({
+    browser,
+  }) => {
+    expect((await longTransitions(browser, 'no-preference')).length).toBeGreaterThan(0);
+  });
 });
 
 /**
