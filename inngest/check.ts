@@ -705,10 +705,11 @@ function failedEvent(
 /**
  * The persist steps (F-330): `persist`, then `persist-1`, `persist-2`, … while rows are left, each
  * from where the last stopped (persist.ts writes at most the stored cut's pieces a step), so no
- * invocation runs toward the route's 300 s and a retry repeats one step's pieces. The first step
- * keeps its id. An output stored by a release before this has no `next` and ends the steps. A
- * persist that starts again from piece 0 after a shortfall says so (`restarted`), and the steps
- * after it carry that on. Past PERSIST_STEPS_MAX further steps the check fails persist_failed.
+ * invocation runs toward 300 s (the route's `maxDuration` is 800 s) and a retry repeats one step's
+ * pieces. The first step keeps its id. An output stored by a release before this has no `next` and
+ * ends the steps. A persist that starts again from piece 0 after a shortfall says so (`restarted`),
+ * and the steps after it carry that on. Past PERSIST_STEPS_MAX further steps the check fails
+ * persist_failed.
  */
 export async function persistAll(
   run: <T>(id: string, fn: () => Promise<T>) => Promise<T>,
