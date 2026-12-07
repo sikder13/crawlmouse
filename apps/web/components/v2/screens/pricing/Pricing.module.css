@@ -128,16 +128,6 @@
 .m2 .field:focus {
   border-color: var(--v2-m2-ctl);
 }
-@keyframes in {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
 .m2 .acc h3 {
   font-size: 22px;
 }
@@ -157,11 +147,6 @@
   color: var(--v2-m2-mut);
   font: 600 11px var(--v2-m2-text);
   letter-spacing: 0.01em;
-}
-@keyframes sp {
-  to {
-    transform: rotate(360deg);
-  }
 }
 .m2 section {
   padding: 120px 0 0;
@@ -196,14 +181,6 @@
   padding: 56px 0;
   font-size: 14px;
   color: var(--v2-m2-mut);
-}
-@keyframes fade {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
 }
 @media (max-width: 760px) {
   .m2 .wrap {
@@ -242,28 +219,6 @@
   .m2 .final {
     padding: 96px 0 84px;
   }
-}
-.m2 .who {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 16px;
-  margin-top: 40px;
-}
-.m2 .who b {
-  font: 600 20px/1.25 var(--v2-m2-display);
-}
-.m2 .who p {
-  font-size: 14.5px;
-  color: var(--v2-m2-fg2);
-}
-.m2 .who ul {
-  margin: 0;
-  padding-left: 18px;
-  font-size: 14px;
-  color: var(--v2-m2-fg2);
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
 }
 .m2 .faq details {
   border-top: 1px solid var(--v2-m2-line);
@@ -315,7 +270,7 @@
   background: color-mix(in srgb, var(--v2-m2-acc) 7%, var(--v2-m2-s1));
 }
 .m2 .ptab thead .pro {
-  border-top: 2px solid var(--v2-m2-acc);
+  border-top: 2px solid color-mix(in srgb, var(--v2-m2-acc) 55%, var(--v2-m2-line));
 }
 .m2 .ptab .price-row td {
   font: 600 20px var(--v2-m2-display);
@@ -329,14 +284,6 @@
   color: var(--v2-m2-fg);
 }
 @media (max-width: 760px) {
-  .m2 .who {
-    grid-template-columns: 1fr;
-  }
-  .m2 .ptab {
-    display: block;
-    overflow-x: auto;
-    white-space: normal;
-  }
   .m2 .ptab th,
   .m2 .ptab td {
     min-width: 140px;
@@ -354,7 +301,11 @@
   color: var(--v2-m2-mut);
 }
 .m2 .tag.cm {
-  background: color-mix(in srgb, var(--v2-m2-ok) 16%, transparent);
+  background: color-mix(
+    in srgb,
+    var(--v2-m2-ok) 8%,
+    transparent
+  ); /* the design's 16-18% left this text under 4.5:1 in light (axe) */
   color: var(--v2-m2-ok);
 }
 .m2 {
@@ -416,117 +367,12 @@
   color: inherit;
   cursor: pointer;
 }
-.m2 .pc {
-  --v2-m2-mx: 50%;
-  --v2-m2-my: 0%;
-  isolation: isolate;
-  overflow: hidden;
-}
-.m2 .pc::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  z-index: -1;
-  opacity: 0;
-  background: radial-gradient(
-    380px circle at var(--v2-m2-mx) var(--v2-m2-my),
-    rgba(var(--v2-m2-glow), 0.14),
-    transparent 60%
-  );
-}
-.m2 .pc::before {
-  content: '';
-  position: absolute;
-  inset: -1px;
-  border-radius: inherit;
-  padding: 1px;
-  pointer-events: none;
-  opacity: 0;
-  background: radial-gradient(
-    240px circle at var(--v2-m2-mx) var(--v2-m2-my),
-    rgba(var(--v2-m2-glow), 0.75),
-    transparent 70%
-  );
-  -webkit-mask:
-    linear-gradient(black 0 0) content-box,
-    linear-gradient(black 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-}
-.m2 .pc:hover,
-.m2 .pc.lit {
-  transform: translateY(-6px);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.06),
-    0 30px 60px -20px rgba(0, 0, 0, 0.6);
-}
-.m2 .pc:hover::after,
-.m2 .pc:hover::before,
-.m2 .pc.lit::after,
-.m2 .pc.lit::before {
-  opacity: 1;
-}
-.m2 .pc .pd,
-.m2 .pc .amt {
-}
-.m2 .pc:hover .amt,
-.m2 .pc.lit .amt {
-  transform: translateY(-2px);
-}
-.m2 .pc:hover .pd,
-.m2 .pc.lit .pd {
-  color: var(--v2-m2-fg);
-}
 .m2 .pc.pro {
   border-color: color-mix(in srgb, var(--v2-m2-acc) 55%, var(--v2-m2-line));
-}
-.m2 .pc.pro::before {
-  opacity: 0.55;
-  background: linear-gradient(
-    160deg,
-    color-mix(in srgb, var(--v2-m2-acc) 85%, transparent),
-    transparent 45%,
-    transparent 70%,
-    rgba(var(--v2-m2-glow), 0.5)
-  );
-}
-.m2 .pc.pro:hover::before,
-.m2 .pc.pro.lit::before {
-  opacity: 1;
-  background: radial-gradient(
-    260px circle at var(--v2-m2-mx) var(--v2-m2-my),
-    color-mix(in srgb, var(--v2-m2-acc) 90%, transparent),
-    transparent 70%
-  );
-}
-@media (prefers-reduced-motion: reduce) {
-  .m2 .pc:hover,
-  .m2 .pc.lit {
-    transform: none;
-  }
-  .m2 .pc:hover .amt,
-  .m2 .pc.lit .amt {
-    transform: none;
-  }
-}
-.m2.rm .pc:hover,
-.m2.rm .pc.lit {
-  transform: none;
 }
 @media (max-width: 760px) {
   .m2 {
     --v2-m2-hdr: 56px;
-  }
-}
-@keyframes dot {
-  0%,
-  100% {
-    opacity: 0.2;
-  }
-  50% {
-    opacity: 0.9;
   }
 }
 .m2 .k2,
@@ -539,11 +385,6 @@
   text-transform: uppercase;
   font-size: 11px;
 }
-@keyframes caret {
-  50% {
-    opacity: 0;
-  }
-}
 .m2 .k2,
 .m2 .coming {
   font-size: var(--v2-m2-lab) !important;
@@ -552,7 +393,8 @@
 .m2 .btn:focus-visible,
 .m2 .field:focus-visible,
 .m2 .pc:focus-visible,
-.m2 a:focus-visible {
+.m2 a:focus-visible,
+.m2 summary:focus-visible {
   outline: 2px solid var(--v2-m2-sec);
   outline-offset: 2px;
 }
@@ -636,7 +478,11 @@
   height: 20px;
   padding: 0 7px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--v2-m2-ok) 18%, transparent);
+  background: color-mix(
+    in srgb,
+    var(--v2-m2-ok) 8%,
+    transparent
+  ); /* the design's 16-18% left this text under 4.5:1 in light (axe) */
   color: var(--v2-m2-ok);
   font: 600 11.5px var(--v2-m2-text);
 }
@@ -659,11 +505,7 @@
 }
 .m2 .pc.pro {
   border-color: color-mix(in srgb, var(--v2-m2-acc) 55%, var(--v2-m2-line));
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--v2-m2-acc) 7%, var(--v2-m2-s1)),
-    var(--v2-m2-s1) 46%
-  );
+  background: color-mix(in srgb, var(--v2-m2-acc) 4%, var(--v2-m2-s1));
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.3);
 }
 .m2 .pt {
@@ -680,8 +522,8 @@
   height: 22px;
   padding: 0 9px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--v2-m2-acc) 16%, transparent);
-  color: var(--v2-m2-acc);
+  background: var(--v2-m2-s3);
+  color: var(--v2-m2-fg);
   font: 600 11.5px var(--v2-m2-text);
 }
 .m2 .pp {
@@ -769,7 +611,8 @@
 }
 .m2 .req.on {
   display: grid;
-  animation: in 0.3s var(--v2-m2-ease-out);
+  /* The request form is always open here, so it starts at the top and does not animate in. */
+  align-items: start;
 }
 .m2 .reqf {
   display: grid;
@@ -803,7 +646,7 @@
 .m2 .cmpw .mat {
   margin-top: 32px;
 }
-.m2 .mat tr.grp th {
+.m2 .mat tr.grp td {
   padding: 22px 16px 8px;
   font: 600 12.5px var(--v2-m2-text);
   letter-spacing: 0.05em;
@@ -814,7 +657,8 @@
 .m2 .mat td.no {
   color: var(--v2-m2-ctl);
 }
-.m2 .mat td {
+.m2 .mat td,
+.m2 .mat tbody th {
   vertical-align: top;
 }
 .m2 .ends .er {
@@ -901,7 +745,7 @@
   font-family: var(--v2-m2-num) !important;
   font-weight: 500 !important;
 }
-.m2 .mat tr.grp th {
+.m2 .mat tr.grp td {
   font-family: var(--v2-m2-num);
   font-size: var(--v2-m2-lab);
   letter-spacing: var(--v2-m2-lab-track);
@@ -1028,8 +872,20 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+.m2 .ck {
+  vertical-align: -2px;
+}
+.m2 .tscroll:focus-visible {
+  outline: 2px solid var(--v2-m2-sec);
+  outline-offset: 2px;
+}
 .m2 .tscroll {
   overflow-x: auto;
+  /* The cells' hidden labels are absolutely placed: this box must contain them, or they widen the page. */
+  position: relative;
+  /* Room for a focus ring (2px, 2px out) inside the scrolling box, which would otherwise cut it. */
+  padding: 0 4px 4px;
+  margin: 0 -4px;
 }
 .m2 .reqt {
   font: 600 16px var(--v2-m2-text);
@@ -1071,4 +927,25 @@
   margin: 0;
   font-size: 13px;
   color: var(--v2-m2-bad);
+}
+/* The plan cards are a labelled section here and a div in the design, so they do not take the
+   design's section spacing. */
+.m2 section.cards3 {
+  padding-top: 0;
+}
+/* "Included in every plan" is the section's heading here (a span in the design): a pill, so it
+   does not take the headings' 22ch measure. */
+.m2 h2.tag {
+  max-width: none;
+}
+/* On a phone the table scrolls sideways, and its row of plan buttons would sit half out of view
+   when focused; the same buttons are on the plan cards above. */
+@media (max-width: 760px) {
+  .m2 .ptab tr.acts {
+    display: none;
+  }
+}
+/* On the selected interval's grey chip the green tag sits on white, so it keeps 4.5:1. */
+.m2 .bill a.on .save {
+  background: var(--v2-m2-s1);
 }

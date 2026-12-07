@@ -7,6 +7,7 @@ import { PageShell } from '../../PageShell';
 import { VisuallyHidden } from '../../VisuallyHidden';
 import { LOG_IN, MARKETING_NAV } from '../../footer-links';
 import { ACCOUNT_NAV } from '@/lib/v2/view/account-actions';
+import { ScrollRegion } from '../../ScrollRegion';
 import { Capability, ComingMark } from '../agencies/Capability';
 import { AuditForm } from '../home/AuditForm';
 import { AgencyPlusForm, type ContactState } from './AgencyPlusForm';
@@ -144,7 +145,10 @@ function Cell({
     <>
       {value === true ? (
         <>
-          <span aria-hidden="true">✓</span>
+          {/* Drawn, not a glyph: a lone ✓ is text axe cannot judge for contrast. */}
+          <svg className={c('ck')} width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+            <path d="M2.5 7.5l3 3 6-7" fill="none" stroke="currentColor" strokeWidth="1.8" />
+          </svg>
           <VisuallyHidden>Included</VisuallyHidden>
         </>
       ) : (
@@ -286,7 +290,7 @@ export function PricingScreen({ view, contact }: { view: PricingView; contact?: 
             <div className={c('wrap')}>
               <h2>{view.compare.title}</h2>
               <p className={c('lead')}>{view.compare.lead}</p>
-              <div className={c('tscroll')}>
+              <ScrollRegion className={c('tscroll')} label={view.compare.title}>
                 <table className={c('ptab mat')}>
                   <caption className={c('vh')}>{view.compare.title}</caption>
                   <thead>
@@ -305,9 +309,7 @@ export function PricingScreen({ view, contact }: { view: PricingView; contact?: 
                     {view.compare.groups.map((g) => (
                       <Fragment key={g.name}>
                         <tr className={c('grp')}>
-                          <th scope="colgroup" colSpan={tiers.length + 1}>
-                            {g.name}
-                          </th>
+                          <td colSpan={tiers.length + 1}>{g.name}</td>
                         </tr>
                         {g.rows.map((r) => (
                           <tr key={r.label.text} data-capability={r.label.capabilities.join(' ')}>
@@ -326,7 +328,7 @@ export function PricingScreen({ view, contact }: { view: PricingView; contact?: 
                         ))}
                       </Fragment>
                     ))}
-                    <tr>
+                    <tr className={c('acts')}>
                       <td />
                       {view.plans.map((p) => (
                         <td key={p.tier} className={c(p.tier === 'pro' ? 'pro' : '')}>
@@ -336,7 +338,7 @@ export function PricingScreen({ view, contact }: { view: PricingView; contact?: 
                     </tr>
                   </tbody>
                 </table>
-              </div>
+              </ScrollRegion>
             </div>
           </section>
 
