@@ -27,9 +27,10 @@ import {
   recordedInput,
   seedsOf,
 } from '../../../../../../packages/engine/fixtures/v2/build/recorded';
-import { getJson, putJson } from '../evidence';
+import { getJson, putJson, supabaseEvidenceStore } from '../evidence';
 import { objectNames } from '../keep';
 import { fakeWorker, memoryStore, queuedCheck } from '../test-support/fakes';
+import { cdnStorage } from '../test-support/cdn-storage';
 import { memoryEvidenceStore } from '../test-support/memory-evidence';
 import { AFTER_RENDER_MIN_S, RENDER_SHARE_S, RESERVE_S } from '../limits';
 import { REQUEST_TIMEOUT_MS } from '@crawlmouse/engine/v2/pipeline';
@@ -124,6 +125,14 @@ interface RecordedOver {
   /** The queued check's grade version, and the environment the steps read (the switch). */
   gradeVersion?: string;
   env?: Record<string, string>;
+  /** Note 104: 'storage' runs on supabaseEvidenceStore over the Storage CDN double; memory when unset. */
+  evidence?: 'memory' | 'storage';
+}
+
+/** The stored objects of a rig on the memory evidence store; a rig on 'storage' has none to list. */
+function objectsOf(evidence: object): ReturnType<typeof memoryEvidenceStore>['objects'] {
+  if (!('objects' in evidence)) throw new Error('objectsOf: not the memory evidence store');
+  return (evidence as ReturnType<typeof memoryEvidenceStore>).objects;
 }
 
 async function runRecorded(over: RecordedOver = {}) {
@@ -163,7 +172,10 @@ function recordedRig(over: RecordedOver = {}) {
     ],
     iso,
   );
-  const evidence = memoryEvidenceStore();
+  const evidence =
+    over.evidence === 'storage'
+      ? supabaseEvidenceStore(cdnStorage().client)
+      : memoryEvidenceStore();
   let nonces = 0;
   const deps: StepDeps = {
     store,
@@ -262,7 +274,7 @@ describe('checkSteps under runCheck, on the recorded worker batches', () => {
   it('stores every batch, the seeds, the render and the map, and deletes the built check', async () => {
     const { evidence, batches } = await runRecorded();
     const base = `anon/${SITE_ID}/${CHECK}`;
-    expect([...evidence.objects.keys()].sort()).toEqual(
+    expect([...objectsOf(evidence).keys()].sort()).toEqual(
       [
         `${base}/batch-1.json.gz`,
         `${base}/batch-2.json.gz`,
@@ -599,6 +611,8 @@ async function runWithFullRender(opts: {
   hide?: string;
   failFullRender?: boolean;
   gradeVersion?: string;
+  /** 'storage': the production evidence store over Storage and its CDN; memory otherwise. */
+  evidence?: 'memory' | 'storage';
 }) {
   persisted.length = 0;
   const clock = { now: T0 };
@@ -630,7 +644,9 @@ async function runWithFullRender(opts: {
   const asked = opts.asked ?? true;
   // The request took the month's use before the check was queued (POST /api/sites/[id]/checks).
   if (asked) await memory.store.takeFullRender(ACCOUNT, CHECK, 10);
-  const evidence = memoryEvidenceStore();
+  // The production store over Storage's CDN (test-support/cdn-storage.ts), or one in memory.
+  const cdn = opts.evidence === 'storage' ? cdnStorage() : null;
+  const evidence = cdn ? supabaseEvidenceStore(cdn.client) : memoryEvidenceStore();
   let nonces = 0;
   const deps: StepDeps = {
     store: memory.store,
@@ -717,7 +733,7 @@ async function runWithFullRender(opts: {
   };
   const result = await runCheck({ event: { data: event }, step: tools, runId: 'run-1' }, steps);
   const held = memory.fullRenders.get(ACCOUNT) ?? new Set<string>();
-  return { result, ids, fullIds, held, evidence, readUrls };
+  return { result, ids, fullIds, held, evidence, readUrls, cdn };
 }
 
 const measured = () => {
@@ -752,6 +768,32 @@ describe('row 17: a full render, asked for, end to end', () => {
     expect(sampleOnly.ids).not.toContain('full-render');
     // Every rendered page, the chunks' included, was read by the worker's reader (questions/042).
     for (const p of full.pages.filter((q) => q.rendered)) expect(readUrls.has(p.url)).toBe(true);
+  });
+
+  it('on the production evidence store over the Storage CDN, merge counts the pages the chunks rendered (note 103)', async () => {
+    // Production check 4737c4c7 (nahltech.com, 7 Dec): the chunks spent browser time on the 37 pages
+    // the sample did not hold, the worker read them, and merge counted 0 and gave the use back. The
+    // chunks rewrite render-full-progress; read back through the CDN, a later step got the plan's
+    // copy, whose done.pages is empty.
+    const sampleOnly = await runWithFullRender({ tier: 'pro', asked: false, evidence: 'storage' });
+    const sampled = measured();
+    const { fullIds, held, evidence, readUrls, cdn } = await runWithFullRender({
+      tier: 'pro',
+      evidence: 'storage',
+    });
+    expect(sampleOnly.ids).not.toContain('full-render');
+    expect(fullIds.filter((id) => id.startsWith('chunk-')).length).toBeGreaterThan(0);
+    // The plan held pages the sample did not, and the worker's reader read them.
+    const full = await fullOutcome(evidence);
+    expect(full).not.toBeNull();
+    const chunkPages = full!.pages.filter((p) => p.rendered && p.picked_for !== 'empty_root');
+    expect(chunkPages.length).toBeGreaterThan(sampled);
+    for (const p of chunkPages) expect(readUrls.has(p.url)).toBe(true);
+    // The member keeps the use only because the full render rendered pages; the build measured them.
+    expect([...held]).toEqual([CHECK]);
+    expect(measured()).toBe(full!.pages.filter((p) => p.rendered).length);
+    expect(measured()).toBeGreaterThan(sampled);
+    expect(cdn!.staleReads()).toBe(0);
   });
 
   it('a Pro check that did not ask runs no full render and takes none: none is ever automatic', async () => {
@@ -1033,10 +1075,11 @@ describe('R1: a partial check the build step defers', () => {
       resumed?: { kept: number; dropped: number; earlier_unreadable?: true };
     };
     /** A rig whose day grants until `day.open` is set false, counting what it is asked. */
-    function rigOnce() {
+    function rigOnce(evidence?: 'storage') {
       const asked: number[] = [];
       const day = { open: true };
       const rig = recordedRig({
+        evidence,
         firstOutOfTime: true,
         render: {
           client: {
@@ -1093,6 +1136,28 @@ describe('R1: a partial check the build step defers', () => {
       expect(after.pages.every((p) => !p.rendered && p.reason === 'daily_cap')).toBe(true);
     });
 
+    // Note 104: a continuation reads `render` (finish.ts earlierRender), rewrites it, and its build
+    // reads it back. On the production store over the Storage CDN, that read back must be the
+    // continuation's copy, not the first run's copy an earlier read left in the cache.
+    it('on the production evidence store over the Storage CDN, the build reads the continuation’s render (note 104)', async () => {
+      const { rig, day } = rigOnce('storage');
+      day.open = false;
+      // The day refuses every page, so the first run renders none. The test reads nothing before
+      // the build does: any copy in the cache is one the check's own steps read.
+      const first = await rig.run(EVENT, 'run-1');
+      expect(first.result).toEqual({ status: 'deferred' });
+
+      day.open = true;
+      rig.clock.now += HOUR;
+      const second = await rig.run(continued(first), 'run-2');
+      rig.clock.now += HOUR;
+      expect((await rig.run(continued(second), 'run-3')).result).toEqual({ status: 'partial' });
+      expect(persisted).toHaveLength(1);
+      expect(measured()).toBeGreaterThan(0);
+      const after = await renderOf(rig);
+      expect(measured()).toBe(after.pages.filter((p) => p.rendered).length);
+    });
+
     it('a first run reads no earlier render', async () => {
       const { rig } = rigOnce();
       await rig.run(EVENT, 'run-1');
@@ -1124,8 +1189,8 @@ describe('R1: a partial check the build step defers', () => {
       deferred_until: new Date(clock.now + HOUR).toISOString(),
     });
     // Nothing persist reads is stored for a deferred check: no built check and no map.
-    expect(evidence.objects.has(`${base}/built.json.gz`)).toBe(false);
-    expect(evidence.objects.has(`${base}/map.json.gz`)).toBe(false);
+    expect(objectsOf(evidence).has(`${base}/built.json.gz`)).toBe(false);
+    expect(objectsOf(evidence).has(`${base}/map.json.gz`)).toBe(false);
   });
 
   it('defers the first continuation again, as the second', async () => {
