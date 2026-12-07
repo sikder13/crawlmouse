@@ -75,14 +75,15 @@
   font: 600 15px var(--v2-m2-text);
   text-decoration: none;
   cursor: pointer;
+  white-space: nowrap;
+}
+/* The fade runs on hover only, so a theme switch never leaves a button between palettes. */
+.m2 .btn:hover {
+  border-color: var(--v2-m2-ctl);
   transition:
     border-color 0.15s,
     background 0.15s,
     filter 0.15s;
-  white-space: nowrap;
-}
-.m2 .btn:hover {
-  border-color: var(--v2-m2-ctl);
 }
 .m2 .btn.sm {
   min-height: 32px;
