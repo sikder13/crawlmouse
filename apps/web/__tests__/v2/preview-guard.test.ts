@@ -31,6 +31,8 @@ const V2_LIVE = [
   join(WEB_ROOT, 'app', 'agency-trial'),
   // CC-29: For agencies (V2_BILLING) and the three /check pages (V2_CHECKS_PUBLIC), new addresses.
   join(WEB_ROOT, 'app', 'agencies'),
+  // D1: the Product page, served whatever the flags say.
+  join(WEB_ROOT, 'app', 'product'),
   join(WEB_ROOT, 'app', 'check'),
   // CC-33: the help centre (V2_CHECKS_PUBLIC), a new address.
   join(WEB_ROOT, 'app', 'help'),

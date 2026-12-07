@@ -455,6 +455,19 @@ export const PREVIEWS: PreviewEntry[] = [
   // closing audit's button. The /check pages have no artboard: each is the Home screen's parts,
   // with the hero form's button orange.
   { path: '/v2-preview/screens/agencies', name: 'Final-Agencies', kind: 'screen' },
+  // Note 030, the Product page: one moment per hero state. Its orange element is the hero's audit
+  // button.
+  {
+    path: '/v2-preview/screens/product',
+    name: 'Final-Product',
+    kind: 'screen',
+    moments: [
+      { name: 'thin', query: '?s=thin', orange: 1 },
+      { name: 'ch', query: '?s=ch', orange: 1 },
+      { name: 'bad', query: '?s=bad', orange: 1 },
+      { name: 'ok', query: '?s=ok', orange: 1 },
+    ],
+  },
   { path: '/v2-preview/screens/developers', name: 'Final-Developers', kind: 'screen' },
   { path: '/v2-preview/screens/check/gptbot', name: 'Check: is GPTBot blocked?', kind: 'screen' },
   {

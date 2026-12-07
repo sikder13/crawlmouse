@@ -16,9 +16,11 @@ import {
 import { WEB_ROOT } from './_lib/tokens-css';
 import { AgenciesScreen } from '../../components/v2/screens/agencies/AgenciesScreen';
 import { DevelopersScreen } from '../../components/v2/screens/developers/DevelopersScreen';
+import { ProductScreen } from '../../components/v2/screens/product/ProductScreen';
 import { CheckPageScreen } from '../../components/v2/screens/check/CheckPageScreen';
 import { agenciesView } from '../../lib/v2/view/agencies';
 import { developersView } from '../../lib/v2/view/developers';
+import { productView } from '../../lib/v2/view/product';
 import { checkPageView } from '../../lib/v2/view/check-pages';
 import { CHECK_QUESTIONS } from '../../lib/v2/copy/check-pages';
 
@@ -152,6 +154,20 @@ describe('no v2 component sets a robots directive or a head element', () => {
       ),
     ],
     ['Developers', () => <DevelopersScreen data={developersView()} audit="live" />],
+    [
+      'Product',
+      () => (
+        <ProductScreen
+          data={productView({
+            billing: true,
+            agencySales: true,
+            accountDoor: true,
+            checksPublic: true,
+          })}
+          audit="live"
+        />
+      ),
+    ],
     ...CHECK_QUESTIONS.map((q): [string, () => React.ReactElement] => [
       `the /check/${q} page`,
       () => <CheckPageScreen data={checkPageView(q)} start />,
