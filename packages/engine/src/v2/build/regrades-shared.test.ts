@@ -24,10 +24,16 @@ function buildsAt(version: string) {
     readBatches(input.batches, input.check, input.lineage.worker_release),
   );
   let n = 0;
+  let asked = 0;
   const compute: StructureOf = (i) => (n++, structureOf(i));
-  const regrades: Regrades = { structureFor: structureOnce(compute), applied: new WeakMap() };
+  const once = structureOnce(compute);
+  // `asked` counts each regrade's look-up through the shared Regrades, built or kept
+  const regrades: Regrades = {
+    structureFor: (i) => (asked++, once(i)),
+    applied: new WeakMap(),
+  };
   const graded = gradeAssembled(input, assembled, null, regrades);
-  return { n, graded };
+  return { n, asked, graded };
 }
 
 describe('the fix effects at an AI-letter version, with one Regrades for both passes', () => {
@@ -37,5 +43,7 @@ describe('the fix effects at an AI-letter version, with one Regrades for both pa
     expect(one.graded.outcomes.some((o) => o.state === 'detected')).toBe(true);
     expect(one.n).toBeGreaterThanOrEqual(1);
     expect(two.n).toBe(one.n);
+    // the letter pass looked its structures up in the same Regrades: it did not build them elsewhere
+    expect(two.asked).toBeGreaterThan(one.asked);
   });
 });
