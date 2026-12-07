@@ -407,7 +407,7 @@ describe('For agencies under nojs', () => {
 });
 
 describe('Home', () => {
-  const jsNode = 'fill="var(--js)"';
+  const jsNode = 'fill="var(--v2-m2-js)"';
 
   it('nothing hidden: the plan lines, the words chapter, the text read and the JavaScript-only pages', () => {
     const t = words(homeHtml());
