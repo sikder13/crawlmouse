@@ -320,6 +320,12 @@ Fixture collection: `checks`.
 | `without_js.readable.large_groups[].key`       | `string`               | no   |                    |                     |
 | `without_js.readable.large_groups[].pages`     | `integer`              | no   |                    |                     |
 | `without_js.readable.large_groups[].measured`  | `integer`              | no   |                    |                     |
+| `without_js.full_render`                       | `object`               | no   |                    |                     |
+| `without_js.full_render.planned`               | `integer`              | no   |                    |                     |
+| `without_js.full_render.rendered`              | `integer`              | no   |                    |                     |
+| `without_js.full_render.not_rendered`          | `object[]`             | no   |                    |                     |
+| `without_js.full_render.not_rendered[].reason` | `string`               | no   |                    |                     |
+| `without_js.full_render.not_rendered[].pages`  | `integer`              | no   |                    |                     |
 | `content`                                      | `object`               | yes  |                    | Final-Seg-Content   |
 | `content.score`                                | `number`               | yes  |                    |                     |
 | `content.score_withheld`                       | `ContentScoreWithheld` | yes  |                    |                     |
@@ -1542,6 +1548,7 @@ Every rule a schema enforces beyond shape, from `rules.ts`. A two-way rule ("X e
 | `coverage_gradeable`        | gradeable and excluded pages cannot exceed the pages crawled                                                                                                                                        | one way   |
 | `coverage_crawled`          | pages_crawled cannot exceed pages_discovered                                                                                                                                                        | one way   |
 | `render_cap_pages`          | pages at the render cap cannot exceed the pages measured                                                                                                                                            | one way   |
+| `full_render_counts`        | a full render's rendered and unread pages are its planned pages, each reason once                                                                                                                   | one way   |
 | `coverage_sampled`          | pages_sampled cannot exceed the crawl or the sample cap                                                                                                                                             | one way   |
 | `coverage_robots`           | pages crawled and pages excluded by robots.txt cannot exceed the pages discovered                                                                                                                   | one way   |
 | `crawler_scored`            | exactly the ai_search crawlers are scored (FACTS I6)                                                                                                                                                | both ways |

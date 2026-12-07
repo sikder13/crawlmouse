@@ -395,11 +395,41 @@ export const CheckSchema = z
             ),
           })
           .optional(),
+        /**
+         * Row 17 (CTO note 103): what the check's full render did with the pages its plan held beyond
+         * the sample: how many it planned (`planned`), how many of them it rendered, and the rest by
+         * why not, most first (`not_rendered`; a reason is the engine's render/run.ts
+         * `NotRenderedReason`). `planned` 0 is a site the sample had already rendered. It changes no
+         * score. Absent on a check that ran no full render, and on one stored before it was recorded.
+         */
+        full_render: z
+          .strictObject({
+            planned: CountSchema,
+            rendered: CountSchema,
+            not_rendered: z.array(
+              z.strictObject({
+                reason: z.string().regex(/^[a-z][a-z_]*$/),
+                pages: CountSchema.min(1),
+              }),
+            ),
+          })
+          .optional(),
       })
       .check(
         rules((w, rule) => {
           const cap = w.reached_render_cap;
           if (cap && cap.pages > cap.of) rule.fail('render_cap_pages');
+          const full = w.full_render;
+          if (full) {
+            const unread = full.not_rendered.reduce((n, r) => n + r.pages, 0);
+            const reasons = new Set(full.not_rendered.map((r) => r.reason));
+            if (
+              full.rendered + unread !== full.planned ||
+              reasons.size !== full.not_rendered.length
+            ) {
+              rule.fail('full_render_counts');
+            }
+          }
         }),
       )
       .nullable(),

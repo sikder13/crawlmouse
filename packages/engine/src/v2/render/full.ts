@@ -119,3 +119,41 @@ export function mergeFullRender(
     full: true,
   };
 }
+
+/**
+ * What a full render did with its plan (CTO note 103): how many pages the plan held beyond the sample
+ * (`planned`), how many of them rendered, and the rest by why not, most first, then by reason. A
+ * planned page no chunk reached counts under `notReached`, as `mergeFullRender` marks it. Only the
+ * plan's pages are counted. It is stored on the check (`without_js.full_render`) so a read-only query
+ * can count the reasons and the site page can say what happened, from the record.
+ */
+export interface FullRenderSummary {
+  planned: number;
+  rendered: number;
+  not_rendered: { reason: NotRenderedReason; pages: number }[];
+}
+
+export function fullRenderSummary(
+  plan: readonly Pick<GroupSampledPage, 'url'>[],
+  done: Pick<RenderOutcome, 'pages'>,
+  notReached: Extract<NotRenderedReason, 'check_cap' | 'out_of_time'>,
+): FullRenderSummary {
+  const outcomeOf = new Map<string, RenderedPage>();
+  for (const p of done.pages) if (!outcomeOf.has(p.url)) outcomeOf.set(p.url, p);
+  const planned = [...new Set(plan.map((p) => p.url))];
+  let rendered = 0;
+  const why = new Map<NotRenderedReason, number>();
+  for (const url of planned) {
+    const p = outcomeOf.get(url);
+    if (p?.rendered) {
+      rendered += 1;
+      continue;
+    }
+    const reason = p === undefined ? notReached : p.reason;
+    why.set(reason, (why.get(reason) ?? 0) + 1);
+  }
+  const not_rendered = [...why]
+    .map(([reason, pages]) => ({ reason, pages }))
+    .sort((a, b) => b.pages - a.pages || (a.reason < b.reason ? -1 : 1));
+  return { planned: planned.length, rendered, not_rendered };
+}

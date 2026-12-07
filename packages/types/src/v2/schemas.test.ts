@@ -558,6 +558,25 @@ const CASES: RuleCase[] = [
     },
   },
   {
+    rule: 'full_render_counts',
+    breaks: 'a full render whose rendered and unread pages are not its plan',
+    schema: CheckSchema,
+    input: () => {
+      const c = finished();
+      return {
+        ...c,
+        without_js: {
+          ...c.without_js!,
+          full_render: {
+            planned: 37,
+            rendered: 0,
+            not_rendered: [{ reason: 'measure_failed', pages: 36 }],
+          },
+        },
+      };
+    },
+  },
+  {
     rule: 'coverage_crawled',
     breaks: 'more crawled than discovered',
     schema: CoverageSchema,
@@ -1869,6 +1888,7 @@ const BOUNDS: Record<string, string> = {
   'Check.structure.generic_anchor_share': '[0, 1]',
   'Check.without_js.site_text_share': '[0, 1]',
   'Check.without_js.reached_render_cap.cap_ms': 'int [1, inf)',
+  'Check.without_js.full_render.not_rendered[].pages': 'int [1, inf)',
   // Seconds of compute, so not a whole number.
   'UsageEvent.compute_seconds': '[0, inf)',
   'Check.content.score': '[0, 100]',
@@ -2269,6 +2289,61 @@ describe('CC-12b contract additions', () => {
     expect(AccessTestSchema.safeParse({ ...t, method: null, http_version: null }).success).toBe(
       true,
     );
+  });
+});
+
+describe("a check's full render record (row 17, CTO note 103)", () => {
+  const withFull = (full: unknown) => {
+    const c = finished();
+    return { ...c, without_js: { ...c.without_js!, full_render: full } };
+  };
+
+  it('parses without it, as a check that ran no full render', () => {
+    expect('full_render' in finished().without_js!).toBe(false);
+  });
+
+  it.each([
+    [{ planned: 0, rendered: 0, not_rendered: [] }],
+    [{ planned: 37, rendered: 37, not_rendered: [] }],
+    [{ planned: 37, rendered: 0, not_rendered: [{ reason: 'measure_failed', pages: 37 }] }],
+    [
+      {
+        planned: 5,
+        rendered: 2,
+        not_rendered: [
+          { reason: 'challenged', pages: 2 },
+          { reason: 'out_of_time', pages: 1 },
+        ],
+      },
+    ],
+  ])('parses with %j', (full) => {
+    expect(CheckSchema.safeParse(withFull(full)).success).toBe(true);
+  });
+
+  it.each([
+    ['counts that are not the plan', { planned: 3, rendered: 1, not_rendered: [] }],
+    [
+      'a reason twice',
+      {
+        planned: 2,
+        rendered: 0,
+        not_rendered: [
+          { reason: 'challenged', pages: 1 },
+          { reason: 'challenged', pages: 1 },
+        ],
+      },
+    ],
+    [
+      'a reason with no pages',
+      { planned: 0, rendered: 0, not_rendered: [{ reason: 'x', pages: 0 }] },
+    ],
+    [
+      'a reason that is not a code',
+      { planned: 1, rendered: 0, not_rendered: [{ reason: 'Bad <b>', pages: 1 }] },
+    ],
+    ['an unknown field', { planned: 0, rendered: 0, not_rendered: [], urls: [] }],
+  ])('refuses %s', (_name, full) => {
+    expect(CheckSchema.safeParse(withFull(full)).success).toBe(false);
   });
 });
 

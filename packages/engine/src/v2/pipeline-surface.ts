@@ -63,15 +63,17 @@ export {
   READABLE_POINT_AI_LETTER_GRADE_VERSION,
 } from './build/grade-versions.js';
 export { renderCheck, inFlightFromEnv } from './render/run.js';
-export type { RenderOutcome } from './render/run.js';
+export type { NotRenderedReason, RenderOutcome } from './render/run.js';
 export {
   FULL_RENDER_CHUNK_PAGES,
   FULL_RENDER_MAX_BROWSER_MS,
   FULL_RENDER_MAX_PAGES,
   FULL_RENDER_PAGE_RESERVE_MS,
   fullRenderPlan,
+  fullRenderSummary,
   mergeFullRender,
 } from './render/full.js';
+export type { FullRenderSummary } from './render/full.js';
 export { readableGroups } from './render/readable-groups.js';
 export { clientFromEnv, REQUEST_TIMEOUT_MS } from './render/client.js';
 export { capsFromEnv } from './render/budget.js';
