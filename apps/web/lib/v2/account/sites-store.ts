@@ -95,13 +95,25 @@ class NotQueued extends Error {
 }
 
 /**
+ * A deploy whose bucket's check has left `queued`: the deploys in one bucket share that check (the
+ * deploy hook's promise, row 20), so it is the answer, whatever its state. Thrown out of
+ * `insertQueued` so nothing is sent: a check that has started or ended has no run to start.
+ */
+class SharedDeploy extends Error {
+  constructor(readonly checkId: string) {
+    super(`deploy shares check ${checkId}`);
+  }
+}
+
+/**
  * The re-check a member asks for (`RequestRecheck`, lib/v2/account/recheck.ts): `requestCheck` with
  * `request_capped_check` as its insert. Its bucketed check id makes a repeat inside the 2-minute
  * bucket find the row it wrote: while that check is queued the event is sent again with the same id
  * (Inngest drops the duplicate, and a send that failed the first time gets its retry); once it has
  * started or ended, the request moves to the next 2-minute bucket (CC-28 D11) and is capped there like
  * any other. `check_running` and `recently_checked` remain for a next bucket whose check has also left
- * `queued`.
+ * `queued`. A deploy keeps its bucket (10 minutes): a repeat finds the bucket's check in any state and
+ * is answered with it, not created, and sent again only while it is queued.
  */
 export function supabaseRequestRecheck(
   admin: SupabaseClient,
@@ -127,6 +139,7 @@ export function supabaseRequestRecheck(
               return true;
             case 'exists':
               if (a.status === 'queued') return false;
+              if (req.trigger === 'deploy') throw new SharedDeploy(row.id);
               if (a.status === 'running') {
                 throw new NotQueued({ queued: false, reason: 'check_running', checkId: row.id });
               }
@@ -162,6 +175,7 @@ export function supabaseRequestRecheck(
       return { queued: true, checkId: r.checkId, created: r.created };
     } catch (e) {
       if (e instanceof NotQueued) return e.outcome;
+      if (e instanceof SharedDeploy) return { queued: true, checkId: e.checkId, created: false };
       throw e;
     }
   };
