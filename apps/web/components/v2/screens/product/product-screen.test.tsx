@@ -1,0 +1,105 @@
+/**
+ * The Product page as rendered (note 030): the hero's evidence follows the ARIA tabs pattern with one
+ * window shown and the rest held in place, the page has one orange element, its marks follow the
+ * Goal 1 switch, and it names no real audit. What it cannot see: layout, which the visual baselines
+ * hold, and the keyboard handling, which runs only in a browser (tests/visual).
+ */
+import { JSDOM } from 'jsdom';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+import { COMING_SOON, type Features } from '../../../../lib/v2/features';
+import { PRODUCT_COPY } from '../../../../lib/v2/copy/product';
+import { productView, type HeroKey } from '../../../../lib/v2/view/product';
+import { ProductScreen } from './ProductScreen';
+
+vi.mock('server-only', () => ({}));
+const { shownFeatures } = await import('../../../../lib/feature-switch');
+
+const TODAY =
+  'ai_letter:coming,nojs:coming,rendering:coming,agency_white_label:coming,agency_domain:coming';
+const FLAGS = { billing: true, agencySales: true, accountDoor: true, checksPublic: true };
+
+function render(
+  value = TODAY,
+  audit: 'live' | 'home-link' = 'live',
+  hero: HeroKey = 'thin',
+): Document {
+  const features: Features = shownFeatures({ V2_HIDE_FEATURES: value });
+  const markup = renderToStaticMarkup(
+    <ProductScreen data={productView(FLAGS, features)} audit={audit} hero={hero} />,
+  );
+  return new JSDOM(markup).window.document;
+}
+
+describe('the hero’s evidence', () => {
+  it('is four tabs, one selected and in the tab order', () => {
+    const doc = render();
+    const tabs = [...doc.querySelectorAll('[role="tab"]')];
+    expect(tabs).toHaveLength(4);
+    expect(tabs.filter((t) => t.getAttribute('aria-selected') === 'true')).toHaveLength(1);
+    expect(tabs.map((t) => t.getAttribute('tabindex'))).toEqual(['0', '-1', '-1', '-1']);
+  });
+
+  it('draws every window, each labelled by its tab, and hides all but the chosen one', () => {
+    for (const key of ['thin', 'ch', 'bad', 'ok'] as const) {
+      const doc = render(TODAY, 'live', key);
+      const panels = [...doc.querySelectorAll('[role="tabpanel"]')];
+      expect(panels).toHaveLength(4);
+      for (const p of panels) {
+        const tab = doc.getElementById(p.getAttribute('aria-labelledby')!);
+        expect(tab?.getAttribute('aria-controls')).toBe(p.id);
+      }
+      expect(
+        panels.filter((p) => !p.hasAttribute('data-off')).map((p) => p.getAttribute('data-s')),
+      ).toEqual([key]);
+    }
+  });
+});
+
+describe('the page', () => {
+  it('has one h1', () => {
+    expect(render().querySelectorAll('h1')).toHaveLength(1);
+  });
+
+  it('has one orange element: the hero’s audit button', () => {
+    const primary = render().querySelectorAll('[data-v2-primary]');
+    expect(primary).toHaveLength(1);
+  });
+
+  it('with the audit route closed, sends each form to the home’s audit instead', () => {
+    const doc = render(TODAY, 'home-link');
+    expect(doc.querySelectorAll('form')).toHaveLength(0);
+    expect(doc.querySelectorAll('main a[href="/"]').length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('labels the example as one', () => {
+    expect(render().body.textContent).toContain(PRODUCT_COPY.exampleAudit);
+  });
+
+  it('shows the engine’s AI score as the audit overview does: 38.75', () => {
+    expect(render().body.textContent).toContain('38.75');
+  });
+
+  it('names no real audit', () => {
+    expect(render().body.textContent).not.toMatch(/nahltech/i);
+  });
+});
+
+describe('marks follow the switch', () => {
+  it('today, "Coming soon" is drawn', () => {
+    expect(render(TODAY).body.textContent).toContain(COMING_SOON);
+  });
+
+  it('after the switch-on, "Coming soon" is gone and Goal 2’s own brand is still marked', () => {
+    const doc = render('');
+    expect(doc.body.textContent).not.toContain(COMING_SOON);
+    const brand = [...doc.querySelectorAll('tr')].find(
+      (tr) => tr.firstElementChild?.textContent === PRODUCT_COPY.plans.rows.brand,
+    );
+    expect(brand?.querySelector('td[data-l="Agency"] span')?.textContent).toBe('coming');
+  });
+
+  it('with ai_letter hidden, no AI score is drawn', () => {
+    expect(render('ai_letter').body.textContent).not.toContain('38.75');
+  });
+});
