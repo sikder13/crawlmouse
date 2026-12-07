@@ -20,8 +20,9 @@
  *   B to C does, B to B+ does not.
  * - `new_orphans`: an `opened` orphan-pages row.
  * - `fix_regressed`, "A fix you marked done regresses": an `opened` row of a fix that was reopened at
- *   this check from `marked_done` or `unable_to_verify` (which only a marked-done fix reaches), the
- *   states the engine's reopen note reads as "Marked done on …".
+ *   this check from `marked_done` or `unable_to_verify` (which only a marked-done fix reaches), or from
+ *   `verified` when the fix had been marked done before it was verified: we proved it fixed and it
+ *   broke (note 055). A fix a check verified that nobody marked done is not one "you marked done".
  * - `any_change`: every row.
  */
 import type { AlertRule, Change, FixEvent, GradeLetter, Verdict } from '@crawlmouse/types/v2';
@@ -84,24 +85,36 @@ const letterOf = (g: GradeLetter) => g[0];
  * before that (null when its events hold no `marked_done`, which only an `unable_to_verify` reached
  * some other way would be). The alert mail says that date (F-254).
  */
+/** When a regressed fix was last marked done, and verified when that is the state it broke from. */
+export interface Regression {
+  markedDoneAt: string | null;
+  verifiedAt: string | null;
+}
+
 export function regressedFixes(
   checkId: string,
   events: readonly AlertFixEvent[],
-): Map<string, string | null> {
+): Map<string, Regression> {
   const byFix = new Map<string, AlertFixEvent[]>();
   for (const e of events) byFix.set(e.fix_id, [...(byFix.get(e.fix_id) ?? []), e]);
-  const out = new Map<string, string | null>();
+  const out = new Map<string, Regression>();
   for (const [fixId, list] of byFix) {
     const ordered = [...list].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
     ordered.forEach((e, k) => {
       if (e.kind !== 'reopened' || e.check_id !== checkId) return;
-      const prior = ordered[k - 1]?.kind;
-      if (prior !== 'marked_done' && prior !== 'unable_to_verify') return;
+      const prior = ordered[k - 1];
       const marked = ordered
         .slice(0, k)
         .filter((x) => x.kind === 'marked_done')
         .at(-1);
-      out.set(fixId, marked?.at ?? null);
+      const fromMarked = prior?.kind === 'marked_done' || prior?.kind === 'unable_to_verify';
+      // Verified, and marked done before that: proved fixed, then broken (note 055).
+      const fromVerified = prior?.kind === 'verified' && marked !== undefined;
+      if (!fromMarked && !fromVerified) return;
+      out.set(fixId, {
+        markedDoneAt: marked?.at ?? null,
+        verifiedAt: fromVerified ? prior.at : null,
+      });
     });
   }
   return out;

@@ -32,10 +32,11 @@ export type MailChange = Pick<
 
 /**
  * An alert's change also names the fix it opened, which its row links to, and, for a fix that was
- * marked done and found again, when it was marked done (F-254).
+ * marked done and found again, when it was marked done (F-254), and when it was verified if that is the
+ * state it broke from (note 055).
  */
 export type AlertMailChange = MailChange &
-  Pick<Change, 'fix_id'> & { markedDoneAt?: string | null };
+  Pick<Change, 'fix_id'> & { markedDoneAt?: string | null; verifiedAt?: string | null };
 
 export interface AlertMailInput {
   host: string;
@@ -237,7 +238,10 @@ export const ALERT_COPY = {
   sentFor: (rules: readonly string[]) =>
     `Sent for your alert ${plural(rules.length, 'rule', 'rules')}: ${rules.map((r) => `“${r}”`).join(', ')}.`,
   /** A fix marked done and found again at this check: when it was marked done (F-254). */
-  markedDone: (day: string) => `Marked done ${day}; found again at this check.`,
+  markedDone: (day: string, verified: string | null = null) =>
+    verified === null
+      ? `Marked done ${day}; found again at this check.`
+      : `Marked done ${day} and verified ${verified}; found again at this check.`,
   more: (n: number) => `And ${count(n)} more on the check’s page.`,
   /** Owner rule R4: the change was read again and seen again. */
   confirmed: (hhmm: string) => `Confirmed by a second look at ${hhmm} UTC.`,
@@ -255,7 +259,12 @@ export const alertTemplate: Template<AlertMailInput> = (input): RenderedMail => 
   const rows = shown.map((c) => ({
     ...rowText(c),
     fix: c.kind === 'opened' && c.fix_id ? fixUrl(input.checkId, c.fix_id) : null,
-    note: c.markedDoneAt ? ALERT_COPY.markedDone(dayDate(c.markedDoneAt, input.zone)) : null,
+    note: c.markedDoneAt
+      ? ALERT_COPY.markedDone(
+          dayDate(c.markedDoneAt, input.zone),
+          c.verifiedAt ? dayDate(c.verifiedAt, input.zone) : null,
+        )
+      : null,
   }));
   const sentFor = input.rules.length ? ALERT_COPY.sentFor(input.rules) : null;
   const when = `${dayDate(input.checkedAt, input.zone)} at ${clockTime(input.checkedAt, input.zone)}`;

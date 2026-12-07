@@ -371,4 +371,15 @@ describe('which rules sent it, and when a fix found again was marked done (F-254
     const late = { ...regressed, markedDoneAt: '2026-10-28T02:00:00Z' };
     expect(alertTemplate({ ...base, changes: [late] }).text).toContain('Marked done Tue 27 Oct;');
   });
+
+  it('says the fix was verified, and when, only when the data says it was (note 055)', () => {
+    const proved = { ...regressed, verifiedAt: '2026-10-29T15:00:00Z' };
+    const m = alertTemplate({ ...base, changes: [proved] });
+    expect(m.text).toContain(
+      'Marked done Tue 27 Oct and verified Thu 29 Oct; found again at this check.',
+    );
+    expect(m.html).toContain('and verified Thu 29 Oct');
+    // A fix never verified: no word of verification.
+    expect(alertTemplate({ ...base, changes: [regressed] }).text).not.toContain('verified');
+  });
 });
