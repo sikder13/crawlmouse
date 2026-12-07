@@ -182,13 +182,17 @@ function AiHead({ story }: { story: HomeStory }) {
 }
 
 const GRID = (cols: number, text: boolean): CSSProperties => ({
+  // Each track may shrink below its content (`minmax(0, …)`): a verdict pill wraps inside its
+  // cell instead of widening the row past the frame.
   gridTemplateColumns: [
     '1.25fr',
     '1.3fr',
     ...Array(cols - 1).fill('1fr'),
     ...(text ? ['.55fr'] : []),
     '1.5fr',
-  ].join(' '),
+  ]
+    .map((fr) => `minmax(0, ${fr})`)
+    .join(' '),
 });
 
 export interface HomeScreenProps {
