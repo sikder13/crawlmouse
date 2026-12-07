@@ -1,4 +1,4 @@
-.m2 * {
+.m2 main * {
   box-sizing: border-box;
 }
 .m2 {
@@ -8,15 +8,19 @@
 .m2 {
   margin: 0;
   background: var(--v2-m2-bg);
+}
+/* Type lives on Home's own content: the palette class also wraps the shared header and footer,
+   which keep the shell's own type. */
+.m2 main {
   color: var(--v2-m2-fg);
   font: 400 16px/1.55 var(--v2-m2-text);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
-.m2 a {
+.m2 main a {
   color: inherit;
 }
-.m2 button {
+.m2 main button {
   font: inherit;
 }
 .m2 .wrap {
@@ -24,31 +28,31 @@
   margin: 0 auto;
   padding: 0 40px;
 }
-.m2 h1,
-.m2 h2,
-.m2 h3 {
+.m2 main h1,
+.m2 main h2,
+.m2 main h3 {
   font-family: var(--v2-m2-display);
   font-weight: 600;
   letter-spacing: -0.02em;
   margin: 0;
   font-optical-sizing: auto;
 }
-.m2 h1 {
+.m2 main h1 {
   font-size: 54px;
   line-height: 1.04;
   text-wrap: balance;
 }
-.m2 h2 {
+.m2 main h2 {
   font-size: 36px;
   line-height: 1.1;
   text-wrap: balance;
   max-width: 22ch;
 }
-.m2 h3 {
+.m2 main h3 {
   font-size: 20px;
   line-height: 1.25;
 }
-.m2 p {
+.m2 main p {
   margin: 0;
 }
 .m2 .mut {
@@ -499,7 +503,7 @@
     transform: rotate(360deg);
   }
 }
-.m2 section {
+.m2 main section {
   padding: 120px 0 0;
 }
 .m2 .lead {
@@ -521,12 +525,6 @@
 }
 .m2 .price span {
   font: 400 14px var(--v2-m2-text);
-  color: var(--v2-m2-mut);
-}
-.m2 footer {
-  border-top: 1px solid var(--v2-m2-line);
-  padding: 56px 0;
-  font-size: 14px;
   color: var(--v2-m2-mut);
 }
 .m2 .fcols {
@@ -601,7 +599,7 @@
   .m2 .right .ghost {
     display: none;
   }
-  .m2 h1 {
+  .m2 main h1 {
     font-size: 38px;
   }
   .m2 .sub {
@@ -650,10 +648,10 @@
   .m2 .packet {
     height: 250px;
   }
-  .m2 section {
+  .m2 main section {
     padding: 84px 0 0;
   }
-  .m2 h2 {
+  .m2 main h2 {
     font-size: 28px;
   }
   .m2 .fcols {
@@ -1889,9 +1887,9 @@
     padding: 100px 0;
   }
 }
-.m2 h1,
-.m2 h2,
-.m2 h3,
+.m2 main h1,
+.m2 main h2,
+.m2 main h3,
 .m2 .fact,
 .m2 .gl,
 .m2 .bL,
@@ -2849,7 +2847,7 @@
 .m2 .field:focus-visible,
 .m2 .pc:focus-visible,
 .m2 .menub:focus-visible,
-.m2 a:focus-visible {
+.m2 main a:focus-visible {
   outline: 2px solid var(--v2-m2-sec);
   outline-offset: 2px;
 }
@@ -3785,9 +3783,9 @@
 
 /* Reduced motion: nothing animates; HomeMotion shows the final frame (rule: a11y reduced motion). */
 @media (prefers-reduced-motion: reduce) {
-  .m2 *,
-  .m2 *::before,
-  .m2 *::after {
+  .m2 main *,
+  .m2 main *::before,
+  .m2 main *::after {
     animation: none !important;
   }
 }
