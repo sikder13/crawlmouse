@@ -949,3 +949,7 @@
 .m2 .bill a.on .save {
   background: var(--v2-m2-s1);
 }
+/* A plan whose action is a checkout form: its button spans the card like the link buttons do. */
+.m2 .pc > form > .btn {
+  width: 100%;
+}
