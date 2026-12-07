@@ -141,6 +141,14 @@ const INVENTORY: [entry: string, why: string][] = [
     "STRING slices of a sha256 hex digest into a UUID's groups for a test check's copied rows: `[0-9a-f]` only, never crawled text, written only to a test database (owner rule R3 fixtures).",
   ],
   [
+    "apps/web/lib/v2/pipeline/test-support/cdn-storage.ts :: .filter((k) => k.startsWith(prefix) && !k.slice(prefix.length).includes('/'))",
+    'STRING slice of an object key past its directory prefix, in the Storage double (note 103): keys are the evidence paths a test wrote, never crawled text, and nothing is persisted or rendered.',
+  ],
+  [
+    'apps/web/lib/v2/pipeline/test-support/cdn-storage.ts :: .map((k) => ({ name: k.slice(prefix.length) }))',
+    'STRING slice of an object key past its directory prefix, in the Storage double (note 103): keys are the evidence paths a test wrote, never crawled text, and nothing is persisted or rendered.',
+  ],
+  [
     'apps/web/lib/v2/ledger/write.ts :: for (const checkId of ids.slice(0, limit)) {',
     "ARRAY slice of check ids, to the backfill's bound (CC-41).",
   ],

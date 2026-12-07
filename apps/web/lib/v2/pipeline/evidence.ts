@@ -3,6 +3,7 @@
  * the built check and the map drawing, each as gzipped JSON at `evidencePath`. Steps write and read
  * them here so their outputs to Inngest stay small.
  */
+import { randomUUID } from 'node:crypto';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { EVIDENCE_BUCKET, type EvidenceOwner, type EvidenceStore } from './types';
@@ -34,7 +35,15 @@ export async function getJson(store: EvidenceStore, path: string): Promise<unkno
   return gunzipJson(await store.get(path));
 }
 
-/** The bucket through the service-role client. A put replaces an object at the same path. */
+/**
+ * The bucket through the service-role client. A put replaces an object at the same path.
+ *
+ * A get asks Storage for the object as it stands, past the CDN in front of it. Without that, a path
+ * read once and then replaced is served as the copy first read: measured on staging, 7 Dec, a plain
+ * download after an upsert returned an older copy on 3 to 5 of 6 reads, one with a fresh
+ * `cacheNonce` on 0 of 6. That is how row 17's merge read the plan's copy of
+ * `render-full-progress` and counted none of the pages the chunks rendered (CTO note 103).
+ */
 export function supabaseEvidenceStore(sb: SupabaseClient): EvidenceStore & EvidenceDirectory {
   const bucket = () => sb.storage.from(EVIDENCE_BUCKET);
   return {
@@ -46,7 +55,11 @@ export function supabaseEvidenceStore(sb: SupabaseClient): EvidenceStore & Evide
       if (error) throw new Error(`evidence: put ${path}: ${error.message}`);
     },
     async get(path) {
-      const { data, error } = await bucket().download(path);
+      const { data, error } = await bucket().download(
+        path,
+        { cacheNonce: randomUUID() },
+        { cache: 'no-store' },
+      );
       if (error || !data) throw new Error(`evidence: get ${path}: ${error?.message ?? 'no data'}`);
       return new Uint8Array(await data.arrayBuffer());
     },
