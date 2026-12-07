@@ -47,6 +47,11 @@ const ALLOWED: (Line & { why: string })[] = [
     line: "...(c.cause?.diff?.added ?? []).map((line) => ({ sign: '+' as const, line })),",
     why: 'a robots.txt diff line’s marker, not a figure',
   },
+  {
+    file: 'readout.ts',
+    line: "'+': ['00000', '00000', '00100', '00100', '11111', '00100', '00100', '00000', '00000'],",
+    why: 'the dot-matrix glyph for a grade letter’s plus (B+), not a figure; the readout draws only the grade it is given',
+  },
 ];
 
 function sources(dir: string): string[] {

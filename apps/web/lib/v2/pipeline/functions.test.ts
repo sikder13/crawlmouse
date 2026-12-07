@@ -45,6 +45,14 @@ import { memoryEvidenceStore } from './test-support/memory-evidence';
 // The billing functions (CC-03) load modules that import 'server-only', which throws outside Next.
 vi.mock('server-only', () => ({}));
 
+// The check function's failure report (note 084): the rest of Sentry as it is.
+const sentry = vi.hoisted(() => ({ captureMessage: vi.fn(), flush: vi.fn(async () => true) }));
+vi.mock('@sentry/nextjs', async (actual) => ({
+  ...(await actual<typeof import('@sentry/nextjs')>()),
+  captureMessage: sentry.captureMessage,
+  flush: sentry.flush,
+}));
+
 const unused = (what: string) => (): never => {
   throw new Error(`${what} is not called in this test`);
 };
@@ -835,10 +843,11 @@ describe('a worker variable that makes no client (correctness 1)', () => {
         });
       });
 
-      it('onFailure still fails the check', async () => {
+      it('onFailure still fails the check, and reports the internal failure to Sentry', async () => {
+        sentry.captureMessage.mockClear();
         const w = wired(env);
         await w.checkFn.onFailureFn({
-          event: { data: { event: { data: EVENT } } },
+          event: { data: { event: { data: EVENT }, run_id: 'run-9' } },
           error: new Error('boom'),
           step: tools().step,
         });
@@ -846,6 +855,18 @@ describe('a worker variable that makes no client (correctness 1)', () => {
           status: 'failed',
           failure_reason: 'internal',
         });
+        expect(sentry.captureMessage).toHaveBeenCalledWith(
+          'check.failed',
+          expect.objectContaining({
+            tags: { signal: 'check-failed', reason: 'internal' },
+            extra: {
+              checkId: EVENT.checkId,
+              runId: 'run-9',
+              error: { name: 'Error', message: 'boom' },
+            },
+          }),
+        );
+        expect(sentry.flush).toHaveBeenCalled();
       });
 
       it('a check fails worker_unavailable at its first batch instead of staying queued', async () => {

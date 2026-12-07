@@ -65,7 +65,7 @@ export const PURGE_MAX_BATCHES = 10;
  * delete statement for the page.
  */
 export const PURGE_BATCH_CHECKS = 20;
-/** No step starts a batch once it has run this long: under the serve route's 300 s. */
+/** No step starts a batch once it has run this long: under 300 s, inside the serve route's 800 s. */
 export const STEP_BUDGET_MS = 120_000;
 
 const HOUR_MS = 60 * 60 * 1000;

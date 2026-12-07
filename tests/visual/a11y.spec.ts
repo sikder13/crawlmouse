@@ -16,6 +16,11 @@ const AXE = createRequire(
  */
 const WORDMARK_ACCENT = '[data-v2-wordmark] > span';
 const BRAND_LINK = 'a[aria-label="Crawlmouse home"]';
+/**
+ * The same logotype drawn where it is not a link: the chrome of Home's example window
+ * (`data-v2-brand`), whose "mouse" is a <b>.
+ */
+const DRAWN_WORDMARK_ACCENT = '[data-v2-brand] b';
 
 /**
  * The proof page is the one page drawn without Crawlmouse's header: an agency shows it to its client
@@ -77,7 +82,7 @@ async function axe(
         }));
       return { violations: flat(r.violations), incomplete: flat(r.incomplete) };
     },
-    [WORDMARK_ACCENT, scope] as const,
+    [`${WORDMARK_ACCENT}, ${DRAWN_WORDMARK_ACCENT}`, scope] as const,
   );
 }
 
@@ -96,6 +101,18 @@ async function axePasses(page: Page, scope = 'body') {
   // text. Its labels are --v2-mut and --v2-fg2 on --v2-s1, pairs tokens.test.ts holds to 4.5:1.
   await page.addStyleTag({
     content: 'svg[data-v2-map], svg[data-v2-chart] { visibility: hidden !important; }',
+  });
+  // Home (data-v2-home) draws decoration over and behind its text: aria-hidden layers (the
+  // atmosphere, the crawler lanes, the thread between chapters, the closing echo), pseudo
+  // elements (pill dots, switch knobs, the counters' sweep, the plan cards' glow) and gradient
+  // washes (the phone readout's fade, the featured cards' tint). axe cannot find
+  // a background through them. The first pass runs with them; these passes take them away, so
+  // each text's contrast is measured against the surface it sits on, and a failure still counts.
+  await page.addStyleTag({
+    content:
+      '[data-v2-home] [aria-hidden="true"] { visibility: hidden !important; } ' +
+      '[data-v2-home] *::before, [data-v2-home] *::after { content: none !important; } ' +
+      '[data-v2-home] * { background-image: none !important; }',
   });
   await page.evaluate(() => {
     document.querySelectorAll('[data-v2-scroll-region]').forEach((r) => {
@@ -633,7 +650,6 @@ test.describe('forced colours', () => {
   const CASES = [
     { path: '/v2-preview/screens/crawl?at=128000', width: 1280, emptyFrame: 'transparent' },
     { path: '/v2-preview/screens/crawl?at=128000', width: 390, emptyFrame: 'text' },
-    { path: '/v2-preview/screens/home', width: 1280, emptyFrame: 'none' },
   ];
   for (const c of CASES) {
     test(`${c.path} at ${c.width}px: the legend's keys and the bar keep their marks, and no empty frame is drawn`, async ({

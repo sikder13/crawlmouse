@@ -705,10 +705,11 @@ function failedEvent(
 /**
  * The persist steps (F-330): `persist`, then `persist-1`, `persist-2`, … while rows are left, each
  * from where the last stopped (persist.ts writes at most the stored cut's pieces a step), so no
- * invocation runs toward the route's 300 s and a retry repeats one step's pieces. The first step
- * keeps its id. An output stored by a release before this has no `next` and ends the steps. A
- * persist that starts again from piece 0 after a shortfall says so (`restarted`), and the steps
- * after it carry that on. Past PERSIST_STEPS_MAX further steps the check fails persist_failed.
+ * invocation runs toward 300 s (the route's `maxDuration` is 800 s) and a retry repeats one step's
+ * pieces. The first step keeps its id. An output stored by a release before this has no `next` and
+ * ends the steps. A persist that starts again from piece 0 after a shortfall says so (`restarted`),
+ * and the steps after it carry that on. Past PERSIST_STEPS_MAX further steps the check fails
+ * persist_failed.
  */
 export async function persistAll(
   run: <T>(id: string, fn: () => Promise<T>) => Promise<T>,
@@ -756,10 +757,39 @@ type Env = Readonly<Record<string, string | undefined>>;
  * (concurrency.ts). Inngest counts executing steps, so a run asleep between polls holds no slot:
  * `claim_check` keeps one check per site running in the database (plan §10, finding 1).
  */
+/**
+ * The failures that are the pipeline's own: a step that threw something unnamed (`internal`, which
+ * a function past its time limit also is), the build and the write. The rest are the site's
+ * answer, the worker's or the queue's, which the check's page states, and are not reported.
+ */
+export const REPORTED_FAILURES: readonly FailureReason[] = [
+  'internal',
+  'build_failed',
+  'persist_failed',
+];
+
+/**
+ * What onFailure gives the error tracker: the check, the run that failed, its reason, and the error
+ * as Inngest gave it. The failure event names the run and not the step; the run's trace in Inngest
+ * names the step. `runId` is null when the event carries none.
+ */
+export interface CheckFailureReport {
+  checkId: string;
+  runId: string | null;
+  reason: FailureReason;
+  error: { name: string; message: string };
+}
+
+/**
+ * `report` sends a REPORTED_FAILURES failure to the error tracker (the web app gives Sentry's, so this
+ * package stays free of it). It runs in its own step, after the check is marked failed, so a retried
+ * onFailure reports once.
+ */
 export function createCheckFn(
   steps: () => CheckSteps,
   fail: (checkId: string, reason: FailureReason) => Promise<FailOutput>,
   env: Env = process.env,
+  report?: (r: CheckFailureReport) => Promise<void>,
 ) {
   return inngest.createFunction(
     {
@@ -772,6 +802,19 @@ export function createCheckFn(
         const { checkId } = event.data.event.data;
         const reason = failureReasonOf(error);
         const out = await step.run('fail', () => fail(checkId, reason));
+        if (out.failed && report !== undefined && REPORTED_FAILURES.includes(reason)) {
+          await step.run('report-failure', () =>
+            report({
+              checkId,
+              runId: typeof event.data.run_id === 'string' ? event.data.run_id : null,
+              reason,
+              error: {
+                name: error instanceof Error ? error.name : typeof error,
+                message: error instanceof Error ? error.message : String(error),
+              },
+            }),
+          );
+        }
         if (out.failed) await step.sendEvent('emit-failed', failedEvent(checkId, out, reason));
       },
     },

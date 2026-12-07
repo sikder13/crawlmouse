@@ -8,7 +8,6 @@ import { HEIGHT, WIDTHS, fitViewportToPage } from './pages';
  * The locked pages load IBM Plex from Google Fonts, the face the brand fonts replace.
  */
 const SCREENS = [
-  { file: 'Final-Home.dc.html', name: 'home', scheme: 'light' },
   { file: 'Final-Result.dc.html', name: 'result', scheme: 'light' },
   { file: 'Final-Result-Dark.dc.html', name: 'result', scheme: 'dark' },
   { file: 'Final-Segment.dc.html', name: 'segment-access', scheme: 'light' },

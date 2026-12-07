@@ -37,13 +37,15 @@ describe('LiveHome', () => {
     expect(markup).toContain('data-event="home_viewed"');
     expect(markup).toContain('data-referral=""');
     expect(markup.match(/Start the audit/g)!.length).toBeGreaterThanOrEqual(2);
-    expect(markup.match(/data-v2-primary=""/g)).toHaveLength(1);
+    // Both "Start the audit" buttons are primary: the approved Home of 7 Dec (note 058, ruling 1).
+    expect(markup.match(/data-v2-primary=""/g)).toHaveLength(2);
   }, 60_000);
 
   it('links nowhere that is not a page: no "#", and the plan buttons lead to Sign-up while the door is open', async () => {
     const open = await liveHome(true);
     expect(open).not.toContain('href="#"');
-    expect(open.match(/href="\/signup"/g)).toHaveLength(2);
+    // The header's account button, Free's and Pro's.
+    expect(open.match(/href="\/signup"/g)).toHaveLength(3);
     expect(open).toContain('Create a free account');
     expect(open).not.toContain('Start a 14-day trial');
     const shut = await liveHome(false);

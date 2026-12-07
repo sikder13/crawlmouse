@@ -56,7 +56,13 @@ import { readableScore } from './readable.js';
 import { signalsScore } from './signals.js';
 import { MAX_HEALTHY_DEPTH } from '../../constants.js';
 import { canonicalizeUrl } from '../../url-canonical.js';
-import { isGraded, seoParts, type TechnicalSeoInput } from './technical-seo.js';
+import {
+  isGraded,
+  seoParts,
+  structureOnce,
+  type StructureOf,
+  type TechnicalSeoInput,
+} from './technical-seo.js';
 
 export type FixRecord =
   | { family: 'structure'; record: Detection }
@@ -300,8 +306,8 @@ interface Scores {
   ai: AiReadability;
 }
 
-function scoresOf(i: Inputs): Scores {
-  const { refusal, formula } = seoParts(i.seo);
+function scoresFrom(i: Inputs, structureFor: StructureOf): Scores {
+  const { refusal, formula } = seoParts(i.seo, structureFor);
   return {
     seo: refusal.refused ? null : formula,
     ai: aiReadability({
@@ -409,13 +415,55 @@ export interface Effects {
   overview: Effect;
 }
 
+/**
+ * What one check's regrades share, across effectsOf and build/ai-letter-effects.ts `effectsWith`,
+ * which regrade the same inputs over the same fixes (build/grade.ts gives both one).
+ *
+ * - `structureFor`: each regrade's link structure; structureOnce reuses it while the graph is the
+ *   one it was built for (technical-seo.ts says why).
+ * - `applied`: applyFix's result, kept by the identity of the inputs, the fix's record and the
+ *   checks counted; null applies afresh each time. With it, the second pass's counterfactual inputs
+ *   are the first pass's own objects, so structureOnce finds their structures.
+ */
+export interface Regrades {
+  structureFor: StructureOf;
+  applied: WeakMap<ReadonlySet<ContentCheck>, WeakMap<Inputs, WeakMap<object, Inputs>>> | null;
+}
+
+/** Regrades that keep what they compute: one per check. */
+export const regradesOnce = (): Regrades => ({
+  structureFor: structureOnce(),
+  applied: new WeakMap(),
+});
+
+/** applyFix, through `regrades.applied` when it is kept. */
+export function applyKept(
+  regrades: Regrades,
+  inputs: Inputs,
+  f: FixRecord,
+  counted: ReadonlySet<ContentCheck>,
+): Inputs {
+  const kept = regrades.applied;
+  if (kept === null) return applyFix(inputs, f, counted);
+  let byInputs = kept.get(counted);
+  if (byInputs === undefined) kept.set(counted, (byInputs = new WeakMap()));
+  let byRecord = byInputs.get(inputs);
+  if (byRecord === undefined) byInputs.set(inputs, (byRecord = new WeakMap()));
+  let out = byRecord.get(f.record);
+  if (out === undefined) byRecord.set(f.record, (out = applyFix(inputs, f, counted)));
+  return out;
+}
+
+/** `regrades`: what this call's regrades share; by default kept for this call alone. */
 export function effectsOf(
   inputs: Inputs,
   fixes: readonly FixRecord[],
   counted: ReadonlySet<ContentCheck> = COUNTED,
+  regrades: Regrades = regradesOnce(),
 ): Effects {
+  const scoresOf = (i: Inputs) => scoresFrom(i, regrades.structureFor);
   const base = scoresOf(inputs);
-  const apply = (i: Inputs, f: FixRecord) => applyFix(i, f, counted);
+  const apply = (i: Inputs, f: FixRecord) => applyKept(regrades, i, f, counted);
   const effect = (a: Scores, b: Scores, fs: readonly FixRecord[], before: Inputs) =>
     effectOf(a, b, fs, before, base, counted);
   const alone = fixes.map((f) => {

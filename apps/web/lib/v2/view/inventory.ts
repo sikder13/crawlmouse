@@ -49,7 +49,7 @@ export const INVENTORY: InventoryEntry[] = [
     ['checks[].finished_at', 'checks[].expires_at'],
   ),
   entry('pages-crawled', ['Result'], 'Pages crawled', ['checks[].coverage.pages_crawled']),
-  entry('pages-found', ['Home', 'Result'], 'Pages found', ['checks[].coverage.pages_discovered']),
+  entry('pages-found', ['Result'], 'Pages found', ['checks[].coverage.pages_discovered']),
   entry(
     'template-size',
     ['Home', 'Result', 'Crawl'],
@@ -125,12 +125,9 @@ export const INVENTORY: InventoryEntry[] = [
     'fixes[].title',
     'fixes[].first_seen_check_id',
   ]),
-  entry(
-    'next-band',
-    ['Home', 'Result', 'Crawl'],
-    'How many fixes take the grade to the next band',
-    ['fixes[].effect'],
-  ),
+  entry('next-band', ['Result', 'Crawl'], 'How many fixes take the grade to the next band', [
+    'fixes[].effect',
+  ]),
   entry('fix-rows', ['Result'], 'The order of the fixes table, and a template fix’s page count', [
     'fixes[].rank',
     'fixes[].affected_pages',

@@ -54,34 +54,18 @@ const footerFromMap = () =>
     .join('')
     .replace(/\s+/g, '');
 
-describe('Final-Home', () => {
+/**
+ * The approved Home (note 057, `d1/research/home-a-hifi.html`), which replaces the Final-Home lock.
+ * Its words are pinned where they are built (lib/v2/copy/home.ts, lib/v2/view/home-*.test.ts) and
+ * its figures by perturbation.test.tsx; here, the shell and the page's primary actions.
+ */
+describe('the approved Home', () => {
   const html = renderToStaticMarkup(homeElement());
 
-  it('has exactly one orange element: the hero "Start the audit" (rule 3, decision 2)', () => {
+  it('marks as primary the two audit forms’ "Start the audit", the hero’s and the close’s', () => {
     const primaries = html.match(/<[^>]*data-v2-primary=""[^>]*>[^<]*/g) ?? [];
-    expect(primaries).toHaveLength(1);
-    expect(primaries[0]).toMatch(/>Start the audit$/);
-  });
-
-  it('reads as the locked HTML, outside the shell, with each registered change and nothing else', () => {
-    expect(
-      firstDifference(
-        expected(withoutShell(locked('Final-Home.dc.html')).rest, 'home'),
-        renderedText(withoutShell(html).rest),
-      ),
-    ).toBeNull();
-  });
-
-  it('leaves out of the lock comparison exactly the locked nav and footer, and nothing else', () => {
-    const lockedCut = withoutShell(locked('Final-Home.dc.html')).cut;
-    expect(lockedCut.map((c) => lockedText(`</helmet>${c}</x-dc>`))).toEqual([
-      'ProductForagenciesDevelopersPricing',
-      'NahlTechnologiesInc.·IndianapolisDocsStatusPrivacyTermssupport@crawlmouse.com',
-    ]);
-    const ours = withoutShell(html).cut;
-    expect(ours).toHaveLength(2);
-    expect(ours[0]).toMatch(/^<nav [^>]*aria-label="Primary"/);
-    expect(ours[1]).toMatch(/^<footer/);
+    expect(primaries).toHaveLength(2);
+    for (const p of primaries) expect(p).toMatch(/>Start the audit$/);
   });
 
   it('renders the header navigation and the footer from footer-links.ts', () => {
@@ -90,26 +74,13 @@ describe('Final-Home', () => {
     expect(renderedText(footer ?? '')).toBe(footerFromMap());
   });
 
-  it('draws each crawler cell in the locked state, except where FACTS I2 makes a challenge ○', () => {
-    const want = lockedPills(locked('Final-Home.dc.html')).map((p) =>
-      p.label === 'challenge'
-        ? { state: 'unverified', glyph: '○' }
-        : { state: p.state, glyph: p.glyph },
+  it('computes the share of words a crawler reads from the page’s own counts', () => {
+    const page = homeData().story.words;
+    const raw = findCheck(fixture('bad-site'), CHECKS.badFirstAudit);
+    expect(raw.id).toBe(CHECKS.badFirstAudit);
+    expect(renderedText(html)).toContain(
+      `${page.botWords.toLocaleString('en-US')}words·${page.share}%`,
     );
-    const got = renderedPills(html).map(({ state, glyph }) => ({ state, glyph }));
-    expect(want.length).toBe(8);
-    expect(got).toEqual(want);
-  });
-
-  it('gives every verdict cell its evidence class, from the fixture', () => {
-    const evidence = [...html.matchAll(/data-v2-evidence="(\w+)"/g)].map((m) => m[1]);
-    expect(evidence).toEqual(['declared', 'declared', ...Array(6).fill('simulated')]);
-  });
-
-  it('computes the share of words a crawler reads from the two counts', () => {
-    const { withoutJs } = homeData();
-    expect(withoutJs.share).toBe(Math.round((withoutJs.botWords / withoutJs.browserWords) * 100));
-    expect(renderedText(html)).toContain(`words·${withoutJs.share}%`);
   });
 });
 

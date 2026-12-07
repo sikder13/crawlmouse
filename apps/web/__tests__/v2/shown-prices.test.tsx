@@ -259,7 +259,13 @@ describe('a shown price is the one prices.ts holds (CC-39 ruling 4)', () => {
 
   it('Home’s Agency card and the Result’s Pro panel show the decided Agency price', () => {
     const agency = `${usd(AGENCY_MONTHLY)} a month`;
-    expect(text(homeElement())).toContain(`Agency ${agency}`);
+    // Home's card: the plan's name, its tag ("opens shortly" or the trial), then its price.
+    const html = renderToStaticMarkup(homeElement());
+    const i = html.indexOf('data-v2-plan="Agency"');
+    expect(i).toBeGreaterThan(-1);
+    expect(
+      text(<div dangerouslySetInnerHTML={{ __html: html.slice(i, html.indexOf('</ul>', i)) }} />),
+    ).toContain(agency);
     expect(text(resultElement('bad-site'))).toContain(`your own brand, ${agency}.`);
   });
 });

@@ -1,7 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NonRetriableError } from 'inngest';
 import { inngest } from './client';
-import { CheckFailure, failureReasonOf, type CheckRequested } from './check-events';
+import {
+  CheckFailure,
+  FAILURE_REASONS,
+  failureReasonOf,
+  type CheckRequested,
+} from './check-events';
 import { FULL_RENDER_WAIT_S } from './full-render-time';
 import {
   CHECK_FN_ID,
@@ -9,6 +14,7 @@ import {
   PACE,
   PERSIST_STEPS_MAX,
   QUEUE_WAIT_MAX_S,
+  REPORTED_FAILURES,
   type DiscoverOutput,
   type RunSoFar,
   STEP_OUTPUT_BYTES,
@@ -18,9 +24,11 @@ import {
   type BatchAt,
   type BuildOutput,
   type CancelledRun,
+  type CheckFailureReport,
   type ClaimedSite,
   type CheckStepTools,
   type CheckSteps,
+  type FailOutput,
   type PollOutput,
   type PostOutput,
   type ReadOutput,
@@ -1338,6 +1346,90 @@ describe('createCheckFn (D3)', () => {
         },
       },
     ]);
+  });
+});
+
+describe('createCheckFn: a failure of ours reaches the error tracker (note 084)', () => {
+  async function failWith(
+    error: Error,
+    failed: FailOutput = { failed: true, siteId: DB_SITE },
+    withReport = true,
+    runId: string | null = 'run-cc39',
+  ) {
+    const reports: CheckFailureReport[] = [];
+    const fn = createCheckFn(
+      () => {
+        throw new Error('onFailure built the step bodies');
+      },
+      async () => failed,
+      {},
+      withReport ? async (r) => void reports.push(r) : undefined,
+    ) as unknown as { onFailureFn: (ctx: unknown) => Promise<void> };
+    const step = fakeStep({ now: T0 });
+    await fn.onFailureFn({
+      event: { data: { event: { data: EVENT }, ...(runId === null ? {} : { run_id: runId }) } },
+      error,
+      step: step.tools,
+    });
+    return { reports, ids: step.ids };
+  }
+
+  // the error the 2,000-page check's build step ended on, three times (staging, cc39c3dd)
+  const timeout = () => new Error('HTTP 504 FUNCTION_INVOCATION_TIMEOUT');
+
+  it('reports an internal failure, in a step of its own, after the check is failed', async () => {
+    const { reports, ids } = await failWith(timeout());
+    expect(reports).toEqual([
+      {
+        checkId: EVENT.checkId,
+        runId: 'run-cc39',
+        reason: 'internal',
+        error: { name: 'Error', message: 'HTTP 504 FUNCTION_INVOCATION_TIMEOUT' },
+      },
+    ]);
+    expect(ids).toEqual(['fail', 'report-failure', 'emit-failed']);
+  });
+
+  // the failure event names the run, not the step: the run's trace in Inngest names the step
+  it('reports the failed run, by which its trace names the step that failed', async () => {
+    const { reports } = await failWith(timeout(), undefined, true, 'run-0b0e');
+    expect(reports.map((r) => r.runId)).toEqual(['run-0b0e']);
+  });
+
+  it('reports a null run when the failure event names none', async () => {
+    const { reports } = await failWith(timeout(), undefined, true, null);
+    expect(reports.map((r) => r.runId)).toEqual([null]);
+  });
+
+  for (const reason of REPORTED_FAILURES) {
+    it(`reports ${reason}`, async () => {
+      const { reports } = await failWith(new CheckFailure(reason));
+      expect(reports.map((r) => r.reason)).toEqual([reason]);
+    });
+  }
+
+  const unreported = FAILURE_REASONS.filter((r) => !REPORTED_FAILURES.includes(r));
+  it('leaves out the failures that are the site’s or the queue’s, not the pipeline’s', () => {
+    expect([...REPORTED_FAILURES].sort()).toEqual(['build_failed', 'internal', 'persist_failed']);
+    expect(unreported.length).toBe(FAILURE_REASONS.length - 3);
+  });
+  for (const reason of unreported) {
+    it(`does not report ${reason}`, async () => {
+      const { reports, ids } = await failWith(new CheckFailure(reason));
+      expect(reports).toEqual([]);
+      expect(ids).not.toContain('report-failure');
+    });
+  }
+
+  it('reports nothing for a check that was no longer running', async () => {
+    const { reports } = await failWith(timeout(), { failed: false });
+    expect(reports).toEqual([]);
+  });
+
+  it('runs as before with no reporter given', async () => {
+    const { reports, ids } = await failWith(timeout(), undefined, false);
+    expect(reports).toEqual([]);
+    expect(ids).toEqual(['fail', 'emit-failed']);
   });
 });
 

@@ -24,7 +24,7 @@ import type { RenderedDetection } from '../detectors/rendered.js';
 import type { Condition, Detection } from '../detectors/types.js';
 import { clean } from '../clean-text.js';
 import { PAGES_PER_FIX_TEMPLATE } from '../render/sample.js';
-import { effectsOf, type FixRecord } from './effects.js';
+import { COUNTED, effectsOf, regradesOnce, type FixRecord, type Regrades } from './effects.js';
 
 import type { Grades } from './index.js';
 
@@ -214,6 +214,8 @@ export function detectorOutcomes(
   structure: readonly Detection[],
   rendered: readonly RenderedRecord[],
   written: WriteFix,
+  /** What the effects' regrades share; build/grade.ts gives the one its second pass uses too. */
+  regrades: Regrades = regradesOnce(),
 ): Outcomes {
   const records: FixRecord[] = [
     ...structure.map((record) => ({ family: 'structure' as const, record })),
@@ -224,7 +226,7 @@ export function detectorOutcomes(
     ...rendered.map((record) => ({ family: 'rendered' as const, record })),
   ];
   const fixes = records.filter((f) => f.record.state === 'detected');
-  const { byFix, overview } = effectsOf(grades.inputs, fixes);
+  const { byFix, overview } = effectsOf(grades.inputs, fixes, COUNTED, regrades);
   const outcomes = records.map((f): DetectorOutcome => {
     const { fingerprint, state } = f.record;
     if (state === 'detected') {

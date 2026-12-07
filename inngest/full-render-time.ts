@@ -6,7 +6,7 @@
 /** The longest a full render runs, wall time: a chunk starts only while a chunk step's time is left. */
 export const FULL_RENDER_WALL_S = 1800;
 
-/** The most one chunk step renders for: its deadline, inside the route's 300 s maxDuration. */
+/** The most one chunk step renders for: its deadline, under 300 s (the route's maxDuration is 800 s). */
 export const FULL_RENDER_STEP_S = 240;
 
 /**
