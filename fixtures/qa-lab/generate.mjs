@@ -40,6 +40,7 @@ import { HOSTS as LARGE_HOSTS } from './api/large.mjs';
 import { HOSTS as DENSE_HOSTS } from './api/dense.mjs';
 import { HOSTS as FIXME_HOSTS } from './api/fixme.mjs';
 import { HOSTS as CRAWLER_THROTTLE_HOSTS } from './api/crawler-throttle.mjs';
+import { HOSTS as TEXT_DROP_HOSTS } from './api/text-drop.mjs';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const ZONE = 'lab.crawlmouse.com';
@@ -1586,6 +1587,16 @@ function vercelJson(sites) {
       dest: '/api/crawler-throttle?path=/$1',
     });
   }
+  // The text-drop lab: a tool library whose guide body is in the HTML in an even UTC hour and written by
+  // a script in an odd one, so a re-check across the hour drops the text without JavaScript
+  // (api/text-drop.mjs; CTO notes 106, 107).
+  for (const host of Object.values(TEXT_DROP_HOSTS)) {
+    routes.push({
+      src: '/(.*)',
+      has: [{ type: 'host', value: host }],
+      dest: '/api/text-drop?path=/$1',
+    });
+  }
   routes.push({ src: '/(.*)', status: 404, dest: '/404.html' });
   return `${JSON.stringify(
     {
@@ -1598,6 +1609,7 @@ function vercelJson(sites) {
         'api/dense.mjs': { maxDuration: 10 },
         'api/fixme.mjs': { maxDuration: 10 },
         'api/crawler-throttle.mjs': { includeFiles: 'sites/slow/**', maxDuration: 10 },
+        'api/text-drop.mjs': { maxDuration: 10 },
       },
       routes,
     },
@@ -1677,6 +1689,7 @@ const SOURCES = [
   'api/dense.mjs',
   'api/fixme.mjs',
   'api/crawler-throttle.mjs',
+  'api/text-drop.mjs',
 ];
 // `vercel link` writes .vercel/ and .env.local; both are gitignored and never uploaded.
 const generated = listed(ROOT).filter(
