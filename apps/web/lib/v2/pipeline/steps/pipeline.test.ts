@@ -946,6 +946,55 @@ async function runAcrossADeploy(honourFirstBatch = true) {
 // R1 meets row 17: a run that took the check's full render (merged, or the wait timed out) is not
 // deferred. Its continuation would decide the full render again, and could give back a use the run
 // spent; so the check ends now, partial if it is, with what it read.
+// Note 086 item 6: a build step that takes more than 60% of the time a step is sized for logs a
+// warning with its phase timings. The site's fixes are read while the step loads, so a store that
+// takes 200 s to answer them makes the load phase that long.
+describe('the build step: a slow build logs its phase timings', () => {
+  const slowWarnings = (warn: { mock: { calls: unknown[][] } }) =>
+    warn.mock.calls
+      .map((c) => {
+        try {
+          return JSON.parse(String(c[0])) as Record<string, unknown>;
+        } catch {
+          return null;
+        }
+      })
+      .filter((w) => w?.event === 'build.slow');
+
+  it('warns once, naming the check and each phase, when the build runs past the bound', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const rig = recordedRig();
+      const fixes = rig.store.fixes.bind(rig.store);
+      rig.store.fixes = async (siteId) => {
+        rig.clock.now += 200_000;
+        return fixes(siteId);
+      };
+      const { result } = await rig.run(EVENT, 'run-1');
+      expect(result.status).toBe('finished');
+      const [w, ...more] = slowWarnings(warn);
+      expect(more).toEqual([]);
+      expect(w).toMatchObject({ check_id: CHECK, grade_version: GRADE_VERSION, limit_ms: 180_000 });
+      const phases = w!.phases_ms as Record<string, number>;
+      expect(Object.keys(phases)).toEqual(['load', 'assemble', 'grade', 'diff', 'validate']);
+      expect(phases.load).toBeGreaterThanOrEqual(200_000);
+      expect(w!.total_ms).toBeGreaterThanOrEqual(200_000);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('logs nothing for a build within it', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      expect((await runRecorded()).result.status).toBe('finished');
+      expect(slowWarnings(warn)).toEqual([]);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+});
+
 describe('R1: a partial check that took its full render', () => {
   it('is persisted now, not deferred', async () => {
     for (const fullRendered of [true, false]) {

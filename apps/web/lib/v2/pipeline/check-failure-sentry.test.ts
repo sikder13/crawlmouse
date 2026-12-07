@@ -27,6 +27,7 @@ describe('sentryCheckFailureReporter', () => {
   it('sends an error event tagged check-failed and the reason, then waits for it to leave', async () => {
     await sentryCheckFailureReporter({
       checkId: 'cc39c3dd',
+      runId: 'run-cc39',
       reason: 'internal',
       error: { name: 'Error', message: 'HTTP 504 FUNCTION_INVOCATION_TIMEOUT' },
     });
@@ -38,6 +39,7 @@ describe('sentryCheckFailureReporter', () => {
       tags: { signal: 'check-failed', reason: 'internal' },
       extra: {
         checkId: 'cc39c3dd',
+        runId: 'run-cc39',
         error: { name: 'Error', message: 'HTTP 504 FUNCTION_INVOCATION_TIMEOUT' },
       },
     });
@@ -48,6 +50,7 @@ describe('sentryCheckFailureReporter', () => {
   it('cuts the message, which can carry a crawled URL, to its byte budget without splitting a pair', async () => {
     await sentryCheckFailureReporter({
       checkId: 'c',
+      runId: null,
       reason: 'build_failed',
       error: { name: 'Error', message: `${'x'.repeat(MAX_MESSAGE_BYTES - 1)}😀 and more` },
     });

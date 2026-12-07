@@ -847,7 +847,7 @@ describe('a worker variable that makes no client (correctness 1)', () => {
         sentry.captureMessage.mockClear();
         const w = wired(env);
         await w.checkFn.onFailureFn({
-          event: { data: { event: { data: EVENT } } },
+          event: { data: { event: { data: EVENT }, run_id: 'run-9' } },
           error: new Error('boom'),
           step: tools().step,
         });
@@ -859,7 +859,11 @@ describe('a worker variable that makes no client (correctness 1)', () => {
           'check.failed',
           expect.objectContaining({
             tags: { signal: 'check-failed', reason: 'internal' },
-            extra: { checkId: EVENT.checkId, error: { name: 'Error', message: 'boom' } },
+            extra: {
+              checkId: EVENT.checkId,
+              runId: 'run-9',
+              error: { name: 'Error', message: 'boom' },
+            },
           }),
         );
         expect(sentry.flush).toHaveBeenCalled();

@@ -768,9 +768,14 @@ export const REPORTED_FAILURES: readonly FailureReason[] = [
   'persist_failed',
 ];
 
-/** What onFailure gives the error tracker: the check, its reason, and the error as Inngest gave it. */
+/**
+ * What onFailure gives the error tracker: the check, the run that failed, its reason, and the error
+ * as Inngest gave it. The failure event names the run and not the step; the run's trace in Inngest
+ * names the step. `runId` is null when the event carries none.
+ */
 export interface CheckFailureReport {
   checkId: string;
+  runId: string | null;
   reason: FailureReason;
   error: { name: string; message: string };
 }
@@ -801,6 +806,7 @@ export function createCheckFn(
           await step.run('report-failure', () =>
             report({
               checkId,
+              runId: typeof event.data.run_id === 'string' ? event.data.run_id : null,
               reason,
               error: {
                 name: error instanceof Error ? error.name : typeof error,

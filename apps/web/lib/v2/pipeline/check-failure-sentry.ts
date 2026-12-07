@@ -16,6 +16,7 @@ const MAX_NAME_BYTES = 100;
  */
 export async function sentryCheckFailureReporter({
   checkId,
+  runId,
   reason,
   error,
 }: CheckFailureReport): Promise<void> {
@@ -24,6 +25,7 @@ export async function sentryCheckFailureReporter({
     tags: { signal: 'check-failed', reason },
     extra: {
       checkId,
+      runId,
       error: {
         name: toPersistableText(error.name, MAX_NAME_BYTES),
         message: toPersistableText(error.message, MAX_MESSAGE_BYTES),

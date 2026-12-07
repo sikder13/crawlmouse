@@ -1354,6 +1354,7 @@ describe('createCheckFn: a failure of ours reaches the error tracker (note 084)'
     error: Error,
     failed: FailOutput = { failed: true, siteId: DB_SITE },
     withReport = true,
+    runId: string | null = 'run-cc39',
   ) {
     const reports: CheckFailureReport[] = [];
     const fn = createCheckFn(
@@ -1366,7 +1367,7 @@ describe('createCheckFn: a failure of ours reaches the error tracker (note 084)'
     ) as unknown as { onFailureFn: (ctx: unknown) => Promise<void> };
     const step = fakeStep({ now: T0 });
     await fn.onFailureFn({
-      event: { data: { event: { data: EVENT } } },
+      event: { data: { event: { data: EVENT }, ...(runId === null ? {} : { run_id: runId }) } },
       error,
       step: step.tools,
     });
@@ -1381,11 +1382,23 @@ describe('createCheckFn: a failure of ours reaches the error tracker (note 084)'
     expect(reports).toEqual([
       {
         checkId: EVENT.checkId,
+        runId: 'run-cc39',
         reason: 'internal',
         error: { name: 'Error', message: 'HTTP 504 FUNCTION_INVOCATION_TIMEOUT' },
       },
     ]);
     expect(ids).toEqual(['fail', 'report-failure', 'emit-failed']);
+  });
+
+  // the failure event names the run, not the step: the run's trace in Inngest names the step
+  it('reports the failed run, by which its trace names the step that failed', async () => {
+    const { reports } = await failWith(timeout(), undefined, true, 'run-0b0e');
+    expect(reports.map((r) => r.runId)).toEqual(['run-0b0e']);
+  });
+
+  it('reports a null run when the failure event names none', async () => {
+    const { reports } = await failWith(timeout(), undefined, true, null);
+    expect(reports.map((r) => r.runId)).toEqual([null]);
   });
 
   for (const reason of REPORTED_FAILURES) {
