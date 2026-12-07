@@ -6,7 +6,7 @@
  */
 import type { CrawlerResult } from '@crawlmouse/types/v2';
 import { ALERT_LABELS } from '../copy/site';
-import { isSoon, type Features } from '../features';
+import { isSoon, ruleSoon, type Features } from '../features';
 import { findCheck, fixesAsOf, siteOf, type ViewDataset } from '../fixtures';
 import {
   clock,
@@ -274,7 +274,7 @@ export function homeStory(
     .filter((r) => r.kind !== 'new_orphans' && r.kind !== 'any_change')
     .map((r) => ({
       label: ALERT_LABELS[r.kind](r.threshold_points),
-      soon: r.kind === 'text_drop' && isSoon(features, 'nojs'),
+      soon: ruleSoon(r.kind, features),
     }))
     .filter((r, i, all) => all.findIndex((x) => x.label === r.label) === i);
   const schedule = site.schedule;

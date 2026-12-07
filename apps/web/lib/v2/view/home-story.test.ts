@@ -64,6 +64,18 @@ describe('homeStory: the Home example read from the check', () => {
     expect(s.emptyPages).toBeNull();
   });
 
+  it('nojs coming: the text-drop watch rule carries the mark, and no other rule does', () => {
+    const marked = (f: Features) =>
+      story(f)
+        .watch.rules.filter((r) => r.soon)
+        .map((r) => r.label);
+    expect(marked({ ...ALL_SHOWN, coming: ['nojs'] })).toEqual([
+      'Text without JavaScript drops more than 10 points',
+    ]);
+    expect(marked(ALL_SHOWN)).toEqual([]);
+    expect(marked({ ...ALL_SHOWN, coming: ['ai_letter'] })).toEqual([]);
+  });
+
   it('ai_letter coming: the parts stay, the letter is marked; hidden: flagged hidden', () => {
     const soon = story({ ...ALL_SHOWN, coming: ['ai_letter'] });
     expect([soon.ai.soon, soon.ai.hidden, soon.ai.parts.length]).toEqual([true, false, 4]);
