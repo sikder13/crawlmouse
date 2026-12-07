@@ -365,7 +365,9 @@
 }
 .m2 .pill.wait {
   background: var(--v2-m2-neubg);
-  color: var(--v2-m2-ctl);
+  /* The "testing" placeholder shows for seconds while the table plays: mut is 4.74:1 light and
+     5.56:1 dark on neubg; ctl was 2.94:1 and 3.15:1. */
+  color: var(--v2-m2-mut);
 }
 .m2 .pill.wait::before {
   animation: none;
