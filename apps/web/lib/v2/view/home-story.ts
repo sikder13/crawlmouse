@@ -164,7 +164,12 @@ const nojsFinding = (c: CrawlerResult) =>
 
 const READS = new Set(['allowed', 'allowed_thin']);
 
-const PART_LABEL = { access: 'Access', readable: 'Readable', quotable: 'Quotable', signals: 'Signals' } as const;
+const PART_LABEL = {
+  access: 'Access',
+  readable: 'Readable',
+  quotable: 'Quotable',
+  signals: 'Signals',
+} as const;
 
 /** `now`: when the page is built; the next weekly check is read from the site's schedule after it. */
 

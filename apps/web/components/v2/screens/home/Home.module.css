@@ -1,4 +1,3 @@
-
 .m2 * {
   box-sizing: border-box;
 }
@@ -1051,7 +1050,11 @@
 }
 .m2 .pc.pro {
   border-color: color-mix(in srgb, var(--v2-m2-acc) 55%, var(--v2-m2-line));
-  background: linear-gradient(180deg, color-mix(in srgb, var(--v2-m2-acc) 7%, var(--v2-m2-s1)), var(--v2-m2-s1) 46%);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--v2-m2-acc) 7%, var(--v2-m2-s1)),
+    var(--v2-m2-s1) 46%
+  );
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.3);
 }
 .m2 .pt {
@@ -1771,7 +1774,11 @@
   gap: 0;
   border: 1px solid var(--v2-m2-line);
   border-radius: 16px;
-  background: linear-gradient(135deg, color-mix(in srgb, var(--v2-m2-sec) 7%, var(--v2-m2-s1)), var(--v2-m2-s1) 60%);
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--v2-m2-sec) 7%, var(--v2-m2-s1)),
+    var(--v2-m2-s1) 60%
+  );
   overflow: hidden;
 }
 .m2 .realcard .rl {
@@ -2306,8 +2313,8 @@
   grid-template-columns: 1fr 1fr;
   align-items: center;
   gap: clamp(16px, 3vw, 48px);
-  padding: clamp(16px, calc(var(--v2-m2-screen) * 0.03), 36px) clamp(20px, 3vw, 48px) clamp(16px, calc(var(--v2-m2-screen) * 0.03), 36px)
-    clamp(20px, 4vw, 64px);
+  padding: clamp(16px, calc(var(--v2-m2-screen) * 0.03), 36px) clamp(20px, 3vw, 48px)
+    clamp(16px, calc(var(--v2-m2-screen) * 0.03), 36px) clamp(20px, 4vw, 64px);
 }
 .m2 .rvl {
   display: flex;
@@ -2354,7 +2361,8 @@
   transform: none;
 }
 .m2 .finds b {
-  font: var(--v2-m2-dw) clamp(24px, 1.1vw + calc(var(--v2-m2-screen) * 0.014), 40px)/1 var(--v2-m2-num);
+  font: var(--v2-m2-dw) clamp(24px, 1.1vw + calc(var(--v2-m2-screen) * 0.014), 40px)/1
+    var(--v2-m2-num);
   letter-spacing: -0.03em;
   color: var(--v2-m2-fg);
   min-width: 2.6ch;
@@ -2708,12 +2716,20 @@
   fill: color-mix(in srgb, var(--v2-m2-line) 70%, transparent);
 }
 .m2 .meter2 {
-  background: repeating-linear-gradient(90deg, var(--v2-m2-line) 0 9px, transparent 9px 12px) !important;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--v2-m2-line) 0 9px,
+    transparent 9px 12px
+  ) !important;
   height: 8px !important;
   border-radius: 1px !important;
 }
 .m2 .meter2 i {
-  background: repeating-linear-gradient(90deg, var(--v2-m2-sec) 0 9px, transparent 9px 12px) !important;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--v2-m2-sec) 0 9px,
+    transparent 9px 12px
+  ) !important;
   box-shadow: none !important;
   border-radius: 0 !important;
 }
