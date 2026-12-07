@@ -23,7 +23,12 @@ import { crawlerShare } from '../grade/access.js';
 import { applyFix, COUNTED, shellOnly, type Effects, type FixRecord } from '../grade/effects.js';
 import type { AiInputs, Grades } from '../grade/index.js';
 import { round } from '../grade/numbers.js';
-import { seoParts, type TechnicalSeoInput } from '../grade/technical-seo.js';
+import {
+  seoParts,
+  structureOnce,
+  type StructureOf,
+  type TechnicalSeoInput,
+} from '../grade/technical-seo.js';
 
 /** The AI grade from its inputs: `aiFrom` for four parts, `aiLetterFrom` for three. */
 export type AiScorer = (ai: AiInputs) => AiReadability;
@@ -92,9 +97,10 @@ export function effectsWith(
   fixes: readonly FixRecord[],
   scorer: AiScorer,
   counted: ReadonlySet<ContentCheck> = COUNTED,
+  structureFor: StructureOf = structureOnce(),
 ): Effects {
   const scoresOf = (i: Inputs): Scores => {
-    const { refusal, formula } = seoParts(i.seo);
+    const { refusal, formula } = seoParts(i.seo, structureFor);
     return { seo: refusal.refused ? null : formula, ai: scorer(i.ai) };
   };
   const base = scoresOf(inputs);

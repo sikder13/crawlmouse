@@ -56,7 +56,13 @@ import { readableScore } from './readable.js';
 import { signalsScore } from './signals.js';
 import { MAX_HEALTHY_DEPTH } from '../../constants.js';
 import { canonicalizeUrl } from '../../url-canonical.js';
-import { isGraded, seoParts, type TechnicalSeoInput } from './technical-seo.js';
+import {
+  isGraded,
+  seoParts,
+  structureOnce,
+  type StructureOf,
+  type TechnicalSeoInput,
+} from './technical-seo.js';
 
 export type FixRecord =
   | { family: 'structure'; record: Detection }
@@ -300,8 +306,8 @@ interface Scores {
   ai: AiReadability;
 }
 
-function scoresOf(i: Inputs): Scores {
-  const { refusal, formula } = seoParts(i.seo);
+function scoresFrom(i: Inputs, structureFor: StructureOf): Scores {
+  const { refusal, formula } = seoParts(i.seo, structureFor);
   return {
     seo: refusal.refused ? null : formula,
     ai: aiReadability({
@@ -409,11 +415,17 @@ export interface Effects {
   overview: Effect;
 }
 
+/**
+ * `structureFor` gives each regrade's link structure: by default a structureOnce of its own for this
+ * call, so a fix that leaves the graph as it was reuses the structure (technical-seo.ts says why).
+ */
 export function effectsOf(
   inputs: Inputs,
   fixes: readonly FixRecord[],
   counted: ReadonlySet<ContentCheck> = COUNTED,
+  structureFor: StructureOf = structureOnce(),
 ): Effects {
+  const scoresOf = (i: Inputs) => scoresFrom(i, structureFor);
   const base = scoresOf(inputs);
   const apply = (i: Inputs, f: FixRecord) => applyFix(i, f, counted);
   const effect = (a: Scores, b: Scores, fs: readonly FixRecord[], before: Inputs) =>
