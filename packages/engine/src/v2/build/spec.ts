@@ -379,7 +379,11 @@ export function renderBuildSpec(): string {
       '',
       `- the AI letter is from ${AI_LETTER_PARTS.map((k) => `${k} (${AI_WEIGHTS[k]})`).join(', ')}: total = their sum × 100 / ${AI_LETTER_OUT_OF}, on the letter scale every grade uses. The check records the parts and their maxima in \`ai_readability.total_from\`;`,
       `- Quotable is not a part of the total: its component is kept as measured, its checks stay findings, and \`quotable_unmeasured\` withholds nothing;`,
-      `- the letter is withheld when a part of the total has no score: ${AI_LETTER_REASONS.map(code).join(', ')}, as the four-part grade names them;`,
+      `- the letter is withheld, with the reasons named as the four-part grade names them, when the crawl was cut short before five gradeable pages (\`too_few_pages_read\`, whatever the parts measured) or a part of the total has no score: ${AI_LETTER_REASONS.filter(
+        (r) => r !== 'too_few_pages_read',
+      )
+        .map(code)
+        .join(', ')};`,
       `- each detected fix's effect, rank and absorbing fix are recomputed over the letter (\`ai-letter-effects.ts\`); a content fix's AI effect waits on \`check_not_scored\` while its check does not count;`,
       `- the first check at a new version after one at another writes one baseline row and no grade, crawler or fix row (\`diff/diff.ts\`). The grade files (\`grade/\`) are not changed, so \`grade/expected.json\` holds.`,
     ].join('\n'),

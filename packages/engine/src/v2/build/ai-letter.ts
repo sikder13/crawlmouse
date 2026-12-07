@@ -11,7 +11,8 @@
  * from, each with its maximum, in `total_from`, so a view can say what the letter is from and that the content checks are not
  * yet in the score. The letter is withheld, as today, when a part of the total has no score: Access
  * unmeasured (`too_few_crawlers_measured`, `blocked_by_choice`), Readable a range (`readable_unmeasured`,
- * under its floor at the Readable-point version), Signals undecided (`signals_unmeasured`).
+ * under its floor at the Readable-point version), Signals undecided (`signals_unmeasured`); and when the
+ * crawl was cut short before five gradeable pages (`too_few_pages_read`), whatever the parts measured.
  * `quotable_unmeasured` withholds nothing here. A check that read nothing fails before it is graded.
  *
  * This module is outside the grade files (`grade/`), so `grade/expected.json` holds; the grade
@@ -30,8 +31,12 @@ import { AI_WEIGHTS } from '../grade/weights.js';
 
 export type AiLetterComponents = AiComponents;
 
-/** The reasons the letter is withheld for, each a part of its total with no score. */
+/**
+ * The reasons the letter is withheld for: the crawl cut short before five gradeable pages, then each
+ * part of its total with no score.
+ */
 export const AI_LETTER_REASONS = [
+  'too_few_pages_read',
   'too_few_crawlers_measured',
   'blocked_by_choice',
   'readable_unmeasured',
@@ -48,6 +53,7 @@ export function aiLetter(c: AiLetterComponents): AiReadability {
   // The four-part grade gives the components, the Access range and the crawler count unchanged.
   const four = aiReadability(c);
   const reasons: WithheldReason[] = [
+    ...(c.cut_short ? (['too_few_pages_read'] as const) : []),
     ...(c.access.reason ? [c.access.reason] : []),
     ...(c.readable.score === null ? (['readable_unmeasured'] as const) : []),
     ...(c.signals.score === null ? (['signals_unmeasured'] as const) : []),
@@ -91,5 +97,6 @@ export function aiLetterFrom(inputs: AiInputs): AiReadability {
     readable: readableScore(inputs.readable),
     quotable: quotableScore(inputs.quotable),
     signals: signalsScore(inputs.signals),
+    cut_short: inputs.cut_short,
   });
 }

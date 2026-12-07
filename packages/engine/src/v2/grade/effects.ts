@@ -315,6 +315,7 @@ function scoresFrom(i: Inputs, structureFor: StructureOf): Scores {
       readable: readableScore(i.ai.readable),
       quotable: quotableScore(i.ai.quotable),
       signals: signalsScore(i.ai.signals),
+      cut_short: i.ai.cut_short,
     }),
   };
 }

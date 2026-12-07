@@ -23,6 +23,7 @@
  *   fix whose estimated effects are all 0 or less is headed `no_effect`, "No measurable effect on the
  *   grade" (CC-32 D4). The engine keeps the number it computed.
  */
+import { MIN_GRADEABLE_PAGES } from '@crawlmouse/types';
 import {
   WithheldReasonSchema,
   type Fix,
@@ -30,7 +31,7 @@ import {
   type WithheldReason,
 } from '@crawlmouse/types/v2';
 import { listOf } from '../format';
-import { plural } from '../words';
+import { numberWord, plural } from '../words';
 
 export type EffectHeadline =
   /** `signed` is `formatPoints(points)`: "+3". */
@@ -54,8 +55,10 @@ export const AI_SECTIONS: ReadonlySet<FixSection> = new Set([
 
 /**
  * Why an AI effect waits, as a reader is told it, one sentence per reason the engine gives
- * (packages/engine/src/v2/grade/withheld.ts says what each means). The first five withhold the
- * grade; the last two are a fix's own.
+ * (packages/engine/src/v2/grade/withheld.ts says what each means). All but `crawler_too_few_pages`
+ * and `check_not_scored`, a fix's own, withhold the grade. A fix's effect has no check to read, so
+ * `too_few_pages_read` says the floor only; the grade card says what this check read and why the crawl
+ * stopped (sentences.ts `pagesReadSentence`).
  */
 export const AI_WAITING: Readonly<Record<WithheldReason, string>> = {
   too_few_crawlers_measured: 'AI readability is graded once two scored crawlers can be measured',
@@ -67,6 +70,7 @@ export const AI_WAITING: Readonly<Record<WithheldReason, string>> = {
     'AI readability is graded once its schema.org and Content Signals checks are decided',
   crawler_too_few_pages: 'AI effect estimated once its crawler has two pages that decide its share',
   check_not_scored: 'AI effect estimated once its content check counts toward the grade',
+  too_few_pages_read: `AI readability is graded once a check reads ${numberWord(MIN_GRADEABLE_PAGES)} pages we can grade`,
 };
 
 /** What a view prints for an estimated effect at or below zero: the sentence, and the short form. */
@@ -150,12 +154,13 @@ const UNMEASURED: ReadonlySet<string> = new Set<WithheldReason>([
 ]);
 
 /**
- * The reasons the site's own state gives, which withhold the grade itself (too few scored crawlers
- * measured, the site's robots.txt keeping them out). They outrank an unmeasured part: each is true
- * and something the owner can act on, whatever else is unmeasured. A fix's own reasons and a wait on
+ * The reasons this check's own state gives, which withhold the grade itself (the crawl cut short
+ * before it read enough pages, too few scored crawlers measured, the site's robots.txt keeping them
+ * out). They outrank an unmeasured part: each is true of this check whatever else is unmeasured. A fix's own reasons and a wait on
  * another fix do not: while a part is unmeasured, neither can end the wait.
  */
 const SITE_WITHHELD: ReadonlySet<string> = new Set<WithheldReason>([
+  'too_few_pages_read',
   'too_few_crawlers_measured',
   'blocked_by_choice',
 ]);
