@@ -84,6 +84,15 @@ describe('the page', () => {
   it('names no real audit', () => {
     expect(render().body.textContent).not.toMatch(/nahltech/i);
   });
+
+  it('names no page about how the grade works in its chapters: none exists', () => {
+    // The shared footer lists it as planned, unlinked; that is the footer's, not this page's.
+    for (const value of [TODAY, '']) {
+      const main = render(value).querySelector('main')!;
+      expect(main.textContent).not.toMatch(/how the grade works/i);
+      expect(main.querySelectorAll('a[href*="grade"]')).toHaveLength(0);
+    }
+  });
 });
 
 describe('marks follow the switch', () => {

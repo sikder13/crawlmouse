@@ -282,7 +282,6 @@ export const PRODUCT_COPY = {
       `This week's check was partial: the site's edge blocked ${numberWord(blocked)} of the ${numberWord(scored)} scored crawlers. Reported as withheld, not guessed.`,
     brandLine: 'Your logo and your domain on this page',
   },
-  howLinkComing: 'How the grade works',
   how: [
     {
       head: 'No language model in the engine.',
