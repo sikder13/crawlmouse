@@ -147,10 +147,11 @@ describe('pricing and the plan comparison', () => {
     expect(row.querySelector('[data-v2-coming]')).toBeNull();
   });
 
-  it('marks the sentence naming the grade', () => {
+  it('marks each sentence naming the grade', () => {
+    // "Included in every plan" names it twice: the crawler matrix and "Both grades, the same way".
     const p = [...pricing(SOON).querySelectorAll('[data-capability~="ai_letter"]')];
-    expect(p).toHaveLength(1);
-    expect(p[0]!.textContent).toContain('Coming soon');
+    expect(p).toHaveLength(2);
+    for (const el of p) expect(el.textContent).toContain('Coming soon');
   });
 
   it('Agency keeps "opens shortly", and nothing coming restores the one Slack row', () => {

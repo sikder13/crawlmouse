@@ -22,11 +22,18 @@ import { checkoutRefusal } from '../../billing/checkout-refusal';
 import { portalRefusal } from '../../billing/portal-v2';
 import { usd } from '../../billing/prices';
 import { trialRefusal, type EntitlementSnapshot } from '../../billing/state-machine';
-import type { PaidTier, Tier } from '../../entitlement-v2';
+import { GATES, type PaidTier, type Tier } from '../../entitlement-v2';
 import { ALL_SHOWN, type Features } from '../features';
 import { comingLabel, footerComing, shown, taggedWith, type TaggedView } from './agencies';
 import { agencyTrialPath } from './agency-trial';
-import { PRICING_COPY as COPY, per, planCopy, priceOf, type PlanRow } from '../copy/pricing';
+import {
+  PRICING_COPY as COPY,
+  compareGroups,
+  per,
+  planCopy,
+  priceOf,
+  type PlanRow,
+} from '../copy/pricing';
 
 /** An account a paid button may act on, as CC-03's refusals read it. */
 export interface PricingAccount {
@@ -97,6 +104,12 @@ export interface PlanView {
   tier: Tier;
   name: string;
   tag: string;
+  /** Who the plan is for. */
+  who: string;
+  /** The plan's sites (`GATES`), drawn as that many dots. */
+  sites: number;
+  /** Yearly only: the saving against twelve monthly payments; null on Free and monthly. */
+  saved: string | null;
   price: string;
   per: string;
   description: TaggedView;
@@ -111,13 +124,15 @@ export interface PlanView {
 export interface PricingView {
   /** The reader is signed in: the header offers their Sites in place of Log in (CC-39 D2). */
   signedIn: boolean;
-  /** The indexed h1, unchanged from v1 (OPERATING-RULES §13). */
+  /** The indexed h1: the approved design's line (owner's approval of the design, 7 Dec; note 059). */
   h1: string;
   /** The artboard's line under the h1 (Q33): it names the monitoring (SEO R2-N2). */
   title: TaggedView;
   lead: TaggedView[];
   interval: Interval;
   intervals: { interval: Interval; label: string; href: string; current: boolean }[];
+  /** The yearly toggle's tag ("two months free"). */
+  saveTag: string;
   plans: PlanView[];
   crawlers: TaggedView[];
   annual: TaggedView[];
@@ -142,10 +157,30 @@ export interface PricingView {
     rows: [string, TaggedView][];
   };
   why: { title: string; text: TaggedView[] };
+  included: { title: string; items: { title: string; text: TaggedView }[] };
+  compare: {
+    title: string;
+    lead: string;
+    groups: { name: string; rows: CompareRow[] }[];
+  };
+  close: { title: string; lead: string };
+  /** The closing audit form starts a check (V2_CHECKS_PUBLIC), as Home's does. */
+  startsAudit: boolean;
   faq: { title: string; items: { q: string; a: TaggedView }[] };
   comingLabel: string;
   /** The footer line's "coming" label (`footerComing`). */
   footerComing: string | null;
+}
+
+/**
+ * A row of the feature table: its label (tagged, so a row naming an unbuilt capability is marked
+ * coming in each plan that has it), and each plan's cell. A cell is a phrase, `true` for "included",
+ * or null where the plan does not have it. Every figure is read from `GATES`, the prices and the
+ * trial length.
+ */
+export interface CompareRow {
+  label: TaggedView;
+  cells: Record<Tier, string | true | null>;
 }
 
 const PRO_TRIAL_START = '/api/billing/pro-trial/start';
@@ -336,6 +371,7 @@ export function pricingView(
     signedIn: viewer.kind === 'signed_in',
     h1: COPY.h1,
     title: tagged(COPY.title),
+    saveTag: COPY.saveTag(),
     lead: shown(COPY.lead().map(tagged)),
     interval,
     intervals: (['month', 'year'] as const).map((i) => ({
@@ -348,6 +384,9 @@ export function pricingView(
       tier,
       name: copy[tier].name,
       tag: copy[tier].tag,
+      who: COPY.who[tier],
+      sites: GATES[tier].sites,
+      saved: tier === 'free' || interval === 'month' ? null : COPY.saved(tier),
       description: tagged(copy[tier].description),
       rows: builtFirst(tier, shown(copy[tier].rows.map((r) => ({ label: r.label, ...tagged(r) })))),
       price: usd(priceOf(tier, interval)),
@@ -380,6 +419,28 @@ export function pricingView(
         .filter(([, happens]) => !happens.hidden),
     },
     why: { title: COPY.why.title, text: shown(COPY.why.text().map(tagged)) },
+    included: {
+      title: COPY.includedTitle,
+      items: COPY.included(features.ai_letter)
+        .map(({ title, text }) => ({ title, text: tagged(text) }))
+        .filter(({ text }) => !text.hidden),
+    },
+    compare: {
+      title: COPY.compare.title,
+      lead: COPY.compare.lead,
+      groups: compareGroups(
+        interval,
+        { pro: copy.pro.tag, agency: copy.agency.tag },
+        features.pages_2000,
+      ).map((g) => ({
+        name: g.name,
+        rows: g.rows
+          .map(({ cells, ...label }) => ({ label: tagged(label), cells }))
+          .filter((r) => !r.label.hidden),
+      })),
+    },
+    close: { title: COPY.close.title, lead: COPY.close.lead() },
+    startsAudit: flags.checksPublic,
     faq: {
       title: COPY.faq.title,
       items: COPY.faq

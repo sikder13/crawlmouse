@@ -29,6 +29,7 @@ import { AUDIT_TTL_DAYS } from '../../limits';
 import { ALL_SHOWN, isSoon, type Features } from '../features';
 import type { Tagged } from './agencies';
 import { AGENCY_PLUS_INBOX_ADDRESS } from './contact-inbox';
+import { formatYearlySaving } from './plan-price';
 import { CANCEL_CLICKS } from './settings';
 import { capitalise, count, numberWord, plural } from '../words';
 
@@ -270,6 +271,165 @@ export function planCopy(
   };
 }
 
+/** A row of the feature table before tagging: a phrase per plan, `true` for included, null for none. */
+export interface CompareRowCopy extends Tagged {
+  cells: Record<Tier, string | true | null>;
+}
+
+const byTier = (f: (tier: Tier) => string | true | null): Record<Tier, string | true | null> => ({
+  free: f('free'),
+  pro: f('pro'),
+  agency: f('agency'),
+});
+
+/**
+ * The feature table (the approved design's "Compare every feature"), every cell read from `GATES`,
+ * the prices and the trial. `tags`: each plan's tag as the plan card shows it (Pro's trial, or what
+ * replaces it; Agency's "opens shortly"), so the table and the cards cannot disagree.
+ */
+export function compareGroups(
+  interval: Interval,
+  tags: Record<Exclude<Tier, 'free'>, string>,
+  pages2000: boolean,
+): { name: string; rows: CompareRowCopy[] }[] {
+  const g = GATES;
+  const seat = interval === 'month' ? EXTRA_SEAT : EXTRA_SEAT_YEARLY;
+  const site = interval === 'month' ? EXTRA_SITE : EXTRA_SITE_YEARLY;
+  const pages = byTier((t) => planPages(t, pages2000));
+  return [
+    {
+      name: 'Sites and checks',
+      rows: [
+        {
+          text: 'Sites',
+          capabilities: ['sites'],
+          cells: byTier((t) =>
+            t === 'agency'
+              ? `${g.agency.sites} client sites; ${usd(site)} ${per(interval)} each from ${g.agency.sites + 1} to ${g.agency.maxSites}`
+              : count(g[t].sites),
+          ),
+        },
+        // Dropped while the switch hides a paid plan's page limit (`planPages` gives null).
+        ...(Object.values(pages).some((p) => p === null)
+          ? []
+          : [
+              {
+                text: 'Pages per audit',
+                capabilities: [],
+                cells: byTier((t) => `up to ${count(g[t].pagesPerCheck)}`),
+              } as CompareRowCopy,
+            ]),
+        {
+          text: 'Re-checks',
+          capabilities: ['weekly_checks'],
+          cells: byTier((t) => (g[t].schedule === 'weekly' ? 'weekly' : 'monthly')),
+        },
+        {
+          text: 'Staging audited before each deploy',
+          capabilities: ['staging'],
+          cells: byTier((t) => (g[t].stagingAndDeployHooks ? true : null)),
+        },
+        {
+          text: 'Full JavaScript renders',
+          capabilities: ['renders'],
+          cells: byTier((t) =>
+            g[t].fullRendersPerMonth > 0 ? `${count(g[t].fullRendersPerMonth)} a month` : null,
+          ),
+        },
+      ],
+    },
+    {
+      name: 'Fixes',
+      rows: [
+        {
+          text: 'Fixes with copy-paste packets',
+          capabilities: ['fix_packets'],
+          cells: byTier((t) => {
+            const n = g[t].fixesVisible;
+            return n === 'all' ? 'every fix' : `the ${numberWord(n)} largest per audit`;
+          }),
+        },
+        {
+          text: 'Fixed, and proven (re-checked after you mark a fix done)',
+          capabilities: [],
+          cells: byTier((t) => (g[t].fixProofs === 'all' ? 'every one' : 'one proven fix shown')),
+        },
+        {
+          text: 'Competitors, audited the same way',
+          capabilities: ['competitors'],
+          cells: byTier((t) =>
+            g[t].competitorsPerSite > 0 ? `${count(g[t].competitorsPerSite)} per site` : null,
+          ),
+        },
+      ],
+    },
+    {
+      name: 'Alerts and reports',
+      rows: [
+        {
+          text: 'Email when a check finds a change',
+          capabilities: ['change_emails'],
+          cells: byTier((t) => (g[t].schedule === 'weekly' ? 'every site' : 'first site')),
+        },
+        {
+          text: 'Slack alerts',
+          capabilities: ['slack_alerts'],
+          cells: byTier((t) => (g[t].slack ? true : null)),
+        },
+        {
+          text: 'Crawlers seen on your site (observed activity)',
+          capabilities: ['observed_crawlers'],
+          cells: byTier((t) => (g[t].observedCrawlerActivity ? true : null)),
+        },
+        {
+          text: 'PDF, CSV and JSON export',
+          capabilities: ['exports'],
+          cells: byTier((t) => (g[t].exports ? true : null)),
+        },
+        {
+          text: 'Client reports, weekly or monthly, sent for you',
+          capabilities: ['client_reports'],
+          cells: byTier((t) => (g[t].agencyBranding ? true : null)),
+        },
+        {
+          text: 'Reports on your domain, with your logo',
+          capabilities: ['client_report_page', 'sender_address'],
+          cells: byTier((t) => (g[t].agencyBranding ? true : null)),
+        },
+        {
+          text: 'Client prospect one-pagers from any public audit',
+          capabilities: ['one_pagers'],
+          cells: byTier((t) => (g[t].agencyBranding ? true : null)),
+        },
+      ],
+    },
+    {
+      name: 'People and billing',
+      rows: [
+        {
+          text: 'Seats',
+          capabilities: ['seats'],
+          cells: byTier((t) =>
+            t === 'agency'
+              ? `${g.agency.seats}; ${usd(seat)} a seat ${per(interval)} beyond`
+              : count(g[t].seats),
+          ),
+        },
+        {
+          text: 'Trial',
+          capabilities: [],
+          cells: { free: null, pro: tags.pro, agency: tags.agency },
+        },
+        {
+          text: 'Price',
+          capabilities: [],
+          cells: byTier((t) => `${usd(priceOf(t, interval))} ${per(interval)}`),
+        },
+      ],
+    },
+  ];
+}
+
 export const PRICING_COPY = {
   /** The page's title, v1's (app/pricing/page.tsx), before the root layout adds the site name. */
   pageTitle: 'Pricing',
@@ -278,9 +438,10 @@ export const PRICING_COPY = {
   description: () =>
     `Every audit is free and complete. Pro is ${usd(PRO_MONTHLY)} a month for every fix the audit finds, on up to ${GATES.pro.sites} sites; Agency is ${usd(AGENCY_MONTHLY)} a month for ${GATES.agency.sites} client sites.`,
   /**
-   * The indexed h1, v1's (OPERATING-RULES §13). The artboard's sentence follows it as the tagline.
+   * The indexed h1: the approved design's line, changed from v1's "Pricing" by the owner's approval
+   * of the design on 7 Dec (note 059, OPERATING-RULES §13). The page title stays `pageTitle`.
    */
-  h1: 'Pricing',
+  h1: 'Every audit is free. Pay when you want it watched.',
   /** The artboard's line (Q33): "watched" is checking again and telling you, which CC-28 builds. */
   title: {
     text: 'Every audit is free. Pay when you want it watched.',
@@ -297,6 +458,68 @@ export const PRICING_COPY = {
     },
   ],
   intervals: { month: 'Monthly', year: 'Yearly' } as Record<Interval, string>,
+  /** The yearly toggle's tag, from the prices (`monthsFree`). */
+  saveTag: () => `${numberWord(monthsFree())} months free`,
+  /** Yearly, beside a paid plan's price: what twelve monthly payments would cost more, from the prices. */
+  saved: (tier: Exclude<Tier, 'free'>) => `${formatYearlySaving(tier)} saved`,
+  /** Who each plan is for (the approved design, note 057): an audience, naming no capability. */
+  who: {
+    free: 'For a site owner who wants to know where they stand.',
+    pro: 'For freelancers and in-house developers who ship changes every week.',
+    agency: 'For agencies that report to clients.',
+  } as Record<Tier, string>,
+  /** The label of each plan's row of site dots, one dot a site (`GATES`). */
+  sites: 'Sites',
+  /** "Included in every plan" (the approved design): what no plan withholds. */
+  included: (aiLetter = true): { title: string; text: Tagged }[] => [
+    {
+      title: 'The full crawler matrix',
+      text: aiLetter
+        ? {
+            text: 'OAI-SearchBot, ChatGPT-User, PerplexityBot and Claude-SearchBot count towards your grade; GPTBot and ClaudeBot are shown, and blocking them is your choice. Googlebot and Bingbot are shown by robots.txt.',
+            capabilities: ['free_audit', 'ai_letter'],
+          }
+        : {
+            text: 'OAI-SearchBot, ChatGPT-User, PerplexityBot, Claude-SearchBot, GPTBot and ClaudeBot, page by page. Googlebot and Bingbot are shown by robots.txt.',
+            capabilities: ['free_audit'],
+          },
+    },
+    {
+      title: 'Both grades, the same way',
+      text: {
+        text: 'Technical SEO and AI readability, from what was fetched and counted. No language model in the engine.',
+        capabilities: ['free_audit', 'ai_letter'],
+      },
+    },
+    {
+      title: 'The evidence',
+      text: {
+        text: 'What each crawler got back: status, headers and first bytes, kept with the audit.',
+        capabilities: ['free_audit'],
+      },
+    },
+    {
+      title: 'Nothing deleted when a trial ends',
+      text: {
+        text: 'Everything you can see stays. Only checks and packets beyond your plan pause.',
+        capabilities: ['free_audit'],
+      },
+    },
+  ],
+  includedTitle: 'Included in every plan',
+  compare: {
+    title: 'Compare every feature.',
+    lead: 'Every plan side by side.',
+    /** The column header of the feature names, read by screen readers. */
+    feature: 'Feature',
+    none: '—',
+    yes: 'Included',
+  },
+  close: {
+    title: 'Start with the free audit.',
+    lead: () =>
+      `A few minutes, up to ${count(GATES.free.pagesPerCheck)} pages, nothing to install.`,
+  },
   /** FACTS B2 (the crawlers, rewritten to I6) and L6 (the annual reminders). */
   /** `aiLetter` false (the Goal 1 switch hides the AI readability letter): no grade is named. */
   crawlers: (aiLetter = true): Tagged[] => [
