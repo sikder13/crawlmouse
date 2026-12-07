@@ -33,6 +33,7 @@ vi.mock('@/lib/fonts', () => ({
   geist: { variable: '' },
   geistMono: { variable: '' },
 }));
+vi.mock('@/lib/marketing-fonts', () => ({ MARKETING_FONT_VARIABLES: '' }));
 vi.mock('@/lib/supabase/admin', () => ({ supabaseAdmin: () => ({}) }));
 vi.mock('@/lib/sitemap-reports', () => ({ fetchIndexableReportSlugs: async () => [] }));
 vi.mock('next/navigation', async (actual) => ({
