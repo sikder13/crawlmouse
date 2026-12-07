@@ -11,6 +11,7 @@ import {
   type JsonLdKept,
   type FrontendMarker,
 } from '@crawlmouse/types/v2';
+import type { CheerioAPI } from 'cheerio';
 import { bounded, CAPS } from '../rows/bounded.js';
 import { readLinks, type PageLinks } from '../rows/links.js';
 import { countWords, readHtml, servedText } from '../rows/text.js';
@@ -162,13 +163,21 @@ const LD_OPEN = /<script\b[^>]*\btype\s*=\s*["']?application\/ld\+json/gi;
  * a block cut mid-way is never read as present; with none complete, it is `cut_in_block`, neither
  * present nor absent. `cut_in_head`: the cut fell before the head ended (no `</head>` and no `<body>`
  * read). `absent`: the head was read and no complete block names a type.
+ *
+ * `$` is the page as `readHtml` parsed it, and `html` the text it parsed. Only the blocks go through
+ * the engine's reading of JSON-LD (typed nodes only), so the kept part is not parsed a second time.
  */
-export function jsonLdKept(html: string): JsonLdKept {
+export function jsonLdKept($: CheerioAPI, html: string): JsonLdKept {
   let lastOpen = -1;
   for (const m of html.matchAll(LD_OPEN)) lastOpen = m.index;
   const unclosed = lastOpen !== -1 && !/<\/script/i.test(html.slice(lastOpen));
-  // The engine's reading of JSON-LD, as content features read it (typed nodes only).
-  if (readContentFeatures(unclosed ? html.slice(0, lastOpen) : html).json_ld.length > 0)
+  // A script left open runs to the end of what was kept, so the cut block is the last script element.
+  const cut = unclosed ? $('script').last().get(0) : undefined;
+  const complete = $('script[type="application/ld+json"]')
+    .toArray()
+    .filter((b) => b !== cut);
+  const blocks = complete.map((b) => $.html(b)).join('');
+  if (blocks !== '' && readContentFeatures(`<head>${blocks}</head>`).json_ld.length > 0)
     return 'present';
   if (unclosed) return 'cut_in_block';
   if (!/<\/head\s*>|<body[\s>]/i.test(html)) return 'cut_in_head';
@@ -212,7 +221,7 @@ export function readPage(
       metaNoindex: whole ? metaNoindex : null,
       features: features.features,
       featuresNote: features.note,
-      jsonLdKept: whole ? null : jsonLdKept(html),
+      jsonLdKept: whole ? null : jsonLdKept($, html),
       stack: req.stackHeaders
         ? {
             cms: detectCms(req.body, req.stackHeaders).cms,
