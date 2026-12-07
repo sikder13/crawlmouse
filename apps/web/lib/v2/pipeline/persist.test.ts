@@ -516,10 +516,11 @@ describe('persistStep: the rows across steps', () => {
 
   /**
    * The arithmetic in PIECES_PER_STEP's comment. Production's first 2,000-page save (fc947155,
-   * a2/evidence/prod-2000): the slowest edge piece took 2,257 ms. The Inngest route's maxDuration is
-   * 300 s, and a step keeps at least 180 s for reading the built check and the finishing call.
+   * a2/evidence/prod-2000): the slowest edge piece took 2,257 ms. A step was sized for 300 s (the
+   * Inngest route's maxDuration is 800 s since note 086), keeping at least 180 s for reading the
+   * built check and the finishing call.
    */
-  it('a step of PIECES_PER_STEP pieces at production’s slowest piece leaves 180 s of the route’s 300 s', () => {
+  it('a step of PIECES_PER_STEP pieces at production’s slowest piece leaves 180 s of 300 s', () => {
     const SLOWEST_PIECE_MS = 2_257;
     expect(PIECES_PER_STEP * SLOWEST_PIECE_MS).toBeLessThanOrEqual(300_000 - 180_000);
   });

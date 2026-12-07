@@ -946,6 +946,55 @@ async function runAcrossADeploy(honourFirstBatch = true) {
 // R1 meets row 17: a run that took the check's full render (merged, or the wait timed out) is not
 // deferred. Its continuation would decide the full render again, and could give back a use the run
 // spent; so the check ends now, partial if it is, with what it read.
+// Note 086 item 6: a build step that takes more than 60% of the time a step is sized for logs a
+// warning with its phase timings. The site's fixes are read while the step loads, so a store that
+// takes 200 s to answer them makes the load phase that long.
+describe('the build step: a slow build logs its phase timings', () => {
+  const slowWarnings = (warn: { mock: { calls: unknown[][] } }) =>
+    warn.mock.calls
+      .map((c) => {
+        try {
+          return JSON.parse(String(c[0])) as Record<string, unknown>;
+        } catch {
+          return null;
+        }
+      })
+      .filter((w) => w?.event === 'build.slow');
+
+  it('warns once, naming the check and each phase, when the build runs past the bound', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const rig = recordedRig();
+      const fixes = rig.store.fixes.bind(rig.store);
+      rig.store.fixes = async (siteId) => {
+        rig.clock.now += 200_000;
+        return fixes(siteId);
+      };
+      const { result } = await rig.run(EVENT, 'run-1');
+      expect(result.status).toBe('finished');
+      const [w, ...more] = slowWarnings(warn);
+      expect(more).toEqual([]);
+      expect(w).toMatchObject({ check_id: CHECK, grade_version: GRADE_VERSION, limit_ms: 180_000 });
+      const phases = w!.phases_ms as Record<string, number>;
+      expect(Object.keys(phases)).toEqual(['load', 'assemble', 'grade', 'diff', 'validate']);
+      expect(phases.load).toBeGreaterThanOrEqual(200_000);
+      expect(w!.total_ms).toBeGreaterThanOrEqual(200_000);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('logs nothing for a build within it', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      expect((await runRecorded()).result.status).toBe('finished');
+      expect(slowWarnings(warn)).toEqual([]);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+});
+
 describe('R1: a partial check that took its full render', () => {
   it('is persisted now, not deferred', async () => {
     for (const fullRendered of [true, false]) {
@@ -972,6 +1021,83 @@ describe('R1: a partial check the build step defers', () => {
 
   it('is a check the recording leaves finished, so only the planted reason makes it partial', async () => {
     expect((await runRecorded()).result).toEqual({ status: 'finished' });
+  });
+
+  // Note 089 (staging e504a896, e45760e3): the continuation rendered again, its reservation was
+  // refused at the day cap, and its empty outcome replaced the first run's at the same path: 0
+  // figures. A continuation keeps what the earlier runs rendered and renders only the rest.
+  describe('its continuation keeps the first run’s renders (note 089)', () => {
+    type Outcome = {
+      pages: { url: string; rendered: boolean; reason?: string }[];
+      browser_ms: number;
+      resumed?: { kept: number; dropped: number; earlier_unreadable?: true };
+    };
+    /** A rig whose day grants until `day.open` is set false, counting what it is asked. */
+    function rigOnce() {
+      const asked: number[] = [];
+      const day = { open: true };
+      const rig = recordedRig({
+        firstOutOfTime: true,
+        render: {
+          client: {
+            content: async () => ({
+              ok: true,
+              html: '<p>a b c</p>',
+              browserMs: 50,
+              reachedCap: false,
+            }),
+          } as never,
+          admit: async () => {},
+          daily: {
+            reserve: async (ms: number) => (asked.push(ms), day.open),
+            settle: async () => {},
+          },
+        },
+        measure: async () => ({ raw_words: 4, rendered_words: 8, challenged: false, links: null }),
+      });
+      return { rig, asked, day };
+    }
+    const renderOf = async (rig: ReturnType<typeof recordedRig>) =>
+      (await getJson(rig.evidence, `${base}/render.json.gz`)) as Outcome;
+    const continued = (out: { sent: unknown[] }) => (out.sent[0] as { data: CheckRequested }).data;
+
+    it('a refused day after the first run leaves every figure the first run measured', async () => {
+      const { rig, asked, day } = rigOnce();
+      const first = await rig.run(EVENT, 'run-1');
+      expect(first.result).toEqual({ status: 'deferred' });
+      const before = await renderOf(rig);
+      expect(before.pages.length).toBeGreaterThan(0);
+      expect(before.pages.filter((p) => !p.rendered).map((p) => p.reason)).toEqual([]);
+      const askedFirst = asked.length;
+
+      day.open = false;
+      rig.clock.now += HOUR;
+      await rig.run(continued(first), 'run-2');
+      const after = await renderOf(rig);
+      expect(after.pages).toEqual(before.pages);
+      expect(after.browser_ms).toBe(before.browser_ms);
+      expect(after.resumed).toEqual({ kept: before.pages.length, dropped: 0 });
+      // nothing was left to render, so the continuation asked the day for nothing
+      expect(asked).toHaveLength(askedFirst);
+    });
+
+    it('a continuation that cannot read the first run’s render says so on its outcome', async () => {
+      const { rig, day } = rigOnce();
+      const first = await rig.run(EVENT, 'run-1');
+      await rig.evidence.remove([`${base}/render.json.gz`]);
+      day.open = false;
+      rig.clock.now += HOUR;
+      await rig.run(continued(first), 'run-2');
+      const after = await renderOf(rig);
+      expect(after.resumed).toEqual({ kept: 0, dropped: 0, earlier_unreadable: true });
+      expect(after.pages.every((p) => !p.rendered && p.reason === 'daily_cap')).toBe(true);
+    });
+
+    it('a first run reads no earlier render', async () => {
+      const { rig } = rigOnce();
+      await rig.run(EVENT, 'run-1');
+      expect(await renderOf(rig)).not.toHaveProperty('resumed');
+    });
   });
 
   it('defers a first run left partial for lack of time, and sends its first continuation an hour on', async () => {

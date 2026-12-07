@@ -4,7 +4,9 @@
  * render runs CC-14's renderCheck over renderCandidates with the check's daily budget, and stops
  * RENDER_STEP_MS after the earlier of the step's start and the end of the fetching phases
  * (`renderEndsAt`), so a retry cannot render past its share of the reserve. With the two render caps
- * unset, nothing renders.
+ * unset, nothing renders. A continuation (R1) gives renderCheck the earlier runs' outcome, stored at the
+ * same path, so the pages they rendered are kept and not rendered or charged again (note 089: a
+ * continuation's empty outcome had replaced them); one it cannot read is recorded on the outcome.
  *
  * build calls buildCheck on what the check stored and what the database holds (finding 14: the
  * engine SHA is VERCEL_GIT_COMMIT_SHA, 40 hex, or the step fails; the worker release is the batches'
@@ -19,6 +21,7 @@
  * finalize deletes the built check, which is scratch; the map drawing stays.
  */
 import { accessCounts } from './batches';
+import { phaseTimer, warnIfSlow } from './build-timing';
 import { progressOf } from './progress';
 import {
   buildCheckWithStatus,
@@ -118,9 +121,12 @@ export function finishSteps(
         }),
         iso(startedAt),
       );
+      const earlier =
+        event.continuation === undefined ? undefined : await earlierRender(deps, event);
       const outcome = await renderCheck({
         ...candidates,
         ...render,
+        ...(earlier !== undefined && { earlier }),
         daily: dailyFor?.(event.checkId) ?? render.daily,
         deadlineAt: renderEndsAt(startedAt, so),
         now: deps.now,
@@ -148,6 +154,7 @@ export function finishSteps(
     },
 
     async build(event, so) {
+      const timer = phaseTimer(deps.now);
       const sha = deps.env.VERCEL_GIT_COMMIT_SHA?.trim() ?? '';
       if (!SHA.test(sha)) throw new CheckFailure('build_failed');
       const check = await deps.store.check(event.checkId);
@@ -181,32 +188,40 @@ export function finishSteps(
       const events = await deps.store.fixEvents(fixes.map((f) => f.id));
       const now = iso(deps.now());
 
-      const { built, status: decision } = buildCheckWithStatus({
-        check: {
-          id: check.id,
-          site_id: check.site_id,
-          // The diff's baseline: the changes name it too (diffCheck's `previous_check_id`).
-          previous_check_id: previous?.check.id ?? null,
-          trigger: check.trigger,
-          queued_at: check.queued_at,
-          started_at: check.started_at,
-          finished_at: now,
-          expires_at: check.expires_at,
-          page_cap: event.pageCap,
-          grade_version: check.grade_version,
+      timer.end('load');
+      const { built, status: decision } = buildCheckWithStatus(
+        {
+          check: {
+            id: check.id,
+            site_id: check.site_id,
+            // The diff's baseline: the changes name it too (diffCheck's `previous_check_id`).
+            previous_check_id: previous?.check.id ?? null,
+            trigger: check.trigger,
+            queued_at: check.queued_at,
+            started_at: check.started_at,
+            finished_at: now,
+            expires_at: check.expires_at,
+            page_cap: event.pageCap,
+            grade_version: check.grade_version,
+          },
+          site,
+          homepage_url: event.homepageUrl,
+          seeds,
+          batches: results,
+          render,
+          previous,
+          baselines,
+          fixes,
+          events,
+          lineage: { engine_sha: sha, worker_release: release },
+          now,
         },
-        site,
-        homepage_url: event.homepageUrl,
-        seeds,
-        batches: results,
-        render,
-        previous,
-        baselines,
-        fixes,
-        events,
-        lineage: { engine_sha: sha, worker_release: release },
-        now,
-      });
+        (phase) => timer.end(phase),
+      );
+      warnIfSlow(
+        { checkId: check.id, gradeVersion: check.grade_version, pages: built.page_results.length },
+        timer.report(),
+      );
       const status = built.check.status;
       if (status !== 'finished' && status !== 'partial') throw new CheckFailure('build_failed');
       // R1: a partial check continues later, or is persisted now. `retryAfterMs` is null: the worker
@@ -274,4 +289,21 @@ export function finishSteps(
       return {};
     },
   };
+}
+
+/**
+ * A continuation's earlier runs' render outcome, at the path each run writes it to; `'unreadable'`
+ * when it is missing, cannot be read, or is not an outcome's shape (pages and browser time).
+ */
+async function earlierRender(
+  deps: StepDeps,
+  event: Parameters<CheckSteps['render']>[0],
+): Promise<RenderOutcome | 'unreadable'> {
+  try {
+    const o = (await getJson(deps.evidence, pathOf(event, 'render'))) as Partial<RenderOutcome>;
+    if (Array.isArray(o?.pages) && typeof o.browser_ms === 'number') return o as RenderOutcome;
+  } catch {
+    // Read below as unreadable: the continuation renders as a first run and its outcome says so.
+  }
+  return 'unreadable';
 }
