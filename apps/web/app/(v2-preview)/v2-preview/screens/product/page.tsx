@@ -1,3 +1,4 @@
+import { MarketingFonts } from '../../../../../components/v2/MarketingFonts';
 import { ProductScreen } from '../../../../../components/v2/screens/product/ProductScreen';
 import { ALL_SHOWN } from '../../../../../lib/v2/features';
 import { productView, type HeroKey } from '../../../../../lib/v2/view/product';
@@ -10,13 +11,15 @@ const STATES: readonly HeroKey[] = ['thin', 'ch', 'bad', 'ok'];
 async function Product({ searchParams }: { searchParams: Promise<Query> }) {
   const { s } = await searchParams;
   return (
-    <ProductScreen
-      data={productView(
-        { billing: true, agencySales: true, accountDoor: true, checksPublic: true },
-        ALL_SHOWN,
-      )}
-      hero={STATES.find((k) => k === s) ?? 'thin'}
-    />
+    <MarketingFonts>
+      <ProductScreen
+        data={productView(
+          { billing: true, agencySales: true, accountDoor: true, checksPublic: true },
+          ALL_SHOWN,
+        )}
+        hero={STATES.find((k) => k === s) ?? 'thin'}
+      />
+    </MarketingFonts>
   );
 }
 

@@ -26,7 +26,7 @@ const ROOT_ID = 'product-story';
 /** The log's axis is marked every half minute. */
 const TICK_MS = 30_000;
 
-const fraction = (f: number): CSSProperties => ({ ['--f' as string]: f.toFixed(3) });
+const fraction = (f: number): CSSProperties => ({ ['--v2-m2-f' as string]: f.toFixed(3) });
 
 const Mark = ({ label }: { label: string | null }) =>
   label ? (
@@ -193,7 +193,7 @@ export function ProductScreen({
         </Button>
       }
     >
-      <main className={s.page}>
+      <main className={s.m2}>
         <div className={c('story')} id={ROOT_ID}>
           <svg className={c('thread')} data-thread="" aria-hidden="true" />
 

@@ -1,9 +1,9 @@
 import { IBM_Plex_Mono, IBM_Plex_Sans, IBM_Plex_Sans_Condensed } from 'next/font/google';
 
 /**
- * The three families of the approved Home and Pricing design (type 3): Plex Sans Condensed for
+ * The three families of the approved Home, Pricing and Product design (type 3): Plex Sans Condensed for
  * headings, Plex Sans for text, Plex Mono for figures and labels. Their own module, imported only
- * by those two screens, so no other route preloads them. Each sets a CSS variable that the
+ * by those three screens, so no other route preloads them. Each sets a CSS variable that the
  * screens' stylesheets read as `--display`, `--text` and `--num`.
  *
  * Routes apply them (`MarketingFonts`), not the screens: `next/font` is loaded by Next's compiler

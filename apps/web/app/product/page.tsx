@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { MarketingFonts } from '@/components/v2/MarketingFonts';
 import { ProductScreen } from '@/components/v2/screens/product/ProductScreen';
 import { accountDoorEnabled, checksPublicEnabled } from '@/lib/auth/flags';
 import { agencySalesOpen, billingPublic } from '@/lib/billing/flags';
@@ -40,5 +41,9 @@ export const metadata: Metadata = {
  * for every other audit form.
  */
 export default function ProductPage() {
-  return <ProductScreen data={view} audit={checksPublicEnabled() ? 'live' : 'home-link'} />;
+  return (
+    <MarketingFonts>
+      <ProductScreen data={view} audit={checksPublicEnabled() ? 'live' : 'home-link'} />
+    </MarketingFonts>
+  );
 }

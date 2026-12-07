@@ -46,7 +46,8 @@ describe('the CSS transitions on the audit-flow screens', () => {
     .filter((f) => f.endsWith('.css'))
     // The approved Home (note 057) is a marketing page, not the audit flow, and its hover and
     // pill transitions are the design's own; reduced motion turns them off with the rest of it.
-    .filter((f) => !f.startsWith(`home${sep}`))
+    // The approved Product page (note 030) is a marketing page on the same palette, likewise.
+    .filter((f) => !f.startsWith(`home${sep}`) && !f.startsWith(`product${sep}`))
     .map((f) => ({
       file: f,
       css: readFileSync(join(dir, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''),
