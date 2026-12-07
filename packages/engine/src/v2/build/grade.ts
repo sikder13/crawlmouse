@@ -93,6 +93,10 @@ export function gradeAssembled(
     edges: assembled.filed_edges,
     homepage_url: assembled.homepage_url,
     content: assembled.content,
+    // What the part read of each page read only in part says of JSON-LD (note 090).
+    json_ld_kept: new Map(
+      [...assembled.rows].flatMap(([url, r]) => (r.json_ld_kept ? [[url, r.json_ld_kept]] : [])),
+    ),
     crawlers: access.crawlers,
     structure,
     robots_txt,

@@ -79,6 +79,73 @@ describe('schema.org', () => {
   });
 });
 
+// Note 090: docs.python.org's two largest pages were cut at the worker's keep, kept no features, and
+// left the declaration undecided on 431 pages read. What the kept part says of JSON-LD is read.
+describe('schema.org with graded pages read in part (note 090)', () => {
+  const g = (types: string[][]) =>
+    types.map((t) => ({ json_ld: t.map((x) => ({ types: [x] })) }) as unknown as ContentFeatures);
+
+  it('a complete block in a kept part marks the page; a kept part with none counts as read', () => {
+    expect(schemaOrg(g([[], []]), 0, { present: 1, absent: 0 })).toMatchObject({
+      state: 'detected',
+      evidence: 'JSON-LD on 1 of the 3 graded pages (1 read in part).',
+    });
+    expect(schemaOrg(g([[], []]), 0, { present: 0, absent: 2 })).toMatchObject({
+      state: 'not_detected',
+      evidence:
+        'No JSON-LD on any of the 4 graded pages (2 read in part, up to where they were cut).',
+    });
+  });
+
+  it('a page whose cut said neither is still not read', () => {
+    expect(schemaOrg(g([[], []]), 1, { present: 0, absent: 2 })).toMatchObject({
+      state: 'indeterminate',
+      evidence: 'No JSON-LD on the 4 graded pages read (2 in part); 1 not read.',
+    });
+  });
+
+  it('reads as before with no page read in part', () => {
+    expect(schemaOrg(g([[], []]), 1, { present: 0, absent: 0 }).evidence).toBe(
+      'No JSON-LD on the 2 graded pages read; 1 not read.',
+    );
+    expect(schemaOrg(g([[], ['WebPage']]), 0).evidence).toBe('JSON-LD on 1 of the 2 graded pages.');
+  });
+
+  describe('gradeCheck reads json_ld_kept for a graded page with no features', () => {
+    // A site with no JSON-LD anywhere, one graded page of which kept no features.
+    const base = csrSite(0.31);
+    const content = new Map([...base.content].map(([u, f]) => [u, { ...f, json_ld: [] }] as const));
+    const cut = [...content.keys()].find((u) => u !== base.homepage_url)!;
+    content.delete(cut);
+    const schema = (kept?: Map<string, string>) =>
+      gradeCheck({ ...base, content, ...(kept && { json_ld_kept: kept }) } as never).signals.find(
+        (s) => s.signal === 'schema_org',
+      )!.state;
+
+    it.each([
+      [undefined, 'indeterminate'],
+      ['absent', 'not_detected'],
+      ['present', 'detected'],
+      ['cut_in_block', 'indeterminate'],
+      ['cut_in_head', 'indeterminate'],
+    ])('kept part %s: %s', (state, expected) => {
+      expect(schema(state === undefined ? undefined : new Map([[cut, state]]))).toBe(expected);
+    });
+
+    it('a kept part is read only for a page with no features', () => {
+      // a page read whole and unmarked stays unmarked whatever a stray entry says
+      expect(
+        schema(
+          new Map([
+            [cut, 'absent'],
+            [base.homepage_url, 'present'],
+          ]),
+        ),
+      ).toBe('not_detected');
+    });
+  });
+});
+
 const ARTICLE = post(true);
 
 describe('both grades for a check', () => {

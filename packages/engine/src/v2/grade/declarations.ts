@@ -51,19 +51,41 @@ export function contentSignals(robotsTxt: string | null): SignalResult {
 /**
  * `graded`: the features of the graded pages that were fetched; `unread`: graded pages that were not.
  * With none marked, an unfetched page could carry the markup, so it is undecided rather than absent.
+ * `inPart`: graded pages read only in part, with no features, whose part read decided (note 090): a
+ * complete block naming a type (`present`) marks the page, and a part read past the head with none
+ * (`absent`) counts as read. A page whose cut fell inside a block or the head is in `unread`.
  */
-export function schemaOrg(graded: readonly ContentFeatures[], unread: number): SignalResult {
-  if (graded.length === 0 && unread === 0)
+export function schemaOrg(
+  graded: readonly ContentFeatures[],
+  unread: number,
+  inPart: { present: number; absent: number } = { present: 0, absent: 0 },
+): SignalResult {
+  const partly = inPart.present + inPart.absent;
+  const read = graded.length + partly;
+  if (read === 0 && unread === 0)
     return result('schema_org', 'indeterminate', 'No graded page to read.');
-  const marked = graded.filter((f) => f.json_ld.length > 0).length;
-  const total = graded.length + unread;
-  if (marked > 0)
-    return result('schema_org', 'detected', `JSON-LD on ${marked} of the ${total} graded pages.`);
-  return unread > 0
-    ? result(
-        'schema_org',
-        'indeterminate',
-        `No JSON-LD on the ${graded.length} graded pages read; ${unread} not read.`,
-      )
-    : result('schema_org', 'not_detected', `No JSON-LD on any of the ${total} graded pages.`);
+  const marked = graded.filter((f) => f.json_ld.length > 0).length + inPart.present;
+  const total = read + unread;
+  if (marked > 0) {
+    const note = partly > 0 ? ` (${partly} read in part)` : '';
+    return result(
+      'schema_org',
+      'detected',
+      `JSON-LD on ${marked} of the ${total} graded pages${note}.`,
+    );
+  }
+  if (unread > 0) {
+    const note = partly > 0 ? ` (${partly} in part)` : '';
+    return result(
+      'schema_org',
+      'indeterminate',
+      `No JSON-LD on the ${read} graded pages read${note}; ${unread} not read.`,
+    );
+  }
+  const note = partly > 0 ? ` (${partly} read in part, up to where they were cut)` : '';
+  return result(
+    'schema_org',
+    'not_detected',
+    `No JSON-LD on any of the ${total} graded pages${note}.`,
+  );
 }

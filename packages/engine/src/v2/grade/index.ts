@@ -10,6 +10,7 @@ import type {
   Check,
   ContentCheck,
   ContentScoreWithheld,
+  JsonLdKept,
   LinkEdge,
   PageResult,
   TechnicalSeo,
@@ -35,6 +36,11 @@ export interface GradeInput {
   homepage_url: string;
   /** What readPage read of each crawled HTML page, by URL; a page not here was not read. */
   content: ReadonlyMap<string, ContentFeatures>;
+  /**
+   * For a graded page read only in part (no `content` entry): what its part read says of JSON-LD (the
+   * worker's `json_ld_kept`). Absent: none was recorded.
+   */
+  json_ld_kept?: ReadonlyMap<string, JsonLdKept>;
   /** The access detectors' matrix rows (CC-15). */
   crawlers: readonly Pick<CrawlerAccess, 'ua' | 'scored' | 'counts' | 'extent'>[];
   /** The structure detectors' records (CC-16). */
@@ -101,10 +107,19 @@ export function gradeCheck(input: GradeInput): Grades {
       features: input.content.get(p.url) ?? null,
     })),
   );
+  // A graded page with no features is unread, unless the part of it read decided (note 090).
+  const inPart = { present: 0, absent: 0, unread: 0 };
+  for (const p of graded) {
+    if (input.content.has(p.url)) continue;
+    const k = input.json_ld_kept?.get(p.url);
+    if (k === 'present' || k === 'absent') inPart[k] += 1;
+    else inPart.unread += 1;
+  }
   const declarations = [
     schemaOrg(
       graded.flatMap((p) => input.content.get(p.url) ?? []),
-      graded.filter((p) => !input.content.has(p.url)).length,
+      inPart.unread,
+      inPart,
     ),
     contentSignals(input.robots_txt),
   ];

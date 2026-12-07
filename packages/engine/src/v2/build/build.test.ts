@@ -685,3 +685,32 @@ describe('order the pipeline cannot control', () => {
     expect(serialiseBuilt(buildCheck(shuffled))).toBe(serialiseBuilt(built));
   });
 });
+
+// Note 090: a graded page read only in part keeps no content features; what its part read says of
+// JSON-LD reaches the schema.org declaration through its crawl row.
+describe('a graded page read in part, through buildCheck', () => {
+  /** The recorded check with no JSON-LD anywhere, and its largest graded page read in part. */
+  const inPart = (kept?: string) =>
+    edited((i) => {
+      const pages = crawlOf(i).flatMap((b) => b.pages);
+      for (const p of pages) if (p.content_features) p.content_features.json_ld = [];
+      const cut = pages.find((p) => p.content_features && p.url !== i.homepage_url)!;
+      cut.content_features = null;
+      if (kept !== undefined) (cut as { json_ld_kept?: string }).json_ld_kept = kept;
+    });
+  const schema = (kept?: string) =>
+    buildCheck(inPart(kept)).check.signals!.find((s) => s.signal === 'schema_org')!;
+
+  it.each([
+    [undefined, 'indeterminate'],
+    ['absent', 'not_detected'],
+    ['present', 'detected'],
+    ['cut_in_block', 'indeterminate'],
+  ])('a kept part %s gives %s', (kept, state) => {
+    expect(schema(kept).state).toBe(state);
+  });
+
+  it('says how many it read in part', () => {
+    expect(schema('absent').evidence).toMatch(/\(1 read in part, up to where they were cut\)\.$/);
+  });
+});
