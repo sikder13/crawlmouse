@@ -122,6 +122,59 @@
   --v2-ease-grow: cubic-bezier(0.3, 0.7, 0.3, 1); /* base.css: .prog animation[2] */
   --v2-motion-fade: 0.6s; /* base.css: .late animation[1] */
   --v2-delay-late: 2.8s; /* base.css: .late animation[2] */
+
+  /* Palette 1 (note 058: carried as tokens). Read only by the pages built on it (`.m2`), so no other page changes. */
+  --v2-m2-acc: #f0602a; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-bad: #b42335; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-badbg: #fbe2e5; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-bg: #f3f6fb; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-code: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-ctl: #7d8aa1; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-display: var(--font-plex-condensed), ui-sans-serif, sans-serif; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-ds: 100%; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-dt: -0.022em; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-dw: 600; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-ease-grow: cubic-bezier(0.3, 0.7, 0.3, 1); /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-ease-out: cubic-bezier(0.16, 1, 0.3, 1); /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-ease-pop: cubic-bezier(0.2, 0.8, 0.2, 1); /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-edge: #c9d4e4; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-fg: #0e1a2f; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-fg2: #33425c; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-glow: 26, 99, 201; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-hdr: 68px; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-highlight: #ffffff; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-hub: #0e1a2f; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-inv-bg: #0e1a2f; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-inv-fg: #ffffff; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-js: #a86a00; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-lab: 11px; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-lab-track: 0.08em; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-line: #d3ddeb; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-line2: #e3e9f2; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-mut: #5a6880; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-mx: 50%; /* derived: per-element value set by the page; this default is the fallback it replaced */
+  --v2-m2-my: 0%; /* derived: per-element value set by the page; this default is the fallback it replaced */
+  --v2-m2-neu: #33425c; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-neubg: #e6ecf5; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-node: #5a6880; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-num: var(--font-plex-mono), ui-monospace, monospace; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-ok: #11724a; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-okbg: #ddf3e7; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-on-acc: #1a1008; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-orphan: #b42335; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-pitch: 12px; /* derived: per-element value set by the page; this default is the fallback it replaced */
+  --v2-m2-ro-off: color-mix(in srgb, var(--v2-m2-line) 85%, var(--v2-m2-bg)); /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-ro-on: var(--v2-m2-fg); /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-roh: 200px; /* derived: per-element value set by the page; this default is the fallback it replaced */
+  --v2-m2-s1: #ffffff; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-s2: #eaf0f8; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-s3: #dfe7f2; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-sec: #1a63c9; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-shadow: 0 30px 80px rgba(19, 22, 27, 0.14), 0 2px 8px rgba(19, 22, 27, 0.06); /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-text: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-w: auto; /* derived: per-element value set by the page; this default is the fallback it replaced */
+  --v2-m2-warn: #8a5a00; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-warnbg: #fbeccd; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
 }
 
 @media (prefers-color-scheme: dark) {
@@ -161,6 +214,38 @@
     --v2-graph-hub: #e6e9ed; /* screen: Final-Result-Dark.dc.html fill */
     --v2-graph-js: #f2b857; /* screen: Final-Result-Dark.dc.html fill */
     --v2-graph-orphan: #ff8f7a; /* screen: Final-Result-Dark.dc.html fill */
+    --v2-m2-acc: #ff7849; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+    --v2-m2-bad: #ff7a86; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+    --v2-m2-badbg: #3a1520; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+    --v2-m2-bg: #0b1322; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+    --v2-m2-ctl: #6c7892; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+    --v2-m2-edge: #2a3a5a; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+    --v2-m2-fg: #f4efe6; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+    --v2-m2-fg2: #cfc8bb; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+    --v2-m2-glow: 124, 200, 255; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+    --v2-m2-hub: #f4efe6; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+    --v2-m2-inv-bg: #f4efe6; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+    --v2-m2-inv-fg: #0b1322; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+    --v2-m2-js: #f4c35a; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+    --v2-m2-line: #223252; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+    --v2-m2-line2: #1b2842; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+    --v2-m2-mut: #9aa4b6; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+    --v2-m2-neu: #c9d1de; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+    --v2-m2-neubg: #1e2c46; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+    --v2-m2-node: #9aa4b6; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+    --v2-m2-ok: #5fd69a; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+    --v2-m2-okbg: #10301f; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+    --v2-m2-orphan: #ff7a86; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+    --v2-m2-s1: #111b2e; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+    --v2-m2-s2: #17233a; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+    --v2-m2-s3: #1e2c46; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+    --v2-m2-sec: #7cc8ff; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+    --v2-m2-shadow: 0 30px 80px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.3); /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+    --v2-m2-warn: #f4c35a; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+    --v2-m2-warnbg: #33290f; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+    --v2-m2-highlight: #ffffff; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only; the same in dark */
+    --v2-m2-on-acc: #1a1008; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only; the same in dark */
+    --v2-m2-ro-off: color-mix(in srgb, var(--v2-m2-line) 85%, var(--v2-m2-bg)); /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only; the same in dark */
   }
 }
 
@@ -200,4 +285,36 @@
   --v2-graph-hub: #e6e9ed; /* screen: Final-Result-Dark.dc.html fill */
   --v2-graph-js: #f2b857; /* screen: Final-Result-Dark.dc.html fill */
   --v2-graph-orphan: #ff8f7a; /* screen: Final-Result-Dark.dc.html fill */
+  --v2-m2-acc: #ff7849; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-bad: #ff7a86; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-badbg: #3a1520; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-bg: #0b1322; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-ctl: #6c7892; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-edge: #2a3a5a; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-fg: #f4efe6; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-fg2: #cfc8bb; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-glow: 124, 200, 255; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-hub: #f4efe6; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-inv-bg: #f4efe6; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-inv-fg: #0b1322; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-js: #f4c35a; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-line: #223252; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-line2: #1b2842; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-mut: #9aa4b6; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-neu: #c9d1de; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-neubg: #1e2c46; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-node: #9aa4b6; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-ok: #5fd69a; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-okbg: #10301f; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-orphan: #ff7a86; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-s1: #111b2e; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-s2: #17233a; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-s3: #1e2c46; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-sec: #7cc8ff; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-shadow: 0 30px 80px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.3); /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-warn: #f4c35a; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-warnbg: #33290f; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
+  --v2-m2-highlight: #ffffff; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only; the same in dark */
+  --v2-m2-on-acc: #1a1008; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only; the same in dark */
+  --v2-m2-ro-off: color-mix(in srgb, var(--v2-m2-line) 85%, var(--v2-m2-bg)); /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only; the same in dark */
 }

@@ -457,6 +457,14 @@ const INVENTORY: [entry: string, why: string][] = [
     'ARRAY slice over the crawl frame\'s findings in the CC-22 preview screens (development-only, never persisted): no string is indexed, so no surrogate pair can be split. The strip shows the newest one and states the rest as a count ("and N earlier, all in the result").',
   ],
   [
+    'apps/web/components/v2/screens/home/HomeMotion.tsx :: const vis = live.map((v, i) => v && live.slice(i + 1).filter(Boolean).length < 3);',
+    'ARRAY slice over the Home demo\'s booleans (which finds are lit), never a string: no surrogate pair can be split. Nothing is persisted.',
+  ],
+  [
+    'apps/web/lib/v2/view/home-story.ts :: { heading: \'Context\', lines: top.packet.context.slice(1) },',
+    'ARRAY slice over the example fix packet\'s context lines (the first line is the title, shown above): whole strings are carried, none is indexed. Fixed example data, never persisted.',
+  ],
+  [
     'apps/web/lib/v2/progress.ts :: .slice(-RECENT_FETCHES_IN_PROGRESS)',
     'ARRAY slice over the replayed fetch records in the CC-22 preview screens (development-only, never persisted): no string is indexed, so no surrogate pair can be split. It projects the last three onto the contract Progress snapshot, which carries a recent window by design.',
   ],

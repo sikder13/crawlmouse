@@ -237,7 +237,12 @@ describe('v2 tokens: values match their stated source', () => {
     expect(root.get('--v2-font-display')?.value).toMatch(/^var\(--font-fraunces\)/);
     expect(root.get('--v2-font-body')?.value).toMatch(/^var\(--font-geist\)/);
     expect(root.get('--v2-font-mono')?.value).toMatch(/^var\(--font-geist-mono\)/);
-    const plex = decls.filter((d) => /plex/i.test(d.value)).map((d) => d.name);
+    // The approved Home and Pricing (note 057) set their display face in palette 1's
+    // own condensed family; note 058 rules that palette is carried as `--v2-m2-*`
+    // tokens scoped to those pages, so only that prefix is exempt.
+    const plex = decls
+      .filter((d) => /plex/i.test(d.value) && !d.name.startsWith('--v2-m2-'))
+      .map((d) => d.name);
     expect(plex).toEqual([]);
   });
 

@@ -67,7 +67,7 @@ export interface HomeStory {
   templates: { label: string; pages: number }[];
   seo: { letter: string; score: number };
   ai: {
-    parts: { label: string; score: number | null; max: number }[];
+    parts: { label: string; score: number; max: number }[];
     letter: string;
     total: number;
     /** `ai_letter` marked coming: the parts show, the letter does not. */
@@ -164,7 +164,10 @@ const nojsFinding = (c: CrawlerResult) =>
 
 const READS = new Set(['allowed', 'allowed_thin']);
 
+const PART_LABEL = { access: 'Access', readable: 'Readable', quotable: 'Quotable', signals: 'Signals' } as const;
+
 /** `now`: when the page is built; the next weekly check is read from the site's schedule after it. */
+
 export function homeStory(
   d: ViewDataset,
   checkId: string,
@@ -282,11 +285,13 @@ export function homeStory(
     zone,
   );
 
-  const parts = (['access', 'readable', 'quotable', 'signals'] as const).map((k) => ({
-    label: k[0]!.toUpperCase() + k.slice(1),
-    score: ai.components[k].score,
-    max: ai.components[k].max,
-  }));
+  // The four AI parts, named as the Result screen names them. The example is graded, so a part
+  // without a score is a broken data set, not a state the page draws.
+  const parts = (['access', 'readable', 'quotable', 'signals'] as const).map((k) => {
+    const score = ai.components[k].score;
+    if (score === null) throw new Error(`The example's AI part ${k} has no score`);
+    return { label: PART_LABEL[k], score, max: ai.components[k].max };
+  });
 
   // The map: the homepage, the next-largest template under it (listings), the largest template's
   // pages under those (leaves, less the orphans), every other page linked from home (direct).

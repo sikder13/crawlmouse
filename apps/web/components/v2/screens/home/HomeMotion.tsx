@@ -398,8 +398,8 @@ export function HomeMotion({ story }: HomeMotionProps) {
     cards.forEach((card) => {
       const move = (e: PointerEvent) => {
         const r = card.getBoundingClientRect();
-        card.style.setProperty('--mx', `${e.clientX - r.left}px`);
-        card.style.setProperty('--my', `${e.clientY - r.top}px`);
+        card.style.setProperty('--v2-m2-mx', `${e.clientX - r.left}px`);
+        card.style.setProperty('--v2-m2-my', `${e.clientY - r.top}px`);
       };
       card.addEventListener('pointermove', move);
       cleanups.push(() => card.removeEventListener('pointermove', move));
@@ -410,8 +410,8 @@ export function HomeMotion({ story }: HomeMotionProps) {
         { rootMargin: '-42% 0px -42% 0px' },
       );
       cards.forEach((card) => {
-        card.style.setProperty('--mx', '50%');
-        card.style.setProperty('--my', '30%');
+        card.style.setProperty('--v2-m2-mx', '50%');
+        card.style.setProperty('--v2-m2-my', '30%');
         io3.observe(card);
       });
       observers.push(io3);

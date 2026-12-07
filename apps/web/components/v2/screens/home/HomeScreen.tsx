@@ -50,10 +50,10 @@ export function Readout({ text, className }: { text: string; className?: string 
 }
 
 const FILL: Record<MapNode['kind'], string> = {
-  hub: 'var(--hub)',
-  n: 'var(--node)',
-  js: 'var(--js)',
-  orphan: 'var(--orphan)',
+  hub: 'var(--v2-m2-hub)',
+  n: 'var(--v2-m2-node)',
+  js: 'var(--v2-m2-js)',
+  orphan: 'var(--v2-m2-orphan)',
 };
 
 /** The map drawn finished: every page and link shown. `live` marks the marks the script reveals. */
@@ -137,7 +137,7 @@ function AiParts({ story, legend }: { story: HomeStory; legend: 'g' | 'l' }) {
       <div className={c('parts')}>
         {parts.map((p) => (
           <div key={p.label}>
-            <i style={{ width: `${Math.round(((p.score ?? 0) / p.max) * 100)}%` }} />
+            <i style={{ width: `${Math.round((p.score / p.max) * 100)}%` }} />
           </div>
         ))}
       </div>
@@ -147,7 +147,7 @@ function AiParts({ story, legend }: { story: HomeStory; legend: 'g' | 'l' }) {
             <span key={p.label}>
               {p.label}{' '}
               <b className={c('tn')}>
-                {p.score ?? '–'}/{p.max}
+                {p.score}/{p.max}
               </b>
             </span>
           ))}
@@ -156,7 +156,7 @@ function AiParts({ story, legend }: { story: HomeStory; legend: 'g' | 'l' }) {
         <div className={c('partl')}>
           {parts.map((p) => (
             <span key={p.label}>
-              {p.label} {p.score ?? '–'}/{p.max}
+              {p.label} {p.score}/{p.max}
             </span>
           ))}
         </div>
@@ -229,7 +229,7 @@ export function HomeScreen({ story, plans, real, start = false, signupHref }: Ho
       n: count(story.orphans),
       what: HOME_COPY.finds.orphans,
       detail: HOME_COPY.finds.orphansDetail,
-      color: 'var(--orphan)',
+      color: 'var(--v2-m2-orphan)',
     },
     ...(story.emptyPages
       ? [
@@ -237,7 +237,7 @@ export function HomeScreen({ story, plans, real, start = false, signupHref }: Ho
             n: count(story.emptyPages.count),
             what: HOME_COPY.finds.empty(story.emptyPages.noun),
             detail: HOME_COPY.finds.emptyDetail,
-            color: 'var(--warn)',
+            color: 'var(--v2-m2-warn)',
             soon: story.nojsSoon,
           },
         ]
@@ -246,7 +246,7 @@ export function HomeScreen({ story, plans, real, start = false, signupHref }: Ho
       n: `${story.aiSearchNothing.count} of ${story.aiSearchNothing.of}`,
       what: HOME_COPY.finds.nothing,
       detail: story.aiSearchNothing.who,
-      color: 'var(--bad)',
+      color: 'var(--v2-m2-bad)',
     },
   ];
 
@@ -287,21 +287,21 @@ export function HomeScreen({ story, plans, real, start = false, signupHref }: Ho
               <p className={c('foot')}>{HOME_COPY.formNote}</p>
               <div className={c('lane lane-out')} data-h="lane" aria-hidden="true">
                 <div className={c('lc')} data-h="c1">
-                  <span className={c('d')} style={{ background: 'var(--sec)' }} />
+                  <span className={c('d')} style={{ background: 'var(--v2-m2-sec)' }} />
                   <span data-h="c1t">
                     {count(story.pages)} pages read · <span className={c('tn')}>{story.clock}</span>
                   </span>
                 </div>
                 <div className={c('lc')} data-h="c2">
-                  <span className={c('d')} style={{ background: 'var(--orphan)' }} />
+                  <span className={c('d')} style={{ background: 'var(--v2-m2-orphan)' }} />
                   {HOME_COPY.lane.orphans(story.orphans)}
                 </div>
                 <div className={c('lc')} data-h="c3">
-                  <span className={c('d')} style={{ background: 'var(--bad)' }} />
+                  <span className={c('d')} style={{ background: 'var(--v2-m2-bad)' }} />
                   {story.lane.blocked}
                 </div>
                 <div className={c('lc')} data-h="c4">
-                  <span className={c('d')} style={{ background: 'var(--ok)' }} />
+                  <span className={c('d')} style={{ background: 'var(--v2-m2-ok)' }} />
                   Technical SEO: {story.seo.letter} · {story.seo.score}
                 </div>
               </div>
@@ -316,9 +316,9 @@ export function HomeScreen({ story, plans, real, start = false, signupHref }: Ho
                 <div className={c('chrome2')}>
                   <span className={c('brand')} style={{ fontSize: '15px' }} data-v2-brand="">
                     <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
-                      <circle cx="6.5" cy="7" r="3.2" fill="var(--acc)" />
-                      <circle cx="17.5" cy="7" r="3.2" fill="var(--acc)" />
-                      <circle cx="12" cy="15" r="5.2" fill="var(--acc)" />
+                      <circle cx="6.5" cy="7" r="3.2" fill="var(--v2-m2-acc)" />
+                      <circle cx="17.5" cy="7" r="3.2" fill="var(--v2-m2-acc)" />
+                      <circle cx="12" cy="15" r="5.2" fill="var(--v2-m2-acc)" />
                     </svg>
                     <span>
                       crawl<b>mouse</b>
@@ -624,14 +624,14 @@ export function HomeScreen({ story, plans, real, start = false, signupHref }: Ho
                     <div className={c('cmpbar in')} data-h="cmpbar">
                       <div>
                         <span className={c('k2')}>Browser</span>
-                        <i style={{ '--w': '100%' } as CSSProperties} />
+                        <i style={{ '--v2-m2-w': '100%' } as CSSProperties} />
                         <b className={c('tn')}>{count(story.words.browser)}</b>
                       </div>
                       <div>
                         <span className={c('k2')}>{story.words.bot}</span>
                         <i
                           className={c('low')}
-                          style={{ '--w': `${story.words.share}%` } as CSSProperties}
+                          style={{ '--v2-m2-w': `${story.words.share}%` } as CSSProperties}
                         />
                         <b className={c('tn')}>{count(story.words.botWords)}</b>
                       </div>
@@ -738,7 +738,7 @@ export function HomeScreen({ story, plans, real, start = false, signupHref }: Ho
                 <div className={c('ba2')}>
                   <div>
                     <div className={c('micro mut')}>{HOME_COPY.proof.before(fix.rank)}</div>
-                    <div className={c('big tn')} style={{ fontFamily: 'var(--num)' }}>
+                    <div className={c('big tn')} style={{ fontFamily: 'var(--v2-m2-num)' }}>
                       {story.proof.read} of {story.proof.of}
                     </div>
                     <div className={c('row')}>{HOME_COPY.proof.what}</div>
@@ -747,7 +747,7 @@ export function HomeScreen({ story, plans, real, start = false, signupHref }: Ho
                   <div>
                     <div className={c('micro mut')}>{HOME_COPY.proof.closesLabel}</div>
                     <div className={c('big ok')}>{HOME_COPY.proof.closes}</div>
-                    <div className={c('big tn')} style={{ fontFamily: 'var(--num)' }}>
+                    <div className={c('big tn')} style={{ fontFamily: 'var(--v2-m2-num)' }}>
                       {story.proof.of} of {story.proof.of}
                     </div>
                     <div className={c('row')}>{HOME_COPY.proof.what}</div>
