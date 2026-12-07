@@ -7,6 +7,7 @@ import { JSDOM } from 'jsdom';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { FREE_START } from '../../../../lib/billing/state-machine';
+import { ALL_SHOWN, type Features } from '../../../../lib/v2/features';
 import { PRICING_COPY } from '../../../../lib/v2/copy/pricing';
 import { CAPABILITIES } from '../../../../lib/v2/view/agencies';
 import { pricingView, type PricingViewer } from '../../../../lib/v2/view/pricing';
@@ -46,6 +47,48 @@ const pages = VIEWERS.flatMap(([name, viewer]) =>
     ),
   ),
 );
+
+/**
+ * The switch records the page is read under: production's (V2_HIDE_FEATURES marking these coming,
+ * 7 Dec) and every feature marked coming at once. Under each, every line that names a capability the
+ * switch makes coming must carry it and its mark, by the capability's `named` pattern; a line whose
+ * tags are emptied or wrong keeps its words and is found as loose or unmarked.
+ */
+const SWITCHED: [string, Features][] = [
+  [
+    'production',
+    {
+      ...ALL_SHOWN,
+      coming: ['ai_letter', 'nojs', 'rendering', 'agency_white_label', 'agency_domain'],
+    },
+  ],
+  ['every feature coming', { ...ALL_SHOWN, coming: Object.keys(ALL_SHOWN) as Features['coming'] }],
+];
+const switched = SWITCHED.flatMap(([label, features]) =>
+  VIEWERS.flatMap(([name, viewer]) =>
+    (['month', 'year'] as const).map(
+      (interval) =>
+        [
+          `${label}: ${name}, ${interval}`,
+          features,
+          renderToStaticMarkup(
+            <PricingScreen view={pricingView(viewer, interval, NOW, FLAGS, features)} />,
+          ),
+        ] as const,
+    ),
+  ),
+);
+
+describe('Pricing marks what the switch makes coming, on every line that names it', () => {
+  it.each(switched)('%s', (_name, features, html) => {
+    const r = capabilitySweep(html, features);
+    expect(r.seen).toBeGreaterThan(6);
+    expect(r.unknown).toEqual([]);
+    expect(r.unmarked).toEqual([]);
+    expect(r.overMarked).toEqual([]);
+    expect(r.loose).toEqual([]);
+  });
+});
 
 describe('Pricing names only capabilities it can account for', () => {
   it.each(pages)('%s', (_name, html) => {

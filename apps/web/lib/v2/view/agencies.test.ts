@@ -69,8 +69,8 @@ describe('the capability table', () => {
     expect(holds(c.proof)).toBe(true);
   });
 
-  it.each(ENTRIES.filter(([, c]) => c.status === 'coming'))(
-    '%s, coming, carries what names it on the page',
+  it.each(ENTRIES.filter(([, c]) => c.status === 'coming' || c.risk !== undefined))(
+    '%s, coming or switched, carries what names it on the page',
     (_, c) => {
       expect(c.named).toBeInstanceOf(RegExp);
     },
@@ -165,7 +165,9 @@ describe('what names a coming capability', () => {
   });
 
   it.each(BUILT_ONLY)('"%s" names no coming capability', (text) => {
-    const named = ENTRIES.filter(([, c]) => c.named?.test(text)).map(([k]) => k);
+    const named = ENTRIES.filter(([, c]) => c.status === 'coming' && c.named?.test(text)).map(
+      ([k]) => k,
+    );
     expect(named).toEqual([]);
   });
 });
