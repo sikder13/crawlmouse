@@ -251,6 +251,8 @@ export function exampleAiLetter(stored: AiReadability) {
     readable: measure(c.readable) as Parameters<typeof aiLetter>[0]['readable'],
     quotable: measure(c.quotable) as Parameters<typeof aiLetter>[0]['quotable'],
     signals: measure(c.signals) as Parameters<typeof aiLetter>[0]['signals'],
+    // A crawl cut short is a withheld reason the record keeps (too_few_pages_read), not a part.
+    cut_short: stored.withheld_reasons.includes('too_few_pages_read'),
   });
   if (letter.withheld) throw new Error('The engine withholds the example’s AI letter');
   const got = c.access.score! + c.readable.score! + c.signals.score!;
