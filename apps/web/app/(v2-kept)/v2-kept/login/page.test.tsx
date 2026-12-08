@@ -75,6 +75,15 @@ describe('/login on v2 (lane e)', () => {
     expect(await page()).not.toContain(LOGIN_COPY.signedOut.title);
   });
 
+  it.each(['0', 'x', '', 'true', '1 '])(
+    '?signed_out=%j is not where logging out lands, so it says nothing',
+    async (value) => {
+      expect(await page(undefined, { signed_out: value })).not.toContain(
+        LOGIN_COPY.signedOut.title,
+      );
+    },
+  );
+
   it('a same-origin next says a page sent the reader; another origin is not a next', async () => {
     expect(await page('/sites/a.example')).toContain(LOGIN_COPY.next.title);
     expect(await page('//evil.example/')).not.toContain(LOGIN_COPY.next.title);
