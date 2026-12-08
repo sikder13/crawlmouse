@@ -28,6 +28,7 @@ import {
   selectEmptyRoots,
   type EmptyRootCandidate,
 } from '../render/empty-root.js';
+import { readAddress } from '../packets/served-at.js';
 import { readableGroups } from '../render/readable-groups.js';
 import { FREE_MAX_RENDERS, type RenderCandidate } from '../render/sample.js';
 import type { RenderCheckInput } from '../render/run.js';
@@ -415,6 +416,12 @@ export type RenderPlan = Pick<
 > &
   Required<Pick<RenderCheckInput, 'emptyRootCandidates' | 'maxEmptyRootRenders'>>;
 
+/** `read_at` when the crawl read the page at another address than its URL; nothing otherwise. */
+const readAtOf = (p: Pick<PageResult, 'url' | 'final_url' | 'status_code'>) => {
+  const at = readAddress(p.url, p);
+  return at === p.url ? {} : { read_at: at };
+};
+
 /**
  * Every crawled page as a candidate for the empty-root phase (render/empty-root.ts), with its crawl
  * row's `content_features.client_rendered` (false when the row has none). A page is a PageResult only
@@ -431,6 +438,7 @@ export function emptyRootPool(
     is_html: p.is_html,
     pagerank_share: p.pagerank_share,
     fetched_under_our_robots: true,
+    ...readAtOf(p),
     client_rendered: assembled.content.get(p.url)?.client_rendered === true,
   }));
 }
@@ -508,6 +516,7 @@ export function renderCandidates(
     pagerank_share: p.pagerank_share,
     // A page is a PageResult only when our crawler fetched it under our robots.txt group.
     fetched_under_our_robots: true,
+    ...readAtOf(p),
   }));
   const openFixTemplates = awaitingShellTemplates(fixes);
   return {

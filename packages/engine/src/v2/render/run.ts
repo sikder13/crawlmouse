@@ -270,11 +270,17 @@ export async function renderCheck(input: RenderCheckInput): Promise<RenderOutcom
     input.emptyRootCandidates ?? [],
     input.maxEmptyRootRenders ?? 0,
   ).filter((p) => !inSample.has(p.url));
+  // Where each page is requested: the address the crawl read it at (sample.ts `read_at`).
+  const addresses = new Map<string, string>();
+  for (const c of [...input.candidates, ...(input.emptyRootCandidates ?? [])]) {
+    if (c.read_at !== undefined && !addresses.has(c.url)) addresses.set(c.url, c.read_at);
+  }
   const run = {
     ...input,
     admit: input.admit ?? defaultAdmit(),
     sleep: input.sleep ?? wait,
     read: input.read ?? readHere,
+    addressOf: (url: string) => addresses.get(url) ?? url,
   };
 
   // A continuation: the pages the earlier runs rendered, and the browser time they used.
@@ -370,6 +376,7 @@ async function renderPhase(
     admit: Admit;
     sleep: (ms: number) => Promise<void>;
     read: RenderedReader;
+    addressOf: (url: string) => string;
   },
   sample: readonly Picked[],
   allowanceFor: (pages: number) => number,
@@ -470,7 +477,7 @@ async function renderPhase(
   async function renderPage(p: Picked, allowanceMs: number): Promise<RenderedPage> {
     if (stopped) return notRendered(p, stopped);
     try {
-      if ((await beforeDeadline(admit(p.url))) === 'late') {
+      if ((await beforeDeadline(admit(input.addressOf(p.url)))) === 'late') {
         return notRendered(p, (stopped = 'out_of_time'));
       }
     } catch (e) {
@@ -491,17 +498,19 @@ async function renderPhase(
   }
 
   async function renderReserved(p: Picked, used: { ms: number }): Promise<RenderedPage> {
-    const staticSide = await side(p.url, 'static', used);
+    // Both sides at the one address the crawl read the page at; the page keeps its URL as its key.
+    const at = input.addressOf(p.url);
+    const staticSide = await side(at, 'static', used);
     if (!staticSide.ok) return notRendered(p, staticSide.reason);
     if (!fits(REQUEST_TIMEOUT_MS)) return notRendered(p, 'out_of_time');
-    const renderedSide = await side(p.url, 'rendered', used);
+    const renderedSide = await side(at, 'rendered', used);
     if (!renderedSide.ok) return notRendered(p, renderedSide.reason);
     if (!fits(measureAllowanceMs(staticSide.html.length + renderedSide.html.length))) {
       return notRendered(p, 'out_of_time');
     }
     let reading: RenderedReading | null;
     try {
-      reading = await input.read(staticSide.html, renderedSide.html, p.url);
+      reading = await input.read(staticSide.html, renderedSide.html, at);
     } catch {
       reading = null;
     }
