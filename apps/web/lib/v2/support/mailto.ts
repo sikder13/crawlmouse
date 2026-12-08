@@ -49,14 +49,35 @@ const FIELDS: readonly [keyof SupportRequest, string, (v: string) => boolean][] 
   ['digest', 'Server reference', (v) => DIGEST.test(v)],
 ];
 
-export function supportMailto(input: SupportRequest): string {
-  const topic: SupportTopic = Object.hasOwn(SUPPORT_COPY.mail.subject, input.topic)
-    ? input.topic
-    : 'general';
-  const lines = FIELDS.flatMap(([key, label, accepts]) => {
-    const value = input[key];
-    return typeof value === 'string' && accepts(value) ? [`${label}: ${value}`] : [];
+const topicOf = (input: SupportRequest): SupportTopic =>
+  Object.hasOwn(SUPPORT_COPY.mail.subject, input.topic) ? input.topic : 'general';
+
+/** One id line of the support email: its label ("Page", "Site", "Reference", …) and its value. */
+export interface SupportLine {
+  field: keyof SupportRequest;
+  label: string;
+  value: string;
+}
+
+/**
+ * The id lines the support email carries, in its order: each field whose value passes its test.
+ * The email's body is built from these, and a page that says what the email holds reads them too,
+ * so the two cannot disagree.
+ */
+export function supportLines(input: SupportRequest): SupportLine[] {
+  return FIELDS.flatMap(([field, label, accepts]) => {
+    const value = input[field];
+    return typeof value === 'string' && accepts(value) ? [{ field, label, value }] : [];
   });
+}
+
+/** The line after the ids, where the reader starts writing. */
+export const supportPrompt = (input: SupportRequest): string =>
+  SUPPORT_COPY.mail.prompt[topicOf(input)];
+
+export function supportMailto(input: SupportRequest): string {
+  const topic = topicOf(input);
+  const lines = supportLines(input).map((l) => `${l.label}: ${l.value}`);
   const body = [...lines, '', SUPPORT_COPY.mail.prompt[topic], ''].join('\r\n');
   const subject = SUPPORT_COPY.mail.subject[topic];
   return `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;

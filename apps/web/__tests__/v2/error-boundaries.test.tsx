@@ -78,7 +78,7 @@ describe.each(BOUNDARIES)('app/%s/error.tsx', (_segment, path, load) => {
     const host = await mount(Boundary, { error, reset: vi.fn() });
     expect(captureException).toHaveBeenCalledWith(error);
     expect(host.querySelectorAll('h1')).toHaveLength(1);
-    expect(host.querySelector('h1')!.textContent).toBe(SUPPORT_COPY.error.title);
+    expect(host.querySelector('h1')!.textContent).toBe('This page stopped with an error.');
     expect(host.textContent).toContain(SUPPORT_COPY.error.what);
     expect(host.textContent).toContain(`Reference: ${EVENT}`);
     const link = [...host.querySelectorAll('a')].find(
@@ -140,5 +140,42 @@ describe.each(BOUNDARIES)('app/%s/error.tsx', (_segment, path, load) => {
     nav.path = path;
     const host = await mount(Boundary, { error: new Error('boom'), reset: vi.fn() });
     expect(host.textContent).not.toContain('Reference:');
+    // D2's v2-404.html, screen 6.
+    expect(host.textContent).toContain(
+      'The reference appears here once the report reaches us; the support email works without it.',
+    );
+  });
+
+  // The card says what the support email carries, from the values the mailto is built from.
+  it('lists what the support email already says, and only what it says', async () => {
+    const { default: Boundary } = await load();
+    nav.path = path;
+    for (const id of [EVENT, '']) {
+      sentry.id = id;
+      const host = await mount(Boundary, { error: new Error('boom'), reset: vi.fn() });
+      const card = host.querySelector('section[aria-labelledby]')!;
+      expect(card.querySelector('h2')!.textContent).toBe('What the support email already says');
+      const rows = [...card.querySelectorAll('dt')].map((d) => [
+        d.textContent,
+        d.nextElementSibling!.textContent,
+      ]);
+      expect(rows).toEqual([
+        ['Page', path],
+        ...(path.startsWith('/sites/') ? [['Site', SITE]] : []),
+        ...(id ? [['Reference', 'The one above, so we can find the error’s report.']] : []),
+        ['First line for you', 'What were you doing when it happened?'],
+      ]);
+      const mail = decodeURIComponent(
+        [...host.querySelectorAll('a')]
+          .find((a) => a.textContent === 'Email support')!
+          .getAttribute('href')!,
+      );
+      expect(mail).toContain(`Page: ${path}`);
+      expect(mail.includes(`Site: ${SITE}`)).toBe(path.startsWith('/sites/'));
+      expect(mail.includes('Reference: ')).toBe(id !== '');
+      act(() => root?.unmount());
+      root = null;
+      document.body.innerHTML = '';
+    }
   });
 });
