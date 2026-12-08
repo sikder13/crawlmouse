@@ -3,6 +3,13 @@ import { AuditNotFoundIsland } from '@/components/v2/screens/not-found/AuditNotF
 import RootNotFound from '../../../not-found';
 
 /**
+ * The site 404's metadata: no canonical, not indexed, its own title. Without it Next gives this page
+ * the root layout's, the home page's canonical and "index, follow". The tabs re-export it with the
+ * page.
+ */
+export { metadata } from '../../../not-found';
+
+/**
  * The 404 of a v2 check, for an id the viewer may not read and for one that names nothing. The two
  * must read alike, or the page says whether a private result exists, so this component takes no id
  * and reads no check (F-127). With V2_CHECKS_PUBLIC off it is the site’s own 404.

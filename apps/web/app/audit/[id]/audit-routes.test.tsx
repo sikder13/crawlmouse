@@ -442,3 +442,46 @@ describe('what the v1 page and its 404 import', () => {
     ]);
   });
 });
+
+describe('the metadata of the audit 404s', () => {
+  /** Every not-found file under /audit/[id], found on disk, so a new tab's 404 cannot be missed. */
+  function notFounds(dir: string): string[] {
+    return readdirSync(dir).flatMap((name) => {
+      const path = join(dir, name);
+      if (statSync(path).isDirectory()) return notFounds(path);
+      return name === 'not-found.tsx' ? [path] : [];
+    });
+  }
+
+  it('finds the overview’s 404 and the tabs’ and the fix page’s, which re-export it', () => {
+    expect(
+      notFounds(HERE)
+        .map((p) => relative(HERE, p))
+        .sort(),
+    ).toEqual(
+      [
+        'access',
+        'changes',
+        'content',
+        'fix/[fixId]',
+        'links',
+        'map',
+        'nojs',
+        'overview',
+        'signals',
+        'structure',
+      ].map((d) => join(d, 'not-found.tsx')),
+    );
+  });
+
+  // A 404 is no page of the site: without its own metadata, Next gives it the root layout's, which
+  // is the home page's canonical ('/') and "index, follow" (measured on /audit/<bad>/overview).
+  for (const file of notFounds(HERE)) {
+    it(`${relative(HERE, file)} carries no canonical and asks not to be indexed`, async () => {
+      const mod = (await import(file)) as { metadata?: import('next').Metadata };
+      expect(mod.metadata?.alternates?.canonical).toBeNull();
+      expect(mod.metadata?.robots).toEqual({ index: false, follow: true });
+      expect(mod.metadata?.title).toBe('Page not found');
+    });
+  }
+});
