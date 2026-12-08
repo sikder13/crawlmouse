@@ -78,7 +78,9 @@ describe('homeStory: the Home example read from the check', () => {
 
   it('ai_letter coming: the parts stay, the letter is marked; hidden: flagged hidden', () => {
     const soon = story({ ...ALL_SHOWN, coming: ['ai_letter'] });
-    expect([soon.ai.soon, soon.ai.hidden, soon.ai.parts.length]).toEqual([true, false, 4]);
+    // The parts the letter is from (CTO note 100): three, and Quotable named as not in the score.
+    expect([soon.ai.soon, soon.ai.hidden, soon.ai.parts.length]).toEqual([true, false, 3]);
+    expect(soon.ai.notInScore).toEqual(['Quotable · not yet in the score']);
     const hidden = story({ ...ALL_SHOWN, ai_letter: false });
     expect(hidden.ai.hidden).toBe(true);
   });
