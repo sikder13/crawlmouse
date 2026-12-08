@@ -103,14 +103,15 @@ describe('the empty form', () => {
 });
 
 describe('each state', () => {
-  it('person check: the status says so; the button waits', () => {
+  it('person check: the status says so; the button stays live, as D2’s li_verify', () => {
     const body = doc(html({ initial: 'verifying' }));
     expect(said(body, 'status')).toBe(LOGIN_COPY.verifying);
     // D2's `.hum`: above the button, under the field.
     const button = body.querySelector('button[type="submit"]') as HTMLButtonElement;
     expect(before(shown(body, 'status'), button)).toBe(true);
     expect(before(body.querySelector('input[name="email"]')!, shown(body, 'status'))).toBe(true);
-    expect(button.disabled).toBe(true);
+    expect(button.disabled).toBe(false);
+    expect(text(button)).toBe(LOGIN_COPY.submit);
   });
 
   it('sending: the button says Sending… and cannot be pressed again', () => {

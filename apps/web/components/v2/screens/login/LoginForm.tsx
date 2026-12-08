@@ -108,7 +108,9 @@ export function LoginForm({
   }
 
   const refused = refusalOf(state);
-  const busy = state === 'verifying' || state === 'sending';
+  // D2 keeps the button live through the person check (li_verify): pressing it again only re-queues
+  // the address. Only a send in flight holds it.
+  const busy = state === 'sending';
   const fieldError =
     refused === 'invalid_email' ? LOGIN_COPY.refused.invalid_email.join(' ') : null;
   return (
