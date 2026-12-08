@@ -135,6 +135,9 @@ From `apps/web/lib/v2/copy/account-door.ts`, applied by the lock comparison in `
 | `/v2-preview/screens/check-email/signin`     | Check-email, sign-in     | 0               |
 | `/v2-preview/screens/continue`               | Continue                 | 1               |
 | `/v2-preview/screens/continue/expired`       | Continue, link expired   | 1               |
+| `/v2-preview/screens/continue/trial`         | Continue, trial started  | 1               |
+| `/v2-preview/screens/continue/free`          | Continue, on Free        | 1               |
+| `/v2-preview/screens/continue/site-full`     | Continue, site not added | 1               |
 
 ## Owner setup, in order
 
