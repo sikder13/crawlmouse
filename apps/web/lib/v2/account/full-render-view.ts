@@ -65,6 +65,12 @@ const pages = (n: number) => `${n} ${n === 1 ? 'page' : 'pages'}`;
  * reason it names is read from `full_render`, so it cannot name a reason the record does not hold.
  */
 export function fullRenderNote(record: FullRenderRecord): string {
+  // CTO note 116: the full render's function failed; the check was built from its sample.
+  if (record.failed === true) {
+    const which =
+      record.planned > 0 ? ` before any of its ${pages(record.planned)} reached the check` : '';
+    return `The last full render failed${which}. It was given back, so it does not count against this month.`;
+  }
   if (record.planned === 0) {
     return 'The last full render had no page left to render: the check’s sample already held every graded page.';
   }

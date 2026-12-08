@@ -189,6 +189,22 @@ describe('fullRenderControl after a check (CTO note 103)', () => {
     );
   });
 
+  it('a failed full render (note 116): it failed, and the use was given back; never "no page left"', () => {
+    expect(
+      fullRenderNote({
+        planned: 37,
+        rendered: 0,
+        not_rendered: [{ reason: 'phase_threw', pages: 37 }],
+        failed: true,
+      }),
+    ).toBe(
+      'The last full render failed before any of its 37 pages reached the check. It was given back, so it does not count against this month.',
+    );
+    expect(fullRenderNote({ planned: 0, rendered: 0, not_rendered: [], failed: true })).toBe(
+      'The last full render failed. It was given back, so it does not count against this month.',
+    );
+  });
+
   it('names each reason the record holds and no other, for every reason (sweep)', () => {
     const all = Object.keys(NOT_RENDERED_WORDS);
     for (const reason of all) {
