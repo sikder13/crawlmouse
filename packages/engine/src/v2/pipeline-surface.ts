@@ -62,6 +62,10 @@ export {
   isAiLetter,
   READABLE_POINT_AI_LETTER_GRADE_VERSION,
 } from './build/grade-versions.js';
+// The AI letter from Access, Readable and Signals, for a view that shows a stored example's letter.
+export { aiLetter, AI_LETTER_OUT_OF, AI_LETTER_PARTS } from './build/ai-letter.js';
+// Which fix each content check opens, for the fixture tests that hold the examples to it.
+export { CONTENT_CHECKS } from './content/checks.js';
 export { renderCheck, inFlightFromEnv } from './render/run.js';
 export type { NotRenderedReason, RenderOutcome } from './render/run.js';
 export {

@@ -277,3 +277,70 @@ test.describe('footer links', () => {
     });
   }
 });
+
+/**
+ * Note 041: a page's own styles stay inside its content. On Product the shell's header and footer, and
+ * every element in them, compute as on For agencies, a page with the same shell and no page stylesheet
+ * of its own: face, size, weight, line height, spacing, margins, padding, case and measure. Product's
+ * palette class sits on its own `main`, beside the shell; the unit tests in product-screen.test.tsx
+ * hold the class's place and every selector of its sheet, and this is the same claim in a browser.
+ */
+const SCOPE_REFERENCE = '/v2-preview/screens/agencies';
+const SCOPE_PAGES = ['/v2-preview/screens/product'];
+const SHELL_PARTS = [
+  '[data-v2-shell] > header',
+  '[data-v2-shell] > header *',
+  '[data-v2-footer]',
+  '[data-v2-footer] *',
+];
+const SHELL_PROPS = [
+  'font-family',
+  'font-size',
+  'font-weight',
+  'line-height',
+  'letter-spacing',
+  'margin-top',
+  'margin-bottom',
+  'padding-top',
+  'padding-bottom',
+  'text-transform',
+  'max-width',
+];
+
+async function shellStyles(page: Page) {
+  return page.evaluate(
+    ({ selectors, props }) =>
+      selectors.map((sel) => ({
+        selector: sel,
+        styles: Array.from(document.querySelectorAll(sel))
+          .filter((el) => el.getClientRects().length > 0)
+          // The header's actions slot holds what the page passes in, not the shell.
+          .filter((el) => !el.closest('[class*="PageShell_actions"]'))
+          .map((el) => {
+            const cs = getComputedStyle(el);
+            const own = props.map((p) => `${p}: ${cs.getPropertyValue(p)}`).join('; ');
+            return `${el.tagName.toLowerCase()} "${el.textContent?.trim().slice(0, 24)}" | ${own}`;
+          }),
+      })),
+    { selectors: SHELL_PARTS, props: SHELL_PROPS },
+  );
+}
+
+for (const width of [1280, 390] as const) {
+  test.describe(`a page's styles stay out of the shell at ${width}px`, () => {
+    test.use({ viewport: { width, height: HEIGHT[width] } });
+    for (const path of SCOPE_PAGES) {
+      test(`${path}: header and footer compute as on a page with no stylesheet of its own`, async ({
+        page,
+      }) => {
+        await openPreview(page, SCOPE_REFERENCE);
+        const reference = await shellStyles(page);
+        await openPreview(page, path);
+        const seen = await shellStyles(page);
+        for (const r of reference) expect(r.styles.length, r.selector).toBeGreaterThan(0);
+        expect(reference.reduce((n, r) => n + r.styles.length, 0)).toBeGreaterThan(40);
+        expect(seen).toEqual(reference);
+      });
+    }
+  });
+}

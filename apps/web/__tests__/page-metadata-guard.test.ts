@@ -66,6 +66,12 @@ const INDEXABLE: {
   // CC-29: For agencies, and the v2 Developers page, which serves /developers under V2_CHECKS_PUBLIC. The
   // /check pages build theirs per question (__tests__/v2/public-pages.test.tsx).
   { route: '/agencies', module: '../app/agencies/page', title: 'For agencies' },
+  // D1: the Product page, served whatever the flags say.
+  {
+    route: '/product',
+    module: '../app/product/page',
+    title: 'Product: what each AI crawler gets from your site',
+  },
   {
     route: '/developers',
     module: '../app/v2-developers/page',

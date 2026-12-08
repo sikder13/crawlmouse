@@ -55,6 +55,7 @@ export const ROUTE_FOLDERS: Readonly<
   unsubscribe: 'app',
   verify: 'app',
   agencies: 'public',
+  product: 'public',
   'ai-readiness-checker': 'public',
   aup: 'public',
   authors: 'public',

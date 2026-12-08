@@ -32,6 +32,7 @@ const { CARD_TOKENS, SOCIAL_CARDS, socialCardPath, socialCardResponse } =
 const { AGENCIES_COPY } = await import('@/lib/v2/copy/agencies');
 const { CHECK_COPY } = await import('@/lib/v2/copy/check-pages');
 const { DEVELOPERS_COPY } = await import('@/lib/v2/copy/developers');
+const { PRODUCT_COPY } = await import('@/lib/v2/copy/product');
 const { HELP_COPY } = await import('@/lib/v2/help/copy');
 const { helpArticles } = await import('@/lib/v2/help/articles');
 
@@ -56,6 +57,7 @@ describe('GET /og/<card>', () => {
     ['pricing', 'Pricing', 'either'],
     ['developers', DEVELOPERS_COPY.title, 'either'],
     ['agencies', AGENCIES_COPY.title, 'either'],
+    ['product', PRODUCT_COPY.title, 'either'],
     ['check-gptbot', CHECK_COPY.gptbot.title, 'V2_CHECKS_PUBLIC'],
     ['check-javascript', CHECK_COPY.javascript.title, 'V2_CHECKS_PUBLIC'],
     ['check-robots-ai', CHECK_COPY['robots-ai'].title, 'V2_CHECKS_PUBLIC'],
@@ -107,6 +109,8 @@ describe('GET /og/<card>', () => {
     ['pricing', 'V2_CHECKS_PUBLIC'],
     ['developers', 'V2_CHECKS_PUBLIC'],
     ['agencies', 'V2_CHECKS_PUBLIC'],
+    ['product', 'V2_BILLING'],
+    ['product', 'V2_CHECKS_PUBLIC'],
   ])('RC-01: %s is served with %s off and the other flag on', async (card, off) => {
     ALL_ON();
     vi.stubEnv(off, '');
