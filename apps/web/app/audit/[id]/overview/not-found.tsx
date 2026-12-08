@@ -3,9 +3,10 @@ import { AuditNotFoundIsland } from '@/components/v2/screens/not-found/AuditNotF
 import RootNotFound from '../../../not-found';
 
 /**
- * The site 404's metadata: no canonical, not indexed, its own title. Without it Next gives this page
- * the root layout's, the home page's canonical and "index, follow". The tabs re-export it with the
- * page.
+ * The site 404's metadata (no canonical, not indexed, its own title), for the head the 404 is drawn
+ * with: without it that head is the root layout's, the home page's canonical and "index, follow".
+ * The page's own metadata streams in after it, and for a check that cannot be read it is this same
+ * metadata (_lib/page-metadata.ts). The tabs re-export it with the page.
  */
 export { metadata } from '../../../not-found';
 

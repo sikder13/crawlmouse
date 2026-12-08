@@ -10,6 +10,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { EdgeRead } from '../../../lib/v2/pipeline/load';
 import type { CheckRead } from '../../../lib/v2/pipeline/public';
+import { metadata as notFoundMetadata } from '../../not-found';
 
 vi.mock('server-only', () => ({}));
 // The pages read the seat's theme from the session (F-292); a visitor here has none.
@@ -68,6 +69,23 @@ const EDGES: Record<string, EdgeRead> = {
   'signals/page.tsx': 'into-errors',
   'structure/page.tsx': 'into-errors',
 };
+
+/** What each v2 route's page reads, as its metadata must: EDGES, and the overview's. */
+const READS: Record<string, EdgeRead> = { ...EDGES, 'overview/page.tsx': 'into-errors' };
+
+const PAGE_METADATA = (file: string) => ({
+  // v2's own title, not the root layout's v1 default ("Grade your site's internal linking").
+  title: 'Check results',
+  robots: { index: false, follow: true },
+  alternates: { canonical: pathOf(file) },
+});
+
+const metadataOf = async (file: string) =>
+  (
+    (await import(`./${file}`)) as {
+      generateMetadata(p: { params: ReturnType<typeof params> }): Promise<unknown>;
+    }
+  ).generateMetadata({ params: params(file) });
 
 const flag = (on: boolean) => vi.stubEnv('V2_CHECKS_PUBLIC', on ? '1' : '');
 /** What a thrown `notFound()` or `redirect()` carries. */
@@ -137,15 +155,38 @@ describe('the route files', () => {
   });
 
   it.each(ALL)('%s is not indexed, and its canonical is its own path', async (file) => {
-    const route = (await import(`./${file}`)) as {
-      generateMetadata(p: { params: ReturnType<typeof params> }): Promise<unknown>;
-    };
-    expect(await route.generateMetadata({ params: params(file) })).toEqual({
-      // v2's own title, not the root layout's v1 default ("Grade your site's internal linking").
-      title: 'Check results',
-      robots: { index: false, follow: true },
-      alternates: { canonical: pathOf(file) },
-    });
+    flag(true);
+    readAudit.mockResolvedValue(waiting);
+    expect(await metadataOf(file)).toEqual(PAGE_METADATA(file));
+    // A v2 page asks the read its page asks, so React's cache serves both from one read.
+    if (file !== 'page.tsx') expect(readAudit).toHaveBeenCalledWith(ID, READS[file]);
+  });
+});
+
+/**
+ * Next keeps a page's metadata when the page then calls notFound(), and streams it into the head
+ * after the 404: so the metadata itself must be the 404's when the check cannot be read, or the 404
+ * carries the page's canonical (e1 note 121, measured on /audit/<bad>/overview in a browser).
+ */
+describe('the metadata of a check that cannot be read', () => {
+  it.each(SUB)('%s: no check, the 404’s metadata', async (file) => {
+    flag(true);
+    readAudit.mockResolvedValue(null);
+    const metadata = await metadataOf(file);
+    expect(metadata).toEqual(notFoundMetadata);
+    expect(metadata).toMatchObject({ alternates: { canonical: null } });
+  });
+
+  it.each(SUB)('%s: with V2_CHECKS_PUBLIC off, the 404’s metadata and no read', async (file) => {
+    flag(false);
+    expect(await metadataOf(file)).toEqual(notFoundMetadata);
+    expect(readAudit).not.toHaveBeenCalled();
+  });
+
+  it.each(SUB)('%s: a read that fails keeps the page’s, for its error screen', async (file) => {
+    flag(true);
+    readAudit.mockRejectedValue(new Error('supabase read failed'));
+    expect(await metadataOf(file)).toEqual(PAGE_METADATA(file));
   });
 });
 

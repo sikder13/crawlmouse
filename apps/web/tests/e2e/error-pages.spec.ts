@@ -73,12 +73,19 @@ async function openAt(page: Page, path: string) {
 
 const open404 = (page: Page) => openAt(page, MISSING);
 
-/** What the page's head tells a search engine. */
-const headOf = (page: Page) =>
-  page.evaluate(() => ({
+/**
+ * What the page's head tells a search engine, once the page's own metadata has streamed in: every
+ * canonical, and every robots tag (Next adds its own plain "noindex" to a 404 beside the page's).
+ */
+const headOf = async (page: Page) => {
+  await page.waitForLoadState('networkidle');
+  return page.evaluate(() => ({
     canonicals: document.querySelectorAll('link[rel="canonical"]').length,
-    robots: document.querySelector('meta[name="robots"]')?.getAttribute('content') ?? null,
+    robots: Array.from(document.querySelectorAll('meta[name="robots"]'), (m) =>
+      (m.getAttribute('content') ?? '').trim(),
+    ).sort(),
   }));
+};
 
 async function leaveBy(page: Page, h1: string, exit: Exit, path = MISSING) {
   await openAt(page, path);
@@ -189,7 +196,7 @@ test.describe('the 404s’ heads', () => {
     test(`${name} has no canonical and asks not to be indexed`, async ({ page }) => {
       const answer = await openAt(page, path);
       expect(answer?.status()).toBe(404);
-      expect(await headOf(page)).toEqual({ canonicals: 0, robots: 'noindex, follow' });
+      expect(await headOf(page)).toEqual({ canonicals: 0, robots: ['noindex', 'noindex, follow'] });
     });
   }
 });
