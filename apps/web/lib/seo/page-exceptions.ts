@@ -25,12 +25,6 @@ const LAYOUT_DESCRIPTION = `${OUTSIDE}; the page sets no description of its own,
 const HELP_COPY = `${OUTSIDE}; help copy is lib/v2/help, and an article's title is its question and its H1`;
 
 export const PAGE_EXCEPTIONS: readonly PageException[] = [
-  {
-    path: '/agencies',
-    rule: 'no-in-link',
-    builds: ['off'],
-    reason: `${OUTSIDE}; with the flags off v1's header and footer serve, and neither links it`,
-  },
   // v1 home (app/page.tsx): the feature cards' h3s follow the h1 with no h2 between.
   { path: '/', rule: 'heading-skip', builds: ['off'], reason: OUTSIDE },
   { path: '/pricing', rule: 'description-length', builds: ['off'], reason: OUTSIDE },
@@ -52,6 +46,13 @@ export const PAGE_EXCEPTIONS: readonly PageException[] = [
       reason: POST_DESCRIPTION,
     }),
   ),
+  {
+    path: '/product',
+    rule: 'title-length',
+    builds: BOTH,
+    reason:
+      'CTO: the Product title (62 characters) predates its sitemap entry; a shorter one is a copy change not yet ruled',
+  },
   {
     path: '/blog/ai-crawler-access-test-2026',
     rule: 'title-length',
