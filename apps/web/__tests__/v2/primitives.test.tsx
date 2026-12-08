@@ -92,7 +92,8 @@ describe('Button', () => {
   });
 
   it('shows a keyboard focus ring, and nothing later in the file hides it', () => {
-    expect(last(css('Button'), '.btn:focus-visible', 'outline')).toBe('2px solid var(--v2-fg)');
+    // The design's blue ring (note 121); finish.spec.ts reads its colour in a browser.
+    expect(last(css('Button'), '.btn:focus-visible', 'outline')).toBe('2px solid var(--v2-focus)');
     expect(rule(css('Button'), '.btn:focus-visible')).not.toMatch(
       /outline(-color)?: (none|transparent)/,
     );
@@ -392,14 +393,16 @@ describe('Card', () => {
   it('renders as a link for a door, with a hover border and a focus ring', () => {
     expect(html(<Card href="/x">x</Card>)).toMatch(/^<a [^>]*href="\/x"/);
     expect(rule(css('Card'), '.link:hover')).toContain('border-color: var(--v2-fg)');
-    expect(rule(css('Card'), '.link:focus-visible')).toContain('outline: 2px solid var(--v2-fg)');
+    expect(rule(css('Card'), '.link:focus-visible')).toContain(
+      'outline: 2px solid var(--v2-focus)',
+    );
   });
 
-  it('uses the locked surface radius and a hairline, never a shadow (rules 2, 9)', () => {
+  it("uses the surface radius and D2's card hairline and shadow, which the theme sets (note 121)", () => {
     const r = rule(css('Card'), '.card');
     expect(r).toContain('border-radius: var(--v2-radius-surface)');
-    expect(r).toContain('border: 1px solid var(--v2-line)');
-    expect(css('Card')).not.toMatch(/box-shadow/);
+    expect(r).toContain('border: 1px solid var(--v2-card-line)');
+    expect(r).toContain('box-shadow: var(--v2-card-shadow)');
   });
 });
 
@@ -544,7 +547,9 @@ describe('Field', () => {
 
   it('sets data in the mono face and shows a focus ring', () => {
     expect(rule(css('Field'), '.input')).toContain('font-family: var(--v2-font-mono)');
-    expect(rule(css('Field'), '.input:focus-visible')).toContain('outline: 2px solid var(--v2-fg)');
+    expect(rule(css('Field'), '.input:focus-visible')).toContain(
+      'outline: 2px solid var(--v2-focus)',
+    );
   });
 });
 
@@ -796,7 +801,7 @@ describe('Select', () => {
     expect(rule(css('Select'), '.select')).toContain('border-radius: var(--v2-radius-control)');
     expect(rule(css('Select'), '.select')).toContain('font-family: inherit');
     expect(rule(css('Select'), '.select:focus-visible')).toContain(
-      'outline: 2px solid var(--v2-fg)',
+      'outline: 2px solid var(--v2-focus)',
     );
   });
 });

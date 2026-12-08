@@ -36,10 +36,10 @@ export const SOCIAL_CARD_CDN_CACHE = 'public, max-age=86400';
  * holds each to its declaration in styles/v2/tokens.css.
  */
 export const CARD_TOKENS = {
-  '--v2-bg': '#f7f8fa',
-  '--v2-line': '#e2e6eb',
-  '--v2-fg': '#13161b',
-  '--v2-mut': '#5b6472',
+  '--v2-bg': '#f2f5fa',
+  '--v2-line': '#cfd8e5',
+  '--v2-fg': '#0e1a2f',
+  '--v2-mut': '#4d5b72',
 } as const;
 
 export interface SocialCard {

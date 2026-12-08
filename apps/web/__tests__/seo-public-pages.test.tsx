@@ -30,6 +30,9 @@ vi.mock('@/lib/fonts', () => ({
   fraunces: { variable: '' },
   geist: { variable: '' },
   geistMono: { variable: '' },
+  plexDisplay: { variable: '' },
+  plexText: { variable: '' },
+  plexNum: { variable: '' },
 }));
 // The approved Pricing's fonts come from next/font/google, which only Next's compiler can load.
 vi.mock('@/lib/marketing-fonts', () => ({ MARKETING_FONT_VARIABLES: '' }));

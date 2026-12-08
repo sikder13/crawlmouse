@@ -1,4 +1,7 @@
-/* Ported from base.css .f. A URL or an email is data, so the field is set in mono (rule 4). */
+/*
+ * Ported from base.css .f. A URL or an email is data, so the field is set in mono (rule 4). D2's
+ * finish (note 121): the 8px radius, the control hairline (--v2-ctl) and the blue focus ring.
+ */
 
 .input {
   height: var(--v2-field-h);
@@ -23,7 +26,7 @@
 }
 
 .input:focus-visible {
-  outline: 2px solid var(--v2-fg);
+  outline: 2px solid var(--v2-focus);
   outline-offset: 2px;
 }
 
