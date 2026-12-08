@@ -23,6 +23,9 @@ type Message = { kind: 'error' | 'ok'; text: string };
  * and its token goes with the same request id, so the two attempts name one check. Without `start`
  * (the preview) it posts nowhere and acknowledges a valid address in place.
  */
+/** What the audit form's button says, and the name of the form on Home, Pricing and Product (note 087). */
+export const START_THE_AUDIT = 'Start the audit';
+
 export function AuditForm({
   fieldId,
   label,
@@ -143,7 +146,7 @@ export function AuditForm({
         className={buttonClassName}
         disabled={busy}
       >
-        Start the audit
+        {START_THE_AUDIT}
       </Button>
     </form>
   );
