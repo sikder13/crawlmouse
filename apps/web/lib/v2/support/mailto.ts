@@ -5,7 +5,6 @@
  * kept, so no value can carry a line break, an address or a header into the email. The property test
  * beside this file holds that for any string in any field.
  */
-import { FixTypeSchema } from '@crawlmouse/types/v2';
 import { SUPPORT_COPY, SUPPORT_EMAIL } from '../copy/support';
 
 export type SupportTopic = keyof typeof SUPPORT_COPY.mail.subject;
@@ -33,7 +32,31 @@ const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EVENT_ID = /^[0-9a-f]{32}$/i;
 const DIGEST = /^[0-9A-Za-z]{1,32}$/;
 const PATH = /^\/[A-Za-z0-9/_.-]{0,200}$/;
-const FIX_TYPES: ReadonlySet<string> = new Set(FixTypeSchema.options);
+/**
+ * The contract's fix types (FixTypeSchema), as plain strings. global-error.tsx imports this file and
+ * ships in every page's bundle; the schema is a zod enum, and zod probes Function("") when it loads,
+ * which the CSP reports as eval. mailto.test.ts pins this list to FixTypeSchema.options.
+ */
+export const FIX_TYPE_NAMES = [
+  'robots_txt_blocks_crawler',
+  'edge_rule_blocks_crawler',
+  'client_rendered_template',
+  'orphan_pages',
+  'quotable_opening',
+  'generic_anchor_text',
+  'deep_pages',
+  'specs_as_images',
+  'missing_author_date',
+  'js_only_navigation',
+  'redirect_chain',
+  'duplicate_pagination',
+  'canonical_mismatch',
+  'hreflang_gap',
+  'missing_schema_description',
+  'no_question_headings',
+] as const;
+
+const FIX_TYPES: ReadonlySet<string> = new Set(FIX_TYPE_NAMES);
 
 const isFixType = (v: string) => FIX_TYPES.has(v);
 
