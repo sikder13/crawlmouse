@@ -88,6 +88,9 @@ test.describe('the site 404', () => {
   test('leaves by every link it shows, each landing on a page that answers 200', async ({
     page,
   }) => {
+    // One click, one 200 check and one Back per link: about 1.3s each, and the footer grows with the
+    // site (29.4s for 23 links after #320), so the 30s default is the wrong budget for this one test.
+    test.setTimeout(120_000);
     await open404(page);
     const exits = await exitsOf(page);
     // The content's three, the header's Log in, and at least the footer's columns.
