@@ -8,7 +8,9 @@
  */
 import { ANONYMOUS_EXPIRY_HOURS } from '../pipeline/anonymous-expiry';
 
-const READABLE_FOR = `can be read for ${ANONYMOUS_EXPIRY_HOURS} ${ANONYMOUS_EXPIRY_HOURS === 1 ? 'hour' : 'hours'} after it was requested`;
+/** "1 hour", "24 hours": takes a number, so a test can give the constant another value. */
+const hours = (n: number): string => `${n} ${n === 1 ? 'hour' : 'hours'}`;
+const READABLE_FOR = `can be read for ${hours(ANONYMOUS_EXPIRY_HOURS)} after it was requested`;
 
 /** The address form both pages carry: its field's label. Its button is "Start the audit". */
 export const ADDRESS_FORM_LABEL = 'Audit a site: type its address';
