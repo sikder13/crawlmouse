@@ -8,6 +8,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 vi.mock('@/lib/turnstile-client', () => ({
   turnstileEnabled: () => false,
@@ -148,6 +150,18 @@ describe('each state', () => {
 });
 
 describe('the notes above the form', () => {
+  it('are painted in the secondary colour, never the accent (rule 3: the button is the one orange element)', () => {
+    // From the package root (vitest's cwd): under jsdom, import.meta.url is not a file URL.
+    const css = readFileSync(
+      join(process.cwd(), 'components/v2/screens/login/Login.module.css'),
+      'utf8',
+    );
+    const rules = [...css.matchAll(/\.(note\w*)[^{]*\{([^}]*)\}/g)];
+    expect(rules.map((r) => r[1])).toEqual(expect.arrayContaining(['note', 'noteIcon']));
+    for (const [, name, body] of rules) expect(body, name).not.toContain('--v2-acc');
+    expect(css).toMatch(/\.note \{[^}]*border-left: 3px solid var\(--v2-sec\)/);
+  });
+
   it('just logged out', () => {
     const note = doc(html({ signedOut: true })).querySelector('[data-login-note]');
     expect(note?.getAttribute('role')).toBe('status');

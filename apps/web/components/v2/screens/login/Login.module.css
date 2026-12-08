@@ -76,7 +76,9 @@
   align-items: flex-start;
   margin-bottom: 24px;
   padding: 12px 16px;
-  border: 1px solid var(--v2-card-line);
+  border: 1px solid var(--v2-line);
+  /* The design's info note: a secondary edge, never the accent (rule 3: one orange element). */
+  border-left: 3px solid var(--v2-sec);
   border-radius: var(--v2-radius-surface);
   background: var(--v2-s1);
   font-size: 14px;
@@ -97,5 +99,5 @@
   width: 16px;
   height: 16px;
   margin-top: 2px;
-  color: var(--v2-acc);
+  color: var(--v2-sec);
 }
