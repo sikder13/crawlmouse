@@ -32,6 +32,9 @@ vi.mock('@/lib/fonts', () => ({
   fraunces: { variable: '' },
   geist: { variable: '' },
   geistMono: { variable: '' },
+  plexDisplay: { variable: '' },
+  plexText: { variable: '' },
+  plexNum: { variable: '' },
 }));
 vi.mock('@/lib/marketing-fonts', () => ({ MARKETING_FONT_VARIABLES: '' }));
 vi.mock('@/lib/supabase/admin', () => ({ supabaseAdmin: () => ({}) }));

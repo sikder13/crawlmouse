@@ -1,9 +1,14 @@
-/* Ported from base.css .s1 and the Result screen's .door hover. Rule 8: cards hold one object. */
+/*
+ * Ported from base.css .s1 and the Result screen's .door hover. Rule 8: cards hold one object. D2's
+ * finish (note 121): its card hairline and shadow, which differ by theme (tokens.css), and the blue
+ * focus ring on a door card.
+ */
 
 .card {
   background: var(--v2-s1);
-  border: 1px solid var(--v2-line);
+  border: 1px solid var(--v2-card-line);
   border-radius: var(--v2-radius-surface);
+  box-shadow: var(--v2-card-shadow);
 }
 
 .sunken {
@@ -22,6 +27,6 @@
 }
 
 .link:focus-visible {
-  outline: 2px solid var(--v2-fg);
+  outline: 2px solid var(--v2-focus);
   outline-offset: 2px;
 }

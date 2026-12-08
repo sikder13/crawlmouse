@@ -2,9 +2,10 @@ import { IBM_Plex_Mono, IBM_Plex_Sans, IBM_Plex_Sans_Condensed } from 'next/font
 
 /**
  * The three families of the approved Home, Pricing and Product design (type 3): Plex Sans Condensed for
- * headings, Plex Sans for text, Plex Mono for figures and labels. Their own module, imported only
- * by those three screens, so no other route preloads them. Each sets a CSS variable that the
- * screens' stylesheets read as `--display`, `--text` and `--num`.
+ * headings, Plex Sans for text, Plex Mono for figures and labels. Each sets a CSS variable that the
+ * screens' stylesheets read as `--display`, `--text` and `--num`. They are also every v2 page's
+ * faces: lib/fonts.ts re-exports them for the root layout, which sets the same variables on <html>
+ * and so preloads them on every route.
  *
  * Routes apply them (`MarketingFonts`), not the screens: `next/font` is loaded by Next's compiler
  * only, so a screen a test renders must not import it (the root layout's fonts work the same way).

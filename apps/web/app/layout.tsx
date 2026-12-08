@@ -1,7 +1,7 @@
 import './globals.css';
 import type { ReactNode } from 'react';
 import type { Metadata } from 'next';
-import { fraunces, geist, geistMono } from '@/lib/fonts';
+import { fraunces, geist, geistMono, plexDisplay, plexNum, plexText } from '@/lib/fonts';
 import { TrpcProvider } from '@/lib/trpc/Provider';
 import { CookieConsent } from '@/components/consent/CookieConsent';
 import { siteOrigin } from '@/lib/site-url';
@@ -58,7 +58,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     // browser's differ by that attribute on purpose.
     <html
       lang="en"
-      className={`${fraunces.variable} ${geist.variable} ${geistMono.variable}`}
+      className={`${fraunces.variable} ${geist.variable} ${geistMono.variable} ${plexDisplay.variable} ${plexText.variable} ${plexNum.variable}`}
       suppressHydrationWarning
     >
       <head>

@@ -1,13 +1,14 @@
 /*
  * Crawlmouse v2 design tokens.
  *
- * Structure (surfaces, lines, controls, status colours, spacing, radii, motion) is ported from the
- * locked design in docs/design/v2. Brand (accent orange, the mark, the typefaces) comes from the
- * live brand: lib/brand.ts and lib/fonts.ts. Each declaration ends with a comment naming its
- * source. apps/web/__tests__/v2/tokens.test.ts fails if a declaration has none, and checks each
- * base, base.css, screen, brand and font source against the value; derived values are listed in
- * the spec, not checked.
+ * Colours are the designers' palette 1 (note 121, docs/design/v2/palette-1.css); spacing, sizes and
+ * motion are ported from the locked design in docs/design/v2. The mark comes from the live brand
+ * (lib/brand.ts) and the typefaces, IBM Plex, from lib/fonts.ts. Each declaration ends with a
+ * comment naming its source. apps/web/__tests__/v2/tokens.test.ts fails if a declaration has none,
+ * and checks each pal1, base, base.css, screen, brand and font source against the value; derived
+ * values are listed in the spec, not checked.
  *
+ *   pal1: --x                 equals --x in docs/design/v2/palette-1.css (light: its light blocks over its dark one)
  *   base: --x                 equals --x in the locked :root (light: Final-Home, dark: Final-Result-Dark)
  *   base.css: sel prop[n]     equals property prop (its nth part) of rule sel in docs/design/v2/base.css
  *   screen: file attr         appears as attr="value" or attr:value in that locked screen
@@ -21,13 +22,14 @@
 
 :root {
   /* Surfaces and lines */
-  --v2-bg: #f7f8fa; /* base: --bg */
-  --v2-s1: #ffffff; /* base: --s1 */
-  --v2-s2: #f1f3f6; /* base: --s2 */
-  --v2-line: #e2e6eb; /* base: --line */
-  --v2-line2: #edf0f3; /* base: --line2 */
-  --v2-ctl: #808996; /* base: --ctl */
-  --v2-railbg: #f1f3f6; /* base: --railbg */
+  --v2-bg: #f2f5fa; /* pal1: --bg */
+  --v2-s1: #ffffff; /* pal1: --s1 */
+  --v2-s2: #edf2f9; /* pal1: --s2 */
+  --v2-s3: #e2e9f3; /* pal1: --s3 */
+  --v2-line: #cfd8e5; /* pal1: --line */
+  --v2-line2: #e1e7f0; /* pal1: --line2 */
+  --v2-ctl: #6c7990; /* pal1: --ctl */
+  --v2-railbg: #ffffff; /* pal1: --rail */
   /* A wide table's edge shade: the text colour thinned, so it reads on light and dark alike */
   --v2-table-shade: color-mix(
     in srgb,
@@ -38,51 +40,54 @@
   --v2-chart-h: 194px; /* derived: GradeHistory H (186) + .chart padding-top (8px) */
 
   /* Text */
-  --v2-fg: #13161b; /* base: --fg */
-  --v2-fg2: #3d4654; /* base: --fg2 */
-  --v2-mut: #5b6472; /* base: --mut */
+  --v2-fg: #0e1a2f; /* pal1: --fg */
+  --v2-fg2: #2c3a52; /* pal1: --fg2 */
+  --v2-mut: #4d5b72; /* pal1: --mut */
+  --v2-sec: #1757b8; /* pal1: --sec */
+  --v2-focus: #1757b8; /* pal1: --focus */
 
-  /* Accent: the brand orange replaces the locked #F2541B (CC-21 decision 1) */
-  --v2-acc: #ff7849; /* brand: peach */
-  --v2-acc2: #ff8352; /* base: --acc2 */
-  --v2-on-acc: #13161b; /* base.css: .btn-p color */
+  /* Accent: palette 1's orange (note 121); the brand peach stays the mark's (below) */
+  --v2-acc: #f0602a; /* pal1: --acc */
+  --v2-acc2: #fe662d; /* derived: --v2-acc at brightness(1.06), the design's primary hover, for a surface that cannot take a filter */
+  --v2-on-acc: #1a1008; /* pal1: --on-acc */
 
   /* Brand marks: not counted as the screen's one orange element (rule 3) */
   --v2-brand: #ff7849; /* brand: peach */
   --v2-mark-line: #1a1a18; /* brand: ink */
 
   /* Status: tinted pill, step-3 background, step-11 text (rule 7) */
-  --v2-ok: #10603f; /* base: --ok */
-  --v2-okbg: #ddf3e8; /* base: --okbg */
-  --v2-bad: #9b2613; /* base: --bad */
-  --v2-badbg: #fbe3df; /* base: --badbg */
+  --v2-ok: #0c6a43; /* pal1: --ok */
+  --v2-okbg: #e1f4e9; /* pal1: --okbg */
+  --v2-bad: #ad1f30; /* pal1: --bad */
+  --v2-badbg: #fde7e9; /* pal1: --badbg */
   --v2-badline: #efb8ae; /* base: --badline */
-  --v2-warn: #7a4a00; /* base: --warn */
-  --v2-warnbg: #fcebd2; /* base: --warnbg */
-  --v2-warnfill: #b86e00; /* screen: Final-Result.dc.html background */
-  --v2-neu: #3d4654; /* base: --neu */
-  --v2-neubg: #e9ecf0; /* base: --neubg */
+  --v2-warn: #8b4f00; /* pal1: --warn */
+  --v2-warnbg: #fdf0d9; /* pal1: --warnbg */
+  --v2-warnfill: #a86a00; /* pal1: --js */
+  --v2-neu: #2c3a52; /* pal1: --neu */
+  --v2-neubg: #e7edf6; /* pal1: --neubg */
 
   /* The keep bar: an inverted surface */
-  --v2-barbg: #13161b; /* base: --barbg */
-  --v2-barfg: #ffffff; /* base: --barfg */
-  --v2-barmut: #b5bcc6; /* base: --barmut */
-  --v2-barline: #808996; /* base: --barline */
-  --v2-barin: #1d2229; /* base: --barin */
+  --v2-barbg: #0e1a2f; /* pal1: --inv-bg */
+  --v2-barfg: #ffffff; /* pal1: --inv-fg */
+  --v2-barmut: #cfc8bb; /* derived: palette 1's fg2 of the other theme, as the inverted bar is that theme */
+  --v2-barline: #6c7892; /* derived: palette 1's ctl of the other theme, as the inverted bar is that theme */
+  --v2-barin: #17233a; /* derived: palette 1's dark s2, as the inverted bar is the dark theme */
   --v2-bar-hover: rgba(128, 128, 128, 0.28); /* base.css: .keep-bar .btn-q:hover background */
 
   /* The link map */
-  --v2-graph-edge: #a9b2bc; /* screen: Final-Home.dc.html stroke */
-  --v2-graph-node: #5b6472; /* screen: Final-Home.dc.html fill */
-  --v2-graph-hub: #13161b; /* screen: Final-Home.dc.html fill */
-  --v2-graph-js: #b86e00; /* screen: Final-Home.dc.html fill */
-  --v2-graph-orphan: #9b2613; /* screen: Final-Home.dc.html fill */
+  --v2-graph-edge: #c9d4e4; /* pal1: --edge */
+  --v2-graph-node: #5a6880; /* pal1: --node */
+  --v2-graph-hub: #0e1a2f; /* pal1: --hub */
+  --v2-graph-js: #a86a00; /* pal1: --js */
+  --v2-graph-orphan: #b42335; /* pal1: --orphan */
 
-  /* Type: the brand typefaces replace IBM Plex (rule 4) */
-  --v2-font-display: var(--font-fraunces), Charter, Georgia, serif; /* font: Fraunces */
+  /* Type: IBM Plex, the designers' one face for every v2 page (note 121) */
+  --v2-font-display:
+    var(--font-plex-condensed), ui-sans-serif, sans-serif; /* font: IBM Plex Sans Condensed */
   --v2-font-body:
-    var(--font-geist), -apple-system, BlinkMacSystemFont, sans-serif; /* font: Geist */
-  --v2-font-mono: var(--font-geist-mono), 'JetBrains Mono', monospace; /* font: Geist Mono */
+    var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif; /* font: IBM Plex Sans */
+  --v2-font-mono: var(--font-plex-mono), ui-monospace, monospace; /* font: IBM Plex Mono */
   --v2-weight-display: 600; /* base.css: h1,h2,h3 font-weight */
   --v2-tracking-display: -0.02em; /* base.css: h1,h2,h3 letter-spacing */
   --v2-line-body: 1.55; /* base.css: body line-height */
@@ -110,9 +115,12 @@
   --v2-cell-pad-x: 16px; /* base.css: td,th padding[1] */
 
   /* Radii (rule 9) */
-  --v2-radius-control: 5px; /* base.css: .btn border-radius */
+  --v2-radius-control: 8px; /* derived: the design's .btn and .inp border-radius (D2, note 121) */
   --v2-radius-surface: 8px; /* base.css: .s1 border-radius */
   --v2-radius-pill: 4px; /* base.css: .st border-radius */
+  --v2-card-line: var(--v2-line); /* derived: D2's .cd border, line in light (note 121) */
+  --v2-card-shadow:
+    0 1px 2px rgba(14, 26, 47, 0.05), 0 10px 28px -20px rgba(14, 26, 47, 0.18); /* derived: D2's .cd box-shadow in light (note 121) */
 
   /* Motion: only on state change, once per session (rule 13) */
   --v2-motion-draw: 0.9s; /* base.css: .ge animation[1] */
@@ -123,7 +131,7 @@
   --v2-motion-fade: 0.6s; /* base.css: .late animation[1] */
   --v2-delay-late: 2.8s; /* base.css: .late animation[2] */
 
-  /* Palette 1 (note 058: carried as tokens). Read only by the pages built on it (`.m2`), so no other page changes. */
+  /* Palette 1 as Home, Pricing and Product carry it (note 058), read under `.m2` only. The base tokens above carry palette 1 too since note 121, with D2's later light values. */
   --v2-m2-screen: 100svh; /* derived: the reader's screen height, which the approved Home sizes its first screen and type by; the visual harness pins it in pixels (registry capture 'screen') */
   --v2-m2-acc: #f0602a; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
   --v2-m2-bad: #b42335; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
@@ -208,41 +216,46 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --v2-bg: #0f1317; /* base: --bg */
-    --v2-s1: #161b21; /* base: --s1 */
-    --v2-s2: #1d232b; /* base: --s2 */
-    --v2-line: #242b33; /* base: --line */
-    --v2-line2: #222930; /* base: --line2 */
-    --v2-ctl: #6b7580; /* base: --ctl */
-    --v2-railbg: #0c0f12; /* base: --railbg */
-    --v2-fg: #e6e9ed; /* base: --fg */
-    --v2-fg2: #b5bcc6; /* base: --fg2 */
-    --v2-mut: #97a1ad; /* base: --mut */
-    --v2-acc: #ff7849; /* brand: peach */
-    --v2-acc2: #ff8352; /* base: --acc2 */
-    --v2-on-acc: #13161b; /* base.css: .btn-p color */
+    --v2-bg: #0b1322; /* pal1: --bg */
+    --v2-s1: #111b2e; /* pal1: --s1 */
+    --v2-s2: #17233a; /* pal1: --s2 */
+    --v2-s3: #1e2c46; /* pal1: --s3 */
+    --v2-line: #223252; /* pal1: --line */
+    --v2-line2: #1b2842; /* pal1: --line2 */
+    --v2-ctl: #6c7892; /* pal1: --ctl */
+    --v2-railbg: color-mix(in srgb, var(--v2-bg) 70%, #000 30%); /* pal1: --rail */
+    --v2-fg: #f4efe6; /* pal1: --fg */
+    --v2-fg2: #cfc8bb; /* pal1: --fg2 */
+    --v2-mut: #9aa4b6; /* pal1: --mut */
+    --v2-sec: #7cc8ff; /* pal1: --sec */
+    --v2-focus: var(--v2-sec); /* pal1: --focus */
+    --v2-acc: #ff7849; /* pal1: --acc */
+    --v2-acc2: #ff7f4d; /* derived: --v2-acc at brightness(1.06), the design's primary hover, for a surface that cannot take a filter */
+    --v2-on-acc: #1a1008; /* pal1: --on-acc */
     --v2-brand: #ff7849; /* brand: peach */
     --v2-mark-line: #e6e9ed; /* derived: the mark's ink lines vanish on the dark canvas (decision c) */
-    --v2-ok: #6fd49a; /* base: --ok */
-    --v2-okbg: #15301f; /* base: --okbg */
-    --v2-bad: #ff8f7a; /* base: --bad */
-    --v2-badbg: #3a1a16; /* base: --badbg */
+    --v2-ok: #5fd69a; /* pal1: --ok */
+    --v2-okbg: #10301f; /* pal1: --okbg */
+    --v2-bad: #ff7a86; /* pal1: --bad */
+    --v2-badbg: #3a1520; /* pal1: --badbg */
     --v2-badline: #5a2b26; /* base: --badline */
-    --v2-warn: #f2b857; /* base: --warn */
-    --v2-warnbg: #3a2a10; /* base: --warnbg */
-    --v2-warnfill: #b86e00; /* screen: Final-Result-Dark.dc.html background */
-    --v2-neu: #c3cad3; /* base: --neu */
-    --v2-neubg: #232a33; /* base: --neubg */
-    --v2-barbg: #e6e9ed; /* base: --barbg */
-    --v2-barfg: #13161b; /* base: --barfg */
-    --v2-barmut: #3d4654; /* base: --barmut */
-    --v2-barline: #6b7580; /* base: --barline */
-    --v2-barin: #ffffff; /* base: --barin */
-    --v2-graph-edge: #2e363f; /* screen: Final-Result-Dark.dc.html stroke */
-    --v2-graph-node: #97a1ad; /* screen: Final-Result-Dark.dc.html fill */
-    --v2-graph-hub: #e6e9ed; /* screen: Final-Result-Dark.dc.html fill */
-    --v2-graph-js: #f2b857; /* screen: Final-Result-Dark.dc.html fill */
-    --v2-graph-orphan: #ff8f7a; /* screen: Final-Result-Dark.dc.html fill */
+    --v2-warn: #f4c35a; /* pal1: --warn */
+    --v2-warnbg: #33290f; /* pal1: --warnbg */
+    --v2-warnfill: #f4c35a; /* pal1: --js */
+    --v2-neu: #c9d1de; /* pal1: --neu */
+    --v2-neubg: #1e2c46; /* pal1: --neubg */
+    --v2-barbg: #f4efe6; /* pal1: --inv-bg */
+    --v2-barfg: #0b1322; /* pal1: --inv-fg */
+    --v2-barmut: #2c3a52; /* derived: palette 1's fg2 of the other theme, as the inverted bar is that theme */
+    --v2-barline: #6c7990; /* derived: palette 1's ctl of the other theme, as the inverted bar is that theme */
+    --v2-barin: #ffffff; /* derived: palette 1's light s1, as the inverted bar is the light theme */
+    --v2-graph-edge: #2a3a5a; /* pal1: --edge */
+    --v2-graph-node: #9aa4b6; /* pal1: --node */
+    --v2-graph-hub: #f4efe6; /* pal1: --hub */
+    --v2-graph-js: #f4c35a; /* pal1: --js */
+    --v2-graph-orphan: #ff7a86; /* pal1: --orphan */
+    --v2-card-line: var(--v2-line2); /* derived: D2's .cd border, line2 in dark (note 121) */
+    --v2-card-shadow: none; /* derived: D2's .cd has no shadow in dark (note 121) */
     --v2-m2-acc: #ff7849; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
     --v2-m2-bad: #ff7a86; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
     --v2-m2-badbg: #3a1520; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
@@ -285,41 +298,46 @@
 }
 
 :root[data-theme='dark'] {
-  --v2-bg: #0f1317; /* base: --bg */
-  --v2-s1: #161b21; /* base: --s1 */
-  --v2-s2: #1d232b; /* base: --s2 */
-  --v2-line: #242b33; /* base: --line */
-  --v2-line2: #222930; /* base: --line2 */
-  --v2-ctl: #6b7580; /* base: --ctl */
-  --v2-railbg: #0c0f12; /* base: --railbg */
-  --v2-fg: #e6e9ed; /* base: --fg */
-  --v2-fg2: #b5bcc6; /* base: --fg2 */
-  --v2-mut: #97a1ad; /* base: --mut */
-  --v2-acc: #ff7849; /* brand: peach */
-  --v2-acc2: #ff8352; /* base: --acc2 */
-  --v2-on-acc: #13161b; /* base.css: .btn-p color */
+  --v2-bg: #0b1322; /* pal1: --bg */
+  --v2-s1: #111b2e; /* pal1: --s1 */
+  --v2-s2: #17233a; /* pal1: --s2 */
+  --v2-s3: #1e2c46; /* pal1: --s3 */
+  --v2-line: #223252; /* pal1: --line */
+  --v2-line2: #1b2842; /* pal1: --line2 */
+  --v2-ctl: #6c7892; /* pal1: --ctl */
+  --v2-railbg: color-mix(in srgb, var(--v2-bg) 70%, #000 30%); /* pal1: --rail */
+  --v2-fg: #f4efe6; /* pal1: --fg */
+  --v2-fg2: #cfc8bb; /* pal1: --fg2 */
+  --v2-mut: #9aa4b6; /* pal1: --mut */
+  --v2-sec: #7cc8ff; /* pal1: --sec */
+  --v2-focus: var(--v2-sec); /* pal1: --focus */
+  --v2-acc: #ff7849; /* pal1: --acc */
+  --v2-acc2: #ff7f4d; /* derived: --v2-acc at brightness(1.06), the design's primary hover, for a surface that cannot take a filter */
+  --v2-on-acc: #1a1008; /* pal1: --on-acc */
   --v2-brand: #ff7849; /* brand: peach */
   --v2-mark-line: #e6e9ed; /* derived: the mark's ink lines vanish on the dark canvas (decision c) */
-  --v2-ok: #6fd49a; /* base: --ok */
-  --v2-okbg: #15301f; /* base: --okbg */
-  --v2-bad: #ff8f7a; /* base: --bad */
-  --v2-badbg: #3a1a16; /* base: --badbg */
+  --v2-ok: #5fd69a; /* pal1: --ok */
+  --v2-okbg: #10301f; /* pal1: --okbg */
+  --v2-bad: #ff7a86; /* pal1: --bad */
+  --v2-badbg: #3a1520; /* pal1: --badbg */
   --v2-badline: #5a2b26; /* base: --badline */
-  --v2-warn: #f2b857; /* base: --warn */
-  --v2-warnbg: #3a2a10; /* base: --warnbg */
-  --v2-warnfill: #b86e00; /* screen: Final-Result-Dark.dc.html background */
-  --v2-neu: #c3cad3; /* base: --neu */
-  --v2-neubg: #232a33; /* base: --neubg */
-  --v2-barbg: #e6e9ed; /* base: --barbg */
-  --v2-barfg: #13161b; /* base: --barfg */
-  --v2-barmut: #3d4654; /* base: --barmut */
-  --v2-barline: #6b7580; /* base: --barline */
-  --v2-barin: #ffffff; /* base: --barin */
-  --v2-graph-edge: #2e363f; /* screen: Final-Result-Dark.dc.html stroke */
-  --v2-graph-node: #97a1ad; /* screen: Final-Result-Dark.dc.html fill */
-  --v2-graph-hub: #e6e9ed; /* screen: Final-Result-Dark.dc.html fill */
-  --v2-graph-js: #f2b857; /* screen: Final-Result-Dark.dc.html fill */
-  --v2-graph-orphan: #ff8f7a; /* screen: Final-Result-Dark.dc.html fill */
+  --v2-warn: #f4c35a; /* pal1: --warn */
+  --v2-warnbg: #33290f; /* pal1: --warnbg */
+  --v2-warnfill: #f4c35a; /* pal1: --js */
+  --v2-neu: #c9d1de; /* pal1: --neu */
+  --v2-neubg: #1e2c46; /* pal1: --neubg */
+  --v2-barbg: #f4efe6; /* pal1: --inv-bg */
+  --v2-barfg: #0b1322; /* pal1: --inv-fg */
+  --v2-barmut: #2c3a52; /* derived: palette 1's fg2 of the other theme, as the inverted bar is that theme */
+  --v2-barline: #6c7990; /* derived: palette 1's ctl of the other theme, as the inverted bar is that theme */
+  --v2-barin: #ffffff; /* derived: palette 1's light s1, as the inverted bar is the light theme */
+  --v2-graph-edge: #2a3a5a; /* pal1: --edge */
+  --v2-graph-node: #9aa4b6; /* pal1: --node */
+  --v2-graph-hub: #f4efe6; /* pal1: --hub */
+  --v2-graph-js: #f4c35a; /* pal1: --js */
+  --v2-graph-orphan: #ff7a86; /* pal1: --orphan */
+  --v2-card-line: var(--v2-line2); /* derived: D2's .cd border, line2 in dark (note 121) */
+  --v2-card-shadow: none; /* derived: D2's .cd has no shadow in dark (note 121) */
   --v2-m2-acc: #ff7849; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
   --v2-m2-bad: #ff7a86; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
   --v2-m2-badbg: #3a1520; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
