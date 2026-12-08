@@ -34,7 +34,7 @@ export function AuditNotFoundScreen() {
       <main className={`${layout.wrap} ${styles.page}`}>
         <div className={styles.grid}>
           <div className={styles.main}>
-            <Heading level={1} size="l" className={styles.title}>
+            <Heading level={1} size="l" className={`${styles.title} ${styles.titleShell}`}>
               {COPY.title}
             </Heading>
             <p className={styles.lede}>{COPY.lead}</p>

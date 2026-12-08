@@ -35,7 +35,7 @@ export function NotFoundScreen() {
         <div className={styles.grid}>
           <div className={styles.main}>
             <p className={styles.code}>404</p>
-            <Heading level={1} size="l" className={styles.title}>
+            <Heading level={1} size="l" className={`${styles.title} ${styles.titleShell}`}>
               {COPY.title}
             </Heading>
             <p className={styles.lede}>{COPY.lead}</p>

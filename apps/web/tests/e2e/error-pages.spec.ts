@@ -215,30 +215,31 @@ test.describe('the reason card’s finish', () => {
 });
 
 test.describe('D2’s type on the error pages', () => {
-  // D2's v2-404.html: `.emain h1 {font: 600 clamp(28px, 4vw, 40px)/1.15}`, so 40px at 1280 and 28px
-  // at 390, written out here as the browser reports them; and a reference with an id is
-  // `class="ref num"`, the numeric face (Plex Mono) with tabular figures.
-  const H1 = {
-    1280: { size: '40px', line: '46px' },
-    390: { size: '28px', line: '32.2px' },
-  } as const;
+  // D2's v2-404.html, measured there at both widths: `.emain h1 {font: 600 clamp(28px, 4vw, 40px)/1.15}`
+  // gives 40px at 1280 on all four. At 390, the pages in the marketing shell take D2's frame rule
+  // `.d2 #frame main h1 {font-size: 22px; line-height: 1.25}`, which outranks it; the signed-in Error
+  // is outside that frame and keeps 28px. Written out as the browser reports them. A reference with
+  // an id is `class="ref num"`, the numeric face (Plex Mono) with tabular figures.
+  const DESKTOP = { size: '40px', line: '46px' };
+  const SHELL = { 1280: DESKTOP, 390: { size: '22px', line: '27.5px' } } as const;
+  const SIGNED_IN = { 1280: DESKTOP, 390: { size: '28px', line: '32.2px' } } as const;
 
-  for (const [name, path, h1] of [
-    ['the site 404', MISSING, H1_404],
-    ['the audit 404', BAD_AUDIT, H1_AUDIT_404],
-    ['the audit error', AUDIT, H1_AUDIT_ERROR],
-    ['the signed-in error', SIGNED_IN_ERROR, H1_SIGNED_IN_ERROR],
+  for (const [name, path, h1, want] of [
+    ['the site 404', MISSING, H1_404, SHELL],
+    ['the audit 404', BAD_AUDIT, H1_AUDIT_404, SHELL],
+    ['the audit error', AUDIT, H1_AUDIT_ERROR, SHELL],
+    ['the signed-in error', SIGNED_IN_ERROR, H1_SIGNED_IN_ERROR, SIGNED_IN],
   ] as const) {
-    test(`${name}’s H1 is clamp(28px, 4vw, 40px) at this width`, async ({ page }) => {
+    test(`${name}’s H1 is D2’s size at this width`, async ({ page }) => {
       await openAt(page, path);
       const heading = page.locator('h1');
       await expect(heading).toHaveText(h1);
-      const width = page.viewportSize()!.width as keyof typeof H1;
+      const width = page.viewportSize()!.width as keyof typeof want;
       const seen = await heading.evaluate((el) => {
         const cs = getComputedStyle(el);
         return { size: cs.fontSize, line: cs.lineHeight };
       });
-      expect(seen).toEqual(H1[width]);
+      expect(seen).toEqual(want[width]);
     });
   }
 
