@@ -120,9 +120,12 @@ describe('the audit 404’s island', () => {
   });
 
   it('is the only v2 module the audit route’s 404 reaches', () => {
-    // The other relative edge is the root 404, which the page returns with the flag off.
+    // The other two edges are the root 404: its component, which the page returns with the flag
+    // off, and its metadata, re-exported so the audit 404 has no canonical and is not indexed. The
+    // root 404 reaches v2 only through its own island (the test above).
     expect(v2Edges(read('app/audit/[id]/overview/not-found.tsx'))).toEqual([
       '@/components/v2/screens/not-found/AuditNotFoundIsland',
+      '../../../not-found',
       '../../../not-found',
     ]);
   });
