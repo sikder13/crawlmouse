@@ -39,13 +39,15 @@ export const NOJS_INVENTORY: SegmentInventoryEntry[] = [
   entry(
     'nojs-rows',
     ['nojs'],
+    // A page is listed when it has a measurement (`without_js`), in or out of the crawler sample
+    // (CTO note 110): the page no longer reads `sampled`.
     'Each measured page: its words without and with JavaScript, share and state',
     [
       'page_results[].without_js.raw_words',
       'page_results[].without_js.rendered_words',
       'page_results[].without_js.text_share',
       'page_results[].without_js.state',
-      'page_results[].sampled',
+      'page_results[].without_js',
     ],
   ),
   entry(
