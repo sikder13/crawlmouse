@@ -229,7 +229,14 @@ export interface ProductView {
   /** The shared footer line's mark (`footerComing`). */
   footerComing: string | null;
   faq: { q: string; a: string }[];
-  closing: { technical: string; score: number };
+  /**
+   * The closing block's two grades of the example (note 101): the figures the grade chapter shows,
+   * `ai` null where the switch hides the AI letter.
+   */
+  closing: {
+    technical: { letter: string; score: number };
+    ai: { letter: string; score: number } | null;
+  };
 }
 
 /** A stored part as the engine's input: its score, or the range it could take. */
@@ -885,6 +892,9 @@ export function productView(flags: ProductFlags, features: Features = ALL_SHOWN)
   const later = findCheck(d, robots.check_id);
   const soon = comingLabel(features);
   const ai = exampleAiLetter(check.ai_readability!);
+  // One reading of each grade, for the grade chapter and the closing block (note 101).
+  const technical = technicalOf(check);
+  const shownAi = features.ai_letter ? ai : null;
   const parts = check.ai_readability!.withheld ? null : check.ai_readability!.components;
   const fix1 = fixByRank(d.fixes, site.id, 1);
   const packet = kept(fix1.packet, 'packet for fix 1');
@@ -911,8 +921,8 @@ export function productView(flags: ProductFlags, features: Features = ALL_SHOWN)
     },
     crawlers: crawlerRows(d, check),
     grade: {
-      technical: technicalOf(check),
-      ai: features.ai_letter ? ai : null,
+      technical,
+      ai: shownAi,
       aiMark: isSoon(features, 'ai_letter') ? soon : null,
       parts: (['access', 'readable', 'signals'] as const).map((key) => ({
         key,
@@ -976,6 +986,6 @@ export function productView(flags: ProductFlags, features: Features = ALL_SHOWN)
       GATES.free.fixesVisible as number,
       TRIAL_REMINDER_DAYS_BEFORE_END,
     ),
-    closing: { technical: technicalOf(check).letter, score: technicalOf(check).score },
+    closing: { technical, ai: shownAi && { letter: shownAi.letter, score: shownAi.score } },
   };
 }

@@ -1301,6 +1301,26 @@
 .m2 .ec.you {
   border-color: color-mix(in srgb, var(--v2-m2-sec) 45%, var(--v2-m2-line));
 }
+/* Note 101: each card holds the example's grades side by side, the same letter, meter and score each. */
+.m2 .ec .egs {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 16px;
+}
+.m2 .ec .egl {
+  display: block;
+  color: var(--v2-m2-mut);
+}
+@media (max-width: 760px) {
+  .m2 .ec .egs {
+    gap: 10px;
+  }
+  /* Two grades a card do not fit two cards a row on a phone: the cards stack. */
+  .m2 .echo.two {
+    grid-template-columns: 1fr;
+  }
+}
 @keyframes dot {
   0%,
   100% {
