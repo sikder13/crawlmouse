@@ -8,7 +8,8 @@ const EVENT = '4f0b6c1d2e3a4b5c6d7e8f9a0b1c2d3e';
 const PATH = '/audit/0b0e7a52-5f0b-4b53-9c0e-0d4a3a1f2c11/overview';
 
 vi.mock('@/lib/sentry-lazy', () => ({ reportToSentry: vi.fn(async () => EVENT) }));
-vi.mock('next/navigation', () => ({ usePathname: () => PATH }));
+const refresh = vi.fn();
+vi.mock('next/navigation', () => ({ usePathname: () => PATH, useRouter: () => ({ refresh }) }));
 
 import AuditError from './error';
 import { reportToSentry } from '@/lib/sentry-lazy';
@@ -38,10 +39,13 @@ describe('the audit error state', () => {
     // The error's own words, which name a table, are not shown.
     expect(host.textContent).not.toContain('link_edges');
     expect(reportToSentry).toHaveBeenCalledWith(error);
-    const buttons = host.querySelectorAll('button');
-    expect([...buttons].map((b) => b.textContent)).toEqual(['Try again']);
-    expect(buttons[0]!.hasAttribute('data-v2-primary')).toBe(true);
-    act(() => buttons[0]!.click());
+    const retry = [...host.querySelectorAll('button')].find((b) => b.textContent === 'Try again')!;
+    expect(host.querySelectorAll('main button')).toHaveLength(1);
+    expect(retry.hasAttribute('data-v2-primary')).toBe(true);
+    refresh.mockClear();
+    await act(async () => retry.click());
+    // A reset alone re-renders the payload the browser holds, which threw: the route is read again.
+    expect(refresh).toHaveBeenCalledTimes(1);
     expect(reset).toHaveBeenCalledTimes(1);
     act(() => root.unmount());
   });
@@ -70,6 +74,16 @@ describe('the audit error state', () => {
       ['What was lost', 'Nothing. The audit and its result are as they were.'],
       ['If it happens again', 'Email support: the message already carries this page’s address.'],
     ]);
+    act(() => root.unmount());
+  });
+
+  it('keeps the public header, with its links and Log in, and the footer', async () => {
+    const { host, root } = await mount(new Error('boom'));
+    const header = host.querySelector('header')!;
+    const names = [...header.querySelectorAll('a, button')].map((e) => e.textContent?.trim());
+    expect(names).toEqual(expect.arrayContaining(['Pricing', 'Log in']));
+    expect(host.querySelector('footer')).not.toBeNull();
+    expect(host.querySelector('footer a[href="/privacy"]')).not.toBeNull();
     act(() => root.unmount());
   });
 });
