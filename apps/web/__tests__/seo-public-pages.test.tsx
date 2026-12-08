@@ -31,6 +31,8 @@ vi.mock('@/lib/fonts', () => ({
   geist: { variable: '' },
   geistMono: { variable: '' },
 }));
+// The approved Pricing's fonts come from next/font/google, which only Next's compiler can load.
+vi.mock('@/lib/marketing-fonts', () => ({ MARKETING_FONT_VARIABLES: '' }));
 // app/sitemap.ts: its /r/ section reads Supabase; stubbed to no reports (see the header).
 vi.mock('@/lib/supabase/admin', () => ({ supabaseAdmin: () => ({}) }));
 vi.mock('@/lib/sitemap-reports', () => ({ fetchIndexableReportSlugs: async () => [] }));
