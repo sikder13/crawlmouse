@@ -922,9 +922,37 @@
   stroke-width: 2;
   filter: drop-shadow(0 0 6px color-mix(in srgb, var(--v2-m2-fg) 55%, transparent));
 }
+.m2 .thread line.branch {
+  stroke: var(--v2-m2-line);
+  stroke-width: 1.5;
+}
+.m2 .thread circle.node {
+  fill: var(--v2-m2-bg);
+  stroke: var(--v2-m2-line);
+  stroke-width: 1.5;
+  transition:
+    fill 0.4s,
+    stroke 0.4s;
+}
 .m2 .thread circle.twig {
   fill: var(--v2-m2-line);
   transition: fill 0.4s;
+}
+/* A chapter's node and branch light once the reader passes it (HomeMotion/ProductMotion add .on), as
+   the approved file draws them; the chapters sit in .story, whose lit nodes take the second colour. */
+.m2 .thread line.branch.on {
+  stroke: var(--v2-m2-fg);
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--v2-m2-fg) 50%, transparent));
+}
+.m2 .thread circle.node.on {
+  fill: var(--v2-m2-fg);
+  stroke: var(--v2-m2-fg);
+  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--v2-m2-fg) 70%, transparent));
+}
+.m2 .story .thread circle.node.on {
+  fill: var(--v2-m2-sec);
+  stroke: var(--v2-m2-sec);
+  filter: drop-shadow(0 0 8px rgba(var(--v2-m2-glow), 0.7));
 }
 .m2 .thread circle.twig.on {
   fill: var(--v2-m2-ctl);
@@ -1074,11 +1102,19 @@
   padding: 0 9px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--v2-m2-acc) 16%, transparent);
-  /* Text in the foreground colour: the accent on its own tint is under 4.5:1 in light (axe). The
-     accent stays on the label as its outline, so it is still one of Home's four orange elements. */
-  border: 1px solid var(--v2-m2-acc);
-  color: var(--v2-m2-fg);
+  color: var(--v2-m2-acc);
   font: 600 11.5px var(--v2-m2-text);
+}
+/* The accent on its own tint is 2.54:1 in light, under the 4.5:1 small text needs; the hand-off's
+   fix is the accent's hue darkened, #b43a0d (4.59:1 on the tint, 5.91:1 on white). Dark keeps the
+   accent itself (4.66:1). d1 hand-off home.md and pricing.md, "Defects in the approved file". */
+:global(html[data-theme='light']) .m2 .pop {
+  color: #b43a0d;
+}
+@media (prefers-color-scheme: light) {
+  :global(html:not([data-theme='dark'])) .m2 .pop {
+    color: #b43a0d;
+  }
 }
 .m2 .pp {
   display: flex;
@@ -1268,6 +1304,8 @@
   font-size: 12.5px;
   /* --v2-m2-mut, not the design's --v2-m2-ctl: --v2-m2-ctl is under 4.5:1 on the window's chrome. */
   color: var(--v2-m2-mut);
+  /* The file's fade as a step becomes current or done, alongside its dot's (below). */
+  transition: color 0.3s;
 }
 .m2 .steps2 span::before {
   content: '';
