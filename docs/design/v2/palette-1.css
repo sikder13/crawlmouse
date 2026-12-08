@@ -1,0 +1,35 @@
+/*
+ * Palette 1 as the designers' files render it: copied verbatim from D2's research/v2-404.html,
+ * lines 224-232 and 735-748. Its ten page files under d2/research carry both palette blocks and set
+ * data-pal="1" by script, so these are the values its pages show (checked 8 Dec 2026:
+ *   for f in v2-*.html; do grep -c 'dataset.pal="1"' $f; grep -c -- '--bg:#f2f5fa;--s1:#ffffff' $f; done
+ * prints 1 twice for each). Dark is [data-pal="1"]; light is that block with each
+ * [data-pal="1"][data-theme=light] block over it, later blocks winning, as the browser applies them.
+ * The product's base tokens (apps/web/styles/v2/tokens.css) cite these as `pal1: --x`, and
+ * apps/web/__tests__/v2/tokens.test.ts checks each against this file. Note 121 (8 Dec 2026) made
+ * palette 1 the base palette of the v2 pages.
+ */
+/* Three palettes (note 013 B), each dark and light. Orange stays the mouse and the one primary action; --sec is the second
+   colour (data, links, the thread); ok/warn/bad stay semantic. Ratios: tools/contrast.py. */
+:root{--hdr:68px}
+[data-pal="1"]{--bg:#0b1322;--s1:#111b2e;--s2:#17233a;--s3:#1e2c46;--line:#223252;--line2:#1b2842;--fg:#f4efe6;--fg2:#cfc8bb;--mut:#9aa4b6;--ctl:#6c7892;
+ --sec:#7cc8ff;--acc:#ff7849;--on-acc:#1a1008;--ok:#5fd69a;--okbg:#10301f;--warn:#f4c35a;--warnbg:#33290f;--bad:#ff7a86;--badbg:#3a1520;--neu:#c9d1de;--neubg:#1e2c46;
+ --edge:#2a3a5a;--node:#9aa4b6;--hub:#f4efe6;--js:#f4c35a;--orphan:#ff7a86;--inv-bg:#f4efe6;--inv-fg:#0b1322;--glow:124,200,255}
+[data-pal="1"][data-theme=light]{--bg:#f3f6fb;--s1:#ffffff;--s2:#eaf0f8;--s3:#dfe7f2;--line:#d3ddeb;--line2:#e3e9f2;--fg:#0e1a2f;--fg2:#33425c;--mut:#5a6880;--ctl:#7d8aa1;
+ --sec:#1a63c9;--acc:#f0602a;--on-acc:#1a1008;--ok:#11724a;--okbg:#ddf3e7;--warn:#8a5a00;--warnbg:#fbeccd;--bad:#b42335;--badbg:#fbe2e5;--neu:#33425c;--neubg:#e6ecf5;
+ --edge:#c9d4e4;--node:#5a6880;--hub:#0e1a2f;--js:#a86a00;--orphan:#b42335;--inv-bg:#0e1a2f;--inv-fg:#ffffff;--glow:26,99,201}
+
+:root{--rail:color-mix(in srgb,var(--bg) 70%,#000 30%);--rail-on:var(--s2);--rail-hover:var(--s1);--bar:var(--warn);--bar-off:var(--ro-off);--lockfg:var(--fg2);--focus:var(--sec)}
+
+/* Light, palette 1: a white rail on a cool page, crisper lines, status colours that read on white.
+   Every text pair measured to AA (tools/contrast-v2.cjs). */
+[data-pal="1"][data-theme=light]{
+ --bg:#f2f5fa;--s1:#ffffff;--s2:#edf2f9;--s3:#e2e9f3;
+ --line:#cfd8e5;--line2:#e1e7f0;
+ --fg:#0e1a2f;--fg2:#2c3a52;--mut:#4d5b72;--ctl:#6c7990;
+ --sec:#1757b8;
+ --ok:#0c6a43;--okbg:#e1f4e9;--warn:#8b4f00;--warnbg:#fdf0d9;--bad:#ad1f30;--badbg:#fde7e9;--neu:#2c3a52;--neubg:#e7edf6;
+ --rail:#ffffff;--rail-on:#e8f0fc;--rail-hover:#f2f5fa;
+ --bar:#d9770b;--bar-off:#e3e9f2;--lockfg:#2c3a52;--focus:#1757b8;
+ --ro-off:#dde4ee
+}

@@ -1,4 +1,9 @@
-/* Ported from base.css .btn, .btn-p, .btn-q, .btn-sm. */
+/*
+ * Ported from base.css .btn, .btn-p, .btn-q, .btn-sm, with D2's finish (note 121): a .15s
+ * transition on border colour, background and filter, a 1px press, the blue focus ring and the 8px
+ * radius (--v2-radius-control). The primary keeps its accent edge on hover, and the Button sets its
+ * own face (Plex Sans). tests/visual/finish.spec.ts reads each in a browser.
+ */
 
 .btn {
   display: inline-flex;
@@ -14,11 +19,20 @@
   background: var(--v2-s1);
   color: var(--v2-fg);
   cursor: pointer;
-  font-family: inherit;
+  /* Its own face, so a Button placed in a kept page's v1 body does not inherit that body's Geist. */
+  font-family: var(--v2-font-body);
   text-decoration: none;
   box-sizing: border-box;
   line-height: 1.2;
   text-align: center;
+  transition:
+    border-color 0.15s,
+    background 0.15s,
+    filter 0.15s;
+}
+
+.btn:active {
+  transform: translateY(1px);
 }
 
 .btn:hover {
@@ -27,7 +41,7 @@
 }
 
 .btn:focus-visible {
-  outline: 2px solid var(--v2-fg);
+  outline: 2px solid var(--v2-focus);
   outline-offset: 2px;
 }
 
@@ -39,9 +53,15 @@
   font-weight: 600;
 }
 
+/* The edge stays the accent: .btn:hover's text-colour edge is for the plain button only. Same
+   specificity as .btn:hover and later in the file, so this rule wins. */
 .primary:hover {
-  background: var(--v2-acc2);
-  border-color: var(--v2-acc2);
+  border-color: var(--v2-acc);
+  filter: brightness(1.06);
+}
+
+.primary:active {
+  filter: brightness(0.96);
 }
 
 .quiet {
@@ -86,4 +106,17 @@
   color: var(--v2-mut);
   border-color: var(--v2-line);
   cursor: not-allowed;
+}
+
+.btn:disabled:active,
+.btn[aria-disabled='true']:active {
+  transform: none;
+  filter: none;
+}
+
+/* Reduced motion: the press does not move the button. globals.css already cuts the transition. */
+@media (prefers-reduced-motion: reduce) {
+  .btn:active {
+    transform: none;
+  }
 }
