@@ -192,7 +192,10 @@ verify command uses), and the page's URL when it has none. A page keeps its URL 
 the canonical spelling, which drops a trailing slash, and a site can serve the page only at the
 slashed address and answer the bare one 404. With no status code in the reply, a render at the bare
 spelling read that 404 page's words as the page's: on three lab hosts, guide pages recorded 10 words
-on both sides, the words of the hosts' 404 page (8 Dec 2026).`,
+on both sides, the words of the hosts' 404 page (8 Dec 2026). A page whose crawl got its 200 at an
+address a render does not request (another host, http, another port, credentials in it) has a
+\`read_at\` of null and is not rendered (\`render/read-at.test.ts\`). A page that answers otherwise at the moment of the render than it did to the crawl is
+not caught: the reply gives no status to compare.`,
 
     `## Challenge pages
 

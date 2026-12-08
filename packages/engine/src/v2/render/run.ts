@@ -273,7 +273,7 @@ export async function renderCheck(input: RenderCheckInput): Promise<RenderOutcom
   // Where each page is requested: the address the crawl read it at (sample.ts `read_at`).
   const addresses = new Map<string, string>();
   for (const c of [...input.candidates, ...(input.emptyRootCandidates ?? [])]) {
-    if (c.read_at !== undefined && !addresses.has(c.url)) addresses.set(c.url, c.read_at);
+    if (typeof c.read_at === 'string' && !addresses.has(c.url)) addresses.set(c.url, c.read_at);
   }
   const run = {
     ...input,

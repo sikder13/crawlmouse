@@ -4,7 +4,8 @@ import { emptyRootPool, renderCandidates, type SampledPage } from '../build/plan
 import type { Assembled } from '../build/assemble.js';
 import { fakeClient, memoryDailyBudget, type ReplyFixture } from './fakes.js';
 import { renderCheck, type RenderCheckInput } from './run.js';
-import type { RenderCandidate } from './sample.js';
+import { selectRenders, type RenderCandidate } from './sample.js';
+import { selectEmptyRoots } from './empty-root.js';
 
 /*
  * A render reads a page at the address the crawl read it at (the row's final_url, by the rule of
@@ -178,13 +179,34 @@ describe('the address each render candidate is read at (§10: varied over what t
     expect(readAtOf(page)).toBe(expected);
   });
 
+  it('stays at the row’s URL when nothing answered elsewhere', () => {
+    expect(readAtOf(row('https://a.test/p', null))).toBe('https://a.test/p');
+  });
+
+  // The crawl's 200 came from an address a render does not request. Read at the row's URL instead,
+  // the render would measure whatever answers there (the class of note 122: Browser Run's /content
+  // reply carries no status, so a 404 page reads as the page). Such a page is not rendered at all.
   it.each([
     ['another host', row('https://a.test/p', 'https://elsewhere.test/p/')],
     ['https down to http', row('https://a.test/p', 'http://a.test/p/')],
     ['credentials in the address', row('https://a.test/p', 'https://x@a.test/p/')],
     ['another port', row('https://a.test/p', 'https://a.test:8443/p/')],
-    ['nothing answered', row('https://a.test/p', null)],
-  ])('stays at the row’s URL when the address that answered is %s', (_, page) => {
-    expect(readAtOf(page)).toBe(page.url);
+  ])('is not rendered when the address that answered is %s', async (_, page) => {
+    const a = assembled([page]);
+    const sampled: SampledPage[] = [
+      { url: page.url, template_key: page.template_key, stage: 1, picked_for: 'template' },
+    ];
+    const graded = renderCandidates(a, sampled, [], new Map()).candidates;
+    const emptyRoot = emptyRootPool(a);
+    expect(graded[0]?.read_at).toBeNull();
+    expect(emptyRoot[0]?.read_at).toBeNull();
+    expect(selectRenders(graded, [], 25)).toEqual([]);
+    expect(
+      selectEmptyRoots([{ ...emptyRoot[0]!, kind: 'thin', client_rendered: true }], 25),
+    ).toEqual([]);
+    // The same row answered at its own host is rendered: the check above can fail.
+    const own = row(page.url, `${page.url}/`);
+    const ownCandidates = renderCandidates(assembled([own]), sampled, [], new Map()).candidates;
+    expect(selectRenders(ownCandidates, [], 25)).toHaveLength(1);
   });
 });

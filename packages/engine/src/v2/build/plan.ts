@@ -416,9 +416,15 @@ export type RenderPlan = Pick<
 > &
   Required<Pick<RenderCheckInput, 'emptyRootCandidates' | 'maxEmptyRootRenders'>>;
 
-/** `read_at` when the crawl read the page at another address than its URL; nothing otherwise. */
+/**
+ * `read_at` when the crawl read the page at another address than its URL; nothing otherwise. `null`
+ * when the crawl's 200 answered at an address a render does not request (another host, http, another
+ * port, credentials): the render would read whatever answers at the URL instead, so it does not render
+ * the page (sample.ts `renderable`).
+ */
 const readAtOf = (p: Pick<PageResult, 'url' | 'final_url' | 'status_code'>) => {
   const at = readAddress(p.url, p);
+  if (p.status_code === 200 && p.final_url !== null && at !== p.final_url) return { read_at: null };
   return at === p.url ? {} : { read_at: at };
 };
 
