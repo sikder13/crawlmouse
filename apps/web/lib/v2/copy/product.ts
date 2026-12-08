@@ -27,7 +27,6 @@ export const PRODUCT_COPY = {
     sub: 'Crawlmouse requests your pages as each AI crawler, keeps the response it was sent, and sets it beside what a browser shows, with the reason and the fix.',
     start: 'Start the audit',
     seeExample: 'See the example audit',
-    domainLabel: 'Your domain',
     tablist: 'Choose a crawler',
     tabs: {
       thin: 'Allowed, thin',
