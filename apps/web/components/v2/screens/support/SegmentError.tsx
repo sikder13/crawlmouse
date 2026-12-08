@@ -3,7 +3,7 @@
 import { usePathname, useRouter } from 'next/navigation';
 import { startTransition, useEffect, useState } from 'react';
 import { reportToSentry } from '../../../../lib/sentry-lazy';
-import { idsInPath, supportMailto } from '../../../../lib/v2/support/mailto';
+import { idsInPath, type SupportRequest } from '../../../../lib/v2/support/mailto';
 import { ErrorScreen } from './ErrorScreen';
 
 export interface SegmentErrorProps {
@@ -35,17 +35,17 @@ export function SegmentError({ error, reset }: SegmentErrorProps) {
       current = false;
     };
   }, [error]);
-  const support = supportMailto({
+  const request: SupportRequest = {
     topic: 'error',
     path: path ?? '',
     ...idsInPath(path),
     eventId,
     digest: error.digest ?? null,
-  });
+  };
   const retry = () =>
     startTransition(() => {
       router.refresh();
       reset();
     });
-  return <ErrorScreen eventId={eventId} support={support} onRetry={retry} />;
+  return <ErrorScreen request={request} onRetry={retry} />;
 }

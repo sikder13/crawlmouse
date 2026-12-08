@@ -29,6 +29,7 @@ export const START_THE_AUDIT = 'Start the audit';
 export function AuditForm({
   fieldId,
   label,
+  fieldLabel,
   primary,
   start = false,
   className,
@@ -38,6 +39,8 @@ export function AuditForm({
   fieldId: string;
   /** The form's name as a landmark; a repeat of a form already named is left unnamed. */
   label?: string;
+  /** A label shown above the field; without it the field is "Website URL", for screen readers only. */
+  fieldLabel?: string;
   /** The hero form carries the screen's one orange element; the closing repeat is neutral. */
   primary: boolean;
   start?: boolean;
@@ -122,8 +125,8 @@ export function AuditForm({
         <Field
           id={fieldId}
           name="url"
-          label="Website URL"
-          hideLabel
+          label={fieldLabel ?? 'Website URL'}
+          hideLabel={fieldLabel === undefined}
           type="url"
           placeholder="yourdomain.com"
           autoComplete="url"

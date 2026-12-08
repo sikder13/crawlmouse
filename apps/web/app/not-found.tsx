@@ -7,7 +7,7 @@ import { NOT_FOUND_COPY } from '@/lib/v2/copy/not-found';
 /** A 404 is no page of the site: it takes neither the home's title nor its canonical. */
 export const metadata: Metadata = {
   title: 'Page not found',
-  description: NOT_FOUND_COPY.lead,
+  description: NOT_FOUND_COPY.description,
   alternates: { canonical: null },
   robots: { index: false, follow: true },
   // Empty, not null: Next re-applies the root's opengraph-image over a null.

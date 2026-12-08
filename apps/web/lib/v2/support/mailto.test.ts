@@ -9,7 +9,14 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { SUPPORT_EMAIL } from '../../../components/v2/footer-links';
 import { SUPPORT_COPY } from '../copy/support';
-import { idsInPath, supportMailto, type SupportRequest, type SupportTopic } from './mailto';
+import { readFileSync } from 'node:fs';
+import {
+  FIX_TYPE_NAMES,
+  idsInPath,
+  supportMailto,
+  type SupportRequest,
+  type SupportTopic,
+} from './mailto';
 
 const UUID = '0b0e7a52-5f0b-4b53-9c0e-0d4a3a1f2c11';
 const OTHER = 'a0000000-0000-4000-8000-00000000000a';
@@ -196,5 +203,22 @@ describe('idsInPath', () => {
     expect(idsInPath(`/x/sites/${UUID}`)).toEqual({});
     expect(idsInPath('/alerts')).toEqual({});
     expect(idsInPath(null)).toEqual({});
+  });
+});
+
+describe('mailto on every page', () => {
+  // global-error.tsx imports this file and ships in every page's bundle. zod probes Function("")
+  // when it loads, which the CSP reports as eval (security-browser, run 48014392169), so the fix
+  // types are held as plain strings here and this file imports nothing from @crawlmouse/types.
+  it('imports nothing from @crawlmouse/types or zod', () => {
+    const src = readFileSync(new URL('./mailto.ts', import.meta.url), 'utf8');
+    const runtime = [...src.matchAll(/^import\s+(?!type\b)[^;]*?from\s+'([^']+)'/gm)].map(
+      (m) => m[1],
+    );
+    expect(runtime.filter((s) => /^@crawlmouse\/types|^zod/.test(s ?? ''))).toEqual([]);
+  });
+
+  it("holds exactly the contract's fix types", () => {
+    expect([...FIX_TYPE_NAMES].sort()).toEqual([...FixTypeSchema.options].sort());
   });
 });
