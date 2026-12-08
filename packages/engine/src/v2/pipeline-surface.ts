@@ -70,6 +70,7 @@ export {
   FULL_RENDER_MAX_PAGES,
   FULL_RENDER_PAGE_RESERVE_MS,
   fullRenderPlan,
+  failedFullRenderSummary,
   fullRenderSummary,
   mergeFullRender,
 } from './render/full.js';

@@ -412,6 +412,12 @@ export const CheckSchema = z
                 pages: CountSchema.min(1),
               }),
             ),
+            /**
+             * CTO note 116: the full render's function failed. Its failure handler recorded this
+             * (every planned page `phase_threw`, none rendered), gave the month's use back, and the
+             * check was built from its sample. Absent on a full render that merged.
+             */
+            failed: z.literal(true).optional(),
           })
           .optional(),
       })
@@ -425,7 +431,8 @@ export const CheckSchema = z
             const reasons = new Set(full.not_rendered.map((r) => r.reason));
             if (
               full.rendered + unread !== full.planned ||
-              reasons.size !== full.not_rendered.length
+              reasons.size !== full.not_rendered.length ||
+              (full.failed === true && full.rendered !== 0)
             ) {
               rule.fail('full_render_counts');
             }

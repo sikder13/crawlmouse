@@ -2306,6 +2306,16 @@ describe("a check's full render record (row 17, CTO note 103)", () => {
     [{ planned: 0, rendered: 0, not_rendered: [] }],
     [{ planned: 37, rendered: 37, not_rendered: [] }],
     [{ planned: 37, rendered: 0, not_rendered: [{ reason: 'measure_failed', pages: 37 }] }],
+    // CTO note 116: the function failed after its plan, and before it.
+    [
+      {
+        planned: 37,
+        rendered: 0,
+        not_rendered: [{ reason: 'phase_threw', pages: 37 }],
+        failed: true,
+      },
+    ],
+    [{ planned: 0, rendered: 0, not_rendered: [], failed: true }],
     [
       {
         planned: 5,
@@ -2342,6 +2352,11 @@ describe("a check's full render record (row 17, CTO note 103)", () => {
       { planned: 1, rendered: 0, not_rendered: [{ reason: 'Bad <b>', pages: 1 }] },
     ],
     ['an unknown field', { planned: 0, rendered: 0, not_rendered: [], urls: [] }],
+    [
+      'a failed full render that rendered pages',
+      { planned: 3, rendered: 3, not_rendered: [], failed: true },
+    ],
+    ['failed false', { planned: 0, rendered: 0, not_rendered: [], failed: false }],
   ])('refuses %s', (_name, full) => {
     expect(CheckSchema.safeParse(withFull(full)).success).toBe(false);
   });

@@ -71,7 +71,7 @@ export const RULES = {
   coverage_crawled: one('pages_crawled cannot exceed pages_discovered'),
   render_cap_pages: one('pages at the render cap cannot exceed the pages measured'),
   full_render_counts: one(
-    "a full render's rendered and unread pages are its planned pages, each reason once",
+    "a full render's rendered and unread pages are its planned pages, each reason once; a failed one rendered none",
   ),
   coverage_sampled: one('pages_sampled cannot exceed the crawl or the sample cap'),
   coverage_robots: one(

@@ -5,6 +5,7 @@ import {
   FULL_RENDER_MAX_PAGES,
   FULL_RENDER_PAGE_RESERVE_MS,
   fullRenderPlan,
+  failedFullRenderSummary,
   fullRenderSummary,
   mergeFullRender,
 } from './full.js';
@@ -212,5 +213,28 @@ describe('fullRenderSummary (CTO note 103)', () => {
       expect(s.rendered).toBe(pages.filter((p) => p.rendered).length);
       expect(s.not_rendered.every((r) => r.pages > 0)).toBe(true);
     }
+  });
+});
+
+describe('failedFullRenderSummary (CTO note 116)', () => {
+  const page = (url: string) => ({ url });
+
+  it('counts every planned page, once, as stopped on an error, none rendered, and marks it failed', () => {
+    const plan = [page('https://x.test/a'), page('https://x.test/b'), page('https://x.test/a')];
+    expect(failedFullRenderSummary(plan)).toEqual({
+      planned: 2,
+      rendered: 0,
+      not_rendered: [{ reason: 'phase_threw', pages: 2 }],
+      failed: true,
+    });
+  });
+
+  it('a function that failed before it stored a plan: 0 planned, still marked failed', () => {
+    expect(failedFullRenderSummary(null)).toEqual({
+      planned: 0,
+      rendered: 0,
+      not_rendered: [],
+      failed: true,
+    });
   });
 });
