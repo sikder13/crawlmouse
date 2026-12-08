@@ -210,7 +210,7 @@ export function homeView(
                 label: AI_READABILITY_LABEL,
                 letter: ai.grade!,
                 score: ai.total!,
-                tone: toneOf(ai.grade),
+                tone: toneOf(ai.grade!),
                 withheld: false,
                 summary: aiShortSummary(check, features.nojs),
                 basis: aiLetterBasis(ai),
