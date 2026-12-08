@@ -22,6 +22,8 @@ import { FIRST_AUDIT } from '../../lib/v2/view/segment/test-helpers';
 
 const store = vi.hoisted(() => ({ row: null as unknown }));
 vi.mock('@/lib/reports', () => ({ getPublicReport: async () => store.row }));
+// The approved Pricing's fonts come from next/font/google, which only Next's compiler can load.
+vi.mock('@/lib/marketing-fonts', () => ({ MARKETING_FONT_VARIABLES: '' }));
 vi.mock('server-only', () => ({}));
 
 afterEach(() => {
