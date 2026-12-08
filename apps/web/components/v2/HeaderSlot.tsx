@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Button } from './Button';
 import { LOG_IN } from './footer-links';
 import { ACCOUNT_NAV } from '../../lib/v2/view/account-actions';
-import { hasSessionCookie } from '../../lib/v2/session-header';
+import { hasSessionCookie } from '../../lib/v2/session-cookie';
 import styles from './HeaderSlot.module.css';
 
 /** The signed-in shell's first rail entry (Sites, the dashboard), offered in place of Log in. */
