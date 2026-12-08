@@ -10,7 +10,11 @@ function NotFoundFallback() {
     <main>
       <h1>{COPY.title}</h1>
       <p>{COPY.lead}</p>
-      <a href={COPY.primary.href}>{COPY.primary.label}</a>
+      {COPY.links.map((l) => (
+        <a key={l.href} href={l.href}>
+          {l.label}
+        </a>
+      ))}
     </main>
   );
 }

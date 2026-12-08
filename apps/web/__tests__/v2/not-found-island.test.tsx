@@ -70,7 +70,8 @@ describe('the loader next/dynamic receives', () => {
     const Loaded = await h.loader!();
     const html = renderToStaticMarkup(<Loaded />);
     expect(html).toContain('<h1>This page isn’t here</h1>');
-    expect(html).toContain('href="/"');
+    expect(html).toContain('href="/pricing"');
+    expect(html).toContain('href="/help"');
   });
 
   it('resolves to the screen when the chunk arrives', async () => {
@@ -107,5 +108,44 @@ describe('the static edges of the root 404', () => {
 
   it('the island has no static edge to a v2 component or stylesheet', () => {
     expect(v2Edges(read('components/v2/screens/not-found/NotFoundIsland.tsx'))).toEqual([]);
+  });
+});
+
+describe('the audit 404’s island', () => {
+  const AUDIT_SCREEN = '../../components/v2/screens/not-found/AuditNotFoundScreen';
+  afterEach(() => vi.doUnmock(AUDIT_SCREEN));
+
+  it('has no static edge to a v2 component or stylesheet', () => {
+    expect(v2Edges(read('components/v2/screens/not-found/AuditNotFoundIsland.tsx'))).toEqual([]);
+  });
+
+  it('is the only v2 module the audit route’s 404 reaches', () => {
+    // The other relative edge is the root 404, which the page returns with the flag off.
+    expect(v2Edges(read('app/audit/[id]/overview/not-found.tsx'))).toEqual([
+      '@/components/v2/screens/not-found/AuditNotFoundIsland',
+      '../../../not-found',
+    ]);
+  });
+
+  it('loads in the browser only, and says the same words with a way to log in when the chunk fails', async () => {
+    vi.resetModules();
+    vi.doMock(AUDIT_SCREEN, () => {
+      throw new Error('chunk failed');
+    });
+    await import('../../components/v2/screens/not-found/AuditNotFoundIsland');
+    expect(h.options?.ssr).toBe(false);
+    const Loaded = await h.loader!();
+    const html = renderToStaticMarkup(<Loaded />);
+    expect(html).toContain('<h1>We can’t show this audit.</h1>');
+    expect(html).toContain('24 hours');
+    expect(html).toContain('href="/login"');
+  });
+
+  it('resolves to the screen when the chunk arrives', async () => {
+    vi.resetModules();
+    const Marker = () => null;
+    vi.doMock(AUDIT_SCREEN, () => ({ AuditNotFoundScreen: Marker }));
+    await import('../../components/v2/screens/not-found/AuditNotFoundIsland');
+    expect(await h.loader!()).toBe(Marker);
   });
 });

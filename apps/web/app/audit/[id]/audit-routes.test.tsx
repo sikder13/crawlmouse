@@ -5,6 +5,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import type { ReactElement, ReactNode } from 'react';
+import { JSDOM } from 'jsdom';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { EdgeRead } from '../../../lib/v2/pipeline/load';
@@ -285,7 +286,46 @@ describe('with V2_CHECKS_PUBLIC on', () => {
     expect(markup).not.toContain('does not exist');
     expect(markup).toContain('24 hours');
     expect(markup).toContain('href="/login"');
-    expect(markup).toContain('href="/"');
+  });
+
+  // D2's v2-404.html, screen 2: the v2 shell, Log in as the one primary, the address form beside it.
+  it('with the flag on, the 404 page is the island, which loads the v2 screen only when shown', async () => {
+    flag(true);
+    const { default: AuditNotFound } = await import('./overview/not-found');
+    const { AuditNotFoundIsland } =
+      await import('../../../components/v2/screens/not-found/AuditNotFoundIsland');
+    expect((AuditNotFound() as ReactElement).type).toBe(AuditNotFoundIsland);
+  });
+
+  it('the 404 page is the v2 design: Log in first, the address form second, and why it might not open', async () => {
+    const { AuditNotFoundScreen } =
+      await import('../../../components/v2/screens/not-found/AuditNotFoundScreen');
+    const doc = new JSDOM(renderToStaticMarkup(<AuditNotFoundScreen />)).window.document;
+    expect(doc.querySelector('[data-v2-shell]')).not.toBeNull();
+    expect(doc.body.innerHTML).not.toContain('bg-cream');
+    const main = doc.querySelector('main')!;
+    expect(main.querySelectorAll('h1')).toHaveLength(1);
+    expect(main.querySelector('h1')!.textContent).toBe('We can’t show this audit.');
+    expect(main.textContent).toContain(
+      'This page reads the same either way, so it never says whether a private result exists.',
+    );
+    const primary = doc.querySelectorAll('[data-v2-primary]');
+    expect(primary).toHaveLength(1);
+    expect(primary[0]!.textContent).toBe('Log in');
+    expect(primary[0]!.getAttribute('href')).toBe('/login');
+    const form = main.querySelector('form')!;
+    expect(form.querySelector('button[type="submit"]')!.textContent).toBe('Start the audit');
+    const input = form.querySelector('input[name="url"]')!;
+    expect(form.querySelector(`label[for="${input.id}"]`)!.textContent).toBe(
+      'Audit a site: type its address',
+    );
+    const card = main.querySelector('section[aria-labelledby]')!;
+    expect(card.querySelector('h2')!.textContent).toBe('Why it might not open');
+    expect([...card.querySelectorAll('dt')].map((d) => d.textContent)).toEqual([
+      'It was never kept',
+      'It is kept in an account',
+      'It was a fix',
+    ]);
   });
 
   it('the 404 page takes nothing, so a private result and a missing id cannot read differently', async () => {
@@ -342,8 +382,16 @@ describe('what the v1 page and its 404 import', () => {
   const staticImports = (file: string) => importsOf(readFileSync(join(HERE, file), 'utf8'));
   const V2 = /_lib\/|_crawl\/|components\/v2|styles\/v2|lib\/v2/;
 
-  /** The v2 modules that hold no screen, and so no stylesheet: the reader of a check, and its paths. */
-  const NO_SCREEN = ['./_lib/access', '@/lib/v2/view/audit-hrefs'];
+  /**
+   * The v2 modules that hold no screen, and so no stylesheet: the reader of a check, its paths, and
+   * the audit 404's island, whose screen loads through `next/dynamic` only when the page is shown
+   * (its own static edges are held to the same rule in __tests__/v2/not-found-island.test.tsx).
+   */
+  const NO_SCREEN = [
+    './_lib/access',
+    '@/lib/v2/view/audit-hrefs',
+    '@/components/v2/screens/not-found/AuditNotFoundIsland',
+  ];
   /** Each module a file reaches: `import … from`, and `import()`. */
   const reached = (file: string) => [
     ...staticImports(file),
@@ -356,7 +404,7 @@ describe('what the v1 page and its 404 import', () => {
     '%s reaches no v2 screen, by import or by import(), so the v1 page links no v2 stylesheet',
     (file) => {
       const modules = reached(file);
-      expect(modules.length).toBeGreaterThan(3);
+      expect(modules.length).toBeGreaterThan(2);
       // `./_lib/…` from the route, `../_lib/…` from a folder under it.
       expect(modules.filter((m) => V2.test(m) && !NO_SCREEN.includes(m))).toEqual([]);
     },

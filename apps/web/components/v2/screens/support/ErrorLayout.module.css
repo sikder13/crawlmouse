@@ -1,0 +1,108 @@
+/*
+ * The error and not-found pages' layout (D2's v2-404.html: `.egrid`, `.emain`, `.eform`, `.acts`):
+ * the message and its actions on the left, the card on the right; one column under 860px, where
+ * the actions go full width.
+ */
+
+.page {
+  flex: 1;
+  padding-top: 48px;
+  padding-bottom: 64px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 400px);
+  gap: 24px 48px;
+  align-items: start;
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 60ch;
+}
+
+.code {
+  margin: 0;
+  font-family: var(--v2-font-mono);
+  font-size: var(--v2-text-small);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--v2-mut);
+}
+
+.lede {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.55;
+  color: var(--v2-fg2);
+}
+
+.reference {
+  margin: 0;
+  font-size: var(--v2-text-small);
+  color: var(--v2-mut);
+  overflow-wrap: anywhere;
+}
+
+.num {
+  font-family: var(--v2-font-mono);
+  font-size: 0.93em;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 520px;
+}
+
+.formRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.formField {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.formField label {
+  line-height: 1.5;
+}
+
+/* Level with the field, below its label (14px at 1.5, then the stack's 6px gap). */
+.formButton {
+  flex: none;
+  margin-top: calc(var(--v2-text-small) * 1.5 + 6px);
+}
+
+@media (max-width: 860px) {
+  .page {
+    padding-top: 28px;
+  }
+
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .actions > *,
+  .formButton {
+    flex: 1 1 100%;
+  }
+
+  .formButton {
+    margin-top: 0;
+  }
+}
