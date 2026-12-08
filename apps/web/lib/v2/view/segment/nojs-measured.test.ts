@@ -18,8 +18,11 @@ import { asFirstSeen, edited } from './test-helpers';
 
 const NO_MAP = { nodes: [], positions: {} };
 
-/** The bad site's first audit, with `measured` of its 16 pages measured and `readable` recorded. */
-function shaped(measured: number) {
+/**
+ * The bad site's first audit, with `measured` of its 16 pages measured and `readable` recorded,
+ * across `groups` of its 4 Readable groups.
+ */
+function shaped(measured: number, groups = 4) {
   return edited('bad-site', (c: Check, d: FixtureDataset) => {
     const rows = d.page_results.filter((p) => p.check_id === c.id);
     expect(rows).toHaveLength(16);
@@ -36,7 +39,7 @@ function shaped(measured: number) {
     c.without_js!.readable = {
       measured_pages: measured,
       graded_pages: 16,
-      groups_measured: 4,
+      groups_measured: groups,
       groups_total: 4,
       covered_pages: 16,
       below_floor: { coverage: false, renders: false, large_group: false },
@@ -97,5 +100,38 @@ describe('the Without-JS counts come from what was measured without JavaScript (
     expect(v.coverage.tested).toBe(50);
     expect(v.rows).toHaveLength(5);
     expect(v.recordLine).toBe('5 of the 50 measured pages are in this record.');
+  });
+  it('across 3 of 4 groups: the sentence and the coverage say 3 of 4, not 4 of 4 or 3 of 3', () => {
+    const s = shaped(12, 3);
+    const v = nojs(s);
+    expect(v.measuredSet).toBe(
+      '12 of the 16 graded pages were measured without JavaScript, across 3 of 4 groups; every page, up to 500 pages a run, with Pro (10 full renders a month; Agency 30).',
+    );
+    expect(v.coverage).toEqual({ tested: 12, total: 16, groups: 3 });
+    expect(door(s).coverage).toEqual({ pages: { tested: 12, total: 16, groups: 3 } });
+  });
+
+  it("the door's headline reads every measured page: a shell outside the crawler sample names its template", () => {
+    // /collections/sleep is not in the crawler sample (the sampled collection page, /collections/tents,
+    // reads 88%) and no AI crawler reads the collection template thin. Measured without JavaScript it
+    // is an empty shell, so the collection template is thin by its measured pages, and the door names
+    // it beside the product template the crawlers read thin. Read from the sample alone, the door
+    // would name the product template only.
+    const s = shaped(12);
+    const sleep = s.d.page_results.find(
+      (p) => p.check_id === s.id && p.url === 'https://example-outfitter.com/collections/sleep',
+    )!;
+    expect(sleep.sampled).toBe(false);
+    sleep.without_js = { ...sleep.without_js!, state: 'empty_shell', text_share: 0.07 };
+    const sampledCollections = s.d.page_results.filter(
+      (p) => p.check_id === s.id && p.sampled && p.template_key === '/collections/{slug}',
+    );
+    expect(sampledCollections.map((p) => p.without_js!.state)).toEqual(['readable']);
+    // The range is the measured pages of the two thin templates: /collections/sleep 7%, the
+    // homepage's 94% copied onto the other unsampled pages measured here, the sampled products 11-12%
+    // and /collections/tents 88%; lowest 7, highest 94.
+    expect(door(s).body).toBe(
+      'Your collection and product templates keep 7–94% of their text without JavaScript. Homepage and blog are fine.',
+    );
   });
 });
