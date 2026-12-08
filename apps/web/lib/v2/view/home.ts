@@ -12,6 +12,7 @@ import type { CrawlState } from '../progress';
 import type { MapDrawing } from './map';
 import { AI_READABILITY_LABEL, type GradeView } from './result';
 import { isFreeFix } from './free-fixes';
+import { exampleAiGrade } from './example-ai';
 import { aiLetterBasis, aiShortSummary, seoShortSummary } from '../sentences';
 import { capitalise } from '../words';
 import type { ViewDataset } from '../fixtures';
@@ -117,10 +118,12 @@ export function homeView(
   const site = siteOf(d, check);
   const coverage = check.coverage!;
   const t = end.grades.technical_seo;
-  const ai = end.grades.ai_readability;
-  if (ai.withheld || t.grade === null || t.score === null) {
+  if (end.grades.ai_readability.withheld || t.grade === null || t.score === null) {
     throw new Error('The Home example is a graded audit');
   }
+  // The AI letter at grade version 2.3.0, the engine's own over the stored parts: the figure the
+  // Product page shows for this check (note 083), not the 2.0.0 grade the record stores.
+  const ai = exampleAiGrade(check.ai_readability!);
   const fixes = fixesAsOf(d, check);
   const isOpen = (f: (typeof fixes)[number]) => isFreeFix(d, check, f);
 
@@ -205,8 +208,8 @@ export function homeView(
           ? [
               {
                 label: AI_READABILITY_LABEL,
-                letter: ai.grade,
-                score: ai.total,
+                letter: ai.grade!,
+                score: ai.total!,
                 tone: toneOf(ai.grade),
                 withheld: false,
                 summary: aiShortSummary(check, features.nojs),
