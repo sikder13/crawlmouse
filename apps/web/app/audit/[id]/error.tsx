@@ -50,7 +50,7 @@ export default function AuditError({
       <main className={`${layout.wrap} ${styles.page}`} data-v2-audit-error="">
         <div className={styles.grid}>
           <div className={styles.main}>
-            <Heading level={1} size="m">
+            <Heading level={1} size="l">
               {AUDIT_ERROR_TITLE}
             </Heading>
             <p className={styles.lede}>{AUDIT_ERROR_LINE}</p>

@@ -50,7 +50,7 @@ export function ErrorScreen({ request, onRetry }: ErrorScreenProps) {
       <main className={`${layout.wrap} ${styles.page}`}>
         <div className={styles.grid}>
           <div className={styles.main}>
-            <Heading level={1} size="m">
+            <Heading level={1} size="l">
               {COPY.title}
             </Heading>
             <p className={styles.lede}>{COPY.what}</p>

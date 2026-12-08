@@ -1,7 +1,8 @@
 /*
  * The error and not-found pages' layout (D2's v2-404.html: `.egrid`, `.emain`, `.eform`, `.acts`):
  * the message and its actions on the left, the card on the right; one column under 860px, where
- * the primary action goes full width.
+ * the primary action goes full width. Every H1 here is Heading `l` (32px, 26px on a phone), the
+ * product's nearest size to D2's one rule for them, `clamp(28px, 4vw, 40px)`.
  */
 
 .page {
