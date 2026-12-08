@@ -11,6 +11,8 @@ import { supportMailto } from '../../lib/v2/support/mailto';
 
 const EVENT = '4f0b6c1d2e3a4b5c6d7e8f9a0b1c2d3e';
 const reportToSentry = vi.hoisted(() => vi.fn(async (_e: unknown) => EVENT));
+const reloadPage = vi.fn();
+vi.mock('@/lib/v2/support/reload', () => ({ reloadPage: () => reloadPage() }));
 vi.mock('@/lib/sentry-lazy', () => ({ reportToSentry }));
 
 import GlobalError from '../../app/global-error';
@@ -59,8 +61,11 @@ describe('the last-resort error page', () => {
     const retry = [...document.querySelectorAll('button')].find(
       (b) => b.textContent === 'Try again',
     )!;
+    reloadPage.mockClear();
     act(() => retry.click());
-    expect(reset).toHaveBeenCalledTimes(1);
+    // The root layout is gone, so a reset has nothing to re-render into: Try again reloads the
+    // address, as D2's screen 7 says.
+    expect(reloadPage).toHaveBeenCalledTimes(1);
     const link = [...document.querySelectorAll('a')].find(
       (a) => a.textContent === 'Email support',
     )!;

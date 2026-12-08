@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { reportToSentry } from '@/lib/sentry-lazy';
 import { SUPPORT_COPY } from '@/lib/v2/copy/support';
 import { idsInPath, supportMailto } from '@/lib/v2/support/mailto';
+import { reloadPage } from '@/lib/v2/support/reload';
 
 /**
  * The page's only styles: the root layout is gone, so nothing else loads (D2's v2-404.html, screen
@@ -32,9 +33,9 @@ background:#14161a;color:#eceae6;font-family:ui-sans-serif,system-ui,-apple-syst
  */
 export default function GlobalError({
   error,
-  reset,
 }: {
   error: Error & { digest?: string };
+  /** Next passes it; unused, as Try again reloads the page instead (below). */
   reset: () => void;
 }) {
   const [eventId, setEventId] = useState<string | null>(null);
@@ -69,7 +70,9 @@ export default function GlobalError({
           <h1>{SUPPORT_COPY.global.title}</h1>
           <p>{SUPPORT_COPY.global.what}</p>
           <p className="ga">
-            <button type="button" onClick={reset}>
+            {/* The root layout is gone, so a reset has nothing to re-render into: Try again reloads
+                the address (D2's screen 7). */}
+            <button type="button" onClick={reloadPage}>
               {SUPPORT_COPY.error.retry}
             </button>{' '}
             <a href={support}>{SUPPORT_COPY.error.support}</a>
