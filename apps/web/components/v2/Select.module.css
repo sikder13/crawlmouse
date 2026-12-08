@@ -15,7 +15,7 @@
 }
 
 .select:focus-visible {
-  outline: 2px solid var(--v2-fg);
+  outline: 2px solid var(--v2-focus);
   outline-offset: 2px;
 }
 

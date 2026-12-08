@@ -630,7 +630,8 @@ async function runWithFullRender(opts: {
   const results = recordedFromOne();
   const { worker: plain } = fakeWorker(results);
   // The worker's reader (questions/042), reading as the worker does; it records each page it read,
-  // so a page read anywhere else is seen.
+  // so a page read anywhere else is seen. A page is read at the address the crawl read it at (render
+  // `read_at`), which is not always its URL.
   const readUrls = new Set<string>();
   let inFullRender = false;
   const worker: WorkerClient = {
@@ -796,6 +797,18 @@ const fullOutcome = async (evidence: Awaited<ReturnType<typeof runWithFullRender
     pages: { url: string; rendered: boolean; picked_for: string }[];
   } | null;
 
+/** Where the full render reads each page: its `read_at` in the stored plan, else its URL. */
+const readAddresses = async (
+  evidence: Awaited<ReturnType<typeof runWithFullRender>>['evidence'],
+) => {
+  const progress = (await getJson(
+    evidence,
+    `${ACCOUNT}/${SITE_ID}/${CHECK}/render-full-progress.json.gz`,
+  )) as { candidates: { url: string; read_at?: string }[] };
+  const byUrl = new Map(progress.candidates.map((c) => [c.url, c.read_at ?? c.url]));
+  return (url: string) => byUrl.get(url) ?? url;
+};
+
 describe('row 17: a full render, asked for, end to end', () => {
   it('a Pro check that asked renders every graded page it may, and the build reads it', async () => {
     const sampleOnly = await runWithFullRender({ tier: 'pro', asked: false });
@@ -817,7 +830,12 @@ describe('row 17: a full render, asked for, end to end', () => {
     expect(measured()).toBeGreaterThan(sampled);
     expect(sampleOnly.ids).not.toContain('full-render');
     // Every rendered page, the chunks' included, was read by the worker's reader (questions/042).
-    for (const p of full.pages.filter((q) => q.rendered)) expect(readUrls.has(p.url)).toBe(true);
+    // …at the address the crawl read it at, as the stored plan (render-full-progress) carries it.
+    const at = await readAddresses(evidence);
+    for (const p of full.pages.filter((q) => q.rendered))
+      expect(readUrls.has(at(p.url))).toBe(true);
+    // This site has a page whose request ended at another address (/products/old-dome-tent).
+    expect(full.pages.some((p) => p.rendered && at(p.url) !== p.url)).toBe(true);
   });
 
   it('on the production evidence store over the Storage CDN, merge counts the pages the chunks rendered (note 103)', async () => {
@@ -838,7 +856,8 @@ describe('row 17: a full render, asked for, end to end', () => {
     expect(full).not.toBeNull();
     const chunkPages = full!.pages.filter((p) => p.rendered && p.picked_for !== 'empty_root');
     expect(chunkPages.length).toBeGreaterThan(sampled);
-    for (const p of chunkPages) expect(readUrls.has(p.url)).toBe(true);
+    const at = await readAddresses(evidence);
+    for (const p of chunkPages) expect(readUrls.has(at(p.url))).toBe(true);
     // The member keeps the use only because the full render rendered pages; the build measured them.
     expect([...held]).toEqual([CHECK]);
     expect(measured()).toBe(full!.pages.filter((p) => p.rendered).length);

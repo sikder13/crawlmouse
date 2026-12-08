@@ -1,7 +1,7 @@
 import './globals.css';
 import type { ReactNode } from 'react';
 import type { Metadata } from 'next';
-import { fraunces, geist, geistMono } from '@/lib/fonts';
+import { fraunces, geist, geistMono, plexDisplay, plexNum, plexText } from '@/lib/fonts';
 import { TrpcProvider } from '@/lib/trpc/Provider';
 import { CookieConsent } from '@/components/consent/CookieConsent';
 import { siteOrigin } from '@/lib/site-url';
@@ -41,13 +41,22 @@ export const metadata: Metadata = {
   robots: {
     index: true,
     follow: true,
-    googleBot: { index: true, follow: true, 'max-image-preview': 'large', 'max-snippet': -1, 'max-video-preview': -1 },
+    googleBot: {
+      index: true,
+      follow: true,
+      'max-image-preview': 'large',
+      'max-snippet': -1,
+      'max-video-preview': -1,
+    },
   },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${fraunces.variable} ${geist.variable} ${geistMono.variable}`}>
+    <html
+      lang="en"
+      className={`${fraunces.variable} ${geist.variable} ${geistMono.variable} ${plexDisplay.variable} ${plexText.variable} ${plexNum.variable}`}
+    >
       <body className="bg-cream text-ink font-sans antialiased">
         <JsonLd data={organizationLd()} />
         <TrpcProvider>{children}</TrpcProvider>

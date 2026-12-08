@@ -32,7 +32,7 @@ describe('the gone page, in the v2 design', () => {
     for (const [name, value] of Object.entries(GONE_TOKENS.dark)) {
       expect(value, name).toBe(dark.get(name));
     }
-    expect(style()).toMatch(/@media \(prefers-color-scheme: dark\)\{:root\{[^}]*--v2-bg:#0f1317;/);
+    expect(style()).toMatch(/@media \(prefers-color-scheme: dark\)\{:root\{[^}]*--v2-bg:#0b1322;/);
   });
 
   it('draws only with the tokens it declares', () => {

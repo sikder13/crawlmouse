@@ -15,6 +15,31 @@ import { baseCssValue } from './_lib/base-css';
 
 const DESIGN = join(WEB_ROOT, '..', '..', 'docs', 'design', 'v2');
 
+/**
+ * Palette 1 as the designers' files apply it (docs/design/v2/palette-1.css): dark is the
+ * [data-pal="1"] block with the plain :root blocks; light is that with each
+ * [data-pal="1"][data-theme=light] block over it, in file order, as the browser cascades them.
+ */
+function palette1(): { light: Map<string, string>; dark: Map<string, string> } {
+  const css = readFileSync(join(DESIGN, 'palette-1.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const dark = new Map<string, string>();
+  const lightOver: [string, string][] = [];
+  for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const selector = (m[1] ?? '').replace(/\s+/g, '');
+    const pairs = [...(m[2] ?? '').matchAll(/(--[\w-]+)\s*:\s*([^;]+?)\s*(?:;|$)/g)].map(
+      (p) => [p[1] ?? '', p[2] ?? ''] as [string, string],
+    );
+    if (selector === ':root' || selector === '[data-pal="1"]') {
+      for (const [k, v] of pairs) dark.set(k, v);
+    } else if (selector === '[data-pal="1"][data-theme=light]') {
+      lightOver.push(...pairs);
+    } else {
+      throw new Error(`palette-1.css: unexpected selector ${selector}`);
+    }
+  }
+  return { dark, light: new Map([...dark, ...lightOver]) };
+}
+
 /** Compare CSS values the way a browser reads them: case, whitespace and leading zeros ignored. */
 const norm = (s: string) =>
   s
@@ -92,7 +117,9 @@ describe('v2 tokens: structure', () => {
     const missing = decls.filter((d) => !d.source).map((d) => `${d.name} (${d.block})`);
     expect(missing).toEqual([]);
     const badKind = decls
-      .filter((d) => d.source && !/^(base|base\.css|brand|screen|derived|font):/.test(d.source))
+      .filter(
+        (d) => d.source && !/^(pal1|base|base\.css|brand|screen|derived|font):/.test(d.source),
+      )
       .map((d) => `${d.name} /* ${d.source} */`);
     expect(badKind).toEqual([]);
   });
@@ -131,6 +158,34 @@ describe('v2 tokens: values match their stated source', () => {
 
   it('reads the locked light :root identically from both light screens', () => {
     expect([...light.entries()]).toEqual([...lightResult.entries()]);
+  });
+
+  it('copies every pal1-sourced value from palette 1, light and dark (a var() names the v2 token)', () => {
+    const pal = palette1();
+    const cited = decls.filter((d) => d.source?.startsWith('pal1:'));
+    expect(cited.length).toBeGreaterThan(80);
+    const wrong: string[] = [];
+    for (const d of cited) {
+      const name = d.source!.slice('pal1:'.length).trim();
+      const raw = (d.block === 'root' ? pal.light : pal.dark).get(name);
+      if (raw === undefined) {
+        wrong.push(`${d.name}: ${name} is not in palette 1`);
+        continue;
+      }
+      const want = raw.replace(/var\(--/g, 'var(--v2-');
+      if (norm(want) !== norm(d.value))
+        wrong.push(`${d.name} (${d.block}) = ${d.value}, palette 1 ${name} = ${raw}`);
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  it('reads palette 1 the way the browser cascades it: the later light block wins', () => {
+    // Independent of the reader above: the two light values of --bg, typed from the file.
+    const pal = palette1();
+    expect(pal.dark.get('--bg')).toBe('#0b1322');
+    expect(pal.light.get('--bg')).toBe('#f2f5fa'); // not #f3f6fb, the first light block's
+    expect(pal.light.get('--focus')).toBe('#1757b8');
+    expect(pal.dark.get('--focus')).toBe('var(--sec)');
   });
 
   it('copies every base-sourced value verbatim from the locked screens, light and dark', () => {
@@ -177,8 +232,9 @@ describe('v2 tokens: values match their stated source', () => {
   });
 
   it('finds every screen-sourced value in the attribute or property its source names', () => {
+    // Palette 1 replaced the screen-sourced colours (note 121), so none is cited today; the check
+    // stays for any added later.
     const cited = decls.filter((d) => d.source?.startsWith('screen:'));
-    expect(cited.length).toBeGreaterThan(5);
     const wrong = cited
       .map((d) => {
         const [file, attr] = d.source!.slice('screen:'.length).trim().split(/\s+/);
@@ -193,8 +249,9 @@ describe('v2 tokens: values match their stated source', () => {
     expect(wrong).toEqual([]);
   });
 
-  it('starts every font-sourced value with the variable lib/fonts.ts declares for that family', () => {
-    const fontsTs = readFileSync(join(WEB_ROOT, 'lib', 'fonts.ts'), 'utf8');
+  it('starts every font-sourced value with the variable lib/marketing-fonts.ts declares for that family', () => {
+    // lib/fonts.ts re-exports these calls for the root layout (the test below).
+    const fontsTs = readFileSync(join(WEB_ROOT, 'lib', 'marketing-fonts.ts'), 'utf8');
     const variableOf = (family: string) => {
       const ctor = family.replace(/ /g, '_');
       const m = new RegExp(`= ${ctor}\\(\\{[\\s\\S]*?variable: '([^']+)'`).exec(fontsTs);
@@ -202,9 +259,9 @@ describe('v2 tokens: values match their stated source', () => {
     };
     const cited = decls.filter((d) => d.source?.startsWith('font:'));
     expect(cited.map((d) => d.source)).toEqual([
-      'font: Fraunces',
-      'font: Geist',
-      'font: Geist Mono',
+      'font: IBM Plex Sans Condensed',
+      'font: IBM Plex Sans',
+      'font: IBM Plex Mono',
     ]);
     for (const d of cited) {
       const v = variableOf(d.source!.slice('font:'.length).trim());
@@ -228,22 +285,39 @@ describe('v2 tokens: values match their stated source', () => {
     expect(wrong).toEqual([]);
   });
 
-  it('takes the accent from the brand, not from the locked #F2541B', () => {
-    expect(root.get('--v2-acc')?.source).toBe('brand: peach');
-    expect(root.get('--v2-acc')?.value.toLowerCase()).toBe(BRAND.peach);
+  it("takes the accent from palette 1; the mark keeps the brand's peach", () => {
+    expect(root.get('--v2-acc')?.source).toBe('pal1: --acc');
+    expect(root.get('--v2-acc')?.value).toBe('#f0602a');
+    expect(darkMedia.get('--v2-acc')?.value).toBe('#ff7849');
+    expect(root.get('--v2-brand')?.value.toLowerCase()).toBe(BRAND.peach);
+    expect(darkMedia.get('--v2-brand')?.value.toLowerCase()).toBe(BRAND.peach);
   });
 
-  it('routes the brand fonts through the next/font variables from lib/fonts.ts', () => {
-    expect(root.get('--v2-font-display')?.value).toMatch(/^var\(--font-fraunces\)/);
-    expect(root.get('--v2-font-body')?.value).toMatch(/^var\(--font-geist\)/);
-    expect(root.get('--v2-font-mono')?.value).toMatch(/^var\(--font-geist-mono\)/);
-    // The approved Home and Pricing (note 057) set their display face in palette 1's
-    // own condensed family; note 058 rules that palette is carried as `--v2-m2-*`
-    // tokens scoped to those pages, so only that prefix is exempt.
-    const plex = decls
-      .filter((d) => /plex/i.test(d.value) && !d.name.startsWith('--v2-m2-'))
-      .map((d) => d.name);
-    expect(plex).toEqual([]);
+  it('sets every v2 page in IBM Plex through the variables the root layout puts on <html>', () => {
+    expect(root.get('--v2-font-display')?.value).toMatch(/^var\(--font-plex-condensed\),/);
+    expect(root.get('--v2-font-body')?.value).toMatch(/^var\(--font-plex-sans\),/);
+    expect(root.get('--v2-font-mono')?.value).toMatch(/^var\(--font-plex-mono\),/);
+    // No v2 token names the v1 faces (note 121: no Fraunces or Geist on v2 pages).
+    expect(decls.filter((d) => /fraunces|geist/i.test(d.value)).map((d) => d.name)).toEqual([]);
+    // The variables resolve at :root only if <html> carries their classes.
+    const layout = readFileSync(join(WEB_ROOT, 'app', 'layout.tsx'), 'utf8');
+    const html = /<html[\s\S]*?>/.exec(layout)?.[0] ?? '';
+    for (const f of ['plexDisplay', 'plexText', 'plexNum']) {
+      expect(html, f).toContain(`\${${f}.variable}`);
+    }
+    // They are Home's three calls, so one set of Plex files serves every page, and they are
+    // preloaded: a v2 page that fetched them late swapped them in after the first paint.
+    const fontsTs = readFileSync(join(WEB_ROOT, 'lib', 'fonts.ts'), 'utf8');
+    expect(fontsTs).toMatch(
+      /export \{\s*plexCondensed as plexDisplay,\s*plexSans as plexText,\s*plexMono as plexNum,?\s*\} from '\.\/marketing-fonts';/,
+    );
+    expect(fontsTs).not.toMatch(/IBM_Plex/);
+    const marketing = readFileSync(join(WEB_ROOT, 'lib', 'marketing-fonts.ts'), 'utf8');
+    for (const v of ['--font-plex-condensed', '--font-plex-sans', '--font-plex-mono']) {
+      const call = new RegExp(`\\(\\{[^}]*variable: '${v}'[^}]*\\}\\)`).exec(marketing)?.[0] ?? '';
+      expect(call, v).not.toBe('');
+      expect(call, v).not.toContain('preload');
+    }
   });
 
   it("names palette 1's families outright: a --v2-m2-* token never reads a next/font variable", () => {
@@ -257,8 +331,8 @@ describe('v2 tokens: values match their stated source', () => {
     expect(root.get('--v2-m2-num')?.value).toMatch(/^'IBM Plex Mono', /);
   });
 
-  it('keeps the locked radii: controls 5px, surfaces 8px (rule 9)', () => {
-    expect(root.get('--v2-radius-control')?.value).toBe('5px');
+  it("takes the design's radii: controls 8px (note 121), surfaces 8px (rule 9)", () => {
+    expect(root.get('--v2-radius-control')?.value).toBe('8px');
     expect(root.get('--v2-radius-surface')?.value).toBe('8px');
   });
 });
@@ -277,8 +351,10 @@ describe('v2 tokens: contrast', () => {
   ] as const;
 
   for (const [theme, t] of themes) {
-    const v = (n: string) => {
+    const v = (n: string): string => {
       const value = t.get(`--v2-${n}`)?.value;
+      const ref = /^var\(--v2-([\w-]+)\)$/.exec(value ?? '')?.[1];
+      if (ref) return v(ref);
       if (!value || !isColour(value)) throw new Error(`--v2-${n} is not a colour in ${theme}`);
       return value;
     };
@@ -299,6 +375,12 @@ describe('v2 tokens: contrast', () => {
       ['ctl', 'bg', 3],
       ['ctl', 's1', 3],
       ['ctl', 's2', 3],
+      ['sec', 'bg', 4.5],
+      ['sec', 's1', 4.5],
+      ['sec', 's2', 4.5],
+      ['focus', 'bg', 3],
+      ['focus', 's1', 3],
+      ['focus', 's2', 3],
     );
     for (const [a, b, min] of text) {
       it(`${theme}: ${a} on ${b} clears ${min}:1`, () => {

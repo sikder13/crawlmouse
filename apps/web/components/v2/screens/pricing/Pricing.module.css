@@ -78,6 +78,10 @@
   font: 600 15px var(--v2-m2-text);
   text-decoration: none;
   cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background 0.15s,
+    filter 0.15s;
   white-space: nowrap;
 }
 .m2 .btn:hover {
@@ -465,6 +469,9 @@
   color: var(--v2-m2-fg2);
   font: 600 14px var(--v2-m2-text);
   cursor: pointer;
+  transition:
+    background 0.2s,
+    color 0.2s;
 }
 .m2 .bill a.on {
   background: var(--v2-m2-s3);
@@ -501,10 +508,139 @@
   gap: 12px;
   position: relative;
 }
-.m2 .pc.pro {
+:global(html) .m2 .pc.pro {
   border-color: color-mix(in srgb, var(--v2-m2-acc) 55%, var(--v2-m2-line));
-  background: color-mix(in srgb, var(--v2-m2-acc) 4%, var(--v2-m2-s1));
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--v2-m2-acc) 7%, var(--v2-m2-s1)),
+    var(--v2-m2-s1) 46%
+  );
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.3);
+}
+/* The plan cards answer the pointer (note 091, the approved file's "interactive cards" block):
+   they lift, a glow and a lit rim follow the pointer (PricingMotion sets --v2-m2-mx/--v2-m2-my),
+   and on touch the card crossing the middle of the screen takes the same look (.lit).
+   The Pro card and the hover rules name `html` to outweigh the light theme's card shadow above, as
+   the file's own rules do (they come later at the same weight). */
+.m2 .pc {
+  --v2-m2-mx: 50%;
+  --v2-m2-my: 0%;
+  transition:
+    transform 0.35s var(--v2-m2-ease-out),
+    box-shadow 0.35s var(--v2-m2-ease-out),
+    border-color 0.35s;
+  isolation: isolate;
+  overflow: hidden;
+}
+.m2 .pc::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: -1;
+  opacity: 0;
+  transition: opacity 0.3s;
+  background: radial-gradient(
+    380px circle at var(--v2-m2-mx) var(--v2-m2-my),
+    rgba(var(--v2-m2-glow), 0.14),
+    transparent 60%
+  );
+}
+.m2 .pc::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s;
+  background: radial-gradient(
+    240px circle at var(--v2-m2-mx) var(--v2-m2-my),
+    rgba(var(--v2-m2-glow), 0.75),
+    transparent 70%
+  );
+  -webkit-mask:
+    linear-gradient(black 0 0) content-box,
+    linear-gradient(black 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+:global(html) .m2 .pc:hover,
+:global(html) .m2 .pc.lit {
+  transform: translateY(-6px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 30px 60px -20px rgba(0, 0, 0, 0.6);
+}
+/* The file's `.pc.pro` comes after its hover rule at the same weight, so the Pro card keeps its own
+   shadow while it lifts (note 097). */
+:global(html) .m2 .pc.pro:hover,
+:global(html) .m2 .pc.pro.lit {
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.3);
+}
+.m2 .pc:hover::after,
+.m2 .pc:hover::before,
+.m2 .pc.lit::after,
+.m2 .pc.lit::before {
+  opacity: 1;
+}
+.m2 .pc .pd,
+.m2 .pc .amt {
+  transition:
+    color 0.3s,
+    transform 0.35s var(--v2-m2-ease-out);
+}
+/* Later at the same weight, as in the file: the price fades (the swap) and its lift is immediate. */
+.m2 .pp .amt {
+  transition: opacity 0.2s;
+}
+.m2 .pc:hover .amt,
+.m2 .pc.lit .amt {
+  transform: translateY(-2px);
+}
+.m2 .pc:hover .pd,
+.m2 .pc.lit .pd {
+  color: var(--v2-m2-fg);
+}
+.m2 .pc.pro::before {
+  opacity: 0.55;
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--v2-m2-acc) 85%, transparent),
+    transparent 45%,
+    transparent 70%,
+    rgba(var(--v2-m2-glow), 0.5)
+  );
+}
+.m2 .pc.pro:hover::before,
+.m2 .pc.pro.lit::before {
+  opacity: 1;
+  background: radial-gradient(
+    260px circle at var(--v2-m2-mx) var(--v2-m2-my),
+    color-mix(in srgb, var(--v2-m2-acc) 90%, transparent),
+    transparent 70%
+  );
+}
+/* The Monthly / Yearly swap (IntervalSwap): the figures go out, change, and come back. */
+.m2 .swap {
+  display: contents;
+}
+.m2 .swapping [data-v2-bill] {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  :global(html) .m2 .pc:hover,
+  :global(html) .m2 .pc.lit,
+  .m2 .pc:hover .amt,
+  .m2 .pc.lit .amt {
+    transform: none;
+  }
+}
+.m2.rm .pc:hover,
+.m2.rm .pc.lit {
+  transform: none;
 }
 .m2 .pt {
   display: flex;
@@ -607,10 +743,21 @@
   border-radius: 12px;
   background: var(--v2-m2-s1);
 }
-.m2 .req.on {
+.m2 .req.on,
+.m2 .req:target {
   display: grid;
-  /* The request form is always open here, so it starts at the top and does not animate in. */
   align-items: start;
+  animation: in 0.3s var(--v2-m2-ease-out);
+}
+@keyframes in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 .m2 .reqf {
   display: grid;
@@ -700,7 +847,8 @@
     flex-direction: column;
     align-items: flex-start;
   }
-  .m2 .req.on {
+  .m2 .req.on,
+  .m2 .req:target {
     grid-template-columns: 1fr;
   }
   .m2 .reqf {

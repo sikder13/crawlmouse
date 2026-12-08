@@ -7,7 +7,7 @@
  * whatever order the stylesheets load in; a state variant adds its state, as Tailwind's does.
  * Dark mode is the tokens' own: each var(--v2-…) flips under tokens.css's dark blocks.
  *
- * Orange text does not clear 4.5:1 on v2's light canvas (#ff7849 on #f7f8fa), so v1's orange
+ * Orange text does not clear 4.5:1 on v2's light canvas (#f0602a on #f2f5fa, about 3:1), so v1's orange
  * text and links read in v2's text colour, as v2's own links do, and a link keeps the accent as its
  * underline. The orange stays on the filled buttons, borders and the quote rule.
  * `KeptV2Tone.test.ts` sweeps the files these pages render for every colour and type class and

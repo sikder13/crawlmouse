@@ -77,9 +77,14 @@ export default async function V2PricingPage({
     agencySales: agencySalesOpen(),
   };
   // The Goal 1 switch (V2_HIDE_FEATURES), read per request like the rest of this page.
+  const features = shownFeatures();
+  // Both intervals, so Monthly / Yearly swaps in place (IntervalSwap); the URL names the first.
   return (
     <MarketingFonts>
-      <PricingScreen view={pricingView(viewer, interval, now, flags, shownFeatures())} />
+      <PricingScreen
+        view={pricingView(viewer, interval, now, flags, features)}
+        other={pricingView(viewer, interval === 'month' ? 'year' : 'month', now, flags, features)}
+      />
     </MarketingFonts>
   );
 }
