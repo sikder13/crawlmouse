@@ -19,6 +19,7 @@ import {
 } from '../format';
 import { count } from '../words';
 import { HOME_COPY } from '../copy/home';
+import { exampleAiGrade } from './example-ai';
 import { keptOutClauses } from '../sentences';
 import type { MapShape } from './home-graph';
 
@@ -185,6 +186,7 @@ export function homeStory(
   const coverage = check.coverage!;
   const t = check.technical_seo!;
   const ai = check.ai_readability!;
+  const aiGrade = exampleAiGrade(ai);
   const structure = check.structure!;
   if (check.finished_at === null || check.started_at === null || check.tested_at === null) {
     throw new Error('The Home example is a finished check');
@@ -350,8 +352,10 @@ export function homeStory(
     seo: { letter: t.grade, score: t.score },
     ai: {
       parts,
-      letter: ai.grade,
-      total: ai.total!,
+      // The engine's letter at grade version 2.3.0 over the stored parts, the figure Product shows
+      // for this check (note 083), not the 2.0.0 grade the record stores (D 41).
+      letter: aiGrade.grade!,
+      total: aiGrade.total!,
       soon: isSoon(features, 'ai_letter'),
       hidden: !features.ai_letter,
     },

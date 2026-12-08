@@ -4,7 +4,11 @@
  * over the stored parts, as Product shows it. Before, Home read the stored 2.0.0 grade (D 41) while
  * Product showed F 38.75 for the same check.
  */
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
+import { homePage } from '../../../components/v2/screens/home/home-page';
+import { HomeScreen } from '../../../components/v2/screens/home/HomeScreen';
 import { ALL_SHOWN } from '../features';
 import { findCheck, fixture } from '../fixtures';
 import { stateAt } from '../progress';
@@ -66,5 +70,27 @@ describe('Home’s example Technical SEO grade', () => {
     const t = homeGrade('Technical SEO')!;
     expect({ letter: t.letter, score: t.score }).toEqual({ letter: 'B', score: 79 });
     expect({ letter: t.letter, score: t.score }).toEqual(product.grade.technical);
+  });
+});
+
+// The live "/" renders LiveHome -> homePage() -> homeStory() -> HomeScreen, not homeView (QA note 099):
+// the figure is read on that path, from the rendered page.
+describe('the AI readability grade on the page "/" renders', () => {
+  const page = homePage(ALL_SHOWN);
+  const words = renderToStaticMarkup(createElement(HomeScreen, page))
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ');
+
+  it('is F · 38.75 in the story HomeScreen draws', () => {
+    expect({ letter: page.story.ai.letter, total: page.story.ai.total }).toEqual({
+      letter: 'F',
+      total: 38.75,
+    });
+  });
+
+  it('reads F · 38.75 in the rendered page, and never the stored D · 41', () => {
+    expect(words).toContain('F · 38.75');
+    expect(words).not.toMatch(/D · 41\b/);
+    expect(words).not.toMatch(/· 41\b/);
   });
 });
