@@ -236,6 +236,7 @@ export const RULES_AT_WRITE: Record<string, string> = {
   coverage_gradeable: 'sums an array inside checks.coverage',
   coverage_crawled: 'compares two counts inside checks.coverage',
   render_cap_pages: 'compares two counts inside checks.without_js',
+  full_render_counts: 'sums the unread pages inside checks.without_js.full_render',
   check_coverage_jobs: 'compares checks.status with the jobs inside checks.coverage',
   job_progress_total: 'compares two counts inside checks.progress',
   job_progress_eta: 'per job inside checks.progress',

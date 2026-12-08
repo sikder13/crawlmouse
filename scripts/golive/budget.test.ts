@@ -151,7 +151,7 @@ describe('the function rows against the code', () => {
     'inngest/audit.ts': 5, // 357 361 376 378 386
     'inngest/billing.ts': 5, // 65 77 95 116 120
     'inngest/check.ts': 20, // 366 370 395 457 501 510 577 632 650 682 804 806 818 828 829 830 831 832 885 887
-    'inngest/full-render.ts': 8, // 72 89 93 94 121 122 135 136 (row 17)
+    'inngest/full-render.ts': 11, // 74 91 95 96 125 126 129 160 161 173 174 (row 17)
     'inngest/check-reaper.ts': 1, // 39
     'inngest/check-expiry.ts': 3, // 51 54 58 (CC-GL D2)
     'inngest/trial-lifecycle.ts': 6, // 87 89 99 102 103 113

@@ -6,10 +6,15 @@
  * page's URL), and the page's URL otherwise.
  */
 import { canonicalizeUrl } from '../../url-canonical.js';
+import type { PageResult } from '@crawlmouse/types/v2';
 import type { PacketFacts } from './types.js';
 
 export function servedAt(facts: Pick<PacketFacts, 'pages'>, url: string): string {
-  const final = facts.pages.get(url)?.final_url ?? null;
+  return servedAddress(url, facts.pages.get(url));
+}
+
+function servedAddress(url: string, page: Pick<PageResult, 'final_url'> | undefined): string {
+  const final = page?.final_url ?? null;
   if (final === null) return url;
   try {
     // An address with credentials in it is not one to print or request.
@@ -28,13 +33,24 @@ export function servedAt(facts: Pick<PacketFacts, 'pages'>, url: string): string
  * command that reads the page requests the address that answered, since it follows no redirect.
  */
 export function readAt(facts: Pick<PacketFacts, 'pages'>, url: string): string {
-  const page = facts.pages.get(url);
+  return readAddress(url, facts.pages.get(url));
+}
+
+/**
+ * `readAt` for one crawl row: the address `url`'s content was read at. The render requests a page here
+ * too (build/plan.ts `renderCandidates`), so it reads what the crawl read and never the canonical
+ * spelling, which a site may not serve at all.
+ */
+export function readAddress(
+  url: string,
+  page: Pick<PageResult, 'final_url' | 'status_code'> | undefined,
+): string {
   const final = page?.final_url ?? null;
-  if (final === null || page?.status_code !== 200) return servedAt(facts, url);
+  if (final === null || page?.status_code !== 200) return servedAddress(url, page);
   try {
-    return sameSite(new URL(final), new URL(url)) ? final : servedAt(facts, url);
+    return sameSite(new URL(final), new URL(url)) ? final : servedAddress(url, page);
   } catch {
-    return servedAt(facts, url);
+    return servedAddress(url, page);
   }
 }
 

@@ -38,7 +38,8 @@ export const emptyRoot = (p: EmptyRootCandidate): boolean =>
   p.kind === 'thin' &&
   p.status_code === 200 &&
   p.is_html &&
-  p.client_rendered;
+  p.client_rendered &&
+  p.read_at !== null;
 
 const order = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 

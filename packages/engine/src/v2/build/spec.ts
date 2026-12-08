@@ -65,6 +65,8 @@ const INPUT: Record<keyof BuildInput, string> = {
     "The crawl's seeds from discovery: the homepage and the sitemap's URLs with their `lastmod`.",
   batches: 'Every crawl and access batch result, parsed with `BatchResultSchema`.',
   render: "CC-14's `RenderOutcome` over `renderCandidates`; null when nothing rendered.",
+  full_render:
+    'Optional (row 17): what the full render did with its plan, `fullRenderSummary`; left out when the check ran none.',
   previous:
     "The site's last graded check as `diffCheck` reads it: its `Check` and its `diff_inputs`.",
   baselines:
@@ -155,7 +157,7 @@ const CHECK_FIELDS: Record<keyof Check, string> = {
   structure:
     "counts over the pages, and v1's graph analysis of the pages answering 200 (hubs: v1's top 5 % by PageRank)",
   without_js:
-    "CC-14's `siteEstimate` over the graded pages; null when no graded page was rendered. `reached_render_cap`: of the graded pages with a measurement (`of`), those whose render outcome names a side that reached the render cap (`pages`, render/run.ts `readReachedRenderCap`), and that cap (`cap_ms`, render/client.ts `RENDER_TIMEOUT_MS`); no grade reads it",
+    "CC-14's `siteEstimate` over the graded pages; null when no graded page was rendered. `reached_render_cap`: of the graded pages with a measurement (`of`), those whose render outcome names a side that reached the render cap (`pages`, render/run.ts `readReachedRenderCap`), and that cap (`cap_ms`, render/client.ts `RENDER_TIMEOUT_MS`); no grade reads it. `full_render`: the input's, when the check ran a full render; no grade reads it",
   content: '`gradeCheck`',
   signals:
     "`gradeCheck`'s schema_org and content_signals, then `declarationSignal` for each declaration, from the first crawl batch that requested it",

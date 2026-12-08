@@ -95,12 +95,14 @@ const GUIDES: LiveLink = { label: 'Guides', href: '/guides' };
 const DOCS: PlannedLink = { label: 'Docs', planned: true };
 const DEVELOPERS: LiveLink = { label: 'Developers', href: '/developers' };
 const PRICING: LiveLink = { label: 'Pricing', href: '/pricing' };
+/** The Product page (note 085): the header's first item and an entry in the footer's Product column. */
+const PRODUCT: LiveLink = { label: 'Product', href: '/product' };
 /** For agencies' page; Home's Agency card links it while the plan is not on sale. */
 export const FOR_AGENCIES: LiveLink = { label: 'For agencies', href: '/agencies' };
 
 /** The marketing header: four top-level items, Developers under Learn. */
 export const MARKETING_NAV: NavEntry[] = [
-  { label: 'Product', href: '/' },
+  PRODUCT,
   FOR_AGENCIES,
   { label: 'Learn', items: [BLOG, RESEARCH, GUIDES, DOCS, DEVELOPERS] },
   PRICING,
@@ -113,6 +115,7 @@ export const FOOTER_COLUMNS: FooterColumn[] = [
     title: 'Product',
     items: [
       { label: 'Free audit', href: '/' },
+      PRODUCT,
       PRICING,
       FOR_AGENCIES,
       DEVELOPERS,

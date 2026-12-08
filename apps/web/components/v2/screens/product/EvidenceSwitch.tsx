@@ -30,7 +30,7 @@ function Render({ page }: { page: HeroState['page'] }) {
           <div className={c('img')} />
           <div>
             <div className={c('crumb')}>Tents</div>
-            <h5>Ridge 2P Tent</h5>
+            <div className={c('ph')}>Ridge 2P Tent</div>
             <div className={c('price tn')}>$329</div>
             <p>Two-person, three-season backpacking tent.</p>
             {lines(5)}
@@ -50,7 +50,7 @@ function Render({ page }: { page: HeroState['page'] }) {
           ))}
         </div>
         <div className={c('ban')} />
-        <h5>Example Outfitter</h5>
+        <div className={c('ph')}>Example Outfitter</div>
         {lines(3)}
         <div className={c('tiles')}>
           {/* Below the crop at every width, so drawn as shapes, not words. */}
@@ -67,7 +67,7 @@ function Render({ page }: { page: HeroState['page'] }) {
   return (
     <div className={c('rb')}>
       <div className={c('crumb')}>Blog</div>
-      <h5>Winter camping</h5>
+      <div className={c('ph')}>Winter camping</div>
       <div className={c('by')} />
       {lines(6)}
       <div className={c('ban sm')} />

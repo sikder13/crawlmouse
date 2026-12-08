@@ -101,15 +101,48 @@ export async function runFullRender(
   return { merged: merged.merged, chunks: k, spent_ms: spent, stopped };
 }
 
+export interface FullRenderFailureSteps {
+  run<T>(id: string, fn: () => Promise<T>): Promise<T>;
+  sendEvent: FullRenderStepTools['sendEvent'];
+}
+
+/**
+ * The failure handler's body (CTO note 116): a full render whose function fails does not vanish.
+ * In order, each its own step: the month's use goes back (`giveBack`), first, so nothing after it can
+ * keep the use; `recordFailure` writes the failed summary the check's build records (the site page
+ * says the full render failed and the use was given back) and reports it with the error; and the
+ * check is told at once, so it builds from its sample without waiting out FULL_RENDER_WAIT_S.
+ */
+export async function onFullRenderFailure(
+  ctx: { requested: CheckRequested; error: unknown; step: FullRenderFailureSteps },
+  handlers: {
+    giveBack: (event: CheckRequested) => Promise<void>;
+    recordFailure: (event: CheckRequested, error: string) => Promise<unknown>;
+  },
+): Promise<void> {
+  const { requested, error, step } = ctx;
+  const message = error instanceof Error ? error.message : String(error);
+  await step.run('give-back', () => handlers.giveBack(requested));
+  await step.run('record-failure', async () => {
+    await handlers.recordFailure(requested, message);
+  });
+  await step.sendEvent('done', {
+    id: fullRenderDoneEventId(requested.checkId),
+    name: 'check.render-full.done',
+    data: { checkId: requested.checkId, merged: false },
+  });
+}
+
 /**
  * The function. One full render per account at a time, two at once overall, so Browser Run's 30
  * requests a second hold with each render's in-flight limit. A cancelled check cancels it. When it
- * fails, its failure handler gives the month's use back and tells the check at once, so the check
- * builds from its sample without waiting out FULL_RENDER_WAIT_S.
+ * fails, its failure handler (`onFullRenderFailure`) gives the month's use back, records the failure
+ * for the check and reports it, and tells the check at once.
  */
 export function createFullRenderFn(
   steps: () => FullRenderSteps,
   giveBack: (event: CheckRequested) => Promise<void>,
+  recordFailure: (event: CheckRequested, error: string) => Promise<unknown>,
 ) {
   return inngest.createFunction(
     {
@@ -118,15 +151,18 @@ export function createFullRenderFn(
       timeouts: { finish: `${FULL_RENDER_WALL_S + 300}s` },
       retries: 2,
       cancelOn: [{ event: 'check.cancel.requested', match: 'data.checkId' }],
-      onFailure: async ({ event, step }) => {
-        const requested = event.data.event.data as CheckRequested;
-        await step.run('give-back', () => giveBack(requested));
-        await step.sendEvent('done', {
-          id: fullRenderDoneEventId(requested.checkId),
-          name: 'check.render-full.done',
-          data: { checkId: requested.checkId, merged: false },
-        });
-      },
+      onFailure: async ({ event, error, step }) =>
+        onFullRenderFailure(
+          {
+            requested: event.data.event.data as CheckRequested,
+            error,
+            step: {
+              run: <T>(id: string, fn: () => Promise<T>) => step.run(id, fn) as Promise<T>,
+              sendEvent: (id, payload) => step.sendEvent(id, payload),
+            },
+          },
+          { giveBack, recordFailure },
+        ),
     },
     { event: 'check.render-full.requested' },
     ({ event, step }) =>
