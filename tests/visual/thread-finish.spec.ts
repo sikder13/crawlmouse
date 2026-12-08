@@ -2,7 +2,7 @@ import { test, expect, type Page } from './pw';
 import { HEIGHT, openPreview } from './pages';
 
 /**
- * Note 097: the chapter thread on Home and Product, and the Pro pill on Home and Pricing, as the
+ * Note 097: the chapter thread on Home and Product, and the Pro pill on Home, as the
  * approved files draw them (d1 hand-offs home.md, product.md, pricing.md). Read as computed styles.
  * Expected colours are the files' own values written out as the browser reports them, not read from
  * the tokens under test. Before this change, production drew Home's nodes as black dots
@@ -90,24 +90,19 @@ for (const scheme of ['dark', 'light'] as const) {
       });
     }
 
-    for (const [name, path] of [
-      ['Home', '/v2-preview/screens/home'],
-      ['Pricing', '/v2-preview/screens/pricing'],
-    ] as const) {
-      test(`${name}: the Pro pill is the accent on its own tint, with no outline`, async ({
-        page,
-      }) => {
-        await openPreview(page, path);
-        const pill = page.locator('[class*="_pop__"]').first();
-        const s = await pill.evaluate((e) => {
-          const c = getComputedStyle(e);
-          return { color: c.color, border: c.borderTopWidth, bg: c.backgroundColor };
-        });
-        expect(s.color).toBe(f.acc);
-        expect(s.border).toBe('0px');
-        expect(s.bg).toMatch(/^color\(srgb .* \/ 0\.16\)$/);
+    // Home only: Pricing's one orange element is its Pro button (DESIGN-LOCK §6), so its pill
+    // stays as it is.
+    test('Home: the Pro pill is the accent on its own tint, with no outline', async ({ page }) => {
+      await openPreview(page, '/v2-preview/screens/home');
+      const pill = page.locator('[class*="_pop__"]').first();
+      const s = await pill.evaluate((e) => {
+        const c = getComputedStyle(e);
+        return { color: c.color, border: c.borderTopWidth, bg: c.backgroundColor };
       });
-    }
+      expect(s.color).toBe(f.acc);
+      expect(s.border).toBe('0px');
+      expect(s.bg).toMatch(/^color\(srgb .* \/ 0\.16\)$/);
+    });
   });
 }
 

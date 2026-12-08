@@ -190,10 +190,16 @@ export async function settleAnimations(page: Page) {
 }
 
 /**
- * The site's accent oranges as computed colours: --v2-acc and its hover, --v2-acc2, and the
- * approved Home's light-palette accent (#f0602a, Home.module.css).
+ * The site's accent oranges as computed colours: --v2-acc and its hover, --v2-acc2, the approved
+ * Home's light-palette accent (#f0602a, Home.module.css), and the accent's hue darkened for text on
+ * the light canvas (#b43a0d, the hand-offs' fix for small accent text, on Home's Pro pill).
  */
-export const ORANGES = ['rgb(255, 120, 73)', 'rgb(255, 131, 82)', 'rgb(240, 96, 42)'];
+export const ORANGES = [
+  'rgb(255, 120, 73)',
+  'rgb(255, 131, 82)',
+  'rgb(240, 96, 42)',
+  'rgb(180, 58, 13)',
+];
 
 /**
  * Grow the viewport to the page's full height, so one ordinary capture holds the whole page and a

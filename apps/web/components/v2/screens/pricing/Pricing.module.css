@@ -656,20 +656,9 @@
   height: 22px;
   padding: 0 9px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--v2-m2-acc) 16%, transparent);
-  color: var(--v2-m2-acc);
+  background: var(--v2-m2-s3);
+  color: var(--v2-m2-fg);
   font: 600 11.5px var(--v2-m2-text);
-}
-/* The accent on its own tint is 2.54:1 in light, under the 4.5:1 small text needs; the hand-off's
-   fix is the accent's hue darkened, #b43a0d (4.59:1 on the tint, 5.91:1 on white). Dark keeps the
-   accent itself (4.66:1). d1 hand-off home.md and pricing.md, "Defects in the approved file". */
-:global(html[data-theme='light']) .m2 .pop {
-  color: #b43a0d;
-}
-@media (prefers-color-scheme: light) {
-  :global(html:not([data-theme='dark'])) .m2 .pop {
-    color: #b43a0d;
-  }
 }
 .m2 .pp {
   display: flex;
