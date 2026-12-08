@@ -12,8 +12,9 @@ import { parse } from 'yaml';
 
 const SCRIPT = resolve(__dirname, '../../../../.github/workflows/scripts/next-font-retry.sh');
 
-// What next 15.5.29 printed in CI. The build line is from run 48140807770 (visual-shard (1,1), its
-// production build); the dev line is next/font's own text (dist/google/loader.js).
+// What next 15.5.29 printed in CI. The build lines are from run 48140807770 (visual-shard (1,1), its
+// production build). The dev line is as Playwright relayed the server's stderr in run 48127771780
+// (visual-shard (2,1)), with the "[WebServer]" prefix and the colour codes around the mark.
 const BUILD_FAILURE = [
   'Failed to compile.',
   '',
@@ -24,7 +25,7 @@ const BUILD_FAILURE = [
   '> Build failed because of webpack errors',
 ].join('\n');
 const DEV_FALLBACK =
-  ' ⨯ Failed to download `IBM Plex Sans` from Google Fonts. Using fallback font instead.';
+  '[WebServer]  \u001b[31m\u001b[1m⨯\u001b[22m\u001b[39m Failed to download `IBM Plex Sans` from Google Fonts. Using fallback font instead.';
 const OTHER_FAILURE = [
   'Failed to compile.',
   '',
