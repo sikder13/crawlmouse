@@ -58,3 +58,49 @@ for (const p of PREVIEWS.filter((x) => FONT_PAGES.includes(x.path))) {
     });
   }
 }
+
+/**
+ * Every other v2 page sets the same one face (note 121): its headings in the condensed face, its text
+ * in Plex Sans, and no element in Fraunces or Geist, the faces the v1 site still uses. These pages
+ * read the base tokens (`--v2-font-*`), which the root layout's next/font variables fill.
+ */
+const V2_PAGES = [
+  '/v2-preview/page-shell',
+  '/v2-preview/account-shell',
+  '/v2-preview/screens/result',
+];
+const V1_FACES = ['Fraunces', 'Geist', 'Geist Mono'];
+
+for (const p of PREVIEWS.filter((x) => V2_PAGES.includes(x.path))) {
+  for (const colorScheme of SCHEMES) {
+    test.describe(`v2 fonts ${colorScheme}`, () => {
+      test.use({ viewport: { width: 1280, height: HEIGHT[1280] }, colorScheme });
+
+      test(`${p.name}: one face, IBM Plex, and nothing in Fraunces or Geist`, async ({ page }) => {
+        await openPreview(page, p.path);
+        const seen = await page.evaluate(async () => {
+          await document.fonts.ready;
+          const first = (el: Element | null) =>
+            el
+              ? (getComputedStyle(el).fontFamily.split(',')[0] ?? '').replace(/["']/g, '').trim()
+              : null;
+          const shell = document.querySelector('[data-v2-shell]') ?? document.body;
+          return {
+            h1: first(document.querySelector('h1')),
+            text: first(shell),
+            families: [...new Set(Array.from(shell.querySelectorAll('*')).map((el) => first(el)))],
+            loaded: Array.from(document.fonts)
+              .filter((f) => f.status === 'loaded')
+              .map((f) => f.family.replace(/["']/g, '')),
+          };
+        });
+        expect(seen.h1).toBe('IBM Plex Sans Condensed');
+        expect(seen.text).toBe('IBM Plex Sans');
+        expect(seen.families.filter((f) => f !== null && V1_FACES.includes(f))).toEqual([]);
+        for (const face of ['IBM Plex Sans Condensed', 'IBM Plex Sans']) {
+          expect(seen.loaded, `${face} loaded`).toContain(face);
+        }
+      });
+    });
+  }
+}
