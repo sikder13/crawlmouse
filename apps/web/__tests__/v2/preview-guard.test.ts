@@ -8,6 +8,8 @@ import { isFlagGated } from '../v1-inventory-source';
 
 // The Home preview reads the Goal 1 switch (lib/feature-switch.ts), which imports 'server-only'.
 vi.mock('server-only', () => ({}));
+// The approved Home's and Pricing's fonts come from next/font/google, which only Next's compiler loads.
+vi.mock('@/lib/marketing-fonts', () => ({ MARKETING_FONT_VARIABLES: '' }));
 
 const GROUP = join(WEB_ROOT, 'app', '(v2-preview)');
 /**

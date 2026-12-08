@@ -40,8 +40,15 @@ export function formatExtraPrice(item: 'seat' | 'site', interval: PriceInterval 
   return usd(EXTRA[item][interval]);
 }
 
+/** "$38": what a paid plan's year saves against twelve months at the monthly price. */
+export function formatYearlySaving(plan: Exclude<PricedPlan, 'free'>): string {
+  return usd(12 * PLAN[plan].month - PLAN[plan].year);
+}
+
 /** Every price the screens may show, formatted: what the sweep test checks a shown price against. */
 export const SHOWN_PRICES: ReadonlySet<string> = new Set([
   ...[...Object.values(PLAN), ...Object.values(EXTRA)].flatMap((p) => [p.month, p.year].map(usd)),
   usd(AGENCY_PLUS_FROM_MONTHLY),
+  formatYearlySaving('pro'),
+  formatYearlySaving('agency'),
 ]);

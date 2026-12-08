@@ -9,7 +9,10 @@ import { describe, expect, it } from 'vitest';
  * selector under `.m2` must start in the page's content (`main`) or at one of the page's own
  * classes; the palette class itself may only set what the shell is meant to share (the background).
  */
-const SHEETS = ['components/v2/screens/home/Home.module.css'];
+const SHEETS = [
+  'components/v2/screens/home/Home.module.css',
+  'components/v2/screens/pricing/Pricing.module.css',
+];
 const ROOT = join(__dirname, '../..');
 
 /** Selectors of every rule, with comments and @-rule preludes dropped. */

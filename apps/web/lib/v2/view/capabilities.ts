@@ -63,8 +63,9 @@ export interface Capability {
   what: string;
   proof: Proof;
   /**
-   * For a coming capability: what names it in the page's text, so a mention outside the copy that
-   * carries its key is found (`agencies-screen.test.tsx`).
+   * What names it in the page's text, so a mention outside the copy that carries its key is found
+   * (`__tests__/helpers/capability-sweep.ts`). Required of a coming capability, and of one a switch
+   * can mark coming (`risk`): the sweep reads it whenever the capability is coming on the page.
    */
   named?: RegExp;
 }
@@ -106,6 +107,7 @@ export const CAPABILITIES: Readonly<Record<CapabilityKey, Capability>> = {
     risk: 'competitors',
     what: 'Auditing the competitors a site names and comparing them on Signals, up to the plan’s number (lib/v2/competitors; row 18).',
     proof: { kind: 'exists', path: 'apps/web/lib/v2/competitors/functions.ts' },
+    named: /\bcompetitors?\b/i,
   },
   weekly_checks: {
     status: 'built',
@@ -159,12 +161,14 @@ export const CAPABILITIES: Readonly<Record<CapabilityKey, Capability>> = {
     risk: 'agency_white_label',
     what: 'Client reports sent on a schedule to a contact who confirmed, naming the agency (CC-31’s hourly run).',
     proof: { kind: 'exists', path: 'apps/web/lib/v2/agency/schedules-run.ts' },
+    named: /client reports?|sent for you/i,
   },
   client_matrix: {
     status: 'built',
     risk: 'agency_white_label',
     what: 'The client matrix, every client site on one screen (/agency, CC-31).',
     proof: { kind: 'exists', path: 'apps/web/app/agency/page.tsx' },
+    named: /client matrix|every client on one screen/i,
   },
   fix_packets: {
     status: 'built',
@@ -176,12 +180,14 @@ export const CAPABILITIES: Readonly<Record<CapabilityKey, Capability>> = {
     risk: 'ai_letter',
     what: 'The AI readability letter of an audit.',
     proof: { kind: 'exists', path: 'apps/web/lib/v2/letters.ts' },
+    named: /AI readability (?:letter|grade)|both grades/i,
   },
   slack_alerts: {
     status: 'built',
     risk: 'slack',
     what: 'Alerts posted to the account’s Slack webhook: CC-28’s alert, through `slackPoster`.',
     proof: { kind: 'exists', path: 'apps/web/lib/v2/monitor/slack.ts' },
+    named: /\bSlack\b/i,
   },
   exports: {
     status: 'built',
@@ -196,12 +202,14 @@ export const CAPABILITIES: Readonly<Record<CapabilityKey, Capability>> = {
     risk: 'staging_deploys',
     what: 'Auditing a staging URL on each deploy: a deploy calls the staging site’s signed hook, and a check of it is queued.',
     proof: { kind: 'exists', path: 'apps/web/app/api/hooks/deploy/[hook]/route.ts' },
+    named: /\bstaging\b/i,
   },
   renders: {
     status: 'built',
     risk: 'rendering',
     what: 'Full renders of every graded page, up to 500 pages a run, counted against the plan’s monthly allowance (Pro 10, Agency 30) and refunded when a run fails: the request on the site and Without-JS pages, and its own function (row 17).',
     proof: { kind: 'exists', path: 'inngest/full-render.ts' },
+    named: /\brenders?\b/i,
   },
   trial_reminder: {
     status: 'built',
