@@ -32,6 +32,14 @@ export interface RenderCandidate extends Pick<
    * as written, so the caller passes each URL in the one canonical form the crawl stores.
    */
   fetched_under_our_robots: boolean;
+  /**
+   * The address the crawl read the page at (packets/served-at.ts `readAddress`), where a render
+   * requests it. Absent, the render requests `url`. The two differ when the site serves the page at
+   * another spelling than the canonical one (a trailing slash, https, www): a render at `url` then
+   * reads whatever the site answers there, a 404 page or a redirect, as the page's text. `null`: the
+   * crawl's 200 came from an address a render does not request, and the page is not rendered.
+   */
+  read_at?: string | null;
 }
 
 export type PickedFor = 'open_fix' | 'template' | 'pagerank';
@@ -61,7 +69,11 @@ export function oncePerUrl<
 }
 
 export const renderable = (p: RenderCandidate): boolean =>
-  p.fetched_under_our_robots && p.kind === 'content' && p.status_code === 200 && p.is_html;
+  p.fetched_under_our_robots &&
+  p.kind === 'content' &&
+  p.status_code === 200 &&
+  p.is_html &&
+  p.read_at !== null;
 
 const order = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
