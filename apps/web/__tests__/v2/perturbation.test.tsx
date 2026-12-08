@@ -269,8 +269,8 @@ const PERTURB: Record<string, Record<string, Change[]>> = {
           if (c.ai_readability!.withheld) throw new Error('bad-site is graded');
           c.ai_readability!.grade = 'D-';
         },
+        // Home's example reads the engine's grade over the parts (QA 099), not the stored letter.
         expect: {
-          Home: ['AI readability · D- · 41'],
           Result: ['AI readability D- 41 / 100'],
           Crawl: ['AI readability D- 41 / 100'],
         },
@@ -286,10 +286,25 @@ const PERTURB: Record<string, Record<string, Change[]>> = {
           ai.components.access.score += 6;
         },
         expect: {
-          Home: ['AI readability · D · 47'],
           Result: ['AI readability D 47 / 100'],
           Crawl: ['AI readability D 47 / 100'],
         },
+      },
+    ],
+  },
+  'ai-example': {
+    'checks[].ai_readability.components': [
+      {
+        change: (c) => {
+          const ai = c.ai_readability!;
+          if (ai.withheld) throw new Error('bad-site is graded');
+          ai.components.access.score += 6;
+          // The contract requires the stored total to be the sum of its components.
+          ai.total = 47;
+        },
+        // Home's example is the engine's grade over Access, Readable and Signals (QA 099):
+        // (18 + 9 + 10) / (40 + 30 + 10) = 46.25, a D. The stored 47 is not what it shows.
+        expect: { Home: ['AI readability · D · 46.25'] },
       },
     ],
   },
