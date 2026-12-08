@@ -973,6 +973,25 @@
   stroke: var(--v2-m2-line);
   stroke-width: 1;
 }
+/* A chapter's node and branch light once the reader passes it (HomeMotion/ProductMotion add .on), as
+   the approved file draws them; the chapters sit in .story, whose lit nodes take the second colour. */
+.m2 .thread line.branch.on {
+  stroke: var(--v2-m2-fg);
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--v2-m2-fg) 50%, transparent));
+}
+.m2 .thread circle.node.on {
+  fill: var(--v2-m2-fg);
+  stroke: var(--v2-m2-fg);
+  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--v2-m2-fg) 70%, transparent));
+}
+.m2 .story .thread circle.node.on {
+  fill: var(--v2-m2-sec);
+  stroke: var(--v2-m2-sec);
+  filter: drop-shadow(0 0 8px rgba(var(--v2-m2-glow), 0.7));
+}
+.m2 .story .thread line.branch.on {
+  stroke: var(--v2-m2-sec);
+}
 .m2 .tag {
   display: inline-flex;
   align-items: center;
