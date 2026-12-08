@@ -84,6 +84,8 @@ function PlanCard({ plan, coming }: { plan: PlanView; coming: string }) {
       className={c(`pc ${plan.tier === 'pro' ? 'pro' : ''}`)}
       role="group"
       aria-labelledby={`plan-${plan.tier}`}
+      // A tab stop of its own before its button, as in the approved file (note 097), with its focus ring.
+      tabIndex={0}
     >
       <div className={c('pt')}>
         <h2 className={c('nm')} id={`plan-${plan.tier}`}>

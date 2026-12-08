@@ -97,21 +97,48 @@ test.describe('Pricing hover and switch, at 1280px', () => {
   });
 
   for (const colorScheme of ['dark', 'light'] as const) {
-    test(`in ${colorScheme}, the Pro card keeps the file's shadow at rest and every card takes the lifted shadow on hover`, async ({
+    test(`in ${colorScheme}, the Pro card keeps its own shadow lifted, as the file's later rule does; the others take the lifted one`, async ({
       page,
     }) => {
       await page.emulateMedia({ colorScheme });
       await openPreview(page, PATH);
-      expect((await style(page, 'pro')).boxShadow).toBe('rgba(0, 0, 0, 0.3) 0px 24px 60px 0px');
-      for (const tier of ['free', 'pro']) {
-        await card(page, tier).hover();
-        await settle(page);
-        expect((await style(page, tier)).boxShadow).toBe(
-          'rgba(255, 255, 255, 0.06) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.6) 0px 30px 60px -20px',
-        );
-      }
+      const proShadow = 'rgba(0, 0, 0, 0.3) 0px 24px 60px 0px';
+      expect((await style(page, 'pro')).boxShadow).toBe(proShadow);
+      await card(page, 'pro').hover();
+      await settle(page);
+      expect((await style(page, 'pro')).transform).toBe('matrix(1, 0, 0, 1, 0, -6)');
+      expect((await style(page, 'pro')).boxShadow).toBe(proShadow);
+      await card(page, 'free').hover();
+      await settle(page);
+      expect((await style(page, 'free')).boxShadow).toBe(
+        'rgba(255, 255, 255, 0.06) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.6) 0px 30px 60px -20px',
+      );
     });
   }
+
+  test('each plan card is a tab stop before its button, with the 2px focus ring in the second colour', async ({
+    page,
+  }) => {
+    await openPreview(page, PATH);
+    const free = card(page, 'free');
+    expect(await free.getAttribute('tabindex')).toBe('0');
+    await free.focus();
+    await page.keyboard.press('Tab');
+    const inside = await free.evaluate((el) => el.contains(document.activeElement));
+    expect(inside).toBe(true);
+    await free.focus();
+    const ring = await free.evaluate((el) => {
+      const s = getComputedStyle(el);
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--v2-m2-sec)';
+      el.appendChild(probe);
+      const sec = getComputedStyle(probe).color;
+      probe.remove();
+      return { width: s.outlineWidth, style: s.outlineStyle, color: s.outlineColor, sec };
+    });
+    expect([ring.width, ring.style]).toEqual(['2px', 'solid']);
+    expect(ring.color).toBe(ring.sec);
+  });
 
   test('the glow follows the pointer across the card', async ({ page }) => {
     await openPreview(page, PATH);
