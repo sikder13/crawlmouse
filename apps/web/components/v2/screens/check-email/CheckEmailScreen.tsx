@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   ALERTS_SENDER,
   AUTH_LINK_MINUTES,
@@ -16,13 +16,20 @@ import { Heading } from '../../Heading';
 import { PageShell } from '../../PageShell';
 import layout from '../../layout.module.css';
 import { cadenceOf, trialDays } from '../signup/door-copy';
-import { readPending, SEND_COPY, type LinkRequest } from '../signup/send-link';
+import { browserZone, readPending, SEND_COPY, type LinkRequest } from '../signup/send-link';
 import { useLinkSender, VERIFYING_COPY } from '../signup/useLinkSender';
 import { LiveRegion } from '../signup/LiveRegion';
+import { hourMinuteZoned } from '@/lib/v2/format';
 import { numberWord } from '@/lib/v2/words';
 import styles from './Door.module.css';
 
 export type CheckEmailKind = 'signin' | 'named-site' | 'from-audit';
+
+/** When a resend went, and the zone to say it in: the browser's, since there may be no account yet. */
+interface SentAgain {
+  sentAt: string;
+  zone: string;
+}
 
 /** How long an anonymous audit stays visible, in hours (FACTS: 24). */
 const ANONYMOUS_VISIBLE_HOURS = ANONYMOUS_VISIBLE_MS / 3_600_000;
@@ -42,12 +49,15 @@ export function CheckEmailScreen({
   site,
   checksPublic,
   email: fixedEmail,
+  resend: fixedResend,
 }: {
   kind: CheckEmailKind;
   /** A hostname, already validated by the route; null for the sign-in kind. */
   site: string | null;
   checksPublic: boolean;
   email?: string;
+  /** Fixes the resend's state for previews: on its way, or sent at a time. */
+  resend?: 'sending' | SentAgain;
 }) {
   const [pending, setPending] = useState<LinkRequest | null>(
     fixedEmail ? { email: fixedEmail } : null,
@@ -55,7 +65,20 @@ export function CheckEmailScreen({
   useEffect(() => {
     if (!fixedEmail) setPending(readPending());
   }, [fixedEmail]);
-  const sender = useLinkSender();
+  const [sentAgain, setSentAgain] = useState<SentAgain | null>(null);
+  const onSent = useCallback(
+    () => setSentAgain({ sentAt: new Date().toISOString(), zone: browserZone() ?? 'UTC' }),
+    [],
+  );
+  const sender = useLinkSender(onSent);
+  const sending =
+    fixedResend === 'sending' || sender.state === 'verifying' || sender.state === 'sending';
+  const sentAt =
+    fixedResend !== undefined && fixedResend !== 'sending'
+      ? fixedResend
+      : sender.state === 'sent'
+        ? sentAgain
+        : null;
   // The page says to wait a minute before sending again: the button waits that long after the page
   // opens and after each link it sends.
   const [canResend, setCanResend] = useState(false);
@@ -138,20 +161,15 @@ export function CheckEmailScreen({
           )}
 
           <div className={styles.rows}>
-            <div className={styles.rowLine}>
+            <div className={styles.rowLine} data-resend-row="">
               <span>Nothing after {minutes(RESEND_HINT_MINUTES, true)}? Check spam first.</span>
               <Button
                 variant="quiet"
                 size="sm"
-                disabled={
-                  !canResend ||
-                  !pending ||
-                  sender.state === 'verifying' ||
-                  sender.state === 'sending'
-                }
+                disabled={!canResend || !pending || sending}
                 onClick={() => pending && sender.request(pending)}
               >
-                Send the link again
+                {sending ? 'Sending…' : 'Send the link again'}
               </Button>
             </div>
             {sender.widget}
@@ -164,8 +182,8 @@ export function CheckEmailScreen({
               role="status"
               className={styles.message}
               text={
-                sender.state === 'sent'
-                  ? 'Sent again. The earlier link no longer works.'
+                sentAt !== null
+                  ? `Sent again at ${hourMinuteZoned(sentAt.sentAt, sentAt.zone)}. The earlier link no longer works; use the newest email.`
                   : sender.state === 'verifying'
                     ? VERIFYING_COPY
                     : null

@@ -133,6 +133,8 @@ From `apps/web/lib/v2/copy/account-door.ts`, applied by the lock comparison in `
 | `/v2-preview/screens/check-email/from-audit` | Final-CheckEmail         | 0               |
 | `/v2-preview/screens/check-email/named-site` | Final-CheckEmail-NoAudit | 0               |
 | `/v2-preview/screens/check-email/signin`     | Check-email, sign-in     | 0               |
+| `/v2-preview/screens/check-email/resending`  | Check-email, resending   | 0               |
+| `/v2-preview/screens/check-email/sent-again` | Check-email, sent again  | 0               |
 | `/v2-preview/screens/continue`               | Continue                 | 1               |
 | `/v2-preview/screens/continue/expired`       | Continue, link expired   | 1               |
 | `/v2-preview/screens/continue/trial`         | Continue, trial started  | 1               |

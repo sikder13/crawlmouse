@@ -379,6 +379,18 @@ export const PREVIEWS: PreviewEntry[] = [
     kind: 'screen',
     orange: 0,
   },
+  {
+    path: '/v2-preview/screens/check-email/resending',
+    name: 'Check-email, resending',
+    kind: 'screen',
+    orange: 0,
+  },
+  {
+    path: '/v2-preview/screens/check-email/sent-again',
+    name: 'Check-email, sent again',
+    kind: 'screen',
+    orange: 0,
+  },
   { path: '/v2-preview/screens/continue', name: 'Continue', kind: 'screen' },
   { path: '/v2-preview/screens/continue/expired', name: 'Continue, link expired', kind: 'screen' },
   // Lane e2: what the sign-in decided, said before going on.

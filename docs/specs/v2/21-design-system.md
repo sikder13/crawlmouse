@@ -662,6 +662,8 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Final-CheckEmail                                   | `/v2-preview/screens/check-email/from-audit`             | screen    |                                       |
 | Final-CheckEmail-NoAudit                           | `/v2-preview/screens/check-email/named-site`             | screen    |                                       |
 | Check-email, sign-in                               | `/v2-preview/screens/check-email/signin`                 | screen    |                                       |
+| Check-email, resending                             | `/v2-preview/screens/check-email/resending`              | screen    |                                       |
+| Check-email, sent again                            | `/v2-preview/screens/check-email/sent-again`             | screen    |                                       |
 | Continue                                           | `/v2-preview/screens/continue`                           | screen    |                                       |
 | Continue, link expired                             | `/v2-preview/screens/continue/expired`                   | screen    |                                       |
 | Continue, trial started                            | `/v2-preview/screens/continue/trial`                     | screen    |                                       |

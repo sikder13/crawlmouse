@@ -191,12 +191,31 @@ const LANDED = {
 
 describe('the orange convention, from the registry', () => {
   const door = PREVIEWS.filter((p) => /\/screens\/(signup|check-email|continue)/.test(p.path));
-  it('lists the eleven door previews', () => {
-    expect(door).toHaveLength(11);
+  it('lists the thirteen door previews', () => {
+    expect(door).toHaveLength(13);
   });
   it.each<[string, string, number]>([
     ['Sign-up', signup(), 1],
     ['Check-email', checkEmail('from-audit', 'x.com'), 0],
+    [
+      'Check-email, resending',
+      renderToStaticMarkup(
+        <CheckEmailScreen kind="signin" site={null} checksPublic={false} resend="sending" />,
+      ),
+      0,
+    ],
+    [
+      'Check-email, sent again',
+      renderToStaticMarkup(
+        <CheckEmailScreen
+          kind="signin"
+          site={null}
+          checksPublic={false}
+          resend={{ sentAt: '2026-10-15T02:40:00.000Z', zone: 'UTC' }}
+        />,
+      ),
+      0,
+    ],
     ['Continue', renderToStaticMarkup(<ContinueScreen state="idle" />), 1],
     ['Continue, expired', renderToStaticMarkup(<ContinueScreen state="expired" />), 1],
     ...(['trial', 'free', 'site-full'] as const).map(
