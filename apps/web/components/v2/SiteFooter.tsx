@@ -3,6 +3,7 @@ import { BrandLink } from './BrandLink';
 import { CookieSettings } from './CookieSettings';
 import { CopyEmail } from './CopyEmail';
 import { Glyph } from './StatusPill';
+import { ThemeSwitch } from './ThemeSwitch';
 import { VisuallyHidden } from './VisuallyHidden';
 import { checksPublicEnabled } from '../../lib/auth/flags';
 import { FOOTER_LINE_CAPABILITIES } from '../../lib/v2/copy/footer-line';
@@ -49,6 +50,12 @@ export interface SiteFooterProps {
   lineMark?: ReactNode;
   /** Which gated entries are links; absent, `footerGates()`. */
   gates?: FooterGates;
+  /**
+   * Draw the theme switch under the company line. Home's footer is the one that does (note 092): the
+   * root layout applies the stored choice before a page paints (`lib/theme-boot.ts`), so no other page
+   * needs a switch of its own.
+   */
+  themeSwitch?: boolean;
 }
 
 function FooterEntry({
@@ -86,7 +93,12 @@ function FooterEntry({
 }
 
 /** The site footer: the brand block, and the four columns of links from footer-links.ts. */
-export function SiteFooter({ status, lineMark, gates = footerGates() }: SiteFooterProps) {
+export function SiteFooter({
+  status,
+  lineMark,
+  gates = footerGates(),
+  themeSwitch = false,
+}: SiteFooterProps) {
   return (
     <footer className={styles.footer} data-v2-footer="">
       <div className={`${layout.wrap} ${styles.grid}`}>
@@ -97,6 +109,7 @@ export function SiteFooter({ status, lineMark, gates = footerGates() }: SiteFoot
             {lineMark ? <> {lineMark}</> : null}
           </p>
           <p className={layout.mut}>{FOOTER_COPY.company}</p>
+          {themeSwitch ? <ThemeSwitch /> : null}
           <CopyEmail address={SUPPORT_EMAIL} />
           <ul className={styles.social} aria-label="Crawlmouse elsewhere">
             {FOOTER_SOCIAL.map((l) => (
