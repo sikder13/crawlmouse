@@ -11,28 +11,30 @@ function Note({ kind }: { kind: 'signedOut' | 'next' }) {
   const { title, body } = LOGIN_COPY[kind];
   return (
     <div className={styles.note} role="status" data-login-note={kind}>
-      <svg className={styles.noteIcon} viewBox="0 0 16 16" aria-hidden="true">
-        {kind === 'signedOut' ? (
-          <path
-            d="M3.5 8.3 6.6 11.2 12.5 4.8"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.6"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        ) : (
-          <>
-            <circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" strokeWidth="1.4" />
+      <span className={styles.noteIcon}>
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          {kind === 'signedOut' ? (
             <path
-              d="M8 7.2v4M8 4.8v.2"
+              d="M3.5 8.3 6.6 11.2 12.5 4.8"
+              fill="none"
               stroke="currentColor"
               strokeWidth="1.6"
               strokeLinecap="round"
+              strokeLinejoin="round"
             />
-          </>
-        )}
-      </svg>
+          ) : (
+            <>
+              <circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" strokeWidth="1.4" />
+              <path
+                d="M8 7.2v4M8 4.8v.2"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+              />
+            </>
+          )}
+        </svg>
+      </span>
       <p>
         <b>{title}</b> {body}
       </p>
@@ -65,17 +67,19 @@ export function LoginScreen({
       <main className={`${layout.wrap} ${styles.main}`}>
         <section className={styles.solo}>
           {note ? <Note kind={note} /> : null}
-          <p className={styles.kicker}>{LOGIN_COPY.kicker}</p>
-          <Heading level={1} size="m">
-            {LOGIN_COPY.heading}
-          </Heading>
-          <p className={styles.lead}>{LOGIN_COPY.lede}</p>
+          <header className={styles.head}>
+            <p className={styles.kicker}>{LOGIN_COPY.kicker}</p>
+            <Heading level={1} size="m" className={styles.title}>
+              {LOGIN_COPY.heading}
+            </Heading>
+            <p className={styles.lead}>{LOGIN_COPY.lede}</p>
+          </header>
           <LoginForm doorOpen={doorOpen} next={next ?? undefined} initial={initial} />
           <div className={styles.other}>
             {doorOpen ? (
               <p>
                 {LOGIN_COPY.newHere.before}{' '}
-                <a href="/signup" className={styles.underline}>
+                <a href="/signup" className={styles.link}>
                   {LOGIN_COPY.newHere.link}
                 </a>
                 {LOGIN_COPY.newHere.after}
@@ -83,7 +87,7 @@ export function LoginScreen({
             ) : null}
             <p>
               {LOGIN_COPY.lost.before}{' '}
-              <a href={SUPPORT_MAILTO} className={styles.underline}>
+              <a href={SUPPORT_MAILTO} className={styles.link}>
                 {LOGIN_COPY.lost.link}
               </a>
             </p>

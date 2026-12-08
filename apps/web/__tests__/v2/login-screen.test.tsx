@@ -34,6 +34,19 @@ const doc = (markup: string) => {
   return d.body;
 };
 const text = (el: Element | null) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
+/**
+ * What the form's regions of one role say. The form has two of each (the field's error and a refusal
+ * of the send; the person check and the sent line), rendered from the start and empty until used, so
+ * at most one holds text.
+ */
+const said = (root: Element, role: 'alert' | 'status') =>
+  [...root.querySelectorAll(`form [role="${role}"]`)].map(text).filter(Boolean).join(' | ');
+/** The one region of `role` in the form that holds text. */
+const shown = (root: Element, role: 'alert' | 'status') =>
+  [...root.querySelectorAll(`form [role="${role}"]`)].find((el) => text(el) !== '')!;
+/** Whether `a` comes before `b` in the document. */
+const before = (a: Element, b: Element) =>
+  (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
 
 describe('the copy', () => {
   it('reads as the design, with the link lifetime and the trial from their constants', () => {
@@ -84,16 +97,20 @@ describe('the empty form', () => {
 
   it('shows no note, no error and no status text', () => {
     expect(body.querySelector('[data-login-note]')).toBeNull();
-    expect(text(body.querySelector('[role="alert"]'))).toBe('');
-    expect(text(body.querySelector('form [role="status"]'))).toBe('');
+    expect(said(body, 'alert')).toBe('');
+    expect(said(body, 'status')).toBe('');
   });
 });
 
 describe('each state', () => {
   it('person check: the status says so; the button waits', () => {
     const body = doc(html({ initial: 'verifying' }));
-    expect(text(body.querySelector('form [role="status"]'))).toBe(LOGIN_COPY.verifying);
-    expect((body.querySelector('button[type="submit"]') as HTMLButtonElement).disabled).toBe(true);
+    expect(said(body, 'status')).toBe(LOGIN_COPY.verifying);
+    // D2's `.hum`: above the button, under the field.
+    const button = body.querySelector('button[type="submit"]') as HTMLButtonElement;
+    expect(before(shown(body, 'status'), button)).toBe(true);
+    expect(before(body.querySelector('input[name="email"]')!, shown(body, 'status'))).toBe(true);
+    expect(button.disabled).toBe(true);
   });
 
   it('sending: the button says Sending… and cannot be pressed again', () => {
@@ -106,7 +123,11 @@ describe('each state', () => {
   it('email not valid: the field is marked and described by the error', () => {
     const body = doc(html({ initial: 'invalid_email' }));
     const input = body.querySelector('input[name="email"]')!;
-    const alert = body.querySelector('[role="alert"]')!;
+    const alert = shown(body, 'alert');
+    expect(said(body, 'alert')).toBe(LOGIN_COPY.refused.invalid_email.join(' '));
+    // D2's `.err`: under the field, inside its group, before the button.
+    expect(alert.parentElement).toBe(input.closest('form > div'));
+    expect(before(alert, body.querySelector('button[type="submit"]')!)).toBe(true);
     expect(input.getAttribute('aria-invalid')).toBe('true');
     expect(input.getAttribute('aria-describedby')).toContain(alert.id);
     expect(text(alert)).toBe(LOGIN_COPY.refused.invalid_email.join(' '));
@@ -114,23 +135,24 @@ describe('each state', () => {
 
   it('too many links: says nothing was sent; the field is not blamed', () => {
     const body = doc(html({ initial: 'rate_limited' }));
-    expect(text(body.querySelector('[role="alert"]'))).toBe(
-      LOGIN_COPY.refused.rate_limited.join(' '),
-    );
+    expect(said(body, 'alert')).toBe(LOGIN_COPY.refused.rate_limited.join(' '));
+    // D2's `.note.bad`: the first sentence in bold, between the field and the button.
+    const note = shown(body, 'alert');
+    expect(text(note.querySelector('b'))).toBe(LOGIN_COPY.refused.rate_limited[0]);
+    expect(before(body.querySelector('input[name="email"]')!, note)).toBe(true);
+    expect(before(note, body.querySelector('button[type="submit"]')!)).toBe(true);
     expect(body.querySelector('input[aria-invalid]')).toBeNull();
   });
 
   it('could not send: says nothing was sent, and the button becomes Try again', () => {
     const body = doc(html({ initial: 'failed' }));
-    expect(text(body.querySelector('[role="alert"]'))).toBe(LOGIN_COPY.refused.failed.join(' '));
+    expect(said(body, 'alert')).toBe(LOGIN_COPY.refused.failed.join(' '));
     expect(text(body.querySelector('button[type="submit"]'))).toBe(LOGIN_COPY.retry);
   });
 
   it('a failed person check says so', () => {
     const body = doc(html({ initial: 'verification' }));
-    expect(text(body.querySelector('[role="alert"]'))).toBe(
-      LOGIN_COPY.refused.verification.join(' '),
-    );
+    expect(said(body, 'alert')).toBe(LOGIN_COPY.refused.verification.join(' '));
   });
 
   it('every state the design draws has its preview, and each preview is registered', () => {
@@ -262,7 +284,9 @@ describe('sending', () => {
     const host = mount({ doorOpen: false });
     await submit(host);
     expect(assign).not.toHaveBeenCalled();
-    expect(text(host.querySelector('form [role="status"]'))).toBe(LOGIN_COPY.sent);
+    expect(said(host, 'status')).toBe(LOGIN_COPY.sent);
+    // With the door closed the sent line is under the button, as before.
+    expect(before(host.querySelector('button[type="submit"]')!, shown(host, 'status'))).toBe(true);
   });
 
   it('a refusal from the route is drawn as its state', async () => {
@@ -272,8 +296,6 @@ describe('sending', () => {
     );
     const host = mount({ doorOpen: true });
     await submit(host);
-    expect(text(host.querySelector('[role="alert"]'))).toBe(
-      LOGIN_COPY.refused.rate_limited.join(' '),
-    );
+    expect(said(host, 'alert')).toBe(LOGIN_COPY.refused.rate_limited.join(' '));
   });
 });

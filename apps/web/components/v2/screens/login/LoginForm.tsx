@@ -6,6 +6,7 @@ import { Field } from '../../Field';
 import { browserZone, rememberPending, type LinkRequest } from '../signup/send-link';
 import { useLinkSender, type SendState } from '../signup/useLinkSender';
 import { LiveRegion } from '../signup/LiveRegion';
+import layout from '../../layout.module.css';
 import { LOGIN_COPY, type LoginRefusal } from './login-copy';
 import styles from './Login.module.css';
 
@@ -16,6 +17,49 @@ export type LoginFormState = Extract<
 
 /** Where a sent log-in link goes while the door is open: Check your email, the sign-in kind. */
 export const LOGIN_SENT_HREF = '/check-email?kind=signin';
+
+/**
+ * A refusal other than the address's own, as D2's `.note.bad` above the button: the first sentence
+ * in bold when there are two. Rendered from the start (visually hidden while empty), so a screen
+ * reader that has met the region announces what arrives in it, as LiveRegion does.
+ */
+function RefusalNote({ lines }: { lines: readonly string[] | null }) {
+  const [title, ...rest] = lines ?? [];
+  return (
+    <div role="alert" className={lines ? styles.noteBad : layout.srOnly} data-v2-addition="">
+      {lines ? (
+        <>
+          <span className={styles.noteIcon}>
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <path
+                d="M8 1.8 15 14H1z"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.4"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M8 6.2v3.6M8 11.6v.2"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+              />
+            </svg>
+          </span>
+          <p>
+            {rest.length > 0 ? (
+              <>
+                <b>{title}</b> {rest.join(' ')}
+              </>
+            ) : (
+              title
+            )}
+          </p>
+        </>
+      ) : null}
+    </div>
+  );
+}
 
 const refusalOf = (state: SendState): LoginRefusal | null =>
   state === 'invalid_site'
@@ -65,22 +109,41 @@ export function LoginForm({
 
   const refused = refusalOf(state);
   const busy = state === 'verifying' || state === 'sending';
-  const status = state === 'verifying' ? LOGIN_COPY.verifying : sentHere ? LOGIN_COPY.sent : null;
+  const fieldError =
+    refused === 'invalid_email' ? LOGIN_COPY.refused.invalid_email.join(' ') : null;
   return (
     <form className={styles.form} aria-label="Log in" noValidate onSubmit={submit}>
-      <Field
-        id={`${ids}-email`}
-        name="email"
-        label="Email"
-        type="email"
-        placeholder="you@company.com"
-        autoComplete="email"
-        required
-        invalid={refused === 'invalid_email'}
-        describedBy={refused === 'invalid_email' ? `${ids}-error` : undefined}
-      />
+      <div className={styles.fld}>
+        <Field
+          id={`${ids}-email`}
+          name="email"
+          label="Email"
+          type="email"
+          placeholder="you@company.com"
+          autoComplete="email"
+          required
+          className={styles.field}
+          invalid={refused === 'invalid_email'}
+          describedBy={refused === 'invalid_email' ? `${ids}-error` : undefined}
+        />
+        <LiveRegion
+          role="alert"
+          id={`${ids}-error`}
+          className={styles.fieldError}
+          text={fieldError}
+        />
+      </div>
       {sender.widget}
+      <RefusalNote
+        lines={refused && refused !== 'invalid_email' ? LOGIN_COPY.refused[refused] : null}
+      />
+      <LiveRegion
+        role="status"
+        className={styles.hum}
+        text={state === 'verifying' ? LOGIN_COPY.verifying : null}
+      />
       <Button type="submit" variant="primary" disabled={busy} className={styles.submit}>
+        {state === 'sending' ? <span className={styles.spin} aria-hidden="true" /> : null}
         {state === 'sending'
           ? LOGIN_COPY.sending
           : refused === 'failed'
@@ -88,12 +151,10 @@ export function LoginForm({
             : LOGIN_COPY.submit}
       </Button>
       <LiveRegion
-        role="alert"
-        id={`${ids}-error`}
-        className={styles.error}
-        text={refused ? LOGIN_COPY.refused[refused].join(' ') : null}
+        role="status"
+        className={styles.status}
+        text={sentHere ? LOGIN_COPY.sent : null}
       />
-      <LiveRegion role="status" className={styles.status} text={status} />
     </form>
   );
 }
