@@ -54,8 +54,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    // The theme script below sets data-theme before React hydrates, so the server's <html> and the
-    // browser's differ by that attribute on purpose.
+    // The theme script below sets data-theme before React hydrates, so the server's html element and
+    // the browser's differ by that attribute on purpose.
     <html
       lang="en"
       className={`${fraunces.variable} ${geist.variable} ${geistMono.variable} ${plexDisplay.variable} ${plexText.variable} ${plexNum.variable}`}
