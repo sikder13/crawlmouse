@@ -1,7 +1,7 @@
 /*
  * The error and not-found pages' layout (D2's v2-404.html: `.egrid`, `.emain`, `.eform`, `.acts`):
  * the message and its actions on the left, the card on the right; one column under 860px, where
- * the actions go full width.
+ * the primary action goes full width.
  */
 
 .page {
@@ -97,8 +97,10 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .actions > *,
-  .formButton {
+  /* The primary goes full width (the gate's phone rule); quiet actions keep their width and share a
+     row, as in D2's phone screens. */
+  .actions > [data-v2-primary],
+  .formButton[data-v2-primary] {
     flex: 1 1 100%;
   }
 
