@@ -7,10 +7,12 @@
  * - `overMarked`: "coming" marks on an element that names only built capabilities;
  * - `loose`: text matching a coming capability's `named` pattern outside an element carrying it;
  * - `seen`: how many coming mentions the pattern pass found, so a caller can refuse a vacuous run.
+ * With `features`, a capability the switch marks coming counts as coming too.
  * What it cannot see: a coming capability named in words its pattern does not match.
  */
 import { JSDOM } from 'jsdom';
-import { CAPABILITIES, type CapabilityKey } from '../../lib/v2/view/agencies';
+import type { Features } from '../../lib/v2/features';
+import { CAPABILITIES, namesSoon, type CapabilityKey } from '../../lib/v2/view/agencies';
 
 const keysOf = (el: Element) =>
   (el.getAttribute('data-capability') ?? '').split(' ').filter(Boolean);
@@ -23,10 +25,17 @@ function carried(node: Node): Set<string> {
   return keys;
 }
 
-const coming = (k: string) =>
-  Object.hasOwn(CAPABILITIES, k) && CAPABILITIES[k as CapabilityKey].status === 'coming';
+/**
+ * Coming on the page: not built, or (with `features`, the record the page was rendered with) on a
+ * feature the switch marks coming, as the views decide it (`namesSoon`).
+ */
+const comingIn = (features?: Features) => (k: string) =>
+  Object.hasOwn(CAPABILITIES, k) &&
+  (CAPABILITIES[k as CapabilityKey].status === 'coming' ||
+    (features !== undefined && namesSoon([k as CapabilityKey], features)));
 
-export function capabilitySweep(html: string) {
+export function capabilitySweep(html: string, features?: Features) {
+  const coming = comingIn(features);
   const doc = new JSDOM(html).window.document;
   const tagged = [...doc.querySelectorAll('[data-capability]')];
   const unknown = tagged.flatMap(keysOf).filter((k) => !Object.hasOwn(CAPABILITIES, k));
@@ -51,7 +60,7 @@ export function capabilitySweep(html: string) {
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const text = node.textContent ?? '';
     for (const [key, cap] of Object.entries(CAPABILITIES)) {
-      if (cap.status !== 'coming' || !cap.named?.test(text)) continue;
+      if (!coming(key) || !cap.named?.test(text)) continue;
       seen++;
       if (!carried(node).has(key)) loose.push(`${key}: "${text}"`);
     }

@@ -72,7 +72,7 @@ export function AgencyPlusForm({ initial = 'idle' }: { initial?: ContactState })
   const error = typeof state === 'object' ? (COPY.errors[state.error] ?? COPY.errors.failed) : null;
   return (
     <form
-      className={styles.form}
+      className={styles.reqForm}
       aria-label={COPY.formTitle}
       data-endpoint={AGENCY_PLUS_ENDPOINT}
       onSubmit={submit}

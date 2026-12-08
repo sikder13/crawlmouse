@@ -10,7 +10,7 @@ import { HEIGHT, openPreview } from './pages';
  * same shell token.
  */
 const REFERENCE = '/v2-preview/screens/agencies';
-const REDESIGNED = ['/v2-preview/screens/home'];
+const REDESIGNED = ['/v2-preview/screens/home', '/v2-preview/screens/pricing'];
 
 /** The shell: its header and footer and every element in them (`getClientRects` drops hidden ones). */
 const SHELL = [

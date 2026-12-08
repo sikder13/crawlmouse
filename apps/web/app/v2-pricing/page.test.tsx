@@ -19,6 +19,8 @@ const h = vi.hoisted(() => ({
   after: [] as (() => unknown)[],
 }));
 
+// The approved Pricing's fonts come from next/font/google, which only Next's compiler can load.
+vi.mock('@/lib/marketing-fonts', () => ({ MARKETING_FONT_VARIABLES: '' }));
 vi.mock('server-only', () => ({}));
 vi.mock('@/lib/v2/rewrite-target', () => ({ reachedByRewrite: async () => h.rewritten }));
 vi.mock('@/lib/v2/pricing/read', () => ({
@@ -108,9 +110,11 @@ describe('/v2-pricing', () => {
 
   // Q24/Q31: the buttons follow the flags of the routes they reach, read per request. The header's
   // "Log in" is one /login link either way; with the door off Free is another, and Pro's carries `next`.
+  // The feature table repeats each plan's button under its column (the approved design, note 057), so
+  // Free's and Pro's links appear twice.
   it.each([
-    ['1', 2, 1],
-    ['', 0, 2],
+    ['1', 4, 1],
+    ['', 0, 3],
   ])('V2_ACCOUNT_DOOR=%j: %i links to /signup, %i to /login', async (door, signup, login) => {
     vi.stubEnv('V2_ACCOUNT_DOOR', door);
     const html = renderToStaticMarkup(await render());

@@ -26,6 +26,10 @@ const NOT_PRICES: Record<string, number> = {
   'the first annual renewal reminder (FACTS L6)': ANNUAL_RENEWAL_REMINDER_DAYS[0],
   'the second annual renewal reminder (FACTS L6)': ANNUAL_RENEWAL_REMINDER_DAYS[1],
   'the footer’s copyright year (SiteFooter, the year the page renders)': new Date().getFullYear(),
+  'Pro’s yearly saving: twelve monthly prices less the yearly one':
+    12 * PRICES.PRO_MONTHLY - PRICES.PRO_YEARLY,
+  'Agency’s yearly saving: twelve monthly prices less the yearly one':
+    12 * PRICES.AGENCY_MONTHLY - PRICES.AGENCY_YEARLY,
 };
 
 function numbersIn(record: object): number[] {
