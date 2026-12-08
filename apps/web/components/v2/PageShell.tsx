@@ -1,5 +1,6 @@
 import { memo, type ReactNode } from 'react';
 import { BrandLink } from './BrandLink';
+import { HeaderScroll } from './HeaderScroll';
 import { NavMenu } from './NavMenu';
 import { SiteFooter, type ServiceStatus } from './SiteFooter';
 import { isGroup, type FooterGates, type NavEntry } from './footer-links';
@@ -7,7 +8,10 @@ import layout from './layout.module.css';
 import styles from './PageShell.module.css';
 
 export interface PageShellProps {
-  /** `marketing`: 72px header, no rule. `app`: 64px header with a hairline under it. */
+  /**
+   * `marketing`: 72px header, sticky glass, with a rule under it once the page has scrolled.
+   * `app`: 64px header with a hairline under it.
+   */
   header?: 'marketing' | 'app';
   /**
    * Links, and groups that open as a menu (NavMenu). The marketing header's entries are
@@ -68,6 +72,7 @@ export function PageShell({
         Skip to content
       </a>
       <header className={`${styles.header} ${styles[header]}`}>
+        {header === 'marketing' ? <HeaderScroll /> : null}
         <div className={`${layout.wrap} ${layout.row} ${styles.bar}`}>
           <Brand />
           {nav && nav.length ? (

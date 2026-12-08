@@ -2,11 +2,10 @@ import { Fragment, type ReactNode } from 'react';
 import type { PlanAction, PlanView, PricingView } from '@/lib/v2/view/pricing';
 import type { TaggedView } from '@/lib/v2/view/agencies';
 import { PRICING_COPY } from '@/lib/v2/copy/pricing';
-import { Button } from '../../Button';
 import { PageShell } from '../../PageShell';
+import { HeaderSlot } from '../../HeaderSlot';
 import { VisuallyHidden } from '../../VisuallyHidden';
-import { LOG_IN, MARKETING_NAV } from '../../footer-links';
-import { ACCOUNT_NAV } from '@/lib/v2/view/account-actions';
+import { MARKETING_NAV } from '../../footer-links';
 import { ScrollRegion } from '../../ScrollRegion';
 import { Capability, ComingMark } from '../agencies/Capability';
 import { AuditForm, START_THE_AUDIT } from '../home/AuditForm';
@@ -16,9 +15,6 @@ import { PricingMotion } from './PricingMotion';
 import s from './Pricing.module.css';
 
 export const AGENCY_PLUS_ANCHOR = 'agency-plus';
-
-/** The signed-in shell's first rail entry (Sites, the dashboard), offered in place of Log in. */
-const SIGNED_IN_ENTRY = ACCOUNT_NAV[0];
 
 /** The design's class names, through the module. A name with no rule adds nothing. */
 const c = (names: string) =>
@@ -419,17 +415,7 @@ export function PricingScreen({
       <PageShell
         nav={MARKETING_NAV}
         footerLineMark={view.footerComing ? <ComingMark label={view.footerComing} /> : null}
-        actions={
-          view.signedIn ? (
-            <Button variant="quiet" href={SIGNED_IN_ENTRY.href}>
-              {SIGNED_IN_ENTRY.label}
-            </Button>
-          ) : (
-            <Button variant="quiet" href={LOG_IN.href}>
-              {LOG_IN.label}
-            </Button>
-          )
-        }
+        actions={<HeaderSlot signedIn={view.signedIn} />}
       >
         <main>
           {other ? (
