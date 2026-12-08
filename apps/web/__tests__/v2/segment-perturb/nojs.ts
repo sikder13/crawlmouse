@@ -163,9 +163,10 @@ export const NOJS_PERTURB: PerturbTable = {
         expect: { nojs: ['partial'] },
       },
     ],
-    'page_results[].sampled': [
+    // A page with no measurement is not listed, sampled or not (note 110): one fewer row.
+    'page_results[].without_js': [
       {
-        change: (_, d) => (page(d, '/blog/winter-camping').sampled = false),
+        change: (_, d) => (page(d, '/blog/winter-camping').without_js = null),
         expect: { nojs: ['4 of the 50 measured pages'] },
       },
     ],
