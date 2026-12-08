@@ -21,7 +21,7 @@ import type {
   FixtureDataset,
   PageResult,
 } from '@crawlmouse/types/v2';
-import { aiLetter } from '@crawlmouse/engine/v2/pipeline';
+import { exampleAiLetter } from './example-ai';
 import { AGENCY_MONTHLY, EXTRA_SEAT, PRO_MONTHLY, usd } from '../../billing/prices';
 import { TRIAL_DAYS } from '../../billing/state-machine';
 import { GATES } from '../../entitlement-v2';
@@ -232,34 +232,7 @@ export interface ProductView {
   closing: { technical: string; score: number };
 }
 
-/** A stored part as the engine's input: its score, or the range it could take. */
-const measure = (c: { score: number | null; range: { min: number; max: number } | null }) =>
-  c.score === null ? { score: null, range: c.range! } : { score: c.score, range: null };
-
-/**
- * The example's AI letter at grade version 2.3.0: the engine's `aiLetter` over the check's stored
- * parts. Throws if the stored grade is withheld: the example has to show a letter.
- */
-export function exampleAiLetter(stored: AiReadability) {
-  if (stored.withheld) throw new Error('The example check withholds its AI grade');
-  const c = stored.components;
-  const letter = aiLetter({
-    access: {
-      ...measure(c.access),
-      reason: null,
-      scored_from: stored.scored_from_fewer_crawlers,
-    } as Parameters<typeof aiLetter>[0]['access'],
-    readable: measure(c.readable) as Parameters<typeof aiLetter>[0]['readable'],
-    quotable: measure(c.quotable) as Parameters<typeof aiLetter>[0]['quotable'],
-    signals: measure(c.signals) as Parameters<typeof aiLetter>[0]['signals'],
-    // A crawl cut short is a withheld reason the record keeps (too_few_pages_read), not a part.
-    cut_short: stored.withheld_reasons.includes('too_few_pages_read'),
-  });
-  if (letter.withheld) throw new Error('The engine withholds the example’s AI letter');
-  const got = c.access.score! + c.readable.score! + c.signals.score!;
-  const outOf = c.access.max + c.readable.max + c.signals.max;
-  return { letter: letter.grade, score: letter.total, got, outOf };
-}
+export { exampleAiLetter };
 
 const hostOf = (url: string) => new URL(url).host;
 const pathOf = (url: string) => new URL(url).pathname;
