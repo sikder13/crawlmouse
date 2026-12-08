@@ -67,15 +67,18 @@ export { aiLetter, AI_LETTER_OUT_OF, AI_LETTER_PARTS } from './build/ai-letter.j
 // Which fix each content check opens, for the fixture tests that hold the examples to it.
 export { CONTENT_CHECKS } from './content/checks.js';
 export { renderCheck, inFlightFromEnv } from './render/run.js';
-export type { RenderOutcome } from './render/run.js';
+export type { NotRenderedReason, RenderOutcome } from './render/run.js';
 export {
   FULL_RENDER_CHUNK_PAGES,
   FULL_RENDER_MAX_BROWSER_MS,
   FULL_RENDER_MAX_PAGES,
   FULL_RENDER_PAGE_RESERVE_MS,
   fullRenderPlan,
+  failedFullRenderSummary,
+  fullRenderSummary,
   mergeFullRender,
 } from './render/full.js';
+export type { FullRenderSummary } from './render/full.js';
 export { readableGroups } from './render/readable-groups.js';
 export { clientFromEnv, REQUEST_TIMEOUT_MS } from './render/client.js';
 export { capsFromEnv } from './render/budget.js';

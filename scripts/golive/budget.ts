@@ -179,11 +179,12 @@ const ROWS: readonly RowInput[] = [
   },
   {
     // Row 17: one run per full render a Pro or Agency member asks for (10 or 30 a month), not per
-    // check. A full render is at most 500 pages: plan, 20 chunks of 25 pages, merge, done.
+    // check. A full render is at most 500 pages: plan, 20 chunks of 25 pages, merge, done. A run
+    // that throws adds its onFailure's three: give-back, record-failure, done.
     file: 'inngest/full-render.ts',
     id: 'crawlmouse.check.render-full',
     onFailure: true,
-    callSites: 8,
+    callSites: 11,
     registration: 'V2_PIPELINE',
     trigger: 'check.render-full.requested',
     steps: 23,

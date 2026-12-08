@@ -21,15 +21,20 @@
  * `chunk` renders its pages under the browser time the full render has left, adds them to it, and
  * writes the check's heartbeat with the check's own progress, so the reaper sees the run alive.
  * `merge` writes `render-full`, every planned page in it, and gives the month's use back when the full
- * render rendered no page.
+ * render rendered no page. Either way it adds the plan's summary to `render-full-progress` (planned,
+ * rendered, the rest by reason), which the build records as `without_js.full_render`, logs it, and
+ * reports a plan none of whose pages rendered (`reportFullRender`).
  */
 import {
+  failedFullRenderSummary,
   FULL_RENDER_CHUNK_PAGES,
   fullRenderPlan,
+  fullRenderSummary,
   isReadablePoint,
   mergeFullRender,
   renderCandidates,
   renderCheck,
+  type FullRenderSummary,
   type JsTextState,
   type RenderOutcome,
 } from '@crawlmouse/engine/v2/pipeline';
@@ -50,9 +55,83 @@ interface Progress {
   states: [string, JsTextState][];
   /** The pages rendered so far, every chunk's, as one outcome without the sample. */
   done: Pick<RenderOutcome, 'pages' | 'browser_ms' | 'settle_failed'>;
+  /** What the full render did with its plan, written by `merge`; the build records it. */
+  summary?: FullRenderSummary;
+}
+
+/**
+ * The full render's summary, as the build step reads it for the check (`without_js.full_render`):
+ * undefined when no merge wrote one (the full render failed, or never planned).
+ *
+ * When there is none, it logs `full_render.no_summary` with the check id, and the read's error when
+ * the read failed (note 105). It does not throw: no grade reads the summary, so failing the build
+ * over it would cost the member the check to lose a record about it. The log is what says it is
+ * missing. Storage answers a missing object and a failed request with the same error, so the log
+ * carries the message rather than a cause.
+ */
+export async function storedFullRenderSummary(
+  deps: StepDeps,
+  event: CheckRequested,
+): Promise<FullRenderSummary | undefined> {
+  let readError: string | undefined;
+  try {
+    const summary = (await readProgress(deps, event)).summary;
+    if (summary !== undefined) return summary;
+  } catch (err) {
+    readError = err instanceof Error ? err.message : String(err);
+  }
+  console.warn(
+    JSON.stringify({
+      msg: 'full_render.no_summary',
+      checkId: event.checkId,
+      ...(readError === undefined ? {} : { read_error: readError }),
+    }),
+  );
+  return undefined;
 }
 
 const NOTHING: Progress['done'] = { pages: [], browser_ms: 0, settle_failed: false };
+
+/**
+ * CTO note 116: the full render's function failed, and its failure handler records it. The summary
+ * (engine `failedFullRenderSummary`: every planned page `phase_threw`, none rendered, `failed`) goes
+ * where `merge` writes one, so the build records it as `without_js.full_render` and the site page
+ * says the full render failed and the use was given back. It is logged and told to
+ * `deps.reportFullRender` with the error. A plan that cannot be read counts as none (0 planned).
+ *
+ * The handler gives the month's use back in a step of its own first (inngest/full-render.ts), so a
+ * failure here cannot keep the use. A report that throws is logged and does not fail the handler:
+ * the check is waiting on the handler's done event.
+ */
+export async function recordFullRenderFailure(
+  deps: StepDeps,
+  event: CheckRequested,
+  error: string,
+): Promise<FullRenderSummary> {
+  let progress: Partial<Progress> = {};
+  try {
+    progress = await readProgress(deps, event);
+  } catch {
+    // No plan was stored: the function failed before it planned.
+  }
+  const summary = failedFullRenderSummary(progress.plan ?? null);
+  await putJson(deps.evidence, pathOf(event, 'render-full-progress'), { ...progress, summary });
+  console.error(
+    JSON.stringify({ msg: 'full_render.failed', checkId: event.checkId, error, ...summary }),
+  );
+  try {
+    await deps.reportFullRender?.({ checkId: event.checkId, summary, error });
+  } catch (err) {
+    console.error(
+      JSON.stringify({
+        msg: 'full_render.report_failed',
+        checkId: event.checkId,
+        error: err instanceof Error ? err.message : String(err),
+      }),
+    );
+  }
+  return summary;
+}
 
 /** Whether the check runs its full render: see the conditions above. */
 export async function fullRenderGranted(
@@ -169,6 +248,16 @@ export function fullRenderSteps(deps: StepDeps): FullRenderSteps {
         readProgress(deps, event),
         getJson(deps.evidence, pathOf(event, 'render')) as Promise<RenderOutcome>,
       ]);
+      // What it did with its plan, counted by reason: stored for the check, logged, and reported when
+      // the plan held pages and none rendered (CTO note 103).
+      const summary = fullRenderSummary(progress.plan, progress.done, notReached);
+      await putJson(deps.evidence, pathOf(event, 'render-full-progress'), { ...progress, summary });
+      console.info(
+        JSON.stringify({ msg: 'full_render.summary', checkId: event.checkId, ...summary }),
+      );
+      if (summary.planned > 0 && summary.rendered === 0) {
+        await deps.reportFullRender?.({ checkId: event.checkId, summary });
+      }
       const rendered = progress.done.pages.filter((p) => p.rendered).length;
       if (rendered === 0) {
         // A full render that rendered no page does not count against the month.

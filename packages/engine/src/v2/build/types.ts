@@ -17,6 +17,7 @@ import type {
 } from '@crawlmouse/types/v2';
 import type { Baselines, CheckSide } from '../diff/types.js';
 import type { Grades } from '../grade/index.js';
+import type { FullRenderSummary } from '../render/full.js';
 import type { RenderOutcome } from '../render/run.js';
 
 type CheckTrigger = Check['trigger'];
@@ -55,6 +56,11 @@ export interface BuildInput {
   batches: readonly unknown[];
   /** The render step's outcome over `renderCandidates`; null when the check rendered nothing. */
   render: RenderOutcome | null;
+  /**
+   * Row 17 (CTO note 103): what the check's full render did with its plan (render/full.ts
+   * `fullRenderSummary`), recorded as `without_js.full_render`; left out when it ran none.
+   */
+  full_render?: FullRenderSummary;
   /** The site's last graded check, as diffCheck reads it (its `diff_inputs` and Check); null if none. */
   previous: CheckSide | null;
   /**

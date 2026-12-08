@@ -159,7 +159,7 @@ export function structureOf(
 }
 
 export function checkRecord(
-  input: Pick<BuildInput, 'check' | 'render'>,
+  input: Pick<BuildInput, 'check' | 'render' | 'full_render'>,
   crawl: readonly CrawlBatchResult[],
   access: readonly { finished_at: string }[],
   assembled: Assembled,
@@ -219,6 +219,8 @@ export function checkRecord(
             // At the Readable-point grade version, what Readable was measured on and which floor, if
             // any, withheld it (build/readable-point.ts); absent at any other.
             ...(graded.readable === null ? {} : { readable: graded.readable.sample }),
+            // Row 17: what the full render did with its plan, when the check ran one (note 103).
+            ...(input.full_render === undefined ? {} : { full_render: input.full_render }),
           },
     content: grades.content,
     signals: [
