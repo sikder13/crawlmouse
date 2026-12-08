@@ -186,6 +186,34 @@ test.describe('the site 404', () => {
   });
 });
 
+test.describe('the reason card’s finish', () => {
+  // D2's card (research/v2-404.html `.cd.ecard`, palette 1): the 8px radius, the `line` hairline and
+  // the two-layer shadow in light, the fainter `line2` and no shadow in dark. The values are D2's,
+  // written out as the browser reports them, not read from the tokens under test.
+  const FINISH = {
+    light: {
+      line: 'rgb(207, 216, 229)', // line #cfd8e5
+      shadow: 'rgba(14, 26, 47, 0.05) 0px 1px 2px 0px, rgba(14, 26, 47, 0.18) 0px 10px 28px -20px',
+    },
+    dark: { line: 'rgb(27, 40, 66)', shadow: 'none' }, // line2 #1b2842
+  } as const;
+
+  for (const scheme of ['light', 'dark'] as const) {
+    test(`the site 404’s card has D2’s radius, hairline and shadow, ${scheme}`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await open404(page);
+      const card = page.getByRole('region', { name: 'The usual reasons' });
+      const seen = await card.evaluate((el) => {
+        const cs = getComputedStyle(el);
+        return { radius: cs.borderTopLeftRadius, line: cs.borderTopColor, shadow: cs.boxShadow };
+      });
+      expect(seen).toEqual({ radius: '8px', ...FINISH[scheme] });
+    });
+  }
+});
+
 test.describe('the 404s’ heads', () => {
   // A 404 is no page of the site: no canonical, and not indexed. Without its own metadata the audit
   // 404 took the root layout's, the home page's canonical and "index, follow".
