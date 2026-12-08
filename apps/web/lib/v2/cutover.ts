@@ -185,12 +185,12 @@ const escapeHtml = (s: string): string => s.replace(/[&<>"']/g, (c) => `&#${c.ch
  * `cutover.test.ts` reads both values of each from that file.
  */
 export const GONE_PAGE_TOKENS = {
-  'v2-bg': ['#f7f8fa', '#0f1317'],
-  'v2-fg': ['#13161b', '#e6e9ed'],
-  'v2-mut': ['#5b6472', '#97a1ad'],
-  'v2-line': ['#e2e6eb', '#242b33'],
-  'v2-acc': ['#ff7849', '#ff7849'],
-  'v2-on-acc': ['#13161b', '#13161b'],
+  'v2-bg': ['#f2f5fa', '#0b1322'],
+  'v2-fg': ['#0e1a2f', '#f4efe6'],
+  'v2-mut': ['#4d5b72', '#9aa4b6'],
+  'v2-line': ['#cfd8e5', '#223252'],
+  'v2-acc': ['#f0602a', '#ff7849'],
+  'v2-on-acc': ['#1a1008', '#1a1008'],
 } as const;
 
 const tokenCss = (scheme: 0 | 1): string =>

@@ -10,18 +10,18 @@
 /** The tokens the page uses, light then dark, as `styles/v2/tokens.css` declares them. */
 export const GONE_TOKENS = {
   light: {
-    '--v2-bg': '#f7f8fa',
-    '--v2-fg': '#13161b',
-    '--v2-fg2': '#3d4654',
-    '--v2-line': '#e2e6eb',
+    '--v2-bg': '#f2f5fa',
+    '--v2-fg': '#0e1a2f',
+    '--v2-fg2': '#2c3a52',
+    '--v2-line': '#cfd8e5',
     '--v2-brand': '#ff7849',
     '--v2-mark-line': '#1a1a18',
   },
   dark: {
-    '--v2-bg': '#0f1317',
-    '--v2-fg': '#e6e9ed',
-    '--v2-fg2': '#b5bcc6',
-    '--v2-line': '#242b33',
+    '--v2-bg': '#0b1322',
+    '--v2-fg': '#f4efe6',
+    '--v2-fg2': '#cfc8bb',
+    '--v2-line': '#223252',
     '--v2-brand': '#ff7849',
     '--v2-mark-line': '#e6e9ed',
   },
