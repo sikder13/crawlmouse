@@ -19,6 +19,13 @@
   font: 400 16px/1.55 var(--v2-m2-text);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizelegibility;
+  /* The shared footer keeps a 96px top margin (SiteFooter.module.css `.footer`). This page's palette
+     sits on <main>, not on the shell, so that margin showed the shell's colour as a band between the
+     last section and the footer line. Main reaches down through it instead, in its own background:
+     the padding paints the 96px and the negative margin gives the same space back, so nothing moves.
+     tests/visual/footer-meets-page.spec.ts reads the painted colour there. */
+  padding-bottom: 96px;
+  margin-bottom: -96px;
 }
 .m2 a {
   color: inherit;
