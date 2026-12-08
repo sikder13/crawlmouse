@@ -242,3 +242,73 @@ describe('requestCookie', () => {
     expect(await req.json()).toEqual({ k: 1 });
   });
 });
+
+describe('what the Continue page says (lane e2, screens 27-29)', () => {
+  const ENDS = '2026-11-19T12:00:00.000Z';
+  const hook = (over: Record<string, unknown>) =>
+    runFirstLogin.mockResolvedValue({ siteId: null, siteFull: false, events: [], ...over });
+
+  it('a started trial: its end and the zone to say it in', async () => {
+    hook({ trial: 'started', trialEndsAt: ENDS, zone: 'Asia/Kolkata' });
+    expect((await afterSignIn(deps, base)).said).toEqual({
+      trial: { started: true, endsAt: ENDS, zone: 'Asia/Kolkata' },
+    });
+  });
+
+  it('a trial the ledger refused: said as refused', async () => {
+    hook({ trial: 'denied' });
+    expect((await afterSignIn(deps, base)).said).toEqual({ trial: { started: false } });
+  });
+
+  it.each(['not_first', 'not_eligible', 'failed', 'no_pepper', 'no_account'] as const)(
+    'a trial outcome of %s says nothing about a trial (no cause is invented)',
+    async (trial) => {
+      hook({ trial });
+      expect((await afterSignIn(deps, base)).said).toBeUndefined();
+    },
+  );
+
+  it('a started trial with no end on record says nothing about it', async () => {
+    hook({ trial: 'started' });
+    expect((await afterSignIn(deps, base)).said).toBeUndefined();
+  });
+
+  it('an attached site: started only when its first check was requested', async () => {
+    for (const [firstCheck, started] of [
+      ['requested', true],
+      ['has_check', false],
+      ['paused', false],
+      ['capacity', false],
+      ['domain_limit', false],
+      [null, false],
+    ] as const) {
+      hook({ trial: 'not_first', site: { host: 'a.example', added: true, firstCheck } });
+      expect((await afterSignIn(deps, base)).said).toEqual({
+        site: { host: 'a.example', added: true, checkStarted: started },
+      });
+    }
+  });
+
+  it('no room: the host, the limit and the tier, and the no-script landing is unchanged', async () => {
+    hook({
+      trial: 'not_first',
+      siteFull: true,
+      site: { host: 'b.example', added: false, limit: 1, tier: 'free' },
+    });
+    const r = await afterSignIn(deps, base);
+    expect(r.said).toEqual({ site: { host: 'b.example', added: false, limit: 1, tier: 'free' } });
+    expect(r.dest).toBe('/dashboard?notice=upgrade_required');
+  });
+
+  it('a Keep’s claim keeps what the hook said', async () => {
+    hook({ trial: 'started', trialEndsAt: ENDS, zone: 'UTC' });
+    const r = await afterSignIn(deps, { ...base, next: claimNext(CHECK) });
+    expect(r.dest).toBe('/dashboard');
+    expect(r.said).toEqual({ trial: { started: true, endsAt: ENDS, zone: 'UTC' } });
+  });
+
+  it('a hook that threw says nothing', async () => {
+    runFirstLogin.mockRejectedValue(new Error('x'));
+    expect((await afterSignIn(deps, base)).said).toBeUndefined();
+  });
+});
