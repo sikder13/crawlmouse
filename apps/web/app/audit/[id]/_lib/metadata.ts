@@ -3,7 +3,8 @@
  * path is the capability to read the audit, with the page's own path (from `auditHrefs`) as its
  * canonical. The root
  * layout's metadata (index, canonical "/") does not reach these routes' own values, so each route
- * file exports `generateMetadata` built here; `audit-routes.test.ts` holds each to it.
+ * file exports `generateMetadata` built here, through `checkPageMetadata` (page-metadata.ts) for a
+ * v2 check's pages; `audit-routes.test.tsx` holds each to it.
  */
 import type { Metadata } from 'next';
 

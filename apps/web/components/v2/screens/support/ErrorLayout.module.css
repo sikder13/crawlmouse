@@ -1,0 +1,136 @@
+/*
+ * The error and not-found pages' layout (D2's v2-404.html: `.egrid`, `.emain`, `.eform`, `.acts`):
+ * the message and its actions on the left, the card on the right; one column under 860px, where
+ * the primary action goes full width. Every H1 here is Heading `l` restyled to D2's `.emain h1`,
+ * `clamp(28px, 4vw, 40px)` at 1.15. On a phone (760px and under) the H1 of a page in the marketing
+ * shell (both 404s, the audit error) takes D2's frame rule instead, `.d2 #frame main h1` at 22px and
+ * 1.25, which outranks `.emain h1` in D2's file; the signed-in Error is outside that frame and keeps
+ * 28px. Measured in D2's file at 390: 22px/27.5px on `#nf_site`, `#nf_audit`, `#slow`; 28px/32.2px
+ * on `#seg_ref`.
+ */
+
+.page {
+  flex: 1;
+  padding-top: 48px;
+  padding-bottom: 64px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 400px);
+  gap: 24px 48px;
+  align-items: start;
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 60ch;
+}
+
+/* Two classes, so it outranks Heading's size class (and its phone step) whichever loads last. */
+.main .title {
+  font-size: clamp(28px, 4vw, 40px);
+  line-height: 1.15;
+}
+
+/* After `.main .title`, at the same weight: the marketing-shell pages' phone step (D2's frame rule). */
+@media (max-width: 760px) {
+  .main .titleShell {
+    font-size: 22px;
+    line-height: 1.25;
+  }
+}
+
+.code {
+  margin: 0;
+  font-family: var(--v2-font-mono);
+  font-size: var(--v2-text-small);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--v2-mut);
+}
+
+.lede {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.55;
+  color: var(--v2-fg2);
+}
+
+.reference {
+  margin: 0;
+  font-size: var(--v2-text-small);
+  color: var(--v2-mut);
+  overflow-wrap: anywhere;
+}
+
+/* A reference with an id: D2's `ref num`, the whole line in the numeric face with tabular figures. */
+.referenceId {
+  composes: reference;
+  font-family: var(--v2-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.num {
+  font-family: var(--v2-font-mono);
+  font-size: 0.93em;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 520px;
+}
+
+.formRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.formField {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.formField label {
+  line-height: 1.5;
+}
+
+/* Level with the field, below its label (14px at 1.5, then the stack's 6px gap). */
+.formButton {
+  flex: none;
+  margin-top: calc(var(--v2-text-small) * 1.5 + 6px);
+}
+
+@media (max-width: 860px) {
+  .page {
+    padding-top: 28px;
+  }
+
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* The primary goes full width (the gate's phone rule); quiet actions keep their width and share a
+     row, as in D2's phone screens. */
+  .actions > [data-v2-primary],
+  .formButton[data-v2-primary] {
+    flex: 1 1 100%;
+  }
+
+  .formButton {
+    margin-top: 0;
+  }
+}

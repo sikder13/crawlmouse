@@ -5,7 +5,6 @@
  * kept, so no value can carry a line break, an address or a header into the email. The property test
  * beside this file holds that for any string in any field.
  */
-import { FixTypeSchema } from '@crawlmouse/types/v2';
 import { SUPPORT_COPY, SUPPORT_EMAIL } from '../copy/support';
 
 export type SupportTopic = keyof typeof SUPPORT_COPY.mail.subject;
@@ -33,7 +32,31 @@ const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EVENT_ID = /^[0-9a-f]{32}$/i;
 const DIGEST = /^[0-9A-Za-z]{1,32}$/;
 const PATH = /^\/[A-Za-z0-9/_.-]{0,200}$/;
-const FIX_TYPES: ReadonlySet<string> = new Set(FixTypeSchema.options);
+/**
+ * The contract's fix types (FixTypeSchema), as plain strings. global-error.tsx imports this file and
+ * ships in every page's bundle; the schema is a zod enum, and zod probes Function("") when it loads,
+ * which the CSP reports as eval. mailto.test.ts pins this list to FixTypeSchema.options.
+ */
+export const FIX_TYPE_NAMES = [
+  'robots_txt_blocks_crawler',
+  'edge_rule_blocks_crawler',
+  'client_rendered_template',
+  'orphan_pages',
+  'quotable_opening',
+  'generic_anchor_text',
+  'deep_pages',
+  'specs_as_images',
+  'missing_author_date',
+  'js_only_navigation',
+  'redirect_chain',
+  'duplicate_pagination',
+  'canonical_mismatch',
+  'hreflang_gap',
+  'missing_schema_description',
+  'no_question_headings',
+] as const;
+
+const FIX_TYPES: ReadonlySet<string> = new Set(FIX_TYPE_NAMES);
 
 const isFixType = (v: string) => FIX_TYPES.has(v);
 
@@ -49,14 +72,35 @@ const FIELDS: readonly [keyof SupportRequest, string, (v: string) => boolean][] 
   ['digest', 'Server reference', (v) => DIGEST.test(v)],
 ];
 
-export function supportMailto(input: SupportRequest): string {
-  const topic: SupportTopic = Object.hasOwn(SUPPORT_COPY.mail.subject, input.topic)
-    ? input.topic
-    : 'general';
-  const lines = FIELDS.flatMap(([key, label, accepts]) => {
-    const value = input[key];
-    return typeof value === 'string' && accepts(value) ? [`${label}: ${value}`] : [];
+const topicOf = (input: SupportRequest): SupportTopic =>
+  Object.hasOwn(SUPPORT_COPY.mail.subject, input.topic) ? input.topic : 'general';
+
+/** One id line of the support email: its label ("Page", "Site", "Reference", …) and its value. */
+export interface SupportLine {
+  field: keyof SupportRequest;
+  label: string;
+  value: string;
+}
+
+/**
+ * The id lines the support email carries, in its order: each field whose value passes its test.
+ * The email's body is built from these, and a page that says what the email holds reads them too,
+ * so the two cannot disagree.
+ */
+export function supportLines(input: SupportRequest): SupportLine[] {
+  return FIELDS.flatMap(([field, label, accepts]) => {
+    const value = input[field];
+    return typeof value === 'string' && accepts(value) ? [{ field, label, value }] : [];
   });
+}
+
+/** The line after the ids, where the reader starts writing. */
+export const supportPrompt = (input: SupportRequest): string =>
+  SUPPORT_COPY.mail.prompt[topicOf(input)];
+
+export function supportMailto(input: SupportRequest): string {
+  const topic = topicOf(input);
+  const lines = supportLines(input).map((l) => `${l.label}: ${l.value}`);
   const body = [...lines, '', SUPPORT_COPY.mail.prompt[topic], ''].join('\r\n');
   const subject = SUPPORT_COPY.mail.subject[topic];
   return `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
