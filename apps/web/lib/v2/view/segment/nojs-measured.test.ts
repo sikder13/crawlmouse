@@ -7,8 +7,8 @@
  * Production, check c2c5ddb9 (nahltech.com, full render): 62 page results with a measurement,
  * `without_js.readable.measured_pages` 62, `coverage.pages_sampled` 23; the page read "23 of 62".
  *
- * The shape here is that one, on the bad site's first audit: 16 graded pages, 5 of them in the
- * crawler sample, 12 (and then all 16) measured without JavaScript across 4 groups.
+ * The shape here is that one, on the bad site's first audit: 21 pages found, 16 graded, 5 of them in
+ * the crawler sample, 12 (and then all 16) measured without JavaScript across 4 groups (3 in one case).
  */
 import { describe, expect, it } from 'vitest';
 import type { Check, FixtureDataset } from '@crawlmouse/types/v2';
@@ -33,7 +33,8 @@ function shaped(measured: number, groups = 4) {
     const unsampled = rows.filter((p) => !p.sampled);
     for (const p of unsampled.slice(0, measured - sampled.length)) p.without_js = { ...shape };
     for (const p of unsampled.slice(measured - sampled.length)) p.without_js = null;
-    c.coverage!.pages_discovered = 16;
+    // More pages found than graded, so no count can stand in for the graded total (mutation G).
+    c.coverage!.pages_discovered = 21;
     c.coverage!.pages_crawled = 16;
     c.coverage!.pages_sampled = 5;
     c.without_js!.readable = {
