@@ -195,7 +195,8 @@ export function ProductScreen({
     >
       <main className={s.m2} data-v2-product="">
         <div className={c('story')} id={ROOT_ID}>
-          <svg className={c('thread')} data-thread="" aria-hidden="true" />
+          {/* Sized by ProductMotion; no box until then, so nothing moves when it is drawn. */}
+          <svg className={c('thread')} data-thread="" aria-hidden="true" width={0} height={0} />
 
           <div className={c('wrap phero')}>
             <div className={c('ph-top')}>

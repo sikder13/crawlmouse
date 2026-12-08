@@ -1703,6 +1703,25 @@
 .m2 .win2 {
   container-type: inline-size;
 }
+/*
+ * The window's height before HomeMotion sizes it: size()'s rule written in CSS, so the first paint
+ * draws the window at the height the script then sets, and nothing on the first screen moves when
+ * it runs (Q2's load shift, 0.08 at 1100px). Desktop: the window's inner width over 1.5, at most
+ * 780px and the screen less the header and 64px, at least 330px. Phone: its inner width over 0.7,
+ * at most 560px, at least 270px; size() also keeps it above the fold, which depends on where the
+ * stage starts and stays the script's.
+ */
+.m2 .stage2 {
+  container-type: inline-size;
+}
+.m2 .win2 {
+  height: max(330px, min(100dvh - 136px, 780px, (min(100cqi, 1280px) - 2px) / 1.5));
+}
+@media (max-width: 760px) {
+  .m2 .win2 {
+    height: max(270px, min(560px, (min(100cqi, 1280px) - 2px) / 0.7));
+  }
+}
 @container (max-width:1000px) {
   .m2 .s-crawlers {
     grid-template-columns: 1fr;
