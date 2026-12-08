@@ -43,6 +43,7 @@ const ROUTES: Readonly<Record<string, () => Promise<RouteModule>>> = {
   '/subprocessors': () => import('../../app/subprocessors/page'),
   '/takedown': () => import('../../app/takedown/page'),
   '/agencies': () => import('../../app/agencies/page'),
+  '/product': () => import('../../app/product/page'),
   '/check/:question': () => import('../../app/check/[question]/page'),
   '/help': () => import('../../app/help/page'),
   '/help/:slug': () => import('../../app/help/[slug]/page'),

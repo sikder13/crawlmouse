@@ -56,6 +56,7 @@ import { opsFunctions } from '../ops/functions';
 import { ledgerWorkFromEnv } from '../ledger/functions';
 import { putLedgerDraft } from '../ledger/store';
 import { sentryCheckFailureReporter } from './check-failure-sentry';
+import { sentryFullRenderReporter } from './full-render-sentry';
 import { CRAWL_USER_AGENT } from './discover';
 import { supabaseEvidenceStore } from './evidence';
 import { expireUnkept, purgeRemoved, settleKept, type ExpireDeps } from './expire';
@@ -69,6 +70,7 @@ import {
   fullRenderSteps,
   NO_DAILY_BUDGET,
   reapStalled,
+  recordFullRenderFailure,
   type StepDeps,
 } from './steps';
 import { supabaseRenderBudget } from './render-budget';
@@ -163,6 +165,8 @@ export function inngestFunctions(
     createFullRenderFn(
       () => fullRenderSteps(stepDeps(env, wiring.stores(env))),
       (event) => wiring.store(env).giveBackFullRender(event.checkId),
+      // CTO note 116: a failed full render is recorded for the check and reported, not dropped.
+      (event, error) => recordFullRenderFailure(stepDeps(env, wiring.stores(env)), event, error),
     ),
     createCheckReaperFn(() => reapStalled(wiring.store(env), Date.now)),
     createExpireAnonymousChecksFn({
@@ -220,5 +224,6 @@ export function stepDeps(env: Env, stores: StepStores): StepDeps {
       inFlight: inFlightFromEnv(env),
     },
     discover: { fetch: safeFetch, userAgent: CRAWL_USER_AGENT, now: Date.now },
+    reportFullRender: sentryFullRenderReporter,
   };
 }
