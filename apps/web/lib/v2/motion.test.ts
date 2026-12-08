@@ -46,8 +46,15 @@ describe('the CSS transitions on the audit-flow screens', () => {
     .filter((f) => f.endsWith('.css'))
     // The approved Home (note 057) is a marketing page, not the audit flow, and its hover and
     // pill transitions are the design's own; reduced motion turns them off with the rest of it.
-    // The approved Product page (note 030) is a marketing page on the same palette, likewise.
-    .filter((f) => !f.startsWith(`home${sep}`) && !f.startsWith(`product${sep}`))
+    // The approved Product page (note 030) is a marketing page on the same palette, likewise,
+    // and so is the approved Pricing page (note 091, `pricing-hifi.html`): its card, button and
+    // switch transitions are pinned against that file by tests/visual/pricing-motion.spec.ts.
+    .filter(
+      (f) =>
+        !f.startsWith(`home${sep}`) &&
+        !f.startsWith(`product${sep}`) &&
+        !f.startsWith(`pricing${sep}`),
+    )
     .map((f) => ({
       file: f,
       css: readFileSync(join(dir, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''),
