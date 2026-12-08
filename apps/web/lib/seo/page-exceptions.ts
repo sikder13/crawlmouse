@@ -47,13 +47,6 @@ export const PAGE_EXCEPTIONS: readonly PageException[] = [
     }),
   ),
   {
-    path: '/product',
-    rule: 'title-length',
-    builds: BOTH,
-    reason:
-      'CTO: the Product title (62 characters) predates its sitemap entry; a shorter one is a copy change not yet ruled',
-  },
-  {
     path: '/blog/ai-crawler-access-test-2026',
     rule: 'title-length',
     builds: BOTH,
