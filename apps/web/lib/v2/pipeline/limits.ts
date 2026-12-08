@@ -114,8 +114,8 @@ export const REAP_AFTER_S = 130 * 60;
  * check deferred for good.
  */
 export const RESUME_GRACE_S = 30 * 60;
-/** An audit nobody keeps stays readable this long after it was requested (CC-22b D8). */
-export const ANONYMOUS_EXPIRY_HOURS = 24;
+/** An audit nobody keeps stays readable this long after it was requested: its own module, so client copy can read it. */
+export { ANONYMOUS_EXPIRY_HOURS } from './anonymous-expiry';
 /** Manual and fix re-check requests in one 2-minute bucket are one check (ARCH-2 §4.1). */
 export const MANUAL_BUCKET_S = 120;
 /** Deploy hooks in one 10-minute bucket are one check: its own module, so client copy can read it. */
