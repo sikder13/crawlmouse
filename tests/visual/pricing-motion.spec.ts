@@ -141,3 +141,34 @@ test.describe('Pricing hover and switch, at 1280px', () => {
     expect((await price(page, 'pro')).transform).toBe('none');
   });
 });
+
+/**
+ * The buttons' own states, on both pages that port the approved files (note 095): the transition is
+ * on the button at rest, not only while hovered, so leaving a button eases back too; a press moves it
+ * down 1px. Measured on production before this change: 0s at rest on both pages.
+ */
+test.describe("Home's and Pricing's buttons, at 1280px", () => {
+  test.use({ viewport: { width: 1280, height: HEIGHT[1280] } });
+  for (const [name, path, root] of [
+    ['Home', '/v2-preview/screens/home', '[data-v2-home]'],
+    ['Pricing', PATH, '[data-v2-pricing]'],
+  ] as const) {
+    test(`${name}: transition at rest, and a press moves the button down 1px`, async ({ page }) => {
+      await openPreview(page, path);
+      const btn = page.locator(`${root} main [class*="btn"]`).first();
+      await btn.scrollIntoViewIfNeeded();
+      const rest = await btn.evaluate((el) => {
+        const s = getComputedStyle(el);
+        return [s.transitionProperty, s.transitionDuration];
+      });
+      expect(rest[0]).toContain('border-color');
+      expect(rest[1]!.split(', ').every((d) => d === '0.15s')).toBe(true);
+      const box = (await btn.boundingBox())!;
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down();
+      const pressed = await btn.evaluate((el) => getComputedStyle(el).transform);
+      await page.mouse.up();
+      expect(pressed).toBe('matrix(1, 0, 0, 1, 0, 1)');
+    });
+  }
+});
