@@ -61,10 +61,16 @@ export const INVENTORY: InventoryEntry[] = [
     'checks[].technical_seo.grade',
     'checks[].technical_seo.score',
   ]),
-  entry('ai', ['Home', 'Result', 'Crawl'], 'AI readability letter and score', [
+  entry('ai', ['Result', 'Crawl'], 'AI readability letter and score', [
     'checks[].ai_readability.grade',
     'checks[].ai_readability.total',
   ]),
+  entry(
+    'ai-example',
+    ['Home'],
+    "Home's example AI readability letter and score, worked out from the scored parts",
+    ['checks[].ai_readability.components'],
+  ),
   entry('ai-withheld', ['Result', 'Crawl'], 'The access range, when AI readability is withheld', [
     'checks[].ai_readability.access_range',
   ]),
