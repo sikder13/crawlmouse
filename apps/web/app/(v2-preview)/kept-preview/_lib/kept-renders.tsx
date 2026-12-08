@@ -30,7 +30,6 @@ export const KEPT_RENDERS: Record<string, () => Promise<ReactNode>> = {
     ),
   bot: async () => keptPage((await import('@/app/bot/page')).default()),
   guides: async () => keptPage((await import('@/app/guides/page')).default(), [], 'v2'),
-  login: async () => keptPage((await import('@/app/login/page')).default()),
   status: async () => keptPage((await import('@/app/status/page')).default()),
   takedown: async () => legalPage((await import('@/app/takedown/page')).default()),
   privacy: async () => legalPage((await import('@/app/privacy/page')).default()),
