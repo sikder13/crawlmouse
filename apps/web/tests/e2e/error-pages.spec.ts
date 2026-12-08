@@ -45,8 +45,18 @@ function linkOf(page: Page, exit: Exit): Locator {
     .first();
 }
 
-async function leaveBy(page: Page, start: string, h1: string, exit: Exit) {
-  await page.goto(start);
+/**
+ * Opens the 404 and waits for its v2 screen: the island draws it in the browser (NotFoundIsland), so
+ * until then the page holds only the plain fallback.
+ */
+async function open404(page: Page) {
+  const answer = await page.goto(MISSING);
+  await page.locator('[data-v2-shell]').waitFor();
+  return answer;
+}
+
+async function leaveBy(page: Page, h1: string, exit: Exit) {
+  await open404(page);
   await expect(page.locator('h1')).toHaveText(h1);
   if (exit.menu !== null) await page.getByRole('button', { name: exit.menu }).click();
   const link = linkOf(page, exit);
@@ -56,6 +66,7 @@ async function leaveBy(page: Page, start: string, h1: string, exit: Exit) {
   const answer = await page.request.get(exit.href);
   expect(answer.status(), `${exit.name} → ${exit.href}`).toBe(200);
   await page.goBack();
+  await page.locator('[data-v2-shell]').waitFor();
   await expect(page.locator('h1')).toHaveText(h1);
   return true;
 }
@@ -64,7 +75,7 @@ test.describe('the site 404', () => {
   test('answers 404 with the design’s page: one H1, the address form, one primary', async ({
     page,
   }) => {
-    const answer = await page.goto(MISSING);
+    const answer = await open404(page);
     expect(answer?.status()).toBe(404);
     await expect(page.locator('h1')).toHaveText(H1_404);
     await expect(page.getByLabel('Audit a site: type its address')).toBeVisible();
@@ -77,7 +88,7 @@ test.describe('the site 404', () => {
   test('leaves by every link it shows, each landing on a page that answers 200', async ({
     page,
   }) => {
-    await page.goto(MISSING);
+    await open404(page);
     const exits = await exitsOf(page);
     // The content's three, the header's Log in, and at least the footer's columns.
     expect(exits.map((e) => e.href)).toEqual(
@@ -85,18 +96,19 @@ test.describe('the site 404', () => {
     );
     let clicked = 0;
     for (const exit of exits) {
-      if (await leaveBy(page, MISSING, H1_404, exit)) clicked += 1;
+      if (await leaveBy(page, H1_404, exit)) clicked += 1;
     }
     // A link hidden at this width (the header's nav on a phone) is not clickable, and is not counted.
     expect(clicked).toBeGreaterThanOrEqual(10);
   });
 
   test('the form refuses a non-address in place and keeps focus in the field', async ({ page }) => {
-    await page.goto(MISSING);
+    await open404(page);
     const field = page.getByLabel('Audit a site: type its address');
     await field.fill('not an address');
     await field.press('Enter');
-    await expect(page.getByRole('alert')).not.toBeEmpty();
+    // The form's own alert: Next's route announcer is a second one on every page.
+    await expect(page.locator('form[aria-label="Audit a site"] [role="alert"]')).not.toBeEmpty();
     await expect(field).toBeFocused();
     await expect(page).toHaveURL(new RegExp(`${MISSING}$`));
   });
@@ -104,7 +116,7 @@ test.describe('the site 404', () => {
   test('Tab reaches the field, then Start the audit, then Pricing, Help and log in', async ({
     page,
   }) => {
-    await page.goto(MISSING);
+    await open404(page);
     const order: string[] = [];
     for (let i = 0; i < 40; i += 1) {
       await page.keyboard.press('Tab');
