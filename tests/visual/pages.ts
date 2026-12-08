@@ -158,16 +158,35 @@ export async function settleCanvases(page: Page) {
   });
 }
 
-/** Wait until every animation on the page that has an end has reached it. */
+/**
+ * Wait until every animation on the page that has an end has reached it, and none has started for
+ * three looks 100ms apart. One wait is not enough: a theme applied on mount (SeatTheme,
+ * ThemeControl) can land after the network is quiet, and it starts the controls' .15s colour
+ * transitions then; a check read inside one sees a colour between the two themes' (CI run
+ * 48032381341, Reports, Agency at 1280px: no orange at all).
+ */
 export async function settleAnimations(page: Page) {
-  await page.evaluate(() =>
-    Promise.all(
+  await page.evaluate(async () => {
+    const finite = () =>
       document
         .getAnimations()
-        .filter((a) => Number.isFinite(Number(a.effect?.getComputedTiming().endTime)))
-        .map((a) => a.finished.catch(() => undefined)),
-    ),
-  );
+        .filter(
+          (a) =>
+            a.playState !== 'finished' &&
+            Number.isFinite(Number(a.effect?.getComputedTiming().endTime)),
+        );
+    const pause = () => new Promise((resolve) => setTimeout(resolve, 100));
+    let quiet = 0;
+    for (let look = 0; look < 50 && quiet < 3; look += 1) {
+      const running = finite();
+      if (running.length === 0) quiet += 1;
+      else {
+        quiet = 0;
+        await Promise.all(running.map((a) => a.finished.catch(() => undefined)));
+      }
+      await pause();
+    }
+  });
 }
 
 /**
