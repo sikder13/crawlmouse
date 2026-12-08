@@ -43,6 +43,18 @@ describe('POST /api/auth/logout', () => {
     expect(res.headers.get('Cache-Control')).toContain('no-store');
   });
 
+  it('with V2_CHECKS_PUBLIC on, lands on the v2 log in, which says the reader is logged out', async () => {
+    vi.stubEnv('V2_CHECKS_PUBLIC', '1');
+    try {
+      const res = await POST(req());
+      expect(res.status).toBe(303);
+      expect(res.headers.get('location')).toBe('https://crawlmouse.com/login?signed_out=1');
+      expect(res.headers.get('Cache-Control')).toContain('no-store');
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('best-effort revokes the session server-side, scoped to this device (not all devices)', async () => {
     await POST(req());
     expect(signOut).toHaveBeenCalledTimes(1);

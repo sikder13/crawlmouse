@@ -15,9 +15,10 @@ vi.mock('@/lib/supabase/server', () => ({
 }));
 
 import KeptLoginPage from './page';
+import { LOGIN_COPY } from '@/components/v2/screens/login/login-copy';
 
-const props = (next?: string) =>
-  ({ searchParams: Promise.resolve(next === undefined ? {} : { next }) }) as never;
+const props = (next?: string, more: Record<string, string> = {}) =>
+  ({ searchParams: Promise.resolve(next === undefined ? more : { next, ...more }) }) as never;
 
 async function redirectOf(next?: string): Promise<string | null> {
   try {
@@ -56,5 +57,51 @@ describe('/login for a person already signed in (D-38)', () => {
     expect(await redirectOf()).toBeNull();
     const html = renderToStaticMarkup(<>{await KeptLoginPage(props())}</>);
     expect(html).toContain('<form');
+  });
+});
+
+const page = async (next?: string, more?: Record<string, string>) =>
+  renderToStaticMarkup(<>{await KeptLoginPage(props(next, more))}</>);
+
+describe('/login on v2 (lane e)', () => {
+  it('is the v2 log-in screen, not v1 in the v2 shell', async () => {
+    const html = await page();
+    expect(html).toContain(`>${LOGIN_COPY.heading}</h1>`);
+    expect(html).not.toContain('data-v1-content');
+  });
+
+  it('?signed_out=1 says the reader is logged out on this browser', async () => {
+    expect(await page(undefined, { signed_out: '1' })).toContain(LOGIN_COPY.signedOut.title);
+    expect(await page()).not.toContain(LOGIN_COPY.signedOut.title);
+  });
+
+  it.each(['0', 'x', '', 'true', '1 '])(
+    '?signed_out=%j is not where logging out lands, so it says nothing',
+    async (value) => {
+      expect(await page(undefined, { signed_out: value })).not.toContain(
+        LOGIN_COPY.signedOut.title,
+      );
+    },
+  );
+
+  it('a same-origin next says a page sent the reader; another origin is not a next', async () => {
+    expect(await page('/sites/a.example')).toContain(LOGIN_COPY.next.title);
+    expect(await page('//evil.example/')).not.toContain(LOGIN_COPY.next.title);
+    expect(await page('https://evil.example/')).not.toContain(LOGIN_COPY.next.title);
+  });
+
+  it('links to /signup only while V2_ACCOUNT_DOOR is on', async () => {
+    expect(await page()).not.toContain('href="/signup"');
+    vi.stubEnv('V2_ACCOUNT_DOOR', '1');
+    expect(await page()).toContain('href="/signup"');
+  });
+
+  it('keeps v1 /login’s title, robots and canonical (§13)', async () => {
+    const { metadata } = await import('./page');
+    expect(metadata).toEqual({
+      title: 'Sign in',
+      robots: { index: false, follow: true },
+      alternates: { canonical: '/login' },
+    });
   });
 });

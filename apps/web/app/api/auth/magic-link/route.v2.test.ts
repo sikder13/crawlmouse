@@ -86,6 +86,20 @@ describe('with V2_ACCOUNT_DOOR=1', () => {
     expect(cookieNamed(res, 'post_login_next')).toMatch(/Max-Age=900/);
   });
 
+  it('a v2 log-in (zone, no site): the page it asked for is kept, as v1 kept it', async () => {
+    const res = await call({ email: 'a@b.com', tz: 'UTC', next: '/sites/a.example' });
+    expect(res.status).toBe(200);
+    expect(valueOf(res, 'post_login_next')).toBe('/sites/a.example');
+    expect(cookieNamed(res, 'post_login_next')).toMatch(/Max-Age=900/);
+  });
+
+  it('a door request’s next that is not a same-origin path is not kept: /dashboard', async () => {
+    for (const next of ['//evil.example/', 'https://evil.example/', 'javascript:alert(1)']) {
+      const res = await call({ email: 'a@b.com', tz: 'UTC', next });
+      expect(valueOf(res, 'post_login_next'), next).toBe('/dashboard');
+    }
+  });
+
   it('a sign-up: next is /dashboard, and cm_auth_signup carries the normalised host and the zone', async () => {
     const res = await call({
       email: 'a@b.com',
