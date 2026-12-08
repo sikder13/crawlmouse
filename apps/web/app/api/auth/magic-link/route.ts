@@ -94,9 +94,26 @@ export async function POST(req: Request) {
       ? { allowed: true }
       : await checkRateLimit(`magic:ip:${ip}`, MAGIC_LINK_PER_IP_PER_HOUR, HOUR_MS);
   if (!byIp.allowed || !byEmail.allowed) {
+    // When the next request is allowed: the later end of the refusing buckets' windows, since
+    // either one alone still refuses before it. Said as the account routes say it (`tooSoonTo`):
+    // `nextAllowedAt` for the form to show as a time, `Retry-After` in whole seconds.
+    const ends = [byIp, byEmail]
+      .flatMap((b) => (!b.allowed && 'resetAt' in b ? [b.resetAt.getTime()] : []))
+      .filter(Number.isFinite);
+    const until = ends.length ? Math.max(...ends) : null;
     return NextResponse.json(
-      { error: 'Too many sign-in requests. Try again later.', code: 'rate_limited' },
-      { status: 429 },
+      {
+        error: 'Too many sign-in requests. Try again later.',
+        code: 'rate_limited',
+        ...(until === null ? {} : { nextAllowedAt: new Date(until).toISOString() }),
+      },
+      {
+        status: 429,
+        headers:
+          until === null
+            ? undefined
+            : { 'retry-after': String(Math.max(1, Math.ceil((until - Date.now()) / 1000))) },
+      },
     );
   }
 
