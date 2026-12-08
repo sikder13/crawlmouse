@@ -98,7 +98,9 @@ export async function POST(req: Request) {
     // either one alone still refuses before it. Said as the account routes say it (`tooSoonTo`):
     // `nextAllowedAt` for the form to show as a time, `Retry-After` in whole seconds.
     const ends = [byIp, byEmail]
-      .flatMap((b) => (!b.allowed && 'resetAt' in b ? [b.resetAt.getTime()] : []))
+      .flatMap((b) =>
+        !b.allowed && 'resetAt' in b && b.resetAt instanceof Date ? [b.resetAt.getTime()] : [],
+      )
       .filter(Number.isFinite);
     const until = ends.length ? Math.max(...ends) : null;
     return NextResponse.json(
