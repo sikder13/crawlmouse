@@ -112,7 +112,10 @@ async function axePasses(page: Page, scope = 'body') {
     content:
       '[data-v2-home] [aria-hidden="true"] { visibility: hidden !important; } ' +
       '[data-v2-home] *::before, [data-v2-home] *::after { content: none !important; } ' +
-      '[data-v2-home] * { background-image: none !important; }',
+      '[data-v2-home] * { background-image: none !important; } ' +
+      // Pricing's plan cards (role group) carry the same glow and rim, and the Pro card a gradient fill.
+      '[data-v2-pricing] [role="group"]::before, [data-v2-pricing] [role="group"]::after { content: none !important; } ' +
+      '[data-v2-pricing] [role="group"] { background-image: none !important; }',
   });
   await page.evaluate(() => {
     document.querySelectorAll('[data-v2-scroll-region]').forEach((r) => {
