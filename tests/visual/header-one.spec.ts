@@ -98,10 +98,12 @@ for (const scheme of ['light', 'dark'] as const) {
         expect(reads.Pricing, 'Pricing against Home').toEqual(reads.Home);
       });
 
-      test('the bar is sticky glass, and draws its bottom rule once the page has scrolled', async ({
-        page,
-      }) => {
-        for (const [name, path] of PAGES) {
+      // One test per page: each loads one page, so a slow first build of one route cannot spend
+      // the time of all three.
+      for (const [name, path] of PAGES)
+        test(`${name}: the bar is sticky glass, and draws its bottom rule once the page has scrolled`, async ({
+          page,
+        }) => {
           await openPreview(page, path);
           const top = (await readHeader(page)).bar!;
           expect(top.position, name).toBe('sticky');
@@ -132,8 +134,7 @@ for (const scheme of ['light', 'dark'] as const) {
           await expect
             .poll(async () => (await readHeader(page)).bar!['border-bottom-color'])
             .toBe('rgba(0, 0, 0, 0)');
-        }
-      });
+        });
     });
   }
 }
