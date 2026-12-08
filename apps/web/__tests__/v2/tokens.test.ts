@@ -249,8 +249,9 @@ describe('v2 tokens: values match their stated source', () => {
     expect(wrong).toEqual([]);
   });
 
-  it('starts every font-sourced value with the variable lib/fonts.ts declares for that family', () => {
-    const fontsTs = readFileSync(join(WEB_ROOT, 'lib', 'fonts.ts'), 'utf8');
+  it('starts every font-sourced value with the variable lib/marketing-fonts.ts declares for that family', () => {
+    // lib/fonts.ts re-exports these calls for the root layout (the test below).
+    const fontsTs = readFileSync(join(WEB_ROOT, 'lib', 'marketing-fonts.ts'), 'utf8');
     const variableOf = (family: string) => {
       const ctor = family.replace(/ /g, '_');
       const m = new RegExp(`= ${ctor}\\(\\{[\\s\\S]*?variable: '([^']+)'`).exec(fontsTs);
@@ -293,22 +294,29 @@ describe('v2 tokens: values match their stated source', () => {
   });
 
   it('sets every v2 page in IBM Plex through the variables the root layout puts on <html>', () => {
-    expect(root.get('--v2-font-display')?.value).toMatch(/^var\(--font-v2-display\),/);
-    expect(root.get('--v2-font-body')?.value).toMatch(/^var\(--font-v2-text\),/);
-    expect(root.get('--v2-font-mono')?.value).toMatch(/^var\(--font-v2-num\),/);
+    expect(root.get('--v2-font-display')?.value).toMatch(/^var\(--font-plex-condensed\),/);
+    expect(root.get('--v2-font-body')?.value).toMatch(/^var\(--font-plex-sans\),/);
+    expect(root.get('--v2-font-mono')?.value).toMatch(/^var\(--font-plex-mono\),/);
     // No v2 token names the v1 faces (note 121: no Fraunces or Geist on v2 pages).
     expect(decls.filter((d) => /fraunces|geist/i.test(d.value)).map((d) => d.name)).toEqual([]);
-    // The variables resolve at :root only if <html> carries their classes (note 060).
+    // The variables resolve at :root only if <html> carries their classes.
     const layout = readFileSync(join(WEB_ROOT, 'app', 'layout.tsx'), 'utf8');
     const html = /<html[\s\S]*?>/.exec(layout)?.[0] ?? '';
     for (const f of ['plexDisplay', 'plexText', 'plexNum']) {
       expect(html, f).toContain(`\${${f}.variable}`);
     }
-    // A v1 page never uses these faces; without preload it downloads none of them.
+    // They are Home's three calls, so one set of Plex files serves every page, and they are
+    // preloaded: a v2 page that fetched them late swapped them in after the first paint.
     const fontsTs = readFileSync(join(WEB_ROOT, 'lib', 'fonts.ts'), 'utf8');
-    for (const v of ['--font-v2-display', '--font-v2-text', '--font-v2-num']) {
-      const call = new RegExp(`\\(\\{[^}]*variable: '${v}'[^}]*\\}\\)`).exec(fontsTs)?.[0] ?? '';
-      expect(call, v).toContain('preload: false');
+    expect(fontsTs).toMatch(
+      /export \{\s*plexCondensed as plexDisplay,\s*plexSans as plexText,\s*plexMono as plexNum,?\s*\} from '\.\/marketing-fonts';/,
+    );
+    expect(fontsTs).not.toMatch(/IBM_Plex/);
+    const marketing = readFileSync(join(WEB_ROOT, 'lib', 'marketing-fonts.ts'), 'utf8');
+    for (const v of ['--font-plex-condensed', '--font-plex-sans', '--font-plex-mono']) {
+      const call = new RegExp(`\\(\\{[^}]*variable: '${v}'[^}]*\\}\\)`).exec(marketing)?.[0] ?? '';
+      expect(call, v).not.toBe('');
+      expect(call, v).not.toContain('preload');
     }
   });
 

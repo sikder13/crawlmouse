@@ -84,10 +84,10 @@
 
   /* Type: IBM Plex, the designers' one face for every v2 page (note 121) */
   --v2-font-display:
-    var(--font-v2-display), ui-sans-serif, sans-serif; /* font: IBM Plex Sans Condensed */
+    var(--font-plex-condensed), ui-sans-serif, sans-serif; /* font: IBM Plex Sans Condensed */
   --v2-font-body:
-    var(--font-v2-text), ui-sans-serif, system-ui, sans-serif; /* font: IBM Plex Sans */
-  --v2-font-mono: var(--font-v2-num), ui-monospace, monospace; /* font: IBM Plex Mono */
+    var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif; /* font: IBM Plex Sans */
+  --v2-font-mono: var(--font-plex-mono), ui-monospace, monospace; /* font: IBM Plex Mono */
   --v2-weight-display: 600; /* base.css: h1,h2,h3 font-weight */
   --v2-tracking-display: -0.02em; /* base.css: h1,h2,h3 letter-spacing */
   --v2-line-body: 1.55; /* base.css: body line-height */

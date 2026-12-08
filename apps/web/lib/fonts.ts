@@ -1,11 +1,4 @@
-import {
-  Fraunces,
-  Geist,
-  Geist_Mono,
-  IBM_Plex_Mono,
-  IBM_Plex_Sans,
-  IBM_Plex_Sans_Condensed,
-} from 'next/font/google';
+import { Fraunces, Geist, Geist_Mono } from 'next/font/google';
 
 export const fraunces = Fraunces({
   subsets: ['latin'],
@@ -28,32 +21,15 @@ export const geistMono = Geist_Mono({
 
 /*
  * The v2 pages' one face (note 121): IBM Plex, condensed for headings, Sans for text, Mono for
- * figures. The root layout sets these variables on <html>, so the v2 tokens (styles/v2/tokens.css)
- * resolve them at :root on every page. `preload: false` keeps them off the v1 pages, which never
- * use them: a face that no element uses is not downloaded, so a v1 page pays only for the
- * @font-face rules. Home, Pricing and Product still preload the same families through
- * lib/marketing-fonts.ts, as before.
+ * figures. They are the three calls Home, Pricing and Product already load (lib/marketing-fonts.ts),
+ * so a browser fetches one set of Plex files whichever page it opens. The root layout sets their
+ * variables on <html>, so the v2 tokens (styles/v2/tokens.css) resolve them at :root, and Next
+ * preloads them on every page: a v2 page that fetched its faces late swapped them in after the
+ * first paint and moved its text (a load shift of 0.072 in tests/visual/motion.spec.ts, against a
+ * budget of 0.002). A v1 page preloads them too, until its own cutover.
  */
-export const plexDisplay = IBM_Plex_Sans_Condensed({
-  subsets: ['latin'],
-  weight: ['500', '600'],
-  variable: '--font-v2-display',
-  display: 'swap',
-  preload: false,
-});
-
-export const plexText = IBM_Plex_Sans({
-  subsets: ['latin'],
-  weight: ['400', '500', '600'],
-  variable: '--font-v2-text',
-  display: 'swap',
-  preload: false,
-});
-
-export const plexNum = IBM_Plex_Mono({
-  subsets: ['latin'],
-  weight: ['400', '500', '600'],
-  variable: '--font-v2-num',
-  display: 'swap',
-  preload: false,
-});
+export {
+  plexCondensed as plexDisplay,
+  plexSans as plexText,
+  plexMono as plexNum,
+} from './marketing-fonts';
