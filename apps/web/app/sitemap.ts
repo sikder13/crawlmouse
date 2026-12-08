@@ -42,6 +42,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const marketing: MetadataRoute.Sitemap = [
     entry('', 1.0, 'weekly'),
     entry('/pricing', 0.9, 'monthly'),
+    // Note 084: the Product page, served whatever the flags say (app/product/page.tsx), so always listed.
+    entry('/product', 0.9, 'monthly'),
     entry('/agencies', 0.8, 'monthly'),
     entry('/ai-readiness-checker', 0.9, 'monthly'),
     entry('/blog', 0.8, 'weekly', newest(POSTS)),
