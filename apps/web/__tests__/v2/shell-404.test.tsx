@@ -23,10 +23,41 @@ describe('the site 404', () => {
     expect(doc.querySelectorAll('h1')).toHaveLength(1);
     expect(doc.querySelector('footer')).not.toBeNull();
     const main = [...doc.querySelectorAll('main a')].map((a) => a.getAttribute('href'));
-    expect(main).toEqual(['/', '/pricing', '/help']);
+    expect(main).toEqual(['/pricing', '/help', '/login']);
     expect(doc.body.innerHTML).not.toContain('bg-cream');
     // The footer is drawn in the browser, where the flags cannot be read.
     expect(doc.querySelector('footer a[href="/check/gptbot"]')).not.toBeNull();
+  });
+
+  // D2's v2-404.html, screen 1: the address form in place of a link home, and the usual reasons.
+  it('offers the address form, Pricing and Help, and the three usual reasons', () => {
+    const doc = docOf(<NotFoundScreen />);
+    const main = doc.querySelector('main')!;
+    expect(main.querySelector('h1')!.textContent).toBe('This page isn’t here');
+    expect(main.textContent).toContain(
+      'The address may be mistyped, or the page may have moved. Nothing on crawlmouse.com has this address.',
+    );
+    const form = main.querySelector('form')!;
+    const input = form.querySelector('input[name="url"]')!;
+    const label = form.querySelector(`label[for="${input.id}"]`)!;
+    expect(label.textContent).toBe('Audit a site: type its address');
+    const primary = doc.querySelectorAll('[data-v2-primary]');
+    expect(primary).toHaveLength(1);
+    expect(primary[0]!.textContent).toBe('Start the audit');
+    expect(form.contains(primary[0]!)).toBe(true);
+    const card = main.querySelector('section[aria-labelledby]')!;
+    expect(card.querySelector('h2')!.textContent).toBe('The usual reasons');
+    expect([...card.querySelectorAll('dt')].map((d) => d.textContent)).toEqual([
+      'A typing slip',
+      'An audit from an email',
+      'An old link',
+    ]);
+    expect(card.querySelector('a[href="/login"]')!.textContent).toBe('log in');
+  });
+
+  // §13: the words a search engine reads stay production's (owner sign-off needed to change them).
+  it('keeps production’s description, which the new lede does not replace', () => {
+    expect(metadata.description).toBe('The address may be mistyped, or the page may have moved.');
   });
 
   it('with public checks on, the root 404 is the island and not the shell', () => {

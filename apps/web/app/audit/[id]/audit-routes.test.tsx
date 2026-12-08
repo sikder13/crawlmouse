@@ -5,10 +5,12 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import type { ReactElement, ReactNode } from 'react';
+import { JSDOM } from 'jsdom';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { EdgeRead } from '../../../lib/v2/pipeline/load';
 import type { CheckRead } from '../../../lib/v2/pipeline/public';
+import { metadata as notFoundMetadata } from '../../not-found';
 
 vi.mock('server-only', () => ({}));
 // The pages read the seat's theme from the session (F-292); a visitor here has none.
@@ -67,6 +69,23 @@ const EDGES: Record<string, EdgeRead> = {
   'signals/page.tsx': 'into-errors',
   'structure/page.tsx': 'into-errors',
 };
+
+/** What each v2 route's page reads, as its metadata must: EDGES, and the overview's. */
+const READS: Record<string, EdgeRead> = { ...EDGES, 'overview/page.tsx': 'into-errors' };
+
+const PAGE_METADATA = (file: string) => ({
+  // v2's own title, not the root layout's v1 default ("Grade your site's internal linking").
+  title: 'Check results',
+  robots: { index: false, follow: true },
+  alternates: { canonical: pathOf(file) },
+});
+
+const metadataOf = async (file: string) =>
+  (
+    (await import(`./${file}`)) as {
+      generateMetadata(p: { params: ReturnType<typeof params> }): Promise<unknown>;
+    }
+  ).generateMetadata({ params: params(file) });
 
 const flag = (on: boolean) => vi.stubEnv('V2_CHECKS_PUBLIC', on ? '1' : '');
 /** What a thrown `notFound()` or `redirect()` carries. */
@@ -136,15 +155,38 @@ describe('the route files', () => {
   });
 
   it.each(ALL)('%s is not indexed, and its canonical is its own path', async (file) => {
-    const route = (await import(`./${file}`)) as {
-      generateMetadata(p: { params: ReturnType<typeof params> }): Promise<unknown>;
-    };
-    expect(await route.generateMetadata({ params: params(file) })).toEqual({
-      // v2's own title, not the root layout's v1 default ("Grade your site's internal linking").
-      title: 'Check results',
-      robots: { index: false, follow: true },
-      alternates: { canonical: pathOf(file) },
-    });
+    flag(true);
+    readAudit.mockResolvedValue(waiting);
+    expect(await metadataOf(file)).toEqual(PAGE_METADATA(file));
+    // A v2 page asks the read its page asks, so React's cache serves both from one read.
+    if (file !== 'page.tsx') expect(readAudit).toHaveBeenCalledWith(ID, READS[file]);
+  });
+});
+
+/**
+ * Next keeps a page's metadata when the page then calls notFound(), and streams it into the head
+ * after the 404: so the metadata itself must be the 404's when the check cannot be read, or the 404
+ * carries the page's canonical (e1 note 121, measured on /audit/<bad>/overview in a browser).
+ */
+describe('the metadata of a check that cannot be read', () => {
+  it.each(SUB)('%s: no check, the 404’s metadata', async (file) => {
+    flag(true);
+    readAudit.mockResolvedValue(null);
+    const metadata = await metadataOf(file);
+    expect(metadata).toEqual(notFoundMetadata);
+    expect(metadata).toMatchObject({ alternates: { canonical: null } });
+  });
+
+  it.each(SUB)('%s: with V2_CHECKS_PUBLIC off, the 404’s metadata and no read', async (file) => {
+    flag(false);
+    expect(await metadataOf(file)).toEqual(notFoundMetadata);
+    expect(readAudit).not.toHaveBeenCalled();
+  });
+
+  it.each(SUB)('%s: a read that fails keeps the page’s, for its error screen', async (file) => {
+    flag(true);
+    readAudit.mockRejectedValue(new Error('supabase read failed'));
+    expect(await metadataOf(file)).toEqual(PAGE_METADATA(file));
   });
 });
 
@@ -285,7 +327,46 @@ describe('with V2_CHECKS_PUBLIC on', () => {
     expect(markup).not.toContain('does not exist');
     expect(markup).toContain('24 hours');
     expect(markup).toContain('href="/login"');
-    expect(markup).toContain('href="/"');
+  });
+
+  // D2's v2-404.html, screen 2: the v2 shell, Log in as the one primary, the address form beside it.
+  it('with the flag on, the 404 page is the island, which loads the v2 screen only when shown', async () => {
+    flag(true);
+    const { default: AuditNotFound } = await import('./overview/not-found');
+    const { AuditNotFoundIsland } =
+      await import('../../../components/v2/screens/not-found/AuditNotFoundIsland');
+    expect((AuditNotFound() as ReactElement).type).toBe(AuditNotFoundIsland);
+  });
+
+  it('the 404 page is the v2 design: Log in first, the address form second, and why it might not open', async () => {
+    const { AuditNotFoundScreen } =
+      await import('../../../components/v2/screens/not-found/AuditNotFoundScreen');
+    const doc = new JSDOM(renderToStaticMarkup(<AuditNotFoundScreen />)).window.document;
+    expect(doc.querySelector('[data-v2-shell]')).not.toBeNull();
+    expect(doc.body.innerHTML).not.toContain('bg-cream');
+    const main = doc.querySelector('main')!;
+    expect(main.querySelectorAll('h1')).toHaveLength(1);
+    expect(main.querySelector('h1')!.textContent).toBe('We can’t show this audit.');
+    expect(main.textContent).toContain(
+      'This page reads the same either way, so it never says whether a private result exists.',
+    );
+    const primary = doc.querySelectorAll('[data-v2-primary]');
+    expect(primary).toHaveLength(1);
+    expect(primary[0]!.textContent).toBe('Log in');
+    expect(primary[0]!.getAttribute('href')).toBe('/login');
+    const form = main.querySelector('form')!;
+    expect(form.querySelector('button[type="submit"]')!.textContent).toBe('Start the audit');
+    const input = form.querySelector('input[name="url"]')!;
+    expect(form.querySelector(`label[for="${input.id}"]`)!.textContent).toBe(
+      'Audit a site: type its address',
+    );
+    const card = main.querySelector('section[aria-labelledby]')!;
+    expect(card.querySelector('h2')!.textContent).toBe('Why it might not open');
+    expect([...card.querySelectorAll('dt')].map((d) => d.textContent)).toEqual([
+      'It was never kept',
+      'It is kept in an account',
+      'It was a fix',
+    ]);
   });
 
   it('the 404 page takes nothing, so a private result and a missing id cannot read differently', async () => {
@@ -342,8 +423,16 @@ describe('what the v1 page and its 404 import', () => {
   const staticImports = (file: string) => importsOf(readFileSync(join(HERE, file), 'utf8'));
   const V2 = /_lib\/|_crawl\/|components\/v2|styles\/v2|lib\/v2/;
 
-  /** The v2 modules that hold no screen, and so no stylesheet: the reader of a check, and its paths. */
-  const NO_SCREEN = ['./_lib/access', '@/lib/v2/view/audit-hrefs'];
+  /**
+   * The v2 modules that hold no screen, and so no stylesheet: the reader of a check, its paths, and
+   * the audit 404's island, whose screen loads through `next/dynamic` only when the page is shown
+   * (its own static edges are held to the same rule in __tests__/v2/not-found-island.test.tsx).
+   */
+  const NO_SCREEN = [
+    './_lib/access',
+    '@/lib/v2/view/audit-hrefs',
+    '@/components/v2/screens/not-found/AuditNotFoundIsland',
+  ];
   /** Each module a file reaches: `import … from`, and `import()`. */
   const reached = (file: string) => [
     ...staticImports(file),
@@ -356,7 +445,7 @@ describe('what the v1 page and its 404 import', () => {
     '%s reaches no v2 screen, by import or by import(), so the v1 page links no v2 stylesheet',
     (file) => {
       const modules = reached(file);
-      expect(modules.length).toBeGreaterThan(3);
+      expect(modules.length).toBeGreaterThan(2);
       // `./_lib/…` from the route, `../_lib/…` from a folder under it.
       expect(modules.filter((m) => V2.test(m) && !NO_SCREEN.includes(m))).toEqual([]);
     },
@@ -393,4 +482,47 @@ describe('what the v1 page and its 404 import', () => {
       './y.css',
     ]);
   });
+});
+
+describe('the metadata of the audit 404s', () => {
+  /** Every not-found file under /audit/[id], found on disk, so a new tab's 404 cannot be missed. */
+  function notFounds(dir: string): string[] {
+    return readdirSync(dir).flatMap((name) => {
+      const path = join(dir, name);
+      if (statSync(path).isDirectory()) return notFounds(path);
+      return name === 'not-found.tsx' ? [path] : [];
+    });
+  }
+
+  it('finds the overview’s 404 and the tabs’ and the fix page’s, which re-export it', () => {
+    expect(
+      notFounds(HERE)
+        .map((p) => relative(HERE, p))
+        .sort(),
+    ).toEqual(
+      [
+        'access',
+        'changes',
+        'content',
+        'fix/[fixId]',
+        'links',
+        'map',
+        'nojs',
+        'overview',
+        'signals',
+        'structure',
+      ].map((d) => join(d, 'not-found.tsx')),
+    );
+  });
+
+  // A 404 is no page of the site: without its own metadata, Next gives it the root layout's, which
+  // is the home page's canonical ('/') and "index, follow" (measured on /audit/<bad>/overview).
+  for (const file of notFounds(HERE)) {
+    it(`${relative(HERE, file)} carries no canonical and asks not to be indexed`, async () => {
+      const mod = (await import(file)) as { metadata?: import('next').Metadata };
+      expect(mod.metadata?.alternates?.canonical).toBeNull();
+      expect(mod.metadata?.robots).toEqual({ index: false, follow: true });
+      expect(mod.metadata?.title).toBe('Page not found');
+    });
+  }
 });

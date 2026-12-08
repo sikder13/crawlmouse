@@ -22,12 +22,28 @@ export const SUPPORT_COPY = {
     },
   },
   error: {
-    title: 'This page stopped with an error',
+    title: 'This page stopped with an error.',
     /** What happened, in one sentence. */
     what: 'Something went wrong while the page was loading, and the error was reported to us.',
     retry: 'Try again',
     support: 'Email support',
     reference: (eventId: string) => `Reference: ${eventId}`,
+    /** Where the reference goes before Sentry has answered with one, or if it does not. */
+    referencePending:
+      'The reference appears here once the report reaches us; the support email works without it.',
+    /** The card that says what the support email carries: each row only when the email has it. */
+    email: {
+      title: 'What the support email already says',
+      page: 'Page',
+      site: 'Site',
+      reference: { term: 'Reference', text: 'The one above, so we can find the error’s report.' },
+      firstLine: 'First line for you',
+    },
+  },
+  /** The last resort (`global-error.tsx`): the root layout itself failed. */
+  global: {
+    title: 'Crawlmouse stopped with an error.',
+    what: 'The whole page failed to load, and the error was reported to us. Nothing you saved is affected.',
   },
   settings: { lead: 'A question about this account?', link: 'Email support' },
   fix: { lead: 'Something wrong with this fix?', link: 'Tell us' },
