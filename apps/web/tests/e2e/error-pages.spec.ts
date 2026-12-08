@@ -1,12 +1,28 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-// The error pages in a real browser (page gate step 3, tests/e2e/error-pages.config.ts). A 404 is
-// reached by an address no page links to, so each test opens it by URL; every way out is a click,
-// and each must land on a page that answers 200, with Back returning to the 404.
+// The error pages in a real browser (page gate step 3, tests/e2e/error-pages.config.ts). Each screen
+// is opened by URL, as nothing links to an error; every way out is a click, and each must land on a
+// page that answers 200, with Back returning to the screen.
+//
+// The screens of this lane, and where each is reached:
+//   1 the site 404              /no-page-has-this-address
+//   2 the audit 404             /audit/<not an id>/overview
+//   3 the audit error           /audit/<an id>/overview: the build's Supabase (.env.ci, 127.0.0.1:54321)
+//                               refuses the read, so the page's boundary shows
+//   5 the signed-in error       its preview (V2_PREVIEW_ON_NEXT_START, set by the config): a signed-in
+//                               page that throws needs an account this run does not have
+//   7 the last-resort error     not reached: it shows only when the root layout itself fails, which no
+//                               address here can cause; __tests__/v2/global-error.dom.test.tsx covers it
 
 const MISSING = '/no-page-has-this-address';
+const BAD_AUDIT = '/audit/not-an-audit-id/overview';
+const AUDIT = '/audit/0b0e7a52-5f0b-4b53-9c0e-0d4a3a1f2c11/overview';
+const SIGNED_IN_ERROR = '/v2-preview/screens/error';
 
 const H1_404 = 'This page isn’t here';
+const H1_AUDIT_404 = 'We can’t show this audit.';
+const H1_AUDIT_ERROR = 'This page did not load in time.';
+const H1_SIGNED_IN_ERROR = 'This page stopped with an error.';
 
 interface Exit {
   name: string;
@@ -46,17 +62,26 @@ function linkOf(page: Page, exit: Exit): Locator {
 }
 
 /**
- * Opens the 404 and waits for its v2 screen: the island draws it in the browser (NotFoundIsland), so
- * until then the page holds only the plain fallback.
+ * Opens a screen and waits for its v2 shell: a 404's island draws it in the browser (NotFoundIsland),
+ * so until then the page holds only the plain fallback.
  */
-async function open404(page: Page) {
-  const answer = await page.goto(MISSING);
+async function openAt(page: Page, path: string) {
+  const answer = await page.goto(path);
   await page.locator('[data-v2-shell]').waitFor();
   return answer;
 }
 
-async function leaveBy(page: Page, h1: string, exit: Exit) {
-  await open404(page);
+const open404 = (page: Page) => openAt(page, MISSING);
+
+/** What the page's head tells a search engine. */
+const headOf = (page: Page) =>
+  page.evaluate(() => ({
+    canonicals: document.querySelectorAll('link[rel="canonical"]').length,
+    robots: document.querySelector('meta[name="robots"]')?.getAttribute('content') ?? null,
+  }));
+
+async function leaveBy(page: Page, h1: string, exit: Exit, path = MISSING) {
+  await openAt(page, path);
   await expect(page.locator('h1')).toHaveText(h1);
   if (exit.menu !== null) await page.getByRole('button', { name: exit.menu }).click();
   const link = linkOf(page, exit);
@@ -69,6 +94,16 @@ async function leaveBy(page: Page, h1: string, exit: Exit) {
   await page.locator('[data-v2-shell]').waitFor();
   await expect(page.locator('h1')).toHaveText(h1);
   return true;
+}
+
+/** Clicks every same-origin link the screen shows and returns how many it could click. */
+async function leaveByEvery(page: Page, path: string, h1: string) {
+  await openAt(page, path);
+  let clicked = 0;
+  for (const exit of await exitsOf(page)) {
+    if (await leaveBy(page, h1, exit, path)) clicked += 1;
+  }
+  return clicked;
 }
 
 test.describe('the site 404', () => {
@@ -141,5 +176,88 @@ test.describe('the site 404', () => {
       'Help',
       'log in',
     ]);
+  });
+});
+
+test.describe('the 404s’ heads', () => {
+  // A 404 is no page of the site: no canonical, and not indexed. Without its own metadata the audit
+  // 404 took the root layout's, the home page's canonical and "index, follow".
+  for (const [name, path] of [
+    ['the site 404', MISSING],
+    ['the audit 404', BAD_AUDIT],
+  ] as const) {
+    test(`${name} has no canonical and asks not to be indexed`, async ({ page }) => {
+      const answer = await openAt(page, path);
+      expect(answer?.status()).toBe(404);
+      expect(await headOf(page)).toEqual({ canonicals: 0, robots: 'noindex, follow' });
+    });
+  }
+});
+
+test.describe('the audit 404', () => {
+  test('answers 404 with the design’s page: Log in is the one primary', async ({ page }) => {
+    const answer = await openAt(page, BAD_AUDIT);
+    expect(answer?.status()).toBe(404);
+    await expect(page.locator('h1')).toHaveText(H1_AUDIT_404);
+    const primary = page.locator('[data-v2-primary]');
+    await expect(primary).toHaveCount(1);
+    await expect(primary).toHaveText('Log in');
+  });
+
+  test('leaves by every link it shows, each landing on a page that answers 200', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    expect(await leaveByEvery(page, BAD_AUDIT, H1_AUDIT_404)).toBeGreaterThanOrEqual(8);
+  });
+});
+
+test.describe('the audit error', () => {
+  test('says the page did not load, with the public header and the footer', async ({ page }) => {
+    await openAt(page, AUDIT);
+    await expect(page.locator('h1')).toHaveText(H1_AUDIT_ERROR);
+    const header = page.locator('header');
+    await expect(header.getByRole('link', { name: 'Log in' })).toBeVisible();
+    await expect(page.locator('footer')).toBeVisible();
+    await expect(page.locator('footer a[href="/privacy"]')).toHaveCount(1);
+  });
+
+  test('Try again reads the page from the server again', async ({ page }) => {
+    await openAt(page, AUDIT);
+    await expect(page.locator('h1')).toHaveText(H1_AUDIT_ERROR);
+    // router.refresh() asks the server for the route's payload: a request to the same address
+    // marked as a React Server Components request. A reset alone sends none.
+    const reread = page.waitForRequest(
+      (r) => new URL(r.url()).pathname === AUDIT && r.headers()['rsc'] === '1',
+      { timeout: 10_000 },
+    );
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await reread;
+    // The read still fails here, so the page says so again.
+    await expect(page.locator('h1')).toHaveText(H1_AUDIT_ERROR);
+  });
+
+  test('leaves by every link it shows, each landing on a page that answers 200', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    expect(await leaveByEvery(page, AUDIT, H1_AUDIT_ERROR)).toBeGreaterThanOrEqual(8);
+  });
+});
+
+test.describe('the signed-in error', () => {
+  test('names the error, mails support with the page filled in, and Try again reloads', async ({
+    page,
+  }) => {
+    await openAt(page, SIGNED_IN_ERROR);
+    await expect(page.locator('h1')).toHaveText(H1_SIGNED_IN_ERROR);
+    const mail = page.getByRole('link', { name: 'Email support' });
+    const href = (await mail.getAttribute('href')) ?? '';
+    expect(href.startsWith('mailto:support@crawlmouse.com?')).toBe(true);
+    expect(decodeURIComponent(href)).toContain('Page: /sites/');
+    const reloaded = page.waitForEvent('load');
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await reloaded;
+    await expect(page.locator('h1')).toHaveText(H1_SIGNED_IN_ERROR);
   });
 });

@@ -24,6 +24,8 @@ export default defineConfig({
     url: `http://localhost:${PORT}/api/health`,
     reuseExistingServer: false,
     timeout: 60_000,
+    // The signed-in error screen is reached through its preview (error-pages.spec.ts says why).
+    env: { V2_PREVIEW_ON_NEXT_START: '1' },
   },
   projects: [
     {
