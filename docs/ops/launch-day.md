@@ -55,6 +55,7 @@ Set as a literal:
 - `check-failed`
 - `crawl-degraded`
 - `founder-notice-failed`
+- `full-render-nothing-rendered`
 - `landing-failed`
 - `ledger-key-missing`
 - `ledger-write-failed`
@@ -78,7 +79,7 @@ Set from a value, so the name is read from the file:
 
 The list between the markers is pinned to that reading by
 `pnpm --filter @crawlmouse/scripts exec vitest run golive/launch-day.test.ts`; CC-33 added
-`signin-canary` and `founder-notice-failed` (`docs/ops/uptime.md`).
+`signin-canary` and `founder-notice-failed` (`docs/ops/uptime.md`). Row 17 added `full-render-nothing-rendered`: a full render whose plan held pages and rendered none (`apps/web/lib/v2/pipeline/full-render-sentry.ts`).
 
 ### Check failure rate
 

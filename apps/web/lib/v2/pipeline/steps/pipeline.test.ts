@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { runFullRender } from '../../../../../../inngest/full-render';
+import { onFullRenderFailure, runFullRender } from '../../../../../../inngest/full-render';
 import {
   fakeClient,
   memoryDailyBudget,
@@ -28,6 +28,7 @@ import {
   seedsOf,
 } from '../../../../../../packages/engine/fixtures/v2/build/recorded';
 import { getJson, putJson, supabaseEvidenceStore } from '../evidence';
+import { fullRenderNote } from '../../account/full-render-view';
 import { objectNames } from '../keep';
 import { fakeWorker, memoryStore, queuedCheck } from '../test-support/fakes';
 import { cdnStorage } from '../test-support/cdn-storage';
@@ -36,8 +37,10 @@ import { AFTER_RENDER_MIN_S, RENDER_SHARE_S, RESERVE_S } from '../limits';
 import { REQUEST_TIMEOUT_MS } from '@crawlmouse/engine/v2/pipeline';
 import { RENDER_STEP_MS } from './deps';
 import { NO_DAILY_BUDGET, checkSteps, fullRenderSteps, type StepDeps } from './index';
+import { recordFullRenderFailure, storedFullRenderSummary } from './full-render';
+import type { FullRenderReport } from './deps';
 import { failCheck } from './lifecycle';
-import { loadResults, loadResultsForBuild, loadResultsForPlanning } from './stored';
+import { loadResults, loadResultsForBuild, loadResultsForPlanning, pathOf } from './stored';
 import type { WorkerClient } from '../../../worker-client/types';
 import type { RowTarget } from '../types';
 
@@ -609,10 +612,17 @@ async function runWithFullRender(opts: {
   tier: 'free' | 'pro' | 'agency';
   asked?: boolean;
   hide?: string;
+  /** The full-render function throws before its plan step. */
   failFullRender?: boolean;
+  /** Its chunk step throws, after the plan is stored (CTO note 116). */
+  failFullRenderChunk?: boolean;
   gradeVersion?: string;
   /** 'storage': the production evidence store over Storage and its CDN; memory otherwise. */
   evidence?: 'memory' | 'storage';
+  /** The worker's reader answers null for every page the full render reads (measure_failed). */
+  failFullRenderReads?: boolean;
+  /** The full-render reporter throws. */
+  reporterThrows?: boolean;
 }) {
   persisted.length = 0;
   const clock = { now: T0 };
@@ -622,13 +632,16 @@ async function runWithFullRender(opts: {
   // The worker's reader (questions/042), reading as the worker does; it records each page it read,
   // so a page read anywhere else is seen.
   const readUrls = new Set<string>();
+  let inFullRender = false;
   const worker: WorkerClient = {
     ...plain,
     measureRendered: async (staticHtml, renderedHtml, pageUrl) => {
       readUrls.add(pageUrl);
+      if (opts.failFullRenderReads && inFullRender) return null;
       return readRendered(staticHtml, renderedHtml, pageUrl);
     },
   };
+  const reports: FullRenderReport[] = [];
   const gradeVersion = opts.gradeVersion ?? READABLE_POINT;
   const memory = memoryStore(
     { ...recordedInput().site, account_id: ACCOUNT },
@@ -669,6 +682,10 @@ async function runWithFullRender(opts: {
       admit: async () => {},
     } as StepDeps['render'],
     discover: { fetch: (async () => ({})) as never, userAgent: 'UA', now: () => clock.now },
+    reportFullRender: async (r) => {
+      if (opts.reporterThrows) throw new Error('the reporter failed');
+      reports.push(r);
+    },
   };
   const steps = checkSteps(deps);
   steps.discover = async () => {
@@ -689,6 +706,7 @@ async function runWithFullRender(opts: {
   const ids: string[] = [];
   let done: { data: { checkId: string; merged: boolean } } | null = null;
   const fullIds: string[] = [];
+  const failureIds: string[] = [];
   const tools: CheckStepTools = {
     run: async (id, fn) => {
       ids.push(id);
@@ -702,7 +720,13 @@ async function runWithFullRender(opts: {
       ids.push(id);
       if (payload.name !== 'check.render-full.requested') return;
       // The full-render function, run here as Inngest would run it on the event.
+      inFullRender = true;
       const full = fullRenderSteps(deps);
+      if (opts.failFullRenderChunk) {
+        full.chunk = async () => {
+          throw new Error('the chunk failed');
+        };
+      }
       try {
         if (opts.failFullRender) throw new Error('the full render failed');
         await runFullRender(
@@ -720,10 +744,28 @@ async function runWithFullRender(opts: {
           },
           full,
         );
-      } catch {
-        // Its failure handler: the use back, and the check told at once.
-        await memory.store.giveBackFullRender(CHECK);
-        done = { data: { checkId: CHECK, merged: false } };
+      } catch (error) {
+        // Its failure handler, the function's own (inngest/full-render.ts), with production's
+        // handlers over this run's store and evidence (functions.ts).
+        await onFullRenderFailure(
+          {
+            requested: payload.data,
+            error,
+            step: {
+              run: async (sid, fn) => {
+                failureIds.push(sid);
+                return JSON.parse(JSON.stringify((await fn()) ?? null));
+              },
+              sendEvent: async (_sid, p) => {
+                done = { data: p.data };
+              },
+            },
+          },
+          {
+            giveBack: (e) => memory.store.giveBackFullRender(e.checkId),
+            recordFailure: (e, message) => recordFullRenderFailure(deps, e, message),
+          },
+        );
       }
     },
     waitForFullRender: async (id) => {
@@ -733,8 +775,16 @@ async function runWithFullRender(opts: {
   };
   const result = await runCheck({ event: { data: event }, step: tools, runId: 'run-1' }, steps);
   const held = memory.fullRenders.get(ACCOUNT) ?? new Set<string>();
-  return { result, ids, fullIds, held, evidence, readUrls, cdn };
+  return { result, ids, fullIds, failureIds, held, evidence, readUrls, cdn, reports };
 }
+
+/** The check's record of its full render, as persisted (`without_js.full_render`). */
+const fullRecord = () => {
+  const input = persisted[0] as {
+    built: { check: { without_js: { full_render?: unknown } | null } };
+  };
+  return input.built.check.without_js?.full_render;
+};
 
 const measured = () => {
   const input = persisted[0] as { built: { page_results: { without_js: unknown }[] } };
@@ -796,6 +846,91 @@ describe('row 17: a full render, asked for, end to end', () => {
     expect(cdn!.staleReads()).toBe(0);
   });
 
+  it('records what the full render did, counted from the stored outcomes, and reports nothing (note 103)', async () => {
+    const { evidence, reports } = await runWithFullRender({ tier: 'pro', evidence: 'storage' });
+    const full = (await fullOutcome(evidence))!;
+    const sample = (await getJson(evidence, `${ACCOUNT}/${SITE_ID}/${CHECK}/render.json.gz`)) as {
+      pages: { url: string }[];
+    };
+    // The plan's pages are the full outcome's pages the sample did not hold (mergeFullRender).
+    const held = new Set(sample.pages.map((p) => p.url));
+    const planned = full.pages.filter((p) => !held.has(p.url)) as {
+      rendered: boolean;
+      reason?: string;
+    }[];
+    const why = new Map<string, number>();
+    for (const p of planned.filter((q) => !q.rendered))
+      why.set(p.reason!, (why.get(p.reason!) ?? 0) + 1);
+    const record = fullRecord() as {
+      planned: number;
+      rendered: number;
+      not_rendered: { reason: string; pages: number }[];
+    };
+    expect(record.planned).toBe(planned.length);
+    expect(record.planned).toBeGreaterThan(0);
+    expect(record.rendered).toBe(planned.filter((p) => p.rendered).length);
+    expect(record.rendered).toBeGreaterThan(0);
+    expect(Object.fromEntries(record.not_rendered.map((r) => [r.reason, r.pages]))).toEqual(
+      Object.fromEntries(why),
+    );
+    expect(reports).toEqual([]);
+  });
+
+  it('a full render none of whose pages read: the use back, the reasons recorded, one report (note 103)', async () => {
+    const { held, evidence, reports } = await runWithFullRender({
+      tier: 'pro',
+      evidence: 'storage',
+      failFullRenderReads: true,
+    });
+    await expect(fullOutcome(evidence)).rejects.toThrow();
+    expect(held.size).toBe(0);
+    const record = fullRecord() as {
+      planned: number;
+      rendered: number;
+      not_rendered: { reason: string; pages: number }[];
+    };
+    expect(record.planned).toBeGreaterThan(0);
+    expect(record.rendered).toBe(0);
+    expect(record.not_rendered).toEqual([{ reason: 'measure_failed', pages: record.planned }]);
+    expect(reports).toEqual([{ checkId: CHECK, summary: record }]);
+  });
+
+  // Note 105: the build reads the summary back and records the check without it when it cannot.
+  describe('a summary the build cannot read is logged, and the check is built without it (note 105)', () => {
+    const lines = async (put?: unknown) => {
+      const evidence = memoryEvidenceStore();
+      if (put !== undefined) await putJson(evidence, pathOf(EVENT, 'render-full-progress'), put);
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      try {
+        const got = await storedFullRenderSummary({ evidence } as unknown as StepDeps, EVENT);
+        return { got, logged: warn.mock.calls.map((c) => JSON.parse(String(c[0])) as object) };
+      } finally {
+        warn.mockRestore();
+      }
+    };
+
+    it('no progress object: undefined, and one line with the read error', async () => {
+      const { got, logged } = await lines();
+      expect(got).toBeUndefined();
+      expect(logged).toHaveLength(1);
+      expect(logged[0]).toMatchObject({ msg: 'full_render.no_summary', checkId: EVENT.checkId });
+      expect((logged[0] as { read_error?: string }).read_error).toMatch(/./);
+    });
+
+    it('progress that no merge finished: undefined, and one line with no read error', async () => {
+      const { got, logged } = await lines({ plan: [], done: { pages: [], browser_ms: 0 } });
+      expect(got).toBeUndefined();
+      expect(logged).toEqual([{ msg: 'full_render.no_summary', checkId: EVENT.checkId }]);
+    });
+
+    it('a stored summary is returned, and nothing is logged', async () => {
+      const summary = { planned: 2, rendered: 2, not_rendered: [] };
+      const { got, logged } = await lines({ plan: [], done: { pages: [] }, summary });
+      expect(got).toEqual(summary);
+      expect(logged).toEqual([]);
+    });
+  });
+
   it('a Pro check that did not ask runs no full render and takes none: none is ever automatic', async () => {
     const { ids, held, evidence } = await runWithFullRender({ tier: 'pro', asked: false });
     expect(ids).not.toContain('full-render');
@@ -820,6 +955,71 @@ describe('row 17: a full render, asked for, end to end', () => {
     const { result, held } = await runWithFullRender({ tier: 'agency', failFullRender: true });
     expect(result.status === 'finished' || result.status === 'partial').toBe(true);
     expect(held.size).toBe(0);
+  });
+
+  // CTO note 116: a full render whose function throws does not vanish. Its failure handler gives the
+  // use back, writes a failed summary the check records, and reports it with the error.
+  describe('a full render whose function throws is recorded, given back and reported (note 116)', () => {
+    it('after its plan: every planned page is recorded as stopped on an error', async () => {
+      const { result, held, evidence, reports, failureIds, ids } = await runWithFullRender({
+        tier: 'pro',
+        evidence: 'storage',
+        failFullRenderChunk: true,
+      });
+      expect(result.status === 'finished' || result.status === 'partial').toBe(true);
+      // The use returned: the account holds no full render for the check.
+      expect(held.size).toBe(0);
+      // The plan the function stored, read independently of the summary.
+      const progress = (await getJson(
+        evidence,
+        `${ACCOUNT}/${SITE_ID}/${CHECK}/render-full-progress.json.gz`,
+      )) as {
+        plan: { url: string }[];
+      };
+      const planned = new Set(progress.plan.map((p) => p.url)).size;
+      expect(planned).toBeGreaterThan(0);
+      // The summary row: the check's record of its full render, as persisted.
+      const record = {
+        planned,
+        rendered: 0,
+        not_rendered: [{ reason: 'phase_threw', pages: planned }],
+        failed: true,
+      };
+      expect(fullRecord()).toEqual(record);
+      // The reporter, once, with the error the function failed on.
+      expect(reports).toEqual([{ checkId: CHECK, summary: record, error: 'the chunk failed' }]);
+      // The handler's steps, in order; the check waited on its done event and built.
+      expect(failureIds).toEqual(['give-back', 'record-failure']);
+      expect(ids).toContain('full-render-done');
+      expect(fullRenderNote(fullRecord() as never)).toBe(
+        `The last full render failed before any of its ${planned} pages reached the check. It was given back, so it does not count against this month.`,
+      );
+    });
+
+    it('before its plan: 0 planned, still recorded as failed, given back and reported', async () => {
+      const { held, reports, failureIds } = await runWithFullRender({
+        tier: 'agency',
+        failFullRender: true,
+      });
+      expect(held.size).toBe(0);
+      const record = { planned: 0, rendered: 0, not_rendered: [], failed: true };
+      expect(fullRecord()).toEqual(record);
+      expect(reports).toEqual([
+        { checkId: CHECK, summary: record, error: 'the full render failed' },
+      ]);
+      expect(failureIds).toEqual(['give-back', 'record-failure']);
+    });
+
+    it('a reporter that throws does not stop the record or the check', async () => {
+      const { held, failureIds } = await runWithFullRender({
+        tier: 'pro',
+        failFullRender: true,
+        reporterThrows: true,
+      });
+      expect(held.size).toBe(0);
+      expect(fullRecord()).toEqual({ planned: 0, rendered: 0, not_rendered: [], failed: true });
+      expect(failureIds).toEqual(['give-back', 'record-failure']);
+    });
   });
 });
 

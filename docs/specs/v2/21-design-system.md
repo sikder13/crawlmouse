@@ -491,7 +491,7 @@ Learn opens as a disclosure (NavMenu). Log in is the header's action, at `/login
 
 | Item         | Under | Target           | Note |
 | ------------ | ----- | ---------------- | ---- |
-| Product      |       | `/`              |      |
+| Product      |       | `/product`       |      |
 | For agencies |       | `/agencies`      |      |
 | Learn        |       | menu             |      |
 | Blog         | Learn | `/blog`          |      |
@@ -506,6 +506,7 @@ Learn opens as a disclosure (NavMenu). Log in is the header's action, at `/login
 | Column            | Item                               | Target                                 | Note                                                                                                               |
 | ----------------- | ---------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | Product           | Free audit                         | `/`                                    |                                                                                                                    |
+| Product           | Product                            | `/product`                             |                                                                                                                    |
 | Product           | Pricing                            | `/pricing`                             |                                                                                                                    |
 | Product           | For agencies                       | `/agencies`                            |                                                                                                                    |
 | Product           | Developers                         | `/developers`                          |                                                                                                                    |

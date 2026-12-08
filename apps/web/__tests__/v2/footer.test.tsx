@@ -130,6 +130,7 @@ describe('footer-links.ts: the one map of header and footer links', () => {
         'Product',
         [
           ['Free audit', '/'],
+          ['Product', '/product'],
           ['Pricing', '/pricing'],
           ['For agencies', '/agencies'],
           ['Developers', '/developers'],
@@ -197,6 +198,11 @@ describe('footer-links.ts: the one map of header and footer links', () => {
     expect(MARKETING_NAV.filter(isGroup)).toHaveLength(1);
     expect(MARKETING_NAV.map((e) => e.label)).not.toContain('Developers');
     expect(LOG_IN).toEqual({ label: 'Log in', href: '/login' });
+  });
+
+  it("points the header's Product item at the Product page, as the footer does (note 085)", () => {
+    const product = MARKETING_NAV.find((e) => e.label === 'Product');
+    expect(product && !isGroup(product) && !product.planned ? product.href : null).toBe('/product');
   });
 
   // Each note states something about another page's code; these keep the statement true, and

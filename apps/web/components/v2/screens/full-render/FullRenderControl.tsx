@@ -5,7 +5,8 @@ import styles from './FullRenderControl.module.css';
 /**
  * Row 17's full render on the site page and the Without-JS page (CTO notes 064, 065): for Pro and
  * Agency, "Render every page, up to 500 pages a run" with the month's count left and the request, or
- * the reason it cannot be asked now; for Free, the plan line and no control.
+ * the reason it cannot be asked now, and what the site's last full render did (CTO note 103); for
+ * Free, the plan line and no control.
  */
 export function FullRenderControl({ data }: { data: FullRenderControlView }) {
   if (data.kind === 'plan') {
@@ -23,6 +24,11 @@ export function FullRenderControl({ data }: { data: FullRenderControlView }) {
           {data.left}
           {data.disabled ? `. ${data.disabled}` : ''}
         </p>
+        {data.note ? (
+          <p className={styles.line} data-v2-full-render="last">
+            {data.note}
+          </p>
+        ) : null}
       </div>
       {data.action ? <ActionControl action={data.action} size="sm" /> : null}
     </div>

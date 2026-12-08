@@ -127,3 +127,26 @@ describe('no score changes for a page read at the render cap', () => {
     expect(strip(capped)).toEqual(strip(plain));
   });
 });
+
+describe("the check's full render record (row 17, CTO note 103)", () => {
+  const summary = {
+    planned: 37,
+    rendered: 0,
+    not_rendered: [{ reason: 'measure_failed' as const, pages: 37 }],
+  };
+
+  it('is absent when the check ran no full render', () => {
+    expect('full_render' in buildCheck(recordedBuild()).check.without_js!).toBe(false);
+  });
+
+  it('is the input summary, as given, and moves no score', () => {
+    const plain = buildCheck(recordedBuild());
+    const full = buildCheck({ ...recordedBuild(), full_render: summary });
+    expect(full.check.without_js!.full_render).toEqual(summary);
+    expect(full.check.technical_seo).toEqual(plain.check.technical_seo);
+    expect(full.check.ai_readability).toEqual(plain.check.ai_readability);
+    const rest: Record<string, unknown> = { ...full.check.without_js! };
+    delete rest.full_render;
+    expect(rest).toEqual(plain.check.without_js);
+  });
+});

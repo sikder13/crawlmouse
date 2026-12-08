@@ -9,7 +9,7 @@ import { LOG_IN, MARKETING_NAV } from '../../footer-links';
 import { ACCOUNT_NAV } from '@/lib/v2/view/account-actions';
 import { ScrollRegion } from '../../ScrollRegion';
 import { Capability, ComingMark } from '../agencies/Capability';
-import { AuditForm } from '../home/AuditForm';
+import { AuditForm, START_THE_AUDIT } from '../home/AuditForm';
 import { AgencyPlusForm, type ContactState } from './AgencyPlusForm';
 import { IntervalSwap } from './IntervalSwap';
 import { PricingMotion } from './PricingMotion';
@@ -387,7 +387,7 @@ function PricingBody({ view, contact }: { view: PricingView; contact?: ContactSt
           <p className={c('lead')}>{view.close.lead}</p>
           <AuditForm
             fieldId="pricing-url"
-            label="Start a free audit"
+            label={START_THE_AUDIT}
             primary={false}
             start={view.startsAudit}
             className={c('form')}

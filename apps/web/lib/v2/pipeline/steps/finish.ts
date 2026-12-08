@@ -44,7 +44,7 @@ import { getJson, putJson } from '../evidence';
 import { PIECE_CUT, pageVantage, persistStep, readOfFixes, type PieceCut } from '../persist';
 import type { FixRead, PageVantage } from '../types';
 import type { StepDeps } from './deps';
-import { fullRenderGranted } from './full-render';
+import { fullRenderGranted, storedFullRenderSummary } from './full-render';
 import { renderEndsAt } from './time';
 import {
   assembledSoFar,
@@ -174,7 +174,7 @@ export function finishSteps(
       // persisted, so it cannot become a baseline or move the site's fixes.
       const unread = nothingReadReason(results.filter(isCrawl), event.homepageUrl);
       if (unread !== null) throw new CheckFailure(unread);
-      const [previous, baselines, fixes, render] = await Promise.all([
+      const [previous, baselines, fixes, render, fullRender] = await Promise.all([
         deps.store.previousGraded(event.siteId, event.checkId),
         // Owner rule R3: each family of rows compares with the latest check whose job finished.
         deps.store.baselines(event.siteId, event.checkId),
@@ -184,6 +184,10 @@ export function finishSteps(
           deps.evidence,
           pathOf(event, so?.fullRendered === true ? 'render-full' : 'render'),
         ) as Promise<RenderOutcome>,
+        // Row 17: what the full render did with its plan, when this run waited on one (note 103).
+        so?.fullRendered === undefined
+          ? Promise.resolve(undefined)
+          : storedFullRenderSummary(deps, event),
       ]);
       const events = await deps.store.fixEvents(fixes.map((f) => f.id));
       const now = iso(deps.now());
@@ -209,6 +213,7 @@ export function finishSteps(
           seeds,
           batches: results,
           render,
+          ...(fullRender === undefined ? {} : { full_render: fullRender }),
           previous,
           baselines,
           fixes,
