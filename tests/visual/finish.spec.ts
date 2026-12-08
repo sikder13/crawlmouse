@@ -15,6 +15,7 @@ const FOCUS = { light: 'rgb(23, 87, 184)', dark: 'rgb(124, 200, 255)' } as const
 const HAIRLINE = { light: 'rgb(207, 216, 229)', dark: 'rgb(27, 40, 66)' } as const; // line #cfd8e5, line2 #1b2842
 const CONTROL_LINE = { light: 'rgb(108, 121, 144)', dark: 'rgb(108, 120, 146)' } as const; // ctl #6c7990, #6c7892
 const ACCENT = { light: 'rgb(240, 96, 42)', dark: 'rgb(255, 120, 73)' } as const; // acc #f0602a, #ff7849
+const TEXT = { light: 'rgb(14, 26, 47)', dark: 'rgb(244, 239, 230)' } as const; // fg #0e1a2f, #f4efe6
 const CARD_SHADOW = {
   light: 'rgba(14, 26, 47, 0.05) 0px 1px 2px 0px, rgba(14, 26, 47, 0.18) 0px 10px 28px -20px',
   dark: 'none',
@@ -97,6 +98,22 @@ for (const scheme of SCHEMES) {
       expect(await whilePressed(page, primary, 'filter')).toBe('brightness(0.96)');
     });
 
+    test('Button: the primary keeps its accent edge on hover; a plain button takes the text colour', async ({
+      page,
+    }) => {
+      await openPreview(page, '/v2-preview/button');
+      const primary = page.getByRole('button', { name: 'Open the fix' });
+      const plain = page.getByRole('button', { name: 'Create a free account' });
+      // The vector where the two rules differ: .btn:hover gives a plain button the text colour.
+      await plain.hover();
+      await expect.poll(() => style(plain, 'border-top-color')).toBe(TEXT[scheme]);
+      await primary.hover();
+      await expect.poll(() => style(primary, 'filter')).toBe('brightness(1.06)');
+      for (const side of ['top', 'right', 'bottom', 'left']) {
+        expect(await style(primary, `border-${side}-color`), side).toBe(ACCENT[scheme]);
+      }
+    });
+
     test('Field: 8px radius, the control hairline, the blue ring', async ({ page }) => {
       await openPreview(page, '/v2-preview/field');
       const input = page.getByLabel('Email');
@@ -124,6 +141,38 @@ for (const scheme of SCHEMES) {
     });
   });
 }
+
+test.describe('primitive finish, the Button’s own face', () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+
+  test('a Button inside a kept page’s v1 body is set in Plex Sans, not the body’s Geist', async ({
+    page,
+  }) => {
+    // A kept page's body is v1 content in Geist (KeptShell's `font-sans` canvas). Every Button on
+    // it today sits in the v2 header or keep bar, which are Plex already, so inheriting would pass
+    // there too. The vector where the two differ: the same Button placed in the Geist body.
+    await openPreview(page, '/kept-preview/login');
+    const seen = await page.evaluate(() => {
+      const first = (el: Element) =>
+        (getComputedStyle(el).fontFamily.split(',')[0] ?? '').replace(/["']/g, '').trim();
+      const kept = document.querySelector('[data-v2-kept]');
+      const body = Array.from(kept?.querySelectorAll('div') ?? []).find(
+        (el) => first(el) === 'Geist',
+      );
+      const button = Array.from(kept?.querySelectorAll('a, button') ?? []).find(
+        (el) => (el.textContent ?? '').trim() === 'Log in',
+      );
+      if (!body || !button) return null;
+      const copy = button.cloneNode(true) as Element;
+      body.prepend(copy);
+      return { body: first(body), original: first(button), placed: first(copy) };
+    });
+    expect(seen, 'the kept page has a Geist body and a Log in Button').not.toBeNull();
+    expect(seen?.body).toBe('Geist');
+    expect(seen?.original).toBe('IBM Plex Sans');
+    expect(seen?.placed).toBe('IBM Plex Sans');
+  });
+});
 
 test.describe('primitive finish, reduced motion', () => {
   test.use({ viewport: { width: 1280, height: 900 } });
