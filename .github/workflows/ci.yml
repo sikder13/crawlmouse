@@ -293,8 +293,9 @@ jobs:
           set -a
           . ./.env.ci
           set +a
-          # The build's memory, measured (CTO 094): the peak of its whole process tree.
-          ../../.github/workflows/scripts/build-peak.sh pnpm build
+          # The build's memory, measured (CTO 094): the peak of its whole process tree. Run again only
+          # when next/font could not fetch from Google Fonts (CTO 108, next-font-retry.sh).
+          ../../.github/workflows/scripts/next-font-retry.sh ../../.github/workflows/scripts/build-peak.sh pnpm build
       # Named by the run, not the attempt: "Re-run failed jobs" re-runs the two jobs that download it
       # without re-running a build that passed, so they must find the earlier attempt's upload. A
       # full re-run builds again under the same name, hence overwrite.
@@ -573,7 +574,9 @@ jobs:
           . ./.env.ci
           set +a
           status=0
-          pnpm exec playwright test -c ../../tests/visual/playwright.config.ts --shard=${{ matrix.shard }}/6 || status=$?
+          # A next dev that could not fetch the fonts draws every page in the fallback face: that run
+          # is stopped and run again, not checked (CTO 108, next-font-retry.sh).
+          ../../.github/workflows/scripts/next-font-retry.sh pnpm exec playwright test -c ../../tests/visual/playwright.config.ts --shard=${{ matrix.shard }}/6 || status=$?
           # Kept for "Propose baselines": a later Playwright step in this shard clears the output folder.
           cp test-results/visual/.last-run.json "$RUNNER_TEMP/visual-last-run.json" 2>/dev/null || true
           exit "$status"
@@ -589,7 +592,7 @@ jobs:
           set -a
           . ./.env.ci
           set +a
-          pnpm exec next build
+          ../../.github/workflows/scripts/next-font-retry.sh pnpm exec next build
       # A fixed CPU workload timed on this runner, against its time on a runner of normal speed
       # (packages/timing/src/probe.ts). The budgets step reads it when deciding what a failure means.
       - name: Runner probe
