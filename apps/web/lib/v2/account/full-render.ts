@@ -10,6 +10,7 @@
  */
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { CheckSchema } from '@crawlmouse/types/v2';
 import {
   capsFromEnv,
   clientFromEnv,
@@ -20,7 +21,7 @@ import { featureShown } from '../../feature-switch';
 import { effectiveTier, GATES } from '../../entitlement-v2';
 import { readAccountClock } from '../pipeline/load-for';
 import { checkGradeVersion } from '../readable-point';
-import { fullRenderControl, type FullRenderControlView } from './full-render-view';
+import { fullRenderControl, type FullRenderControlView, type LastRender } from './full-render-view';
 
 export {
   FULL_RENDER_COPY,
@@ -29,6 +30,9 @@ export {
 } from './full-render-view';
 
 type Env = Readonly<Record<string, string | undefined>>;
+
+/** A stored `without_js`, under the contract's own schema; the control reads two of its parts. */
+const WithoutJsSchema = CheckSchema.shape.without_js;
 
 /**
  * Whether a full render can run in this environment: the Readable-point switch on (PR A's group pick
@@ -86,6 +90,35 @@ export async function siteCheckInProgress(admin: SupabaseClient, siteId: string)
   return (data ?? []).length > 0;
 }
 
+/**
+ * The render record of the site's last ended check (`checks.without_js`): its full render's summary
+ * and what Readable measured. Null when the site has no ended check or it recorded neither; a record
+ * that is not the stored shape is left out rather than shown.
+ */
+export async function lastRender(
+  admin: SupabaseClient,
+  siteId: string,
+): Promise<LastRender | null> {
+  const { data, error } = await admin
+    .from('checks')
+    .select('without_js')
+    .eq('site_id', siteId)
+    .in('status', ['finished', 'partial'])
+    .order('finished_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error(`checks failed: ${error.message}`);
+  const parsed = WithoutJsSchema.safeParse(
+    (data as { without_js?: unknown } | null)?.without_js ?? null,
+  );
+  if (!parsed.success || parsed.data === null) return null;
+  const { full_render, readable } = parsed.data;
+  return {
+    ...(full_render === undefined ? {} : { full_render }),
+    ...(readable === undefined ? {} : { readable }),
+  };
+}
+
 /** This UTC month's full renders taken by the account (`full_renders_used`). */
 export async function fullRendersUsed(admin: SupabaseClient, accountId: string): Promise<number> {
   const { data, error } = await admin.rpc('full_renders_used', { p_account: accountId });
@@ -117,10 +150,11 @@ export async function readFullRenderControl(
       siteId,
     });
   const { ready, perDayMs } = fullRenderReadiness(env);
-  const [used, running, dayRoom] = await Promise.all([
+  const [used, running, dayRoom, last] = await Promise.all([
     fullRendersUsed(admin, accountId),
     siteCheckInProgress(admin, siteId),
     ready ? fullRenderDayRoom(admin, perDayMs, nowMs) : Promise.resolve(false),
+    lastRender(admin, siteId),
   ]);
-  return fullRenderControl({ limit, used, ready, running, dayRoom, siteId });
+  return fullRenderControl({ limit, used, ready, running, dayRoom, siteId, last });
 }

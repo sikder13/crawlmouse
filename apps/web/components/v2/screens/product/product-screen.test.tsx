@@ -173,6 +173,14 @@ describe('headings', () => {
     const skips = levels.filter((l, i) => i > 0 && l > levels[i - 1]! + 1);
     expect(skips).toEqual([]);
   });
+
+  it('the sample pages drawn in the evidence pane add no headings to the outline', () => {
+    // aria-hidden hides them from screen readers, not from a search engine's heading outline.
+    const pane = [...render().querySelectorAll('[aria-hidden="true"]')];
+    expect(pane.some((el) => el.textContent?.includes('Ridge 2P Tent'))).toBe(true);
+    const inPane = pane.flatMap((el) => [...el.querySelectorAll('h1, h2, h3, h4, h5, h6')]);
+    expect(inPane.map((h) => h.textContent)).toEqual([]);
+  });
 });
 
 describe('the user agent at phone widths', () => {

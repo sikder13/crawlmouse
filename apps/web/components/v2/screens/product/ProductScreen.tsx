@@ -9,7 +9,7 @@ import { count } from '../../../../lib/v2/words';
 import type { HeroKey, ProductView } from '../../../../lib/v2/view/product';
 import type { PlanAction } from '../../../../lib/v2/view/pricing';
 import { ComingMark } from '../agencies/Capability';
-import { AuditForm } from '../home/AuditForm';
+import { AuditForm, START_THE_AUDIT } from '../home/AuditForm';
 import { CrawlerTable } from './CrawlerTable';
 import { EvidenceSwitch } from './EvidenceSwitch';
 import { ProductMotion } from './ProductMotion';
@@ -217,7 +217,7 @@ export function ProductScreen({
                     audit={audit}
                     fieldId="product-url"
                     look="primary"
-                    label={COPY.hero.domainLabel}
+                    label={START_THE_AUDIT}
                   />
                   <a className={c('btn ghost')} href="#access">
                     {COPY.hero.seeExample}

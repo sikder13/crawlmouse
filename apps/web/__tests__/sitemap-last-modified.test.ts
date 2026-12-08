@@ -59,6 +59,7 @@ describe('sitemap lastModified', () => {
     vi.stubEnv('V2_BILLING', '1');
     vi.stubEnv('V2_CHECKS_PUBLIC', '1');
     expect(await at('/agencies')).toBeUndefined();
+    expect(await at('/product')).toBeUndefined();
     expect(await at('/check/gptbot')).toBeUndefined();
     expect(await at('/help')).toBeUndefined();
   });

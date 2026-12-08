@@ -11,7 +11,7 @@ import { comingLabel } from '../../../../lib/v2/view/agencies';
 import { readout } from '../../../../lib/v2/view/readout';
 import { HOME_COPY } from '../../../../lib/v2/copy/home';
 import { count } from '../../../../lib/v2/words';
-import { AuditForm } from './AuditForm';
+import { AuditForm, START_THE_AUDIT } from './AuditForm';
 import { HomeMotion } from './HomeMotion';
 import s from './Home.module.css';
 
@@ -281,7 +281,7 @@ export function HomeScreen({ story, plans, real, start = false, signupHref }: Ho
               <p className={c('sub')}>{HOME_COPY.sub}</p>
               <AuditForm
                 fieldId="url"
-                label="Start an audit"
+                label={START_THE_AUDIT}
                 primary
                 start={start}
                 className={c('form heroform')}
