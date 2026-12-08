@@ -11,11 +11,12 @@ import { HEIGHT, PREVIEWS, SCHEMES, openPreview } from './pages';
  * A page is checked when it carries its redesign's marker; a page whose redesign has not landed on
  * this branch has no marker and is skipped, with the reason in the report.
  */
-const REDESIGNED = '[data-v2-home], [data-v2-pricing]';
+const REDESIGNED = '[data-v2-home], [data-v2-pricing], [data-v2-product]';
 const FONT_PAGES = [
   '/v2-preview/screens/home',
   '/v2-preview/screens/pricing',
   '/v2-preview/screens/pricing/signed-in',
+  '/v2-preview/screens/product?s=thin',
 ];
 const FACES = ['IBM Plex Sans Condensed', 'IBM Plex Sans', 'IBM Plex Mono'];
 

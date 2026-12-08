@@ -183,6 +183,7 @@
   --v2-m2-on-acc: #1a1008; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
   --v2-m2-orphan: #b42335; /* derived: palette 1 of the approved Home and Pricing (note 057), used under .m2 only */
   --v2-m2-pitch: 12px; /* derived: per-element value set by the page; this default is the fallback it replaced */
+  --v2-m2-f: 0; /* derived: per-element value set by the page (a bar's filled share, Product); this default draws it empty */
   --v2-m2-ro-off: color-mix(
     in srgb,
     var(--v2-m2-line) 85%,

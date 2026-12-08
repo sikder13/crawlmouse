@@ -18,6 +18,7 @@ import { fixture } from '../../lib/v2/fixtures';
 import { buildPublicSnapshot } from '../../lib/v2/reports/build-snapshot';
 import { agenciesView } from '../../lib/v2/view/agencies';
 import { developersView } from '../../lib/v2/view/developers';
+import { PRODUCT_COPY } from '../../lib/v2/copy/product';
 import { FIRST_AUDIT } from '../../lib/v2/view/segment/test-helpers';
 
 const store = vi.hoisted(() => ({ row: null as unknown }));
@@ -72,6 +73,16 @@ describe('social metadata of the CC-29 public pages', () => {
       title: v.title + SUFFIX,
       description: v.description,
       card: 'agencies',
+    });
+  });
+
+  it('/product', async () => {
+    const { metadata } = await import('../../app/product/page');
+    expectOwn(metadata, {
+      url: '/product',
+      title: PRODUCT_COPY.title + SUFFIX,
+      description: PRODUCT_COPY.description,
+      card: 'product',
     });
   });
 

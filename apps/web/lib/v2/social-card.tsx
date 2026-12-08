@@ -18,6 +18,7 @@ import { DEVELOPERS_COPY } from './copy/developers';
 import { HELP_COPY } from './help/copy';
 import { HELP_QUESTIONS, HELP_SLUGS, helpPath } from './help/questions';
 import { PRICING_COPY } from './copy/pricing';
+import { PRODUCT_COPY } from './copy/product';
 
 export const SOCIAL_CARD_SIZE = { width: 1200, height: 630 } as const;
 
@@ -62,6 +63,7 @@ export const SOCIAL_CARDS: Readonly<Record<string, SocialCard>> = {
     served: () => v2PublicPagesEnabled(),
   },
   agencies: { path: '/agencies', title: AGENCIES_COPY.title, served: () => v2PublicPagesEnabled() },
+  product: { path: '/product', title: PRODUCT_COPY.title, served: () => v2PublicPagesEnabled() },
   ...Object.fromEntries(
     CHECK_QUESTIONS.map((q) => [
       `check-${q}`,
