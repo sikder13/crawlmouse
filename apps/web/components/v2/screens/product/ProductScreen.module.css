@@ -1294,8 +1294,10 @@
   height: 100%;
   background: var(--v2-m2-sec);
 }
+/* No font size here: in the file `[data-type="3"] .sc79 { font-size: max(12px, 1em) }` comes later at
+   the same specificity and wins, so the score reads 16px (product-v2.html:502, :547). `.m2 .sc79` below
+   carries that rule; a size here would outrank it. */
 .m2 .ec .sc79 {
-  font-size: 13px;
   color: var(--v2-m2-fg2);
 }
 .m2 .ec.you {
@@ -1308,8 +1310,10 @@
   grid-auto-flow: column;
   gap: 16px;
 }
+/* The grade's name is not in the file (it has one grade): 13px, the size of the reader's card line. */
 .m2 .ec .egl {
   display: block;
+  font-size: 13px;
   color: var(--v2-m2-mut);
 }
 @media (max-width: 760px) {
