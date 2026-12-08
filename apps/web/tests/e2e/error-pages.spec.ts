@@ -214,6 +214,50 @@ test.describe('the reason card’s finish', () => {
   }
 });
 
+test.describe('D2’s type on the error pages', () => {
+  // D2's v2-404.html: `.emain h1 {font: 600 clamp(28px, 4vw, 40px)/1.15}`, so 40px at 1280 and 28px
+  // at 390, written out here as the browser reports them; and a reference with an id is
+  // `class="ref num"`, the numeric face (Plex Mono) with tabular figures.
+  const H1 = {
+    1280: { size: '40px', line: '46px' },
+    390: { size: '28px', line: '32.2px' },
+  } as const;
+
+  for (const [name, path, h1] of [
+    ['the site 404', MISSING, H1_404],
+    ['the audit 404', BAD_AUDIT, H1_AUDIT_404],
+    ['the audit error', AUDIT, H1_AUDIT_ERROR],
+    ['the signed-in error', SIGNED_IN_ERROR, H1_SIGNED_IN_ERROR],
+  ] as const) {
+    test(`${name}’s H1 is clamp(28px, 4vw, 40px) at this width`, async ({ page }) => {
+      await openAt(page, path);
+      const heading = page.locator('h1');
+      await expect(heading).toHaveText(h1);
+      const width = page.viewportSize()!.width as keyof typeof H1;
+      const seen = await heading.evaluate((el) => {
+        const cs = getComputedStyle(el);
+        return { size: cs.fontSize, line: cs.lineHeight };
+      });
+      expect(seen).toEqual(H1[width]);
+    });
+  }
+
+  test('the signed-in error’s reference is set in Plex Mono, with tabular figures', async ({
+    page,
+  }) => {
+    await openAt(page, SIGNED_IN_ERROR);
+    const reference = page.locator('p', { hasText: /^Reference: / });
+    await expect(reference).toHaveCount(1);
+    const seen = await reference.evaluate((el) => {
+      const cs = getComputedStyle(el);
+      return { family: cs.fontFamily, numeric: cs.fontVariantNumeric };
+    });
+    expect(seen.family).toMatch(/Plex.?Mono/i);
+    expect(seen.family).not.toMatch(/Plex.?Sans/i);
+    expect(seen.numeric).toBe('tabular-nums');
+  });
+});
+
 test.describe('the 404s’ heads', () => {
   // A 404 is no page of the site: no canonical, and not indexed. Without its own metadata the audit
   // 404 took the root layout's, the home page's canonical and "index, follow".

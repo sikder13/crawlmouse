@@ -50,7 +50,7 @@ export function ErrorScreen({ request, onRetry }: ErrorScreenProps) {
       <main className={`${layout.wrap} ${styles.page}`}>
         <div className={styles.grid}>
           <div className={styles.main}>
-            <Heading level={1} size="l">
+            <Heading level={1} size="l" className={styles.title}>
               {COPY.title}
             </Heading>
             <p className={styles.lede}>{COPY.what}</p>
@@ -62,7 +62,7 @@ export function ErrorScreen({ request, onRetry }: ErrorScreenProps) {
                 {COPY.support}
               </Button>
             </div>
-            <p className={styles.reference}>
+            <p className={eventId ? styles.referenceId : styles.reference}>
               {eventId ? COPY.reference(eventId) : COPY.referencePending}
             </p>
           </div>
