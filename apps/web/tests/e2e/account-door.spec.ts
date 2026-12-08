@@ -163,7 +163,9 @@ test('a second sign-up with the same email, after the first account is gone, sta
   const page = await (await browser.newContext({ extraHTTPHeaders: BYPASS })).newPage();
   await signUp(page, email);
   await openLink(page, await linkFor(email));
-  await expect(page.getByRole('heading', { name: 'Your account is ready, on Free.' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Your account is ready, on Free.' }),
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Go to Sites' }).click();
   await page.waitForURL(/\/dashboard/);
   expect((await accountOf(email)).state).toBe('free');
