@@ -132,6 +132,14 @@ Cloudflare, possibly to another address, so the default is a defence, not a guar
 admitting the URL a redirect ends on is not possible with this endpoint. A redirect's target is not
 admitted in our process, and whether Browser Run applies the patterns to it is not verified here.
 
+**The address.** Both sides of a page are requested, admitted and read at the address the crawl read
+the page at: the candidate's `read_at` (`readAddress` in `packets/served-at.ts`, the rule a fix's
+verify command uses), and the page's URL when it has none. A page keeps its URL as its key. The URL is
+the canonical spelling, which drops a trailing slash, and a site can serve the page only at the
+slashed address and answer the bare one 404. With no status code in the reply, a render at the bare
+spelling read that 404 page's words as the page's: on three lab hosts, guide pages recorded 10 words
+on both sides, the words of the hosts' 404 page (8 Dec 2026).
+
 ## Challenge pages
 
 A render has no status code or headers, only HTML, so a challenge is read from that alone. A side is
