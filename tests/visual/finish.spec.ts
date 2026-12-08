@@ -151,7 +151,8 @@ test.describe('primitive finish, the Button’s own face', () => {
     // A kept page's body is v1 content in Geist (KeptShell's `font-sans` canvas). Every Button on
     // it today sits in the v2 header or keep bar, which are Plex already, so inheriting would pass
     // there too. The vector where the two differ: the same Button placed in the Geist body.
-    await openPreview(page, '/kept-preview/login');
+    // /bot: an untoned kept page (keptPage, no tone), so its body keeps v1's Geist.
+    await openPreview(page, '/kept-preview/bot');
     const seen = await page.evaluate(() => {
       const first = (el: Element) =>
         (getComputedStyle(el).fontFamily.split(',')[0] ?? '').replace(/["']/g, '').trim();
