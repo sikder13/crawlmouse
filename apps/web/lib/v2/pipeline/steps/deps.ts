@@ -48,8 +48,9 @@ export interface StepDeps {
   };
   discover: DiscoverDeps;
   /**
-   * Row 17 (CTO note 103): told when a full render's plan held pages and none of them rendered.
-   * Production's wiring reports it to Sentry (full-render-sentry.ts); left out, nothing is told.
+   * Row 17 (CTO note 103): told when a full render's plan held pages and none of them rendered, and
+   * (note 116) when its function failed. Production's wiring reports it to Sentry
+   * (full-render-sentry.ts); left out, nothing is told.
    */
   reportFullRender?: (report: FullRenderReport) => Promise<void>;
 }
@@ -57,6 +58,8 @@ export interface StepDeps {
 export interface FullRenderReport {
   checkId: string;
   summary: FullRenderSummary;
+  /** CTO note 116: the error the full render's function failed on, when it failed. */
+  error?: string;
 }
 
 /**

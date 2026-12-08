@@ -70,6 +70,7 @@ import {
   fullRenderSteps,
   NO_DAILY_BUDGET,
   reapStalled,
+  recordFullRenderFailure,
   type StepDeps,
 } from './steps';
 import { supabaseRenderBudget } from './render-budget';
@@ -164,6 +165,8 @@ export function inngestFunctions(
     createFullRenderFn(
       () => fullRenderSteps(stepDeps(env, wiring.stores(env))),
       (event) => wiring.store(env).giveBackFullRender(event.checkId),
+      // CTO note 116: a failed full render is recorded for the check and reported, not dropped.
+      (event, error) => recordFullRenderFailure(stepDeps(env, wiring.stores(env)), event, error),
     ),
     createCheckReaperFn(() => reapStalled(wiring.store(env), Date.now)),
     createExpireAnonymousChecksFn({

@@ -26,6 +26,7 @@
  * reports a plan none of whose pages rendered (`reportFullRender`).
  */
 import {
+  failedFullRenderSummary,
   FULL_RENDER_CHUNK_PAGES,
   fullRenderPlan,
   fullRenderSummary,
@@ -90,6 +91,47 @@ export async function storedFullRenderSummary(
 }
 
 const NOTHING: Progress['done'] = { pages: [], browser_ms: 0, settle_failed: false };
+
+/**
+ * CTO note 116: the full render's function failed, and its failure handler records it. The summary
+ * (engine `failedFullRenderSummary`: every planned page `phase_threw`, none rendered, `failed`) goes
+ * where `merge` writes one, so the build records it as `without_js.full_render` and the site page
+ * says the full render failed and the use was given back. It is logged and told to
+ * `deps.reportFullRender` with the error. A plan that cannot be read counts as none (0 planned).
+ *
+ * The handler gives the month's use back in a step of its own first (inngest/full-render.ts), so a
+ * failure here cannot keep the use. A report that throws is logged and does not fail the handler:
+ * the check is waiting on the handler's done event.
+ */
+export async function recordFullRenderFailure(
+  deps: StepDeps,
+  event: CheckRequested,
+  error: string,
+): Promise<FullRenderSummary> {
+  let progress: Partial<Progress> = {};
+  try {
+    progress = await readProgress(deps, event);
+  } catch {
+    // No plan was stored: the function failed before it planned.
+  }
+  const summary = failedFullRenderSummary(progress.plan ?? null);
+  await putJson(deps.evidence, pathOf(event, 'render-full-progress'), { ...progress, summary });
+  console.error(
+    JSON.stringify({ msg: 'full_render.failed', checkId: event.checkId, error, ...summary }),
+  );
+  try {
+    await deps.reportFullRender?.({ checkId: event.checkId, summary, error });
+  } catch (err) {
+    console.error(
+      JSON.stringify({
+        msg: 'full_render.report_failed',
+        checkId: event.checkId,
+        error: err instanceof Error ? err.message : String(err),
+      }),
+    );
+  }
+  return summary;
+}
 
 /** Whether the check runs its full render: see the conditions above. */
 export async function fullRenderGranted(

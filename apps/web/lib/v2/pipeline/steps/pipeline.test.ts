@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { runFullRender } from '../../../../../../inngest/full-render';
+import { onFullRenderFailure, runFullRender } from '../../../../../../inngest/full-render';
 import {
   fakeClient,
   memoryDailyBudget,
@@ -28,6 +28,7 @@ import {
   seedsOf,
 } from '../../../../../../packages/engine/fixtures/v2/build/recorded';
 import { getJson, putJson, supabaseEvidenceStore } from '../evidence';
+import { fullRenderNote } from '../../account/full-render-view';
 import { objectNames } from '../keep';
 import { fakeWorker, memoryStore, queuedCheck } from '../test-support/fakes';
 import { cdnStorage } from '../test-support/cdn-storage';
@@ -36,7 +37,7 @@ import { AFTER_RENDER_MIN_S, RENDER_SHARE_S, RESERVE_S } from '../limits';
 import { REQUEST_TIMEOUT_MS } from '@crawlmouse/engine/v2/pipeline';
 import { RENDER_STEP_MS } from './deps';
 import { NO_DAILY_BUDGET, checkSteps, fullRenderSteps, type StepDeps } from './index';
-import { storedFullRenderSummary } from './full-render';
+import { recordFullRenderFailure, storedFullRenderSummary } from './full-render';
 import type { FullRenderReport } from './deps';
 import { failCheck } from './lifecycle';
 import { loadResults, loadResultsForBuild, loadResultsForPlanning, pathOf } from './stored';
@@ -611,12 +612,17 @@ async function runWithFullRender(opts: {
   tier: 'free' | 'pro' | 'agency';
   asked?: boolean;
   hide?: string;
+  /** The full-render function throws before its plan step. */
   failFullRender?: boolean;
+  /** Its chunk step throws, after the plan is stored (CTO note 116). */
+  failFullRenderChunk?: boolean;
   gradeVersion?: string;
   /** 'storage': the production evidence store over Storage and its CDN; memory otherwise. */
   evidence?: 'memory' | 'storage';
   /** The worker's reader answers null for every page the full render reads (measure_failed). */
   failFullRenderReads?: boolean;
+  /** The full-render reporter throws. */
+  reporterThrows?: boolean;
 }) {
   persisted.length = 0;
   const clock = { now: T0 };
@@ -677,6 +683,7 @@ async function runWithFullRender(opts: {
     } as StepDeps['render'],
     discover: { fetch: (async () => ({})) as never, userAgent: 'UA', now: () => clock.now },
     reportFullRender: async (r) => {
+      if (opts.reporterThrows) throw new Error('the reporter failed');
       reports.push(r);
     },
   };
@@ -699,6 +706,7 @@ async function runWithFullRender(opts: {
   const ids: string[] = [];
   let done: { data: { checkId: string; merged: boolean } } | null = null;
   const fullIds: string[] = [];
+  const failureIds: string[] = [];
   const tools: CheckStepTools = {
     run: async (id, fn) => {
       ids.push(id);
@@ -714,6 +722,11 @@ async function runWithFullRender(opts: {
       // The full-render function, run here as Inngest would run it on the event.
       inFullRender = true;
       const full = fullRenderSteps(deps);
+      if (opts.failFullRenderChunk) {
+        full.chunk = async () => {
+          throw new Error('the chunk failed');
+        };
+      }
       try {
         if (opts.failFullRender) throw new Error('the full render failed');
         await runFullRender(
@@ -731,10 +744,28 @@ async function runWithFullRender(opts: {
           },
           full,
         );
-      } catch {
-        // Its failure handler: the use back, and the check told at once.
-        await memory.store.giveBackFullRender(CHECK);
-        done = { data: { checkId: CHECK, merged: false } };
+      } catch (error) {
+        // Its failure handler, the function's own (inngest/full-render.ts), with production's
+        // handlers over this run's store and evidence (functions.ts).
+        await onFullRenderFailure(
+          {
+            requested: payload.data,
+            error,
+            step: {
+              run: async (sid, fn) => {
+                failureIds.push(sid);
+                return JSON.parse(JSON.stringify((await fn()) ?? null));
+              },
+              sendEvent: async (_sid, p) => {
+                done = { data: p.data };
+              },
+            },
+          },
+          {
+            giveBack: (e) => memory.store.giveBackFullRender(e.checkId),
+            recordFailure: (e, message) => recordFullRenderFailure(deps, e, message),
+          },
+        );
       }
     },
     waitForFullRender: async (id) => {
@@ -744,7 +775,7 @@ async function runWithFullRender(opts: {
   };
   const result = await runCheck({ event: { data: event }, step: tools, runId: 'run-1' }, steps);
   const held = memory.fullRenders.get(ACCOUNT) ?? new Set<string>();
-  return { result, ids, fullIds, held, evidence, readUrls, cdn, reports };
+  return { result, ids, fullIds, failureIds, held, evidence, readUrls, cdn, reports };
 }
 
 /** The check's record of its full render, as persisted (`without_js.full_render`). */
@@ -924,6 +955,71 @@ describe('row 17: a full render, asked for, end to end', () => {
     const { result, held } = await runWithFullRender({ tier: 'agency', failFullRender: true });
     expect(result.status === 'finished' || result.status === 'partial').toBe(true);
     expect(held.size).toBe(0);
+  });
+
+  // CTO note 116: a full render whose function throws does not vanish. Its failure handler gives the
+  // use back, writes a failed summary the check records, and reports it with the error.
+  describe('a full render whose function throws is recorded, given back and reported (note 116)', () => {
+    it('after its plan: every planned page is recorded as stopped on an error', async () => {
+      const { result, held, evidence, reports, failureIds, ids } = await runWithFullRender({
+        tier: 'pro',
+        evidence: 'storage',
+        failFullRenderChunk: true,
+      });
+      expect(result.status === 'finished' || result.status === 'partial').toBe(true);
+      // The use returned: the account holds no full render for the check.
+      expect(held.size).toBe(0);
+      // The plan the function stored, read independently of the summary.
+      const progress = (await getJson(
+        evidence,
+        `${ACCOUNT}/${SITE_ID}/${CHECK}/render-full-progress.json.gz`,
+      )) as {
+        plan: { url: string }[];
+      };
+      const planned = new Set(progress.plan.map((p) => p.url)).size;
+      expect(planned).toBeGreaterThan(0);
+      // The summary row: the check's record of its full render, as persisted.
+      const record = {
+        planned,
+        rendered: 0,
+        not_rendered: [{ reason: 'phase_threw', pages: planned }],
+        failed: true,
+      };
+      expect(fullRecord()).toEqual(record);
+      // The reporter, once, with the error the function failed on.
+      expect(reports).toEqual([{ checkId: CHECK, summary: record, error: 'the chunk failed' }]);
+      // The handler's steps, in order; the check waited on its done event and built.
+      expect(failureIds).toEqual(['give-back', 'record-failure']);
+      expect(ids).toContain('full-render-done');
+      expect(fullRenderNote(fullRecord() as never)).toBe(
+        `The last full render failed before any of its ${planned} pages reached the check. It was given back, so it does not count against this month.`,
+      );
+    });
+
+    it('before its plan: 0 planned, still recorded as failed, given back and reported', async () => {
+      const { held, reports, failureIds } = await runWithFullRender({
+        tier: 'agency',
+        failFullRender: true,
+      });
+      expect(held.size).toBe(0);
+      const record = { planned: 0, rendered: 0, not_rendered: [], failed: true };
+      expect(fullRecord()).toEqual(record);
+      expect(reports).toEqual([
+        { checkId: CHECK, summary: record, error: 'the full render failed' },
+      ]);
+      expect(failureIds).toEqual(['give-back', 'record-failure']);
+    });
+
+    it('a reporter that throws does not stop the record or the check', async () => {
+      const { held, failureIds } = await runWithFullRender({
+        tier: 'pro',
+        failFullRender: true,
+        reporterThrows: true,
+      });
+      expect(held.size).toBe(0);
+      expect(fullRecord()).toEqual({ planned: 0, rendered: 0, not_rendered: [], failed: true });
+      expect(failureIds).toEqual(['give-back', 'record-failure']);
+    });
   });
 });
 
