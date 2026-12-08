@@ -20,7 +20,6 @@ export const KEPT_PREVIEW_INDEX: readonly KeptPreview[] = [
   { slug: 'blog-post', name: 'Blog post', v1: '/blog/orphan-pages' },
   { slug: 'bot', name: 'Our crawler', v1: '/bot' },
   { slug: 'guides', name: 'Guides', v1: '/guides' },
-  { slug: 'login', name: 'Log in', v1: '/login' },
   { slug: 'status', name: 'Status', v1: '/status' },
   { slug: 'takedown', name: 'Takedown', v1: '/takedown' },
   { slug: 'privacy', name: 'Privacy', v1: '/privacy' },

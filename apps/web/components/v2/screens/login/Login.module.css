@@ -1,0 +1,101 @@
+/* Log in. The form's measures follow Sign-up's (Signup.module.css), so the two door forms match. */
+
+.main {
+  padding-top: 72px;
+  padding-bottom: 120px;
+  display: flex;
+  justify-content: center;
+}
+
+.solo {
+  width: 100%;
+  max-width: 460px;
+}
+
+.kicker {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--v2-mut);
+}
+
+.lead {
+  margin: 10px 0 0;
+  font-size: 16px;
+  color: var(--v2-fg2);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 24px;
+  max-width: 420px;
+}
+
+.submit {
+  height: 48px;
+  width: 100%;
+}
+
+.error {
+  margin: 0;
+  font-size: 13px;
+  color: var(--v2-bad);
+}
+
+.status {
+  margin: 0;
+  font-size: 13px;
+  color: var(--v2-fg2);
+}
+
+.other {
+  margin-top: 32px;
+  padding-top: 24px;
+  border-top: 1px solid var(--v2-line);
+  font-size: 14px;
+  color: var(--v2-fg2);
+}
+
+.other p {
+  margin: 0;
+}
+
+.other p + p {
+  margin-top: 8px;
+}
+
+.underline {
+  text-decoration: underline;
+  color: inherit;
+}
+
+.note {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin-bottom: 24px;
+  padding: 12px 16px;
+  border: 1px solid var(--v2-card-line);
+  border-radius: var(--v2-radius-surface);
+  background: var(--v2-s1);
+  font-size: 14px;
+  color: var(--v2-fg2);
+}
+
+.note p {
+  margin: 0;
+}
+
+.note b {
+  color: var(--v2-fg);
+  font-weight: 600;
+}
+
+.noteIcon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  color: var(--v2-acc);
+}
