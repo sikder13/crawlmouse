@@ -253,6 +253,18 @@ export function answeredNotice(answered: readonly Answer[]): {
 }
 
 /** An audit page whose reads stalled twice (lib/supabase/bounded-fetch.ts): the error boundary's words. */
-export const AUDIT_ERROR_TITLE = 'This page did not load in time';
+export const AUDIT_ERROR_TITLE = 'This page did not load in time.';
 export const AUDIT_ERROR_LINE =
   'Reading this audit took longer than it should, so we stopped rather than keep you waiting. Nothing about the audit changed.';
+/** What the stalled read touched and what it did not (D2's v2-404.html, screen 3). */
+export const AUDIT_ERROR_CARD = {
+  title: 'What happened',
+  rows: [
+    { term: 'Where', text: 'Reading the stored result. Your site was not contacted.' },
+    { term: 'What was lost', text: 'Nothing. The audit and its result are as they were.' },
+    {
+      term: 'If it happens again',
+      text: 'Email support: the message already carries this page’s address.',
+    },
+  ],
+} as const;

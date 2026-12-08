@@ -1,1 +1,1 @@
-export { default } from '../../overview/not-found';
+export { default, metadata } from '../../overview/not-found';
