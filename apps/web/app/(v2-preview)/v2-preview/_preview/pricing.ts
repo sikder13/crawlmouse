@@ -19,6 +19,8 @@ const FLAGS = { accountDoor: true, checksPublic: true, billing: true, agencySale
 
 /** Signed out: Free and Pro go to Sign-up, Agency to the Agency trial. */
 export const pricingSignedOut = () => pricingView({ kind: 'signed_out' }, 'month', AT, FLAGS);
+/** The same, on Yearly: what the switch swaps to. */
+export const pricingSignedOutYear = () => pricingView({ kind: 'signed_out' }, 'year', AT, FLAGS);
 
 /** Signed in on a Free account whose Pro trial was used: Pro is the paid checkout. */
 export const pricingSignedIn = () =>
