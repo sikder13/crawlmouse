@@ -20,7 +20,7 @@ import {
 import { count } from '../words';
 import { HOME_COPY } from '../copy/home';
 import { exampleAiGrade } from './example-ai';
-import { keptOutClauses } from '../sentences';
+import { keptOutClauses, NOT_YET_IN_THE_SCORE, partsNotInScore } from '../sentences';
 import type { MapShape } from './home-graph';
 
 /** The design's pill classes, by the product's pill state. */
@@ -68,7 +68,10 @@ export interface HomeStory {
   templates: { label: string; pages: number }[];
   seo: { letter: string; score: number };
   ai: {
+    /** The parts the letter is from (the engine's `total_from`), as Product shows them. */
     parts: { label: string; score: number; max: number }[];
+    /** A line for each part not in the score: "Quotable · not yet in the score". */
+    notInScore: string[];
     letter: string;
     total: number;
     /** `ai_letter` marked coming: the parts show, the letter does not. */
@@ -292,9 +295,16 @@ export function homeStory(
     zone,
   );
 
-  // The four AI parts, named as the Result screen names them. The example is graded, so a part
-  // without a score is a broken data set, not a state the page draws.
-  const parts = (['access', 'readable', 'quotable', 'signals'] as const).map((k) => {
+  // The AI parts the letter is from, named as the Result screen names them (CTO note 100): the
+  // engine's grade says which (`total_from`), so the bars add up to the figure beside them. A part
+  // left out is named with Product's words, not drawn. The example is graded, so a part without a
+  // score is a broken data set, not a state the page draws.
+  const left = partsNotInScore(aiGrade);
+  const scored = (['access', 'readable', 'quotable', 'signals'] as const).filter(
+    (k) => !left.includes(k),
+  );
+  const notInScore = left.map((k) => `${PART_LABEL[k]} · ${NOT_YET_IN_THE_SCORE}`);
+  const parts = scored.map((k) => {
     const score = ai.components[k].score;
     if (score === null) throw new Error(`The example's AI part ${k} has no score`);
     return { label: PART_LABEL[k], score, max: ai.components[k].max };
@@ -352,6 +362,7 @@ export function homeStory(
     seo: { letter: t.grade, score: t.score },
     ai: {
       parts,
+      notInScore,
       // The engine's letter at grade version 2.3.0 over the stored parts, the figure Product shows
       // for this check (note 083), not the 2.0.0 grade the record stores (D 41).
       letter: aiGrade.grade!,

@@ -15,6 +15,7 @@ import { stateAt } from '../progress';
 import { CHECKS, recording } from '../recordings';
 import { homeView } from './home';
 import { mapDrawing } from './map';
+import { exampleAiGrade } from './example-ai';
 import { exampleAiLetter, productView } from './product';
 
 vi.mock('server-only', () => ({}));
@@ -92,5 +93,54 @@ describe('the AI readability grade on the page "/" renders', () => {
     expect(words).toContain('F · 38.75');
     expect(words).not.toMatch(/D · 41\b/);
     expect(words).not.toMatch(/· 41\b/);
+  });
+});
+
+// CTO note 100: Home's parts are the scored parts, as Product shows them, so the bars cannot add up to a
+// figure the page does not show (the four stored parts summed to the old 41).
+describe('the AI parts on the page "/" renders', () => {
+  const page = homePage(ALL_SHOWN);
+  const html = renderToStaticMarkup(createElement(HomeScreen, page));
+  const words = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  const stored = check.ai_readability!;
+  const grade = exampleAiGrade(stored);
+  const LABEL = {
+    access: 'Access',
+    readable: 'Readable',
+    quotable: 'Quotable',
+    signals: 'Signals',
+  };
+  const keys = ['access', 'readable', 'quotable', 'signals'] as const;
+  const scored = keys.filter((k) => Object.hasOwn(grade.total_from ?? {}, k));
+  const left = keys.filter((k) => !scored.includes(k));
+
+  it('the shared grade is from Access, Readable and Signals; Quotable is not in it', () => {
+    expect(scored).toEqual(['access', 'readable', 'signals']);
+    expect(left).toEqual(['quotable']);
+  });
+
+  it('draws the scored parts with their stored figures, and no figure for the part left out', () => {
+    expect(page.story.ai.parts.map((p) => p.label)).toEqual(scored.map((k) => LABEL[k]));
+    for (const k of scored) {
+      const c = stored.components[k];
+      expect(words).toContain(`${LABEL[k]} ${c.score}/${c.max}`);
+    }
+    for (const k of left) {
+      const c = stored.components[k];
+      expect(words).not.toContain(`${LABEL[k]} ${c.score}/${c.max}`);
+      expect(words).toContain(`${LABEL[k]} · not yet in the score`);
+    }
+  });
+
+  it('draws one bar per scored part, sized on its maximum', () => {
+    const maxes = scored.map((k) => `${stored.components[k].max}fr`).join(' ');
+    expect(html).toContain(`grid-template-columns:${maxes}`);
+  });
+
+  it('shows the grade the shared source gives, and the parts drawn add up to it', () => {
+    expect(words).toContain(`AI readability ${grade.grade} · ${grade.total}`);
+    const got = page.story.ai.parts.reduce((n, p) => n + p.score, 0);
+    const outOf = page.story.ai.parts.reduce((n, p) => n + p.max, 0);
+    expect((got / outOf) * 100).toBe(grade.total);
   });
 });
