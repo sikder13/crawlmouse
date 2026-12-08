@@ -1,7 +1,14 @@
 /**
  * The words of the site's 404 (RC-20, F-026) and of an audit or fix the reader cannot see (D2's
  * v2-404.html, screens 1 and 2). Neither names an address or says who owns one.
+ *
+ * How long an unkept audit lasts is the product's rule, not D2's words: it can be read for
+ * ANONYMOUS_EXPIRY_HOURS after it was requested (`pipeline/request.ts` sets `expires_at`), then the
+ * daily cleanup deletes it (`pipeline/expire.ts`). D2 wrote "deleted 24 hours after it finishes".
  */
+import { ANONYMOUS_EXPIRY_HOURS } from '../pipeline/anonymous-expiry';
+
+const READABLE_FOR = `can be read for ${ANONYMOUS_EXPIRY_HOURS} ${ANONYMOUS_EXPIRY_HOURS === 1 ? 'hour' : 'hours'} after it was requested`;
 
 /** The address form both pages carry: its field's label. Its button is "Start the audit". */
 export const ADDRESS_FORM_LABEL = 'Audit a site: type its address';
@@ -22,8 +29,7 @@ export const NOT_FOUND_COPY = {
     /** Split around its link: "… in your account: log in to see it." */
     email: {
       term: 'An audit from an email',
-      before:
-        'An audit nobody keeps is deleted 24 hours after it finishes. A kept one is in your account:',
+      before: `An audit nobody keeps ${READABLE_FOR}. A kept one is in your account:`,
       link: { label: 'log in', href: '/login' },
       after: 'to see it.',
     },
@@ -43,7 +49,7 @@ export const AUDIT_NOT_FOUND_COPY = {
     rows: [
       {
         term: 'It was never kept',
-        text: 'An audit nobody keeps is visible for 24 hours, then deleted.',
+        text: `An audit nobody keeps ${READABLE_FOR}; the daily cleanup deletes it after that.`,
       },
       {
         term: 'It is kept in an account',
