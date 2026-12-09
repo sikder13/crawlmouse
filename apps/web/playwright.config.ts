@@ -2,8 +2,9 @@ import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
   testDir: './tests/e2e',
-  // v1-keep.spec.ts runs on a production build through its own config (tests/e2e/v1-keep.config.ts).
-  testIgnore: ['v1-keep.spec.ts'],
+  // v1-keep.spec.ts and login.spec.ts run on a production build through their own configs
+  // (tests/e2e/v1-keep.config.ts, tests/e2e/login.config.ts).
+  testIgnore: ['v1-keep.spec.ts', 'login.spec.ts'],
   fullyParallel: false,
   retries: 0,
   workers: 1,

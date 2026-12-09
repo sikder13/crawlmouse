@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { supabaseServer } from '@/lib/supabase/server';
 import { applyNoStore } from '@/lib/supabase/no-store';
+import { checksPublicEnabled } from '@/lib/auth/flags';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -19,7 +20,7 @@ export const dynamic = 'force-dynamic';
  *     ourselves makes "logged out on this device" true even when Auth is unreachable, which is the
  *     whole point of a shared/public-device logout.
  *
- * 303 → the browser re-issues a GET for '/'. no-store: the cookie-clearing Set-Cookie response must
+ * 303 → the browser re-issues a GET for the landing below. no-store: the cookie-clearing Set-Cookie response must
  * never be cached (middleware can't backstop it — by the time it returns there is no auth cookie).
  */
 export async function POST(req: Request) {
@@ -27,13 +28,17 @@ export async function POST(req: Request) {
   // Normalize a throw into a value so neither a returned { error } nor a thrown rejection can skip the
   // cookie clear below.
   const { error } = await sb.auth.signOut({ scope: 'local' }).catch((e: unknown) => ({ error: e }));
-  if (error) console.error('[logout] sign-out revoke failed; clearing session cookies locally regardless');
+  if (error)
+    console.error('[logout] sign-out revoke failed; clearing session cookies locally regardless');
 
   const store = await cookies();
   for (const { name } of store.getAll()) {
     if (name.startsWith('sb-') && name.includes('auth-token')) store.delete(name);
   }
 
+  // While V2_CHECKS_PUBLIC is on, /login is v2's Log in, which reads `signed_out` as the note that
+  // says the reader is logged out on this browser; with it off, home as before.
   const origin = new URL(req.url).origin;
-  return applyNoStore(NextResponse.redirect(new URL('/', origin), 303));
+  const landing = checksPublicEnabled() ? '/login?signed_out=1' : '/';
+  return applyNoStore(NextResponse.redirect(new URL(landing, origin), 303));
 }
