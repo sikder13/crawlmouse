@@ -18,6 +18,8 @@ From `apps/web/styles/v2/tokens.css`. The source column is the comment on each d
 | `--v2-line2`            | `#e1e7f0`                                                                                  | `#1b2842`                                                       | pal1: --line2                                                                                                                                                     |
 | `--v2-ctl`              | `#6c7990`                                                                                  | `#6c7892`                                                       | pal1: --ctl                                                                                                                                                       |
 | `--v2-railbg`           | `#ffffff`                                                                                  | `color-mix(in srgb, var(--v2-bg) 70%, #000 30%)`                | pal1: --rail                                                                                                                                                      |
+| `--v2-rail-on`          | `#e8f0fc`                                                                                  | `var(--v2-s2)`                                                  | pal1: --rail-on                                                                                                                                                   |
+| `--v2-rail-hover`       | `#f2f5fa`                                                                                  | `var(--v2-s1)`                                                  | pal1: --rail-hover                                                                                                                                                |
 | `--v2-table-shade`      | `color-mix( in srgb, var(--v2-fg) 22%, transparent )`                                      | (same)                                                          | derived: --v2-fg at 22%, visible on s1 in both themes                                                                                                             |
 | `--v2-chart-h`          | `194px`                                                                                    | (same)                                                          | derived: GradeHistory H (186) + .chart padding-top (8px)                                                                                                          |
 | `--v2-fg`               | `#0e1a2f`                                                                                  | `#f4efe6`                                                       | pal1: --fg                                                                                                                                                        |
@@ -149,9 +151,9 @@ Exported from `apps/web/components/v2/index.ts`. Summaries and prop notes are th
 
 ### AccountShell
 
-The signed-in frame: a rail of the account's pages beside the page itself (Final-Dashboard). It
-shares PageShell's canvas, type and element defaults, and has no site header or footer. On a
-phone the rail becomes a band across the top.
+The signed-in frame (the d1 v2-\* files' `.app3`): the rail of the account's pages beside a column
+of the top bar and the page. It shares PageShell's canvas, type and element defaults, and has no
+site header or footer. At phone widths the rail hides behind the top bar's menu button.
 
 | Prop        | Type                                | Required | Note                                                                                                                      |
 | ----------- | ----------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------- |
@@ -160,12 +162,19 @@ phone the rail becomes a band across the top.
 | `account`   | `ReactNode`                         | no       | Under the brand: the account acted in and the switch to another (AccountSwitcher), or nothing.                            |
 | `card`      | `ReactNode`                         | no       | The plan card under the links (the trial card), or nothing.                                                               |
 | `theme`     | `ReactNode`                         | no       | The theme row at the foot of the rail.                                                                                    |
+| `planLine`  | `string \| null \| undefined`       | no       | Under Plan & billing in the foot: "Trial · 8 days left", the plan's name; or nothing.                                     |
+| `title`     | `string \| undefined`               | no       | The top bar's title; by default the current rail link's label.                                                            |
+| `actions`   | `ReactNode`                         | no       | The page's actions, in the top bar's right end, the primary one last.                                                     |
 | `currentIs` | `"page" \| "location" \| undefined` | no       | `page` when this page is the rail entry itself (/dashboard); `location` when it sits under it (a site page, under Sites). |
 | `children`  | `ReactNode`                         | yes      |                                                                                                                           |
 
 ### BrandLink
 
 The brand: the CrawlmouseMark and the crawl + orange mouse wordmark, linking home.
+
+| Prop     | Type                   | Required | Note                                                                                                                                                                                                                                       |
+| -------- | ---------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `repeat` | `boolean \| undefined` | no       | A second copy on the same page (the signed-in top bar's, shown on a phone where the rail is closed): drawn and clickable, but neither focused nor announced, so the page names one home link. The rail's copy is reached through the menu. |
 
 ### Button
 
@@ -341,16 +350,17 @@ nothing; a press outside it, or focus moving to an element outside it, closes it
 
 The page frame: canvas colours, the header with the brand, and the footer.
 
-| Prop             | Type                                                     | Required | Note                                                                                                                                                                              |
-| ---------------- | -------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `header`         | `"marketing" \| "app" \| undefined`                      | no       | `marketing`: 72px header, sticky glass, with a rule under it once the page has scrolled. `app`: 64px header with a hairline under it.                                             |
-| `nav`            | `NavEntry[] \| undefined`                                | no       | Links, and groups that open as a menu (NavMenu). The marketing header's entries are MARKETING_NAV in footer-links.ts; a planned entry renders as text.                            |
-| `actions`        | `ReactNode`                                              | no       | Buttons at the right of the header.                                                                                                                                               |
-| `footer`         | `boolean \| undefined`                                   | no       |                                                                                                                                                                                   |
-| `status`         | `ServiceStatus \| undefined`                             | no       | What the footer's Status link shows (SiteFooter); the shell fetches nothing.                                                                                                      |
-| `footerLineMark` | `ReactNode`                                              | no       | Shown after the footer's line (SiteFooter `lineMark`).                                                                                                                            |
-| `footerGates`    | `Readonly<Record<"checksPublic", boolean>> \| undefined` | no       | Which of the footer's gated links are links (SiteFooter `gates`). A server page leaves it out and the footer reads the flags; a client page passes it, since it cannot read them. |
-| `children`       | `ReactNode`                                              | yes      |                                                                                                                                                                                   |
+| Prop                | Type                                                     | Required | Note                                                                                                                                                                              |
+| ------------------- | -------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `header`            | `"marketing" \| "app" \| undefined`                      | no       | `marketing`: 72px header, sticky glass, with a rule under it once the page has scrolled. `app`: 64px header with a hairline under it.                                             |
+| `nav`               | `NavEntry[] \| undefined`                                | no       | Links, and groups that open as a menu (NavMenu). The marketing header's entries are MARKETING_NAV in footer-links.ts; a planned entry renders as text.                            |
+| `actions`           | `ReactNode`                                              | no       | Buttons at the right of the header.                                                                                                                                               |
+| `footer`            | `boolean \| undefined`                                   | no       |                                                                                                                                                                                   |
+| `status`            | `ServiceStatus \| undefined`                             | no       | What the footer's Status link shows (SiteFooter); the shell fetches nothing.                                                                                                      |
+| `footerLineMark`    | `ReactNode`                                              | no       | Shown after the footer's line (SiteFooter `lineMark`).                                                                                                                            |
+| `footerGates`       | `Readonly<Record<"checksPublic", boolean>> \| undefined` | no       | Which of the footer's gated links are links (SiteFooter `gates`). A server page leaves it out and the footer reads the flags; a client page passes it, since it cannot read them. |
+| `footerThemeSwitch` | `boolean \| undefined`                                   | no       | Draw the footer's theme switch (SiteFooter `themeSwitch`): Home only, note 092.                                                                                                   |
+| `children`          | `ReactNode`                                              | yes      |                                                                                                                                                                                   |
 
 ### Select
 
@@ -370,11 +380,12 @@ A labelled native select: the browser gives it its keyboard, its list and its fo
 
 The site footer: the brand block, and the four columns of links from footer-links.ts.
 
-| Prop       | Type                                                     | Required | Note                                                                                                                                     |
-| ---------- | -------------------------------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `status`   | `ServiceStatus \| undefined`                             | no       | What the Status link shows. The page passes it in; the footer fetches nothing. Absent, or a value outside the three, the shape is muted. |
-| `lineMark` | `ReactNode`                                              | no       | Shown after the footer's line: a page's "coming" mark for what the line names.                                                           |
-| `gates`    | `Readonly<Record<"checksPublic", boolean>> \| undefined` | no       | Which gated entries are links; absent, `footerGates()`.                                                                                  |
+| Prop          | Type                                                     | Required | Note                                                                                                                                                                                                                           |
+| ------------- | -------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `status`      | `ServiceStatus \| undefined`                             | no       | What the Status link shows. The page passes it in; the footer fetches nothing. Absent, or a value outside the three, the shape is muted.                                                                                       |
+| `lineMark`    | `ReactNode`                                              | no       | Shown after the footer's line: a page's "coming" mark for what the line names.                                                                                                                                                 |
+| `gates`       | `Readonly<Record<"checksPublic", boolean>> \| undefined` | no       | Which gated entries are links; absent, `footerGates()`.                                                                                                                                                                        |
+| `themeSwitch` | `boolean \| undefined`                                   | no       | Draw the theme switch under the company line. Home's footer is the one that does (note 092): the root layout applies the stored choice before a page paints (`lib/theme-boot.ts`), so no other page needs a switch of its own. |
 
 ### StatusPill
 
@@ -660,6 +671,8 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Final-CheckEmail                                    | `/v2-preview/screens/check-email/from-audit`             | screen    |                                       |
 | Final-CheckEmail-NoAudit                            | `/v2-preview/screens/check-email/named-site`             | screen    |                                       |
 | Check-email, sign-in                                | `/v2-preview/screens/check-email/signin`                 | screen    |                                       |
+| Check-email, resending                              | `/v2-preview/screens/check-email/resending`              | screen    |                                       |
+| Check-email, sent again                             | `/v2-preview/screens/check-email/sent-again`             | screen    |                                       |
 | Log in                                              | `/v2-preview/screens/login`                              | screen    |                                       |
 | Log in, person check                                | `/v2-preview/screens/login/person-check`                 | screen    |                                       |
 | Log in, sending                                     | `/v2-preview/screens/login/sending`                      | screen    |                                       |
@@ -670,6 +683,9 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Log in, sent here from a page that needs an account | `/v2-preview/screens/login/next`                         | screen    |                                       |
 | Continue                                            | `/v2-preview/screens/continue`                           | screen    |                                       |
 | Continue, link expired                              | `/v2-preview/screens/continue/expired`                   | screen    |                                       |
+| Continue, trial started                             | `/v2-preview/screens/continue/trial`                     | screen    |                                       |
+| Continue, on Free                                   | `/v2-preview/screens/continue/free`                      | screen    |                                       |
+| Continue, site not added                            | `/v2-preview/screens/continue/site-full`                 | screen    |                                       |
 | Final-Ag-Seats (Northwind)                          | `/v2-preview/screens/seats`                              | screen    |                                       |
 | Seats, Agency with its plan paid: the buy form      | `/v2-preview/screens/seats/paid`                         | screen    |                                       |
 | Seats, Pro with no seat free                        | `/v2-preview/screens/seats/pro-full`                     | screen    |                                       |

@@ -30,6 +30,8 @@ export interface PageShellProps {
    * the footer reads the flags; a client page passes it, since it cannot read them.
    */
   footerGates?: FooterGates;
+  /** Draw the footer's theme switch (SiteFooter `themeSwitch`): Home only, note 092. */
+  footerThemeSwitch?: boolean;
   children: ReactNode;
 }
 
@@ -64,6 +66,7 @@ export function PageShell({
   status,
   footerLineMark,
   footerGates,
+  footerThemeSwitch,
   children,
 }: PageShellProps) {
   return (
@@ -87,7 +90,14 @@ export function PageShell({
       </header>
       <span id={CONTENT_ID} tabIndex={-1} className={styles.content} />
       {children}
-      {footer ? <Footer status={status} lineMark={footerLineMark} gates={footerGates} /> : null}
+      {footer ? (
+        <Footer
+          status={status}
+          lineMark={footerLineMark}
+          gates={footerGates}
+          themeSwitch={footerThemeSwitch}
+        />
+      ) : null}
     </div>
   );
 }

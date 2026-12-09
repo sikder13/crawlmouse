@@ -68,9 +68,9 @@ describe('the client matrix against Final-Ag-Matrix', () => {
   });
 
   it('marks Clients in the agency rail, which has no Branding', () => {
-    const rail = html.slice(html.indexOf('aria-label="Primary"'), html.indexOf('</nav>'));
+    const rail = html.slice(html.indexOf('aria-label="Main"'), html.indexOf('</aside>'));
     expect(
-      [...rail.matchAll(/<a [^>]*href="([^"]+)"[^>]*>([^<]+)/g)].map((m) => [
+      [...rail.matchAll(/<a [^>]*href="([^"]+)"[^>]*><span>([^<]+)/g)].map((m) => [
         m[2]!.trim().replaceAll('&amp;', '&'),
         m[1],
       ]),
@@ -83,7 +83,7 @@ describe('the client matrix against Final-Ag-Matrix', () => {
       ['Settings', '/settings'],
       ['Plan & billing', '/settings/plan'],
     ]);
-    expect(rail).toMatch(/aria-current="page"[^>]*>Clients /);
+    expect(rail).toMatch(/aria-current="page"[^>]*><span>Clients</);
   });
 
   it('has one orange element: Add a client site', () => {
@@ -174,7 +174,7 @@ describe('the client page against Final-Ag-Client', () => {
   });
 
   it('sits under Clients in the rail and has one orange element, the site page’s own', () => {
-    expect(html).toMatch(/aria-current="location"[^>]*>Clients /);
+    expect(html).toMatch(/aria-current="location"[^>]*><span>Clients</);
     expect(primaries(html)).toHaveLength(1);
     expect(html).toMatch(/data-v2-primary=""[^>]*>Open the [^<]* packet/);
   });
@@ -305,7 +305,7 @@ describe('/agency for a reader who is not offered the matrix', () => {
     expect(main(html)).toMatch(/href="\/pricing"[^>]*>Compare plans|>Compare plans</);
     expect(main(html)).not.toContain('<table');
     // The rail is the account's own, not the agency rail.
-    expect(html).toMatch(/href="\/dashboard"[^>]*>Sites /);
+    expect(html).toMatch(/href="\/dashboard"[^>]*><span>Sites</);
   });
 
   it('acting in another account with a seat on an agency: one button, Open <agency>, which is the switch', () => {
@@ -335,7 +335,7 @@ describe('client reports against Final-Ag-Reports', () => {
   });
 
   it('sits under Reports in the agency rail, and asks nothing while each client is scheduled', () => {
-    expect(html).toMatch(/aria-current="location"[^>]*>Reports/);
+    expect(html).toMatch(/aria-current="location"[^>]*><span>Reports</);
     expect(primaries(html)).toHaveLength(0);
   });
 
@@ -649,6 +649,6 @@ describe('client reports for a reader who is not offered the forms', () => {
     expect(main(html)).not.toContain('<table');
     expect(forms(html)).toEqual([]);
     // The rail is the account's own, not the agency rail.
-    expect(html).toMatch(/href="\/dashboard"[^>]*>Sites /);
+    expect(html).toMatch(/href="\/dashboard"[^>]*><span>Sites</);
   });
 });

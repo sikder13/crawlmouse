@@ -34,14 +34,35 @@ export function ProductMotion({ rootId }: { rootId: string }) {
     const svg = root.querySelector<SVGSVGElement>('[data-thread]');
     const from = root.querySelector<HTMLElement>('[data-thread-from]');
 
+    // What a scroll changes, cached when the thread is built: the scroll then reads no layout and
+    // rebuilds nothing (note 101: the scroll handler measured the page and redrew every svg).
+    let top = 0; // the story's top, in page coordinates
+    let H = 0;
+    let ey = 0;
+    let kickers: { el: HTMLElement; y: number }[] = [];
+    let lights: { el: SVGElement; y: number }[] = [];
+    let clips: SVGElement[] = [];
+    const litOf = () => (reduce ? H : window.scrollY - top + window.innerHeight * 0.6);
+
+    /** Lights what the reader has scrolled past: classes and the lit clip's height only. */
+    const update = () => {
+      const litY = litOf();
+      const on = c('on');
+      for (const k of kickers) k.el.classList.toggle(on, litY > k.y);
+      for (const l of lights) l.el.classList.toggle(on, litY > l.y);
+      const h = String(Math.max(ey, litY));
+      for (const r of clips) r.setAttribute('height', h);
+    };
+
     const draw = () => {
       if (!svg || !from) return;
       const sr = root.getBoundingClientRect();
       const W = root.clientWidth;
-      const H = root.scrollHeight;
+      H = root.scrollHeight;
+      top = sr.top + window.scrollY;
       const x = Math.max(16, (W - 1200) / 2 + 40) - 22;
       const ev = from.getBoundingClientRect();
-      const ey = ev.bottom - sr.top;
+      ey = ev.bottom - sr.top;
       const ex = ev.left - sr.left + 28;
       const nodes = [...root.querySelectorAll<HTMLElement>('[data-node]')].map((n) => {
         const pk = n.querySelector<HTMLElement>('[data-kicker]') ?? n.querySelector('h2')!;
@@ -53,10 +74,15 @@ export function ProductMotion({ rootId }: { rootId: string }) {
       const last = nodes[nodes.length - 1]!.y;
       const curve = `M${ex} ${ey} C ${ex} ${ey + 60}, ${x} ${ey + 30}, ${x} ${join}`;
       const line = `M${x} ${join} L ${x} ${last}`;
-      const litY = reduce ? H : -sr.top + window.innerHeight * 0.6;
-      nodes.forEach((n) => {
-        if (n.pk.hasAttribute('data-kicker')) n.pk.classList.toggle(c('on'), litY > n.y);
-      });
+      kickers = nodes
+        .filter((n) => n.pk.hasAttribute('data-kicker'))
+        .map((n) => ({ el: n.pk, y: n.y }));
+      lights = [];
+      clips = [];
+      const lightAt = (el: SVGElement, y: number) => {
+        lights.push({ el, y });
+        return el;
+      };
 
       // The thread is drawn in pieces, each an svg over only the strip it draws in and holding only
       // what is drawn there: the hero's curve, the gutter's line with its nodes and twigs, and each
@@ -65,7 +91,9 @@ export function ProductMotion({ rootId }: { rootId: string }) {
       // to tell the text's background.
       const lit = (d: string, clipId: string): SVGElement[] => {
         const clip = svgEl('clipPath', { id: clipId });
-        clip.append(svgEl('rect', { x: 0, y: 0, width: W, height: Math.max(ey, litY) }));
+        const rect = svgEl('rect', { x: 0, y: 0, width: W, height: ey });
+        clips.push(rect);
+        clip.append(rect);
         return [
           svgEl('path', { class: c('trail'), d }),
           clip,
@@ -74,8 +102,7 @@ export function ProductMotion({ rootId }: { rootId: string }) {
       };
       const gutter: SVGElement[] = lit(line, `${rootId}-lit-line`);
       nodes.forEach((n, i) => {
-        const on = litY > n.y;
-        gutter.push(svgEl('circle', { class: c(`node${on ? ' on' : ''}`), cx: x, cy: n.y, r: 5 }));
+        gutter.push(lightAt(svgEl('circle', { class: c('node'), cx: x, cy: n.y, r: 5 }), n.y));
         const next = nodes[i + 1];
         if (!next) return;
         for (let k = 1; k < 4; k++) {
@@ -83,12 +110,10 @@ export function ProductMotion({ rootId }: { rootId: string }) {
           const len = 8 + ((i * 7 + k * 5) % 14);
           gutter.push(
             svgEl('line', { class: c('twig'), x1: x, y1: ty, x2: x - len, y2: ty - len * 0.6 }),
-            svgEl('circle', {
-              class: c(`twig${litY > ty ? ' on' : ''}`),
-              cx: x - len,
-              cy: ty - len * 0.6,
-              r: 2,
-            }),
+            lightAt(
+              svgEl('circle', { class: c('twig'), cx: x - len, cy: ty - len * 0.6, r: 2 }),
+              ty,
+            ),
           );
         }
       });
@@ -105,13 +130,10 @@ export function ProductMotion({ rootId }: { rootId: string }) {
             n.px + 2 - x,
             8,
             [
-              svgEl('line', {
-                class: c(`branch${litY > n.y ? ' on' : ''}`),
-                x1: x,
-                y1: n.y,
-                x2: n.px,
-                y2: n.y,
-              }),
+              lightAt(
+                svgEl('line', { class: c('branch'), x1: x, y1: n.y, x2: n.px, y2: n.y }),
+                n.y,
+              ),
             ],
           ]),
       ];
@@ -129,6 +151,17 @@ export function ProductMotion({ rootId }: { rootId: string }) {
         piece.setAttribute('style', `left:${x0}px;top:${y0}px`);
         piece.replaceChildren(...drawn);
         if (k > 0) svg.after(piece);
+      });
+      update();
+    };
+
+    // One update a frame, however many scroll events arrive in it.
+    let frame = 0;
+    const onScroll = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        update();
       });
     };
 
@@ -167,12 +200,13 @@ export function ProductMotion({ rootId }: { rootId: string }) {
     draw();
     const ro = new ResizeObserver(draw);
     ro.observe(root);
-    if (!reduce) window.addEventListener('scroll', draw, { passive: true });
+    if (!reduce) window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', draw);
     void document.fonts?.ready.then(draw);
     return () => {
       ro.disconnect();
-      window.removeEventListener('scroll', draw);
+      window.removeEventListener('scroll', onScroll);
+      cancelAnimationFrame(frame);
       window.removeEventListener('resize', draw);
       observers.forEach((o) => o.disconnect());
     };

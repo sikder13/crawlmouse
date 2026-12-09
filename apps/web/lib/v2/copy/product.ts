@@ -382,9 +382,8 @@ export const PRODUCT_COPY = {
     },
   ],
   closing: {
-    example: 'Example',
+    /** The reader's card; the block's other words are CLOSING_COPY's (copy/closing.ts). */
     yours: 'Yours · yourdomain.com',
-    away: 'Your letter, a few minutes away',
     h2: "A few minutes from now you'll know what each crawler sees.",
   },
 } as const;

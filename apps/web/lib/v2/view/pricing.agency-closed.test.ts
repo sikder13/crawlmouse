@@ -152,11 +152,11 @@ describe('pricingView with billing on and Agency sales closed (F-251)', () => {
     });
   });
 
-  it('a signed-out visitor is offered Agency as with billing off: start free, opening shortly', () => {
+  it('a signed-out visitor sees Agency as with billing off: Opens shortly, not a button', () => {
     for (const interval of INTERVALS) {
       const closed = agencyOf(pricingView(SIGNED_OUT, interval, NOW, CLOSED));
       const off = agencyOf(pricingView(SIGNED_OUT, interval, NOW, OFF));
-      expect(closed.action).toMatchObject({ kind: 'link', href: '/signup', label: 'Start free' });
+      expect(closed.action).toMatchObject({ kind: 'waiting', label: 'Opens shortly' });
       expect(closed.action).toEqual(off.action);
     }
   });

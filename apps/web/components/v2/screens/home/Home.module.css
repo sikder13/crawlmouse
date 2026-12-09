@@ -2585,12 +2585,36 @@
   height: 100%;
   background: var(--v2-m2-sec);
 }
+/* No font size here: in the file `[data-type="3"] .sc79 { font-size: max(12px, 1em) }` comes later at
+   the same specificity and wins, so the score reads 16px (home-a-hifi.html has Product's rules, as
+   #331 measured them). `.m2 .sc79` below carries that rule; a size here would outrank it. */
 .m2 .ec .sc79 {
-  font-size: 13px;
   color: var(--v2-m2-fg2);
 }
 .m2 .ec.you {
   border-color: color-mix(in srgb, var(--v2-m2-sec) 45%, var(--v2-m2-line));
+}
+/* Notes 101, 110: each card holds the example's grades side by side, as on Product. */
+.m2 .ec .egs {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 16px;
+}
+/* The grade's name is not in the file (it has one grade): 13px, the size of the reader's card line. */
+.m2 .ec .egl {
+  display: block;
+  font-size: 13px;
+  color: var(--v2-m2-mut);
+}
+@media (max-width: 760px) {
+  .m2 .ec .egs {
+    gap: 10px;
+  }
+  /* Two grades a card do not fit two cards a row on a phone: the cards stack. */
+  .m2 .echo.two {
+    grid-template-columns: 1fr;
+  }
 }
 @keyframes dot {
   0%,

@@ -15,6 +15,8 @@ import { CrawlerTable } from './CrawlerTable';
 import { EvidenceSwitch } from './EvidenceSwitch';
 import { ProductMotion } from './ProductMotion';
 import { Readout } from './Readout';
+import { ClosingGrades } from '../closing/ClosingGrades';
+import { CLOSING_COPY } from '../../../../lib/v2/copy/closing';
 import { c } from './classes';
 import s from './ProductScreen.module.css';
 
@@ -109,8 +111,8 @@ function Frame({
 }
 
 /**
- * An audit form. The hero's is the page's one orange element (rule 3: its button is the primary
- * action); the repeats are neutral, the closing one drawn inverted so it still reads as the end.
+ * An audit form. product-v2.html draws the hero's and the closing one's button as the accent and the
+ * middle repeat's as the plain button (:853, :938, :990; note 111).
  */
 function Form({
   audit,
@@ -120,10 +122,10 @@ function Form({
 }: {
   audit: ProductAudit;
   fieldId: string;
-  look: 'primary' | 'inverted' | 'plain';
+  look: 'primary' | 'plain';
   label?: string;
 }) {
-  const button = c(look === 'primary' ? 'btn acc' : look === 'inverted' ? 'btn inv' : 'btn');
+  const button = c(look === 'primary' ? 'btn acc' : 'btn');
   if (audit === 'home-link')
     return (
       <a className={button} href="/">
@@ -146,11 +148,21 @@ function Form({
 function PlanButton({ action }: { action: PlanAction }) {
   if (action.kind === 'link')
     return (
-      // The page's orange element is the hero's audit button, so the plan /pricing ranks first is
-      // drawn inverted here rather than orange.
-      <a className={c(`btn sm${action.primary ? ' inv' : ''}`)} href={action.href}>
+      // The plan /pricing ranks first takes the accent, as product-v2.html:981 draws Pro's.
+      <a
+        className={c(`btn sm${action.primary ? ' acc' : ''}`)}
+        href={action.href}
+        data-v2-primary={action.primary ? '' : undefined}
+      >
         {action.label}
       </a>
+    );
+  // Not on sale yet: the file's dimmed, disabled button (:981).
+  if (action.kind === 'waiting')
+    return (
+      <span className={c('btn sm off')} aria-disabled="true">
+        {action.label}
+      </span>
     );
   // A signed-out reader is never on a plan; a form needs an account. Neither is drawn here.
   if (action.kind === 'note') return <span className={c('micro mut')}>{action.note}</span>;
@@ -175,6 +187,11 @@ export function ProductScreen({
 }) {
   const ex = data.example;
   const g = data.grade;
+  // The closing block's grades (note 101): Technical SEO, and AI readability where the switch shows it.
+  const closingGrades = [
+    { label: CLOSING_COPY.technical, ...data.closing.technical },
+    ...(data.closing.ai ? [{ label: CLOSING_COPY.ai, ...data.closing.ai }] : []),
+  ];
   const ch = COPY.chapters;
   const h1 = COPY.hero.h1(data.hero.h1.rendered, data.hero.h1.got);
   const log = data.log;
@@ -805,32 +822,15 @@ export function ProductScreen({
 
             <section className={c('final close2')} id="start" data-node="">
               <div className={c('wrap')}>
-                <div className={c('echo')} aria-hidden="true">
-                  <div className={c('ec')}>
-                    <div className={c('k2')}>
-                      {COPY.closing.example} · {ex.host}
-                    </div>
-                    <div className={c('eL')}>
-                      <Readout text={data.closing.technical} />
-                    </div>
-                    <div className={c('meter2')}>
-                      <i style={{ width: `${data.closing.score}%` }} />
-                    </div>
-                    <div className={c('sc79 tn')}>{data.closing.score} / 100</div>
-                  </div>
-                  <div className={c('ec you')}>
-                    <div className={c('k2')}>{COPY.closing.yours}</div>
-                    <div className={c('eL')}>
-                      <Readout text="withheld" />
-                    </div>
-                    <div className={c('meter2')}>
-                      <i />
-                    </div>
-                    <div className={c('sc79 prose')}>{COPY.closing.away}</div>
-                  </div>
-                </div>
+                <ClosingGrades
+                  c={c}
+                  host={ex.host}
+                  yours={COPY.closing.yours}
+                  grades={closingGrades}
+                  readout={(text) => <Readout text={text} />}
+                />
                 <h2>{COPY.closing.h2}</h2>
-                <Form audit={audit} fieldId="product-url-3" look="inverted" />
+                <Form audit={audit} fieldId="product-url-3" look="primary" />
               </div>
             </section>
           </div>

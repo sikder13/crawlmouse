@@ -106,11 +106,6 @@
   font-size: 13px;
   border-radius: 6px;
 }
-.m2 .btn.inv {
-  background: var(--v2-m2-inv-bg);
-  color: var(--v2-m2-inv-fg);
-  border-color: var(--v2-m2-inv-bg);
-}
 .m2 .btn.acc {
   background: var(--v2-m2-acc);
   border-color: var(--v2-m2-acc);
@@ -118,6 +113,12 @@
 }
 .m2 .btn.acc:hover {
   filter: brightness(1.06);
+}
+/* A plan not on sale yet: the file's span.btn with aria-disabled and no pointer (:981). Its inline
+   .6 loses to `.ptab .btn[aria-disabled="true"] { opacity: .8 !important }` (:834), so it reads .8. */
+.m2 .btn.off {
+  opacity: 0.8;
+  cursor: default;
 }
 .m2 .btn.ghost {
   border-color: transparent;
@@ -1294,12 +1295,36 @@
   height: 100%;
   background: var(--v2-m2-sec);
 }
+/* No font size here: in the file `[data-type="3"] .sc79 { font-size: max(12px, 1em) }` comes later at
+   the same specificity and wins, so the score reads 16px (product-v2.html:502, :547). `.m2 .sc79` below
+   carries that rule; a size here would outrank it. */
 .m2 .ec .sc79 {
-  font-size: 13px;
   color: var(--v2-m2-fg2);
 }
 .m2 .ec.you {
   border-color: color-mix(in srgb, var(--v2-m2-sec) 45%, var(--v2-m2-line));
+}
+/* Note 101: each card holds the example's grades side by side, the same letter, meter and score each. */
+.m2 .ec .egs {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 16px;
+}
+/* The grade's name is not in the file (it has one grade): 13px, the size of the reader's card line. */
+.m2 .ec .egl {
+  display: block;
+  font-size: 13px;
+  color: var(--v2-m2-mut);
+}
+@media (max-width: 760px) {
+  .m2 .ec .egs {
+    gap: 10px;
+  }
+  /* Two grades a card do not fit two cards a row on a phone: the cards stack. */
+  .m2 .echo.two {
+    grid-template-columns: 1fr;
+  }
 }
 @keyframes dot {
   0%,
@@ -2091,15 +2116,18 @@
   height: 6px;
   background: repeating-linear-gradient(90deg, var(--v2-m2-ro-off) 0 5px, transparent 5px 7px);
 }
+/* The meters fill by uncovering a bar already at its width (note 101): the file's width transition,
+   timing and easing kept, without a layout on every frame. */
 .m2 .gp .m i {
   display: block;
   height: 100%;
-  width: 0px;
+  width: calc(var(--v2-m2-f) * 100%);
   background: repeating-linear-gradient(90deg, var(--v2-m2-sec) 0 5px, transparent 5px 7px);
-  transition: width 1s var(--v2-m2-ease-out);
+  clip-path: inset(0 100% 0 0);
+  transition: clip-path 1s var(--v2-m2-ease-out);
 }
 .m2 .gparts.go .gp .m i {
-  width: calc(var(--v2-m2-f) * 100%);
+  clip-path: inset(0 0 0 0);
 }
 .m2 .gp.sum {
   border-bottom: 0px;
@@ -2190,11 +2218,12 @@
 .m2 .tt-p .bar i {
   display: block;
   height: 100%;
-  width: 0px;
-  transition: width 1.1s var(--v2-m2-ease-out);
+  width: calc(var(--v2-m2-f) * 100%);
+  clip-path: inset(0 100% 0 0);
+  transition: clip-path 1.1s var(--v2-m2-ease-out);
 }
 .m2 .tcard.go .tt-p .bar i {
-  width: calc(var(--v2-m2-f) * 100%);
+  clip-path: inset(0 0 0 0);
 }
 .m2 .tt-p .bar i.ok {
   background: var(--v2-m2-ok);
@@ -2838,6 +2867,7 @@
   .m2 .gp .m i,
   .m2 .tt-p .bar i {
     width: calc(var(--v2-m2-f) * 100%);
+    clip-path: none;
   }
   .m2 .tl-lines li {
     visibility: visible;

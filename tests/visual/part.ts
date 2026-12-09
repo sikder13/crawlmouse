@@ -65,10 +65,13 @@ export const ONCE_SPECS = [
   'motion.spec.ts',
   'parity.spec.ts',
   'pricing-motion.spec.ts',
+  'product-scroll.spec.ts',
   'reach-product.spec.ts',
+  'theme-choice.spec.ts',
   'thread-finish.spec.ts',
   'reference.spec.ts',
   'shell.spec.ts',
   'switch.spec.ts',
   'finish.spec.ts',
+  'app-shell.spec.ts',
 ] as const;

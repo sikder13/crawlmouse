@@ -40,13 +40,16 @@ function Sentences({ items, coming }: { items: TaggedView[]; coming: string }) {
 
 /**
  * A plan's button, as `pricingView` decided it: a link, a form that posts to a billing route, the
- * plan the account is on, or a sentence where a button would be. `small` is the feature table's,
- * which repeats the cards' buttons without the orange: the page has one (DESIGN-LOCK rule 3).
+ * plan the account is on, a plan not on sale yet (dimmed and disabled), or a sentence where a button
+ * would be. `small` is the feature table's, which repeats the cards' buttons; its Pro button keeps
+ * the accent, as pricing-hifi.html's last table row draws it (note 111).
  */
 function PlanAct({ action, small = false }: { action: PlanAction; small?: boolean }) {
   if (action.kind === 'note') return <p className={c('pn')}>{action.note}</p>;
-  const primary = !small && action.kind !== 'current' && action.primary;
-  const cls = c(`btn ${small ? 'sm' : ''} ${primary ? 'acc' : ''}`);
+  const primary = (action.kind === 'link' || action.kind === 'form') && action.primary;
+  const cls = c(
+    `btn ${small ? 'sm' : ''} ${primary ? 'acc' : ''} ${action.kind === 'waiting' ? 'off' : ''}`,
+  );
   const button =
     action.kind === 'link' ? (
       <a className={cls} href={action.href} data-v2-primary={primary ? '' : undefined}>
@@ -386,11 +389,11 @@ function PricingBody({ view, contact }: { view: PricingView; contact?: ContactSt
           <AuditForm
             fieldId="pricing-url"
             label={START_THE_AUDIT}
-            primary={false}
+            primary
             start={view.startsAudit}
             className={c('form')}
             inputClassName={c('fstack')}
-            buttonClassName={c('btn')}
+            buttonClassName={c('btn acc')}
           />
         </div>
       </section>

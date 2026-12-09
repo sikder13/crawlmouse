@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { INVITE_LINK_DAYS } from '../../agency/seats';
 import { buildOutgoing } from '../headers';
-import { foreignTargets, htmlTargets, textUrls } from './inspect';
+import { foreignTargets, bodyTargets, textUrls } from './inspect';
 import { seatInvite } from './seat-invite';
 
 const TOKEN = 'T'.repeat(43);
@@ -18,7 +18,7 @@ describe('seat-invite (CC-31 D3)', () => {
     expect(m.text).toContain(
       'You are invited to an account on Crawlmouse. Its owner calls it “Summit Digital”. As an account manager you see audits and packets, run checks, and edit and send client reports.',
     );
-    expect(htmlTargets(m.html)).toEqual([LINK]);
+    expect(bodyTargets(m.html)).toEqual([LINK]);
     expect(textUrls(m.text)).toEqual([LINK]);
   });
 
@@ -70,7 +70,7 @@ describe('seat-invite (CC-31 D3)', () => {
     expect(m.subject).not.toMatch(/[\r\n]/);
     expect(m.subject.length).toBeLessThan(160);
     expect(foreignTargets(m)).toEqual([]);
-    expect(htmlTargets(m.html)).toEqual([LINK]);
+    expect(bodyTargets(m.html)).toEqual([LINK]);
     expect(() =>
       buildOutgoing({ to: 'a@example.com', mail: m, idempotencyKey: 'seat_invite:x:1' }),
     ).not.toThrow();
