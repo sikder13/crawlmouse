@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bounded, html, oneLine } from './escape';
-import { layout } from './layout';
+import { buildOutgoing } from './headers';
+import { layout, OWNER_URL, textFrame } from './layout';
 import { checkUrl, mailOrigin, PRODUCTION_MAIL_ORIGIN } from './links';
 import { alertTemplate, pageUrl } from './templates/alert';
 import { htmlTargets } from './templates/inspect';
@@ -41,6 +42,88 @@ describe('layout', () => {
         unsubscribeUrl: 'https://crawlmouse.com/unsubscribe?t=a"b',
       }),
     ).toContain('href="https://crawlmouse.com/unsubscribe?t=a&quot;b"');
+  });
+});
+
+describe('the frame (D2: v2-emails.html, handoff emails.md)', () => {
+  const out = layout({
+    title: 'Subject',
+    heading: 'Heading',
+    preheader: 'Pre <x>',
+    body: '<p>b</p>',
+    why: 'w',
+  });
+  it('opens with the mark and the wordmark, linked to our site', () => {
+    expect(htmlTargets(out).slice(0, 2)).toEqual([
+      'https://crawlmouse.com/',
+      'https://crawlmouse.com/email/crawlmouse-mark-64.png',
+    ]);
+    expect(out).toMatch(/>crawl<\/span><span class="em-brand"[^>]*>mouse<\/span>/);
+  });
+  it('ends with the owner: the mark, Nahl Technologies Inc., crawlmouse.com and nahltech.com', () => {
+    expect(htmlTargets(out).slice(-3)).toEqual([
+      'https://crawlmouse.com/email/crawlmouse-mark-64.png',
+      'https://crawlmouse.com/',
+      OWNER_URL,
+    ]);
+    expect(OWNER_URL).toBe('https://nahltech.com');
+    expect(out).toMatch(
+      /Nahl Technologies Inc\. &#183; <a [^>]*>crawlmouse\.com<\/a> &#183; <a [^>]*>nahltech\.com<\/a>/,
+    );
+  });
+  it('shows the heading in the card, the subject as the title, and the preheader hidden, escaped', () => {
+    expect(out).toContain('<title>Subject</title>');
+    expect(out).toMatch(/<h1[^>]*>Heading<\/h1>/);
+    expect(out).toMatch(/<div style="display:none[^"]*" aria-hidden="true">Pre &lt;x&gt;<\/div>/);
+    expect(layout({ title: 'T', body: '', why: 'w' })).toMatch(/<h1[^>]*>T<\/h1>/);
+  });
+  it('carries the dark colours for prefers-color-scheme and for Outlook.com, for each class it uses', () => {
+    const style = /<style>([^<]*)<\/style>/.exec(out)![1]!;
+    const used = new Set([...out.matchAll(/class="([^"]+)"/g)].flatMap((m) => m[1]!.split(' ')));
+    for (const cls of used) {
+      if (cls === 'em-pad') continue; // padding, at phone width only
+      expect(style, cls).toContain(`:root .${cls}{`);
+      expect(style, cls).toContain(`[data-ogsc] .${cls}{`);
+    }
+    expect(style).toContain('@media (max-width:620px){.em-pad{');
+  });
+  // D2's values, read from research/emails/*.html, held here so a change to any is a named red
+  // (Q2's #336 survivors M6, M10, M11).
+  it('draws the header mark at 32 px, as D2 does', () => {
+    const first = /<img [^>]*>/.exec(out)![0];
+    expect(first).toContain('src="https://crawlmouse.com/email/crawlmouse-mark-64.png"');
+    expect(first).toContain('width="32" height="32"');
+    expect(first).toMatch(/style="[^"]*width:32px;height:32px/);
+  });
+  it('lays the card out 600 px wide at most, as D2 does', () => {
+    expect(out).toContain(
+      '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="600" style="width:100%;max-width:600px">',
+    );
+  });
+  it('paints the card #111a2b in dark mode, for both dark selectors, as D2 does', () => {
+    const style = /<style>([^<]*)<\/style>/.exec(out)![1]!;
+    expect(style).toContain(':root .em-card{background:#111a2b!important;');
+    expect(style).toContain('[data-ogsc] .em-card{background:#111a2b!important;');
+  });
+  it('frames the plain-text part: "Crawlmouse" first, then both addresses after "--"', () => {
+    expect(textFrame('Body').split('\n')).toEqual([
+      'Crawlmouse',
+      '',
+      'Body',
+      '',
+      '--',
+      'Crawlmouse: https://crawlmouse.com',
+      'Nahl Technologies Inc.: https://nahltech.com',
+    ]);
+  });
+  it('frames the text part of every message sent (headers.ts buildOutgoing)', () => {
+    const sent = buildOutgoing({
+      to: 'a@example.com',
+      mail: { subject: 's', text: 'Body', html: '<p>h</p>' },
+      idempotencyKey: 'k',
+    });
+    expect(sent.text).toBe(textFrame('Body'));
+    expect(sent.html).toBe('<p>h</p>');
   });
 });
 
@@ -134,7 +217,9 @@ describe('mailOrigin: where mail links point (F-253)', () => {
         },
       ],
     });
-    const targets = htmlTargets(m.html);
+    // The owner's site (layout.ts) is the one target off our origin, by design; the rest, the
+    // frame's own included, are on staging.
+    const targets = htmlTargets(m.html).filter((t) => t !== OWNER_URL);
     // The check, the fix, the rules page and the unsubscribe page: four, all on staging.
     expect(targets.length).toBeGreaterThanOrEqual(4);
     for (const t of targets) expect(t, t).toMatch(/^https:\/\/staging\.crawlmouse\.example\//);

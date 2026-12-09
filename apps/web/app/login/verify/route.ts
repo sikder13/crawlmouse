@@ -21,7 +21,7 @@ import {
   type OtpCarry,
 } from '@/lib/auth/continue-intent';
 import { consentedFirstTouch } from '@/lib/analytics/first-touch';
-import { afterSignIn } from '@/lib/auth/landing';
+import { afterSignIn, type LandingSaid } from '@/lib/auth/landing';
 import { doorDeps } from '@/lib/auth/door-deps';
 import { sentryReport } from '@/lib/auth/stores';
 import type { DoorEvent } from '@/lib/auth/first-login';
@@ -90,13 +90,17 @@ export async function POST(request: Request) {
 
   // `email` is the address the link signed in, for the Continue page to show before it goes on
   // (Q3 of CC-V1FIX): someone handed another person's link sees whose account it is. JSON only; the
-  // no-script post is redirected and names nothing.
-  const respond = (dest: string, events: DoorEvent[] = [], email?: string) => {
+  // no-script post is redirected and names nothing. `said` is what the sign-in decided (lane e2: a
+  // trial started or refused, the named site added or not), for that page to say; JSON only too.
+  const respond = (dest: string, events: DoorEvent[] = [], email?: string, said?: LandingSaid) => {
     const res = applyNoStore(
       wantsJson
-        ? NextResponse.json(
-            email === undefined ? { next: dest, events } : { next: dest, events, email },
-          )
+        ? NextResponse.json({
+            next: dest,
+            events,
+            ...(email === undefined ? {} : { email }),
+            ...(said === undefined ? {} : { said }),
+          })
         : NextResponse.redirect(new URL(dest, url.origin), 303),
     );
     // The token is spent or refused either way; nothing reads it twice.
@@ -147,6 +151,7 @@ export async function POST(request: Request) {
     const next = req.cookies.get(COOKIES.next)?.value;
     let dest = claimFromNext(next) !== null ? DASHBOARD : (safeNextPath(next) ?? DASHBOARD);
     let events: DoorEvent[] = [];
+    let said: LandingSaid | undefined;
 
     if (user && accountDoorEnabled()) {
       try {
@@ -164,6 +169,7 @@ export async function POST(request: Request) {
         );
         if (landing.dest !== null) dest = landing.dest;
         events = landing.events;
+        said = landing.said;
       } catch {
         Sentry.captureMessage('auth.landing-failed', {
           level: 'warning',
@@ -173,7 +179,7 @@ export async function POST(request: Request) {
       }
     }
 
-    const res = respond(dest, events, user?.email ?? undefined);
+    const res = respond(dest, events, user?.email ?? undefined, said);
     // Someone else's link leaves this browser's own door request in place until it expires, so the
     // owner's link still finds it and a second foreign link is still recognised as one.
     if (!foreign) {

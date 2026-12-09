@@ -14,6 +14,8 @@ import { CrawlerTable } from './CrawlerTable';
 import { EvidenceSwitch } from './EvidenceSwitch';
 import { ProductMotion } from './ProductMotion';
 import { Readout } from './Readout';
+import { ClosingGrades } from '../closing/ClosingGrades';
+import { CLOSING_COPY } from '../../../../lib/v2/copy/closing';
 import { c } from './classes';
 import s from './ProductScreen.module.css';
 
@@ -176,8 +178,8 @@ export function ProductScreen({
   const g = data.grade;
   // The closing block's grades (note 101): Technical SEO, and AI readability where the switch shows it.
   const closingGrades = [
-    { label: COPY.grade.technical, ...data.closing.technical },
-    ...(data.closing.ai ? [{ label: COPY.grade.ai, ...data.closing.ai }] : []),
+    { label: CLOSING_COPY.technical, ...data.closing.technical },
+    ...(data.closing.ai ? [{ label: CLOSING_COPY.ai, ...data.closing.ai }] : []),
   ];
   const ch = COPY.chapters;
   const h1 = COPY.hero.h1(data.hero.h1.rendered, data.hero.h1.got);
@@ -805,44 +807,13 @@ export function ProductScreen({
 
           <section className={c('final close2')} id="start" data-node="">
             <div className={c('wrap')}>
-              <div className={c(closingGrades.length > 1 ? 'echo two' : 'echo')} aria-hidden="true">
-                <div className={c('ec')}>
-                  <div className={c('k2')}>
-                    {COPY.closing.example} · {ex.host}
-                  </div>
-                  <div className={c('egs')}>
-                    {closingGrades.map((g) => (
-                      <div key={g.label} className={c('eg')}>
-                        <div className={c('eL')}>
-                          <Readout text={g.letter} />
-                        </div>
-                        <div className={c('meter2')}>
-                          <i style={{ width: `${g.score}%` }} />
-                        </div>
-                        <div className={c('sc79 tn')}>
-                          <span className={c('egl')}>{g.label}</span> {g.score} / 100
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-                <div className={c('ec you')}>
-                  <div className={c('k2')}>{COPY.closing.yours}</div>
-                  <div className={c('egs')}>
-                    {closingGrades.map((g) => (
-                      <div key={g.label} className={c('eg')}>
-                        <div className={c('eL')}>
-                          <Readout text="withheld" />
-                        </div>
-                        <div className={c('meter2')}>
-                          <i />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                  <div className={c('sc79 prose')}>{COPY.closing.away(closingGrades.length)}</div>
-                </div>
-              </div>
+              <ClosingGrades
+                c={c}
+                host={ex.host}
+                yours={COPY.closing.yours}
+                grades={closingGrades}
+                readout={(text) => <Readout text={text} />}
+              />
               <h2>{COPY.closing.h2}</h2>
               <Form audit={audit} fieldId="product-url-3" look="inverted" />
             </div>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fixToDeveloper, PACKET_MAX, TITLE_MAX } from './fix-to-developer';
-import { foreignTargets, htmlTargets } from './inspect';
+import { foreignTargets, bodyTargets } from './inspect';
 
 const PACKET = [
   'Let GPTBot read the site',
@@ -27,7 +27,7 @@ describe('fix-to-developer (D2)', () => {
       'Someone working on example.com asked Crawlmouse to send you this fix.',
     );
     expect(m.text).toContain(PACKET);
-    expect(htmlTargets(m.html)).toEqual([]);
+    expect(bodyTargets(m.html)).toEqual([]);
   });
 
   it('escapes the packet and the title in the HTML, and keeps the packet’s lines', () => {
@@ -36,7 +36,7 @@ describe('fix-to-developer (D2)', () => {
       fixTitle: '<img src=x onerror=alert(1)>',
       packet: '<a href="https://evil.example">click</a>\nline two & more',
     });
-    expect(m.html).not.toContain('<img');
+    expect(m.html).not.toContain('<img src=x');
     expect(m.html).not.toContain('<a href="https://evil.example"');
     expect(m.html).toContain(
       '&lt;a href=&quot;https://evil.example&quot;&gt;click&lt;/a&gt;\nline two &amp; more',
