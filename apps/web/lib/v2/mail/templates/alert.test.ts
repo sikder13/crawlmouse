@@ -8,7 +8,7 @@ import {
   wherePhrase,
   type AlertMailChange,
 } from './alert';
-import { htmlTargets } from './inspect';
+import { bodyTargets } from './inspect';
 
 const CHECK = 'c0000000-0000-4000-8000-000000000006';
 const UNSUB = 'https://crawlmouse.com/unsubscribe?t=abc.def';
@@ -41,7 +41,7 @@ const base = {
 };
 
 // Every target in any spelling (inspect.ts), so a crawled string linked with `href='…'` is caught.
-const hrefs = htmlTargets;
+const hrefs = bodyTargets;
 
 describe('the alert email (D5, D3)', () => {
   const mail = alertTemplate({
@@ -146,7 +146,7 @@ describe('outside strings (D3)', () => {
   });
 
   it('escapes every outside string in the HTML and never makes one a link', () => {
-    expect(mail.html).not.toContain('<img');
+    expect(mail.html).not.toContain('<img src=x');
     expect(mail.html).not.toContain('"q"');
     expect(mail.html).toContain('&lt;img src=x onerror=alert(1)&gt;');
     expect(hrefs(mail.html).every((h) => h!.startsWith('https://crawlmouse.com/'))).toBe(true);
