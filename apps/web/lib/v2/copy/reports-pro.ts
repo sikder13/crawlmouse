@@ -40,6 +40,17 @@ export const PRO_REPORTS_COPY = {
     openFixes: 'Open fixes',
     eachWithSteps: 'Each with its steps',
     size: 'Size',
+    none: 'No reports yet. They are made from a site’s checks.',
+    noneLead:
+      'Add a site. Its first check makes a public audit link you can share, and PDF reports and downloads come with Pro.',
+    addSite: 'Add a site',
+    canMake: 'What you can make',
+    kinds: [
+      { label: 'PDF audit report', value: 'per check' },
+      { label: 'Compare two checks', value: '' },
+      { label: 'Raw data', value: 'CSV, JSON, link map' },
+      { label: 'Public audit link', value: 'free' },
+    ],
     cadence: { weekly: 'weekly', monthly: 'monthly', on_deploy: 'deploy' },
   },
 } as const;

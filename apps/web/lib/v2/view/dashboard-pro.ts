@@ -732,7 +732,7 @@ function quietHeadline(v: AccountView): HeadlineView {
  * The trial's day, counted from the day it began as day 1, in the account's zone. (The design's
  * frames disagree by one: "day 1" on Sat 24 Oct, "day 11" on Wed 4 Nov; this follows the first.)
  */
-function trialDay(v: AccountView): number {
+export function trialDay(v: AccountView): number {
   const since =
     [...v.account.state_history].reverse().find((h) => h.state === 'pro_trial')?.since ?? v.now;
   return Math.min(TRIAL_DAYS, Math.max(1, calendarDays(since, v.now, zoneOf(v)) + 1));

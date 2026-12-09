@@ -107,3 +107,29 @@ describe('The proof headline', () => {
     expect(at('2026-11-07T12:00:00Z')?.situation).not.toBe('proof');
   });
 });
+
+describe('No site yet', () => {
+  it('the "empty" frame, before example-outfitter.com is added at 02:31:40Z', () => {
+    const d = structuredClone(bad);
+    d.accounts[0]!.state_history[0]!.since = '2026-10-25T02:30:00Z';
+    d.seats[0]!.accepted_at = '2026-10-25T02:30:00Z';
+    const h = proReportsView(
+      d,
+      { accountId: ACCOUNT, now: '2026-10-25T02:31:00Z' },
+      {},
+      '/reports',
+    ).headline!;
+    expect(h.situation).toBe('empty');
+    expect(h.meta).toBe('Sat 24 Oct 2026 · Pro trial, day 1 of 14');
+    expect(h.title).toBe('No reports yet. They are made from a site’s checks.');
+    expect(h.actions).toEqual([
+      { label: 'Add a site', href: '/dashboard#add-site', primary: true },
+    ]);
+    expect(h.evidence!.rows.map((r) => r.label)).toEqual([
+      'PDF audit report',
+      'Compare two checks',
+      'Raw data',
+      'Public audit link',
+    ]);
+  });
+});

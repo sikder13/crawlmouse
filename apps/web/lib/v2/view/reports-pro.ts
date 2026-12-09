@@ -7,7 +7,9 @@ import { instant, type Check } from '@crawlmouse/types/v2';
 import { PRO_REPORTS_COPY as COPY } from '../copy/reports-pro';
 import { fixesAsOf } from '../dataset-lookups';
 import { hourMinute, weekdayLong } from '../format';
-import { longDate, provenHeadline, type HeadlineView } from './dashboard-pro';
+import { longDate, provenHeadline, trialDay, type HeadlineView } from './dashboard-pro';
+import { PRO_DASHBOARD_COPY as DASH_COPY } from '../copy/dashboard-pro';
+import { TRIAL_DAYS } from '../copy/account';
 import {
   fileSize,
   reportsView,
@@ -16,7 +18,13 @@ import {
   type ReportsView,
 } from './reports';
 import { dayDate } from '../format';
-import { viewAt, type AccountDataset, type AccountView, type Viewer } from './account';
+import {
+  primarySites,
+  viewAt,
+  type AccountDataset,
+  type AccountView,
+  type Viewer,
+} from './account';
 import { aiOf, seoOf, zoneOf } from './checks';
 import { action } from './account-actions';
 import { proofHref, standingProof } from './fix-proof-link';
@@ -195,6 +203,26 @@ function proofHeadline(v: AccountView): ReportsHeadlineView | null {
   return null;
 }
 
+/** No site yet: what a site's checks make, and the way to add one (the dashboard's add-site card). */
+function emptyHeadline(v: AccountView): ReportsHeadlineView | null {
+  if (primarySites(v).length > 0) return null;
+  const zone = zoneOf(v);
+  const trial = v.account.state === 'pro_trial' && v.account.trial_ends_at;
+  return {
+    situation: 'empty',
+    meta: trial
+      ? `${longDate(v.now, zone)} · ${DASH_COPY.headline.trialDay(trialDay(v), TRIAL_DAYS)}`
+      : longDate(v.now, zone),
+    title: COPY.headline.none,
+    lead: COPY.headline.noneLead,
+    actions: [{ label: COPY.headline.addSite, href: '/dashboard#add-site', primary: true }],
+    evidence: {
+      title: COPY.headline.canMake,
+      rows: COPY.headline.kinds.map((k) => ({ label: k.label, value: k.value, note: null })),
+    },
+  };
+}
+
 export interface ProReportsView extends ReportsView {
   headline: ReportsHeadlineView | null;
   proofs: ProofCardView[];
@@ -213,7 +241,7 @@ export function proReportsView(
   const v = viewAt(d, viewer);
   return {
     ...page,
-    headline: madeHeadline(v, page) ?? proofHeadline(v),
+    headline: emptyHeadline(v) ?? madeHeadline(v, page) ?? proofHeadline(v),
     proofs: proofCards(v),
     publicLinks: publicLinks(v),
   };
