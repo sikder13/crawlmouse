@@ -18,7 +18,9 @@ describe('LiveCrawl on the server', () => {
     expect(html).not.toContain('data-v2-verdicts');
   });
 
-  it('lists the crawlers it is given, each not tested yet', () => {
+  // Running 3 names no crawler while the check runs: the step strip says when the crawler tests run, and
+  // the result says what each crawler received.
+  it('names the crawler tests as a step, and lists no crawler while it runs', () => {
     const html = renderToStaticMarkup(
       <LiveCrawl
         checkId="0b0e7a52-5f0b-4b53-9c0e-0d4a3a1f2c11"
@@ -26,9 +28,11 @@ describe('LiveCrawl on the server', () => {
         crawlers={[{ ua: 'GPTBot', scored: true }]}
       />,
     );
-    expect(html).toContain('data-v2-verdicts');
-    expect(html).toContain('GPTBot');
-    expect(html).toContain('not tested yet');
+    expect(html).toContain('AI crawler tests');
+    expect(html).not.toContain('data-v2-verdicts');
+    const main = html.slice(html.indexOf('<main'), html.indexOf('</main>'));
+    expect(main).toContain('AI crawler tests');
+    expect(main).not.toContain('GPTBot');
   });
 
   it('states each job from the stored progress, before any event and with no stream (owner rule R2)', () => {

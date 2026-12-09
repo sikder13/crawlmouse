@@ -8,7 +8,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { frame } from '../../../api/checks/[id]/stream/serve';
 import { START, type Cursor } from '../../../../lib/v2/pipeline/stream';
-import type { ProgressEvent } from '../../../../lib/v2/progress';
+import { PHASES, type ProgressEvent } from '../../../../lib/v2/progress';
 import { LIVE_EMAIL_DOES, LOST_AFTER_MS, LiveCrawl, retryDelayMs, SILENT_MS } from './LiveCrawl';
 import { STORED_NOTICE } from '../../../../lib/v2/view/crawl';
 
@@ -106,6 +106,13 @@ afterEach(() => {
 });
 
 const text = () => host.textContent ?? '';
+/** The stage's three counts, as drawn: pages read, links found, time. */
+const counts = () => {
+  const at = (k: string) => host.querySelector(`[data-v2-count="${k}"]`)?.textContent ?? null;
+  return { pages: at('pages'), links: at('links'), time: at('time') };
+};
+const eyebrow = () =>
+  host.querySelector('[data-v2-running] h1')?.previousElementSibling?.textContent;
 const notices = () =>
   [...host.querySelectorAll('[data-v2-live-notices] p')].map((p) => p.textContent);
 const source = () => FakeEventSource.made.at(-1)!;
@@ -139,10 +146,8 @@ describe('LiveCrawl', () => {
     expect(text()).toContain('shop.example');
     expect(text()).toContain('Starting');
     act(() => source().send(crawling.events, crawling.cursor));
-    expect(text()).toContain('Crawling');
-    expect(text()).toContain('3 pages');
-    expect(text()).toContain('12 links found so far');
-    expect(text()).toContain('0:09 elapsed');
+    expect(eyebrow()).toBe('Step 3 of 6 · Every page');
+    expect(counts()).toEqual({ pages: '3', links: '12', time: '0:09' });
     // One of the three pages fetched is drawn: the screen says what its map leaves out.
     expect(notices()).toEqual(['The map shows 1 of the 3 pages fetched so far.']);
     // No verdict is streamed, so no crawler panel is drawn.
@@ -154,13 +159,13 @@ describe('LiveCrawl', () => {
     act(() =>
       root!.render(<LiveCrawl checkId={CHECK} host="shop.example" startedAt={startedAt} />),
     );
-    expect(text()).toMatch(/4:0[01] elapsed/);
+    expect(counts().time).toMatch(/^4:0[01]$/);
   });
 
   it('ticks the clock between events', () => {
     act(() => source().send(crawling.events, crawling.cursor));
     act(() => void vi.advanceTimersByTime(3000));
-    expect(text()).toContain('0:12 elapsed');
+    expect(counts().time).toBe('0:12');
   });
 
   it('asks the page again when the check ends, and stops following', () => {
@@ -175,14 +180,61 @@ describe('LiveCrawl', () => {
     );
     expect(refresh).toHaveBeenCalledTimes(1);
     expect(source().readyState).toBe(FakeEventSource.CLOSED);
-    expect(text()).toContain('Audit stopped');
+    expect(eyebrow()).toBe('Stopped');
+    expect(text()).toContain('The audit of shop.example stopped before it could finish.');
+  });
+
+  // Path 1's main exit (Q1's gate on r1: M2 and M5 survived): the finished check's one primary
+  // link opens this check's result, the address LiveCrawl builds from its id.
+  it('when the check finishes, its primary link opens this check’s result', () => {
+    act(() => source().send(crawling.events, crawling.cursor));
+    // A check finishes only with every step done: the crawl, then each later step in turn.
+    const rest: ProgressEvent[] = [
+      { type: 'stage', at_ms: 15_000, phase: 'crawl', state: 'done' },
+      ...PHASES.slice(PHASES.indexOf('crawl') + 1).flatMap((phase): ProgressEvent[] => [
+        { type: 'stage', at_ms: 15_000, phase, state: 'now' },
+        { type: 'stage', at_ms: 15_000, phase, state: 'done' },
+      ]),
+      { type: 'ended', at_ms: 20_000, status: 'finished' },
+    ];
+    act(() => source().send(rest, { ...crawling.cursor, at: 20_000, ended: true }));
+    expect(host.querySelector('[data-v2-ending]')?.getAttribute('data-v2-ending')).toBe('finished');
+    const open = [...host.querySelectorAll('a')].filter((a) => a.textContent === 'Open the result');
+    expect(open).toHaveLength(1);
+    expect(open[0]!.getAttribute('href')).toBe(`/audit/${CHECK}`);
+  });
+
+  // CTO 050: the job lines come from the page, not the stream, so a stream that never falls silent
+  // left them at what the page said when it opened ("Crawl: waiting" while the crawl ran).
+  it('reads the page again for its job lines while the stream is live, and not when it has none', () => {
+    const next = { state: 'next' as const, done: 0, total: null, eta_at: null, latest_at: null };
+    const jobs = { crawl: next, crawler_tests: next, render: next };
+    /** A frame every 5 s, so the stream is never silent for SILENT_MS. */
+    const live = (from: number) => {
+      for (let i = 1; i <= 4; i++) {
+        act(() => void vi.advanceTimersByTime(5000));
+        const at = from + 5000 * i;
+        act(() =>
+          source().send([{ type: 'counts', at_ms: at, pages_crawled: 3 + i, links_found: 12 }], {
+            ...crawling.cursor,
+            at,
+          }),
+        );
+      }
+    };
+    act(() => source().send(crawling.events, crawling.cursor));
+    live(9000);
+    expect(refresh).not.toHaveBeenCalled();
+    act(() => root!.render(<LiveCrawl checkId={CHECK} host="shop.example" jobs={jobs} />));
+    live(29_000);
+    expect(refresh).toHaveBeenCalled();
   });
 
   it('keeps its state through a dropped connection the browser retries', () => {
     act(() => source().send(crawling.events, crawling.cursor));
     act(() => source().drop());
     expect(FakeEventSource.made).toHaveLength(1);
-    expect(text()).toContain('3 pages');
+    expect(counts().pages).toBe('3');
     expect(notices()).toEqual(['The map shows 1 of the 3 pages fetched so far.']);
   });
 
@@ -228,21 +280,21 @@ describe('LiveCrawl', () => {
     const first = source();
     act(() => first.onopen?.());
     act(() => first.send(crawling.events, crawling.cursor));
-    expect(text()).toContain('3 pages');
+    expect(counts().pages).toBe('3');
     act(() => first.named.get('restart')?.());
     expect(first.readyState).toBe(FakeEventSource.CLOSED);
     expect(FakeEventSource.made).toHaveLength(2);
     // What is drawn stays until the new connection is accepted.
-    expect(text()).toContain('3 pages');
+    expect(counts().pages).toBe('3');
     act(() => FakeEventSource.made[1]!.onopen?.());
-    expect(text()).not.toContain('3 pages');
+    expect(counts().pages).toBe('0');
   });
 
   it('says so when the server refuses the stream, keeps the last counts, and tries again later', () => {
     act(() => source().send(crawling.events, crawling.cursor));
     act(() => source().refuse());
     expect(notices()[0]).toBe(LOST);
-    expect(text()).toContain('3 pages');
+    expect(counts().pages).toBe('3');
     expect(refresh).toHaveBeenCalledTimes(1);
     expect(FakeEventSource.made).toHaveLength(1);
     act(() => void vi.advanceTimersByTime(retryDelayMs(1)));
@@ -257,10 +309,10 @@ describe('LiveCrawl', () => {
     act(() => source().refuse());
     act(() => void vi.advanceTimersByTime(retryDelayMs(1)));
     // The retry is under way, and then refused: nothing was sent, so nothing is taken away.
-    expect(text()).toContain('3 pages');
+    expect(counts().pages).toBe('3');
     act(() => source().refuse());
     expect(FakeEventSource.made).toHaveLength(2);
-    expect(text()).toContain('3 pages');
+    expect(counts().pages).toBe('3');
     expect(text()).not.toContain('Starting');
     expect(notices()[0]).toBe(LOST);
   });
@@ -272,14 +324,14 @@ describe('LiveCrawl', () => {
     // The new connection sent no last event id: once it opens, the server sends the run again.
     act(() => source().onopen?.());
     expect(text()).toContain('Starting');
-    expect(text()).not.toContain('3 pages');
+    expect(counts().pages).toBe('0');
     expect(notices()).toEqual([]);
     act(() => source().send(crawling.events, crawling.cursor));
     expect(notices()).toEqual(['The map shows 1 of the 3 pages fetched so far.']);
     // The browser's own reconnect sends the last id, so what is drawn stays.
     act(() => source().drop());
     act(() => source().onopen?.());
-    expect(text()).toContain('3 pages');
+    expect(counts().pages).toBe('3');
     expect(FakeEventSource.made).toHaveLength(2);
   });
 
@@ -352,7 +404,7 @@ describe('LiveCrawl when the stream goes silent (note 019)', () => {
     expect(refresh).toHaveBeenCalledTimes(1);
     expect(notices()).toContain(STORED_NOTICE);
     rerender({ pages_crawled: 120, links_found: 900 });
-    expect(text()).toContain('120 pages so far');
+    expect(counts().pages).toBe('120');
     // Asked again while it stays silent, once a SILENT_MS.
     act(() => vi.advanceTimersByTime(SILENT_MS));
     expect(refresh).toHaveBeenCalledTimes(2);
@@ -362,7 +414,7 @@ describe('LiveCrawl when the stream goes silent (note 019)', () => {
     act(() => vi.advanceTimersByTime(SILENT_MS + 1000));
     expect(refresh).toHaveBeenCalled();
     rerender({ pages_crawled: 50, links_found: 4999 });
-    expect(text()).toContain('50 pages so far');
+    expect(counts().pages).toBe('50');
   });
 
   it('a stream that keeps sending asks the page nothing and says nothing of a stored count', () => {
@@ -383,6 +435,6 @@ describe('LiveCrawl when the stream goes silent (note 019)', () => {
   it('never lowers the count: a stored count below the streamed one is not drawn', () => {
     act(() => source().send(crawling.events, crawling.cursor));
     rerender({ pages_crawled: 1, links_found: 1 });
-    expect(text()).toContain('3 pages so far');
+    expect(counts().pages).toBe('3');
   });
 });

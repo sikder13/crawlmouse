@@ -147,10 +147,12 @@ describe('app/v2-report/[slug]', () => {
     expect(text).toContain('Shared audit');
     expect(text).toContain('AI readability');
     expect(text).toContain('The three fixes with the largest estimated effect');
-    expect(text).toContain('· 10 more in the full audit');
+    expect(text).toContain('10 more in the full audit');
+    expect(text).not.toContain('· 10 more');
     expect(text).toContain('allowed by robots.txt');
     expect(text).toContain('verified bot, not fetched');
-    expect(text).toContain('Tested with tagged user agents — crawlmouse.com/bot.');
+    expect(text).toContain('Tested with tagged user agents. How our crawler works');
+    expect(markup).toMatch(/<a [^>]*href="\/bot"[^>]*>How our crawler works<\/a>/);
     expect(text).not.toContain('this link works until');
     expect(markup.match(/data-v2-primary=""/g)).toHaveLength(1);
     expect(markup.match(/<h1/g)).toHaveLength(1);

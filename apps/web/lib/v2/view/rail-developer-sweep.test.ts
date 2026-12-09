@@ -23,6 +23,7 @@ import { accountShellView, type ShellView } from './account-shell';
 import { alertsView } from './alerts';
 import { changesLogView } from './changes-log';
 import { dashboardView } from './dashboard';
+import { proDashboardView } from './dashboard-pro';
 import { fixAccountPage } from './fix-account';
 import { integrationsView } from './integrations';
 import { reportsView } from './reports';
@@ -116,6 +117,8 @@ const PAGES: Record<string, (seat: 'developer' | null) => ShellView | null> = {
   'lib/v2/view/changes-log.ts changesLogView': () =>
     changesLogView(d, viewer('developer'), {}, '/changes').shell,
   'lib/v2/view/dashboard.ts dashboardView': () => dashboardView(d, viewer('developer')).shell,
+  'lib/v2/view/dashboard-pro.ts proDashboardView': (s) =>
+    proDashboardView(d, viewer(s), undefined, 'developer').shell,
   // The signed-in fix page, told its role, on the site's first fix the viewer can see.
   'lib/v2/view/fix-account.ts fixAccountPage': (s) => {
     const v = viewAt(d, viewer(s));

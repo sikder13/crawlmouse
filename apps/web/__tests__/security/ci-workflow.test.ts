@@ -1144,7 +1144,8 @@ describe('the build’s memory budget (CTO 094)', () => {
     expect(String(step!.run)).toMatch(/build-peak\.sh pnpm build\s*$/m);
   });
 
-  it('sets the budget at 6,000 MB', () => {
-    expect((step!.env as Record<string, unknown>).BUILD_PEAK_BUDGET_MB).toBe(6000);
+  // 6,000 MB until 2026-12-09, when release r1 measured 6,044 (CTO ruling: 6,500).
+  it('sets the budget at 6,500 MB', () => {
+    expect((step!.env as Record<string, unknown>).BUILD_PEAK_BUDGET_MB).toBe(6500);
   });
 });

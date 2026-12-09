@@ -1,0 +1,23 @@
+/* The header slot: its two states in one grid cell, so the cell is as wide as the wider. */
+.slot {
+  display: grid;
+  align-items: center;
+  justify-items: end;
+}
+
+.state {
+  grid-area: 1 / 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* The state not shown keeps its box: hidden from sight, from the keyboard and from screen readers. */
+.off {
+  visibility: hidden;
+}
+
+/* The placeholder's label is drawn by CSS, so the server's HTML holds no text for it. */
+.ghost::before {
+  content: attr(data-label);
+}

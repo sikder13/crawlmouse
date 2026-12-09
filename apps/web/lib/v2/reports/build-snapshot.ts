@@ -1,8 +1,8 @@
 /**
  * `buildPublicSnapshot` (CC-29 D6): the v2 public report's snapshot, a pure function of a finished
  * check's dataset. It is made from the overview's own view functions, so the report and the audit
- * page cannot disagree about a count or a sentence. It takes from a fix its title, its scope and its
- * estimated points, never its packet: no packet body, command or check reaches a snapshot
+ * page cannot disagree about a count or a sentence. It takes from a fix its title, its scope, its
+ * estimated points and its effort in words, never its packet: no packet body, command or check reaches a snapshot
  * (`build-snapshot.test.ts` walks every string to prove it).
  */
 import type { Check } from '@crawlmouse/types/v2';
@@ -12,6 +12,7 @@ import { findCheck, siteOf, type ViewDataset } from '../fixtures';
 import { CAUSE_SHORT } from '../view/segment/access';
 import { crawlerRows, resultView, type ResultView } from '../view/result';
 import { freeFixes } from '../view/free-fixes';
+import { effortText } from '../view/segment/fixes';
 import { PublicSnapshotV2Schema, type PublicSnapshotV2 } from './snapshot';
 
 /**
@@ -40,11 +41,17 @@ export function openFixRows(
   d: ViewDataset,
   check: Check,
   view: ResultView = resultView(d, check.id, { map: null }),
-): { key: string; title: string; scope: string | null; points: string }[] {
-  const opened = new Set(freeFixes(d, check).map((f) => f.id));
+): { key: string; title: string; scope: string | null; points: string; effort: string | null }[] {
+  const opened = new Map(freeFixes(d, check).map((f) => [f.id, f]));
   return (view.fixes?.rows ?? [])
     .filter((r) => opened.has(r.key))
-    .map(({ key, title, scope, points }) => ({ key, title, scope, points }));
+    .map(({ key, title, scope, points }) => ({
+      key,
+      title,
+      scope,
+      points,
+      effort: effortText(opened.get(key)!),
+    }));
 }
 
 /**
@@ -79,6 +86,6 @@ export function buildPublicSnapshot(
       const { ua, group, verdict, status, text } = row;
       return { ua, group, scored, verdict, status, text, cause: cause && CAUSE_SHORT[cause] };
     }),
-    topFixes: rows.map(({ title, scope, points }) => ({ title, scope, points })),
+    topFixes: rows.map(({ title, scope, points, effort }) => ({ title, scope, points, effort })),
   });
 }

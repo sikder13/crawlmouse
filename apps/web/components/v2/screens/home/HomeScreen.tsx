@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { PageShell } from '../../PageShell';
-import { Button } from '../../Button';
-import { LOG_IN, MARKETING_NAV } from '../../footer-links';
+import { HeaderSlot } from '../../HeaderSlot';
+import { MARKETING_NAV } from '../../footer-links';
 import { linkMap, type MapNode } from '../../../../lib/v2/view/home-graph';
 import type { HomeStory, Tone } from '../../../../lib/v2/view/home-story';
 import { TRIAL_DAYS } from '../../../../lib/v2/copy/account';
@@ -273,16 +273,15 @@ export function HomeScreen({ story, plans, real, start = false, signupHref }: Ho
         nav={MARKETING_NAV}
         footerThemeSwitch
         actions={
-          <>
-            <Button variant="quiet" href={LOG_IN.href}>
-              {LOG_IN.label}
-            </Button>
-            {signupHref ? (
-              <a className={c('btn inv')} href={signupHref}>
-                {HOME_COPY.startFree}
-              </a>
-            ) : null}
-          </>
+          <HeaderSlot
+            signup={
+              signupHref ? (
+                <a className={c('btn inv')} href={signupHref}>
+                  {HOME_COPY.startFree}
+                </a>
+              ) : null
+            }
+          />
         }
       >
         <main>

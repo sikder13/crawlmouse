@@ -29,6 +29,8 @@ export interface RecipientLinkPageView {
    * for good. Its form names the page's own link (`from`), whose cookie holds the token.
    */
   also: { line: string; action: string; label: string; from: 'confirm' | 'pause' } | null;
+  /** Under the buttons while the link can be pressed: who sent it; null once done or gone. */
+  footnote: string | null;
 }
 
 /**
@@ -43,7 +45,7 @@ export function recipientLinkView(
   held = link !== null,
 ): RecipientLinkPageView {
   const { flow, done } = RECIPIENT_LINKS[kind];
-  const none = { act: null, also: null };
+  const none = { act: null, also: null, footnote: null };
   if (notice === done) {
     return { state: 'done', title: COPY[kind].done, lines: [NOTICE_LINES[done](null)], ...none };
   }
@@ -58,6 +60,7 @@ export function recipientLinkView(
       lines: link ? COPY.decline.lines(senderOf(link), link.host) : [...COPY.decline.plain],
       act,
       also: null,
+      footnote: COPY.footnote,
     };
   }
   if (link?.kind !== kind) {
@@ -74,5 +77,6 @@ export function recipientLinkView(
       label: COPY.declineButton,
       from: kind,
     },
+    footnote: COPY.footnote,
   };
 }
