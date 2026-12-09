@@ -78,12 +78,22 @@ const fixture = JSON.parse(
 const IN_SET = /^\/(?:help(?:\/|$)|developers$|agencies$|status$)/;
 
 function words(html: string): string {
-  const stripped = html
-    .replace(/<script\b[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/<[^>]+>/g, ' ');
-  const text = new JSDOM(`<!doctype html><body>${stripped}`).window.document.body.textContent ?? '';
-  return text.replace(/\s+/g, ' ').trim();
+  // Parsed, not pattern-matched: scripts dropped, comments dropped, each tag a space.
+  const doc = new JSDOM(`<!doctype html><body>${html}`).window.document;
+  const parts: string[] = [];
+  const walk = (node: Node): void => {
+    for (const n of node.childNodes) {
+      if (n.nodeType === 3) parts.push((n as Text).data);
+      else if (n.nodeType === 1) {
+        parts.push(' ');
+        if (n.nodeName !== 'SCRIPT')
+          walk(n.nodeName === 'TEMPLATE' ? (n as HTMLTemplateElement).content : n);
+        parts.push(' ');
+      }
+    }
+  };
+  walk(doc.body);
+  return parts.join('').replace(/\s+/g, ' ').trim();
 }
 
 /** A JSON value with its object keys sorted, as one string: equal blocks give equal strings. */
@@ -119,6 +129,14 @@ const SERVED_BY: Record<string, string> = {
 };
 
 afterEach(() => vi.unstubAllEnvs());
+
+describe('the words of a page', () => {
+  it('drops scripts and comments, and reads each tag as a space', () => {
+    expect(
+      words('<p>Fix&nbsp;it</p><script>var a = "<b>x</b>";</script><!-- note --><b>one</b>two'),
+    ).toBe('Fix\u00a0it one two'.replace(/\s+/g, ' '));
+  });
+});
 
 describe('the fixture: production, read signed out', () => {
   it('holds the whole set, each page served and read', () => {
