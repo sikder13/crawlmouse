@@ -7,6 +7,7 @@ import { ExportCsv, SectionFixes, VerdictCard } from './SegmentParts';
 import { SegmentShell } from './SegmentShell';
 import layout from '../../layout.module.css';
 import styles from './SegmentScreen.module.css';
+import own from './ContentScreen.module.css';
 
 /**
  * Content an answer engine can quote (Final-Seg-Content): the verdict, the five checks by
@@ -31,16 +32,15 @@ export function ContentScreen({ data }: { data: ContentView }) {
               <Heading level={2} size="s">
                 {data.grid.title}
               </Heading>
-              <div className={styles.sub}>
-                Share of pages in each section that pass: ● 80% or more, ▲ some, ■ under 5%. Select
-                a cell for the pages that fail it.
-              </div>
+              <div className={styles.sub}>Select a result for the pages that fail it.</div>
             </div>
             <div className={`${layout.row} ${styles.hdActions}`}>
               <ExportCsv frame={frame} offer="Export CSV with Pro" />
             </div>
           </div>
-          <ContentGrid grid={data.grid} initial={data.initial} noFailing={data.noFailing} />
+          <div className={own.body}>
+            <ContentGrid grid={data.grid} initial={data.initial} noFailing={data.noFailing} />
+          </div>
         </Card>
       ) : null}
       <SectionFixes
