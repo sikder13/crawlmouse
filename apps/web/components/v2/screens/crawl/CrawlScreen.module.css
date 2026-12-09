@@ -198,6 +198,8 @@
 
 .counts dt {
   font-size: 12.5px;
+  /* A line height in pixels: the box is as tall in the fallback face as in the web font. */
+  line-height: 16px;
   color: var(--v2-m2-mut);
   white-space: nowrap;
 }
@@ -230,9 +232,22 @@
   font: 500 13px/1.4 var(--v2-font-mono);
   color: var(--v2-m2-fg2);
   white-space: nowrap;
+  max-width: 100%;
+  /* Each part in a place of its own, so a longer or shorter path never moves the figures after it
+     (a layout shift on every page read). */
+  display: flex;
+  gap: 1ch;
+}
+
+.tick > span {
+  flex: none;
+}
+
+.tick > .tickPath {
+  flex: 0 1 48ch;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 100%;
 }
 
 .tickKey {
@@ -257,8 +272,12 @@
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-wrap: wrap;
+  /* Every item in a cell of its own from the first frame, in two rows; one not on the map now is
+     invisible in its cell. The key keeps its size and no item moves as others come and go (each
+     would be a layout shift while the check runs). */
+  display: grid;
+  grid-template-columns: repeat(3, max-content);
+  grid-auto-flow: row;
   gap: 4px 16px;
   font-size: 13px;
   color: var(--v2-m2-fg2);
@@ -268,6 +287,10 @@
   display: flex;
   align-items: center;
   gap: 6px;
+}
+
+.key li[data-v2-off] {
+  visibility: hidden;
 }
 
 .keyMark {
@@ -385,7 +408,9 @@
 @media (prefers-reduced-motion: no-preference) {
   .endCard,
   .endNext {
-    animation: v2RunRise 0.6s ease-out both;
+    /* backwards, not both: the last frame is the card's own style, so nothing needs holding, and a
+       finished animation leaves the page (motion.spec: no animation is left at the end). */
+    animation: v2RunRise 0.6s ease-out backwards;
   }
 
   .endNext {
@@ -459,6 +484,24 @@
   border-top: 3px solid var(--v2-m2-line);
 }
 
+/* A hidden bold copy of the label shares its cell, so a label takes the room it takes in bold in
+   every state: becoming the current step (bold) never makes it wrap where it did not, and the strip
+   keeps its height (a layout shift under it otherwise, at widths where a label wraps). */
+.stepLabel {
+  display: inline-grid;
+}
+
+.stepLabel > span,
+.stepLabel::after {
+  grid-area: 1 / 1;
+}
+
+.stepLabel::after {
+  content: attr(data-v2-label) / '';
+  font-weight: 600;
+  visibility: hidden;
+}
+
 .mark {
   width: 8px;
   height: 8px;
@@ -476,14 +519,15 @@
   background: var(--v2-m2-ok);
 }
 
+/* The current step in ink, not the file's orange: the screen's one orange is its action (rule 3). */
 .steps li.now {
   color: var(--v2-m2-fg);
   font-weight: 600;
-  border-top-color: var(--v2-m2-acc);
+  border-top-color: var(--v2-m2-fg);
 }
 
 .steps li.now .mark {
-  background: var(--v2-m2-acc);
+  background: var(--v2-m2-fg);
 }
 
 .grid {
@@ -491,6 +535,15 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 20px;
   align-items: start;
+}
+
+/* The ask and the leave card sit in the grid as if this box were not there. */
+.whileRunning {
+  display: contents;
+}
+
+.whileRunning[data-v2-gone] > * {
+  visibility: hidden;
 }
 
 .card {
@@ -624,8 +677,10 @@
 
 /* A phone: the map turned a quarter (RunMap), the counts and the last page read under it. */
 @media (max-width: 700px) {
+  /* Capped as the desktop stage is (820px), which no phone screen reaches, so a page made taller
+     to take a whole-page picture stops growing (a stage tied to the window would grow with it). */
   .stage {
-    height: max(600px, calc(100svh - 56px - 48px));
+    height: clamp(600px, calc(100svh - 56px - 48px), 820px);
   }
 
   .map {
@@ -643,8 +698,12 @@
     gap: 4px;
   }
 
+  /* Two lines held for the heading: a domain can wrap here, and wrap in one face and not the other,
+     so a font arriving late would move the line under it. The map is beneath the words, in its own
+     place, so the room costs nothing below. */
   .cap .h1 {
     font-size: 20px;
+    min-height: calc(2 * 1.2em);
   }
 
   .line {
@@ -661,7 +720,10 @@
     right: 16px;
     top: auto;
     bottom: 62px;
-    justify-content: space-between;
+    /* Three equal columns, each figure at its column's start: where a figure sits does not depend
+       on how wide the others are drawn, in the fallback face or the web font. */
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px;
   }
 
@@ -671,6 +733,7 @@
 
   .counts dd {
     font-size: 24px;
+    line-height: 27px;
   }
 
   .foot {
@@ -680,12 +743,41 @@
     gap: 4px;
   }
 
+  /* Two lines held for the page being read, so a long path wraps instead of being cut, and the
+     line never changes height; its figures are left to the larger screens. */
   .tick {
     font-size: 12px;
     position: absolute;
     bottom: 118px;
     left: 0;
     right: 0;
+    display: block;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    height: calc(2 * 1.4em);
+    overflow: hidden;
+  }
+
+  .tick > .tickMeta {
+    display: none;
+  }
+
+  /* The design's phone breadcrumb: only the level above, as a way back. */
+  .crumb ol li:not(:nth-last-child(2)) {
+    display: none;
+  }
+
+  .crumb ol li:nth-last-child(2)::before {
+    content: none;
+  }
+
+  .crumb ol li:nth-last-child(2) a::before {
+    content: '‹ ';
+    white-space: pre;
+  }
+
+  .crumb ol li:only-child {
+    display: flex;
   }
 
   .key {
@@ -696,11 +788,16 @@
     justify-content: flex-end;
   }
 
+  /* The credit fills the row and sets its words at the end, rather than being as wide as its words
+     and pushed to the end: its box stays put when the web font lands. */
   .credit {
     white-space: normal;
     font-size: 12px;
     line-height: 1.35;
     align-items: flex-start;
+    flex: 1 1 auto;
+    justify-content: flex-end;
+    text-align: right;
   }
 
   .ending {

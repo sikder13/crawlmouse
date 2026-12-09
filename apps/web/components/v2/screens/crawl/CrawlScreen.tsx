@@ -250,7 +250,8 @@ function CrawlBody({ state, playing, context, gradeSummaries, resultHref, live }
               {tick ? (
                 <>
                   <span className={styles.tickKey}>Just read</span>{' '}
-                  <span className={styles.tickPath}>{tick.path}</span> <span>{tick.meta}</span>
+                  <span className={styles.tickPath}>{tick.path}</span>{' '}
+                  <span className={styles.tickMeta}>{tick.meta}</span>
                 </>
               ) : null}
             </p>
@@ -303,7 +304,9 @@ function CrawlBody({ state, playing, context, gradeSummaries, resultHref, live }
                 {...(s.state === 'now' ? { 'aria-current': 'step' as const } : {})}
               >
                 <span className={styles.mark} aria-hidden="true" />
-                {s.label}
+                <span className={styles.stepLabel} data-v2-label={s.label}>
+                  <span>{s.label}</span>
+                </span>
                 <span className={layout.srOnly} data-v2-sr-only="">
                   {` (${s.state})`}
                 </span>
@@ -311,22 +314,28 @@ function CrawlBody({ state, playing, context, gradeSummaries, resultHref, live }
             ))}
           </ol>
           <div className={styles.grid}>
-            {ended ? null : (
-              <>
-                <section
-                  className={styles.card}
-                  onFocus={() => {
-                    askHadFocus.current = true;
-                  }}
-                  onBlur={(e) => {
-                    if (!e.currentTarget.contains(e.relatedTarget)) askHadFocus.current = false;
-                  }}
-                >
-                  {live ? <EmailAsk send={live.sendEmail} does={live.emailDoes} /> : <EmailAsk />}
-                </section>
-                <Leave />
-              </>
-            )}
+            {/* At the end the ask and the leave card are gone from sight, from a screen reader and
+                from the tab order, but keep their places: removed, they would move the card after
+                them and the footer (a layout shift as the result lands, motion.spec). */}
+            <div
+              className={styles.whileRunning}
+              {...(ended ? { inert: true, 'data-v2-gone': '' } : {})}
+            >
+              <section
+                className={styles.card}
+                onFocus={() => {
+                  askHadFocus.current = true;
+                }}
+                onBlur={(e) => {
+                  // Made inert at the end, the ask loses focus; the ending still takes it then.
+                  if (ended) return;
+                  if (!e.currentTarget.contains(e.relatedTarget)) askHadFocus.current = false;
+                }}
+              >
+                {live ? <EmailAsk send={live.sendEmail} does={live.emailDoes} /> : <EmailAsk />}
+              </section>
+              <Leave />
+            </div>
             <Watching gradeHref={live?.gradeHref ?? GRADE_HELP} />
           </div>
         </div>
@@ -356,11 +365,14 @@ function utcDateTime(iso: string): string {
 }
 
 /** The key: only what is on the map now (running.ts, runKey). */
+/** Each item in its own cell, always; one not on the map now is left invisible in its cell. */
+const KEY_CELLS: readonly KeyItem[] = ['read', 'found', 'linked', 'no_link', 'javascript', 'error'];
+
 function MapKey({ items }: { items: readonly KeyItem[] }) {
   return (
     <ul className={styles.key} aria-label="Key" data-v2-key="">
-      {items.map((k) => (
-        <li key={k}>
+      {KEY_CELLS.map((k) => (
+        <li key={k} {...(items.includes(k) ? {} : { 'data-v2-off': '', 'aria-hidden': true })}>
           <KeyMark item={k} />
           {KEY_WORDS[k]}
         </li>
