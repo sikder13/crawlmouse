@@ -8,7 +8,7 @@ import { DEPLOY_BUCKET_S } from '../pipeline/deploy-bucket';
 import { aboutMinutes } from '../recheck';
 import { RESTORE_DAYS } from './restore-window';
 import { SUPPORT_EMAIL } from './support';
-import { plural } from '../words';
+import { count, plural } from '../words';
 import { railChanges } from './dashboard';
 
 /** FACTS D1: one line under every crawler table. */
@@ -24,6 +24,26 @@ const DEPLOY_BUCKET_MINUTES = DEPLOY_BUCKET_S / 60;
 export const FIX_PLACE_HEADER = 'Order';
 
 export const SITE_COPY = {
+  /** What the latest check read (v2-site.html). */
+  read: {
+    title: 'What the check read',
+    pages: 'Pages',
+    found: (crawled: number, discovered: number, graded: number) =>
+      `${count(crawled)} of ${count(discovered)} found, ${graded === crawled ? 'every one graded' : `${count(graded)} graded`}`,
+    crawlerTests: 'Crawler tests',
+    sampled: (n: number) => `${count(n)} pages, sampled by template`,
+    census: (n: number) => `${count(n)} pages, every one`,
+    links: 'Internal links',
+    orphans: 'Orphan pages',
+    noLinkIn: (n: number) => `${count(n)} with no link in`,
+    deep: 'Deeper than three clicks',
+    deepValue: (n: number, avg: string) =>
+      `${count(n)} ${plural(n, 'page', 'pages')} · average depth ${avg}`,
+    generic: 'Generic anchor text',
+    ofLinks: (pct: number) => `${pct}% of links`,
+    noJs: 'Text without JavaScript',
+    ofText: (pct: number) => `${pct}% of the site’s text`,
+  },
   /** The table of each check's grades (v2-site.html). */
   history: {
     title: 'Grades by check',
@@ -444,9 +464,9 @@ SITE_CHANGES.push({
   // 06:02 is left bare: ZONE_CHANGES zone every 06:02 on this screen after this entry (D-17).
   locked: 'estimated for 5 open Show all Settings for this site',
   rendered:
-    'estimated for 5 open Show all Grades by check 6 checks since Sat 24 Oct · newest first Check Why it ran Technical SEO AI readability Fri 30 Oct 06:02 Scheduled check B 79 F 22 Thu 29 Oct 08:42 EDT Re-check you asked for B+ 80 D 41 Wed 28 Oct 16:04 EDT Re-check after a fix B+ 80 D 41 Tue 27 Oct 10:32 EDT Re-check you asked for B+ 80 D 41 Mon 26 Oct 09:14 EDT Re-check you asked for B 79 D 41 Sat 24 Oct 22:34 EDT First check B 79 D 41 Settings for this site',
+    'estimated for 5 open Show all Grades by check 6 checks since Sat 24 Oct · newest first Check Why it ran Technical SEO AI readability Fri 30 Oct 06:02 Scheduled check B 79 F 22 Thu 29 Oct 08:42 EDT Re-check you asked for B+ 80 D 41 Wed 28 Oct 16:04 EDT Re-check after a fix B+ 80 D 41 Tue 27 Oct 10:32 EDT Re-check you asked for B+ 80 D 41 Mon 26 Oct 09:14 EDT Re-check you asked for B 79 D 41 Sat 24 Oct 22:34 EDT First check B 79 D 41 What the check read Pages 214 of 214 found, every one graded · Homepage 1, Collections 42, Products 158, Blog 13 Crawler tests 50 pages, sampled by template Internal links 779 Orphan pages 7 with no link in Deeper than three clicks 3 pages · average depth 2.4 Generic anchor text 38% of links Text without JavaScript 31% of the site’s text Settings for this site',
   source:
-    'Owner ruling: the approved v2 app design (d1 v2-site.html screen 1, CTO notes 070 and 073) adds "Grades by check" after the fixes: each result shown, newest first, with why it ran (view: site.ts gradesByCheck)',
+    'Owner ruling: the approved v2 app design (d1 v2-site.html screen 1, CTO notes 070 and 073) adds "Grades by check" after the fixes, each result shown newest first with why it ran, then "What the check read", line by line from the result (view: site.ts gradesByCheck, whatTheCheckRead)',
 });
 
 export const SITE_ADDITIONS: Addition[] = [

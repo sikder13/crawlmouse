@@ -174,6 +174,8 @@ export interface SiteView {
     sub: string;
     rows: { key: string; when: string; why: string; seo: string; ai: string }[];
   };
+  /** What the latest result read, line by line; null when it stored no coverage or structure. */
+  read: { title: string; rows: { label: string; value: string }[] } | null;
   /** `columns` as the axis labels them, `dates` in full for a screen reader. */
   crawlers: { columns: string[]; dates: string[]; rows: CrawlerGridRowView[]; note: string };
   fixes: {
@@ -345,6 +347,42 @@ function aiCard(c: Check, prev: Check | null, zone: string, now: string): GradeC
       : null,
     verdicts,
   };
+}
+
+function whatTheCheckRead(c: Check): SiteView['read'] {
+  const R = SITE_COPY.read;
+  const cov = c.coverage;
+  const st = c.structure;
+  const rows: { label: string; value: string }[] = [];
+  if (cov) {
+    // The templates are listed as the result stores them; none is named that it does not hold.
+    const templates = cov.templates.map((t) => `${t.label} ${count(t.pages)}`).join(', ');
+    rows.push({
+      label: R.pages,
+      value: [R.found(cov.pages_crawled, cov.pages_discovered, cov.gradeable), templates || null]
+        .filter(Boolean)
+        .join(' · '),
+    });
+    rows.push({
+      label: R.crawlerTests,
+      value:
+        cov.sample_strategy.method === 'census'
+          ? R.census(cov.pages_sampled)
+          : R.sampled(cov.pages_sampled),
+    });
+  }
+  if (st) {
+    rows.push(
+      { label: R.links, value: count(st.internal_links) },
+      { label: R.orphans, value: R.noLinkIn(st.orphan_pages) },
+      { label: R.deep, value: R.deepValue(st.pages_deeper_than_3, st.avg_click_depth.toFixed(1)) },
+      { label: R.generic, value: R.ofLinks(percent(st.generic_anchor_share)) },
+    );
+  }
+  if (c.without_js) {
+    rows.push({ label: R.noJs, value: R.ofText(percent(c.without_js.site_text_share)) });
+  }
+  return rows.length ? { title: R.title, rows } : null;
 }
 
 function gradesByCheck(shown: readonly Check[], total: number, zone: string): SiteView['history'] {
@@ -806,6 +844,7 @@ export function siteView(
       ],
     },
     history: gradesByCheck(shown, all.length, zone),
+    read: whatTheCheckRead(result),
     grades: {
       title: `Grades, ${numberWord(shown.length)} ${plural(shown.length, 'check', 'checks')}`,
       sub: checksLine(shown, site, zone),

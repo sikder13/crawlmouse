@@ -514,3 +514,43 @@ describe('grades by check, past the six it shows', () => {
     expect(v.history.rows).toHaveLength(6);
   });
 });
+
+describe('what the check read (v2-site.html)', () => {
+  it('reads each line from the result: pages and their templates, the crawler sample, the link graph, the text', () => {
+    const v = siteView(bad, { accountId: BAD_ACCOUNT, now: bad.as_of }, OUTFITTER);
+    expect(v.read?.title).toBe('What the check read');
+    expect(v.read?.rows.map((r) => [r.label, r.value])).toEqual([
+      // coverage: 214 discovered, 214 crawled, 214 gradeable; the four templates in stored order.
+      [
+        'Pages',
+        '214 of 214 found, every one graded · Homepage 1, Collections 42, Products 158, Blog 13',
+      ],
+      // sample_strategy stratified_by_template, pages_sampled 50.
+      ['Crawler tests', '50 pages, sampled by template'],
+      ['Internal links', '779'],
+      ['Orphan pages', '7 with no link in'],
+      ['Deeper than three clicks', '3 pages · average depth 2.4'],
+      ['Generic anchor text', '38% of links'],
+      ['Text without JavaScript', '31% of the site’s text'],
+    ]);
+  });
+
+  it('names the templates the result holds, and says how many were graded when some were not', () => {
+    const d = structuredClone(bad);
+    const c = d.checks
+      .filter((x) => x.site_id === OUTFITTER)
+      .sort((a, b) => Date.parse(a.finished_at!) - Date.parse(b.finished_at!))
+      .at(-1)!;
+    c.coverage!.templates = [
+      { template_key: '/', label: 'Homepage', pages: 1 },
+      { template_key: '/docs/{slug}', label: 'Docs', pages: 213 },
+    ];
+    c.coverage!.gradeable = 200;
+    c.coverage!.excluded = [{ kind: 'thin', count: 14 }];
+    const v = siteView(d, { accountId: BAD_ACCOUNT, now: bad.as_of }, OUTFITTER);
+    expect(v.read?.rows[0]).toEqual({
+      label: 'Pages',
+      value: '214 of 214 found, 200 graded · Homepage 1, Docs 213',
+    });
+  });
+});

@@ -73,7 +73,7 @@ export function SiteScreen({
   /** Row 17: the full-render control or the plan line; none on a preview. */
   fullRender?: FullRenderControlView | null;
 }) {
-  const { header, grades, crawlers, fixes, history, settings, alerts } = data;
+  const { header, grades, crawlers, fixes, history, read, settings, alerts } = data;
   return (
     <AccountFrame shell={shell} currentIs="location" title={header.host}>
       <div className={styles.head}>
@@ -258,6 +258,21 @@ export function SiteScreen({
           }))}
         />
       </Card>
+
+      {read ? (
+        <Card as="section" className={shared.panel} data-v2-site-read="">
+          <CardHead title={read.title} />
+          <Table
+            label={read.title}
+            rowHeader
+            columns={[
+              { header: <VisuallyHidden>What</VisuallyHidden> },
+              { header: <VisuallyHidden>What the check read</VisuallyHidden> },
+            ]}
+            rows={read.rows.map((r) => ({ key: r.label, cells: [r.label, r.value] }))}
+          />
+        </Card>
+      ) : null}
 
       <section className={`${shared.two} ${shared.twoWide} ${styles.panels}`}>
         {/* The dashboard's set-up rows link here (D-15). */}
