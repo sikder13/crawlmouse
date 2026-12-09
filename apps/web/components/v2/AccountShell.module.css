@@ -330,6 +330,15 @@
     display: inline-flex;
   }
 
+  /* A title too long for the room between the brand and the menu (a site's address on Site) wraps
+     inside that room. Left to the bar's wrap, it pushed the menu onto a second row and the brand to
+     the bar's top edge. A title that fits draws as before. */
+  .title {
+    flex: 1 1 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
   /* The page title keeps its 600 18px / 22.5 on a phone, as v2-alerts.html's .ptitle draws it. */
 
   /* The file draws no fill on the phone rail's Plan & billing under the pointer. */
