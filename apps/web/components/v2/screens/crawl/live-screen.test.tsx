@@ -1,14 +1,13 @@
 /**
- * The crawl screen of a real check has no link that goes nowhere (CC-22b D4). "How the grade is
- * calculated" has no route in this step, so a real page shows it only when it is given one; the
- * replay, which has no page around it, shows it as the design has it.
+ * The crawl screen of a real check has no link that goes nowhere (CC-22b D4): "How the grade is worked
+ * out" leads to the help article, or to the address the page gives.
  */
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { INITIAL_STATE, reduce } from '../../../../lib/v2/progress';
-import { LiveCrawlScreen, type LiveControls } from './CrawlScreen';
+import { GRADE_HELP, LiveCrawlScreen, type LiveControls } from './CrawlScreen';
 
-const LABEL = 'How the grade is calculated';
+const LABEL = 'How the grade is worked out';
 const live: LiveControls = {
   onCancel: () => undefined,
   cancelling: false,
@@ -27,11 +26,11 @@ const render = (controls: LiveControls) =>
   );
 
 describe('the crawl screen of a real check', () => {
-  it('has no href="#", and no grade link when the page gives it no address', () => {
+  it('has no href="#": the grade link leads to the help article when the page gives no address', () => {
     const markup = render(live);
-    expect(markup).toContain('While this runs');
+    expect(markup).toContain('What you are watching');
     expect(markup).not.toContain('href="#"');
-    expect(markup).not.toContain(LABEL);
+    expect(markup).toMatch(new RegExp(`<a[^>]*href="${GRADE_HELP}"[^>]*>${LABEL}</a>`));
   });
 
   it('shows the grade link at the address the page gives', () => {
@@ -63,13 +62,11 @@ describe('a real check waiting for a crawler, after discovery (CC-42A decisions 
       discovery: { robots_txt: 'not_found' as const, sitemap_urls: 1240 },
     };
     const t = text(withState(state));
-    expect(t).toContain('In line');
-    expect(t).toContain('Waiting for a free crawler · 1:00');
-    expect(t).toContain('No robots.txt');
-    expect(t).toContain('Sitemap: 1,240 URLs read');
-    // No count has arrived, so none is said (journey 6b).
-    expect(t).toContain('1:15 elapsed, counting pages.');
-    expect(t).not.toContain('0 pages so far');
+    expect(t).toContain('In line: shop.example starts in a moment.');
+    expect(t).toContain(
+      'Waiting for a free crawler: 1:00 so far. No robots.txt, 1,240 URLs in the sitemap.',
+    );
+    expect(t).toContain('1:15');
     expect(t).not.toMatch(/usually about two minutes/i);
   });
 
@@ -77,8 +74,9 @@ describe('a real check waiting for a crawler, after discovery (CC-42A decisions 
     const t = text(withState(INITIAL_STATE));
     expect(t).not.toContain('In line');
     expect(t).not.toContain('Waiting for a free crawler');
+    expect(t).not.toContain('No robots.txt');
     expect(t).not.toContain('robots.txt found');
-    expect(t).not.toContain('Sitemap:');
+    expect(t).not.toContain('in the sitemap');
   });
 });
 
@@ -104,7 +102,7 @@ describe('a page address the crawl brought back', () => {
       />,
     );
     expect(markup).not.toContain('<img');
-    // The log shows the parsed path, in which the markup is percent-encoded.
+    // "Just read" shows the parsed path, in which the markup is percent-encoded.
     expect(markup).toContain('%3Cimg');
   });
 });
