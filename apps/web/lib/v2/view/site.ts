@@ -80,6 +80,7 @@ import {
 } from './fix-proof-link';
 import { findCheck } from '../dataset-lookups';
 import { aboutMinutes, recheckMinutes } from '../recheck';
+import { STEP_LABELS } from './crawl';
 
 export interface GradeCardView {
   label: string;
@@ -1170,6 +1171,8 @@ export interface FirstCheckView {
   body: string;
   /** Watch the check while it has one under way; run one again when it failed or never ran. */
   actions: ActionView[];
+  /** Beside the head: where the check is, or what happened to it; null before any check. */
+  facts: SiteFacts | null;
 }
 
 export type SitePageView =
@@ -1230,7 +1233,67 @@ export function sitePage(
       actions: again
         ? [action('runCheck', 'Run a check now', { id: site.id }, { primary: true })]
         : [action('openAudit', copy.watch, { checkId: latest!.id }, { primary: true })],
+      facts: latest ? firstCheckFacts(v, site, latest, state, progress) : null,
     },
+  };
+}
+
+/** The first check's facts: where it is from its own record, or what happened when it ended. */
+function firstCheckFacts(
+  v: AccountView,
+  site: Site,
+  check: Check,
+  state: FirstCheckView['state'],
+  progress: Check['progress'],
+): SiteFacts {
+  const zone = zoneOf(v);
+  const F = SITE_COPY.firstCheck.facts;
+  // A time on the day it is read says only its hour; on another day it says the day too.
+  const when = (ts: string) =>
+    dayDate(ts, zone) === dayDate(v.now, zone)
+      ? hourMinuteZoned(ts, zone)
+      : `${dayDate(ts, zone)} ${hourMinuteZoned(ts, zone)}`;
+  const row = (label: string, value: string, note: string | null = null) => ({
+    label,
+    value,
+    note,
+  });
+  const added = row(F.siteAdded, when(site.created_at));
+  if (state === 'failed') {
+    const read = check.progress?.pages_crawled;
+    return {
+      title: F.whatHappened,
+      rows: [
+        added,
+        ...(read !== undefined ? [row(F.pagesRead, count(read))] : []),
+        row(F.ended, F.endedValue(when(check.finished_at!))),
+        row(F.grades, F.none, F.nothingGuessed),
+      ],
+    };
+  }
+  return {
+    title: SITE_COPY.running.whereItIs,
+    rows: [
+      added,
+      ...(progress
+        ? progress.steps.map((s) =>
+            row(
+              STEP_LABELS[s.phase][s.state === 'done' ? 'done' : 'ongoing'],
+              s.state === 'now' && s.phase === 'crawl'
+                ? F.soFar(count(progress.pages_crawled))
+                : F.step[s.state],
+            ),
+          )
+        : [
+            row(F.queued, when(check.queued_at)),
+            row(
+              SITE_COPY.running.now,
+              SITE_COPY.running.status[
+                state === 'deferred' ? 'deferred' : state === 'running' ? 'running' : 'queued'
+              ],
+            ),
+          ]),
+    ],
   };
 }
 

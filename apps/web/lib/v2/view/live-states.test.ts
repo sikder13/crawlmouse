@@ -402,3 +402,105 @@ describe('a running first check', () => {
     expect(p.kind === 'first_check' && p.first.line).toMatch(/ · 1 page read so far$/);
   });
 });
+
+describe('sitePage: the facts beside a first check (v2-site.html, "Where it is" and "What happened")', () => {
+  // nahltech.com was added 19:00Z on 26 Oct (15:00 EDT); its first check was queued then, started
+  // 19:00:05Z and ended 19:01:40Z (15:01 EDT).
+  const first = bad.checks
+    .filter((c) => c.site_id === NAHLTECH)
+    .sort((a, b) => Date.parse(a.queued_at) - Date.parse(b.queued_at))[0]!;
+  const mid = '2026-10-26T19:01:00Z';
+  const only = (c: Check) => ({
+    ...bad,
+    checks: bad.checks
+      .filter((x) => x.site_id !== NAHLTECH || x.id === first.id)
+      .map((x) => (x.id === first.id ? c : x)),
+  });
+  const facts = (d: FixtureDataset, now: string) => {
+    const p = sitePage(d, { accountId: ACCOUNT, now }, NAHLTECH);
+    if (p.kind !== 'first_check') throw new Error('expected the first check');
+    return (
+      p.first.facts && {
+        title: p.first.facts.title,
+        rows: p.first.facts.rows.map((r) => [r.label, r.value, r.note]),
+      }
+    );
+  };
+  const progress = (pages: number, steps: NonNullable<Check['progress']>['steps']) => ({
+    steps,
+    pages_crawled: pages,
+    pages_estimated: null,
+    links_found: 0,
+    elapsed_ms: 1000,
+    recent_fetches: [],
+    waiting_since: null,
+    sitemap_urls: null,
+    robots_txt: null,
+    jobs: null,
+  });
+
+  it('running: when the site was added, then each step as the check records it', () => {
+    const running = {
+      ...first,
+      status: 'running',
+      finished_at: null,
+      coverage: null,
+      technical_seo: null,
+      ai_readability: null,
+      progress: progress(96, [
+        { phase: 'robots_and_sitemap', state: 'done' },
+        { phase: 'crawl', state: 'now' },
+        { phase: 'crawler_tests', state: 'next' },
+        { phase: 'grading', state: 'next' },
+      ]),
+    } as Check;
+    expect(facts(only(running), mid)).toEqual({
+      title: 'Where it is',
+      rows: [
+        ['Site added', '15:00 EDT', null],
+        ['Read robots.txt and the sitemap', 'done', null],
+        ['Crawling pages and mapping links', '96 so far', null],
+        ['Fetching a sample of pages as each AI crawler', 'next', null],
+        ['Grading', 'next', null],
+      ],
+    });
+  });
+
+  it('failed: when it ended, the pages it read if it recorded them, and no grade', () => {
+    const failed = {
+      ...first,
+      status: 'failed',
+      failure_reason: 'unreachable',
+      coverage: null,
+      technical_seo: null,
+      ai_readability: null,
+      progress: progress(12, [{ phase: 'crawl', state: 'now' }]),
+    } as Check;
+    expect(facts(only(failed), '2026-10-26T19:05:00Z')).toEqual({
+      title: 'What happened',
+      rows: [
+        ['Site added', '15:00 EDT', null],
+        ['Pages read', '12', null],
+        ['Ended', '15:01 EDT, without a result', null],
+        ['Grades', 'none', 'Nothing is guessed'],
+      ],
+    });
+  });
+
+  it('days later, each time carries its day', () => {
+    const failed = {
+      ...first,
+      status: 'failed',
+      failure_reason: 'unreachable',
+      coverage: null,
+      technical_seo: null,
+      ai_readability: null,
+      progress: null,
+    } as Check;
+    expect(facts(only(failed), '2026-10-29T12:00:00Z')?.rows[0]).toEqual([
+      'Site added',
+      'Mon 26 Oct 15:00 EDT',
+      null,
+    ]);
+  });
+});

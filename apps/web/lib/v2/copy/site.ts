@@ -152,6 +152,20 @@ export const SITE_COPY = {
   alertsFoot: (to: string) => `Sent to ${to}, once per check, only when something fires.`,
   /** A site whose first check has not ended with a result. */
   firstCheck: {
+    /** The card beside a first check's head (v2-site.html). */
+    facts: {
+      siteAdded: 'Site added',
+      whatHappened: 'What happened',
+      pagesRead: 'Pages read',
+      ended: 'Ended',
+      endedValue: (when: string) => `${when}, without a result`,
+      grades: 'Grades',
+      none: 'none',
+      nothingGuessed: 'Nothing is guessed',
+      queued: 'Queued',
+      soFar: (n: string) => `${n} so far`,
+      step: { done: 'done', now: 'now', next: 'next' },
+    },
     queued: 'First check queued',
     running: 'First check running',
     deferred: (until: string) => `First check waiting until ${until}`,
