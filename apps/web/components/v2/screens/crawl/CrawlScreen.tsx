@@ -3,6 +3,7 @@
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -156,6 +157,7 @@ function CrawlBody({ state, playing, context, gradeSummaries, resultHref, live }
   const h1Id = useId();
   // Whether focus was in the email ask: if the end replaces it, focus moves to what replaced it.
   const askHadFocus = useRef(false);
+  const grid = useHeldCells(ended);
   const said = `${words.eyebrow}. ${words.line}`;
 
   return (
@@ -313,29 +315,31 @@ function CrawlBody({ state, playing, context, gradeSummaries, resultHref, live }
               </li>
             ))}
           </ol>
-          <div className={styles.grid}>
-            {/* At the end the ask and the leave card are gone from sight, from a screen reader and
-                from the tab order, but keep their places: removed, they would move the card after
-                them and the footer (a layout shift as the result lands, motion.spec). */}
-            <div
-              className={styles.whileRunning}
-              {...(ended ? { inert: true, 'data-v2-gone': '' } : {})}
-            >
-              <section
-                className={styles.card}
-                onFocus={() => {
-                  askHadFocus.current = true;
-                }}
-                onBlur={(e) => {
-                  // Made inert at the end, the ask loses focus; the ending still takes it then.
-                  if (ended) return;
-                  if (!e.currentTarget.contains(e.relatedTarget)) askHadFocus.current = false;
-                }}
-              >
-                {live ? <EmailAsk send={live.sendEmail} does={live.emailDoes} /> : <EmailAsk />}
-              </section>
-              <Leave />
-            </div>
+          <div className={styles.grid} ref={grid}>
+            {/* At the end the ask and the leave card go, each leaving an empty cell in its place,
+                so the card after them keeps its column (it would jump to the first, a layout shift
+                as the result lands, motion.spec). */}
+            {ended ? (
+              <>
+                <div className={styles.cell} aria-hidden="true" data-v2-cell="0" />
+                <div className={styles.cell} aria-hidden="true" data-v2-cell="1" />
+              </>
+            ) : (
+              <>
+                <section
+                  className={styles.card}
+                  onFocus={() => {
+                    askHadFocus.current = true;
+                  }}
+                  onBlur={(e) => {
+                    if (!e.currentTarget.contains(e.relatedTarget)) askHadFocus.current = false;
+                  }}
+                >
+                  {live ? <EmailAsk send={live.sendEmail} does={live.emailDoes} /> : <EmailAsk />}
+                </section>
+                <Leave />
+              </>
+            )}
             <Watching gradeHref={live?.gradeHref ?? GRADE_HELP} />
           </div>
         </div>
@@ -452,6 +456,44 @@ function Ending({
       </div>
     </div>
   );
+}
+
+/** The custom properties that hold the two ended cells at their cards' heights. */
+const CELL_VARS = ['--v2-run-cell-0', '--v2-run-cell-1'] as const;
+
+/**
+ * While the check runs, the heights of the grid's first two cards (the ask and the leave card); as
+ * it ends, each empty cell left in their place is held at its card's height, so nothing after them
+ * moves as the result lands. The heights are set on the root element, outside the screen's main, so
+ * the ended screen's markup is the frame the server draws for its end (motion.spec); a page opened
+ * at its end had no cards, and its cells hold no height.
+ */
+function useHeldCells(ended: boolean) {
+  const ref = useRef<HTMLDivElement>(null);
+  const heights = useRef<(number | null)[]>([null, null]);
+  useEffect(() => {
+    const el = ref.current;
+    if (ended || !el || typeof ResizeObserver === 'undefined') return;
+    const cards = [el.children[0], el.children[1]].filter((c): c is Element => !!c);
+    const ro = new ResizeObserver((entries) => {
+      for (const e of entries) {
+        const i = cards.indexOf(e.target);
+        if (i >= 0) heights.current[i] = e.borderBoxSize[0]?.blockSize ?? null;
+      }
+    });
+    cards.forEach((c) => ro.observe(c));
+    return () => ro.disconnect();
+  }, [ended]);
+  useLayoutEffect(() => {
+    if (!ended) return;
+    const root = document.documentElement.style;
+    CELL_VARS.forEach((v, i) => {
+      const h = heights.current[i];
+      if (h != null) root.setProperty(v, `${h}px`);
+    });
+    return () => CELL_VARS.forEach((v) => root.removeProperty(v));
+  }, [ended]);
+  return ref;
 }
 
 function Leave() {
