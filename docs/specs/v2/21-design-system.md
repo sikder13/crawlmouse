@@ -633,6 +633,12 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Dashboard, Free, a change the monthly check found   | `/v2-preview/screens/dashboard/free-change`              | screen    |                                       |
 | Dashboard, Free, a second site paused               | `/v2-preview/screens/dashboard/free-paused`              | screen    |                                       |
 | Dashboard, Free, both re-checks used                | `/v2-preview/screens/dashboard/free-rechecks`            | screen    |                                       |
+| Fix, signed in, open, Free opens it                 | `/v2-preview/screens/fix-account/open`                   | screen    |                                       |
+| Fix, signed in, behind the Pro wall                 | `/v2-preview/screens/fix-account/locked`                 | screen    |                                       |
+| Fix, signed in, re-checking after Mark done         | `/v2-preview/screens/fix-account/rechecking`             | screen    |                                       |
+| Fix, signed in, open again after its re-check       | `/v2-preview/screens/fix-account/reopened`               | screen    |                                       |
+| Fix, signed in, fixed and proven by its re-check    | `/v2-preview/screens/fix-account/proven`                 | screen    |                                       |
+| Fix, signed in, its re-check could not verify it    | `/v2-preview/screens/fix-account/no-answer`              | screen    |                                       |
 | Final-Site                                          | `/v2-preview/screens/site`                               | screen    |                                       |
 | Site, clean (stand-in Free account)                 | `/v2-preview/screens/site/clean`                         | screen    |                                       |
 | Site, withheld                                      | `/v2-preview/screens/site/withheld`                      | screen    |                                       |

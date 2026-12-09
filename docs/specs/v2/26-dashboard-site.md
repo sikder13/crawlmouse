@@ -105,10 +105,13 @@ From `apps/web/lib/v2/view`, read through the TypeScript compiler. The screens r
 
 #### `InFlight`
 
-| Field    | Type                                  | Note |
-| -------- | ------------------------------------- | ---- |
-| `siteId` | `string`                              |      |
-| `status` | `"queued" \| "running" \| "deferred"` |      |
+| Field      | Type                                                                    | Note                                                                                |
+| ---------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `siteId`   | `string`                                                                |                                                                                     |
+| `status`   | `"queued" \| "running" \| "deferred"`                                   |                                                                                     |
+| `checkId`  | `string`                                                                | The check itself, so a page can tell a fix's re-check from the site's other checks. |
+| `trigger`  | `"first_audit" \| "manual" \| "scheduled" \| "deploy" \| "fix_recheck"` |                                                                                     |
+| `queuedAt` | `string`                                                                |                                                                                     |
 
 ### The account frame
 
@@ -701,6 +704,7 @@ From `ACCOUNT_ACTIONS` (`apps/web/lib/v2/view/account-actions.ts`, re-exported b
 | `openAudit`      | GET    | `/audit/[checkId]`                | built    | Member read of an owned check.                                                                                                                                                                                                                     | dashboard/day0, dashboard/clean, site, site/clean, site/withheld                                |
 | `sitePage`       | GET    | `/sites/[id]`                     | CC-26b   | Signed-in member of the site’s account.                                                                                                                                                                                                            | dashboard/day0, dashboard, dashboard/withheld, site                                             |
 | `changeLog`      | GET    | `/changes`                        | built    | Signed-in member.                                                                                                                                                                                                                                  | dashboard, dashboard/withheld                                                                   |
+| `dashboard`      | GET    | `/dashboard`                      | built    | Signed-in member.                                                                                                                                                                                                                                  | none in these previews                                                                          |
 | `keepPlan`       | POST   | `/api/billing/checkout`           | built    | Signed-in owner; the account’s state allows the plan (not already on it).                                                                                                                                                                          | dashboard, site                                                                                 |
 | `startTrial`     | POST   | `/api/billing/pro-trial/start`    | CC-26b   | Signed-in owner; state `free` with no trial in `state_history` (H5); trial-ledger check.                                                                                                                                                           | dashboard/clean                                                                                 |
 | `integrations`   | GET    | `/settings/integrations`          | built    | Owner or manager.                                                                                                                                                                                                                                  | dashboard/withheld                                                                              |
