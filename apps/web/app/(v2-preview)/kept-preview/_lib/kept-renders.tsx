@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { keptPage } from '@/app/(v2-kept)/_lib/KeptShell';
 import { legalPage } from '@/app/(v2-kept)/_lib/LegalShell';
+import { statusPage } from '@/app/(v2-kept)/_lib/StatusShell';
 import { KeptAiReadinessChecker } from '@/app/(v2-kept)/_lib/KeptAiReadinessChecker';
 import { ArticleLayout } from '@/components/blog/ArticleLayout';
 
@@ -30,7 +31,7 @@ export const KEPT_RENDERS: Record<string, () => Promise<ReactNode>> = {
     ),
   bot: async () => keptPage((await import('@/app/bot/page')).default()),
   guides: async () => keptPage((await import('@/app/guides/page')).default(), [], 'v2'),
-  status: async () => keptPage((await import('@/app/status/page')).default()),
+  status: async () => statusPage((await import('@/app/status/page')).default()),
   takedown: async () => legalPage((await import('@/app/takedown/page')).default()),
   privacy: async () => legalPage((await import('@/app/privacy/page')).default()),
   terms: async () => legalPage((await import('@/app/terms/page')).default()),

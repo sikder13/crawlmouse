@@ -1,0 +1,120 @@
+/*
+ * /status's v1 markup drawn to D2's long-form template, narrow (v2-pages.html, handoff
+ * footer-pages.md §4): the title and its line, the two facts as cards, the support line. Values from
+ * mk.css's .lf-*, .lf-narrow, .box and .stb rules. Selectors reach v1's markup on purpose, as
+ * LegalShell's do; each is more specific than the utility class it replaces.
+ */
+
+/* No box of its own: it is here so print can reach the shell's header and footer. */
+.frame {
+  display: contents;
+}
+
+.status {
+  flex: 1;
+  font-family: var(--v2-font-body);
+  font-size: 17px;
+  line-height: 1.7;
+  color: var(--v2-fg2);
+}
+
+.status :global(main) {
+  width: 100%;
+  max-width: calc(560px + 2 * var(--v2-gutter));
+  margin: 0 auto;
+  padding: 56px var(--v2-gutter) 96px;
+  box-sizing: border-box;
+}
+
+.status h1 {
+  margin: 0;
+  font-family: var(--v2-font-display);
+  font-size: 40px;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: var(--v2-fg);
+}
+
+.status :global(main) > h1 + p {
+  margin: 16px 0 0;
+  font-size: 18px;
+  line-height: 1.6;
+  color: var(--v2-fg2);
+}
+
+/* The two facts, each a card. */
+.status :global(main) > div {
+  margin: 0 0 16px;
+  padding: 24px;
+  border: 1px solid var(--v2-line);
+  border-radius: 8px;
+  background: var(--v2-s1);
+  box-shadow: var(--v2-card-shadow);
+  font-size: 17px;
+  line-height: 1.7;
+}
+
+.status :global(main) > p + div {
+  margin-top: 28px;
+}
+
+.status :global(main) > div p {
+  margin: 0;
+  font-size: inherit;
+  line-height: inherit;
+  color: var(--v2-fg2);
+  overflow-wrap: anywhere;
+}
+
+.status :global(main) > div p + p {
+  margin-top: 8px;
+}
+
+.status [data-status-measured] > p:first-child {
+  font-family: var(--v2-font-display);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--v2-fg);
+}
+
+.status :global(main) > p:last-child {
+  margin: 0;
+  margin-top: 24px;
+  font-size: 15px;
+  line-height: 1.7;
+  color: var(--v2-fg2);
+}
+
+.status :global(main) > p:last-child a {
+  color: var(--v2-fg);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--v2-mut);
+}
+
+@media print {
+  .frame > [data-v2-shell] > header,
+  .frame > [data-v2-shell] > [data-v2-footer] {
+    display: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .status :global(main) {
+    padding: 32px var(--v2-gutter-phone) 64px;
+  }
+
+  .status h1 {
+    font-size: 30px;
+  }
+
+  .status :global(main) > h1 + p {
+    font-size: 17px;
+  }
+
+  .status :global(main) > div {
+    font-size: 16.5px;
+  }
+}
