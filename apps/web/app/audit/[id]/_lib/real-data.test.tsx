@@ -9,6 +9,7 @@ import { buildCheck, type BuiltCheck } from '@crawlmouse/engine/v2/pipeline';
 import { isValidElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import type { Check } from '@crawlmouse/types/v2';
 import { recordedBuild } from '../../../../../../packages/engine/fixtures/v2/build/recorded';
 import { FAILURE_REASONS } from '../../../../../../inngest/check-events';
 import { accountOf, doorDb, signUp } from '../../../../__tests__/v2/_lib/door-pglite';

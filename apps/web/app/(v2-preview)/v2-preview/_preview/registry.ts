@@ -99,6 +99,11 @@ export const PREVIEWS: PreviewEntry[] = [
   { path: '/v2-preview/screens/result/clean', name: 'Result, clean bill', kind: 'screen' },
   { path: '/v2-preview/screens/result/challenged', name: 'Result, withheld', kind: 'screen' },
   {
+    path: '/v2-preview/screens/result/site-limited',
+    name: 'Result, site-limited',
+    kind: 'screen',
+  },
+  {
     path: '/v2-preview/screens/result/loading',
     name: 'Result, loading',
     kind: 'screen',

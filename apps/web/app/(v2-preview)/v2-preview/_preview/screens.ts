@@ -8,7 +8,13 @@ import { stateAt } from '../../../../lib/v2/progress';
 import { CHECKS, recording } from '../../../../lib/v2/recordings';
 import { homeView } from '../../../../lib/v2/view/home';
 import { mapDrawing } from '../../../../lib/v2/view/map';
-import { resultStateView, resultView, type ResultPageView } from '../../../../lib/v2/view/result';
+import {
+  partialNotice,
+  resultStateView,
+  resultView,
+  siteLimitVerdict,
+  type ResultPageView,
+} from '../../../../lib/v2/view/result';
 import { alertsView } from '../../../../lib/v2/view/alerts';
 import { changesLogView } from '../../../../lib/v2/view/changes-log';
 import { reportsView } from '../../../../lib/v2/view/reports';
@@ -74,6 +80,38 @@ export const RESULT_PREVIEWS = {
 } satisfies Record<string, () => ResultPageView>;
 
 export type ResultPreview = keyof typeof RESULT_PREVIEWS;
+
+/**
+ * Note 177: bad-site's first audit as the owner reviews it, partial because its robots.txt asked
+ * for a 10-second Crawl-delay: the verdict line and the Pro card a site-limited first audit shows.
+ */
+export function siteLimitedPreview() {
+  const d = structuredClone(fixture('bad-site'));
+  const check = d.checks.find((c) => c.id === CHECKS.badFirstAudit)!;
+  check.trigger = 'first_audit';
+  check.status = 'partial';
+  check.coverage!.stopped = {
+    page_cap: 500,
+    at_cap: false,
+    time_ran_out: true,
+    site_stopped: false,
+    crawl_delay_s: 10,
+  };
+  const data = resultView(d, CHECKS.badFirstAudit, {
+    map: mapDrawing('bad-site'),
+    asFirstSeen: true,
+    segmentHref: segmentHrefs('bad-site').segment,
+    fixHref: fixHref(CHECKS.badFirstAudit),
+    mapHref: MAP_PATHS['bad-site'].hubs,
+  });
+  const notice = [
+    siteLimitVerdict(d, CHECKS.badFirstAudit)?.sentence,
+    partialNotice(d, CHECKS.badFirstAudit),
+  ]
+    .filter(Boolean)
+    .join(' ');
+  return { data, notice };
+}
 
 // ── CC-27: the account screens after the dashboard and the site page ──────────────────────────
 

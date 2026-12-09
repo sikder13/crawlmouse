@@ -590,6 +590,7 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Final-Result                                        | `/v2-preview/screens/result`                             | screen    |                                       |
 | Result, clean bill                                  | `/v2-preview/screens/result/clean`                       | screen    |                                       |
 | Result, withheld                                    | `/v2-preview/screens/result/challenged`                  | screen    |                                       |
+| Result, site-limited                                | `/v2-preview/screens/result/site-limited`                | screen    |                                       |
 | Result, loading                                     | `/v2-preview/screens/result/loading`                     | screen    |                                       |
 | Result, not started                                 | `/v2-preview/screens/result/empty`                       | screen    |                                       |
 | Result, failed                                      | `/v2-preview/screens/result/error`                       | screen    |                                       |
