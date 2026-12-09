@@ -91,11 +91,15 @@ interface Control {
 
 function controlsIn(html: string): Control[] {
   const doc = new JSDOM(`<!doctype html><body>${html}</body>`).window.document;
-  return [...doc.querySelectorAll(CONTROLS)].map((el) => ({
-    name: nameOf(el, doc),
-    label: squash(textOf(el, true)),
-    head: rowHeaderOf(el),
-  }));
+  // A control inside aria-hidden="true" is not in the accessibility tree, so it has no name to
+  // share (the signed-in top bar's repeat of the logo, components/v2/BrandLink.tsx).
+  return [...doc.querySelectorAll(CONTROLS)]
+    .filter((el) => !el.closest('[aria-hidden="true"]'))
+    .map((el) => ({
+      name: nameOf(el, doc),
+      label: squash(textOf(el, true)),
+      head: rowHeaderOf(el),
+    }));
 }
 
 /** Names that two or more controls share without distinct row headers to tell them apart. */
@@ -122,6 +126,19 @@ export function bareRepeats(html: string): string[] {
 }
 
 describe('the checker itself', () => {
+  it('leaves out a control inside aria-hidden, and only that one', () => {
+    expect(
+      sharedNames(
+        '<a href="/" aria-label="Home">x</a><a href="/" aria-label="Home" aria-hidden="true">x</a>',
+      ),
+    ).toEqual([]);
+    expect(
+      sharedNames(
+        '<a href="/" aria-label="Home">x</a><a href="/" aria-label="Home" aria-hidden="false">x</a>',
+      ),
+    ).toEqual(['"Home" ×2']);
+  });
+
   it('flags two same-named controls, and lets distinct row headers separate them', () => {
     expect(sharedNames('<button>Connect</button><button>Connect</button>')).toEqual([
       '"Connect" ×2',

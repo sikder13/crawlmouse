@@ -135,7 +135,7 @@ export function AccountShell({
       <div className={styles.content}>
         <header className={styles.bar} data-v2-top-bar="">
           <span className={styles.barBrand}>
-            <BrandLink />
+            <BrandLink repeat />
           </span>
           <p className={styles.title} data-v2-page-title="">
             {title ?? here?.label ?? ''}
