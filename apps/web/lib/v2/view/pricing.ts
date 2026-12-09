@@ -97,6 +97,11 @@ export type PlanAction =
     })
   /** Not a button: the plan the account is on, or one it already includes. */
   | (ActionText & { kind: 'current' })
+  /**
+   * Not a button: a plan not on sale yet, drawn as the design file's dimmed, disabled button
+   * (pricing-hifi.html, the Agency card and the table's last row).
+   */
+  | (ActionText & { kind: 'waiting' })
   /** Not a button and no label: a sentence where a button would be. */
   | { kind: 'note'; note: string };
 
@@ -198,7 +203,7 @@ const pricingHref = (interval: Interval) =>
 type Unranked =
   | Omit<Extract<PlanAction, { kind: 'link' }>, 'primary'>
   | Omit<Extract<PlanAction, { kind: 'form' }>, 'primary'>
-  | Extract<PlanAction, { kind: 'current' | 'note' }>;
+  | Extract<PlanAction, { kind: 'current' | 'waiting' | 'note' }>;
 
 const link = (href: string, text: ActionText): Unranked => ({ kind: 'link', href, ...text });
 const form = (action: string, fields: Record<string, string>, text: ActionText): Unranked => ({
@@ -312,7 +317,7 @@ function agencyAction(viewer: PricingViewer, interval: Interval, flags: PricingF
   const trial = link(agencyTrialPath(interval), COPY.buttons.agencyTrial);
   if (viewer.kind === 'signed_out') {
     if (agencyOnSale(flags)) return trial;
-    return link(flags.accountDoor ? SIGNUP : LOGIN, COPY.buttons.agencyStartFree);
+    return { kind: 'waiting', ...COPY.buttons.agencyWaiting };
   }
   if (viewer.agency.held || viewer.account?.tier === 'agency') {
     return { kind: 'current', ...COPY.buttons.current };
