@@ -32,7 +32,7 @@ describe('Alerts against Final-Alerts', () => {
   });
 
   it('marks Alerts in the rail and has one orange element, in the page header', () => {
-    expect(html).toMatch(/aria-current="page"[^>]*>Alerts[ <]/);
+    expect(html).toMatch(/aria-current="page"[^>]*><span>Alerts</);
     expect(primaries(html)).toHaveLength(1);
     const header = main(html).slice(0, main(html).indexOf('</header>'));
     expect(primaries(header)).toHaveLength(1);
