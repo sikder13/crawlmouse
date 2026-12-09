@@ -1,0 +1,129 @@
+import { test, expect, type Page } from './pw';
+import { HEIGHT, openPreview } from './pages';
+
+/**
+ * The signed-in shell in a real browser, against the d1 v2-* files' values (d1/research/handoff/
+ * _shared.md): what jsdom cannot show (layout, computed colours, sticky, the 390 menu, :target).
+ * The colours are literal palette 1 values from the hand-off, not the tokens read back, so a token
+ * that drifted would fail here rather than agree with itself.
+ */
+const PAGE = '/v2-preview/account-shell';
+
+const PAL = {
+  light: {
+    s1: 'rgb(255, 255, 255)',
+    line: 'rgb(207, 216, 229)',
+    railOn: 'rgb(232, 240, 252)',
+    sec: 'rgb(23, 87, 184)',
+  },
+  dark: {
+    s1: 'rgb(17, 27, 46)',
+    line: 'rgb(34, 50, 82)',
+    railOn: 'rgb(23, 35, 58)',
+    sec: 'rgb(124, 200, 255)',
+  },
+} as const;
+
+const rail = (page: Page) => page.locator('aside[aria-label="Account"]');
+const bar = (page: Page) => page.locator('[data-v2-top-bar]');
+const menu = (page: Page) => page.locator('[data-v2-menu-button]');
+const current = (page: Page) => rail(page).locator('nav a[aria-current]');
+
+async function open(page: Page, theme: 'light' | 'dark') {
+  await page.emulateMedia({ colorScheme: theme });
+  await openPreview(page, PAGE);
+  // The rail's theme row may wear the seat's saved theme; pin the one under test.
+  await page.evaluate((t) => (document.documentElement.dataset.theme = t), theme);
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test.describe(`the shell at 1280, ${theme}`, () => {
+    test.use({ viewport: { width: 1280, height: HEIGHT[1280] } });
+
+    test('a 240px rail, a sticky 56px top bar on s1 with a line under it, the current item marked', async ({
+      page,
+    }) => {
+      await open(page, theme);
+      const p = PAL[theme];
+      expect((await rail(page).boundingBox())!.width).toBe(240);
+      const b = await bar(page).evaluate((el) => {
+        const cs = getComputedStyle(el);
+        return {
+          h: el.getBoundingClientRect().height,
+          position: cs.position,
+          bg: cs.backgroundColor,
+          rule: `${cs.borderBottomWidth} ${cs.borderBottomStyle} ${cs.borderBottomColor}`,
+        };
+      });
+      expect(b).toEqual({ h: 56, position: 'sticky', bg: p.s1, rule: `1px solid ${p.line}` });
+      const c = await current(page).evaluate((el) => {
+        const cs = getComputedStyle(el);
+        return { bg: cs.backgroundColor, edge: cs.boxShadow, weight: cs.fontWeight };
+      });
+      expect(c.bg).toBe(p.railOn);
+      expect(c.edge).toBe(`${p.sec} 2px 0px 0px 0px inset`);
+      expect(c.weight).toBe('600');
+      await expect(menu(page)).toBeHidden();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1280);
+    });
+
+    test('the top bar stays at the top as the page scrolls', async ({ page }) => {
+      await open(page, theme);
+      await page.evaluate(() => {
+        const pad = document.createElement('div');
+        pad.style.height = '3000px';
+        document.getElementById('account-main')!.append(pad);
+        window.scrollTo(0, 1200);
+      });
+      expect((await bar(page).boundingBox())!.y).toBe(0);
+    });
+  });
+
+  test.describe(`the shell at 390, ${theme}`, () => {
+    test.use({ viewport: { width: 390, height: HEIGHT[390] } });
+
+    test('the rail hides behind a 44px menu button; it opens on the current page and Escape closes it', async ({
+      page,
+    }) => {
+      await open(page, theme);
+      await expect(rail(page)).toBeHidden();
+      const m = (await menu(page).boundingBox())!;
+      expect([m.width, m.height]).toEqual([44, 44]);
+      await menu(page).click();
+      await expect(rail(page)).toBeVisible();
+      await expect(menu(page)).toHaveAttribute('aria-expanded', 'true');
+      await expect(current(page)).toBeFocused();
+      // The open rail sits under the bar and fills the screen's width.
+      const r = (await rail(page).boundingBox())!;
+      expect([r.x, r.y, r.width]).toEqual([0, 56, 390]);
+      await page.keyboard.press('Escape');
+      await expect(rail(page)).toBeHidden();
+      await expect(menu(page)).toBeFocused();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+    });
+
+    test('rail links are 44px tall when open', async ({ page }) => {
+      await open(page, theme);
+      await menu(page).click();
+      const heights = await rail(page)
+        .locator('nav a')
+        .evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
+      expect(heights.length).toBeGreaterThan(0);
+      for (const h of heights) expect(h).toBeGreaterThanOrEqual(44);
+    });
+  });
+}
+
+test.describe('the shell at 390 without JavaScript', () => {
+  test.use({ viewport: { width: 390, height: HEIGHT[390] }, javaScriptEnabled: false });
+
+  test('the menu button is a link to the rail, and the rail opens from it', async ({ page }) => {
+    const res = await page.goto(PAGE, { waitUntil: 'load' });
+    expect(res?.status()).toBe(200);
+    await expect(rail(page)).toBeHidden();
+    await menu(page).click();
+    await expect(page).toHaveURL(/#account-rail$/);
+    await expect(rail(page)).toBeVisible();
+    await expect(current(page)).toBeVisible();
+  });
+});

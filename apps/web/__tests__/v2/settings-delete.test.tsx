@@ -53,7 +53,7 @@ describe('the delete step, rendered', () => {
   });
 
   it('sits under Settings in the rail', () => {
-    expect(html).toMatch(/aria-current="location"[^>]*>Settings[ <]/);
+    expect(html).toMatch(/aria-current="location"[^>]*><span>Settings</);
   });
 
   it('on an account with no site, asks for the sign-in address instead', () => {

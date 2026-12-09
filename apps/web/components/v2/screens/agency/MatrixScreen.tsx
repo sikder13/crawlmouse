@@ -17,6 +17,7 @@ import { CardHead, GradeText } from '../account/parts';
 import shared from '../account/AccountScreen.module.css';
 import strip from '../dashboard/DashboardScreen.module.css';
 import styles from './AgencyScreen.module.css';
+import { AGENCY_NAV } from '../../../../lib/v2/view/account-actions';
 
 function Header({ header }: { header: MatrixView['header'] }) {
   return (
@@ -205,13 +206,19 @@ function Open({ data }: { data: AgencyOpenView }) {
 export function MatrixScreen({
   data,
   notice,
+  page = '/agency',
 }: {
   data: AgencyHomeView;
+  /** The agency rail entry the page sits under, which titles the top bar on the gate and the switch. */
+  page?: (typeof AGENCY_NAV)[number]['href'];
   /** Why a form posted from this page was refused (lib/v2/copy/notices.ts). */
   notice?: NoticeView | null;
 }) {
   return (
-    <AccountFrame shell={data.shell}>
+    <AccountFrame
+      shell={data.shell}
+      title={data.kind === 'matrix' ? undefined : AGENCY_NAV.find((n) => n.href === page)?.label}
+    >
       {data.kind === 'matrix' ? (
         <Matrix data={data} notice={notice} />
       ) : data.kind === 'gate' ? (
