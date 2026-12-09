@@ -1,0 +1,377 @@
+/* Final-Dashboard-Pro, as v2-dashboard-pro.html draws it: the headline card, then the sites, this
+   week's changes and plan use. Spacing is the file's 4 / 8 / 12 / 16 / 24 / 32 px scale. */
+
+.hl {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: 32px;
+  padding: 32px;
+  background: var(--v2-s1);
+  border: 1px solid var(--v2-card-line);
+  border-radius: var(--v2-radius-surface);
+  box-shadow: var(--v2-card-shadow);
+}
+
+.solo {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.hlL {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.eyebrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font: 400 var(--v2-text-micro) / 1.5 var(--v2-font-mono);
+  color: var(--v2-mut);
+}
+
+.h1 {
+  max-width: 32ch;
+  text-wrap: balance;
+}
+
+.lead {
+  max-width: 56ch;
+  font-size: var(--v2-text-body);
+  color: var(--v2-fg2);
+}
+
+.do {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.ev {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding-left: 32px;
+  border-left: 1px solid var(--v2-line2);
+}
+
+.evTitle {
+  font: 500 var(--v2-text-micro) / 1.5 var(--v2-font-mono);
+  color: var(--v2-mut);
+}
+
+.evr {
+  display: grid;
+  grid-template-columns: minmax(min-content, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--v2-line2);
+}
+
+.evr:first-of-type {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.evr b {
+  font-size: var(--v2-text-small);
+  font-weight: 600;
+}
+
+.v {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font: 500 var(--v2-text-small) / 1.5 var(--v2-font-body);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.sub {
+  font-size: var(--v2-text-micro);
+  color: var(--v2-mut);
+}
+
+.evr .sub {
+  grid-column: 1 / -1;
+}
+
+.siteCell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sched {
+  font: 400 var(--v2-text-micro) / 1.5 var(--v2-font-body);
+  color: var(--v2-mut);
+}
+
+.sitesTable {
+  font-variant-numeric: tabular-nums;
+}
+
+.chg {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 16px;
+  padding: 12px 24px;
+  border-top: 1px solid var(--v2-line2);
+}
+
+.chg b {
+  font-size: var(--v2-text-ui);
+  font-weight: 600;
+}
+
+.lnk {
+  font-size: var(--v2-text-small);
+  color: var(--v2-fg);
+  text-decoration: underline;
+}
+
+.use {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.use > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 24px;
+  border-left: 1px solid var(--v2-line2);
+}
+
+.use > div:first-child {
+  border-left: 0;
+}
+
+.k {
+  font-size: var(--v2-text-micro);
+  color: var(--v2-mut);
+}
+
+.uv {
+  font: 600 var(--v2-text-s) / 1.25 var(--v2-font-display);
+}
+
+.meter {
+  display: block;
+  height: 4px;
+  overflow: hidden;
+  border-radius: var(--v2-radius-pill);
+  background: var(--v2-s3);
+}
+
+.meter i {
+  display: block;
+  height: 100%;
+  background: var(--v2-sec);
+}
+
+.full i {
+  background: var(--v2-warn);
+}
+
+/* "Where it is": a job's steps, the running one in full ink, the ones to come muted. */
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.steps li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  font-size: var(--v2-text-small);
+}
+
+.t {
+  font: 400 var(--v2-text-micro) / 1.5 var(--v2-font-mono);
+  color: var(--v2-mut);
+}
+
+.done {
+  color: var(--v2-fg);
+}
+
+.now {
+  color: var(--v2-fg);
+  font-weight: 600;
+}
+
+.later {
+  color: var(--v2-mut);
+}
+
+/* Getting started: a numbered list; a done step has a tick and a quieter title. */
+.gs {
+  margin: 0;
+  padding: 0 24px;
+  list-style: none;
+}
+
+.gs li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--v2-line2);
+}
+
+.gs li:first-child {
+  border-top: 0;
+}
+
+.gs li > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.gs .sub {
+  font-size: var(--v2-text-small);
+}
+
+.gsDone b {
+  color: var(--v2-fg2);
+  font-weight: 500;
+}
+
+.tick {
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  fill: none;
+  stroke: var(--v2-ok);
+  stroke-width: 1.75;
+}
+
+.gsN {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid var(--v2-line);
+  border-radius: 50%;
+  color: var(--v2-fg2);
+  font: 600 var(--v2-text-micro) / 1 var(--v2-font-mono);
+}
+
+/* Opened by an #add-site link: the shell's "Add a site" and the day-one headline's. */
+.addSite:not(:target) {
+  display: none;
+}
+
+.addHead {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 24px;
+}
+
+.addTitle {
+  font: 600 var(--v2-text-s) / 1.25 var(--v2-font-display);
+}
+
+.addForm {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 24px 24px;
+}
+
+.fld {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 420px;
+  font-size: var(--v2-text-small);
+}
+
+.inp {
+  min-height: var(--v2-field-h);
+  padding: 0 12px;
+  border: 1px solid var(--v2-line);
+  border-radius: var(--v2-radius-control);
+  background: var(--v2-s1);
+  color: var(--v2-fg);
+  font: 400 var(--v2-text-ui) / 1 var(--v2-font-mono);
+}
+
+@media (max-width: 760px) {
+  .gs {
+    padding: 0 16px;
+  }
+
+  .gs li {
+    grid-template-columns: 24px minmax(0, 1fr);
+  }
+
+  .gs li > a {
+    grid-column: 2;
+    min-height: 44px;
+  }
+
+  .hl {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+    padding: 24px 16px;
+  }
+
+  .ev {
+    padding-top: 24px;
+    padding-left: 0;
+    border-top: 1px solid var(--v2-line2);
+    border-left: 0;
+  }
+
+  .evr {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .v {
+    text-align: left;
+  }
+
+  .do {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .chg {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 16px;
+  }
+
+  .use {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .use > div {
+    padding: 16px;
+    border-top: 1px solid var(--v2-line2);
+    border-left: 0;
+  }
+
+  .use > div:nth-child(-n + 2) {
+    border-top: 0;
+  }
+
+  .use > div:nth-child(even) {
+    border-left: 1px solid var(--v2-line2);
+  }
+}

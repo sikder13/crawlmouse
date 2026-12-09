@@ -2,7 +2,7 @@ import { PublicReportScreen } from '../../../../components/v2/screens/public-rep
 import { fixture } from '../../../../lib/v2/fixtures';
 import { buildPublicSnapshot } from '../../../../lib/v2/reports/build-snapshot';
 import { CHECKS } from '../../../../lib/v2/recordings';
-import { publicReportView } from '../../../../lib/v2/view/public-report';
+import { clientOffer, publicReportView } from '../../../../lib/v2/view/public-report';
 
 const FIRST_AUDIT = {
   'bad-site': CHECKS.badFirstAudit,
@@ -14,5 +14,10 @@ export function PublicReportPreview({ name }: { name: keyof typeof FIRST_AUDIT }
   const d = fixture(name);
   const checkId = FIRST_AUDIT[name];
   const finished = d.checks.find((c) => c.id === checkId)!.finished_at!;
-  return <PublicReportScreen view={publicReportView(buildPublicSnapshot(d, checkId, finished))} />;
+  return (
+    <PublicReportScreen
+      view={publicReportView(buildPublicSnapshot(d, checkId, finished))}
+      offer={clientOffer({ billingOpen: true, agencyOpen: false })}
+    />
+  );
 }

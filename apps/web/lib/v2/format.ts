@@ -27,6 +27,25 @@ export function dateTimeUtc(ts: string): string {
   return `${p.day} ${p.month} ${p.year}, ${p.hour}:${p.minute} UTC`;
 }
 
+/** "Sun 25 Oct 2026, 02:34 UTC": when a shared report's check finished. */
+export function weekdayDateTimeUtc(ts: string): string {
+  const p = parts(ts, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  return `${p.weekday} ${p.day} ${p.month} ${p.year}, ${p.hour}:${p.minute} UTC`;
+}
+
+/** "Thu 12 Nov 2026", the UTC date: the day a report was shared. */
+export function weekdayDateUtc(ts: string): string {
+  const p = parts(ts, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  return `${p.weekday} ${p.day} ${p.month} ${p.year}`;
+}
+
 /** "26 Oct, 02:34 UTC". */
 export function dayTimeUtc(ts: string): string {
   const p = parts(ts, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });

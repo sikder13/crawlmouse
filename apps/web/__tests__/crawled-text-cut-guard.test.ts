@@ -529,6 +529,10 @@ const INVENTORY: [entry: string, why: string][] = [
     'ARRAY slice over the kinds of email an account gets (clauses the copy writes, no crawled text) in the CC-26 account previews (development-only, never persisted): no string is indexed, so no surrogate pair can be split. It joins every kind but the last before ", and", as the locked page lists them.',
   ],
   [
+    'apps/web/lib/v2/view/dashboard-pro.ts :: .slice(0, CHANGES_SHOWN)',
+    "ARRAY slice over change records in the Pro dashboard (S1 train 2; previews only, never persisted): no string is indexed, so no surrogate pair can be split. The four largest changes by effect; the card's note states how many there are in all.",
+  ],
+  [
     'apps/web/lib/v2/view/dashboard.ts :: const shown = all.slice(-HISTORY_CHECKS);',
     'ARRAY slice over check records in the CC-26 account previews (development-only, never persisted): no string is indexed, so no surrogate pair can be split. The six latest checks the history chart draws; its title states how many checks there are in all.',
   ],
