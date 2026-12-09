@@ -179,10 +179,12 @@ export async function POST(req: Request) {
   // address) keeps that request's return target and named site; a request for another address
   // clears them, since the new binding disowns them.
   const rebinds = requestCookie(req, COOKIES.binding) !== emailBinding(email);
+  // A Keep returns to its claim whatever the client sent; any other door request (Sign-up, v2's Log in)
+  // to the same-origin page it asked for, else the dashboard.
   const safeNext = v2
     ? typeof claimCheckId === 'string'
       ? claimNext(claimCheckId)
-      : DASHBOARD
+      : (safeNextPath(parsed.data.next) ?? DASHBOARD)
     : safeNextPath(parsed.data.next);
   if (safeNext) {
     res.cookies.set(COOKIES.next, safeNext, {

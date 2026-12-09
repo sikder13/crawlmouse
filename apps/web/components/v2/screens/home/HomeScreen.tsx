@@ -132,9 +132,11 @@ const Coming = ({ label }: { label: string }) => (
 
 function AiParts({ story, legend }: { story: HomeStory; legend: 'g' | 'l' }) {
   const parts = story.ai.parts;
+  // One bar per scored part, each as wide as its share of the points (CTO note 100).
+  const columns: CSSProperties = { gridTemplateColumns: parts.map((p) => `${p.max}fr`).join(' ') };
   return (
     <>
-      <div className={c('parts')}>
+      <div className={c('parts')} style={columns}>
         {parts.map((p) => (
           <div key={p.label}>
             <i style={{ width: `${Math.round((p.score / p.max) * 100)}%` }} />
@@ -151,9 +153,12 @@ function AiParts({ story, legend }: { story: HomeStory; legend: 'g' | 'l' }) {
               </b>
             </span>
           ))}
+          {story.ai.notInScore.map((line) => (
+            <span key={line}>{line}</span>
+          ))}
         </div>
       ) : (
-        <div className={c('partl')}>
+        <div className={c('partl')} style={columns}>
           {parts.map((p) => (
             <span key={p.label}>
               {p.label} {p.score}/{p.max}
