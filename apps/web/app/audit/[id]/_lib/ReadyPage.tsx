@@ -6,13 +6,13 @@ import { AuditEvent, AuditPageProvider } from '../../../../components/v2/screens
 import { AuditNotice } from '../../../../components/v2/screens/result/ResultStates';
 import { ExplorerScreen } from '../../../../components/v2/screens/map/ExplorerScreen';
 import type { NoticeView } from '../../../../components/v2/screens/account/Notice';
+import { LiveActions } from '../../../../components/v2/screens/account/LiveActions';
 import { FixScreen } from '../../../../components/v2/screens/fix/FixScreen';
 import { AccessScreen } from '../../../../components/v2/screens/segment/AccessScreen';
 import { ChangesScreen } from '../../../../components/v2/screens/segment/ChangesScreen';
 import { ContentScreen } from '../../../../components/v2/screens/segment/ContentScreen';
 import { LinksScreen } from '../../../../components/v2/screens/segment/LinksScreen';
 import { NoJsScreen } from '../../../../components/v2/screens/segment/NoJsScreen';
-import { LiveActions } from '../../../../components/v2/screens/account/LiveActions';
 import { SignalsScreen } from '../../../../components/v2/screens/segment/SignalsScreen';
 import { StructureScreen } from '../../../../components/v2/screens/segment/StructureScreen';
 import { SeatTheme } from '../../../../components/v2/SeatTheme';
@@ -83,8 +83,8 @@ export function segmentScreen(
 
 /**
  * A segment page's body: the screen, told which audit page it is on. It is a live page, so its
- * forms post: the without-JavaScript page's full-render button is an ActionControl, which stops its
- * submit outside LiveActions (full-render-live.dom.test.tsx).
+ * forms post: the CSV export of a kept audit, and the without-JavaScript page's full-render button,
+ * an ActionControl, which stops its submit outside LiveActions (full-render-live.dom.test.tsx).
  */
 export function SegmentBody({
   read,
@@ -97,6 +97,7 @@ export function SegmentBody({
 }) {
   return (
     <AuditPageProvider page={auditPage(read.checkId, 'segment')}>
+      {/* A live page: its account actions (the CSV export of a kept audit) submit. */}
       <LiveActions>{segmentScreen(read, segment, fullRender)}</LiveActions>
     </AuditPageProvider>
   );

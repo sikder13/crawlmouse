@@ -38,7 +38,7 @@ import {
   sectionMeasured,
 } from './section-measured';
 import { CRAWL_USER_AGENT } from '../help/pinned';
-import { ACCOUNT_NAV } from './account-actions';
+import { ACCOUNT_ACTIONS, ACCOUNT_NAV } from './account-actions';
 import { SCREEN_SIGNALS, screenSignals, type ScreenSignal } from './screen-signals';
 import { dateTimeUtc, dayTimeUtc, listOf, percent, templateNoun } from '../format';
 import { toneOf } from '../letters';
@@ -406,12 +406,14 @@ function withoutJsDoor(
   isOpen: (f: Fix) => boolean,
   coverage: CoverageView,
   measured: readonly PageResult[],
+  paid: boolean,
 ): DoorView {
   // FACTS K9: the free result measures a sample; Pro measures every page. A sample that was
   // every page leaves Pro nothing more to offer here.
   // On a section that was not measured there is no measurement for Pro to extend.
   const footer =
-    check.without_js && coverage.tested < coverage.total
+    // A reader on a paid plan has every page already, and is offered nothing (note 138).
+    !paid && check.without_js && coverage.tested < coverage.total
       ? `Every page measured with Pro · ${fixCount(check, fixes, SECTIONS.withoutJs!, isOpen)}`
       : fixCount(check, fixes, SECTIONS.withoutJs!, isOpen);
   // The check holds no site-wide share. Why is not in the check, so the door does not say why.
@@ -1068,6 +1070,8 @@ function fixRows(
   siteFixes: readonly Fix[],
   isOpen: (f: Fix) => boolean,
   fixHref: (fixId: string) => string,
+  /** Where a locked row's "See with Pro" goes: the Pro card of an unkept audit, else the plan page. */
+  proHref: string,
 ): FixRowView[] {
   const open = fixes.filter(isOpen);
   const locked = fixes.filter((f) => !isOpen(f));
@@ -1084,7 +1088,7 @@ function fixRows(
     points: points(f, siteFixes),
     open: isOpen,
     count: 1,
-    href: isOpen ? fixHref(f.id) : '#pro',
+    href: isOpen ? fixHref(f.id) : proHref,
   });
   const rows = [...open.map((f) => row(f, true)), ...named.map((f) => row(f, false))];
   if (rest.length === 1) rows.push(row(rest[0]!, false));
@@ -1096,7 +1100,7 @@ function fixRows(
       points: restPoints(rest),
       open: false,
       count: rest.length,
-      href: '#pro',
+      href: proHref,
     });
   }
   return rows;
@@ -1325,7 +1329,14 @@ export function resultView(
           : allClear(check, kept, cadence, measuredWithoutJs),
     doors: [
       accessDoor(check, fixes, isOpen, sampled),
-      withoutJsDoor(check, fixes, isOpen, measuredCoverage(d, check), measuredWithoutJs),
+      withoutJsDoor(
+        check,
+        fixes,
+        isOpen,
+        measuredCoverage(d, check),
+        measuredWithoutJs,
+        kept && plan !== 'free',
+      ),
       structureDoor(check, fixes, isOpen, notServed),
       linksDoor(d, check),
       contentDoor(check, fixes, isOpen),
@@ -1340,7 +1351,13 @@ export function resultView(
           total: fixes.length,
           open: fixes.filter(isOpen).length,
           pro: fixes.filter((f) => !isOpen(f)).length,
-          rows: fixRows(fixes, siteFixes, isOpen, fixHref),
+          rows: fixRows(
+            fixes,
+            siteFixes,
+            isOpen,
+            fixHref,
+            kept ? ACCOUNT_ACTIONS.plan.route : '#pro',
+          ),
         }
       : null,
     crawlers: clean || withheld ? crawlerRows(check) : null,
