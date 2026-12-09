@@ -64,3 +64,45 @@ export const smallLink = (url: string, label: string): string =>
  */
 export const button = (url: string, label: string): string =>
   `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:20px 0 16px"><tr><td style="border-radius:6px;background:#f26a2e" bgcolor="#f26a2e"><a href="${html(url)}" style="display:inline-block;padding:13px 22px;font:600 16px/1.2 ${FONT};color:#111827;text-decoration:none;border-radius:6px">${html(label)}</a></td></tr></table>`;
+
+const TABLE = 'role="presentation" cellpadding="0" cellspacing="0" border="0"';
+/** D2's red for a problem's mark (al_problem.html); dark mode takes `em-bad` from layout.ts. */
+const BAD = '#b42318';
+
+/**
+ * The GRADES box (D2, al_problem.html): a muted uppercase label over one line, on the box colour.
+ * Both arguments are plain text.
+ */
+export const gradesBox = (label: string, line: string): string =>
+  `<table ${TABLE} width="100%" style="margin:0 0 12px"><tr><td class="em-box em-ln" style="background:${C.box};border:1px solid ${C.line};border-radius:8px;padding:14px 16px"><p class="em-mut" style="margin:0 0 4px;font:600 12px/1.3 ${FONT};letter-spacing:.04em;text-transform:uppercase;color:${C.muted}">${html(label)}</p><p class="em-tx" style="margin:0;font:400 14px/1.55 ${FONT};color:${C.text}">${html(line)}</p></td></tr></table>`;
+
+/** One row of a list of changes. Text fields are plain text; `link.href` is a URL from links.ts. */
+export interface ItemRow {
+  /** A problem is marked ✕ in red; any other row • in muted. */
+  problem: boolean;
+  label: string;
+  line: string;
+  detail: string;
+  note?: string | null;
+  link?: { href: string; label: string } | null;
+}
+
+/**
+ * D2's list of changes (al_problem.html, wk_changes.html): per row a mark and label, the line in
+ * bold, the detail muted, then any note and link; a rule above each row.
+ */
+export const itemRows = (rows: readonly ItemRow[]): string =>
+  `<table ${TABLE} width="100%" style="margin:4px 0 8px">${rows
+    .map((r) => {
+      const mark = r.problem
+        ? `<p class="em-bad" style="margin:0 0 2px;font:600 13px/1.3 ${FONT};color:${BAD}">✕ ${html(r.label)}</p>`
+        : `<p class="em-mut" style="margin:0 0 2px;font:600 13px/1.3 ${FONT};color:${C.muted}">• ${html(r.label)}</p>`;
+      const note = r.note
+        ? `<p class="em-tx" style="margin:0;font:400 13.5px/1.55 ${FONT};color:${C.text}">${html(r.note)}</p>`
+        : '';
+      const link = r.link
+        ? `<p class="em-tx" style="margin:0;font:400 14px/1.55 ${FONT};color:${C.text}"><a class="em-lnk" href="${html(r.link.href)}" style="display:inline-block;padding:13px 0;color:${C.link};text-decoration:underline">${html(r.link.label)}</a></p>`
+        : '';
+      return `<tr><td class="em-ln" style="padding:10px 0;border-top:1px solid ${C.line}">${mark}<p class="em-tx" style="margin:0;font:600 15px/1.45 ${FONT};color:${C.text}">${html(r.line)}</p><p class="em-mut" style="margin:0;font:400 13.5px/1.55 ${FONT};color:${C.muted}">${html(r.detail)}</p>${note}${link}</td></tr>`;
+    })
+    .join('')}</table>`;

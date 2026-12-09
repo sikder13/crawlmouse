@@ -16,7 +16,7 @@ import { oneLine } from '../escape';
 import { layout } from '../layout';
 import { reportPauseUrl, sharedReportUrl } from '../links';
 import type { Template } from '../types';
-import { accountNameText, hostText, linkPara, para, small, smallLink } from './parts';
+import { accountNameText, button, hostText, para, small, smallLink } from './parts';
 
 /** Bounds, in code points, on the document's strings a message shows. */
 export const REPORT_BOUNDS = { headline: 200, line: 300 } as const;
@@ -62,7 +62,7 @@ export const clientReport: Template<ClientReportInput> = (input) => {
       title: headline,
       body: [
         ...lines.map(para),
-        linkPara(report, 'Open the report'),
+        button(report, 'Open the report'),
         small(footer),
         smallLink(pause, PAUSE_LABEL),
       ].join(''),

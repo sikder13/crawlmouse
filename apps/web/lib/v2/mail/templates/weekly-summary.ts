@@ -31,6 +31,7 @@ import {
 } from './alert';
 import { listedChanges } from '../../view/listed-changes';
 import { mailOrigin } from '../links';
+import { button } from './parts';
 import { clockTime } from './when';
 
 /** The rows one site lists before it says how many more there are. */
@@ -159,7 +160,7 @@ export const weeklySummaryTemplate: Template<WeeklySummaryInput> = (input): Rend
       `${SUMMARY_COPY.openSite}: ${href}`,
     );
   }
-  htmlParts.push(link(log, SUMMARY_COPY.log));
+  htmlParts.push(button(log, SUMMARY_COPY.log));
   textParts.push(
     '',
     `${SUMMARY_COPY.log}: ${log}`,

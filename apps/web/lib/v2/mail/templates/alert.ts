@@ -19,6 +19,7 @@ import { layout } from '../layout';
 import type { RenderedMail, Template } from '../types';
 import { clockTime } from './when';
 import { mailOrigin } from '../links';
+import { button, gradesBox, itemRows } from './parts';
 
 /** The rows a message lists before it says how many more there are. */
 export const MAIL_ROWS_MAX = 20;
@@ -196,13 +197,18 @@ export function capRows<T>(rows: readonly T[], max = MAIL_ROWS_MAX): { shown: T[
   return { shown: rows.filter((_, k) => k < max), more: Math.max(0, rows.length - max) };
 }
 
+/** The rows as D2's list (`itemRows`): a row labelled Problem is the one `isProblem` holds for. */
 export const rowsHtml = (rows: readonly RowText[]) =>
-  `<ul style="padding-left:18px;margin:0 0 16px">${rows
-    .map(
-      (r) =>
-        `<li style="margin:0 0 10px"><strong>${html(r.label)}</strong> ${html(r.line)}<br><span style="color:#6b6257">${html(r.detail)}</span>${r.note ? `<br>${html(r.note)}` : ''}${r.fix ? `<br><a href="${html(r.fix)}">${html(ALERT_COPY.fix)}</a>` : ''}</li>`,
-    )
-    .join('')}</ul>`;
+  itemRows(
+    rows.map((r) => ({
+      problem: r.label === LABEL.opened,
+      label: r.label,
+      line: r.line,
+      detail: r.detail,
+      note: r.note ?? null,
+      link: r.fix ? { href: r.fix, label: ALERT_COPY.fix } : null,
+    })),
+  );
 
 export const rowsText = (rows: readonly RowText[]) =>
   rows
@@ -234,6 +240,7 @@ export const ALERT_COPY = {
   grades: (moves: ReturnType<typeof letterMoves>) =>
     moves.map((m) => `${GRADE_NAMES[m.grade]} ${m.from} → ${m.to}`).join(' · '),
   fix: 'Open the fix',
+  gradesLabel: 'Grades',
   /** Which of the reader's rules sent the message (F-254): each by the name the Alerts screen gives it. */
   sentFor: (rules: readonly string[]) =>
     `Sent for your alert ${plural(rules.length, 'rule', 'rules')}: ${rules.map((r) => `“${r}”`).join(', ')}.`,
@@ -280,10 +287,10 @@ export const alertTemplate: Template<AlertMailInput> = (input): RenderedMail => 
     `<p style="margin:0 0 16px">${html(intro)}</p>`,
     confirmed ? `<p style="margin:0 0 16px">${html(confirmed)}</p>` : '',
     sentFor ? `<p style="margin:0 0 16px">${html(sentFor)}</p>` : '',
-    grades ? `<p style="margin:0 0 16px"><strong>${html(grades)}</strong></p>` : '',
+    grades ? gradesBox(ALERT_COPY.gradesLabel, grades) : '',
     rowsHtml(rows),
     more ? `<p style="margin:0 0 16px">${html(ALERT_COPY.more(more))}</p>` : '',
-    link(check, ALERT_COPY.open),
+    button(check, ALERT_COPY.open),
     link(rules, ALERT_COPY.rules),
   ].join('');
   const text = [

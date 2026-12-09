@@ -111,8 +111,11 @@ describe('the alert email (D5, D3)', () => {
     expect(lines.indexOf('AI readability D → F')).toBeLessThan(
       lines.findIndex((l) => l.startsWith('- ')),
     );
-    expect(mail.html).toContain(
-      '<p style="margin:0 0 16px"><strong>AI readability D → F</strong></p>',
+    // In D2's GRADES box, above the first row, and once.
+    expect(mail.html).toMatch(/>Grades<\/p><p class="em-tx"[^>]*>AI readability D → F<\/p>/);
+    expect(mail.html.match(/AI readability D → F</g)).toHaveLength(1);
+    expect(mail.html.indexOf('AI readability D → F')).toBeLessThan(
+      mail.html.indexOf('class="em-ln" style="padding:10px 0'),
     );
   });
 
@@ -122,7 +125,9 @@ describe('the alert email (D5, D3)', () => {
       `- Problem: GPTBot: allowed → disallowed by robots.txt\n  in robots.txt · 214 pages\n  Open the fix: ${fixUrl}\n`,
     );
     expect(mail.text.match(/Open the fix/g)).toHaveLength(1);
-    expect(mail.html).toContain(`<a href="${fixUrl}">Open the fix</a>`);
+    expect(mail.html).toMatch(
+      new RegExp(`<a class="em-lnk" href="${fixUrl}"[^>]*>Open the fix</a>`),
+    );
   });
 
   it('links only to the fix, the check’s page, the alert rules and the unsubscribe URL', () => {
