@@ -724,7 +724,8 @@ describe('seatsView: the seats of this plan and the next (v2-seats.html, full an
   });
 
   it('draws the card beside the head on Free, and none on Agency', () => {
-    const html = (path: string) => renderToStaticMarkup(<SeatsScreen data={seatsPreview(path)} />);
+    const html = (path: typeof FREE | typeof OWNER) =>
+      renderToStaticMarkup(<SeatsScreen data={seatsPreview(path)} />);
     expect(/<dl[^>]*data-v2-seats-facts=""[^>]*>/.exec(html(FREE))?.[0]).toContain(
       'aria-label="Seats"',
     );
