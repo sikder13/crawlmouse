@@ -83,7 +83,7 @@ function counts(strings: string[]): Map<string, number> {
 }
 
 describe('the proof page shows its document and nothing else', () => {
-  it('every text node is a string of the document, or one of the page’s three labels', () => {
+  it('every text node is a string of the document, or one of the page’s labels', () => {
     fc.assert(
       fc.property(docs, (doc) => {
         const allowed = new Set([...docStrings(doc).map(parsed), ...PROOF_LABELS]);
@@ -358,6 +358,93 @@ describe('the previews', () => {
       seo.after.value,
       seo.after.evidence[0],
     ]).toEqual(['B+', '80', 'B', '79']);
+  });
+});
+
+// D2's shared report (research/v2-public-report.html, screens p_compare, p_proven, p_baseline):
+// a breadcrumb naming the site with a read-only pill, the meta line over the title, each section a
+// card, a pair's two sides with an arrow between them.
+describe('D2’s shared report layout', () => {
+  const doc: ReportDoc = {
+    title: 'T',
+    lines: ['site.test', 'Earlier check d1', 'Later check d2'],
+    sections: [
+      {
+        heading: 'H',
+        blocks: [
+          {
+            type: 'pair',
+            title: 'P',
+            before: { label: 'Before', date: 'd1', value: 'B+', evidence: ['e1'] },
+            after: { label: 'After', date: 'd2', value: 'B', evidence: [] },
+          },
+          { type: 'facts', rows: [{ label: 'Where', value: 'robots.txt' }] },
+        ],
+      },
+      { heading: 'H2', blocks: [{ type: 'text', text: 'x' }] },
+    ],
+    notMeasured: ['n1'],
+    footer: { text: 'f', href: 'https://crawlmouse.com/' },
+  };
+  const page = (d: ReportDoc, back?: { href: string; label: string }) =>
+    new JSDOM(renderToStaticMarkup(<ProofScreen data={proofView(d)} back={back} />)).window
+      .document;
+
+  it('names the site in the breadcrumb, after "Shared report", with a read-only pill', () => {
+    const nav = page(doc).querySelector('nav[aria-label="Breadcrumb"]')!;
+    expect([...nav.querySelectorAll('li')].map((li) => li.textContent)).toEqual([
+      PROOF_COPY.shared,
+      'site.test',
+    ]);
+    expect(nav.querySelector('[aria-current="page"]')!.textContent).toBe('site.test');
+    expect(nav.querySelector('[data-v2-pill="neutral"]')!.textContent).toBe(PROOF_COPY.readOnly);
+  });
+
+  it('a member’s breadcrumb starts with the way back instead', () => {
+    const nav = page(doc, { href: '/reports', label: 'Reports' }).querySelector('nav')!;
+    expect([...nav.querySelectorAll('li')].map((li) => li.textContent)).toEqual([
+      'Reports',
+      'site.test',
+    ]);
+    expect(nav.querySelector('li a')!.getAttribute('href')).toBe('/reports');
+  });
+
+  it('puts the other lines in the meta list over the title, and the site once on the page', () => {
+    const d = page(doc);
+    const head = d.querySelector('header')!;
+    expect([...head.querySelectorAll('ul > li')].map((li) => li.textContent)).toEqual([
+      'Earlier check d1',
+      'Later check d2',
+    ]);
+    expect(head.lastElementChild!.tagName).toBe('H1');
+    expect(textNodes(d.body.innerHTML).filter((t) => t === 'site.test')).toHaveLength(1);
+  });
+
+  it('draws no breadcrumb site and no meta list for a document with no lines', () => {
+    const d = page({ ...doc, lines: [] });
+    expect(d.querySelectorAll('nav li')).toHaveLength(1);
+    expect(d.querySelector('header ul')).toBeNull();
+  });
+
+  it('makes each section and the not-measured list a card', () => {
+    const cards = [...page(doc).querySelectorAll('main > section')];
+    expect(cards.map((c) => c.querySelector('h2')!.textContent)).toEqual([
+      'H',
+      'H2',
+      PROOF_COPY.notMeasured,
+    ]);
+    for (const c of cards) expect(c.getAttribute('data-v2-proof-card')).toBe('');
+  });
+
+  it('sets an arrow, hidden from assistive technology, between a pair’s two sides', () => {
+    const sides = page(doc).querySelector('[data-v2-pair-sides]')!;
+    const kids = [...sides.children];
+    expect(kids.map((k) => k.getAttribute('data-v2-proof-side') ?? k.textContent)).toEqual([
+      '',
+      PROOF_COPY.arrow,
+      '',
+    ]);
+    expect(kids[1]!.getAttribute('aria-hidden')).toBe('true');
   });
 });
 
