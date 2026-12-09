@@ -7,33 +7,16 @@ import { fixture } from '../../lib/v2/fixtures';
 import { signalsView } from '../../lib/v2/view/segment/signals';
 import { SignalsScreen } from '../../components/v2/screens/segment/SignalsScreen';
 import { applyChanges, COPY_CHANGES } from '../../lib/v2/copy-registry';
-import {
-  expected,
-  firstDifference,
-  locked,
-  lockedText,
-  renderedText,
-  squash,
-  withoutShell,
-} from './_lib/lock';
+import { locked, lockedText, squash } from './_lib/lock';
 import { SEGMENT_VARIANTS, segmentElement } from './_lib/screens';
 
 const RESULT_OF = { 'bad-site': 'bad-site', clean: 'clean', challenged: 'challenged' } as const;
 const door = (variant: (typeof SEGMENT_VARIANTS)[number]) =>
   (RESULT_PREVIEWS[RESULT_OF[variant]]() as ResultView).doors[5]!;
 
-describe('Final-Seg-Signals, the bad site', () => {
-  const html = renderToStaticMarkup(segmentElement('signals', 'bad-site'));
-
-  it('reads as the locked HTML, outside the shell, with each registered change and nothing else', () => {
-    expect(
-      firstDifference(
-        expected(withoutShell(locked('Final-Seg-Signals.dc.html')).rest, 'segment-signals'),
-        renderedText(withoutShell(html).rest),
-      ),
-    ).toBeNull();
-  });
-});
+// The body lock against Final-Seg-Signals.dc.html is retired: CTO note 093 rebuilds this tab to the newer
+// owner-approved file (d2 research, v2-audit-sections.html), and segment-signals-r3.test.tsx is its
+// contract now (D1 question 007, notes/v2r/d1/questions/007-old-lock-for-r3-tabs.md).
 
 describe.each(SEGMENT_VARIANTS)('Signals, %s', (variant) => {
   const html = renderToStaticMarkup(segmentElement('signals', variant));

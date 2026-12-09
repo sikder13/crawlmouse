@@ -44,7 +44,7 @@ export const SIGNALS_PERTURB: PerturbTable = {
     'checks[].competitors[].host': [
       {
         change: (c) => (c.competitors[0]!.host = 'ridgeline.example'),
-        expect: { signals: ['How ridgeline.example compares'] },
+        expect: { signals: ['Against ridgeline.example'] },
       },
     ],
     'checks[].competitors[].crawlers_with_access': [
