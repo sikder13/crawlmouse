@@ -537,13 +537,9 @@
   align-items: start;
 }
 
-/* The ask and the leave card sit in the grid as if this box were not there. */
-.whileRunning {
-  display: contents;
-}
-
-.whileRunning[data-v2-gone] > * {
-  visibility: hidden;
+/* Where the ask and the leave card were, once the check has ended: nothing drawn. */
+.cell {
+  min-width: 0;
 }
 
 .card {

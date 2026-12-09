@@ -314,28 +314,30 @@ function CrawlBody({ state, playing, context, gradeSummaries, resultHref, live }
             ))}
           </ol>
           <div className={styles.grid}>
-            {/* At the end the ask and the leave card are gone from sight, from a screen reader and
-                from the tab order, but keep their places: removed, they would move the card after
-                them and the footer (a layout shift as the result lands, motion.spec). */}
-            <div
-              className={styles.whileRunning}
-              {...(ended ? { inert: true, 'data-v2-gone': '' } : {})}
-            >
-              <section
-                className={styles.card}
-                onFocus={() => {
-                  askHadFocus.current = true;
-                }}
-                onBlur={(e) => {
-                  // Made inert at the end, the ask loses focus; the ending still takes it then.
-                  if (ended) return;
-                  if (!e.currentTarget.contains(e.relatedTarget)) askHadFocus.current = false;
-                }}
-              >
-                {live ? <EmailAsk send={live.sendEmail} does={live.emailDoes} /> : <EmailAsk />}
-              </section>
-              <Leave />
-            </div>
+            {/* At the end the ask and the leave card go, each leaving an empty cell in its place,
+                so the card after them keeps its column (it would jump to the first, a layout shift
+                as the result lands, motion.spec). */}
+            {ended ? (
+              <>
+                <div className={styles.cell} aria-hidden="true" data-v2-cell="" />
+                <div className={styles.cell} aria-hidden="true" data-v2-cell="" />
+              </>
+            ) : (
+              <>
+                <section
+                  className={styles.card}
+                  onFocus={() => {
+                    askHadFocus.current = true;
+                  }}
+                  onBlur={(e) => {
+                    if (!e.currentTarget.contains(e.relatedTarget)) askHadFocus.current = false;
+                  }}
+                >
+                  {live ? <EmailAsk send={live.sendEmail} does={live.emailDoes} /> : <EmailAsk />}
+                </section>
+                <Leave />
+              </>
+            )}
             <Watching gradeHref={live?.gradeHref ?? GRADE_HELP} />
           </div>
         </div>
