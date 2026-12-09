@@ -18,9 +18,48 @@ const bad = fixture('bad-site');
 
 type Data = Parameters<typeof proDashboardView>[0];
 
-function doc(d: Data = bad) {
-  const data = proDashboardView(d, { accountId: BAD_ACCOUNT, now: d.as_of });
+function doc(d: Data = bad, accountId = BAD_ACCOUNT, now = d.as_of) {
+  const data = proDashboardView(d, { accountId, now });
   return new JSDOM(renderToStaticMarkup(<ProDashboardScreen data={data} />)).window.document;
+}
+
+/** challenged-site.json with account …c9 on Pro throughout, as the view tests use it. */
+const CHALLENGED_ACCOUNT = 'a0000000-0000-4000-8000-0000000000c9';
+function challengedOnPro(readInFull = false): Data {
+  const d = structuredClone(fixture('challenged-site'));
+  const acct = d.accounts.find((a) => a.id === CHALLENGED_ACCOUNT)!;
+  acct.state = 'pro';
+  acct.state_history = [{ state: 'pro', since: '2026-06-02T15:00:00Z' }];
+  if (readInFull) {
+    const c = d.checks.find((x) => x.id.endsWith('0ca'))!;
+    c.coverage!.pages_crawled = c.coverage!.pages_discovered;
+  }
+  return d;
+}
+
+/** bad-site with an invitation to dev@ sent 30 Oct 13:00Z, not yet accepted. */
+function invited(): Data {
+  const d = structuredClone(bad);
+  d.seats.push({
+    ...structuredClone(d.seats[0]!),
+    id: 'e0000000-0000-4000-8000-0000000000e2',
+    email: 'dev@example-outfitter.com',
+    name: null,
+    role: 'developer',
+    invited_at: '2026-10-30T13:00:00Z',
+    accepted_at: null,
+  });
+  const latest = new Set(['06', '0c', '16', '20']);
+  d.changes = d.changes.filter((c) => !latest.has(c.check_id.slice(-2)));
+  return d;
+}
+
+/** bad-site in its first minutes, its first check running. */
+function firstMinutes(): Data {
+  const d = structuredClone(bad);
+  d.accounts[0]!.state_history[0]!.since = '2026-10-25T02:30:00Z';
+  d.seats[0]!.accepted_at = '2026-10-25T02:30:00Z';
+  return d;
 }
 
 function pastDue(): Data {
@@ -77,12 +116,20 @@ describe('ProDashboardScreen', () => {
     expect(d.querySelector('[aria-label="Plan use"]')?.textContent).toContain('Full renders');
   });
 
-  for (const [name, data] of [
-    ['a week with changes', bad],
-    ['a payment due', pastDue()],
+  for (const [situation, data, accountId, now] of [
+    ['change', bad, BAD_ACCOUNT, bad.as_of],
+    ['payfail', pastDue(), BAD_ACCOUNT, bad.as_of],
+    ['seat', invited(), BAD_ACCOUNT, '2026-10-30T13:30:00Z'],
+    ['running', firstMinutes(), BAD_ACCOUNT, '2026-10-25T02:33:00Z'],
+    ['partial', challengedOnPro(), CHALLENGED_ACCOUNT, '2026-10-28T19:20:00Z'],
+    ['aiwithheld', challengedOnPro(true), CHALLENGED_ACCOUNT, '2026-10-28T19:20:00Z'],
+    ['deferred', challengedOnPro(), CHALLENGED_ACCOUNT, '2026-10-30T18:00:00Z'],
   ] as const) {
-    it(`sends every link and form somewhere that answers: ${name}`, () => {
-      const d = doc(data);
+    it(`sends every link and form somewhere that answers: ${situation}`, () => {
+      const d = doc(data, accountId, now);
+      expect(d.querySelector('[data-v2-situation]')?.getAttribute('data-v2-situation')).toBe(
+        situation,
+      );
       const hrefs = [...d.querySelectorAll('a[href]')].map((a) => a.getAttribute('href')!);
       expect(hrefs.length).toBeGreaterThan(0);
       for (const h of hrefs) {
