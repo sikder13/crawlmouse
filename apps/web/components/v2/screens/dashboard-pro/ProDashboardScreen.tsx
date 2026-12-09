@@ -65,6 +65,16 @@ function Headline({ data }: Props) {
       {h.evidence ? (
         <div className={styles.ev}>
           <h2 className={styles.evTitle}>{h.evidence.title}</h2>
+          {h.evidence.steps ? (
+            <ol className={styles.steps}>
+              {h.evidence.steps.map((st) => (
+                <li key={st.label} className={styles[st.state]} data-v2-state={st.state}>
+                  <span>{st.label}</span>
+                  <span className={styles.t}>{st.at}</span>
+                </li>
+              ))}
+            </ol>
+          ) : null}
           {h.evidence.rows.map((r) => (
             <div key={r.label} className={styles.evr}>
               <b>{r.label}</b>

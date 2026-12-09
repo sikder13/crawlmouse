@@ -437,3 +437,30 @@ describe('The first-day headlines', () => {
     ]);
   });
 });
+
+describe('A fix marked done, its re-check running', () => {
+  it('the "waiting" frame: Fix 02 marked done 20:02Z, check …04 running 20:02:15Z-20:04:30Z', () => {
+    const h = at('2026-10-28T20:03:00Z').headline;
+    expect(h.situation).toBe('waiting');
+    expect(h.meta).toBe('Wed 28 Oct 2026 · 16:02');
+    expect(h.title).toBe('Fix 02 is marked done. The re-check is running.');
+    // Fix …002: client_rendered_template, 158 affected pages.
+    expect(h.lead).toBe(
+      'We are re-reading the 158 pages of this template without JavaScript, to see whether the text is there now. The result shows here and comes by email.',
+    );
+    expect(h.actions.map((a) => [a.label, a.primary])).toEqual([['Open Fix 02', true]]);
+    expect(h.evidence).toEqual({
+      title: 'Fix 02 · Server-render the product template',
+      rows: [],
+      steps: [
+        { label: 'You marked it done', at: '16:02', state: 'done' },
+        { label: 'Re-check of 158 pages', at: 'now', state: 'now' },
+        { label: 'Fixed, and proven — or still open', at: null, state: 'later' },
+      ],
+    });
+  });
+
+  it('is over once the re-check finishes', () => {
+    expect(at('2026-10-28T20:05:00Z').headline.situation).not.toBe('waiting');
+  });
+});

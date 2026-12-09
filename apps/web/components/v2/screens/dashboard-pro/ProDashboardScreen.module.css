@@ -179,6 +179,41 @@
   background: var(--v2-warn);
 }
 
+/* "Where it is": a job's steps, the running one in full ink, the ones to come muted. */
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.steps li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  font-size: var(--v2-text-small);
+}
+
+.t {
+  font: 400 var(--v2-text-micro) / 1.5 var(--v2-font-mono);
+  color: var(--v2-mut);
+}
+
+.done {
+  color: var(--v2-fg);
+}
+
+.now {
+  color: var(--v2-fg);
+  font-weight: 600;
+}
+
+.later {
+  color: var(--v2-mut);
+}
+
 /* Getting started: a numbered list; a done step has a tick and a quieter title. */
 .gs {
   margin: 0;

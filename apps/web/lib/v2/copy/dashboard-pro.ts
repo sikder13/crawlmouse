@@ -115,6 +115,16 @@ export const PRO_DASHBOARD_COPY = {
     markedOn: (fix: string, day: string) => `You marked ${fix} done on ${day}.`,
     rose: (grade: string, from: string, to: string) => `${grade} rose from ${from} to ${to}.`,
     beforeAfter: 'Before and after',
+    waiting: (fix: string) => `${fix} is marked done. The re-check is running.`,
+    rereadNoJs: (n: number) =>
+      `We are re-reading the ${n} ${n === 1 ? 'page' : 'pages'} of this template without JavaScript, to see whether the text is there now.`,
+    reread: (n: number) =>
+      `We are re-checking the ${n} ${n === 1 ? 'page' : 'pages'} it names, to see whether it worked.`,
+    resultBy: 'The result shows here and comes by email.',
+    youMarked: 'You marked it done',
+    recheckOf: (n: number) => `Re-check of ${n} ${n === 1 ? 'page' : 'pages'}`,
+    nowWord: 'now',
+    provenOrOpen: 'Fixed, and proven — or still open',
     firstSite: 'Add your first site.',
     firstSiteLead:
       'We check it straight away, then every week, and email you when something changes.',

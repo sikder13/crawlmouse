@@ -97,14 +97,31 @@ export interface EvidenceRow {
   note: string | null;
 }
 
+/** A step of a job in progress, as the design's "Where it is" list draws it. */
+export interface EvidenceStep {
+  label: string;
+  /** The time it happened, "now" for the running step, or null for a step still to come. */
+  at: string | null;
+  state: 'done' | 'now' | 'later';
+}
+
 export interface HeadlineView {
   /** Which of the design's situations this is: the frame name in v2-dashboard-pro.html. */
-  situation: 'day1' | 'done' | 'change' | 'proven' | 'regressed' | 'quiet' | 'trial3' | 'payfail';
+  situation:
+    | 'day1'
+    | 'done'
+    | 'waiting'
+    | 'change'
+    | 'proven'
+    | 'regressed'
+    | 'quiet'
+    | 'trial3'
+    | 'payfail';
   meta: string;
   title: string;
   lead: string;
   actions: HeadlineAction[];
-  evidence: { title: string; rows: EvidenceRow[] } | null;
+  evidence: { title: string; rows: EvidenceRow[]; steps?: EvidenceStep[] } | null;
 }
 
 export interface StartStep {
@@ -811,6 +828,54 @@ function doneHeadline(
   };
 }
 
+/**
+ * A fix marked done whose site has a check running: the re-check marking it done started. The
+ * latest marked-done fix on a site with a running check, newest first.
+ */
+function waitingHeadline(v: AccountView): HeadlineView | null {
+  const zone = zoneOf(v);
+  const running = new Set(v.inFlight.filter((f) => f.status === 'running').map((f) => f.siteId));
+  const marked = v.d.fix_events
+    .filter((e) => e.kind === 'marked_done')
+    .sort((a, b) => instant(b.at) - instant(a.at))
+    .map((e) => ({ e, fix: v.d.fixes.find((f) => f.id === e.fix_id) }))
+    .find(({ fix }) => fix && fix.status === 'marked_done' && running.has(fix.site_id));
+  if (!marked?.fix) return null;
+  const { e, fix } = marked;
+  const name = fixName(fix.number);
+  return {
+    situation: 'waiting',
+    meta: `${longDate(e.at, zone)} · ${hourMinute(e.at, zone)}`,
+    title: COPY.headline.waiting(name),
+    lead: [
+      fix.type === 'client_rendered_template'
+        ? COPY.headline.rereadNoJs(fix.affected_pages)
+        : COPY.headline.reread(fix.affected_pages),
+      COPY.headline.resultBy,
+    ].join(' '),
+    actions: [
+      {
+        label: COPY.changes.openFix(name),
+        href: auditHrefs(fix.last_measured_check_id).fix(fix.id),
+        primary: true,
+      },
+    ],
+    evidence: {
+      title: `${name} · ${fix.title}`,
+      rows: [],
+      steps: [
+        { label: COPY.headline.youMarked, at: hourMinute(e.at, zone), state: 'done' },
+        {
+          label: COPY.headline.recheckOf(fix.affected_pages),
+          at: COPY.headline.nowWord,
+          state: 'now',
+        },
+        { label: COPY.headline.provenOrOpen, at: null, state: 'later' },
+      ],
+    },
+  };
+}
+
 function trialHeadline(v: AccountView): HeadlineView {
   const zone = zoneOf(v);
   const ends = v.account.trial_ends_at!;
@@ -874,6 +939,8 @@ function headlineView(v: AccountView, next?: NextChecks): HeadlineView {
   }
   const primary = primarySites(v);
   if (primary.length === 0) return day1Headline(v);
+  const waiting = waitingHeadline(v);
+  if (waiting) return waiting;
   const results = primary.flatMap((s) => resultChecks(v, s.id).map((c) => ({ s, c })));
   if (results.length === 1) return doneHeadline(v, results[0]!.s, results[0]!.c, next);
   const windows = primarySites(v).map((s) => ({ s, w: siteWindow(v, s) }));
