@@ -3,9 +3,8 @@
  * production's sitemap lists keeps, on this branch, production's words, title, meta description,
  * robots, canonical, h1, JSON-LD and sitemap entry. The restyle is design only.
  *
- * The fixture is production read signed out (`scripts/blog-production-capture.mjs`; its header
- * says what each field is). It records the commit production reported and the time, so a failure
- * after production changes reads as "re-capture", not as a regression here.
+ * The fixture is production read signed out on 2026-12-09 at 05:12 UTC, at production commit 125e2fe92
+ * (its `capturedAt` and `commit`), so a failure after production changes reads as "re-capture".
  *
  * This branch's side: the route module's metadata with the root layout's filling what the page
  * leaves unset (`headFromMetadata`, as the SEO page tests read it), the page rendered to static
@@ -16,7 +15,7 @@
  * because their order in the served page follows streaming, not the page.
  *
  * The words are the text of <main>: scripts and comments removed, each tag a space, entities
- * decoded, whitespace collapsed; the capture script reads production the same way.
+ * decoded, whitespace collapsed; the fixture holds production's read the same way.
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
