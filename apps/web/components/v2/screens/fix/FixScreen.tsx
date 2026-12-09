@@ -16,6 +16,7 @@ import segment from '../segment/SegmentScreen.module.css';
 import styles from './FixScreen.module.css';
 import { LiveActions } from '../account/LiveActions';
 import { FixStateLive } from './FixStateLive';
+import { CodeSpans } from './CodeSpans';
 
 /**
  * The packet card of an open fix: the packet as written for the chosen framework and what to do
@@ -147,7 +148,7 @@ export function FixScreen({
         ) : null}
         {head.lede.map((l) => (
           <p key={l} className={styles.lede}>
-            {l}
+            <CodeSpans line={l} className={styles.ledeCode} />
           </p>
         ))}
         {head.tiles.length ? (

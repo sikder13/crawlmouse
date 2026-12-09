@@ -81,7 +81,11 @@ export function segmentScreen(
   }
 }
 
-/** A segment page's body: the screen, told which audit page it is on. */
+/**
+ * A segment page's body: the screen, told which audit page it is on. It is a live page, so its
+ * forms post: the CSV export of a kept audit, and the without-JavaScript page's full-render button,
+ * an ActionControl, which stops its submit outside LiveActions (full-render-live.dom.test.tsx).
+ */
 export function SegmentBody({
   read,
   segment,
