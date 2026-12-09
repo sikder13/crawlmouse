@@ -76,36 +76,47 @@ describe('signalsView: the seven rows', () => {
 });
 
 describe('signalsView: headline, tiles and prose', () => {
-  it('counts what is present, absent and untested', () => {
-    const v = view('bad-site');
-    expect(v.headline).toEqual({
-      title: 'Two of seven agent signals are present.',
-      pill: { state: 'neutral', label: '2 of 7' },
+  // CTO note 095: the headline speaks of the signals that count, not of all seven.
+  it('heads with the signals that count, and how many of them are present', () => {
+    expect(view('bad-site').headline).toEqual({
+      title: 'Both signals that count are present.',
+      pill: { state: 'neutral', label: '2 of 2 that count' },
     });
-    expect(v.tiles).toEqual([
+    const missing = view('bad-site', (c) => (c.signals[0]!.state = 'not_detected'));
+    expect(missing.headline).toEqual({
+      title: 'One of the two signals that count is present.',
+      pill: { state: 'neutral', label: '1 of 2 that count' },
+    });
+    const one = view('bad-site', (c) => (c.signals[1]!.counts_toward_grade = false));
+    expect(one.headline.title).toBe('The one signal that counts is present.');
+    expect(one.headline.pill.label).toBe('1 of 1 that count');
+    const none = view('bad-site', (c) => c.signals.forEach((s) => (s.counts_toward_grade = false)));
+    expect(none.headline).toEqual({
+      title: 'No signal counts towards AI readability yet.',
+      pill: { state: 'neutral', label: 'none count yet' },
+    });
+  });
+
+  it('counts what is present, absent and untested, with no grade figure in a tile', () => {
+    expect(view('bad-site').tiles).toEqual([
       { label: 'Present', value: '2', note: null },
       { label: 'Absent', value: '4', note: null },
       { label: 'Not tested', value: '1', note: null },
-      { label: 'Effect on the grade', value: '10 of 100', note: null },
     ]);
   });
 
-  it('names what counts towards the grade, and how much, from the check (FACTS B5)', () => {
+  it('says in one sentence which count and which are watched (FACTS B5)', () => {
     expect(view('bad-site').body).toBe(
-      'These are the files and headers that AI agents, not just crawlers, look for when they decide how to read a site. Most are new and some have no measured effect yet. Two of them, schema and Content Signals, are worth five points each of the AI readability grade; the other five change nothing yet and add no fixes. It tells you what is there, what is not, and which of the missing ones we have seen make a difference. Checked 25 Oct 2026 at 02:33 UTC.',
+      'Two signals count towards AI readability; the other five are watched and change nothing yet.',
     );
     const one = view('bad-site', (c) => (c.signals[1]!.counts_toward_grade = false));
-    expect(one.body).toContain(
-      'One of them, schema, is worth ten points of the AI readability grade; the other six change nothing yet and add no fixes.',
+    expect(one.body).toBe(
+      'One signal counts towards AI readability; the other six are watched and change nothing yet.',
     );
-  });
-
-  it('reads the grade weight from the AI readability components, withheld or not', () => {
-    expect(view('challenged-site').tiles[3]).toEqual({
-      label: 'Effect on the grade',
-      value: '10 of 100',
-      note: null,
-    });
+    const none = view('bad-site', (c) => c.signals.forEach((s) => (s.counts_toward_grade = false)));
+    expect(none.body).toBe(
+      'None of the seven signals counts towards AI readability yet; all are watched.',
+    );
   });
 
   it('says what it read: the signals tested of seven', () => {

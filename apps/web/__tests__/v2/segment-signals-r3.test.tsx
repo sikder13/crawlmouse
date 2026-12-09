@@ -33,16 +33,24 @@ describe.each(SEGMENT_VARIANTS)('Signals body, %s', (variant) => {
     ]);
   });
 
-  it('heads the table with the count of signals, and beside it what was tested', () => {
-    const word = numberWord(data.rows.length);
-    expect(text(out)).toContain(`The ${word} signals ${data.coverage.read}`);
+  // CTO note 095: the table holds only what is not in the Watching fold, so nothing is listed twice.
+  const tabled = data.rows.filter((r) => r.weight !== 'Carries no weight in the grade.');
+
+  it('heads the table with the signals that count, and beside it what was tested', () => {
+    const head =
+      tabled.length === 1
+        ? 'The signal that counts'
+        : `The ${numberWord(tabled.length)} signals that count`;
+    expect(text(out)).toContain(`${head} ${data.coverage.read}`);
   });
 
-  it('gives each signal one row: its name, where it was looked for, and what it is worth', () => {
-    expect(out.match(/role="rowheader"/g)?.length).toBeGreaterThanOrEqual(data.rows.length);
-    for (const r of data.rows) {
-      expect(text(out)).toContain(`${r.name} ${r.where}`);
-      expect(text(out)).toContain(`Grade ${r.weight ?? 'Not checked in this audit.'}`);
+  it('gives each signal that counts one row: its name, where it was looked for, and its worth', () => {
+    const table =
+      /<table[^>]*aria-label="Agent-readiness signals"[\s\S]*?<\/table>/.exec(out)?.[0] ?? '';
+    expect(table.match(/role="rowheader"/g)?.length ?? 0).toBe(tabled.length);
+    for (const r of tabled) {
+      expect(text(table)).toContain(`${r.name} ${r.where}`);
+      expect(text(table)).toContain(`Grade ${r.weight ?? 'Not checked in this audit.'}`);
     }
   });
 
@@ -113,7 +121,8 @@ describe.each(SEGMENT_VARIANTS)('Signals in the 092 pattern, %s', (variant) => {
   it('opens with "Fix these", listing only the missing signals that count, numbered', () => {
     const at = t.indexOf('Fix these');
     expect(at).toBeGreaterThan(-1);
-    expect(at).toBeLessThan(t.indexOf('The seven signals'));
+    // The table's head carries what was tested, and it is the last place on the page that says it.
+    expect(at).toBeLessThan(t.lastIndexOf(data.coverage.read));
     const list = /data-v2-fix-these=""[\s\S]*?<\/section>/.exec(out)?.[0] ?? '';
     expect(list.match(/<li/g)?.length ?? 0).toBe(toFix.length);
     toFix.forEach((r, i) => expect(text(list)).toContain(`${i + 1} ${r.name}`));
@@ -126,7 +135,8 @@ describe.each(SEGMENT_VARIANTS)('Signals in the 092 pattern, %s', (variant) => {
       /<details[^>]*data-v2-seen-no-effect=""[^>]*>[\s\S]*?<\/details>/.exec(out)?.[0] ?? '';
     expect(fold).not.toMatch(/<details[^>]*\sopen/);
     expect(text(fold)).toContain('Watching, no effect on your grade yet');
-    for (const r of watched) expect(text(fold)).toContain(r.name);
+    for (const r of watched)
+      expect(text(fold)).toContain(`${r.name} ${r.status.label}. ${r.advice}`);
     for (const r of data.rows.filter((x) => x.weight === SCORED))
       expect(text(fold)).not.toContain(r.name);
   });

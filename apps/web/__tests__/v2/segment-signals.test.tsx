@@ -31,7 +31,12 @@ describe.each(SEGMENT_VARIANTS)('Signals, %s', (variant) => {
 
   it('counts what is present as the door does, and as the table rows show it', () => {
     const present = data.rows.filter((r) => r.status.label === 'present').length;
-    expect(data.headline.pill.label).toBe(`${present} of ${data.rows.length}`);
+    // The headline counts only the signals that count (CTO note 095); the door still counts all.
+    const counting = data.rows.filter((r) => r.weight === 'Counts towards AI readability.');
+    const countingPresent = counting.filter((r) => r.status.label === 'present').length;
+    expect(data.headline.pill.label).toBe(
+      counting.length ? `${countingPresent} of ${counting.length} that count` : 'none count yet',
+    );
     expect(d.pill.label).toBe(`${present} of ${data.rows.length} present`);
     expect(data.tiles[0]!.value).toBe(String(present));
     expect(data.tiles[1]!.value).toBe(
@@ -43,9 +48,11 @@ describe.each(SEGMENT_VARIANTS)('Signals, %s', (variant) => {
     expect('read' in d.coverage ? d.coverage.read : null).toBe(data.coverage.read);
   });
 
-  it('says so where a signal carries no weight', () => {
-    const none = data.rows.filter((r) => r.weight === 'Carries no weight in the grade.').length;
-    expect(html.split('Carries no weight in the grade.').length - 1).toBe(none);
+  it('names each signal that carries no weight under Watching, not in the table (CTO note 095)', () => {
+    const none = data.rows.filter((r) => r.weight === 'Carries no weight in the grade.');
+    const fold = /<details[^>]*data-v2-seen-no-effect=""[\s\S]*?<\/details>/.exec(html)?.[0] ?? '';
+    for (const r of none) expect(fold).toContain(r.name);
+    expect(html.split('Carries no weight in the grade.').length - 1).toBe(0);
   });
 });
 

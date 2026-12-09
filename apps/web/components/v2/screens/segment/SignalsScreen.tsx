@@ -26,6 +26,8 @@ export function SignalsScreen({ data }: { data: SignalsView }) {
   const { frame, competitor } = data;
   const toFix = data.rows.filter((r) => r.weight === WEIGHT_SCORED && r.status.state === 'bad');
   const watched = data.rows.filter((r) => r.weight === WEIGHT_UNSCORED);
+  // The table holds what the Watching fold does not, so no signal is listed twice (CTO note 095).
+  const tabled = data.rows.filter((r) => r.weight !== WEIGHT_UNSCORED);
   return (
     <SegmentShell frame={frame} keep={data.keep} nextPrimary>
       <VerdictCard
@@ -53,12 +55,14 @@ export function SignalsScreen({ data }: { data: SignalsView }) {
       <SeenNoEffect
         heading="Watching, no effect on your grade yet"
         summary={watched.map((r) => r.name).join(', ')}
-        rows={watched.map((r) => ({ name: r.name, text: r.readers }))}
+        rows={watched.map((r) => ({ name: r.name, text: `${r.status.label}. ${r.advice}` }))}
       />
       <Card as="section" className={styles.panel}>
         <div className={`${layout.row} ${own.head}`}>
           <Heading level={2} size="s">
-            The {numberWord(data.rows.length)} signals
+            {tabled.length === 1
+              ? 'The signal that counts'
+              : `The ${numberWord(tabled.length)} signals that count`}
           </Heading>
           <span className={own.tested}>{data.coverage.read}</span>
         </div>
@@ -73,7 +77,7 @@ export function SignalsScreen({ data }: { data: SignalsView }) {
               { header: 'Who reads it' },
               { header: 'Grade' },
             ]}
-            rows={data.rows.map((r) => ({
+            rows={tabled.map((r) => ({
               key: r.signal,
               cells: [
                 <>
