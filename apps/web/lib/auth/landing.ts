@@ -17,7 +17,13 @@ import {
 } from './continue-intent';
 import type { FirstTouch } from '../analytics/first-touch';
 import type { Report } from './door-store';
-import { runFirstLogin, type DoorEvent, type FirstLoginDeps } from './first-login';
+import type { Tier } from '../entitlement-v2';
+import {
+  runFirstLogin,
+  type DoorEvent,
+  type FirstLoginDeps,
+  type FirstLoginResult,
+} from './first-login';
 
 export interface SignedInUser {
   id: string;
@@ -43,6 +49,31 @@ export interface Landing {
   /** A same-origin path, or null for "the v1 rule decides" (the validated `next`, else /dashboard). */
   dest: string | null;
   events: DoorEvent[];
+  /** What the Continue page says before going on; absent when the sign-in decided nothing to say. */
+  said?: LandingSaid;
+}
+
+/**
+ * The sign-in's outcome for the Continue page (lane e2, screens 27-29). Only what was decided is here:
+ * a trial the ledger refused is `started: false`; a trial not offered, or one that failed, is absent,
+ * so the page names no cause it does not have.
+ */
+export interface LandingSaid {
+  trial?: { started: true; endsAt: string; zone: string } | { started: false };
+  site?:
+    | { host: string; added: true; checkStarted: boolean }
+    | { host: string; added: false; limit: number; tier: Tier };
+}
+
+function saidOf(r: FirstLoginResult): LandingSaid | undefined {
+  const said: LandingSaid = {};
+  if (r.trial === 'started' && r.trialEndsAt !== undefined && r.zone !== undefined)
+    said.trial = { started: true, endsAt: r.trialEndsAt, zone: r.zone };
+  else if (r.trial === 'denied') said.trial = { started: false };
+  if (r.site?.added === true)
+    said.site = { host: r.site.host, added: true, checkStarted: r.site.firstCheck === 'requested' };
+  else if (r.site?.added === false) said.site = r.site;
+  return said.trial === undefined && said.site === undefined ? undefined : said;
 }
 
 export async function afterSignIn(
@@ -52,6 +83,7 @@ export async function afterSignIn(
   const events: DoorEvent[] = [];
   const { user } = input;
   let siteFull = false;
+  let said: LandingSaid | undefined;
   // The named site and a Keep's claim were asked for by one address; they count only when the link
   // signed that address in (not someone else's link opened in the same browser).
   const bound = bindingMatches(input.boundTo, user.email);
@@ -74,6 +106,7 @@ export async function afterSignIn(
       });
       events.push(...r.events);
       siteFull = r.siteFull === true;
+      said = saidOf(r);
     } catch {
       deps.report('first-login-failed', { userId: user.id });
     }
@@ -81,12 +114,14 @@ export async function afterSignIn(
 
   const checkId = bound ? claimFromNext(input.next) : null;
   // A site named on sign-up that the plan had no room for is said, not dropped in silence.
-  if (checkId === null) return { dest: siteFull ? SITES_FULL_DEST : null, events };
+  const withSaid = (dest: string | null): Landing =>
+    said === undefined ? { dest, events } : { dest, events, said };
+  if (checkId === null) return withSaid(siteFull ? SITES_FULL_DEST : null);
   try {
     const claimed = await claimCheck(deps.claim, { checkId, userId: user.id });
-    return { dest: claimed.ok ? DASHBOARD : claimRefusedDest(claimed.code), events };
+    return withSaid(claimed.ok ? DASHBOARD : claimRefusedDest(claimed.code));
   } catch {
     deps.report('claim-failed', { userId: user.id });
-    return { dest: claimRefusedDest('failed'), events };
+    return withSaid(claimRefusedDest('failed'));
   }
 }

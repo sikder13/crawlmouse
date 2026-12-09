@@ -28,7 +28,7 @@ export const KEPT_RENDERS: Record<string, () => Promise<ReactNode>> = {
       'post',
       [ArticleLayout],
     ),
-  bot: async () => keptPage((await import('@/app/bot/page')).default()),
+  bot: async () => legalPage((await import('@/app/bot/page')).default()),
   guides: async () => blogPage((await import('@/app/guides/page')).default(), 'guides'),
   status: async () => keptPage((await import('@/app/status/page')).default()),
   takedown: async () => legalPage((await import('@/app/takedown/page')).default()),
