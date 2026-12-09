@@ -199,7 +199,9 @@
   margin-bottom: 0;
 }
 
-.box h2 {
+/* Under .body, so it outranks the phone rule `.body h2 { margin-top: 36px }` below it in the file
+   (legal-shell.test.tsx: a box's heading sits at the top of its box, at every width). */
+.body .box h2 {
   margin-top: 0;
 }
 

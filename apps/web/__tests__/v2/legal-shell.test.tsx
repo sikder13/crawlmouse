@@ -85,3 +85,50 @@ describe('printing a legal page', () => {
     ).toHaveLength(1);
   }, 60_000);
 });
+
+// Train 1's image run, /bot at 390: every box after the first had 36px above its heading. The phone
+// rule `.body h2 { margin-top: 36px }` came later in the file than `.box h2 { margin-top: 0 }` at the
+// same specificity, so it won for each box but the first (whose rule is more specific).
+describe('a box’s heading sits at the top of its box, at every width', () => {
+  const css = readFileSync(
+    join(__dirname, '..', '..', 'components', 'v2', 'longform', 'longform.module.css'),
+    'utf8',
+  ).replace(/\/\*[\s\S]*?\*\//g, '');
+  /** Each rule, top level and inside @media alike, in file order: its selectors and declarations. */
+  const rules = [...css.matchAll(/([^{}@]+)\{([^{}]*)\}/g)].map((m, order) => ({
+    order,
+    selectors: m[1]!.split(',').map((s) => s.trim().replace(/\s+/g, ' ')),
+    body: m[2]!,
+  }));
+  /** Specificity as [ids, classes, elements], enough for this file's selectors. */
+  const spec = (sel: string): [number, number, number] => [
+    (sel.match(/#/g) ?? []).length,
+    (sel.match(/\.[\w-]+|:(?!:)[\w-]+(?!\()|\[[^\]]+\]/g) ?? []).length,
+    (sel.match(/(^|[\s>+~])[a-z][\w-]*/gi) ?? []).length,
+  ];
+  const beats = (a: { s: number[]; order: number }, b: { s: number[]; order: number }) => {
+    for (let i = 0; i < 3; i++) if (a.s[i] !== b.s[i]) return a.s[i]! > b.s[i]!;
+    return a.order > b.order;
+  };
+  const marginTop = (body: string) => /margin(-top)?\s*:/.test(body);
+  const zeroTop = (body: string) =>
+    /margin-top\s*:\s*0\s*;/.test(body) || /margin\s*:\s*0(\s|;)/.test(body);
+  const h2Rules = rules.flatMap((r) =>
+    r.selectors
+      .filter((s) => /(^|\s)h2$/.test(s) && marginTop(r.body))
+      .map((s) => ({ sel: s, s: spec(s), order: r.order, zero: zeroTop(r.body) })),
+  );
+
+  it('reads the rules it compares', () => {
+    expect(h2Rules.filter((r) => r.zero && r.sel.includes('.box')).length).toBeGreaterThan(0);
+    expect(h2Rules.filter((r) => !r.zero && r.sel === '.body h2').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('the box’s zero outranks each rule that sets an h2’s top margin', () => {
+    const boxZero = h2Rules.filter((r) => r.zero && /^\.body \.box h2$|^\.box h2$/.test(r.sel));
+    expect(boxZero.length).toBe(1);
+    for (const other of h2Rules.filter((r) => !r.zero)) {
+      expect(beats(boxZero[0]!, other), `${boxZero[0]!.sel} vs ${other.sel}`).toBe(true);
+    }
+  });
+});
