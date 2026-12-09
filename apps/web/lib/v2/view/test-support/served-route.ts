@@ -45,7 +45,7 @@ export function expectEveryLinkAndFormAnswers(d: Document): void {
   for (const h of hrefs) {
     expect(h, 'a link that goes nowhere').not.toMatch(/^#?$/);
     if (h.startsWith('#')) {
-      expect(d.getElementById(h.slice(1)), `${h} has no target`).not.toBeNull();
+      expect(d.getElementById(h.replace(/^#/, '')), `${h} has no target`).not.toBeNull();
       continue;
     }
     expect(h.startsWith('/'), `${h} leaves the app`).toBe(true);

@@ -3,6 +3,7 @@
  * them. Kept apart from the Free dashboard's copy (copy/dashboard.ts), which D1 owns.
  */
 
+const WEEKDAYS = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const WEEKDAYS_PLURAL = [
   '',
   'Mondays',
@@ -32,7 +33,7 @@ export const PRO_DASHBOARD_COPY = {
     weekly: (isoWeekday: number, hour: number) =>
       `Weekly, ${WEEKDAYS_PLURAL[isoWeekday]} at ${String(hour).padStart(2, '0')}:00`,
     monthly: (isoWeekday: number, hour: number) =>
-      `Monthly, first ${WEEKDAYS_PLURAL[isoWeekday]!.slice(0, -1)} at ${String(hour).padStart(2, '0')}:00`,
+      `Monthly, first ${WEEKDAYS[isoWeekday]} at ${String(hour).padStart(2, '0')}:00`,
     onDeploy: 'On each deploy · staging',
     paused: 'Paused · history kept',
     notScheduled: 'Not scheduled',

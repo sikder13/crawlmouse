@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { fixture } from '../fixtures';
 import { fixesAsOf } from '../dataset-lookups';
 import { proDashboardView } from './dashboard-pro';
+import { PRO_DASHBOARD_COPY } from '../copy/dashboard-pro';
 
 const BAD_ACCOUNT = 'a0000000-0000-4000-8000-000000000001';
 const bad = fixture('bad-site');
@@ -697,5 +698,13 @@ describe('No AI readability letter', () => {
     expect(
       proDashboardView(d, { accountId: acct.id, now: '2026-11-04T19:14:00Z' }).headline.situation,
     ).not.toBe('aiwithheld');
+  });
+});
+
+describe('Schedule lines', () => {
+  it('names the weekday in the singular for a monthly check, the plural for a weekly one', () => {
+    expect(PRO_DASHBOARD_COPY.sites.monthly(1, 6)).toBe('Monthly, first Monday at 06:00');
+    expect(PRO_DASHBOARD_COPY.sites.monthly(7, 18)).toBe('Monthly, first Sunday at 18:00');
+    expect(PRO_DASHBOARD_COPY.sites.weekly(5, 6)).toBe('Weekly, Fridays at 06:00');
   });
 });
