@@ -537,9 +537,18 @@
   align-items: start;
 }
 
-/* Where the ask and the leave card were, once the check has ended: nothing drawn. */
+/* Where the ask and the leave card were, once the check has ended: nothing drawn, held at the
+   card's height when the screen saw the card (useHeldCells). */
 .cell {
   min-width: 0;
+}
+
+.cell[data-v2-cell='0'] {
+  height: var(--v2-run-cell-0, auto);
+}
+
+.cell[data-v2-cell='1'] {
+  height: var(--v2-run-cell-1, auto);
 }
 
 .card {
