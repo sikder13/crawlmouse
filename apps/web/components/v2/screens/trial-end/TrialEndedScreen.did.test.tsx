@@ -100,4 +100,9 @@ describe('Trial ended in D2’s parts', () => {
     expect(rule('.teH1')).toContain('font: 600 28px/1.25 var(--v2-font-display);');
     expect(rule('.teLists')).toContain('gap: 20px 32px;');
   });
+
+  it('pads the reminder page’s banner 22px by 24px, on the banner it draws', () => {
+    expect(count(before, styles.banner!)).toBe(1);
+    expect(rule('.banner')).toContain('padding: 22px 24px;');
+  });
 });
