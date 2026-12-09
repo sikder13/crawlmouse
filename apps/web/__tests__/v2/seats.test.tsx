@@ -668,3 +668,35 @@ describe('Seats against Final-Ag-Seats', () => {
     ).toBeNull();
   });
 });
+
+describe('seatsView: the headline (v2-seats.html)', () => {
+  it('counts the seats in use against the plan’s, in words for two and for all', () => {
+    // Northwind: 4 of Agency's 5; Pro full: the owner and an invitation, 2 of 2.
+    expect(seatsPreview(OWNER).header.headline).toBe('4 of 5 seats are in use.');
+    expect(seatsPreview(PRO_FULL).header.headline).toBe('Both of your 2 seats are in use.');
+    const p = SEATS_PREVIEWS[PAID];
+    expect(seatsView(p.data(), p.viewer(), { seatLimit: 4 }).header.headline).toBe(
+      'All 4 of your seats are in use.',
+    );
+  });
+
+  it('the owner alone on a plan with more: the only seat, and how many the plan includes', () => {
+    const p = SEATS_PREVIEWS[PRO_FULL];
+    const d = p.data();
+    const alone = { ...d, seats: d.seats.filter((s) => s.role === 'owner') };
+    expect(seatsView(alone, p.viewer()).header.headline).toBe(
+      'You are the only seat. Pro includes 2.',
+    );
+  });
+
+  it('on Free: the one seat is the owner’s', () => {
+    expect(seatsPreview(FREE).header.headline).toBe('On Free, this account has one seat: yours.');
+  });
+
+  it('a reader whose seat covers some clients: no count, the page’s name', () => {
+    const p = SEATS_PREVIEWS[OWNER];
+    const d = p.data();
+    const priya = d.seats.find((s) => s.name === 'Priya')!;
+    expect(seatsView(d, { ...p.viewer(), seatId: priya.id }).header.headline).toBe('Seats');
+  });
+});

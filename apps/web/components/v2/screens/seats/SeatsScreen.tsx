@@ -30,7 +30,7 @@ export function SeatsScreen({
     <AccountFrame shell={data.shell}>
       <header className={shared.header}>
         <div>
-          <h1 className={shared.title}>{header.title}</h1>
+          <h1 className={shared.title}>{header.headline}</h1>
           <div className={shared.line}>{header.line}</div>
         </div>
         {header.invite ? (
