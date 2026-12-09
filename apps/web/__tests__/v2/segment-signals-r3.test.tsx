@@ -95,3 +95,38 @@ describe('the competitor on Signals', () => {
     expect(kept).toMatch(/<a[^>]*href="\/settings\/plan"[^>]*>Start 14 days of Pro<\/a>/);
   });
 });
+
+/**
+ * The 092 tab pattern, owner-approved (CTO note 094): what to fix first, ranked; the signals that
+ * change nothing yet folded away; then the full table.
+ */
+const SCORED = 'Counts towards AI readability.';
+const UNSCORED = 'Carries no weight in the grade.';
+
+describe.each(SEGMENT_VARIANTS)('Signals in the 092 pattern, %s', (variant) => {
+  const data = SEGMENT_PREVIEWS.signals(variant);
+  const out = html(data);
+  const t = text(out);
+  const toFix = data.rows.filter((r) => r.weight === SCORED && r.status.state === 'bad');
+  const watched = data.rows.filter((r) => r.weight === UNSCORED);
+
+  it('opens with "Fix these", listing only the missing signals that count, numbered', () => {
+    const at = t.indexOf('Fix these');
+    expect(at).toBeGreaterThan(-1);
+    expect(at).toBeLessThan(t.indexOf('The seven signals'));
+    const list = /data-v2-fix-these=""[\s\S]*?<\/section>/.exec(out)?.[0] ?? '';
+    expect(list.match(/<li/g)?.length ?? 0).toBe(toFix.length);
+    toFix.forEach((r, i) => expect(text(list)).toContain(`${i + 1} ${r.name}`));
+    if (!toFix.length)
+      expect(text(list)).toContain('Every signal that counts towards the grade is present.');
+  });
+
+  it('folds the signals that carry no weight, by name, closed', () => {
+    const fold = /<details[^>]*data-v2-seen=""[^>]*>[\s\S]*?<\/details>/.exec(out)?.[0] ?? '';
+    expect(fold).not.toMatch(/<details[^>]*\sopen/);
+    expect(text(fold)).toContain('Watching, no effect on your grade yet');
+    for (const r of watched) expect(text(fold)).toContain(r.name);
+    for (const r of data.rows.filter((x) => x.weight === SCORED))
+      expect(text(fold)).not.toContain(r.name);
+  });
+});

@@ -1,0 +1,138 @@
+/* The 092 tab pattern's parts (d1/092/src/r.css): Fix these, and the Seen, no effect fold. */
+
+.head {
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 20px 24px 14px;
+  border-bottom: 1px solid var(--v2-line2);
+}
+
+.aside {
+  font-size: var(--v2-text-micro);
+  color: var(--v2-fg2);
+}
+
+.fixes {
+  list-style: none;
+  margin: 0;
+  padding: 0 24px;
+}
+
+.fix {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: 12px;
+  padding: 18px 0;
+}
+
+.fix + .fix {
+  border-top: 1px solid var(--v2-line2);
+}
+
+.rank {
+  font-family: var(--v2-font-mono);
+  font-size: var(--v2-text-micro);
+  color: var(--v2-fg2);
+  padding-top: 3px;
+}
+
+.fixBody {
+  min-width: 0;
+}
+
+.fixTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 16px;
+}
+
+.fixTitle {
+  flex: 1 1 320px;
+  margin: 0;
+}
+
+.effect {
+  font-family: var(--v2-font-mono);
+  font-size: var(--v2-text-small);
+  color: var(--v2-acc2);
+}
+
+.fixText {
+  margin-top: 8px;
+  max-width: 70ch;
+  font-size: var(--v2-text-small);
+  color: var(--v2-fg2);
+}
+
+.evidence {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--v2-line2);
+  font-size: var(--v2-text-micro);
+  color: var(--v2-fg2);
+}
+
+.evidence summary {
+  cursor: pointer;
+}
+
+.evidence summary:focus-visible,
+.seen summary:focus-visible {
+  outline: 2px solid var(--v2-focus);
+  outline-offset: 2px;
+}
+
+.evidenceBody {
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+}
+
+.empty {
+  margin: 0;
+  padding: 18px 24px;
+  font-size: var(--v2-text-small);
+}
+
+.seenCard {
+  padding: 0;
+}
+
+.seen summary {
+  cursor: pointer;
+  padding: 18px 24px;
+  font-size: var(--v2-text-small);
+}
+
+.seenSummary {
+  color: var(--v2-fg2);
+}
+
+.seenBody {
+  padding: 0 24px 20px;
+}
+
+@media (max-width: 760px) {
+  .head {
+    padding: 16px 16px 10px;
+  }
+
+  .fixes {
+    padding: 0 16px;
+  }
+
+  .fix {
+    grid-template-columns: 24px minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .seen summary,
+  .empty {
+    padding: 16px;
+  }
+
+  .seenBody {
+    padding: 0 16px 16px;
+  }
+}

@@ -113,6 +113,10 @@ const SIGNAL_COPY: Record<ScreenSignal, SignalCopy> = {
 
 const UNTESTED_ADVICE = 'Nothing to do yet: we check it again on the next audit.';
 
+/** A signal's grade words, as its row says them: the screens sort rows by these. */
+export const WEIGHT_SCORED = 'Counts towards AI readability.';
+export const WEIGHT_UNSCORED = 'Carries no weight in the grade.';
+
 export interface SignalRowView {
   signal: ScreenSignal;
   name: string;
@@ -179,11 +183,7 @@ function row(check: Check, signal: ScreenSignal): SignalRowView {
     lift: copy.lift,
     readers: copy.readers,
     where: rec ? rec.evidence : 'not checked in this audit',
-    weight: !rec
-      ? null
-      : rec.counts_toward_grade
-        ? 'Counts towards AI readability.'
-        : 'Carries no weight in the grade.',
+    weight: !rec ? null : rec.counts_toward_grade ? WEIGHT_SCORED : WEIGHT_UNSCORED,
     recommendation: {
       cls: SIGNAL_CLASSES[signal],
       label: RECOMMENDATION_LABELS[SIGNAL_CLASSES[signal]],

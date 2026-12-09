@@ -3,9 +3,14 @@ import { Card } from '../../Card';
 import { Heading } from '../../Heading';
 import { StatusPill } from '../../StatusPill';
 import { RecordTable } from '../../RecordTable';
-import type { SignalsView } from '../../../../lib/v2/view/segment/signals';
+import {
+  WEIGHT_SCORED,
+  WEIGHT_UNSCORED,
+  type SignalsView,
+} from '../../../../lib/v2/view/segment/signals';
 import { numberWord } from '../../../../lib/v2/words';
 import { VerdictCard } from './SegmentParts';
+import { FixThese, SeenNoEffect } from './TabParts';
 import { SegmentShell } from './SegmentShell';
 import layout from '../../layout.module.css';
 import styles from './SegmentScreen.module.css';
@@ -19,6 +24,8 @@ import own from './SignalsScreen.module.css';
  */
 export function SignalsScreen({ data }: { data: SignalsView }) {
   const { frame, competitor } = data;
+  const toFix = data.rows.filter((r) => r.weight === WEIGHT_SCORED && r.status.state === 'bad');
+  const watched = data.rows.filter((r) => r.weight === WEIGHT_UNSCORED);
   return (
     <SegmentShell frame={frame} keep={data.keep} nextPrimary>
       <VerdictCard
@@ -28,6 +35,35 @@ export function SignalsScreen({ data }: { data: SignalsView }) {
         tiles={data.tiles}
         coverage={data.coverage}
       />
+      <FixThese
+        items={toFix.map((r) => ({
+          key: r.signal,
+          title: r.name,
+          text: (
+            <>
+              {r.advice} {r.lift}.
+            </>
+          ),
+          evidence: r.where,
+        }))}
+        empty="Every signal that counts towards the grade is present."
+        aside="the signals that count towards the grade"
+      />
+      {watched.length ? (
+        <SeenNoEffect
+          title="Watching, no effect on your grade yet"
+          summary={watched.map((r) => r.name).join(', ')}
+        >
+          <ul className={own.watched}>
+            {watched.map((r) => (
+              <li key={r.signal}>
+                <b>{r.name}</b> <StatusPill state={r.status.state}>{r.status.label}</StatusPill>
+                <span className={own.where}>{r.readers}</span>
+              </li>
+            ))}
+          </ul>
+        </SeenNoEffect>
+      ) : null}
       <Card as="section" className={styles.panel}>
         <div className={`${layout.row} ${own.head}`}>
           <Heading level={2} size="s">
