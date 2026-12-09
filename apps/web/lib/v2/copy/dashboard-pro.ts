@@ -64,6 +64,14 @@ export const PRO_DASHBOARD_COPY = {
     openChange: 'Open the change',
     onHost: (summary: string, host: string) => `${summary} on ${host}`,
   },
+  addSite: {
+    title: 'Add a site',
+    meta: 'Its first check starts at once and takes a few minutes',
+    label: 'The site’s address',
+    placeholder: 'example.com',
+    hint: 'The home page is enough. We find the rest.',
+    submit: 'Add a site',
+  },
   verdict: {
     allowed: 'Allowed',
     blocked: 'Blocked',

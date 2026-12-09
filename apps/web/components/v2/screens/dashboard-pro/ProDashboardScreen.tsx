@@ -6,6 +6,7 @@ import { PRO_DASHBOARD_COPY as COPY } from '../../../../lib/v2/copy/dashboard-pr
 import type { HeadlineAction, ProDashboardView } from '../../../../lib/v2/view/dashboard-pro';
 import { AccountFrame } from '../account/AccountFrame';
 import { CardHead, GradeText } from '../account/parts';
+import { Notice, type NoticeView } from '../account/Notice';
 import { PostForm } from '../account/PostForm';
 import shared from '../account/AccountScreen.module.css';
 import styles from './ProDashboardScreen.module.css';
@@ -152,14 +153,61 @@ function PlanUse({ data }: Props) {
   );
 }
 
+/** The add-site card: hidden until an `#add-site` link opens it (CSS :target, no script). */
+function AddSite({ add }: { add: NonNullable<ProDashboardView['addSite']> }) {
+  return (
+    <Card
+      as="section"
+      id="add-site"
+      className={`${shared.panel} ${styles.addSite}`}
+      aria-labelledby="add-h"
+    >
+      <div className={styles.addHead}>
+        <h2 id="add-h" className={styles.addTitle}>
+          {add.title}
+        </h2>
+        <span className={styles.k}>{add.meta}</span>
+      </div>
+      <PostForm action={add.action} className={styles.addForm}>
+        <label className={styles.fld}>
+          {add.label}
+          <input
+            className={styles.inp}
+            type="text"
+            name="url"
+            inputMode="url"
+            autoComplete="url"
+            placeholder={add.placeholder}
+            required
+          />
+        </label>
+        <p className={styles.k}>{add.hint}</p>
+        <div className={styles.do}>
+          <Button type="submit" variant="primary">
+            {add.submit}
+          </Button>
+        </div>
+      </PostForm>
+    </Card>
+  );
+}
+
 /** The Pro dashboard (Final-Dashboard-Pro): the headline, the sites, this week's changes, plan use. */
-export function ProDashboardScreen({ data }: Props) {
+export function ProDashboardScreen({
+  data,
+  notice,
+}: Props & {
+  /** A refused form's notice (the add-site form at the limit), on a live page. */
+  notice?: NoticeView | null;
+}) {
   return (
     <AccountFrame shell={data.shell}>
+      <Notice notice={notice} />
       <Headline data={data} />
       <Sites data={data} />
       {data.changes ? <Changes changes={data.changes} /> : null}
       <PlanUse data={data} />
+      {data.addSite ? <AddSite add={data.addSite} /> : null}
     </AccountFrame>
   );
 }

@@ -18,6 +18,7 @@ import { isBlocked, isChallenged } from '../sentences';
 import { PRO_DASHBOARD_COPY as COPY } from '../copy/dashboard-pro';
 import { calendarDays, dayDate, hourMinute, nextWeekly, weekdayLong } from '../format';
 import {
+  addsSites,
   primarySites,
   readerRole,
   resultChecks,
@@ -105,8 +106,21 @@ export interface HeadlineView {
   evidence: { title: string; rows: EvidenceRow[] } | null;
 }
 
+export interface AddSiteView {
+  title: string;
+  meta: string;
+  label: string;
+  placeholder: string;
+  hint: string;
+  submit: string;
+  /** The form's target, POST. */
+  action: string;
+}
+
 export interface ProDashboardView {
   shell: ShellView;
+  /** The add-site card, opened by an `#add-site` link; null at the site limit or for a reader who cannot add. */
+  addSite: AddSiteView | null;
   headline: HeadlineView;
   planUse: PlanUseRow[];
   sites: { line: string | null; rows: ProSiteRow[] };
@@ -702,6 +716,10 @@ export function proDashboardView(
   return {
     shell: accountShellView(v, 'Sites', { role: readerRole(v) ?? 'developer' }),
     headline: headlineView(v),
+    addSite:
+      addsSites(v) && primarySites(v).length < v.account.limits.sites
+        ? { ...COPY.addSite, action: action('addSite', COPY.addSite.submit).href }
+        : null,
     planUse: planUse(v),
     sites: {
       line: sitesLine(v, next),

@@ -66,7 +66,7 @@ describe('ProDashboardScreen', () => {
       'change',
     );
     const heads = [...d.querySelectorAll('h2')].map((h) => h.textContent);
-    expect(heads).toEqual(['Thu 29 Oct → Fri 30 Oct', 'Sites', 'Changes this week']);
+    expect(heads).toEqual(['Thu 29 Oct → Fri 30 Oct', 'Sites', 'Changes this week', 'Add a site']);
     expect([...d.querySelectorAll('table th[scope="col"]')].map((t) => t.textContent)).toEqual([
       'Site',
       'Technical SEO',
@@ -110,5 +110,24 @@ describe('ProDashboardScreen', () => {
       (f) => f.textContent === 'Manage billing',
     );
     expect(form?.getAttribute('action')).toBe('/api/billing/portal');
+  });
+});
+
+describe('the add-site card', () => {
+  it('posts the address to /api/sites, under the id the #add-site links open', () => {
+    const card = doc().getElementById('add-site');
+    const form = card?.querySelector('form');
+    expect(form?.getAttribute('action')).toBe('/api/sites');
+    expect(form?.querySelector('input[name="url"]')?.hasAttribute('required')).toBe(true);
+  });
+
+  it('is not offered at the site limit', () => {
+    const d = structuredClone(bad);
+    d.sites.push({
+      ...d.sites[3]!,
+      id: 'a0000000-0000-4000-8000-0000000000e2',
+      host: 'outfitter-supply.com',
+    });
+    expect(doc(d).getElementById('add-site')).toBeNull();
   });
 });

@@ -179,6 +179,47 @@
   background: var(--v2-warn);
 }
 
+/* Opened by an #add-site link: the shell's "Add a site" and the day-one headline's. */
+.addSite:not(:target) {
+  display: none;
+}
+
+.addHead {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 24px;
+}
+
+.addTitle {
+  font: 600 var(--v2-text-s) / 1.25 var(--v2-font-display);
+}
+
+.addForm {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 24px 24px;
+}
+
+.fld {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 420px;
+  font-size: var(--v2-text-small);
+}
+
+.inp {
+  min-height: var(--v2-field-h);
+  padding: 0 12px;
+  border: 1px solid var(--v2-line);
+  border-radius: var(--v2-radius-control);
+  background: var(--v2-s1);
+  color: var(--v2-fg);
+  font: 400 var(--v2-text-ui) / 1 var(--v2-font-mono);
+}
+
 @media (max-width: 760px) {
   .hl {
     grid-template-columns: minmax(0, 1fr);
