@@ -154,9 +154,15 @@
   font-size: 16px;
 }
 
-/* The audit form's message regions take no room while empty, as the design's do. */
+/* The audit form's message regions take no room while empty, as the design's do, and stay in the
+   accessibility tree, so "Starting the audit…" is read when it arrives. */
 .form p:empty {
-  display: none;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
 }
 
 .form button {
@@ -279,6 +285,12 @@
   font-size: 34px;
   line-height: 1;
   letter-spacing: normal;
+}
+
+/* A withheld sample grade's mark at the letters' size. */
+.grades [data-v2-grade-withheld] span[aria-hidden='true'] {
+  font-size: 34px;
+  line-height: 1;
 }
 
 .grades [data-v2-grade] > div:nth-child(2) > span:last-child {

@@ -83,7 +83,7 @@
   font-weight: 600;
 }
 
-.heading {
+.body .heading {
   margin: 44px 0 12px;
   font-size: 24px;
   line-height: 1.25;
@@ -163,8 +163,11 @@
   inset: 0;
 }
 
-.index a:focus-visible {
-  outline: none;
+/* The row draws the ring where :has() is supported; elsewhere the link keeps its own. */
+@supports selector(:has(*)) {
+  .index a:focus-visible {
+    outline: none;
+  }
 }
 
 .index li:has(a:focus-visible) {
@@ -253,7 +256,7 @@
     font-size: 16.5px;
   }
 
-  .heading {
+  .body .heading {
     margin-top: 36px;
     font-size: 21px;
   }

@@ -222,10 +222,16 @@
   line-height: 1.5;
 }
 
-/* An empty message region takes no room. */
+/* Empty, a message region takes no room but stays in the accessibility tree, so a later message is
+   read (as SegmentScreen's .notice). */
 .formError:empty,
 .formNote:empty {
-  display: none;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
 }
 
 .formError {
@@ -237,7 +243,7 @@
 
 /* The "!" mark, so a refusal does not rest on colour. */
 .formError::before {
-  content: '!';
+  content: '!' / '';
   flex: none;
   display: inline-flex;
   align-items: center;
@@ -299,9 +305,15 @@
   font-size: 16px;
 }
 
-/* The audit form's message regions take no room while empty, as the design's do. */
+/* The audit form's message regions take no room while empty, as the design's do, and stay in the
+   accessibility tree, so "Starting the audit…" is read when it arrives. */
 .form p:empty {
-  display: none;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
 }
 
 .form button {

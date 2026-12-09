@@ -5,7 +5,8 @@ import { HEIGHT, openPreview } from './pages';
  * A redesigned page's own styles stay inside its content. Home wraps the shared shell in its palette
  * class (`.m2`); its element rules (`h2 { font-size: 36px }` and the rest) once reached the shell's
  * footer titles on production. Here the shell's header and footer text on each redesigned page must
- * compute as on For agencies, a page with the same shell and none of a redesign's styles: size,
+ * compute as on For agencies, a page with the same shell whose own stylesheet is a CSS module whose
+ * classes it applies inside its `main`: size,
  * weight, line height, spacing, margins, padding, case and measure equal, and the face drawn from the
  * same shell token.
  */

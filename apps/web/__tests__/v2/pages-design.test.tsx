@@ -156,7 +156,7 @@ describe('/help and its articles on the design', () => {
   });
 
   it('draws the article: section heads, code as on the long-form pages, See also and support', () => {
-    expect(rule(sheet(), '.heading')).toMatchObject({
+    expect(rule(sheet(), '.body .heading')).toMatchObject({
       margin: '44px 0 12px',
       'font-size': '24px',
       'line-height': '1.25',
@@ -186,7 +186,7 @@ describe('/help and its articles on the design', () => {
     expect(rule(sheet(), '.head h1', PHONE)).toMatchObject({ 'font-size': '28px' });
     expect(rule(sheet(), '.crumb a', PHONE)).toMatchObject({ 'min-height': '44px' });
     expect(rule(sheet(), '.body', PHONE)).toMatchObject({ 'font-size': '16.5px' });
-    expect(rule(sheet(), '.heading', PHONE)).toMatchObject({ 'font-size': '21px' });
+    expect(rule(sheet(), '.body .heading', PHONE)).toMatchObject({ 'font-size': '21px' });
   });
 
   it('marks a coming capability with the dashed pill, in the page only', () => {
@@ -267,8 +267,12 @@ describe('/developers on the design', () => {
     expect(rule(sheet(), '.listForm')).toMatchObject({ 'margin-top': '18px', gap: '10px' });
     expect(rule(sheet(), '.listForm input')).toMatchObject({ height: '48px' });
     expect(rule(sheet(), '.listForm button')).toMatchObject({ 'min-height': '48px' });
-    expect(rule(sheet(), '.formError::before').content).toMatch(/^(['"])!\1$/);
-    expect(rule(sheet(), '.formError:empty,\n.formNote:empty')).toMatchObject({ display: 'none' });
+    // The mark is drawn, and its alternative text is empty, so the alert is not read with a "!".
+    expect(rule(sheet(), '.formError::before').content).toMatch(/^(['"])!\1 \/ (['"])\2$/);
+    // Empty, the message regions stay in the accessibility tree (no display: none), clipped to nothing.
+    const empty = rule(sheet(), '.formError:empty,\n.formNote:empty');
+    expect(empty).toMatchObject({ position: 'absolute', clip: 'rect(0, 0, 0, 0)' });
+    expect(empty.display).toBeUndefined();
   });
 
   it('puts the closing card’s copy left and form right at 880px and wider, stacked below', () => {
@@ -315,7 +319,7 @@ describe('/agencies on the design', () => {
       (a) => a.textContent === 'Compare all plans',
     );
     expect(compare!.getAttribute('data-v2-button')).toBe('default');
-    // Every "Coming soon" mark is still there.
+    // The page still carries its "Coming soon" marks (agencies-screen.test.tsx holds each one).
     expect(doc.querySelectorAll('[data-v2-coming]').length).toBeGreaterThan(0);
   }, 60_000);
 
@@ -355,6 +359,11 @@ describe('/agencies on the design', () => {
       'border-radius': '6px',
     });
     expect(rule(sheet(), '.grades span[data-v2-grade-letter]')).toMatchObject({
+      'font-size': '34px',
+    });
+    expect(
+      rule(sheet(), ".grades [data-v2-grade-withheld] span[aria-hidden='true']"),
+    ).toMatchObject({
       'font-size': '34px',
     });
     expect(rule(sheet(), '.fixes')).toMatchObject({

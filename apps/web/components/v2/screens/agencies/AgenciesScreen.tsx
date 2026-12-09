@@ -135,7 +135,7 @@ export function AgenciesScreen({
                     </span>
                     <span className={styles.micro}>{op.meta}</span>
                   </div>
-                  <Heading level={3} size="m" className={styles.opHeading}>
+                  <Heading level={3} size="m">
                     {op.heading}
                   </Heading>
                   <div className={styles.grades}>
