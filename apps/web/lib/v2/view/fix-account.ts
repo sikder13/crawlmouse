@@ -5,7 +5,7 @@
  */
 import type { Fix, FixEvent } from '@crawlmouse/types/v2';
 import { FIX_ACCOUNT_COPY as COPY } from '../copy/fix-account';
-import { dayDate, dayDateYear, hourMinute } from '../format';
+import { dayDate, dayDateYear, hourMinuteZoned } from '../format';
 import { aboutMinutes, recheckMinutes } from '../recheck';
 import { resultChecks, type AccountView } from './account';
 import { action, type ActionView } from './account-actions';
@@ -85,7 +85,7 @@ export function fixAccountView(v: AccountView, fixId: string): FixAccountView {
   const firstSeen = v.d.checks.find((c) => c.id === fix.first_seen_check_id);
   const crumb = COPY.crumb(site.host, n, firstSeen ? dayDateYear(firstSeen.queued_at, zone) : '');
   const base = { fixId, number: n, crumb };
-  const time = (ts: string) => hourMinute(ts, zone);
+  const time = (ts: string) => hourMinuteZoned(ts, zone);
   const markDone = action('markDone', COPY.markDone, { id: fix.id }, { primary: true });
 
   const marked = lastEvent(v.d.fix_events, fix.id, 'marked_done');
@@ -250,7 +250,7 @@ function factsOf(
   page: FixView,
 ): FixAccountPage['facts'] {
   const zone = v.account.timezone;
-  const time = (ts: string) => hourMinute(ts, zone);
+  const time = (ts: string) => hourMinuteZoned(ts, zone);
   const row = (label: string, value: string, note: string | null = null): FactRow => ({
     label,
     value,

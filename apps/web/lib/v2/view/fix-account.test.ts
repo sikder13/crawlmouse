@@ -57,9 +57,9 @@ describe('the fix page’s screen, from the fix’s events and its re-check', ()
     const v = view(fixture('bad-site'), at('2026-10-28T20:10:00Z'), 2);
     expect(v.screen).toBe('reopened');
     expect(v.title).toBe('Fix 2 is open again.');
-    // The account's zone is America/New_York: 20:02 UTC is 16:02.
+    // The account's zone is America/Indiana/Indianapolis, EDT until 1 Nov: 20:02 UTC is 16:02 EDT.
     expect(v.body).toBe(
-      'You marked it done at 16:02; the re-check at 16:04 did not agree. The steps are below.',
+      'You marked it done at 16:02 EDT; the re-check at 16:04 EDT did not agree. The steps are below.',
     );
     expect(v.primary).toMatchObject({ label: 'Mark done' });
   });
@@ -69,7 +69,7 @@ describe('the fix page’s screen, from the fix’s events and its re-check', ()
     expect(v.screen).toBe('proven');
     expect(v.title).toBe('Fixed, and proven: let GPTBot and PerplexityBot through Cloudflare.');
     expect(v.body).toBe(
-      'You marked it done at 15:58. The re-check at 16:04 found it fixed and closed it.',
+      'You marked it done at 15:58 EDT. The re-check at 16:04 EDT found it fixed and closed it.',
     );
     expect(v.primary).toMatchObject({ label: 'Go to Sites', href: '/dashboard' });
   });
@@ -129,7 +129,7 @@ describe('the facts beside each head, and the next fix', () => {
     expect(facts('rechecking')).toEqual({
       title: 'Where it is',
       rows: [
-        ['Marked done', '16:02', null],
+        ['Marked done', '16:02 EDT', null],
         ['Re-check', 'running', null],
         ['Then', 'the fix closes or reopens', null],
       ],
@@ -140,9 +140,9 @@ describe('the facts beside each head, and the next fix', () => {
     expect(facts('reopened')).toEqual({
       title: 'The re-check',
       rows: [
-        ['Marked done', 'Wed 28 Oct 16:02', null],
-        ['Re-checked', '16:04', null],
-        ['Reopened', '16:04', null],
+        ['Marked done', 'Wed 28 Oct 16:02 EDT', null],
+        ['Re-checked', '16:04 EDT', null],
+        ['Reopened', '16:04 EDT', null],
         ['Effort', 'one template, one deploy', null],
       ],
     });
@@ -153,7 +153,7 @@ describe('the facts beside each head, and the next fix', () => {
       title: 'The proof',
       rows: [
         ['Affected pages', '214, now 0', null],
-        ['Verified by', 'the re-check of Wed 28 Oct 16:04', null],
+        ['Verified by', 'the re-check of Wed 28 Oct 16:04 EDT', null],
       ],
     });
   });
@@ -162,8 +162,8 @@ describe('the facts beside each head, and the next fix', () => {
     expect(facts('no-answer')).toEqual({
       title: 'What happened',
       rows: [
-        ['Marked done', '16:02', 'Kept'],
-        ['Re-check', 'could not verify', '16:04'],
+        ['Marked done', '16:02 EDT', 'Kept'],
+        ['Re-check', 'could not verify', '16:04 EDT'],
         ['Next', 'the next monthly check', null],
       ],
     });
