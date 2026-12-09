@@ -663,3 +663,39 @@ describe('A re-check waiting its turn', () => {
     expect(h.evidence!.rows[0]!.value).toBe('10 of 10');
   });
 });
+
+describe('No AI readability letter', () => {
+  it('the "aiwithheld" frame, from granitepeak.example’s re-check read in full', () => {
+    const d = structuredClone(fixture('challenged-site'));
+    const acct = d.accounts.find((a) => a.id.endsWith('0c9'))!;
+    acct.state = 'pro';
+    acct.state_history = [{ state: 'pro', since: '2026-06-02T15:00:00Z' }];
+    // Read every page, so "partial" does not take the card; the crawlers are as recorded.
+    const c = d.checks.find((x) => x.id.endsWith('0ca'))!;
+    c.coverage!.pages_crawled = c.coverage!.pages_discovered;
+    const h = proDashboardView(d, { accountId: acct.id, now: '2026-10-28T19:20:00Z' }).headline;
+    expect(h.situation).toBe('aiwithheld');
+    expect(h.title).toBe('No AI readability letter for granitepeak.example this time.');
+    expect(h.lead).toBe(
+      'The site’s edge blocks all automation, so only one of the four scored crawlers could be measured. Access is somewhere between 0 and 30 of 40. Technical SEO is C+ 66.',
+    );
+    expect(h.actions.map((a) => a.label)).toEqual(['Open Fix 01']);
+    expect(h.evidence).toEqual({
+      title: 'AI crawlers we score · 4',
+      rows: [
+        { label: 'OAI-SearchBot', value: 'meets an edge that blocks all automation', note: null },
+        { label: 'ChatGPT-User', value: 'is sent to another host', note: null },
+        { label: 'PerplexityBot', value: 'meets an edge that blocks all automation', note: null },
+        {
+          label: 'Claude-SearchBot',
+          value: 'meets an edge that blocks all automation',
+          note: null,
+        },
+      ],
+    });
+    // A week later it is not this week's news.
+    expect(
+      proDashboardView(d, { accountId: acct.id, now: '2026-11-04T19:14:00Z' }).headline.situation,
+    ).not.toBe('aiwithheld');
+  });
+});

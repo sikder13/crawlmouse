@@ -178,6 +178,10 @@ export const PRO_DASHBOARD_COPY = {
     scheduledCheck: 'Scheduled check',
     notAffected: 'Not affected',
     asUsual: (at: string) => `${at} as usual`,
+    noAiLetter: (host: string) => `No AI readability letter for ${host} this time.`,
+    seoIs: (grade: string, value: string) => `${grade} is ${value}.`,
+    scoredCrawlers: (n: number) => `AI crawlers we score · ${n}`,
+    allowedWord: 'is allowed',
     firstSite: 'Add your first site.',
     firstSiteLead:
       'We check it straight away, then every week, and email you when something changes.',

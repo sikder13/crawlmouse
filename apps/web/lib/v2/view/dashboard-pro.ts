@@ -5,6 +5,7 @@
  */
 import {
   instant,
+  scoredCrawlersMeasured,
   type Change,
   type Check,
   type Fix,
@@ -15,7 +16,7 @@ import { TRIAL_DAYS } from '../copy/account';
 import { SEATS_COPY } from '../copy/seats';
 import { formatPlanPrice } from '../copy/plan-price';
 import { fixesAsOf } from '../dataset-lookups';
-import { isBlocked, isChallenged } from '../sentences';
+import { aiWithheldSummary, isAllowed, isBlocked, isChallenged, keptOut } from '../sentences';
 import { PRO_DASHBOARD_COPY as COPY } from '../copy/dashboard-pro';
 import { calendarDays, dayDate, hourMinute, nextWeekly, weekdayLong } from '../format';
 import {
@@ -121,6 +122,7 @@ export interface HeadlineView {
     | 'proven'
     | 'regressed'
     | 'partial'
+    | 'aiwithheld'
     | 'quiet'
     | 'trial3'
     | 'payfail';
@@ -1151,6 +1153,56 @@ function deferredHeadline(
   };
 }
 
+/**
+ * The newest check in the past week that withheld its AI readability letter: why, in the result
+ * page's own sentence, and each scored crawler's verdict in the access pill's words.
+ */
+function aiWithheldHeadline(v: AccountView): HeadlineView | null {
+  const t = instant(v.now);
+  const latest = primarySites(v)
+    .map((site) => ({ site, check: resultChecks(v, site.id).at(-1) }))
+    .filter(
+      (x): x is { site: Site; check: Check } =>
+        !!x.check?.ai_readability?.withheld &&
+        x.check.finished_at !== null &&
+        t - instant(x.check.finished_at) < 7 * DAY_MS,
+    )
+    .sort((a, b) => instant(b.check.finished_at!) - instant(a.check.finished_at!))[0];
+  if (!latest) return null;
+  const { site, check } = latest;
+  const seo = seoOf(check);
+  const top = fixesAsOf(v.d, check).find((f) => f.status !== 'verified_resolved');
+  const scored = check.crawlers.filter((c) => c.scored);
+  return {
+    situation: 'aiwithheld',
+    meta: checkMeta(v, check),
+    title: COPY.headline.noAiLetter(site.host),
+    lead: [
+      aiWithheldSummary(check, scoredCrawlersMeasured(check.crawlers)),
+      seo ? COPY.headline.seoIs(GRADE_NAMES.technical_seo, `${seo.letter} ${seo.score}`) : null,
+    ]
+      .filter(Boolean)
+      .join(' '),
+    actions: top
+      ? [
+          {
+            label: COPY.changes.openFix(fixName(top.number)),
+            href: auditHrefs(check.id).fix(top.id),
+            primary: true,
+          },
+        ]
+      : [],
+    evidence: {
+      title: COPY.headline.scoredCrawlers(scored.length),
+      rows: scored.map((c) => ({
+        label: c.ua,
+        value: isAllowed(c.verdict) ? COPY.headline.allowedWord : keptOut(c.verdict, c.cause)[0],
+        note: null,
+      })),
+    },
+  };
+}
+
 function trialHeadline(v: AccountView): HeadlineView {
   const zone = zoneOf(v);
   const ends = v.account.trial_ends_at!;
@@ -1241,6 +1293,8 @@ function headlineView(v: AccountView, raw: AccountDataset, next?: NextChecks): H
   }
   const partial = partialHeadline(v);
   if (partial) return partial;
+  const withheld = aiWithheldHeadline(v);
+  if (withheld) return withheld;
   for (const { w } of windows) {
     for (const c of w.filter((x) => x.kind === 'resolved' && x.fix_id)) {
       const fix = v.d.fixes.find((f) => f.id === c.fix_id)!;
