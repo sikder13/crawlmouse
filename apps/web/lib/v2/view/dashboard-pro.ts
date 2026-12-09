@@ -111,6 +111,7 @@ export interface HeadlineView {
   /** Which of the design's situations this is: the frame name in v2-dashboard-pro.html. */
   situation:
     | 'day1'
+    | 'running'
     | 'done'
     | 'waiting'
     | 'seat'
@@ -1017,6 +1018,58 @@ function partialHeadline(v: AccountView): HeadlineView | null {
   return null;
 }
 
+/**
+ * The account's first check, still running: read from the dataset itself, since the account view
+ * keeps a check only once it has finished. The steps follow the check's progress where it has one.
+ */
+function runningHeadline(v: AccountView, raw: AccountDataset): HeadlineView | null {
+  const zone = zoneOf(v);
+  const t = instant(v.now);
+  for (const site of primarySites(v)) {
+    const check = raw.checks.find(
+      (c) =>
+        c.site_id === site.id &&
+        instant(c.queued_at) <= t &&
+        (c.finished_at === null || instant(c.finished_at) > t) &&
+        c.started_at !== null &&
+        instant(c.started_at) <= t,
+    );
+    if (!check) continue;
+    const state = (phases: readonly string[], fallback: EvidenceStep['state']) => {
+      const steps = (check.progress?.steps ?? []).filter((x) => phases.includes(x.phase));
+      if (!steps.length) return fallback;
+      if (steps.some((x) => x.state === 'now')) return 'now';
+      return steps.every((x) => x.state === 'done') ? 'done' : 'later';
+    };
+    const base: EvidenceStep[] = [
+      { label: COPY.headline.siteAdded, at: hourMinute(site.created_at, zone), state: 'done' },
+      {
+        label: COPY.headline.readingPages,
+        at: null,
+        state: state(['robots_and_sitemap', 'homepage', 'crawl'], 'now'),
+      },
+      {
+        label: COPY.headline.testingCrawlers,
+        at: null,
+        state: state(['crawler_tests', 'without_js'], 'later'),
+      },
+      { label: COPY.headline.grading, at: null, state: state(['grading'], 'later') },
+    ];
+    const steps = base.map((x) => (x.state === 'now' ? { ...x, at: COPY.headline.nowWord } : x));
+    return {
+      situation: 'running',
+      meta: `${longDate(site.created_at, zone)} · ${hourMinute(site.created_at, zone)}`,
+      title: COPY.headline.firstRunning(site.host),
+      lead: COPY.headline.runningLead,
+      actions: [
+        { label: COPY.headline.watch, href: auditHrefs(check.id).check(check.id), primary: true },
+      ],
+      evidence: { title: COPY.headline.whereItIs, rows: [], steps },
+    };
+  }
+  return null;
+}
+
 function trialHeadline(v: AccountView): HeadlineView {
   const zone = zoneOf(v);
   const ends = v.account.trial_ends_at!;
@@ -1072,7 +1125,7 @@ function payfailHeadline(v: AccountView): HeadlineView {
  * worst first (a proven fix regressed, a scored crawler newly blocked), then good news (a fix
  * proven), then the quiet week.
  */
-function headlineView(v: AccountView, next?: NextChecks): HeadlineView {
+function headlineView(v: AccountView, raw: AccountDataset, next?: NextChecks): HeadlineView {
   if (v.account.state === 'past_due') return payfailHeadline(v);
   if (v.account.state === 'pro_trial' && v.account.trial_ends_at) {
     const left = calendarDays(v.now, v.account.trial_ends_at, zoneOf(v));
@@ -1083,6 +1136,10 @@ function headlineView(v: AccountView, next?: NextChecks): HeadlineView {
   const waiting = waitingHeadline(v);
   if (waiting) return waiting;
   const results = primary.flatMap((s) => resultChecks(v, s.id).map((c) => ({ s, c })));
+  if (results.length === 0) {
+    const running = runningHeadline(v, raw);
+    if (running) return running;
+  }
   if (results.length === 1) return doneHeadline(v, results[0]!.s, results[0]!.c, next);
   const windows = primarySites(v).map((s) => ({ s, w: siteWindow(v, s) }));
   for (const { s, w } of windows) {
@@ -1201,7 +1258,7 @@ export function proDashboardView(
   );
   return {
     shell: accountShellView(v, 'Sites', { role: readerRole(v) ?? 'developer' }),
-    headline: headlineView(v, next),
+    headline: headlineView(v, d, next),
     gettingStarted: gettingStarted(v),
     addSite:
       addsSites(v) && primarySites(v).length < v.account.limits.sites

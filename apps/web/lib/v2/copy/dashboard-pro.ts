@@ -154,6 +154,15 @@ export const PRO_DASHBOARD_COPY = {
     pagesRead: 'Pages read',
     pagesGraded: 'Pages graded',
     gradedNote: 'Pages that answered with a normal page',
+    firstRunning: (host: string) => `The first check of ${host} is running.`,
+    runningLead:
+      'It reads the site’s pages, then tests the search and AI crawlers. You can leave this page. We email you when it is done.',
+    watch: 'Watch the check',
+    whereItIs: 'Where it is',
+    siteAdded: 'Site added',
+    readingPages: 'Reading pages',
+    testingCrawlers: 'Testing the crawlers',
+    grading: 'Grading',
     firstSite: 'Add your first site.',
     firstSiteLead:
       'We check it straight away, then every week, and email you when something changes.',

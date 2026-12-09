@@ -574,3 +574,37 @@ describe('A check that stopped early', () => {
     ]);
   });
 });
+
+describe('The first check, running', () => {
+  const early = () => {
+    const d = structuredClone(bad);
+    d.accounts[0]!.state_history[0]!.since = '2026-10-25T02:30:00Z';
+    d.seats[0]!.accepted_at = '2026-10-25T02:30:00Z';
+    return d;
+  };
+
+  it('the "running" frame: check …01 started 02:31:49Z and finishes 02:34Z', () => {
+    const h = at('2026-10-25T02:33:00Z', early()).headline;
+    expect(h.situation).toBe('running');
+    expect(h.meta).toBe('Sat 24 Oct 2026 · 22:31');
+    expect(h.title).toBe('The first check of example-outfitter.com is running.');
+    expect(h.actions).toEqual([
+      {
+        label: 'Watch the check',
+        href: '/audit/c0000000-0000-4000-8000-000000000001',
+        primary: true,
+      },
+    ]);
+    // No progress recorded on the fixture's check: reading pages is where it is.
+    expect(h.evidence!.steps).toEqual([
+      { label: 'Site added', at: '22:31', state: 'done' },
+      { label: 'Reading pages', at: 'now', state: 'now' },
+      { label: 'Testing the crawlers', at: null, state: 'later' },
+      { label: 'Grading', at: null, state: 'later' },
+    ]);
+  });
+
+  it('once it finishes, the first result replaces it', () => {
+    expect(at('2026-10-25T02:35:00Z', early()).headline.situation).toBe('done');
+  });
+});
