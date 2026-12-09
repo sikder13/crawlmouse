@@ -350,7 +350,7 @@ export function FixThese({
 }
 
 /** An effect that is only a signed figure and its unit, with no sentence after it. */
-const BARE_FIGURE = /^[+−-]?\d[\d.,]*( [\p{L}-]+){0,2}$/u;
+export const BARE_FIGURE = /^[+−-]?\d[\d.,]*( [\p{L}-]+){0,2}$/u;
 
 function FixRow({
   rank,

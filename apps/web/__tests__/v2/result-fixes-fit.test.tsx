@@ -69,7 +69,7 @@ describe('the result’s fixes table beside the Pro panel (CC-39 F3)', () => {
 
   it('breaks a fix title anywhere only in the two-track layout', () => {
     const found = cellRules('overflow-wrap', 'anywhere');
-    expect(found.map((r) => r.selector)).toContain('.fixes td:first-child');
+    expect(found.map((r) => r.selector)).toContain('.fixes td:nth-child(2)');
     for (const r of found) expect(r.media, r.selector).toBe(TWO_TRACK);
   });
 
@@ -93,18 +93,20 @@ describe('the result’s fixes table beside the Pro panel (CC-39 F3)', () => {
     ]);
   });
 
-  it('puts the fix title in the first cell and the action in the last, inside the fixes card', () => {
+  it('puts the rank first, the fix title second and the action last, with the Pro panel beside the card', () => {
     const base = RESULT_PREVIEWS['bad-site']();
     const doc = new JSDOM(renderToStaticMarkup(<ResultScreen data={base} />)).window.document;
     const card = [...doc.querySelectorAll('section')].find((s) =>
       [...s.classList].some((c) => /^_fixes_/.test(c)),
     )!;
-    expect(card.querySelector('[id="pro"]')).not.toBeNull();
+    // d1/092: the Pro panel is the fixes card's sibling in the two-track row, not inside it.
+    expect(card.parentElement!.querySelector(':scope > [id="pro"]')).not.toBeNull();
     const rows = [...card.querySelectorAll('tbody tr')];
     expect(rows).toHaveLength(base.fixes!.rows.length);
     rows.forEach((tr, i) => {
       const cells = tr.querySelectorAll('td');
-      expect(cells[0]!.textContent).toContain(base.fixes!.rows[i]!.title);
+      expect(cells[0]!.textContent).toMatch(/^\d+(–\d+)?$/);
+      expect(cells[1]!.textContent).toContain(base.fixes!.rows[i]!.title);
       expect(cells[cells.length - 1]!.querySelector('a')?.textContent).toMatch(
         /^(Open|See with Pro)$/,
       );
