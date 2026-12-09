@@ -21,7 +21,9 @@ export const SIGNALS_PERTURB: PerturbTable = {
     'checks[].signals[].counts_toward_grade': [
       {
         change: (c) => (signal(c, 'content_signals').counts_toward_grade = false),
-        expect: { signals: ['One signal counts towards AI readability and is worth 10 of its points'] },
+        expect: {
+          signals: ['One signal counts towards AI readability and is worth 10 of its points'],
+        },
       },
     ],
   },
