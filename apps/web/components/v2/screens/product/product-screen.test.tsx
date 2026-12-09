@@ -112,9 +112,12 @@ describe('the page', () => {
     expect(render().querySelectorAll('h1')).toHaveLength(1);
   });
 
-  it('has one orange element: the hero’s audit button', () => {
-    const primary = render().querySelectorAll('[data-v2-primary]');
-    expect(primary).toHaveLength(1);
+  it('has the accents product-v2.html draws: the hero’s and the closing audit buttons, the plans’ Pro', () => {
+    const primary = [...render().querySelectorAll('[data-v2-primary]')].map((e) =>
+      e.textContent?.trim(),
+    );
+    // :853, :981, :990 (note 111); the middle form's button (:938) is plain.
+    expect(primary).toEqual(['Start the audit', 'Start with 14 days of Pro', 'Start the audit']);
   });
 
   it('with the audit route closed, sends each form to the home’s audit instead', () => {
