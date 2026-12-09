@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 
 const SCRIPT = resolve(__dirname, '../../../../.github/workflows/scripts/next-font-retry.sh');
@@ -119,6 +119,90 @@ describe('next-font-retry.sh', () => {
   }, 30_000);
 });
 
+/**
+ * Playwright's webServer, as in CI: the command starts a server in a process group of its own
+ * (detached), which listens on a port; on its first run it then prints the fallback line. `leave`
+ * makes the command exit right after, so the server leaves the attempt's process tree. A later run
+ * needs the port, as attempt 2's webServer does, and fails as Playwright did when it is held
+ * (QA FAIL on #332: run 48212718011, visual-shard (4,1)).
+ */
+function serverHolding(port: number, leave: boolean) {
+  const dir = mkdtempSync(join(tmpdir(), 'nfr-port-'));
+  const count = join(dir, 'count');
+  const pids = join(dir, 'pids');
+  writeFileSync(count, '0');
+  writeFileSync(pids, '');
+  const server = `require('net').createServer().listen(${port}, '127.0.0.1'); setInterval(() => {}, 1e9);`;
+  const program = `
+    const fs = require('fs');
+    const net = require('net');
+    const { spawn } = require('child_process');
+    const n = Number(fs.readFileSync(${JSON.stringify(count)}, 'utf8'));
+    fs.writeFileSync(${JSON.stringify(count)}, String(n + 1));
+    if (n === 0) {
+      const child = spawn(process.execPath, ['-e', ${JSON.stringify(server)}], { detached: true, stdio: 'ignore' });
+      fs.appendFileSync(${JSON.stringify(pids)}, child.pid + '\\n');
+      if (${leave}) child.unref();
+      const wait = () => {
+        const probe = net.connect(${port}, '127.0.0.1');
+        probe.on('connect', () => {
+          probe.destroy();
+          process.stderr.write(${JSON.stringify(DEV_FALLBACK)} + '\\n');
+          if (!${leave}) setInterval(() => {}, 1e9);
+        });
+        probe.on('error', () => setTimeout(wait, 50));
+      };
+      wait();
+    } else {
+      const s = net.createServer();
+      s.on('error', () => { process.stderr.write('http://localhost:${port}/v2-preview is already used\\n'); process.exitCode = 1; });
+      s.listen(${port}, '127.0.0.1', () => { process.stderr.write('Running 463 tests\\n'); s.close(); });
+    }
+  `;
+  return {
+    cmd: [process.execPath, '-e', program],
+    runs: () => Number(readFileSync(count, 'utf8')),
+    // Whatever the script did, the server does not outlive the test.
+    cleanup: () =>
+      readFileSync(pids, 'utf8')
+        .split('\n')
+        .filter(Boolean)
+        .forEach((p) => {
+          try {
+            process.kill(Number(p), 'SIGKILL');
+          } catch {
+            // already gone
+          }
+        }),
+  };
+}
+
+describe('next-font-retry.sh frees the port a stopped attempt held', () => {
+  const cleanups: (() => void)[] = [];
+  afterEach(() => cleanups.splice(0).forEach((f) => f()));
+
+  it('stops a server the command started in a group of its own, so the next attempt can listen', () => {
+    const port = 31_000 + Math.floor(Math.random() * 1000);
+    const c = serverHolding(port, false);
+    cleanups.push(c.cleanup);
+    const r = run(c.cmd, { NEXT_FONT_PORTS: String(port) });
+    expect(r.stderr).not.toContain('already used');
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    expect(c.runs()).toBe(2);
+  }, 60_000);
+
+  it('frees the port of a server that has left the attempt’s process tree', () => {
+    const port = 32_000 + Math.floor(Math.random() * 1000);
+    const c = serverHolding(port, true);
+    cleanups.push(c.cleanup);
+    const r = run(c.cmd, { NEXT_FONT_PORTS: String(port) });
+    expect(r.stderr).not.toContain('already used');
+    expect(r.stderr).toContain(`port ${port} is still held`);
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    expect(c.runs()).toBe(2);
+  }, 60_000);
+});
+
 describe('ci.yml runs each next/font compile through next-font-retry.sh', () => {
   type Step = { name?: string; run?: string };
   const ci = parse(
@@ -140,6 +224,20 @@ describe('ci.yml runs each next/font compile through next-font-retry.sh', () => 
       .split('\n')
       .find((l) => l.includes(command));
     expect(line, `${name} still runs ${command}`).toBeDefined();
-    expect(line).toMatch(/^\s*\.\.\/\.\.\/\.github\/workflows\/scripts\/next-font-retry\.sh /);
+    expect(line).toMatch(
+      /^\s*(NEXT_FONT_PORTS="[^"]+" )?\.\.\/\.\.\/\.github\/workflows\/scripts\/next-font-retry\.sh /,
+    );
+  });
+
+  it('frees the visual webServer’s port between attempts', () => {
+    const line = runOf('visual-shard', 'Visual, layout and accessibility checks')
+      .split('\n')
+      .find((l) => l.includes('scripts/next-font-retry.sh'));
+    expect(line).toContain('NEXT_FONT_PORTS="${VISUAL_PORT:-3130}" ');
+    const config = readFileSync(
+      resolve(__dirname, '../../../../tests/visual/playwright.config.ts'),
+      'utf8',
+    );
+    expect(config).toContain('process.env.VISUAL_PORT ?? 3130');
   });
 });
