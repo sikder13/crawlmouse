@@ -576,7 +576,8 @@ jobs:
           status=0
           # A next dev that could not fetch the fonts draws every page in the fallback face: that run
           # is stopped and run again, not checked (CTO 108, next-font-retry.sh).
-          ../../.github/workflows/scripts/next-font-retry.sh pnpm exec playwright test -c ../../tests/visual/playwright.config.ts --shard=${{ matrix.shard }}/6 || status=$?
+          # The webServer's port (playwright.config.ts, VISUAL_PORT or 3130), freed between attempts.
+          NEXT_FONT_PORTS="${VISUAL_PORT:-3130}" ../../.github/workflows/scripts/next-font-retry.sh pnpm exec playwright test -c ../../tests/visual/playwright.config.ts --shard=${{ matrix.shard }}/6 || status=$?
           # Kept for "Propose baselines": a later Playwright step in this shard clears the output folder.
           cp test-results/visual/.last-run.json "$RUNNER_TEMP/visual-last-run.json" 2>/dev/null || true
           exit "$status"
