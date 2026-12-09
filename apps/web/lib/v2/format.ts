@@ -73,6 +73,16 @@ export function dayDate(ts: string, timeZone: string): string {
   return `${p.weekday} ${p.day} ${p.month}`;
 }
 
+/** "Sun 8 Nov 2026", in the given zone: a card's date line. */
+export function dayDateYear(ts: string, timeZone: string): string {
+  const p = parts(
+    ts,
+    { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' },
+    timeZone,
+  );
+  return `${p.weekday} ${p.day} ${p.month} ${p.year}`;
+}
+
 /** "24 Oct", in the given zone. */
 export function dayMonth(ts: string, timeZone: string): string {
   const p = parts(ts, { day: 'numeric', month: 'short' }, timeZone);
@@ -193,6 +203,26 @@ export function nextWeekly(
     if (at > Date.parse(now)) return new Date(at).toISOString();
   }
   throw new Error(`No weekly check within eight days of ${now}`);
+}
+
+/**
+ * The next monthly check after `now`: the first given ISO weekday of a month at the hour on the
+ * zone's clock, strictly after `now`, this month or a later one (`next_check_after`, migration
+ * v2_028, whose monthly branch this mirrors).
+ */
+export function nextMonthly(
+  schedule: { iso_weekday: number; hour_local: number },
+  now: string,
+  timeZone: string,
+): string {
+  const today = new Date(localDate(now, timeZone));
+  for (let i = 0; i <= 2; i++) {
+    const first = Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + i, 1);
+    const shift = (schedule.iso_weekday - (new Date(first).getUTCDay() || 7) + 7) % 7;
+    const at = atLocalHour(first + shift * DAY_MS, schedule.hour_local, timeZone);
+    if (at > Date.parse(now)) return new Date(at).toISOString();
+  }
+  throw new Error(`No monthly check within three months of ${now}`);
 }
 
 /** "2 min 11 s", "54 s". */

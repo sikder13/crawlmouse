@@ -516,7 +516,7 @@ export type NextChecks = ReadonlyMap<string, string | null>;
  * for a site the scheduler claims (claim_due_sites: not paused, and on Free the first site only, its
  * other sites waiting, owner ruling Q4). A time at or before the viewer's now reads `due now`. A
  * preview's fixture holds no such column, so with no `next`
- * the line is `nextCheck`'s weekly stand-in from the saved schedule.
+ * the line is `nextCheck`'s stand-in from the saved schedule, weekly or monthly.
  */
 export function nextCheckLine(
   site: Site,
