@@ -370,9 +370,10 @@ test.describe('the title row when the audit ends', () => {
  * As the crawl runs the steps strip changes which step is current, and its labels keep their lines,
  * so the strip keeps its height and the cards under it do not move until the end, when the email
  * ask and "If you leave this page" give way to what you are watching alone (Running 3, note 031).
+ * At 700px and below the page has no strip (the file's phone layout): there it is 0 high throughout.
  */
 test.describe('the steps strip as the crawl runs', () => {
-  for (const width of [320, 390, 600, 1280]) {
+  for (const width of [320, 390, 600, 900, 1280]) {
     test(`at ${width}px keeps its height, and the cards their place`, async ({ page }) => {
       await page.setViewportSize({ width, height: 844 });
       const read = async (at: string) => {
@@ -384,7 +385,8 @@ test.describe('the steps strip as the crawl runs', () => {
         });
       };
       const first = await read('1000');
-      expect(first.steps).toBeGreaterThan(0);
+      if (width > 700) expect(first.steps).toBeGreaterThan(0);
+      else expect(first.steps).toBe(0);
       for (const at of ['3000', '47000', '72000', '90000', '110000', '125000']) {
         const now = await read(at);
         expect(now.steps, `the steps strip at ${at}`).toBeCloseTo(first.steps, 2);
