@@ -11,6 +11,7 @@ import { AccountShell, THEME_CHOICES, ThemeControl, TrialCard } from '../../comp
 import { AccountFrame } from '../../components/v2/screens/account/AccountFrame';
 import { ActionControl } from '../../components/v2/screens/account/ActionControl';
 import { shellPreview } from '../../app/(v2-preview)/v2-preview/_preview/accounts';
+import { ACCOUNT_NAV } from '../../lib/v2/view/account-actions';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -35,59 +36,159 @@ const NAV = [
   { label: 'Sites', href: '/dashboard', count: '5', current: true, fresh: false },
   { label: 'Changes', href: '/changes', count: '3 new', current: false, fresh: true },
   { label: 'Alerts', href: '/alerts', count: null, current: false, fresh: false },
+  { label: 'Plan & billing', href: '/settings/plan', count: null, current: false, fresh: false },
 ];
 
+const rail = (host: HTMLElement) => host.querySelector<HTMLElement>('aside[aria-label="Account"]')!;
+const bar = (host: HTMLElement) => host.querySelector<HTMLElement>('[data-v2-top-bar]')!;
+const menuButton = (host: HTMLElement) =>
+  host.querySelector<HTMLAnchorElement>('[data-v2-menu-button]')!;
+
 describe('AccountShell', () => {
-  it('ends the rail with Sign out: a POST to the logout route, after the feedback button (D-23)', () => {
+  it('ends the rail with Log out: a POST to the logout route, after the feedback button (D-23, §2)', () => {
     const host = mount(
       <AccountShell nav={NAV}>
         <p>page</p>
       </AccountShell>,
     );
-    const rail = host.querySelector('header')!;
-    const form = rail.querySelector<HTMLFormElement>('form[action="/api/auth/logout"]');
+    const r = rail(host);
+    const form = r.querySelector<HTMLFormElement>('form[action="/api/auth/logout"]');
     expect(form).not.toBeNull();
     expect(form!.method).toBe('post');
     const button = form!.querySelector('button')!;
-    // Literal here, so a change to the shell's word fails this test.
-    expect([button.type, button.textContent]).toEqual(['submit', 'Sign out']);
-    // The rail's last child, so no earlier child of the rail moves; marked as an addition to the
-    // locked rail, which has no sign-out.
-    expect(rail.lastElementChild!.contains(form)).toBe(true);
-    expect(rail.lastElementChild!.hasAttribute('data-v2-addition')).toBe(true);
+    // Literal here, so a change to the shell's word fails this test. §2: "Log out", never "Sign out".
+    expect([button.type, button.textContent]).toEqual(['submit', 'Log out']);
+    expect(r.lastElementChild!.contains(form)).toBe(true);
     expect(host.querySelector('main form')).toBeNull();
   });
 
   const out = renderToStaticMarkup(
-    <AccountShell nav={NAV} card={<p>card</p>} theme={<p>theme</p>}>
+    <AccountShell nav={NAV} card={<p>card</p>} theme={<p>theme</p>} planLine="Trial · 8 days left">
       <h1>page</h1>
     </AccountShell>,
   );
 
-  it('labels the rail as the primary navigation and marks the current page', () => {
-    expect(out).toContain('<nav class');
-    expect(out).toMatch(/<nav [^>]*aria-label="Primary"/);
-    expect(out).toMatch(/<a [^>]*aria-current="page"[^>]*>Sites <span[^>]*>5<\/span><\/a>/);
+  it('names the rail Account and its links Main, and marks the current page once', () => {
+    expect(out).toMatch(/<aside [^>]*aria-label="Account"/);
+    expect(out).toMatch(/<nav [^>]*aria-label="Main"/);
+    expect(out).toMatch(/<a [^>]*aria-current="page"[^>]*><span>Sites<\/span><span[^>]*>5<\/span><\/a>/);
     expect(out.match(/aria-current/g)).toHaveLength(1);
-    expect(out).toMatch(/>Alerts<\/a>/);
+    expect(out).toMatch(/><span>Alerts<\/span><\/a>/);
   });
 
-  it('puts the page in the one <main>, beside the rail, with no site footer', () => {
-    expect(out.match(/<main/g)).toHaveLength(1);
-    expect(out).toMatch(/<main[^>]*><h1>page<\/h1><\/main>/);
-    expect(out).not.toContain('<footer');
-  });
-
-  it('makes the rail the page banner, so everything before <main> sits in a landmark (axe region)', () => {
-    // Round 1 made the rail a div, off the complementary role; axe then found the brand, trial card
-    // and theme row in no landmark. Only the skip link may sit outside the banner.
-    expect(out.match(/<header/g)).toHaveLength(1);
-    const before = out.slice(0, out.indexOf('<main'));
-    expect(before).toMatch(
-      /^<div[^>]*><a href="#account-main"[^>]*>Skip to the page<\/a><header[^>]*>/,
+  it('draws Plan & billing in the foot over its plan line, not among the rail links', () => {
+    const host = mount(
+      <AccountShell nav={NAV} planLine="Trial · 8 days left">
+        <p>page</p>
+      </AccountShell>,
     );
+    const nav = rail(host).querySelector('nav')!;
+    expect([...nav.querySelectorAll('a')].map((a) => a.textContent)).toEqual([
+      'Sites5',
+      'Changes3 new',
+      'Alerts',
+    ]);
+    const foot = rail(host).querySelector('[data-v2-rail-foot]')!;
+    const plan = foot.querySelector<HTMLAnchorElement>('a[href="/settings/plan"]')!;
+    expect([...plan.children].map((c) => c.textContent)).toEqual([
+      'Plan & billing',
+      'Trial · 8 days left',
+    ]);
+  });
+
+  it('puts the page in the one <main>, after a top bar, with no site footer', () => {
+    expect(out.match(/<main/g)).toHaveLength(1);
+    expect(out).toMatch(/<main[^>]*id="account-main"[^>]*><h1>page<\/h1><\/main>/);
+    expect(out).not.toContain('<footer');
+    const barAt = out.indexOf('data-v2-top-bar');
+    expect(barAt).toBeGreaterThan(0);
+    expect(barAt).toBeLessThan(out.indexOf('<main'));
+  });
+
+  it('keeps everything before <main> in a landmark: the skip link, then the rail, then the bar', () => {
+    const before = out.slice(0, out.indexOf('<main'));
+    expect(before).toMatch(/^<div[^>]*><a href="#account-main"[^>]*>Skip to the page<\/a><aside /);
+    expect(before).toMatch(/<\/aside><div[^>]*><header [^>]*data-v2-top-bar=""/);
     expect(before.endsWith('</header>')).toBe(true);
-    expect(out).not.toContain('<aside');
+    expect(out.match(/<header/g)).toHaveLength(1);
+  });
+
+  it('titles the top bar with the current rail item, or the page’s own title, and holds its actions', () => {
+    let host = mount(
+      <AccountShell nav={NAV}>
+        <p>page</p>
+      </AccountShell>,
+    );
+    expect(bar(host).querySelector('[data-v2-page-title]')!.textContent).toBe('Sites');
+    act(() => root!.unmount());
+    root = null;
+    host = mount(
+      <AccountShell nav={NAV} title="example-outfitter.com" actions={<a href="/x">Add a site</a>}>
+        <p>page</p>
+      </AccountShell>,
+    );
+    expect(bar(host).querySelector('[data-v2-page-title]')!.textContent).toBe(
+      'example-outfitter.com',
+    );
+    expect(bar(host).querySelector('[data-v2-bar-actions] a')!.textContent).toBe('Add a site');
+  });
+
+  it('draws no theme control in the top bar (owner ruling: Settings and Home’s footer only)', () => {
+    const host = mount(
+      <AccountShell nav={NAV} theme={<div role="group" aria-label="Theme" />}>
+        <p>page</p>
+      </AccountShell>,
+    );
+    expect(bar(host).querySelector('[role="group"], [aria-pressed]')).toBeNull();
+  });
+
+  it('opens the rail from the menu button: a link to the rail without script, a toggle with it', () => {
+    const host = mount(
+      <AccountShell nav={NAV}>
+        <p>page</p>
+      </AccountShell>,
+    );
+    const b = menuButton(host);
+    const r = rail(host);
+    // Without script the link's #fragment targets the rail, and CSS shows it on a phone.
+    expect(b.getAttribute('href')).toBe(`#${r.id}`);
+    expect(b.textContent).toBe('');
+    expect(b.getAttribute('aria-label')).toBe('Open the menu');
+    expect(b.getAttribute('aria-controls')).toBe(r.id);
+    expect(b.getAttribute('aria-expanded')).toBe('false');
+
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+    act(() => {
+      b.dispatchEvent(click);
+    });
+    expect(click.defaultPrevented).toBe(true);
+    expect(b.getAttribute('aria-expanded')).toBe('true');
+    expect(b.getAttribute('aria-label')).toBe('Close the menu');
+    expect(host.querySelector('[data-v2-account-shell]')!.getAttribute('data-menu')).toBe('open');
+    // Opening moves focus to the page the reader is on.
+    expect(document.activeElement).toBe(r.querySelector('a[aria-current]'));
+
+    act(() => {
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+      );
+    });
+    expect(b.getAttribute('aria-expanded')).toBe('false');
+    expect(host.querySelector('[data-v2-account-shell]')!.getAttribute('data-menu')).toBeNull();
+    expect(document.activeElement).toBe(b);
+  });
+
+  it('closes the open menu from the button too, focus staying on it', () => {
+    const host = mount(
+      <AccountShell nav={NAV}>
+        <p>page</p>
+      </AccountShell>,
+    );
+    const b = menuButton(host);
+    act(() => b.click());
+    act(() => b.click());
+    expect(b.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(b);
   });
 });
 
@@ -206,5 +307,29 @@ describe('AccountFrame', () => {
     );
     expect(out).toMatch(/<a href="\/settings\/plan">Billing<\/a>/);
     expect(out).not.toContain('data-v2-primary');
+  });
+
+  it('writes the trial’s days left under Plan & billing in the foot', () => {
+    const shell = shellPreview('home');
+    expect(shell.trial).not.toBeNull();
+    const host = mount(<AccountFrame shell={shell}>page</AccountFrame>);
+    const plan = host.querySelector('[data-v2-rail-foot] a[href="/settings/plan"]')!;
+    expect(plan.lastElementChild!.textContent).toBe(`Trial · ${shell.trial!.left}`);
+  });
+});
+
+describe('the rail’s order (v2-flows §1)', () => {
+  it('lists Reports before Competitors, and Plan & billing last (drawn in the foot)', () => {
+    expect(ACCOUNT_NAV.map((l) => l.label)).toEqual([
+      'Sites',
+      'Changes',
+      'Alerts',
+      'Reports',
+      'Competitors',
+      'Integrations',
+      'Seats',
+      'Settings',
+      'Plan & billing',
+    ]);
   });
 });
