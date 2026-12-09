@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { htmlTargets } from './inspect';
+import { bodyTargets } from './inspect';
 import { trialReminder } from './trial-reminder';
 
 const ENDS = '2026-11-08T02:41:00.000Z';
@@ -18,7 +18,7 @@ describe('trial-reminder (D2; account mail, Q8)', () => {
     expect(m.html).toContain('Your Pro trial ends on Sat 7 Nov at 21:41 EST.');
     expect(`${m.text}${m.html}`).not.toContain('America/');
     expect(m.text).toContain('No card is on file, so nothing is charged.');
-    expect(htmlTargets(m.html)).toEqual([
+    expect(bodyTargets(m.html)).toEqual([
       'https://crawlmouse.com/trial-ended',
       'https://crawlmouse.com/settings',
     ]);
@@ -49,7 +49,7 @@ describe('trial-reminder (D2; account mail, Q8)', () => {
           'You get this reminder once per trial. Settings can turn it off. https://crawlmouse.com/settings',
         ].join('\n'),
       );
-      expect(htmlTargets(m.html)).toEqual([
+      expect(bodyTargets(m.html)).toEqual([
         'https://crawlmouse.com/trial-ended',
         'https://crawlmouse.com/settings',
       ]);
@@ -60,7 +60,7 @@ describe('trial-reminder (D2; account mail, Q8)', () => {
       const m = closed({ kept: null, othersPausing: 0, stagingPausing: 0, otherSeats: 0 });
       expect(m.text).toContain('This account has no sites yet.');
       expect(m.text).not.toContain('/trial-ended');
-      expect(htmlTargets(m.html)).toEqual(['https://crawlmouse.com/settings']);
+      expect(bodyTargets(m.html)).toEqual(['https://crawlmouse.com/settings']);
     });
 
     it('a card trial is not given this wording', () => {

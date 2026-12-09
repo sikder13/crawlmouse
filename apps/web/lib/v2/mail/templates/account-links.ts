@@ -10,7 +10,7 @@ import { RESTORE_DAYS } from '../../copy/deletion';
 import { layout } from '../layout';
 import { accountLinkUrl } from '../links';
 import type { Template } from '../types';
-import { linkPara, para, small } from './parts';
+import { button, linkPara, para, small } from './parts';
 
 const WHY = 'Sent because of a request made on your Crawlmouse account.';
 
@@ -26,7 +26,7 @@ export const emailChangeConfirm: Template<{ token: string }> = ({ token }) => {
     text: [lead, '', `Confirm the change: ${link}`, '', life, ignore].join('\n'),
     html: layout({
       title: subject,
-      body: [para(lead), linkPara(link, 'Confirm the change'), small(`${life} ${ignore}`)].join(''),
+      body: [para(lead), button(link, 'Confirm the change'), small(`${life} ${ignore}`)].join(''),
       why: WHY,
     }),
   };
@@ -43,7 +43,7 @@ export const emailChangeNotice: Template<{ token: string }> = ({ token }) => {
     text: [lead, '', undo, `Stop or undo the change: ${link}`].join('\n'),
     html: layout({
       title: subject,
-      body: [para(lead), para(undo), linkPara(link, 'Stop or undo the change')].join(''),
+      body: [para(lead), para(undo), button(link, 'Stop or undo the change')].join(''),
       why: WHY,
     }),
   };
@@ -76,7 +76,7 @@ export const accountDelete: Template<{ confirmToken: string; restoreToken: strin
       title: subject,
       body: [
         para(lead),
-        linkPara(confirm, 'Confirm the deletion'),
+        button(confirm, 'Confirm the deletion'),
         para(after),
         linkPara(restore, 'Restore the account'),
         small(ignore),

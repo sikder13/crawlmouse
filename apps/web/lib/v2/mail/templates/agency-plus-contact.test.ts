@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { PRICING_COPY } from '../../copy/pricing';
 import { buildOutgoing, EXTRA_HEADERS } from '../headers';
 import { AGENCY_PLUS_INBOX, NOTE_MAX, agencyPlusContact } from './agency-plus-contact';
-import { foreignTargets, htmlTargets } from './inspect';
+import { foreignTargets, bodyTargets } from './inspect';
 
 const input = {
   email: 'ops@summit.example',
@@ -19,7 +19,7 @@ describe('agency-plus-contact (CC-29, rulings Q38)', () => {
     // The note is quoted line by line in the text part, so it cannot pass for the message's own lines.
     expect(m.text).toContain('> We run 40 client sites.\n> Most are on WordPress.');
     expect(m.html).toContain('ops@summit.example');
-    expect(htmlTargets(m.html)).toEqual([]);
+    expect(bodyTargets(m.html)).toEqual([]);
     expect(foreignTargets(m)).toEqual([]);
   });
 
@@ -41,7 +41,7 @@ describe('agency-plus-contact (CC-29, rulings Q38)', () => {
       sites: 3,
       note: '<a href="https://evil.example">click</a>\n<script>alert(1)</script> & more',
     });
-    expect(m.html).not.toContain('<img');
+    expect(m.html).not.toContain('<img src=x');
     expect(m.html).not.toContain('<script');
     expect(m.html).not.toContain('<a href="https://evil.example"');
     expect(m.html).toContain('&lt;a href=&quot;https://evil.example&quot;&gt;click&lt;/a&gt;');

@@ -5,6 +5,7 @@
  * be a plain address; it is used as `to` and nowhere in the message.
  */
 import { ALERTS_SENDER } from '../../auth/constants';
+import { textFrame } from './layout';
 import type { OutgoingMail, RenderedMail } from './types';
 
 /** The display name and address every v2 email is sent from (D10). */
@@ -87,7 +88,8 @@ export function buildOutgoing(input: {
     from: MAIL_FROM,
     to: input.to,
     subject: headerValue('subject', input.mail.subject, SUBJECT_MAX),
-    text: input.mail.text,
+    // D2's plain-text frame: "Crawlmouse" first, both addresses last (layout.ts).
+    text: textFrame(input.mail.text),
     html: input.mail.html,
     headers,
     idempotencyKey: headerValue('idempotency key', input.idempotencyKey, 200),

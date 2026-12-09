@@ -9,7 +9,7 @@ import { afterTrialSentence, type AfterTrial } from '../after-trial';
 import { layout } from '../layout';
 import { mailUrl } from '../links';
 import type { Template } from '../types';
-import { linkPara, para, small } from './parts';
+import { button, linkPara, para, small } from './parts';
 import { clockTime } from './when';
 
 export interface TrialReminderInput {
@@ -84,7 +84,7 @@ export const trialReminder: Template<TrialReminderInput> = ({
         para(lead),
         para(money),
         ...closedLines.map((line) => para(line)),
-        ...(showPage ? [linkPara(pageLink, 'What stays and what pauses')] : []),
+        ...(showPage ? [button(pageLink, 'What stays and what pauses')] : []),
         small(off),
         linkPara(settings, 'Settings'),
       ].join(''),

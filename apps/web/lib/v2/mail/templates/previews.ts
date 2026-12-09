@@ -6,6 +6,7 @@
  * database or the clock; the links read the deployment's mail origin (`mailOrigin()`, links.ts).
  */
 import { ALERT_LABELS } from '../../copy/site';
+import { textFrame } from '../layout';
 import { fixture } from '../../fixtures';
 import { dayDate } from '../../format';
 import { packetPrompt } from '../../view/segment/fixes';
@@ -201,9 +202,13 @@ const RENDERS: Record<MailPreviewSlug, (opts?: PreviewOptions) => RenderedMail> 
     }),
 };
 
+// The text part framed as `buildOutgoing` frames it, so a preview shows what is sent.
 export const MAIL_PREVIEWS: readonly MailPreview[] = MAIL_PREVIEW_INDEX.map((p) => ({
   ...p,
-  render: RENDERS[p.slug],
+  render: (opts?: PreviewOptions) => {
+    const mail = RENDERS[p.slug](opts);
+    return { ...mail, text: textFrame(mail.text) };
+  },
 }));
 
 export const mailPreview = (slug: string): MailPreview | undefined =>

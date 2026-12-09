@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { RenderedMail } from '../types';
 import { accountDelete, emailChangeConfirm, emailChangeNotice } from './account-links';
-import { foreignTargets, htmlTargets, textUrls } from './inspect';
+import { foreignTargets, bodyTargets, textUrls } from './inspect';
 
 const T1 = 'A'.repeat(43);
 const T2 = 'b_-'.repeat(14) + 'c';
 
-const targetsBoth = (m: RenderedMail) => ({ html: htmlTargets(m.html), text: textUrls(m.text) });
+const targetsBoth = (m: RenderedMail) => ({ html: bodyTargets(m.html), text: textUrls(m.text) });
 
 describe('the account-link emails (D2; links from issue_account_link)', () => {
   it('email-change confirm links the confirmation route with its token, once, in both parts', () => {

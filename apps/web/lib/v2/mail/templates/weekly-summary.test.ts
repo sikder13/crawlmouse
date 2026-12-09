@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildOutgoing } from '../headers';
 import { BOUNDS } from './alert';
-import { htmlTargets } from './inspect';
+import { bodyTargets } from './inspect';
 import {
   gradeMovement,
   SUMMARY_SITE_ROWS,
@@ -49,7 +49,7 @@ const input = (sites: WeeklySummaryInput['sites']): WeeklySummaryInput => ({
 });
 
 // Every target in any spelling (inspect.ts), so a crawled string linked with `href='…'` is caught.
-const hrefs = htmlTargets;
+const hrefs = bodyTargets;
 
 describe('the weekly summary (D6)', () => {
   const mail = weeklySummaryTemplate(
