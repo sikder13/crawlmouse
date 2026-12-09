@@ -118,6 +118,7 @@ export interface HeadlineView {
     | 'change'
     | 'proven'
     | 'regressed'
+    | 'partial'
     | 'quiet'
     | 'trial3'
     | 'payfail';
@@ -955,6 +956,67 @@ function siteLimitHeadline(v: AccountView): HeadlineView | null {
   };
 }
 
+/**
+ * A site's latest check that stopped before reading every page it found: how many were read and
+ * graded, and why it stopped, from the check's own record.
+ */
+function partialHeadline(v: AccountView): HeadlineView | null {
+  for (const site of primarySites(v)) {
+    const check = resultChecks(v, site.id).at(-1);
+    const cov = check?.coverage;
+    const stopped = cov?.stopped;
+    if (!check || !cov || !stopped || cov.pages_crawled >= cov.pages_discovered) continue;
+    if (!stopped.site_stopped && !stopped.time_ran_out) continue;
+    const seo = seoOf(check);
+    const fixes = fixesAsOf(v.d, check);
+    const top = fixes.find((f) => f.status !== 'verified_resolved');
+    const edge = (check.crawlers ?? []).some((c) => c.verdict === 'edge_blocks_automation');
+    return {
+      situation: 'partial',
+      meta: checkMeta(v, check),
+      title: COPY.headline.readOf(cov.pages_crawled, cov.pages_discovered, site.host),
+      lead: [
+        stopped.site_stopped
+          ? edge
+            ? COPY.headline.edgeStopped
+            : COPY.headline.siteStopped
+          : COPY.headline.ranOut,
+        seo
+          ? COPY.headline.gradedFrom(
+              GRADE_NAMES.technical_seo,
+              `${seo.letter} ${seo.score}`,
+              cov.gradeable,
+            )
+          : null,
+      ]
+        .filter(Boolean)
+        .join(' '),
+      actions: top
+        ? [
+            {
+              label: COPY.changes.openFix(fixName(top.number)),
+              href: auditHrefs(check.id).fix(top.id),
+              primary: true,
+            },
+          ]
+        : [],
+      evidence: {
+        title: COPY.headline.whatWeRead,
+        rows: [
+          { label: COPY.headline.pagesFound, value: String(cov.pages_discovered), note: null },
+          { label: COPY.headline.pagesRead, value: String(cov.pages_crawled), note: null },
+          {
+            label: COPY.headline.pagesGraded,
+            value: String(cov.gradeable),
+            note: COPY.headline.gradedNote,
+          },
+        ],
+      },
+    };
+  }
+  return null;
+}
+
 function trialHeadline(v: AccountView): HeadlineView {
   const zone = zoneOf(v);
   const ends = v.account.trial_ends_at!;
@@ -1037,6 +1099,8 @@ function headlineView(v: AccountView, next?: NextChecks): HeadlineView {
     );
     if (blocked) return blockedHeadline(v, w, blocked);
   }
+  const partial = partialHeadline(v);
+  if (partial) return partial;
   for (const { w } of windows) {
     for (const c of w.filter((x) => x.kind === 'resolved' && x.fix_id)) {
       const fix = v.d.fixes.find((f) => f.id === c.fix_id)!;

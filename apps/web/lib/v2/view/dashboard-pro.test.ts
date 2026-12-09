@@ -548,3 +548,29 @@ describe('Seats and slots', () => {
     expect(at('2026-10-31T13:19:00Z', d).headline.situation).not.toBe('sitelimit');
   });
 });
+
+describe('A check that stopped early', () => {
+  it('the "partial" frame, from challenged-site.json’s granitepeak.example re-check', () => {
+    // Account …c9 is Agency then past_due in the fixture; here it is on Pro throughout.
+    const d = structuredClone(fixture('challenged-site'));
+    const acct = d.accounts.find((a) => a.id.endsWith('0c9'))!;
+    acct.state = 'pro';
+    acct.state_history = [{ state: 'pro', since: '2026-06-02T15:00:00Z' }];
+    // Check …0ca (fix_recheck) finished 28 Oct 19:13Z = 15:13 EDT: 140 found, 96 read, 90 graded,
+    // site_stopped, three crawlers edge_blocks_automation, Technical SEO C+ 66.
+    const v = proDashboardView(d, { accountId: acct.id, now: '2026-10-28T19:20:00Z' });
+    const h = v.headline;
+    expect(h.situation).toBe('partial');
+    expect(h.meta).toBe('Wed 28 Oct 2026 · 15:13 · re-check');
+    expect(h.title).toBe('We could read 96 of the 140 pages on granitepeak.example.');
+    expect(h.lead).toBe(
+      'Its edge challenges automated requests, so the check stopped early. Technical SEO C+ 66 is from the 90 pages we could grade.',
+    );
+    expect(h.actions.map((a) => a.label)).toEqual(['Open Fix 01']);
+    expect(h.evidence!.rows.map((r) => [r.label, r.value])).toEqual([
+      ['Pages found', '140'],
+      ['Pages read', '96'],
+      ['Pages graded', '90'],
+    ]);
+  });
+});

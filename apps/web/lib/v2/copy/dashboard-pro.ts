@@ -142,6 +142,18 @@ export const PRO_DASHBOARD_COPY = {
       firstRunning ? `Added ${time} · first check running` : `Added ${time}`,
     noSlot: 'no slot',
     stagingNote: 'A staging site, checked on each deploy',
+    readOf: (read: number, found: number, host: string) =>
+      `We could read ${read} of the ${found} pages on ${host}.`,
+    edgeStopped: 'Its edge challenges automated requests, so the check stopped early.',
+    siteStopped: 'The site stopped answering, so the check stopped early.',
+    ranOut: 'The check ran out of time before it read every page.',
+    gradedFrom: (grade: string, value: string, n: number) =>
+      `${grade} ${value} is from the ${n} ${n === 1 ? 'page' : 'pages'} we could grade.`,
+    whatWeRead: 'What we read',
+    pagesFound: 'Pages found',
+    pagesRead: 'Pages read',
+    pagesGraded: 'Pages graded',
+    gradedNote: 'Pages that answered with a normal page',
     firstSite: 'Add your first site.',
     firstSiteLead:
       'We check it straight away, then every week, and email you when something changes.',
