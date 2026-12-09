@@ -6,6 +6,8 @@ import { VisuallyHidden } from '../../VisuallyHidden';
 import { SEATS_COPY } from '../../../../lib/v2/copy/seats';
 import type { SeatsView } from '../../../../lib/v2/view/seats';
 import { AccountFrame } from '../account/AccountFrame';
+import { Facts } from '../account/Facts';
+import head from '../settings/SettingsScreen.module.css';
 import { CardHead } from '../account/parts';
 import shared from '../account/AccountScreen.module.css';
 import { BuyForm, ChangeSeat, InviteForm } from './SeatForms';
@@ -28,19 +30,25 @@ export function SeatsScreen({
   const { header, people, roles, invite, buy } = data;
   return (
     <AccountFrame shell={data.shell}>
-      <header className={shared.header}>
-        <div>
-          <h1 className={shared.title}>{header.headline}</h1>
-          <div className={shared.line}>{header.line}</div>
-        </div>
-        {header.invite ? (
-          <div className={shared.headActions}>
-            <Button href={header.invite.href} variant="primary">
-              {header.invite.label}
-            </Button>
+      {/* With facts, the head and its card side by side, as Settings and Plan draw them. */}
+      <div className={header.facts ? head.head : undefined}>
+        <header className={shared.header}>
+          <div>
+            <h1 className={shared.title}>{header.headline}</h1>
+            <div className={shared.line}>{header.line}</div>
           </div>
+          {header.invite ? (
+            <div className={shared.headActions}>
+              <Button href={header.invite.href} variant="primary">
+                {header.invite.label}
+              </Button>
+            </div>
+          ) : null}
+        </header>
+        {header.facts ? (
+          <Facts title={header.facts.title} rows={header.facts.rows} data-v2-seats-facts="" />
         ) : null}
-      </header>
+      </div>
 
       {notice ? (
         <p className={shared.note} role="status" data-v2-addition="">

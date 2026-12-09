@@ -700,3 +700,34 @@ describe('seatsView: the headline (v2-seats.html)', () => {
     expect(seatsView(d, { ...p.viewer(), seatId: priya.id }).header.headline).toBe('Seats');
   });
 });
+
+describe('seatsView: the seats of this plan and the next (v2-seats.html, full and Free)', () => {
+  it('on Free: Free’s one seat, this plan, and Pro’s two', () => {
+    expect(seatsPreview(FREE).header.facts).toEqual({
+      title: 'Seats',
+      rows: [
+        { label: 'Free', value: '1 seat', note: 'This plan' },
+        { label: 'Pro', value: '2 seats', note: null },
+      ],
+    });
+  });
+
+  it('on Pro: Pro’s two, this plan, and Agency’s five', () => {
+    expect(seatsPreview(PRO_FULL).header.facts?.rows).toEqual([
+      { label: 'Pro', value: '2 seats', note: 'This plan' },
+      { label: 'Agency', value: '5 seats', note: null },
+    ]);
+  });
+
+  it('on Agency, the top plan: none, as the seat price in the foot says what more costs', () => {
+    expect(seatsPreview(OWNER).header.facts).toBeNull();
+  });
+
+  it('draws the card beside the head on Free, and none on Agency', () => {
+    const html = (path: string) => renderToStaticMarkup(<SeatsScreen data={seatsPreview(path)} />);
+    expect(/<dl[^>]*data-v2-seats-facts=""[^>]*>/.exec(html(FREE))?.[0]).toContain(
+      'aria-label="Seats"',
+    );
+    expect(html(OWNER)).not.toContain('data-v2-seats-facts');
+  });
+});

@@ -21,6 +21,8 @@ export const SEATS_COPY = {
       limit === 2
         ? `Both of your ${count(limit)} seats are in use.`
         : `All ${count(limit)} of your seats are in use.`,
+    seats: (n: number) => `${count(n)} ${plural(n, 'seat', 'seats')}`,
+    thisPlan: 'This plan',
     inUse: (used: number, limit: number) =>
       `${count(used)} of ${count(limit)} ${plural(limit, 'seat', 'seats')} are in use.`,
   },
