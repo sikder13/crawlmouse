@@ -204,6 +204,32 @@ describe('LiveCrawl', () => {
     expect(open[0]!.getAttribute('href')).toBe(`/audit/${CHECK}`);
   });
 
+  // CTO 050: the job lines come from the page, not the stream, so a stream that never falls silent
+  // left them at what the page said when it opened ("Crawl: waiting" while the crawl ran).
+  it('reads the page again for its job lines while the stream is live, and not when it has none', () => {
+    const next = { state: 'next' as const, done: 0, total: null, eta_at: null, latest_at: null };
+    const jobs = { crawl: next, crawler_tests: next, render: next };
+    /** A frame every 5 s, so the stream is never silent for SILENT_MS. */
+    const live = (from: number) => {
+      for (let i = 1; i <= 4; i++) {
+        act(() => void vi.advanceTimersByTime(5000));
+        const at = from + 5000 * i;
+        act(() =>
+          source().send([{ type: 'counts', at_ms: at, pages_crawled: 3 + i, links_found: 12 }], {
+            ...crawling.cursor,
+            at,
+          }),
+        );
+      }
+    };
+    act(() => source().send(crawling.events, crawling.cursor));
+    live(9000);
+    expect(refresh).not.toHaveBeenCalled();
+    act(() => root!.render(<LiveCrawl checkId={CHECK} host="shop.example" jobs={jobs} />));
+    live(29_000);
+    expect(refresh).toHaveBeenCalled();
+  });
+
   it('keeps its state through a dropped connection the browser retries', () => {
     act(() => source().send(crawling.events, crawling.cursor));
     act(() => source().drop());
