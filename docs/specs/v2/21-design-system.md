@@ -629,6 +629,7 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Dashboard, back on Free                             | `/v2-preview/screens/dashboard/free`                     | screen    |                                       |
 | Dashboard, Free, first check done                   | `/v2-preview/screens/dashboard/free-first`               | screen    |                                       |
 | Dashboard, Free, a fix proven                       | `/v2-preview/screens/dashboard/free-proven`              | screen    |                                       |
+| Dashboard, Free, a change the monthly check found   | `/v2-preview/screens/dashboard/free-change`              | screen    |                                       |
 | Dashboard, Free, a second site paused               | `/v2-preview/screens/dashboard/free-paused`              | screen    |                                       |
 | Dashboard, Free, both re-checks used                | `/v2-preview/screens/dashboard/free-rechecks`            | screen    |                                       |
 | Final-Site                                          | `/v2-preview/screens/site`                               | screen    |                                       |

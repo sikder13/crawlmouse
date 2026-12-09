@@ -22,7 +22,9 @@ function Head({ free }: { free: FreeView }) {
     <Card as="section" className={styles.head} data-v2-free-head="">
       <div className={styles.say}>
         <div className={styles.date}>{head.line}</div>
-        <h1 className={styles.title}>{head.title}</h1>
+        <h1 className={styles.title} data-v2-verdicts={head.verdicts.join(' ') || undefined}>
+          {head.title}
+        </h1>
         {head.body ? <p className={styles.body}>{head.body}</p> : null}
         <div className={styles.actions}>
           {head.actions.map((a) => (

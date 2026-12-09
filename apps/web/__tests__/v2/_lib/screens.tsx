@@ -16,6 +16,7 @@ import {
   dashboardPreview,
   freeBackDataset,
   freeBackViewer,
+  freeChangeViewer,
   freeFirstViewer,
   freePausedDataset,
   freeProvenDataset,
@@ -134,6 +135,9 @@ export const ACCOUNT_ELEMENTS: Record<string, () => React.ReactElement> = {
   ),
   '/v2-preview/screens/dashboard/free-proven': () => (
     <DashboardScreen data={dashboardView(freeProvenDataset(), freeProvenViewer())} />
+  ),
+  '/v2-preview/screens/dashboard/free-change': () => (
+    <DashboardScreen data={dashboardView(fixture('bad-site'), freeChangeViewer())} />
   ),
   '/v2-preview/screens/dashboard/free-paused': () => (
     <DashboardScreen data={dashboardView(freePausedDataset(), freeBackViewer())} />
