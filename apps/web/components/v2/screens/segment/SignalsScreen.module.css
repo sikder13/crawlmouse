@@ -80,13 +80,3 @@
     padding: 16px;
   }
 }
-
-/* The fold of signals that carry no weight (092: "Watching, no effect yet"). */
-.watched {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 10px;
-  font-size: var(--v2-text-small);
-}

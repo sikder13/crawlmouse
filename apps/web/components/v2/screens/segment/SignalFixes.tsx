@@ -3,11 +3,12 @@ import { Card } from '../../Card';
 import { Heading } from '../../Heading';
 import layout from '../../layout.module.css';
 import styles from './SegmentScreen.module.css';
-import own from './TabParts.module.css';
+import own from './SignalFixes.module.css';
 
 /**
- * The 092 tab pattern's parts (owner-approved, CTO note 094), for D1's tabs. E1 owns the shared
- * versions in SegmentParts (e1/inbox/188); these are swapped for them when that SHA is merged.
+ * "Fix these" for Signals, in the 092 pattern (CTO note 094). The shared `FixThese` in SegmentParts
+ * draws a section's fixes (`SectionFixesView`); the signals that count are not fixes in that list,
+ * so Signals ranks its missing ones here, in the same order and look.
  */
 
 export interface FixItem {
@@ -22,8 +23,7 @@ export interface FixItem {
   evidence?: ReactNode;
 }
 
-/** "Fix these": the section's fixes, largest effect first, numbered. */
-export function FixThese({
+export function SignalFixes({
   items,
   empty,
   aside,
@@ -68,29 +68,6 @@ export function FixThese({
       ) : (
         <p className={own.empty}>{empty}</p>
       )}
-    </Card>
-  );
-}
-
-/** "Seen, no effect on your grade": folded by default, its one-line summary on the fold. */
-export function SeenNoEffect({
-  title,
-  summary,
-  children,
-}: {
-  title: string;
-  summary: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <Card as="section" className={`${styles.panel} ${own.seenCard}`}>
-      <details className={own.seen} data-v2-seen="">
-        <summary>
-          <b>{title}</b>
-          {summary ? <span className={own.seenSummary}> · {summary}</span> : null}
-        </summary>
-        <div className={own.seenBody}>{children}</div>
-      </details>
     </Card>
   );
 }

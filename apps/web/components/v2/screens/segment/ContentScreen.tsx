@@ -3,7 +3,7 @@ import { Heading } from '../../Heading';
 import { hasPacketToCopy } from '../../../../lib/v2/view/no-packet';
 import type { ContentView } from '../../../../lib/v2/view/segment/content';
 import { ContentGrid } from './ContentGrid';
-import { ExportCsv, SectionFixes, VerdictCard } from './SegmentParts';
+import { ExportCsv, FixThese, VerdictCard } from './SegmentParts';
 import { SegmentShell } from './SegmentShell';
 import layout from '../../layout.module.css';
 import styles from './SegmentScreen.module.css';
@@ -26,12 +26,7 @@ export function ContentScreen({ data }: { data: ContentView }) {
         tiles={data.tiles}
         coverage={data.coverage}
       />
-      <SectionFixes
-        heading="Fixes for quotable content"
-        fixes={data.fixes}
-        note={data.fixesNote}
-        asks={frame}
-      />
+      <FixThese fixes={data.fixes} note={data.fixesNote} asks={frame} />
       {data.grid ? (
         <Card as="section" className={styles.panel}>
           <div className={`${layout.row} ${styles.hd}`}>

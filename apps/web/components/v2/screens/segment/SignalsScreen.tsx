@@ -9,8 +9,8 @@ import {
   type SignalsView,
 } from '../../../../lib/v2/view/segment/signals';
 import { numberWord } from '../../../../lib/v2/words';
-import { VerdictCard } from './SegmentParts';
-import { FixThese, SeenNoEffect } from './TabParts';
+import { SeenNoEffect, VerdictCard } from './SegmentParts';
+import { SignalFixes } from './SignalFixes';
 import { SegmentShell } from './SegmentShell';
 import layout from '../../layout.module.css';
 import styles from './SegmentScreen.module.css';
@@ -36,7 +36,7 @@ export function SignalsScreen({ data }: { data: SignalsView }) {
         tiles={data.tiles}
         coverage={data.coverage}
       />
-      <FixThese
+      <SignalFixes
         items={toFix.map((r) => ({
           key: r.signal,
           title: r.name,
@@ -50,21 +50,11 @@ export function SignalsScreen({ data }: { data: SignalsView }) {
         empty="Every signal that counts towards the grade is present."
         aside="the signals that count towards the grade"
       />
-      {watched.length ? (
-        <SeenNoEffect
-          title="Watching, no effect on your grade yet"
-          summary={watched.map((r) => r.name).join(', ')}
-        >
-          <ul className={own.watched}>
-            {watched.map((r) => (
-              <li key={r.signal}>
-                <b>{r.name}</b> <StatusPill state={r.status.state}>{r.status.label}</StatusPill>
-                <span className={own.where}>{r.readers}</span>
-              </li>
-            ))}
-          </ul>
-        </SeenNoEffect>
-      ) : null}
+      <SeenNoEffect
+        heading="Watching, no effect on your grade yet"
+        summary={watched.map((r) => r.name).join(', ')}
+        rows={watched.map((r) => ({ name: r.name, text: r.readers }))}
+      />
       <Card as="section" className={styles.panel}>
         <div className={`${layout.row} ${own.head}`}>
           <Heading level={2} size="s">

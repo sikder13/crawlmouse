@@ -1,4 +1,4 @@
-/* The 092 tab pattern's parts (d1/092/src/r.css): Fix these, and the Seen, no effect fold. */
+/* Signals' Fix these, in the 092 pattern (d1/092/src/r.css). */
 
 .head {
   justify-content: space-between;
@@ -78,8 +78,7 @@
   cursor: pointer;
 }
 
-.evidence summary:focus-visible,
-.seen summary:focus-visible {
+.evidence summary:focus-visible {
   outline: 2px solid var(--v2-focus);
   outline-offset: 2px;
 }
@@ -93,46 +92,4 @@
   margin: 0;
   padding: 18px 24px;
   font-size: var(--v2-text-small);
-}
-
-.seenCard {
-  padding: 0;
-}
-
-.seen summary {
-  cursor: pointer;
-  padding: 18px 24px;
-  font-size: var(--v2-text-small);
-}
-
-.seenSummary {
-  color: var(--v2-fg2);
-}
-
-.seenBody {
-  padding: 0 24px 20px;
-}
-
-@media (max-width: 760px) {
-  .head {
-    padding: 16px 16px 10px;
-  }
-
-  .fixes {
-    padding: 0 16px;
-  }
-
-  .fix {
-    grid-template-columns: 24px minmax(0, 1fr);
-    gap: 8px;
-  }
-
-  .seen summary,
-  .empty {
-    padding: 16px;
-  }
-
-  .seenBody {
-    padding: 0 16px 16px;
-  }
 }

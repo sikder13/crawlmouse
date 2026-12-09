@@ -122,7 +122,8 @@ describe.each(SEGMENT_VARIANTS)('Signals in the 092 pattern, %s', (variant) => {
   });
 
   it('folds the signals that carry no weight, by name, closed', () => {
-    const fold = /<details[^>]*data-v2-seen=""[^>]*>[\s\S]*?<\/details>/.exec(out)?.[0] ?? '';
+    const fold =
+      /<details[^>]*data-v2-seen-no-effect=""[^>]*>[\s\S]*?<\/details>/.exec(out)?.[0] ?? '';
     expect(fold).not.toMatch(/<details[^>]*\sopen/);
     expect(text(fold)).toContain('Watching, no effect on your grade yet');
     for (const r of watched) expect(text(fold)).toContain(r.name);
