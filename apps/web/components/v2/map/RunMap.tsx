@@ -78,6 +78,7 @@ export const RunMap = memo(function RunMap({
   );
 
   const wrap = useRef<HTMLDivElement>(null);
+  const glow = useRef<HTMLSpanElement>(null);
   const edgesRef = useRef<HTMLCanvasElement>(null);
   const nodesRef = useRef<HTMLCanvasElement>(null);
   const painter = useRef<RunPainter | null>(null);
@@ -101,14 +102,16 @@ export const RunMap = memo(function RunMap({
     set(c, 'v2DrawnNodes', String(p.painted));
     set(c, 'v2Midway', String(p.midway));
     // The soft pool of glow behind the home page (the file's atmosphere), where it is drawn.
+    // Its box overhangs the map by a tenth on each side, so the home page sits 10% further in.
     const box = wrap.current;
-    if (box && p.home) {
-      const hx = `${Math.round((p.home.x / (box.clientWidth || 1)) * 100)}%`;
-      const hy = `${Math.round((p.home.y / (box.clientHeight || 1)) * 100)}%`;
-      if (box.style.getPropertyValue('--v2-run-hx') !== hx)
-        box.style.setProperty('--v2-run-hx', hx);
-      if (box.style.getPropertyValue('--v2-run-hy') !== hy)
-        box.style.setProperty('--v2-run-hy', hy);
+    if (box && glow.current && p.home) {
+      const hx = Math.round((p.home.x / (box.clientWidth || 1)) * 100);
+      const hy = Math.round((p.home.y / (box.clientHeight || 1)) * 100);
+      const pool = `radial-gradient(38% 46% at calc(${hx}% + 10%) calc(${hy}% + 10%), rgba(var(--v2-m2-glow), 0.09), transparent 70%)`;
+      if (glow.current.dataset.v2At !== `${hx},${hy}`) {
+        glow.current.dataset.v2At = `${hx},${hy}`;
+        glow.current.style.backgroundImage = pool;
+      }
     }
     // "settled" once the layout for these pages has landed and been painted with nothing in motion:
     // what a test waits for before it reads the map.
@@ -202,6 +205,7 @@ export const RunMap = memo(function RunMap({
       data-v2-map=""
       data-v2-layout="pending"
     >
+      <span ref={glow} className={styles.glow} aria-hidden="true" />
       <canvas ref={edgesRef} className={`${styles.canvas} ${styles.edges}`} aria-hidden="true" />
       <canvas
         ref={nodesRef}

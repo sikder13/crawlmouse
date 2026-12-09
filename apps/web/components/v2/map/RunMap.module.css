@@ -6,16 +6,12 @@
   min-height: 240px;
 }
 
-/* The atmosphere: one soft pool of the theme's glow around the home page, as Home's backdrop has. */
-.map::before {
-  content: '';
+/* The atmosphere: one soft pool of the theme's glow around the home page, as Home's backdrop has.
+   Centred until the home page is drawn; RunMap moves it there. */
+.glow {
   position: absolute;
   inset: -10%;
-  background: radial-gradient(
-    38% 46% at calc(var(--v2-run-hx, 50%) + 10%) calc(var(--v2-run-hy, 50%) + 10%),
-    rgba(var(--v2-m2-glow), 0.09),
-    transparent 70%
-  );
+  background: radial-gradient(38% 46% at 60% 60%, rgba(var(--v2-m2-glow), 0.09), transparent 70%);
   pointer-events: none;
 }
 
@@ -30,7 +26,7 @@
 /* Idle breathing, the file's: the links and the glow pool ease to 80% opacity and back over 7 s, by
    opacity alone, which the compositor runs without the script. Only while the check runs: once it
    has ended nothing moves (lib/v2/motion.ts, `still`). Not under reduced motion. */
-.map::before,
+.glow,
 .edges {
   animation: v2RunBreathe 7s ease-in-out infinite;
 }
@@ -45,13 +41,13 @@
   }
 }
 
-.final::before,
+.final .glow,
 .final .edges {
   animation: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .map::before,
+  .glow,
   .edges {
     animation: none;
   }

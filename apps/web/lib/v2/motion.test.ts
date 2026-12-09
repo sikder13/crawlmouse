@@ -54,7 +54,7 @@ describe('the motion inventory', () => {
         `animation:\\s*v2RunBreathe\\s+${b.duration_ms / 1000}s\\s+${b.easing}\\s+infinite;`,
       ),
     );
-    const stop = /\.final::before,\s*\.final \.edges\s*\{\s*animation:\s*none;\s*\}/;
+    const stop = /\.final \.glow,\s*\.final \.edges\s*\{\s*animation:\s*none;\s*\}/;
     expect(css).toMatch(stop);
   });
 });
