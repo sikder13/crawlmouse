@@ -183,7 +183,7 @@ export function CheckEmailScreen({
             <LiveRegion
               role="alert"
               className={styles.error}
-              text={refused ? SEND_COPY[refused] : null}
+              text={refused ? sender.copy(refused) : null}
             />
             {/* One live region throughout: D2's boxed info notice once the link is sent again
                 (ck_resent), the person check's line while it runs, and empty before either. */}

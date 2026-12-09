@@ -105,11 +105,9 @@ test('each refusal is drawn where the design puts it, and the form can be sent a
   await page.unrouteAll();
   await answer(page, 429, { code: 'rate_limited' });
   await send(page, 'ann@example.com');
-  const limited = alert('Too many sign-in links for this address or network.');
+  const limited = alert('Too many sign-in links in the last hour.');
   await expect(limited).toBeVisible();
-  await expect(limited.locator('b')).toHaveText(
-    'Too many sign-in links for this address or network.',
-  );
+  await expect(limited.locator('b')).toHaveText('Too many sign-in links in the last hour.');
   expect(await below(page.getByLabel('Email'), limited)).toBe(true);
   expect(await below(limited, button)).toBe(true);
   await expect(fieldError).toHaveCount(0);

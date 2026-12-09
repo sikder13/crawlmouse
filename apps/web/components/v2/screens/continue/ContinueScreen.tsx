@@ -204,7 +204,7 @@ function Expired() {
           role="alert"
           id={`${ids}-error`}
           className={styles.error}
-          text={refused ? SEND_COPY[refused] : null}
+          text={refused ? sender.copy(refused) : null}
         />
         <LiveRegion
           role="status"
