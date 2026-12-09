@@ -3,9 +3,20 @@
  * a Pro account with a payment due. Built apart from the Free dashboard (dashboard.ts, D1's), from
  * the shared read-only helpers, so the two never edit one file.
  */
-import { instant, type Change, type Check, type Site } from '@crawlmouse/types/v2';
+import {
+  instant,
+  type Change,
+  type Check,
+  type Fix,
+  type Site,
+  type Verdict,
+} from '@crawlmouse/types/v2';
+import { TRIAL_DAYS } from '../copy/account';
+import { formatPlanPrice } from '../copy/plan-price';
+import { fixesAsOf } from '../dataset-lookups';
+import { isBlocked, isChallenged } from '../sentences';
 import { PRO_DASHBOARD_COPY as COPY } from '../copy/dashboard-pro';
-import { dayDate, hourMinute, nextWeekly } from '../format';
+import { calendarDays, dayDate, hourMinute, nextWeekly, weekdayLong } from '../format';
 import {
   primarySites,
   resultChecks,
@@ -24,6 +35,10 @@ import type { NextChecks } from './site';
 /** An invitation link works for this long (the design's seat frame: "works for 7 days"). */
 const INVITE_DAYS = 7;
 const DAY_MS = 86_400_000;
+/** The trial headline takes over in the trial's last days (the design's "Trial ends in 3 days"). */
+const TRIAL_LAST_DAYS = 3;
+/** Pro stays on this long after a failed payment (the design's payfail frame: "for 7 days"). */
+const GRACE_DAYS = 7;
 
 export interface PlanUseRow {
   key: 'sites' | 'seats' | 'rechecks' | 'renders';
@@ -61,7 +76,33 @@ export interface ProChangesView {
   rows: ProChangeRow[];
 }
 
+export interface HeadlineAction extends Link {
+  primary: boolean;
+  /** A form post (the billing portal opens Stripe's page from a POST); a link otherwise. */
+  post?: true;
+}
+
+/** Stripe's billing portal, opened by a POST (app/api/billing/portal). */
+const PORTAL = '/api/billing/portal';
+
+export interface EvidenceRow {
+  label: string;
+  value: string;
+  note: string | null;
+}
+
+export interface HeadlineView {
+  /** Which of the design's situations this is: the frame name in v2-dashboard-pro.html. */
+  situation: 'change' | 'proven' | 'regressed' | 'quiet' | 'trial3' | 'payfail';
+  meta: string;
+  title: string;
+  lead: string;
+  actions: HeadlineAction[];
+  evidence: { title: string; rows: EvidenceRow[] } | null;
+}
+
 export interface ProDashboardView {
+  headline: HeadlineView;
   planUse: PlanUseRow[];
   sites: { line: string | null; rows: ProSiteRow[] };
   /** Null on a week with no change; the quiet card is drawn from `lastChange`. */
@@ -316,6 +357,312 @@ function changesView(v: AccountView): ProChangesView | null {
   };
 }
 
+const verdictWord = (v: string | undefined) =>
+  v === undefined
+    ? COPY.verdict.unknown
+    : isBlocked(v as Verdict)
+      ? COPY.verdict.blocked
+      : isChallenged(v as Verdict)
+        ? COPY.verdict.challenged
+        : COPY.verdict.allowed;
+
+/** "Fri 30 Oct 2026 · 06:02 · weekly check": when the check ran, and what ran it. */
+function checkMeta(v: AccountView, c: Check): string {
+  const zone = zoneOf(v);
+  const kind =
+    c.trigger === 'scheduled'
+      ? COPY.headline.weekly
+      : c.trigger === 'manual' || c.trigger === 'fix_recheck'
+        ? COPY.headline.recheck
+        : null;
+  return [longDate(c.finished_at!, zone), hourMinute(c.finished_at!, zone), kind]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+const longDate = (ts: string, zone: string) =>
+  `${dayDate(ts, zone)} ${new Date(ts).toLocaleString('en-GB', { year: 'numeric', timeZone: zone })}`;
+
+/** The top open fix across the sites that hold a slot: the engine's rank on the first site that has one. */
+function topOpenFix(v: AccountView): { fix: Fix; site: Site; check: Check } | null {
+  for (const site of primarySites(v)) {
+    const check = resultChecks(v, site.id).at(-1);
+    if (!check) continue;
+    const fix = fixesAsOf(v.d, check).find((f) => f.status !== 'verified_resolved');
+    if (fix) return { fix, site, check };
+  }
+  return null;
+}
+
+function blockedHeadline(v: AccountView, window: readonly Change[], c: Change): HeadlineView {
+  const zone = zoneOf(v);
+  const { now, before } = checksOf(v, c);
+  const crawled = now.coverage?.pages_crawled ?? null;
+  const fix = c.fix_id ? v.d.fixes.find((f) => f.id === c.fix_id) : undefined;
+  const ai = before
+    ? scoreMoves(now, before, c).find((m) => m.grade === 'ai_readability')
+    : undefined;
+  const minutes = fix?.effort?.kind === 'minutes' ? fix.effort.minutes : null;
+  const others = window.filter(
+    (x) => x.id !== c.id && x.subject === 'crawler_access' && x.kind === 'opened',
+  );
+  const cellOf = (k: 'technical_seo' | 'ai_readability', x: Check) =>
+    k === 'technical_seo' ? seoOf(x) : aiOf(x);
+  const gradeRow = (k: 'technical_seo' | 'ai_readability'): EvidenceRow[] => {
+    const a = before ? cellOf(k, before) : null;
+    const b = cellOf(k, now);
+    return a && b
+      ? [
+          {
+            label: GRADE_NAMES[k],
+            value: COPY.headline.arrow(`${a.letter} ${a.score}`, `${b.letter} ${b.score}`),
+            note: null,
+          },
+        ]
+      : [];
+  };
+  const crawlerRow = (x: Change, note: string | null): EvidenceRow => ({
+    label: x.ua!,
+    value: COPY.headline.arrow(
+      verdictWord(before ? crawlerOf(before, x)?.verdict : undefined),
+      verdictWord(crawlerOf(now, x)?.verdict),
+    ),
+    note,
+  });
+  const added = c.cause?.diff?.added ?? [];
+  return {
+    situation: 'change',
+    meta: checkMeta(v, now),
+    title: `${c.summary}.`,
+    lead: [
+      COPY.headline.ruleBlocks(
+        c.where,
+        crawled !== null && c.pages_affected >= crawled ? null : c.pages_affected,
+      ),
+      ai ? COPY.headline.fell(GRADE_NAMES.ai_readability, ai.from, ai.to) : null,
+      minutes !== null
+        ? COPY.headline.takes(fix!.type === 'robots_txt_blocks_crawler', minutes)
+        : null,
+    ]
+      .filter(Boolean)
+      .join(' '),
+    actions: [
+      ...(fix
+        ? [
+            {
+              label: COPY.changes.openFix(fixName(fix.number)),
+              href: auditHrefs(now.id).fix(fix.id),
+              primary: true,
+            },
+          ]
+        : []),
+      {
+        label: COPY.changes.openChange,
+        href: action(
+          'changeLog',
+          COPY.changes.openChange,
+          {},
+          { query: `?site=${c.site_id}&change=${c.id}` },
+        ).href,
+        primary: !fix,
+      },
+    ],
+    evidence: before
+      ? {
+          title: COPY.headline.arrow(
+            dayDate(before.finished_at!, zone),
+            dayDate(now.finished_at!, zone),
+          ),
+          rows: [
+            crawlerRow(
+              c,
+              c.cause?.changed_at && added.length
+                ? COPY.headline.addedTo(
+                    c.where,
+                    `${dayDate(c.cause.changed_at, zone)} ${hourMinute(c.cause.changed_at, zone)}`,
+                    added,
+                  )
+                : null,
+            ),
+            ...gradeRow('ai_readability'),
+            ...gradeRow('technical_seo'),
+            ...others.map((x) =>
+              crawlerRow(
+                x,
+                [
+                  x.cause?.changed_at === c.cause?.changed_at ? COPY.headline.sameRule : null,
+                  unscored(now, x) ? COPY.headline.notScored : null,
+                ]
+                  .filter(Boolean)
+                  .join(' ') || null,
+              ),
+            ),
+          ],
+        }
+      : null,
+  };
+}
+
+function provenHeadline(v: AccountView, c: Change, fix: Fix): HeadlineView {
+  const zone = zoneOf(v);
+  const { now, before } = checksOf(v, c);
+  const proof = standingProof(v.d, fix.id, v.now)!;
+  const marked = v.d.fix_events
+    .filter((e) => e.fix_id === fix.id && e.kind === 'marked_done')
+    .at(-1);
+  const move = before ? scoreMoves(now, before, c)[0] : undefined;
+  return {
+    situation: 'proven',
+    meta: checkMeta(v, now),
+    title: COPY.headline.proven(c.summary),
+    lead: [
+      marked ? COPY.headline.markedOn(fixName(fix.number), dayDate(marked.at, zone)) : null,
+      move
+        ? COPY.headline.rose(
+            GRADE_NAMES[move.grade],
+            `${move.fromLetter} ${move.from}`,
+            `${move.toLetter} ${move.to}`,
+          )
+        : null,
+    ]
+      .filter(Boolean)
+      .join(' '),
+    actions: [{ label: COPY.changes.openProof, href: proofHref(proof), primary: true }],
+    evidence:
+      before && move
+        ? {
+            title: COPY.headline.beforeAfter,
+            rows: [
+              {
+                label: COPY.headline.before(dayDate(before.finished_at!, zone)),
+                value: `${GRADE_NAMES[move.grade]} ${move.fromLetter} ${move.from}`,
+                note: null,
+              },
+              {
+                label: COPY.headline.after(dayDate(now.finished_at!, zone)),
+                value: `${GRADE_NAMES[move.grade]} ${move.toLetter} ${move.to}`,
+                note: null,
+              },
+            ],
+          }
+        : null,
+  };
+}
+
+function quietHeadline(v: AccountView): HeadlineView {
+  const zone = zoneOf(v);
+  const sites = primarySites(v);
+  const latest = sites
+    .map((s) => resultChecks(v, s.id).at(-1))
+    .filter((c): c is Check => c !== undefined)
+    .sort((a, b) => instant(b.finished_at!) - instant(a.finished_at!))[0];
+  const top = topOpenFix(v);
+  return {
+    situation: 'quiet',
+    meta: latest ? checkMeta(v, latest) : longDate(v.now, zone),
+    title: COPY.headline.quiet(v.d.sites.length),
+    lead: [
+      latest ? COPY.headline.noChangeFound(weekdayLong(latest.finished_at!, zone)) : null,
+      top ? COPY.headline.topFix(fixName(top.fix.number), top.site.host, top.fix.title) : null,
+    ]
+      .filter(Boolean)
+      .join(' '),
+    actions: top
+      ? [
+          {
+            label: COPY.changes.openFix(fixName(top.fix.number)),
+            href: auditHrefs(top.check.id).fix(top.fix.id),
+            primary: true,
+          },
+        ]
+      : [],
+    evidence: {
+      title: COPY.headline.bySite,
+      rows: [...v.d.sites]
+        .sort((a, b) => instant(a.created_at) - instant(b.created_at) || a.id.localeCompare(b.id))
+        .map((s) => ({ label: s.host, value: weekCell(v, s), note: null })),
+    },
+  };
+}
+
+function trialHeadline(v: AccountView, daysLeft: number): HeadlineView {
+  const zone = zoneOf(v);
+  const ends = v.account.trial_ends_at!;
+  const slots = primarySites(v).length;
+  return {
+    situation: 'trial3',
+    meta: `${longDate(v.now, zone)} · ${COPY.headline.trialDay(TRIAL_DAYS - daysLeft, TRIAL_DAYS)}`,
+    title: COPY.headline.trialEnds(dayDate(ends, zone)),
+    lead: COPY.headline.trialLead(slots),
+    actions: [
+      {
+        label: COPY.headline.keepMonthly(formatPlanPrice('pro', 'month')),
+        href: action('plan', '').href,
+        primary: true,
+      },
+      {
+        label: COPY.headline.keepYearly(formatPlanPrice('pro', 'year')),
+        href: action('plan', '').href,
+        primary: false,
+      },
+    ],
+    evidence: {
+      title: COPY.headline.onFree,
+      rows: COPY.headline.freeRows(slots),
+    },
+  };
+}
+
+function payfailHeadline(v: AccountView): HeadlineView {
+  const zone = zoneOf(v);
+  const since =
+    v.account.state_history.filter((h) => h.state === 'past_due').at(-1)?.since ?? v.now;
+  const until = new Date(instant(since) + GRACE_DAYS * DAY_MS).toISOString();
+  const slots = primarySites(v).length;
+  return {
+    situation: 'payfail',
+    meta: longDate(v.now, zone),
+    title: COPY.headline.payFailed(
+      formatPlanPrice('pro', v.account.billing_period_months === 12 ? 'year' : 'month'),
+    ),
+    lead: COPY.headline.payLead(longDate(until, zone)),
+    actions: [{ label: COPY.headline.manageBilling, href: PORTAL, primary: true, post: true }],
+    evidence: {
+      title: COPY.headline.ifNotUpdated,
+      rows: COPY.headline.payRows(dayDate(until, zone), slots),
+    },
+  };
+}
+
+/**
+ * The one situation the headline names. The design draws each alone; with several at once the
+ * order is: money first (a failed payment, a trial in its last 3 days), then what a check found,
+ * worst first (a proven fix regressed, a scored crawler newly blocked), then good news (a fix
+ * proven), then the quiet week.
+ */
+function headlineView(v: AccountView): HeadlineView {
+  if (v.account.state === 'past_due') return payfailHeadline(v);
+  if (v.account.state === 'pro_trial' && v.account.trial_ends_at) {
+    const left = calendarDays(v.now, v.account.trial_ends_at, zoneOf(v));
+    if (left <= TRIAL_LAST_DAYS) return trialHeadline(v, left);
+  }
+  const windows = primarySites(v).map((s) => ({ s, w: siteWindow(v, s) }));
+  for (const { s, w } of windows) {
+    const now = resultChecks(v, s.id).at(-1)!;
+    const blocked = w.find(
+      (c) => c.kind === 'opened' && c.subject === 'crawler_access' && !unscored(now, c),
+    );
+    if (blocked) return blockedHeadline(v, w, blocked);
+  }
+  for (const { w } of windows) {
+    for (const c of w.filter((x) => x.kind === 'resolved' && x.fix_id)) {
+      const fix = v.d.fixes.find((f) => f.id === c.fix_id)!;
+      if (standingProof(v.d, fix.id, v.now)) return provenHeadline(v, c, fix);
+    }
+  }
+  return quietHeadline(v);
+}
+
 /** The "This week" cell: a newly blocked scored crawler, a fix proven, or no change. */
 function weekCell(v: AccountView, s: Site): string {
   const window = siteWindow(v, s);
@@ -344,6 +691,7 @@ export function proDashboardView(
     (a, b) => instant(a.created_at) - instant(b.created_at) || a.id.localeCompare(b.id),
   );
   return {
+    headline: headlineView(v),
     planUse: planUse(v),
     sites: {
       line: sitesLine(v, next),

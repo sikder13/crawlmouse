@@ -147,3 +147,94 @@ describe('Changes this week', () => {
     ]);
   });
 });
+
+describe('Headline', () => {
+  it('a scored crawler newly blocked: the design’s "change" frame, from bad-site.json', () => {
+    const h = home().headline;
+    expect(h.situation).toBe('change');
+    // Check …06 finished 10:02Z = 06:02 EDT, scheduled. AI total 41 → 22; fix …00 effort 5 minutes.
+    expect(h.meta).toBe('Fri 30 Oct 2026 · 06:02 · weekly check');
+    expect(h.title).toBe('Claude-SearchBot is now blocked on example-outfitter.com.');
+    expect(h.lead).toBe(
+      'A new robots.txt rule blocks it on every page. AI readability fell from 41 to 22. Removing the rule takes about 5 minutes.',
+    );
+    expect(h.actions.map((a) => [a.label, a.primary])).toEqual([
+      ['Open Fix 00', true],
+      ['Open the change', false],
+    ]);
+    // Check …05 (Thu 29 Oct): Claude-SearchBot allowed_thin, AI D 41, SEO B+ 80; robots.txt changed
+    // 23:40Z = 19:40 EDT, adding the three lines in cause.diff.added.
+    expect(h.evidence).toEqual({
+      title: 'Thu 29 Oct → Fri 30 Oct',
+      rows: [
+        {
+          label: 'Claude-SearchBot',
+          value: 'Allowed → Blocked',
+          note: 'Added to robots.txt Thu 29 Oct 19:40: User-agent: ClaudeBot · User-agent: Claude-SearchBot · Disallow: /',
+        },
+        { label: 'AI readability', value: 'D 41 → F 22', note: null },
+        { label: 'Technical SEO', value: 'B+ 80 → B 79', note: null },
+        {
+          label: 'ClaudeBot',
+          value: 'Allowed → Blocked',
+          note: 'Same rule. Not scored: it trains models and does not answer people',
+        },
+      ],
+    });
+  });
+
+  it('a fix proven, when no crawler was blocked: the "proven" frame', () => {
+    const d = structuredClone(bad);
+    d.changes = d.changes.filter((c) => c.subject !== 'crawler_access');
+    const h = at(d.as_of, d).headline;
+    expect(h.situation).toBe('proven');
+    // Fix …14 marked done 28 Oct 15:20Z (Wed 28 Oct); technical_seo B 79 at …0b → B+ 84 at …0c.
+    expect(h.title).toBe('Fixed, and proven: nahltech.com: 3 orphan pages now linked.');
+    expect(h.lead).toBe(
+      'You marked Fix 01 done on Wed 28 Oct. Technical SEO rose from B 79 to B+ 84.',
+    );
+    expect(h.actions.map((a) => a.label)).toEqual(['Open the proof']);
+  });
+
+  it('a quiet week names the top open fix and each site', () => {
+    const d = structuredClone(bad);
+    const latest = new Set(['…06', '…0c', '…16'].map((s) => s.slice(1)));
+    d.changes = d.changes.filter((c) => !latest.has(c.check_id.slice(-2)));
+    const h = at(d.as_of, d).headline;
+    expect(h.situation).toBe('quiet');
+    expect(h.title).toBe('Nothing new on your 5 sites this week.');
+    // Fix …01 has rank 1 on example-outfitter.com: "Let GPTBot and PerplexityBot through Cloudflare".
+    expect(h.lead).toBe(
+      'Friday’s checks found no change. Your top open fix is still Fix 01 on example-outfitter.com: Let GPTBot and PerplexityBot through Cloudflare.',
+    );
+    expect(h.evidence!.rows.map((r) => r.value)).toEqual(Array(5).fill('No change'));
+  });
+
+  it('a trial in its last 3 days leads with keeping Pro', () => {
+    // Trial ends 8 Nov 02:41Z = Sat 7 Nov in Indiana; Wed 4 Nov is 3 days before: day 11 of 14.
+    const h = at('2026-11-04T15:00:00Z').headline;
+    expect(h.situation).toBe('trial3');
+    expect(h.meta).toBe('Wed 4 Nov 2026 · Pro trial, day 11 of 14');
+    expect(h.title).toBe('Your Pro trial ends on Sat 7 Nov.');
+    expect(h.actions.map((a) => a.label)).toEqual([
+      'Keep Pro, $19 a month',
+      'Keep Pro, $190 a year',
+    ]);
+  });
+
+  it('a failed payment leads, with the 7-day grace and the billing portal', () => {
+    const d = structuredClone(bad);
+    d.accounts[0]!.state = 'past_due';
+    d.accounts[0]!.state_history.push({ state: 'past_due', since: '2026-10-30T09:00:00Z' });
+    const h = at(d.as_of, d).headline;
+    expect(h.situation).toBe('payfail');
+    expect(h.title).toBe('Your payment of $19 did not go through.');
+    // 30 Oct 09:00Z + 7 days = 6 Nov 09:00Z, Fri 6 Nov in Indiana.
+    expect(h.lead).toBe(
+      'Pro stays on for 7 days, until Fri 6 Nov 2026. Update the card before then to keep it.',
+    );
+    expect(h.actions).toEqual([
+      { label: 'Manage billing', href: '/api/billing/portal', primary: true, post: true },
+    ]);
+  });
+});

@@ -64,4 +64,69 @@ export const PRO_DASHBOARD_COPY = {
     openChange: 'Open the change',
     onHost: (summary: string, host: string) => `${summary} on ${host}`,
   },
+  verdict: {
+    allowed: 'Allowed',
+    blocked: 'Blocked',
+    challenged: 'Challenged',
+    unknown: 'Not tested',
+  },
+  headline: {
+    weekly: 'weekly check',
+    recheck: 're-check',
+    arrow: (a: string, b: string) => `${a} → ${b}`,
+    ruleBlocks: (where: string, pages: number | null) =>
+      pages === null
+        ? `A new ${where} rule blocks it on every page.`
+        : `A new ${where} rule blocks it on ${pages} ${pages === 1 ? 'page' : 'pages'}.`,
+    fell: (grade: string, from: number, to: number) => `${grade} fell from ${from} to ${to}.`,
+    takes: (rule: boolean, minutes: number) =>
+      `${rule ? 'Removing the rule' : 'The fix'} takes about ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}.`,
+    addedTo: (where: string, at: string, lines: readonly string[]) =>
+      `Added to ${where} ${at}: ${lines.join(' · ')}`,
+    sameRule: 'Same rule.',
+    notScored: 'Not scored: it trains models and does not answer people',
+    proven: (summary: string) => `Fixed, and proven: ${summary}.`,
+    markedOn: (fix: string, day: string) => `You marked ${fix} done on ${day}.`,
+    rose: (grade: string, from: string, to: string) => `${grade} rose from ${from} to ${to}.`,
+    beforeAfter: 'Before and after',
+    before: (day: string) => `Before · ${day}`,
+    after: (day: string) => `After · ${day}`,
+    quiet: (sites: number) =>
+      `Nothing new on your ${sites} ${sites === 1 ? 'site' : 'sites'} this week.`,
+    noChangeFound: (weekday: string) => `${weekday}’s checks found no change.`,
+    topFix: (fix: string, host: string, title: string) =>
+      `Your top open fix is still ${fix} on ${host}: ${title}.`,
+    bySite: 'This week, by site',
+    trialDay: (day: number, of: number) => `Pro trial, day ${day} of ${of}`,
+    trialEnds: (day: string) => `Your Pro trial ends on ${day}.`,
+    trialLead: (sites: number) =>
+      `Keep Pro to keep weekly checks on all ${sites} ${sites === 1 ? 'site' : 'sites'}. If you do nothing, this account goes back to Free that day. Nothing you can see is deleted.`,
+    keepMonthly: (price: string) => `Keep Pro, ${price} a month`,
+    keepYearly: (price: string) => `Keep Pro, ${price} a year`,
+    onFree: 'What changes on Free',
+    freeRows: (sites: number) => [
+      { label: 'Checks', value: 'weekly → monthly', note: 'Free checks your first site only' },
+      {
+        label: 'Sites checked',
+        value: `${sites} → 1`,
+        note: sites > 1 ? `The other ${sites - 1} are paused, with their history kept` : null,
+      },
+      { label: 'Fixes you can open', value: 'all → 3', note: 'The three with the largest effect' },
+      { label: 'Seats · competitors · Slack', value: 'off', note: null },
+    ],
+    payFailed: (price: string) => `Your payment of ${price} did not go through.`,
+    payLead: (until: string) =>
+      `Pro stays on for 7 days, until ${until}. Update the card before then to keep it.`,
+    manageBilling: 'Manage billing',
+    ifNotUpdated: 'If the card is not updated',
+    payRows: (until: string, sites: number) => [
+      { label: `Until ${until}`, value: 'Pro as now', note: `Weekly checks on all ${sites} sites` },
+      {
+        label: `From ${until}`,
+        value: 'Free',
+        note: `${sites - 1} ${sites - 1 === 1 ? 'site' : 'sites'} paused, nothing deleted`,
+      },
+      { label: 'Receipts and cards', value: 'Stripe', note: 'Manage billing opens Stripe’s page' },
+    ],
+  },
 } as const;
