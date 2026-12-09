@@ -73,7 +73,7 @@ export function SiteScreen({
   /** Row 17: the full-render control or the plan line; none on a preview. */
   fullRender?: FullRenderControlView | null;
 }) {
-  const { header, grades, crawlers, fixes, settings, alerts } = data;
+  const { header, grades, crawlers, fixes, history, settings, alerts } = data;
   return (
     <AccountFrame shell={shell} currentIs="location" title={header.host}>
       <div className={styles.head}>
@@ -238,6 +238,25 @@ export function SiteScreen({
             {fixes.proven.bound ? <p className={styles.provenMut}>{fixes.proven.bound}</p> : null}
           </section>
         ) : null}
+      </Card>
+
+      <Card as="section" className={shared.panel} data-v2-site-history="">
+        <CardHead title={history.title} sub={history.sub} />
+        <Table
+          shade
+          label={history.title}
+          rowHeader
+          columns={[
+            { header: 'Check', mono: true },
+            { header: 'Why it ran' },
+            { header: 'Technical SEO', mono: true },
+            { header: 'AI readability', mono: true },
+          ]}
+          rows={history.rows.map((r) => ({
+            key: r.key,
+            cells: [r.when, r.why, r.seo, r.ai],
+          }))}
+        />
       </Card>
 
       <section className={`${shared.two} ${shared.twoWide} ${styles.panels}`}>

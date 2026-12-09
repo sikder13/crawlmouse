@@ -2,7 +2,7 @@
  * The site page's written sentences: the parts no record holds, every number a parameter. The lock
  * corrections for Final-Site follow.
  */
-import type { AlertRule } from '@crawlmouse/types/v2';
+import type { AlertRule, Check } from '@crawlmouse/types/v2';
 import type { Addition, CopyChange } from '../copy-registry';
 import { DEPLOY_BUCKET_S } from '../pipeline/deploy-bucket';
 import { aboutMinutes } from '../recheck';
@@ -24,6 +24,20 @@ const DEPLOY_BUCKET_MINUTES = DEPLOY_BUCKET_S / 60;
 export const FIX_PLACE_HEADER = 'Order';
 
 export const SITE_COPY = {
+  /** The table of each check's grades (v2-site.html). */
+  history: {
+    title: 'Grades by check',
+    since: (n: number, day: string) =>
+      `${n} ${plural(n, 'check', 'checks')} since ${day} · newest first`,
+    lastOf: (n: number, of: number) => `The last ${n} of ${of} checks · newest first`,
+    why: {
+      first_audit: 'First check',
+      manual: 'Re-check you asked for',
+      fix_recheck: 'Re-check after a fix',
+      scheduled: 'Scheduled check',
+      deploy: 'After a deploy',
+    } satisfies Record<Check['trigger'], string>,
+  },
   /** The card beside the site page's headline (v2-site.html). */
   facts: {
     thisCheck: 'This check',
@@ -422,6 +436,17 @@ SITE_CHANGES.push({
     'Open the Claude-SearchBot packet · +19 AI This check Technical SEO B+ 80 on Thu B 79 AI readability D 41 on Thu F 22 Scored AI crawlers 2 of 4 get in Next check Fri 6 Nov around 06:00 EST Grades, six checks',
   source:
     'Owner ruling: the approved v2 app design (d1 v2-site.html screen 1, CTO notes 070 and 073) sets a "This check" card beside the headline: each grade beside the one before, the scored AI crawlers that get in, and the next check (view: site.ts siteFacts)',
+});
+
+SITE_CHANGES.push({
+  screen: 'site',
+  kind: 'ruling',
+  // 06:02 is left bare: ZONE_CHANGES zone every 06:02 on this screen after this entry (D-17).
+  locked: 'estimated for 5 open Show all Settings for this site',
+  rendered:
+    'estimated for 5 open Show all Grades by check 6 checks since Sat 24 Oct · newest first Check Why it ran Technical SEO AI readability Fri 30 Oct 06:02 Scheduled check B 79 F 22 Thu 29 Oct 08:42 EDT Re-check you asked for B+ 80 D 41 Wed 28 Oct 16:04 EDT Re-check after a fix B+ 80 D 41 Tue 27 Oct 10:32 EDT Re-check you asked for B+ 80 D 41 Mon 26 Oct 09:14 EDT Re-check you asked for B 79 D 41 Sat 24 Oct 22:34 EDT First check B 79 D 41 Settings for this site',
+  source:
+    'Owner ruling: the approved v2 app design (d1 v2-site.html screen 1, CTO notes 070 and 073) adds "Grades by check" after the fixes: each result shown, newest first, with why it ran (view: site.ts gradesByCheck)',
 });
 
 export const SITE_ADDITIONS: Addition[] = [

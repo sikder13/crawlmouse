@@ -479,3 +479,38 @@ describe('the head’s facts card (v2-site.html, "This check")', () => {
     expect(v.header.facts.title).toBe('Last check, Fri 30 Oct');
   });
 });
+
+describe('grades by check (v2-site.html)', () => {
+  it('lists each check newest first: when, in the account’s zone, why it ran, and both grades', () => {
+    const v = siteView(bad, { accountId: BAD_ACCOUNT, now: bad.as_of }, OUTFITTER);
+    expect(v.history.title).toBe('Grades by check');
+    expect(v.history.sub).toBe('6 checks since Sat 24 Oct · newest first');
+    // finished_at in UTC, less four hours (EDT until 1 Nov): 10:02Z is 06:02, 02:34Z on the 25th is
+    // 22:34 on the 24th.
+    expect(v.history.rows.map((r) => [r.when, r.why, r.seo, r.ai])).toEqual([
+      ['Fri 30 Oct 06:02 EDT', 'Scheduled check', 'B 79', 'F 22'],
+      ['Thu 29 Oct 08:42 EDT', 'Re-check you asked for', 'B+ 80', 'D 41'],
+      ['Wed 28 Oct 16:04 EDT', 'Re-check after a fix', 'B+ 80', 'D 41'],
+      ['Tue 27 Oct 10:32 EDT', 'Re-check you asked for', 'B+ 80', 'D 41'],
+      ['Mon 26 Oct 09:14 EDT', 'Re-check you asked for', 'B 79', 'D 41'],
+      ['Sat 24 Oct 22:34 EDT', 'First check', 'B 79', 'D 41'],
+    ]);
+  });
+});
+
+describe('grades by check, past the six it shows', () => {
+  it('says how many of how many it lists, so the bound is not silent', () => {
+    const d = structuredClone(bad);
+    const first = d.checks.find((c) => c.site_id === OUTFITTER && c.trigger === 'first_audit')!;
+    d.checks.push({
+      ...structuredClone(first),
+      id: 'c0000000-0000-4000-8000-0000000000e1',
+      trigger: 'manual',
+      finished_at: '2026-10-25T12:00:00Z',
+      started_at: '2026-10-25T11:58:00Z',
+    });
+    const v = siteView(d, { accountId: BAD_ACCOUNT, now: bad.as_of }, OUTFITTER);
+    expect(v.history.sub).toBe('The last 6 of 7 checks · newest first');
+    expect(v.history.rows).toHaveLength(6);
+  });
+});

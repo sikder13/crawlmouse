@@ -168,6 +168,12 @@ export interface SiteView {
     cards: [GradeCardView, GradeCardView];
     actions: ActionView[];
   };
+  /** Grades by check: each result shown, newest first. */
+  history: {
+    title: string;
+    sub: string;
+    rows: { key: string; when: string; why: string; seo: string; ai: string }[];
+  };
   /** `columns` as the axis labels them, `dates` in full for a screen reader. */
   crawlers: { columns: string[]; dates: string[]; rows: CrawlerGridRowView[]; note: string };
   fixes: {
@@ -338,6 +344,26 @@ function aiCard(c: Check, prev: Check | null, zone: string, now: string): GradeC
       ? aiWithheldSummary(c, scoredCrawlersMeasured(c.crawlers))
       : null,
     verdicts,
+  };
+}
+
+function gradesByCheck(shown: readonly Check[], total: number, zone: string): SiteView['history'] {
+  const cell = (g: GradeCell | null) => (g ? `${g.letter} ${g.score}` : SITE_COPY.facts.withheld);
+  const first = shown[0]!;
+  return {
+    title: SITE_COPY.history.title,
+    // The page shows the last SHOWN_CHECKS results; when there were more, it says so.
+    sub:
+      total > shown.length
+        ? SITE_COPY.history.lastOf(shown.length, total)
+        : SITE_COPY.history.since(shown.length, dayDate(first.finished_at!, zone)),
+    rows: [...shown].reverse().map((c) => ({
+      key: c.id,
+      when: `${dayDate(c.finished_at!, zone)} ${hourMinuteZoned(c.finished_at!, zone)}`,
+      why: SITE_COPY.history.why[c.trigger],
+      seo: cell(seoOf(c)),
+      ai: cell(aiOf(c)),
+    })),
   };
 }
 
@@ -779,6 +805,7 @@ export function siteView(
           : []),
       ],
     },
+    history: gradesByCheck(shown, all.length, zone),
     grades: {
       title: `Grades, ${numberWord(shown.length)} ${plural(shown.length, 'check', 'checks')}`,
       sub: checksLine(shown, site, zone),
