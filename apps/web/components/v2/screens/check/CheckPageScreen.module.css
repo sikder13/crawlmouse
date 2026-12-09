@@ -1,0 +1,209 @@
+/*
+ * A /check page, drawn to D2's v2-tools.html (handoff footer-pages.md §3). It sits beside the Home
+ * classes the page already uses for the form's internals, and changes none of Home's own files.
+ * Selectors are one level deeper than Home's single classes, so these win wherever both apply.
+ */
+
+.page {
+  padding-top: 56px;
+  padding-bottom: 96px;
+}
+
+.top {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  padding: 0;
+  text-align: left;
+  max-width: 760px;
+}
+
+.top h1 {
+  margin: 0;
+  max-width: none;
+  font-size: 46px;
+  line-height: 1.06;
+  letter-spacing: -0.025em;
+}
+
+.top .line {
+  margin: 16px 0 0;
+  font-size: 19px;
+  line-height: 1.55;
+  color: var(--v2-fg2);
+  max-width: 60ch;
+}
+
+.form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  max-width: 640px;
+  margin-top: 28px;
+}
+
+.form > div {
+  flex: 1 1 240px;
+  text-align: left;
+}
+
+.form input {
+  height: 52px;
+  font-size: 16px;
+}
+
+.form button {
+  min-height: 52px;
+  padding: 0 22px;
+  font-size: 16px;
+  flex: none;
+}
+
+.limits {
+  margin: 14px 0 0;
+  font-family: var(--v2-font-mono);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--v2-mut);
+  max-width: 640px;
+}
+
+.body {
+  margin-top: 64px;
+}
+
+.body h2 {
+  margin: 0;
+  font-size: 30px;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  max-width: 30ch;
+}
+
+.body p {
+  margin: 16px 0 0;
+  font-size: 17px;
+  line-height: 1.7;
+  color: var(--v2-fg2);
+  max-width: 68ch;
+}
+
+.body .tableCard {
+  margin: 28px 0 8px;
+}
+
+/* The crawler table: it keeps its columns and scrolls inside the card on a phone, the crawler
+   tokens in mono. Scoped here, over the Table primitive's own rules, which other pages keep. */
+.body .tableCard table {
+  min-width: 560px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.body .tableCard th,
+.body .tableCard td {
+  padding: 14px 18px;
+  font-size: 15px;
+  line-height: 1.5;
+  vertical-align: top;
+}
+
+.body .tableCard thead th {
+  font-family: var(--v2-font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  line-height: normal;
+  text-transform: uppercase;
+  color: var(--v2-mut);
+  border-bottom-color: var(--v2-line);
+  white-space: normal;
+}
+
+.body .tableCard tbody th {
+  font-family: var(--v2-font-mono);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: normal;
+  color: var(--v2-fg);
+  white-space: nowrap;
+}
+
+.body .tableCard tbody td {
+  color: var(--v2-fg2);
+}
+
+/* Home's verdict column keeps 11em for its badges; this table's last column is a word or two. */
+.body .tableCard td:last-child {
+  min-width: 0;
+}
+
+.end {
+  margin-top: 64px;
+}
+
+.closing {
+  display: block;
+  text-align: left;
+  padding: 32px;
+}
+
+.closing h2 {
+  margin: 0;
+  font-size: 26px;
+  line-height: 1.15;
+  max-width: 32ch;
+}
+
+.closing .form {
+  margin-top: 20px;
+}
+
+@media (max-width: 560px) {
+  .page {
+    padding-top: 32px;
+    padding-bottom: 64px;
+  }
+
+  .top h1 {
+    font-size: 32px;
+  }
+
+  .top .line {
+    font-size: 17px;
+  }
+
+  .form {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .form > div {
+    flex: none;
+  }
+
+  .form button {
+    width: 100%;
+  }
+
+  .body,
+  .end {
+    margin-top: 48px;
+  }
+
+  .body h2 {
+    font-size: 24px;
+  }
+
+  .closing {
+    padding: 20px 18px;
+  }
+
+  .closing h2 {
+    font-size: 24px;
+  }
+}
