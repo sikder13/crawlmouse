@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { AccountShell } from '../../AccountShell';
+import { AccountBlock, AccountShell } from '../../AccountShell';
 import { AccountSwitcher } from '../../AccountSwitcher';
 import { ThemeControl } from '../../ThemeControl';
 import { TrialCard } from '../../TrialCard';
@@ -29,7 +29,14 @@ export function AccountFrame({
     <AccountShell
       nav={shell.nav}
       badge={shell.badge}
-      account={shell.switcher ? <AccountSwitcher switcher={shell.switcher} /> : null}
+      account={
+        shell.switcher ? (
+          <AccountSwitcher switcher={shell.switcher} />
+        ) : (
+          <AccountBlock account={shell.me.account} line={shell.me.line} />
+        )
+      }
+      email={shell.me.email}
       currentIs={currentIs}
       title={title}
       planLine={t ? `Trial · ${t.left}` : p ? p.title : null}

@@ -151,9 +151,7 @@ Exported from `apps/web/components/v2/index.ts`. Summaries and prop notes are th
 
 ### AccountShell
 
-The signed-in frame (the d1 v2-\* files' `.app3`): the rail of the account's pages beside a column
-of the top bar and the page. It shares PageShell's canvas, type and element defaults, and has no
-site header or footer. At phone widths the rail hides behind the top bar's menu button.
+(no doc comment)
 
 | Prop        | Type                                | Required | Note                                                                                                                      |
 | ----------- | ----------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------- |
@@ -165,6 +163,7 @@ site header or footer. At phone widths the rail hides behind the top bar's menu 
 | `planLine`  | `string \| null \| undefined`       | no       | Under Plan & billing in the foot: "Trial · 8 days left", the plan's name; or nothing.                                     |
 | `title`     | `string \| undefined`               | no       | The top bar's title; by default the current rail link's label.                                                            |
 | `actions`   | `ReactNode`                         | no       | The page's actions, in the top bar's right end, the primary one last.                                                     |
+| `email`     | `string \| null \| undefined`       | no       | The reader's address, at the foot beside Log out; none where it is not known.                                             |
 | `currentIs` | `"page" \| "location" \| undefined` | no       | `page` when this page is the rail entry itself (/dashboard); `location` when it sits under it (a site page, under Sites). |
 | `children`  | `ReactNode`                         | yes      |                                                                                                                           |
 

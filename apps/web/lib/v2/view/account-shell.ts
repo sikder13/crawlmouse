@@ -104,6 +104,11 @@ export interface ShellView {
   plan: PlanCardView | null;
   /** Null for a person with one seat, and where the caller's accounts are not given. */
   switcher: SwitcherView | null;
+  /**
+   * The account under the logo where no switcher is drawn ("Example Outfitter", "Pro trial · 4 of
+   * 5 sites"), and the reader's address at the foot beside Log out (v2-alerts.html `.acct`, `.me`).
+   */
+  me: { account: string; line: string; email: string | null };
   /** The signed-in seat's theme. */
   theme: 'system' | 'light' | 'dark';
   /** Where a new theme is saved (PATCH /api/me {theme}). */
@@ -300,6 +305,26 @@ export function switcherView(
   };
 }
 
+/** The account as the rail names it, its plan and sites, and the reader's address (`ShellView.me`). */
+function meView(v: AccountView, role: SeatRole): ShellView['me'] {
+  const seat = readerSeat(v);
+  const email = seat?.email ?? (role === 'owner' ? v.account.email : null);
+  const trial = v.account.state === 'pro_trial' || v.account.state === 'agency_trial';
+  const sites = primarySites(v).length;
+  const limit = v.account.limits.sites;
+  return {
+    account: accountLabel({
+      kind: v.tier === 'agency' ? 'agency' : 'personal',
+      name: v.account.name,
+      // The address is at the foot; the block names the account by its name, else its first site.
+      ownerEmail: null,
+      firstSite: primarySites(v)[0]?.host ?? null,
+    }),
+    line: `${PLAN_NAMES[v.tier]}${trial ? ' trial' : ''} · ${sites} of ${limit} ${plural(limit, 'site', 'sites')}`,
+    email,
+  };
+}
+
 /** The frame without the actions that act on the account acted in: Keep, and the links to billing. */
 function withoutAccountActions(shell: ShellView): ShellView {
   return {
@@ -417,6 +442,7 @@ export function accountShellView(
     trial: trialCard(v, plan, billingEnd, role === 'owner', billingOpen),
     plan: planCard(v, role === 'owner'),
     switcher: null,
+    me: meView(v, role),
     theme: seat?.theme ?? 'system',
     themeAction: action('theme', 'Theme'),
   };

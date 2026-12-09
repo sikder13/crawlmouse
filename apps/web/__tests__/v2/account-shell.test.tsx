@@ -3,6 +3,7 @@
  * The account frame's primitives: AccountShell (the rail and the page), TrialCard and
  * ThemeControl, rendered and, for the theme row, pressed.
  */
+import { JSDOM } from 'jsdom';
 import { afterEach, describe, expect, it } from 'vitest';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -367,5 +368,42 @@ describe('every account preview names its page in the top bar', () => {
     expect(titleOf('/v2-preview/screens/agency/gate')).toBe('Clients');
     expect(titleOf('/v2-preview/screens/agency/open')).toBe('Clients');
     expect(titleOf('/v2-preview/screens/agency/reports/gate')).toBe('Reports');
+  });
+});
+
+describe('the rail for a one-account seat, and its foot (v2-alerts.html, Q1 078)', () => {
+  const home = () => shellPreview('home');
+
+  it('names the account under the logo with its plan and sites, from the account', () => {
+    expect(home().switcher).toBeNull();
+    // bad-site's account has no name: the block names its first site; the address is at the foot.
+    expect(home().me.account).toBe('example-outfitter.com');
+    expect(home().me.email).toBe('you@company.com');
+    expect(home().me.line).toMatch(/^Pro trial · \d+ of \d+ sites$/);
+  });
+
+  it('draws that block where no switcher is drawn, and the switcher in its place where one is', () => {
+    const html = renderToStaticMarkup(
+      <AccountFrame shell={home()}>
+        <p>page</p>
+      </AccountFrame>,
+    );
+    const doc = new JSDOM(html).window.document;
+    const block = doc.querySelector('[data-v2-account-block]')!;
+    expect(block.textContent).toBe(`${home().me.account}${home().me.line}`);
+    expect(block.closest('aside')).not.toBeNull();
+  });
+
+  it('closes the foot with the reader’s email and a Log out beside it', () => {
+    const html = renderToStaticMarkup(
+      <AccountFrame shell={home()}>
+        <p>page</p>
+      </AccountFrame>,
+    );
+    const doc = new JSDOM(html).window.document;
+    const me = doc.querySelector('[data-v2-rail-me]')!;
+    expect(me.querySelector('[data-v2-rail-email]')!.textContent).toBe(home().me.email);
+    expect(me.querySelector('button[type="submit"]')!.textContent).toBe('Log out');
+    expect(doc.querySelector('[data-v2-rail-foot]')!.lastElementChild).toBe(me);
   });
 });

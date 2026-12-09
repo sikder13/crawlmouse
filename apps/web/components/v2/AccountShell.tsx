@@ -44,6 +44,8 @@ export interface AccountShellProps {
   title?: string;
   /** The page's actions, in the top bar's right end, the primary one last. */
   actions?: ReactNode;
+  /** The reader's address, at the foot beside Log out; none where it is not known. */
+  email?: string | null;
   /**
    * `page` when this page is the rail entry itself (/dashboard); `location` when it sits under it
    * (a site page, under Sites).
@@ -57,6 +59,19 @@ export interface AccountShellProps {
  * of the top bar and the page. It shares PageShell's canvas, type and element defaults, and has no
  * site header or footer. At phone widths the rail hides behind the top bar's menu button.
  */
+/**
+ * The account under the logo for a seat with one account (v2-alerts.html `.acct`): its name, its
+ * plan and sites. A seat with several accounts has the switcher in this place instead.
+ */
+export function AccountBlock({ account, line }: { account: string; line: string }) {
+  return (
+    <div className={styles.accountBlock} data-v2-account-block="" data-v2-addition="">
+      <b>{account}</b>
+      <span>{line}</span>
+    </div>
+  );
+}
+
 export function AccountShell({
   nav,
   badge,
@@ -66,6 +81,7 @@ export function AccountShell({
   planLine,
   title,
   actions,
+  email = null,
   currentIs = 'page',
   children,
 }: AccountShellProps) {
@@ -123,13 +139,20 @@ export function AccountShell({
           <FeedbackButton className={styles.footButton} />
           {/* Last in the rail (D-23, F-286): the logout route ends the session on the server,
               clears its cookies and sends the browser to the home page. */}
-          <span className={styles.signOut} data-v2-addition="">
-            <SignOutForm>
-              <button type="submit" className={styles.footButton}>
-                {SIGN_OUT}
-              </button>
-            </SignOutForm>
-          </span>
+          <div className={styles.me} data-v2-rail-me="">
+            {email ? (
+              <span className={styles.email} data-v2-rail-email="" data-v2-addition="">
+                {email}
+              </span>
+            ) : null}
+            <span className={styles.signOut} data-v2-addition="">
+              <SignOutForm>
+                <button type="submit" className={styles.logOut}>
+                  {SIGN_OUT}
+                </button>
+              </SignOutForm>
+            </span>
+          </div>
         </div>
       </aside>
       <div className={styles.content}>

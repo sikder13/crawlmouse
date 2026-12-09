@@ -82,6 +82,17 @@ for (const theme of ['light', 'dark'] as const) {
   test.describe(`the shell at 390, ${theme}`, () => {
     test.use({ viewport: { width: 390, height: HEIGHT[390] } });
 
+    test('the page title keeps 600 18px / 22.5px on a phone (v2-alerts.html .ptitle)', async ({
+      page,
+    }) => {
+      await open(page, theme);
+      const t = await page.locator('[data-v2-page-title]').evaluate((el) => {
+        const cs = getComputedStyle(el);
+        return [cs.fontWeight, cs.fontSize, cs.lineHeight];
+      });
+      expect(t).toEqual(['600', '18px', '22.5px']);
+    });
+
     test('the rail hides behind a 44px menu button; it opens on the current page and Escape closes it', async ({
       page,
     }) => {
