@@ -44,7 +44,7 @@ export function FixAccountScreen({ data }: { data: FixAccountPage }) {
           <StepsNote heading={null} body={closed} />
         ) : fix.kind === 'open' ? (
           <div data-v2-fix-packet="">
-            <PacketCard data={fix} />
+            <PacketCard data={fix} primary={head.primary === null} />
           </div>
         ) : fix.kind === 'locked' ? (
           <StepsNote heading={COPY.wallHeading} body={COPY.wallBody} />
