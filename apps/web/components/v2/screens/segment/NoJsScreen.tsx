@@ -28,6 +28,7 @@ export function NoJsScreen({
   return (
     <SegmentShell frame={frame} keep={data.keep} nextPrimary={!hasPacketToCopy(data.fixes)}>
       <VerdictCard
+        frame={frame}
         title={headline.title}
         pill={headline.pill}
         body={headline.body}

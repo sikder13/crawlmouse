@@ -1,7 +1,8 @@
 import type { FocusEvent, ReactNode } from 'react';
 import { Button } from '../../Button';
 import { Card } from '../../Card';
-import { CoverageLine, type Coverage } from '../../CoverageLine';
+import { coverageText, type Coverage } from '../../CoverageLine';
+import { MetaLine } from '../result/PageHead';
 import { Heading } from '../../Heading';
 import { StatusPill, type PillState } from '../../StatusPill';
 import type {
@@ -26,21 +27,44 @@ export interface Tile {
  * the tiles, and what the figures rest on (the coverage line, or what was read instead).
  */
 export function VerdictCard({
+  frame,
   title,
   pill,
   body,
   tiles,
   coverage,
 }: {
+  frame: Pick<SegmentFrame, 'domain' | 'auditOf' | 'keptUntil'>;
   title: string;
   pill: { state: PillState; label: string } | null;
   body: ReactNode;
   tiles: Tile[];
   coverage: { pages: Coverage } | { read: string };
 }) {
+  const read = 'pages' in coverage ? coverageText(coverage.pages) : coverage.read;
   return (
-    <section>
-      <Card className={styles.verdict}>
+    <>
+      {/* The page head (v2-audit-sections.html .shead): the meta line, the headline and its pill,
+          then the sentence that explains it. The coverage sits in the meta line. */}
+      <header className={styles.shead}>
+        <MetaLine
+          items={[
+            frame.domain,
+            ...(frame.auditOf ? [frame.auditOf] : []),
+            <span key="cov" data-v2-coverage="" data-v2-addition="">
+              {read}
+            </span>,
+            // The overview's meta line says how long an unkept audit stays; a segment page says
+            // it in the same place (the file's segment head has no crumb line to carry it).
+            ...(frame.keptUntil
+              ? [
+                  <span key="kept" data-v2-addition="">
+                    Kept until {frame.keptUntil}
+                  </span>,
+                ]
+              : []),
+          ]}
+        />
         <div className={`${layout.row} ${styles.verdictHead}`}>
           <Heading level={1} size="m">
             {title}
@@ -48,30 +72,25 @@ export function VerdictCard({
           {pill ? <StatusPill state={pill.state}>{pill.label}</StatusPill> : null}
         </div>
         <p className={styles.lede}>{body}</p>
-        <div className={`${layout.row} ${styles.tiles}`}>
+      </header>
+      {tiles.length > 0 ? (
+        <dl className={styles.tiles}>
           {tiles.map((t) => (
-            <div key={t.label}>
-              <div className={styles.tileLabel}>{t.label}</div>
-              <div className={styles.tileValue}>{t.value}</div>
-              {t.note ? (
-                <div className={styles.tileNote} data-v2-addition="">
-                  {t.note}
-                </div>
-              ) : null}
-            </div>
+            <Card key={t.label} className={styles.tile}>
+              <dt className={styles.tileLabel}>{t.label}</dt>
+              <dd className={styles.tileDd}>
+                <b className={styles.tileValue}>{t.value}</b>
+                {t.note ? (
+                  <span className={styles.tileNote} data-v2-addition="">
+                    {t.note}
+                  </span>
+                ) : null}
+              </dd>
+            </Card>
           ))}
-        </div>
-        <div className={styles.coverage} data-v2-addition="">
-          {'pages' in coverage ? (
-            <CoverageLine {...coverage.pages} />
-          ) : (
-            <p className={`${styles.small} ${styles.muted}`} data-v2-coverage="">
-              {coverage.read}
-            </p>
-          )}
-        </div>
-      </Card>
-    </section>
+        </dl>
+      ) : null}
+    </>
   );
 }
 

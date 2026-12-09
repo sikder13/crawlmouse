@@ -12,29 +12,8 @@
   gap: 24px;
 }
 
-.crumbRow {
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-.crumb {
-  gap: 8px;
-  font-size: var(--v2-text-small);
-  flex-wrap: wrap;
-}
-
-.crumb a {
-  color: var(--v2-mut);
-  text-decoration: none;
-}
-
-.crumb a:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-/* The section tabs: one line that scrolls sideways when it does not fit (DESIGN-LOCK §6). */
+/* The section tabs (v2-audit-sections.html .stabs): an underlined row that scrolls sideways when
+   it does not fit (DESIGN-LOCK §6). */
 .tabs {
   gap: 4px;
   overflow-x: auto;
@@ -42,10 +21,7 @@
   flex-wrap: nowrap;
   max-width: 100%;
   scrollbar-width: none;
-  flex: 1 1 100%;
-  margin: 0 -16px;
-  padding: 0 16px;
-  box-sizing: border-box;
+  border-bottom: 1px solid var(--v2-line);
 }
 
 .tabs::-webkit-scrollbar {
@@ -56,16 +32,18 @@
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
-  height: var(--v2-control-h-sm);
+  min-height: 44px;
   padding: 0 12px;
-  border-radius: var(--v2-radius-control);
-  font-size: var(--v2-text-small);
+  font-size: 14px;
+  font-weight: 500;
   color: var(--v2-fg2);
   text-decoration: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
 }
 
 .tab:hover {
-  background: var(--v2-s2);
+  color: var(--v2-fg);
 }
 
 .tab:focus-visible {
@@ -74,52 +52,65 @@
 }
 
 .tabOn {
-  background: var(--v2-s2);
   color: var(--v2-fg);
-  font-weight: 500;
+  border-bottom-color: var(--v2-fg);
+  font-weight: 600;
 }
 
-/* The verdict card: the headline, its pill, the sentence, the tiles. */
-.verdict {
-  padding: 26px 28px;
+/* The page head (.shead): the meta line, the headline and its pill, the sentence. */
+.shead {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
 }
 
 .verdictHead {
-  gap: 14px;
+  gap: 12px;
   flex-wrap: wrap;
+  align-items: center;
 }
 
 .lede {
-  margin: 12px 0 0;
-  font-size: var(--v2-text-ui);
+  margin: 0;
+  font-size: 16.5px;
+  line-height: 1.5;
   color: var(--v2-fg2);
-  max-width: 620px;
+  max-width: 800px;
 }
 
+/* The figures under the head (.tiles): one card each. */
 .tiles {
-  gap: 28px;
-  margin-top: 20px;
-  flex-wrap: wrap;
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.tile {
+  padding: 14px 16px;
 }
 
 .tileLabel {
-  font-size: var(--v2-text-micro);
+  font-size: 13px;
   color: var(--v2-mut);
+}
+
+.tileDd {
+  margin: 4px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .tileValue {
-  font-family: var(--v2-font-mono);
-  font-size: 22px;
+  font: 600 22px/1.2 var(--v2-font-mono);
+  color: var(--v2-fg);
 }
 
 .tileNote {
-  font-size: var(--v2-text-micro);
+  font-size: 12.5px;
   color: var(--v2-mut);
-}
-
-.coverage {
-  margin-top: 16px;
 }
 
 /* A surface with a header band (.hd) and a table or rows under it. */

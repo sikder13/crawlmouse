@@ -198,6 +198,7 @@ export function LinksScreen({ data }: { data: LinksView }) {
   return (
     <SegmentShell frame={frame} keep={data.keep} nextPrimary>
       <VerdictCard
+        frame={frame}
         title={data.headline.title}
         pill={data.headline.pill}
         body={data.body}

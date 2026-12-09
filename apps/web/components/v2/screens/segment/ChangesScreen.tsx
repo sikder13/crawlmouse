@@ -153,6 +153,7 @@ export function ChangesScreen({ data }: { data: ChangesView }) {
   return (
     <SegmentShell frame={frame} keep={keep} nextPrimary={false}>
       <VerdictCard
+        frame={frame}
         title={data.headline.title}
         pill={data.headline.pill}
         body={data.body}
