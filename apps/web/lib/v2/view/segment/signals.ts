@@ -150,12 +150,12 @@ export interface SignalsView {
   coverage: { read: string };
   /** The preview held for Pro: the first compared competitor, for a reader whose plan compares none. */
   competitor: CompetitorView | null;
-  /** Each compared competitor in full, up to the reader's plan's number (F-256); empty on Free. */
   /**
    * On Free, for a kept audit that named no competitor: the one line saying Pro compares them, with a
    * link to the plan page. Otherwise null: the held preview, Pro's comparisons, or the keep card say it.
    */
   competitorNote: { text: string; link: { label: string; href: string } } | null;
+  /** Each compared competitor in full, up to the reader's plan's number (F-256); empty on Free. */
   compared: CompetitorView[];
   keep: { title: string; sub: string } | null;
 }
