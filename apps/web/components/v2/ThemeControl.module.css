@@ -4,7 +4,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  /* The choices go under the label where the rail is narrower than the row (240px rail, PR a). */
+  flex-wrap: wrap;
+  gap: 4px 8px;
   padding: 0 6px;
   font-size: 12px;
   margin: 0;

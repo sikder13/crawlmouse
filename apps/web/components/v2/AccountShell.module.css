@@ -1,115 +1,246 @@
-/* The account frame (Final-Dashboard .rail and main): a 200px rail beside the page. */
+/*
+ * The signed-in frame, as the d1 v2-* files draw it (`.app3`, `.rail3`, `.top3`, `.main3`, `.nav3`,
+ * `.foot3`, `.menub` in d1/tools/app7.css; values in d1/research/handoff/_shared.md): a 240px rail
+ * beside a column of the sticky top bar and the page. Colours, type and space are a0's tokens.
+ * The design's control radius is 5px (`--r-ctl`), smaller than the base controls' 8px, so the
+ * rail's own controls set it here.
+ */
 
-/* Doubled so it outweighs PageShell's `.shell` (a column, the same element) whatever order the build
-   emits the two stylesheets in: at equal weight the production build put `.shell` last, and the rail
-   became a band across the top of every account screen. */
+/* Doubled so it outweighs PageShell's `.shell` (a flex column on the same element) whatever order
+   the build emits the two stylesheets in: at equal weight the production build once put `.shell`
+   last, and the rail became a band across the top of every account screen. */
 .frame.frame {
-  flex-direction: row;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  align-items: start;
+  min-height: 100vh;
   font-size: var(--v2-text-small);
 }
 
 .rail {
-  flex: 0 0 200px;
-  padding: 16px 12px;
-  border-right: 1px solid var(--v2-line);
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow: auto;
+  /* A control tabbed to in a rail taller than the screen scrolls in with room for its focus ring. */
+  scroll-padding-block: 16px;
   display: flex;
   flex-direction: column;
   gap: 16px;
+  padding: 16px;
   box-sizing: border-box;
   background: var(--v2-railbg);
+  border-right: 1px solid var(--v2-line);
 }
 
-/* The brand with the plan's badge (Final-Ag-Matrix): the badge moves under the brand where the
+/* The brand, with the plan's badge on the agency rail; the badge moves under the brand where the
    rail is too narrow for both on one line. */
 .brand {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 10px;
+  padding: 8px 8px 0;
 }
 
-/* The account acted in, under the brand. It takes no room in the column beyond its own row. */
+/* The account acted in, under the brand. */
 .account {
   min-width: 0;
 }
 
 .nav {
+  flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
 }
 
-.link {
+.link,
+.plan {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: var(--v2-control-h-sm);
-  padding: 0 10px;
-  border-radius: var(--v2-radius-control);
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 5px;
   color: var(--v2-fg2);
+  font-size: var(--v2-text-ui);
   text-decoration: none;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
-.link:hover {
-  background: var(--v2-s1);
+.link:hover,
+.plan:hover {
+  background: var(--v2-rail-hover);
   color: var(--v2-fg);
   text-decoration: none;
 }
 
-.current {
-  background: var(--v2-s2);
+.link:active,
+.plan:active {
+  background: var(--v2-s3);
+}
+
+/* The page the reader is on: its fill, its weight and a 2px edge in the link colour. */
+.current,
+.current:hover {
+  background: var(--v2-rail-on);
   color: var(--v2-fg);
-  font-weight: 500;
+  font-weight: 600;
+  box-shadow: inset 2px 0 0 var(--v2-sec);
 }
 
 .count {
-  margin-left: auto;
-  font-family: var(--v2-font-mono);
-  font-size: var(--v2-text-micro);
+  font: 500 var(--v2-text-micro) / 1 var(--v2-font-mono);
   color: var(--v2-mut);
 }
 
+/* A count that names new things reads in the link colour. */
 .fresh {
-  color: var(--v2-fg);
+  color: var(--v2-sec);
 }
 
-/* The Feedback button (CC-41 D8a), at the foot of the rail, drawn as a rail link is. */
-.feedback {
+/* The trial or plan card, between the links and the foot. */
+.card {
+  min-width: 0;
+}
+
+.foot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--v2-line2);
+}
+
+/* Plan & billing over the plan line. */
+.plan {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0;
+  min-height: 48px;
+  padding: 4px 12px;
+}
+
+.planLine {
+  font-size: var(--v2-text-micro);
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--v2-mut);
+}
+
+/* Feedback and Log out: the foot's small text controls. */
+.footButton {
   display: flex;
   align-items: center;
-  min-height: var(--v2-control-h-sm);
-  padding: 0 10px;
+  min-height: 32px;
+  padding: 0 12px;
   border: 0;
-  border-radius: var(--v2-radius-control);
+  border-radius: 5px;
   background: none;
   color: var(--v2-fg2);
   font: inherit;
+  font-size: var(--v2-text-micro);
   text-align: left;
   cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
 }
 
-.feedback:hover {
-  background: var(--v2-s1);
+.footButton:hover {
+  background: var(--v2-rail-hover);
   color: var(--v2-fg);
 }
 
-/* The sign-out wears this look, and is drawn whether or not analytics run: its focus is shown. */
-.feedback:focus-visible {
-  outline: 2px solid var(--v2-fg);
-  outline-offset: 2px;
+.footButton:active {
+  background: var(--v2-s3);
 }
 
-.card {
-  margin-top: auto;
-}
-
-/* The sign-out's marker and its form are boxes of their own, so the rail's last child, and the
-   button's parent, have a size to measure; the button wears the feedback button's look. */
+/* The sign-out's marker and its form are boxes of their own, so the button has a parent to
+   measure; the button wears the foot's look. */
 .signOut,
 .signOut form {
   display: flex;
   flex-direction: column;
+}
+
+.content {
+  min-width: 0;
+}
+
+/* The top bar: the page's title, its actions, and on a phone the brand and the menu button. */
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 56px;
+  padding: 0 32px;
+  box-sizing: border-box;
+  background: var(--v2-s1);
+  border-bottom: 1px solid var(--v2-line);
+}
+
+.barBrand {
+  display: none;
+}
+
+.title {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: var(--v2-weight-display) var(--v2-text-s) / 1.25 var(--v2-font-display);
+  color: var(--v2-fg);
+}
+
+.actions {
+  margin-left: auto;
+  display: flex;
+  gap: 8px;
+}
+
+.menuButton {
+  display: none;
+  margin-left: auto;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  box-sizing: border-box;
+  border: 1px solid var(--v2-line);
+  border-radius: 5px;
+  background: var(--v2-s1);
+  color: var(--v2-fg);
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.menuButton:hover {
+  background: var(--v2-s2);
+}
+
+.menuButton:active {
+  background: var(--v2-s3);
+}
+
+.link:focus-visible,
+.plan:focus-visible,
+.footButton:focus-visible,
+.menuButton:focus-visible {
+  outline: 2px solid var(--v2-focus);
+  outline-offset: 2px;
 }
 
 /* Skip to the page: read first, and drawn only while it has focus. */
@@ -117,11 +248,13 @@
   position: absolute;
   left: 12px;
   top: 12px;
-  z-index: 2;
+  z-index: 60;
   padding: 8px 12px;
-  border-radius: var(--v2-radius-control);
+  border-radius: 5px;
   background: var(--v2-s1);
   color: var(--v2-fg);
+  font-weight: 600;
+  text-decoration: none;
   clip-path: inset(50%);
   width: 1px;
   height: 1px;
@@ -129,12 +262,23 @@
   white-space: nowrap;
 }
 
-.skip:focus {
+.skip:focus-visible {
   clip-path: none;
   width: auto;
   height: auto;
-  outline: 2px solid var(--v2-fg);
+  overflow: visible;
+  outline: 2px solid var(--v2-focus);
   outline-offset: 2px;
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: 100%;
+  max-width: 1136px;
+  padding: 32px;
+  box-sizing: border-box;
 }
 
 /* The account artboards' tables are tighter than the marketing pages': 10px 14px at 14px. */
@@ -153,41 +297,74 @@
   font-size: var(--v2-text-small);
 }
 
-.main {
-  flex: 999 1 520px;
-  min-width: 0;
-  padding: 20px 26px;
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  box-sizing: border-box;
-}
-
 @media (max-width: 760px) {
-  /* The rail wraps onto its own line here; at the default (stretch) the two lines share the frame's
-     full height, so a short page grew a blank band under the rail. Lines take their content's
-     height instead. Above this width there is one line, and the rail keeps the page's height. */
   .frame.frame {
-    align-content: flex-start;
+    grid-template-columns: minmax(0, 1fr);
   }
 
+  /* The rail hides behind the menu button. It opens under the bar: from the button with script
+     (`data-menu`), and from the button's #account-rail link without it (`:target`). */
   .rail {
-    flex: 1 1 100%;
+    display: none;
+  }
+
+  .frame[data-menu='open'] .rail,
+  .rail:target {
+    display: flex;
+    position: fixed;
+    inset: 56px 0 0 0;
+    z-index: 30;
+    height: auto;
     border-right: 0;
-    border-bottom: 1px solid var(--v2-line);
-    gap: 10px;
+    border-top: 1px solid var(--v2-line);
   }
 
-  .nav {
-    flex-direction: row;
+  .bar {
     flex-wrap: wrap;
+    row-gap: 0;
+    padding: 0 16px;
   }
 
-  .card {
-    margin-top: 0;
+  .barBrand {
+    display: inline-flex;
+  }
+
+  .title {
+    font-size: var(--v2-text-ui);
+  }
+
+  .actions {
+    order: 3;
+    flex-basis: 100%;
+    margin: 0;
+    padding: 0 0 8px;
+  }
+
+  .actions > * {
+    flex: 1 1 0;
+  }
+
+  .menuButton {
+    display: inline-flex;
   }
 
   .main {
-    padding: 20px var(--v2-gutter-phone);
+    padding: 16px;
+    gap: 16px;
+  }
+
+  .link,
+  .plan,
+  .footButton {
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .link,
+  .plan,
+  .footButton,
+  .menuButton {
+    transition: none;
   }
 }
