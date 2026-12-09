@@ -189,6 +189,11 @@
 .m2 .final h2 {
   margin: 0 auto;
 }
+/* The lead is a 60ch box: text-align centres its lines, its margins centre the box. */
+.m2 .final .lead {
+  margin-left: auto;
+  margin-right: auto;
+}
 @media (max-width: 760px) {
   .m2 .wrap {
     padding: 0 16px;
