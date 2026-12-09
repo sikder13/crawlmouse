@@ -13,7 +13,7 @@ import { INVITE_COPY } from '../../copy/seats';
 import { layout } from '../layout';
 import { seatInviteUrl } from '../links';
 import type { Template } from '../types';
-import { accountNameText, linkPara, para, small } from './parts';
+import { accountNameText, button, para, small } from './parts';
 
 export interface SeatInviteInput {
   token: string;
@@ -42,7 +42,7 @@ export const seatInvite: Template<SeatInviteInput> = ({ token, accountName, role
       title: subject,
       body: [
         para(lead),
-        linkPara(link, 'Open the invitation'),
+        button(link, 'Open the invitation'),
         para(how),
         small(`${life} ${ignore}`),
       ].join(''),
