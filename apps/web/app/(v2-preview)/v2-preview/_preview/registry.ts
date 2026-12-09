@@ -213,6 +213,13 @@ export const PREVIEWS: PreviewEntry[] = [
     kind: 'screen',
   },
   { path: '/v2-preview/screens/dashboard/withheld', name: 'Dashboard, withheld', kind: 'screen' },
+  // b2: the dashboard on Free (d1 v2-dashboard-free.html), on stand-in accounts built from bad-site.
+  { path: '/v2-preview/screens/dashboard/free', name: 'Dashboard, back on Free', kind: 'screen' },
+  {
+    path: '/v2-preview/screens/dashboard/free-first',
+    name: 'Dashboard, Free, first check done',
+    kind: 'screen',
+  },
   { path: '/v2-preview/screens/site', name: 'Final-Site', kind: 'screen' },
   {
     path: '/v2-preview/screens/site/clean',

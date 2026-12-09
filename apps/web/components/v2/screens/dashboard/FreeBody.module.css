@@ -1,0 +1,239 @@
+/* The Free dashboard (d1 v2-dashboard-free.html): each card, top to bottom, 24px apart. */
+.free {
+  display: grid;
+  gap: 24px;
+}
+
+/* The headline card: what to do on the left, the site's facts on the right behind a rule. */
+.head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 340px);
+  gap: 32px;
+  padding: 32px;
+}
+
+.say {
+  min-width: 0;
+}
+
+.date,
+.factsTitle {
+  font-family: var(--v2-font-mono);
+  font-size: var(--v2-text-micro);
+  color: var(--v2-mut);
+}
+
+.title {
+  margin: 14px 0 0;
+  font-weight: 600;
+  font-size: 24px;
+  line-height: 1.33;
+  max-width: 30ch;
+}
+
+.body {
+  margin: 12px 0 0;
+  color: var(--v2-fg2);
+  max-width: 62ch;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.facts {
+  margin: 0;
+  padding-left: 32px;
+  border-left: 1px solid var(--v2-line);
+}
+
+.fact {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--v2-line);
+}
+
+.fact:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.factsTitle + .fact {
+  padding-top: 12px;
+}
+
+.fact dt {
+  display: grid;
+  gap: 4px;
+}
+
+.factLabel {
+  font-weight: 600;
+  font-size: var(--v2-text-small, 14px);
+}
+
+.factSub {
+  color: var(--v2-mut);
+  font-size: var(--v2-text-micro);
+}
+
+.fact dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+}
+
+/* The sites table's first column: the host, and its schedule under it. */
+.site {
+  display: grid;
+  gap: 2px;
+}
+
+.site a {
+  font-weight: 600;
+}
+
+.siteLine {
+  color: var(--v2-mut);
+  font-size: var(--v2-text-micro);
+}
+
+.fixes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.fix {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--v2-line);
+}
+
+.fixTitle {
+  font-weight: 600;
+}
+
+.fixSub {
+  margin-top: 4px;
+  color: var(--v2-mut);
+  font-size: var(--v2-text-micro);
+}
+
+.start {
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: var(--v2-s1);
+  font-size: var(--v2-text-micro);
+}
+
+.proTag {
+  flex: none;
+  padding: 2px 8px;
+  border: 1px solid var(--v2-line2);
+  border-radius: 4px;
+  color: var(--v2-fg2);
+  font-size: var(--v2-text-micro);
+  font-weight: 600;
+}
+
+.foot {
+  margin: 0;
+  padding: 12px 24px 20px;
+  color: var(--v2-mut);
+  font-size: var(--v2-text-micro);
+}
+
+.proRows {
+  margin: 0;
+  padding: 0 24px 8px;
+}
+
+.proRow {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--v2-line);
+}
+
+.proRow dt {
+  color: var(--v2-fg2);
+}
+
+.proRow dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+}
+
+/* Free's limits: four cells in a row, two by two on a phone. */
+.limits {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 0;
+}
+
+.limit {
+  padding: 20px 24px;
+  border-left: 1px solid var(--v2-line);
+}
+
+.limit:first-child {
+  border-left: 0;
+}
+
+.limitLabel,
+.limitNote {
+  color: var(--v2-mut);
+  font-size: var(--v2-text-micro);
+}
+
+.limitValue {
+  margin: 6px 0 4px;
+  font-family: var(--v2-font-mono);
+  font-weight: 600;
+}
+
+@media (max-width: 760px) {
+  .head {
+    grid-template-columns: 1fr;
+    padding: 20px;
+  }
+
+  .facts {
+    padding-left: 0;
+    border-left: 0;
+    border-top: 1px solid var(--v2-line);
+    padding-top: 12px;
+  }
+
+  .fix {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 14px 16px;
+  }
+
+  .limits {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .limit:nth-child(3) {
+    border-left: 0;
+  }
+
+  .limit:nth-child(n + 3) {
+    border-top: 1px solid var(--v2-line);
+  }
+}

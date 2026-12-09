@@ -14,12 +14,17 @@ import { FirstCheckScreen } from '../../../components/v2/screens/site/FirstCheck
 import { AccountStateScreen } from '../../../components/v2/screens/account/AccountStateScreen';
 import {
   dashboardPreview,
+  freeBackDataset,
+  freeBackViewer,
+  freeFirstViewer,
   firstCheckPreview,
   noSiteEarlierPreview,
   noSitePreview,
   shellPreview,
   sitePreview,
 } from '../../../app/(v2-preview)/v2-preview/_preview/accounts';
+import { dashboardView } from '../../../lib/v2/view/dashboard';
+import { fixture } from '../../../lib/v2/fixtures';
 import { crawlProps } from '../../../app/(v2-preview)/v2-preview/_preview/CrawlPreview';
 import {
   RESULT_PREVIEWS,
@@ -116,6 +121,12 @@ export const ACCOUNT_ELEMENTS: Record<string, () => React.ReactElement> = {
   '/v2-preview/screens/dashboard/clean': () => <DashboardScreen data={dashboardPreview('clean')} />,
   '/v2-preview/screens/dashboard/withheld': () => (
     <DashboardScreen data={dashboardPreview('withheld')} />
+  ),
+  '/v2-preview/screens/dashboard/free': () => (
+    <DashboardScreen data={dashboardView(freeBackDataset(), freeBackViewer())} />
+  ),
+  '/v2-preview/screens/dashboard/free-first': () => (
+    <DashboardScreen data={dashboardView(fixture('bad-site'), freeFirstViewer())} />
   ),
   '/v2-preview/screens/site': () => (
     <SiteScreen data={sitePreview('home')} shell={shellPreview('home')} />

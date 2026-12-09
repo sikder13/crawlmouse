@@ -626,6 +626,8 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Final-Dashboard                                     | `/v2-preview/screens/dashboard`                          | screen    |                                       |
 | Dashboard, clean (stand-in Free account, H5)        | `/v2-preview/screens/dashboard/clean`                    | screen    |                                       |
 | Dashboard, withheld                                 | `/v2-preview/screens/dashboard/withheld`                 | screen    |                                       |
+| Dashboard, back on Free                             | `/v2-preview/screens/dashboard/free`                     | screen    |                                       |
+| Dashboard, Free, first check done                   | `/v2-preview/screens/dashboard/free-first`               | screen    |                                       |
 | Final-Site                                          | `/v2-preview/screens/site`                               | screen    |                                       |
 | Site, clean (stand-in Free account)                 | `/v2-preview/screens/site/clean`                         | screen    |                                       |
 | Site, withheld                                      | `/v2-preview/screens/site/withheld`                      | screen    |                                       |
