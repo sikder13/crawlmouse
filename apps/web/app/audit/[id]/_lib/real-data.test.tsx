@@ -1397,6 +1397,27 @@ describe('a kept audit, read on each plan (note 138)', () => {
     expect(dead(markup)).toEqual([]);
   });
 
+  // CTO ruling (e1/inbox/150): b2ce9ade3 left "Email this fix to my developer" out of a kept audit's
+  // open fixes (its ask went nowhere). It stays, and goes to the fix's own page, which sends it.
+  it.each(
+    SEGMENT_KEYS.flatMap((k) => (['free', 'pro', 'agency'] as const).map((t) => [k, t] as const)),
+  )('the %s page on %s asks to email each open fix from the fix’s own page', (key, tier) => {
+    const markup = page(tier, key);
+    const opened = [...markup.matchAll(/Copy as a prompt for your coding tool/g)].length;
+    const asks = [
+      ...markup.matchAll(/<a[^>]*href="([^"]*)"[^>]*>Email this fix to my developer<\/a>/g),
+    ].map((m) => m[1]!);
+    expect(asks).toHaveLength(opened);
+    for (const href of asks) expect(href).toMatch(new RegExp(`^/audit/${FIRST}/fix/[^/"#]+$`));
+  });
+
+  it('a kept audit opens a fix on some page, so the email ask is measured', () => {
+    const opened = SEGMENT_KEYS.map(
+      (k) => [...page('pro', k).matchAll(/Copy as a prompt for your coding tool/g)].length,
+    );
+    expect(opened.reduce((a, b) => a + b, 0)).toBeGreaterThan(0);
+  });
+
   it('the Reports export of a CSV is stored, and so served, as text/csv', () => {
     expect(REPORT_FILES.csv.contentType).toBe('text/csv; charset=utf-8');
   });
