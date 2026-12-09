@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import {
   freeBackDataset,
   freeBackViewer,
+  freeChangeViewer,
   freeFirstViewer,
   freePausedDataset,
   freeProvenDataset,
@@ -322,5 +323,50 @@ describe('Fixed, and proven (screen 2)', () => {
   it('is not the screen when the latest check is not the re-check that proved a fix', () => {
     const later = { ...freeProvenViewer(), now: '2026-10-29T13:30:00Z' };
     expect(dashboardView(freeProvenDataset(), later).free!.head.screen).not.toBe('proven');
+  });
+});
+
+describe('A change the scheduled check found (screen 9)', () => {
+  const change = () => dashboardView(fixture('bad-site'), freeChangeViewer()).free!;
+  const record = fixture('bad-site').changes.find(
+    (c) => c.id === '90000000-0000-4000-8000-000000000001',
+  )!;
+
+  it('names the crawler, the site and the day the cause changed, from the change record', () => {
+    expect(record.ua).toBe('Claude-SearchBot');
+    expect(change().head.screen).toBe('change');
+    expect(change().head.title).toMatch(
+      /^Claude-SearchBot has been blocked on example-outfitter\.com since \w{3} \d+ \w{3}\.$/,
+    );
+  });
+
+  it('carries the blocking verdict behind its "blocked", and none on other screens', () => {
+    const verdict = fixture('bad-site')
+      .checks.find((c) => c.id === record.check_id)!
+      .crawlers.find((c) => c.ua === record.ua)!.verdict;
+    expect(change().head.verdicts).toEqual([verdict]);
+    expect(back().free!.head.verdicts).toEqual([]);
+  });
+
+  it('opens the fix that undoes it as the one primary, when Free opens that fix', () => {
+    const [open, pro] = change().head.actions;
+    expect([open!.label, open!.primary]).toEqual(['Open Fix 0', true]);
+    expect(open!.href).toContain(record.fix_id!);
+    expect([pro!.label, pro!.primary]).toEqual(['Start 14 days of Pro', false]);
+  });
+
+  it('lists what changed: the file and its added lines, the grade move, how long it took', () => {
+    const { factsTitle, facts } = change().head;
+    expect(factsTitle).toBe('What changed');
+    expect(facts.map((f) => f.key)).toEqual(['where', 'grade', 'found']);
+    expect(facts[0]!.label).toBe('robots.txt');
+    expect(facts[0]!.value).toBe(record.cause!.diff!.added.join(' · '));
+    expect(facts[1]!.value).toBe('D 41 → F 22');
+  });
+
+  it('is not the screen when the check that found it ran during the trial', () => {
+    // Back on Free on 8 Nov, the latest check is still Fri 30 Oct's, run while on the trial.
+    const v = dashboardView(freeBackDataset(), freeBackViewer()).free!;
+    expect(v.head.screen).toBe('back');
   });
 });

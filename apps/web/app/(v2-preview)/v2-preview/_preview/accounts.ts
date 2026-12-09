@@ -269,6 +269,15 @@ export const freeProvenViewer = (): Viewer => ({
   now: '2026-10-28T20:10:00Z',
 });
 
+/**
+ * Free, never trialled, two hours after bad-site's scheduled check of Fri 30 Oct found robots.txt
+ * blocking Claude-SearchBot (screen 9): the change, its cause and its fix are the fixture's own.
+ */
+export const freeChangeViewer = (): Viewer => ({
+  ...freeFirstViewer(),
+  now: '2026-10-30T12:00:00Z',
+});
+
 /** The dashboard of an account with no site, at bad-site's as_of. */
 export const noSitePreview = () => dashboardView(noSiteDataset(), ACCOUNT_VIEWERS.home());
 

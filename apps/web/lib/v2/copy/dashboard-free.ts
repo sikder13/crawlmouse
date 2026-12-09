@@ -56,6 +56,30 @@ export const FREE_COPY = {
   beforeOn: (day: string) => `Before · ${day}`,
   afterOn: (day: string) => `After · ${day}`,
   rechecksPerDay: (cap: number) => `Free: ${cap} a site a day`,
+  /** Screen 9: the scheduled check found a crawler blocked, some days after its cause changed. */
+  blockedTitle: (ua: string, host: string, since: string) =>
+    `${ua} has been blocked on ${host} since ${since}.`,
+  blockedBody: (
+    found: string,
+    lag: number,
+    where: string,
+    from: string | null,
+    to: string | null,
+    fix: number | null,
+    effort: string | null,
+  ) =>
+    [
+      `The check of ${found} found it, ${lag} ${lag === 1 ? 'day' : 'days'} after ${where} changed.`,
+      from && to ? `AI readability fell from ${from} to ${to}.` : null,
+      fix !== null ? `Fix ${fix} undoes it${effort ? ` in ${effort}` : ''}.` : null,
+    ]
+      .filter(Boolean)
+      .join(' '),
+  whatChanged: 'What changed',
+  changedOn: (when: string) => `changed ${when}`,
+  foundLabel: 'Found',
+  daysLater: (n: number) => `${n} ${n === 1 ? 'day' : 'days'} later`,
+  proWeekly: 'Pro checks every week',
   /** Screen 4: a second site, paused because Free checks one. */
   pausedTitle: (host: string) => `Free checks one site, so ${host} is paused.`,
   pausedBody: (kept: string, pausedHost: string, removeNote: string) =>

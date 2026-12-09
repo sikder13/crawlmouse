@@ -5,12 +5,13 @@
  * (`v.tier`), never by `state`: a no-card trial past its end is Free by tier while its state still
  * reads pro_trial (account.ts).
  */
-import type { Check, Fix } from '@crawlmouse/types/v2';
+import type { Change, Check, Fix, Verdict } from '@crawlmouse/types/v2';
+import { isBlocked } from '../sentences';
 import { GATES } from '../../entitlement-v2';
 import { formatPlanPrice } from '../copy/plan-price';
 import { FREE_COPY as COPY } from '../copy/dashboard-free';
 import { TRIAL_DAYS } from '../copy/account';
-import { dayDate, dayDateYear, hourMinuteZoned, listOf } from '../format';
+import { calendarDays, dayDate, dayDateYear, hourMinuteZoned, listOf } from '../format';
 import { SITE_COPY } from '../copy/site';
 import { readerRole, primarySite, primarySites, type AccountView } from './account';
 import { aiOf, scheduleCell, seoOf, zoneOf, type GradeCell } from './checks';
@@ -23,7 +24,7 @@ import { nextCheckLine, type NextChecks } from './site';
 import type { SiteRowView } from './dashboard';
 
 /** The headline card's situations built from today's data (handoff free.md, Screens). */
-export type FreeScreen = 'back' | 'first' | 'rechecks' | 'paused' | 'proven';
+export type FreeScreen = 'back' | 'first' | 'rechecks' | 'paused' | 'proven' | 'change';
 
 export interface FreeFactView {
   key: string;
@@ -48,6 +49,8 @@ export interface FreeHeadView {
   /** What the facts read: the site's host. */
   factsTitle: string;
   facts: FreeFactView[];
+  /** The verdicts behind a "blocked" in the headline, so the copy guard can check the word. */
+  verdicts: Verdict[];
 }
 
 export interface FreeFixRowView {
@@ -155,6 +158,21 @@ export function countedRechecks(v: AccountView, siteId: string): Check[] {
     .sort((a, b) => Date.parse(a.queued_at) - Date.parse(b.queued_at));
 }
 
+/** The crawler's verdict at the check that found the change, when it is a blocking one (FACTS I2). */
+function blockingVerdict(v: AccountView, c: Change): Verdict | null {
+  const verdict =
+    v.d.checks.find((x) => x.id === c.check_id)?.crawlers.find((x) => x.ua === c.ua)?.verdict ??
+    null;
+  return verdict !== null && isBlocked(verdict) ? verdict : null;
+}
+
+/** The account's state at `ts`, from its history (the last entry that began by then). */
+const stateAt = (v: AccountView, ts: string) =>
+  [...v.account.state_history]
+    .filter((h) => Date.parse(h.since) <= Date.parse(ts))
+    .sort((x, y) => Date.parse(x.since) - Date.parse(y.since))
+    .at(-1)?.state ?? v.account.state;
+
 const isStaging = (v: AccountView, siteId: string) =>
   v.d.sites.find((s) => s.id === siteId)?.staging_of_site_id != null;
 
@@ -200,15 +218,32 @@ export function freeView(
           .filter((f) => standingProof(v.d, f.id, v.now)?.checkId === result.id)
           .sort((a, b) => a.number - b.number)[0] ?? null)
       : null;
+  // A crawler block Free's own scheduled check found, with the time its cause changed (screen 9). A
+  // check that ran during a trial or on Pro is not Free's monthly finding, so it does not lead.
+  const blockedBy =
+    result.trigger === 'scheduled' && stateAt(v, result.queued_at) === 'free'
+      ? (v.d.changes.find(
+          (c) =>
+            c.check_id === result.id &&
+            c.kind === 'opened' &&
+            c.severity === 'bad' &&
+            c.subject === 'crawler_access' &&
+            c.ua !== null &&
+            c.cause?.changed_at &&
+            blockingVerdict(v, c) !== null,
+        ) ?? null)
+      : null;
   const screen: FreeScreen = capped
     ? 'rechecks'
     : paused
       ? 'paused'
       : provenFix
         ? 'proven'
-        : firstRun
-          ? 'first'
-          : 'back';
+        : blockedBy
+          ? 'change'
+          : firstRun
+            ? 'first'
+            : 'back';
   const at = (ts: string) => `${dayDate(ts, zone)}, ${hourMinuteZoned(ts, zone)}`;
 
   const head: FreeHeadView = {
@@ -240,6 +275,7 @@ export function freeView(
           ),
     firstEffort: effort,
     actions: [openFirst, owner ? pro : null].filter((a): a is ActionView => a !== null),
+    verdicts: [],
     factsTitle: primary.host,
     facts: [
       { key: 'seo', label: 'Technical SEO', sub: null, value: null, grade: seoOf(result) },
@@ -334,6 +370,65 @@ export function freeView(
         label: COPY.rechecksFactsTitle,
         sub: COPY.rechecksPerDay(cap),
         value: `${counted.length} of ${cap}`,
+        grade: null,
+      },
+    ];
+  } else if (screen === 'change' && blockedBy) {
+    const changedAt = blockedBy.cause!.changed_at!;
+    const lag = calendarDays(changedAt, blockedBy.detected_at, zone);
+    const move = v.d.changes
+      .filter((c) => c.check_id === result.id && c.subject === 'grade')
+      .flatMap((c) => c.grade_deltas)
+      .find((g) => g.grade === 'ai_readability');
+    const fix = blockedBy.fix_id ? (fixes.find((f) => f.id === blockedBy.fix_id) ?? null) : null;
+    const opens = fix !== null && open.includes(fix);
+    head.verdicts = [blockingVerdict(v, blockedBy)!];
+    head.title = COPY.blockedTitle(blockedBy.ua!, primary.host, dayDate(changedAt, zone));
+    head.body = COPY.blockedBody(
+      dayDate(blockedBy.detected_at, zone),
+      lag,
+      blockedBy.where,
+      move ? `${move.from_grade} ${move.from_score}` : null,
+      move ? `${move.to_grade} ${move.to_score}` : null,
+      fix ? fix.number : null,
+      fix ? effortText(fix) : null,
+    );
+    head.actions = [
+      opens
+        ? action(
+            'packet',
+            COPY.openFix(fix.number),
+            { checkId: result.id, fixId: fix.id },
+            { primary: true },
+          )
+        : null,
+      owner ? proAction(v, COPY.inSummary, !opens) : null,
+    ].filter((x): x is ActionView => x !== null);
+    head.factsTitle = COPY.whatChanged;
+    head.facts = [
+      {
+        key: 'where',
+        label: blockedBy.where,
+        sub: COPY.changedOn(`${dayDate(changedAt, zone)} ${hourMinuteZoned(changedAt, zone)}`),
+        value: blockedBy.cause!.diff?.added.join(' · ') ?? null,
+        grade: null,
+      },
+      ...(move
+        ? [
+            {
+              key: 'grade',
+              label: 'AI readability',
+              sub: null,
+              value: `${move.from_grade} ${move.from_score} → ${move.to_grade} ${move.to_score}`,
+              grade: null,
+            },
+          ]
+        : []),
+      {
+        key: 'found',
+        label: COPY.foundLabel,
+        sub: COPY.proWeekly,
+        value: COPY.daysLater(lag),
         grade: null,
       },
     ];
