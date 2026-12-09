@@ -89,11 +89,12 @@ describe('pricingView with billing off (RC-01)', () => {
     },
   );
 
-  it('a signed-out visitor is offered Agency as opening shortly, with a way to start free', () => {
+  it('a signed-out visitor sees Agency as the design file draws it: Opens shortly, not a button', () => {
     const agency = pricingView({ kind: 'signed_out' }, 'month', NOW, OFF).plans.find(
       (p) => p.tier === 'agency',
     )!;
-    expect(agency.action).toMatchObject({ kind: 'link', href: '/signup', label: 'Start free' });
+    // pricing-hifi.html:726 and :767, a dimmed span.btn (note 111).
+    expect(agency.action).toMatchObject({ kind: 'waiting', label: 'Opens shortly' });
     expect(agency.action.note).toMatch(/opens shortly/i);
     expect(agency.tag).toMatch(/opens shortly/i);
   });
@@ -183,15 +184,13 @@ describe('pricingView with billing off (RC-01)', () => {
     expect(targets(pro(OFF))).toEqual([]);
   });
 
-  it.each([
-    [true, '/signup'],
-    [false, '/login'],
-  ])('with the account door %j, Agency starts free at %s', (accountDoor, href) => {
+  it.each([true, false])('with the account door %j, Agency links nowhere', (accountDoor) => {
     const agency = pricingView({ kind: 'signed_out' }, 'month', NOW, {
       ...OFF,
       accountDoor,
     }).plans.find((p) => p.tier === 'agency')!;
-    expect(targets(agency.action)).toEqual([href]);
+    expect(agency.action.kind).toBe('waiting');
+    expect(targets(agency.action)).toEqual([]);
   });
 
   it('offers the Agency Plus form only when its route answers', () => {

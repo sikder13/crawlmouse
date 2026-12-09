@@ -10,13 +10,19 @@ export interface PreviewEntry {
    * For a screen that changes as a recording plays: the moments the visual harness opens it at,
    * as query strings, each with the number of orange elements it shows then (rule 3).
    */
-  moments?: { name: string; query: string; orange: 0 | 1 }[];
+  moments?: { name: string; query: string; orange: 0 | 1; accents?: readonly string[] }[];
   /**
    * A screen with no action for the reader shows no orange element; one otherwise. The approved
    * Home (note 057) shows four: its two "Start the audit" buttons, and the Pro plan's button and
    * its "14 days free, no card" tag.
    */
   orange?: 0 | 1 | 4;
+  /**
+   * Where the page's finalized design file draws more than one accent control (note 111): the
+   * orange elements' text, one entry per element. Rule 3 then checks the page's orange elements
+   * are exactly these, in place of counting them with `orange`.
+   */
+  accents?: readonly string[];
   /**
    * `screen`: the page is laid out against the reader's screen (the approved Home sizes its first
    * screen and type by the viewport's height), so growing the viewport to the page's height never
@@ -526,8 +532,21 @@ export const PREVIEWS: PreviewEntry[] = [
   // CC-29: Pricing's orange element is the Pro button (DESIGN-LOCK §6); signed in with the Pro trial
   // used, it is the Pro checkout. The Agency trial's is "Start a 14-day trial"; a used trial shows no
   // form and asks nothing of the reader.
-  { path: '/v2-preview/screens/pricing', name: 'Final-Pricing', kind: 'screen' },
-  { path: '/v2-preview/screens/pricing/signed-in', name: 'Pricing, signed in', kind: 'screen' },
+  // Pricing and Product: the accents pricing-hifi.html and product-v2.html draw (note 111): the Pro
+  // card, the feature table's Pro button and the closing form; the hero form, the plans' Pro button
+  // and the closing form.
+  {
+    path: '/v2-preview/screens/pricing',
+    name: 'Final-Pricing',
+    kind: 'screen',
+    accents: ['Start with 14 days of Pro', 'Start with 14 days of Pro', 'Start the audit'],
+  },
+  {
+    path: '/v2-preview/screens/pricing/signed-in',
+    name: 'Pricing, signed in',
+    kind: 'screen',
+    accents: ['Choose Pro', 'Choose Pro', 'Start the audit'],
+  },
   { path: '/v2-preview/screens/agency-trial', name: 'Final-AgencyTrial', kind: 'screen' },
   {
     path: '/v2-preview/screens/agency-trial/returning',
@@ -550,12 +569,12 @@ export const PREVIEWS: PreviewEntry[] = [
   // closing audit's button. The /check pages have no artboard: each is the Home screen's parts,
   // with the hero form's button orange.
   { path: '/v2-preview/screens/agencies', name: 'Final-Agencies', kind: 'screen' },
-  // Note 030, the Product page: one moment per hero state. Its orange element is the hero's audit
-  // button.
+  // Note 030, the Product page: one moment per hero state.
   {
     path: '/v2-preview/screens/product',
     name: 'Final-Product',
     kind: 'screen',
+    accents: ['Start the audit', 'Start with 14 days of Pro', 'Start the audit'],
     moments: [
       { name: 'thin', query: '?s=thin', orange: 1 },
       { name: 'ch', query: '?s=ch', orange: 1 },
