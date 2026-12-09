@@ -17,6 +17,7 @@
  * Test support, imported by tests: `grep -rln "inspect'" apps/web --include='*.ts*' | grep -v '\.test\.'`
  * lists this file alone.
  */
+import { layout } from '../layout';
 import { mailOrigin } from '../links';
 import type { RenderedMail } from '../types';
 
@@ -154,12 +155,50 @@ export function textUrls(text: string): string[] {
   return [...text.matchAll(/https?:\/\/[^\s<>"]+/gi)].map((m) => m[0]);
 }
 
+/** An empty message in the shared frame (layout.ts): what every message carries before its body. */
+const emptyFrame = (): string => layout({ title: '', body: '', why: '' });
+
 /**
- * The HTML's targets that are not on our origin: the empty list for a safe message. A target is read
- * as a browser reads a URL attribute: tabs and line breaks dropped, surrounding space trimmed.
+ * The targets the shared frame itself carries (layout.ts: the logo row's link and mark, the footer's
+ * mark and its two sites), read from a frame with an empty body rather than listed here.
+ */
+export const frameTargets = (): string[] => htmlTargets(emptyFrame());
+
+/** How many images the shared frame itself carries (its mark, in the header and the footer). */
+export const frameImages = (): number =>
+  startTags(emptyFrame()).filter((t) => t.name === 'img').length;
+
+/** The list with one occurrence of each of `remove` taken out, as a multiset. */
+function without(list: string[], remove: readonly string[]): string[] {
+  const left = [...list];
+  for (const r of remove) {
+    const i = left.indexOf(r);
+    if (i !== -1) left.splice(i, 1);
+  }
+  return left;
+}
+
+/**
+ * The HTML's targets less the frame's own, one occurrence each: what the template put in the message.
+ * A template that links one of the frame's targets itself still shows it once.
+ */
+export const bodyTargets = (html: string): string[] => without(htmlTargets(html), frameTargets());
+
+/** How many `<a>` and `<area>` elements the message has beyond the frame's own. */
+export const bodyAnchorCount = (html: string): number =>
+  anchorCount(html) - anchorCount(emptyFrame());
+
+/** How many images the message has beyond the frame's own. */
+export const bodyImages = (html: string): number =>
+  startTags(html).filter((t) => t.name === 'img').length - frameImages();
+
+/**
+ * The template's targets (`bodyTargets`) that are not on our origin: the empty list for a safe
+ * message. A target is read as a browser reads a URL attribute: tabs and line breaks dropped,
+ * surrounding space trimmed. The frame's own two sites are checked once, in shared.test.ts.
  */
 export function foreignTargets(mail: RenderedMail): string[] {
-  return htmlTargets(mail.html).filter(
+  return bodyTargets(mail.html).filter(
     (u) =>
       !u
         .replace(/[\t\n\r]/g, '')

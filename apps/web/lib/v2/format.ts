@@ -73,7 +73,7 @@ export function dayDate(ts: string, timeZone: string): string {
   return `${p.weekday} ${p.day} ${p.month}`;
 }
 
-/** "Sun 8 Nov 2026", in the given zone: a card's date line. */
+/** "Sat 7 Nov 2026", in the given zone: a date that stands alone, with its year. */
 export function dayDateYear(ts: string, timeZone: string): string {
   const p = parts(
     ts,

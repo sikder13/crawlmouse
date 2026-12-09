@@ -24,9 +24,12 @@ import { FixStateLive } from './FixStateLive';
 export function PacketCard({
   data,
   developer,
+  primary = true,
 }: {
   data: Extract<FixView, { kind: 'open' }>;
   developer?: ActionView | null;
+  /** False where the page's head holds the one primary action (the signed-in fix page). */
+  primary?: boolean;
 }) {
   const p = data.packet;
   return (
@@ -36,6 +39,7 @@ export function PacketCard({
           bodies={p.bodies}
           download={p.download}
           ask={data.frame.keptUntil === null ? null : data.frame.keepHref}
+          primary={primary}
         />
       ) : (
         <div className={styles.hd}>

@@ -151,3 +151,16 @@ describe('the facts card and the next fix', () => {
       expect([a!.getAttribute('href'), a!.textContent]).toEqual([data.next.href, data.next.label]);
   });
 });
+
+describe('one primary action on each screen (rule 3, tests/visual/layout.spec.ts orange)', () => {
+  it.each(FIX_ACCOUNT_NAMES)(
+    '%s: one data-v2-primary; the packet’s copy is it only when the head has none',
+    (name) => {
+      const { data, host } = mount(name);
+      const primaries = host.querySelectorAll('[data-v2-primary]');
+      expect(primaries).toHaveLength(1);
+      const inPacket = host.querySelector('[data-v2-fix-packet] [data-v2-primary]');
+      expect(inPacket !== null).toBe(data.head.primary === null);
+    },
+  );
+});

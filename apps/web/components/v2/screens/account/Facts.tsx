@@ -20,19 +20,22 @@ export function Facts({
   'title'
 >) {
   return (
-    <dl {...rest} className={styles.facts} aria-label={title}>
+    // The title sits outside the list: a <dl> holds only its dt/dd groups (axe definition-list).
+    <div className={styles.facts}>
       <div className={styles.title} aria-hidden="true">
         {title}
       </div>
-      {rows.map((r) => (
-        <div key={r.label} className={styles.fact}>
-          <dt>
-            <span className={styles.label}>{r.label}</span>
-            {r.note ? <span className={styles.sub}>{r.note}</span> : null}
-          </dt>
-          <dd>{r.value}</dd>
-        </div>
-      ))}
-    </dl>
+      <dl {...rest} className={styles.list} aria-label={title}>
+        {rows.map((r) => (
+          <div key={r.label} className={styles.fact}>
+            <dt>
+              <span className={styles.label}>{r.label}</span>
+              {r.note ? <span className={styles.sub}>{r.note}</span> : null}
+            </dt>
+            <dd>{r.value}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
   );
 }

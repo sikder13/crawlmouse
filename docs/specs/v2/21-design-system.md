@@ -685,6 +685,8 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Final-CheckEmail                                    | `/v2-preview/screens/check-email/from-audit`             | screen    |                                       |
 | Final-CheckEmail-NoAudit                            | `/v2-preview/screens/check-email/named-site`             | screen    |                                       |
 | Check-email, sign-in                                | `/v2-preview/screens/check-email/signin`                 | screen    |                                       |
+| Check-email, resending                              | `/v2-preview/screens/check-email/resending`              | screen    |                                       |
+| Check-email, sent again                             | `/v2-preview/screens/check-email/sent-again`             | screen    |                                       |
 | Log in                                              | `/v2-preview/screens/login`                              | screen    |                                       |
 | Log in, person check                                | `/v2-preview/screens/login/person-check`                 | screen    |                                       |
 | Log in, sending                                     | `/v2-preview/screens/login/sending`                      | screen    |                                       |
@@ -695,6 +697,9 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Log in, sent here from a page that needs an account | `/v2-preview/screens/login/next`                         | screen    |                                       |
 | Continue                                            | `/v2-preview/screens/continue`                           | screen    |                                       |
 | Continue, link expired                              | `/v2-preview/screens/continue/expired`                   | screen    |                                       |
+| Continue, trial started                             | `/v2-preview/screens/continue/trial`                     | screen    |                                       |
+| Continue, on Free                                   | `/v2-preview/screens/continue/free`                      | screen    |                                       |
+| Continue, site not added                            | `/v2-preview/screens/continue/site-full`                 | screen    |                                       |
 | Final-Ag-Seats (Northwind)                          | `/v2-preview/screens/seats`                              | screen    |                                       |
 | Seats, Agency with its plan paid: the buy form      | `/v2-preview/screens/seats/paid`                         | screen    |                                       |
 | Seats, Pro with no seat free                        | `/v2-preview/screens/seats/pro-full`                     | screen    |                                       |
