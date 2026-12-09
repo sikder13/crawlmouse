@@ -27,6 +27,7 @@ import {
   type AccountView,
   type Viewer,
 } from './account';
+import { regressedFixes } from '../monitor/alert-rules';
 import { action } from './account-actions';
 import { accountShellView, siteWindow, type ShellView } from './account-shell';
 import { auditHrefs } from './audit-hrefs';
@@ -526,6 +527,83 @@ function blockedHeadline(v: AccountView, window: readonly Change[], c: Change): 
   };
 }
 
+/**
+ * A fix you marked done that a check reopened, by the rule the "A fix you marked done regresses"
+ * alert uses (`regressedFixes`): the grade it had when proven (or marked done), and now.
+ */
+function regressedHeadline(v: AccountView, c: Change, fix: Fix, site: Site): HeadlineView {
+  const zone = zoneOf(v);
+  const { now, before } = checksOf(v, c);
+  const r = regressedFixes(now.id, v.d.fix_events).get(fix.id)!;
+  const move = before ? scoreMoves(now, before, c)[0] : undefined;
+  const cell = (x: Check) => (move ? (move.grade === 'technical_seo' ? seoOf(x) : aiOf(x)) : null);
+  const verified = v.d.fix_events.find(
+    (e) => e.fix_id === fix.id && e.kind === 'verified' && e.at === r.verifiedAt,
+  );
+  const provenCheck =
+    verified?.kind === 'verified' ? v.d.checks.find((x) => x.id === verified.check_id) : undefined;
+  const thenAt = r.verifiedAt ?? r.markedDoneAt;
+  const thenCell = provenCheck ? cell(provenCheck) : null;
+  const nowCell = cell(now);
+  const graded = (g: GradeCell | null) =>
+    g && move ? `${GRADE_NAMES[move.grade]} ${g.letter} ${g.score}` : COPY.headline.openAgain;
+  return {
+    situation: 'regressed',
+    meta: checkMeta(v, now),
+    title: COPY.headline.regressed(site.host),
+    lead: [
+      `${c.summary}.`,
+      move
+        ? COPY.headline.fellBack(
+            GRADE_NAMES[move.grade],
+            `${move.fromLetter} ${move.from}`,
+            `${move.toLetter} ${move.to}`,
+          )
+        : null,
+    ]
+      .filter(Boolean)
+      .join(' '),
+    actions: [
+      {
+        label: COPY.changes.openFix(fixName(fix.number)),
+        href: auditHrefs(now.id).fix(fix.id),
+        primary: true,
+      },
+      {
+        label: COPY.changes.openChange,
+        href: action(
+          'changeLog',
+          COPY.changes.openChange,
+          {},
+          { query: `?site=${c.site_id}&change=${c.id}` },
+        ).href,
+        primary: false,
+      },
+    ],
+    evidence: {
+      title: `${fixName(fix.number)} · ${fix.title}`,
+      rows: [
+        ...(thenAt
+          ? [
+              {
+                label: (r.verifiedAt ? COPY.headline.provenOn : COPY.headline.markedDoneOn)(
+                  dayDate(thenAt, zone),
+                ),
+                value: thenCell ? graded(thenCell) : COPY.headline.fixed,
+                note: null,
+              },
+            ]
+          : []),
+        {
+          label: COPY.headline.nowOn(dayDate(now.finished_at!, zone)),
+          value: graded(nowCell),
+          note: COPY.headline.pagesAffected(fix.affected_pages),
+        },
+      ],
+    },
+  };
+}
+
 function provenHeadline(v: AccountView, c: Change, fix: Fix): HeadlineView {
   const zone = zoneOf(v);
   const { now, before } = checksOf(v, c);
@@ -670,6 +748,13 @@ function headlineView(v: AccountView): HeadlineView {
     if (left <= TRIAL_LAST_DAYS) return trialHeadline(v, left);
   }
   const windows = primarySites(v).map((s) => ({ s, w: siteWindow(v, s) }));
+  for (const { s, w } of windows) {
+    const now = resultChecks(v, s.id).at(-1);
+    if (!now) continue;
+    const back = regressedFixes(now.id, v.d.fix_events);
+    const c = w.find((x) => x.kind === 'opened' && x.fix_id !== null && back.has(x.fix_id));
+    if (c) return regressedHeadline(v, c, v.d.fixes.find((f) => f.id === c.fix_id)!, s);
+  }
   for (const { s, w } of windows) {
     const now = resultChecks(v, s.id).at(-1)!;
     const blocked = w.find(

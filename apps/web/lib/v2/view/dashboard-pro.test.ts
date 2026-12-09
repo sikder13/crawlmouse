@@ -196,6 +196,74 @@ describe('Headline', () => {
     });
   });
 
+  it('a proven fix reopened by a later check: the "regressed" frame, ahead of a blocked crawler', () => {
+    // Fix …14 (nahltech.com, 3 orphan pages) was marked done 28 Oct and verified by check …0c on
+    // 30 Oct at B+ 84. A check on Fri 6 Nov 11:01Z (06:01 EST, after the 1 Nov clock change) reopens
+    // it at B 79: the alert rule's regression.
+    const d = structuredClone(bad);
+    d.accounts[0]!.state = 'pro';
+    d.accounts[0]!.state_history.push({ state: 'pro', since: '2026-11-02T09:00:00Z' });
+    const proven = d.checks.find((c) => c.id.endsWith('0c'))!;
+    const earlier = d.checks.find((c) => c.id.endsWith('0b'))!;
+    const later = {
+      ...structuredClone(proven),
+      id: 'c0000000-0000-4000-8000-0000000000e1',
+      previous_check_id: proven.id,
+      queued_at: '2026-11-06T11:00:00Z',
+      started_at: '2026-11-06T11:00:05Z',
+      finished_at: '2026-11-06T11:01:30Z',
+      tested_at: '2026-11-06T11:01:30Z',
+      technical_seo: structuredClone(earlier.technical_seo),
+    };
+    d.checks.push(later);
+    d.fix_events.push({
+      id: 'b0000000-0000-4000-8000-0000000000e1',
+      fix_id: 'f0000000-0000-4000-8000-000000000014',
+      at: later.finished_at,
+      kind: 'reopened',
+      check_id: later.id,
+    });
+    const resolved = d.changes.find((c) => c.id.endsWith('005'))!;
+    d.changes.push({
+      ...structuredClone(resolved),
+      id: '90000000-0000-4000-8000-0000000000e1',
+      check_id: later.id,
+      previous_check_id: proven.id,
+      detected_at: later.finished_at,
+      kind: 'opened',
+      severity: 'bad',
+      summary: '3 orphan pages on nahltech.com have no link in',
+      grade_deltas: [
+        { grade: 'technical_seo', from_score: 84, to_score: 79, from_grade: 'B+', to_grade: 'B' },
+      ],
+      cause: null,
+      notified: null,
+    });
+    const h = at('2026-11-06T12:00:00Z', d).headline;
+    expect(h.situation).toBe('regressed');
+    expect(h.meta).toBe('Fri 6 Nov 2026 · 06:01 · weekly check');
+    expect(h.title).toBe('A fix you marked done has regressed on nahltech.com.');
+    expect(h.lead).toBe(
+      '3 orphan pages on nahltech.com have no link in. Technical SEO fell from B+ 84 back to B 79.',
+    );
+    expect(h.actions.map((a) => [a.label, a.primary])).toEqual([
+      ['Open Fix 01', true],
+      ['Open the change', false],
+    ]);
+    const fix = d.fixes.find((f) => f.id.endsWith('014'))!;
+    expect(h.evidence).toEqual({
+      title: `Fix 01 · ${fix.title}`,
+      rows: [
+        { label: 'Proven · Fri 30 Oct', value: 'Technical SEO B+ 84', note: null },
+        {
+          label: 'Now · Fri 6 Nov',
+          value: 'Technical SEO B 79',
+          note: `${fix.affected_pages} ${fix.affected_pages === 1 ? 'page' : 'pages'} affected`,
+        },
+      ],
+    });
+  });
+
   it('a fix proven, when no crawler was blocked: the "proven" frame', () => {
     const d = structuredClone(bad);
     d.changes = d.changes.filter((c) => c.subject !== 'crawler_access');

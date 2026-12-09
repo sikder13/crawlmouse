@@ -97,6 +97,15 @@ export const PRO_DASHBOARD_COPY = {
     markedOn: (fix: string, day: string) => `You marked ${fix} done on ${day}.`,
     rose: (grade: string, from: string, to: string) => `${grade} rose from ${from} to ${to}.`,
     beforeAfter: 'Before and after',
+    regressed: (host: string) => `A fix you marked done has regressed on ${host}.`,
+    fellBack: (grade: string, from: string, to: string) =>
+      `${grade} fell from ${from} back to ${to}.`,
+    provenOn: (day: string) => `Proven · ${day}`,
+    markedDoneOn: (day: string) => `Marked done · ${day}`,
+    nowOn: (day: string) => `Now · ${day}`,
+    fixed: 'Fixed',
+    openAgain: 'Open again',
+    pagesAffected: (n: number) => `${n} ${n === 1 ? 'page' : 'pages'} affected`,
     before: (day: string) => `Before · ${day}`,
     after: (day: string) => `After · ${day}`,
     quiet: (sites: number) =>
