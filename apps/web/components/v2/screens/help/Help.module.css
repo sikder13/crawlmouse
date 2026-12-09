@@ -9,6 +9,12 @@
   padding-bottom: 96px;
 }
 
+/* Titles and section heads balance their lines, as the design's do. */
+.main h1,
+.main h2 {
+  text-wrap: balance;
+}
+
 /* 68ch of the text face at 16px: the design's .lf-a. */
 .column {
   max-width: 68ch;

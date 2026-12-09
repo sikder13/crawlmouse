@@ -10,6 +10,12 @@
   padding-bottom: 96px;
 }
 
+/* Titles and section heads balance their lines, as the design's do. */
+.page h1,
+.page h2 {
+  text-wrap: balance;
+}
+
 /* The top: the title, its lines and the trial row, left-aligned at reading width. */
 .top {
   max-width: 760px;
@@ -385,11 +391,13 @@
   min-width: 0;
 }
 
+/* Numbered, as the design draws them; the base reset takes a list's markers away. */
 .steps {
   display: grid;
   gap: 12px;
   margin: 14px 0 0;
   padding-left: 22px;
+  list-style: decimal;
   font-size: 15.5px;
   line-height: 1.6;
   color: var(--v2-fg2);

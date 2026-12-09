@@ -10,6 +10,12 @@
   padding-bottom: 96px;
 }
 
+/* Titles and section heads balance their lines, as the design's do. */
+.page h1,
+.page h2 {
+  text-wrap: balance;
+}
+
 /* The top: the title, its line and the intro, left-aligned at reading width. */
 .top {
   max-width: 760px;
@@ -375,6 +381,20 @@
   }
 
   .form button {
+    width: 100%;
+  }
+
+  /* The list form stacks as the audit form does: the field, then the button full width. */
+  .listForm {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .fieldStack {
+    flex: none;
+  }
+
+  .listForm button {
     width: 100%;
   }
 }

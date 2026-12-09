@@ -18,6 +18,12 @@
   color: var(--v2-fg2);
 }
 
+/* Titles and section heads balance their lines, as the design's do. */
+.status h1,
+.status h2 {
+  text-wrap: balance;
+}
+
 .status :global(main) {
   width: 100%;
   max-width: calc(560px + 2 * var(--v2-gutter));

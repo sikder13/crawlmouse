@@ -24,9 +24,17 @@ const css = (path: string) => readFileSync(join(__dirname, '../..', path), 'utf8
 function rule(sheet: string, selector: string, scope = ''): Record<string, string> {
   let text = sheet;
   if (scope) {
+    // The block that opens with `scope`, to its matching brace, and nothing after it.
     const at = sheet.indexOf(scope);
     expect(at, `${scope} is in the stylesheet`).toBeGreaterThanOrEqual(0);
-    text = sheet.slice(at);
+    const open = sheet.indexOf('{', at);
+    let depth = 0;
+    let end = open;
+    for (; end < sheet.length; end++) {
+      if (sheet[end] === '{') depth++;
+      else if (sheet[end] === '}' && --depth === 0) break;
+    }
+    text = sheet.slice(open + 1, end);
   }
   const esc = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
   const m = new RegExp(`(?:^|[}\\n])\\s*${esc}\\s*\\{([^}]*)\\}`).exec(text);
@@ -462,5 +470,39 @@ describe('/status on the design', () => {
     expect(sheet()).toMatch(
       /@media print\s*\{\s*\.frame > \[data-v2-shell\] > header,\s*\.frame > \[data-v2-shell\] > \[data-v2-footer\]\s*\{\s*display: none;/,
     );
+  });
+});
+
+describe('the file, section by section (note 026.2)', () => {
+  const sheets = {
+    help: () => css('components/v2/screens/help/Help.module.css'),
+    developers: () => css('components/v2/screens/developers/DevelopersScreen.module.css'),
+    agencies: () => css('components/v2/screens/agencies/AgenciesScreen.module.css'),
+    status: () => css('app/(v2-kept)/_lib/StatusShell.module.css'),
+  };
+
+  it('balances each page’s title and section heads, as the design does', () => {
+    expect(rule(sheets.help(), '.main h1,\n.main h2')).toMatchObject({ 'text-wrap': 'balance' });
+    expect(rule(sheets.developers(), '.page h1,\n.page h2')).toMatchObject({
+      'text-wrap': 'balance',
+    });
+    expect(rule(sheets.agencies(), '.page h1,\n.page h2')).toMatchObject({
+      'text-wrap': 'balance',
+    });
+    expect(rule(sheets.status(), '.status h1,\n.status h2')).toMatchObject({
+      'text-wrap': 'balance',
+    });
+  });
+
+  it('numbers How agencies use it', () => {
+    expect(rule(sheets.agencies(), '.steps')).toMatchObject({ 'list-style': 'decimal' });
+  });
+
+  it('stacks the developer list form on a phone, its button full width', () => {
+    expect(rule(sheets.developers(), '.listForm', PHONE)).toMatchObject({
+      'flex-direction': 'column',
+      'align-items': 'stretch',
+    });
+    expect(rule(sheets.developers(), '.listForm button', PHONE)).toMatchObject({ width: '100%' });
   });
 });
