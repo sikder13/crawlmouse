@@ -5,6 +5,7 @@ import { buildPublicSnapshot } from '../reports/build-snapshot';
 import type { PublicSnapshotV2 } from '../reports/snapshot';
 import { FIRST_AUDIT } from './segment/test-helpers';
 import {
+  clientOffer,
   publicReportCard,
   publicReportTitle,
   reportCardOf,
@@ -28,13 +29,36 @@ describe('publicReportView on the bad site', () => {
     expect(v.headline).toBe(s.headline);
   });
 
+  it('puts the finish, the pages and the fixes on the meta line, counted from the snapshot', () => {
+    expect(v.meta).toEqual([
+      'Audited Sun 25 Oct 2026, 02:34 UTC',
+      '214 pages crawled',
+      '13 fixes found',
+    ]);
+    expect(s.pagesCrawled).toBe(214);
+  });
+
+  it('says one page and one fix in the singular', () => {
+    const one = publicReportView({
+      ...s,
+      pagesCrawled: 1,
+      fixCount: 1,
+      topFixes: s.topFixes.slice(0, 1),
+    });
+    expect(one.meta.slice(1)).toEqual(['1 page crawled', '1 fix found']);
+  });
+
+  it('says who shared it and when, and that it is unlisted unless the row is indexed', () => {
+    expect(v.sharedOn).toBe('Shared by the site’s owner on Thu 12 Nov 2026.');
+    expect(v.unlisted).toBe(true);
+    expect(publicReportView(s, { index: true }).unlisted).toBe(false);
+  });
+
   it('shows both grades, the AI one in the bad tone, as the artboard draws a D', () => {
     expect(v.grades.map((g) => [g.label, g.letter, g.score, g.tone])).toEqual([
       ['Technical SEO', 'B', 79, 'default'],
       ['AI readability', 'D', 41, 'bad'],
     ]);
-    expect(v.pages).toBe('214');
-    expect(v.fixesFound).toBe(String(s.fixCount));
   });
 
   it('says Googlebot and Bingbot are allowed by robots.txt, a verified bot not fetched (FACTS B2)', () => {
@@ -43,10 +67,27 @@ describe('publicReportView on the bad site', () => {
       ua: 'Googlebot',
       verdict: 'allowed',
       qualifier: 'by robots.txt',
-      text: '100%',
+      text: '100%*',
       cause: 'verified bot, not fetched',
     });
     expect(v.crawlers.find((c) => c.ua === 'Bingbot')!.cause).toBe('verified bot, not fetched');
+  });
+
+  it('marks only the crawlers read from robots.txt, and names them in the note under the table', () => {
+    const starred = v.crawlers.filter((c) => c.text.endsWith('*')).map((c) => c.ua);
+    expect(starred).toEqual(['Googlebot', 'Bingbot']);
+    expect(v.crawlerNote).toBe(
+      '* Googlebot and Bingbot render JavaScript and are allowed by robots.txt; we do not send requests in their name, so their share is what a browser renders.',
+    );
+  });
+
+  it('names one starred crawler in the singular, and has no note when none is starred', () => {
+    const crawlers = s.crawlers.filter((c) => c.ua !== 'Bingbot');
+    expect(publicReportView({ ...s, crawlers }).crawlerNote).toBe(
+      '* Googlebot renders JavaScript and is allowed by robots.txt; we do not send requests in its name, so its share is what a browser renders.',
+    );
+    const none = s.crawlers.filter((c) => c.status !== 'robots.txt');
+    expect(publicReportView({ ...s, crawlers: none }).crawlerNote).toBeNull();
   });
 
   it('gives a fetched crawler its own cause, and none a qualifier', () => {
@@ -63,19 +104,32 @@ describe('publicReportView on the bad site', () => {
     expect(v.fixes!.heading).toBe('The three fixes with the largest estimated effect');
     // 13 fixes found, three shown: FACTS A5's "10 after Web Bot Auth leaves the list".
     expect(s.fixCount).toBe(13);
-    expect(v.fixes!.more).toBe('· 10 more in the full audit');
+    expect(v.fixes!.more).toBe('10 more in the full audit');
     expect(v.fixes!.rows.map((r) => [r.rank, r.title, r.scope, r.points])).toEqual([
-      [1, 'Let GPTBot and PerplexityBot through Cloudflare', null, '+24 AI'],
-      [2, 'Server-render the product template', '158 pages', '+22 AI'],
-      [3, 'Link the 7 orphan pages from their collections', null, '+4 SEO'],
+      ['01', 'Let GPTBot and PerplexityBot through Cloudflare', null, '+24 AI'],
+      ['02', 'Server-render the product template', '158 pages', '+22 AI'],
+      ['03', 'Link the 7 orphan pages from their collections', null, '+4 SEO'],
+    ]);
+  });
+
+  it('gives each fix the effort its snapshot carries, and none for a snapshot minted without it', () => {
+    expect(s.topFixes.map((f) => f.effort)).toEqual(
+      v.fixes!.rows.map((r) => r.effort && r.effort.replace(/^Effort: /, '')),
+    );
+    expect(v.fixes!.rows.every((r) => r.effort === null || r.effort.startsWith('Effort: '))).toBe(
+      true,
+    );
+    const old = s.topFixes.map(({ effort: _e, ...f }) => f);
+    expect(publicReportView({ ...s, topFixes: old }).fixes!.rows.map((r) => r.effort)).toEqual([
+      null,
+      null,
+      null,
     ]);
   });
 
   it('asks the closing question about as many crawlers as the table lists', () => {
     expect(s.crawlers).toHaveLength(8);
-    expect(v.ownQuestion).toBe(
-      'Is your own site readable by these eight? The fix packets come with your audit.',
-    );
+    expect(v.ownQuestion).toBe('Is your own site readable by these eight?');
   });
 });
 
@@ -211,5 +265,24 @@ describe('reportCardOf', () => {
     expect(reportCardOf(null)).toBeNull();
     expect(reportCardOf(row({ report_snapshot: v2, hidden_at: MINTED }))).toBeNull();
     expect(reportCardOf(row({ report_snapshot: v2, takedown_requested_at: MINTED }))).toBeNull();
+  });
+});
+
+describe('clientOffer', () => {
+  it('prices Pro from the billing module, with its trial and limits from the plan data', () => {
+    expect(clientOffer({ billingOpen: true, agencyOpen: false })).toEqual({
+      proLine: '$19 a month or $190 a year. 14 days free, no card. 5 sites, 2 seats.',
+      agencyClosed: true,
+    });
+  });
+
+  it('says "of Pro" while billing is not public, as the home page’s Pro card does', () => {
+    expect(clientOffer({ billingOpen: false, agencyOpen: false }).proLine).toContain(
+      '14 days of Pro, no card.',
+    );
+  });
+
+  it('drops the not-on-sale sentence once Agency is on sale', () => {
+    expect(clientOffer({ billingOpen: true, agencyOpen: true }).agencyClosed).toBe(false);
   });
 });

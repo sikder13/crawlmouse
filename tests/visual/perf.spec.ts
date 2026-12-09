@@ -335,7 +335,7 @@ test.describe('crawl screen performance', () => {
  * The window is replayed on Playwright's fake clock, stepped one frame at a time, with the layout
  * Worker switched off so each layout runs on the main thread at a fixed point in replay time (a
  * real Worker's result lands whenever its thread finishes, which no clock controls). What is
- * counted is every DOM change inside a map (`svg[data-v2-map]`: attributes, nodes added or removed,
+ * counted is every DOM change inside a map (`[data-v2-map]`, a canvas since Running 3: attributes, nodes added or removed,
  * text) and every animation started on a map element, divided by the window's length in 60 Hz
  * frames. A second map doubles it exactly. Stepping at 30 fps replays the same events in half as
  * many frames, and must write no more than at 60 fps. The same window counted twice must read the
@@ -354,7 +354,7 @@ async function countMapWrites(browser: Browser, w: (typeof WINDOWS)[number], fra
   await expect(page.locator('[data-v2-replay]')).toHaveAttribute('data-v2-replay', 'playing');
   await page.evaluate(() => {
     const inMap = (n: Node | null) =>
-      (n instanceof Element ? n : (n?.parentElement ?? null))?.closest('svg[data-v2-map]') != null;
+      (n instanceof Element ? n : (n?.parentElement ?? null))?.closest('[data-v2-map]') != null;
     const counts = { mutations: 0, animations: 0 };
     (window as unknown as { __mapWrites: typeof counts }).__mapWrites = counts;
     new MutationObserver((records) => {

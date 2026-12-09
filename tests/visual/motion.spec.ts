@@ -43,14 +43,18 @@ const CRAWLS = [
 ] as const;
 
 /**
- * The page opened at its end, paused: the server draws that frame, the map laid out by the same
- * pure function the Worker runs. A replay that stopped short, or whose last layout never landed,
- * cannot equal it.
+ * The page opened at its end, paused: the server draws that frame, and the map (a canvas since
+ * Running 3, note 031, which the server cannot paint) is read once its layout, the same pure
+ * function the Worker runs, has landed and been painted. A replay that stopped short, or whose
+ * last layout never landed, cannot equal it.
  */
 async function endDom(browser: Browser, path: string) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const page = await context.newPage();
   await page.goto(`${path}?at=end`, { waitUntil: 'load' });
+  await expect(page.locator('[data-v2-map]')).toHaveAttribute('data-v2-layout', 'settled', {
+    timeout: 60_000,
+  });
   const html = await readMain(page);
   await context.close();
   return html;
@@ -118,7 +122,7 @@ test.describe('motion changes nothing but motion', () => {
       const still = await finalDom(browser, c.path, 'reduce');
       const moving = await finalDom(browser, c.path, 'no-preference');
       expect(still.html.length).toBeGreaterThan(5_000);
-      expect(still.html.includes('See the full result')).toBe(c.ends);
+      expect(still.html.includes('Open the result')).toBe(c.ends);
       expect(moving.html).toBe(still.html);
       expect(moving.animations, 'no animation is left on the page').toBe(0);
       expect(moving.look, 'motion leaves no element at another opacity or transform').toEqual(
@@ -176,7 +180,7 @@ test.describe('motion changes nothing but motion', () => {
  */
 const SHIFT = { load: 0.002, beforeReveal: 0.001, reveal: 0.01, footer: 0.1 };
 
-type Watching = 'top' | 'log' | 'verdicts' | 'found' | 'ask' | 'end';
+type Watching = 'top' | 'tick' | 'steps' | 'leave' | 'ask' | 'end';
 const BAD = '/v2-preview/screens/crawl';
 const SHIFT_CASES: {
   path: string;
@@ -204,22 +208,22 @@ const SHIFT_CASES: {
   { path: BAD, width: 900, height: 900, at: 'ask' },
   { path: BAD, width: 761, height: 900, at: 'ask' },
   { path: BAD, width: 480, height: 900, at: 'ask' },
-  { path: BAD, width: 960, height: 900, at: 'verdicts' },
-  { path: BAD, width: 600, height: 960, at: 'verdicts' },
+  { path: BAD, width: 960, height: 900, at: 'steps' },
+  // Below 701px Running 3 shows no steps strip: a phone reader watches the line under the map.
+  { path: BAD, width: 600, height: 960, at: 'tick' },
   { path: BAD, width: 600, height: 960, at: 'ask' },
   { path: BAD, width: 390, height: 844, at: 'ask' },
-  { path: BAD, width: 390, height: 844, at: 'verdicts' },
   { path: BAD, width: 412, height: 915, at: 'top' },
   { path: BAD, width: 390, height: 844, at: 'top' },
-  { path: BAD, width: 390, height: 844, at: 'log' },
+  { path: BAD, width: 390, height: 844, at: 'tick' },
   { path: BAD, width: 375, height: 812, at: 'top' },
-  { path: BAD, width: 360, height: 780, at: 'found' },
-  { path: BAD, width: 320, height: 700, at: 'log' },
-  { path: BAD, width: 320, height: 700, at: 'found' },
+  { path: BAD, width: 360, height: 780, at: 'leave' },
+  { path: BAD, width: 320, height: 700, at: 'tick' },
+  { path: BAD, width: 320, height: 700, at: 'leave' },
   { path: '/v2-preview/screens/crawl/challenged', width: 1280, height: 900, at: 'top' },
   { path: '/v2-preview/screens/crawl/challenged', width: 390, height: 844, at: 'top' },
   { path: '/v2-preview/screens/crawl/challenged', width: 390, height: 844, at: 'ask' },
-  { path: '/v2-preview/screens/crawl/challenged', width: 390, height: 844, at: 'verdicts' },
+  { path: '/v2-preview/screens/crawl/challenged', width: 390, height: 844, at: 'tick' },
   { path: '/v2-preview/screens/crawl/challenged', width: 1100, height: 900, at: 'ask' },
   { path: '/v2-preview/screens/crawl/clean', width: 390, height: 844, at: 'top' },
 ];
@@ -270,8 +274,9 @@ test.describe('layout shift over a whole replay', () => {
               revealed: said() !== '',
               footer,
               load: !w.__playing,
-              // Grading has begun: the verdicts over the map are removed then, at every width.
-              grading: !document.querySelector('[data-v2-verdicts="over"]'),
+              // Running 3 adds no row under the ask as grading begins (note 031), so no footer
+              // move is excused: one that moves counts with the run or the reveal.
+              grading: false,
             });
           }),
         ).observe({ type: 'layout-shift' });
@@ -291,9 +296,10 @@ test.describe('layout shift over a whole replay', () => {
       await expect(replay).toHaveAttribute('data-v2-replay', 'playing', { timeout: 60_000 });
       const watched = {
         top: null,
-        log: page.locator('[data-v2-overlay]', { hasText: 'Recent fetches' }),
-        verdicts: page.locator('[data-v2-verdicts="after"]'),
-        found: page.getByText('Found so far', { exact: true }),
+        // Running 3 (note 031): the last page read under the map, the six steps, the second card.
+        tick: page.locator('[data-v2-tick]'),
+        steps: page.locator('ol[aria-label="Steps"]'),
+        leave: page.getByRole('button', { name: 'Copy this page’s link' }),
         ask: page.getByRole('button', { name: 'Email me the result' }),
         end: null,
       }[c.at];
@@ -402,31 +408,25 @@ for (const c of FONT_CASES) {
 }
 
 /**
- * A page's element is built once. As the map grows, each page keeps its element (and so any motion
- * running on it) unless the page changes shape, which a classification does (a circle becomes a
- * square or a triangle). Counted over a whole replay: an element removed and one of the same shape
- * added back for the same page is a rebuild.
+ * The map is two canvases painted over (Running 3, note 031): no element per page. Its canvases are
+ * built once, server-drawn and kept, so the paint state they hold survives the whole replay. Counted
+ * over a whole replay: a map canvas added to the page after it loaded is a rebuild.
  */
-test('the map builds each page once as it grows', async ({ browser }) => {
+test('the map builds its canvases once', async ({ browser }) => {
   test.setTimeout(300_000);
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const page = await context.newPage();
   await page.addInitScript(() => {
     const w = window as unknown as { __rebuilt: string[] };
     w.__rebuilt = [];
-    const gone = new Map<string, string>();
     new MutationObserver((records) => {
       for (const r of records) {
-        r.removedNodes.forEach((n) => {
-          if (n instanceof Element && n.hasAttribute('data-v2-node')) {
-            gone.set(n.getAttribute('data-v2-node')!, n.tagName);
-          }
-        });
         r.addedNodes.forEach((n) => {
-          if (!(n instanceof Element) || !n.hasAttribute('data-v2-node')) return;
-          const id = n.getAttribute('data-v2-node')!;
-          if (gone.get(id) === n.tagName) w.__rebuilt.push(id);
-          gone.delete(id);
+          if (!(n instanceof Element)) return;
+          const c = n.matches('[data-v2-run-map] canvas')
+            ? [n]
+            : [...n.querySelectorAll('[data-v2-run-map] canvas')];
+          if (c.length > 0 && document.readyState === 'complete') w.__rebuilt.push(n.tagName);
         });
       }
     }).observe(document, { childList: true, subtree: true });

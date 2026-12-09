@@ -11,6 +11,11 @@ export const PROOF_COPY = {
   /** A side of a pair whose own label is empty. */
   before: 'Before',
   after: 'After',
+  /** D2's breadcrumb for a reader who came by a share link, and the pill beside it. */
+  shared: 'Shared report',
+  readOnly: 'read-only',
+  /** Between a pair's two sides; hidden from assistive technology. */
+  arrow: '→',
 } as const;
 
 /** The labels as a list, for the test that holds the page to its document. */
