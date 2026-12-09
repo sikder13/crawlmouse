@@ -615,6 +615,9 @@ test.describe('text on a phone, at 390px (owner ruling 2026-11-08)', () => {
       page,
     }) => {
       await openPreview(page, path);
+      // The signed-in rail sits behind the top bar's menu on a phone (the d1 v2-* files' shell): its
+      // words are reached by opening it, so they are measured with it open.
+      await page.locator('[data-v2-menu-button]').click();
       const r = await page.evaluate(() => {
         const skip = new Set(['SCRIPT', 'STYLE', 'TEMPLATE', 'NOSCRIPT', 'TITLE']);
         const gone: string[] = [];

@@ -170,7 +170,7 @@ export function ClientReportsScreen({
   /** What a form posted from this page did, or why it was refused (lib/v2/copy/notices.ts). */
   notice?: NoticeView | null;
 }) {
-  if (data.kind !== 'reports') return <MatrixScreen data={data} />;
+  if (data.kind !== 'reports') return <MatrixScreen data={data} page="/reports" />;
   const { header, trialNote, clients, change, sent } = data;
   return (
     <AccountFrame shell={data.shell} currentIs="location">
