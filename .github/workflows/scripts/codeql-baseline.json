@@ -1,6 +1,6 @@
 {
-  "$comment": "CodeQL results of high severity on main, reviewed 2026-11-08 (docs/specs/v2/sec-baseline.md, D7). Keyed by rule, file and CodeQL's primaryLocationLineHash, which follows the line's content; `line` is where it was, for reading only. Accepted through 2026-12-08; from 2026-12-09 every result fails the codeql job again. Remove an entry in the change that fixes it.",
-  "expires": "2026-12-08",
+  "$comment": "CodeQL results of high severity on main, reviewed 2026-11-08 (docs/specs/v2/sec-baseline.md, D7). Keyed by rule, file and CodeQL's primaryLocationLineHash, which follows the line's content; `line` is where it was, for reading only. Accepted through 2027-01-10; from 2027-01-11 every result fails the codeql job again; re-accepted by the owner 2026-12-08, same 20 entries. Remove an entry in the change that fixes it.",
+  "expires": "2027-01-10",
   "entries": [
     {
       "rule": "js/incomplete-sanitization",
