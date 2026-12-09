@@ -76,14 +76,6 @@ export const MOTION = {
     easing: EASE_POP,
     token: { duration: '--v2-motion-pop', easing: '--v2-ease-pop' },
   },
-  finding: {
-    what: 'Finding',
-    trigger: '`finding`',
-    motion: 'fades in, rising 6 px',
-    duration_ms: 600,
-    easing: 'ease-out',
-    token: { duration: '--v2-motion-fade' },
-  },
   mapDims: {
     what: 'The map at the end (Running 3)',
     trigger: '`ended`',
