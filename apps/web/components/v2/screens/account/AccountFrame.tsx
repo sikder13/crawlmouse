@@ -28,6 +28,7 @@ export function AccountFrame({
       badge={shell.badge}
       account={shell.switcher ? <AccountSwitcher switcher={shell.switcher} /> : null}
       currentIs={currentIs}
+      planLine={t ? `Trial · ${t.left}` : p ? p.title : null}
       card={
         p ? (
           <TrialCard

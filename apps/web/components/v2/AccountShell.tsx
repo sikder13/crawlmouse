@@ -2,12 +2,19 @@ import type { ReactNode } from 'react';
 import { SignOutForm } from '../auth/SignOutForm';
 import { BrandLink } from './BrandLink';
 import { FeedbackButton } from './FeedbackButton';
+import { ShellMenu } from './ShellMenu';
 import { StatusPill } from './StatusPill';
 import shell from './PageShell.module.css';
 import styles from './AccountShell.module.css';
 
-/** The rail's sign-out button (D-23): a word the shell writes itself, on every account rail. */
-export const SIGN_OUT = 'Sign out';
+/** The rail's sign-out button (D-23): a word the shell writes itself, on every account rail (§2). */
+export const SIGN_OUT = 'Log out';
+
+/** The rail link drawn in the rail's foot, over the plan line, rather than among the links. */
+export const PLAN_LINK = 'Plan & billing';
+
+/** The rail's id: the menu button's target and the `:target` that opens it without script. */
+const RAIL_ID = 'account-rail';
 
 export interface RailLink {
   label: string;
@@ -31,6 +38,12 @@ export interface AccountShellProps {
   card?: ReactNode;
   /** The theme row at the foot of the rail. */
   theme?: ReactNode;
+  /** Under Plan & billing in the foot: "Trial · 8 days left", the plan's name; or nothing. */
+  planLine?: string | null;
+  /** The top bar's title; by default the current rail link's label. */
+  title?: string;
+  /** The page's actions, in the top bar's right end, the primary one last. */
+  actions?: ReactNode;
   /**
    * `page` when this page is the rail entry itself (/dashboard); `location` when it sits under it
    * (a site page, under Sites).
@@ -40,9 +53,9 @@ export interface AccountShellProps {
 }
 
 /**
- * The signed-in frame: a rail of the account's pages beside the page itself (Final-Dashboard). It
- * shares PageShell's canvas, type and element defaults, and has no site header or footer. On a
- * phone the rail becomes a band across the top.
+ * The signed-in frame (the d1 v2-* files' `.app3`): the rail of the account's pages beside a column
+ * of the top bar and the page. It shares PageShell's canvas, type and element defaults, and has no
+ * site header or footer. At phone widths the rail hides behind the top bar's menu button.
  */
 export function AccountShell({
   nav,
@@ -50,65 +63,94 @@ export function AccountShell({
   account,
   card,
   theme,
+  planLine,
+  title,
+  actions,
   currentIs = 'page',
   children,
 }: AccountShellProps) {
+  const links = nav.filter((l) => l.label !== PLAN_LINK);
+  const plan = nav.find((l) => l.label === PLAN_LINK) ?? null;
+  const here = nav.find((l) => l.current);
   return (
     <div className={`${shell.shell} ${styles.frame}`} data-v2-shell="" data-v2-account-shell="">
       <a href="#account-main" className={styles.skip} data-v2-sr-only="">
         Skip to the page
       </a>
-      <header className={styles.rail}>
-        {/* One child of the rail, as the brand alone was: the ids React gives the rail's later
-            children (the theme row's) depend on their place among its children. */}
-        <>
-          {badge ? (
-            <div className={styles.brand}>
-              <BrandLink />
-              <StatusPill state="neutral">{badge}</StatusPill>
-            </div>
-          ) : (
+      <aside id={RAIL_ID} className={styles.rail} aria-label="Account">
+        {badge ? (
+          <div className={styles.brand}>
             <BrandLink />
-          )}
-          {account ? <div className={styles.account}>{account}</div> : null}
-        </>
-        <nav className={styles.nav} aria-label="Primary">
-          {nav.map((l) => (
+            <StatusPill state="neutral">{badge}</StatusPill>
+          </div>
+        ) : (
+          <div className={styles.brand}>
+            <BrandLink />
+          </div>
+        )}
+        {account ? <div className={styles.account}>{account}</div> : null}
+        <nav className={styles.nav} aria-label="Main">
+          {links.map((l) => (
             <a
               key={l.label}
               href={l.href}
               className={l.current ? `${styles.link} ${styles.current}` : styles.link}
               aria-current={l.current ? currentIs : undefined}
             >
-              {l.label}
+              <span>{l.label}</span>
               {l.count ? (
-                <>
-                  {' '}
-                  <span className={l.fresh ? `${styles.count} ${styles.fresh}` : styles.count}>
-                    {l.count}
-                  </span>
-                </>
+                <span className={l.fresh ? `${styles.count} ${styles.fresh}` : styles.count}>
+                  {l.count}
+                </span>
               ) : null}
             </a>
           ))}
         </nav>
         {card ? <div className={styles.card}>{card}</div> : null}
-        {theme ? <div className={styles.theme}>{theme}</div> : null}
-        {/* Last in the rail, so it moves no earlier child's place (and so no id React gives one). */}
-        <FeedbackButton className={styles.feedback} />
-        {/* After the feedback button for the same reason (D-23, F-286): the logout route ends the
-            session on the server, clears its cookies and sends the browser to the home page. */}
-        <span className={styles.signOut} data-v2-addition="">
-          <SignOutForm>
-            <button type="submit" className={styles.feedback}>
-              {SIGN_OUT}
-            </button>
-          </SignOutForm>
-        </span>
-      </header>
-      <main id="account-main" className={styles.main}>
-        {children}
-      </main>
+        <div className={styles.foot} data-v2-rail-foot="">
+          {plan ? (
+            <a
+              href={plan.href}
+              data-v2-rail-plan=""
+              className={plan.current ? `${styles.plan} ${styles.current}` : styles.plan}
+              aria-current={plan.current ? currentIs : undefined}
+            >
+              <span>{plan.label}</span>
+              {planLine ? <span className={styles.planLine}>{planLine}</span> : null}
+            </a>
+          ) : null}
+          {theme ? <div className={styles.theme}>{theme}</div> : null}
+          <FeedbackButton className={styles.footButton} />
+          {/* Last in the rail (D-23, F-286): the logout route ends the session on the server,
+              clears its cookies and sends the browser to the home page. */}
+          <span className={styles.signOut} data-v2-addition="">
+            <SignOutForm>
+              <button type="submit" className={styles.footButton}>
+                {SIGN_OUT}
+              </button>
+            </SignOutForm>
+          </span>
+        </div>
+      </aside>
+      <div className={styles.content}>
+        <header className={styles.bar} data-v2-top-bar="">
+          <span className={styles.barBrand}>
+            <BrandLink />
+          </span>
+          <p className={styles.title} data-v2-page-title="">
+            {title ?? here?.label ?? ''}
+          </p>
+          {actions ? (
+            <div className={styles.actions} data-v2-bar-actions="">
+              {actions}
+            </div>
+          ) : null}
+          <ShellMenu railId={RAIL_ID} />
+        </header>
+        <main id="account-main" className={styles.main}>
+          {children}
+        </main>
+      </div>
     </div>
   );
 }
