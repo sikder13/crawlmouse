@@ -160,70 +160,65 @@ test.describe('the account frame on the production build', () => {
   });
 
   for (const p of ACCOUNT_PREVIEWS) {
-    test(`${p.path}: at 1280px the rail is the left column, beside the page`, async ({ page }) => {
+    // The shell of the d1 v2-* files (PR a): a 240px rail as the left column, and beside it a
+    // column of the 56px top bar with the page under it.
+    test(`${p.path}: at 1280px the rail is the left column, and the bar and page sit beside it`, async ({
+      page,
+    }) => {
       await page.setViewportSize({ width: 1280, height: 900 });
       await openPreview(page, p.path);
       const box = await page.evaluate(() => {
-        const rail = document.querySelector<HTMLElement>('[data-v2-account-shell] > header');
-        const main = document.querySelector('#account-main');
-        if (!rail || !main) return null;
-        const r = rail.getBoundingClientRect();
-        const m = main.getBoundingClientRect();
-        // The rail's flex basis is 200px and its min-width is auto, as on Final-Dashboard: content
-        // wider than the basis widens it (the locked HTML's own rail draws at 239px). Its widest
-        // child at min-content, plus the rail's padding, is that floor.
-        const pad =
-          parseFloat(getComputedStyle(rail).paddingLeft) +
-          parseFloat(getComputedStyle(rail).paddingRight);
-        const floor = Math.max(
-          ...[...rail.children].map((c) => {
-            const el = c as HTMLElement;
-            const was = el.style.width;
-            el.style.width = 'min-content';
-            const w = el.getBoundingClientRect().width;
-            el.style.width = was;
-            return w;
-          }),
+        const rail = document.querySelector(
+          '[data-v2-account-shell] > aside[aria-label="Account"]',
         );
+        const bar = document.querySelector('[data-v2-account-shell] [data-v2-top-bar]');
+        const main = document.querySelector('#account-main');
+        if (!rail || !bar || !main) return null;
+        const r = rail.getBoundingClientRect();
+        const b = bar.getBoundingClientRect();
+        const m = main.getBoundingClientRect();
         return {
           railX: r.left,
+          railTop: r.top,
           railWidth: r.width,
-          expected: Math.max(200, floor + pad),
+          barX: b.left,
+          barTop: b.top,
+          barBottom: b.bottom,
           mainX: m.left,
           mainTop: m.top,
-          railTop: r.top,
         };
       });
-      expect(box, 'the account shell renders a rail and a main').not.toBeNull();
-      expect(box!.railX).toBe(0);
-      expect(Math.abs(box!.railWidth - box!.expected)).toBeLessThanOrEqual(1);
-      expect(Math.abs(box!.mainX - box!.railWidth)).toBeLessThanOrEqual(1);
-      expect(box!.mainTop).toBe(box!.railTop);
+      expect(box, 'the account shell renders a rail, a top bar and a main').not.toBeNull();
+      expect([box!.railX, box!.railTop, box!.railWidth]).toEqual([0, 0, 240]);
+      expect([box!.barX, box!.barTop]).toEqual([240, 0]);
+      expect(box!.mainX).toBeGreaterThanOrEqual(240);
+      expect(Math.abs(box!.mainTop - box!.barBottom)).toBeLessThanOrEqual(1);
     });
 
-    // On a phone the rail wraps onto its own line above the page. It is as tall as what it holds,
-    // and the page starts under it: a rail line stretched to share the frame's 100vh left a blank
-    // band under the rail on a short page (CC-26b).
-    test(`${p.path}: at 390px the rail is as tall as its content, and the page starts under it`, async ({
+    // On a phone the rail is closed behind the bar's menu button, and the page starts under the bar.
+    test(`${p.path}: at 390px the rail is closed and the page starts under the top bar`, async ({
       page,
     }) => {
       await page.setViewportSize({ width: 390, height: 844 });
       await openPreview(page, p.path);
       const box = await page.evaluate(() => {
-        const rail = document.querySelector<HTMLElement>('[data-v2-account-shell] > header');
+        const rail = document.querySelector<HTMLElement>(
+          '[data-v2-account-shell] > aside[aria-label="Account"]',
+        );
+        const bar = document.querySelector('[data-v2-account-shell] [data-v2-top-bar]');
         const main = document.querySelector('#account-main');
-        if (!rail || !main || rail.lastElementChild === null) return null;
-        const r = rail.getBoundingClientRect();
-        const last = rail.lastElementChild.getBoundingClientRect();
+        if (!rail || !bar || !main) return null;
         return {
-          railBottom: r.bottom,
-          contentBottom: last.bottom + parseFloat(getComputedStyle(rail).paddingBottom),
+          railShown: getComputedStyle(rail).display !== 'none',
+          barTop: bar.getBoundingClientRect().top,
+          barBottom: bar.getBoundingClientRect().bottom,
           mainTop: main.getBoundingClientRect().top,
         };
       });
-      expect(box, 'the account shell renders a rail and a main').not.toBeNull();
-      expect(Math.abs(box!.railBottom - box!.contentBottom)).toBeLessThanOrEqual(1);
-      expect(Math.abs(box!.mainTop - box!.railBottom)).toBeLessThanOrEqual(1);
+      expect(box, 'the account shell renders a rail, a top bar and a main').not.toBeNull();
+      expect(box!.railShown).toBe(false);
+      expect(box!.barTop).toBe(0);
+      expect(Math.abs(box!.mainTop - box!.barBottom)).toBeLessThanOrEqual(1);
     });
 
     test(`${p.path}: at 390px the page does not scroll sideways`, async ({ page }) => {
