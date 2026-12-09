@@ -24,6 +24,17 @@ const DEPLOY_BUCKET_MINUTES = DEPLOY_BUCKET_S / 60;
 export const FIX_PLACE_HEADER = 'Order';
 
 export const SITE_COPY = {
+  /** The page's headline (v2-site.html screens 1, 3, 10); every name in it comes from a record. */
+  sinceWeekday: (day: string) => `Since ${day}’s check`,
+  sinceDate: (date: string) => `Since the check of ${date}`,
+  headlineBlocked: (since: string | null, uas: string, n: number, host: string) =>
+    `${since ? `${since}, ` : ''}${uas} ${n === 1 ? 'is' : 'are'} blocked on ${host}.`,
+  headlineStill: (uas: string, n: number, host: string) =>
+    `${uas} ${n === 1 ? 'is' : 'are'} still blocked on ${host}.`,
+  headlineReopened: (numbers: readonly number[]) =>
+    numbers.length === 1
+      ? `Fix ${numbers[0]} is open again.`
+      : `Fixes ${numbers.slice(0, -1).join(', ')} and ${numbers.at(-1)} are open again.`,
   /**
    * The staging site's deploy hook: what a deploy sends, and where (Goal 1 row 20). Deploys in one
    * clock-aligned DEPLOY_BUCKET_S window find one check (`bucketEnd`, sites-store.ts): a later one
@@ -136,6 +147,19 @@ const ZONE =
 
 export const SITE_CHANGES: CopyChange[] = [
   ...railChanges('site'),
+  {
+    screen: 'site',
+    kind: 'ruling',
+    locked: 'example-outfitter.com Fri 30 Oct · last check today',
+    rendered: `${SITE_COPY.headlineBlocked(
+      SITE_COPY.sinceWeekday('Thursday'),
+      'Claude-SearchBot',
+      1,
+      'example-outfitter.com',
+    )} Fri 30 Oct · last check today`,
+    source:
+      'Owner ruling: the approved v2 app design (d1 v2-site.html screen 1; CTO notes 070 and 073) heads the page with what the latest check found, built from its change records (site-headline.ts); the host moves to the top bar',
+  },
   {
     screen: 'site',
     kind: 'ruling',

@@ -31,6 +31,7 @@ import {
   weekdayTimeZoned,
 } from '../format';
 import { aiWithheldSummary } from '../sentences';
+import { siteHeadline } from './site-headline';
 
 /** The verdicts "blocked" names (FACTS I2), the ones the crawler alert fires on. */
 const BLOCKING_VERDICTS: Verdict[] = ['disallowed_by_robots', 'blocked_by_ua_rule'];
@@ -142,7 +143,16 @@ export interface SitePublicLink {
 }
 
 export interface SiteView {
-  header: { title: string; line: string; actions: ActionView[] };
+  header: {
+    /** The headline sentence (site-headline.ts), or the host when the check holds none. */
+    title: string;
+    /** The site's host, for the top bar. */
+    host: string;
+    /** The verdicts behind a "blocked" in the title. */
+    verdicts: Verdict[];
+    line: string;
+    actions: ActionView[];
+  };
   grades: {
     title: string;
     sub: string;
@@ -673,9 +683,21 @@ export function siteView(
     ? `${seat?.email ?? v.account.email} and ${slack}`
     : (seat?.email ?? v.account.email);
 
+  const headline = siteHeadline({
+    host: site.host,
+    result,
+    prev,
+    changes: v.d.changes,
+    fixEvents: v.d.fix_events,
+    fixes: v.d.fixes,
+    zone,
+  });
+
   return {
     header: {
-      title: site.host,
+      title: headline.title,
+      host: site.host,
+      verdicts: headline.verdicts,
       line,
       actions: [
         openLatest(!target),

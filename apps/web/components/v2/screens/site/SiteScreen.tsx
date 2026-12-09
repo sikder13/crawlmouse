@@ -74,10 +74,12 @@ export function SiteScreen({
 }) {
   const { header, grades, crawlers, fixes, settings, alerts } = data;
   return (
-    <AccountFrame shell={shell} currentIs="location">
+    <AccountFrame shell={shell} currentIs="location" title={header.host}>
       <header className={shared.header}>
         <div>
-          <h1 className={shared.title}>{header.title}</h1>
+          <h1 className={shared.title} data-v2-verdicts={header.verdicts.join(' ') || undefined}>
+            {header.title}
+          </h1>
           <div className={shared.line}>{header.line}</div>
         </div>
         <div className={shared.actions}>

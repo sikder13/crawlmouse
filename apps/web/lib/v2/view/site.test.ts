@@ -46,7 +46,7 @@ describe('Site page, example-outfitter.com at as_of', () => {
   const v = siteView(bad, { accountId: BAD_ACCOUNT, now: bad.as_of }, OUTFITTER);
 
   it('counts sixteen fixes: thirteen from the first audit and three first seen at Friday’s check', () => {
-    expect(v.header.title).toBe('example-outfitter.com');
+    expect(v.header.host).toBe('example-outfitter.com');
     expect(v.header.line).toBe(
       "Fri 30 Oct · last check today 06:02 EDT · next Fri 6 Nov around 06:00 EST · 214 pages · 16 fixes: the 13 from the audit plus 3 new at Friday's check",
     );
