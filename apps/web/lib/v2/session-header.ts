@@ -22,6 +22,7 @@
 import type { z } from 'zod';
 import type { ThemeSchema } from '@crawlmouse/types/v2';
 import type { ViewerResult } from './account/viewer-read';
+import { hasSessionCookie } from './session-cookie';
 
 type Theme = z.infer<typeof ThemeSchema>;
 
@@ -51,26 +52,7 @@ export function sessionHeaderOf(viewer: ViewerResult): SessionHeader {
   }
 }
 
-/**
- * The name `@supabase/ssr` gives the session cookie: `sb-<project ref>-auth-token`, split into
- * `.0`, `.1`… when it is long. The PKCE verifier (`…-auth-token-code-verifier`) is not a session.
- */
-const SESSION_COOKIE = /^sb-[a-z0-9]+-auth-token(?:\.\d+)?$/;
-
-/** One `name=value` pair of a cookie header: the name is everything before the first `=`. */
-const COOKIE_PAIR = /^([^=]*)=(.*)$/s;
-
-/**
- * Whether a `Cookie` header (or `document.cookie`) holds a non-empty Supabase session cookie. A hint
- * for a prerendered page's header only: see the module comment.
- */
-export function hasSessionCookie(cookieHeader: string | null | undefined): boolean {
-  if (!cookieHeader) return false;
-  return cookieHeader.split(';').some((pair) => {
-    const m = COOKIE_PAIR.exec(pair);
-    return m !== null && m[2]!.trim() !== '' && SESSION_COOKIE.test(m[1]!.trim());
-  });
-}
+export { hasSessionCookie };
 
 /** The header a prerendered page shows once it can read the cookies: no theme, as said above. */
 export const sessionHeaderFromCookies = (cookieHeader: string | null | undefined): SessionHeader =>

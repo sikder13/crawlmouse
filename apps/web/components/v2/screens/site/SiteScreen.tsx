@@ -10,6 +10,7 @@ import { COMING_SOON } from '../../../../lib/v2/features';
 import { ComingMark } from '../agencies/Capability';
 import { AccountFrame } from '../account/AccountFrame';
 import { ActionControl } from '../account/ActionControl';
+import { Facts } from '../account/Facts';
 import { Notice, type NoticeView } from '../account/Notice';
 import { MarkDone } from './MarkDone';
 import { PublicLinkControl } from './PublicLink';
@@ -72,20 +73,25 @@ export function SiteScreen({
   /** Row 17: the full-render control or the plan line; none on a preview. */
   fullRender?: FullRenderControlView | null;
 }) {
-  const { header, grades, crawlers, fixes, settings, alerts } = data;
+  const { header, grades, crawlers, fixes, history, read, settings, alerts } = data;
   return (
-    <AccountFrame shell={shell} currentIs="location">
-      <header className={shared.header}>
-        <div>
-          <h1 className={shared.title}>{header.title}</h1>
-          <div className={shared.line}>{header.line}</div>
-        </div>
-        <div className={shared.actions}>
-          {header.actions.map((a) => (
-            <ActionControl key={a.label} action={a} size="md" />
-          ))}
-        </div>
-      </header>
+    <AccountFrame shell={shell} currentIs="location" title={header.host}>
+      <div className={styles.head}>
+        <header className={shared.header}>
+          <div>
+            <h1 className={shared.title} data-v2-verdicts={header.verdicts.join(' ') || undefined}>
+              {header.title}
+            </h1>
+            <div className={shared.line}>{header.line}</div>
+          </div>
+          <div className={shared.actions}>
+            {header.actions.map((a) => (
+              <ActionControl key={a.label} action={a} size="md" />
+            ))}
+          </div>
+        </header>
+        <Facts title={header.facts.title} rows={header.facts.rows} data-v2-site-facts="" />
+      </div>
       {fullRender ? <FullRenderControl data={fullRender} /> : null}
       <Notice notice={notice} />
 
@@ -116,17 +122,22 @@ export function SiteScreen({
                 ),
               })),
               { header: 'Cause now' },
+              { header: 'Pages tested', numeric: true, mono: true },
             ]}
             rows={crawlers.rows.map((r) => {
               const cells = r.verdicts.map((v) => verdictCell(v, r.group));
               return {
                 key: r.ua,
                 cells: [
-                  r.changedNow ? <strong key="u">{r.ua}</strong> : r.ua,
+                  <span key="u" className={styles.crawler}>
+                    {r.changedNow ? <strong>{r.ua}</strong> : r.ua}
+                    <span className={shared.muted}>{r.groupLabel}</span>
+                  </span>,
                   ...cells.map((c, i) => <CheckGlyph key={i} cell={c} />),
                   <span key="c" className={r.cause === '—' ? shared.muted : undefined}>
                     {r.cause}
                   </span>,
+                  r.pagesTested,
                 ],
               };
             })}
@@ -233,6 +244,40 @@ export function SiteScreen({
           </section>
         ) : null}
       </Card>
+
+      <Card as="section" className={shared.panel} data-v2-site-history="">
+        <CardHead title={history.title} sub={history.sub} />
+        <Table
+          shade
+          label={history.title}
+          rowHeader
+          columns={[
+            { header: 'Check', mono: true },
+            { header: 'Why it ran' },
+            { header: 'Technical SEO', mono: true },
+            { header: 'AI readability', mono: true },
+          ]}
+          rows={history.rows.map((r) => ({
+            key: r.key,
+            cells: [r.when, r.why, r.seo, r.ai],
+          }))}
+        />
+      </Card>
+
+      {read ? (
+        <Card as="section" className={shared.panel} data-v2-site-read="">
+          <CardHead title={read.title} />
+          <Table
+            label={read.title}
+            rowHeader
+            columns={[
+              { header: <VisuallyHidden>What</VisuallyHidden> },
+              { header: <VisuallyHidden>What the check read</VisuallyHidden> },
+            ]}
+            rows={read.rows.map((r) => ({ key: r.label, cells: [r.label, r.value] }))}
+          />
+        </Card>
+      ) : null}
 
       <section className={`${shared.two} ${shared.twoWide} ${styles.panels}`}>
         {/* The dashboard's set-up rows link here (D-15). */}

@@ -127,7 +127,7 @@ export const INVENTORY: InventoryEntry[] = [
     'checks[].signals[].counts_toward_grade',
     'checks[].signals[].evidence',
   ]),
-  entry('findings', ['Result', 'Crawl'], 'The fixes table and the findings', [
+  entry('findings', ['Result'], 'The fixes table and the findings', [
     'fixes[].title',
     'fixes[].first_seen_check_id',
   ]),

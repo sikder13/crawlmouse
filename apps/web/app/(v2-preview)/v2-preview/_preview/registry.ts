@@ -77,9 +77,10 @@ export const PREVIEWS: PreviewEntry[] = [
     path: '/v2-preview/screens/crawl',
     name: 'Final-Crawl',
     kind: 'screen',
+    // Running 3 (note 031): while it runs, the email ask's button is the page's one orange element.
     moments: [
-      { name: '0-47', query: '?at=47000', orange: 0 },
-      { name: '2-08', query: '?at=128000', orange: 0 },
+      { name: '0-47', query: '?at=47000', orange: 1 },
+      { name: '2-08', query: '?at=128000', orange: 1 },
       { name: 'end', query: '?at=end', orange: 1 },
     ],
   },
@@ -87,7 +88,7 @@ export const PREVIEWS: PreviewEntry[] = [
     path: '/v2-preview/screens/crawl/clean',
     name: 'Crawl, clean re-run',
     kind: 'screen',
-    moments: [{ name: 'now', query: '?at=end', orange: 0 }],
+    moments: [{ name: 'now', query: '?at=end', orange: 1 }],
   },
   {
     path: '/v2-preview/screens/crawl/challenged',
@@ -213,12 +214,103 @@ export const PREVIEWS: PreviewEntry[] = [
   { path: '/v2-preview/screens/fix/resolved', name: 'Fix, resolved', kind: 'screen', orange: 0 },
   { path: '/v2-preview/screens/dashboard/day0', name: 'Final-Dashboard-Day0', kind: 'screen' },
   { path: '/v2-preview/screens/dashboard', name: 'Final-Dashboard', kind: 'screen' },
+  // The Pro dashboard (v2-dashboard-pro.html), S1: a week with changes, a quiet week, a payment due.
+  { path: '/v2-preview/screens/dashboard-pro', name: 'Final-Dashboard-Pro', kind: 'screen' },
+  {
+    path: '/v2-preview/screens/dashboard-pro/quiet',
+    name: 'Dashboard Pro, quiet week',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/dashboard-pro/payfail',
+    name: 'Dashboard Pro, payment due',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/dashboard-pro/done',
+    name: 'Dashboard Pro, first result',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/dashboard-pro/waiting',
+    name: 'Dashboard Pro, fix re-checking',
+    kind: 'screen',
+  },
+  // The Pro Reports page (v2-reports.html), S1: a PDF just made, a fix proven, no site yet.
+  { path: '/v2-preview/screens/reports-pro', name: 'Final-Reports-Pro', kind: 'screen' },
+  {
+    path: '/v2-preview/screens/reports-pro/proof',
+    name: 'Reports Pro, fix proven',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/reports-pro/empty',
+    name: 'Reports Pro, no site yet',
+    kind: 'screen',
+  },
   {
     path: '/v2-preview/screens/dashboard/clean',
     name: 'Dashboard, clean (stand-in Free account, H5)',
     kind: 'screen',
   },
   { path: '/v2-preview/screens/dashboard/withheld', name: 'Dashboard, withheld', kind: 'screen' },
+  // b2: the dashboard on Free (d1 v2-dashboard-free.html), on stand-in accounts built from bad-site.
+  { path: '/v2-preview/screens/dashboard/free', name: 'Dashboard, back on Free', kind: 'screen' },
+  {
+    path: '/v2-preview/screens/dashboard/free-first',
+    name: 'Dashboard, Free, first check done',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/dashboard/free-proven',
+    name: 'Dashboard, Free, a fix proven',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/dashboard/free-change',
+    name: 'Dashboard, Free, a change the monthly check found',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/dashboard/free-paused',
+    name: 'Dashboard, Free, a second site paused',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/dashboard/free-rechecks',
+    name: 'Dashboard, Free, both re-checks used',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/fix-account/open',
+    name: 'Fix, signed in, open, Free opens it',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/fix-account/locked',
+    name: 'Fix, signed in, behind the Pro wall',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/fix-account/rechecking',
+    name: 'Fix, signed in, re-checking after Mark done',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/fix-account/reopened',
+    name: 'Fix, signed in, open again after its re-check',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/fix-account/proven',
+    name: 'Fix, signed in, fixed and proven by its re-check',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/fix-account/no-answer',
+    name: 'Fix, signed in, its re-check could not verify it',
+    kind: 'screen',
+  },
   { path: '/v2-preview/screens/site', name: 'Final-Site', kind: 'screen' },
   {
     path: '/v2-preview/screens/site/clean',
@@ -226,6 +318,7 @@ export const PREVIEWS: PreviewEntry[] = [
     kind: 'screen',
   },
   { path: '/v2-preview/screens/site/withheld', name: 'Site, withheld', kind: 'screen' },
+  { path: '/v2-preview/screens/site/running', name: 'Site, a re-check running', kind: 'screen' },
   { path: '/v2-preview/screens/dashboard/no-site', name: 'Dashboard, no site', kind: 'screen' },
   // CC-36 D5: a viewer who used v1, before a site is added.
   {

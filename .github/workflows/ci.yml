@@ -286,8 +286,8 @@ jobs:
           NEXT_PUBLIC_SENTRY_DSN: https://ciplaceholder@o0.ingest.sentry.invalid/0
           # The build fails when its whole process tree holds more than this at once (CTO 094). Vercel's
           # standard build machine has 8 GB; this build also runs the type check and lint, which
-          # Vercel's does not (lib/build-checks.mjs).
-          BUILD_PEAK_BUDGET_MB: 6000
+          # Vercel's does not (lib/build-checks.mjs). 6500 since 2026-12-09 (CTO): release r1 measured 6044.
+          BUILD_PEAK_BUDGET_MB: 6500
         run: |
           set -euo pipefail
           set -a
