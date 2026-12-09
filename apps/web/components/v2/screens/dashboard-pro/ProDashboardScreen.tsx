@@ -78,6 +78,42 @@ function Headline({ data }: Props) {
   );
 }
 
+/**
+ * Getting started (the owner's approval of 8 Dec: no "Hide this"). The design's footnote, "each
+ * step ticks itself… Hide this…", is left out: steps 3 and 4 have no record to tick from yet.
+ */
+function GettingStarted({ g }: { g: NonNullable<ProDashboardView['gettingStarted']> }) {
+  return (
+    <Card as="section" className={shared.panel}>
+      <CardHead title={g.title} sub={g.note} />
+      <ol className={styles.gs}>
+        {g.steps.map((st, i) => (
+          <li key={st.key} className={st.done ? styles.gsDone : undefined} data-v2-step={st.key}>
+            {st.done ? (
+              <svg className={styles.tick} viewBox="0 0 16 16" role="img" aria-label="Done">
+                <path d="M3.5 8.5 6.5 11.5 12.5 4.5" />
+              </svg>
+            ) : (
+              <span className={styles.gsN} aria-hidden="true">
+                {i + 1}
+              </span>
+            )}
+            <div>
+              <b>{st.title}</b>
+              <span className={styles.sub}>{st.line}</span>
+            </div>
+            {st.action ? (
+              <a className={styles.lnk} href={st.action.href}>
+                {st.action.label}
+              </a>
+            ) : null}
+          </li>
+        ))}
+      </ol>
+    </Card>
+  );
+}
+
 function Sites({ data }: Props) {
   const { sites } = data;
   return (
@@ -204,6 +240,7 @@ export function ProDashboardScreen({
     <AccountFrame shell={data.shell}>
       <Notice notice={notice} />
       <Headline data={data} />
+      {data.gettingStarted ? <GettingStarted g={data.gettingStarted} /> : null}
       <Sites data={data} />
       {data.changes ? <Changes changes={data.changes} /> : null}
       <PlanUse data={data} />

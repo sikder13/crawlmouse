@@ -179,6 +179,63 @@
   background: var(--v2-warn);
 }
 
+/* Getting started: a numbered list; a done step has a tick and a quieter title. */
+.gs {
+  margin: 0;
+  padding: 0 24px;
+  list-style: none;
+}
+
+.gs li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--v2-line2);
+}
+
+.gs li:first-child {
+  border-top: 0;
+}
+
+.gs li > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.gs .sub {
+  font-size: var(--v2-text-small);
+}
+
+.gsDone b {
+  color: var(--v2-fg2);
+  font-weight: 500;
+}
+
+.tick {
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  fill: none;
+  stroke: var(--v2-ok);
+  stroke-width: 1.75;
+}
+
+.gsN {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid var(--v2-line);
+  border-radius: 50%;
+  color: var(--v2-fg2);
+  font: 600 var(--v2-text-micro) / 1 var(--v2-font-mono);
+}
+
 /* Opened by an #add-site link: the shell's "Add a site" and the day-one headline's. */
 .addSite:not(:target) {
   display: none;
@@ -221,6 +278,19 @@
 }
 
 @media (max-width: 760px) {
+  .gs {
+    padding: 0 16px;
+  }
+
+  .gs li {
+    grid-template-columns: 24px minmax(0, 1fr);
+  }
+
+  .gs li > a {
+    grid-column: 2;
+    min-height: 44px;
+  }
+
   .hl {
     grid-template-columns: minmax(0, 1fr);
     gap: 24px;

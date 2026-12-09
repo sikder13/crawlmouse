@@ -131,3 +131,27 @@ describe('the add-site card', () => {
     expect(doc(d).getElementById('add-site')).toBeNull();
   });
 });
+
+describe('Getting started', () => {
+  it('draws the four steps with a tick on each done one, and no "Hide this"', () => {
+    const data = proDashboardView(bad, { accountId: BAD_ACCOUNT, now: '2026-10-25T02:45:00Z' });
+    const d = new JSDOM(renderToStaticMarkup(<ProDashboardScreen data={data} />)).window.document;
+    const steps = [...d.querySelectorAll('[data-v2-step]')];
+    expect(steps.map((s) => s.getAttribute('data-v2-step'))).toEqual([
+      'site',
+      'result',
+      'fix',
+      'alerts',
+    ]);
+    expect(steps.map((s) => s.querySelector('[aria-label="Done"]') !== null)).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ]);
+    expect(d.body.textContent).not.toContain('Hide this');
+    for (const a of steps.flatMap((s) => [...s.querySelectorAll('a')])) {
+      expect(served(a.getAttribute('href')!), `${a.getAttribute('href')} names no page`).toBe(true);
+    }
+  });
+});

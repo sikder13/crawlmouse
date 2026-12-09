@@ -107,6 +107,20 @@ export interface HeadlineView {
   evidence: { title: string; rows: EvidenceRow[] } | null;
 }
 
+export interface StartStep {
+  key: 'site' | 'result' | 'fix' | 'alerts';
+  title: string;
+  line: string;
+  done: boolean;
+  action: { label: string; href: string } | null;
+}
+
+export interface GettingStartedView {
+  title: string;
+  note: string;
+  steps: StartStep[];
+}
+
 export interface AddSiteView {
   title: string;
   meta: string;
@@ -120,6 +134,8 @@ export interface AddSiteView {
 
 export interface ProDashboardView {
   shell: ShellView;
+  /** Getting started: while no site has had a second check (see `gettingStarted`). */
+  gettingStarted: GettingStartedView | null;
   /** The add-site card, opened by an `#add-site` link; null at the site limit or for a reader who cannot add. */
   addSite: AddSiteView | null;
   headline: HeadlineView;
@@ -771,6 +787,68 @@ function headlineView(v: AccountView): HeadlineView {
   return quietHeadline(v);
 }
 
+/**
+ * Getting started, as the design draws it (owner, 8 Dec: no "Hide this"). Steps 1 and 2 tick from
+ * the data: a site added, a first result. Nothing records a fix opened or alerts chosen, so steps 3
+ * and 4 do not tick, and the card cannot leave "once all four are done". Until a record exists it
+ * shows while no site has had a second check: the design's first-day frames have it, the
+ * later-week frames do not.
+ */
+function gettingStarted(v: AccountView): GettingStartedView | null {
+  const COPY_GS = COPY.gettingStarted;
+  const zone = zoneOf(v);
+  const sites = [...primarySites(v)].sort((a, b) => instant(a.created_at) - instant(b.created_at));
+  if (sites.some((s) => resultChecks(v, s.id).length > 1)) return null;
+  const first = sites[0];
+  const result = first ? resultChecks(v, first.id)[0] : undefined;
+  const fixes = result ? fixesAsOf(v.d, result) : [];
+  const top = fixes.find((f) => f.status !== 'verified_resolved');
+  const steps: StartStep[] = [
+    {
+      key: 'site',
+      title: COPY_GS.addSite,
+      line: first
+        ? COPY_GS.added(first.host, dayDate(first.created_at, zone))
+        : COPY_GS.addSiteLine,
+      done: first !== undefined,
+      action: first ? null : { label: COPY_GS.addSite, href: '#add-site' },
+    },
+    {
+      key: 'result',
+      title: COPY_GS.readResult,
+      line: result ? COPY_GS.readDone(fixes.length) : first ? COPY_GS.readSoon : COPY_GS.readLater,
+      done: result !== undefined,
+      action: null,
+    },
+    {
+      key: 'fix',
+      title: COPY_GS.openFix,
+      line:
+        top && result ? COPY_GS.rankedFirst(fixName(top.number), top.title) : COPY_GS.openFixLine,
+      done: false,
+      action:
+        top && result
+          ? {
+              label: COPY.changes.openFix(fixName(top.number)),
+              href: auditHrefs(result.id).fix(top.id),
+            }
+          : null,
+    },
+    {
+      key: 'alerts',
+      title: COPY_GS.alerts,
+      line: COPY_GS.alertsLine,
+      done: false,
+      action: { label: COPY_GS.goAlerts, href: '/alerts' },
+    },
+  ];
+  return {
+    title: COPY_GS.title,
+    note: COPY_GS.done(steps.filter((x) => x.done).length),
+    steps,
+  };
+}
+
 /** The "This week" cell: a newly blocked scored crawler, a fix proven, or no change. */
 function weekCell(v: AccountView, s: Site): string {
   const window = siteWindow(v, s);
@@ -801,6 +879,7 @@ export function proDashboardView(
   return {
     shell: accountShellView(v, 'Sites', { role: readerRole(v) ?? 'developer' }),
     headline: headlineView(v),
+    gettingStarted: gettingStarted(v),
     addSite:
       addsSites(v) && primarySites(v).length < v.account.limits.sites
         ? { ...COPY.addSite, action: action('addSite', COPY.addSite.submit).href }

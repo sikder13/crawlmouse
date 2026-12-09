@@ -6,6 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { fixture } from '../fixtures';
+import { fixesAsOf } from '../dataset-lookups';
 import { proDashboardView } from './dashboard-pro';
 
 const BAD_ACCOUNT = 'a0000000-0000-4000-8000-000000000001';
@@ -317,5 +318,71 @@ describe('Headline', () => {
     expect(h.actions).toEqual([
       { label: 'Manage billing', href: '/api/billing/portal', primary: true, post: true },
     ]);
+  });
+});
+
+describe('Getting started', () => {
+  /** The trial and seat from 02:30Z, so the minutes before the first site (02:31:40Z) are viewable. */
+  const early = () => {
+    const d = structuredClone(bad);
+    d.accounts[0]!.state_history[0]!.since = '2026-10-25T02:30:00Z';
+    d.seats[0]!.accepted_at = '2026-10-25T02:30:00Z';
+    return d;
+  };
+  const lines = (g: ReturnType<typeof home>['gettingStarted']) =>
+    g!.steps.map((s) => [s.title, s.line, s.done, s.action?.label ?? null]);
+
+  it('before any site: 0 of 4, and "Add a site" opens the add-site card', () => {
+    const d = early();
+    const g = at('2026-10-25T02:31:00Z', d).gettingStarted;
+    expect(g!.note).toBe('0 of 4 done');
+    expect(g!.steps[0]!.action).toEqual({ label: 'Add a site', href: '#add-site' });
+    expect(lines(g).map((l) => l[1])).toEqual([
+      'Its first check starts at once and takes a few minutes',
+      'Ready a few minutes after you add a site',
+      'The fix with the largest effect, with its steps',
+      'Email is on. Add Slack, or choose which changes alert you',
+    ]);
+  });
+
+  it('while the first check runs: 1 of 4', () => {
+    // Site …01 added 02:31:40Z = Sat 24 Oct 22:31 EDT; its first check finished 02:34Z.
+    const g = at('2026-10-25T02:32:30Z', early()).gettingStarted;
+    expect(g!.note).toBe('1 of 4 done');
+    expect(lines(g).slice(0, 2)).toEqual([
+      ['Add a site', 'Done · example-outfitter.com, added Sat 24 Oct', true, null],
+      ['Read the first result', 'Ready in a few minutes; we email you', false, null],
+    ]);
+  });
+
+  it('after the first result: 2 of 4, the top fix offered; steps 3 and 4 never tick', () => {
+    const v = at('2026-10-25T02:45:00Z');
+    const first = bad.checks.find((c) => c.id.endsWith('01'))!;
+    const fixes = fixesAsOf(bad, first);
+    const top = fixes.find((f) => f.status !== 'verified_resolved')!;
+    expect(v.gettingStarted!.note).toBe('2 of 4 done');
+    expect(lines(v.gettingStarted)).toEqual([
+      ['Add a site', 'Done · example-outfitter.com, added Sat 24 Oct', true, null],
+      [
+        'Read the first result',
+        `Done · Two grades and ${fixes.length} fixes, the largest effect first`,
+        true,
+        null,
+      ],
+      ['Open the first fix', `Fix 01, ranked first: ${top.title}`, false, 'Open Fix 01'],
+      [
+        'Choose your alerts',
+        'Email is on. Add Slack, or choose which changes alert you',
+        false,
+        'Go to Alerts',
+      ],
+    ]);
+    expect(top.title).toBe('Let GPTBot and PerplexityBot through Cloudflare');
+  });
+
+  it('leaves once a site has had a second check', () => {
+    // Check …02 on example-outfitter.com finished 26 Oct 13:14Z.
+    expect(at('2026-10-26T13:14:00Z').gettingStarted).not.toBeNull();
+    expect(at('2026-10-26T13:15:00Z').gettingStarted).toBeNull();
   });
 });
