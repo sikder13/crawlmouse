@@ -678,3 +678,68 @@ describe('the footer’s two controls', () => {
     }
   });
 });
+
+// Note 092: the theme is chosen in one public place, Home's footer, and the root layout applies the
+// stored choice before a page paints (lib/theme-boot.ts). No other page draws a switch.
+describe('the footer’s theme switch (note 092)', () => {
+  const SWITCH = 'data-v2-theme-switch';
+  const gates = CLOSED_FOOTER_GATES;
+
+  it('is not drawn by default', () => {
+    expect(renderToStaticMarkup(<SiteFooter gates={gates} />)).not.toContain(SWITCH);
+    expect(
+      renderToStaticMarkup(
+        <PageShell footerGates={gates}>
+          <main />
+        </PageShell>,
+      ),
+    ).not.toContain(SWITCH);
+  });
+
+  it('is drawn in the brand block, after the company line, when the page asks', () => {
+    const html = renderToStaticMarkup(<SiteFooter gates={gates} themeSwitch />);
+    const brand = /data-v2-footer-brand=""[^>]*>([\s\S]*?)<\/div>\s*<nav/.exec(html)?.[1] ?? '';
+    expect(brand).toContain(SWITCH);
+    expect(brand.indexOf(FOOTER_COPY.company)).toBeLessThan(brand.indexOf(SWITCH));
+    expect(html.split(SWITCH).length - 1).toBe(1);
+  });
+
+  it('reaches the footer through PageShell', () => {
+    const html = renderToStaticMarkup(
+      <PageShell footerGates={gates} footerThemeSwitch>
+        <main />
+      </PageShell>,
+    );
+    expect(html.split(SWITCH).length - 1).toBe(1);
+  });
+
+  // Each spelling a page could use to draw it: the shell's prop, bare or `={true}`, the footer's prop,
+  // or the component itself. The two shared modules that pass it along are the only others allowed.
+  const DRAWS = /\b(?:footerThemeSwitch|themeSwitch)\b(?!\?:)|<ThemeSwitch\b/;
+  const drawers = [join(WEB_ROOT, 'components'), APP]
+    .flatMap(sourcesUnder)
+    .filter((f) => DRAWS.test(readFileSync(f, 'utf8')))
+    .map((f) => relative(WEB_ROOT, f))
+    .sort();
+
+  it('the pattern catches each spelling (anti-vacuity)', () => {
+    for (const s of [
+      '<PageShell footerThemeSwitch>',
+      '<PageShell footerThemeSwitch={true}>',
+      '<SiteFooter themeSwitch />',
+      '<SiteFooter themeSwitch={x} />',
+      '<ThemeSwitch />',
+    ])
+      expect(DRAWS.test(s), s).toBe(true);
+    expect(DRAWS.test('  footerThemeSwitch?: boolean;')).toBe(false);
+    expect(DRAWS.test('  themeSwitch?: boolean;')).toBe(false);
+  });
+
+  it('is drawn on Home only', () => {
+    expect(drawers).toEqual([
+      'components/v2/PageShell.tsx',
+      'components/v2/SiteFooter.tsx',
+      'components/v2/screens/home/HomeScreen.tsx',
+    ]);
+  });
+});

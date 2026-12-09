@@ -207,3 +207,55 @@ describe('the user agent at phone widths', () => {
     expect(shortUa(one)).toBe(one);
   });
 });
+
+// Note 101 (owner): the closing block shows both grades of the example, from the page's own figures,
+// and the reader's side promises both letters.
+describe('the closing block', () => {
+  const closing = (value = TODAY) => {
+    const features: Features = shownFeatures({ V2_HIDE_FEATURES: value });
+    const data = productView(FLAGS, features);
+    const markup = renderToStaticMarkup(<ProductScreen data={data} audit="live" hero="thin" />);
+    const doc = new JSDOM(markup).window.document;
+    const end = doc.getElementById('start')!;
+    const texts: string[] = [];
+    const walk = doc.createTreeWalker(end, 4);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) texts.push(n.textContent!);
+    const words = texts.join(' ').replace(/\s+/g, ' ');
+    const letters = [...end.querySelectorAll('svg[role="img"]')].map((e) =>
+      e.getAttribute('aria-label'),
+    );
+    return { data, words, letters };
+  };
+
+  it('shows the example’s Technical SEO and AI readability grades, as the grade chapter does', () => {
+    const { data, words, letters } = closing();
+    const ai = data.grade.ai!;
+    expect(ai).not.toBeNull();
+    expect(words).toContain(`Technical SEO ${data.grade.technical.score} / 100`);
+    expect(words).toContain(`AI readability ${ai.score} / 100`);
+    expect(letters.slice(0, 2)).toEqual([
+      `Grade ${data.grade.technical.letter}`,
+      `Grade ${ai.letter}`,
+    ]);
+  });
+
+  it('is B 79 and F 38.75 on the example check', () => {
+    const { words, letters } = closing();
+    expect(letters.slice(0, 2)).toEqual(['Grade B', 'Grade F']);
+    expect(words).toContain('Technical SEO 79 / 100');
+    expect(words).toContain('AI readability 38.75 / 100');
+  });
+
+  it('promises the reader both letters', () => {
+    const { words, letters } = closing();
+    expect(letters.slice(2)).toEqual(['Grade withheld', 'Grade withheld']);
+    expect(words).toContain('Your letters, a few minutes away');
+  });
+
+  it('shows Technical SEO alone where the switch hides the AI letter', () => {
+    const { words, letters } = closing('ai_letter');
+    expect(words).not.toContain('AI readability');
+    expect(letters).toEqual(['Grade B', 'Grade withheld']);
+    expect(words).toContain('Your letter, a few minutes away');
+  });
+});
