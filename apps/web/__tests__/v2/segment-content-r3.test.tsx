@@ -52,3 +52,33 @@ describe.each(SEGMENT_VARIANTS)('Content in the 092 pattern, %s', (variant) => {
     expect(fixes).toBeLessThan(t.indexOf(data.grid!.title));
   });
 });
+
+// CTO note 095, item 9: each "See this fix with Pro" goes to the trial path the frame names — the
+// keep bar on an unkept audit (keeping it starts the 14 days of Pro), the plan page on a kept audit
+// read on Free — and a paid plan, which has the fixes, is offered none.
+describe('Content: where "See this fix with Pro" goes', () => {
+  const base = SEGMENT_PREVIEWS.content('bad-site');
+  const buttons = (m: string) =>
+    [...m.matchAll(/<a[^>]*href="([^"]*)"[^>]*>See this fix with Pro<\/a>/g)].map((x) => x[1]);
+  const render = (frame: Partial<typeof base.frame>) =>
+    renderToStaticMarkup(<ContentScreen data={{ ...base, frame: { ...base.frame, ...frame } }} />);
+
+  it('has a Pro row to test against', () => {
+    expect(base.fixes.pro.length).toBeGreaterThan(0);
+  });
+
+  it('on an unkept audit, goes to the keep bar, which is on the page', () => {
+    const out = render({ keptUntil: 'Mon 26 Oct 2026, 02:34 UTC', offerHref: '#keep' });
+    expect(buttons(out)).toEqual(base.fixes.pro.map(() => '#keep'));
+    expect(out).toMatch(/id="keep"/);
+  });
+
+  it('on a kept audit read on Free, goes to the plan page', () => {
+    const out = render({ keptUntil: null, offerHref: '/settings/plan' });
+    expect(buttons(out)).toEqual(base.fixes.pro.map(() => '/settings/plan'));
+  });
+
+  it('on a paid plan, offers none', () => {
+    expect(buttons(render({ keptUntil: null, offerHref: null }))).toEqual([]);
+  });
+});
