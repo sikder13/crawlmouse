@@ -209,10 +209,10 @@ const SHIFT_CASES: {
   { path: BAD, width: 761, height: 900, at: 'ask' },
   { path: BAD, width: 480, height: 900, at: 'ask' },
   { path: BAD, width: 960, height: 900, at: 'steps' },
-  { path: BAD, width: 600, height: 960, at: 'steps' },
+  // Below 701px Running 3 shows no steps strip: a phone reader watches the line under the map.
+  { path: BAD, width: 600, height: 960, at: 'tick' },
   { path: BAD, width: 600, height: 960, at: 'ask' },
   { path: BAD, width: 390, height: 844, at: 'ask' },
-  { path: BAD, width: 390, height: 844, at: 'steps' },
   { path: BAD, width: 412, height: 915, at: 'top' },
   { path: BAD, width: 390, height: 844, at: 'top' },
   { path: BAD, width: 390, height: 844, at: 'tick' },
@@ -223,7 +223,7 @@ const SHIFT_CASES: {
   { path: '/v2-preview/screens/crawl/challenged', width: 1280, height: 900, at: 'top' },
   { path: '/v2-preview/screens/crawl/challenged', width: 390, height: 844, at: 'top' },
   { path: '/v2-preview/screens/crawl/challenged', width: 390, height: 844, at: 'ask' },
-  { path: '/v2-preview/screens/crawl/challenged', width: 390, height: 844, at: 'steps' },
+  { path: '/v2-preview/screens/crawl/challenged', width: 390, height: 844, at: 'tick' },
   { path: '/v2-preview/screens/crawl/challenged', width: 1100, height: 900, at: 'ask' },
   { path: '/v2-preview/screens/crawl/clean', width: 390, height: 844, at: 'top' },
 ];
