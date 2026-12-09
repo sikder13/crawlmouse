@@ -104,9 +104,10 @@ const WINDOWS = [
     width: 390,
     height: 844,
     longTasks: 6,
-    scrollTo: 'Recent fetches',
+    // No scroll: on Running 3 the map, the counts and the line under the map open the page. (It
+    // scrolled to the 'Recent fetches' panel, which Running 3 does not have.)
     // The window must span the start of the crawler tests; the test checks it does.
-    spans: 'Fetching a sample of pages as each AI crawler',
+    spans: 'AI crawler tests',
   },
 ];
 
@@ -163,10 +164,6 @@ async function open(browser: Browser, w: (typeof WINDOWS)[number], play = true) 
     waitUntil: 'load',
   });
   await page.evaluate(() => document.fonts.ready);
-  // The panel holding that text, not the text itself: a heading's wording changes as it plays.
-  if ('scrollTo' in w) {
-    await page.locator('[data-v2-overlay]', { hasText: w.scrollTo }).scrollIntoViewIfNeeded();
-  }
   if (play) {
     await expect(page.locator('[data-v2-replay]')).toHaveAttribute('data-v2-replay', 'playing');
   }
@@ -573,13 +570,16 @@ async function measure(
 
   // Untraced pass: frame intervals.
   const plain = await open(browser, w);
-  const stepState = () =>
-    plain.page
-      .getByRole('listitem')
-      .filter({ hasText: 'sample of pages as each AI crawler' })
-      .locator('span')
-      .first()
-      .textContent();
+  // The step's state is its last span, '(next)', '(now)' or '(done)', read without the brackets.
+  const stepState = async () =>
+    (
+      await plain.page
+        .locator('ol[aria-label="Steps"] > li')
+        .filter({ hasText: w.spans })
+        .locator('span')
+        .last()
+        .textContent()
+    )?.replace(/[()]/g, '') ?? null;
   const before = 'spans' in w ? await stepState() : null;
   const stamps = await plain.page.evaluate(
     (ms) =>
