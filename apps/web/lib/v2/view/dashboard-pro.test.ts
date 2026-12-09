@@ -464,3 +464,87 @@ describe('A fix marked done, its re-check running', () => {
     expect(at('2026-10-28T20:05:00Z').headline.situation).not.toBe('waiting');
   });
 });
+
+describe('Seats and slots', () => {
+  /** bad-site with the latest check's changes removed, so nothing outranks these. */
+  const calm = () => {
+    const d = structuredClone(bad);
+    const latest = new Set(['06', '0c', '16', '20']);
+    d.changes = d.changes.filter((c) => !latest.has(c.check_id.slice(-2)));
+    return d;
+  };
+
+  it('an invitation not yet accepted: the "seat" frame', () => {
+    const d = calm();
+    const owner = d.seats[0]!;
+    d.seats.push({
+      ...structuredClone(owner),
+      id: 'e0000000-0000-4000-8000-0000000000e2',
+      email: 'dev@example-outfitter.com',
+      name: null,
+      role: 'developer',
+      invited_at: '2026-10-30T13:00:00Z',
+      accepted_at: null,
+    });
+    const h = at('2026-10-30T13:30:00Z', d).headline;
+    expect(h.situation).toBe('seat');
+    expect(h.meta).toBe('Fri 30 Oct 2026 · 09:30');
+    expect(h.title).toBe('You invited dev@example-outfitter.com. They have not joined yet.');
+    // 13:00Z + 7 days = 6 Nov 13:00Z, 08:00 EST after the 1 Nov clock change (the design says 09:00).
+    expect(h.lead).toBe(
+      'The invitation link works for 7 days, until Fri 6 Nov, 08:00. If it runs out, send a new one.',
+    );
+    expect(h.actions).toEqual([{ label: 'Go to Seats', href: '/seats', primary: true }]);
+    expect(h.evidence).toEqual({
+      title: 'Seats · 2 of 2',
+      rows: [
+        { label: owner.email, value: 'Owner', note: 'Joined Sat 24 Oct' },
+        { label: 'dev@example-outfitter.com', value: 'Invited', note: 'Sent Fri 30 Oct 09:00' },
+      ],
+    });
+    // Once the link runs out the seat is not counted, and the headline goes.
+    expect(at('2026-11-06T13:01:00Z', d).headline.situation).not.toBe('seat');
+  });
+
+  it('the last slot filled in the past day: the "sitelimit" frame', () => {
+    const d = calm();
+    const like = d.sites.find((s) => s.id.endsWith('04'))!;
+    const added = {
+      ...structuredClone(like),
+      id: '50000000-0000-4000-8000-0000000000e6',
+      host: 'outfitter-supply.com',
+      created_at: '2026-10-30T13:18:00Z',
+    };
+    d.sites.push(added);
+    const check = d.checks.find((c) => c.id.endsWith('20'))!;
+    d.checks.push({
+      ...structuredClone(check),
+      id: 'c0000000-0000-4000-8000-0000000000e6',
+      site_id: added.id,
+      previous_check_id: null,
+      trigger: 'first_audit',
+      status: 'running',
+      queued_at: '2026-10-30T13:18:05Z',
+      started_at: '2026-10-30T13:18:10Z',
+      finished_at: null,
+      tested_at: null,
+    });
+    const h = at('2026-10-30T13:20:00Z', d).headline;
+    expect(h.situation).toBe('sitelimit');
+    expect(h.title).toBe('You are watching 5 of 5 sites, all Pro includes.');
+    expect(h.lead).toBe(
+      'You added outfitter-supply.com at 09:18, so every slot is in use. To add another, remove one from its page.',
+    );
+    expect(h.evidence!.title).toBe('Your 5 slots');
+    expect(h.evidence!.rows.map((r) => [r.label, r.note])).toEqual([
+      ['example-outfitter.com', null],
+      ['nahltech.com', null],
+      ['redbirdaviation.com', null],
+      ['drivepei.ca', null],
+      ['outfitter-supply.com', 'Added 09:18 · first check running'],
+      ['staging.example-outfitter.dev', 'A staging site, checked on each deploy'],
+    ]);
+    // A day after the slot was filled it is not news.
+    expect(at('2026-10-31T13:19:00Z', d).headline.situation).not.toBe('sitelimit');
+  });
+});

@@ -125,6 +125,23 @@ export const PRO_DASHBOARD_COPY = {
     recheckOf: (n: number) => `Re-check of ${n} ${n === 1 ? 'page' : 'pages'}`,
     nowWord: 'now',
     provenOrOpen: 'Fixed, and proven — or still open',
+    invited: (email: string) => `You invited ${email}. They have not joined yet.`,
+    inviteLink: (days: number, until: string) =>
+      `The invitation link works for ${days} days, until ${until}. If it runs out, send a new one.`,
+    goSeats: 'Go to Seats',
+    seatsOf: (used: number, limit: number) => `Seats · ${used} of ${limit}`,
+    invitedWord: 'Invited',
+    joined: (day: string) => `Joined ${day}`,
+    sent: (at: string) => `Sent ${at}`,
+    allSlots: (n: number, limit: number, plan: string) =>
+      `You are watching ${n} of ${limit} sites, all ${plan} includes.`,
+    lastAdded: (host: string, time: string) =>
+      `You added ${host} at ${time}, so every slot is in use. To add another, remove one from its page.`,
+    yourSlots: (n: number) => `Your ${n} slots`,
+    addedAt: (time: string, firstRunning: boolean) =>
+      firstRunning ? `Added ${time} · first check running` : `Added ${time}`,
+    noSlot: 'no slot',
+    stagingNote: 'A staging site, checked on each deploy',
     firstSite: 'Add your first site.',
     firstSiteLead:
       'We check it straight away, then every week, and email you when something changes.',

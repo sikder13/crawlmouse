@@ -12,6 +12,7 @@ import {
   type Verdict,
 } from '@crawlmouse/types/v2';
 import { TRIAL_DAYS } from '../copy/account';
+import { SEATS_COPY } from '../copy/seats';
 import { formatPlanPrice } from '../copy/plan-price';
 import { fixesAsOf } from '../dataset-lookups';
 import { isBlocked, isChallenged } from '../sentences';
@@ -19,6 +20,7 @@ import { PRO_DASHBOARD_COPY as COPY } from '../copy/dashboard-pro';
 import { calendarDays, dayDate, hourMinute, nextWeekly, weekdayLong } from '../format';
 import {
   addsSites,
+  PLAN_NAMES,
   primarySites,
   readerRole,
   resultChecks,
@@ -111,6 +113,8 @@ export interface HeadlineView {
     | 'day1'
     | 'done'
     | 'waiting'
+    | 'seat'
+    | 'sitelimit'
     | 'change'
     | 'proven'
     | 'regressed'
@@ -876,6 +880,81 @@ function waitingHeadline(v: AccountView): HeadlineView | null {
   };
 }
 
+/** An invitation not yet accepted and still open: the newest, with every seat of the account. */
+function seatHeadline(v: AccountView): HeadlineView | null {
+  const zone = zoneOf(v);
+  const t = instant(v.now);
+  const mine = v.d.seats.filter((s) => s.account_id === v.account.id);
+  const open = (s: (typeof mine)[number]) =>
+    s.accepted_at === null && instant(s.invited_at) + INVITE_DAYS * DAY_MS > t;
+  const invite = mine.filter(open).sort((a, b) => instant(b.invited_at) - instant(a.invited_at))[0];
+  if (!invite) return null;
+  const until = new Date(instant(invite.invited_at) + INVITE_DAYS * DAY_MS).toISOString();
+  const shown = mine.filter((s) => s.accepted_at !== null || open(s));
+  return {
+    situation: 'seat',
+    meta: `${longDate(v.now, zone)} · ${hourMinute(v.now, zone)}`,
+    title: COPY.headline.invited(invite.email),
+    lead: COPY.headline.inviteLink(
+      INVITE_DAYS,
+      `${dayDate(until, zone)}, ${hourMinute(until, zone)}`,
+    ),
+    actions: [{ label: COPY.headline.goSeats, href: '/seats', primary: true }],
+    evidence: {
+      title: COPY.headline.seatsOf(seatsInUse(v), v.account.limits.seats),
+      rows: shown.map((s) => ({
+        label: s.email,
+        value: s.accepted_at ? SEATS_COPY.roleName[s.role] : COPY.headline.invitedWord,
+        note: s.accepted_at
+          ? COPY.headline.joined(dayDate(s.accepted_at, zone))
+          : COPY.headline.sent(`${dayDate(s.invited_at, zone)} ${hourMinute(s.invited_at, zone)}`),
+      })),
+    },
+  };
+}
+
+/** Every slot in use, the last filled in the past day: the slots, and the staging sites that take none. */
+function siteLimitHeadline(v: AccountView): HeadlineView | null {
+  const zone = zoneOf(v);
+  const primary = [...primarySites(v)].sort(
+    (a, b) => instant(a.created_at) - instant(b.created_at),
+  );
+  const limit = v.account.limits.sites;
+  const newest = primary.at(-1);
+  if (!newest || primary.length < limit) return null;
+  if (instant(v.now) - instant(newest.created_at) > DAY_MS) return null;
+  const running = new Set(v.inFlight.map((f) => f.siteId));
+  const staging = v.d.sites.filter((s) => s.staging_of_site_id !== null);
+  return {
+    situation: 'sitelimit',
+    meta: `${longDate(v.now, zone)} · ${hourMinute(v.now, zone)}`,
+    title: COPY.headline.allSlots(primary.length, limit, PLAN_NAMES[v.tier]),
+    lead: COPY.headline.lastAdded(newest.host, hourMinute(newest.created_at, zone)),
+    actions: [],
+    evidence: {
+      title: COPY.headline.yourSlots(limit),
+      rows: [
+        ...primary.map((s) => ({
+          label: s.host,
+          value: scheduleLine(s),
+          note:
+            s.id === newest.id
+              ? COPY.headline.addedAt(
+                  hourMinute(s.created_at, zone),
+                  running.has(s.id) && resultChecks(v, s.id).length === 0,
+                )
+              : null,
+        })),
+        ...staging.map((s) => ({
+          label: s.host,
+          value: COPY.headline.noSlot,
+          note: COPY.headline.stagingNote,
+        })),
+      ],
+    },
+  };
+}
+
 function trialHeadline(v: AccountView): HeadlineView {
   const zone = zoneOf(v);
   const ends = v.account.trial_ends_at!;
@@ -964,7 +1043,7 @@ function headlineView(v: AccountView, next?: NextChecks): HeadlineView {
       if (standingProof(v.d, fix.id, v.now)) return provenHeadline(v, c, fix);
     }
   }
-  return quietHeadline(v);
+  return siteLimitHeadline(v) ?? seatHeadline(v) ?? quietHeadline(v);
 }
 
 /**
