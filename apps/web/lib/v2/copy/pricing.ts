@@ -527,7 +527,6 @@ export const PRICING_COPY = {
   ],
   /** `agencyOnSale`: Agency yearly is offered from Settings only while Agency is on sale (F-251). */
   annual: (billing: boolean, agencyOnSale: boolean): Tagged[] => {
-    const [first, second] = ANNUAL_RENEWAL_REMINDER_DAYS;
     if (!billing) {
       return [
         {
@@ -542,10 +541,6 @@ export const PRICING_COPY = {
           ? `Annual: Pro ${usd(PRO_YEARLY)}, Agency ${usd(AGENCY_YEARLY)} — ${numberWord(monthsFree())} months free, from Settings.`
           : `Annual: Pro ${usd(PRO_YEARLY)}, Agency ${usd(AGENCY_YEARLY)} — ${numberWord(monthsFree())} months free; Pro from Settings, Agency when the Agency plan opens.`,
         capabilities: [],
-      },
-      {
-        text: `We email you ${first} and ${second} days before an annual renewal.`,
-        capabilities: ['renewal_reminders'],
       },
     ];
   },
@@ -733,7 +728,6 @@ export const PRICING_COPY = {
       billing: boolean,
       agencyOnSale: boolean,
     ): { q: string; a: Tagged }[] => {
-      const [first, second] = ANNUAL_RENEWAL_REMINDER_DAYS;
       if (!billing) {
         return [
           {
@@ -776,10 +770,10 @@ export const PRICING_COPY = {
         },
         {
           q: 'Which emails will I get?',
-          // FACTS: three kinds, with renewal reminders the annual subscriber's exception (L6).
+          // FACTS: three kinds. The annual renewal reminders (L6) are not built, so the page does not promise them (owner, 9 Dec).
           a: {
-            text: `${capitalise(numberWord(EMAIL_KINDS.length))} kinds and no others: a sign-in link, a note when a check finds a change, and one reminder ${numberWord(TRIAL_REMINDER_DAYS_BEFORE_END)} days before the ${trialDays} end; on an annual plan, also renewal reminders ${first} and ${second} days before it renews. If you pay, Stripe sends the receipts.`,
-            capabilities: ['change_emails', 'trial_reminder', 'renewal_reminders'],
+            text: `${capitalise(numberWord(EMAIL_KINDS.length))} kinds and no others: a sign-in link, a note when a check finds a change, and one reminder ${numberWord(TRIAL_REMINDER_DAYS_BEFORE_END)} days before the ${trialDays} end. If you pay, Stripe sends the receipts.`,
+            capabilities: ['change_emails', 'trial_reminder'],
           },
         },
         {
