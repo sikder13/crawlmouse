@@ -93,3 +93,27 @@ describe('Signals for a plan that compares competitors (F-256)', () => {
     expect(html).toContain('4 of 7');
   });
 });
+
+describe('Signals on Free when the audit named no competitor (note 168b)', () => {
+  const d = fixture('bad-site');
+  const check = d.checks.find((c) => c.competitors.length > 0)!;
+  const base = signalsView(d, check.id, { competitors: 0 });
+  const note = {
+    text: 'Pro compares 1 competitor per site here, audited the same way from its public pages. Free compares none.',
+    link: { label: 'See plans', href: '/settings/plan' },
+  };
+
+  it('draws the line with its link to the plan page', () => {
+    const html = renderToStaticMarkup(
+      <SignalsScreen data={{ ...base, competitor: null, competitorNote: note }} />,
+    );
+    expect(html).toContain('data-v2-competitor-note=""');
+    expect(html).toContain(note.text);
+    expect(html).toMatch(/<a href="\/settings\/plan">See plans<\/a>/);
+  });
+
+  it('draws nothing when there is no line', () => {
+    const html = renderToStaticMarkup(<SignalsScreen data={{ ...base, competitorNote: null }} />);
+    expect(html).not.toContain('data-v2-competitor-note');
+  });
+});
