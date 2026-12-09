@@ -1,4 +1,3 @@
-import { Button } from '../../Button';
 import { Card } from '../../Card';
 import { Heading } from '../../Heading';
 import { hasPacketToCopy } from '../../../../lib/v2/view/no-packet';
