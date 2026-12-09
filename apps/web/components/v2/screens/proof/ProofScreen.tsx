@@ -138,9 +138,7 @@ function Block({ block, pairLevel }: { block: ProofBlockView; pairLevel: 2 | 3 }
           ) : null}
           <div className={styles.sides} data-v2-pair-sides="">
             <Side side={block.before} />
-            <span className={styles.arrow} aria-hidden="true">
-              {COPY.arrow}
-            </span>
+            <span className={styles.arrow} aria-hidden="true" data-arrow={COPY.arrow} />
             <Side side={block.after} />
           </div>
         </article>

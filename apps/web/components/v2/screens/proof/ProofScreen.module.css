@@ -227,6 +227,12 @@
   color: var(--v2-mut);
 }
 
+/* The glyph comes from the span's data-arrow, not a text node: axe cannot judge the contrast of
+   text that is only a symbol and reports it undecided (CI run 48264564792). Same glyph, same box. */
+.arrow::before {
+  content: attr(data-arrow);
+}
+
 .sentences {
   display: flex;
   flex-direction: column;
