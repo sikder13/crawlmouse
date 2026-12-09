@@ -11,6 +11,7 @@ import {
   clock,
   dateTimeUtc,
   dayDate,
+  dayDateYear,
   daysBefore,
   dayMonth,
   dayOfMonth,
@@ -172,6 +173,13 @@ describe('the account zone', () => {
     expect(hourMinute('2026-11-08T02:41:00Z', IND)).toBe('21:41');
     expect(weekday('2026-10-29T23:40:00Z', IND)).toBe('Thu');
     expect(weekdayLong('2026-10-29T12:42:15Z', IND)).toBe('Thursday');
+  });
+
+  it('names the year too, where a date stands alone (the trial’s end on Continue)', () => {
+    // 02:41Z on 8 Nov is 21:41 on Saturday 7 Nov in Indiana; New Year's Eve crosses the year.
+    expect(dayDateYear('2026-11-08T02:41:00Z', IND)).toBe('Sat 7 Nov 2026');
+    expect(dayDateYear('2027-01-01T03:00:00Z', IND)).toBe('Thu 31 Dec 2026');
+    expect(dayDateYear('2027-01-01T03:00:00Z', 'UTC')).toBe('Fri 1 Jan 2027');
   });
 
   it('counts calendar days in the zone, not 24-hour spans', () => {

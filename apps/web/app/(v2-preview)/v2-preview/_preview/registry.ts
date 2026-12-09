@@ -379,6 +379,18 @@ export const PREVIEWS: PreviewEntry[] = [
     kind: 'screen',
     orange: 0,
   },
+  {
+    path: '/v2-preview/screens/check-email/resending',
+    name: 'Check-email, resending',
+    kind: 'screen',
+    orange: 0,
+  },
+  {
+    path: '/v2-preview/screens/check-email/sent-again',
+    name: 'Check-email, sent again',
+    kind: 'screen',
+    orange: 0,
+  },
   // Lane e, Log in. Its orange element is "Send my sign-in link" ("Try again" once a send failed).
   { path: '/v2-preview/screens/login', name: 'Log in', kind: 'screen' },
   { path: '/v2-preview/screens/login/person-check', name: 'Log in, person check', kind: 'screen' },
@@ -398,6 +410,14 @@ export const PREVIEWS: PreviewEntry[] = [
   },
   { path: '/v2-preview/screens/continue', name: 'Continue', kind: 'screen' },
   { path: '/v2-preview/screens/continue/expired', name: 'Continue, link expired', kind: 'screen' },
+  // Lane e2: what the sign-in decided, said before going on.
+  { path: '/v2-preview/screens/continue/trial', name: 'Continue, trial started', kind: 'screen' },
+  { path: '/v2-preview/screens/continue/free', name: 'Continue, on Free', kind: 'screen' },
+  {
+    path: '/v2-preview/screens/continue/site-full',
+    name: 'Continue, site not added',
+    kind: 'screen',
+  },
   // CC-31, seats and invitations. Seats' orange element is "Invite someone", shown to a reader who
   // may invite while a seat is free; the other three states offer no invitation.
   { path: '/v2-preview/screens/seats', name: 'Final-Ag-Seats (Northwind)', kind: 'screen' },
