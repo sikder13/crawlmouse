@@ -87,6 +87,24 @@ describe('the frame (D2: v2-emails.html, handoff emails.md)', () => {
     }
     expect(style).toContain('@media (max-width:620px){.em-pad{');
   });
+  // D2's values, read from research/emails/*.html, held here so a change to any is a named red
+  // (Q2's #336 survivors M6, M10, M11).
+  it('draws the header mark at 32 px, as D2 does', () => {
+    const first = /<img [^>]*>/.exec(out)![0];
+    expect(first).toContain('src="https://crawlmouse.com/email/crawlmouse-mark-64.png"');
+    expect(first).toContain('width="32" height="32"');
+    expect(first).toMatch(/style="[^"]*width:32px;height:32px/);
+  });
+  it('lays the card out 600 px wide at most, as D2 does', () => {
+    expect(out).toContain(
+      '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="600" style="width:100%;max-width:600px">',
+    );
+  });
+  it('paints the card #111a2b in dark mode, for both dark selectors, as D2 does', () => {
+    const style = /<style>([^<]*)<\/style>/.exec(out)![1]!;
+    expect(style).toContain(':root .em-card{background:#111a2b!important;');
+    expect(style).toContain('[data-ogsc] .em-card{background:#111a2b!important;');
+  });
   it('frames the plain-text part: "Crawlmouse" first, then both addresses after "--"', () => {
     expect(textFrame('Body').split('\n')).toEqual([
       'Crawlmouse',
