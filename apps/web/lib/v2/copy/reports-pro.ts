@@ -30,4 +30,16 @@ export const PRO_REPORTS_COPY = {
     copy: 'Copy the link',
     open: 'Open the link',
   },
+  headline: {
+    pdfReady: (weekday: string) => `The PDF of ${weekday}’s check is ready.`,
+    madeByCheck: (cadence: string, host: string) => `The ${cadence} check made it for ${host}.`,
+    madeByYou: (host: string) => `You made it for ${host}.`,
+    downloadOrLink: (days: number) =>
+      `Download it, or make a link that works for ${days} days without an account.`,
+    inThisPdf: 'In this PDF',
+    openFixes: 'Open fixes',
+    eachWithSteps: 'Each with its steps',
+    size: 'Size',
+    cadence: { weekly: 'weekly', monthly: 'monthly', on_deploy: 'deploy' },
+  },
 } as const;

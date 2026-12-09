@@ -5,9 +5,19 @@
  */
 import { instant, type Check } from '@crawlmouse/types/v2';
 import { PRO_REPORTS_COPY as COPY } from '../copy/reports-pro';
+import { fixesAsOf } from '../dataset-lookups';
+import { hourMinute, weekdayLong } from '../format';
+import { longDate, type HeadlineView } from './dashboard-pro';
+import {
+  fileSize,
+  reportsView,
+  SHARE_LINK_DAYS,
+  type ReportsSide,
+  type ReportsView,
+} from './reports';
 import { dayDate } from '../format';
 import { viewAt, type AccountDataset, type AccountView, type Viewer } from './account';
-import { seoOf, zoneOf } from './checks';
+import { aiOf, seoOf, zoneOf } from './checks';
 import { action } from './account-actions';
 import { proofHref, standingProof } from './fix-proof-link';
 
@@ -20,6 +30,7 @@ export interface ProofCardView {
   after: { label: string; value: string };
 }
 
+const DAY_MS = 86_400_000;
 const fixName = (n: number) => `Fix ${String(n).padStart(2, '0')}`;
 
 /** Every fix whose standing verification holds now, newest proof first. */
@@ -115,6 +126,83 @@ export function publicLinks(v: AccountView): PublicLinkView[] {
 
 export function proReportsPublicLinks(d: AccountDataset, viewer: Viewer): PublicLinkView[] {
   return publicLinks(viewAt(d, viewer));
+}
+
+export interface ReportsHeadlineView extends Omit<HeadlineView, 'situation'> {
+  /** The frame name in v2-reports.html. */
+  situation: 'made' | 'proof' | 'empty';
+}
+
+/**
+ * A PDF made in the past day: what it covers, from its check, and its own Download, taken from
+ * the made row so the row's rules (file state, role) decide whether there is one.
+ */
+function madeHeadline(v: AccountView, page: ReportsView): ReportsHeadlineView | null {
+  const zone = zoneOf(v);
+  const t = instant(v.now);
+  const pdf = v.d.reports
+    .filter(
+      (r) => r.kind === 'audit_pdf' && r.status === 'ready' && t - instant(r.created_at) < DAY_MS,
+    )
+    .sort((a, b) => instant(b.created_at) - instant(a.created_at))[0];
+  const check = pdf && v.d.checks.find((c) => c.id === pdf.covers_check_ids.at(-1));
+  const site = pdf && v.d.sites.find((s) => s.id === pdf.site_id);
+  if (!pdf || !check?.finished_at || !site) return null;
+  const row = page.made.rows.find((r) => r.key === pdf.id);
+  const download = row?.actions.find((a) => a.method === 'get');
+  const cadence = site.schedule?.cadence;
+  const seo = seoOf(check);
+  const ai = aiOf(check);
+  const open = fixesAsOf(v.d, check).filter((f) => f.status !== 'verified_resolved').length;
+  return {
+    situation: 'made',
+    meta: `${longDate(pdf.created_at, zone)} · ${hourMinute(pdf.created_at, zone)}`,
+    title: COPY.headline.pdfReady(weekdayLong(check.finished_at, zone)),
+    lead: [
+      pdf.made_by === 'scheduled_check' && cadence
+        ? COPY.headline.madeByCheck(COPY.headline.cadence[cadence], site.host)
+        : COPY.headline.madeByYou(site.host),
+      COPY.headline.downloadOrLink(SHARE_LINK_DAYS),
+    ].join(' '),
+    actions: download ? [{ label: download.label, href: download.href, primary: true }] : [],
+    evidence: {
+      title: COPY.headline.inThisPdf,
+      rows: [
+        ...(seo
+          ? [{ label: 'Technical SEO', value: `${seo.letter} ${seo.score}`, note: null }]
+          : []),
+        ...(ai ? [{ label: 'AI readability', value: `${ai.letter} ${ai.score}`, note: null }] : []),
+        { label: COPY.headline.openFixes, value: String(open), note: COPY.headline.eachWithSteps },
+        ...(pdf.byte_count !== null
+          ? [{ label: COPY.headline.size, value: fileSize(pdf.byte_count), note: null }]
+          : []),
+      ],
+    },
+  };
+}
+
+export interface ProReportsView extends ReportsView {
+  headline: ReportsHeadlineView | null;
+  proofs: ProofCardView[];
+  publicLinks: PublicLinkView[];
+}
+
+/** The live page's view, with what the Pro design adds. */
+export function proReportsView(
+  d: AccountDataset,
+  viewer: Viewer,
+  query: { site?: string },
+  base: string,
+  side: ReportsSide = {},
+): ProReportsView {
+  const page = reportsView(d, viewer, query, base, side);
+  const v = viewAt(d, viewer);
+  return {
+    ...page,
+    headline: madeHeadline(v, page),
+    proofs: proofCards(v),
+    publicLinks: publicLinks(v),
+  };
 }
 
 export function proReportsProofs(d: AccountDataset, viewer: Viewer): ProofCardView[] {

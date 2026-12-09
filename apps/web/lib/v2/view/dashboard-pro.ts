@@ -446,7 +446,7 @@ function checkMeta(v: AccountView, c: Check): string {
     .join(' · ');
 }
 
-const longDate = (ts: string, zone: string) =>
+export const longDate = (ts: string, zone: string) =>
   `${dayDate(ts, zone)} ${new Date(ts).toLocaleString('en-GB', { year: 'numeric', timeZone: zone })}`;
 
 /** The top open fix across the sites that hold a slot: the engine's rank on the first site that has one. */
