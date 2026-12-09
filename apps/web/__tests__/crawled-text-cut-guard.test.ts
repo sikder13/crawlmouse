@@ -485,6 +485,10 @@ const INVENTORY: [entry: string, why: string][] = [
     "Not a cut of crawled text: the hours and minutes of the check's start, an ISO timestamp of our own clock, in the running page's credit line.",
   ],
   [
+    "apps/web/components/v2/screens/crawl/CrawlScreen.tsx :: return `…${chars.slice(1 - SHORT_PATH).join('')}`;",
+    "ARRAY slice of a crawled path's code points (Array.from), so no surrogate pair is split; display only, the phone's 'Just read' line, never persisted.",
+  ],
+  [
     'apps/web/components/v2/map/run-painter.ts :: .slice(0, max)',
     "ARRAY slice of the running map's sections, largest first, to the four (two on a phone) it names; no string is indexed. A name is the last segment of a parsed URL path, drawn whole.",
   ],
