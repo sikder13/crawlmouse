@@ -13,6 +13,15 @@
   color: var(--v2-fg2);
 }
 
+/* On a phone the note goes under the heading, so "Fix these" keeps one line. */
+@media (max-width: 760px) {
+  .head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+}
+
 .fixes {
   list-style: none;
   margin: 0;
