@@ -6,7 +6,7 @@ import { AuditNotice } from '../../../../components/v2/screens/result/ResultStat
 import { dateTimeUtc, hourMinuteZoned } from '../../../../lib/v2/format';
 import type { CheckRead } from '../../../../lib/v2/pipeline/public';
 import { jobSentence, linesOfJobs } from '../../../../lib/v2/view/jobs';
-import { partialNotice, resultView } from '../../../../lib/v2/view/result';
+import { partialNotice, resultView, siteLimitVerdict } from '../../../../lib/v2/view/result';
 import { DeferredNotice } from '../_crawl/DeferredNotice';
 import { LiveCrawl } from '../_crawl/LiveCrawl';
 import { ResumeWatch } from '../_crawl/ResumeWatch';
@@ -129,9 +129,13 @@ export function deferredNoticeOf(
   };
 }
 
-/** A graded check's notice: what was not measured, and that its pause met a crawler update. */
+/**
+ * A graded check's notice: why it stopped and whose cause that is (note 176), what was not measured,
+ * and that its pause met a crawler update.
+ */
 function noticeOfReady(read: ReadyCheck): string | null {
   const parts = [
+    siteLimitVerdict(read.dataset, read.checkId)?.sentence ?? null,
     partialNotice(read.dataset, read.checkId),
     read.crawlerUpdated ? CRAWLER_UPDATED : null,
   ].filter((x): x is string => x !== null);

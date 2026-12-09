@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 import type { Check, Fix, FixtureDataset } from '@crawlmouse/types/v2';
 import { findCheck, fixture, type FixtureName } from '../fixtures';
 import { CHECKS } from '../recordings';
-import { partialNotice, resultView, type DoorView, type ResultView } from './result';
+import {
+  partialNotice,
+  resultView,
+  siteLimitVerdict,
+  type DoorView,
+  type ResultView,
+} from './result';
 import { pagesReadableText } from './effect-headline';
 
 const NO_MAP = { nodes: [], positions: {} };
@@ -674,6 +680,71 @@ describe('the partial notice', () => {
       c.without_js = null;
     });
     expect(notice).not.toContain('text without JavaScript');
+  });
+});
+
+// Note 176: the verdict quotes the site's own setting only from the record, and says whose cause it is.
+describe('the site-limit verdict (note 176)', () => {
+  type Stopped = NonNullable<NonNullable<Check['coverage']>['stopped']>;
+  const verdictOf = (
+    stopped: Partial<Stopped> | null,
+    statuses: number[] = [],
+    status = 'partial',
+  ) => {
+    const d = structuredClone(fixture('clean-site'));
+    const c = findCheck(d, CHECK_OF['clean-site']);
+    c.status = status as Check['status'];
+    const cov = c.coverage!;
+    cov.pages_crawled = 12;
+    cov.pages_discovered = 30;
+    cov.stopped =
+      stopped === null
+        ? null
+        : { page_cap: 500, at_cap: false, time_ran_out: false, site_stopped: false, ...stopped };
+    if (statuses.length) {
+      const template = d.page_results.find((p) => p.check_id === c.id)!;
+      d.page_results = statuses.map((code, i) => ({
+        ...template,
+        url: `https://example.test/${i}`,
+        status_code: code,
+      }));
+    }
+    return siteLimitVerdict(d, c.id);
+  };
+
+  it('quotes the Crawl-delay the record holds, whatever its value, as the site’s', () => {
+    for (const delay of [10, 17, 30, 45]) {
+      expect(verdictOf({ time_ran_out: true, crawl_delay_s: delay }), String(delay)).toEqual({
+        whose: 'site',
+        sentence: `Your robots.txt asks crawlers to wait ${delay} seconds between pages (Crawl-delay: ${delay}), so we read 12 of the 30 pages we found in the time one audit has.`,
+      });
+    }
+  });
+
+  it('counts the 429s it read, and names no rate limit when there were none', () => {
+    expect(verdictOf({ site_stopped: true }, [200, 429, 429])?.sentence).toBe(
+      'Your site answered 2 pages with 429 (Too Many Requests), so we stopped as it asked, having read 12 of the 30 pages we found.',
+    );
+    expect(verdictOf({ site_stopped: true }, [200, 403])).toEqual({
+      whose: 'site',
+      sentence:
+        'Your site stopped our crawler partway, with a challenge or a rate limit; the record does not say which. We read 12 of the 30 pages we found.',
+    });
+  });
+
+  it('calls a time limit with no site setting behind it ours', () => {
+    expect(verdictOf({ time_ran_out: true })).toEqual({
+      whose: 'ours',
+      sentence:
+        "We read 12 of the 30 pages we found before this audit's time ran out. That limit is ours, not your site's.",
+    });
+  });
+
+  it('says nothing where the record names no cause, or the check finished', () => {
+    expect(verdictOf(null)).toBeNull();
+    expect(verdictOf({})).toBeNull();
+    expect(verdictOf({ at_cap: true })).toBeNull();
+    expect(verdictOf({ time_ran_out: true, crawl_delay_s: 10 }, [], 'finished')).toBeNull();
   });
 });
 

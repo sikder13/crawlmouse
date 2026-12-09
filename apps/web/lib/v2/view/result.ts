@@ -1402,6 +1402,48 @@ export function partialNotice(d: ViewDataset, checkId: string): string | null {
     : 'This audit is partial: a part of the crawl or of the crawler tests did not finish.';
 }
 
+/**
+ * Note 176: why a partial check stopped, and whose cause it is, in one sentence built from the record.
+ * The site's own setting is quoted only where the record holds it (`coverage.stopped.crawl_delay_s`,
+ * the 429s among the pages read); a stop the record does not explain says so instead of guessing.
+ * Null for a finished check, one stored before `stopped` was kept, and one no recorded cause ended.
+ */
+export function siteLimitVerdict(
+  d: ViewDataset,
+  checkId: string,
+): { whose: 'site' | 'ours'; sentence: string } | null {
+  const check = findCheck(d, checkId);
+  if (check.status !== 'partial' || !check.coverage?.stopped) return null;
+  const { stopped, pages_crawled: crawled, pages_discovered: found } = check.coverage;
+  const read = `${count(crawled)} of the ${count(found)} ${plural(found, 'page', 'pages')} we found`;
+  const delay = stopped.crawl_delay_s;
+  if (delay !== undefined && (stopped.time_ran_out || stopped.site_stopped)) {
+    const s = `${count(delay)} ${plural(delay, 'second', 'seconds')}`;
+    return {
+      whose: 'site',
+      sentence: `Your robots.txt asks crawlers to wait ${s} between pages (Crawl-delay: ${delay}), so we read ${read} in the time one audit has.`,
+    };
+  }
+  if (stopped.site_stopped) {
+    const limited = d.page_results.filter(
+      (p) => p.check_id === check.id && p.status_code === 429,
+    ).length;
+    return {
+      whose: 'site',
+      sentence: limited
+        ? `Your site answered ${count(limited)} ${plural(limited, 'page', 'pages')} with 429 (Too Many Requests), so we stopped as it asked, having read ${read}.`
+        : `Your site stopped our crawler partway, with a challenge or a rate limit; the record does not say which. We read ${read}.`,
+    };
+  }
+  if (stopped.time_ran_out) {
+    return {
+      whose: 'ours',
+      sentence: `We read ${read} before this audit's time ran out. That limit is ours, not your site's.`,
+    };
+  }
+  return null;
+}
+
 /** The states around a result: a check that has not run, one that failed, one that expired. */
 export function resultStateView(d: ViewDataset, checkId: string, now?: string): ResultPageView {
   const check = findCheck(d, checkId);
