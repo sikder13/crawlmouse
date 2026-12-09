@@ -202,6 +202,32 @@ export const freeBackViewer = (): Viewer => ({
   now: '2026-11-08T15:00:00Z',
 });
 
+/**
+ * Back on Free with two sites (screen 4): the oldest checked monthly and nahltech.com paused, the
+ * other two and the staging copy left out so exactly one site is paused.
+ */
+export function freePausedDataset(): FixtureDataset {
+  const d = freeBackDataset();
+  const keep = new Set([
+    '50000000-0000-4000-8000-000000000001',
+    '50000000-0000-4000-8000-000000000002',
+  ]);
+  return {
+    ...d,
+    sites: d.sites.filter((s) => keep.has(s.id)),
+    checks: d.checks.filter((c) => keep.has(c.site_id)),
+  };
+}
+
+/**
+ * On Free, never trialled, on Thu 29 Oct 13:00 UTC (screen 3): bad-site's fix re-check of Wed 28 Oct
+ * and the manual run of Thu 29 Oct are both inside the rolling 24 hours the cap counts.
+ */
+export const freeRechecksViewer = (): Viewer => ({
+  ...freeFirstViewer(),
+  now: '2026-10-29T13:00:00Z',
+});
+
 /** The dashboard of an account with no site, at bad-site's as_of. */
 export const noSitePreview = () => dashboardView(noSiteDataset(), ACCOUNT_VIEWERS.home());
 

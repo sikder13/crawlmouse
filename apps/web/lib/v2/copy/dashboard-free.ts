@@ -35,6 +35,25 @@ export const FREE_COPY = {
   nothingToFix: (first: boolean, host: string) =>
     `${first ? 'First check done. ' : ''}Nothing to fix on ${host}.`,
   noneFound: 'none found',
+  /** Screen 3: the site's re-checks in the last 24 hours are at Free's cap. */
+  rechecksTitle: (cap: number, host: string) =>
+    `You have used ${cap === 2 ? 'both' : `all ${cap}`} re-checks of ${host} in the last 24 hours.`,
+  rechecksBody: (next: string, proCap: number) =>
+    `The next is free ${next}. Pro re-checks up to ${proCap} times a day, and checks every week on its own.`,
+  rechecksFactsTitle: 'Re-checks, last 24 hours',
+  fixRecheck: 'a fix re-check',
+  runByYou: 'run by you',
+  nextLabel: 'Next',
+  /** Screen 4: a second site, paused because Free checks one. */
+  pausedTitle: (host: string) => `Free checks one site, so ${host} is paused.`,
+  pausedBody: (kept: string, pausedHost: string, removeNote: string) =>
+    `Pro checks both again. Or remove ${kept} and add ${pausedHost} in its place. ${removeNote}.`,
+  removeThisSite: 'Remove this site',
+  sitesFactsTitle: 'Sites',
+  siteCount: (n: number) => `${n} ${n === 1 ? 'site' : 'sites'}`,
+  checkedMonthly: 'Checked monthly',
+  checkedWeekly: 'Checked weekly',
+  historyKept: 'Its history is kept',
   openFix: (n: number) => `Open Fix ${n}`,
   openTheFix: 'Open the fix',
   keepPro: (price: string) => `Keep Pro, ${price} a month`,

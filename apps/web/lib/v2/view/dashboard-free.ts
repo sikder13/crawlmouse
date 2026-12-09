@@ -10,10 +10,11 @@ import { GATES } from '../../entitlement-v2';
 import { formatPlanPrice } from '../copy/plan-price';
 import { FREE_COPY as COPY } from '../copy/dashboard-free';
 import { TRIAL_DAYS } from '../copy/account';
-import { dayDate, dayDateYear } from '../format';
-import { readerRole, primarySite, type AccountView } from './account';
+import { dayDate, dayDateYear, hourMinuteZoned } from '../format';
+import { SITE_COPY } from '../copy/site';
+import { readerRole, primarySite, primarySites, type AccountView } from './account';
 import { aiOf, scheduleCell, seoOf, zoneOf, type GradeCell } from './checks';
-import { action, type ActionView } from './account-actions';
+import { action, SITE_SETTINGS_ANCHOR, type ActionView } from './account-actions';
 import { titleAmong } from './fix-title';
 import { effortText } from './segment/fixes';
 import { FREE_FIXES } from './free-fixes';
@@ -21,7 +22,7 @@ import { nextCheckLine, type NextChecks } from './site';
 import type { SiteRowView } from './dashboard';
 
 /** The headline card's situations built from today's data (handoff free.md, Screens). */
-export type FreeScreen = 'back' | 'first';
+export type FreeScreen = 'back' | 'first' | 'rechecks' | 'paused';
 
 export interface FreeFactView {
   key: string;
@@ -134,6 +135,25 @@ function proAction(v: AccountView, context: string | null, primary = false): Act
   );
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * The site's re-checks the cap counts at `now`: manual and fix re-checks queued in the rolling 24
+ * hours (the start statement in 20261112000001_v2_026b_sites_fixes.sql), oldest first.
+ */
+export function countedRechecks(v: AccountView, siteId: string): Check[] {
+  const now = Date.parse(v.now);
+  return v.d.checks
+    .filter(
+      (c) =>
+        c.site_id === siteId &&
+        (c.trigger === 'manual' || c.trigger === 'fix_recheck') &&
+        Date.parse(c.queued_at) > now - DAY_MS &&
+        Date.parse(c.queued_at) <= now,
+    )
+    .sort((a, b) => Date.parse(a.queued_at) - Date.parse(b.queued_at));
+}
+
 const isStaging = (v: AccountView, siteId: string) =>
   v.d.sites.find((s) => s.id === siteId)?.staging_of_site_id != null;
 
@@ -165,7 +185,14 @@ export function freeView(
         { primary: true },
       )
     : null;
-  const screen: FreeScreen = firstRun ? 'first' : 'back';
+  const counted = countedRechecks(v, primary.id);
+  const cap = GATES.free.manualChecksPerSiteDay;
+  const capped = counted.length >= cap;
+  // Screen 4 names one paused site; with several paused the back-on-Free screen lists them.
+  const pausedSites = primarySites(v).filter((s) => s.paused);
+  const paused = pausedSites.length === 1 ? pausedSites[0]! : null;
+  const screen: FreeScreen = capped ? 'rechecks' : paused ? 'paused' : firstRun ? 'first' : 'back';
+  const at = (ts: string) => `${dayDate(ts, zone)}, ${hourMinuteZoned(ts, zone)}`;
 
   const head: FreeHeadView = {
     screen,
@@ -216,6 +243,57 @@ export function freeView(
       },
     ],
   };
+
+  if (screen === 'rechecks') {
+    // The next is free when the oldest re-check still counted leaves the 24 hours (offset count − cap).
+    const nextFree = new Date(
+      Date.parse(counted[counted.length - cap]!.queued_at) + DAY_MS,
+    ).toISOString();
+    head.title = COPY.rechecksTitle(cap, primary.host);
+    head.body = COPY.rechecksBody(at(nextFree), GATES.pro.manualChecksPerSiteDay);
+    head.actions = owner ? [proAction(v, COPY.inSummary, true)] : [];
+    head.factsTitle = COPY.rechecksFactsTitle;
+    head.facts = [
+      ...counted.map((c) => ({
+        key: c.id,
+        label: at(c.queued_at),
+        sub: null,
+        value: c.trigger === 'fix_recheck' ? COPY.fixRecheck : COPY.runByYou,
+        grade: null,
+      })),
+      { key: 'next', label: COPY.nextLabel, sub: null, value: at(nextFree), grade: null },
+    ];
+  } else if (screen === 'paused' && paused) {
+    head.title = COPY.pausedTitle(paused.host);
+    head.body = COPY.pausedBody(primary.host, paused.host, SITE_COPY.removeNote);
+    head.actions = [
+      owner ? proAction(v, COPY.inSummary, true) : null,
+      action(
+        'sitePage',
+        COPY.removeThisSite,
+        { id: primary.id },
+        { query: `#${SITE_SETTINGS_ANCHOR}` },
+      ),
+    ].filter((x): x is ActionView => x !== null);
+    head.factsTitle = COPY.sitesFactsTitle;
+    head.facts = [
+      {
+        key: 'free',
+        label: 'Free',
+        sub: COPY.checkedMonthly,
+        value: COPY.siteCount(GATES.free.sites),
+        grade: null,
+      },
+      {
+        key: 'pro',
+        label: 'Pro',
+        sub: COPY.checkedWeekly,
+        value: COPY.siteCount(GATES.pro.sites),
+        grade: null,
+      },
+      { key: 'paused', label: paused.host, sub: COPY.historyKept, value: 'paused', grade: null },
+    ];
+  }
 
   const listed = fixes.slice(0, open.length + PRO_NAMED);
   const fixesView: FreeFixesView | null = fixes.length

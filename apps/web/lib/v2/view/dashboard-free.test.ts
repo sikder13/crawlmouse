@@ -9,6 +9,8 @@ import {
   freeBackDataset,
   freeBackViewer,
   freeFirstViewer,
+  freePausedDataset,
+  freeRechecksViewer,
   ACCOUNT_VIEWERS,
   dashboardPreview,
 } from '../../../app/(v2-preview)/v2-preview/_preview/accounts';
@@ -193,5 +195,86 @@ describe('First check done with nothing to fix (clean-site, stand-in Free accoun
   });
   it('counts the owner as the one seat', () => {
     expect(clean().limits.find((l) => l.key === 'seats')!.value).toBe('1 of 1');
+  });
+});
+
+describe('A second site on Free (screen 4)', () => {
+  const paused = () => dashboardView(freePausedDataset(), freeBackViewer()).free!;
+
+  it('says Free checks one site, so the other is paused', () => {
+    expect(paused().head.screen).toBe('paused');
+    expect(paused().head.title).toBe('Free checks one site, so nahltech.com is paused.');
+  });
+
+  it('offers Pro as the primary, and removing the checked site from its settings', () => {
+    const [keep, remove] = paused().head.actions;
+    expect([keep!.label, keep!.primary]).toEqual(['Keep Pro, $19 a month', true]);
+    expect(remove!.label).toBe('Remove this site');
+    expect(remove!.href).toBe('/sites/50000000-0000-4000-8000-000000000001#settings');
+  });
+
+  it('says how a removed site goes, from the purge window', () => {
+    expect(paused().head.body).toBe(
+      'Pro checks both again. Or remove example-outfitter.com and add nahltech.com in its place. Its history is deleted 7 days after you remove it.',
+    );
+  });
+
+  it('compares the sites each plan checks, and names the paused one', () => {
+    const { factsTitle, facts } = paused().head;
+    expect(factsTitle).toBe('Sites');
+    expect(facts.map((f) => [f.label, f.value, f.sub])).toEqual([
+      ['Free', '1 site', 'Checked monthly'],
+      ['Pro', `${GATES.pro.sites} sites`, 'Checked weekly'],
+      ['nahltech.com', 'paused', 'Its history is kept'],
+    ]);
+  });
+
+  it('is not the screen when several sites are paused', () => {
+    expect(back().free!.head.screen).toBe('back');
+  });
+});
+
+describe('Both re-checks used (screen 3)', () => {
+  const viewer = freeRechecksViewer;
+  const used = () => dashboardView(fixture('bad-site'), viewer()).free!;
+  const d = fixture('bad-site');
+  const counted = d.checks
+    .filter(
+      (c) =>
+        c.site_id === '50000000-0000-4000-8000-000000000001' &&
+        (c.trigger === 'manual' || c.trigger === 'fix_recheck') &&
+        Date.parse(c.queued_at) > Date.parse('2026-10-29T13:00:00Z') - 86_400_000 &&
+        Date.parse(c.queued_at) <= Date.parse('2026-10-29T13:00:00Z'),
+    )
+    .sort((a, b) => Date.parse(a.queued_at) - Date.parse(b.queued_at));
+
+  it('is the screen when the re-checks in the last 24 hours reach the cap', () => {
+    expect(counted.length).toBe(GATES.free.manualChecksPerSiteDay);
+    expect(used().head.screen).toBe('rechecks');
+    expect(used().head.title).toBe(
+      'You have used both re-checks of example-outfitter.com in the last 24 hours.',
+    );
+  });
+
+  it('lists each counted re-check, then when the next is free: the first one plus 24 hours', () => {
+    const { factsTitle, facts } = used().head;
+    expect(factsTitle).toBe('Re-checks, last 24 hours');
+    expect(facts.map((f) => f.value)).toEqual([
+      'a fix re-check',
+      'run by you',
+      expect.stringContaining('Thu 29 Oct'),
+    ]);
+    expect(facts.at(-1)!.label).toBe('Next');
+  });
+
+  it('makes Pro the primary action', () => {
+    expect(used().head.actions.map((a) => [a.label, a.primary])).toEqual([
+      ['Start 14 days of Pro', true],
+    ]);
+  });
+
+  it('is not the screen once the first re-check is more than 24 hours old', () => {
+    const later = { ...viewer(), now: '2026-10-29T23:00:00Z' };
+    expect(dashboardView(fixture('bad-site'), later).free!.head.screen).not.toBe('rechecks');
   });
 });
