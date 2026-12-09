@@ -72,4 +72,7 @@ export const ONCE_SPECS = [
   'shell.spec.ts',
   'switch.spec.ts',
   'finish.spec.ts',
+  // Opens five fix previews by name; run in every share it compiled them cold past page.goto's
+  // 120 s in a share that did not own them (#345).
+  'fix-narrow.spec.ts',
 ] as const;
