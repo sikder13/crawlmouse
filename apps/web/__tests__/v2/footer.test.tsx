@@ -134,7 +134,6 @@ describe('footer-links.ts: the one map of header and footer links', () => {
           ['Pricing', '/pricing'],
           ['For agencies', '/agencies'],
           ['Developers', '/developers'],
-          ['Changelog', 'planned'],
           ['Status', '/status'],
         ],
       ],
@@ -145,7 +144,6 @@ describe('footer-links.ts: the one map of header and footer links', () => {
           ['Screaming Frog alternatives', '/blog/screaming-frog-alternative'],
           ['Research', '/blog/research'],
           ['Guides', '/guides'],
-          ['Docs', 'planned'],
           ['How the grade works', 'planned'],
           ['Our crawler', '/bot'],
         ],
@@ -395,6 +393,15 @@ describe('SiteFooter', () => {
     expect(out).toContain(`>${SUPPORT_EMAIL}<`);
     expect(out).toContain('>Copy address</button>');
     expect(out).toMatch(new RegExp(`data-v2-year="">${new Date().getFullYear()}<`));
+  });
+
+  // Owner ruling (S1 note 125): no "Docs" or "Changelog" in the footer; neither page exists.
+  it('names no Docs and no Changelog', () => {
+    const words = html()
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ');
+    expect(words).not.toMatch(/\bDocs\b/);
+    expect(words).not.toMatch(/\bChangelog\b/);
   });
 
   it('shows the email as text, not as a link', () => {
