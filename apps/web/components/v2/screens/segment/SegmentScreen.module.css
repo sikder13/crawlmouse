@@ -473,9 +473,13 @@
   font-weight: 400;
 }
 
-.fxLocked .fxPoints,
 .fxLocked .fxGain {
   color: var(--v2-fg2);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.fxLocked .fxFigure {
   font: 500 13.5px var(--v2-font-mono);
 }
 

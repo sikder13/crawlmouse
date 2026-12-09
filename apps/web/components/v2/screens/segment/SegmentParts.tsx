@@ -327,7 +327,12 @@ export function FixThese({
               <FixText text={p.title} />
               {p.scope ? <span className={styles.fxScope}>{p.scope}</span> : null}
             </span>
-            <span className={styles.fxGain}>{p.points}</span>
+            {/* A bare figure ("+2 SEO") in the data face; a sentence about the effect in the text face. */}
+            <span
+              className={`${styles.fxGain} ${BARE_FIGURE.test(p.points) ? styles.fxFigure : ''}`}
+            >
+              {p.points}
+            </span>
             <span className={styles.fxAct}>
               {asks.offerHref ? (
                 <Button size="sm" href={asks.offerHref}>
@@ -343,6 +348,9 @@ export function FixThese({
     </Card>
   );
 }
+
+/** An effect that is only a signed figure and its unit, with no sentence after it. */
+const BARE_FIGURE = /^[+−-]?\d[\d.,]*( [\p{L}-]+){0,2}$/u;
 
 function FixRow({
   rank,
