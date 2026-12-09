@@ -461,8 +461,12 @@ const INVENTORY: [entry: string, why: string][] = [
     'array slice \u2014 cannot split a surrogate pair',
   ],
   [
-    'apps/web/components/v2/screens/crawl/CrawlScreen.tsx :: const shown = frame.findings.slice(0, FINDINGS_SHOWN);',
-    'ARRAY slice over the crawl frame\'s findings in the CC-22 preview screens (development-only, never persisted): no string is indexed, so no surrogate pair can be split. The strip shows the newest one and states the rest as a count ("and N earlier, all in the result").',
+    'apps/web/components/v2/screens/crawl/CrawlScreen.tsx :: return `${day}, ${d.toISOString().slice(11, 16)} UTC`;',
+    "Not a cut of crawled text: the hours and minutes of the check's start, an ISO timestamp of our own clock, in the running page's credit line.",
+  ],
+  [
+    'apps/web/components/v2/map/run-painter.ts :: .slice(0, max)',
+    "ARRAY slice of the running map's sections, largest first, to the four (two on a phone) it names; no string is indexed. A name is the last segment of a parsed URL path, drawn whole.",
   ],
   [
     'apps/web/components/v2/screens/home/HomeMotion.tsx :: const vis = live.map((v, i) => v && live.slice(i + 1).filter(Boolean).length < 3);',
