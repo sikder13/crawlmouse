@@ -293,10 +293,12 @@ describe('Headline', () => {
   });
 
   it('a trial in its last 3 days leads with keeping Pro', () => {
-    // Trial ends 8 Nov 02:41Z = Sat 7 Nov in Indiana; Wed 4 Nov is 3 days before: day 11 of 14.
+    // Trial began 25 Oct 02:41Z = Sat 24 Oct (day 1) and ends 8 Nov 02:41Z = Sat 7 Nov in Indiana.
+    // Wed 4 Nov is 3 days before the end, and day 12 counted from the start. (The design's trial3
+    // frame says "day 11"; its day1 frame calls Sat 24 Oct "day 1". This follows the latter.)
     const h = at('2026-11-04T15:00:00Z').headline;
     expect(h.situation).toBe('trial3');
-    expect(h.meta).toBe('Wed 4 Nov 2026 · Pro trial, day 11 of 14');
+    expect(h.meta).toBe('Wed 4 Nov 2026 · Pro trial, day 12 of 14');
     expect(h.title).toBe('Your Pro trial ends on Sat 7 Nov.');
     expect(h.actions.map((a) => a.label)).toEqual([
       'Keep Pro, $19 a month',
@@ -384,5 +386,54 @@ describe('Getting started', () => {
     // Check …02 on example-outfitter.com finished 26 Oct 13:14Z.
     expect(at('2026-10-26T13:14:00Z').gettingStarted).not.toBeNull();
     expect(at('2026-10-26T13:15:00Z').gettingStarted).toBeNull();
+  });
+});
+
+describe('The first-day headlines', () => {
+  it('no site yet: the day-one card, with the plan’s limits in "What your trial includes"', () => {
+    const d = structuredClone(bad);
+    d.accounts[0]!.state_history[0]!.since = '2026-10-25T02:30:00Z';
+    d.seats[0]!.accepted_at = '2026-10-25T02:30:00Z';
+    const h = at('2026-10-25T02:31:00Z', d).headline;
+    expect(h.situation).toBe('day1');
+    expect(h.meta).toBe('Sat 24 Oct 2026 · Pro trial, day 1 of 14');
+    expect(h.title).toBe('Add your first site.');
+    expect(h.lead).toBe(
+      'We check it straight away, then every week, and email you when something changes. Your trial runs until Sat 7 Nov 2026. No card.',
+    );
+    expect(h.actions).toEqual([{ label: 'Add a site', href: '#add-site', primary: true }]);
+    // limits: sites 5, seats 2, competitors_per_site 1.
+    expect(h.evidence!.rows.map((r) => [r.label, r.value])).toEqual([
+      ['5 sites', 'weekly'],
+      ['Every fix', 'with its steps'],
+      ['Proof', 'per fix'],
+      ['2 seats · 1 competitor a site', 'Slack alerts'],
+    ]);
+  });
+
+  it('the first result: two grades, the fix count and the one ranked first', () => {
+    // Check …01 on example-outfitter.com finished 02:34Z = Sat 24 Oct 22:34 EDT.
+    const v = at('2026-10-25T02:45:00Z');
+    const first = bad.checks.find((c) => c.id.endsWith('01'))!;
+    const fixes = fixesAsOf(bad, first);
+    const top = fixes.find((f) => f.status !== 'verified_resolved')!;
+    const h = v.headline;
+    expect(h.situation).toBe('done');
+    expect(h.meta).toBe('Sat 24 Oct 2026 · 22:34');
+    expect(h.title).toBe(
+      `First check done. Technical SEO ${first.technical_seo!.grade}, AI readability ${first.ai_readability!.grade}.`,
+    );
+    const minutes = top.effort?.kind === 'minutes' ? `, about ${top.effort.minutes} minutes` : '';
+    expect(h.lead).toBe(
+      `We found ${fixes.length} fixes. The engine ranks this one first: ${top.title}${minutes}.`,
+    );
+    expect(h.actions.map((a) => a.label)).toEqual(['Open Fix 01']);
+    expect(h.evidence!.title).toBe('example-outfitter.com');
+    expect(h.evidence!.rows.map((r) => r.label)).toEqual([
+      'Technical SEO',
+      'AI readability',
+      'Fixes found',
+      'Next check',
+    ]);
   });
 });

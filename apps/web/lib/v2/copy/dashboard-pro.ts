@@ -115,6 +115,32 @@ export const PRO_DASHBOARD_COPY = {
     markedOn: (fix: string, day: string) => `You marked ${fix} done on ${day}.`,
     rose: (grade: string, from: string, to: string) => `${grade} rose from ${from} to ${to}.`,
     beforeAfter: 'Before and after',
+    firstSite: 'Add your first site.',
+    firstSiteLead:
+      'We check it straight away, then every week, and email you when something changes.',
+    trialRuns: (day: string) => `Your trial runs until ${day}. No card.`,
+    includesTrial: 'What your trial includes',
+    includesPlan: 'What your plan includes',
+    nSites: (n: number) => `${n} ${n === 1 ? 'site' : 'sites'}`,
+    weeklyWord: 'weekly',
+    sitesNote: 'Each checked every week, and whenever you ask',
+    everyFix: 'Every fix',
+    withSteps: 'with its steps',
+    stepsNote: 'Copy them, or email them to a developer',
+    proof: 'Proof',
+    perFix: 'per fix',
+    proofNote: 'A re-check shows each fix worked',
+    seatsAndCompetitors: (seats: number, competitors: number) =>
+      `${seats} ${seats === 1 ? 'seat' : 'seats'} · ${competitors} ${competitors === 1 ? 'competitor' : 'competitors'} a site`,
+    slack: 'Slack alerts',
+    firstDone: (grades: readonly string[]) =>
+      grades.length ? `First check done. ${grades.join(', ')}.` : 'First check done.',
+    found: (n: number) => `We found ${n} ${n === 1 ? 'fix' : 'fixes'}.`,
+    rankedFirst: (title: string, minutes: number | null) =>
+      `The engine ranks this one first: ${title}${minutes !== null ? `, about ${minutes} minutes` : ''}.`,
+    fixesFound: 'Fixes found',
+    fixesNote: 'Every one opens with its steps on Pro',
+    nextCheck: 'Next check',
     regressed: (host: string) => `A fix you marked done has regressed on ${host}.`,
     fellBack: (grade: string, from: string, to: string) =>
       `${grade} fell from ${from} back to ${to}.`,

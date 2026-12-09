@@ -99,7 +99,7 @@ export interface EvidenceRow {
 
 export interface HeadlineView {
   /** Which of the design's situations this is: the frame name in v2-dashboard-pro.html. */
-  situation: 'change' | 'proven' | 'regressed' | 'quiet' | 'trial3' | 'payfail';
+  situation: 'day1' | 'done' | 'change' | 'proven' | 'regressed' | 'quiet' | 'trial3' | 'payfail';
   meta: string;
   title: string;
   lead: string;
@@ -702,13 +702,122 @@ function quietHeadline(v: AccountView): HeadlineView {
   };
 }
 
-function trialHeadline(v: AccountView, daysLeft: number): HeadlineView {
+/**
+ * The trial's day, counted from the day it began as day 1, in the account's zone. (The design's
+ * frames disagree by one: "day 1" on Sat 24 Oct, "day 11" on Wed 4 Nov; this follows the first.)
+ */
+function trialDay(v: AccountView): number {
+  const since =
+    [...v.account.state_history].reverse().find((h) => h.state === 'pro_trial')?.since ?? v.now;
+  return Math.min(TRIAL_DAYS, Math.max(1, calendarDays(since, v.now, zoneOf(v)) + 1));
+}
+
+/** No site yet, on a trial or on Pro: the design's day-one card, with what the plan includes. */
+function day1Headline(v: AccountView): HeadlineView {
+  const zone = zoneOf(v);
+  const L = v.account.limits;
+  const trial = v.account.state === 'pro_trial' && v.account.trial_ends_at;
+  return {
+    situation: 'day1',
+    meta: trial
+      ? `${longDate(v.now, zone)} · ${COPY.headline.trialDay(trialDay(v), TRIAL_DAYS)}`
+      : longDate(v.now, zone),
+    title: COPY.headline.firstSite,
+    lead: [
+      COPY.headline.firstSiteLead,
+      trial ? COPY.headline.trialRuns(longDate(v.account.trial_ends_at!, zone)) : null,
+    ]
+      .filter(Boolean)
+      .join(' '),
+    actions: [{ label: COPY.addSite.submit, href: '#add-site', primary: true }],
+    evidence: {
+      title: trial ? COPY.headline.includesTrial : COPY.headline.includesPlan,
+      rows: [
+        {
+          label: COPY.headline.nSites(L.sites),
+          value: COPY.headline.weeklyWord,
+          note: COPY.headline.sitesNote,
+        },
+        {
+          label: COPY.headline.everyFix,
+          value: COPY.headline.withSteps,
+          note: COPY.headline.stepsNote,
+        },
+        { label: COPY.headline.proof, value: COPY.headline.perFix, note: COPY.headline.proofNote },
+        {
+          label: COPY.headline.seatsAndCompetitors(L.seats, L.competitors_per_site),
+          value: COPY.headline.slack,
+          note: null,
+        },
+      ],
+    },
+  };
+}
+
+/** The account's first result: its two grades, how many fixes, and the one ranked first. */
+function doneHeadline(
+  v: AccountView,
+  site: Site,
+  check: Check,
+  next: NextChecks | undefined,
+): HeadlineView {
+  const seo = seoOf(check);
+  const ai = aiOf(check);
+  const fixes = fixesAsOf(v.d, check);
+  const top = fixes.find((f) => f.status !== 'verified_resolved');
+  const minutes = top?.effort?.kind === 'minutes' ? top.effort.minutes : null;
+  const nextCheck = nextCell(v, site, next);
+  return {
+    situation: 'done',
+    meta: checkMeta(v, check),
+    title: COPY.headline.firstDone(
+      [
+        seo ? `${GRADE_NAMES.technical_seo} ${seo.letter}` : null,
+        ai ? `${GRADE_NAMES.ai_readability} ${ai.letter}` : null,
+      ].filter((x): x is string => x !== null),
+    ),
+    lead: [
+      COPY.headline.found(fixes.length),
+      top ? COPY.headline.rankedFirst(top.title, minutes) : null,
+    ]
+      .filter(Boolean)
+      .join(' '),
+    actions: top
+      ? [
+          {
+            label: COPY.changes.openFix(fixName(top.number)),
+            href: auditHrefs(check.id).fix(top.id),
+            primary: true,
+          },
+        ]
+      : [],
+    evidence: {
+      title: site.host,
+      rows: [
+        ...(seo
+          ? [{ label: GRADE_NAMES.technical_seo, value: `${seo.letter} ${seo.score}`, note: null }]
+          : []),
+        ...(ai
+          ? [{ label: GRADE_NAMES.ai_readability, value: `${ai.letter} ${ai.score}`, note: null }]
+          : []),
+        {
+          label: COPY.headline.fixesFound,
+          value: String(fixes.length),
+          note: COPY.headline.fixesNote,
+        },
+        ...(nextCheck ? [{ label: COPY.headline.nextCheck, value: nextCheck, note: null }] : []),
+      ],
+    },
+  };
+}
+
+function trialHeadline(v: AccountView): HeadlineView {
   const zone = zoneOf(v);
   const ends = v.account.trial_ends_at!;
   const slots = primarySites(v).length;
   return {
     situation: 'trial3',
-    meta: `${longDate(v.now, zone)} · ${COPY.headline.trialDay(TRIAL_DAYS - daysLeft, TRIAL_DAYS)}`,
+    meta: `${longDate(v.now, zone)} · ${COPY.headline.trialDay(trialDay(v), TRIAL_DAYS)}`,
     title: COPY.headline.trialEnds(dayDate(ends, zone)),
     lead: COPY.headline.trialLead(slots),
     actions: [
@@ -757,12 +866,16 @@ function payfailHeadline(v: AccountView): HeadlineView {
  * worst first (a proven fix regressed, a scored crawler newly blocked), then good news (a fix
  * proven), then the quiet week.
  */
-function headlineView(v: AccountView): HeadlineView {
+function headlineView(v: AccountView, next?: NextChecks): HeadlineView {
   if (v.account.state === 'past_due') return payfailHeadline(v);
   if (v.account.state === 'pro_trial' && v.account.trial_ends_at) {
     const left = calendarDays(v.now, v.account.trial_ends_at, zoneOf(v));
-    if (left <= TRIAL_LAST_DAYS) return trialHeadline(v, left);
+    if (left <= TRIAL_LAST_DAYS) return trialHeadline(v);
   }
+  const primary = primarySites(v);
+  if (primary.length === 0) return day1Headline(v);
+  const results = primary.flatMap((s) => resultChecks(v, s.id).map((c) => ({ s, c })));
+  if (results.length === 1) return doneHeadline(v, results[0]!.s, results[0]!.c, next);
   const windows = primarySites(v).map((s) => ({ s, w: siteWindow(v, s) }));
   for (const { s, w } of windows) {
     const now = resultChecks(v, s.id).at(-1);
@@ -878,7 +991,7 @@ export function proDashboardView(
   );
   return {
     shell: accountShellView(v, 'Sites', { role: readerRole(v) ?? 'developer' }),
-    headline: headlineView(v),
+    headline: headlineView(v, next),
     gettingStarted: gettingStarted(v),
     addSite:
       addsSites(v) && primarySites(v).length < v.account.limits.sites
