@@ -1,0 +1,218 @@
+import type { CheckPhase, CrawlState } from '../progress';
+import { PHASES } from '../progress';
+import { SITEMAP_URL_CAP } from '../sitemap-cap';
+
+/**
+ * The words of the running check (Running 3, note 031: the design file's `words()` and `side()`),
+ * read from the stream's state. Every count and path is the state's own; nothing is estimated.
+ */
+
+/** Each step's name in the strip under the map, and in "Step 3 of 6 · Every page". */
+export const RUN_STEPS: Record<CheckPhase, string> = {
+  robots_and_sitemap: 'robots.txt and sitemap',
+  homepage: 'Homepage',
+  crawl: 'Every page',
+  crawler_tests: 'AI crawler tests',
+  without_js: 'Text without JavaScript',
+  grading: 'Grades',
+};
+
+/** The line under the heading while a step is under way. */
+export const RUN_LINES: Record<CheckPhase, string> = {
+  robots_and_sitemap: 'Reading robots.txt and the sitemap.',
+  homepage: 'Fetching the homepage as a browser.',
+  crawl: 'Following every internal link from the homepage.',
+  crawler_tests:
+    'Asking for a sample of these pages as each AI crawler. Their answers are in the result.',
+  without_js: 'Measuring how much text arrives without JavaScript.',
+  grading: 'Working out the two grades.',
+};
+
+const ROBOTS: Record<NonNullable<NonNullable<CrawlState['discovery']>['robots_txt']>, string> = {
+  found: 'robots.txt found',
+  not_found: 'No robots.txt',
+  unreadable: 'robots.txt could not be read',
+};
+
+/** How long without a page coming back before the slow line shows: three empty reads of the stream. */
+export const SLOW_AFTER_MS = 10_000;
+
+/** "audit" for a visitor who is not signed in, "check" for an account's site. */
+export type RunNoun = 'audit' | 'check';
+
+export interface RunWords {
+  eyebrow: string;
+  heading: string;
+  line: string;
+  /** Said only when no page has come back for SLOW_AFTER_MS while pages are being read. */
+  slow: string | null;
+}
+
+export const count = (n: number): string => n.toLocaleString('en-US');
+
+/** "0:47", "2:11", "12:05". */
+export const runClock = (ms: number): string => {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
+
+/** The step the check is on: the latest that has started. Null before the first starts. */
+export function currentStep(state: CrawlState): CheckPhase | null {
+  let at: CheckPhase | null = null;
+  for (const s of state.steps) if (s.state !== 'next') at = s.phase;
+  return at;
+}
+
+/** When the last page read for the map came back, on the stream's clock; null before the first. */
+function lastReadAt(state: CrawlState): number | null {
+  for (let i = state.fetches.length - 1; i >= 0; i--) {
+    const f = state.fetches[i]!;
+    if (f.purpose === 'crawl') return f.at_ms;
+  }
+  return null;
+}
+
+/** What discovery found, as one clause: "robots.txt found, 214 URLs in the sitemap". */
+function discoveryClause(d: NonNullable<CrawlState['discovery']>): string | null {
+  const parts: string[] = [];
+  if (d.robots_txt !== null) parts.push(ROBOTS[d.robots_txt]);
+  if (d.sitemap_urls !== null) {
+    const n = d.sitemap_urls;
+    // Discovery stops reading at the cap, so at the cap the count is what it read, not the sitemap's.
+    parts.push(
+      n >= SITEMAP_URL_CAP
+        ? `${count(n)} URLs read from the sitemap, the most an audit reads`
+        : `${count(n)} ${n === 1 ? 'URL' : 'URLs'} in the sitemap`,
+    );
+  }
+  return parts.length === 0 ? null : parts.join(', ');
+}
+
+export function runWords(state: CrawlState, host: string, noun: RunNoun): RunWords {
+  const end = runClock(state.elapsed_ms);
+  if (state.ended === 'finished') {
+    return {
+      eyebrow: 'Finished',
+      heading: `The ${noun} of ${host} finished in ${end}.`,
+      line: 'The result is ready.',
+      slow: null,
+    };
+  }
+  if (state.ended === 'partial') {
+    return {
+      eyebrow: 'Finished, partly',
+      heading: `The ${noun} of ${host} finished, partly, in ${end}: the site stopped our crawl.`,
+      line: 'The map shows every page we read.',
+      slow: null,
+    };
+  }
+  if (state.ended === 'failed') {
+    return {
+      eyebrow: 'Stopped',
+      heading: `The ${noun} of ${host} stopped before it could finish.`,
+      line: 'The map shows every page we read.',
+      slow: null,
+    };
+  }
+  if (state.waiting_since_ms !== null) {
+    return {
+      eyebrow: 'In line',
+      heading: `In line: ${host} starts in a moment.`,
+      line: `Waiting for a free crawler: ${runClock(state.elapsed_ms - state.waiting_since_ms)} so far.`,
+      slow: null,
+    };
+  }
+  const step = currentStep(state);
+  if (step === null) {
+    return {
+      eyebrow: 'Starting',
+      heading: `Checking ${host}`,
+      line: RUN_LINES.robots_and_sitemap,
+      slow: null,
+    };
+  }
+  let line = RUN_LINES[step];
+  if ((step === 'robots_and_sitemap' || step === 'homepage') && state.discovery) {
+    const found = discoveryClause(state.discovery);
+    if (found) line = step === 'homepage' ? `${line} ${found}.` : `${found}.`;
+  }
+  let slow: string | null = null;
+  const last = lastReadAt(state);
+  if ((step === 'crawl' || step === 'homepage') && last !== null) {
+    const quiet = state.elapsed_ms - last;
+    if (quiet >= SLOW_AFTER_MS) {
+      slow = `No page has come back for ${runClock(quiet)}. A slow site makes the ${noun} take longer; if it stops answering, the ${noun} stops and says so.`;
+    }
+  }
+  return {
+    eyebrow: `Step ${PHASES.indexOf(step) + 1} of ${PHASES.length} · ${RUN_STEPS[step]}`,
+    heading: `Checking ${host}`,
+    line,
+    slow,
+  };
+}
+
+/** The strip of six steps. Once the check has finished, partly or wholly, every step is done. */
+export function runSteps(
+  state: CrawlState,
+): { key: CheckPhase; label: string; state: 'done' | 'now' | 'next' }[] {
+  const over = state.ended === 'finished' || state.ended === 'partial';
+  return state.steps.map((s) => ({
+    key: s.phase,
+    label: RUN_STEPS[s.phase],
+    state: over ? 'done' : s.state,
+  }));
+}
+
+/** "Just read /collections/packs 200 · 125 ms · 38 links": the last page read; none once it has ended. */
+export function runTick(state: CrawlState): { path: string; meta: string } | null {
+  if (state.ended !== null) return null;
+  for (let i = state.fetches.length - 1; i >= 0; i--) {
+    const f = state.fetches[i]!;
+    if (f.purpose !== 'crawl') continue;
+    const u = new URL(f.url);
+    return {
+      path: `${u.pathname}${u.search}`,
+      meta: `${f.status} · ${count(f.ms)} ms · ${count(f.links)} ${f.links === 1 ? 'link' : 'links'}`,
+    };
+  }
+  return null;
+}
+
+export type KeyItem = 'read' | 'found' | 'linked' | 'javascript' | 'no_link' | 'error';
+
+export const KEY_WORDS: Record<KeyItem, string> = {
+  read: 'page read',
+  found: 'found, not read yet',
+  linked: 'first link found to a page',
+  javascript: 'a link only JavaScript makes',
+  no_link: 'no link to it found yet',
+  error: 'answered with an error',
+};
+
+/**
+ * The map's key names only what is on the map now (OPERATING-RULES §10: rendered from the data).
+ * The homepage is the first page read; any other page read with no link found to it came from the
+ * sitemap.
+ */
+export function runKey(state: CrawlState): KeyItem[] {
+  const read = new Set(state.nodes.map((n) => n.url));
+  const placed = new Set(read);
+  const links = Object.entries(state.first_links);
+  for (const [url, l] of links) {
+    placed.add(url);
+    placed.add(l.from);
+  }
+  const home = state.nodes[0]?.url;
+  const errors = new Set(
+    state.fetches.filter((f) => f.purpose === 'crawl' && f.status >= 400).map((f) => f.url),
+  );
+  const key: KeyItem[] = [];
+  if (read.size > 0) key.push('read');
+  if (placed.size > read.size) key.push('found');
+  if (links.length > 0) key.push('linked');
+  if (links.some(([, l]) => l.via === 'javascript')) key.push('javascript');
+  if (state.nodes.some((n) => n.url !== home && !(n.url in state.first_links))) key.push('no_link');
+  if ([...errors].some((u) => read.has(u))) key.push('error');
+  return key;
+}
