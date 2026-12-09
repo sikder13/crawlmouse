@@ -45,26 +45,41 @@
   color: var(--v2-mut);
 }
 
-.basics {
+/* The panel of checks (v2-audit-sections, `data-tab="links"`): a card per check, four to a row;
+   a card that holds a table takes the whole row. */
+.head {
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 20px 24px 14px;
+}
+
+.checked {
+  font-size: var(--v2-text-small);
+  color: var(--v2-fg2);
+}
+
+.grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
+  padding: 0 24px 24px;
 }
 
-@media (max-width: 760px) {
-  .basics {
-    grid-template-columns: 1fr;
-  }
-}
-
-.column {
-  padding: 18px 24px;
+.check {
+  border: 1px solid var(--v2-line);
+  border-radius: var(--v2-radius-surface);
+  padding: 16px;
   min-width: 0;
+}
+
+.wide {
+  grid-column: 1 / -1;
 }
 
 .line {
   font-size: var(--v2-text-small);
-  margin-top: 12px;
+  margin: 6px 0 0;
 }
 
 .group {
@@ -72,7 +87,20 @@
   font-size: var(--v2-text-small);
 }
 
-.headings {
-  font-size: var(--v2-text-small);
-  color: var(--v2-mut);
+@media (max-width: 1000px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .head {
+    flex-wrap: wrap;
+    padding: 16px 16px 10px;
+  }
+
+  .grid {
+    grid-template-columns: 1fr;
+    padding: 0 16px 16px;
+  }
 }

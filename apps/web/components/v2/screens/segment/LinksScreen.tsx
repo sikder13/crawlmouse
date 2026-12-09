@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Card } from '../../Card';
 import { Heading } from '../../Heading';
 import { StatusPill } from '../../StatusPill';
-import { Table } from '../../Table';
+import { RecordTable } from '../../RecordTable';
 import {
   NO_LINK_TEXT,
   REQUESTED_AS,
@@ -105,13 +105,9 @@ function ErrorTable({
   rows: ErrorRowView[];
 }) {
   return (
-    <Table
+    <RecordTable
       label={label}
-      columns={[
-        { header: pageHeader },
-        { header: 'Status', numeric: true, mono: true },
-        { header: 'Linked from' },
-      ]}
+      columns={[{ header: pageHeader }, { header: 'Status', mono: true }, { header: 'Linked from' }]}
       rows={rows.map((r) => ({
         // One row per URL and status: a URL that answered two statuses is two rows.
         key: `${r.status} ${r.url}`,
@@ -127,8 +123,28 @@ function ErrorTable({
   );
 }
 
-/** A section heading and its table, shown only when it has a row. */
-function ErrorSection({
+/** One check's card inside the panel; a card holding a table takes the whole row. */
+function Check({
+  heading,
+  wide = false,
+  children,
+}: {
+  heading: string;
+  wide?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <section className={wide ? `${own.check} ${own.wide}` : own.check}>
+      <Heading level={3} size="s">
+        {heading}
+      </Heading>
+      {children}
+    </section>
+  );
+}
+
+/** A check of pages that answered an error, drawn only when it found one. */
+function ErrorCheck({
   heading,
   rows,
   pageHeader,
@@ -141,23 +157,15 @@ function ErrorSection({
 }) {
   if (!rows.length) return null;
   return (
-    <Card as="section" className={styles.panel}>
-      <div className={`${layout.row} ${styles.hd}`}>
-        <Heading level={2} size="s">
-          {heading}
-        </Heading>
-      </div>
+    <Check heading={heading} wide>
       <ErrorTable label={heading} pageHeader={pageHeader} tone={tone} rows={rows} />
-    </Card>
+    </Check>
   );
 }
 
 function Basics({ col }: { col: BasicsColumnView }) {
   return (
-    <Card as="section" className={`${styles.panel} ${own.column}`}>
-      <Heading level={2} size="s">
-        {col.heading}
-      </Heading>
+    <Check heading={col.heading}>
       <div className={own.line}>{col.missingLine}</div>
       {col.missing.shown.length ? <Short list={col.missing} item={path} keyOf={byUrl} /> : null}
       <div className={own.line}>{col.sharedLine}</div>
@@ -173,12 +181,14 @@ function Basics({ col }: { col: BasicsColumnView }) {
           )}
         />
       ) : null}
-    </Card>
+    </Check>
   );
 }
 
 /**
- * Links and pages (row 5): the missing pages a link in the record leads to and the pages of the
+ * Links and pages (row 5), drawn as the owner-approved file draws it (d2 research,
+ * v2-audit-sections.html, `data-tab="links"`; CTO note 093): one panel with a card per check. The
+ * missing pages a link in the record leads to and the pages of the
  * record that link to them, the missing pages the record links to from 0 pages, the pages that
  * answered another error, redirects, and the titles and meta descriptions that are missing or shared. Headings are not read yet, and
  * the page says so.
@@ -195,74 +205,80 @@ export function LinksScreen({ data }: { data: LinksView }) {
         coverage={data.coverage}
       />
       <Card as="section" className={styles.panel}>
-        <div className={`${layout.row} ${styles.hd}`}>
+        <div className={`${layout.row} ${own.head}`}>
           <Heading level={2} size="s">
-            Broken links
+            What we checked on each page
           </Heading>
+          <span className={own.checked}>{data.coverage.read}</span>
         </div>
-        {data.broken.empty ? (
-          <p className={own.empty}>{data.broken.empty}</p>
-        ) : (
-          <ErrorTable
-            label="Broken links"
+        <div className={own.grid}>
+          <ErrorCheck
+            heading="Broken links"
+            rows={data.broken.rows}
             pageHeader="Missing page"
             tone="bad"
-            rows={data.broken.rows}
           />
-        )}
-      </Card>
-      <ErrorSection
-        heading={data.unlinked.heading}
-        rows={data.unlinked.rows}
-        pageHeader="Missing page"
-        tone="bad"
-      />
-      <ErrorSection
-        heading={data.errors.heading}
-        rows={data.errors.rows}
-        pageHeader="Page"
-        tone="neutral"
-      />
-      <Card as="section" className={styles.panel}>
-        <div className={`${layout.row} ${styles.hd}`}>
-          <Heading level={2} size="s">
-            Redirects
-          </Heading>
+          <ErrorCheck
+            heading={data.unlinked.heading}
+            rows={data.unlinked.rows}
+            pageHeader="Missing page"
+            tone="bad"
+          />
+          {data.errors.rows.length ? (
+            <ErrorCheck
+              heading={data.errors.heading}
+              rows={data.errors.rows}
+              pageHeader="Page"
+              tone="neutral"
+            />
+          ) : data.broken.rows.length ? null : (
+            <Check heading={data.errors.heading}>
+              <p className={own.line}>{data.broken.empty}</p>
+            </Check>
+          )}
+          {data.redirects.empty ? (
+            <Check heading="Redirects">
+              <p className={own.line}>{data.redirects.empty}</p>
+            </Check>
+          ) : (
+            <Check heading="Redirects" wide>
+              <RecordTable
+                label="Redirects"
+                columns={[
+                  { header: REQUESTED_AS },
+                  { header: 'Hops', mono: true },
+                  { header: 'Ends at' },
+                ]}
+                rows={data.redirects.rows.map((r) => ({
+                  key: r.url,
+                  cells: [
+                    <span key="p" className={`${own.mono} ${own.breakAnywhere}`}>
+                      {r.path}
+                    </span>,
+                    <span key="h" className={`${own.mono} ${own.breakAnywhere}`}>
+                      {r.hops}
+                    </span>,
+                    r.loop ? (
+                      <StatusPill key="e" state="bad">
+                        {r.endsText}
+                      </StatusPill>
+                    ) : (
+                      <span key="e" className={`${own.mono} ${own.breakAnywhere}`}>
+                        {r.endsText}
+                      </span>
+                    ),
+                  ],
+                }))}
+              />
+            </Check>
+          )}
+          <Basics col={data.titles} />
+          <Basics col={data.descriptions} />
+          <Check heading="Headings">
+            <p className={own.line}>{data.headings}</p>
+          </Check>
         </div>
-        {data.redirects.empty ? (
-          <p className={own.empty}>{data.redirects.empty}</p>
-        ) : (
-          <Table
-            label="Redirects"
-            columns={[{ header: REQUESTED_AS }, { header: 'Hops' }, { header: 'Ends at' }]}
-            rows={data.redirects.rows.map((r) => ({
-              key: r.url,
-              cells: [
-                <span key="p" className={`${own.mono} ${own.breakAnywhere}`}>
-                  {r.path}
-                </span>,
-                <span key="h" className={`${own.mono} ${own.breakAnywhere}`}>
-                  {r.hops}
-                </span>,
-                r.loop ? (
-                  <StatusPill key="e" state="bad">
-                    {r.endsText}
-                  </StatusPill>
-                ) : (
-                  <span key="e" className={`${own.mono} ${own.breakAnywhere}`}>
-                    {r.endsText}
-                  </span>
-                ),
-              ],
-            }))}
-          />
-        )}
       </Card>
-      <div className={own.basics}>
-        <Basics col={data.titles} />
-        <Basics col={data.descriptions} />
-      </div>
-      <p className={own.headings}>{data.headings}</p>
     </SegmentShell>
   );
 }
