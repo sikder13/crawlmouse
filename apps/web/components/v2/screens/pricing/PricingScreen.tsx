@@ -45,7 +45,8 @@ function Sentences({ items, coming }: { items: TaggedView[]; coming: string }) {
 /**
  * A plan's button, as `pricingView` decided it: a link, a form that posts to a billing route, the
  * plan the account is on, or a sentence where a button would be. `small` is the feature table's,
- * which repeats the cards' buttons without the orange: the page has one (DESIGN-LOCK rule 3).
+ * which repeats the cards' buttons without the orange (DESIGN-LOCK rule 3). The closing form's button
+ * is the accent, as pricing-hifi.html's section.final draws it.
  */
 function PlanAct({ action, small = false }: { action: PlanAction; small?: boolean }) {
   if (action.kind === 'note') return <p className={c('pn')}>{action.note}</p>;
@@ -390,11 +391,11 @@ function PricingBody({ view, contact }: { view: PricingView; contact?: ContactSt
           <AuditForm
             fieldId="pricing-url"
             label={START_THE_AUDIT}
-            primary={false}
+            primary
             start={view.startsAudit}
             className={c('form')}
             inputClassName={c('fstack')}
-            buttonClassName={c('btn')}
+            buttonClassName={c('btn acc')}
           />
         </div>
       </section>
