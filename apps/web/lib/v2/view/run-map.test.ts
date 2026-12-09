@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { INITIAL_STATE, reduce, stateAt } from '../progress';
 import { recording } from '../recordings';
 import { runLayoutInput, runScene } from './run-map';
+import { runKey } from './running';
 
 const events = (...es: Parameters<typeof reduce>[1][]) => es.reduce(reduce, INITIAL_STATE);
 const fetched = (at_ms: number, url: string, status = 200) =>
@@ -100,5 +101,47 @@ describe('what the map paints', () => {
       {},
     );
     expect(scene.nodes).toEqual([]);
+  });
+});
+
+describe('the key and the map', () => {
+  it('name the same things, for every recording at every five seconds', () => {
+    const names = ['bad-site', 'clean-site', 'clean-site-rerun', 'challenged-site'] as const;
+    let compared = 0;
+    for (const name of names) {
+      const es = recording(name).events;
+      const end = es[es.length - 1]!.at_ms;
+      for (let t = 0; t <= end + 5000; t += 5000) {
+        const s = stateAt(es, t);
+        const map = runLayoutInput(s);
+        const all = Object.fromEntries(map.input.map((n, i) => [n.id, { x: i, y: i }]));
+        const scene = runScene(map, all);
+        const looks = new Set(scene.nodes.map((n) => n.look));
+        const drawn = new Set<string>();
+        if (scene.nodes.some((n) => n.look !== 'hollow')) drawn.add('read');
+        if (looks.has('hollow')) drawn.add('found');
+        if (scene.edges.length > 0) drawn.add('linked');
+        if (scene.edges.some((e) => e.javascript)) drawn.add('javascript');
+        if (looks.has('no_link')) drawn.add('no_link');
+        if (looks.has('error')) drawn.add('error');
+        expect(new Set(runKey(s)), `${name} at ${t}`).toEqual(drawn);
+        compared++;
+      }
+    }
+    expect(compared).toBeGreaterThan(60);
+  });
+
+  it('agree where a read page hangs from a page no link reaches (the key once named it a linked page)', () => {
+    const s = events(
+      ...start,
+      fetched(10, 'https://example.test/'),
+      linked(11, 'https://example.test/x', 'https://example.test/nowhere'),
+      fetched(12, 'https://example.test/x'),
+    );
+    const map = runLayoutInput(s);
+    const all = Object.fromEntries(map.input.map((n, i) => [n.id, { x: i, y: i }]));
+    const looks = runScene(map, all).nodes.map((n) => n.look);
+    expect(looks).toContain('no_link');
+    expect(runKey(s)).toContain('no_link');
   });
 });

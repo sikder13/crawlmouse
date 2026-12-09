@@ -1,5 +1,6 @@
 import type { CheckPhase, CrawlState } from '../progress';
 import { PHASES } from '../progress';
+import { runLayoutInput } from './run-map';
 import { SITEMAP_URL_CAP } from '../sitemap-cap';
 
 /**
@@ -196,23 +197,16 @@ export const KEY_WORDS: Record<KeyItem, string> = {
  * sitemap.
  */
 export function runKey(state: CrawlState): KeyItem[] {
-  const read = new Set(state.nodes.map((n) => n.url));
-  const placed = new Set(read);
-  const links = Object.entries(state.first_links);
-  for (const [url, l] of links) {
-    placed.add(url);
-    placed.add(l.from);
-  }
-  const home = state.nodes[0]?.url;
-  const errors = new Set(
-    state.fetches.filter((f) => f.purpose === 'crawl' && f.status >= 400).map((f) => f.url),
-  );
+  // The map's own input, so the key and the map cannot disagree about a page.
+  const map = runLayoutInput(state);
   const key: KeyItem[] = [];
-  if (read.size > 0) key.push('read');
-  if (placed.size > read.size) key.push('found');
-  if (links.length > 0) key.push('linked');
-  if (links.some(([, l]) => l.via === 'javascript')) key.push('javascript');
-  if (state.nodes.some((n) => n.url !== home && !(n.url in state.first_links))) key.push('no_link');
-  if ([...errors].some((u) => read.has(u))) key.push('error');
+  if (map.read.size > 0) key.push('read');
+  if (map.input.length > map.read.size) key.push('found');
+  if (map.input.some((n) => n.parent !== null)) key.push('linked');
+  if (map.input.some((n) => n.parent !== null && n.via === 'javascript')) key.push('javascript');
+  if (map.input.some((n) => n.depth === null && map.read.has(n.id) && !map.errors.has(n.id))) {
+    key.push('no_link');
+  }
+  if (map.errors.size > 0) key.push('error');
   return key;
 }
