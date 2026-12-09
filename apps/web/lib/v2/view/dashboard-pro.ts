@@ -9,6 +9,7 @@ import {
   type Change,
   type Check,
   type Fix,
+  type SeatRole,
   type Site,
   type Verdict,
 } from '@crawlmouse/types/v2';
@@ -1388,13 +1389,18 @@ export function proDashboardView(
   d: AccountDataset,
   viewer: Viewer,
   next?: NextChecks,
+  /**
+   * The reader's role, as the page's own session read it: it decides the rail. Left out, the reader
+   * is the viewer's seat (a preview reads as the owner), as on Reports (`ReportsSide.role`).
+   */
+  role?: SeatRole,
 ): ProDashboardView {
   const v = viewAt(d, viewer);
   const sites = [...v.d.sites].sort(
     (a, b) => instant(a.created_at) - instant(b.created_at) || a.id.localeCompare(b.id),
   );
   return {
-    shell: accountShellView(v, 'Sites', { role: readerRole(v) ?? 'developer' }),
+    shell: accountShellView(v, 'Sites', { role: role ?? readerRole(v) ?? 'developer' }),
     headline: headlineView(v, d, next),
     gettingStarted: gettingStarted(v),
     addSite:
