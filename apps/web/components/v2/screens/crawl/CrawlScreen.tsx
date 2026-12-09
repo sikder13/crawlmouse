@@ -304,7 +304,9 @@ function CrawlBody({ state, playing, context, gradeSummaries, resultHref, live }
               >
                 <span className={styles.mark} aria-hidden="true" />
                 {s.label}
-                <span className={layout.srOnly}> ({s.state})</span>
+                <span className={layout.srOnly} data-v2-sr-only="">
+                  {` (${s.state})`}
+                </span>
               </li>
             ))}
           </ol>

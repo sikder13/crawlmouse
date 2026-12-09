@@ -22,11 +22,14 @@
   box-sizing: border-box;
 }
 
-/* The host shortens before the button moves: the bar never runs past a phone's edge. */
+/* The host shortens before the button moves: the bar never runs past a phone's edge. The padding,
+   taken back by the margin, keeps a focused link's ring (2px, 2px out) inside what the box clips. */
 .crumb {
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
+  padding: 4px;
+  margin: -4px;
 }
 
 .crumb ol {
@@ -438,8 +441,10 @@
 }
 
 /* A step changes state by swapping its class, not animated: no transition, under reduced motion
-   either (the global 0.01ms rule would otherwise run one for each colour it changes). */
+   either (the global 0.01ms rule would otherwise run one for each colour it changes, in the step and
+   in what inherits its colour and weight, such as the state words read to a screen reader). */
 .steps li,
+.steps li *,
 .steps .mark {
   transition: none;
 }
