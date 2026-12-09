@@ -130,7 +130,7 @@ export const trialOpen = (v: AccountView) =>
  * The Pro action every Free screen offers: the trial while it is open, else Keep Pro. Both open
  * Plan & billing, where the choice is made on a page that states its terms (b2 Q4).
  */
-function proAction(v: AccountView, context: string | null, primary = false): ActionView {
+export function proAction(v: AccountView, context: string | null, primary = false): ActionView {
   return action(
     'plan',
     trialOpen(v) ? COPY.startPro(TRIAL_DAYS) : COPY.keepPro(formatPlanPrice('pro')),

@@ -53,6 +53,10 @@ export interface Viewer {
 export interface InFlight {
   siteId: string;
   status: 'queued' | 'running' | 'deferred';
+  /** The check itself, so a page can tell a fix's re-check from the site's other checks. */
+  checkId: string;
+  trigger: Check['trigger'];
+  queuedAt: string;
 }
 
 /**
@@ -248,6 +252,9 @@ export function viewAt(d: AccountDataset, viewer: Viewer): AccountView {
     .sort((x, y) => at(x.queued_at) - at(y.queued_at))
     .map((c) => ({
       siteId: c.site_id,
+      checkId: c.id,
+      trigger: c.trigger,
+      queuedAt: c.queued_at,
       status:
         c.status === 'deferred'
           ? 'deferred'

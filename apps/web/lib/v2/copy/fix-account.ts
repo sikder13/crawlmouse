@@ -1,0 +1,33 @@
+/**
+ * The signed-in fix page's words (d1/research/v2-fix.html). The fix's own sentences (its title, its
+ * finding) come from the fix; these are the frame around them.
+ */
+export const FIX_ACCOUNT_COPY = {
+  crumb: (host: string, n: number, found: string) => `${host} · Fix ${n} · found ${found}`,
+  markDone: 'Mark done',
+  goToSites: 'Go to Sites',
+  openTheProof: 'Open the proof',
+  runCheckNow: 'Run a check now',
+
+  rechecking: (host: string, n: number, about: string | null) =>
+    `Re-checking ${host} for Fix ${n}.${about === null ? '' : ` ${about[0]!.toUpperCase()}${about.slice(1)}.`}`,
+  recheckingBody: 'If the re-check agrees, the fix closes; if not, it stays open and says why.',
+
+  reopened: (n: number) => `Fix ${n} is open again.`,
+  reopenedBody: (marked: string, rechecked: string) =>
+    `You marked it done at ${marked}; the re-check at ${rechecked} did not agree. The steps are below.`,
+
+  proven: (what: string) => `Fixed, and proven: ${what}.`,
+  provenByRecheck: (marked: string, rechecked: string) =>
+    `You marked it done at ${marked}. The re-check at ${rechecked} found it fixed and closed it.`,
+  provenByCheck: (marked: string, cadence: string, day: string) =>
+    `You marked it done ${marked}. The ${cadence} check of ${day} found it fixed and closed it.`,
+
+  locked: (n: number) => `Fix ${n} opens with Pro.`,
+  lockedBody: (free: number, rank: string) =>
+    `Free opens the ${free} fixes with the largest effect; this one is ranked ${rank}. Its name and effort are here; the steps open with Pro.`,
+
+  noAnswer: (n: number) => `The re-check could not verify Fix ${n}.`,
+  noAnswerBody: (cadence: string) =>
+    `Your mark is kept. Run a check now, or the next ${cadence} check confirms the fix or reopens it.`,
+} as const;
