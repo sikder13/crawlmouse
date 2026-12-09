@@ -1,0 +1,68 @@
+/* The Pro Reports page (d1/research/v2-reports.html): what the live page's styles do not hold. */
+.proofs {
+  display: grid;
+  gap: 0;
+}
+
+.proof {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  padding: 16px;
+  border-top: 1px solid var(--v2-line2);
+}
+
+.proof:first-child {
+  border-top: 0;
+}
+
+.proofHead {
+  font-weight: 500;
+}
+
+.proofLine,
+.label {
+  margin-top: 4px;
+  color: var(--v2-mut);
+  font-size: var(--v2-text-micro);
+}
+
+.value {
+  font-family: var(--v2-font-mono);
+  font-size: var(--v2-text-small);
+}
+
+.links {
+  display: grid;
+}
+
+.link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px;
+  border-top: 1px solid var(--v2-line2);
+}
+
+.link:first-child {
+  border-top: 0;
+}
+
+.url {
+  font-family: var(--v2-font-mono);
+  font-size: var(--v2-text-small);
+}
+
+.linkActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 760px) {
+  .proof {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
