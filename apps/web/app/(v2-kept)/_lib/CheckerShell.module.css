@@ -1,0 +1,285 @@
+/*
+ * /ai-readiness-checker's v1 markup drawn as the /check pages are (D2's v2-tools.html, handoff
+ * footer-pages.md §3). Selectors reach v1's utility classes on purpose, as LegalShell's do; each is
+ * more specific than the utility it replaces.
+ */
+
+/* No box of its own: it is here so print can reach the shell's header and footer. */
+.frame {
+  display: contents;
+}
+
+.checker {
+  flex: 1;
+  color: var(--v2-fg2);
+  font-size: var(--v2-text-body);
+  line-height: var(--v2-line-body);
+}
+
+/* Titles and section heads balance their lines, as the design's do. */
+.checker h1,
+.checker h2 {
+  text-wrap: balance;
+}
+
+.checker :global(main) {
+  width: 100%;
+  max-width: var(--v2-wrap-max);
+  margin: 0 auto;
+  padding: 56px var(--v2-gutter) 96px;
+  box-sizing: border-box;
+}
+
+.checker :global(main) > section {
+  max-width: none;
+  margin-left: 0;
+  margin-right: 0;
+}
+
+.checker :global(main) > section + section {
+  margin-top: 64px;
+}
+
+/* The top: the title, its line and the form, left-aligned at reading width. */
+.checker :global(main) > section:first-of-type {
+  text-align: left;
+  max-width: 760px;
+}
+
+.checker h1 {
+  margin: 0;
+  font-family: var(--v2-font-display);
+  font-size: 46px;
+  font-weight: 600;
+  line-height: 1.06;
+  letter-spacing: -0.025em;
+  color: var(--v2-fg);
+}
+
+.checker :global(main) > section:first-of-type > p {
+  margin: 16px 0 0;
+  font-size: 19px;
+  line-height: 1.55;
+  color: var(--v2-fg2);
+  max-width: 60ch;
+}
+
+.checker :global(main) > section:first-of-type > div {
+  display: block;
+  margin-top: 28px;
+}
+
+.checker form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  max-width: 640px;
+}
+
+.checker form > div {
+  flex: 1 1 240px;
+  text-align: left;
+}
+
+.checker form input {
+  height: 52px;
+  font-size: 16px;
+}
+
+.checker form button {
+  min-height: 52px;
+  padding: 0 22px;
+  font-size: 16px;
+  flex: none;
+}
+
+/* The body: headings, text at reading width. */
+.checker h2 {
+  margin: 0;
+  font-family: var(--v2-font-display);
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--v2-fg);
+  max-width: 30ch;
+}
+
+.checker :global(main) > section > p {
+  margin: 16px 0 0;
+  font-size: 17px;
+  line-height: 1.7;
+  color: var(--v2-fg2);
+  max-width: 68ch;
+}
+
+.checker strong {
+  color: var(--v2-fg);
+}
+
+.checker a {
+  color: var(--v2-sec);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* How it works: three numbered cards in a row. */
+.checker ol {
+  list-style: none;
+  counter-reset: step;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 24px 0 0;
+  padding: 0;
+  color: var(--v2-fg2);
+}
+
+.checker :global(.space-y-4) > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 0;
+}
+
+.checker ol > li {
+  counter-increment: step;
+  background: var(--v2-s1);
+  border: 1px solid var(--v2-line);
+  border-radius: var(--v2-radius-surface);
+  box-shadow: var(--v2-card-shadow);
+  padding: 20px;
+  font-size: 15.5px;
+  line-height: 1.6;
+  color: var(--v2-fg2);
+}
+
+.checker ol > li::before {
+  content: counter(step);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin-bottom: 12px;
+  border: 1px solid var(--v2-line);
+  border-radius: 50%;
+  font: 600 14px var(--v2-font-mono);
+  color: var(--v2-fg);
+}
+
+.checker ol > li > strong {
+  display: block;
+  margin-bottom: 6px;
+  font-family: var(--v2-font-display);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+
+/* The questions, a ruled list. */
+.checker dl {
+  margin: 20px 0 0;
+  max-width: 68ch;
+}
+
+.checker :global(.divide-y) > :not([hidden]),
+.checker :global(.divide-y) > :not([hidden]) ~ :not([hidden]) {
+  padding: 18px 0;
+  border-top: 1px solid var(--v2-line2);
+  border-bottom: 0;
+}
+
+.checker :global(.divide-y) > :not([hidden]):last-child {
+  border-bottom: 1px solid var(--v2-line2);
+}
+
+.checker dt {
+  font-family: var(--v2-font-display);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  color: var(--v2-fg);
+}
+
+.checker dd {
+  margin: 8px 0 0;
+  font-size: 16px;
+  line-height: 1.65;
+  color: var(--v2-fg2);
+}
+
+/* A printed page is its content, dark on paper, whatever the screen's theme (as LegalShell). */
+@media print {
+  .frame > [data-v2-shell] > header,
+  .frame > [data-v2-shell] > [data-v2-footer] {
+    display: none;
+  }
+
+  .frame > [data-v2-shell] {
+    min-height: 0;
+    background: #fff !important;
+    color-scheme: light !important;
+    --v2-line: #e2e6eb;
+    --v2-line2: #edf0f3;
+  }
+
+  .checker,
+  .checker *,
+  .checker input::placeholder {
+    color: #13161b !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+}
+
+/* The gutter narrows where the product wrap's does (layout.module.css), as on the /check pages. */
+@media (max-width: 760px) {
+  .checker :global(main) {
+    padding-left: var(--v2-gutter-phone);
+    padding-right: var(--v2-gutter-phone);
+  }
+}
+
+@media (max-width: 879px) {
+  .checker ol {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .checker :global(main) {
+    padding-top: 32px;
+    padding-bottom: 64px;
+  }
+
+  .checker :global(main) > section + section {
+    margin-top: 48px;
+  }
+
+  .checker h1 {
+    font-size: 32px;
+  }
+
+  .checker :global(main) > section:first-of-type > p {
+    font-size: 17px;
+  }
+
+  .checker h2 {
+    font-size: 24px;
+  }
+
+  .checker form {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .checker form > div {
+    flex: none;
+  }
+
+  .checker form button {
+    width: 100%;
+  }
+}
