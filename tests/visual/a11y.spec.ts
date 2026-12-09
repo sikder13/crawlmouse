@@ -102,6 +102,14 @@ async function axePasses(page: Page, scope = 'body') {
   await page.addStyleTag({
     content: 'svg[data-v2-map], svg[data-v2-chart] { visibility: hidden !important; }',
   });
+  // The running check's stage: its map (data-v2-run-map: aria-hidden canvases and the glow, a
+  // gradient that reaches 10% past the map and so under the caption and the ticker) and, at the
+  // end, the overlay that centres the last cards (data-v2-ending, transparent, over the whole stage).
+  // axe reads text under either as a background it cannot find. The words sit on the stage's
+  // surface; the cards carry their own and are measured in the first pass, where a violation counts.
+  await page.addStyleTag({
+    content: '[data-v2-run-map], [data-v2-ending] { visibility: hidden !important; }',
+  });
   // Home (data-v2-home) draws decoration over and behind its text: aria-hidden layers (the
   // atmosphere, the crawler lanes, the thread between chapters, the closing echo), pseudo
   // elements (pill dots, switch knobs, the counters' sweep, the plan cards' glow) and gradient
