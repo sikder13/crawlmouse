@@ -494,6 +494,10 @@ describe('the file, section by section (note 026.2)', () => {
     });
   });
 
+  it('bullets an article’s lists, as the design does', () => {
+    expect(rule(sheets.help(), '.list')).toMatchObject({ 'list-style': 'disc' });
+  });
+
   it('numbers How agencies use it', () => {
     expect(rule(sheets.agencies(), '.steps')).toMatchObject({ 'list-style': 'decimal' });
   });

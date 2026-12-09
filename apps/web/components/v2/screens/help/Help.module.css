@@ -106,9 +106,11 @@
   margin: 0 0 18px;
 }
 
+/* Bulleted, as the design draws them; the base reset takes a list's markers away. */
 .list {
   margin: 0 0 18px;
   padding-left: 22px;
+  list-style: disc;
 }
 
 .list li {
