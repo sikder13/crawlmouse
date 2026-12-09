@@ -72,7 +72,7 @@ export function AuditEvent({
   event,
   props,
 }: {
-  event: 'result_viewed' | 'fix_opened';
+  event: 'result_viewed' | 'fix_opened' | 'first_audit_outcome';
   props: Record<string, string | boolean>;
 }) {
   // Once per mount: the props are fixed for a rendered page.

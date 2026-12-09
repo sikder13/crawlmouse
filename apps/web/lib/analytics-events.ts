@@ -58,6 +58,11 @@ export const FUNNEL_EVENTS = [
   'result_viewed',
   'fix_opened',
   'keep_clicked',
+  // Note 177 — a first audit's outcome: `first_audit_outcome {outcome: 'graded' | 'partial', whose:
+  // 'site' | 'ours' | 'none', check_ref}` when its result is viewed, and `first_audit_pro_card_click
+  // {whose, check_ref}` when the site-limited Pro card's link is followed. Both through track().
+  'first_audit_outcome',
+  'first_audit_pro_card_click',
   // CC-26b — the signed-in product (ARCH-2 §8), sent from the server (lib/v2/account/events.ts):
   // `fix_marked_done {type}` from mark done, and `fix_closed {type, checksToClose}` when a check
   // verifies a fix. Its re-checks and first checks send CC-22b's `check_started {trigger, check_ref}`.

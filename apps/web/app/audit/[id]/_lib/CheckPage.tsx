@@ -6,6 +6,7 @@ import { AuditNotice } from '../../../../components/v2/screens/result/ResultStat
 import { dateTimeUtc, hourMinuteZoned } from '../../../../lib/v2/format';
 import type { CheckRead } from '../../../../lib/v2/pipeline/public';
 import { jobSentence, linesOfJobs } from '../../../../lib/v2/view/jobs';
+import { findCheck } from '../../../../lib/v2/dataset-lookups';
 import { partialNotice, resultView, siteLimitVerdict } from '../../../../lib/v2/view/result';
 import { DeferredNotice } from '../_crawl/DeferredNotice';
 import { LiveCrawl } from '../_crawl/LiveCrawl';
@@ -207,13 +208,31 @@ function checkBody(read: CheckRead, now: number) {
   }
   const data = resultOf(read);
   const page = auditPage(read.checkId, 'result');
+  // Note 177: a first audit says what limited it, and whose cause that was.
+  const check = findCheck(read.dataset, read.checkId);
+  const firstAudit = check.trigger === 'first_audit';
+  const limit = siteLimitVerdict(read.dataset, read.checkId);
   return (
     <AuditPageProvider page={page}>
       <AuditEvent
         event="result_viewed"
         props={{ variant: data.variant, check_ref: page.checkRef }}
       />
-      <ResultScreen data={data} notice={noticeOfReady(read)} />
+      <ResultScreen
+        data={data}
+        notice={noticeOfReady(read)}
+        siteLimited={firstAudit && limit?.whose === 'site'}
+      />
+      {firstAudit ? (
+        <AuditEvent
+          event="first_audit_outcome"
+          props={{
+            outcome: check.status === 'partial' ? 'partial' : 'graded',
+            whose: limit?.whose ?? 'none',
+            check_ref: page.checkRef,
+          }}
+        />
+      ) : null}
     </AuditPageProvider>
   );
 }

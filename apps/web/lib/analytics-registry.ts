@@ -212,6 +212,12 @@ export const EVENT_REGISTRY: Record<EventName, EventEntry> = {
   fix_opened: {
     senders: [browser('app/audit/[id]/_lib/ReadyPage.tsx', ['type', 'free', 'check_ref'])],
   },
+  first_audit_outcome: {
+    senders: [browser('app/audit/[id]/_lib/CheckPage.tsx', ['outcome', 'whose', 'check_ref'])],
+  },
+  first_audit_pro_card_click: {
+    senders: [browser('components/v2/screens/result/SiteLimitCard.tsx', ['whose', 'check_ref'])],
+  },
   keep_clicked: {
     senders: [browser('components/v2/screens/result/KeepBar.tsx', ['from', 'check_ref'])],
   },

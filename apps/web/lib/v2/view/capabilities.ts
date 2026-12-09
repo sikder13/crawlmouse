@@ -17,6 +17,7 @@ export type CapabilityKey =
   | 'seats'
   | 'competitors'
   | 'weekly_checks'
+  | 'continued_checks'
   | 'change_emails'
   | 'client_report_page'
   | 'sender_address'
@@ -113,6 +114,11 @@ export const CAPABILITIES: Readonly<Record<CapabilityKey, Capability>> = {
     status: 'built',
     what: 'Checks on a schedule: weekly on Pro and Agency, monthly on Free’s one site (CC-28’s scheduler, `claim_due_sites`).',
     proof: { kind: 'exists', path: 'apps/web/lib/v2/monitor/schedule.ts' },
+  },
+  continued_checks: {
+    status: 'built',
+    what: 'A scheduled check the time limit cut short continues an hour later, at the site’s own pace, up to twice (R1, `decideContinue`); a first audit ends at once instead (note 176).',
+    proof: { kind: 'exists', path: 'packages/engine/src/v2/build/continue.ts' },
   },
   change_emails: {
     status: 'built',

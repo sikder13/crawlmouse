@@ -31,15 +31,17 @@ describe('shouldSendEvent', () => {
 });
 
 describe('FUNNEL_EVENTS list-drift lock', () => {
-  it('has exactly the 73 funnel events (7 launch + 9 conversion-spine + 10 SPEC 04 viral loop + 7 SPEC 05 AI + 2 CC-25 account door + 6 CC-22b public check flow + 2 CC-26b + 5 CC-27b + 3 CC-28 monitoring + 3 CC-29 + 10 CC-31 + 7 CC-41 payment events + 1 CC-41 sign-up + 1 CC-41 survey trigger) with no duplicates', () => {
-    expect(FUNNEL_EVENTS.length).toBe(73);
-    expect(new Set(FUNNEL_EVENTS).size).toBe(73);
+  it('has exactly the 75 funnel events (7 launch + 9 conversion-spine + 10 SPEC 04 viral loop + 7 SPEC 05 AI + 2 CC-25 account door + 6 CC-22b public check flow + 2 CC-26b + 5 CC-27b + 3 CC-28 monitoring + 3 CC-29 + 10 CC-31 + 7 CC-41 payment events + 1 CC-41 sign-up + 1 CC-41 survey trigger + 2 note-177 first audit) with no duplicates', () => {
+    expect(FUNNEL_EVENTS.length).toBe(75);
+    expect(new Set(FUNNEL_EVENTS).size).toBe(75);
     for (const e of [
       'pricing_viewed',
       'plan_chosen',
       'report_viewed',
       'report_minted',
       'fix_done_confirmed',
+      'first_audit_outcome',
+      'first_audit_pro_card_click',
     ]) {
       expect(FUNNEL_EVENTS).toContain(e);
     }

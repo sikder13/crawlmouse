@@ -18,6 +18,7 @@ import { AuditLink, AuditLinkWords } from './AuditPage';
 import { KeepBar } from './KeepBar';
 import layout from '../../layout.module.css';
 import styles from './ResultScreen.module.css';
+import { SiteLimitCard } from './SiteLimitCard';
 
 /** How long a link to an audit nobody has kept lasts: as long as the audit, to its expiry. */
 const shareNote = (keptUntil: string | null) =>
@@ -125,11 +126,14 @@ export function ResultScreen({
   data,
   checkId,
   notice,
+  siteLimited = false,
 }: {
   data: ResultView;
   checkId?: string;
   /** What a partial audit did not measure (`partialNotice`), said under the heading. */
   notice?: string | null;
+  /** Note 177: a first audit the site's own setting limited, which shows the Pro card. */
+  siteLimited?: boolean;
 }) {
   const { grades, first, doors, fixes, map, crawlers } = data;
   const kept = data.keptUntil === null;
@@ -169,6 +173,7 @@ export function ResultScreen({
               {notice}
             </p>
           ) : null}
+          {siteLimited ? <SiteLimitCard whose="site" /> : null}
         </div>
         <div className={styles.g31}>
           {grades.map((g) => (

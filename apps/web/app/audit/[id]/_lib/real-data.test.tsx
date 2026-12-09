@@ -275,6 +275,52 @@ describe('/audit/[id]: the result of a measured check, read by a visitor', () =>
 });
 
 /** The result screen with no audit page around it, as a preview renders one. */
+// Note 177: the Pro card shows on a first audit the site's own setting limited, and on no other.
+describe('/audit/[id]: the site-limited first audit (note 177)', () => {
+  const CARD = 'Pro finishes this at your site’s pace';
+  type Stopped = NonNullable<NonNullable<Check['coverage']>['stopped']>;
+  const variant = (
+    trigger: Check['trigger'],
+    status: Check['status'],
+    stopped: Partial<Stopped>,
+  ): ReadyCheck => {
+    const read = structuredClone(one);
+    const c = read.dataset.checks.find((x) => x.id === read.checkId)!;
+    c.trigger = trigger;
+    c.status = status;
+    c.coverage!.stopped = {
+      page_cap: 500,
+      at_cap: false,
+      time_ran_out: false,
+      site_stopped: false,
+      ...stopped,
+    };
+    return read;
+  };
+
+  it('shows the card and the site’s Crawl-delay on a first audit the delay limited', () => {
+    const markup = html(
+      <CheckPage
+        read={variant('first_audit', 'partial', { time_ran_out: true, crawl_delay_s: 10 })}
+      />,
+    );
+    expect(markup).toContain(CARD);
+    expect(markup).toContain('(Crawl-delay: 10)');
+    expect(markup).toContain('href="/pricing"');
+  });
+
+  it('shows no card where the limit was ours, the check finished, or it was not a first audit', () => {
+    const cases: [string, ReadyCheck][] = [
+      ['ours', variant('first_audit', 'partial', { time_ran_out: true })],
+      ['finished', variant('first_audit', 'finished', { time_ran_out: true, crawl_delay_s: 10 })],
+      ['scheduled', variant('scheduled', 'partial', { time_ran_out: true, crawl_delay_s: 10 })],
+      ['manual', variant('manual', 'partial', { site_stopped: true })],
+    ];
+    for (const [name, read] of cases)
+      expect(html(<CheckPage read={read} />), name).not.toContain(CARD);
+  });
+});
+
 function resultScreenAlone(read: ReadyCheck) {
   const page = CheckPage({ read }) as ReactElement<{ children: ReactElement[] }>;
   return page.props.children[1];
