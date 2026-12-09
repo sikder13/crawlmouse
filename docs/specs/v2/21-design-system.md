@@ -18,6 +18,8 @@ From `apps/web/styles/v2/tokens.css`. The source column is the comment on each d
 | `--v2-line2`            | `#e1e7f0`                                                                                  | `#1b2842`                                                       | pal1: --line2                                                                                                                                                     |
 | `--v2-ctl`              | `#6c7990`                                                                                  | `#6c7892`                                                       | pal1: --ctl                                                                                                                                                       |
 | `--v2-railbg`           | `#ffffff`                                                                                  | `color-mix(in srgb, var(--v2-bg) 70%, #000 30%)`                | pal1: --rail                                                                                                                                                      |
+| `--v2-rail-on`          | `#e8f0fc`                                                                                  | `var(--v2-s2)`                                                  | pal1: --rail-on                                                                                                                                                   |
+| `--v2-rail-hover`       | `#f2f5fa`                                                                                  | `var(--v2-s1)`                                                  | pal1: --rail-hover                                                                                                                                                |
 | `--v2-table-shade`      | `color-mix( in srgb, var(--v2-fg) 22%, transparent )`                                      | (same)                                                          | derived: --v2-fg at 22%, visible on s1 in both themes                                                                                                             |
 | `--v2-chart-h`          | `194px`                                                                                    | (same)                                                          | derived: GradeHistory H (186) + .chart padding-top (8px)                                                                                                          |
 | `--v2-fg`               | `#0e1a2f`                                                                                  | `#f4efe6`                                                       | pal1: --fg                                                                                                                                                        |
@@ -149,9 +151,9 @@ Exported from `apps/web/components/v2/index.ts`. Summaries and prop notes are th
 
 ### AccountShell
 
-The signed-in frame: a rail of the account's pages beside the page itself (Final-Dashboard). It
-shares PageShell's canvas, type and element defaults, and has no site header or footer. On a
-phone the rail becomes a band across the top.
+The signed-in frame (the d1 v2-\* files' `.app3`): the rail of the account's pages beside a column
+of the top bar and the page. It shares PageShell's canvas, type and element defaults, and has no
+site header or footer. At phone widths the rail hides behind the top bar's menu button.
 
 | Prop        | Type                                | Required | Note                                                                                                                      |
 | ----------- | ----------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------- |
@@ -160,12 +162,19 @@ phone the rail becomes a band across the top.
 | `account`   | `ReactNode`                         | no       | Under the brand: the account acted in and the switch to another (AccountSwitcher), or nothing.                            |
 | `card`      | `ReactNode`                         | no       | The plan card under the links (the trial card), or nothing.                                                               |
 | `theme`     | `ReactNode`                         | no       | The theme row at the foot of the rail.                                                                                    |
+| `planLine`  | `string \| null \| undefined`       | no       | Under Plan & billing in the foot: "Trial · 8 days left", the plan's name; or nothing.                                     |
+| `title`     | `string \| undefined`               | no       | The top bar's title; by default the current rail link's label.                                                            |
+| `actions`   | `ReactNode`                         | no       | The page's actions, in the top bar's right end, the primary one last.                                                     |
 | `currentIs` | `"page" \| "location" \| undefined` | no       | `page` when this page is the rail entry itself (/dashboard); `location` when it sits under it (a site page, under Sites). |
 | `children`  | `ReactNode`                         | yes      |                                                                                                                           |
 
 ### BrandLink
 
 The brand: the CrawlmouseMark and the crawl + orange mouse wordmark, linking home.
+
+| Prop     | Type                   | Required | Note                                                                                                                                                                                                                                       |
+| -------- | ---------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `repeat` | `boolean \| undefined` | no       | A second copy on the same page (the signed-in top bar's, shown on a phone where the rail is closed): drawn and clickable, but neither focused nor announced, so the page names one home link. The rail's copy is reached through the menu. |
 
 ### Button
 

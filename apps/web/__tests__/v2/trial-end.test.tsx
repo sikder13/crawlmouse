@@ -31,6 +31,6 @@ describe('Trial ending against Final-TrialEnd', () => {
   });
 
   it('sits under Sites in the rail, as Final-TrialEnd marks it', () => {
-    expect(html).toMatch(/aria-current="location"[^>]*>Sites[ <]/);
+    expect(html).toMatch(/aria-current="location"[^>]*><span>Sites</);
   });
 });

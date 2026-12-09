@@ -42,7 +42,7 @@ describe('FeedbackButton', () => {
     act(() => root.render(<AccountShell nav={[]}>page</AccountShell>));
     expect(button()?.tagName).toBe('BUTTON');
     expect(button()?.textContent).toBe('Feedback');
-    expect(button()?.closest('header')).not.toBeNull();
+    expect(button()?.closest('aside[aria-label="Account"]')).not.toBeNull();
   });
 
   it('is not in the server-rendered page, which cannot know the visitor’s consent', () => {

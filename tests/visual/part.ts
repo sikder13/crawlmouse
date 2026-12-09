@@ -72,4 +72,5 @@ export const ONCE_SPECS = [
   'shell.spec.ts',
   'switch.spec.ts',
   'finish.spec.ts',
+  'app-shell.spec.ts',
 ] as const;
