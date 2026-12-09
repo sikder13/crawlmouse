@@ -318,22 +318,22 @@ describe('a post', () => {
 
   it('scrolls a table inside its own box, its caption under it, column heads in mono capitals', () => {
     const css = sheet();
-    expect(rule(css, '.post [data-v1-content] table')).toMatchObject({
+    expect(rule(css, '.post [data-v1-content] :global(.article-prose) table')).toMatchObject({
       display: 'block',
       'overflow-x': 'auto',
       'max-width': '100%',
       border: '1px solid var(--v2-line)',
       'border-radius': '8px',
     });
-    expect(rule(css, '.post [data-v1-content] caption')).toMatchObject({
+    expect(rule(css, '.post [data-v1-content] :global(.article-prose) caption')).toMatchObject({
       'caption-side': 'bottom',
       'text-align': 'left',
     });
-    expect(rule(css, '.post [data-v1-content] thead th')).toMatchObject({
+    expect(rule(css, '.post [data-v1-content] :global(.article-prose) thead th')).toMatchObject({
       'font-family': 'var(--v2-font-mono)',
       'text-transform': 'uppercase',
     });
-    expect(rule(css, '.post [data-v1-content] tbody th')).toMatchObject({
+    expect(rule(css, '.post [data-v1-content] :global(.article-prose) tbody th')).toMatchObject({
       'font-family': 'var(--v2-font-body)',
       'text-transform': 'none',
     });
@@ -341,13 +341,17 @@ describe('a post', () => {
 
   it('marks footnotes in mono and lights the source a mark opens, under the sticky header', () => {
     const css = sheet();
-    expect(rule(css, '.post [data-v1-content] sup a')).toMatchObject({
+    expect(rule(css, '.post [data-v1-content] :global(.article-prose) sup a')).toMatchObject({
       'font-family': 'var(--v2-font-mono)',
     });
-    expect(rule(css, ".post [data-v1-content] ol[id='data'] > li")).toMatchObject({
+    expect(
+      rule(css, ".post [data-v1-content] :global(.article-prose) ol[id='data'] > li"),
+    ).toMatchObject({
       'scroll-margin-top': '88px',
     });
-    expect(rule(css, ".post [data-v1-content] ol[id='data'] > li:target")).toMatchObject({
+    expect(
+      rule(css, ".post [data-v1-content] :global(.article-prose) ol[id='data'] > li:target"),
+    ).toMatchObject({
       background: 'var(--v2-s2)',
     });
   });
