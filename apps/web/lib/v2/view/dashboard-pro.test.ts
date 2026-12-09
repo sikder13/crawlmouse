@@ -17,15 +17,28 @@ describe('Plan use', () => {
   it('reads the design’s four rows for the bad-site account at as_of', () => {
     // 5 sites, 1 a staging copy (staging_of_site_id set): 4 hold a slot of 5. One seat, accepted, of 2.
     expect(home().planUse).toEqual([
-      { key: 'sites', label: 'Sites', value: '4 of 5', note: 'A staging site takes no slot' },
-      { key: 'seats', label: 'Seats', value: '1 of 2', note: 'An invited seat counts' },
+      {
+        key: 'sites',
+        label: 'Sites',
+        value: '4 of 5',
+        note: 'A staging site takes no slot',
+        meter: { used: 4, limit: 5 },
+      },
+      {
+        key: 'seats',
+        label: 'Seats',
+        value: '1 of 2',
+        note: 'An invited seat counts',
+        meter: { used: 1, limit: 2 },
+      },
       {
         key: 'rechecks',
         label: 'Re-checks',
         value: '10 a site a day',
         note: 'Yours to ask for, on any site',
+        meter: null,
       },
-      { key: 'renders', label: 'Full renders', value: '10 a month', note: null },
+      { key: 'renders', label: 'Full renders', value: '10 a month', note: null, meter: null },
     ]);
   });
 

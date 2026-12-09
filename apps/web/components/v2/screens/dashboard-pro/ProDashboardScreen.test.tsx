@@ -1,0 +1,114 @@
+/**
+ * The Pro dashboard as rendered: its four sections, and (CTO note 128) that every link and form on
+ * it goes somewhere that answers. A link is checked against the app's own route files, so a target
+ * that names no page fails here rather than on production.
+ */
+import { existsSync, readdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { JSDOM } from 'jsdom';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import { fixture } from '../../../../lib/v2/fixtures';
+import { proDashboardView } from '../../../../lib/v2/view/dashboard-pro';
+import { ProDashboardScreen } from './ProDashboardScreen';
+
+const APP = resolve(__dirname, '../../../../app');
+const BAD_ACCOUNT = 'a0000000-0000-4000-8000-000000000001';
+const bad = fixture('bad-site');
+
+type Data = Parameters<typeof proDashboardView>[0];
+
+function doc(d: Data = bad) {
+  const data = proDashboardView(d, { accountId: BAD_ACCOUNT, now: d.as_of });
+  return new JSDOM(renderToStaticMarkup(<ProDashboardScreen data={data} />)).window.document;
+}
+
+function pastDue(): Data {
+  const d = structuredClone(bad);
+  d.accounts[0]!.state = 'past_due';
+  d.accounts[0]!.state_history.push({ state: 'past_due', since: '2026-10-30T09:00:00Z' });
+  return d;
+}
+
+/**
+ * The route file a path is served by: each segment a folder of that name, else the one dynamic
+ * `[param]` folder beside it, through any `(group)` folder; a page or a route handler at the end.
+ */
+function served(path: string): boolean {
+  const walk = (dir: string, parts: readonly string[]): boolean => {
+    if (!existsSync(dir)) return false;
+    const entries = readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory());
+    const groups = entries.filter((e) => /^\(.+\)$/.test(e.name));
+    if (parts.length === 0)
+      return (
+        ['page.tsx', 'route.ts'].some((f) => existsSync(join(dir, f))) ||
+        groups.some((g) => walk(join(dir, g.name), parts))
+      );
+    const [head, ...rest] = parts;
+    const exact = entries.find((e) => e.name === head);
+    const dynamic = entries.find((e) => /^\[[^.\]]+\]$/.test(e.name));
+    return (
+      (exact !== undefined && walk(join(dir, exact.name), rest)) ||
+      (dynamic !== undefined && walk(join(dir, dynamic.name), rest)) ||
+      groups.some((g) => walk(join(dir, g.name), parts))
+    );
+  };
+  return walk(APP, path.split('?')[0]!.split('/').filter(Boolean));
+}
+
+describe('ProDashboardScreen', () => {
+  it('draws the headline, the sites, the changes and plan use in the design’s order', () => {
+    const d = doc();
+    expect(d.querySelector('h1')?.textContent).toBe(
+      'Claude-SearchBot is now blocked on example-outfitter.com.',
+    );
+    expect(d.querySelector('[data-v2-situation]')?.getAttribute('data-v2-situation')).toBe(
+      'change',
+    );
+    const heads = [...d.querySelectorAll('h2')].map((h) => h.textContent);
+    expect(heads).toEqual(['Thu 29 Oct → Fri 30 Oct', 'Sites', 'Changes this week']);
+    expect([...d.querySelectorAll('table th[scope="col"]')].map((t) => t.textContent)).toEqual([
+      'Site',
+      'Technical SEO',
+      'AI readability',
+      'This week',
+      'Next check',
+    ]);
+    expect(d.querySelector('[aria-label="Plan use"]')?.textContent).toContain('Full renders');
+  });
+
+  for (const [name, data] of [
+    ['a week with changes', bad],
+    ['a payment due', pastDue()],
+  ] as const) {
+    it(`sends every link and form somewhere that answers: ${name}`, () => {
+      const d = doc(data);
+      const hrefs = [...d.querySelectorAll('a[href]')].map((a) => a.getAttribute('href')!);
+      expect(hrefs.length).toBeGreaterThan(0);
+      for (const h of hrefs) {
+        expect(h, 'a link that goes nowhere').not.toMatch(/^#?$/);
+        // An in-page anchor (the shell's skip link) answers when its target is on the page.
+        if (h.startsWith('#')) {
+          expect(d.getElementById(h.slice(1)), `${h} has no target`).not.toBeNull();
+          continue;
+        }
+        expect(h.startsWith('/'), `${h} leaves the app`).toBe(true);
+        expect(served(h), `${h} names no page`).toBe(true);
+      }
+      for (const f of d.querySelectorAll('form')) {
+        expect(f.getAttribute('method')).toBe('post');
+        expect(
+          served(f.getAttribute('action')!),
+          `${f.getAttribute('action')} names no route`,
+        ).toBe(true);
+      }
+    });
+  }
+
+  it('posts "Manage billing" to the billing portal', () => {
+    const form = [...doc(pastDue()).querySelectorAll('form')].find(
+      (f) => f.textContent === 'Manage billing',
+    );
+    expect(form?.getAttribute('action')).toBe('/api/billing/portal');
+  });
+});

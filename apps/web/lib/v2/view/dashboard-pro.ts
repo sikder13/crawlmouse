@@ -19,6 +19,7 @@ import { PRO_DASHBOARD_COPY as COPY } from '../copy/dashboard-pro';
 import { calendarDays, dayDate, hourMinute, nextWeekly, weekdayLong } from '../format';
 import {
   primarySites,
+  readerRole,
   resultChecks,
   viewAt,
   type AccountDataset,
@@ -26,7 +27,7 @@ import {
   type Viewer,
 } from './account';
 import { action } from './account-actions';
-import { siteWindow } from './account-shell';
+import { accountShellView, siteWindow, type ShellView } from './account-shell';
 import { auditHrefs } from './audit-hrefs';
 import { aiOf, seoOf, zoneOf, type GradeCell } from './checks';
 import { proofHref, standingProof } from './fix-proof-link';
@@ -45,11 +46,14 @@ export interface PlanUseRow {
   label: string;
   value: string;
   note: string | null;
+  /** The meter's fill, used over limit, for the rows the design draws one under (sites, seats). */
+  meter: { used: number; limit: number } | null;
 }
 
 export interface ProSiteRow {
   key: string;
   host: string;
+  href: string;
   schedule: string;
   seo: GradeCell | null;
   ai: GradeCell | null;
@@ -102,6 +106,7 @@ export interface HeadlineView {
 }
 
 export interface ProDashboardView {
+  shell: ShellView;
   headline: HeadlineView;
   planUse: PlanUseRow[];
   sites: { line: string | null; rows: ProSiteRow[] };
@@ -132,24 +137,28 @@ function planUse(v: AccountView): PlanUseRow[] {
       label: COPY.plan.sites,
       value: COPY.plan.of(slots, limit),
       note: slots >= limit ? COPY.plan.allInUse : COPY.plan.stagingFree,
+      meter: { used: slots, limit },
     },
     {
       key: 'seats',
       label: COPY.plan.seats,
       value: COPY.plan.of(seatsInUse(v), v.account.limits.seats),
       note: COPY.plan.invitedCounts,
+      meter: { used: seatsInUse(v), limit: v.account.limits.seats },
     },
     {
       key: 'rechecks',
       label: COPY.plan.rechecks,
       value: COPY.plan.recheckRate(v.gates.manualChecksPerSiteDay),
       note: COPY.plan.recheckNote,
+      meter: null,
     },
     {
       key: 'renders',
       label: COPY.plan.renders,
       value: COPY.plan.rendersRate(v.account.limits.full_renders_per_month),
       note: null,
+      meter: null,
     },
   ];
 }
@@ -691,6 +700,7 @@ export function proDashboardView(
     (a, b) => instant(a.created_at) - instant(b.created_at) || a.id.localeCompare(b.id),
   );
   return {
+    shell: accountShellView(v, 'Sites', { role: readerRole(v) ?? 'developer' }),
     headline: headlineView(v),
     planUse: planUse(v),
     sites: {
@@ -700,6 +710,7 @@ export function proDashboardView(
         return {
           key: s.id,
           host: s.host,
+          href: action('sitePage', s.host, { id: s.id }).href,
           schedule: scheduleLine(s),
           seo: c ? seoOf(c) : null,
           ai: c ? aiOf(c) : null,
