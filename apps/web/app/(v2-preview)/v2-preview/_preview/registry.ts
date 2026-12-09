@@ -221,6 +221,11 @@ export const PREVIEWS: PreviewEntry[] = [
     kind: 'screen',
   },
   {
+    path: '/v2-preview/screens/dashboard/free-proven',
+    name: 'Dashboard, Free, a fix proven',
+    kind: 'screen',
+  },
+  {
     path: '/v2-preview/screens/dashboard/free-paused',
     name: 'Dashboard, Free, a second site paused',
     kind: 'screen',

@@ -12,6 +12,8 @@ import {
   freeBackViewer,
   freeFirstViewer,
   freePausedDataset,
+  freeProvenDataset,
+  freeProvenViewer,
   freeRechecksViewer,
 } from '../../../../app/(v2-preview)/v2-preview/_preview/accounts';
 import { dashboardView } from '../../../../lib/v2/view/dashboard';
@@ -117,5 +119,16 @@ describe('Free screens 3 and 4 (re-checks used, a second site paused)', () => {
     expect([...head.querySelectorAll('a')].some((a) => /^Open Fix/.test(a.textContent!))).toBe(
       false,
     );
+  });
+});
+
+describe('Free screen 2 (a fix proven)', () => {
+  it('draws Open the proof as the one primary, linked to the proof card', () => {
+    const data = dashboardView(freeProvenDataset(), freeProvenViewer());
+    const doc = render(data);
+    const primaries = [...main(doc).querySelectorAll('[data-v2-primary]')];
+    expect(primaries.map((p) => p.textContent)).toEqual(['Open the proof']);
+    expect(primaries[0]!.getAttribute('href')).toBe(data.free!.head.actions[0]!.href);
+    expect(main(doc).textContent).toContain('Fix 1 · before and after');
   });
 });
