@@ -38,6 +38,7 @@ export function ResultShell({
   share,
   rerun = false,
   signedIn = false,
+  pricing = false,
   mainClassName,
   actions,
 }: {
@@ -50,6 +51,8 @@ export function ResultShell({
   /** Offer to share the result; `keptUntil` is null once it is kept. */
   share?: { keptUntil: string | null };
   rerun?: boolean;
+  /** The public header's Pricing link, as the approved audit files draw it for a signed-out reader. */
+  pricing?: boolean;
   /**
    * The reader is signed in. A page passes it for a kept audit, which only a member of its account
    * can read (`readableCheck`); an audit nobody keeps does not say who reads it.
@@ -71,6 +74,11 @@ export function ResultShell({
             <AuditLink to="rerun" variant="quiet" size="sm">
               Re-run, free
             </AuditLink>
+          ) : null}
+          {pricing && !signedIn ? (
+            <Button variant="quiet" size="sm" href="/pricing">
+              Pricing
+            </Button>
           ) : null}
           {signedIn ? (
             <Button variant="quiet" size="sm" href={SIGNED_IN_ENTRY.href}>

@@ -20,6 +20,7 @@ export function SignalsScreen({ data }: { data: SignalsView }) {
   return (
     <SegmentShell frame={frame} keep={data.keep} nextPrimary>
       <VerdictCard
+        frame={frame}
         title={data.headline.title}
         pill={data.headline.pill}
         body={data.body}
