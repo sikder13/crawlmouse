@@ -10,6 +10,7 @@ import { dayTimeUtc, percent } from '../../format';
 import { keptUntilOf } from '../result';
 import { linksFacts } from './links-facts';
 import type { ViewDataset } from '../../dataset-lookups';
+import { ACCOUNT_ACTIONS, action, type ActionView } from '../account-actions';
 import type { FixPlan } from '../free-fixes';
 
 export const SEGMENT_KEYS = [
@@ -96,6 +97,8 @@ export interface SegmentHrefs {
   map?: { hubs: string; all: string };
   /** The result page of another check of the site, by its id. Omitted, the history links nowhere. */
   check?: (checkId: string) => string;
+  /** A fix's own page, by its id: where a kept audit marks a fix done. Omitted, the overview. */
+  fix?: (fixId: string) => string;
 }
 
 export const NO_HREFS: SegmentHrefs = { overview: '#', segment: () => '#' };
@@ -133,9 +136,36 @@ export interface SegmentFrame {
   tabs: (SegmentLink & { current: boolean; added?: boolean })[];
   back: SegmentLink;
   next: SegmentLink;
-  /** Where an ask that needs an account goes: the keep bar, while there is one. */
-  keepHref: string;
+  /**
+   * The keep bar, while there is one; null on a kept audit, which has none. The email ask goes by
+   * `emailHrefs`, which a kept audit keeps.
+   */
+  keepHref: string | null;
+  /**
+   * Where an offer of a paid plan's feature goes ("Export CSV with Pro", "See this fix with Pro"):
+   * the keep bar on an unkept audit (keeping it starts the trial), the plan page on a kept audit read
+   * on Free, and null on a kept audit read on a paid plan, which has the feature and is offered none.
+   */
+  offerHref: string | null;
+  /**
+   * The check's pages as CSV, for a kept audit read on a paid plan: the Reports raw export (row 13),
+   * the request `POST /api/reports` checks again. Null otherwise; `offerHref` says where the offer goes.
+   */
+  exportCsv: ActionView | null;
+  /**
+   * Where each fix's "Mark done and re-check now" goes, by fix id: the keep bar, or on a kept audit
+   * the fix's own page, which marks it done. Data, so a frame compares and serialises as one.
+   */
+  recheckHrefs: Readonly<Record<string, string>>;
+  /**
+   * Where each open fix's "Email this fix to my developer" goes, by fix id: the keep bar, or on a
+   * kept audit the fix's own page, whose form sends it (CTO ruling, e1/inbox/150).
+   */
+  emailHrefs: Readonly<Record<string, string>>;
 }
+
+/** The label of the CSV export a paid plan's reader gets in place of an offer. */
+export const EXPORT_CSV = 'Export CSV';
 
 /** A section's own figure, as its next link shows it; null when the section has none. */
 function figureOf(d: ViewDataset, check: Check, key: SegmentKey): string | null {
@@ -169,7 +199,7 @@ export function segmentFrame(
   d: ViewDataset,
   checkId: string,
   key: SegmentKey,
-  { asFirstSeen = false, hrefs = NO_HREFS }: SegmentOptions = {},
+  { asFirstSeen = false, hrefs = NO_HREFS, plan = 'free' }: SegmentOptions = {},
 ): SegmentFrame {
   const check = findCheck(d, checkId);
   const at = SEGMENT_KEYS.indexOf(key);
@@ -182,7 +212,7 @@ export function segmentFrame(
     domain: siteOf(d, check).host,
     title: SEGMENTS[key].title,
     keptUntil: keptUntil === null ? null : dayTimeUtc(keptUntil),
-    keepHref: keptUntil === null ? '#' : '#keep',
+    ...asksOf(d, check, keptUntil === null, plan, hrefs),
     tabs: [
       { label: 'Overview', href: hrefs.overview, current: false },
       ...SEGMENT_KEYS.map((k) => segmentTab(k, hrefs.segment(k), k === key)),
@@ -196,5 +226,57 @@ export function segmentFrame(
           href: hrefs.segment(next),
         }
       : { label: 'Back to overview', href: hrefs.overview },
+  };
+}
+
+/**
+ * The asks of a segment page (note 138: a kept audit's went to "#", and offered Pro to Pro). An
+ * unkept audit asks with its keep bar. A kept one is read by a member of the account keeping it, on
+ * that account's plan: Free is offered the plan page, a paid plan gets the feature itself.
+ */
+function asksOf(
+  d: ViewDataset,
+  check: Check,
+  kept: boolean,
+  plan: FixPlan,
+  hrefs: SegmentHrefs,
+): Pick<SegmentFrame, 'keepHref' | 'offerHref' | 'exportCsv' | 'recheckHrefs' | 'emailHrefs'> {
+  const byFix = (href: (fixId: string) => string) =>
+    // Every fix of the site, by id: a superset of what any section opens, read without resolving
+    // where each was first seen (a dataset may not hold that check).
+    Object.fromEntries(
+      d.fixes.filter((f) => f.site_id === check.site_id).map((f) => [f.id, href(f.id)]),
+    );
+  if (!kept) {
+    return {
+      keepHref: '#keep',
+      offerHref: '#keep',
+      exportCsv: null,
+      recheckHrefs: byFix(() => '#keep'),
+      emailHrefs: byFix(() => '#keep'),
+    };
+  }
+  const paid = plan !== 'free';
+  return {
+    keepHref: null,
+    offerHref: paid ? null : ACCOUNT_ACTIONS.plan.route,
+    exportCsv: paid
+      ? action(
+          'reports',
+          EXPORT_CSV,
+          {},
+          {
+            fields: {
+              kind: 'raw_export',
+              format: 'csv',
+              siteId: siteOf(d, check).id,
+              checkId: check.id,
+            },
+          },
+        )
+      : null,
+    recheckHrefs: byFix((fixId) => hrefs.fix?.(fixId) ?? hrefs.overview),
+    // CTO ruling (e1/inbox/150): the email ask stays on a kept audit; the fix's own page sends it.
+    emailHrefs: byFix((fixId) => hrefs.fix?.(fixId) ?? hrefs.overview),
   };
 }

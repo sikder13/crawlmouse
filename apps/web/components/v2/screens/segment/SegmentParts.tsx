@@ -9,6 +9,8 @@ import type {
   RecommendationView,
   SectionFixesView,
 } from '../../../../lib/v2/view/segment/fixes';
+import type { SegmentFrame } from '../../../../lib/v2/view/segment/frame';
+import { ActionControl } from '../account/ActionControl';
 import { PacketActions } from './PacketActions';
 import layout from '../../layout.module.css';
 import styles from './SegmentScreen.module.css';
@@ -116,12 +118,12 @@ export function RecommendationTag({ r, count }: { r: RecommendationView; count?:
 function OpenFix({
   f,
   primary,
-  ask,
+  asks,
   recheck,
 }: {
   f: OpenFixView;
   primary: boolean;
-  ask: string;
+  asks: FixAsks;
   recheck: string;
 }) {
   return (
@@ -154,16 +156,39 @@ function OpenFix({
             <pre className={styles.packet}>{f.packet}</pre>
             <div className={styles.handoffCol}>
               <div className={styles.handoff}>{f.handoff}</div>
-              <PacketActions prompt={f.prompt} primary={primary} ask={ask}>
-                <Button variant="quiet" size="sm" href={ask}>
-                  {recheck}
-                </Button>
+              <PacketActions
+                prompt={f.prompt}
+                primary={primary}
+                ask={asks.emailHrefs[f.id] ?? null}
+              >
+                {asks.recheckHrefs[f.id] ? (
+                  <Button variant="quiet" size="sm" href={asks.recheckHrefs[f.id]}>
+                    {recheck}
+                  </Button>
+                ) : null}
               </PacketActions>
             </div>
           </div>
         </>
       )}
     </div>
+  );
+}
+
+/** The asks a section's fixes make, from the page's frame. */
+export type FixAsks = Pick<SegmentFrame, 'offerHref' | 'recheckHrefs' | 'emailHrefs'>;
+
+/**
+ * A page's CSV control (note 138): the export itself for a kept audit read on a paid plan, the offer
+ * `offer` names for anyone else (`SegmentFrame.offerHref`), and nothing where neither applies.
+ */
+export function ExportCsv({ frame, offer }: { frame: SegmentFrame; offer: string }) {
+  if (frame.exportCsv) return <ActionControl action={frame.exportCsv} variant="quiet" />;
+  if (frame.offerHref === null) return null;
+  return (
+    <Button variant="quiet" size="sm" href={frame.offerHref}>
+      {offer}
+    </Button>
   );
 }
 
@@ -178,14 +203,14 @@ export function SectionFixes({
   fixes,
   note,
   footnote,
-  ask,
+  asks,
 }: {
   /** The card's anchor, for a link from another page ("#fixes"). */
   id?: string;
   heading: string;
   fixes: SectionFixesView;
-  /** Where an ask that needs an account goes (SegmentFrame.keepHref). */
-  ask: string;
+  /** Where the fixes' asks go (SegmentFrame): the email ask, the re-check and the Pro rows' offer. */
+  asks: FixAsks;
   /** Said above the fixes: why none is open here, or what the free ones are. */
   note?: ReactNode;
   /** Said under the fixes, where a locked page puts its note there. */
@@ -206,7 +231,7 @@ export function SectionFixes({
           key={f.id}
           f={f}
           primary={i === firstWithPacket}
-          ask={ask}
+          asks={asks}
           recheck={fixes.recheck}
         />
       ))}
@@ -224,9 +249,11 @@ export function SectionFixes({
               <RecommendationTag key={r.cls} r={r} count={p.count > 1 ? r.count : undefined} />
             ))}
           </div>
-          <Button size="sm" href={ask}>
-            See this fix with Pro
-          </Button>
+          {asks.offerHref ? (
+            <Button size="sm" href={asks.offerHref}>
+              See this fix with Pro
+            </Button>
+          ) : null}
         </div>
       ))}
       {footnote ? <div className={`${styles.fixNote} ${styles.fixFoot}`}>{footnote}</div> : null}
