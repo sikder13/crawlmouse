@@ -243,6 +243,27 @@ async function render(mod: Module, p: Kept): Promise<string> {
  */
 const TONED = new Set(['/blog', '/blog/:slug', '/blog/research', '/guides', '/authors/:slug']);
 
+/**
+ * Lane L: the pages on D2's long-form template, which drops v1's utility classes and adds the
+ * contents rail. For these the contract is §13's, read from the rendered page: v1's words in v1's
+ * order, v1's headings, and v1's links, with nothing added but the rail and its disclosure.
+ */
+const LONGFORM = new Set(['/privacy', '/terms', '/aup', '/subprocessors', '/bot', '/takedown']);
+
+const words = (el: Element | null) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+/** The target's page with what the template adds taken out: the rail and its disclosure. */
+function withoutAdditions(root: HTMLElement): HTMLElement {
+  for (const el of [...root.querySelectorAll('[data-v2-contents]')]) el.remove();
+  return root;
+}
+
+const headings = (root: ParentNode) =>
+  [...root.querySelectorAll('h1, h2, h3')].map((h) => `${h.tagName} ${words(h)}`);
+
+const links = (root: ParentNode) =>
+  [...root.querySelectorAll('a[href]')].map((a) => `${a.getAttribute('href')} ${words(a)}`);
+
 beforeEach(() => vi.stubEnv('V2_CHECKS_PUBLIC', '1'));
 afterEach(() => vi.unstubAllEnvs());
 
@@ -298,6 +319,15 @@ describe.each(PAGES)('the kept page $from', (p) => {
     ).toHaveLength(1);
     expect(page.querySelectorAll('[data-v2-shell] > footer')).toHaveLength(1);
     const got = page.querySelector('[data-v2-shell] > [data-v1-content]')!;
+    if (LONGFORM.has(p.from)) {
+      const mine = withoutAdditions(got as HTMLElement);
+      expect(mine.querySelectorAll('main')).toHaveLength(1);
+      expect(words(mine.querySelector('main'))).toBe(words(want.querySelector('main')));
+      expect(headings(mine)).toEqual(headings(want));
+      expect(links(mine)).toEqual(links(want));
+      expect(words(mine).length).toBeGreaterThan(150);
+      return;
+    }
     if (p.from === '/ai-readiness-checker') {
       // The one part that differs: v1's form posts to a route the cutover retires (Q4).
       expect(formBox(want).querySelector('form')).not.toBeNull();

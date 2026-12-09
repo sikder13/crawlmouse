@@ -1,0 +1,564 @@
+/*
+ * D2's long-form template (research/v2-longform.html, footer-pages.md §1) on v2's tokens: the legal
+ * pages, /bot and /takedown. Elements are styled, not v1's classes, which the template drops.
+ */
+.lf {
+  flex: 1;
+  width: 100%;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 56px;
+  align-items: start;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 56px clamp(20px, 4vw, 40px) 96px;
+}
+
+.norail .grid {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: calc(68ch + 2 * clamp(20px, 4vw, 40px));
+}
+
+.narrowPage .grid {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: calc(560px + 2 * clamp(20px, 4vw, 40px));
+}
+
+.article {
+  min-width: 0;
+  max-width: 68ch;
+  font-family: var(--v2-font-body);
+}
+
+.head h1 {
+  margin: 0;
+  font-family: var(--v2-font-display);
+  font-size: 40px;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: var(--v2-fg);
+  text-wrap: balance;
+}
+
+.updated {
+  margin: 14px 0 0;
+  font: 400 13px var(--v2-font-mono);
+  letter-spacing: 0.01em;
+  color: var(--v2-mut);
+}
+
+.lead {
+  margin: 16px 0 0;
+  font-size: 18px;
+  line-height: 1.6;
+  color: var(--v2-fg2);
+}
+
+/* The body: v1's sections, its words and links, on the template's type. */
+.body {
+  margin-top: 32px;
+  font-size: 17px;
+  line-height: 1.7;
+  color: var(--v2-fg2);
+}
+
+.body > div:not([class]) {
+  display: contents;
+}
+
+.body p,
+.body ul,
+.body ol,
+.body dl,
+.body pre,
+.body table,
+.wide,
+.narrow {
+  margin: 0 0 18px;
+}
+
+.body h2 {
+  margin: 44px 0 12px;
+  font-family: var(--v2-font-display);
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  color: var(--v2-fg);
+  scroll-margin-top: 88px;
+}
+
+.body h3 {
+  margin: 28px 0 10px;
+  font-family: var(--v2-font-display);
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--v2-fg);
+  scroll-margin-top: 88px;
+}
+
+.body > h2:first-child,
+.body > .box:first-child h2:first-child {
+  margin-top: 0;
+}
+
+.body ul,
+.body ol {
+  padding-left: 22px;
+}
+
+.body ul {
+  list-style: disc;
+}
+
+.body ol {
+  list-style: decimal;
+}
+
+.body li {
+  margin: 0 0 10px;
+  padding-left: 4px;
+}
+
+.body li::marker {
+  color: var(--v2-mut);
+}
+
+.body strong,
+.body b {
+  font-weight: 600;
+  color: var(--v2-fg);
+}
+
+.body a {
+  color: var(--v2-sec);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+
+.body a:hover {
+  text-decoration-thickness: 2px;
+}
+
+.body a:focus-visible,
+.toc a:focus-visible,
+.tocm a:focus-visible,
+.tocm summary:focus-visible {
+  outline: 2px solid var(--v2-focus);
+  outline-offset: 2px;
+}
+
+.body code {
+  padding: 1px 5px;
+  border: 1px solid var(--v2-line2);
+  border-radius: 4px;
+  background: var(--v2-s2);
+  color: var(--v2-fg);
+  font-family: var(--v2-font-mono);
+  font-size: 0.86em;
+  overflow-wrap: anywhere;
+}
+
+.body pre {
+  padding: 16px;
+  overflow-x: auto;
+  border: 1px solid var(--v2-line);
+  border-radius: 8px;
+  background: var(--v2-s1);
+  color: var(--v2-fg);
+  font-family: var(--v2-font-mono);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.body pre code {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: inherit;
+  overflow-wrap: normal;
+}
+
+/* A boxed section (v1's Card): /bot's sections, the takedown form and its confirmation. */
+.box {
+  margin: 0 0 20px;
+  padding: 24px;
+  border: 1px solid var(--v2-line);
+  border-radius: 8px;
+  background: var(--v2-s1);
+  box-shadow: var(--v2-card-shadow, none);
+}
+
+.box > :last-child {
+  margin-bottom: 0;
+}
+
+.box h2 {
+  margin-top: 0;
+}
+
+/* Tables: mono capitals for heads, the first column bold, rules between rows. */
+.body table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.body th {
+  padding: 0 16px 10px 0;
+  border-bottom: 1px solid var(--v2-line);
+  font: 600 12px var(--v2-font-mono);
+  letter-spacing: 0.05em;
+  text-align: left;
+  text-transform: uppercase;
+  color: var(--v2-mut);
+}
+
+.body td {
+  padding: 12px 16px 12px 0;
+  border-bottom: 1px solid var(--v2-line2);
+  vertical-align: top;
+}
+
+.body td:first-child {
+  font-weight: 600;
+  color: var(--v2-fg);
+}
+
+/* Production's pair (/subprocessors): the table at 768px and wider, in its own scroll box; cards below. */
+.wide {
+  display: block;
+  overflow-x: auto;
+}
+
+.narrow {
+  display: none;
+}
+
+.narrow > .box {
+  margin: 0 0 12px;
+  padding: 16px;
+}
+
+.narrow > .box > div:first-child {
+  font-weight: 600;
+  color: var(--v2-fg);
+}
+
+.narrow dl {
+  margin: 10px 0 0;
+}
+
+.narrow dt {
+  margin-top: 0;
+  font: 600 12px var(--v2-font-mono);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--v2-mut);
+}
+
+/* v1 wraps each term and its value in a div: the gap goes between the pairs. */
+.narrow dl > div + div {
+  margin-top: 10px;
+}
+
+.narrow dd {
+  margin: 2px 0 0;
+}
+
+@media (max-width: 767px) {
+  .wide {
+    display: none;
+  }
+
+  .narrow {
+    display: block;
+  }
+}
+
+/* The contents rail, at 1040px and wider. */
+.toc {
+  position: sticky;
+  top: 88px;
+  max-height: calc(100vh - 120px);
+  overflow: auto;
+  padding-right: 4px;
+}
+
+.tocHead {
+  margin: 6px 0 10px;
+  font: 600 12px var(--v2-font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--v2-mut);
+}
+
+.toc ol,
+.tocm ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.toc a,
+.tocm a {
+  display: block;
+  padding: 6px 0 6px 12px;
+  border-left: 2px solid var(--v2-line2);
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--v2-fg2);
+  text-decoration: none;
+}
+
+.toc a:hover,
+.tocm a:hover {
+  border-left-color: var(--v2-ctl);
+  color: var(--v2-fg);
+}
+
+.toc a[aria-current] {
+  border-left-color: var(--v2-acc);
+  font-weight: 600;
+  color: var(--v2-fg);
+}
+
+/* Narrower: the same list, a disclosure under the title, shut on arrival. */
+.tocm {
+  display: none;
+  margin-top: 24px;
+  border: 1px solid var(--v2-line);
+  border-radius: 8px;
+  background: var(--v2-s1);
+}
+
+.tocm summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 0 16px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--v2-fg);
+  cursor: pointer;
+  list-style: none;
+}
+
+.tocm summary::-webkit-details-marker {
+  display: none;
+}
+
+.tocm summary::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  margin-left: auto;
+  border-right: 1.6px solid var(--v2-fg2);
+  border-bottom: 1.6px solid var(--v2-fg2);
+  transform: rotate(45deg) translateY(-2px);
+  transition: transform 0.15s;
+}
+
+.tocm[open] summary::after {
+  transform: rotate(-135deg) translateY(-2px);
+}
+
+.count {
+  font-weight: 400;
+  color: var(--v2-mut);
+}
+
+.tocm nav {
+  padding: 0 16px 12px;
+}
+
+.tocm a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+@media (max-width: 1039px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .toc {
+    display: none;
+  }
+
+  .tocm {
+    display: block;
+  }
+
+  .article {
+    width: 100%;
+    margin: 0 auto;
+  }
+}
+
+@media (max-width: 560px) {
+  .grid {
+    padding-top: 32px;
+    padding-bottom: 64px;
+  }
+
+  .head h1 {
+    font-size: 30px;
+  }
+
+  .lead {
+    font-size: 17px;
+  }
+
+  .body {
+    font-size: 16.5px;
+  }
+
+  .body h2 {
+    margin-top: 36px;
+    font-size: 21px;
+  }
+
+  .box {
+    padding: 18px;
+  }
+}
+
+/* The takedown form: labels over fields, a busy button, the refusal announced in a red panel. */
+.formBox {
+  margin-top: 28px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.field label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--v2-fg);
+}
+
+.input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--v2-ctl);
+  border-radius: 6px;
+  background: var(--v2-s1);
+  color: var(--v2-fg);
+  font: 400 16px var(--v2-font-body);
+}
+
+textarea.input {
+  min-height: 120px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.input::placeholder {
+  color: var(--v2-mut);
+}
+
+.input:focus-visible {
+  outline: 2px solid var(--v2-focus);
+  outline-offset: 1px;
+}
+
+.refused {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--v2-bad);
+  border-radius: 6px;
+  background: var(--v2-badbg);
+  color: var(--v2-fg);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--v2-bad);
+  color: var(--v2-bg);
+  font: 700 13px var(--v2-font-body);
+}
+
+.submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--v2-acc);
+  border-radius: var(--v2-radius-control);
+  background: var(--v2-acc);
+  color: var(--v2-on-acc);
+  font: 600 15px var(--v2-font-body);
+  cursor: pointer;
+}
+
+.submit:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.submit:focus-visible {
+  outline: 2px solid var(--v2-focus);
+  outline-offset: 2px;
+}
+
+.submit:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.submit[aria-busy='true'] {
+  cursor: progress;
+  opacity: 1;
+}
+
+.spin {
+  width: 14px;
+  height: 14px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: lf-spin 0.8s linear infinite;
+}
+
+@keyframes lf-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    border-right-color: currentColor;
+    opacity: 0.6;
+    animation: none;
+  }
+}
