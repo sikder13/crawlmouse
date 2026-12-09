@@ -20,6 +20,17 @@ export const CANCEL_CLICKS = 2;
 export { RESTORE_DAYS as DELETE_GRACE_DAYS } from './deletion';
 
 export const SETTINGS_COPY = {
+  /** Plan & billing's headline (v2-plan.html), one per case the plan card's note reads. */
+  planHead: {
+    trialEnds: (plan: string, date: string) => `Your ${plan} trial ends on ${date}.`,
+    pastDue: (onFree: boolean) =>
+      `Your last payment did not go through.${onFree ? ' This account is on Free.' : ''}`,
+    cancelled: (plan: string, date: string) => `${plan} is cancelled. It runs until ${date}.`,
+    paid: (plan: string, price: number, per: 'month' | 'year') =>
+      `You are on ${plan}, $${price} a ${per}.`,
+    free: (sites: number, schedule: string) =>
+      `You are on Free: ${count(sites)} ${plural(sites, 'site', 'sites')}, checked ${schedule}.`,
+  },
   /** The head (v2-settings.html): what the account watches and what is connected, or Free's terms. */
   head: {
     watched: (n: number, connected: readonly string[]) =>

@@ -12,7 +12,7 @@ export function PlanScreen({ data }: { data: SettingsView }) {
     <AccountFrame shell={data.shell} currentIs="page">
       <header className={shared.header}>
         <div>
-          <h1 className={shared.title}>{data.plan.title}</h1>
+          <h1 className={shared.title}>{data.plan.headline}</h1>
           <div className={shared.line}>{data.header.line}</div>
         </div>
       </header>

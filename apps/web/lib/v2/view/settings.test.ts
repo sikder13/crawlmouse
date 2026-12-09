@@ -406,3 +406,49 @@ describe('Settings, the head after a form sends the reader back (v2-settings.htm
     expect(h.action).toEqual(header().action);
   });
 });
+
+describe('Plan & billing, the headline (v2-plan.html)', () => {
+  const ch = fixture('challenged-site');
+  const NW = 'a0000000-0000-4000-8000-0000000000c9';
+
+  it('on a trial: when it ends (bad-site’s Pro trial, Kestrel’s Agency trial with a card)', () => {
+    expect(home().plan.headline).toBe('Your Pro trial ends on Sat 7 Nov.');
+    const kestrel = settingsView(ch, {
+      accountId: 'a0000000-0000-4000-8000-0000000000ca',
+      now: ch.as_of,
+    });
+    expect(kestrel.plan.headline).toBe('Your Agency trial ends on Mon 16 Nov.');
+  });
+
+  it('on Free: the one site and how often it is checked', () => {
+    expect(free().plan.headline).toBe('You are on Free: 1 site, checked monthly.');
+  });
+
+  it('paid: the plan and its price, by the month or by the year (Northwind on 31 Oct)', () => {
+    const at = { accountId: NW, now: '2026-10-31T12:00:00Z' };
+    expect(settingsView(ch, at).plan.headline).toBe('You are on Agency, $99 a month.');
+    const yearly = {
+      ...ch,
+      accounts: ch.accounts.map((a) => (a.id === NW ? { ...a, billing_period_months: 12 } : a)),
+    };
+    expect(settingsView(yearly, at).plan.headline).toBe('You are on Agency, $990 a year.');
+  });
+
+  it('set to end: until when it runs', () => {
+    const p = settingsView(
+      ch,
+      { accountId: NW, now: '2026-10-31T12:00:00Z' },
+      { billingEnd: '2026-12-07T15:00:00Z' },
+    ).plan;
+    expect(p.headline).toBe('Agency is cancelled. It runs until Mon 7 Dec.');
+  });
+
+  it('past due: the payment did not go through, on the plan or after the grace days on Free', () => {
+    expect(settingsView(ch, ACCOUNT_VIEWERS.withheld()).plan.headline).toBe(
+      'Your last payment did not go through.',
+    );
+    expect(settingsView(ch, { accountId: NW, now: '2026-11-08T14:00:00Z' }).plan.headline).toBe(
+      'Your last payment did not go through. This account is on Free.',
+    );
+  });
+});

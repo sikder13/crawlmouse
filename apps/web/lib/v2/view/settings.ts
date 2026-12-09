@@ -292,6 +292,8 @@ export interface SettingsView {
   };
   plan: {
     title: string;
+    /** Plan & billing's headline (v2-plan.html): the plan as it stands, in the same order as `note`. */
+    headline: string;
     name: string;
     left: string | null;
     /** The trial's end and what the card on file means, or Free's limits; null on a paid plan. */
@@ -479,6 +481,7 @@ export function settingsView(
     Date.parse(pastDueSince) + PAST_DUE_GRACE_DAYS * 86_400_000,
   ).toISOString();
   const monthly = v.tier === 'agency' ? AGENCY_MONTHLY : PRO_MONTHLY;
+  const P = COPY.planHead;
   // A trial with a card becomes the plan at its end, and an account past due on Free gets back by
   // updating its card: neither has a Keep. A trial with no card keeps its plan; Free chooses Pro.
   const keep =
@@ -590,6 +593,20 @@ export function settingsView(
     },
     plan: {
       title: COPY.planTitle,
+      headline:
+        cardTrial && ending !== null
+          ? P.trialEnds(plan, date(ending))
+          : trial
+            ? P.trialEnds(plan, date(a.trial_ends_at!))
+            : pastDue
+              ? P.pastDue(v.tier === 'free')
+              : ending !== null
+                ? P.cancelled(plan, date(ending))
+                : paid
+                  ? a.billing_period_months === 12
+                    ? P.paid(plan, yearly, 'year')
+                    : P.paid(plan, monthly, 'month')
+                  : P.free(a.limits.sites, FREE_SCHEDULE[GATES.free.schedule]),
       name: trial ? COPY.trialName(plan) : plan,
       left: days === null ? null : COPY.daysLeft(days),
       // A plan set to end is said first: a card trial set to cancel is not charged.

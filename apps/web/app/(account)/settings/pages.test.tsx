@@ -58,6 +58,7 @@ import DeletePage from './delete/page';
 import IntegrationsPage from './integrations/page';
 import SettingsPage from './page';
 import PlanPage from './plan/page';
+import type { SettingsView } from '@/lib/v2/view/settings';
 import TrialEndedPage from '../trial-ended/page';
 
 interface Person {
@@ -427,6 +428,14 @@ describe('/settings/plan', () => {
     const el = screen(await PlanPage(q()));
     expect(el.type).toBe(PlanScreen);
     expect(renderToStaticMarkup(el)).toContain('0 of 1');
+  });
+
+  it('heads the page with the plan as it stands, the headline the view reads', async () => {
+    as(empty);
+    const el = screen(await PlanPage(q()));
+    const h1 = /<h1[^>]*>([^<]*)<\/h1>/.exec(renderToStaticMarkup(el))?.[1];
+    expect(h1).toBe((el.props as { data: SettingsView }).data.plan.headline);
+    expect(h1).toMatch(/^You are on Free: 1 site, checked monthly\.$/);
   });
 
   it('the plan page is a 404 for an account manager and a developer', async () => {
