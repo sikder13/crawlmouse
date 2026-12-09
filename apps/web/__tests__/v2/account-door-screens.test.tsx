@@ -191,8 +191,9 @@ const LANDED = {
 
 describe('the orange convention, from the registry', () => {
   const door = PREVIEWS.filter((p) => /\/screens\/(signup|check-email|continue)/.test(p.path));
-  it('lists the thirteen door previews', () => {
-    expect(door).toHaveLength(13);
+  it('lists the twenty door previews', () => {
+    // Thirteen, and lane S 7's three resend states and four expired-link states.
+    expect(door).toHaveLength(20);
   });
   it.each<[string, string, number]>([
     ['Sign-up', signup(), 1],
@@ -218,6 +219,24 @@ describe('the orange convention, from the registry', () => {
     ],
     ['Continue', renderToStaticMarkup(<ContinueScreen state="idle" />), 1],
     ['Continue, expired', renderToStaticMarkup(<ContinueScreen state="expired" />), 1],
+    ...(['verifying', 'verification', 'failed'] as const).map(
+      (resend) =>
+        [
+          `Check-email, resend ${resend}`,
+          renderToStaticMarkup(
+            <CheckEmailScreen kind="signin" site={null} checksPublic={false} resend={resend} />,
+          ),
+          0,
+        ] as [string, string, number],
+    ),
+    ...(['verifying', 'rate_limited', 'verification', 'failed'] as const).map(
+      (send) =>
+        [
+          `Continue, expired, ${send}`,
+          renderToStaticMarkup(<ContinueScreen state="expired" send={send} />),
+          1,
+        ] as [string, string, number],
+    ),
     ...(['trial', 'free', 'site-full'] as const).map(
       (state) =>
         [

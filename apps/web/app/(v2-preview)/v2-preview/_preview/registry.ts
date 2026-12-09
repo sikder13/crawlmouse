@@ -455,6 +455,25 @@ export const PREVIEWS: PreviewEntry[] = [
     kind: 'screen',
     orange: 0,
   },
+  // Lane S 7: the resend states the auth design lacked, boxed as D2's small-pages file draws them.
+  {
+    path: '/v2-preview/screens/check-email/person-check',
+    name: 'Check-email, sending again: person check',
+    kind: 'screen',
+    orange: 0,
+  },
+  {
+    path: '/v2-preview/screens/check-email/not-a-person',
+    name: 'Check-email, sending again: person check failed',
+    kind: 'screen',
+    orange: 0,
+  },
+  {
+    path: '/v2-preview/screens/check-email/send-failed',
+    name: 'Check-email, sending again: could not send',
+    kind: 'screen',
+    orange: 0,
+  },
   // Lane e, Log in. Its orange element is "Send my sign-in link" ("Try again" once a send failed).
   { path: '/v2-preview/screens/login', name: 'Log in', kind: 'screen' },
   { path: '/v2-preview/screens/login/person-check', name: 'Log in, person check', kind: 'screen' },
@@ -474,6 +493,27 @@ export const PREVIEWS: PreviewEntry[] = [
   },
   { path: '/v2-preview/screens/continue', name: 'Continue', kind: 'screen' },
   { path: '/v2-preview/screens/continue/expired', name: 'Continue, link expired', kind: 'screen' },
+  // Lane S 7: a new link from the expired page, in each state D2's small-pages file draws.
+  {
+    path: '/v2-preview/screens/continue/expired-person-check',
+    name: 'Continue, link expired: person check',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/continue/expired-too-many',
+    name: 'Continue, link expired: too many links',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/continue/expired-not-a-person',
+    name: 'Continue, link expired: person check failed',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/continue/expired-failed',
+    name: 'Continue, link expired: could not send',
+    kind: 'screen',
+  },
   // Lane e2: what the sign-in decided, said before going on.
   { path: '/v2-preview/screens/continue/trial', name: 'Continue, trial started', kind: 'screen' },
   { path: '/v2-preview/screens/continue/free', name: 'Continue, on Free', kind: 'screen' },
