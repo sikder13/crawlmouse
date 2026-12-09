@@ -740,6 +740,23 @@ describe('the site-limit verdict (note 176)', () => {
     });
   });
 
+  // Note 178: schoolhouse.com (72e3e550), no Crawl-delay: crawl 450 of its 500 cap, crawler tests 24
+  // of 24, 1,415 sitemap URLs, and the crawl's time ran out. Render never makes a check partial
+  // (engine build/status.ts JOBS), so the cause is the crawl's time limit, which is ours.
+  it('calls a big site’s crawl, cut by our time limit, ours (schoolhouse, note 178)', () => {
+    const d = structuredClone(fixture('clean-site'));
+    const c = findCheck(d, CHECK_OF['clean-site']);
+    c.status = 'partial';
+    c.coverage!.pages_crawled = 450;
+    c.coverage!.pages_discovered = 1415;
+    c.coverage!.stopped = { page_cap: 500, at_cap: false, time_ran_out: true, site_stopped: false };
+    expect(siteLimitVerdict(d, c.id)).toEqual({
+      whose: 'ours',
+      sentence:
+        "We read 450 of the 1,415 pages we found before this audit's time ran out. That limit is ours, not your site's.",
+    });
+  });
+
   it('says nothing where the record names no cause, or the check finished', () => {
     expect(verdictOf(null)).toBeNull();
     expect(verdictOf({})).toBeNull();
