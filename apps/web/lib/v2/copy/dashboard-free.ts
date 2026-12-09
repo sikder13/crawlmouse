@@ -44,6 +44,18 @@ export const FREE_COPY = {
   fixRecheck: 'a fix re-check',
   runByYou: 'run by you',
   nextLabel: 'Next',
+  /** Screen 2: the latest check, a fix re-check, proved a fix. */
+  provenCrawlers: (crawlers: string, host: string) =>
+    `Fixed, and proven: ${crawlers} can read ${host} again.`,
+  provenFix: (n: number, host: string) => `Fixed, and proven: Fix ${n} on ${host}.`,
+  provenBody: (n: number, marked: string | null, verified: string) =>
+    `${marked ? `You marked Fix ${n} done at ${marked}. ` : ''}The re-check at ${verified} verified it.`,
+  openTheProof: 'Open the proof',
+  beforeAfter: (n: number) => `Fix ${n} · before and after`,
+  beforeLabel: 'Before',
+  beforeOn: (day: string) => `Before · ${day}`,
+  afterOn: (day: string) => `After · ${day}`,
+  rechecksPerDay: (cap: number) => `Free: ${cap} a site a day`,
   /** Screen 4: a second site, paused because Free checks one. */
   pausedTitle: (host: string) => `Free checks one site, so ${host} is paused.`,
   pausedBody: (kept: string, pausedHost: string, removeNote: string) =>

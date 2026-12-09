@@ -228,6 +228,47 @@ export const freeRechecksViewer = (): Viewer => ({
   now: '2026-10-29T13:00:00Z',
 });
 
+/**
+ * Free, never trialled, a few minutes after a fix re-check proved a fix (screen 2): Fix 1, the
+ * Cloudflare rule blocking GPTBot and PerplexityBot, marked done at 19:58 UTC on Wed 28 Oct and
+ * verified by bad-site's fix re-check of 20:04. Two fix events are added to the fixture; the fix
+ * record takes the status its last event gives it. A stand-in, not a fixture record.
+ */
+export const PROVEN_FIX_ID = 'f0000000-0000-4000-8000-000000000001';
+export const PROVEN_CHECK_ID = 'c0000000-0000-4000-8000-000000000004';
+export function freeProvenDataset(): FixtureDataset {
+  const d = fixture('bad-site');
+  return {
+    ...d,
+    fixes: d.fixes.map((f) =>
+      f.id === PROVEN_FIX_ID
+        ? { ...f, status: 'verified_resolved', rank: null, last_state: 'not_detected' }
+        : f,
+    ),
+    fix_events: [
+      ...d.fix_events,
+      {
+        id: 'fe000000-0000-4000-8000-0000000000a1',
+        fix_id: PROVEN_FIX_ID,
+        at: '2026-10-28T19:58:00Z',
+        kind: 'marked_done',
+        by_seat_id: null,
+      },
+      {
+        id: 'fe000000-0000-4000-8000-0000000000a2',
+        fix_id: PROVEN_FIX_ID,
+        at: '2026-10-28T20:04:30Z',
+        kind: 'verified',
+        check_id: PROVEN_CHECK_ID,
+      },
+    ],
+  };
+}
+export const freeProvenViewer = (): Viewer => ({
+  ...freeFirstViewer(),
+  now: '2026-10-28T20:10:00Z',
+});
+
 /** The dashboard of an account with no site, at bad-site's as_of. */
 export const noSitePreview = () => dashboardView(noSiteDataset(), ACCOUNT_VIEWERS.home());
 

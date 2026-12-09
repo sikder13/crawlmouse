@@ -10,12 +10,17 @@ import {
   freeBackViewer,
   freeFirstViewer,
   freePausedDataset,
+  freeProvenDataset,
+  freeProvenViewer,
+  PROVEN_CHECK_ID,
+  PROVEN_FIX_ID,
   freeRechecksViewer,
   ACCOUNT_VIEWERS,
   dashboardPreview,
 } from '../../../app/(v2-preview)/v2-preview/_preview/accounts';
 import { fixture } from '../fixtures';
 import { dashboardView } from './dashboard';
+import { proofHref } from './fix-proof-link';
 import { viewAt } from './account';
 import { FREE_FIXES, placeOrder } from './free-fixes';
 import { GATES } from '../../entitlement-v2';
@@ -276,5 +281,46 @@ describe('Both re-checks used (screen 3)', () => {
   it('is not the screen once the first re-check is more than 24 hours old', () => {
     const later = { ...viewer(), now: '2026-10-29T23:00:00Z' };
     expect(dashboardView(fixture('bad-site'), later).free!.head.screen).not.toBe('rechecks');
+  });
+});
+
+describe('Fixed, and proven (screen 2)', () => {
+  const proven = () => dashboardView(freeProvenDataset(), freeProvenViewer()).free!;
+
+  it('says which crawler can read the site again, from the fix that was proven', () => {
+    expect(proven().head.screen).toBe('proven');
+    expect(proven().head.title).toBe(
+      'Fixed, and proven: GPTBot and PerplexityBot can read example-outfitter.com again.',
+    );
+  });
+
+  it('says when it was marked done and when the re-check verified it', () => {
+    expect(proven().head.body).toMatch(
+      /^You marked Fix 1 done at \d\d:\d\d [A-Z]+\. The re-check at \d\d:\d\d [A-Z]+ verified it\.$/,
+    );
+  });
+
+  it('opens the proof as its one primary, with the Pro action beside it', () => {
+    const [proof, pro] = proven().head.actions;
+    expect([proof!.label, proof!.primary, proof!.href]).toEqual([
+      'Open the proof',
+      true,
+      proofHref({ fixId: PROVEN_FIX_ID, checkId: PROVEN_CHECK_ID, at: '2026-10-28T20:04:30Z' }),
+    ]);
+    expect([pro!.label, pro!.primary]).toEqual(['Start 14 days of Pro', false]);
+  });
+
+  it('compares AI readability before and after, and counts the re-checks used', () => {
+    const { factsTitle, facts } = proven().head;
+    expect(factsTitle).toBe('Fix 1 · before and after');
+    expect(facts.map((f) => f.key)).toEqual(['before', 'after', 'rechecks']);
+    expect(facts[0]!.grade).not.toBeNull();
+    expect(facts[1]!.grade).not.toBeNull();
+    expect(facts[2]!.value).toBe(`1 of ${GATES.free.manualChecksPerSiteDay}`);
+  });
+
+  it('is not the screen when the latest check is not the re-check that proved a fix', () => {
+    const later = { ...freeProvenViewer(), now: '2026-10-29T13:30:00Z' };
+    expect(dashboardView(freeProvenDataset(), later).free!.head.screen).not.toBe('proven');
   });
 });

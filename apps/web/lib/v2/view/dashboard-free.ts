@@ -10,7 +10,7 @@ import { GATES } from '../../entitlement-v2';
 import { formatPlanPrice } from '../copy/plan-price';
 import { FREE_COPY as COPY } from '../copy/dashboard-free';
 import { TRIAL_DAYS } from '../copy/account';
-import { dayDate, dayDateYear, hourMinuteZoned } from '../format';
+import { dayDate, dayDateYear, hourMinuteZoned, listOf } from '../format';
 import { SITE_COPY } from '../copy/site';
 import { readerRole, primarySite, primarySites, type AccountView } from './account';
 import { aiOf, scheduleCell, seoOf, zoneOf, type GradeCell } from './checks';
@@ -18,11 +18,12 @@ import { action, SITE_SETTINGS_ANCHOR, type ActionView } from './account-actions
 import { titleAmong } from './fix-title';
 import { effortText } from './segment/fixes';
 import { FREE_FIXES } from './free-fixes';
+import { proofHref, standingProof } from './fix-proof-link';
 import { nextCheckLine, type NextChecks } from './site';
 import type { SiteRowView } from './dashboard';
 
 /** The headline card's situations built from today's data (handoff free.md, Screens). */
-export type FreeScreen = 'back' | 'first' | 'rechecks' | 'paused';
+export type FreeScreen = 'back' | 'first' | 'rechecks' | 'paused' | 'proven';
 
 export interface FreeFactView {
   key: string;
@@ -191,7 +192,23 @@ export function freeView(
   // Screen 4 names one paused site; with several paused the back-on-Free screen lists them.
   const pausedSites = primarySites(v).filter((s) => s.paused);
   const paused = pausedSites.length === 1 ? pausedSites[0]! : null;
-  const screen: FreeScreen = capped ? 'rechecks' : paused ? 'paused' : firstRun ? 'first' : 'back';
+  // A fix the latest check, a fix re-check, proved: its standing proof is that check (screen 2).
+  const provenFix =
+    result.trigger === 'fix_recheck'
+      ? (v.d.fixes
+          .filter((f) => f.site_id === primary.id)
+          .filter((f) => standingProof(v.d, f.id, v.now)?.checkId === result.id)
+          .sort((a, b) => a.number - b.number)[0] ?? null)
+      : null;
+  const screen: FreeScreen = capped
+    ? 'rechecks'
+    : paused
+      ? 'paused'
+      : provenFix
+        ? 'proven'
+        : firstRun
+          ? 'first'
+          : 'back';
   const at = (ts: string) => `${dayDate(ts, zone)}, ${hourMinuteZoned(ts, zone)}`;
 
   const head: FreeHeadView = {
@@ -262,6 +279,63 @@ export function freeView(
         grade: null,
       })),
       { key: 'next', label: COPY.nextLabel, sub: null, value: at(nextFree), grade: null },
+    ];
+  } else if (screen === 'proven' && provenFix) {
+    const proof = standingProof(v.d, provenFix.id, v.now)!;
+    const marked = v.d.fix_events
+      .filter(
+        (e) =>
+          e.fix_id === provenFix.id &&
+          e.kind === 'marked_done' &&
+          Date.parse(e.at) <= Date.parse(proof.at),
+      )
+      .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+      .at(-1);
+    const before = v.d.checks.find((c) => c.id === result.previous_check_id) ?? null;
+    const crawlerFix =
+      provenFix.type.endsWith('_blocks_crawler') && provenFix.crawler_uas.length > 0;
+    head.title = crawlerFix
+      ? COPY.provenCrawlers(listOf(provenFix.crawler_uas), primary.host)
+      : COPY.provenFix(provenFix.number, primary.host);
+    head.body = COPY.provenBody(
+      provenFix.number,
+      marked ? hourMinuteZoned(marked.at, zone) : null,
+      hourMinuteZoned(proof.at, zone),
+    );
+    const openProof: ActionView = {
+      ...action(
+        'packet',
+        COPY.openTheProof,
+        { checkId: proof.checkId, fixId: provenFix.id },
+        { primary: true },
+      ),
+      // The proof's link is the one the change log and the site page use (fix-proof-link.ts).
+      href: proofHref(proof),
+    };
+    head.actions = [openProof, owner ? pro : null].filter((x): x is ActionView => x !== null);
+    head.factsTitle = COPY.beforeAfter(provenFix.number);
+    head.facts = [
+      {
+        key: 'before',
+        label: before ? COPY.beforeOn(dayDate(before.finished_at!, zone)) : COPY.beforeLabel,
+        sub: null,
+        value: null,
+        grade: before ? aiOf(before) : null,
+      },
+      {
+        key: 'after',
+        label: COPY.afterOn(dayDate(result.finished_at!, zone)),
+        sub: null,
+        value: null,
+        grade: aiOf(result),
+      },
+      {
+        key: 'rechecks',
+        label: COPY.rechecksFactsTitle,
+        sub: COPY.rechecksPerDay(cap),
+        value: `${counted.length} of ${cap}`,
+        grade: null,
+      },
     ];
   } else if (screen === 'paused' && paused) {
     head.title = COPY.pausedTitle(paused.host);
