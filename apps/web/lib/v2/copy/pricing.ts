@@ -607,7 +607,8 @@ export const PRICING_COPY = {
     opensShortly: { note: 'Paid plans open shortly' },
     /** V2_BILLING on, V2_AGENCY_SALES off (F-251): Pro is on sale, Agency is not. */
     agencyOpensShortly: { note: `The Agency plan ${OPENS_SHORTLY}` },
-    agencyStartFree: { label: 'Start free', note: `The Agency plan ${OPENS_SHORTLY}` },
+    /** The design file's disabled button; the note is production's, unchanged (note 111). */
+    agencyWaiting: { label: 'Opens shortly', note: `The Agency plan ${OPENS_SHORTLY}` },
     proTrialBillingOff: {
       label: `Start with ${trialDays} of Pro`,
       note: 'Same account, no card; paid plans open shortly',
