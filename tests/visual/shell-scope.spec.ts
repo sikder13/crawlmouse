@@ -63,6 +63,8 @@ async function shellStyles(page: import('./pw').Page) {
           .filter((el) => el.getClientRects().length > 0)
           // The header's actions slot holds what the page passes in (Home's own "Start free"), not the shell.
           .filter((el) => !el.closest('[class*="PageShell_actions"]'))
+          // Home's footer theme switch (note 092) is drawn on Home only; theme-choice.spec.ts measures it.
+          .filter((el) => !el.closest('[data-v2-theme-switch]'))
           .map((el) => {
             const cs = getComputedStyle(el);
             const own = props.map((p) => `${p}: ${cs.getPropertyValue(p)}`).join('; ');

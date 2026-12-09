@@ -6,6 +6,7 @@ import { AuditEvent, AuditPageProvider } from '../../../../components/v2/screens
 import { AuditNotice } from '../../../../components/v2/screens/result/ResultStates';
 import { ExplorerScreen } from '../../../../components/v2/screens/map/ExplorerScreen';
 import type { NoticeView } from '../../../../components/v2/screens/account/Notice';
+import { LiveActions } from '../../../../components/v2/screens/account/LiveActions';
 import { FixScreen } from '../../../../components/v2/screens/fix/FixScreen';
 import { AccessScreen } from '../../../../components/v2/screens/segment/AccessScreen';
 import { ChangesScreen } from '../../../../components/v2/screens/segment/ChangesScreen';
@@ -92,7 +93,8 @@ export function SegmentBody({
 }) {
   return (
     <AuditPageProvider page={auditPage(read.checkId, 'segment')}>
-      {segmentScreen(read, segment, fullRender)}
+      {/* A live page: its account actions (the CSV export of a kept audit) submit. */}
+      <LiveActions>{segmentScreen(read, segment, fullRender)}</LiveActions>
     </AuditPageProvider>
   );
 }

@@ -38,6 +38,13 @@ async function readThread(page: Page) {
       { timeout: 20_000 },
     )
     .toBeGreaterThan(0);
+  // A node lights through the file's .4s fill and stroke transition (Product keeps its nodes across a
+  // scroll since note 101, so the fade plays); read the colours once the thread's transitions end.
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every((a) => !((a.effect as KeyframeEffect | null)?.target instanceof SVGElement)),
+  );
   // Product draws its thread in pieces, one svg each, so every thread svg is read.
   return page.evaluate(() => {
     const read = (sel: string) => {

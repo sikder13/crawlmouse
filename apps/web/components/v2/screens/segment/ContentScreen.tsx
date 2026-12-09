@@ -1,10 +1,9 @@
-import { Button } from '../../Button';
 import { Card } from '../../Card';
 import { Heading } from '../../Heading';
 import { hasPacketToCopy } from '../../../../lib/v2/view/no-packet';
 import type { ContentView } from '../../../../lib/v2/view/segment/content';
 import { ContentGrid } from './ContentGrid';
-import { SectionFixes, VerdictCard } from './SegmentParts';
+import { ExportCsv, SectionFixes, VerdictCard } from './SegmentParts';
 import { SegmentShell } from './SegmentShell';
 import layout from '../../layout.module.css';
 import styles from './SegmentScreen.module.css';
@@ -38,9 +37,7 @@ export function ContentScreen({ data }: { data: ContentView }) {
               </div>
             </div>
             <div className={`${layout.row} ${styles.hdActions}`}>
-              <Button variant="quiet" size="sm" href={frame.keepHref}>
-                Export CSV with Pro
-              </Button>
+              <ExportCsv frame={frame} offer="Export CSV with Pro" />
             </div>
           </div>
           <ContentGrid grid={data.grid} initial={data.initial} noFailing={data.noFailing} />
@@ -50,7 +47,7 @@ export function ContentScreen({ data }: { data: ContentView }) {
         heading="Fixes for quotable content"
         fixes={data.fixes}
         note={data.fixesNote}
-        ask={frame.keepHref}
+        asks={frame}
       />
     </SegmentShell>
   );

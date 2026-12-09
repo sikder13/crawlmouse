@@ -81,7 +81,7 @@ describe('every letter the page shows is the engine’s at grade version 2.3.0 (
     expect(check.technical_seo!.score).toBe(79);
     const v = view(SWITCHED_ON);
     expect(v.grade.technical).toEqual({ letter: 'B', score: 79 });
-    expect(v.closing).toEqual({ technical: 'B', score: 79 });
+    expect(v.closing.technical).toEqual({ letter: 'B', score: 79 });
     expect(v.log.lines.some((l) => JSON.stringify(l).includes('B 79'))).toBe(true);
   });
 
