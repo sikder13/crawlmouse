@@ -12,7 +12,7 @@ import { layout } from '../layout';
 import { RECIPIENT_COPY } from '../../copy/agency-reports';
 import { reportConfirmUrl, reportDeclineUrl } from '../links';
 import type { Template } from '../types';
-import { accountNameText, hostText, linkPara, para, small, smallLink } from './parts';
+import { accountNameText, button, hostText, para, small, smallLink } from './parts';
 
 export interface ReportConfirmInput {
   token: string;
@@ -62,7 +62,7 @@ export const reportConfirm: Template<ReportConfirmInput> = ({
       title: subject,
       body: [
         para(lead),
-        linkPara(link, 'Confirm the reports'),
+        button(link, 'Confirm the reports'),
         small(`${rule} ${ignore}`),
         small(forGood),
         smallLink(decline, declineButton),

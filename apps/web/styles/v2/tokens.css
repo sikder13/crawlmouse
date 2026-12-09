@@ -30,6 +30,8 @@
   --v2-line2: #e1e7f0; /* pal1: --line2 */
   --v2-ctl: #6c7990; /* pal1: --ctl */
   --v2-railbg: #ffffff; /* pal1: --rail */
+  --v2-rail-on: #e8f0fc; /* pal1: --rail-on */
+  --v2-rail-hover: #f2f5fa; /* pal1: --rail-hover */
   /* A wide table's edge shade: the text colour thinned, so it reads on light and dark alike */
   --v2-table-shade: color-mix(
     in srgb,
@@ -224,6 +226,8 @@
     --v2-line2: #1b2842; /* pal1: --line2 */
     --v2-ctl: #6c7892; /* pal1: --ctl */
     --v2-railbg: color-mix(in srgb, var(--v2-bg) 70%, #000 30%); /* pal1: --rail */
+    --v2-rail-on: var(--v2-s2); /* pal1: --rail-on */
+    --v2-rail-hover: var(--v2-s1); /* pal1: --rail-hover */
     --v2-fg: #f4efe6; /* pal1: --fg */
     --v2-fg2: #cfc8bb; /* pal1: --fg2 */
     --v2-mut: #9aa4b6; /* pal1: --mut */
@@ -306,6 +310,8 @@
   --v2-line2: #1b2842; /* pal1: --line2 */
   --v2-ctl: #6c7892; /* pal1: --ctl */
   --v2-railbg: color-mix(in srgb, var(--v2-bg) 70%, #000 30%); /* pal1: --rail */
+  --v2-rail-on: var(--v2-s2); /* pal1: --rail-on */
+  --v2-rail-hover: var(--v2-s1); /* pal1: --rail-hover */
   --v2-fg: #f4efe6; /* pal1: --fg */
   --v2-fg2: #cfc8bb; /* pal1: --fg2 */
   --v2-mut: #9aa4b6; /* pal1: --mut */

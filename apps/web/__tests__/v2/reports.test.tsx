@@ -38,7 +38,7 @@ describe('Reports against Final-Reports', () => {
   });
 
   it('marks Reports in the rail and has one orange element: Make the PDF', () => {
-    expect(html).toMatch(/aria-current="page"[^>]*>Reports[ <]/);
+    expect(html).toMatch(/aria-current="page"[^>]*><span>Reports</);
     expect(primaries(html)).toHaveLength(1);
     expect(html).toMatch(/data-v2-primary=""[^>]*>Make the PDF</);
   });

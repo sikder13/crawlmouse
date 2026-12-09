@@ -32,7 +32,7 @@ describe('Settings against Final-Settings', () => {
   });
 
   it('marks Settings in the rail and has one orange element: Save', () => {
-    expect(html).toMatch(/aria-current="page"[^>]*>Settings[ <]/);
+    expect(html).toMatch(/aria-current="page"[^>]*><span>Settings</);
     expect(primaries(html)).toHaveLength(1);
     expect(html).toMatch(/data-v2-primary=""[^>]*>Save</);
   });

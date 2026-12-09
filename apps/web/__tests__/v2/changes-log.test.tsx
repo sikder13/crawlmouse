@@ -52,7 +52,7 @@ describe('the Changes log, rendered', () => {
 
   it('marks Changes in the rail and has no orange element', () => {
     const html = render();
-    expect(html).toMatch(/aria-current="page"[^>]*>Changes[ <]/);
+    expect(html).toMatch(/aria-current="page"[^>]*><span>Changes</);
     expect(html).not.toContain('data-v2-primary');
   });
 

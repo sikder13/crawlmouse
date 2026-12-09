@@ -107,6 +107,11 @@ export function renderedPills(markup: string) {
 export const SHELL = [
   /<nav\b[^>]*aria-label="Primary"[^>]*>[\s\S]*?<\/nav>/g,
   /<footer\b[\s\S]*?<\/footer>/g,
+  // The signed-in shell's links, top bar and foot link (PR a): the d1 v2-* files' shell replaced the
+  // locked artboards' rail on purpose; __tests__/v2/account-shell.test.tsx checks it instead.
+  /<nav\b[^>]*aria-label="Main"[^>]*>[\s\S]*?<\/nav>/g,
+  /<header\b[^>]*data-v2-top-bar=""[^>]*>[\s\S]*?<\/header>/g,
+  /<a\b[^>]*data-v2-rail-plan=""[^>]*>[\s\S]*?<\/a>/g,
 ];
 
 /** RC-20: the shell's skip link and its target, which the locked artboards predate. */

@@ -102,7 +102,7 @@ async function orangeElements(page: Page) {
         const alpha = parts[3] === undefined ? 1 : Number(parts[3]);
         return alpha > 0 && triples.includes(parts.slice(0, 3).join(','));
       });
-    const out: { tag: string; primary: boolean; props: string[] }[] = [];
+    const out: { tag: string; primary: boolean; props: string[]; text: string }[] = [];
     const rendered = (c: string) => c !== 'none' && c !== 'normal';
     for (const el of Array.from(document.querySelectorAll('body *'))) {
       if (el.closest('a[aria-label="Crawlmouse home"], [data-v2-brand], nextjs-portal')) continue;
@@ -150,6 +150,9 @@ async function orangeElements(page: Page) {
             tag: `${el.tagName.toLowerCase()}${pseudo ?? ''}`,
             primary: !pseudo && el.hasAttribute('data-v2-primary'),
             props,
+            text: (pseudo ? s.content.replace(/^["']|["']$/g, '') : (el.textContent ?? ''))
+              .replace(/\s+/g, ' ')
+              .trim(),
           });
         }
       }
@@ -327,12 +330,14 @@ for (const width of LAYOUT_WIDTHS) {
         }
       });
 
-      test(`${p.name}: orange paint on ${p.orange === null ? 'at most one element' : p.orange === 1 ? 'exactly one element, the primary action' : p.orange === 4 ? 'exactly four elements, the primary actions among them' : 'no element: nothing for the reader to do yet'} (rule 3)`, async ({
+      test(`${p.name}: orange paint on ${p.accents ? `the design file's accents: ${p.accents.join(', ')}` : p.orange === null ? 'at most one element' : p.orange === 1 ? 'exactly one element, the primary action' : p.orange === 4 ? 'exactly four elements, the primary actions among them' : 'no element: nothing for the reader to do yet'} (rule 3)`, async ({
         page,
       }) => {
         await openPreview(page, p.path);
         const orange = await orangeElements(page);
-        if (p.orange === 1) {
+        if (p.accents) {
+          expect(orange.map((o) => o.text).sort()).toEqual([...p.accents].sort());
+        } else if (p.orange === 1) {
           expect(orange).toHaveLength(1);
           expect(orange[0]?.primary).toBe(true);
         } else if (p.orange === 4) {
@@ -615,6 +620,9 @@ test.describe('text on a phone, at 390px (owner ruling 2026-11-08)', () => {
       page,
     }) => {
       await openPreview(page, path);
+      // The signed-in rail sits behind the top bar's menu on a phone (the d1 v2-* files' shell): its
+      // words are reached by opening it, so they are measured with it open.
+      await page.locator('[data-v2-menu-button]').click();
       const r = await page.evaluate(() => {
         const skip = new Set(['SCRIPT', 'STYLE', 'TEMPLATE', 'NOSCRIPT', 'TITLE']);
         const gone: string[] = [];

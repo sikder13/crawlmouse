@@ -101,6 +101,11 @@
 .m2 .btn.acc:hover {
   filter: brightness(1.06);
 }
+/* A plan not on sale yet: the file's span.btn with aria-disabled, at .6 and no pointer. */
+.m2 .btn.off {
+  opacity: 0.6;
+  cursor: default;
+}
 .m2 .btn:focus-visible,
 .m2 .field:focus-visible {
   outline: 2px solid var(--v2-m2-acc);
@@ -183,6 +188,11 @@
 }
 .m2 .final h2 {
   margin: 0 auto;
+}
+/* The lead is a 60ch box: text-align centres its lines, its margins centre the box. */
+.m2 .final .lead {
+  margin-left: auto;
+  margin-right: auto;
 }
 @media (max-width: 760px) {
   .m2 .wrap {

@@ -93,6 +93,5 @@ export const HOME_COPY = {
   },
   close: {
     h2: 'Your grade is a few minutes away.',
-    yours: 'Your letter, a few minutes away',
   },
 } as const;

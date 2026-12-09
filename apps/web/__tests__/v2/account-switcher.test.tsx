@@ -222,7 +222,7 @@ describe('the account frame', () => {
     const [brand, account, nav] = [
       html.indexOf('aria-label="Crawlmouse home"'),
       html.indexOf('data-v2-account-switcher'),
-      html.indexOf('aria-label="Primary"'),
+      html.indexOf('aria-label="Main"'),
     ];
     expect(brand).toBeGreaterThan(-1);
     expect(account).toBeGreaterThan(brand);

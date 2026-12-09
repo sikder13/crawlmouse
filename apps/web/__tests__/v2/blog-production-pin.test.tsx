@@ -16,6 +16,19 @@
  *
  * The words are the text of <main>: scripts and comments removed, each tag a space, entities
  * decoded, whitespace collapsed; the fixture holds production's read the same way.
+ *
+ * The share tags (every `og:`, `twitter:`, `article:`, `profile:` and `book:` meta, in order) were
+ * read later, signed out, on 2026-12-09 at 09:28 UTC at production commit 8fb8efe9d
+ * (`socialCapturedAt`, `socialCommit`): those `<meta property|name content>` tags of the served
+ * <head>, entities decoded. This
+ * branch's are built by Next's own code (`next/dist/lib/metadata`): the page's `openGraph` and
+ * `twitter` replace the root layout's whole, as Next merges them; the root's `opengraph-image.tsx`
+ * is the layout's image; `resolveOpenGraph`, `resolveTwitter` and Next's twitter fill from openGraph
+ * resolve them; `OpenGraphMetadata` and `TwitterMetadata` render them. ONE PART IS NOT COMPARED BYTE
+ * FOR BYTE: the query Next adds to a file image's URL, a content hash of the file made at build
+ * (production serves `/opengraph-image?e3658e0e44112359`; Next's `interpolateName` over the source
+ * here gives `6204389804abf8fd`, so the build hashes something other than the bare source). For a
+ * file image the test requires the same path and a 16-hex query, and nothing more.
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -43,6 +56,13 @@ vi.mock('server-only', () => ({}));
 vi.mock('next/headers', () => ({ headers: async () => new Headers() }));
 vi.mock('@/lib/analytics-server', () => ({ captureServerEvent: async () => {} }));
 
+import type { Metadata } from 'next';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { OpenGraphMetadata, TwitterMetadata } from 'next/dist/lib/metadata/generate/opengraph';
+import {
+  resolveOpenGraph,
+  resolveTwitter,
+} from 'next/dist/lib/metadata/resolvers/resolve-opengraph';
 import { metadata as rootMetadata } from '../../app/layout';
 import sitemap from '../../app/sitemap';
 import { organizationLd } from '../../lib/seo/jsonld';
@@ -58,6 +78,8 @@ interface ProdPage {
   h1: string[];
   jsonLd: unknown[];
   mainWords: string | null;
+  /** Every og:, twitter:, article:, profile: and book: meta of the served head, in order. */
+  social: [string, string][];
 }
 interface SitemapEntry {
   path: string;
@@ -70,6 +92,8 @@ const fixture = JSON.parse(
 ) as {
   commit: string;
   capturedAt: string;
+  socialCommit: string;
+  socialCapturedAt: string;
   sitemap: SitemapEntry[];
   pages: Record<string, ProdPage>;
 };
@@ -162,6 +186,103 @@ describe('each page keeps what production serves', () => {
       expect(built.map(canon).sort(), `${path} JSON-LD`).toEqual(prod.jsonLd.map(canon).sort());
 
       expect(words(main!.innerHTML), `${path} words`).toBe(prod.mainWords);
+    });
+  }
+});
+
+/** A file image's URL as Next serves it: its path and a 16-hex build hash, the hash replaced. */
+const FILE_IMAGE = /^(https:\/\/[^/]+\/(?:[^?]+\/)?opengraph-image)\?[0-9a-f]{16}$/;
+const BUILD_HASH = '?<build hash>';
+/** A stand-in hash for the file image this side builds, masked like production's. */
+const ANY_HASH = '?0000000000000000';
+const maskFileImage = (tags: [string, string][]): [string, string][] =>
+  tags.map(([k, v]) => [k, v.replace(FILE_IMAGE, `$1${BUILD_HASH}`)]);
+
+/**
+ * The share tags Next renders for a page with metadata `page` under the root layout, by Next's own
+ * resolvers and components. The root's file image goes where Next puts it: on the layout's
+ * openGraph, which a page's own openGraph replaces whole.
+ */
+async function socialTags(
+  page: Metadata,
+  path: string,
+  title: string | null,
+  description: string | null,
+) {
+  const metadataBase = rootMetadata.metadataBase as URL;
+  const context = { trailingSlash: false, isStaticMetadataRouteFile: false };
+  // Read after the switches are set: the image's alt follows V2_CHECKS_PUBLIC, read at import.
+  vi.resetModules();
+  const rootImage = await import('../../app/opengraph-image');
+  // In the order of Next's image loader (next-metadata-image-loader.js), which the tags follow.
+  const fileImage = {
+    alt: rootImage.alt,
+    type: rootImage.contentType,
+    url: `/opengraph-image${ANY_HASH}`,
+    width: rootImage.size.width,
+    height: rootImage.size.height,
+  };
+  const layoutOg = {
+    ...rootMetadata.openGraph,
+    images: rootMetadata.openGraph?.images ?? [fileImage],
+  };
+  const og = page.openGraph !== undefined ? page.openGraph : layoutOg;
+  const tw = page.twitter !== undefined ? page.twitter : rootMetadata.twitter;
+  const openGraph = await resolveOpenGraph(og, metadataBase, Promise.resolve(path), context, null);
+  let twitter = resolveTwitter(tw, metadataBase, context, null);
+  // Next's twitter fill (resolve-metadata.js, postProcessMetadata): what twitter leaves unset it
+  // takes from openGraph, then the page.
+  if (openGraph) {
+    const hasTitle = (t: { title?: unknown } | null | undefined) =>
+      !!t && !!(t.title as { absolute?: string } | null)?.absolute;
+    const fill: Record<string, unknown> = {};
+    if (!hasTitle(twitter)) fill.title = hasTitle(openGraph) ? openGraph.title : title;
+    if (!twitter?.description) fill.description = openGraph.description || description || undefined;
+    if (!twitter?.images?.length) fill.images = openGraph.images;
+    if (Object.keys(fill).length > 0) {
+      const part = resolveTwitter(fill as never, metadataBase, context, null);
+      twitter = twitter
+        ? {
+            ...twitter,
+            ...('title' in fill && { title: part?.title ?? twitter.title }),
+            ...('description' in fill && { description: part?.description }),
+            ...('images' in fill && { images: part?.images }),
+          }
+        : part;
+    }
+  }
+  const html = renderToStaticMarkup(
+    <>
+      <OpenGraphMetadata openGraph={openGraph} />
+      <TwitterMetadata twitter={twitter} />
+    </>,
+  );
+  const doc = new JSDOM(`<!doctype html><head>${html}</head>`).window.document;
+  return maskFileImage(
+    [...doc.querySelectorAll('meta')].map((m) => [
+      m.getAttribute('property') ?? m.getAttribute('name') ?? '',
+      m.getAttribute('content') ?? '',
+    ]),
+  );
+}
+
+describe('each page keeps production’s share tags (og: and twitter:)', () => {
+  it('the fixture read them: every page has an og:title and a twitter:card', () => {
+    expect(fixture.socialCommit).toMatch(/^[0-9a-f]{40}$/);
+    for (const [path, prod] of Object.entries(fixture.pages)) {
+      const keys = prod.social.map(([k]) => k);
+      expect(keys, path).toContain('og:title');
+      expect(keys, path).toContain('twitter:card');
+    }
+  });
+
+  for (const [path, prod] of Object.entries(fixture.pages)) {
+    it(path, async () => {
+      productionSwitches();
+      const page = await loadPage(path, 'on');
+      const head = headFromMetadata(page.meta, rootMetadata, ORIGIN);
+      const built = await socialTags(page.meta, path, head.title, head.descriptions[0] ?? null);
+      expect(built, `${path} og: and twitter:`).toEqual(maskFileImage(prod.social));
     });
   }
 });

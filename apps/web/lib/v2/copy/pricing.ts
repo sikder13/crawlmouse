@@ -377,11 +377,6 @@ export function compareGroups(
           cells: byTier((t) => (g[t].slack ? true : null)),
         },
         {
-          text: 'Crawlers seen on your site (observed activity)',
-          capabilities: ['observed_crawlers'],
-          cells: byTier((t) => (g[t].observedCrawlerActivity ? true : null)),
-        },
-        {
           text: 'PDF, CSV and JSON export',
           capabilities: ['exports'],
           cells: byTier((t) => (g[t].exports ? true : null)),
@@ -429,12 +424,6 @@ export function compareGroups(
     },
   ];
 }
-
-/** FACTS B2: what Pro adds to the crawler tests. */
-const OBSERVED: Tagged = {
-  text: 'Pro also lists the crawlers it has seen on your site (observed activity).',
-  capabilities: ['observed_crawlers'],
-};
 
 export const PRICING_COPY = {
   /** The page's title, v1's (app/pricing/page.tsx), before the root layout adds the site name. */
@@ -535,10 +524,7 @@ export const PRICING_COPY = {
         : 'Every plan tests the same AI crawlers on a sample of your pages: OAI-SearchBot, ChatGPT-User, PerplexityBot, Claude-SearchBot, GPTBot and ClaudeBot. Googlebot and Bingbot are shown by robots.txt.',
       capabilities: aiLetter ? ['free_audit', 'ai_letter'] : ['free_audit'],
     },
-    OBSERVED,
   ],
-  /** The sentence on the crawlers Pro has seen, which the page shows on its own. */
-  observed: (): Tagged => OBSERVED,
   /** `agencyOnSale`: Agency yearly is offered from Settings only while Agency is on sale (F-251). */
   annual: (billing: boolean, agencyOnSale: boolean): Tagged[] => {
     const [first, second] = ANNUAL_RENEWAL_REMINDER_DAYS;
@@ -607,7 +593,8 @@ export const PRICING_COPY = {
     opensShortly: { note: 'Paid plans open shortly' },
     /** V2_BILLING on, V2_AGENCY_SALES off (F-251): Pro is on sale, Agency is not. */
     agencyOpensShortly: { note: `The Agency plan ${OPENS_SHORTLY}` },
-    agencyStartFree: { label: 'Start free', note: `The Agency plan ${OPENS_SHORTLY}` },
+    /** The design file's disabled button; the note is production's, unchanged (note 111). */
+    agencyWaiting: { label: 'Opens shortly', note: `The Agency plan ${OPENS_SHORTLY}` },
     proTrialBillingOff: {
       label: `Start with ${trialDays} of Pro`,
       note: 'Same account, no card; paid plans open shortly',
