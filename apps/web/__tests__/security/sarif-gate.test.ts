@@ -207,8 +207,8 @@ describe('the reviewed baseline against the results it was written from', () => 
   const baseline = read('../../../../.github/workflows/scripts/codeql-baseline.json');
   const sarif = read('codeql-2026-11-08.sarif.json');
 
-  it('expires on 2026-12-08, and every entry carries a verdict', () => {
-    expect(baseline.expires).toBe('2026-12-08');
+  it('expires on 2027-01-10, and every entry carries a verdict', () => {
+    expect(baseline.expires).toBe('2027-01-10');
     for (const e of baseline.entries)
       expect(String(e.verdict).trim().length, e.file).toBeGreaterThan(20);
   });
@@ -221,6 +221,6 @@ describe('the reviewed baseline against the results it was written from', () => 
   });
 
   it('the day after it expires, all 21 fail', () => {
-    expect(gate([sarif], { baseline, now: at('2026-12-09T00:00:00Z') }).blocking).toHaveLength(21);
+    expect(gate([sarif], { baseline, now: at('2027-01-11T00:00:00Z') }).blocking).toHaveLength(21);
   });
 });
