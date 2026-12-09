@@ -627,6 +627,8 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Final-Dashboard-Pro                                 | `/v2-preview/screens/dashboard-pro`                      | screen    |                                       |
 | Dashboard Pro, quiet week                           | `/v2-preview/screens/dashboard-pro/quiet`                | screen    |                                       |
 | Dashboard Pro, payment due                          | `/v2-preview/screens/dashboard-pro/payfail`              | screen    |                                       |
+| Dashboard Pro, first result                         | `/v2-preview/screens/dashboard-pro/done`                 | screen    |                                       |
+| Dashboard Pro, fix re-checking                      | `/v2-preview/screens/dashboard-pro/waiting`              | screen    |                                       |
 | Dashboard, clean (stand-in Free account, H5)        | `/v2-preview/screens/dashboard/clean`                    | screen    |                                       |
 | Dashboard, withheld                                 | `/v2-preview/screens/dashboard/withheld`                 | screen    |                                       |
 | Final-Site                                          | `/v2-preview/screens/site`                               | screen    |                                       |

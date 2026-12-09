@@ -220,6 +220,16 @@ export const PREVIEWS: PreviewEntry[] = [
     kind: 'screen',
   },
   {
+    path: '/v2-preview/screens/dashboard-pro/done',
+    name: 'Dashboard Pro, first result',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/dashboard-pro/waiting',
+    name: 'Dashboard Pro, fix re-checking',
+    kind: 'screen',
+  },
+  {
     path: '/v2-preview/screens/dashboard/clean',
     name: 'Dashboard, clean (stand-in Free account, H5)',
     kind: 'screen',
