@@ -205,9 +205,11 @@ test.describe('primitive finish, reduced motion', () => {
 });
 
 /**
- * Pricing's closing form: the design file draws its button `class="btn acc"` (pricing-hifi.html,
- * section.final), the orange primary Home's closing form has. It shipped as the plain white button
- * (note 110), and a screenshot under the tolerance can hold either, so the fill is read here.
+ * Pricing's buttons as pricing-hifi.html draws them (notes 110, 111): the closing form's button and
+ * the feature table's Pro button are `btn acc` (section.final, :767), and Agency, not on sale, is a
+ * dimmed `span.btn` with aria-disabled in its card and in the table (:726, :767). Production drew
+ * the first two plain and Agency as a live "Start free" link. A screenshot under the tolerance can
+ * hold either, so the computed values are read here.
  */
 for (const scheme of SCHEMES) {
   test.describe(`Pricing's closing button, ${scheme}`, () => {
@@ -219,6 +221,31 @@ for (const scheme of SCHEMES) {
       await expect(start).toHaveCount(1);
       expect(await style(start, 'background-color')).toBe(ACCENT[scheme]);
       expect(await style(start, 'border-top-color')).toBe(ACCENT[scheme]);
+    });
+
+    test("the feature table's Pro button is the accent, as the file's last row draws it", async ({
+      page,
+    }) => {
+      await openPreview(page, '/v2-preview/screens/pricing');
+      const pro = page.getByRole('table').getByRole('link', { name: 'Start with 14 days of Pro' });
+      await expect(pro).toHaveCount(1);
+      expect(await style(pro, 'background-color')).toBe(ACCENT[scheme]);
+      expect(await style(pro, 'border-top-color')).toBe(ACCENT[scheme]);
+    });
+
+    test('Agency, not on sale: the card and the table draw the file’s dimmed, disabled button', async ({
+      page,
+    }) => {
+      await openPreview(page, '/v2-preview/screens/pricing?agency=closed');
+      for (const where of [page.getByRole('group', { name: 'Agency' }), page.getByRole('table')]) {
+        const waiting = where.getByText('Opens shortly', { exact: true });
+        await expect(waiting).toHaveCount(1);
+        expect(await waiting.evaluate((el) => el.tagName)).toBe('SPAN');
+        await expect(waiting).toHaveAttribute('aria-disabled', 'true');
+        expect(await style(waiting, 'opacity')).toBe('0.6');
+        expect(await style(waiting, 'cursor')).toBe('default');
+        await expect(where.getByRole('link', { name: 'Start free' })).toHaveCount(0);
+      }
     });
   });
 }
