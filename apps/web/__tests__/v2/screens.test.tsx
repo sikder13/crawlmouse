@@ -15,7 +15,7 @@ import { RESULT_PREVIEWS } from '../../app/(v2-preview)/v2-preview/_preview/scre
 import { COPY_CHANGES } from '../../lib/v2/copy-registry';
 import { findCheck, fixture } from '../../lib/v2/fixtures';
 import { EDGE_PILL } from '../../lib/v2/sentences';
-import { CHECKS, recording } from '../../lib/v2/recordings';
+import { CHECKS } from '../../lib/v2/recordings';
 import {
   expected,
   firstDifference,
