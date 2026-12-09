@@ -41,7 +41,7 @@ export function AuditForm({
   label?: string;
   /** A label shown above the field; without it the field is "Website URL", for screen readers only. */
   fieldLabel?: string;
-  /** The hero form carries the screen's one orange element; the closing repeat is neutral. */
+  /** The accent button. Home's and Pricing's closing forms take it too, as their design files draw them. */
   primary: boolean;
   start?: boolean;
   className?: string;

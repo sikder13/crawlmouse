@@ -22,6 +22,12 @@ export const pricingSignedOut = () => pricingView({ kind: 'signed_out' }, 'month
 /** The same, on Yearly: what the switch swaps to. */
 export const pricingSignedOutYear = () => pricingView({ kind: 'signed_out' }, 'year', AT, FLAGS);
 
+/** Signed out while Agency sales are closed, as production is (note 111): Agency waits. */
+const CLOSED = { ...FLAGS, agencySales: false };
+export const pricingAgencyClosed = () => pricingView({ kind: 'signed_out' }, 'month', AT, CLOSED);
+export const pricingAgencyClosedYear = () =>
+  pricingView({ kind: 'signed_out' }, 'year', AT, CLOSED);
+
 /** Signed in on a Free account whose Pro trial was used: Pro is the paid checkout. */
 export const pricingSignedIn = () =>
   pricingView(
