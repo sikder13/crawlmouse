@@ -229,6 +229,18 @@ export const PREVIEWS: PreviewEntry[] = [
     name: 'Dashboard Pro, fix re-checking',
     kind: 'screen',
   },
+  // The Pro Reports page (v2-reports.html), S1: a PDF just made, a fix proven, no site yet.
+  { path: '/v2-preview/screens/reports-pro', name: 'Final-Reports-Pro', kind: 'screen' },
+  {
+    path: '/v2-preview/screens/reports-pro/proof',
+    name: 'Reports Pro, fix proven',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/reports-pro/empty',
+    name: 'Reports Pro, no site yet',
+    kind: 'screen',
+  },
   {
     path: '/v2-preview/screens/dashboard/clean',
     name: 'Dashboard, clean (stand-in Free account, H5)',

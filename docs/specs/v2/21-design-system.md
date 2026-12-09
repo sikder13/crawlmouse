@@ -631,6 +631,9 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Dashboard Pro, payment due                          | `/v2-preview/screens/dashboard-pro/payfail`              | screen    |                                       |
 | Dashboard Pro, first result                         | `/v2-preview/screens/dashboard-pro/done`                 | screen    |                                       |
 | Dashboard Pro, fix re-checking                      | `/v2-preview/screens/dashboard-pro/waiting`              | screen    |                                       |
+| Final-Reports-Pro                                   | `/v2-preview/screens/reports-pro`                        | screen    |                                       |
+| Reports Pro, fix proven                             | `/v2-preview/screens/reports-pro/proof`                  | screen    |                                       |
+| Reports Pro, no site yet                            | `/v2-preview/screens/reports-pro/empty`                  | screen    |                                       |
 | Dashboard, clean (stand-in Free account, H5)        | `/v2-preview/screens/dashboard/clean`                    | screen    |                                       |
 | Dashboard, withheld                                 | `/v2-preview/screens/dashboard/withheld`                 | screen    |                                       |
 | Final-Site                                          | `/v2-preview/screens/site`                               | screen    |                                       |
