@@ -1,0 +1,60 @@
+.facts {
+  margin: 0;
+  padding-left: 32px;
+  border-left: 1px solid var(--v2-line);
+}
+
+.title {
+  font-family: var(--v2-font-mono);
+  font-size: var(--v2-text-micro);
+  color: var(--v2-mut);
+}
+
+.fact {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--v2-line);
+}
+
+.fact:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.title + .fact {
+  padding-top: 12px;
+}
+
+.fact dt {
+  display: grid;
+  gap: 4px;
+}
+
+.label {
+  font-weight: 600;
+  font-size: var(--v2-text-small, 14px);
+}
+
+.sub {
+  color: var(--v2-mut);
+  font-size: var(--v2-text-micro);
+}
+
+.fact dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+}
+
+/* Under the head's words on a phone, with a rule above instead of beside. */
+@media (max-width: 760px) {
+  .facts {
+    padding-left: 0;
+    border-left: 0;
+    border-top: 1px solid var(--v2-line);
+    padding-top: 12px;
+  }
+}

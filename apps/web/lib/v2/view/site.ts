@@ -8,6 +8,7 @@ import { siteUrl } from '../../site-url';
 import {
   instant,
   scoredCrawlersMeasured,
+  UNMEASURED_VERDICTS,
   type Check,
   type CrawlerResult,
   type Fix,
@@ -142,6 +143,12 @@ export interface SitePublicLink {
   mintCheckId: string | null;
 }
 
+export interface SiteFacts {
+  /** "This check" on the day it ran; "Last check, Fri 30 Oct" after. */
+  title: string;
+  rows: { label: string; value: string; note: string | null }[];
+}
+
 export interface SiteView {
   header: {
     /** The headline sentence (site-headline.ts), or the host when the check holds none. */
@@ -152,6 +159,8 @@ export interface SiteView {
     verdicts: Verdict[];
     line: string;
     actions: ActionView[];
+    /** The card beside the headline: the latest result's grades, crawlers in and next check. */
+    facts: SiteFacts;
   };
   grades: {
     title: string;
@@ -329,6 +338,61 @@ function aiCard(c: Check, prev: Check | null, zone: string, now: string): GradeC
       ? aiWithheldSummary(c, scoredCrawlersMeasured(c.crawlers))
       : null,
     verdicts,
+  };
+}
+
+const GETS_IN: readonly Verdict[] = ['allowed', 'allowed_thin'];
+
+function siteFacts(
+  v: AccountView,
+  site: Site,
+  result: Check,
+  prev: Check | null,
+  nextAt: string | null,
+): SiteFacts {
+  const zone = zoneOf(v);
+  const cell = (g: GradeCell | null) => (g ? `${g.letter} ${g.score}` : SITE_COPY.facts.withheld);
+  // The grade before, beside each, only when both checks were graded under one version (note 079).
+  const before = (of: (c: Check) => GradeCell | null) => {
+    const was = prev && prev.grade_version === result.grade_version ? of(prev) : null;
+    return was && of(result)
+      ? `${cell(was)} on ${sinceDay(prev!.finished_at!, result.finished_at!, v.now, zone)}`
+      : null;
+  };
+  const scored = result.crawlers.filter(
+    (r) => r.scored && !UNMEASURED_VERDICTS.includes(r.verdict),
+  );
+  const getIn = scored.filter((r) => GETS_IN.includes(r.verdict)).length;
+  const sameDay = dayDate(result.finished_at!, zone) === dayDate(v.now, zone);
+  return {
+    title: sameDay
+      ? SITE_COPY.facts.thisCheck
+      : SITE_COPY.facts.lastCheck(dayDate(result.finished_at!, zone)),
+    rows: [
+      { label: 'Technical SEO', value: cell(seoOf(result)), note: before(seoOf) },
+      { label: 'AI readability', value: cell(aiOf(result)), note: before(aiOf) },
+      ...(scored.length
+        ? [
+            {
+              label: SITE_COPY.facts.scored,
+              value: SITE_COPY.facts.getIn(getIn, scored.length),
+              note: null,
+            },
+          ]
+        : []),
+      ...(nextAt
+        ? [
+            {
+              label: SITE_COPY.facts.next,
+              value: nextAt,
+              note:
+                v.gates.schedule === 'monthly_first_site_only' && site.id === primarySite(v).id
+                  ? SITE_COPY.facts.monthlyOnFree
+                  : null,
+            },
+          ]
+        : []),
+    ],
   };
 }
 
@@ -699,6 +763,7 @@ export function siteView(
       host: site.host,
       verdicts: headline.verdicts,
       line,
+      facts: siteFacts(v, site, result, prev, nextAt),
       actions: [
         openLatest(!target),
         action('runCheck', 'Run a check now', { id: site.id }),

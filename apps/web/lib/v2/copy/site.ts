@@ -24,6 +24,16 @@ const DEPLOY_BUCKET_MINUTES = DEPLOY_BUCKET_S / 60;
 export const FIX_PLACE_HEADER = 'Order';
 
 export const SITE_COPY = {
+  /** The card beside the site page's headline (v2-site.html). */
+  facts: {
+    thisCheck: 'This check',
+    lastCheck: (day: string) => `Last check, ${day}`,
+    withheld: 'withheld',
+    scored: 'Scored AI crawlers',
+    getIn: (n: number, of: number) => `${n} of ${of} get in`,
+    next: 'Next check',
+    monthlyOnFree: 'Monthly on Free',
+  },
   /** The page's headline (v2-site.html screens 1, 3, 10); every name in it comes from a record. */
   sinceWeekday: (day: string) => `Since ${day}’s check`,
   sinceDate: (date: string) => `Since the check of ${date}`,
@@ -403,6 +413,16 @@ SITE_CHANGES.push(
     source: PLACE_SOURCE,
   },
 );
+
+SITE_CHANGES.push({
+  screen: 'site',
+  kind: 'ruling',
+  locked: 'Open the Claude-SearchBot packet · +19 AI Grades, six checks',
+  rendered:
+    'Open the Claude-SearchBot packet · +19 AI This check Technical SEO B+ 80 on Thu B 79 AI readability D 41 on Thu F 22 Scored AI crawlers 2 of 4 get in Next check Fri 6 Nov around 06:00 EST Grades, six checks',
+  source:
+    'Owner ruling: the approved v2 app design (d1 v2-site.html screen 1, CTO notes 070 and 073) sets a "This check" card beside the headline: each grade beside the one before, the scored AI crawlers that get in, and the next check (view: site.ts siteFacts)',
+});
 
 export const SITE_ADDITIONS: Addition[] = [
   {

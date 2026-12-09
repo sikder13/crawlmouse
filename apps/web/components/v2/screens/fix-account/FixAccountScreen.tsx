@@ -3,6 +3,7 @@ import { FIX_ACCOUNT_COPY as COPY } from '../../../../lib/v2/copy/fix-account';
 import type { FixAccountPage } from '../../../../lib/v2/view/fix-account';
 import { AccountFrame } from '../account/AccountFrame';
 import { ActionControl } from '../account/ActionControl';
+import { Facts } from '../account/Facts';
 import { PacketCard } from '../fix/FixScreen';
 import styles from './FixAccountScreen.module.css';
 
@@ -37,20 +38,7 @@ export function FixAccountScreen({ data }: { data: FixAccountPage }) {
               </div>
             ) : null}
           </div>
-          <dl className={styles.facts} aria-label={facts.title} data-v2-fix-facts="">
-            <div className={styles.factsTitle} aria-hidden="true">
-              {facts.title}
-            </div>
-            {facts.rows.map((r) => (
-              <div key={r.label} className={styles.fact}>
-                <dt>
-                  <span className={styles.factLabel}>{r.label}</span>
-                  {r.note ? <span className={styles.factSub}>{r.note}</span> : null}
-                </dt>
-                <dd>{r.value}</dd>
-              </div>
-            ))}
-          </dl>
+          <Facts title={facts.title} rows={facts.rows} data-v2-fix-facts="" />
         </Card>
         {closed ? (
           <StepsNote heading={null} body={closed} />

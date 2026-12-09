@@ -10,6 +10,7 @@ import { COMING_SOON } from '../../../../lib/v2/features';
 import { ComingMark } from '../agencies/Capability';
 import { AccountFrame } from '../account/AccountFrame';
 import { ActionControl } from '../account/ActionControl';
+import { Facts } from '../account/Facts';
 import { Notice, type NoticeView } from '../account/Notice';
 import { MarkDone } from './MarkDone';
 import { PublicLinkControl } from './PublicLink';
@@ -75,19 +76,22 @@ export function SiteScreen({
   const { header, grades, crawlers, fixes, settings, alerts } = data;
   return (
     <AccountFrame shell={shell} currentIs="location" title={header.host}>
-      <header className={shared.header}>
-        <div>
-          <h1 className={shared.title} data-v2-verdicts={header.verdicts.join(' ') || undefined}>
-            {header.title}
-          </h1>
-          <div className={shared.line}>{header.line}</div>
-        </div>
-        <div className={shared.actions}>
-          {header.actions.map((a) => (
-            <ActionControl key={a.label} action={a} size="md" />
-          ))}
-        </div>
-      </header>
+      <div className={styles.head}>
+        <header className={shared.header}>
+          <div>
+            <h1 className={shared.title} data-v2-verdicts={header.verdicts.join(' ') || undefined}>
+              {header.title}
+            </h1>
+            <div className={shared.line}>{header.line}</div>
+          </div>
+          <div className={shared.actions}>
+            {header.actions.map((a) => (
+              <ActionControl key={a.label} action={a} size="md" />
+            ))}
+          </div>
+        </header>
+        <Facts title={header.facts.title} rows={header.facts.rows} data-v2-site-facts="" />
+      </div>
       {fullRender ? <FullRenderControl data={fullRender} /> : null}
       <Notice notice={notice} />
 

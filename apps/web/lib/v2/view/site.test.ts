@@ -453,3 +453,29 @@ describe('the site’s public link (F-123)', () => {
     expect(row(partial)!.publicLink!.mintCheckId).toBeNull();
   });
 });
+
+describe('the head’s facts card (v2-site.html, "This check")', () => {
+  const rows = (f: { rows: { label: string; value: string; note: string | null }[] }) =>
+    f.rows.map((r) => [r.label, r.value, r.note]);
+
+  it('on the day of the check: both grades, each beside the one before, the scored crawlers in, the next check', () => {
+    const v = siteView(bad, { accountId: BAD_ACCOUNT, now: bad.as_of }, OUTFITTER);
+    expect(v.header.facts.title).toBe('This check');
+    // Thursday's scores are today's less their moves, 79 + 1 and 22 + 19; the letters are the ones
+    // Thursday's stored result carries (ai_readability.grade "D" at 41 in the bad-site fixture).
+    expect(rows(v.header.facts)).toEqual([
+      ['Technical SEO', 'B 79', 'B+ 80 on Thu'],
+      ['AI readability', 'F 22', 'D 41 on Thu'],
+      // OAI-SearchBot and ChatGPT-User are served (thin); PerplexityBot is challenged and
+      // Claude-SearchBot disallowed. The two training crawlers are not scored.
+      ['Scored AI crawlers', '2 of 4 get in', null],
+      ['Next check', 'Fri 6 Nov around 06:00 EST', null],
+    ]);
+  });
+
+  it('days after it, the card names the check it reads', () => {
+    const later = new Date(Date.parse(bad.as_of) + 3 * 86_400_000).toISOString();
+    const v = siteView(bad, { accountId: BAD_ACCOUNT, now: later }, OUTFITTER);
+    expect(v.header.facts.title).toBe('Last check, Fri 30 Oct');
+  });
+});
