@@ -38,3 +38,14 @@ describe.each(SEGMENT_VARIANTS)('Content body, %s', (variant) => {
     expect(out.match(/data-v2-cell="/g)?.length).toBe(cells.length);
   });
 });
+
+describe.each(SEGMENT_VARIANTS)('Content in the 092 pattern, %s', (variant) => {
+  const data = SEGMENT_PREVIEWS.content(variant);
+  const t = text(renderToStaticMarkup(<ContentScreen data={data} />));
+
+  it.runIf(data.grid !== null)('puts the section’s fixes before the checks table (CTO note 094)', () => {
+    const fixes = t.indexOf('Fixes for quotable content');
+    expect(fixes).toBeGreaterThan(-1);
+    expect(fixes).toBeLessThan(t.indexOf(data.grid!.title));
+  });
+});

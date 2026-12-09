@@ -10,8 +10,8 @@ import styles from './SegmentScreen.module.css';
 import own from './ContentScreen.module.css';
 
 /**
- * Content an answer engine can quote (Final-Seg-Content): the verdict, the five checks by
- * section with the failing pages behind each, then the section's fixes. With no free fix here,
+ * Content an answer engine can quote, in the 092 pattern (CTO note 094): the verdict, the section's
+ * fixes, then the five checks by section with the failing pages behind each. With no free fix here,
  * the next link is the page's orange element.
  */
 export function ContentScreen({ data }: { data: ContentView }) {
@@ -24,6 +24,12 @@ export function ContentScreen({ data }: { data: ContentView }) {
         body={headline.body}
         tiles={data.tiles}
         coverage={data.coverage}
+      />
+      <SectionFixes
+        heading="Fixes for quotable content"
+        fixes={data.fixes}
+        note={data.fixesNote}
+        asks={frame}
       />
       {data.grid ? (
         <Card as="section" className={styles.panel}>
@@ -43,12 +49,6 @@ export function ContentScreen({ data }: { data: ContentView }) {
           </div>
         </Card>
       ) : null}
-      <SectionFixes
-        heading="Fixes for quotable content"
-        fixes={data.fixes}
-        note={data.fixesNote}
-        asks={frame}
-      />
     </SegmentShell>
   );
 }
