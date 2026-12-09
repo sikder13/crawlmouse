@@ -125,6 +125,11 @@ interface RecordedOver {
   event?: CheckRequested;
   /** R1: the first crawl batch says it ran out of time, which leaves the check partial. */
   firstOutOfTime?: boolean;
+  /**
+   * The queued check's trigger. Unset: 'scheduled' when `firstOutOfTime` is set, since a first audit
+   * is never deferred (note 174), and 'first_audit' otherwise.
+   */
+  trigger?: 'first_audit' | 'manual' | 'scheduled' | 'deploy' | 'fix_recheck';
   /** The queued check's grade version, and the environment the steps read (the switch). */
   gradeVersion?: string;
   env?: Record<string, string>;
@@ -170,7 +175,7 @@ function recordedRig(over: RecordedOver = {}) {
           '2026-11-05T02:29:58.000Z',
           over.gradeVersion ?? GRADE_VERSION,
         ),
-        trigger: 'first_audit',
+        trigger: over.trigger ?? (over.firstOutOfTime ? 'scheduled' : 'first_audit'),
       },
     ],
     iso,
@@ -1410,6 +1415,28 @@ describe('R1: a partial check the build step defers', () => {
     // Nothing persist reads is stored for a deferred check: no built check and no map.
     expect(objectsOf(evidence).has(`${base}/built.json.gz`)).toBe(false);
     expect(objectsOf(evidence).has(`${base}/map.json.gz`)).toBe(false);
+  });
+
+  // Note 174 (production check 82e0137a): a free first audit on a site with Crawl-delay: 10 ran out of
+  // time, was deferred an hour at grading, and its owner waited on the page for a grade.
+  it('never defers a first audit: it ends now, partial, with the reason it stopped for (note 174)', async () => {
+    const { result, ids, sent, rows } = await runRecorded({
+      firstOutOfTime: true,
+      trigger: 'first_audit',
+    });
+    expect(result).toEqual({ status: 'partial' });
+    expect(ids).not.toContain('defer');
+    expect(sent.map((e) => (e as { name: string }).name)).not.toContain('check.requested');
+    // The rig's persist writes no row, so the row is still the run's; it was never deferred.
+    expect(rows.get(CHECK)).toMatchObject({ status: 'running', deferred_until: null });
+    expect(persisted).toHaveLength(1);
+  });
+
+  it('defers the same run when it is not a first audit (the trigger is the only difference)', async () => {
+    for (const trigger of ['manual', 'scheduled', 'deploy', 'fix_recheck'] as const) {
+      const { result } = await runRecorded({ firstOutOfTime: true, trigger });
+      expect(result, trigger).toEqual({ status: 'deferred' });
+    }
   });
 
   it('defers the first continuation again, as the second', async () => {
