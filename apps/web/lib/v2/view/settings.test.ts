@@ -351,6 +351,14 @@ describe('Settings, the head (v2-settings.html)', () => {
     ]);
   });
 
+  it('an account manager: no link to Plan & billing, which answers 404 for anyone but the owner', () => {
+    const h = settingsView(fixture('bad-site'), ACCOUNT_VIEWERS.home(), {
+      role: 'account_manager',
+    }).header;
+    expect(h.action).toBeNull();
+    expect(h.headline).toBe('4 sites watched. Slack and Vercel are connected.');
+  });
+
   it('before any site: ready, and the way to add one', () => {
     const d = fixture('bad-site');
     const h = settingsView({ ...d, sites: [], checks: [] }, ACCOUNT_VIEWERS.home()).header;
