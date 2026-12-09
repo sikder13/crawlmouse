@@ -137,8 +137,8 @@ export interface SegmentFrame {
   back: SegmentLink;
   next: SegmentLink;
   /**
-   * Where an ask that needs an account goes ("Email this fix to my developer"): the keep bar while
-   * there is one; null on a kept audit, which has no keep bar, so the ask is left out.
+   * The keep bar, while there is one; null on a kept audit, which has none. The email ask goes by
+   * `emailHrefs`, which a kept audit keeps.
    */
   keepHref: string | null;
   /**
@@ -157,6 +157,11 @@ export interface SegmentFrame {
    * the fix's own page, which marks it done. Data, so a frame compares and serialises as one.
    */
   recheckHrefs: Readonly<Record<string, string>>;
+  /**
+   * Where each open fix's "Email this fix to my developer" goes, by fix id: the keep bar, or on a
+   * kept audit the fix's own page, whose form sends it (CTO ruling, e1/inbox/150).
+   */
+  emailHrefs: Readonly<Record<string, string>>;
 }
 
 /** The label of the CSV export a paid plan's reader gets in place of an offer. */
@@ -235,8 +240,8 @@ function asksOf(
   kept: boolean,
   plan: FixPlan,
   hrefs: SegmentHrefs,
-): Pick<SegmentFrame, 'keepHref' | 'offerHref' | 'exportCsv' | 'recheckHrefs'> {
-  const recheckHrefs = (href: (fixId: string) => string) =>
+): Pick<SegmentFrame, 'keepHref' | 'offerHref' | 'exportCsv' | 'recheckHrefs' | 'emailHrefs'> {
+  const byFix = (href: (fixId: string) => string) =>
     // Every fix of the site, by id: a superset of what any section opens, read without resolving
     // where each was first seen (a dataset may not hold that check).
     Object.fromEntries(
@@ -247,7 +252,8 @@ function asksOf(
       keepHref: '#keep',
       offerHref: '#keep',
       exportCsv: null,
-      recheckHrefs: recheckHrefs(() => '#keep'),
+      recheckHrefs: byFix(() => '#keep'),
+      emailHrefs: byFix(() => '#keep'),
     };
   }
   const paid = plan !== 'free';
@@ -269,6 +275,8 @@ function asksOf(
           },
         )
       : null,
-    recheckHrefs: recheckHrefs((fixId) => hrefs.fix?.(fixId) ?? hrefs.overview),
+    recheckHrefs: byFix((fixId) => hrefs.fix?.(fixId) ?? hrefs.overview),
+    // CTO ruling (e1/inbox/150): the email ask stays on a kept audit; the fix's own page sends it.
+    emailHrefs: byFix((fixId) => hrefs.fix?.(fixId) ?? hrefs.overview),
   };
 }

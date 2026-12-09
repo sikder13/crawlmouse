@@ -156,7 +156,11 @@ function OpenFix({
             <pre className={styles.packet}>{f.packet}</pre>
             <div className={styles.handoffCol}>
               <div className={styles.handoff}>{f.handoff}</div>
-              <PacketActions prompt={f.prompt} primary={primary} ask={asks.keepHref}>
+              <PacketActions
+                prompt={f.prompt}
+                primary={primary}
+                ask={asks.emailHrefs[f.id] ?? null}
+              >
                 {asks.recheckHrefs[f.id] ? (
                   <Button variant="quiet" size="sm" href={asks.recheckHrefs[f.id]}>
                     {recheck}
@@ -172,7 +176,7 @@ function OpenFix({
 }
 
 /** The asks a section's fixes make, from the page's frame. */
-export type FixAsks = Pick<SegmentFrame, 'keepHref' | 'offerHref' | 'recheckHrefs'>;
+export type FixAsks = Pick<SegmentFrame, 'offerHref' | 'recheckHrefs' | 'emailHrefs'>;
 
 /**
  * A page's CSV control (note 138): the export itself for a kept audit read on a paid plan, the offer
