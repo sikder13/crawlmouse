@@ -71,9 +71,10 @@ export const PREVIEWS: PreviewEntry[] = [
     path: '/v2-preview/screens/crawl',
     name: 'Final-Crawl',
     kind: 'screen',
+    // Running 3 (note 031): while it runs, the email ask's button is the page's one orange element.
     moments: [
-      { name: '0-47', query: '?at=47000', orange: 0 },
-      { name: '2-08', query: '?at=128000', orange: 0 },
+      { name: '0-47', query: '?at=47000', orange: 1 },
+      { name: '2-08', query: '?at=128000', orange: 1 },
       { name: 'end', query: '?at=end', orange: 1 },
     ],
   },
@@ -81,7 +82,7 @@ export const PREVIEWS: PreviewEntry[] = [
     path: '/v2-preview/screens/crawl/clean',
     name: 'Crawl, clean re-run',
     kind: 'screen',
-    moments: [{ name: 'now', query: '?at=end', orange: 0 }],
+    moments: [{ name: 'now', query: '?at=end', orange: 1 }],
   },
   {
     path: '/v2-preview/screens/crawl/challenged',

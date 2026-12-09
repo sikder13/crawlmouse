@@ -23,8 +23,7 @@ import {
  * Left out on both sides: screen-reader-only text, the typed status glyphs the build draws instead
  * (decision i), and the locked canvas's second state of a toggled block (the page opens with the
  * first). Left out of the rebuild: what the brief adds (`data-v2-addition`, the evidence class
- * beside a verdict, and the registered added text). The keep bar is compared open; the crawl
- * screen at the moment it was locked. Both widths, since a phone layout can hide or show copy the
+ * beside a verdict, and the registered added text). The keep bar is compared open. Both widths, since a phone layout can hide or show copy the
  * desktop one does not.
  *
  * The header's primary navigation and the footer are left out on both sides: CC-21b changed them
@@ -47,12 +46,8 @@ const SCREENS: { path: string; file: string; scheme: 'light' | 'dark'; screen: L
     scheme: 'dark',
     screen: 'result',
   },
-  {
-    path: '/v2-preview/screens/crawl?at=47000',
-    file: 'Final-Crawl.dc.html',
-    scheme: 'light',
-    screen: 'crawl',
-  },
+  // The crawl screen is not compared: Running 3 (note 031) replaces the Final-Crawl lock. Its words
+  // are pinned by apps/web/lib/v2/view/running.test.ts against the approved file.
   {
     path: '/v2-preview/screens/segment/access',
     file: 'Final-Segment.dc.html',

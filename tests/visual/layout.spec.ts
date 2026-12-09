@@ -1,6 +1,5 @@
 import { test, expect, type Page } from './pw';
 import { HEIGHT, LAYOUT_WIDTHS, ORANGES, PREVIEWS, openPreview, ownsPath } from './pages';
-import { PANELS } from '../../apps/web/lib/v2/map-layout';
 
 /**
  * Text that does not fit where it is shown, at this width: an element whose own text sticks out of
@@ -253,29 +252,22 @@ async function heavierThan600(page: Page) {
 }
 
 /**
- * The fetch log at moments its lines name their own requesters (the crawler tests mix requests as
- * each crawler with the untagged control and the render): no line runs past the panel's edge, so
- * none needs the sideways scroll the log keeps for one that would.
+ * "Just read" under the map (Running 3, note 031) stays one line at 1280px and 390px at moments
+ * across the replay: a long path is cut with an ellipsis inside the line, never wrapped onto a second.
  */
-test.describe('the fetch log holds its lines at 1280px', () => {
-  test.use({ viewport: { width: 1280, height: HEIGHT[1280] } });
-  for (const path of [
-    '/v2-preview/screens/crawl?at=71500',
-    '/v2-preview/screens/crawl?at=115000',
-    '/v2-preview/screens/crawl/challenged?at=125000',
-  ]) {
-    test(path, async ({ page }) => {
-      await openPreview(page, path);
-      const log = page.locator('[data-v2-overlay]', { hasText: 'Recent fetches' });
-      const region = log.locator('[data-v2-scroll-region]');
-      // A plain heading: the lines shown do not share a requester, so each names its own.
-      await expect(log.locator('div').first()).toHaveText('Recent fetches');
-      const { scrollWidth, clientWidth, text } = await region.evaluate((el) => ({
-        scrollWidth: el.scrollWidth,
-        clientWidth: el.clientWidth,
-        text: el.textContent ?? '',
-      }));
-      expect(scrollWidth, text).toBeLessThanOrEqual(clientWidth);
+test.describe('"Just read" holds one line', () => {
+  for (const width of [1280, 390]) {
+    test(`at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      for (const at of ['20000', '47000', '71500', '115000']) {
+        await openPreview(page, `/v2-preview/screens/crawl?at=${at}`);
+        const tick = page.locator('[data-v2-tick]');
+        const { height, line } = await tick.evaluate((el) => ({
+          height: el.getBoundingClientRect().height,
+          line: parseFloat(getComputedStyle(el).lineHeight),
+        }));
+        expect(height, `at ${at}`).toBeLessThan(line * 1.5);
+      }
     });
   }
 });
@@ -354,9 +346,9 @@ for (const width of LAYOUT_WIDTHS) {
 }
 
 /*
- * On a narrow screen the note under the domain changes at the end ("Usually about two minutes..."
- * on two lines, then "The result is ready." on one): the row keeps its height, so nothing under it
- * moves. Shift is measured in motion.spec.ts; a move of a pixel or two is under its budgets.
+ * On a narrow screen the heading changes at the end ("Checking <host>" on one line, then "The audit
+ * of <host> finished in 2:11." on two): the stage keeps its height, so nothing under it moves.
+ * Shift is measured in motion.spec.ts; a move of a pixel or two is under its budgets.
  */
 test.describe('the title row when the audit ends', () => {
   for (const width of [320, 390, 480]) {
@@ -375,120 +367,29 @@ test.describe('the title row when the audit ends', () => {
 });
 
 /*
- * On a phone the step list, the "Found so far" strip and the verdicts change their words as the
- * crawl runs ("Reading robots.txt and the sitemap" becomes "Read ...", the newest finding takes one
- * line or two, a verdict lands with its evidence under it), and each keeps the height of its
- * longest. A move under 3px makes no layout-shift entry, so motion.spec.ts cannot see a row a pixel
- * short; the heights, and where the verdicts start, are compared at moments across the replay.
+ * As the crawl runs the steps strip changes which step is current, and its labels keep their lines,
+ * so the strip keeps its height and the cards under it do not move until the end, when the email
+ * ask and "If you leave this page" give way to what you are watching alone (Running 3, note 031).
  */
-test.describe('the step list and the verdicts as the crawl runs', () => {
-  for (const width of [320, 390, 600]) {
-    test(`at ${width}px keep their heights`, async ({ page }) => {
+test.describe('the steps strip as the crawl runs', () => {
+  for (const width of [320, 390, 600, 1280]) {
+    test(`at ${width}px keeps its height, and the cards their place`, async ({ page }) => {
       await page.setViewportSize({ width, height: 844 });
-      const heights = async (at: string) => {
+      const read = async (at: string) => {
         await openPreview(page, `/v2-preview/screens/crawl?at=${at}`);
         return page.evaluate(() => {
-          const shown = (el: Element) => el.checkVisibility({ visibilityProperty: true });
-          const steps = Array.from(document.querySelectorAll('[role="list"]')).find(
-            (l) => (l.textContent ?? '').includes('robots.txt') && shown(l),
-          );
-          const verdicts = Array.from(document.querySelectorAll('[data-v2-verdicts]')).find(shown);
-          const found = Array.from(document.querySelectorAll('[data-v2-addition]')).find(
-            (el) => (el.textContent ?? '').startsWith('Found so far') && shown(el),
-          );
-          return {
-            steps: steps?.getBoundingClientRect().height ?? -1,
-            found: found?.getBoundingClientRect().height ?? -1,
-            verdicts: verdicts?.getBoundingClientRect().height ?? -1,
-            verdictsTop: (verdicts?.getBoundingClientRect().top ?? -1) + window.scrollY,
-          };
+          const steps = document.querySelector('ol[aria-label="Steps"]')!.getBoundingClientRect();
+          const card = document.querySelector('[data-v2-running] h2')!.getBoundingClientRect();
+          return { steps: steps.height, cards: card.top + window.scrollY };
         });
       };
-      const first = await heights('1000');
+      const first = await read('1000');
       expect(first.steps).toBeGreaterThan(0);
-      expect(first.found).toBeGreaterThan(0);
-      expect(first.verdicts).toBeGreaterThan(0);
-      // 110000: the newest finding at its longest (two lines at 390px, three at 320px).
-      for (const at of ['3000', '47000', '72000', '90000', '110000', '125000', 'end']) {
-        const now = await heights(at);
-        expect(now.steps, `the step list at ${at}`).toBeCloseTo(first.steps, 2);
-        expect(now.found, `the "Found so far" strip at ${at}`).toBeCloseTo(first.found, 2);
-        expect(now.verdicts, `the verdicts at ${at}`).toBeCloseTo(first.verdicts, 2);
-        // Up to the reveal: below 430px the reveal can be taller than the ask it replaces, which moves
-        // what is under it; motion.spec.ts measures that, with scroll anchoring holding a reader.
-        if (at !== 'end') {
-          expect(now.verdictsTop, `where the verdicts start at ${at}`).toBeCloseTo(
-            first.verdictsTop,
-            2,
-          );
-        }
+      for (const at of ['3000', '47000', '72000', '90000', '110000', '125000']) {
+        const now = await read(at);
+        expect(now.steps, `the steps strip at ${at}`).toBeCloseTo(first.steps, 2);
+        expect(now.cards, `where the cards start at ${at}`).toBeCloseTo(first.cards, 2);
       }
-    });
-  }
-});
-
-/*
- * While grades are computed (2:06-2:11 on the bad site), from 1024px: the step panel's head stays
- * over the map, seen and on top, with a card drawn round it; the card keeps inside the room the
- * finished map's layout keeps clear for it (PANELS.finished, which is what the layout is asked to
- * avoid at that moment); and under the email ask the step list, the verdicts and the log are shown.
- */
-const HEAD_ROOM = PANELS.finished.find((p) => p.name.includes("the step panel's head"))!;
-test.describe('while grades are computed', () => {
-  for (const width of [1024, 1100, 1200, 1280]) {
-    test(`at ${width}px the step panel's head stays over the map, in the room kept for it`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({ width, height: 900 });
-      await openPreview(page, '/v2-preview/screens/crawl?at=128000');
-      const seen = await page.evaluate(() => {
-        const head = Array.from(document.querySelectorAll('[data-v2-overlay]')).find((e) =>
-          (e.textContent ?? '').startsWith('Grading'),
-        );
-        if (!head) return null;
-        const card = head.querySelector('[data-v2-card]');
-        if (!card) return null;
-        const box = card.getBoundingClientRect();
-        const svg = document.querySelector('svg[data-v2-map][role="img"]') as SVGSVGElement;
-        const toMap = svg.getScreenCTM()!.inverse();
-        const a = new DOMPoint(box.left, box.top).matrixTransform(toMap);
-        const b = new DOMPoint(box.right, box.bottom).matrixTransform(toMap);
-        const heading = head.firstElementChild!.getBoundingClientRect();
-        const hit = document.elementFromPoint(
-          heading.left + heading.width / 2,
-          heading.top + heading.height / 2,
-        );
-        const shown = (el: Element | null | undefined) =>
-          !!el && el.checkVisibility({ opacityProperty: true, visibilityProperty: true });
-        const after = document.querySelector('[data-v2-verdicts="after"]')?.parentElement;
-        const underAsk = ['Found so far', 'What each AI crawler gets', 'Recent fetches'].filter(
-          (text) =>
-            !Array.from(after?.children ?? []).some(
-              (c) => (c.textContent ?? '').includes(text) && shown(c),
-            ),
-        );
-        // The rest of the step panel over the map (its steps and findings) is clipped out of sight.
-        const body = Array.from(head.parentElement?.children ?? []).filter((c) => c !== head);
-        return {
-          bodyClipped:
-            body.length > 0 && body.every((c) => getComputedStyle(c).clipPath === 'inset(50%)'),
-          shown: shown(head) && shown(card),
-          onTop: !!hit && head.contains(hit),
-          map: { left: a.x, top: a.y, right: b.x, bottom: b.y },
-          missingUnderAsk: underAsk,
-        };
-      });
-      expect(seen, 'the head is over the map').not.toBeNull();
-      expect(seen!.shown, 'the head and its card are shown').toBe(true);
-      expect(seen!.bodyClipped, 'only the head is shown over the map').toBe(true);
-      expect(seen!.onTop, 'nothing is drawn over the head').toBe(true);
-      const room = JSON.stringify({ card: seen!.map, room: HEAD_ROOM });
-      // The room runs from the map's top left corner, and the card reaches past it there (off the
-      // map, where it covers nothing): its right and bottom edges are the ones that can stray.
-      expect(HEAD_ROOM.left === 0 && HEAD_ROOM.top === 0, room).toBe(true);
-      expect(seen!.map.right, room).toBeLessThanOrEqual(HEAD_ROOM.right + 0.5);
-      expect(seen!.map.bottom, room).toBeLessThanOrEqual(HEAD_ROOM.bottom + 0.5);
-      expect(seen!.missingUnderAsk, 'shown under the email ask').toEqual([]);
     });
   }
 });
