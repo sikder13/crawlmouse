@@ -41,8 +41,12 @@ function Act({ a }: { a: HeadlineAction }) {
   );
 }
 
-function Headline({ data }: Props) {
-  const h = data.headline;
+/** The headline card: the dashboard's, and the Reports page's, which names its own situations. */
+export function HeadlineCard({
+  h,
+}: {
+  h: Omit<ProDashboardView['headline'], 'situation'> & { situation: string };
+}) {
   return (
     <section
       className={h.evidence ? styles.hl : `${styles.hl} ${styles.solo}`}
@@ -249,7 +253,7 @@ export function ProDashboardScreen({
   return (
     <AccountFrame shell={data.shell}>
       <Notice notice={notice} />
-      <Headline data={data} />
+      <HeadlineCard h={data.headline} />
       {data.gettingStarted ? <GettingStarted g={data.gettingStarted} /> : null}
       <Sites data={data} />
       {data.changes ? <Changes changes={data.changes} /> : null}
