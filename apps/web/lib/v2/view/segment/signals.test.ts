@@ -5,6 +5,7 @@ import { SIGNAL_TABLE } from '../../../../../../packages/engine/src/v2/access/de
 import { SCREEN_SIGNALS } from '../screen-signals';
 import { SIGNAL_CLASSES, signalsView } from './signals';
 import { asFirstSeen, edited } from './test-helpers';
+import { GATES } from '../../../entitlement-v2';
 
 const view = (name: (typeof FIXTURE_NAMES)[number], edit?: Parameters<typeof edited>[1]) => {
   const { d, id } = edited(name, edit);
@@ -245,5 +246,34 @@ describe('the signals the screens do not show', () => {
     expect(hidden.length).toBeGreaterThan(0);
     for (const k of hidden)
       expect(SIGNAL_TABLE[k], k).toMatchObject({ counts_toward_grade: false });
+  });
+});
+
+describe('signalsView: Free with no competitor named (note 168b)', () => {
+  /** bad-site's signals page, kept on its account or first seen, on Free or Pro, with or without its competitor. */
+  const at = (o: { kept: boolean; competitors?: number; none?: boolean }) => {
+    const { d, id } = edited(
+      'bad-site',
+      o.none ? (ch) => void ch.competitors.splice(0) : undefined,
+    );
+    return signalsView(d, id, { asFirstSeen: !o.kept, competitors: o.competitors ?? 0 });
+  };
+
+  it('says in one line that Pro compares competitors, from GATES, and links the plan page', () => {
+    const v = at({ kept: true, none: true });
+    expect(v.competitor).toBeNull();
+    expect(v.compared).toEqual([]);
+    // The number is GATES's; the sentence is pinned as written, not rebuilt from the same parts.
+    expect(GATES.pro.competitorsPerSite).toBe(1);
+    expect(v.competitorNote).toEqual({
+      text: 'Pro compares 1 competitor per site here, audited the same way from its public pages. Free compares none.',
+      link: { label: 'See plans', href: '/settings/plan' },
+    });
+  });
+
+  it('says nothing more when the held preview already shows, on Pro, or before the audit is kept', () => {
+    expect(at({ kept: true }).competitorNote).toBeNull();
+    expect(at({ kept: true, none: true, competitors: 1 }).competitorNote).toBeNull();
+    expect(at({ kept: false, none: true }).competitorNote).toBeNull();
   });
 });

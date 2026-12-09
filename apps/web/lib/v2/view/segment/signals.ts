@@ -13,6 +13,7 @@ import { capitalise, numberWord, plural } from '../../words';
 import type { DoorView } from '../result';
 import { RECOMMENDATION_LABELS, type RecommendationView } from './fixes';
 import { segmentFrame, type SegmentFrame, type SegmentOptions } from './frame';
+import { GATES } from '../../../entitlement-v2';
 import type { ViewDataset } from '../../fixtures';
 
 /**
@@ -150,6 +151,11 @@ export interface SignalsView {
   /** The preview held for Pro: the first compared competitor, for a reader whose plan compares none. */
   competitor: CompetitorView | null;
   /** Each compared competitor in full, up to the reader's plan's number (F-256); empty on Free. */
+  /**
+   * On Free, for a kept audit that named no competitor: the one line saying Pro compares them, with a
+   * link to the plan page. Otherwise null: the held preview, Pro's comparisons, or the keep card say it.
+   */
+  competitorNote: { text: string; link: { label: string; href: string } } | null;
   compared: CompetitorView[];
   keep: { title: string; sub: string } | null;
 }
@@ -304,6 +310,14 @@ export function signalsView(
       : [];
   const first = check.competitors[0];
   const competitor = allowed === 0 && first ? competitorOf(check, first, present, true) : null;
+  const proCount = GATES.pro.competitorsPerSite;
+  const competitorNote =
+    allowed === 0 && !first && frame.keptUntil === null
+      ? {
+          text: `Pro compares ${proCount} ${plural(proCount, 'competitor', 'competitors')} per site here, audited the same way from its public pages. Free compares none.`,
+          link: { label: 'See plans', href: '/settings/plan' },
+        }
+      : null;
   const max = check.ai_readability?.components.signals.max;
   return {
     frame,
@@ -333,6 +347,7 @@ export function signalsView(
     coverage: { read: `Tested ${present + absent} of ${KINDS.length} signals` },
     competitor,
     compared,
+    competitorNote,
     keep: frame.keptUntil
       ? {
           title: `Keep this audit: these ${numberWord(KINDS.length)} signals are re-checked monthly, and the note you get when something changes covers them too.`,
