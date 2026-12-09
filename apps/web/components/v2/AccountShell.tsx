@@ -21,6 +21,8 @@ export interface RailLink {
   href: string;
   /** "5", "3 new"; null shows no count. */
   count: string | null;
+  /** "Pro" beside the label; none when absent. */
+  tag?: string | null;
   /** The rail entry this page is, or belongs to (`aria-current`). */
   current: boolean;
   /** The count names new things, drawn in the text colour rather than muted (Final-Dashboard). */
@@ -114,6 +116,11 @@ export function AccountShell({
               aria-current={l.current ? currentIs : undefined}
             >
               <span>{l.label}</span>
+              {l.tag ? (
+                <span className={styles.tag} data-v2-rail-tag="">
+                  {l.tag}
+                </span>
+              ) : null}
               {l.count ? (
                 <span className={l.fresh ? `${styles.count} ${styles.fresh}` : styles.count}>
                   {l.count}

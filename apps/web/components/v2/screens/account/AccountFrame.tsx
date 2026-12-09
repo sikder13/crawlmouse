@@ -14,11 +14,14 @@ export function AccountFrame({
   shell,
   currentIs,
   title,
+  actions,
   children,
 }: {
   shell: ShellView;
   /** The top bar's title where no rail item is this page's (an agency page shown to a non-agency). */
   title?: string;
+  /** The page's actions in the top bar ("Add a site" on the dashboard). */
+  actions?: ReactNode;
   /** `location` on a page under its rail entry (a site page, under Sites). */
   currentIs?: 'page' | 'location';
   children: ReactNode;
@@ -39,7 +42,8 @@ export function AccountFrame({
       email={shell.me.email}
       currentIs={currentIs}
       title={title}
-      planLine={t ? `Trial · ${t.left}` : p ? p.title : null}
+      planLine={shell.planLine}
+      actions={actions}
       card={
         p ? (
           <TrialCard

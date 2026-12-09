@@ -433,3 +433,13 @@
   color: var(--v2-fg);
   text-decoration: underline;
 }
+
+/* A Free rail entry's "Pro" tag (v2-dashboard-free.html .nav3 a .tag): 600 12px/1, 4px 8px, pill. */
+.tag {
+  margin-left: auto;
+  padding: 4px 8px;
+  border: 1px solid var(--v2-line);
+  border-radius: 999px;
+  font: 600 12px / 1 var(--v2-font-text, inherit);
+  color: var(--v2-mut);
+}

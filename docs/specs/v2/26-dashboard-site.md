@@ -125,6 +125,7 @@ From `apps/web/lib/v2/view`, read through the TypeScript compiler. The screens r
 | `me.account`          | `string`                              |                                                                                                                                                                                               |
 | `me.line`             | `string`                              |                                                                                                                                                                                               |
 | `me.email`            | `string \| null`                      |                                                                                                                                                                                               |
+| `planLine`            | `string \| null`                      | The line under Plan & billing: the trial's days left, the Agency plan card's title, "Free", or a paid plan's price by its billing period ("$19 a month", "$190 a year").                      |
 | `theme`               | `"system" \| "light" \| "dark"`       | The signed-in seat's theme.                                                                                                                                                                   |
 | `themeAction`         | `object`                              | Where a new theme is saved (PATCH /api/me {theme}).                                                                                                                                           |
 | `themeAction.label`   | `string`                              |                                                                                                                                                                                               |
@@ -139,13 +140,14 @@ From `apps/web/lib/v2/view`, read through the TypeScript compiler. The screens r
 
 #### `NavItemView`
 
-| Field     | Type             | Note                                               |
-| --------- | ---------------- | -------------------------------------------------- |
-| `label`   | `string`         |                                                    |
-| `href`    | `string`         |                                                    |
-| `count`   | `string \| null` | "5", "3 new"; null when there is nothing to count. |
-| `current` | `boolean`        |                                                    |
-| `fresh`   | `boolean`        | The count names new changes.                       |
+| Field     | Type             | Note                                                                                            |
+| --------- | ---------------- | ----------------------------------------------------------------------------------------------- |
+| `label`   | `string`         |                                                                                                 |
+| `href`    | `string`         |                                                                                                 |
+| `count`   | `string \| null` | "5", "3 new"; null when there is nothing to count.                                              |
+| `current` | `boolean`        |                                                                                                 |
+| `fresh`   | `boolean`        | The count names new changes.                                                                    |
+| `tag`     | `string \| null` | "Pro" on Free's Reports and Competitors (v2 files: `[data-tier=free] .nav3 a .tag`); else null. |
 
 #### `TrialCardView`
 
@@ -195,6 +197,7 @@ From `apps/web/lib/v2/view`, read through the TypeScript compiler. The screens r
 | `shell.plan`        | `PlanCardView \| null`                                                                                                                                                                                                                                                                       | The Agency plan card; null on every other tier and during a trial, which has `trial`.                                                                                                         |
 | `shell.switcher`    | `SwitcherView \| null`                                                                                                                                                                                                                                                                       | Null for a person with one seat, and where the caller's accounts are not given.                                                                                                               |
 | `shell.me`          | `{ account: string; line: string; email: string \| null; }`                                                                                                                                                                                                                                  | The account under the logo where no switcher is drawn ("Example Outfitter", "Pro trial · 4 of 5 sites"), and the reader's address at the foot beside Log out (v2-alerts.html `.acct`, `.me`). |
+| `shell.planLine`    | `string \| null`                                                                                                                                                                                                                                                                             | The line under Plan & billing: the trial's days left, the Agency plan card's title, "Free", or a paid plan's price by its billing period ("$19 a month", "$190 a year").                      |
 | `shell.theme`       | `"system" \| "light" \| "dark"`                                                                                                                                                                                                                                                              | The signed-in seat's theme.                                                                                                                                                                   |
 | `shell.themeAction` | `ActionView`                                                                                                                                                                                                                                                                                 | Where a new theme is saved (PATCH /api/me {theme}).                                                                                                                                           |
 | `firstRun`          | `boolean`                                                                                                                                                                                                                                                                                    | One result per site and nothing to compare: the day-0 layout.                                                                                                                                 |

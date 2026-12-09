@@ -11,7 +11,14 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { AccountShell, THEME_CHOICES, ThemeControl, TrialCard } from '../../components/v2';
 import { AccountFrame } from '../../components/v2/screens/account/AccountFrame';
 import { ActionControl } from '../../components/v2/screens/account/ActionControl';
-import { shellPreview } from '../../app/(v2-preview)/v2-preview/_preview/accounts';
+import {
+  BAD_ACCOUNT_ID,
+  freeBackDataset,
+  freeBackViewer,
+  shellPreview,
+} from '../../app/(v2-preview)/v2-preview/_preview/accounts';
+import { viewAt } from '../../lib/v2/view/account';
+import { accountShellView } from '../../lib/v2/view/account-shell';
 import { ACCOUNT_NAV } from '../../lib/v2/view/account-actions';
 import { ACCOUNT_ELEMENTS, CC27_ELEMENTS, CC31_ELEMENTS } from './_lib/screens';
 
@@ -405,5 +412,67 @@ describe('the rail for a one-account seat, and its foot (v2-alerts.html, Q1 078)
     expect(me.querySelector('[data-v2-rail-email]')!.textContent).toBe(home().me.email);
     expect(me.querySelector('button[type="submit"]')!.textContent).toBe('Log out');
     expect(doc.querySelector('[data-v2-rail-foot]')!.lastElementChild).toBe(me);
+  });
+});
+
+describe('the rail’s plan line and Pro tags (v2-dashboard-pro.html and -free.html, S1 079)', () => {
+  it('reads the plan under Plan & billing: the trial’s days on a trial', () => {
+    expect(shellPreview('home').planLine).toMatch(/^Trial · /);
+  });
+
+  it('reads "Free" on Free and the price on paid Pro, by the billing period', () => {
+    const free = accountShellView(viewAt(freeBackDataset(), freeBackViewer()), 'Sites', {
+      role: 'owner',
+    });
+    expect(free.planLine).toBe('Free');
+    const paid = (months: 1 | 12) => {
+      const d = freeBackDataset();
+      d.accounts = d.accounts.map((a) =>
+        a.id === BAD_ACCOUNT_ID
+          ? {
+              ...a,
+              state: 'pro' as const,
+              state_history: [
+                ...a.state_history,
+                { state: 'pro' as const, since: a.trial_ends_at! },
+              ],
+              billing_period_months: months,
+            }
+          : a,
+      );
+      return accountShellView(viewAt(d, freeBackViewer()), 'Sites', { role: 'owner' }).planLine;
+    };
+    expect(paid(1)).toBe('$19 a month');
+    expect(paid(12)).toBe('$190 a year');
+  });
+
+  it('tags Reports and Competitors "Pro" on Free only, and draws the tag', () => {
+    expect(shellPreview('home').nav.some((n) => n.tag)).toBe(false);
+    const shell = accountShellView(viewAt(freeBackDataset(), freeBackViewer()), 'Sites', {
+      role: 'owner',
+    });
+    expect(shell.nav.filter((n) => n.tag).map((n) => [n.label, n.tag])).toEqual([
+      ['Reports', 'Pro'],
+      ['Competitors', 'Pro'],
+    ]);
+    const doc = new JSDOM(
+      renderToStaticMarkup(
+        <AccountFrame shell={shell}>
+          <p>page</p>
+        </AccountFrame>,
+      ),
+    ).window.document;
+    const tags = [...doc.querySelectorAll('aside nav [data-v2-rail-tag]')];
+    expect(tags.map((t) => t.closest('a')!.textContent)).toEqual(['ReportsPro', 'CompetitorsPro']);
+  });
+
+  it('passes a page’s top-bar actions through the frame', () => {
+    const html = renderToStaticMarkup(
+      <AccountFrame shell={shellPreview('home')} actions={<a href="#add-site">Add a site</a>}>
+        <p>page</p>
+      </AccountFrame>,
+    );
+    const doc = new JSDOM(html).window.document;
+    expect(doc.querySelector('[data-v2-bar-actions] a')!.getAttribute('href')).toBe('#add-site');
   });
 });
