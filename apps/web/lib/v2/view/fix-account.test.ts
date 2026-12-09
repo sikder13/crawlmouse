@@ -13,6 +13,7 @@ import {
 } from '../../../app/(v2-preview)/v2-preview/_preview/accounts';
 import { fixture } from '../fixtures';
 import { viewAt, type AccountDataset, type Viewer } from './account';
+import { FIX_ACCOUNT_PREVIEWS } from '../../../app/(v2-preview)/v2-preview/_preview/fix-account';
 import { fixAccountView } from './fix-account';
 
 const FIX = (n: number) => `f0000000-0000-4000-8000-${n.toString(16).padStart(12, '0')}`;
@@ -92,5 +93,86 @@ describe('the fix page’s screen, from the fix’s events and its re-check', ()
       /^Your mark is kept\. Run a check now, or the next monthly check confirms the fix or reopens it\.$/,
     );
     expect(v.primary).toMatchObject({ label: 'Run a check now', method: 'post' });
+  });
+});
+
+describe('the facts beside each head, and the next fix', () => {
+  const facts = (name: keyof typeof FIX_ACCOUNT_PREVIEWS) => {
+    const f = FIX_ACCOUNT_PREVIEWS[name]().facts;
+    return { title: f.title, rows: f.rows.map((r) => [r.label, r.value, r.note]) };
+  };
+
+  it('an open fix: this fix’s effect, effort, pages and confidence', () => {
+    expect(facts('open')).toEqual({
+      title: 'This fix',
+      rows: [
+        ['Effect', '+19', 'AI readability, estimated'],
+        ['Effort', 'about 5 minutes', null],
+        ['Pages', '214', null],
+        ['Confidence', 'confirmed defect', null],
+      ],
+    });
+  });
+
+  it('a fix behind the wall: its number and name, effect, effort and pages; no confidence', () => {
+    expect(facts('locked')).toEqual({
+      title: 'Fix 4 · Open every product page with a two-sentence answer',
+      rows: [
+        ['Effect', '—', 'AI effect estimated after fixes 1 and 2'],
+        ['Effort', 'one template, one deploy', null],
+        ['Pages', '158', null],
+      ],
+    });
+  });
+
+  it('re-checking: where the re-check is', () => {
+    expect(facts('rechecking')).toEqual({
+      title: 'Where it is',
+      rows: [
+        ['Marked done', '16:02', null],
+        ['Re-check', 'running', null],
+        ['Then', 'the fix closes or reopens', null],
+      ],
+    });
+  });
+
+  it('reopened: when it was marked, re-checked and reopened', () => {
+    expect(facts('reopened')).toEqual({
+      title: 'The re-check',
+      rows: [
+        ['Marked done', 'Wed 28 Oct 16:02', null],
+        ['Re-checked', '16:04', null],
+        ['Reopened', '16:04', null],
+        ['Effort', 'one template, one deploy', null],
+      ],
+    });
+  });
+
+  it('proven: what the proof measured and which check verified it', () => {
+    expect(facts('proven')).toEqual({
+      title: 'The proof',
+      rows: [
+        ['Affected pages', '214, now 0', null],
+        ['Verified by', 'the re-check of Wed 28 Oct 16:04', null],
+      ],
+    });
+  });
+
+  it('no answer: the mark is kept, the re-check could not verify, the next check decides', () => {
+    expect(facts('no-answer')).toEqual({
+      title: 'What happened',
+      rows: [
+        ['Marked done', '16:02', 'Kept'],
+        ['Re-check', 'could not verify', '16:04'],
+        ['Next', 'the next monthly check', null],
+      ],
+    });
+  });
+
+  it('the next fix links to its own page; a closed fix has none', () => {
+    const next = FIX_ACCOUNT_PREVIEWS.open().next;
+    expect(next?.label).toMatch(/^Next fix: /);
+    expect(next?.href).toMatch(/^\/audit\/[0-9a-f-]+\/fix\/[0-9a-f-]+$/);
+    expect(FIX_ACCOUNT_PREVIEWS.proven().next).toBeNull();
   });
 });

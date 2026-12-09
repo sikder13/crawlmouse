@@ -129,3 +129,25 @@ describe('the signed-in fix page, screen by screen', () => {
     }
   });
 });
+
+describe('the facts card and the next fix', () => {
+  it.each(FIX_ACCOUNT_NAMES)('%s: draws each fact its view holds, in order', (name) => {
+    const { data, host } = mount(name);
+    const dl = host.querySelector('[data-v2-fix-facts]')!;
+    expect(dl.getAttribute('aria-label')).toBe(data.facts.title);
+    expect([...dl.querySelectorAll('dt')].map((d) => d.textContent)).toEqual(
+      data.facts.rows.map((r) => `${r.label}${r.note ?? ''}`),
+    );
+    expect([...dl.querySelectorAll('dd')].map((d) => d.textContent)).toEqual(
+      data.facts.rows.map((r) => r.value),
+    );
+  });
+
+  it.each(FIX_ACCOUNT_NAMES)('%s: links the next fix where there is one', (name) => {
+    const { data, host } = mount(name);
+    const a = host.querySelector<HTMLAnchorElement>('[data-v2-fix-next] a');
+    if (data.next === null) expect(a).toBeNull();
+    else
+      expect([a!.getAttribute('href'), a!.textContent]).toEqual([data.next.href, data.next.label]);
+  });
+});

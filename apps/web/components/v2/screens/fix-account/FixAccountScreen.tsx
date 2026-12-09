@@ -22,19 +22,35 @@ function StepsNote({ heading, body }: { heading: string | null; body: string }) 
  * fix stands and its one action, then the steps as the fix page writes them.
  */
 export function FixAccountScreen({ data }: { data: FixAccountPage }) {
-  const { shell, head, fix, closed } = data;
+  const { shell, head, fix, closed, facts, next } = data;
   return (
     <AccountFrame shell={shell} currentIs="location">
       <div className={styles.page}>
         <Card as="section" className={styles.head} data-v2-fix-head={head.screen}>
-          <div className={styles.crumb}>{head.crumb}</div>
-          <h1 className={styles.title}>{head.title}</h1>
-          {head.body ? <p className={styles.body}>{head.body}</p> : null}
-          {head.primary ? (
-            <div className={styles.actions}>
-              <ActionControl action={head.primary} size="md" />
+          <div className={styles.say}>
+            <div className={styles.crumb}>{head.crumb}</div>
+            <h1 className={styles.title}>{head.title}</h1>
+            {head.body ? <p className={styles.body}>{head.body}</p> : null}
+            {head.primary ? (
+              <div className={styles.actions}>
+                <ActionControl action={head.primary} size="md" />
+              </div>
+            ) : null}
+          </div>
+          <dl className={styles.facts} aria-label={facts.title} data-v2-fix-facts="">
+            <div className={styles.factsTitle} aria-hidden="true">
+              {facts.title}
             </div>
-          ) : null}
+            {facts.rows.map((r) => (
+              <div key={r.label} className={styles.fact}>
+                <dt>
+                  <span className={styles.factLabel}>{r.label}</span>
+                  {r.note ? <span className={styles.factSub}>{r.note}</span> : null}
+                </dt>
+                <dd>{r.value}</dd>
+              </div>
+            ))}
+          </dl>
         </Card>
         {closed ? (
           <StepsNote heading={null} body={closed} />
@@ -44,6 +60,11 @@ export function FixAccountScreen({ data }: { data: FixAccountPage }) {
           </div>
         ) : fix.kind === 'locked' ? (
           <StepsNote heading={COPY.wallHeading} body={COPY.wallBody} />
+        ) : null}
+        {next ? (
+          <p className={styles.next} data-v2-fix-next="">
+            <a href={next.href}>{next.label}</a>
+          </p>
         ) : null}
       </div>
     </AccountFrame>

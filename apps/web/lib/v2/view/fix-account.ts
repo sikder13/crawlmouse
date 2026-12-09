@@ -11,6 +11,7 @@ import { resultChecks, type AccountView } from './account';
 import { action, type ActionView } from './account-actions';
 import { proAction } from './dashboard-free';
 import { proofHref, standingProof } from './fix-proof-link';
+import { auditHrefs } from './audit-hrefs';
 import { fixView, type FixView } from './fix';
 import { accountShellView, type ShellView } from './account-shell';
 import type { SeatRole } from '../account/profile';
@@ -206,6 +207,16 @@ export interface FixAccountPage {
   fix: FixView;
   /** What a closed fix says where the steps would be. */
   closed: string | null;
+  /** The card beside the head: this fix, where its re-check is, the proof, or what happened. */
+  facts: { title: string; rows: FactRow[] };
+  /** The next live fix in order, linked to its page; null on a closed fix. */
+  next: { label: string; href: string } | null;
+}
+
+export interface FactRow {
+  label: string;
+  value: string;
+  note: string | null;
 }
 
 export function fixAccountPage(
@@ -217,10 +228,123 @@ export function fixAccountPage(
   const fix = v.d.fixes.find((f) => f.id === fixId)!;
   const latest = resultChecks(v, fix.site_id).at(-1);
   if (!latest) throw new Error(`No result check for the site of fix ${fixId}`);
+  const page = fixView(v.d, latest.id, fixId, {
+    plan: v.tier === 'free' ? 'free' : 'pro',
+    rerun: false,
+    hrefs: auditHrefs(latest.id),
+  });
   return {
     shell: accountShellView(v, 'Sites', { role }),
     head,
-    fix: fixView(v.d, latest.id, fixId, { plan: v.tier === 'free' ? 'free' : 'pro', rerun: false }),
+    fix: page,
     closed: head.screen === 'proven' ? COPY.closed : null,
+    facts: factsOf(v, fix, head, page),
+    next: page.frame.next,
   };
+}
+
+function factsOf(
+  v: AccountView,
+  fix: Fix,
+  head: FixAccountView,
+  page: FixView,
+): FixAccountPage['facts'] {
+  const zone = v.account.timezone;
+  const time = (ts: string) => hourMinute(ts, zone);
+  const row = (label: string, value: string, note: string | null = null): FactRow => ({
+    label,
+    value,
+    note,
+  });
+  const tile = (label: string) => page.head.tiles.find((t) => t.label === label)?.value ?? null;
+  const effort = tile('Effort');
+  const pages = tile('Pages affected');
+  const effect = row(COPY.effect, page.head.points, page.head.unit);
+  const kept = (r: (FactRow | null)[]) => r.filter((x): x is FactRow => x !== null);
+  const marked = lastEvent(v.d.fix_events, fix.id, 'marked_done');
+
+  switch (head.screen) {
+    case 'open':
+      return {
+        title: COPY.thisFix,
+        rows: kept([
+          effect,
+          effort ? row(COPY.effort, effort) : null,
+          pages ? row(COPY.pages, pages) : null,
+          row(COPY.confidence, page.head.recommendation.label),
+        ]),
+      };
+    case 'locked':
+      return {
+        title: COPY.fixNamed(fix.number, fix.title),
+        rows: kept([
+          effect,
+          effort ? row(COPY.effort, effort) : null,
+          pages ? row(COPY.pages, pages) : null,
+        ]),
+      };
+    case 'rechecking':
+      return {
+        title: COPY.whereItIs,
+        rows: kept([
+          marked ? row(COPY.markedDone, time(marked.at)) : null,
+          row(COPY.recheck, COPY.running),
+          row(COPY.then, COPY.closesOrReopens),
+        ]),
+      };
+    case 'reopened': {
+      const reopened = lastEvent(v.d.fix_events, fix.id, 'reopened');
+      const mark = reopened && lastEvent(v.d.fix_events, fix.id, 'marked_done', ms(reopened.at));
+      const by = reopened && v.d.checks.find((c) => c.id === reopened.check_id);
+      return {
+        title: COPY.theRecheck,
+        rows: kept([
+          mark ? row(COPY.markedDone, `${dayDate(mark.at, zone)} ${time(mark.at)}`) : null,
+          by?.finished_at ? row(COPY.rechecked, time(by.finished_at)) : null,
+          reopened ? row(COPY.reopenedAt, time(reopened.at)) : null,
+          effort ? row(COPY.effort, effort) : null,
+        ]),
+      };
+    }
+    case 'proven': {
+      const verified = lastEvent(v.d.fix_events, fix.id, 'verified');
+      const by = verified && v.d.checks.find((c) => c.id === verified.check_id);
+      // The proof's own measured lines, where they read "label: value".
+      const measured =
+        page.kind === 'resolved' && page.proof?.kind === 'shown'
+          ? page.proof.lines
+              .map((l) => /^([^:]+): (.+)$/.exec(l))
+              .filter((m): m is RegExpExecArray => m !== null)
+              .map((m) => row(m[1]!, m[2]!))
+          : [];
+      return {
+        title: COPY.theProof,
+        rows: kept([
+          ...measured,
+          verified && by
+            ? row(
+                COPY.verifiedBy,
+                COPY.checkOf(
+                  by.trigger === 'fix_recheck'
+                    ? COPY.recheckNoun
+                    : `${cadenceOf(v, fix.site_id)} check`,
+                  `${dayDate(verified.at, zone)} ${time(verified.at)}`,
+                ),
+              )
+            : null,
+        ]),
+      };
+    }
+    case 'no_answer': {
+      const unable = lastEvent(v.d.fix_events, fix.id, 'unable_to_verify');
+      return {
+        title: COPY.whatHappened,
+        rows: kept([
+          marked ? row(COPY.markedDone, time(marked.at), COPY.keptNote) : null,
+          row(COPY.recheck, COPY.couldNotVerify, unable ? time(unable.at) : null),
+          row(COPY.nextLabel, COPY.nextCheck(cadenceOf(v, fix.site_id))),
+        ]),
+      };
+    }
+  }
 }
