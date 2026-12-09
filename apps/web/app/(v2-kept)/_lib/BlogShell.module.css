@@ -634,9 +634,23 @@
   color: var(--v2-mut);
 }
 
-/* Tables: on the card surface, each scrolling inside its own box, never widening the page. */
+/* Tables: on the card surface, each scrolling inside its own box, never widening the page. A table in
+   v1's scrolling wrapper stays a table (its wrapper is the box); one without a wrapper is made the box
+   itself with display: block, which some screen readers read as no longer a table. */
 .post [data-v1-content] :global(.article-prose) > div:global(.overflow-x-auto) {
+  margin: 24px 0 28px;
+  overflow-x: auto;
+  border: 1px solid var(--v2-line);
+  border-radius: 8px;
+  background: var(--v2-s1);
+}
+
+.post [data-v1-content] :global(.article-prose) > div:global(.overflow-x-auto) > table {
+  display: table;
+  width: 100%;
   margin: 0;
+  border: 0;
+  border-radius: 0;
 }
 
 .post [data-v1-content] :global(.article-prose) table {
@@ -709,7 +723,7 @@
   color: var(--v2-mut);
 }
 
-/* Footnotes: small mono marks; the source a mark opens is lit under the sticky header. */
+/* Footnotes: small mono marks; the source a mark opens is lit, and kept 88px below the top. */
 .post [data-v1-content] :global(.article-prose) sup {
   font-size: 0.7em;
   line-height: 0;

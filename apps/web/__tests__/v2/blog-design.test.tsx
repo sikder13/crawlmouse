@@ -325,6 +325,16 @@ describe('a post', () => {
       border: '1px solid var(--v2-line)',
       'border-radius': '8px',
     });
+    // A table in v1's scrolling wrapper stays a table; the wrapper is the scrolling box.
+    expect(
+      rule(css, '.post [data-v1-content] :global(.article-prose) > div:global(.overflow-x-auto)'),
+    ).toMatchObject({ 'overflow-x': 'auto', border: '1px solid var(--v2-line)' });
+    expect(
+      rule(
+        css,
+        '.post [data-v1-content] :global(.article-prose) > div:global(.overflow-x-auto) > table',
+      ),
+    ).toMatchObject({ display: 'table', border: '0' });
     expect(rule(css, '.post [data-v1-content] :global(.article-prose) caption')).toMatchObject({
       'caption-side': 'bottom',
       'text-align': 'left',
@@ -339,7 +349,7 @@ describe('a post', () => {
     });
   });
 
-  it('marks footnotes in mono and lights the source a mark opens, under the sticky header', () => {
+  it('marks footnotes in mono and lights the source a mark opens, below the top of the window', () => {
     const css = sheet();
     expect(rule(css, '.post [data-v1-content] :global(.article-prose) sup a')).toMatchObject({
       'font-family': 'var(--v2-font-mono)',
