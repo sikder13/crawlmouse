@@ -696,6 +696,38 @@ describe('coverage.stopped: why the crawl ended', () => {
     }
   });
 
+  // Note 176: a result quotes the site's own Crawl-delay only from what the worker found on the
+  // homepage's origin; another origin's delay is not the site's setting for this audit.
+  describe('crawl_delay_s: the homepage origin’s declared Crawl-delay (note 176)', () => {
+    const delay = (origin: string, declared_s: number) => ({
+      kind: 'crawl_delay' as const,
+      origin,
+      declared_s,
+      honoured: declared_s <= 30,
+    });
+    const withFindings = (findings: object[], n = 0) => ({
+      ...crawlBatch(n, n === 0 ? [home()] : [], [], [at('/b')]),
+      findings,
+    });
+    const homeOrigin = new URL(HOME).origin;
+
+    it('is the delay the homepage origin declared, honoured or not', () => {
+      for (const s of [10, 15, 30, 31, 120]) {
+        expect(
+          stopped(withFindings([delay(homeOrigin, s)]) as never)?.crawl_delay_s,
+          String(s),
+        ).toBe(s);
+      }
+    });
+
+    it('is absent when no finding names one, or only another origin does', () => {
+      expect(stopped(withFindings([]) as never)).not.toHaveProperty('crawl_delay_s');
+      expect(
+        stopped(withFindings([delay('https://cdn.elsewhere.example', 20)]) as never),
+      ).not.toHaveProperty('crawl_delay_s');
+    });
+  });
+
   it('at_cap counts the rows asked across every batch', () => {
     const row = (p: string) => crawlRow({ url: at(p), outcome: 'fetched', status: 200 });
     const batches = [

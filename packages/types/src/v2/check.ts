@@ -81,6 +81,13 @@ export const CoverageSchema = z
         at_cap: z.boolean(),
         time_ran_out: z.boolean(),
         site_stopped: z.boolean(),
+        /**
+         * The Crawl-delay the homepage origin's robots.txt declared for our crawler, in seconds, when
+         * it was 10 s or more (the worker's `crawl_delay` finding), so a result can quote the site's
+         * own setting when the delay slowed or stopped the crawl (note 176). Absent on a check stored
+         * before this was kept, and on one whose robots.txt declared less or none.
+         */
+        crawl_delay_s: z.number().positive().optional(),
       })
       .nullable(),
     /**

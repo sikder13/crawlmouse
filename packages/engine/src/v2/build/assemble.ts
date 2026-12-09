@@ -328,7 +328,7 @@ export function assemble(
     gradeable: accounting.gradeable,
     excluded: accounting.excluded,
     excluded_by_robots: robotsExcluded,
-    stopped: crawlStopped(batches, crawlOpen, input.check.page_cap),
+    stopped: crawlStopped(batches, crawlOpen, input.check.page_cap, input.homepage_url),
     // Which jobs finished (owner rule R3); build.ts restates it when the sample was not tested to its end.
     jobs: status.jobs,
     // The links figure's one whole-graph number, so a screen need not read every edge (e1 note 031).
@@ -434,16 +434,29 @@ function renderedPages(
  * end it, so it is no cause here. A batch lost before its result was read also leaves URLs unasked,
  * and reads as time: the batches the build reads do not include it.
  */
-function crawlStopped(batches: Batches, crawlOpen: boolean, pageCap: number): Coverage['stopped'] {
+function crawlStopped(
+  batches: Batches,
+  crawlOpen: boolean,
+  pageCap: number,
+  homepageUrl: string,
+): Coverage['stopped'] {
   const reasons = new Set<BatchPartialReason>(
     batches.crawl.flatMap((b) => b.partial?.reasons ?? []),
   );
   const asked = batches.crawl.reduce((n, b) => n + b.pages.length, 0);
   const siteStopped = reasons.has('site_stopped');
+  // The homepage origin's declared delay, as the worker found it; the largest if batches differ.
+  const home = new URL(homepageUrl).origin;
+  const delays = batches.crawl.flatMap((b) =>
+    b.findings.flatMap((f) =>
+      f.kind === 'crawl_delay' && f.origin === home ? [f.declared_s] : [],
+    ),
+  );
   return {
     page_cap: pageCap,
     at_cap: asked >= pageCap,
     time_ran_out: reasons.has('budget_seconds') || (crawlOpen && !siteStopped),
     site_stopped: siteStopped,
+    ...(delays.length > 0 ? { crawl_delay_s: Math.max(...delays) } : {}),
   };
 }
