@@ -47,7 +47,9 @@ export function ProofScreen({
               </li>
             ) : null}
           </ol>
-          <StatusPill state="neutral">{COPY.readOnly}</StatusPill>
+          <div className={styles.pact} data-v2-proof-crumb-actions="">
+            <StatusPill state="neutral">{COPY.readOnly}</StatusPill>
+          </div>
         </nav>
         <header className={styles.head}>
           {meta.length ? (
