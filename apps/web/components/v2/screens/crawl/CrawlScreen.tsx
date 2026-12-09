@@ -312,7 +312,7 @@ function CrawlBody({ state, playing, context, gradeSummaries, resultHref, live }
             {ended ? null : (
               <>
                 <section
-                  className={`${styles.card} ${styles.askCard}`}
+                  className={styles.card}
                   onFocus={() => {
                     askHadFocus.current = true;
                   }}

@@ -437,6 +437,13 @@
   gap: 8px;
 }
 
+/* A step changes state by swapping its class, not animated: no transition, under reduced motion
+   either (the global 0.01ms rule would otherwise run one for each colour it changes). */
+.steps li,
+.steps .mark {
+  transition: none;
+}
+
 .steps li {
   display: flex;
   align-items: center;

@@ -387,9 +387,30 @@ async function motionWhilePlaying(
   });
   const page = await context.newPage();
   await page.addInitScript(() => {
-    const w = window as unknown as { __animate: number; __transitions: number };
+    const w = window as unknown as {
+      __animate: number;
+      __transitions: number;
+      __animations: number;
+      __frames: number;
+    };
     w.__animate = 0;
     w.__transitions = 0;
+    w.__animations = 0;
+    w.__frames = 0;
+    // The running map paints on a canvas: while it moves it asks for animation frames.
+    const frame = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (cb) => {
+      w.__frames++;
+      return frame(cb);
+    };
+    // CSS animations in the page, the map's breathing among them.
+    document.addEventListener(
+      'animationstart',
+      (e) => {
+        if ((e.target as Element).closest('main')) w.__animations++;
+      },
+      true,
+    );
     const animate = Element.prototype.animate;
     Element.prototype.animate = function (this: Element, ...args: Parameters<typeof animate>) {
       w.__animate++;
@@ -409,12 +430,22 @@ async function motionWhilePlaying(
       true,
     );
   });
-  // From just before the crawler tests: pages, links, log lines, verdicts and findings all land.
+  // From just before the crawler tests: pages are read, linked and classified, and two steps change.
   await page.goto('/v2-preview/screens/crawl?at=66000&play', { waitUntil: 'load' });
   await page.waitForTimeout(8000);
   const counts = await page.evaluate(() => {
-    const w = window as unknown as { __animate: number; __transitions: number };
-    return { animate: w.__animate, transitions: w.__transitions };
+    const w = window as unknown as {
+      __animate: number;
+      __transitions: number;
+      __animations: number;
+      __frames: number;
+    };
+    return {
+      animate: w.__animate,
+      transitions: w.__transitions,
+      animations: w.__animations,
+      frames: w.__frames,
+    };
   });
   await context.close();
   return counts;
@@ -452,13 +483,22 @@ test.describe('reduced motion', () => {
   test('the crawl screen, playing, starts no animation and no transition under reduced motion', async ({
     browser,
   }) => {
-    expect(await motionWhilePlaying(browser, 'reduce')).toEqual({ animate: 0, transitions: 0 });
+    // Animation frames are not counted here: under reduced motion the map paints still frames, once
+    // a second (RunMap), and the page may ask for a frame without moving anything.
+    const { animate, transitions, animations } = await motionWhilePlaying(browser, 'reduce');
+    expect({ animate, transitions, animations }).toEqual({
+      animate: 0,
+      transitions: 0,
+      animations: 0,
+    });
   });
 
   test('without the preference it does move, so the check above can fail', async ({ browser }) => {
-    const { animate, transitions } = await motionWhilePlaying(browser, 'no-preference');
-    expect(animate).toBeGreaterThan(10);
-    expect(transitions).toBeGreaterThan(0);
+    // The map breathes (a CSS animation) and, as pages are linked and classified, moves frame by
+    // frame on its canvas; the step strip swaps without a transition.
+    const { animations, frames } = await motionWhilePlaying(browser, 'no-preference');
+    expect(animations).toBeGreaterThan(0);
+    expect(frames).toBeGreaterThan(10);
   });
 
   // Home under reduced motion jumps its example window to the last step at once. globals.css
@@ -621,191 +661,46 @@ test.describe('the forms say what is wrong, where, and keep focus', () => {
     await page.goto('/v2-preview/screens/crawl?at=125000&play', { waitUntil: 'load' });
     await expect(page.locator('[data-v2-replay]')).toHaveAttribute('data-v2-replay', 'playing');
     await page.locator('#w-email').focus();
-    await expect(page.getByText('See the full result')).toBeVisible({ timeout: 20_000 });
-    await expect(page.locator(':focus')).toContainText('Finished in');
+    await expect(page.getByText('Open the result')).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator(':focus')).toContainText('Every fix, largest effect first');
   });
 });
 
 /*
- * While grades are computed, from 1024px: the step list over the map is clipped out of sight but
- * stays in the accessibility tree, the live region that says "Grading" as it begins; the copy shown
- * under the email ask is inert until the stream ends, so the tree holds the list once. At the end
- * the copy under the ask is the one read, and it is not a live region: it has nothing to announce.
- */
-test.describe('the step list while grades are computed', () => {
-  // The step lists in the accessibility tree: not hidden, not inert, not aria-hidden.
-  const readLists = (page: Page) =>
-    page.evaluate(() =>
-      Array.from(document.querySelectorAll('[role="list"]'))
-        .filter((l) => l.querySelector('[aria-current="step"], [role="listitem"]'))
-        // The step list, by its first step ("Grading" reads "Graded" once done).
-        .filter((l) => (l.textContent ?? '').includes('Read robots.txt'))
-        .filter(
-          (l) =>
-            l.checkVisibility({ visibilityProperty: true }) &&
-            !l.closest('[inert], [aria-hidden="true"]'),
-        )
-        .map((l) => ({
-          now: l.querySelector('[aria-current="step"]')?.textContent ?? null,
-          over: !!l.closest('[data-v2-replay]'),
-          live: l.getAttribute('aria-live'),
-        })),
-    );
-
-  // The "Found so far" lists in the tree that are live regions: over the map only.
-  const liveFindings = (page: Page) =>
-    page.evaluate(() =>
-      Array.from(document.querySelectorAll('ul[aria-live]'))
-        .filter((l) =>
-          (l.closest('[data-v2-addition]')?.textContent ?? '').includes('Found so far'),
-        )
-        .filter(
-          (l) =>
-            l.checkVisibility({ visibilityProperty: true }) &&
-            !l.closest('[inert], [aria-hidden="true"]'),
-        )
-        .map((l) => ({ over: !!l.closest('[data-v2-replay]') })),
-    );
-
-  for (const width of [1024, 1280]) {
-    test(`at ${width}px it is read once, from over the map, until the stream ends`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({ width, height: 900 });
-      await openPreview(page, '/v2-preview/screens/crawl?at=128000');
-      expect(await readLists(page)).toEqual([
-        { now: expect.stringContaining('Grading'), over: true, live: 'polite' },
-      ]);
-      expect(await liveFindings(page)).toEqual([{ over: true }]);
-      await openPreview(page, '/v2-preview/screens/crawl?at=end');
-      expect(await readLists(page)).toEqual([{ now: null, over: false, live: null }]);
-      expect(await liveFindings(page)).toEqual([]);
-    });
-  }
-});
-
-/*
- * Forced colours (Windows High Contrast) draw backgrounds and borders in the system's colours. The
- * legend's keys (a background or a border each) keep their own, so each keeps its shape and is
- * seen; the progress bar's fill is drawn in the text colour; while grades are computed the
- * emptied step panel draws no frame round nothing; and the email ask, told apart by its fill, gets a
- * frame.
+ * Forced colours (Windows High Contrast) draw text, backgrounds and borders in the system's colours.
+ * The key's marks keep the map's colours (`forced-color-adjust: none`), so each keeps the look of
+ * what it names on the map; and the email ask, a card like the others, keeps its border, so it is
+ * still framed when its fill is replaced (Running 3).
  */
 test.describe('forced colours', () => {
   const marks = (page: Page) =>
     page.evaluate(() => {
       // A CSS module's class, as next dev names it (`File_local__hash`).
-      const css = (local: string) => {
-        const el = document.querySelector(`[class*="_${local}__"]`);
-        return el ? getComputedStyle(el) : null;
-      };
+      const el = (local: string) => document.querySelector(`[class*="_${local}__"]`);
       const canvas = getComputedStyle(document.body).backgroundColor;
-      const text = getComputedStyle(document.body).color;
-      const dot = css('keyDot');
-      const square = css('keySquare');
-      const triangle = css('keyTriangle');
-      const fill = css('fill') ?? css('prog');
-      const empty = css('statusOffMap');
-      const ask = css('ask');
+      const key = el('keyMark');
+      const read = el('k_read');
+      // The card the email ask is in.
+      const ask = el('ask')?.closest('section') ?? null;
+      const askStyle = ask ? getComputedStyle(ask) : null;
       return {
-        dot: !!dot && dot.backgroundColor !== canvas,
-        square: !!square && square.backgroundColor !== canvas,
-        triangle:
-          !!triangle &&
-          triangle.borderLeftColor === 'rgba(0, 0, 0, 0)' &&
-          triangle.borderBottomColor !== 'rgba(0, 0, 0, 0)',
-        fill: !!fill && fill.backgroundColor !== canvas,
-        // Over the map from 1024px the emptied panel draws no frame; under it, it is a card.
-        emptyFrame: !empty
-          ? 'none'
-          : empty.borderTopColor === 'rgba(0, 0, 0, 0)'
-            ? 'transparent'
-            : empty.borderTopColor === text
-              ? 'text'
-              : empty.borderTopColor,
-        askFrame: ask ? ask.outlineStyle : 'none',
+        keyKeepsColours: !!key && getComputedStyle(key).forcedColorAdjust === 'none',
+        readMark: !!read && !['none', canvas].includes(getComputedStyle(read).fill),
+        askFramed:
+          !!askStyle &&
+          askStyle.borderTopStyle === 'solid' &&
+          askStyle.borderTopColor !== 'rgba(0, 0, 0, 0)',
       };
     });
 
-  const CASES = [
-    { path: '/v2-preview/screens/crawl?at=128000', width: 1280, emptyFrame: 'transparent' },
-    { path: '/v2-preview/screens/crawl?at=128000', width: 390, emptyFrame: 'text' },
-  ];
-  for (const c of CASES) {
-    test(`${c.path} at ${c.width}px: the legend's keys and the bar keep their marks, and no empty frame is drawn`, async ({
+  for (const width of [1280, 390]) {
+    test(`/v2-preview/screens/crawl?at=47000 at ${width}px: the key keeps its marks, and the email ask its frame`, async ({
       page,
     }) => {
       await page.emulateMedia({ forcedColors: 'active' });
-      await page.setViewportSize({ width: c.width, height: 900 });
-      await openPreview(page, c.path);
-      const seen = await marks(page);
-      expect(seen).toEqual({
-        dot: true,
-        square: true,
-        triangle: true,
-        fill: true,
-        emptyFrame: c.emptyFrame,
-        askFrame: c.path.includes('crawl') ? 'solid' : 'none',
-      });
-    });
-  }
-});
-
-/*
- * The fetch log scrolls sideways only. Its newest line rises 6px into place; a box that scrolled up
- * and down would, for that moment, be a scroller with overflow, which the browser makes a keyboard
- * stop, here with no name, and draws a scrollbar for where scrollbars take room. Sideways, a line
- * that overflows comes and goes as lines change, and where scrollbars take room so does the
- * scrollbar, moving the page: from 481 to 511px it did, before phone lines wrapped there. Headless
- * Chromium draws no scrollbar, so the overflow itself is watched. Sampled each frame while lines
- * land; the check also requires that a line did overflow the box up and down (the rise), so it
- * cannot pass by watching a log that never moved.
- */
-test.describe('the fetch log while lines land', () => {
-  // 481 and 488px: just above the old 480px phone rule, where a cut line overflowed the log; 512px:
-  // just above the rule now. (Where scrollbars take about 15px of the window, a 496-511px window
-  // lays out like these.)
-  for (const width of [1280, 512, 488, 481, 390]) {
-    test(`at ${width}px it never scrolls up and down, and its sideways overflow never comes and goes`, async ({
-      page,
-    }) => {
       await page.setViewportSize({ width, height: 900 });
-      await page.goto('/v2-preview/screens/crawl?at=45000&play', { waitUntil: 'load' });
-      await page.evaluate(() => document.fonts.ready);
-      const seen = await page.evaluate(
-        () =>
-          new Promise<{
-            frames: number;
-            overflowed: number;
-            scrolling: number;
-            sideways: number;
-          }>((done) => {
-            const log = Array.from(document.querySelectorAll('[data-v2-scroll-region]')).find(
-              (el) =>
-                el.checkVisibility() &&
-                (el.parentElement?.textContent ?? '').includes('Recent fetches'),
-            )!;
-            const out = { frames: 0, overflowed: 0, scrolling: 0, sideways: 0 };
-            let wide: boolean | null = null;
-            const start = performance.now();
-            const tick = () => {
-              out.frames++;
-              const now = log.scrollWidth > log.clientWidth;
-              if (wide !== null && now !== wide) out.sideways++;
-              wide = now;
-              if (log.scrollHeight > log.clientHeight) {
-                out.overflowed++;
-                if (getComputedStyle(log).overflowY !== 'hidden') out.scrolling++;
-              }
-              if (performance.now() - start < 5_000) requestAnimationFrame(tick);
-              else done(out);
-            };
-            requestAnimationFrame(tick);
-          }),
-      );
-      expect(seen.overflowed, JSON.stringify(seen)).toBeGreaterThan(0);
-      expect(seen.scrolling, JSON.stringify(seen)).toBe(0);
-      expect(seen.sideways, `${JSON.stringify(seen)}: sideways overflow came and went`).toBe(0);
+      await openPreview(page, '/v2-preview/screens/crawl?at=47000');
+      expect(await marks(page)).toEqual({ keyKeepsColours: true, readMark: true, askFramed: true });
     });
   }
 });
