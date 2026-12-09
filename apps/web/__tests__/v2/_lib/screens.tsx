@@ -80,6 +80,11 @@ import {
 import { ClientScreen } from '../../../components/v2/screens/agency/ClientScreen';
 import { MatrixScreen } from '../../../components/v2/screens/agency/MatrixScreen';
 import { ClientReportsScreen } from '../../../components/v2/screens/agency/ReportsScreen';
+import { FixAccountScreen } from '../../../components/v2/screens/fix-account/FixAccountScreen';
+import {
+  FIX_ACCOUNT_NAMES,
+  FIX_ACCOUNT_PREVIEWS,
+} from '../../../app/(v2-preview)/v2-preview/_preview/fix-account';
 import {
   AGENCY_PREVIEWS,
   CLIENT_PREVIEWS,
@@ -144,6 +149,12 @@ export const ACCOUNT_ELEMENTS: Record<string, () => React.ReactElement> = {
   ),
   '/v2-preview/screens/dashboard/free-rechecks': () => (
     <DashboardScreen data={dashboardView(fixture('bad-site'), freeRechecksViewer())} />
+  ),
+  ...Object.fromEntries(
+    FIX_ACCOUNT_NAMES.map((n) => [
+      `/v2-preview/screens/fix-account/${n}`,
+      () => <FixAccountScreen data={FIX_ACCOUNT_PREVIEWS[n]()} />,
+    ]),
   ),
   '/v2-preview/screens/site': () => (
     <SiteScreen data={sitePreview('home')} shell={shellPreview('home')} />

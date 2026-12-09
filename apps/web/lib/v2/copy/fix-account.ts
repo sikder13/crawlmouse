@@ -8,6 +8,10 @@ export const FIX_ACCOUNT_COPY = {
   goToSites: 'Go to Sites',
   openTheProof: 'Open the proof',
   runCheckNow: 'Run a check now',
+  closed: 'This fix is closed, so there are no steps to follow.',
+  steps: 'The steps',
+  wallHeading: 'Behind the Pro wall',
+  wallBody: 'The steps open with Pro: the change, what to keep, and the check to run.',
 
   rechecking: (host: string, n: number, about: string | null) =>
     `Re-checking ${host} for Fix ${n}.${about === null ? '' : ` ${about[0]!.toUpperCase()}${about.slice(1)}.`}`,

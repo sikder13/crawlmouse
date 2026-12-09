@@ -240,6 +240,36 @@ export const PREVIEWS: PreviewEntry[] = [
     name: 'Dashboard, Free, both re-checks used',
     kind: 'screen',
   },
+  {
+    path: '/v2-preview/screens/fix-account/open',
+    name: 'Fix, signed in, open, Free opens it',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/fix-account/locked',
+    name: 'Fix, signed in, behind the Pro wall',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/fix-account/rechecking',
+    name: 'Fix, signed in, re-checking after Mark done',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/fix-account/reopened',
+    name: 'Fix, signed in, open again after its re-check',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/fix-account/proven',
+    name: 'Fix, signed in, fixed and proven by its re-check',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/fix-account/no-answer',
+    name: 'Fix, signed in, its re-check could not verify it',
+    kind: 'screen',
+  },
   { path: '/v2-preview/screens/site', name: 'Final-Site', kind: 'screen' },
   {
     path: '/v2-preview/screens/site/clean',

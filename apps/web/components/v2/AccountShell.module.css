@@ -440,6 +440,6 @@
   padding: 4px 8px;
   border: 1px solid var(--v2-line);
   border-radius: 999px;
-  font: 600 12px / 1 var(--v2-font-text, inherit);
+  font: 600 12px / 1 var(--v2-font-body);
   color: var(--v2-mut);
 }

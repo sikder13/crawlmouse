@@ -1,0 +1,67 @@
+/* The signed-in fix page (d1/research/v2-fix.html): the head card, then the steps. */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.head {
+  padding: 32px;
+}
+
+.crumb {
+  font-family: var(--v2-font-mono);
+  font-size: var(--v2-text-micro);
+  line-height: 1.5;
+  color: var(--v2-mut);
+}
+
+.title {
+  margin: 14px 0 0;
+  font-weight: 600;
+  font-size: 24px;
+  line-height: 1.33;
+  max-width: 30ch;
+}
+
+.body {
+  margin: 12px 0 0;
+  color: var(--v2-fg2);
+  max-width: 62ch;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.steps {
+  padding: 24px 32px;
+}
+
+.stepsTitle {
+  margin: 0;
+  font-weight: 600;
+  font-size: 18px;
+  line-height: 1.25;
+}
+
+.wallHeading {
+  margin: 12px 0 0;
+  font-weight: 600;
+}
+
+.note {
+  margin: 8px 0 0;
+  color: var(--v2-fg2);
+}
+
+@media (max-width: 760px) {
+  .head,
+  .steps {
+    padding: 20px;
+  }
+}

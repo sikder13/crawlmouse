@@ -21,7 +21,7 @@ import { FixStateLive } from './FixStateLive';
  * The packet card of an open fix: the packet as written for the chosen framework and what to do
  * with it, or the sentence saying why the fix has none.
  */
-function PacketCard({
+export function PacketCard({
   data,
   developer,
 }: {

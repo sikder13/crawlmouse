@@ -11,6 +11,9 @@ import { resultChecks, type AccountView } from './account';
 import { action, type ActionView } from './account-actions';
 import { proAction } from './dashboard-free';
 import { proofHref, standingProof } from './fix-proof-link';
+import { fixView, type FixView } from './fix';
+import { accountShellView, type ShellView } from './account-shell';
+import type { SeatRole } from '../account/profile';
 import { FREE_FIXES, isFreeFix } from './free-fixes';
 
 export type FixAccountScreen =
@@ -192,5 +195,32 @@ export function fixAccountView(v: AccountView, fixId: string): FixAccountView {
     body: null,
     // A fix already marked done, waiting on the site's next check, is not marked again.
     primary: fix.status === 'marked_done' ? null : markDone,
+  };
+}
+
+/** The signed-in fix page: the account's rail, the head above, and the fix page's own steps below. */
+export interface FixAccountPage {
+  shell: ShellView;
+  head: FixAccountView;
+  /** The fix as the fix page reads it at the site's latest result: its steps, its wall, or closed. */
+  fix: FixView;
+  /** What a closed fix says where the steps would be. */
+  closed: string | null;
+}
+
+export function fixAccountPage(
+  v: AccountView,
+  fixId: string,
+  { role }: { role: SeatRole },
+): FixAccountPage {
+  const head = fixAccountView(v, fixId);
+  const fix = v.d.fixes.find((f) => f.id === fixId)!;
+  const latest = resultChecks(v, fix.site_id).at(-1);
+  if (!latest) throw new Error(`No result check for the site of fix ${fixId}`);
+  return {
+    shell: accountShellView(v, 'Sites', { role }),
+    head,
+    fix: fixView(v.d, latest.id, fixId, { plan: v.tier === 'free' ? 'free' : 'pro', rerun: false }),
+    closed: head.screen === 'proven' ? COPY.closed : null,
   };
 }
