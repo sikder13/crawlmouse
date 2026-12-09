@@ -283,9 +283,6 @@ function PricingBody({ view, contact }: { view: PricingView; contact?: ContactSt
               </div>
             ))}
           </div>
-          <p className={c('evn micro mut')}>
-            <Sentences items={view.observed} coming={coming} />
-          </p>
         </div>
       </section>
 

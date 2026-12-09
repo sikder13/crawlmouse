@@ -140,8 +140,6 @@ export interface PricingView {
   saveTag: string;
   plans: PlanView[];
   crawlers: TaggedView[];
-  /** The crawlers Pro has seen: the one crawler sentence the page shows, under "Included in every plan". */
-  observed: TaggedView[];
   annual: TaggedView[];
   agencyPlus: {
     name: string;
@@ -401,7 +399,6 @@ export function pricingView(
       action: actions[tier],
     })),
     crawlers: shown(COPY.crawlers(features.ai_letter).map(tagged)),
-    observed: shown([COPY.observed()].map(tagged)),
     annual: shown(COPY.annual(flags.billing, agency).map(tagged)),
     agencyPlus: {
       name: COPY.agencyPlus.name,
