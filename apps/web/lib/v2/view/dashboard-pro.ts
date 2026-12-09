@@ -114,6 +114,7 @@ export interface HeadlineView {
     | 'running'
     | 'done'
     | 'waiting'
+    | 'deferred'
     | 'seat'
     | 'sitelimit'
     | 'change'
@@ -1070,6 +1071,86 @@ function runningHeadline(v: AccountView, raw: AccountDataset): HeadlineView | nu
   return null;
 }
 
+/**
+ * A re-check waiting its turn: the check records when it runs, not why, so the limit is named only
+ * when this site's re-checks in the past 24 hours have reached it.
+ */
+function deferredHeadline(
+  v: AccountView,
+  raw: AccountDataset,
+  next: NextChecks | undefined,
+): HeadlineView | null {
+  const zone = zoneOf(v);
+  const t = instant(v.now);
+  const sites = new Map(primarySites(v).map((s) => [s.id, s]));
+  const check = raw.checks
+    .filter(
+      (c) =>
+        c.status === 'deferred' &&
+        c.deferred_until !== null &&
+        sites.has(c.site_id) &&
+        instant(c.queued_at) <= t &&
+        instant(c.deferred_until) > t,
+    )
+    .sort((a, b) => instant(b.queued_at) - instant(a.queued_at))[0];
+  if (!check) return null;
+  const site = sites.get(check.site_id)!;
+  const limit = v.gates.manualChecksPerSiteDay;
+  const asked = raw.checks.filter(
+    (c) =>
+      c.site_id === site.id &&
+      (c.trigger === 'manual' || c.trigger === 'fix_recheck') &&
+      instant(c.queued_at) <= t &&
+      t - instant(c.queued_at) < DAY_MS,
+  ).length;
+  const until = check.deferred_until!;
+  const weekly = nextAt(v, site, next);
+  return {
+    situation: 'deferred',
+    meta: `${longDate(check.queued_at, zone)} · ${hourMinute(check.queued_at, zone)}`,
+    title: COPY.headline.waitsTurn(site.host),
+    lead: [
+      asked >= limit ? COPY.headline.atLimit(asked) : null,
+      COPY.headline.startsOn(`${dayDate(until, zone)}, ${hourMinute(until, zone)}`),
+    ]
+      .filter(Boolean)
+      .join(' '),
+    actions: [
+      {
+        label: COPY.headline.openSite,
+        href: action('sitePage', site.host, { id: site.id }).href,
+        primary: true,
+      },
+    ],
+    evidence: {
+      title: COPY.headline.rechecksOfSite,
+      rows: [
+        {
+          label: COPY.headline.last24h,
+          value: COPY.headline.nOfLimit(asked, limit),
+          note: COPY.headline.planAllows(PLAN_NAMES[v.tier], limit),
+        },
+        {
+          label: COPY.headline.thisOne,
+          value: COPY.headline.queued,
+          note: COPY.headline.askedAt(hourMinute(check.queued_at, zone)),
+        },
+        ...(weekly
+          ? [
+              {
+                label: COPY.headline.scheduledCheck,
+                value: COPY.headline.notAffected,
+                note: COPY.headline.asUsual(
+                  `${dayDate(weekly, zone)}, ${hourMinute(weekly, zone)}`,
+                ),
+              },
+            ]
+          : []),
+      ],
+    },
+  };
+}
+
 function trialHeadline(v: AccountView): HeadlineView {
   const zone = zoneOf(v);
   const ends = v.account.trial_ends_at!;
@@ -1135,6 +1216,8 @@ function headlineView(v: AccountView, raw: AccountDataset, next?: NextChecks): H
   if (primary.length === 0) return day1Headline(v);
   const waiting = waitingHeadline(v);
   if (waiting) return waiting;
+  const deferred = deferredHeadline(v, raw, next);
+  if (deferred) return deferred;
   const results = primary.flatMap((s) => resultChecks(v, s.id).map((c) => ({ s, c })));
   if (results.length === 0) {
     const running = runningHeadline(v, raw);

@@ -608,3 +608,58 @@ describe('The first check, running', () => {
     expect(at('2026-10-25T02:35:00Z', early()).headline.situation).toBe('done');
   });
 });
+
+describe('A re-check waiting its turn', () => {
+  /** challenged-site.json with account …c9 on Pro throughout. */
+  const onPro = () => {
+    const d = structuredClone(fixture('challenged-site'));
+    const acct = d.accounts.find((a) => a.id.endsWith('0c9'))!;
+    acct.state = 'pro';
+    acct.state_history = [{ state: 'pro', since: '2026-06-02T15:00:00Z' }];
+    return { d, id: acct.id };
+  };
+  // Check …0cc: fix_recheck of granitepeak.example, queued 30 Oct 17:56Z (13:56 EDT, Indiana),
+  // deferred until 2 Nov 14:00Z (09:00 EST, after the clock change).
+  const NOW = '2026-10-30T18:00:00Z';
+
+  it('the "deferred" frame names when it runs, and no limit it has not reached', () => {
+    const { d, id } = onPro();
+    const h = proDashboardView(d, { accountId: id, now: NOW }).headline;
+    expect(h.situation).toBe('deferred');
+    expect(h.meta).toBe('Fri 30 Oct 2026 · 13:56');
+    expect(h.title).toBe('Your re-check of granitepeak.example is waiting its turn.');
+    expect(h.lead).toBe('It starts on its own on Mon 2 Nov, 09:00. You do not need to ask again.');
+    expect(h.actions.map((a) => a.label)).toEqual(['Open the site']);
+    expect(h.evidence!.rows.slice(0, 2)).toEqual([
+      { label: 'In the last 24 hours', value: '1 of 10', note: 'Pro allows 10 a site a day' },
+      {
+        label: 'This one',
+        value: 'Queued',
+        note: 'Asked for at 13:56; it runs without another click',
+      },
+    ]);
+  });
+
+  it('at ten re-checks in a day it says the plan’s limit is reached', () => {
+    const { d, id } = onPro();
+    const base = d.checks.find((c) => c.id.endsWith('0cc'))!;
+    for (let i = 0; i < 9; i++) {
+      d.checks.push({
+        ...structuredClone(base),
+        id: `c0000000-0000-4000-8000-0000000001${String(i).padStart(2, '0')}`,
+        trigger: 'manual',
+        status: 'finished',
+        deferred_until: null,
+        queued_at: `2026-10-30T0${i}:00:00Z`,
+        started_at: `2026-10-30T0${i}:00:05Z`,
+        finished_at: `2026-10-30T0${i}:05:00Z`,
+      });
+    }
+    const h = proDashboardView(d, { accountId: id, now: NOW }).headline;
+    expect(h.situation).toBe('deferred');
+    expect(h.lead).toBe(
+      'You have asked for 10 re-checks of this site in the last 24 hours, the most your plan allows. It starts on its own on Mon 2 Nov, 09:00. You do not need to ask again.',
+    );
+    expect(h.evidence!.rows[0]!.value).toBe('10 of 10');
+  });
+});
