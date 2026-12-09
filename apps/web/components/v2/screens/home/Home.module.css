@@ -1999,21 +1999,6 @@
       0 10px 26px -14px rgba(20, 30, 60, 0.16);
   }
 }
-.m2 .hdrbar {
-  position: sticky;
-  top: 0;
-  z-index: 30;
-  backdrop-filter: saturate(140%) blur(14px);
-  -webkit-backdrop-filter: saturate(140%) blur(14px);
-  background: color-mix(in srgb, var(--v2-m2-bg) 72%, transparent);
-  border-bottom: 1px solid transparent;
-  transition:
-    border-color 0.3s,
-    background 0.3s;
-}
-.m2 .hdrbar.scrolled {
-  border-bottom-color: var(--v2-m2-line2);
-}
 .m2 .win2 {
   background: color-mix(in srgb, var(--v2-m2-bg) 94%, transparent);
 }

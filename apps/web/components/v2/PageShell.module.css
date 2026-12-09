@@ -80,6 +80,29 @@
   border-bottom: 1px solid var(--v2-line);
 }
 
+/*
+ * The public header is the file's bar (`.hdrbar`): it stays at the top as the page scrolls, as glass
+ * over the canvas, and draws a rule along its bottom once the page has scrolled (HeaderScroll). The
+ * rule's pixel is taken back with a negative margin, so the page below starts where it did.
+ */
+.marketing {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  -webkit-backdrop-filter: saturate(140%) blur(14px);
+  backdrop-filter: saturate(140%) blur(14px);
+  background: color-mix(in srgb, var(--v2-bg) 72%, transparent);
+  border-bottom: 1px solid transparent;
+  margin-bottom: -1px;
+  transition:
+    border-color 0.3s,
+    background 0.3s;
+}
+
+.marketing[data-scrolled] {
+  border-bottom-color: var(--v2-line2);
+}
+
 .bar {
   justify-content: space-between;
   gap: 16px;
@@ -126,6 +149,16 @@
 
 .wordmarkMouse {
   color: var(--v2-brand);
+}
+
+/* On the light canvas the brand orange is 2.4:1; "mouse" takes the files' light accent text (4.5:1 or more). */
+:global(html[data-theme='light']) .wordmarkMouse {
+  color: #b43a0d;
+}
+@media (prefers-color-scheme: light) {
+  :global(html:not([data-theme='dark'])) .wordmarkMouse {
+    color: #b43a0d;
+  }
 }
 
 .nav {
