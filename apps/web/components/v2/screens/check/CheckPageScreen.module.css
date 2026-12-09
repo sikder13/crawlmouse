@@ -1,7 +1,10 @@
 /*
  * A /check page, drawn to D2's v2-tools.html (handoff footer-pages.md §3). It sits beside the Home
- * classes the page already uses for the form's internals, and changes none of Home's own files.
- * Selectors are one level deeper than Home's single classes, so these win wherever both apply.
+ * classes the page still uses (the form's internals, the table card's base), and changes none of
+ * Home's own files. Where a rule here sets a property a Home or primitive class also sets, its
+ * selector is the more specific one (`.body .crawlerTable th` over `.table th`, `.form input` over
+ * the Field's class, `.page > .body` over the wrap's `margin: 0 auto`); a single-class rule here
+ * shares its element with no Home, layout or primitive class.
  */
 
 .page {
@@ -72,7 +75,7 @@
   max-width: 640px;
 }
 
-.body {
+.page > .body {
   margin-top: 64px;
 }
 
@@ -92,27 +95,27 @@
   max-width: 68ch;
 }
 
-.body .tableCard {
+.body .crawlerTable {
   margin: 28px 0 8px;
 }
 
 /* The crawler table: it keeps its columns and scrolls inside the card on a phone, the crawler
    tokens in mono. Scoped here, over the Table primitive's own rules, which other pages keep. */
-.body .tableCard table {
+.body .crawlerTable table {
   min-width: 560px;
   font-size: 15px;
   line-height: 1.5;
 }
 
-.body .tableCard th,
-.body .tableCard td {
+.body .crawlerTable th,
+.body .crawlerTable td {
   padding: 14px 18px;
   font-size: 15px;
   line-height: 1.5;
   vertical-align: top;
 }
 
-.body .tableCard thead th {
+.body .crawlerTable thead th {
   font-family: var(--v2-font-mono);
   font-size: 12px;
   font-weight: 600;
@@ -124,7 +127,7 @@
   white-space: normal;
 }
 
-.body .tableCard tbody th {
+.body .crawlerTable tbody th {
   font-family: var(--v2-font-mono);
   font-size: 14px;
   font-weight: 500;
@@ -133,33 +136,33 @@
   white-space: nowrap;
 }
 
-.body .tableCard tbody td {
+.body .crawlerTable tbody td {
   color: var(--v2-fg2);
 }
 
 /* Home's verdict column keeps 11em for its badges; this table's last column is a word or two. */
-.body .tableCard td:last-child {
+.body .crawlerTable td:last-child {
   min-width: 0;
 }
 
-.end {
+.page > .end {
   margin-top: 64px;
 }
 
-.closing {
+.end .closingCard {
   display: block;
   text-align: left;
   padding: 32px;
 }
 
-.closing h2 {
+.closingCard h2 {
   margin: 0;
   font-size: 26px;
   line-height: 1.15;
   max-width: 32ch;
 }
 
-.closing .form {
+.closingCard .form {
   margin-top: 20px;
 }
 
@@ -190,8 +193,8 @@
     width: 100%;
   }
 
-  .body,
-  .end {
+  .page > .body,
+  .page > .end {
     margin-top: 48px;
   }
 
@@ -199,11 +202,11 @@
     font-size: 24px;
   }
 
-  .closing {
+  .end .closingCard {
     padding: 20px 18px;
   }
 
-  .closing h2 {
+  .closingCard h2 {
     font-size: 24px;
   }
 }

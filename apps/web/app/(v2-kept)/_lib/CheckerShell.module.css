@@ -204,10 +204,35 @@
   color: var(--v2-fg2);
 }
 
+/* A printed page is its content, dark on paper, whatever the screen's theme (as LegalShell). */
 @media print {
   .frame > [data-v2-shell] > header,
   .frame > [data-v2-shell] > [data-v2-footer] {
     display: none;
+  }
+
+  .frame > [data-v2-shell] {
+    min-height: 0;
+    background: #fff !important;
+    color-scheme: light !important;
+    --v2-line: #e2e6eb;
+    --v2-line2: #edf0f3;
+  }
+
+  .checker,
+  .checker *,
+  .checker input::placeholder {
+    color: #13161b !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+}
+
+/* The gutter narrows where the product wrap's does (layout.module.css), as on the /check pages. */
+@media (max-width: 760px) {
+  .checker :global(main) {
+    padding-left: var(--v2-gutter-phone);
+    padding-right: var(--v2-gutter-phone);
   }
 }
 
@@ -219,7 +244,8 @@
 
 @media (max-width: 560px) {
   .checker :global(main) {
-    padding: 32px var(--v2-gutter-phone) 64px;
+    padding-top: 32px;
+    padding-bottom: 64px;
   }
 
   .checker :global(main) > section + section {

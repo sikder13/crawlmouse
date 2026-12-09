@@ -53,7 +53,7 @@ export function CheckPageScreen({ data, start = false }: { data: CheckPageView; 
             block.kind === 'paragraph' ? (
               <p key={block.text}>{block.text}</p>
             ) : (
-              <Card key={block.label} className={`${home.tableCard} ${check.tableCard}`}>
+              <Card key={block.label} className={`${home.tableCard} ${check.crawlerTable}`}>
                 <Table
                   label={block.label}
                   columns={block.columns.map((header) => ({ header }))}
@@ -66,7 +66,7 @@ export function CheckPageScreen({ data, start = false }: { data: CheckPageView; 
         </section>
 
         <section className={`${layout.wrap} ${check.end}`} data-v2-check-closing="">
-          <Card tone="sunken" className={check.closing}>
+          <Card tone="sunken" className={check.closingCard}>
             <Heading level={2} size="m">
               {data.closing}
             </Heading>

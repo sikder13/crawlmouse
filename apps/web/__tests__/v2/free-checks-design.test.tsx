@@ -23,9 +23,17 @@ const css = (path: string) => readFileSync(join(__dirname, '../..', path), 'utf8
 function rule(sheet: string, selector: string, scope = ''): Record<string, string> {
   let text = sheet;
   if (scope) {
+    // The block that opens with `scope`, to its matching brace, and nothing after it.
     const at = sheet.indexOf(scope);
     expect(at, `${scope} is in the stylesheet`).toBeGreaterThanOrEqual(0);
-    text = sheet.slice(at);
+    const open = sheet.indexOf('{', at);
+    let depth = 0;
+    let end = open;
+    for (; end < sheet.length; end++) {
+      if (sheet[end] === '{') depth++;
+      else if (sheet[end] === '}' && --depth === 0) break;
+    }
+    text = sheet.slice(open + 1, end);
   }
   const esc = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
   const m = new RegExp(`(?:^|[}\\n])\\s*${esc}\\s*\\{([^}]*)\\}`).exec(text);
@@ -70,10 +78,10 @@ describe('the /check pages on the design', () => {
       // Only /check/gptbot has a table today; any table sits in the card.
       const tables = [...body!.querySelectorAll('table')];
       if (q === 'gptbot') expect(tables).toHaveLength(1);
-      for (const t of tables) expect(t.closest('[class*="tableCard"]')).not.toBeNull();
+      for (const t of tables) expect(t.closest('[class*="crawlerTable"]')).not.toBeNull();
       // The closing card is the Card primitive, which takes no data attributes: its section is marked.
       const closing = doc.querySelector('[data-v2-check-closing] > [data-v2-card="sunken"]');
-      expect(closing!.className).toMatch(mod('closing'));
+      expect(closing!.className).toMatch(mod('closingCard'));
       expect(closing!.querySelector('form')!.className).toMatch(mod('form'));
       // Still one orange button: the closing form's is neutral.
       expect(closing!.querySelector('[data-v2-primary]')).toBeNull();
@@ -110,15 +118,33 @@ describe('the /check pages on the design', () => {
       'line-height': '1.7',
       'max-width': '68ch',
     });
-    expect(rule(sheet(), '.closing')).toMatchObject({ 'text-align': 'left', padding: '32px' });
-    expect(rule(sheet(), '.closing h2')).toMatchObject({ 'font-size': '26px' });
+    expect(rule(sheet(), '.end .closingCard')).toMatchObject({
+      'text-align': 'left',
+      padding: '32px',
+    });
+    expect(rule(sheet(), '.closingCard h2')).toMatchObject({ 'font-size': '26px' });
+  });
+
+  it('keeps the crawler table’s columns, scrolling inside its card, the crawler tokens in mono', () => {
+    expect(rule(sheet(), '.body .crawlerTable table')).toMatchObject({ 'min-width': '560px' });
+    expect(rule(sheet(), '.body .crawlerTable thead th')).toMatchObject({
+      'font-family': 'var(--v2-font-mono)',
+      'text-transform': 'uppercase',
+      'font-size': '12px',
+    });
+    expect(rule(sheet(), '.body .crawlerTable tbody th')).toMatchObject({
+      'font-family': 'var(--v2-font-mono)',
+      'font-size': '14px',
+      color: 'var(--v2-fg)',
+      'white-space': 'nowrap',
+    });
   });
 
   it('on a phone: a 32px title, the button full width, the closing card tighter', () => {
     expect(rule(sheet(), '.top h1', PHONE)).toMatchObject({ 'font-size': '32px' });
     expect(rule(sheet(), '.form', PHONE)).toMatchObject({ 'flex-direction': 'column' });
     expect(rule(sheet(), '.form button', PHONE)).toMatchObject({ width: '100%' });
-    expect(rule(sheet(), '.closing', PHONE)).toMatchObject({ padding: '20px 18px' });
+    expect(rule(sheet(), '.end .closingCard', PHONE)).toMatchObject({ padding: '20px 18px' });
   });
 });
 
@@ -179,6 +205,32 @@ describe('/ai-readiness-checker on the design', () => {
     expect(rule(sheet(), '.checker dd')).toMatchObject({
       'font-size': '16px',
       'line-height': '1.65',
+    });
+  });
+
+  it('prints dark text on white without the shell’s header and footer, whatever the theme', () => {
+    const print = rule(sheet(), '.frame > [data-v2-shell]', '@media print');
+    expect(print).toMatchObject({
+      background: '#fff !important',
+      'color-scheme': 'light !important',
+    });
+    expect(
+      rule(
+        sheet(),
+        '.frame > [data-v2-shell] > header,\n  .frame > [data-v2-shell] > [data-v2-footer]',
+        '@media print',
+      ),
+    ).toMatchObject({ display: 'none' });
+    expect(
+      rule(sheet(), '.checker,\n  .checker *,\n  .checker input::placeholder', '@media print'),
+    ).toMatchObject({
+      color: '#13161b !important',
+    });
+  });
+
+  it('narrows the gutter where the product wrap does', () => {
+    expect(rule(sheet(), '.checker :global(main)', '@media (max-width: 760px)')).toMatchObject({
+      'padding-left': 'var(--v2-gutter-phone)',
     });
   });
 
