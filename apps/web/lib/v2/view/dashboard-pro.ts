@@ -646,7 +646,7 @@ function regressedHeadline(v: AccountView, c: Change, fix: Fix, site: Site): Hea
   };
 }
 
-function provenHeadline(v: AccountView, c: Change, fix: Fix): HeadlineView {
+export function provenHeadline(v: AccountView, c: Change, fix: Fix): HeadlineView {
   const zone = zoneOf(v);
   const { now, before } = checksOf(v, c);
   const proof = standingProof(v.d, fix.id, v.now)!;

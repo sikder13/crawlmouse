@@ -90,3 +90,20 @@ describe('The headline', () => {
     );
   });
 });
+
+describe('The proof headline', () => {
+  it('the "proof" frame once the PDF is a day old: nahltech.com’s fix, proven Fri 30 Oct', () => {
+    const at = (now: string) =>
+      proReportsView(bad, { accountId: ACCOUNT, now }, {}, '/reports').headline;
+    const h = at('2026-10-31T12:00:00Z')!;
+    expect(h.situation).toBe('proof');
+    expect(h.title).toMatch(/nahltech\.com/);
+    expect(h.evidence!.rows.map((r) => r.value)).toEqual([
+      'Technical SEO B 79',
+      'Technical SEO B+ 84',
+    ]);
+    expect(h.actions.map((a) => a.label)).toEqual(['Open the proof']);
+    // A week after the proof it is not this week's news.
+    expect(at('2026-11-07T12:00:00Z')?.situation).not.toBe('proof');
+  });
+});

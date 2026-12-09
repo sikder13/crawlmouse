@@ -7,7 +7,7 @@ import { instant, type Check } from '@crawlmouse/types/v2';
 import { PRO_REPORTS_COPY as COPY } from '../copy/reports-pro';
 import { fixesAsOf } from '../dataset-lookups';
 import { hourMinute, weekdayLong } from '../format';
-import { longDate, type HeadlineView } from './dashboard-pro';
+import { longDate, provenHeadline, type HeadlineView } from './dashboard-pro';
 import {
   fileSize,
   reportsView,
@@ -181,6 +181,20 @@ function madeHeadline(v: AccountView, page: ReportsView): ReportsHeadlineView | 
   };
 }
 
+/** A fix proven in the past week: the dashboard's own proven card, so both pages say it alike. */
+function proofHeadline(v: AccountView): ReportsHeadlineView | null {
+  const t = instant(v.now);
+  for (const fix of v.d.fixes) {
+    const proof = standingProof(v.d, fix.id, v.now);
+    if (!proof || t - instant(proof.at) >= 7 * DAY_MS) continue;
+    const change = v.d.changes.find(
+      (c) => c.kind === 'resolved' && c.fix_id === fix.id && c.check_id === proof.checkId,
+    );
+    if (change) return { ...provenHeadline(v, change, fix), situation: 'proof' };
+  }
+  return null;
+}
+
 export interface ProReportsView extends ReportsView {
   headline: ReportsHeadlineView | null;
   proofs: ProofCardView[];
@@ -199,7 +213,7 @@ export function proReportsView(
   const v = viewAt(d, viewer);
   return {
     ...page,
-    headline: madeHeadline(v, page),
+    headline: madeHeadline(v, page) ?? proofHeadline(v),
     proofs: proofCards(v),
     publicLinks: publicLinks(v),
   };
