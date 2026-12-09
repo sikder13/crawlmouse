@@ -8,7 +8,8 @@ import {
   CLEAN_VIEWER,
 } from '../../../app/(v2-preview)/v2-preview/_preview/accounts';
 import { fixture } from '../fixtures';
-import { settingsView } from './settings';
+import { settingsNotice } from '../copy/settings-notices';
+import { noticeHead, settingsView } from './settings';
 
 const home = () => settingsView(fixture('bad-site'), ACCOUNT_VIEWERS.home());
 const free = () => settingsView(fixture('clean-site'), CLEAN_VIEWER);
@@ -356,5 +357,52 @@ describe('Settings, the head (v2-settings.html)', () => {
     expect(h.headline).toBe('Your account is ready. Add a site to begin.');
     expect(h.action).toMatchObject({ label: 'Go to Sites', href: '/dashboard', method: 'get' });
     expect(h.facts.rows.find((r) => r.label === 'Sites')?.value).toBe('none yet');
+  });
+});
+
+describe('Settings, the head after a form sends the reader back (v2-settings.html screens 5 and 6)', () => {
+  const header = () => home().header;
+
+  it('with no notice: the head as it is', () => {
+    expect(noticeHead(header(), null, 'you@company.com')).toEqual(header());
+  });
+
+  it('after an address change is asked for: where to look, the sentence the page said before, and how long the link works', () => {
+    const h = noticeHead(
+      header(),
+      settingsNotice({ email: 'sent' }, 'settings'),
+      'you@company.com',
+    );
+    expect(h.headline).toBe('Check the new address for a link.');
+    expect(h.body).toBe(
+      'We sent a confirmation link to the new address. The change takes effect when you open it, and the old address gets a notice with a link to undo it.',
+    );
+    expect(h.action).toBeNull();
+    expect(h.facts).toEqual({
+      title: 'The change',
+      rows: [
+        { label: 'From', value: 'you@company.com', note: null },
+        { label: 'Link works', value: '60 minutes', note: 'Once' },
+      ],
+    });
+  });
+
+  it('after a refusal: the refusal is the headline, and the account’s facts stay', () => {
+    const h = noticeHead(
+      header(),
+      settingsNotice({ error: 'address_taken' }, 'settings'),
+      'you@company.com',
+    );
+    expect(h.headline).toBe('That address already signs in to another account.');
+    expect(h.body).toBeNull();
+    expect(h.action).toBeNull();
+    expect(h.facts).toEqual(header().facts);
+  });
+
+  it('after a save: Saved, with the head’s facts and action', () => {
+    const h = noticeHead(header(), settingsNotice({ saved: '1' }, 'settings'), 'you@company.com');
+    expect(h.headline).toBe('Saved.');
+    expect(h.facts).toEqual(header().facts);
+    expect(h.action).toEqual(header().action);
   });
 });

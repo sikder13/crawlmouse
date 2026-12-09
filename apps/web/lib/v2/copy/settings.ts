@@ -51,6 +51,12 @@ export const SETTINGS_COPY = {
     sitesCount: (n: number) => `${count(n)} ${plural(n, 'site', 'sites')}`,
     keptHistory: 'Kept, with their history',
     pausedValue: 'paused',
+    emailSent: 'Check the new address for a link.',
+    theChange: 'The change',
+    from: 'From',
+    linkWorks: 'Link works',
+    minutes: (n: number) => `${n} minutes`,
+    once: 'Once',
   },
   title: 'Settings',
   /** The header line for a seat that may not change the account's settings (D-03). */

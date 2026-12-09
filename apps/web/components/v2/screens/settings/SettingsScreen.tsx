@@ -2,7 +2,12 @@ import { Button } from '../../Button';
 import { Card } from '../../Card';
 import { Switch } from '../../Switch';
 import { Table } from '../../Table';
-import type { FieldView, SelectFieldView, SettingsView } from '../../../../lib/v2/view/settings';
+import {
+  noticeHead,
+  type FieldView,
+  type SelectFieldView,
+  type SettingsView,
+} from '../../../../lib/v2/view/settings';
 import { AccountFrame } from '../account/AccountFrame';
 import { Facts } from '../account/Facts';
 import { ActionControl } from '../account/ActionControl';
@@ -10,7 +15,6 @@ import { CardHead } from '../account/parts';
 import field from '../../Field.module.css';
 import shared from '../account/AccountScreen.module.css';
 import { PlanCard } from './PlanCard';
-import { NoticeLine } from './NoticeLine';
 import { StoppedForm } from './StoppedForm';
 import type { Notice } from '../../../../lib/v2/copy/settings-notices';
 import settings from './SettingsTable.module.css';
@@ -87,13 +91,18 @@ export function SettingsScreen({
   /** What the form's last post did, on a live page (`settingsNotice`). */
   notice?: Notice | null;
 }) {
-  const { header, account, email, danger, plan, columns: C } = data;
+  const { account, email, danger, plan, columns: C } = data;
+  // After a form sends the reader back, its outcome is the headline (v2-settings.html 5 and 6).
+  const header = noticeHead(data.header, notice, account.email.value);
+  const role = notice === null ? undefined : notice.tone === 'error' ? 'alert' : 'status';
   return (
     <AccountFrame shell={data.shell}>
       <div className={styles.head}>
         <header className={shared.header}>
           <div>
-            <h1 className={shared.title}>{header.headline}</h1>
+            <div role={role} data-v2-settings-outcome={notice?.tone}>
+              <h1 className={shared.title}>{header.headline}</h1>
+            </div>
             <div className={shared.line}>{header.line}</div>
             {header.body ? <p className={styles.headBody}>{header.body}</p> : null}
           </div>
@@ -105,7 +114,6 @@ export function SettingsScreen({
         </header>
         <Facts title={header.facts.title} rows={header.facts.rows} data-v2-settings-facts="" />
       </div>
-      <NoticeLine notice={notice} />
 
       <div className={styles.columns}>
         <div className={styles.column}>
