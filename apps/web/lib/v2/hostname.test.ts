@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { checkHost } from './hostname';
 
 describe('checking the address typed on Home', () => {
@@ -63,5 +65,46 @@ describe('checking the address typed on Home', () => {
 
   it('refuses any IPv4 address (property)', () => {
     fc.assert(fc.property(fc.ipV4(), (ip) => checkHost(ip).ok === false));
+  });
+});
+
+/**
+ * A label's rule (1 to 63 letters, digits or hyphens, no hyphen first or last), held without a
+ * lookbehind: Safari before 16.4 cannot parse one, and the module then fails to load, taking the
+ * audit form with it (Sentry CRAWLMOUSE-W, iPad iOS 15.8).
+ */
+describe('a label, as Safari before 16.4 can parse it', () => {
+  const host = (label: string) => checkHost(`${label}.com`).ok;
+  const spec = (label: string) =>
+    label.length >= 1 &&
+    label.length <= 63 &&
+    /^[a-z0-9-]*$/.test(label) &&
+    !label.startsWith('-') &&
+    !label.endsWith('-');
+
+  it('takes 1 and 63 characters, and refuses 64', () => {
+    expect(host('a')).toBe(true);
+    expect(host('a'.repeat(63))).toBe(true);
+    expect(host('a'.repeat(64))).toBe(false);
+  });
+
+  it('refuses a hyphen first or last, and takes one inside', () => {
+    expect(host('-a')).toBe(false);
+    expect(host('a-')).toBe(false);
+    expect(host('-')).toBe(false);
+    expect(host('a-b')).toBe(true);
+    expect(host('a--b')).toBe(true);
+  });
+
+  it('accepts exactly the labels the rule describes, over generated labels', () => {
+    fc.assert(
+      fc.property(fc.stringMatching(/^[a-z0-9-]{1,70}$/), (label) => host(label) === spec(label)),
+      { numRuns: 2000 },
+    );
+  });
+
+  it('is written without a lookbehind', () => {
+    const source = readFileSync(join(__dirname, 'hostname.ts'), 'utf8');
+    expect(source).not.toMatch(/\(\?<[=!]/);
   });
 });

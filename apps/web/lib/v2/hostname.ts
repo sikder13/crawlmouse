@@ -21,7 +21,9 @@ const fail = (reason: keyof typeof MESSAGES): HostCheck => ({
   message: MESSAGES[reason],
 });
 
-const LABEL = /^(?!-)[a-z0-9-]{1,63}(?<!-)$/;
+// A label: 1 to 63 letters, digits or hyphens, with no hyphen first or last. Written without a
+// lookbehind, which Safari before 16.4 cannot parse (the module would fail to load there).
+const LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const TLD = /^(?:[a-z]{2,63}|xn--[a-z0-9-]{1,59})$/;
 
 export function checkHost(input: string): HostCheck {
