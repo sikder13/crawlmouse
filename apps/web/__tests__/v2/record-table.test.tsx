@@ -22,7 +22,9 @@ describe('RecordTable', () => {
   });
 
   it('gives every other cell its column’s name, hidden from a screen reader, for the phone card', () => {
-    const labels = [...html.matchAll(/<span[^>]*aria-hidden="true">([^<]*)<\/span>/g)].map((m) => m[1]);
+    const labels = [...html.matchAll(/<span[^>]*aria-hidden="true">([^<]*)<\/span>/g)].map(
+      (m) => m[1],
+    );
     expect(labels).toEqual(['Status', 'Where', 'Status', 'Where']);
   });
 

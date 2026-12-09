@@ -17,16 +17,19 @@ describe.each(SEGMENT_VARIANTS)('Content body, %s', (variant) => {
   const out = renderToStaticMarkup(<ContentScreen data={data} />);
   const t = text(out);
 
-  it.runIf(data.grid !== null)('heads the table "What it looks for", then one column per section', () => {
-    const heads = [...out.matchAll(/<th scope="col" role="columnheader">([^<]*)<\/th>/g)].map(
-      (m) => m[1],
-    );
-    expect(heads.slice(0, 1 + data.grid!.columns.length)).toEqual([
-      'What it looks for',
-      ...data.grid!.columns.map((c) => c.label),
-    ]);
-    expect(heads).not.toContain('Why it matters');
-  });
+  it.runIf(data.grid !== null)(
+    'heads the table "What it looks for", then one column per section',
+    () => {
+      const heads = [...out.matchAll(/<th scope="col" role="columnheader">([^<]*)<\/th>/g)].map(
+        (m) => m[1],
+      );
+      expect(heads.slice(0, 1 + data.grid!.columns.length)).toEqual([
+        'What it looks for',
+        ...data.grid!.columns.map((c) => c.label),
+      ]);
+      expect(heads).not.toContain('Why it matters');
+    },
+  );
 
   it.runIf(data.grid !== null)('puts each check’s reason under its name, in its row header', () => {
     for (const r of data.grid!.rows) expect(t).toContain(`${r.label} ${r.why}`);
@@ -43,9 +46,12 @@ describe.each(SEGMENT_VARIANTS)('Content in the 092 pattern, %s', (variant) => {
   const data = SEGMENT_PREVIEWS.content(variant);
   const t = text(renderToStaticMarkup(<ContentScreen data={data} />));
 
-  it.runIf(data.grid !== null)('puts the section’s fixes before the checks table (CTO note 094)', () => {
-    const fixes = t.indexOf('Fixes for quotable content');
-    expect(fixes).toBeGreaterThan(-1);
-    expect(fixes).toBeLessThan(t.indexOf(data.grid!.title));
-  });
+  it.runIf(data.grid !== null)(
+    'puts the section’s fixes before the checks table (CTO note 094)',
+    () => {
+      const fixes = t.indexOf('Fixes for quotable content');
+      expect(fixes).toBeGreaterThan(-1);
+      expect(fixes).toBeLessThan(t.indexOf(data.grid!.title));
+    },
+  );
 });

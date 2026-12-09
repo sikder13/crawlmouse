@@ -48,7 +48,10 @@ export function ContentGrid({ grid, initial, noFailing }: Props) {
     <>
       <RecordTable
         label="Quotability checks by section"
-        columns={[{ header: 'What it looks for' }, ...grid.columns.map((c) => ({ header: c.label }))]}
+        columns={[
+          { header: 'What it looks for' },
+          ...grid.columns.map((c) => ({ header: c.label })),
+        ]}
         rows={grid.rows.map((r) => ({
           key: r.check,
           cells: [

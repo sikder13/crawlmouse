@@ -107,7 +107,11 @@ function ErrorTable({
   return (
     <RecordTable
       label={label}
-      columns={[{ header: pageHeader }, { header: 'Status', mono: true }, { header: 'Linked from' }]}
+      columns={[
+        { header: pageHeader },
+        { header: 'Status', mono: true },
+        { header: 'Linked from' },
+      ]}
       rows={rows.map((r) => ({
         // One row per URL and status: a URL that answered two statuses is two rows.
         key: `${r.status} ${r.url}`,
