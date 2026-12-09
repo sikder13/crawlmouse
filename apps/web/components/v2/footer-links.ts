@@ -119,7 +119,8 @@ export const FOOTER_COLUMNS: FooterColumn[] = [
       PRICING,
       FOR_AGENCIES,
       DEVELOPERS,
-      { label: 'Changelog', planned: true },
+      // Owner ruling (S1 note 125): no "Changelog" or "Docs" here, as neither page exists. Neither
+      // ever had an href, so no URL is removed (§13).
       { label: 'Status', href: '/status', showsStatus: true },
     ],
   },
@@ -130,7 +131,6 @@ export const FOOTER_COLUMNS: FooterColumn[] = [
       SCREAMING_FROG,
       RESEARCH,
       GUIDES,
-      DOCS,
       { label: 'How the grade works', planned: true },
       { label: 'Our crawler', href: '/bot' },
     ],
