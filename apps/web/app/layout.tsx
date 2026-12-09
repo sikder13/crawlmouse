@@ -6,6 +6,7 @@ import { TrpcProvider } from '@/lib/trpc/Provider';
 import { CookieConsent } from '@/components/consent/CookieConsent';
 import { siteOrigin } from '@/lib/site-url';
 import { JsonLd, organizationLd } from '@/lib/seo/jsonld';
+import { THEME_BOOT } from '@/lib/theme-boot';
 
 const TITLE = "Crawlmouse — Grade your site's internal linking";
 const DESCRIPTION =
@@ -53,10 +54,17 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
+    // The theme script below sets data-theme before React hydrates, so the server's html element and
+    // the browser's differ by that attribute on purpose.
     <html
       lang="en"
       className={`${fraunces.variable} ${geist.variable} ${geistMono.variable} ${plexDisplay.variable} ${plexText.variable} ${plexNum.variable}`}
+      suppressHydrationWarning
     >
+      <head>
+        {/* The stored theme, applied before the first paint (note 092; lib/theme-boot.ts). */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
+      </head>
       <body className="bg-cream text-ink font-sans antialiased">
         <JsonLd data={organizationLd()} />
         <TrpcProvider>{children}</TrpcProvider>

@@ -1,0 +1,58 @@
+/*
+ * The footer theme switch, as the approved Home file draws it (`.thsw`, d1 hand-off home.md): a
+ * framed row of three icon buttons, 30x28 each, 44x44 at 760px and under. Palette 1's tokens, which
+ * are defined at the root, not only under Home's `.m2`. Colours ease
+ * over .15s and keep doing so under reduced motion: nothing here moves.
+ */
+.thsw {
+  display: inline-flex;
+  gap: 2px;
+  /* The file's 16px above it: the footer's brand column already spaces its items 12px apart. */
+  margin-top: 4px;
+  padding: 2px;
+  border: 1px solid var(--v2-m2-line);
+  border-radius: 8px;
+  background: var(--v2-m2-s1);
+}
+
+.thsw button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--v2-m2-mut);
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+
+.thsw button:hover {
+  color: var(--v2-m2-fg);
+}
+
+.thsw button:active {
+  background: var(--v2-m2-s3);
+}
+
+.thsw button[aria-pressed='true'] {
+  background: var(--v2-m2-s3);
+  color: var(--v2-m2-fg);
+}
+
+.thsw button:focus-visible {
+  outline: 2px solid var(--v2-m2-sec);
+  outline-offset: 2px;
+}
+
+@media (max-width: 760px) {
+  .thsw button {
+    width: 44px;
+    height: 44px;
+  }
+}
