@@ -4,7 +4,10 @@ import type { ComponentType } from 'react';
 import dynamic from 'next/dynamic';
 import { NOT_FOUND_COPY as COPY } from '@/lib/v2/copy/not-found';
 
-/** What a 404 says before the v2 screen has loaded, and all it says without JavaScript. */
+/**
+ * What a 404 says while the v2 screen's chunk loads on a client-side move to it, and in its place when
+ * that chunk cannot load. A 404 opened by its address arrives drawn in full from the server.
+ */
 function NotFoundFallback() {
   return (
     <main>
@@ -19,26 +22,24 @@ function NotFoundFallback() {
   );
 }
 
-/**
- * The v2 screen, or the plain 404 when its chunk cannot load (a dropped connection, a stale
- * deployment): a rejected load would otherwise replace the 404 with the global error page.
- */
-const loadNotFoundScreen = (
-  load: () => Promise<{ NotFoundScreen: ComponentType }> = () => import('./NotFoundScreen'),
-): Promise<ComponentType> =>
-  load()
-    .then((m) => m.NotFoundScreen)
-    .catch(() => NotFoundFallback);
-
-const Screen = dynamic(() => loadNotFoundScreen(), {
-  ssr: false,
-  loading: NotFoundFallback,
-});
+// Rendered on the server too (note 133): the 404 arrives drawn, header, footer and form, in the
+// HTML. The `import()` sits directly in the loader so next/dynamic can see which module it loads and
+// link that module's stylesheets with the server HTML; they still load on a 404 and nowhere else. A
+// chunk that cannot load (a dropped connection, a stale deployment) gives the plain 404 instead of
+// the global error page.
+const Screen = dynamic(
+  () =>
+    import('./NotFoundScreen')
+      .then((m): ComponentType => m.NotFoundScreen)
+      .catch(() => NotFoundFallback),
+  { loading: NotFoundFallback },
+);
 
 /**
  * The site's 404 (RC-20). Next serialises the root `not-found` into the payload of every page, so
  * this holds only the words above and a client reference: the shell, its footer and the v2
- * stylesheets load when a 404 is actually shown (measured on a production build, B question 013).
+ * stylesheets come with a 404 that is actually shown (measured on a production build, B question
+ * 013), drawn in its server HTML since note 133.
  */
 export function NotFoundIsland() {
   return <Screen />;
