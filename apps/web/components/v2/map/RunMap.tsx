@@ -114,8 +114,13 @@ export const RunMap = memo(function RunMap({
       }
     }
     // "settled" once the layout for these pages has landed and been painted with nothing in motion:
-    // what a test waits for before it reads the map.
-    if (box) set(box, 'v2Layout', !settlingNow.current && !p.moving(now) ? 'settled' : 'pending');
+    // what a test waits for before it reads the map. A still paint (reduced motion) draws every page
+    // at its place at once, so nothing is left in motion on the canvas; and no frame follows it that
+    // could say so later.
+    if (box) {
+      const moving = !still && p.moving(now);
+      set(box, 'v2Layout', !settlingNow.current && !moving ? 'settled' : 'pending');
+    }
     if (!still && p.moving(now) && !raf.current) {
       raf.current = requestAnimationFrame(() => {
         raf.current = 0;
