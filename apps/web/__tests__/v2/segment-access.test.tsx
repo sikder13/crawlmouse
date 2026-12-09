@@ -3,7 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { SEGMENT_PREVIEWS } from '../../app/(v2-preview)/v2-preview/_preview/segments';
 import { RESULT_PREVIEWS } from '../../app/(v2-preview)/v2-preview/_preview/screens';
 import type { ResultView } from '../../lib/v2/view/result';
-import { expected, firstDifference, locked, renderedText, withoutShell } from './_lib/lock';
+import { JSDOM } from 'jsdom';
+import { VERDICTS } from '../../components/v2/verdicts';
 import { SEGMENT_VARIANTS, segmentElement } from './_lib/screens';
 
 const RESULT_OF = { 'bad-site': 'bad-site', clean: 'clean', challenged: 'challenged' } as const;
@@ -13,14 +14,9 @@ const door = (variant: (typeof SEGMENT_VARIANTS)[number]) =>
 describe('Final-Segment (Crawler access), the bad site', () => {
   const html = renderToStaticMarkup(segmentElement('access', 'bad-site'));
 
-  it('reads as the locked HTML, outside the shell, with each registered change and nothing else', () => {
-    expect(
-      firstDifference(
-        expected(withoutShell(locked('Final-Segment.dc.html')).rest, 'segment-access'),
-        renderedText(withoutShell(html).rest),
-      ),
-    ).toBeNull();
-  });
+  // The Final-Segment body lock is retired: Crawler access is rebuilt to the owner-approved d1/092
+  // (notes 183, 185), whose order the old screen no longer describes. The contract is the r3 block
+  // below, read from the view data (D1 note 187).
 
   it('has one orange element: the open fix’s "Copy as a prompt" (FACTS orange convention)', () => {
     const primaries = html.match(/<[^>]*data-v2-primary=""[^>]*>[^<]*/g) ?? [];
@@ -76,3 +72,50 @@ describe.each(SEGMENT_VARIANTS)(
     });
   },
 );
+
+describe.each(SEGMENT_VARIANTS)('Crawler access to d1/092 (r3), %s', (variant) => {
+  const data = SEGMENT_PREVIEWS.access(variant);
+  const doc = new JSDOM(renderToStaticMarkup(segmentElement('access', variant))).window.document;
+  const text = (e: Element | null | undefined) =>
+    (e?.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+  it('heads the page with the view’s headline, then the fixes, the seen-no-effect fold, the table', () => {
+    expect(text(doc.querySelector('main h1'))).toBe(data.headline.title);
+    const order = ['[data-v2-open-fix], [data-v2-pro-fix]', '[data-v2-seen-no-effect]', '#evidence']
+      .map((q) => doc.querySelector(q))
+      .filter((e): e is Element => e !== null);
+    for (let i = 1; i < order.length; i++) {
+      expect(order[i - 1]!.compareDocumentPosition(order[i]!) & 4).toBe(4);
+    }
+  });
+
+  it('lists each open fix, then each named Pro fix, in the view’s order', () => {
+    const open = [...doc.querySelectorAll('[data-v2-open-fix]')];
+    expect(open).toHaveLength(data.fixes.open.length);
+    data.fixes.open.forEach((f, i) => expect(text(open[i])).toContain(f.title));
+    const pro = [...doc.querySelectorAll('[data-v2-pro-fix]')];
+    expect(pro).toHaveLength(data.fixes.pro.length);
+    data.fixes.pro.forEach((f, i) => expect(text(pro[i])).toContain(f.title));
+  });
+
+  it('folds every unscored crawler the audit tested, with its verdict, and no scored one', () => {
+    const fold = doc.querySelector('[data-v2-seen-no-effect]');
+    const unscored = data.groups.filter((g) => g.group !== 'ai_search').flatMap((g) => g.rows);
+    if (unscored.length === 0) {
+      expect(fold).toBeNull();
+      return;
+    }
+    for (const r of unscored) {
+      expect(text(fold)).toContain(r.ua);
+      expect(text(fold).toLowerCase()).toContain(VERDICTS[r.verdict].label.toLowerCase());
+    }
+    const scored = data.groups.filter((g) => g.group === 'ai_search').flatMap((g) => g.rows);
+    for (const r of scored) {
+      if (!unscored.some((u) => u.ua === r.ua)) expect(text(fold)).not.toContain(r.ua);
+    }
+  });
+
+  it('draws the Pro line only where the frame has an offer', () => {
+    expect(doc.querySelector('[data-v2-pro-line]') !== null).toBe(data.frame.offerHref !== null);
+  });
+});

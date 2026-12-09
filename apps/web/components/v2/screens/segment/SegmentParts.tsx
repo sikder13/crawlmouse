@@ -375,7 +375,14 @@ function FixRow({
       </span>
       <span className={styles.fxGain}>
         {f.points ? (
-          <b className={styles.fxPoints}>
+          // A bare figure ("+4 SEO") is set in mono; a sentence stays in the body face (note 189).
+          <b
+            className={
+              BARE_FIGURE.test(`${f.points} ${f.unit}`)
+                ? `${styles.fxPoints} ${styles.fxFigure}`
+                : styles.fxPoints
+            }
+          >
             {f.points} {f.unit}
           </b>
         ) : null}

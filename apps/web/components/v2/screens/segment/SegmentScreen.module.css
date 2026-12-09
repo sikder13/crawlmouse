@@ -442,7 +442,8 @@
 }
 
 .fxPoints {
-  font: 500 13.5px var(--v2-font-mono);
+  font-weight: 500;
+  font-size: 14px;
   color: var(--v2-sec);
 }
 
@@ -479,7 +480,7 @@
   line-height: 1.4;
 }
 
-.fxLocked .fxFigure {
+.fxFigure {
   font: 500 13.5px var(--v2-font-mono);
 }
 
