@@ -6,6 +6,16 @@
   align-items: start;
 }
 
+/* A crawler's name with its group under it. */
+.crawler {
+  display: grid;
+  gap: 2px;
+}
+
+.crawler > span {
+  font-size: var(--v2-text-micro);
+}
+
 @media (max-width: 760px) {
   .head {
     grid-template-columns: 1fr;

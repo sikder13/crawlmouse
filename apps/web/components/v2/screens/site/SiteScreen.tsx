@@ -122,17 +122,22 @@ export function SiteScreen({
                 ),
               })),
               { header: 'Cause now' },
+              { header: 'Pages tested', numeric: true, mono: true },
             ]}
             rows={crawlers.rows.map((r) => {
               const cells = r.verdicts.map((v) => verdictCell(v, r.group));
               return {
                 key: r.ua,
                 cells: [
-                  r.changedNow ? <strong key="u">{r.ua}</strong> : r.ua,
+                  <span key="u" className={styles.crawler}>
+                    {r.changedNow ? <strong>{r.ua}</strong> : r.ua}
+                    <span className={shared.muted}>{r.groupLabel}</span>
+                  </span>,
                   ...cells.map((c, i) => <CheckGlyph key={i} cell={c} />),
                   <span key="c" className={r.cause === '—' ? shared.muted : undefined}>
                     {r.cause}
                   </span>,
+                  r.pagesTested,
                 ],
               };
             })}

@@ -65,7 +65,7 @@ import {
 import { action, type ActionInput, type ActionView } from './account-actions';
 import { accountShellView, type ShellView } from './account-shell';
 import { isFreeFix, placeOrder } from './free-fixes';
-import { points } from './result';
+import { crawlerGroup, points } from './result';
 import { CAUSE_SHORT } from './segment/access';
 import { groupPoints, packetPrompt } from './segment/fixes';
 import { SEGMENTS } from './segment/frame';
@@ -107,6 +107,10 @@ export interface CrawlerGridRowView {
   cause: string;
   /** The verdict differs from the check before: the row is the news. */
   changedNow: boolean;
+  /** "AI search, scored", under the name. */
+  groupLabel: string;
+  /** The pages the latest result tested as this crawler. */
+  pagesTested: string;
 }
 
 export interface FixRowView {
@@ -942,6 +946,8 @@ export function siteView(
           verdicts,
           cause: causeNow(r, v),
           changedNow: verdicts.length > 1 && verdicts.at(-1) !== verdicts.at(-2),
+          groupLabel: crawlerGroup(r),
+          pagesTested: count(r.pages_measured),
         };
       }),
       note: TAGGED_UA_LINE,

@@ -509,6 +509,18 @@ SITE_CHANGES.push({
     'Owner ruling: the approved v2 app design (d1 v2-site.html screen 1, CTO notes 070 and 073) adds "Grades by check" after the fixes, each result shown newest first with why it ran, then "What the check read", line by line from the result (view: site.ts gradesByCheck, whatTheCheckRead)',
 });
 
+SITE_CHANGES.push({
+  screen: 'site',
+  kind: 'ruling',
+  // Before ZONE_CHANGES, which zone 19:40 after every other entry (D-17).
+  locked:
+    'Cause now Googlebot allowed by robots.txt; verified bot, not fetched Bingbot allowed by robots.txt; verified bot, not fetched OAI-SearchBot client-rendered template, 31% ChatGPT-User client-rendered template, 31% PerplexityBot Bot Fight Mode challenge Claude-SearchBot robots.txt changed Thu 19:40: Claude-SearchBot disallowed GPTBot Cloudflare firewall rule (error 1020) ClaudeBot robots.txt changed Thu 19:40: ClaudeBot disallowed',
+  rendered:
+    'Cause now Pages tested Googlebot Search engine allowed by robots.txt; verified bot, not fetched 214 Bingbot Search engine allowed by robots.txt; verified bot, not fetched 214 OAI-SearchBot AI search, scored client-rendered template, 31% 50 ChatGPT-User AI search, scored client-rendered template, 31% 50 PerplexityBot AI search, scored Bot Fight Mode challenge 50 Claude-SearchBot AI search, scored robots.txt changed Thu 19:40: Claude-SearchBot disallowed 214 GPTBot AI training, not scored Cloudflare firewall rule (error 1020) 50 ClaudeBot AI training, not scored robots.txt changed Thu 19:40: ClaudeBot disallowed 214',
+  source:
+    'Owner ruling: the approved v2 app design (d1 v2-site.html, "What each crawler got back"; CTO notes 070 and 073) names each crawler’s group under it and the pages the latest check tested as it; the per-check glyphs stay until question 002 is answered (view: site.ts crawlers, result.ts crawlerGroup)',
+});
+
 export const SITE_ADDITIONS: Addition[] = [
   {
     screen: 'site',

@@ -137,6 +137,21 @@ describe('Site page, example-outfitter.com at as_of', () => {
     expect(by('GPTBot').changedNow).toBe(false);
   });
 
+  it('names each crawler’s group and the pages the latest check tested as it (v2-site.html)', () => {
+    // pages_measured in Friday's result: robots.txt readings cover all 214 pages, fetched tests the
+    // 50 sampled; the two training crawlers are not scored.
+    expect(v.crawlers.rows.map((r) => [r.ua, r.groupLabel, r.pagesTested])).toEqual([
+      ['Googlebot', 'Search engine', '214'],
+      ['Bingbot', 'Search engine', '214'],
+      ['OAI-SearchBot', 'AI search, scored', '50'],
+      ['ChatGPT-User', 'AI search, scored', '50'],
+      ['PerplexityBot', 'AI search, scored', '50'],
+      ['Claude-SearchBot', 'AI search, scored', '214'],
+      ['GPTBot', 'AI training, not scored', '50'],
+      ['ClaudeBot', 'AI training, not scored', '214'],
+    ]);
+  });
+
   it('lists the fixes in impact order, marks the new ones, and groups the rest; on Pro none is locked', () => {
     expect(v.fixes.title).toBe('Fixes · 16, counting the 3 new');
     expect(v.fixes.rows.map((r) => [r.number, r.isNew, r.pro, r.effect])).toEqual([
