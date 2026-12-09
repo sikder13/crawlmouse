@@ -62,8 +62,9 @@ function linkOf(page: Page, exit: Exit): Locator {
 }
 
 /**
- * Opens a screen and waits for its v2 shell: a 404's island draws it in the browser (NotFoundIsland),
- * so until then the page holds only the plain fallback.
+ * Opens a screen and waits for its v2 shell. The site 404 arrives drawn by the server (note 133);
+ * the audit 404 and the audit error are drawn in the browser, so until then the audit 404 holds
+ * only its plain fallback.
  */
 async function openAt(page: Page, path: string) {
   const answer = await page.goto(path);
@@ -341,3 +342,74 @@ test.describe('the signed-in error', () => {
     await expect(page.locator('h1')).toHaveText(H1_SIGNED_IN_ERROR);
   });
 });
+
+/**
+ * Note 133: each screen must arrive drawn in the server's HTML, not be drawn by the browser after
+ * its scripts load. Read three ways: the raw HTML with every script removed; the page with
+ * JavaScript off; and the page with JavaScript on while every script is held back, which is what
+ * the reader sees until the scripts arrive.
+ */
+const SERVER_DRAWN = [{ name: 'the site 404', path: MISSING, h1: H1_404 }] as const;
+// Not here, and why (the PR says what each would take): the audit 404 is a notFound() thrown while
+// its page renders, and Next 15.5 answers that with its own error document, an empty body, for the
+// browser to fill; the audit error is an error boundary, which React's server renderer does not draw.
+
+/** The HTML with each script element and its contents taken out: what is there without them. */
+const withoutScripts = (html: string) => html.replace(/<script\b[\s\S]*?<\/script>/g, '');
+
+test.describe('drawn in the server’s HTML (note 133)', () => {
+  for (const s of SERVER_DRAWN) {
+    test(`${s.name}: its HTML holds the whole page, without a script`, async ({ request }) => {
+      const answer = await request.get(s.path);
+      expect(answer.status()).toBe(404);
+      const html = withoutScripts(await answer.text());
+      expect(html).toMatch(new RegExp(`<h1\\b[^>]*>${s.h1}</h1>`));
+      expect(html).toContain('data-v2-shell');
+      expect(html).toMatch(/<header\b/);
+      expect(html).toMatch(/<footer\b/);
+      expect(html).toContain('href="/pricing"');
+      expect(html).toContain('href="/privacy"');
+      expect(html).toMatch(/<link\b[^>]*rel="stylesheet"/);
+      expect(html).toMatch(/<form\b[^>]*aria-label="Audit a site"/);
+      expect(html).toContain('Audit a site: type its address');
+      expect(html).toMatch(/<input\b[^>]*name="url"/);
+    });
+
+    test(`${s.name}: with JavaScript off it is the v2 page, styled`, async ({ browser }) => {
+      const context = await browser.newContext({
+        javaScriptEnabled: false,
+        viewport: test.info().project.use.viewport ?? undefined,
+      });
+      const page = await context.newPage();
+      await page.goto(s.path);
+      await expectDrawn(page, s);
+      await context.close();
+    });
+
+    test(`${s.name}: its first frame is the v2 page, before any script runs`, async ({ page }) => {
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      await page.route('**/*.js', async (route) => {
+        await held;
+        await route.continue();
+      });
+      await page.goto(s.path, { waitUntil: 'commit' });
+      await expectDrawn(page, s);
+      release();
+    });
+  }
+});
+
+/** The screen as D2 draws it: its heading in the display face, the shell's header and footer, the form. */
+async function expectDrawn(page: Page, s: (typeof SERVER_DRAWN)[number]) {
+  const h1 = page.locator('h1');
+  await expect(h1).toHaveText(s.h1);
+  await expect(page.locator('[data-v2-shell]')).toHaveCount(1);
+  await expect(page.locator('header').first()).toBeVisible();
+  await expect(page.locator('footer').first()).toBeVisible();
+  // Styled, not bare: the heading is the v2 display face, not the browser's default serif.
+  const family = await h1.evaluate((el) => getComputedStyle(el).fontFamily);
+  expect(family).toMatch(/Plex Sans Condensed/);
+  await expect(page.getByRole('form', { name: 'Audit a site', exact: true })).toBeVisible();
+  await expect(page.getByLabel('Audit a site: type its address', { exact: true })).toBeVisible();
+}

@@ -1,10 +1,9 @@
-import { Button } from '../../Button';
 import { Card } from '../../Card';
 import { Heading } from '../../Heading';
 import { hasPacketToCopy } from '../../../../lib/v2/view/no-packet';
 import type { NoJsView } from '../../../../lib/v2/view/segment/nojs';
 import { NoJsTable } from './NoJsTable';
-import { SectionFixes, VerdictCard } from './SegmentParts';
+import { ExportCsv, SectionFixes, VerdictCard } from './SegmentParts';
 import { SegmentShell } from './SegmentShell';
 import layout from '../../layout.module.css';
 import styles from './SegmentScreen.module.css';
@@ -64,9 +63,7 @@ export function NoJsScreen({
             ) : null}
           </div>
           <div className={`${layout.row} ${styles.hdActions}`}>
-            <Button variant="quiet" size="sm" href={frame.keepHref}>
-              {data.proLabel}
-            </Button>
+            <ExportCsv frame={frame} offer={data.proLabel} />
           </div>
         </div>
         {/* With no measured page in the record there is nothing to tabulate; the line above says so. */}
@@ -78,7 +75,7 @@ export function NoJsScreen({
         heading="Fixes for text without JavaScript"
         fixes={data.fixes}
         footnote={data.fixesNote}
-        ask={frame.keepHref}
+        asks={frame}
       />
     </SegmentShell>
   );

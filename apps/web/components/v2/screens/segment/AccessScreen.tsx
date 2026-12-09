@@ -4,7 +4,7 @@ import { Heading } from '../../Heading';
 import { hasPacketToCopy } from '../../../../lib/v2/view/no-packet';
 import type { AccessView } from '../../../../lib/v2/view/segment/access';
 import { AccessMatrix } from './AccessMatrix';
-import { SectionFixes, VerdictCard } from './SegmentParts';
+import { ExportCsv, SectionFixes, VerdictCard } from './SegmentParts';
 import { SegmentShell } from './SegmentShell';
 import layout from '../../layout.module.css';
 import styles from './SegmentScreen.module.css';
@@ -36,9 +36,7 @@ export function AccessScreen({ data }: { data: AccessView }) {
             <Button variant="quiet" size="sm" href="#evidence">
               Raw responses
             </Button>
-            <Button variant="quiet" size="sm" href={frame.keepHref}>
-              Export CSV with Pro
-            </Button>
+            <ExportCsv frame={frame} offer="Export CSV with Pro" />
           </div>
         </div>
         <AccessMatrix
@@ -51,7 +49,7 @@ export function AccessScreen({ data }: { data: AccessView }) {
           footnote={data.footnote}
         />
       </Card>
-      <SectionFixes heading="Fixes for crawler access" fixes={data.fixes} ask={frame.keepHref} />
+      <SectionFixes heading="Fixes for crawler access" fixes={data.fixes} asks={frame} />
     </SegmentShell>
   );
 }

@@ -349,16 +349,17 @@ nothing; a press outside it, or focus moving to an element outside it, closes it
 
 The page frame: canvas colours, the header with the brand, and the footer.
 
-| Prop             | Type                                                     | Required | Note                                                                                                                                                                              |
-| ---------------- | -------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `header`         | `"marketing" \| "app" \| undefined`                      | no       | `marketing`: 72px header, no rule. `app`: 64px header with a hairline under it.                                                                                                   |
-| `nav`            | `NavEntry[] \| undefined`                                | no       | Links, and groups that open as a menu (NavMenu). The marketing header's entries are MARKETING_NAV in footer-links.ts; a planned entry renders as text.                            |
-| `actions`        | `ReactNode`                                              | no       | Buttons at the right of the header.                                                                                                                                               |
-| `footer`         | `boolean \| undefined`                                   | no       |                                                                                                                                                                                   |
-| `status`         | `ServiceStatus \| undefined`                             | no       | What the footer's Status link shows (SiteFooter); the shell fetches nothing.                                                                                                      |
-| `footerLineMark` | `ReactNode`                                              | no       | Shown after the footer's line (SiteFooter `lineMark`).                                                                                                                            |
-| `footerGates`    | `Readonly<Record<"checksPublic", boolean>> \| undefined` | no       | Which of the footer's gated links are links (SiteFooter `gates`). A server page leaves it out and the footer reads the flags; a client page passes it, since it cannot read them. |
-| `children`       | `ReactNode`                                              | yes      |                                                                                                                                                                                   |
+| Prop                | Type                                                     | Required | Note                                                                                                                                                                              |
+| ------------------- | -------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `header`            | `"marketing" \| "app" \| undefined`                      | no       | `marketing`: 72px header, no rule. `app`: 64px header with a hairline under it.                                                                                                   |
+| `nav`               | `NavEntry[] \| undefined`                                | no       | Links, and groups that open as a menu (NavMenu). The marketing header's entries are MARKETING_NAV in footer-links.ts; a planned entry renders as text.                            |
+| `actions`           | `ReactNode`                                              | no       | Buttons at the right of the header.                                                                                                                                               |
+| `footer`            | `boolean \| undefined`                                   | no       |                                                                                                                                                                                   |
+| `status`            | `ServiceStatus \| undefined`                             | no       | What the footer's Status link shows (SiteFooter); the shell fetches nothing.                                                                                                      |
+| `footerLineMark`    | `ReactNode`                                              | no       | Shown after the footer's line (SiteFooter `lineMark`).                                                                                                                            |
+| `footerGates`       | `Readonly<Record<"checksPublic", boolean>> \| undefined` | no       | Which of the footer's gated links are links (SiteFooter `gates`). A server page leaves it out and the footer reads the flags; a client page passes it, since it cannot read them. |
+| `footerThemeSwitch` | `boolean \| undefined`                                   | no       | Draw the footer's theme switch (SiteFooter `themeSwitch`): Home only, note 092.                                                                                                   |
+| `children`          | `ReactNode`                                              | yes      |                                                                                                                                                                                   |
 
 ### Select
 
@@ -378,11 +379,12 @@ A labelled native select: the browser gives it its keyboard, its list and its fo
 
 The site footer: the brand block, and the four columns of links from footer-links.ts.
 
-| Prop       | Type                                                     | Required | Note                                                                                                                                     |
-| ---------- | -------------------------------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `status`   | `ServiceStatus \| undefined`                             | no       | What the Status link shows. The page passes it in; the footer fetches nothing. Absent, or a value outside the three, the shape is muted. |
-| `lineMark` | `ReactNode`                                              | no       | Shown after the footer's line: a page's "coming" mark for what the line names.                                                           |
-| `gates`    | `Readonly<Record<"checksPublic", boolean>> \| undefined` | no       | Which gated entries are links; absent, `footerGates()`.                                                                                  |
+| Prop          | Type                                                     | Required | Note                                                                                                                                                                                                                           |
+| ------------- | -------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `status`      | `ServiceStatus \| undefined`                             | no       | What the Status link shows. The page passes it in; the footer fetches nothing. Absent, or a value outside the three, the shape is muted.                                                                                       |
+| `lineMark`    | `ReactNode`                                              | no       | Shown after the footer's line: a page's "coming" mark for what the line names.                                                                                                                                                 |
+| `gates`       | `Readonly<Record<"checksPublic", boolean>> \| undefined` | no       | Which gated entries are links; absent, `footerGates()`.                                                                                                                                                                        |
+| `themeSwitch` | `boolean \| undefined`                                   | no       | Draw the theme switch under the company line. Home's footer is the one that does (note 092): the root layout applies the stored choice before a page paints (`lib/theme-boot.ts`), so no other page needs a switch of its own. |
 
 ### StatusPill
 

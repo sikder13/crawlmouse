@@ -56,9 +56,10 @@ afterEach(() => {
 });
 
 describe('the loader next/dynamic receives', () => {
-  it('runs in the browser only', async () => {
+  it('renders on the server as well, so a 404 arrives drawn (note 133)', async () => {
     await import('../../components/v2/screens/not-found/NotFoundIsland');
-    expect(h.options?.ssr).toBe(false);
+    expect(h.options).not.toBeNull();
+    expect(h.options!.ssr).not.toBe(false);
   });
 
   it('resolves to the plain 404 when the chunk fails', async () => {
