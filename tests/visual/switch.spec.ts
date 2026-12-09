@@ -43,3 +43,30 @@ test.describe('Switch', () => {
     expect(await posted(page)).toEqual(['true', 'false']);
   });
 });
+
+/**
+ * The site page's alert switches (AlertSwitch, note 154), read the same way: the state a click
+ * moves to is what the form holds when the browser reads it. The preview stops the submit; the
+ * live page lets it go (alert-switch-live.dom.test.tsx), so what is read here is what is posted.
+ */
+test.describe('AlertSwitch', () => {
+  test('a click on an off alert switch posts on, and the switch reads on', async ({ page }) => {
+    await openPreview(page, '/v2-preview/screens/site');
+    await page.evaluate(() => {
+      const w = window as unknown as { posted: (string | null)[] };
+      w.posted = [];
+      document.addEventListener(
+        'submit',
+        (e) => w.posted.push(new FormData(e.target as HTMLFormElement).get('enabled') as string),
+        true,
+      );
+    });
+    const off = page.getByRole('switch').last();
+    await expect(off).toHaveAttribute('aria-checked', 'false');
+    await off.click();
+    expect(
+      await page.evaluate(() => (window as unknown as { posted: (string | null)[] }).posted),
+    ).toEqual(['true']);
+    await expect(off).toHaveAttribute('aria-checked', 'true');
+  });
+});
