@@ -55,10 +55,11 @@ describe('printing a legal page', () => {
     join(__dirname, '../../app/(v2-kept)/_lib/LegalShell.module.css'),
     'utf8',
   );
-  const print = css.slice(css.indexOf('@media print'), css.indexOf('@media (max-width'));
+  // The print block runs to the end of the file: the page's own sizes live in longform.module.css.
+  const print = css.slice(css.indexOf('@media print'));
 
   it('hides the header and footer, and prints dark text', () => {
-    expect(css.indexOf('@media print')).toBeLessThan(css.indexOf('@media (max-width'));
+    expect(css.indexOf('@media print')).toBeGreaterThan(-1);
     expect(print).toMatch(/\.frame > \[data-v2-shell\] > header/);
     expect(print).toMatch(/\.frame > \[data-v2-shell\] > \[data-v2-footer\]/);
     expect(print).toMatch(/display:\s*none/);
