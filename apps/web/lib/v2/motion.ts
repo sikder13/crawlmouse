@@ -1,11 +1,12 @@
 /**
  * Everything that moves on the audit-flow screens: what moves, the event that moves it, how, and
  * for how long. SPEC 22 renders this table. The Web Animations read their timings from here; the
- * two CSS transitions (the progress bar, the verdict panel) are pinned to their entries by
- * motion.test.ts, which also fails on any other transition in the screens' stylesheets.
+ * one CSS transition (the map dimming at the end) is pinned to its entry by motion.test.ts, which
+ * also fails on any other transition in the screens' stylesheets.
  *
  * Rules that bind every entry (DESIGN-LOCK rules 10 and 13): motion only on a state change, nothing
- * infinite, no count-ups, only `transform`, `opacity` and stroke drawing animate, and under
+ * infinite (the running map's breathing, `mapBreathes`, is the approved Running 3 file's own,
+ * and stops when the check ends), no count-ups, only `transform`, `opacity` and stroke drawing animate, and under
  * `prefers-reduced-motion` nothing animates: each element is put in its final state as its event
  * lands. Rule 13 would allow a cross-fade there; these screens take the stricter reading. Where a
  * duration or easing is a design token, `token` names it and motion.test.ts pins the value to
@@ -39,14 +40,6 @@ export const MOTION = {
     motion: 'the text is replaced; no tween (rule 10: no count-ups)',
     duration_ms: 0,
     easing: 'none',
-  },
-  progressBar: {
-    what: 'Progress bar',
-    trigger: '`counts`',
-    motion: '`scaleX` to pages crawled ÷ pages estimated',
-    duration_ms: 300,
-    easing: EASE_GROW,
-    token: { easing: '--v2-ease-grow' },
   },
   nodeAppears: {
     what: 'Map node appears',
@@ -83,13 +76,6 @@ export const MOTION = {
     easing: EASE_POP,
     token: { duration: '--v2-motion-pop', easing: '--v2-ease-pop' },
   },
-  logLine: {
-    what: 'Fetch log line',
-    trigger: '`page_fetched`, at most four lines a second; faster lines appear in place',
-    motion: 'the newest line rises 6 px and fades in; the others move up a slot as text, not boxes',
-    duration_ms: 200,
-    easing: 'ease-out',
-  },
   finding: {
     what: 'Finding',
     trigger: '`finding`',
@@ -98,20 +84,20 @@ export const MOTION = {
     easing: 'ease-out',
     token: { duration: '--v2-motion-fade' },
   },
-  verdictPanel: {
-    what: 'Crawler verdict panel, from 1200px',
-    trigger: 'the crawler tests begin (`stage`)',
-    motion:
-      'fades in over the map; below 1200px it is under the stage from the start and does not move',
-    duration_ms: 500,
-    easing: 'ease-out',
+  mapDims: {
+    what: 'The map at the end (Running 3)',
+    trigger: '`ended`',
+    motion: 'fades to 35% opacity, under the ending',
+    duration_ms: 600,
+    easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
+    token: { duration: '--v2-motion-fade' },
   },
-  verdict: {
-    what: 'Crawler verdict',
-    trigger: '`crawler_verdict`',
-    motion: 'the verdict pill replaces “testing” and fades in, rising 6 px',
-    duration_ms: 500,
-    easing: 'ease-out',
+  mapBreathes: {
+    what: 'The map while the check runs (Running 3, the file’s idle breathing)',
+    trigger: 'the check running; it stops at `ended`',
+    motion: 'the links and the glow around the home page ease to 80% opacity and back',
+    duration_ms: 7000,
+    easing: 'ease-in-out',
   },
   gradeReveal: {
     what: 'Grade reveal',

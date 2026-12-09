@@ -66,7 +66,12 @@ export const RunMap = memo(function RunMap({
   useEffect(() => {
     kept.current = new Set(shown.map((n) => n.id));
   }, [shown]);
-  const { positions } = useMapLayout(shown, NO_POSITIONS, final, true, false);
+  const { positions, settling } = useMapLayout(shown, NO_POSITIONS, final, true, false);
+  // The hook's first state has no positions (the server draws no layout for a canvas), so settled
+  // also needs every page shown to have one.
+  const laidOut = !settling && shown.every((n) => Object.hasOwn(positions, n.id));
+  const settlingNow = useRef(!laidOut);
+  settlingNow.current = !laidOut;
   const scene = useMemo(
     () => runScene({ ...map, input: shown }, positions),
     [map, shown, positions],
@@ -88,20 +93,26 @@ export const RunMap = memo(function RunMap({
     const still = prefersReducedMotion();
     const now = performance.now();
     p.paint(now, still);
-    c.dataset.v2DrawnNodes = String(p.painted);
+    // Each attribute is written only when it changes: a paint costs the DOM nothing otherwise
+    // (perf.spec.ts counts writes inside the map).
+    const set = (el: HTMLElement, key: string, value: string) => {
+      if (el.dataset[key] !== value) el.dataset[key] = value;
+    };
+    set(c, 'v2DrawnNodes', String(p.painted));
+    set(c, 'v2Midway', String(p.midway));
     // The soft pool of glow behind the home page (the file's atmosphere), where it is drawn.
     const box = wrap.current;
     if (box && p.home) {
-      box.style.setProperty(
-        '--v2-run-hx',
-        `${Math.round((p.home.x / (box.clientWidth || 1)) * 100)}%`,
-      );
-      box.style.setProperty(
-        '--v2-run-hy',
-        `${Math.round((p.home.y / (box.clientHeight || 1)) * 100)}%`,
-      );
+      const hx = `${Math.round((p.home.x / (box.clientWidth || 1)) * 100)}%`;
+      const hy = `${Math.round((p.home.y / (box.clientHeight || 1)) * 100)}%`;
+      if (box.style.getPropertyValue('--v2-run-hx') !== hx)
+        box.style.setProperty('--v2-run-hx', hx);
+      if (box.style.getPropertyValue('--v2-run-hy') !== hy)
+        box.style.setProperty('--v2-run-hy', hy);
     }
-    c.dataset.v2Midway = String(p.midway);
+    // "settled" once the layout for these pages has landed and been painted with nothing in motion:
+    // what a test waits for before it reads the map.
+    if (box) set(box, 'v2Layout', !settlingNow.current && !p.moving(now) ? 'settled' : 'pending');
     if (!still && p.moving(now) && !raf.current) {
       raf.current = requestAnimationFrame(() => {
         raf.current = 0;
@@ -179,15 +190,17 @@ export const RunMap = memo(function RunMap({
     };
     if (wait <= 0) go();
     else stillTimer.current = window.setTimeout(go, wait);
-  }, [scene]);
+  }, [scene, laidOut]);
 
   return (
     <div
       ref={wrap}
-      className={`${styles.map}${className ? ` ${className}` : ''}`}
+      className={`${styles.map}${final ? ` ${styles.final}` : ''}${className ? ` ${className}` : ''}`}
       role="img"
       aria-label={label}
       data-v2-run-map=""
+      data-v2-map=""
+      data-v2-layout="pending"
     >
       <canvas ref={edgesRef} className={`${styles.canvas} ${styles.edges}`} aria-hidden="true" />
       <canvas

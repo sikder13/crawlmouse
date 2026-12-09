@@ -28,7 +28,8 @@
 }
 
 /* Idle breathing, the file's: the links and the glow pool ease to 80% opacity and back over 7 s, by
-   opacity alone, which the compositor runs without the script. Not under reduced motion. */
+   opacity alone, which the compositor runs without the script. Only while the check runs: once it
+   has ended nothing moves (lib/v2/motion.ts, `still`). Not under reduced motion. */
 .map::before,
 .edges {
   animation: v2RunBreathe 7s ease-in-out infinite;
@@ -42,6 +43,11 @@
   50% {
     opacity: 0.8;
   }
+}
+
+.final::before,
+.final .edges {
+  animation: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

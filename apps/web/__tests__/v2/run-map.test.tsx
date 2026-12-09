@@ -126,6 +126,19 @@ describe('the running map, in every state that has pages', { timeout: 20_000 }, 
     expect(await painted(known(end))).toBe(known(end));
   });
 
+  it('says "settled" only once the final layout is painted, and "pending" before', async () => {
+    const end = bad[bad.length - 1]!.at_ms;
+    await render(end, true);
+    const box = document.querySelector('[data-v2-map]')!;
+    expect(box.getAttribute('data-v2-layout')).toBe('pending');
+    await painted(known(end));
+    for (let i = 0; i < 80 && box.getAttribute('data-v2-layout') !== 'settled'; i++) {
+      await act(async () => void (await new Promise((r) => setTimeout(r, 50))));
+    }
+    expect(box.getAttribute('data-v2-layout')).toBe('settled');
+    expect(drawn()).toBe(known(end));
+  });
+
   // A handful more pages (5, under the batch a reload draws settled) after the first paint.
   const arrive = async () => {
     await render(40_000);

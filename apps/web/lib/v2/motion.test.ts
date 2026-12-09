@@ -36,7 +36,26 @@ describe('the motion inventory', () => {
     const longest = Math.max(
       ...[...tokens.entries()].filter(([k]) => k.startsWith('--v2-motion-')).map(([, v]) => ms(v)),
     );
-    for (const m of Object.values(MOTION)) expect(m.duration_ms).toBeLessThanOrEqual(longest);
+    for (const [name, m] of ENTRIES) {
+      // The one exception, the approved Running 3 file's: pinned below to stop at the end.
+      if (name === 'mapBreathes') continue;
+      expect(m.duration_ms, name).toBeLessThanOrEqual(longest);
+    }
+  });
+
+  it('the running map breathes at the time its entry says, and stops once the check has ended', () => {
+    const css = readFileSync(
+      join(WEB_ROOT, 'components', 'v2', 'map', 'RunMap.module.css'),
+      'utf8',
+    ).replace(/\/\*[\s\S]*?\*\//g, '');
+    const b = MOTION.mapBreathes;
+    expect(css).toMatch(
+      new RegExp(
+        `animation:\\s*v2RunBreathe\\s+${b.duration_ms / 1000}s\\s+${b.easing}\\s+infinite;`,
+      ),
+    );
+    const stop = /\.final::before,\s*\.final \.edges\s*\{\s*animation:\s*none;\s*\}/;
+    expect(css).toMatch(stop);
   });
 });
 
@@ -70,21 +89,16 @@ describe('the CSS transitions on the audit-flow screens', () => {
     `${property} ${m.duration_ms}ms ${m.easing}`;
 
   it('finds the transitions it pins, so a rename cannot make it pass by finding none', () => {
-    expect(declared.length).toBeGreaterThan(2);
+    expect(declared.length).toBeGreaterThan(1);
   });
 
-  it('gives the progress bar and the verdict panel the timing their entries say', () => {
+  it('gives the map dimming at the end the timing its entry says', () => {
     const value = (rule: string) => declared.find((d) => d.rule === rule)?.value;
-    expect(value('.fill')).toBe(transitionOf(MOTION.progressBar, 'transform'));
-    expect(value('.verdictsOver')).toBe(transitionOf(MOTION.verdictPanel, 'opacity'));
+    expect(value('.map')).toBe(transitionOf(MOTION.mapDims, 'opacity'));
   });
 
   it('has no other transition, and none on anything but transform or opacity', () => {
-    const pinned = new Set([
-      transitionOf(MOTION.progressBar, 'transform'),
-      transitionOf(MOTION.verdictPanel, 'opacity'),
-      'none',
-    ]);
+    const pinned = new Set([transitionOf(MOTION.mapDims, 'opacity'), 'none']);
     for (const d of declared)
       expect(pinned.has(d.value), `${d.file} ${d.rule}: ${d.value}`).toBe(true);
   });
