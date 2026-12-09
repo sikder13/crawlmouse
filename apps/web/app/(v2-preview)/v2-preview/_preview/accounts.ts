@@ -141,6 +141,67 @@ export function noSiteDataset(): FixtureDataset {
   };
 }
 
+// ── Free (b2): stand-in accounts on Free, read from bad-site's records ───────────────────────────
+
+const badAccount = () => fixture('bad-site').accounts.find((a) => a.id === BAD_ACCOUNT_ID)!;
+
+/**
+ * bad-site's account on Free from the start, never trialled: a stand-in, not a fixture record. Its
+ * dashboard at day 0 is the first check done (free.md screen 7).
+ */
+export function freeFirstViewer(): Viewer {
+  const a = badAccount();
+  const d = fixture('bad-site');
+  return {
+    accountId: BAD_ACCOUNT_ID,
+    now: firstRunNow(d, { accountId: BAD_ACCOUNT_ID }),
+    account: {
+      ...a,
+      state: 'free',
+      state_history: [{ state: 'free', since: a.state_history[0]!.since }],
+      trial_ends_at: null,
+      limits: contractLimits('free', NO_EXTRAS),
+    },
+  };
+}
+
+/**
+ * bad-site after its trial ended unpaid (free.md screen 1): the account is on Free, the oldest site
+ * keeps a monthly check and the others are paused, as the trial's end leaves them
+ * (`apply_entitlement_transition`). A stand-in built from the fixture, not a fixture record.
+ */
+export function freeBackDataset(): FixtureDataset {
+  const d = fixture('bad-site');
+  const a = badAccount();
+  const oldest = '50000000-0000-4000-8000-000000000001';
+  return {
+    ...d,
+    accounts: d.accounts.map((x) =>
+      x.id === BAD_ACCOUNT_ID
+        ? {
+            ...a,
+            state: 'free',
+            state_history: [...a.state_history, { state: 'free', since: a.trial_ends_at! }],
+            limits: contractLimits('free', NO_EXTRAS),
+          }
+        : x,
+    ),
+    sites: d.sites.map((s) =>
+      s.id === oldest
+        ? { ...s, schedule: s.schedule ? { ...s.schedule, cadence: 'monthly' } : s.schedule }
+        : s.account_id === BAD_ACCOUNT_ID
+          ? { ...s, paused: true }
+          : s,
+    ),
+  };
+}
+
+/** Sunday 8 Nov, the day after bad-site's trial ended. */
+export const freeBackViewer = (): Viewer => ({
+  accountId: BAD_ACCOUNT_ID,
+  now: '2026-11-08T15:00:00Z',
+});
+
 /** The dashboard of an account with no site, at bad-site's as_of. */
 export const noSitePreview = () => dashboardView(noSiteDataset(), ACCOUNT_VIEWERS.home());
 

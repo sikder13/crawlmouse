@@ -1,0 +1,75 @@
+/**
+ * The Free dashboard's sentences (d1 v2-dashboard-free.html): the parts no record holds. Every
+ * number, name and date is a parameter the view fills from the data (OPERATING-RULES §10).
+ */
+import { plural } from '../words';
+
+const fixes = (n: number) => `${n} ${plural(n, 'fix', 'fixes')}`;
+
+export const FREE_COPY = {
+  /** Screen 1: "3 fixes are open on example-outfitter.com. Fix 1 is about 10 minutes." */
+  backTitle: (open: number, host: string, first: number | null, effort: string | null) =>
+    `${fixes(open)} ${open === 1 ? 'is' : 'are'} open on ${host}.` +
+    (first !== null && effort ? ` Fix ${first} is ${effort}.` : ''),
+  backBody: (host: string, weekday: string | null, open: number, next: string | null) =>
+    `Free checks ${host} ${weekday ? `on the first ${weekday} of each month` : 'once a month'} and opens the ${fixes(open)} with the largest effect.` +
+    (next ? ` The next check is ${next}.` : ''),
+  /** Screen 7: "First check done. 13 fixes, 3 open on Free." */
+  firstTitle: (total: number, open: number) =>
+    `First check done. ${fixes(total)}, ${open} open on Free.`,
+  firstBody: (
+    title: string | null,
+    first: number | null,
+    effort: string | null,
+    next: string | null,
+  ) =>
+    [
+      first !== null && title
+        ? `Start with Fix ${first}: ${title}${effort ? `, ${effort}` : ''}.`
+        : null,
+      next ? `The next check is ${next}.` : null,
+    ]
+      .filter(Boolean)
+      .join(' '),
+  /** A check that found nothing to fix. */
+  nothingToFix: (first: boolean, host: string) =>
+    `${first ? 'First check done. ' : ''}Nothing to fix on ${host}.`,
+  noneFound: 'none found',
+  openFix: (n: number) => `Open Fix ${n}`,
+  openTheFix: 'Open the fix',
+  keepPro: (price: string) => `Keep Pro, ${price} a month`,
+  startPro: (days: number) => `Start ${days} days of Pro`,
+  fixesOpen: (open: number, total: number) => `${open} of ${total} open`,
+  otherWithPro: (n: number) => `The other ${n} with Pro`,
+  monthlyOnFree: 'Monthly on Free',
+  notScheduled: 'not scheduled',
+  fixesLine: (open: number, total: number, checkDay: string) =>
+    `${open} of ${total} open on Free · check of ${checkDay} · largest effect first`,
+  moreWithPro: (n: number) => `And ${n} more. Their steps open with Pro.`,
+  pausedLine: 'Paused · history kept',
+  withPro: 'With Pro',
+  proTitle: 'What Pro adds',
+  /** Read after the repeated Pro action by a screen reader: where each copy sits (WCAG 2.4.4). */
+  inSummary: 'in the summary',
+  inProCard: 'in What Pro adds',
+  proPrice: (month: string, year: string) => `${month} a month, or ${year} a year`,
+  trialFree: (days: number) => `${days} days free, no card`,
+  proRows: (sites: number, seats: number, slack: boolean) => [
+    {
+      key: 'checks',
+      label: 'Checks',
+      value: 'Weekly, not monthly: a change is found within a week',
+    },
+    { key: 'fixes', label: 'Fixes', value: 'Every one, with its steps' },
+    {
+      key: 'sites',
+      label: 'Sites and seats',
+      value: `${sites} sites, ${seats} seats${slack ? ', Slack alerts' : ''}`,
+    },
+    { key: 'proof', label: 'Proof', value: 'A re-check shows each fix worked' },
+  ],
+  limitSites: 'Free checks one site, monthly',
+  limitSeats: 'More seats with Pro',
+  limitRechecks: 'On your one site',
+  limitFixes: 'The largest effect first',
+} as const;

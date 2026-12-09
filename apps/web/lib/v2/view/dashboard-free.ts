@@ -1,0 +1,307 @@
+/**
+ * The body of `/dashboard` for an account on Free (d1 v2-dashboard-free.html, handoff free.md): the
+ * headline card with the site's facts, the sites, the fixes Free opens followed by the next ones
+ * named with a Pro tag, what Pro adds, and Free's limits. The screen is picked by the effective tier
+ * (`v.tier`), never by `state`: a no-card trial past its end is Free by tier while its state still
+ * reads pro_trial (account.ts).
+ */
+import type { Check, Fix } from '@crawlmouse/types/v2';
+import { GATES } from '../../entitlement-v2';
+import { formatPlanPrice } from '../copy/plan-price';
+import { FREE_COPY as COPY } from '../copy/dashboard-free';
+import { TRIAL_DAYS } from '../copy/account';
+import { dayDate, dayDateYear } from '../format';
+import { readerRole, primarySite, type AccountView } from './account';
+import { aiOf, scheduleCell, seoOf, zoneOf, type GradeCell } from './checks';
+import { action, type ActionView } from './account-actions';
+import { titleAmong } from './fix-title';
+import { effortText } from './segment/fixes';
+import { FREE_FIXES } from './free-fixes';
+import { nextCheckLine, type NextChecks } from './site';
+import type { SiteRowView } from './dashboard';
+
+/** The headline card's situations built from today's data (handoff free.md, Screens). */
+export type FreeScreen = 'back' | 'first';
+
+export interface FreeFactView {
+  key: string;
+  label: string;
+  /** The muted line under the label: "The other 13 with Pro", "Monthly on Free". */
+  sub: string | null;
+  /** The value at the row's right; a grade row draws `grade` instead. */
+  value: string | null;
+  grade: GradeCell | null;
+}
+
+export interface FreeHeadView {
+  screen: FreeScreen;
+  /** "Sun 8 Nov 2026 · Free". */
+  line: string;
+  title: string;
+  body: string;
+  /** The first open fix's effort, "about 10 minutes", which the title names; null without one. */
+  firstEffort: string | null;
+  /** The primary action first, then the quiet one beside it. */
+  actions: ActionView[];
+  /** What the facts read: the site's host. */
+  factsTitle: string;
+  facts: FreeFactView[];
+}
+
+export interface FreeFixRowView {
+  key: string;
+  /** "Fix 9": the fix's stored number (F-276). */
+  name: string;
+  title: string;
+  effort: string | null;
+  /** "Open the fix" for a fix Free opens; null for one named with a Pro tag. */
+  open: ActionView | null;
+  pro: boolean;
+  /** The fix to start with, tagged so while the first check is new. */
+  start: boolean;
+}
+
+export interface FreeFixesView {
+  title: string;
+  line: string;
+  rows: FreeFixRowView[];
+  /** "And 10 more. Their steps open with Pro."; null when every fix is listed. */
+  foot: string | null;
+  /** Every live fix of the check. */
+  total: number;
+}
+
+export interface FreeSiteRowView extends SiteRowView {
+  paused: boolean;
+  /** Under the host: the site's schedule, or "Paused · history kept". */
+  line: string;
+  /** The next check, or "With Pro" for a paused site. */
+  next: string;
+}
+
+export interface FreeProView {
+  title: string;
+  line: string;
+  action: ActionView;
+  rows: { key: string; label: string; value: string }[];
+}
+
+export interface FreeLimitView {
+  key: string;
+  label: string;
+  value: string;
+  note: string;
+}
+
+export interface FreeView {
+  head: FreeHeadView;
+  /** The sites card's note: "1 of 1 checked · 4 paused, their history kept". */
+  sitesNote: string;
+  sites: FreeSiteRowView[];
+  fixes: FreeFixesView | null;
+  pro: FreeProView;
+  limits: FreeLimitView[];
+}
+
+const WEEKDAYS_LONG = [
+  '',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+];
+
+/** The open fixes, then this many more named with a Pro tag, as the design lists them. */
+const PRO_NAMED = 3;
+
+/** Whether the account may still start the trial: Free, and no trial in its history (startPro). */
+export const trialOpen = (v: AccountView) =>
+  v.account.state === 'free' && !v.account.state_history.some((h) => h.state.endsWith('_trial'));
+
+/**
+ * The Pro action every Free screen offers: the trial while it is open, else Keep Pro. Both open
+ * Plan & billing, where the choice is made on a page that states its terms (b2 Q4).
+ */
+function proAction(v: AccountView, context: string | null, primary = false): ActionView {
+  return action(
+    'plan',
+    trialOpen(v) ? COPY.startPro(TRIAL_DAYS) : COPY.keepPro(formatPlanPrice('pro')),
+    {},
+    { context, primary },
+  );
+}
+
+const isStaging = (v: AccountView, siteId: string) =>
+  v.d.sites.find((s) => s.id === siteId)?.staging_of_site_id != null;
+
+export function freeView(
+  v: AccountView,
+  result: Check | null,
+  fixes: readonly Fix[],
+  rows: readonly SiteRowView[],
+  firstRun: boolean,
+  next: NextChecks | undefined,
+  sitesNote: string,
+): FreeView | null {
+  if (!result) return null;
+  const zone = zoneOf(v);
+  const primary = primarySite(v);
+  const open = fixes.slice(0, FREE_FIXES);
+  const first = open[0] ?? null;
+  const effort = first ? effortText(first) : null;
+  const nextAt = nextCheckLine(primary, v, next, (ts) => dayDate(ts, zone));
+  // Shown twice, here and on the Pro card: each copy names where it is to a screen reader.
+  // With no fix to open, the Pro action is the screen's one primary.
+  const pro = proAction(v, COPY.inSummary, fixes.length === 0);
+  const owner = readerRole(v) === 'owner';
+  const openFirst = first
+    ? action(
+        'packet',
+        COPY.openFix(first.number),
+        { checkId: result.id, fixId: first.id },
+        { primary: true },
+      )
+    : null;
+  const screen: FreeScreen = firstRun ? 'first' : 'back';
+
+  const head: FreeHeadView = {
+    screen,
+    line: `${dayDateYear(v.now, zone)} · Free`,
+    title:
+      fixes.length === 0
+        ? COPY.nothingToFix(screen === 'first', primary.host)
+        : screen === 'first'
+          ? COPY.firstTitle(fixes.length, open.length)
+          : COPY.backTitle(open.length, primary.host, first?.number ?? null, effort),
+    body:
+      screen === 'first'
+        ? COPY.firstBody(
+            first ? titleAmong(first, fixes) : null,
+            first?.number ?? null,
+            effort,
+            nextAt,
+          )
+        : COPY.backBody(
+            primary.host,
+            primary.schedule &&
+              primary.schedule.cadence !== 'on_deploy' &&
+              primary.schedule.iso_weekday
+              ? WEEKDAYS_LONG[primary.schedule.iso_weekday]!
+              : null,
+            open.length,
+            nextAt,
+          ),
+    firstEffort: effort,
+    actions: [openFirst, owner ? pro : null].filter((a): a is ActionView => a !== null),
+    factsTitle: primary.host,
+    facts: [
+      { key: 'seo', label: 'Technical SEO', sub: null, value: null, grade: seoOf(result) },
+      { key: 'ai', label: 'AI readability', sub: null, value: null, grade: aiOf(result) },
+      {
+        key: 'fixes',
+        label: 'Fixes',
+        sub: fixes.length > open.length ? COPY.otherWithPro(fixes.length - open.length) : null,
+        value: fixes.length ? COPY.fixesOpen(open.length, fixes.length) : COPY.noneFound,
+        grade: null,
+      },
+      {
+        key: 'next',
+        label: 'Next check',
+        sub: COPY.monthlyOnFree,
+        value: nextAt ?? COPY.notScheduled,
+        grade: null,
+      },
+    ],
+  };
+
+  const listed = fixes.slice(0, open.length + PRO_NAMED);
+  const fixesView: FreeFixesView | null = fixes.length
+    ? {
+        title: 'Fixes',
+        line: COPY.fixesLine(open.length, fixes.length, dayDate(result.finished_at!, zone)),
+        rows: listed.map((f, i) => {
+          const isOpen = i < open.length;
+          return {
+            key: f.id,
+            name: `Fix ${f.number}`,
+            title: titleAmong(f, fixes),
+            effort: effortText(f),
+            open: isOpen
+              ? action(
+                  'packet',
+                  COPY.openTheFix,
+                  { checkId: result.id, fixId: f.id },
+                  { context: `Fix ${f.number}` },
+                )
+              : null,
+            pro: !isOpen,
+            start: firstRun && i === 0,
+          };
+        }),
+        foot: fixes.length > listed.length ? COPY.moreWithPro(fixes.length - listed.length) : null,
+        total: fixes.length,
+      }
+    : null;
+
+  const sites: FreeSiteRowView[] = rows.map((r) => {
+    const site = v.d.sites.find((s) => s.id === r.key)!;
+    return {
+      ...r,
+      paused: site.paused,
+      // Free runs monthly whatever the saved cadence (Q4): the line says the cadence it runs at.
+      line: site.paused
+        ? COPY.pausedLine
+        : site.schedule?.cadence === 'weekly'
+          ? scheduleCell({ ...site, schedule: { ...site.schedule, cadence: 'monthly' } })
+          : r.schedule,
+      next: site.paused
+        ? COPY.withPro
+        : (nextCheckLine(site, v, next, (ts) => dayDate(ts, zone)) ?? COPY.notScheduled),
+    };
+  });
+
+  return {
+    head,
+    sitesNote,
+    sites,
+    fixes: fixesView,
+    pro: {
+      title: COPY.proTitle,
+      line: trialOpen(v)
+        ? `${COPY.proPrice(formatPlanPrice('pro'), formatPlanPrice('pro', 'year'))} · ${COPY.trialFree(TRIAL_DAYS)}`
+        : COPY.proPrice(formatPlanPrice('pro'), formatPlanPrice('pro', 'year')),
+      action: proAction(v, COPY.inProCard),
+      rows: COPY.proRows(GATES.pro.sites, GATES.pro.seats, GATES.pro.slack),
+    },
+    limits: [
+      {
+        key: 'sites',
+        label: 'Sites checked',
+        value: `${sites.filter((s) => !s.paused && s.key !== undefined && !isStaging(v, s.key)).length} of ${GATES.free.sites}`,
+        note: COPY.limitSites,
+      },
+      {
+        key: 'seats',
+        label: 'Seats',
+        // The owner holds a seat whether or not the records list one (a stand-in account).
+        value: `${Math.max(1, v.d.seats.length)} of ${GATES.free.seats}`,
+        note: COPY.limitSeats,
+      },
+      {
+        key: 'rechecks',
+        label: 'Re-checks',
+        value: `${GATES.free.manualChecksPerSiteDay} a day`,
+        note: COPY.limitRechecks,
+      },
+      {
+        key: 'fixes',
+        label: 'Fixes you can open',
+        value: `${GATES.free.fixesVisible} a check`,
+        note: COPY.limitFixes,
+      },
+    ],
+  };
+}
