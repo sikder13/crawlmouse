@@ -144,6 +144,24 @@ describe('the routes a spec names', () => {
     const routes = routesNamedIn(readFileSync(join(VISUAL, 'motion.spec.ts'), 'utf8'));
     expect(routes).toEqual(expect.arrayContaining(['/v2-preview/screens/crawl']));
   });
+
+  // fix-narrow.spec.ts opens five fix previews by name. Run in every share, it compiled them cold
+  // in a share that did not own them, and page.goto passed its 120 s (#345, CI on 1ed1c729c and
+  // 648e221dd). As a first-share spec, its routes are that share's and its warm-up compiles them.
+  it('puts the fix previews fix-narrow.spec.ts opens in the first share’s warm-up', () => {
+    expect(ONCE_SPECS).toContain('fix-narrow.spec.ts');
+    const routes = routesNamedIn(readFileSync(join(VISUAL, 'fix-narrow.spec.ts'), 'utf8'));
+    expect(routes).toEqual([
+      '/v2-preview/screens/fix',
+      '/v2-preview/screens/fix/challenged',
+      '/v2-preview/screens/fix/first',
+      '/v2-preview/screens/fix/resolved',
+      '/v2-preview/screens/fix/third',
+    ]);
+    const first = owner(routes, { k: 1, n: 3 }, routes);
+    const second = owner(routes, { k: 2, n: 3 }, routes);
+    for (const r of routes) expect([first(r), second(r)]).toEqual([true, false]);
+  });
 });
 
 describe('the specs that run in the first share only', () => {

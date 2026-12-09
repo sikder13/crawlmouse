@@ -27,6 +27,17 @@
   font-size: var(--v2-text-ui);
   color: var(--v2-fg2);
   max-width: 680px;
+  /* An engine-written line can name a long address; it breaks inside it rather than widen the page. */
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* What the engine wrote between backticks: an address or a name, as code (D2's .pk-v code). */
+.ledeCode {
+  font-family: var(--v2-font-mono);
+  font-size: 0.9em;
+  color: var(--v2-fg);
+  overflow-wrap: anywhere;
 }
 
 /* The packet beside the before and after: 7 to 5, one column on a phone. */
