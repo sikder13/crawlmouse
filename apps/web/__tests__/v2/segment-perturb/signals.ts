@@ -8,7 +8,8 @@ export const SIGNALS_PERTURB: PerturbTable = {
     'checks[].signals[].state': [
       {
         change: (c) => (signal(c, 'llms_txt').state = 'detected'),
-        expect: { signals: ['Three of seven agent signals are present.'] },
+        // llms.txt is watched, so its state shows in the Watching fold (CTO note 095).
+        expect: { signals: ['llms.txt Present:'] },
       },
     ],
     'checks[].signals[].evidence': [
@@ -20,7 +21,7 @@ export const SIGNALS_PERTURB: PerturbTable = {
     'checks[].signals[].counts_toward_grade': [
       {
         change: (c) => (signal(c, 'content_signals').counts_toward_grade = false),
-        expect: { signals: ['One of them, schema, is worth ten points'] },
+        expect: { signals: ['One signal counts towards AI readability and is worth 10 of its points'] },
       },
     ],
   },
@@ -28,7 +29,7 @@ export const SIGNALS_PERTURB: PerturbTable = {
     'checks[].ai_readability.components.signals.max': [
       {
         change: (c) => (c.ai_readability!.components.signals.max = 12 as 10),
-        expect: { signals: ['12 of 100'] },
+        expect: { signals: ['worth 12 of its points'] },
       },
     ],
   },

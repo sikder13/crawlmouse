@@ -7,7 +7,7 @@
 import type { Check, RecommendationClass } from '@crawlmouse/types/v2';
 import { SCREEN_SIGNALS, screenSignals, type ScreenSignal } from '../screen-signals';
 import { findCheck } from '../../fixtures';
-import { percent } from '../../format';
+import { percent, testedAt } from '../../format';
 import { isAi, isAllowed } from '../../sentences';
 import { capitalise, numberWord, plural } from '../../words';
 import type { DoorView } from '../result';
@@ -213,6 +213,10 @@ function countingWords(check: Check): {
       body: `None of the ${numberWord(KINDS.length)} signals counts towards AI readability yet; all are watched.`,
     };
   }
+  // The weight in the text face, not as a tile figure (CTO note 095).
+  const max = check.ai_readability?.components.signals.max;
+  const worth =
+    max === undefined ? '' : ` and ${plural(n, 'is', 'are')} worth ${max} of its points`;
   const present = counting.filter((k) =>
     check.signals.some((s) => s.signal === k && s.state === 'detected'),
   ).length;
@@ -229,7 +233,7 @@ function countingWords(check: Check): {
   return {
     title,
     pill: `${present} of ${n} that count`,
-    body: `${capitalise(numberWord(n))} ${plural(n, 'signal counts', 'signals count')} towards AI readability; the other ${numberWord(rest)} ${plural(rest, 'is', 'are')} watched and ${plural(rest, 'changes', 'change')} nothing yet.`,
+    body: `${capitalise(numberWord(n))} ${plural(n, 'signal counts', 'signals count')} towards AI readability${worth}; the other ${numberWord(rest)} ${plural(rest, 'is', 'are')} watched and ${plural(rest, 'changes', 'change')} nothing yet.`,
   };
 }
 
@@ -335,7 +339,9 @@ export function signalsView(
       title: words.title,
       pill: { state: 'neutral', label: words.pill },
     },
-    body: words.body,
+    body: [words.body, check.tested_at ? `Checked ${testedAt(check.tested_at)}.` : null]
+      .filter(Boolean)
+      .join(' '),
     tiles: [
       { label: 'Present', value: String(present), note: null },
       { label: 'Absent', value: String(absent), note: null },

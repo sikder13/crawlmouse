@@ -7,11 +7,12 @@ import type { Check, ContentCheck } from '@crawlmouse/types/v2';
 import { ContentCheckSchema } from '@crawlmouse/types/v2';
 import { findCheck, fixesAsOf } from '../../fixtures';
 import { listOf, templateNoun, testedAt } from '../../format';
-import { EDGE_SENTENCE, clientRenderedTemplates, meetsEdge } from '../../sentences';
+import { EDGE_SENTENCE, meetsEdge } from '../../sentences';
 import { capitalise, count, numberWord, plural } from '../../words';
 import { isFreeFix } from '../free-fixes';
 import type { CoverageView, DoorView } from '../result';
 import { sectionFixes, type SectionFixesView } from './fixes';
+import { aiUnmeasured, formatPoints } from '../effect-headline';
 import { segmentFrame, type SegmentFrame, type SegmentOptions } from './frame';
 import type { ViewDataset } from '../../fixtures';
 
@@ -135,81 +136,86 @@ function headline(check: Check, rows: readonly Row[]): string {
     : `Answer engines can quote your ${listOf(best.map(nameOf))}; the rest only on some pages.`;
 }
 
+/** Two lines at most, the counts kept (CTO note 095). */
 function body(check: Check, rows: readonly Row[]): string {
   const nounOf = (r: Row) =>
     templateNoun(check.coverage!.templates.find((t) => t.template_key === r.template_key)!.label)
       .pages;
-  const parts = [
-    'An answer engine quotes a page when it finds a direct, self-contained statement near the top, under a heading that matches the question.',
-  ];
-  if (rows.length) {
-    const each = rows.map((r) =>
-      r.total === 1
-        ? r.passing
-          ? nounOf(r)
-          : `not ${nounOf(r)}`
-        : `${count(r.passing)} of ${count(r.total)} ${nounOf(r)}`,
-    );
-    const pass = rows.reduce((n, r) => n + r.passing, 0);
-    const total = rows.reduce((n, r) => n + r.total, 0);
-    parts.push(
-      `Of the pages read, these do: ${listOf(each)}; ${count(pass)} of ${count(total)} in all.`,
-    );
-  }
-  const thin = clientRenderedTemplates(check) ?? [];
-  if (thin.length) {
-    const names = thin.map(
-      (k) =>
-        templateNoun(check.coverage!.templates.find((t) => t.template_key === k)!.label).adjective,
-    );
-    parts.push(
-      `This is measured on the rendered page, so it is separate from the JavaScript problem; fixing that first makes the ${listOf(names)} numbers matter.`,
-    );
-  }
-  if (check.tested_at) parts.push(`Measured ${testedAt(check.tested_at)}.`);
-  return parts.join(' ');
+  if (!rows.length)
+    return 'An answer engine quotes a page when it finds a direct, self-contained statement near the top, under a heading that matches the question.';
+  const each = rows.map((r) =>
+    r.total === 1
+      ? r.passing
+        ? nounOf(r)
+        : `not ${nounOf(r)}`
+      : `${count(r.passing)} of ${count(r.total)} ${nounOf(r)}`,
+  );
+  const pass = rows.reduce((n, r) => n + r.passing, 0);
+  const total = rows.reduce((n, r) => n + r.total, 0);
+  const when = check.tested_at ? ` Measured ${testedAt(check.tested_at)}.` : '';
+  return `Pages that open with a direct, quotable answer: ${listOf(each)}; ${count(pass)} of ${count(total)} in all.${when}`;
 }
 
 /** The note above the fixes when none here is free: the free ones, Pro, and what waits on them. */
-function fixesNote(
-  d: ViewDataset,
-  check: Check,
-  fixes: SectionFixesView,
-  unkept: boolean,
-): string | null {
+/** The Pro fixes of this section: the ones Free does not open. */
+function proFixes(d: ViewDataset, check: Check) {
+  return fixesAsOf(d, check).filter((f) => f.section === 'content' && !isFreeFix(d, check, f));
+}
+
+/** A Pro fix whose AI effect waits on other fixes, and the numbers of those fixes. */
+function waitsOn(d: ViewDataset, f: ReturnType<typeof proFixes>[number]): number[] {
+  if (f.effect.ai_readability !== null || aiUnmeasured(f)) return [];
+  return f.effect.ai_readability_pending_on
+    .map((fp) => d.fixes.find((x) => x.fingerprint === fp)?.number)
+    .filter((x): x is number => x !== undefined);
+}
+
+/**
+ * One line above the Pro fixes (CTO note 095): how many there are, what each adds now when they all
+ * add the same, and which fixes their AI effect waits on. Built from the fixes' own effects.
+ */
+function fixesNote(d: ViewDataset, check: Check, fixes: SectionFixesView): string | null {
   if (fixes.open.length || !fixes.proCount) return null;
-  const free = fixes.openElsewhere;
-  const n = numberWord(free.length);
-  const parts = [
-    `The ${n} free ${plural(free.length, 'fix', 'fixes')} of this audit ${plural(free.length, 'is', 'are')} the ${free.length === 1 ? 'one' : n} with the largest estimated effect: ${listOf(free.map((f) => lower(f.title)))}.`,
-    `The ${numberWord(fixes.proCount)} below ${plural(fixes.proCount, 'is', 'are')} on Pro${unkept ? ', which starts free for 14 days with the email below' : ''}.`,
-  ];
-  const all = fixesAsOf(d, check);
-  const pro = all.filter((f) => f.section === 'content' && !isFreeFix(d, check, f));
-  const pending = pro.filter(
-    (f) => f.effect.ai_readability === null && f.effect.ai_readability_pending_on.length,
-  );
-  if (pending.length) {
-    const waits = [
-      ...new Set(
-        pending.flatMap((f) =>
-          f.effect.ai_readability_pending_on.map(
-            (fp) => d.fixes.find((x) => x.fingerprint === fp)?.number,
-          ),
-        ),
-      ),
-    ]
-      .filter((x): x is number => x !== undefined)
-      .sort((a, b) => a - b);
-    const who =
-      pending.length === pro.length
-        ? 'Their effect on AI readability is'
-        : `The effect on AI readability of ${numberWord(pending.length)} of them is`;
-    parts.push(
-      `${who} not estimated yet: the crawlers that would quote these pages cannot read them until ${plural(waits.length, 'fix', 'fixes')} ${listOf(waits.map(String))} land, so each carries only its Technical SEO point for now.`,
-    );
-  }
-  return parts.join(' ');
+  const more = fixes.openElsewhere.length ? 'more ' : '';
+  const lead = `${capitalise(numberWord(fixes.proCount))} ${more}${plural(fixes.proCount, 'fix', 'fixes')} on Pro.`;
+  const pro = proFixes(d, check);
+  const seo = pro.map((f) => f.effect.technical_seo);
+  const shown = seo.map((x) => (x === null ? null : formatPoints(x)));
+  const same = shown.length > 0 && shown.every((x) => x !== null && x === shown[0]);
+  // formatPoints prints "+1"; the sentence says the figure without its sign.
+  const each = same ? shown[0]!.slice(1) : null;
+  const adds = each
+    ? `Each adds ${each} Technical SEO ${each === '1' ? 'point' : 'points'} now`
+    : null;
+  const pending = pro.filter((f) => waitsOn(d, f).length);
+  const waits = [...new Set(pending.flatMap((f) => waitsOn(d, f)))].sort((a, b) => a - b);
+  const who =
+    pending.length === pro.length
+      ? 'their AI effect is'
+      : `the AI effect of ${numberWord(pending.length)} of them is`;
+  const wait = pending.length
+    ? `${who} estimated after ${plural(waits.length, 'fix', 'fixes')} ${listOf(waits.map(String))}`
+    : null;
+  const tail =
+    adds && wait ? `${adds}; ${wait}.` : adds ? `${adds}.` : wait ? `${capitalise(wait)}.` : '';
+  return [lead, tail].filter(Boolean).join(' ');
+}
+
+/**
+ * The Pro rows' effects, short: "+1 SEO" where the AI effect waits on other fixes, since the note
+ * above says which, once (CTO note 095). Any other row keeps its full words.
+ */
+function shortProPoints(d: ViewDataset, check: Check, fixes: SectionFixesView): SectionFixesView {
+  const pro = proFixes(d, check);
+  return {
+    ...fixes,
+    pro: fixes.pro.map((p) => {
+      const f = pro.find((x) => x.id === p.key);
+      const seo = f?.effect.technical_seo ?? null;
+      const shown = seo === null ? null : formatPoints(seo);
+      return f && shown && waitsOn(d, f).length ? { ...p, points: `${shown} SEO` } : p;
+    }),
+  };
 }
 
 export function contentView(
@@ -222,7 +228,7 @@ export function contentView(
   if (!coverage)
     throw new Error(`Check ${check.id} has no coverage; the segments show graded checks`);
   const frame = segmentFrame(d, checkId, 'content', options);
-  const fixes = sectionFixes(d, check, 'content', options.plan);
+  const fixes = shortProPoints(d, check, sectionFixes(d, check, 'content', options.plan));
   const templates = coverage.templates;
   const here = fixes.open.length + fixes.proCount;
   const keepFor = (what: string) =>
@@ -383,7 +389,7 @@ export function contentView(
       },
     },
     fixes,
-    fixesNote: fixesNote(d, check, fixes, frame.keptUntil !== null),
+    fixesNote: fixesNote(d, check, fixes),
     keep: keepFor(weakest ? `a ${nameOf(weakest.template_key).adjective} page` : 'a page'),
   };
 }

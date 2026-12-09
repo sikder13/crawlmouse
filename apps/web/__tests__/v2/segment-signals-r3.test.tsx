@@ -136,7 +136,9 @@ describe.each(SEGMENT_VARIANTS)('Signals in the 092 pattern, %s', (variant) => {
     expect(fold).not.toMatch(/<details[^>]*\sopen/);
     expect(text(fold)).toContain('Watching, no effect on your grade yet');
     for (const r of watched)
-      expect(text(fold)).toContain(`${r.name} ${r.status.label}. ${r.advice}`);
+      expect(text(fold)).toContain(
+        `${r.name} ${r.status.label[0]!.toUpperCase()}${r.status.label.slice(1)}: ${r.where}. ${r.advice}`,
+      );
     for (const r of data.rows.filter((x) => x.weight === SCORED))
       expect(text(fold)).not.toContain(r.name);
   });

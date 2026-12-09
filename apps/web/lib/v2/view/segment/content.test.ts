@@ -16,7 +16,8 @@ describe('contentView: headline and tiles', () => {
     );
     expect(v.headline.pill).toEqual({ state: 'warn', label: '58 / 100' });
     expect(v.headline.body).toBe(
-      'An answer engine quotes a page when it finds a direct, self-contained statement near the top, under a heading that matches the question. Of the pages read, these do: the homepage, 9 of 42 collection pages, 31 of 158 product pages and 11 of 13 blog posts; 52 of 214 in all. This is measured on the rendered page, so it is separate from the JavaScript problem; fixing that first makes the product numbers matter. Measured 25 Oct 2026 at 02:33 UTC.',
+      // Two lines at most, the counts kept (CTO note 095).
+      'Pages that open with a direct, quotable answer: the homepage, 9 of 42 collection pages, 31 of 158 product pages and 11 of 13 blog posts; 52 of 214 in all. Measured 25 Oct 2026 at 02:33 UTC.',
     );
   });
 
@@ -93,10 +94,17 @@ describe('contentView: the grid', () => {
 });
 
 describe('contentView: fixes', () => {
-  it('rebuilds the note from the free fixes elsewhere and the effects still pending', () => {
+  // CTO note 095: one line, built from the Pro fixes' own effects.
+  it('says in one line how many fixes are on Pro, what each adds now, and what waits', () => {
     expect(view('bad-site').fixesNote).toBe(
-      'The three free fixes of this audit are the three with the largest estimated effect: let GPTBot and PerplexityBot through Cloudflare, server-render the product template and link the 7 orphan pages from their collections. The three below are on Pro, which starts free for 14 days with the email below. Their effect on AI readability is not estimated yet: the crawlers that would quote these pages cannot read them until fixes 1 and 2 land, so each carries only its Technical SEO point for now.',
+      'Three more fixes on Pro. Each adds 1 Technical SEO point now; their AI effect is estimated after fixes 1 and 2.',
     );
+  });
+
+  it('shows each Pro row’s effect short, the wait said once in the note', () => {
+    const pro = view('bad-site').fixes.pro;
+    expect(pro.length).toBe(3);
+    for (const p of pro) expect(p.points).toBe('+1 SEO');
   });
 
   it('draws the door’s coverage line: the pages the checks read', () => {

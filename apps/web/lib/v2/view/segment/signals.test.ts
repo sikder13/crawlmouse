@@ -107,15 +107,15 @@ describe('signalsView: headline, tiles and prose', () => {
 
   it('says in one sentence which count and which are watched (FACTS B5)', () => {
     expect(view('bad-site').body).toBe(
-      'Two signals count towards AI readability; the other five are watched and change nothing yet.',
+      'Two signals count towards AI readability and are worth 10 of its points; the other five are watched and change nothing yet. Checked 25 Oct 2026 at 02:33 UTC.',
     );
     const one = view('bad-site', (c) => (c.signals[1]!.counts_toward_grade = false));
     expect(one.body).toBe(
-      'One signal counts towards AI readability; the other six are watched and change nothing yet.',
+      'One signal counts towards AI readability and is worth 10 of its points; the other six are watched and change nothing yet. Checked 25 Oct 2026 at 02:33 UTC.',
     );
     const none = view('bad-site', (c) => c.signals.forEach((s) => (s.counts_toward_grade = false)));
     expect(none.body).toBe(
-      'None of the seven signals counts towards AI readability yet; all are watched.',
+      'None of the seven signals counts towards AI readability yet; all are watched. Checked 25 Oct 2026 at 02:33 UTC.',
     );
   });
 

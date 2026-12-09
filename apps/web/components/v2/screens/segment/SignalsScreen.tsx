@@ -8,7 +8,7 @@ import {
   WEIGHT_UNSCORED,
   type SignalsView,
 } from '../../../../lib/v2/view/segment/signals';
-import { numberWord } from '../../../../lib/v2/words';
+import { capitalise, numberWord } from '../../../../lib/v2/words';
 import { SeenNoEffect, VerdictCard } from './SegmentParts';
 import { SignalFixes } from './SignalFixes';
 import { SegmentShell } from './SegmentShell';
@@ -55,7 +55,10 @@ export function SignalsScreen({ data }: { data: SignalsView }) {
       <SeenNoEffect
         heading="Watching, no effect on your grade yet"
         summary={watched.map((r) => r.name).join(', ')}
-        rows={watched.map((r) => ({ name: r.name, text: `${r.status.label}. ${r.advice}` }))}
+        rows={watched.map((r) => ({
+          name: r.name,
+          text: `${capitalise(r.status.label)}: ${r.where}. ${r.advice}`,
+        }))}
       />
       <Card as="section" className={styles.panel}>
         <div className={`${layout.row} ${own.head}`}>
