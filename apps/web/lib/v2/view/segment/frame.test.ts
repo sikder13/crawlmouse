@@ -21,17 +21,9 @@ describe('segmentFrame', () => {
       'Content',
       'Signals',
       'Changes',
-      'Link map',
     ]);
     expect(f.tabs.filter((t) => t.current).map((t) => t.href)).toEqual(['/seg/structure']);
     expect(f.tabs[0]!.href).toBe('/overview');
-    // The link map's tab opens every page (hrefs.map.all), and "#" where a page passes no map route.
-    const mapped = segmentFrame(d, id, 'structure', {
-      asFirstSeen: true,
-      hrefs: { ...hrefs, map: { hubs: '/map/hubs', all: '/map/all' } },
-    });
-    expect(mapped.tabs.at(-1)).toEqual({ label: 'Link map', href: '/map/all', current: false });
-    expect(segmentFrame(d, id, 'structure', { asFirstSeen: true }).tabs.at(-1)!.href).toBe('#');
   });
 
   it('dates the head’s meta line from the check’s finish', () => {

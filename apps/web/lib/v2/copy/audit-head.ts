@@ -1,7 +1,7 @@
 /**
- * The audit pages' head, as the owner-approved files draw it (v2-audit-sections.html, approved
- * 2026-12-09 01:21 ET; note 183): the breadcrumb with the page's two actions, the underlined section
- * tabs ending with Link map, and the meta line above the headline. Same words on every segment
+ * The audit pages' head, as the owner-approved redesign draws it (d1/092, approved 9 Dec 15:13 ET;
+ * notes 183 and 185): "Share with client" in the header, the crumb (site / page), the underlined
+ * section tabs, and the meta line above the headline. Same words on every segment
  * page but the page's own title, so the change is built once per page from that title.
  */
 import type { CopyChange, LockedScreen } from '../copy-registry';
@@ -21,7 +21,7 @@ export const AUDIT_HEAD_CHANGES: CopyChange[] = PAGES.map(([screen, title]) => (
   screen,
   kind: 'ruling',
   locked: `Share Re-run, free Log in example-outfitter.com / ${title} · kept until 26 Oct, 02:34 UTC ${TABS}`,
-  rendered: `Pricing Log in Free audit example-outfitter.com ${title} Create a public link Start the audit ${TABS} Link map example-outfitter.com Audit of 25 Oct 2026, 02:34 UTC`,
+  rendered: `Share with client Re-run, free Log in example-outfitter.com ${title} ${TABS} Audit of 25 Oct 2026, 02:34 UTC`,
   source:
-    'Owner ruling, note 183: the audit pages are built to v2-audit-sections.html. Its public header has Pricing and Log in; the former Share and Re-run links are the breadcrumb’s "Create a public link" and "Start the audit" (same routes); the tabs end with Link map; the meta line names the site and the audit time, and the coverage beside them is an addition.',
+    'Owner ruling, notes 183 and 185: the audit pages are built to d1/092 (access.html). Its header has "Share with client" (the former Share link, same route) and Log in, and Re-run stays beside them; the crumb is the site, then the page; the meta line names the audit time, and the coverage and kept-until beside it are additions.',
 }));
