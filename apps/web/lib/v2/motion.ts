@@ -27,13 +27,6 @@ const EASE_POP = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
 const EASE_GROW = 'cubic-bezier(0.3, 0.7, 0.3, 1)';
 
 export const MOTION = {
-  step: {
-    what: 'Step row',
-    trigger: '`stage`',
-    motion: 'the new state word replaces the old and fades in, rising 6 px',
-    duration_ms: 200,
-    easing: 'ease-out',
-  },
   counters: {
     what: 'Elapsed time, pages, links',
     trigger: 'each second of the clock; `counts`',
