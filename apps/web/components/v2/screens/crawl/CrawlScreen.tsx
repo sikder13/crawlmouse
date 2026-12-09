@@ -252,7 +252,8 @@ function CrawlBody({ state, playing, context, gradeSummaries, resultHref, live }
               {tick ? (
                 <>
                   <span className={styles.tickKey}>Just read</span>{' '}
-                  <span className={styles.tickPath}>{tick.path}</span>{' '}
+                  <span className={styles.tickPath}>{tick.path}</span>
+                  <span className={styles.tickShort}>{shortPath(tick.path)}</span>{' '}
                   <span className={styles.tickMeta}>{tick.meta}</span>
                 </>
               ) : null}
@@ -458,15 +459,12 @@ function Ending({
   );
 }
 
-/** The custom properties that hold the two ended cells at their cards' heights. */
-const CELL_VARS = ['--v2-run-cell-0', '--v2-run-cell-1'] as const;
-
 /**
  * While the check runs, the heights of the grid's first two cards (the ask and the leave card); as
  * it ends, each empty cell left in their place is held at its card's height, so nothing after them
- * moves as the result lands. The heights are set on the root element, outside the screen's main, so
- * the ended screen's markup is the frame the server draws for its end (motion.spec); a page opened
- * at its end had no cards, and its cells hold no height.
+ * moves as the result lands. The heights go in a stylesheet built in script and adopted by the
+ * document, not on the cells: the ended screen's markup stays the frame the server draws for its end
+ * (motion.spec), and a page opened at its end, which had no cards, holds its cells at no height.
  */
 function useHeldCells(ended: boolean) {
   const ref = useRef<HTMLDivElement>(null);
@@ -485,15 +483,26 @@ function useHeldCells(ended: boolean) {
     return () => ro.disconnect();
   }, [ended]);
   useLayoutEffect(() => {
-    if (!ended) return;
-    const root = document.documentElement.style;
-    CELL_VARS.forEach((v, i) => {
-      const h = heights.current[i];
-      if (h != null) root.setProperty(v, `${h}px`);
-    });
-    return () => CELL_VARS.forEach((v) => root.removeProperty(v));
+    if (!ended || typeof CSSStyleSheet === 'undefined' || !('adoptedStyleSheets' in document))
+      return;
+    const rules = heights.current.flatMap((h, i) =>
+      h == null ? [] : [`[data-v2-cell="${i}"] { height: ${h}px; }`],
+    );
+    if (rules.length === 0) return;
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(rules.join('\n'));
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+    return () => {
+      document.adoptedStyleSheets = document.adoptedStyleSheets.filter((x) => x !== sheet);
+    };
   }, [ended]);
   return ref;
+}
+
+/** On a phone the line keeps one line by showing the path's end, cut in the text, not by the box. */
+const SHORT_PATH = 28;
+function shortPath(path: string): string {
+  return path.length <= SHORT_PATH ? path : `…${path.slice(-(SHORT_PATH - 1))}`;
 }
 
 function Leave() {
