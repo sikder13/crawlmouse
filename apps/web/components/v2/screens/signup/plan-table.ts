@@ -107,6 +107,6 @@ export function planFootnote(
     `Agencies: ${GATES.agency.sites} sites${brand}, ${usd(AGENCY_MONTHLY)} a month` +
     (agencyOpen
       ? `, ${TRIAL_DAYS}-day trial with a card.`
-      : `. ${PRICING_COPY.buttons.agencyStartFree.note}.`)
+      : `. ${PRICING_COPY.buttons.agencyWaiting.note}.`)
   );
 }

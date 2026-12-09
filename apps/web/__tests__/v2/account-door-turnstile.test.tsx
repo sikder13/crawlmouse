@@ -154,7 +154,7 @@ describe('Check-email: Send the link again', () => {
       widget.onToken!('tok-2');
       await vi.advanceTimersByTimeAsync(0);
     });
-    expect(host.textContent).toContain('Sent again.');
+    expect(host.textContent).toContain('Sent again at ');
     expect(again().disabled).toBe(true);
     act(() => {
       vi.advanceTimersByTime(RESEND_HINT_MINUTES * 60_000);

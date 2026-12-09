@@ -7,7 +7,7 @@
 import { layout } from '../layout';
 import { checkUrl } from '../links';
 import type { Template } from '../types';
-import { hostText, linkPara, para, small } from './parts';
+import { button, hostText, para, small } from './parts';
 
 export interface CheckNotifyInput {
   /** The checked site's host, as stored. */
@@ -36,7 +36,7 @@ export const checkNotify: Template<CheckNotifyInput> = ({ host, checkId, outcome
     text: [lead, '', `${label}: ${link}`, '', IGNORE].join('\n'),
     html: layout({
       title: subject,
-      body: [para(lead), linkPara(link, label), small(IGNORE)].join(''),
+      body: [para(lead), button(link, label), small(IGNORE)].join(''),
       why: 'Sent once, because this address was left on a check at crawlmouse.com.',
     }),
   };

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildOutgoing } from '../headers';
 import { checkNotify } from './check-notify';
-import { foreignTargets, htmlTargets, textUrls } from './inspect';
+import { foreignTargets, bodyTargets, textUrls } from './inspect';
 
 const CHECK = 'c0000000-0000-4000-8000-0000000000aa';
 const HOSTILE = '<script>x</script>"\'&\r\nBcc: victim@example.com https://evil.example/';
@@ -10,7 +10,7 @@ describe('check-notify (D2, v1’s neutral rules)', () => {
   it('names the host and links the check’s own page, finished', () => {
     const m = checkNotify({ host: 'example.com', checkId: CHECK, outcome: 'finished' });
     expect(m.subject).toBe('Your Crawlmouse check of example.com is ready');
-    expect(htmlTargets(m.html)).toEqual([`https://crawlmouse.com/audit/${CHECK}`]);
+    expect(bodyTargets(m.html)).toEqual([`https://crawlmouse.com/audit/${CHECK}`]);
     expect(m.text).toContain(`https://crawlmouse.com/audit/${CHECK}`);
     expect(m.text).toContain("If you didn't request this email, you can safely ignore it");
     expect(m.html).toContain('If you didn&#39;t request this email, you can safely ignore it');
@@ -20,7 +20,7 @@ describe('check-notify (D2, v1’s neutral rules)', () => {
     const m = checkNotify({ host: 'example.com', checkId: CHECK, outcome: 'failed' });
     expect(m.subject).toBe('Your Crawlmouse check of example.com has ended');
     expect(m.text).toContain('did not complete');
-    expect(htmlTargets(m.html)).toEqual([`https://crawlmouse.com/audit/${CHECK}`]);
+    expect(bodyTargets(m.html)).toEqual([`https://crawlmouse.com/audit/${CHECK}`]);
   });
 
   it('carries no grade, score or number from the check', () => {
