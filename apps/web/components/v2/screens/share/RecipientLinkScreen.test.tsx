@@ -18,12 +18,12 @@ describe('recipientLinkView', () => {
     const v = recipientLinkView('confirm', { kind: 'confirm', ...LINK }, null);
     expect(v).toEqual({
       state: 'link',
-      title: 'Confirm these reports',
+      title: 'Confirm these reports?',
       lines: [
         'Summit Digital would like to send reports about client.example to this address.',
         'Nothing is sent until you confirm. Each report carries a link that stops them.',
       ],
-      act: { action: '/api/report-files/confirm', label: 'Confirm' },
+      act: { action: '/api/report-files/confirm', label: 'Confirm the reports' },
       // The line and the second button that stop the requests for good; the form names this page.
       also: {
         line: 'You can stop these requests for good with one click.',
@@ -31,6 +31,8 @@ describe('recipientLinkView', () => {
         label: 'Don’t ask me again',
         from: 'confirm',
       },
+      footnote:
+        'Sent by a Crawlmouse customer about their own site. Crawlmouse sends only what you confirm.',
     });
   });
 
@@ -38,13 +40,15 @@ describe('recipientLinkView', () => {
     const named = recipientLinkView('decline', { kind: 'confirm', ...LINK }, null, true);
     expect(named).toEqual({
       state: 'link',
-      title: 'Stop these requests',
+      title: 'Stop these requests for good?',
       lines: [
         'Summit Digital asked to send reports about client.example to this address.',
         'The button stops the requests for good: you are not asked again about this site, and no report about it is sent to this address.',
       ],
       act: { action: '/api/report-files/decline', label: 'Don’t ask me again' },
       also: null,
+      footnote:
+        'Sent by a Crawlmouse customer about their own site. Crawlmouse sends only what you confirm.',
     });
     // A confirmation link past its seven days is read as gone, and is still offered the button.
     const old = recipientLinkView('decline', null, null, true);
@@ -57,18 +61,19 @@ describe('recipientLinkView', () => {
     });
     expect(recipientLinkView('decline', null, 'report_declined', false)).toEqual({
       state: 'done',
-      title: 'You will not be asked again',
+      title: 'Done. You will not be asked again.',
       lines: [
         'Done. You will not be asked again about these reports, and none is sent to this address.',
       ],
       act: null,
       also: null,
+      footnote: null,
     });
   });
 
   it('pause: says what stops, and posts to the pause route', () => {
     const v = recipientLinkView('pause', { kind: 'pause', ...LINK }, null);
-    expect(v.title).toBe('Stop these reports');
+    expect(v.title).toBe('Stop these reports?');
     expect(v.lines[0]).toBe('Summit Digital sends reports about client.example to this address.');
     expect(v.act).toEqual({ action: '/api/report-files/pause', label: 'Stop the reports' });
     expect(v.also).toMatchObject({ action: '/api/report-files/decline', from: 'pause' });
@@ -110,7 +115,7 @@ describe('recipientLinkView', () => {
     ]) {
       expect(v).toMatchObject({
         state: 'gone',
-        title: 'This link can no longer be used',
+        title: 'This link can no longer be used.',
         act: null,
       });
     }
@@ -120,13 +125,19 @@ describe('recipientLinkView', () => {
     const confirmed = recipientLinkView('confirm', null, 'report_confirmed');
     expect(confirmed).toEqual({
       state: 'done',
-      title: 'Confirmed',
+      title: 'Confirmed. Reports will come to this address.',
       lines: ['Confirmed. The reports will be sent to this address.'],
       act: null,
       also: null,
+      footnote: null,
     });
     const paused = recipientLinkView('pause', { kind: 'pause', ...LINK }, 'report_paused');
-    expect(paused).toMatchObject({ state: 'done', title: 'Stopped', act: null });
+    expect(paused).toMatchObject({
+      state: 'done',
+      title: 'Stopped. No more reports come here.',
+      act: null,
+      footnote: null,
+    });
   });
 
   it('a notice that is the other page’s, or a refusal’s, does not say done', () => {
@@ -163,6 +174,25 @@ describe('RecipientLinkScreen', () => {
     expect(html).toContain('action="/api/report-files/decline"');
     expect(html).not.toMatch(/<input/);
     expect(primaries(html)).toHaveLength(1);
+  });
+
+  it('says who sent it, last, while the link can be pressed, and not once done or gone', () => {
+    const FOOT = 'Sent by a Crawlmouse customer about their own site.';
+    for (const html of [
+      render('confirm', { kind: 'confirm', ...LINK }, null),
+      render('pause', { kind: 'pause', ...LINK }, null),
+      render('decline', { kind: 'confirm', ...LINK }, null),
+    ]) {
+      expect(html).toContain(FOOT);
+      expect(html.indexOf(FOOT)).toBeGreaterThan(html.lastIndexOf('</form>'));
+    }
+    for (const html of [
+      render('confirm', null, 'report_confirmed'),
+      render('pause', null, null),
+      render('decline', null, null, false),
+    ]) {
+      expect(html).not.toContain(FOOT);
+    }
   });
 
   it('draws no form once done, and for a link that cannot be used', () => {
