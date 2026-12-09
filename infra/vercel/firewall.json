@@ -19,7 +19,7 @@
           "rateLimit": {
             "algo": "fixed_window",
             "window": 60,
-            "limit": 30,
+            "limit": 40,
             "keys": ["ip"],
             "action": "deny"
           },

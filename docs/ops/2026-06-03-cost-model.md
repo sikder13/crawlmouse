@@ -156,7 +156,7 @@ Changing a number there changes the cost ceiling; nothing else should hardcode t
 | `DOMAIN_AUDITS_PER_HOUR` | 5 | Up to 5 audits per domain per hour (free/anon): lets a user re-check their OWN site — the freemium loop (grade → see gap → re-check) — while still capping re-crawl spam. Was 1. |
 | `VERIFY_CHECKS_PER_HOUR` | 10 | Caps outbound domain-verification fetches/DNS per user. |
 | `MINT_REPORTS_PER_DAY` | 20 | Caps public-report mints per user/day (storage + share traffic). |
-| `MAGIC_LINK_PER_IP_PER_HOUR` / `MAGIC_LINK_PER_EMAIL_PER_HOUR` | 5 / 3 | Caps Resend transactional sends → directly bounds the email bill. |
+| `MAGIC_LINK_PER_IP_PER_HOUR` / `MAGIC_LINK_PER_EMAIL_PER_HOUR` | 30 / 3 | Caps Resend transactional sends → directly bounds the email bill. The per-address 3 is the inbox-flood guard; the per-IP 30 is a backstop (was 5, which refused offices, agencies and CGNAT; 2026-12-09, owner-approved). |
 | `AUDIT_TTL_DAYS` | 30 | Free-tier audits auto-delete after 30 days (bounded/batched `deleteExpiredAudits` cron) → Supabase storage never grows unbounded. |
 | PostHog event sampler (`lib/analytics-sampling.ts`, `shouldSendEvent`) | autocapture + pageleave kept at **10%**; funnel + pageview always kept | Drops 90% of high-volume autocapture/pageleave events before they're billed → bounds the PostHog event bill while preserving the seven funnel events. (Shipped Phase 2.) |
 
