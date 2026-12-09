@@ -3,7 +3,7 @@
  * the index, each a page whose address is rewritten to a kept target, each drawn in the v2 shell.
  */
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { rewriteOf } from '@/lib/v2/rewrites';
 import { KEPT_PREVIEW_INDEX } from './kept-index';
 import { KEPT_RENDERS } from './kept-renders';
@@ -37,6 +37,48 @@ describe('the kept-page previews', () => {
     async (p) => {
       const markup = renderToStaticMarkup(<>{await KEPT_RENDERS[p.slug]!()}</>);
       expect((markup.match(/data-v1-tone="v2"/g) ?? []).length).toBe(TONED.has(p.slug) ? 1 : 0);
+    },
+    60_000,
+  );
+});
+
+// The harness photographs the preview, so a preview drawn differently from the page it stands for
+// leaves the shipped page unphotographed: /bot moved to the long-form template while its preview
+// kept the plain shell, and every baseline still passed. Each page whose target takes no route
+// parameters is compared with that target's own render; the author page and the blog post take a
+// slug, so their previews are not compared here.
+const NEEDS_PARAMS = new Set(['author', 'blog-post']);
+type Target = { default: () => unknown };
+const TARGETS: Record<string, () => Promise<Target>> = {
+  'ai-readiness-checker': () => import('../../../(v2-kept)/v2-kept/ai-readiness-checker/page'),
+  blog: () => import('../../../(v2-kept)/v2-kept/blog/page'),
+  'blog-research': () => import('../../../(v2-kept)/v2-kept/blog/research/page'),
+  bot: () => import('../../../(v2-kept)/v2-kept/bot/page'),
+  guides: () => import('../../../(v2-kept)/v2-kept/guides/page'),
+  status: () => import('../../../(v2-kept)/v2-kept/status/page'),
+  takedown: () => import('../../../(v2-kept)/v2-kept/takedown/page'),
+  privacy: () => import('../../../(v2-kept)/v2-kept/privacy/page'),
+  terms: () => import('../../../(v2-kept)/v2-kept/terms/page'),
+  aup: () => import('../../../(v2-kept)/v2-kept/aup/page'),
+  subprocessors: () => import('../../../(v2-kept)/v2-kept/subprocessors/page'),
+};
+const COMPARED = KEPT_PREVIEW_INDEX.filter((p) => !NEEDS_PARAMS.has(p.slug));
+
+describe('each kept preview is its target as served', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('names a target for every page in the index that takes no route parameters', () => {
+    expect(Object.keys(TARGETS).sort()).toEqual(COMPARED.map((p) => p.slug).sort());
+  });
+
+  it.each(COMPARED)(
+    '$v1: the preview renders what its kept target renders',
+    async (p) => {
+      vi.stubEnv('V2_CHECKS_PUBLIC', '1');
+      const target = await TARGETS[p.slug]!();
+      const served = renderToStaticMarkup(<>{(await target.default()) as React.ReactNode}</>);
+      const preview = renderToStaticMarkup(<>{await KEPT_RENDERS[p.slug]!()}</>);
+      expect(preview).toBe(served);
     },
     60_000,
   );
