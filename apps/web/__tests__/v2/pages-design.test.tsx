@@ -256,18 +256,18 @@ describe('/developers on the design', () => {
       'line-height': '1.6',
       'white-space': 'pre',
     });
-    expect(rule(sheet(), '.cards td')).toMatchObject({
+    expect(rule(sheet(), '.cards table td')).toMatchObject({
       padding: '13px 20px',
       'vertical-align': 'top',
     });
-    expectDashedPill(sheet(), '.page main [data-v2-pill]');
+    expectDashedPill(sheet(), '.page span[data-v2-pill]');
   });
 
   it('draws the list form with the field and button at 48px, and the "!" on a refusal', () => {
     expect(rule(sheet(), '.listForm')).toMatchObject({ 'margin-top': '18px', gap: '10px' });
     expect(rule(sheet(), '.listForm input')).toMatchObject({ height: '48px' });
     expect(rule(sheet(), '.listForm button')).toMatchObject({ 'min-height': '48px' });
-    expect(rule(sheet(), '.formError::before')).toMatchObject({ content: '"!"' });
+    expect(rule(sheet(), '.formError::before').content).toMatch(/^(['"])!\1$/);
     expect(rule(sheet(), '.formError:empty,\n.formNote:empty')).toMatchObject({ display: 'none' });
   });
 
@@ -323,7 +323,7 @@ describe('/agencies on the design', () => {
     expect(rule(sheet(), '.top h1')).toMatchObject({ 'font-size': '46px', 'line-height': '1.06' });
     expect(rule(sheet(), '.top .sub')).toMatchObject({ 'font-size': '19px', 'max-width': '60ch' });
     expect(rule(sheet(), '.trialRow')).toMatchObject({ 'margin-top': '28px', gap: '10px 16px' });
-    expect(rule(sheet(), '.trialRow a')).toMatchObject({ 'min-height': '48px' });
+    expect(rule(sheet(), '.trialRow [data-v2-button]')).toMatchObject({ 'min-height': '48px' });
   });
 
   it('puts the prospect card’s copy left and form right at 880px and wider, stacked below', () => {
@@ -354,12 +354,14 @@ describe('/agencies on the design', () => {
       flex: '1 1 180px',
       'border-radius': '6px',
     });
-    expect(rule(sheet(), '.grades [data-v2-grade-letter]')).toMatchObject({ 'font-size': '34px' });
+    expect(rule(sheet(), '.grades span[data-v2-grade-letter]')).toMatchObject({
+      'font-size': '34px',
+    });
     expect(rule(sheet(), '.fixes')).toMatchObject({
       border: '1px solid var(--v2-line)',
       'border-radius': '6px',
     });
-    expectDashedPill(sheet(), '.page main [data-v2-pill]');
+    expectDashedPill(sheet(), '.page span[data-v2-pill]');
   });
 
   it('draws the plans as stacked cards: the table head in mono capitals, the steps, the cost', () => {
@@ -379,7 +381,7 @@ describe('/agencies on the design', () => {
 
   it('on a phone: a 32px title, the trial button full width, the paper tighter', () => {
     expect(rule(sheet(), '.top h1', PHONE)).toMatchObject({ 'font-size': '32px' });
-    expect(rule(sheet(), '.trialRow a', PHONE)).toMatchObject({ width: '100%' });
+    expect(rule(sheet(), '.trialRow [data-v2-button]', PHONE)).toMatchObject({ width: '100%' });
     expect(rule(sheet(), '.paper', PHONE)).toMatchObject({ padding: '14px' });
   });
 });
@@ -440,11 +442,11 @@ describe('/status on the design', () => {
     });
   });
 
-  it('on a phone: a 30px title, the cards tighter', () => {
+  it('on a phone: a 30px title, the facts at 16.5px, the cards keeping their 24px padding', () => {
     expect(rule(sheet(), '.status h1', PHONE)).toMatchObject({ 'font-size': '30px' });
-    expect(rule(sheet(), '.status :global(main) > div', PHONE)).toMatchObject({
-      padding: '18px',
-    });
+    // The design's 390px screen keeps the cards' 24px (mk.css's later `.lf .box` wins there).
+    const phone = rule(sheet(), '.status :global(main) > div', PHONE);
+    expect(phone).toEqual({ 'font-size': '16.5px' });
   });
 
   it('prints the content only', () => {
