@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 import { blogPage } from '@/app/(v2-kept)/_lib/BlogShell';
-import { keptPage } from '@/app/(v2-kept)/_lib/KeptShell';
 import { legalPage } from '@/app/(v2-kept)/_lib/LegalShell';
 import { statusPage } from '@/app/(v2-kept)/_lib/StatusShell';
 import { KeptAiReadinessChecker } from '@/app/(v2-kept)/_lib/KeptAiReadinessChecker';
