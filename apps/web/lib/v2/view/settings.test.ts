@@ -288,3 +288,73 @@ describe('the plan card while paid plans are not open (F-108)', () => {
     ).toEqual(home().plan);
   });
 });
+
+describe('Settings, the head (v2-settings.html)', () => {
+  it('on the trial: the sites watched and what is connected, where the reader signs in, and the plan’s own page', () => {
+    // bad-site: four sites and one staging site (staging.example-outfitter.dev) of a 5-site limit;
+    // Slack and Vercel connected, Search Console not.
+    const h = home().header;
+    expect(h.headline).toBe('4 sites watched. Slack and Vercel are connected.');
+    expect(h.body).toBe('You sign in as you@company.com. Plan and billing have their own page.');
+    expect(h.action).toMatchObject({
+      label: 'Go to Plan & billing',
+      method: 'get',
+      href: '/settings/plan',
+    });
+    expect(h.action?.primary).toBe(false);
+    expect(h.facts).toEqual({
+      title: 'This account',
+      rows: [
+        { label: 'Sign-in', value: 'you@company.com', note: null },
+        { label: 'Sites', value: '4 of 5 slots', note: 'and a staging site' },
+        { label: 'Connected', value: 'Slack, Vercel', note: null },
+      ],
+    });
+  });
+
+  it('on Free: the site that is checked, monthly, and nothing said paused that is not', () => {
+    // The stand-in Free account: one site, trailhead.example, no integration.
+    const h = free().header;
+    expect(h.headline).toBe('On Free, trailhead.example is checked monthly.');
+    expect(h.facts).toEqual({
+      title: 'On Free',
+      rows: [{ label: 'Checked', value: 'trailhead.example', note: 'Monthly' }],
+    });
+  });
+
+  it('on Free with more sites and integrations: the others and the integrations are paused, kept', () => {
+    const d = fixture('bad-site');
+    const v = settingsView(
+      {
+        ...d,
+        accounts: d.accounts.map((a) => ({
+          ...a,
+          state: 'free' as const,
+          trial_ends_at: null,
+          limits: { ...a.limits, sites: 1 },
+          state_history: [
+            ...a.state_history,
+            { state: 'free' as const, since: '2026-10-30T10:00:00Z' },
+          ],
+        })),
+      },
+      ACCOUNT_VIEWERS.home(),
+    );
+    expect(v.header.headline).toBe(
+      'On Free, example-outfitter.com is checked monthly. 3 other sites, Slack and Vercel are paused.',
+    );
+    expect(v.header.facts.rows).toEqual([
+      { label: 'Checked', value: 'example-outfitter.com', note: 'Monthly' },
+      { label: 'Paused', value: '3 sites', note: 'Kept, with their history' },
+      { label: 'Slack, Vercel', value: 'paused', note: null },
+    ]);
+  });
+
+  it('before any site: ready, and the way to add one', () => {
+    const d = fixture('bad-site');
+    const h = settingsView({ ...d, sites: [], checks: [] }, ACCOUNT_VIEWERS.home()).header;
+    expect(h.headline).toBe('Your account is ready. Add a site to begin.');
+    expect(h.action).toMatchObject({ label: 'Go to Sites', href: '/dashboard', method: 'get' });
+    expect(h.facts.rows.find((r) => r.label === 'Sites')?.value).toBe('none yet');
+  });
+});

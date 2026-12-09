@@ -20,6 +20,38 @@ export const CANCEL_CLICKS = 2;
 export { RESTORE_DAYS as DELETE_GRACE_DAYS } from './deletion';
 
 export const SETTINGS_COPY = {
+  /** The head (v2-settings.html): what the account watches and what is connected, or Free's terms. */
+  head: {
+    watched: (n: number, connected: readonly string[]) =>
+      `${count(n)} ${plural(n, 'site', 'sites')} watched.${connected.length ? ` ${listOf(connected)} ${connected.length === 1 ? 'is' : 'are'} connected.` : ''}`,
+    signInBody: (email: string) => `You sign in as ${email}. Plan and billing have their own page.`,
+    freeHeadline: (host: string, paused: number, connected: readonly string[]) => {
+      const others = paused ? [`${count(paused)} other ${plural(paused, 'site', 'sites')}`] : [];
+      const held = [...others, ...connected];
+      // "are" for two or more things, or for one count of more than one site.
+      const are = held.length > 1 || paused > 1;
+      return `On Free, ${host} is checked monthly.${held.length ? ` ${capitalise(listOf(held))} ${are ? 'are' : 'is'} paused.` : ''}`;
+    },
+    ready: 'Your account is ready. Add a site to begin.',
+    readyBody: 'Sites, Slack and Vercel appear here once you add them.',
+    toPlan: 'Go to Plan & billing',
+    toSites: 'Go to Sites',
+    thisAccount: 'This account',
+    onFree: 'On Free',
+    signIn: 'Sign-in',
+    sites: 'Sites',
+    slots: (n: number, of: number) => `${count(n)} of ${count(of)} slots`,
+    andStaging: (n: number) => (n === 1 ? 'and a staging site' : `and ${count(n)} staging sites`),
+    connected: 'Connected',
+    nothingYet: 'nothing yet',
+    noneYet: 'none yet',
+    checked: 'Checked',
+    monthly: 'Monthly',
+    paused: 'Paused',
+    sitesCount: (n: number) => `${count(n)} ${plural(n, 'site', 'sites')}`,
+    keptHistory: 'Kept, with their history',
+    pausedValue: 'paused',
+  },
   title: 'Settings',
   /** The header line for a seat that may not change the account's settings (D-03). */
   notYoursLine: 'Developer seat',
@@ -347,6 +379,16 @@ export const SETTINGS_CHANGES: CopyChange[] = [
       'Owner ruling 11 (with the plan): Integrations is a later step with its own rail entry, so Settings leaves out the Connected card',
   },
 ];
+
+SETTINGS_CHANGES.push({
+  screen: 'settings',
+  kind: 'ruling',
+  locked: 'Settings you@company.com · Pro trial, 8 days left Account',
+  rendered:
+    '4 sites watched. Slack and Vercel are connected. you@company.com · Pro trial, 8 days left You sign in as you@company.com. Plan and billing have their own page. Go to Plan & billing This account Sign-in you@company.com Sites and a staging site 4 of 5 slots Connected Slack, Vercel Account',
+  source:
+    'Owner ruling: the approved v2 app design (d1 v2-settings.html screen 1, CTO notes 070 and 073) opens Settings with what the account watches and what is connected, a link to Plan & billing, and a card of the account’s facts; the top bar keeps the page’s name (view: settings.ts settingsHead)',
+});
 
 export const SETTINGS_ADDITIONS: Addition[] = [
   {

@@ -1,3 +1,23 @@
+/* The head's words and action, with the account's facts beside them (v2-settings.html). */
+.head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 340px);
+  gap: 32px;
+  align-items: start;
+}
+
+.headBody {
+  margin: 8px 0 0;
+  color: var(--v2-fg2);
+}
+
+@media (max-width: 760px) {
+  .head {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+}
+
 /* Final-Settings: the account, its email and its deletion on the left, the plan on the right. */
 
 .columns {

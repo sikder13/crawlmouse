@@ -4,6 +4,7 @@ import { Switch } from '../../Switch';
 import { Table } from '../../Table';
 import type { FieldView, SelectFieldView, SettingsView } from '../../../../lib/v2/view/settings';
 import { AccountFrame } from '../account/AccountFrame';
+import { Facts } from '../account/Facts';
 import { ActionControl } from '../account/ActionControl';
 import { CardHead } from '../account/parts';
 import field from '../../Field.module.css';
@@ -89,12 +90,21 @@ export function SettingsScreen({
   const { header, account, email, danger, plan, columns: C } = data;
   return (
     <AccountFrame shell={data.shell}>
-      <header className={shared.header}>
-        <div>
-          <h1 className={shared.title}>{header.title}</h1>
-          <div className={shared.line}>{header.line}</div>
-        </div>
-      </header>
+      <div className={styles.head}>
+        <header className={shared.header}>
+          <div>
+            <h1 className={shared.title}>{header.headline}</h1>
+            <div className={shared.line}>{header.line}</div>
+            {header.body ? <p className={styles.headBody}>{header.body}</p> : null}
+          </div>
+          {header.action ? (
+            <div className={shared.actions}>
+              <ActionControl action={header.action} size="md" />
+            </div>
+          ) : null}
+        </header>
+        <Facts title={header.facts.title} rows={header.facts.rows} data-v2-settings-facts="" />
+      </div>
       <NoticeLine notice={notice} />
 
       <div className={styles.columns}>
