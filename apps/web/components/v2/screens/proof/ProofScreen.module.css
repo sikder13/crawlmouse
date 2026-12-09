@@ -58,6 +58,13 @@
   text-decoration: underline;
 }
 
+/* D2's .pact: the crumb's action box. On a phone it takes the row; the chip keeps its width. */
+.pact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
 .crumb [aria-current] {
   display: inline-flex;
   align-items: center;
@@ -259,7 +266,7 @@
     padding-bottom: 24px;
   }
 
-  .crumb > :last-child {
+  .pact {
     width: 100%;
   }
 

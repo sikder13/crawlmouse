@@ -450,6 +450,23 @@ describe('D2’s shared report layout', () => {
   // CI run 48264564792: axe cannot judge the contrast of text that is only a symbol (U+2192 is in
   // its icon range), so a text arrow is "undecided" and a11y.spec fails. The stylesheet draws the
   // same glyph from the attribute, and the span holds no text for axe to weigh.
+  // D2 (.crumb .pact, max-width 900px): on a phone the crumb's action box takes the row, and the
+  // read-only chip inside keeps its own width. Stretching the chip itself drew a full-width bar.
+  it('holds the read-only chip in a flex box, and only the box takes the row on a phone', () => {
+    const crumb = page(doc).querySelector('nav[aria-label="Breadcrumb"]')!;
+    const box = crumb.lastElementChild!;
+    expect(box.getAttribute('data-v2-proof-crumb-actions')).toBe('');
+    expect(box.children.length).toBe(1);
+    expect(box.firstElementChild!.getAttribute('data-v2-pill')).toBe('neutral');
+    const css = readFileSync(join(__dirname, 'ProofScreen.module.css'), 'utf8').replace(
+      /\s+/g,
+      ' ',
+    );
+    expect(css).toContain('.pact { display: flex; flex-wrap: wrap; gap: 4px; }');
+    expect(css).toMatch(/@media \(max-width: 760px\) \{[^@]*\.pact \{ width: 100%; \}/);
+    expect(css).not.toContain('.crumb > :last-child');
+  });
+
   it('draws the arrow from its attribute, so the span carries no text node', () => {
     const arrow = page(doc).querySelector('[data-v2-pair-sides] > [aria-hidden]')!;
     expect(arrow.textContent).toBe('');
