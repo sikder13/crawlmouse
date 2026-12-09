@@ -233,7 +233,9 @@ function AddSite({ add }: { add: NonNullable<ProDashboardView['addSite']> }) {
         </label>
         <p className={styles.k}>{add.hint}</p>
         <div className={styles.do}>
-          <Button type="submit" variant="primary">
+          {/* Quiet: the headline holds the page's one accent (rule 3), and it stays on screen
+              while this card is open. */}
+          <Button type="submit" variant="quiet">
             {add.submit}
           </Button>
         </div>

@@ -188,10 +188,12 @@ export function ReportsProScreen({
               {actions.length ? (
                 <div className={live.buttons}>
                   {actions.map((a) => (
+                    // Plain, as drawn: the headline holds the page's one accent (rule 3). The action's own
+                    // `primary` would override the variant, so it is cleared here.
                     <ActionControl
                       key={a.label}
-                      action={a}
-                      variant={a.primary ? undefined : 'quiet'}
+                      action={{ ...a, primary: false }}
+                      variant="quiet"
                     />
                   ))}
                 </div>

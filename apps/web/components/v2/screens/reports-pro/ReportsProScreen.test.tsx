@@ -46,6 +46,8 @@ describe('ReportsProScreen', () => {
       expect(d.querySelector('[data-v2-situation]')?.getAttribute('data-v2-situation')).toBe(
         situation,
       );
+      // Rule 3: one accent on the page, hidden parts included (the visual harness counts those).
+      expect(d.querySelectorAll('[data-v2-primary]').length).toBeLessThanOrEqual(1);
       expectEveryLinkAndFormAnswers(d);
     });
   }

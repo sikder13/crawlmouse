@@ -130,6 +130,8 @@ describe('ProDashboardScreen', () => {
       expect(d.querySelector('[data-v2-situation]')?.getAttribute('data-v2-situation')).toBe(
         situation,
       );
+      // Rule 3: one accent on the page, hidden parts included (the visual harness counts those).
+      expect(d.querySelectorAll('[data-v2-primary]').length).toBeLessThanOrEqual(1);
       const hrefs = [...d.querySelectorAll('a[href]')].map((a) => a.getAttribute('href')!);
       expect(hrefs.length).toBeGreaterThan(0);
       for (const h of hrefs) {
