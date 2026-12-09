@@ -58,6 +58,7 @@ import DeletePage from './delete/page';
 import IntegrationsPage from './integrations/page';
 import SettingsPage from './page';
 import PlanPage from './plan/page';
+import type { SettingsView } from '@/lib/v2/view/settings';
 import TrialEndedPage from '../trial-ended/page';
 
 interface Person {
@@ -273,6 +274,20 @@ describe('/settings', () => {
     expect(await text({})).not.toContain(SETTINGS_NOTICES.saved);
   });
 
+  it('makes what the form did the page’s headline, announced as an alert when refused', async () => {
+    as(owner);
+    const h1 = async (query: Record<string, string>) => {
+      const markup = renderToStaticMarkup(screen(await SettingsPage(q(query))));
+      return /<div role="(\w+)"[^>]*><h1[^>]*>([^<]*)<\/h1>/.exec(markup)?.slice(1);
+    };
+    expect(await h1({ error: 'address_taken' })).toEqual([
+      'alert',
+      REFUSAL_SENTENCES.address_taken,
+    ]);
+    expect(await h1({ email: 'sent' })).toEqual(['status', 'Check the new address for a link.']);
+    expect(await h1({})).toBeUndefined();
+  });
+
   it('Integrations is a 404 for a developer', async () => {
     as(developer);
     await expect(IntegrationsPage(q())).rejects.toMatchObject(notFoundError);
@@ -413,6 +428,17 @@ describe('/settings/plan', () => {
     const el = screen(await PlanPage(q()));
     expect(el.type).toBe(PlanScreen);
     expect(renderToStaticMarkup(el)).toContain('0 of 1');
+  });
+
+  it('heads the page with the plan as it stands, the headline the view reads', async () => {
+    as(empty);
+    const el = screen(await PlanPage(q()));
+    const h1 = /<h1[^>]*>([^<]*)<\/h1>/.exec(renderToStaticMarkup(el))?.[1];
+    expect(h1).toBe((el.props as { data: SettingsView }).data.plan.headline);
+    expect(h1).toMatch(/^You are on Free: 1 site, checked monthly\.$/);
+    // The plan's facts beside it, as a list named by its title.
+    const dl = /<dl[^>]*data-v2-plan-facts=""[^>]*>/.exec(renderToStaticMarkup(el))?.[0];
+    expect(dl).toContain('aria-label="Your plan"');
   });
 
   it('the plan page is a 404 for an account manager and a developer', async () => {

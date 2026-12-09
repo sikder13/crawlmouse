@@ -97,6 +97,8 @@ export const REFUSAL_SENTENCES: Readonly<Record<string, string>> = {
 export interface Notice {
   tone: 'ok' | 'error';
   text: string;
+  /** Set where a page draws more than the sentence: the address change's link went out. */
+  kind?: 'email_sent';
 }
 
 type Query = Readonly<Record<string, string | string[] | undefined>>;
@@ -112,7 +114,8 @@ export function settingsNotice(
     return { tone: 'error', text: known ? REFUSAL_SENTENCES[error]! : SETTINGS_NOTICES.unknown };
   }
   if (page === 'settings') {
-    if (query.email === 'sent') return { tone: 'ok', text: SETTINGS_NOTICES.emailSent };
+    if (query.email === 'sent')
+      return { tone: 'ok', text: SETTINGS_NOTICES.emailSent, kind: 'email_sent' };
     if (query.saved === '1') return { tone: 'ok', text: SETTINGS_NOTICES.saved };
     return null;
   }

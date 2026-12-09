@@ -22,12 +22,15 @@ import { CodeSpans } from './CodeSpans';
  * The packet card of an open fix: the packet as written for the chosen framework and what to do
  * with it, or the sentence saying why the fix has none.
  */
-function PacketCard({
+export function PacketCard({
   data,
   developer,
+  primary = true,
 }: {
   data: Extract<FixView, { kind: 'open' }>;
   developer?: ActionView | null;
+  /** False where the page's head holds the one primary action (the signed-in fix page). */
+  primary?: boolean;
 }) {
   const p = data.packet;
   return (
@@ -37,6 +40,7 @@ function PacketCard({
           bodies={p.bodies}
           download={p.download}
           ask={data.frame.keptUntil === null ? null : data.frame.keepHref}
+          primary={primary}
         />
       ) : (
         <div className={styles.hd}>

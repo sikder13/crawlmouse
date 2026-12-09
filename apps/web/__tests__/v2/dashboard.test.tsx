@@ -149,7 +149,8 @@ describe('Each action’s context reaches the page it is on', () => {
 
   it.each(['day0', 'home', 'clean', 'withheld'] as const)('dashboard, %s', (name) => {
     const data = dashboardPreview(name);
-    const found = contexts(data);
+    // On Free the screen draws the shell and the Free body in place of the rest (DashboardScreen).
+    const found = contexts(data.free ? { shell: data.shell, free: data.free } : data);
     const page = text(renderToStaticMarkup(<DashboardScreen data={data} />));
     for (const c of found) expect(page, c).toContain(c);
     if (name === 'home') expect(found).toContain('the other changes');
