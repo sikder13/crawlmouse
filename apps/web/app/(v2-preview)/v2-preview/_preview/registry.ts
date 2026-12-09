@@ -220,6 +220,63 @@ export const PREVIEWS: PreviewEntry[] = [
     kind: 'screen',
   },
   { path: '/v2-preview/screens/dashboard/withheld', name: 'Dashboard, withheld', kind: 'screen' },
+  // b2: the dashboard on Free (d1 v2-dashboard-free.html), on stand-in accounts built from bad-site.
+  { path: '/v2-preview/screens/dashboard/free', name: 'Dashboard, back on Free', kind: 'screen' },
+  {
+    path: '/v2-preview/screens/dashboard/free-first',
+    name: 'Dashboard, Free, first check done',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/dashboard/free-proven',
+    name: 'Dashboard, Free, a fix proven',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/dashboard/free-change',
+    name: 'Dashboard, Free, a change the monthly check found',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/dashboard/free-paused',
+    name: 'Dashboard, Free, a second site paused',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/dashboard/free-rechecks',
+    name: 'Dashboard, Free, both re-checks used',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/fix-account/open',
+    name: 'Fix, signed in, open, Free opens it',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/fix-account/locked',
+    name: 'Fix, signed in, behind the Pro wall',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/fix-account/rechecking',
+    name: 'Fix, signed in, re-checking after Mark done',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/fix-account/reopened',
+    name: 'Fix, signed in, open again after its re-check',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/fix-account/proven',
+    name: 'Fix, signed in, fixed and proven by its re-check',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/fix-account/no-answer',
+    name: 'Fix, signed in, its re-check could not verify it',
+    kind: 'screen',
+  },
   { path: '/v2-preview/screens/site', name: 'Final-Site', kind: 'screen' },
   {
     path: '/v2-preview/screens/site/clean',
@@ -227,6 +284,7 @@ export const PREVIEWS: PreviewEntry[] = [
     kind: 'screen',
   },
   { path: '/v2-preview/screens/site/withheld', name: 'Site, withheld', kind: 'screen' },
+  { path: '/v2-preview/screens/site/running', name: 'Site, a re-check running', kind: 'screen' },
   { path: '/v2-preview/screens/dashboard/no-site', name: 'Dashboard, no site', kind: 'screen' },
   // CC-36 D5: a viewer who used v1, before a site is added.
   {

@@ -15,6 +15,7 @@ import { billingOpenTo } from '../../billing/flags';
 import { AGENCY_MONTHLY, AGENCY_YEARLY, PRO_MONTHLY, usd } from '../../billing/prices';
 import { GATES, type Tier } from '../../entitlement-v2';
 import { ACCOUNT_COPY as COPY } from '../copy/account';
+import { formatPlanPrice } from '../copy/plan-price';
 import { AGENCY_RAIL_COPY as AGENCY } from '../copy/agency';
 import { calendarDays, dayDate, dayMonth, daysBefore, hourMinuteZoned } from '../format';
 import { count, plural } from '../words';
@@ -44,6 +45,8 @@ export interface NavItemView {
   current: boolean;
   /** The count names new changes. */
   fresh: boolean;
+  /** "Pro" on Free's Reports and Competitors (v2 files: `[data-tier=free] .nav3 a .tag`); else null. */
+  tag: string | null;
 }
 
 export interface TrialCardView {
@@ -104,6 +107,16 @@ export interface ShellView {
   plan: PlanCardView | null;
   /** Null for a person with one seat, and where the caller's accounts are not given. */
   switcher: SwitcherView | null;
+  /**
+   * The account under the logo where no switcher is drawn ("Example Outfitter", "Pro trial · 4 of
+   * 5 sites"), and the reader's address at the foot beside Log out (v2-alerts.html `.acct`, `.me`).
+   */
+  me: { account: string; line: string; email: string | null };
+  /**
+   * The line under Plan & billing: the trial's days left, the Agency plan card's title, "Free", or
+   * a paid plan's price by its billing period ("$19 a month", "$190 a year").
+   */
+  planLine: string | null;
   /** The signed-in seat's theme. */
   theme: 'system' | 'light' | 'dark';
   /** Where a new theme is saved (PATCH /api/me {theme}). */
@@ -300,6 +313,40 @@ export function switcherView(
   };
 }
 
+/** The rail entries the v2 files tag "Pro" on Free. */
+const PRO_TAGGED = new Set<string>(['Reports', 'Competitors']);
+
+function planLineOf(v: AccountView, shell: ShellView): string | null {
+  if (shell.trial) return `Trial · ${shell.trial.left}`;
+  if (shell.plan) return shell.plan.title;
+  if (v.tier === 'free') return PLAN_NAMES.free;
+  if (v.tier === 'pro' && v.account.billing_period_months !== null) {
+    const interval = v.account.billing_period_months === 12 ? 'year' : 'month';
+    return `${formatPlanPrice('pro', interval)} a ${interval}`;
+  }
+  return null;
+}
+
+/** The account as the rail names it, its plan and sites, and the reader's address (`ShellView.me`). */
+function meView(v: AccountView, role: SeatRole): ShellView['me'] {
+  const seat = readerSeat(v);
+  const email = seat?.email ?? (role === 'owner' ? v.account.email : null);
+  const trial = v.account.state === 'pro_trial' || v.account.state === 'agency_trial';
+  const sites = primarySites(v).length;
+  const limit = v.account.limits.sites;
+  return {
+    account: accountLabel({
+      kind: v.tier === 'agency' ? 'agency' : 'personal',
+      name: v.account.name,
+      // The address is at the foot; the block names the account by its name, else its first site.
+      ownerEmail: null,
+      firstSite: primarySites(v)[0]?.host ?? null,
+    }),
+    line: `${PLAN_NAMES[v.tier]}${trial ? ' trial' : ''} · ${sites} of ${limit} ${plural(limit, 'site', 'sites')}`,
+    email,
+  };
+}
+
 /** The frame without the actions that act on the account acted in: Keep, and the links to billing. */
 function withoutAccountActions(shell: ShellView): ShellView {
   return {
@@ -376,6 +423,7 @@ function rail(v: AccountView, current: RailLabel | null, role: SeatRole): NavIte
             : null,
     current: n.label === marked,
     fresh: n.label === 'Changes' && fresh > 0,
+    tag: v.tier === 'free' && PRO_TAGGED.has(n.label) ? PLAN_NAMES.pro : null,
   }));
 }
 
@@ -417,8 +465,11 @@ export function accountShellView(
     trial: trialCard(v, plan, billingEnd, role === 'owner', billingOpen),
     plan: planCard(v, role === 'owner'),
     switcher: null,
+    me: meView(v, role),
+    planLine: null,
     theme: seat?.theme ?? 'system',
     themeAction: action('theme', 'Theme'),
   };
+  shell.planLine = planLineOf(v, shell);
   return accounts ? withSwitcher({ shell }, accounts, v.account.id, actingIn).shell : shell;
 }

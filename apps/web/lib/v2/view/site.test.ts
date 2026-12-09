@@ -46,7 +46,7 @@ describe('Site page, example-outfitter.com at as_of', () => {
   const v = siteView(bad, { accountId: BAD_ACCOUNT, now: bad.as_of }, OUTFITTER);
 
   it('counts sixteen fixes: thirteen from the first audit and three first seen at Friday’s check', () => {
-    expect(v.header.title).toBe('example-outfitter.com');
+    expect(v.header.host).toBe('example-outfitter.com');
     expect(v.header.line).toBe(
       "Fri 30 Oct · last check today 06:02 EDT · next Fri 6 Nov around 06:00 EST · 214 pages · 16 fixes: the 13 from the audit plus 3 new at Friday's check",
     );
@@ -135,6 +135,21 @@ describe('Site page, example-outfitter.com at as_of', () => {
     expect(by('ClaudeBot').cause).toBe('robots.txt changed Thu 19:40 EDT: ClaudeBot disallowed');
     expect(by('ClaudeBot').changedNow).toBe(true);
     expect(by('GPTBot').changedNow).toBe(false);
+  });
+
+  it('names each crawler’s group and the pages the latest check tested as it (v2-site.html)', () => {
+    // pages_measured in Friday's result: robots.txt readings cover all 214 pages, fetched tests the
+    // 50 sampled; the two training crawlers are not scored.
+    expect(v.crawlers.rows.map((r) => [r.ua, r.groupLabel, r.pagesTested])).toEqual([
+      ['Googlebot', 'Search engine', '214'],
+      ['Bingbot', 'Search engine', '214'],
+      ['OAI-SearchBot', 'AI search, scored', '50'],
+      ['ChatGPT-User', 'AI search, scored', '50'],
+      ['PerplexityBot', 'AI search, scored', '50'],
+      ['Claude-SearchBot', 'AI search, scored', '214'],
+      ['GPTBot', 'AI training, not scored', '50'],
+      ['ClaudeBot', 'AI training, not scored', '214'],
+    ]);
   });
 
   it('lists the fixes in impact order, marks the new ones, and groups the rest; on Pro none is locked', () => {
@@ -451,5 +466,136 @@ describe('the site’s public link (F-123)', () => {
       'The latest check is partial, and only a finished check can be published. A link can be made from a later check that finishes.',
     );
     expect(row(partial)!.publicLink!.mintCheckId).toBeNull();
+  });
+});
+
+describe('the head’s facts card (v2-site.html, "This check")', () => {
+  const rows = (f: { rows: { label: string; value: string; note: string | null }[] }) =>
+    f.rows.map((r) => [r.label, r.value, r.note]);
+
+  it('on the day of the check: both grades, each beside the one before, the scored crawlers in, the next check', () => {
+    const v = siteView(bad, { accountId: BAD_ACCOUNT, now: bad.as_of }, OUTFITTER);
+    expect(v.header.facts.title).toBe('This check');
+    // Thursday's scores are today's less their moves, 79 + 1 and 22 + 19; the letters are the ones
+    // Thursday's stored result carries (ai_readability.grade "D" at 41 in the bad-site fixture).
+    expect(rows(v.header.facts)).toEqual([
+      ['Technical SEO', 'B 79', 'B+ 80 on Thu'],
+      ['AI readability', 'F 22', 'D 41 on Thu'],
+      // OAI-SearchBot and ChatGPT-User are served (thin); PerplexityBot is challenged and
+      // Claude-SearchBot disallowed. The two training crawlers are not scored.
+      ['Scored AI crawlers', '2 of 4 get in', null],
+      ['Next check', 'Fri 6 Nov around 06:00 EST', null],
+    ]);
+  });
+
+  it('days after it, the card names the check it reads', () => {
+    const later = new Date(Date.parse(bad.as_of) + 3 * 86_400_000).toISOString();
+    const v = siteView(bad, { accountId: BAD_ACCOUNT, now: later }, OUTFITTER);
+    expect(v.header.facts.title).toBe('Last check, Fri 30 Oct');
+  });
+});
+
+describe('grades by check (v2-site.html)', () => {
+  it('lists each check newest first: when, in the account’s zone, why it ran, and both grades', () => {
+    const v = siteView(bad, { accountId: BAD_ACCOUNT, now: bad.as_of }, OUTFITTER);
+    expect(v.history.title).toBe('Grades by check');
+    expect(v.history.sub).toBe('6 checks since Sat 24 Oct · newest first');
+    // finished_at in UTC, less four hours (EDT until 1 Nov): 10:02Z is 06:02, 02:34Z on the 25th is
+    // 22:34 on the 24th.
+    expect(v.history.rows.map((r) => [r.when, r.why, r.seo, r.ai])).toEqual([
+      ['Fri 30 Oct 06:02 EDT', 'Scheduled check', 'B 79', 'F 22'],
+      ['Thu 29 Oct 08:42 EDT', 'Re-check you asked for', 'B+ 80', 'D 41'],
+      ['Wed 28 Oct 16:04 EDT', 'Re-check after a fix', 'B+ 80', 'D 41'],
+      ['Tue 27 Oct 10:32 EDT', 'Re-check you asked for', 'B+ 80', 'D 41'],
+      ['Mon 26 Oct 09:14 EDT', 'Re-check you asked for', 'B 79', 'D 41'],
+      ['Sat 24 Oct 22:34 EDT', 'First check', 'B 79', 'D 41'],
+    ]);
+  });
+});
+
+describe('grades by check, past the six it shows', () => {
+  it('says how many of how many it lists, so the bound is not silent', () => {
+    const d = structuredClone(bad);
+    const first = d.checks.find((c) => c.site_id === OUTFITTER && c.trigger === 'first_audit')!;
+    d.checks.push({
+      ...structuredClone(first),
+      id: 'c0000000-0000-4000-8000-0000000000e1',
+      trigger: 'manual',
+      finished_at: '2026-10-25T12:00:00Z',
+      started_at: '2026-10-25T11:58:00Z',
+    });
+    const v = siteView(d, { accountId: BAD_ACCOUNT, now: bad.as_of }, OUTFITTER);
+    expect(v.history.sub).toBe('The last 6 of 7 checks · newest first');
+    expect(v.history.rows).toHaveLength(6);
+  });
+});
+
+describe('what the check read (v2-site.html)', () => {
+  it('reads each line from the result: pages and their templates, the crawler sample, the link graph, the text', () => {
+    const v = siteView(bad, { accountId: BAD_ACCOUNT, now: bad.as_of }, OUTFITTER);
+    expect(v.read?.title).toBe('What the check read');
+    expect(v.read?.rows.map((r) => [r.label, r.value])).toEqual([
+      // coverage: 214 discovered, 214 crawled, 214 gradeable; the four templates in stored order.
+      [
+        'Pages',
+        '214 of 214 found, every one graded · Homepage 1, Collections 42, Products 158, Blog 13',
+      ],
+      // sample_strategy stratified_by_template, pages_sampled 50.
+      ['Crawler tests', '50 pages, sampled by template'],
+      ['Internal links', '779'],
+      ['Orphan pages', '7 with no link in'],
+      ['Deeper than three clicks', '3 pages · average depth 2.4'],
+      ['Generic anchor text', '38% of links'],
+      ['Text without JavaScript', '31% of the site’s text'],
+    ]);
+  });
+
+  it('names the templates the result holds, and says how many were graded when some were not', () => {
+    const d = structuredClone(bad);
+    const c = d.checks
+      .filter((x) => x.site_id === OUTFITTER)
+      .sort((a, b) => Date.parse(a.finished_at!) - Date.parse(b.finished_at!))
+      .at(-1)!;
+    c.coverage!.templates = [
+      { template_key: '/', label: 'Homepage', pages: 1 },
+      { template_key: '/docs/{slug}', label: 'Docs', pages: 213 },
+    ];
+    c.coverage!.gradeable = 200;
+    c.coverage!.excluded = [{ kind: 'thin', count: 14 }];
+    const v = siteView(d, { accountId: BAD_ACCOUNT, now: bad.as_of }, OUTFITTER);
+    expect(v.read?.rows[0]).toEqual({
+      label: 'Pages',
+      value: '214 of 214 found, 200 graded · Homepage 1, Docs 213',
+    });
+  });
+});
+
+describe('the head while a check runs (v2-site.html, "Re-checking")', () => {
+  // At 20:03Z on 28 Oct, check 0004 (fix_recheck, queued 20:02:10Z, started 20:02:15Z) is running;
+  // Fix 2 was marked done at 20:02:00Z. The latest result is Tuesday's 0003, which ran 14:30:04Z to
+  // 14:32:20Z: two minutes, rounded.
+  const v = siteView(bad, { accountId: BAD_ACCOUNT, now: '2026-10-28T20:03:00Z' }, OUTFITTER);
+
+  it('says what is being re-checked and how long the last check took, and names no verdict', () => {
+    expect(v.header.title).toBe(
+      'Re-checking example-outfitter.com after Fix 2 was marked done. The last check took about 2 minutes.',
+    );
+    expect(v.header.verdicts).toEqual([]);
+  });
+
+  it('puts where the check is beside it, and what it will be compared with', () => {
+    expect(v.header.facts.title).toBe('Where it is');
+    expect(v.header.facts.rows.map((r) => [r.label, r.value, r.note])).toEqual([
+      ['Asked for', '16:02 EDT', null],
+      ['Now', 'running', null],
+      ['Compared with', 'Tue 27 Oct 10:32 EDT', null],
+    ]);
+  });
+
+  it('keeps every action the page had, so no request changes while it runs', () => {
+    const idle = siteView(bad, { accountId: BAD_ACCOUNT, now: '2026-10-28T20:01:00Z' }, OUTFITTER);
+    expect(v.header.actions.map((a) => [a.label, a.method, a.href])).toEqual(
+      idle.header.actions.map((a) => [a.label, a.method, a.href]),
+    );
   });
 });

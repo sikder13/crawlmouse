@@ -120,6 +120,7 @@ describe('settingsNotice', () => {
     expect(settingsNotice({ email: 'sent' }, 'settings')).toEqual({
       tone: 'ok',
       text: SETTINGS_NOTICES.emailSent,
+      kind: 'email_sent',
     });
     expect(settingsNotice({ sent: '1' }, 'delete')).toEqual({
       tone: 'ok',

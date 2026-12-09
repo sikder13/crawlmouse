@@ -151,9 +151,7 @@ Exported from `apps/web/components/v2/index.ts`. Summaries and prop notes are th
 
 ### AccountShell
 
-The signed-in frame (the d1 v2-\* files' `.app3`): the rail of the account's pages beside a column
-of the top bar and the page. It shares PageShell's canvas, type and element defaults, and has no
-site header or footer. At phone widths the rail hides behind the top bar's menu button.
+(no doc comment)
 
 | Prop        | Type                                | Required | Note                                                                                                                      |
 | ----------- | ----------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------- |
@@ -165,6 +163,7 @@ site header or footer. At phone widths the rail hides behind the top bar's menu 
 | `planLine`  | `string \| null \| undefined`       | no       | Under Plan & billing in the foot: "Trial · 8 days left", the plan's name; or nothing.                                     |
 | `title`     | `string \| undefined`               | no       | The top bar's title; by default the current rail link's label.                                                            |
 | `actions`   | `ReactNode`                         | no       | The page's actions, in the top bar's right end, the primary one last.                                                     |
+| `email`     | `string \| null \| undefined`       | no       | The reader's address, at the foot beside Log out; none where it is not known.                                             |
 | `currentIs` | `"page" \| "location" \| undefined` | no       | `page` when this page is the rail entry itself (/dashboard); `location` when it sits under it (a site page, under Sites). |
 | `children`  | `ReactNode`                         | yes      |                                                                                                                           |
 
@@ -628,9 +627,22 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Final-Dashboard                                     | `/v2-preview/screens/dashboard`                          | screen    |                                       |
 | Dashboard, clean (stand-in Free account, H5)        | `/v2-preview/screens/dashboard/clean`                    | screen    |                                       |
 | Dashboard, withheld                                 | `/v2-preview/screens/dashboard/withheld`                 | screen    |                                       |
+| Dashboard, back on Free                             | `/v2-preview/screens/dashboard/free`                     | screen    |                                       |
+| Dashboard, Free, first check done                   | `/v2-preview/screens/dashboard/free-first`               | screen    |                                       |
+| Dashboard, Free, a fix proven                       | `/v2-preview/screens/dashboard/free-proven`              | screen    |                                       |
+| Dashboard, Free, a change the monthly check found   | `/v2-preview/screens/dashboard/free-change`              | screen    |                                       |
+| Dashboard, Free, a second site paused               | `/v2-preview/screens/dashboard/free-paused`              | screen    |                                       |
+| Dashboard, Free, both re-checks used                | `/v2-preview/screens/dashboard/free-rechecks`            | screen    |                                       |
+| Fix, signed in, open, Free opens it                 | `/v2-preview/screens/fix-account/open`                   | screen    |                                       |
+| Fix, signed in, behind the Pro wall                 | `/v2-preview/screens/fix-account/locked`                 | screen    |                                       |
+| Fix, signed in, re-checking after Mark done         | `/v2-preview/screens/fix-account/rechecking`             | screen    |                                       |
+| Fix, signed in, open again after its re-check       | `/v2-preview/screens/fix-account/reopened`               | screen    |                                       |
+| Fix, signed in, fixed and proven by its re-check    | `/v2-preview/screens/fix-account/proven`                 | screen    |                                       |
+| Fix, signed in, its re-check could not verify it    | `/v2-preview/screens/fix-account/no-answer`              | screen    |                                       |
 | Final-Site                                          | `/v2-preview/screens/site`                               | screen    |                                       |
 | Site, clean (stand-in Free account)                 | `/v2-preview/screens/site/clean`                         | screen    |                                       |
 | Site, withheld                                      | `/v2-preview/screens/site/withheld`                      | screen    |                                       |
+| Site, a re-check running                            | `/v2-preview/screens/site/running`                       | screen    |                                       |
 | Dashboard, no site                                  | `/v2-preview/screens/dashboard/no-site`                  | screen    |                                       |
 | Dashboard, no site, earlier audits                  | `/v2-preview/screens/dashboard/earlier`                  | screen    |                                       |
 | Site, first check running                           | `/v2-preview/screens/site/first-check`                   | screen    |                                       |

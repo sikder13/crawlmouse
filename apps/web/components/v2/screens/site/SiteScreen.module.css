@@ -1,3 +1,28 @@
+/* The headline and its actions, with the card of this check's facts beside them (v2-site.html). */
+.head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 340px);
+  gap: 32px;
+  align-items: start;
+}
+
+/* A crawler's name with its group under it. */
+.crawler {
+  display: grid;
+  gap: 2px;
+}
+
+.crawler > span {
+  font-size: var(--v2-text-micro);
+}
+
+@media (max-width: 760px) {
+  .head {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+}
+
 /* Final-Site: the grade halves, the crawler grid, the fixes and the settings that stack on a phone. */
 
 .halves {

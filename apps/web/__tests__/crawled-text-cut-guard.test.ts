@@ -77,6 +77,26 @@ const isCut = (line: string): boolean =>
 /** [ "<path> :: <source line>", "why it is safe" ] — the auditable inventory. */
 const INVENTORY: [entry: string, why: string][] = [
   [
+    "apps/web/lib/v2/copy/fix-account.ts :: `Re-checking ${host} for Fix ${n}.${about === null ? '' : ` ${about[0]!.toUpperCase()}${about.slice(1)}.`}`,",
+    'Our own words ("about 2 minutes", from aboutMinutes) with the first letter raised to open a sentence; every character after the first is kept, nothing is cut.',
+  ],
+  [
+    'apps/web/lib/v2/view/fix-account.ts :: return /^[A-Z][a-z]/.test(t) ? `${t[0]!.toLowerCase()}${t.slice(1)}` : t;',
+    'A fix title written by the engine (not crawled text), its first letter lowered to follow "Fixed, and proven:"; every character after the first is kept, nothing is cut.',
+  ],
+  [
+    "apps/web/lib/v2/copy/site.ts :: : `Fixes ${numbers.slice(0, -1).join(', ')} and ${numbers.at(-1)} are open again.`,",
+    'ARRAY slice of the reopened fixes’ numbers, every one but the last, to join them before "and"; no string is cut and every number is named.',
+  ],
+  [
+    'apps/web/lib/v2/view/dashboard-free.ts :: const listed = fixes.slice(0, open.length + PRO_NAMED);',
+    'ARRAY slice of the check’s fixes: the ones Free opens and the next three named with a Pro tag; the rest are counted in the list’s foot ("And N more"), so nothing is withheld silently.',
+  ],
+  [
+    'apps/web/lib/v2/view/dashboard-free.ts :: const open = fixes.slice(0, FREE_FIXES);',
+    'ARRAY slice of the check’s fixes in the engine’s order: the ones Free opens (FREE_FIXES); no string is cut.',
+  ],
+  [
     'apps/web/lib/v2/monitor/alert-rules.ts :: .slice(0, k)',
     "ARRAY slice of a fix's events in time order, up to the one that reopened it, to find the last marking done before it (F-254); no string is cut.",
   ],

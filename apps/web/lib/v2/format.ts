@@ -205,6 +205,26 @@ export function nextWeekly(
   throw new Error(`No weekly check within eight days of ${now}`);
 }
 
+/**
+ * The next monthly check after `now`: the first given ISO weekday of a month at the hour on the
+ * zone's clock, strictly after `now`, this month or a later one (`next_check_after`, migration
+ * v2_028, whose monthly branch this mirrors).
+ */
+export function nextMonthly(
+  schedule: { iso_weekday: number; hour_local: number },
+  now: string,
+  timeZone: string,
+): string {
+  const today = new Date(localDate(now, timeZone));
+  for (let i = 0; i <= 2; i++) {
+    const first = Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + i, 1);
+    const shift = (schedule.iso_weekday - (new Date(first).getUTCDay() || 7) + 7) % 7;
+    const at = atLocalHour(first + shift * DAY_MS, schedule.hour_local, timeZone);
+    if (at > Date.parse(now)) return new Date(at).toISOString();
+  }
+  throw new Error(`No monthly check within three months of ${now}`);
+}
+
 /** "2 min 11 s", "54 s". */
 export function duration(ms: number): string {
   // Whole seconds elapsed, as the crawl screen's clock counts them, so the two never disagree.

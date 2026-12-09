@@ -65,11 +65,14 @@ export function ChosenPacket({
   bodies,
   download,
   ask,
+  primary = true,
 }: {
   bodies: PacketBodyView[];
   download: string;
   /** Where the email ask leads; null where there is no keep bar to open. */
   ask: string | null;
+  /** Copy is the page's one primary action, unless the page's head already has one. */
+  primary?: boolean;
 }) {
   const chosen = useContext(ChoiceContext)?.chosen ?? null;
   const body = bodies.find((b) => b.key === chosen) ?? bodies[0]!;
@@ -82,7 +85,7 @@ export function ChosenPacket({
         <div className={styles.hdSub}>{body.stack}</div>
       </div>
       <PacketBlock body={body} />
-      <PacketActions prompt={body.prompt} primary ask={ask} className={styles.actions}>
+      <PacketActions prompt={body.prompt} primary={primary} ask={ask} className={styles.actions}>
         <DownloadText text={body.prompt} filename={download}>
           Download as .md
         </DownloadText>

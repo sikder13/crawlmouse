@@ -101,6 +101,16 @@ export const SITE_OF = {
   withheld: '50000000-0000-4000-8000-0000000000c9',
 } as const;
 
+/** The site page while a re-check runs: bad-site at 20:03Z on 28 Oct, Fix 2's re-check under way. */
+export const SITE_RUNNING_VIEWER = (): Viewer => ({
+  accountId: BAD_ACCOUNT_ID,
+  now: '2026-10-28T20:03:00Z',
+});
+export const siteRunningPreview = () =>
+  siteView(fixture('bad-site'), SITE_RUNNING_VIEWER(), SITE_OF.home);
+export const siteRunningShell = () =>
+  accountShellView(viewAt(fixture('bad-site'), SITE_RUNNING_VIEWER()), 'Sites', { role: 'owner' });
+
 /** The site page each preview renders. */
 export const sitePreview = (name: keyof typeof SITE_OF) =>
   siteView(fixture(DATASET[name]), ACCOUNT_VIEWERS[name](), SITE_OF[name]);
@@ -140,6 +150,143 @@ export function noSiteDataset(): FixtureDataset {
     withheld: [],
   };
 }
+
+// ── Free (b2): stand-in accounts on Free, read from bad-site's records ───────────────────────────
+
+const badAccount = () => fixture('bad-site').accounts.find((a) => a.id === BAD_ACCOUNT_ID)!;
+
+/**
+ * bad-site's account on Free from the start, never trialled: a stand-in, not a fixture record. Its
+ * dashboard at day 0 is the first check done (free.md screen 7).
+ */
+export function freeFirstViewer(): Viewer {
+  const a = badAccount();
+  const d = fixture('bad-site');
+  return {
+    accountId: BAD_ACCOUNT_ID,
+    now: firstRunNow(d, { accountId: BAD_ACCOUNT_ID }),
+    account: {
+      ...a,
+      state: 'free',
+      state_history: [{ state: 'free', since: a.state_history[0]!.since }],
+      trial_ends_at: null,
+      limits: contractLimits('free', NO_EXTRAS),
+    },
+  };
+}
+
+/**
+ * bad-site after its trial ended unpaid (free.md screen 1): the account is on Free, the oldest site
+ * keeps a monthly check and the others are paused, as the trial's end leaves them
+ * (`apply_entitlement_transition`). A stand-in built from the fixture, not a fixture record.
+ */
+export function freeBackDataset(): FixtureDataset {
+  const d = fixture('bad-site');
+  const a = badAccount();
+  const oldest = '50000000-0000-4000-8000-000000000001';
+  return {
+    ...d,
+    accounts: d.accounts.map((x) =>
+      x.id === BAD_ACCOUNT_ID
+        ? {
+            ...a,
+            state: 'free',
+            state_history: [...a.state_history, { state: 'free', since: a.trial_ends_at! }],
+            limits: contractLimits('free', NO_EXTRAS),
+          }
+        : x,
+    ),
+    sites: d.sites.map((s) =>
+      s.id === oldest
+        ? { ...s, schedule: s.schedule ? { ...s.schedule, cadence: 'monthly' } : s.schedule }
+        : s.account_id === BAD_ACCOUNT_ID
+          ? { ...s, paused: true }
+          : s,
+    ),
+  };
+}
+
+/** Sunday 8 Nov, the day after bad-site's trial ended. */
+export const freeBackViewer = (): Viewer => ({
+  accountId: BAD_ACCOUNT_ID,
+  now: '2026-11-08T15:00:00Z',
+});
+
+/**
+ * Back on Free with two sites (screen 4): the oldest checked monthly and nahltech.com paused, the
+ * other two and the staging copy left out so exactly one site is paused.
+ */
+export function freePausedDataset(): FixtureDataset {
+  const d = freeBackDataset();
+  const keep = new Set([
+    '50000000-0000-4000-8000-000000000001',
+    '50000000-0000-4000-8000-000000000002',
+  ]);
+  return {
+    ...d,
+    sites: d.sites.filter((s) => keep.has(s.id)),
+    checks: d.checks.filter((c) => keep.has(c.site_id)),
+  };
+}
+
+/**
+ * On Free, never trialled, on Thu 29 Oct 13:00 UTC (screen 3): bad-site's fix re-check of Wed 28 Oct
+ * and the manual run of Thu 29 Oct are both inside the rolling 24 hours the cap counts.
+ */
+export const freeRechecksViewer = (): Viewer => ({
+  ...freeFirstViewer(),
+  now: '2026-10-29T13:00:00Z',
+});
+
+/**
+ * Free, never trialled, a few minutes after a fix re-check proved a fix (screen 2): Fix 1, the
+ * Cloudflare rule blocking GPTBot and PerplexityBot, marked done at 19:58 UTC on Wed 28 Oct and
+ * verified by bad-site's fix re-check of 20:04. Two fix events are added to the fixture; the fix
+ * record takes the status its last event gives it. A stand-in, not a fixture record.
+ */
+export const PROVEN_FIX_ID = 'f0000000-0000-4000-8000-000000000001';
+export const PROVEN_CHECK_ID = 'c0000000-0000-4000-8000-000000000004';
+export function freeProvenDataset(): FixtureDataset {
+  const d = fixture('bad-site');
+  return {
+    ...d,
+    fixes: d.fixes.map((f) =>
+      f.id === PROVEN_FIX_ID
+        ? { ...f, status: 'verified_resolved', rank: null, last_state: 'not_detected' }
+        : f,
+    ),
+    fix_events: [
+      ...d.fix_events,
+      {
+        id: 'fe000000-0000-4000-8000-0000000000a1',
+        fix_id: PROVEN_FIX_ID,
+        at: '2026-10-28T19:58:00Z',
+        kind: 'marked_done',
+        by_seat_id: null,
+      },
+      {
+        id: 'fe000000-0000-4000-8000-0000000000a2',
+        fix_id: PROVEN_FIX_ID,
+        at: '2026-10-28T20:04:30Z',
+        kind: 'verified',
+        check_id: PROVEN_CHECK_ID,
+      },
+    ],
+  };
+}
+export const freeProvenViewer = (): Viewer => ({
+  ...freeFirstViewer(),
+  now: '2026-10-28T20:10:00Z',
+});
+
+/**
+ * Free, never trialled, two hours after bad-site's scheduled check of Fri 30 Oct found robots.txt
+ * blocking Claude-SearchBot (screen 9): the change, its cause and its fix are the fixture's own.
+ */
+export const freeChangeViewer = (): Viewer => ({
+  ...freeFirstViewer(),
+  now: '2026-10-30T12:00:00Z',
+});
 
 /** The dashboard of an account with no site, at bad-site's as_of. */
 export const noSitePreview = () => dashboardView(noSiteDataset(), ACCOUNT_VIEWERS.home());

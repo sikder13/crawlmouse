@@ -273,6 +273,20 @@ describe('/settings', () => {
     expect(await text({})).not.toContain(SETTINGS_NOTICES.saved);
   });
 
+  it('makes what the form did the page’s headline, announced as an alert when refused', async () => {
+    as(owner);
+    const h1 = async (query: Record<string, string>) => {
+      const markup = renderToStaticMarkup(screen(await SettingsPage(q(query))));
+      return /<div role="(\w+)"[^>]*><h1[^>]*>([^<]*)<\/h1>/.exec(markup)?.slice(1);
+    };
+    expect(await h1({ error: 'address_taken' })).toEqual([
+      'alert',
+      REFUSAL_SENTENCES.address_taken,
+    ]);
+    expect(await h1({ email: 'sent' })).toEqual(['status', 'Check the new address for a link.']);
+    expect(await h1({})).toBeUndefined();
+  });
+
   it('Integrations is a 404 for a developer', async () => {
     as(developer);
     await expect(IntegrationsPage(q())).rejects.toMatchObject(notFoundError);
