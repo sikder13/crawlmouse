@@ -94,7 +94,57 @@ export function ChangeTable({ label, rows }: { label: string; rows: ChangeRowVie
 }
 
 /**
- * Changes (Final-Seg-Changes): on a first audit, why there is nothing yet and what a change will
+ * Changes as cards, one per change, as the owner-approved file draws them (d2 research,
+ * v2-audit-sections.html, `data-tab="changes"`): the time and pill, what changed, its facts as
+ * labelled lines, then the diff the check found.
+ */
+function ChangeCards({ label, rows }: { label: string; rows: ChangeRowView[] }) {
+  return (
+    <div className={own.cards} role="group" aria-label={label}>
+      {rows.map((r) => (
+        <article key={r.key} className={own.card}>
+          <div className={`${layout.row} ${own.cardHead}`}>
+            <span className={own.when}>{r.when}</span>
+            <StatusPill state={r.pill.state}>{r.pill.label}</StatusPill>
+          </div>
+          <Heading level={3} size="s" className={own.summary}>
+            {r.summary}
+            {r.subject ? <span className={own.subject}> · {r.subject}</span> : null}
+          </Heading>
+          {r.verdict ? (
+            <VerdictCell verdict={r.verdict.verdict} evidence={r.verdict.evidence} />
+          ) : null}
+          <dl className={own.facts}>
+            <dt>Where</dt>
+            <dd className={own.mono}>{r.where}</dd>
+            {r.pages !== null ? (
+              <>
+                <dt>Pages</dt>
+                <dd>{r.pages}</dd>
+              </>
+            ) : null}
+            <dt>Effect on grades</dt>
+            <dd>{r.effect}</dd>
+            <dt>Cause</dt>
+            <dd>{r.cause}</dd>
+            {r.told !== null ? (
+              <>
+                <dt>Who was told</dt>
+                <dd>{r.told}</dd>
+              </>
+            ) : null}
+          </dl>
+          {r.diff.length ? (
+            <pre className={own.diff}>{r.diff.map((l) => `${l.sign} ${l.line}`).join('\n')}</pre>
+          ) : null}
+        </article>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Changes, as the owner-approved file draws it (CTO note 093): on a first audit, why there is nothing yet and what a change will
  * look like; after a re-check, the changes it found. Then the site's audits.
  */
 export function ChangesScreen({ data }: { data: ChangesView }) {
@@ -123,7 +173,7 @@ export function ChangesScreen({ data }: { data: ChangesView }) {
             </div>
             <StatusPill state="neutral">example</StatusPill>
           </div>
-          <ChangeTable label="Example change log" rows={data.example} />
+          <ChangeCards label="Example change log" rows={data.example} />
           <div className={own.foot}>
             One email per check that finds a change, from alerts@crawlmouse.com, with the rows above
             in it. Checks that find nothing send nothing.
@@ -136,48 +186,28 @@ export function ChangesScreen({ data }: { data: ChangesView }) {
               What this check found
             </Heading>
           </div>
-          <ChangeTable label="Changes found at this check" rows={data.rows} />
+          <ChangeCards label="Changes found at this check" rows={data.rows} />
         </Card>
       )}
       <Card as="section" className={own.history}>
         <Heading level={2} size="s">
           Your audit history
         </Heading>
-        {data.history.length === 1 ? (
-          // One audit is not a list: the row the locked page draws.
-          <div className={`${layout.row} ${own.historyRow}`}>
-            <span className={own.historyWhen}>{data.history[0]!.when}</span>
-            <span>{data.history[0]!.label}</span>
-            <Button variant="quiet" size="sm" href={frame.tabs[0]!.href}>
-              Open
-            </Button>
-          </div>
-        ) : (
-          <Table
-            className={own.historyTable}
-            label="Your audit history"
-            columns={[
-              { header: <span data-v2-addition="">Finished</span>, mono: true },
-              { header: <span data-v2-addition="">Audit</span> },
-              { header: <span data-v2-addition="">Result</span> },
-            ]}
-            rows={data.history.map((h, i) => ({
-              key: h.key,
-              cells: [
-                h.when,
-                h.label,
-                <Button
-                  key="o"
-                  variant="quiet"
-                  size="sm"
-                  href={h.href ?? (i === 0 ? frame.tabs[0]!.href : '#')}
-                >
-                  Open
-                </Button>,
-              ],
-            }))}
-          />
-        )}
+        <ul className={own.historyList}>
+          {data.history.map((h, i) => (
+            <li key={h.key} className={`${layout.row} ${own.historyRow}`}>
+              <span className={own.historyWhen}>{h.when}</span>
+              <span className={own.historyLabel}>{h.label}</span>
+              <Button
+                variant="quiet"
+                size="sm"
+                href={h.href ?? (i === 0 ? frame.tabs[0]!.href : '#')}
+              >
+                Open
+              </Button>
+            </li>
+          ))}
+        </ul>
         {data.historyNote ? <div className={own.note}>{data.historyNote}</div> : null}
       </Card>
     </SegmentShell>
