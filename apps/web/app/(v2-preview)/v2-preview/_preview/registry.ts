@@ -277,6 +277,7 @@ export const PREVIEWS: PreviewEntry[] = [
     kind: 'screen',
   },
   { path: '/v2-preview/screens/site/withheld', name: 'Site, withheld', kind: 'screen' },
+  { path: '/v2-preview/screens/site/running', name: 'Site, a re-check running', kind: 'screen' },
   { path: '/v2-preview/screens/dashboard/no-site', name: 'Dashboard, no site', kind: 'screen' },
   // CC-36 D5: a viewer who used v1, before a site is added.
   {

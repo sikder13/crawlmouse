@@ -101,6 +101,16 @@ export const SITE_OF = {
   withheld: '50000000-0000-4000-8000-0000000000c9',
 } as const;
 
+/** The site page while a re-check runs: bad-site at 20:03Z on 28 Oct, Fix 2's re-check under way. */
+export const SITE_RUNNING_VIEWER = (): Viewer => ({
+  accountId: BAD_ACCOUNT_ID,
+  now: '2026-10-28T20:03:00Z',
+});
+export const siteRunningPreview = () =>
+  siteView(fixture('bad-site'), SITE_RUNNING_VIEWER(), SITE_OF.home);
+export const siteRunningShell = () =>
+  accountShellView(viewAt(fixture('bad-site'), SITE_RUNNING_VIEWER()), 'Sites', { role: 'owner' });
+
 /** The site page each preview renders. */
 export const sitePreview = (name: keyof typeof SITE_OF) =>
   siteView(fixture(DATASET[name]), ACCOUNT_VIEWERS[name](), SITE_OF[name]);

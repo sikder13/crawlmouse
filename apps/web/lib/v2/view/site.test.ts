@@ -554,3 +554,33 @@ describe('what the check read (v2-site.html)', () => {
     });
   });
 });
+
+describe('the head while a check runs (v2-site.html, "Re-checking")', () => {
+  // At 20:03Z on 28 Oct, check 0004 (fix_recheck, queued 20:02:10Z, started 20:02:15Z) is running;
+  // Fix 2 was marked done at 20:02:00Z. The latest result is Tuesday's 0003, which ran 14:30:04Z to
+  // 14:32:20Z: two minutes, rounded.
+  const v = siteView(bad, { accountId: BAD_ACCOUNT, now: '2026-10-28T20:03:00Z' }, OUTFITTER);
+
+  it('says what is being re-checked and how long the last check took, and names no verdict', () => {
+    expect(v.header.title).toBe(
+      'Re-checking example-outfitter.com after Fix 2 was marked done. The last check took about 2 minutes.',
+    );
+    expect(v.header.verdicts).toEqual([]);
+  });
+
+  it('puts where the check is beside it, and what it will be compared with', () => {
+    expect(v.header.facts.title).toBe('Where it is');
+    expect(v.header.facts.rows.map((r) => [r.label, r.value, r.note])).toEqual([
+      ['Asked for', '16:02 EDT', null],
+      ['Now', 'running', null],
+      ['Compared with', 'Tue 27 Oct 10:32 EDT', null],
+    ]);
+  });
+
+  it('keeps every action the page had, so no request changes while it runs', () => {
+    const idle = siteView(bad, { accountId: BAD_ACCOUNT, now: '2026-10-28T20:01:00Z' }, OUTFITTER);
+    expect(v.header.actions.map((a) => [a.label, a.method, a.href])).toEqual(
+      idle.header.actions.map((a) => [a.label, a.method, a.href]),
+    );
+  });
+});

@@ -27,6 +27,8 @@ import {
   noSitePreview,
   shellPreview,
   sitePreview,
+  siteRunningPreview,
+  siteRunningShell,
 } from '../../../app/(v2-preview)/v2-preview/_preview/accounts';
 import { dashboardView } from '../../../lib/v2/view/dashboard';
 import { fixture } from '../../../lib/v2/fixtures';
@@ -164,6 +166,9 @@ export const ACCOUNT_ELEMENTS: Record<string, () => React.ReactElement> = {
   ),
   '/v2-preview/screens/site/withheld': () => (
     <SiteScreen data={sitePreview('withheld')} shell={shellPreview('withheld')} />
+  ),
+  '/v2-preview/screens/site/running': () => (
+    <SiteScreen data={siteRunningPreview()} shell={siteRunningShell()} />
   ),
   // CC-26b: the states a live account reaches that no fixture moment holds.
   '/v2-preview/screens/dashboard/no-site': () => <DashboardScreen data={noSitePreview()} />,

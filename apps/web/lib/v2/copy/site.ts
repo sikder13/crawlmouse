@@ -24,6 +24,32 @@ const DEPLOY_BUCKET_MINUTES = DEPLOY_BUCKET_S / 60;
 export const FIX_PLACE_HEADER = 'Order';
 
 export const SITE_COPY = {
+  /** The head while a check runs (v2-site.html, "Re-checking"). */
+  running: {
+    title: (
+      host: string,
+      trigger: Check['trigger'],
+      fix: number | null,
+      cadence: string | null,
+      about: string | null,
+    ) => {
+      const what =
+        trigger === 'fix_recheck'
+          ? `Re-checking ${host}${fix === null ? ' after a fix was marked done' : ` after Fix ${fix} was marked done`}.`
+          : trigger === 'scheduled'
+            ? `The ${cadence === 'weekly' || cadence === 'monthly' ? `${cadence} ` : 'scheduled '}check of ${host} is running.`
+            : trigger === 'deploy'
+              ? `Checking ${host} after a deploy.`
+              : `Re-checking ${host}.`;
+      return about === null ? what : `${what} The last check took ${about}.`;
+    },
+    whereItIs: 'Where it is',
+    askedFor: 'Asked for',
+    queued: 'Queued',
+    now: 'Now',
+    status: { queued: 'waiting its turn', running: 'running', deferred: 'waiting for room to run' },
+    comparedWith: 'Compared with',
+  },
   /** What the latest check read (v2-site.html). */
   read: {
     title: 'What the check read',

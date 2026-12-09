@@ -79,7 +79,7 @@ import {
   standingProof,
 } from './fix-proof-link';
 import { findCheck } from '../dataset-lookups';
-import { recheckMinutes } from '../recheck';
+import { aboutMinutes, recheckMinutes } from '../recheck';
 
 export interface GradeCardView {
   label: string;
@@ -402,6 +402,59 @@ function gradesByCheck(shown: readonly Check[], total: number, zone: string): Si
       seo: cell(seoOf(c)),
       ai: cell(aiOf(c)),
     })),
+  };
+}
+
+/**
+ * The head while one of the site's checks is queued or running (v2-site.html, "Re-checking"): what
+ * is being checked and why, how long the last check took, and where this one is. Null when none is.
+ */
+function runningHead(
+  v: AccountView,
+  site: Site,
+  all: readonly Check[],
+  result: Check,
+): { title: string; facts: SiteFacts } | null {
+  const flight = v.inFlight.find((f) => f.siteId === site.id);
+  if (!flight) return null;
+  const zone = zoneOf(v);
+  const R = SITE_COPY.running;
+  // The fix whose mark queued a re-check: the site's last one marked done by the time it queued.
+  const marked =
+    flight.trigger === 'fix_recheck'
+      ? v.d.fix_events
+          .filter((e) => e.kind === 'marked_done' && instant(e.at) <= instant(flight.queuedAt))
+          .map((e) => ({ e, f: v.d.fixes.find((f) => f.id === e.fix_id && f.site_id === site.id) }))
+          .filter((x) => x.f)
+          .sort((a, b) => instant(a.e.at) - instant(b.e.at))
+          .at(-1)?.f
+      : undefined;
+  const minutes = recheckMinutes(all.at(-1));
+  return {
+    title: R.title(
+      site.host,
+      flight.trigger,
+      marked?.number ?? null,
+      site.schedule?.cadence ?? null,
+      minutes === null ? null : aboutMinutes(minutes),
+    ),
+    facts: {
+      title: R.whereItIs,
+      rows: [
+        {
+          label:
+            flight.trigger === 'manual' || flight.trigger === 'fix_recheck' ? R.askedFor : R.queued,
+          value: hourMinuteZoned(flight.queuedAt, zone),
+          note: null,
+        },
+        { label: R.now, value: R.status[flight.status], note: null },
+        {
+          label: R.comparedWith,
+          value: `${dayDate(result.finished_at!, zone)} ${hourMinuteZoned(result.finished_at!, zone)}`,
+          note: null,
+        },
+      ],
+    },
   };
 }
 
@@ -821,13 +874,15 @@ export function siteView(
     zone,
   });
 
+  const running = runningHead(v, site, all, result);
+
   return {
     header: {
-      title: headline.title,
+      title: running?.title ?? headline.title,
       host: site.host,
-      verdicts: headline.verdicts,
+      verdicts: running ? [] : headline.verdicts,
       line,
-      facts: siteFacts(v, site, result, prev, nextAt),
+      facts: running?.facts ?? siteFacts(v, site, result, prev, nextAt),
       actions: [
         openLatest(!target),
         action('runCheck', 'Run a check now', { id: site.id }),
