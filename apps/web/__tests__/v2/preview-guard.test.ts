@@ -203,8 +203,8 @@ describe('v2 stays out of live pages', () => {
         : '';
   /**
    * The signed-in v2 pages outside the groups (CC-26b): the targets of `V2_REWRITES`, which the
-   * middleware alone serves, and the site page; and CC-31's Seats page and the page an invitation's
-   * link lands on. Each page in them is a 404 with V2_CHECKS_PUBLIC off, checked below with the v1
+   * middleware alone serves, and the site page; CC-31's Seats page and the page an invitation's
+   * link lands on; and the page an email's unsubscribe link lands on. Each page in them is a 404 with V2_CHECKS_PUBLIC off, checked below with the v1
    * inventory's own reader of that shape.
    */
   const V2_PAGE_DIRS = [
@@ -224,6 +224,8 @@ describe('v2 stays out of live pages', () => {
     // CC-31 workstream B2: the proof page, signed in and through a share link.
     join(WEB_ROOT, 'app', 'reports'),
     join(WEB_ROOT, 'app', 's'),
+    // CC-28 D7: where an email's unsubscribe link lands, drawn as D2's door card.
+    join(WEB_ROOT, 'app', 'unsubscribe'),
   ];
   const inV2PageDir = (file: string) => V2_PAGE_DIRS.some((d) => file.startsWith(d + '/'));
   const allowed = (file: string) =>
@@ -278,6 +280,7 @@ describe('v2 stays out of live pages', () => {
       'app/s/view/[reportId]/page.tsx',
       'app/seats/page.tsx',
       'app/sites/[id]/page.tsx',
+      'app/unsubscribe/page.tsx',
       'app/v2-developers/page.tsx',
       'app/v2-home/page.tsx',
       'app/v2-pricing/page.tsx',

@@ -2,10 +2,12 @@ import type { EmailLinkFlow, EmailLinkView } from '@/lib/v2/account/email-change
 import { LINK_FLOWS } from '@/lib/v2/account/link-cookie';
 import { EMAIL_CHANGE_COPY } from '@/lib/v2/copy/email-change';
 import { Button } from '../../Button';
+import { Card } from '../../Card';
 import { Heading } from '../../Heading';
 import { PageShell } from '../../PageShell';
-import layout from '../../layout.module.css';
-import styles from '../check-email/Door.module.css';
+// D2 draws these pages as the invitation's door card (research/v2-small-pages.html, emailChange_*,
+// emailUndo_*).
+import door from '../invite/InviteScreen.module.css';
 
 /**
  * The page an email-change link lands on (CC-27b D3), in the account door's single column. A live
@@ -15,47 +17,32 @@ import styles from '../check-email/Door.module.css';
  */
 export function EmailLinkScreen({ flow, view }: { flow: EmailLinkFlow; view: EmailLinkView }) {
   const copy = EMAIL_CHANGE_COPY[flow];
+  const [heading, line] =
+    view.state === 'ready'
+      ? [copy.ready.heading, copy.ready.lead(view.address)]
+      : view.state === 'done'
+        ? [copy.done.heading, copy.done.lead]
+        : view.state === 'refused'
+          ? [copy.title, copy.refused[view.code]]
+          : [copy.unusable.heading, copy.unusable.lead];
   return (
     <PageShell header="app" footer={false}>
-      <main className={`${layout.wrap} ${styles.main}`}>
-        <section className={styles.column}>
+      <main className={door.main}>
+        <Card as="section" className={door.card}>
+          <Heading level={1} size="m" className={door.title}>
+            {heading}
+          </Heading>
+          <p className={door.line} role={view.state === 'refused' ? 'alert' : undefined}>
+            {line}
+          </p>
           {view.state === 'ready' ? (
-            <>
-              <Heading level={1} size="m">
-                {copy.ready.heading}
-              </Heading>
-              <p className={styles.lead}>{copy.ready.lead(view.address)}</p>
-              <form method="post" action={LINK_FLOWS[flow].api} className={styles.actions}>
-                <Button type="submit" variant="primary">
-                  {copy.ready.button}
-                </Button>
-              </form>
-            </>
-          ) : view.state === 'done' ? (
-            <>
-              <Heading level={1} size="m">
-                {copy.done.heading}
-              </Heading>
-              <p className={styles.lead}>{copy.done.lead}</p>
-            </>
-          ) : view.state === 'refused' ? (
-            <>
-              <Heading level={1} size="m">
-                {copy.title}
-              </Heading>
-              <p className={styles.lead} role="alert">
-                {copy.refused[view.code]}
-              </p>
-            </>
-          ) : (
-            <>
-              <Heading level={1} size="m">
-                {copy.unusable.heading}
-              </Heading>
-              <p className={styles.lead}>{copy.unusable.lead}</p>
-            </>
-          )}
-        </section>
+            <form method="post" action={LINK_FLOWS[flow].api}>
+              <Button type="submit" variant="primary">
+                {copy.ready.button}
+              </Button>
+            </form>
+          ) : null}
+        </Card>
       </main>
     </PageShell>
   );
