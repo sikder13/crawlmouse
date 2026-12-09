@@ -86,3 +86,40 @@ describe('the delete step, which site it asks for', () => {
     );
   });
 });
+
+describe('the delete step’s head (v2-settings.html screen 9)', () => {
+  it('asks the question with the sites it removes, staging included', () => {
+    // bad-site: four sites and staging.example-outfitter.dev.
+    expect(bad().headline).toBe('Delete this account and its 5 sites?');
+  });
+
+  it('an account with no site: the account alone', () => {
+    const d = fixture('bad-site');
+    expect(deleteStepView({ ...d, sites: [], checks: [] }, ACCOUNT_VIEWERS.home()).headline).toBe(
+      'Delete this account?',
+    );
+  });
+
+  it('beside it, what the step’s own text promises: sign-in stops, the restore days, then erased', () => {
+    expect(bad().facts).toEqual({
+      title: 'What happens',
+      rows: [
+        { label: 'Signing in', value: 'stops when you confirm', note: null },
+        { label: 'Restore link', value: '7 days', note: 'in the same email' },
+        {
+          label: 'After that',
+          value: 'erased',
+          note: 'apart from what the confirmation page lists',
+        },
+      ],
+    });
+  });
+
+  it('draws the question as the page’s heading, the facts beside it', () => {
+    const html = renderToStaticMarkup(<DeleteScreen data={bad()} />);
+    expect(/<h1[^>]*>([^<]*)<\/h1>/.exec(html)?.[1]).toBe('Delete this account and its 5 sites?');
+    expect(/<dl[^>]*data-v2-delete-facts=""[^>]*>/.exec(html)?.[0]).toContain(
+      'aria-label="What happens"',
+    );
+  });
+});

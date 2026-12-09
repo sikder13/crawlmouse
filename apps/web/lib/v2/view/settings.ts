@@ -795,6 +795,10 @@ function deleteText(v: ReturnType<typeof viewAt>, status: string | null | undefi
 export interface DeleteStepView {
   shell: ShellView;
   header: { title: string; line: string };
+  /** The question the step asks (v2-settings.html screen 9), with the sites it removes. */
+  headline: string;
+  /** Beside it: only what `steps` and `text` already promise. */
+  facts: { title: string; rows: { label: string; value: string; note: string | null }[] };
   cardTitle: string;
   /** What deleting removes, and how long the restore link in the email can undo it (FACTS E6, Q16). */
   text: string;
@@ -846,6 +850,20 @@ export function deleteStepView(
   return {
     shell: accountShellView(v, 'Settings', { role }),
     header: { title: COPY.deleteLabel, line: a.email },
+    // Every site goes, staging included, as `text` counts them.
+    headline: COPY.deleteHead.question(v.d.sites.length),
+    facts: {
+      title: COPY.deleteHead.factsTitle,
+      rows: [
+        { label: COPY.deleteHead.signIn, value: COPY.deleteHead.stops, note: null },
+        {
+          label: COPY.deleteHead.restore,
+          value: COPY.deleteHead.days(DELETE_GRACE_DAYS),
+          note: COPY.deleteHead.sameEmail,
+        },
+        { label: COPY.deleteHead.after, value: COPY.deleteHead.erased, note: COPY.deleteHead.kept },
+      ],
+    },
     cardTitle: COPY.deleteCardTitle,
     text: deleteText(v, subscriptionStatus),
     steps: COPY.deleteSteps(site ? COPY.hostnameNoun : COPY.emailNoun, a.email, DELETE_GRACE_DAYS),

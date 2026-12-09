@@ -154,6 +154,22 @@ export const SETTINGS_COPY = {
   retypeHint: 'Nothing is deleted until you confirm on the page the link opens.',
   sendDeleteLink: 'Send the confirmation link',
   deleteCardTitle: 'What deleting removes',
+  /** The delete step's head (v2-settings.html screen 9), from what deleteSteps and deleteText say. */
+  deleteHead: {
+    question: (sites: number) =>
+      sites === 0
+        ? 'Delete this account?'
+        : `Delete this account and its ${count(sites)} ${plural(sites, 'site', 'sites')}?`,
+    factsTitle: 'What happens',
+    signIn: 'Signing in',
+    stops: 'stops when you confirm',
+    restore: 'Restore link',
+    days: (n: number) => `${count(n)} ${plural(n, 'day', 'days')}`,
+    sameEmail: 'in the same email',
+    after: 'After that',
+    erased: 'erased',
+    kept: 'apart from what the confirmation page lists',
+  },
   keepAccount: 'Keep the account',
   /** The accounts the person alone holds, which the deletion removes with them (plan-revision R2). */
   removes: (hosts: readonly string[]) =>
