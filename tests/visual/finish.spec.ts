@@ -203,3 +203,22 @@ test.describe('primitive finish, reduced motion', () => {
     await context.close();
   });
 });
+
+/**
+ * Pricing's closing form: the design file draws its button `class="btn acc"` (pricing-hifi.html,
+ * section.final), the orange primary Home's closing form has. It shipped as the plain white button
+ * (note 110), and a screenshot under the tolerance can hold either, so the fill is read here.
+ */
+for (const scheme of SCHEMES) {
+  test.describe(`Pricing's closing button, ${scheme}`, () => {
+    test.use({ viewport: { width: 1280, height: 900 }, colorScheme: scheme });
+
+    test('Start the audit is the accent button, fill and edge', async ({ page }) => {
+      await openPreview(page, '/v2-preview/screens/pricing');
+      const start = page.getByRole('button', { name: 'Start the audit' });
+      await expect(start).toHaveCount(1);
+      expect(await style(start, 'background-color')).toBe(ACCENT[scheme]);
+      expect(await style(start, 'border-top-color')).toBe(ACCENT[scheme]);
+    });
+  });
+}
