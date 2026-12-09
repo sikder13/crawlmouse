@@ -200,6 +200,7 @@ export function LiveCrawl({
         emailDoes: LIVE_EMAIL_DOES,
         notices: liveNotices(state, { reachable, cancelFailed, stored: silent }),
         jobs: jobs ? linesOfJobs(jobs, utcClock).map(jobSentence) : [],
+        startedAt,
       }}
     />
   );
