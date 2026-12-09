@@ -2,11 +2,15 @@
  * The kept-page previews the visual harness screenshots (CC-36 D3): one render for each page in
  * the index, each a page whose address is rewritten to a kept target, each drawn in the v2 shell.
  */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { rewriteOf } from '@/lib/v2/rewrites';
 import { KEPT_PREVIEW_INDEX } from './kept-index';
 import { KEPT_RENDERS } from './kept-renders';
+import { KeptShell } from '../../../(v2-kept)/_lib/KeptShell';
 
 vi.mock('next/navigation', async (actual) => ({
   ...(await actual<typeof import('next/navigation')>()),
@@ -81,5 +85,30 @@ describe('each kept preview is its target as served', () => {
       expect(preview).toBe(served);
     },
     60_000,
+  );
+});
+
+// tests/visual/finish.spec.ts places a Button in a kept page's v1 body to prove it keeps Plex Sans
+// where the body is Geist. Only an untoned kept page (`keptPage`, no tone) has that body: when #341
+// moved /bot into the legal shell, the spec found no Geist body and failed in CI (#346, run
+// 48262849340, shard 2/1). The pages it opens must stay untoned kept pages.
+describe('the kept page finish.spec.ts measures a Button on', () => {
+  const spec = readFileSync(
+    join(__dirname, '../../../../../../tests/visual/finish.spec.ts'),
+    'utf8',
+  );
+  const slugs = [...spec.matchAll(/['"`]\/kept-preview\/([a-z0-9-]+)['"`]/g)].map((m) => m[1]!);
+
+  it('is named in the spec', () => {
+    expect(slugs.length).toBeGreaterThan(0);
+  });
+
+  it.each(slugs)(
+    '/kept-preview/%s is an untoned kept page, whose body is v1’s Geist',
+    async (slug) => {
+      const page = (await KEPT_RENDERS[slug]!()) as ReactElement<{ tone?: unknown }>;
+      expect(page.type).toBe(KeptShell);
+      expect(page.props.tone).toBeUndefined();
+    },
   );
 });
