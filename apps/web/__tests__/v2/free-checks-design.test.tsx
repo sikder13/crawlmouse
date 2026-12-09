@@ -39,6 +39,9 @@ function rule(sheet: string, selector: string, scope = ''): Record<string, strin
   );
 }
 
+/** A CSS-module class by its local name, however the test build stamps it (`_top_1a2b3`). */
+const mod = (name: string) => new RegExp(`(^|[\\s_])${name}(_|\\s|$)`);
+
 const PHONE = '@media (max-width: 560px)';
 
 describe('the /check pages on the design', () => {
@@ -51,35 +54,48 @@ describe('the /check pages on the design', () => {
     return new JSDOM(markup).window.document;
   };
 
-  it.each(CHECK_QUESTIONS)('/check/%s marks its parts with the check page’s own classes', async (q) => {
-    const doc = await docOf(q);
-    const top = doc.querySelector('[data-v2-check-top]');
-    expect(top).not.toBeNull();
-    expect(top!.className).toMatch(/\btop\b/);
-    // The top holds the h1, the line, the form and the limits line, in that order.
-    expect([...top!.children].map((el) => el.tagName)).toEqual(['H1', 'P', 'FORM', 'P']);
-    expect(top!.querySelector('form')!.className).toMatch(/\bform\b/);
-    expect(top!.lastElementChild!.className).toMatch(/\blimits\b/);
-    const body = doc.querySelector('[data-v2-check-body]');
-    expect(body!.className).toMatch(/\bbody\b/);
-    const table = body!.querySelector('table');
-    expect(table!.closest('[class*="tableCard"]')).not.toBeNull();
-    const closing = doc.querySelector('[data-v2-check-closing]');
-    expect(closing!.className).toMatch(/\bclosing\b/);
-    expect(closing!.querySelector('form')!.className).toMatch(/\bform\b/);
-    // Still one orange button: the closing form's is neutral.
-    expect(closing!.querySelector('[data-v2-primary]')).toBeNull();
-  }, 60_000);
+  it.each(CHECK_QUESTIONS)(
+    '/check/%s marks its parts with the check page’s own classes',
+    async (q) => {
+      const doc = await docOf(q);
+      const top = doc.querySelector('[data-v2-check-top]');
+      expect(top).not.toBeNull();
+      expect(top!.className).toMatch(mod('top'));
+      // The top holds the h1, the line, the form and the limits line, in that order.
+      expect([...top!.children].map((el) => el.tagName)).toEqual(['H1', 'P', 'FORM', 'P']);
+      expect(top!.querySelector('form')!.className).toMatch(mod('form'));
+      expect(top!.lastElementChild!.className).toMatch(mod('limits'));
+      const body = doc.querySelector('[data-v2-check-body]');
+      expect(body!.className).toMatch(mod('body'));
+      // Only /check/gptbot has a table today; any table sits in the card.
+      const tables = [...body!.querySelectorAll('table')];
+      if (q === 'gptbot') expect(tables).toHaveLength(1);
+      for (const t of tables) expect(t.closest('[class*="tableCard"]')).not.toBeNull();
+      // The closing card is the Card primitive, which takes no data attributes: its section is marked.
+      const closing = doc.querySelector('[data-v2-check-closing] > [data-v2-card="sunken"]');
+      expect(closing!.className).toMatch(mod('closing'));
+      expect(closing!.querySelector('form')!.className).toMatch(mod('form'));
+      // Still one orange button: the closing form's is neutral.
+      expect(closing!.querySelector('[data-v2-primary]')).toBeNull();
+    },
+    60_000,
+  );
 
   const sheet = () => css('components/v2/screens/check/CheckPageScreen.module.css');
 
   it('draws the top left-aligned at the design’s sizes', () => {
-    expect(rule(sheet(), '.top')).toMatchObject({ 'text-align': 'left', 'align-items': 'flex-start' });
+    expect(rule(sheet(), '.top')).toMatchObject({
+      'text-align': 'left',
+      'align-items': 'flex-start',
+    });
     expect(rule(sheet(), '.top h1')).toMatchObject({ 'font-size': '46px', 'line-height': '1.06' });
     expect(rule(sheet(), '.top .line')).toMatchObject({ 'font-size': '19px', 'max-width': '60ch' });
     expect(rule(sheet(), '.form')).toMatchObject({ 'max-width': '640px', 'margin-top': '28px' });
     expect(rule(sheet(), '.form input')).toMatchObject({ height: '52px', 'font-size': '16px' });
-    expect(rule(sheet(), '.form button')).toMatchObject({ 'min-height': '52px', 'font-size': '16px' });
+    expect(rule(sheet(), '.form button')).toMatchObject({
+      'min-height': '52px',
+      'font-size': '16px',
+    });
     expect(rule(sheet(), '.limits')).toMatchObject({
       'font-family': 'var(--v2-font-mono)',
       'font-size': '13px',
@@ -117,7 +133,7 @@ describe('/ai-readiness-checker on the design', () => {
     const content = doc.querySelector('[data-v2-shell] > [data-v1-content]');
     expect(content).not.toBeNull();
     expect(content!.hasAttribute('data-v2-checker')).toBe(true);
-    expect(content!.className).toMatch(/\bchecker\b/);
+    expect(content!.className).toMatch(mod('checker'));
     expect(doc.querySelector('[data-v2-kept]')).toBeNull();
     expect(doc.querySelectorAll('h1')).toHaveLength(1);
     expect(doc.querySelectorAll('main')).toHaveLength(1);
@@ -125,15 +141,17 @@ describe('/ai-readiness-checker on the design', () => {
     expect(doc.querySelector('form[aria-label="Start an audit"] input[name="url"]')).not.toBeNull();
   }, 60_000);
 
-  const sheet = () =>
-    css('app/(v2-kept)/_lib/CheckerShell.module.css');
+  const sheet = () => css('app/(v2-kept)/_lib/CheckerShell.module.css');
 
   it('draws the top as the /check pages’ top', () => {
     expect(rule(sheet(), '.checker :global(main) > section:first-of-type')).toMatchObject({
       'text-align': 'left',
       'max-width': '760px',
     });
-    expect(rule(sheet(), '.checker h1')).toMatchObject({ 'font-size': '46px', 'line-height': '1.06' });
+    expect(rule(sheet(), '.checker h1')).toMatchObject({
+      'font-size': '46px',
+      'line-height': '1.06',
+    });
     expect(rule(sheet(), '.checker form')).toMatchObject({ 'max-width': '640px' });
     expect(rule(sheet(), '.checker form input')).toMatchObject({ height: '52px' });
     expect(rule(sheet(), '.checker form button')).toMatchObject({ 'min-height': '52px' });
@@ -158,7 +176,10 @@ describe('/ai-readiness-checker on the design', () => {
   it('draws the questions as a ruled list at reading width', () => {
     expect(rule(sheet(), '.checker dl')).toMatchObject({ 'max-width': '68ch' });
     expect(rule(sheet(), '.checker dt')).toMatchObject({ 'font-size': '18px' });
-    expect(rule(sheet(), '.checker dd')).toMatchObject({ 'font-size': '16px', 'line-height': '1.65' });
+    expect(rule(sheet(), '.checker dd')).toMatchObject({
+      'font-size': '16px',
+      'line-height': '1.65',
+    });
   });
 
   it('on a phone: a 32px title and the button full width', () => {
