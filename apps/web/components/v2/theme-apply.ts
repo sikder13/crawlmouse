@@ -3,10 +3,11 @@
  * `SeatTheme` (the signed-in pages outside the shell), so both apply it the same way. Browser only:
  * call these from an effect or an event handler.
  */
+import { THEME_STORE } from '../../lib/theme-boot';
 import type { ThemeChoice } from './theme-choices';
 
-/** Where this browser keeps its own choice. */
-export const THEME_STORE = 'crawlmouse-theme';
+/** Where this browser keeps its own choice: the key the root layout reads before a page paints. */
+export { THEME_STORE };
 
 /** Light and Dark set `data-theme` on the page; System removes it, so the device decides. */
 export function applyTheme(choice: ThemeChoice): void {

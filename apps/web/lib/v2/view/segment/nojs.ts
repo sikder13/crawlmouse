@@ -278,7 +278,7 @@ function notMeasured(
       groups: new Set(measured.map((p) => p.template_key)).size,
     },
     fixes,
-    fixesNote: fixesNote(fixes),
+    fixesNote: frame.offerHref === null ? null : fixesNote(fixes),
     keep: frame.keptUntil
       ? {
           title:
@@ -297,6 +297,12 @@ export function nojsView(d: ViewDataset, checkId: string, options: SegmentOption
   }
   const frame = segmentFrame(d, checkId, 'nojs', options);
   if (!check.without_js) return notMeasured(d, check, coverage, frame, options);
+  // Every page is a paid plan's: offered to a reader who is offered Pro (`offerHref`), and not said
+  // to a reader on a paid plan, whose full-render control sits under this line (note 138).
+  const proClause =
+    frame.offerHref === null
+      ? '.'
+      : '; every page, up to 500 pages a run, with Pro (10 full renders a month; Agency 30).';
   const templates = coverage.templates;
   const order = (k: string) => templates.findIndex((t) => t.template_key === k);
   const measured = d.page_results
@@ -378,12 +384,12 @@ export function nojsView(d: ViewDataset, checkId: string, options: SegmentOption
     measuredSet: readable
       ? readable.measured_pages === readable.graded_pages
         ? `Every graded page was measured without JavaScript: ${count(readable.measured_pages)} of ${count(readable.graded_pages)}.`
-        : `${count(readable.measured_pages)} of the ${count(readable.graded_pages)} graded ${plural(readable.graded_pages, 'page', 'pages')} ${plural(readable.measured_pages, 'was', 'were')} measured without JavaScript, across ${count(readable.groups_measured)} of ${count(readable.groups_total)} ${plural(readable.groups_total, 'group', 'groups')}; every page, up to 500 pages a run, with Pro (10 full renders a month; Agency 30).`
+        : `${count(readable.measured_pages)} of the ${count(readable.graded_pages)} graded ${plural(readable.graded_pages, 'page', 'pages')} ${plural(readable.measured_pages, 'was', 'were')} measured without JavaScript, across ${count(readable.groups_measured)} of ${count(readable.groups_total)} ${plural(readable.groups_total, 'group', 'groups')}${proClause}`
       : census
         ? coverage.pages_sampled === coverage.pages_discovered
           ? 'Every page was measured without JavaScript.'
           : 'Every page crawled was measured without JavaScript.'
-        : `${count(coverage.pages_sampled)} pages (at most ${coverage.sample_strategy.max_pages}), chosen across every template, measured without JavaScript; every page, up to 500 pages a run, with Pro (10 full renders a month; Agency 30).`,
+        : `${count(coverage.pages_sampled)} pages (at most ${coverage.sample_strategy.max_pages}), chosen across every template, measured without JavaScript${proClause}`,
     recordLine:
       rows.length < tested.tested
         ? `${count(rows.length)} of the ${count(tested.tested)} measured pages are in this record.`
@@ -400,7 +406,7 @@ export function nojsView(d: ViewDataset, checkId: string, options: SegmentOption
       : 'The audit kept no response for this page.',
     coverage: tested,
     fixes,
-    fixesNote: fixesNote(fixes),
+    fixesNote: frame.offerHref === null ? null : fixesNote(fixes),
     keep: frame.keptUntil
       ? {
           title: `Keep this audit: an email when ${
