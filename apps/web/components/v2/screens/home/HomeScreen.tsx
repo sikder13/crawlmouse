@@ -271,6 +271,7 @@ export function HomeScreen({ story, plans, real, start = false, signupHref }: Ho
     <div className={c('m2')} data-v2-home="">
       <PageShell
         nav={MARKETING_NAV}
+        footerThemeSwitch
         actions={
           <>
             <Button variant="quiet" href={LOG_IN.href}>
