@@ -116,10 +116,12 @@ export function runWords(state: CrawlState, host: string, noun: RunNoun): RunWor
     };
   }
   if (state.waiting_since_ms !== null) {
+    // What discovery found is said while the check waits (CC-42A decisions 4 and 5).
+    const found = state.discovery ? discoveryClause(state.discovery) : null;
     return {
       eyebrow: 'In line',
       heading: `In line: ${host} starts in a moment.`,
-      line: `Waiting for a free crawler: ${runClock(state.elapsed_ms - state.waiting_since_ms)} so far.`,
+      line: `Waiting for a free crawler: ${runClock(state.elapsed_ms - state.waiting_since_ms)} so far.${found ? ` ${found}.` : ''}`,
       slow: null,
     };
   }

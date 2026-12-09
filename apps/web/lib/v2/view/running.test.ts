@@ -126,7 +126,7 @@ describe('the running check, on states the recordings do not reach', () => {
     );
   });
 
-  it('in line: how long it has waited, and no place in a line', () => {
+  it('in line: how long it has waited, what discovery found, and no place in a line', () => {
     const s = {
       ...reduce(started, { type: 'waiting', at_ms: 10_000, since_ms: 10_000 }),
       elapsed_ms: 22_000,
@@ -134,9 +134,15 @@ describe('the running check, on states the recordings do not reach', () => {
     expect(runWords(s, HOST, 'audit')).toEqual({
       eyebrow: 'In line',
       heading: 'In line: example-outfitter.com starts in a moment.',
-      line: 'Waiting for a free crawler: 0:12 so far.',
+      line: 'Waiting for a free crawler: 0:12 so far. robots.txt found, 214 URLs in the sitemap.',
       slow: null,
     });
+    // In line before discovery: the wait alone.
+    const early = {
+      ...reduce(INITIAL_STATE, { type: 'waiting', at_ms: 1000, since_ms: 1000 }),
+      elapsed_ms: 6000,
+    };
+    expect(runWords(early, HOST, 'audit').line).toBe('Waiting for a free crawler: 0:05 so far.');
   });
 
   it('slow: once no page has come back for ten seconds, and not before (the file’s "slow", 0:21)', () => {
