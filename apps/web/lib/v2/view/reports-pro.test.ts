@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fixture } from '../fixtures';
-import { proReportsProofs } from './reports-pro';
+import { proReportsProofs, proReportsPublicLinks } from './reports-pro';
 
 const bad = fixture('bad-site');
 const ACCOUNT = 'a0000000-0000-4000-8000-000000000001';
@@ -20,5 +20,24 @@ describe('Proof cards', () => {
 
   it('none before the proof exists', () => {
     expect(proReportsProofs(bad, { accountId: ACCOUNT, now: '2026-10-29T12:00:00Z' })).toEqual([]);
+  });
+});
+
+describe('Public links', () => {
+  it('the site’s minted link: example-outfitter-25oct, first audit, made Sat 24 Oct', () => {
+    expect(proReportsPublicLinks(bad, { accountId: ACCOUNT, now: bad.as_of })).toEqual([
+      {
+        key: '60000000-0000-4000-8000-000000000004',
+        url: 'crawlmouse.com/r/example-outfitter-25oct',
+        href: '/r/example-outfitter-25oct',
+        line: 'example-outfitter.com · first audit · made Sat 24 Oct',
+      },
+    ]);
+  });
+
+  it('none before it was made', () => {
+    expect(proReportsPublicLinks(bad, { accountId: ACCOUNT, now: '2026-10-25T02:45:00Z' })).toEqual(
+      [],
+    );
   });
 });

@@ -8,6 +8,7 @@ import { PRO_REPORTS_COPY as COPY } from '../copy/reports-pro';
 import { dayDate } from '../format';
 import { viewAt, type AccountDataset, type AccountView, type Viewer } from './account';
 import { seoOf, zoneOf } from './checks';
+import { action } from './account-actions';
 import { proofHref, standingProof } from './fix-proof-link';
 
 export interface ProofCardView {
@@ -72,6 +73,48 @@ export function proofCards(v: AccountView): ProofCardView[] {
         },
       ];
     });
+}
+
+export interface PublicLinkView {
+  key: string;
+  url: string;
+  href: string;
+  line: string;
+}
+
+/** Each site's public audit link, the newest per site, in the order the sites were added. */
+export function publicLinks(v: AccountView): PublicLinkView[] {
+  const zone = zoneOf(v);
+  // viewAt keeps only reports made by now.
+  const sites = [...v.d.sites].sort(
+    (a, b) => instant(a.created_at) - instant(b.created_at) || a.id.localeCompare(b.id),
+  );
+  return sites.flatMap((site) => {
+    const link = v.d.reports
+      .filter((r) => r.site_id === site.id && r.kind === 'public_link' && r.public_slug !== null)
+      .sort((a, b) => instant(b.created_at) - instant(a.created_at))[0];
+    if (!link) return [];
+    const covered = v.d.checks.find((c) => c.id === link.covers_check_ids[0]);
+    const covers = !covered?.finished_at
+      ? null
+      : covered.trigger === 'first_audit'
+        ? COPY.publicLinks.firstAudit
+        : COPY.publicLinks.checkOf(dayDate(covered.finished_at, zone));
+    return [
+      {
+        key: link.id,
+        url: COPY.publicLinks.url(link.public_slug!),
+        href: action('publicReport', COPY.publicLinks.open, { slug: link.public_slug! }).href,
+        line: [site.host, covers, COPY.publicLinks.made(dayDate(link.created_at, zone))]
+          .filter(Boolean)
+          .join(' · '),
+      },
+    ];
+  });
+}
+
+export function proReportsPublicLinks(d: AccountDataset, viewer: Viewer): PublicLinkView[] {
+  return publicLinks(viewAt(d, viewer));
 }
 
 export function proReportsProofs(d: AccountDataset, viewer: Viewer): ProofCardView[] {

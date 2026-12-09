@@ -19,4 +19,15 @@ export const PRO_REPORTS_COPY = {
     },
     grade: 'Technical SEO',
   },
+  publicLinks: {
+    title: 'Public links',
+    note: 'Free on every plan · one per site, made on the site’s page',
+    goSites: 'Go to Sites',
+    url: (slug: string) => `crawlmouse.com/r/${slug}`,
+    firstAudit: 'first audit',
+    checkOf: (day: string) => `check of ${day}`,
+    made: (day: string) => `made ${day}`,
+    copy: 'Copy the link',
+    open: 'Open the link',
+  },
 } as const;
