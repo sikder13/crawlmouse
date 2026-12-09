@@ -1,0 +1,875 @@
+{
+  "origin": "https://crawlmouse.com",
+  "commit": "125e2fe9246db503775a7213cfd117e665a60f83",
+  "capturedAt": "2026-12-09T05:21:54.708Z",
+  "sitemap": [
+    {
+      "path": "/agencies",
+      "lastmod": null,
+      "changefreq": "monthly",
+      "priority": "0.8"
+    },
+    {
+      "path": "/developers",
+      "lastmod": null,
+      "changefreq": "monthly",
+      "priority": "0.7"
+    },
+    {
+      "path": "/status",
+      "lastmod": null,
+      "changefreq": "weekly",
+      "priority": "0.3"
+    },
+    {
+      "path": "/help",
+      "lastmod": null,
+      "changefreq": "monthly",
+      "priority": "0.5"
+    },
+    {
+      "path": "/help/what-an-audit-measures",
+      "lastmod": null,
+      "changefreq": "monthly",
+      "priority": "0.5"
+    },
+    {
+      "path": "/help/how-grades-are-calculated",
+      "lastmod": null,
+      "changefreq": "monthly",
+      "priority": "0.5"
+    },
+    {
+      "path": "/help/crawler-shown-as-blocked",
+      "lastmod": null,
+      "changefreq": "monthly",
+      "priority": "0.5"
+    },
+    {
+      "path": "/help/fix-still-open",
+      "lastmod": null,
+      "changefreq": "monthly",
+      "priority": "0.5"
+    },
+    {
+      "path": "/help/audit-expired",
+      "lastmod": null,
+      "changefreq": "monthly",
+      "priority": "0.5"
+    },
+    {
+      "path": "/help/sign-in-email",
+      "lastmod": null,
+      "changefreq": "monthly",
+      "priority": "0.5"
+    },
+    {
+      "path": "/help/trials",
+      "lastmod": null,
+      "changefreq": "monthly",
+      "priority": "0.5"
+    },
+    {
+      "path": "/help/cancel-and-refunds",
+      "lastmod": null,
+      "changefreq": "monthly",
+      "priority": "0.5"
+    },
+    {
+      "path": "/help/other-tools-scores",
+      "lastmod": null,
+      "changefreq": "monthly",
+      "priority": "0.5"
+    },
+    {
+      "path": "/help/how-we-crawl",
+      "lastmod": null,
+      "changefreq": "monthly",
+      "priority": "0.5"
+    },
+    {
+      "path": "/help/plans",
+      "lastmod": null,
+      "changefreq": "monthly",
+      "priority": "0.5"
+    },
+    {
+      "path": "/help/delete-account",
+      "lastmod": null,
+      "changefreq": "monthly",
+      "priority": "0.5"
+    }
+  ],
+  "pages": {
+    "/agencies": {
+      "status": 200,
+      "title": "For agencies · Crawlmouse",
+      "description": "Audit a prospect’s site free before the first call. Agency is $99 a month for 25 client sites; the agency trial opens soon.",
+      "robots": "index, follow",
+      "canonicalPath": "/agencies",
+      "h1": ["Audit a prospect’s site before the first call."],
+      "jsonLd": [
+        {
+          "@context": "https://schema.org",
+          "@type": "Organization",
+          "name": "Crawlmouse",
+          "url": "https://crawlmouse.com",
+          "logo": "https://crawlmouse.com/apple-icon",
+          "parentOrganization": {
+            "@type": "Organization",
+            "name": "Nahl Technologies Inc",
+            "url": "https://nahltech.com"
+          },
+          "address": {
+            "@type": "PostalAddress",
+            "addressLocality": "Indianapolis",
+            "addressRegion": "IN",
+            "addressCountry": "US"
+          }
+        }
+      ],
+      "mainWords": "Audit a prospect’s site before the first call. Crawlmouse audits any site in about two minutes, as six AI crawlers. Agency puts that audit on your domain, under your logo, with a one-page summary you can attach to a proposal, and re-checks every client site weekly so the report to them writes itself. Coming soon Start free The agency trial opens soon. To hear when it does, write to support@crawlmouse.com with your agency’s name. Try it on a prospect’s site now, free. The audit is complete without an account. The branded one-pager comes with Agency. Coming soon Website URL Start the audit The prospect one-pager, as the client receives it Coming soon Made from any public audit in one click. Your logo, your domain, your sender address. Coming soon Preview · Summit Digital, a sample agency Summit Digital audits.summitdigital.co · 25 Oct 2026 example-outfitter.com: GPTBot is blocked by a firewall rule; PerplexityBot gets a challenge page. Product pages are empty without JavaScript. Technical SEO B 79 / 100 AI readability D 41 / 100 Number Fix Estimated effect 1 Let GPTBot and PerplexityBot through Cloudflare +24 AI 2 Server-render the product template, 158 pages +22 AI 3 Link the 7 orphan pages from their collections +4 SEO Effects are estimates from the audit’s formula. Full audit with evidence, on your client report page: audits.summitdigital.co/example-outfitter · Prepared by Summit Digital Agency against Pro What you get Pro · $19 Agency · $99 Sites 5 25 Seats 2 5 Competitors per site 1 3 Reports and client report pages on your domain, your logo Coming soon — CNAME, verified in Settings Emails from your address Coming soon — SPF, DKIM and a DMARC record, verified in Settings Prospect one-pagers Coming soon — from any audit you run Scheduled client reports, sent for you Coming soon — on a schedule you set Client matrix Coming soon — every client on one screen How agencies use it Audit a prospect’s site, free, before the first call. Attach the one-pager to the proposal. Coming soon Won the work? Add the site; it is checked weekly and the client gets a report from you, on your domain, on the schedule you set. Coming soon When a check finds a change, you hear first: a plugin update that blocked ClaudeBot, a template that stopped rendering. The email is yours to forward or act on. What it costs against doing it by hand $99 a month for 25 sites is under $4 a site a month. Each is checked weekly, with the client report written for you; there is no per-report fee and no per-seat fee up to five. Coming soon Compare all plans"
+    },
+    "/developers": {
+      "status": 200,
+      "title": "Crawlmouse for developers — CLI, GitHub Action & webhooks · Crawlmouse",
+      "description": "A read-only API for your Crawlmouse audits is planned for Pro: the latest audit of each of your sites as JSON. See the response it will return, what comes after it, and join the developer list.",
+      "robots": "index, follow",
+      "canonicalPath": "/developers",
+      "h1": ["Crawlmouse for developers"],
+      "jsonLd": [
+        {
+          "@context": "https://schema.org",
+          "@type": "Organization",
+          "name": "Crawlmouse",
+          "url": "https://crawlmouse.com",
+          "logo": "https://crawlmouse.com/apple-icon",
+          "parentOrganization": {
+            "@type": "Organization",
+            "name": "Nahl Technologies Inc",
+            "url": "https://nahltech.com"
+          },
+          "address": {
+            "@type": "PostalAddress",
+            "addressLocality": "Indianapolis",
+            "addressRegion": "IN",
+            "addressCountry": "US"
+          }
+        }
+      ],
+      "mainWords": "Crawlmouse for developers A read-only API for your audits, then the audit as a tool your agent can call. Pro accounts will create a read-only key and pull the latest audit of any of their sites as JSON: grades, the crawler table, fixes with packets, the link map as an edge list. That comes first. The write side — start an audit, mark a fix done, re-check — and an MCP server, a CLI and a GitHub check are planned after it, with no dates. This page says what exists now and what does not. The read-only API, on Pro coming GET https://api.crawlmouse.com/v1/sites/example-outfitter.com/latest Authorization: Bearer cm_ro_… 200 application/json { \"audited_at\": \"2026-10-30T10:02:00Z\", \"grades\": { \"technical_seo\": 79, \"ai_readability\": 22 }, \"crawlers\": [ { \"ua\": \"Claude-SearchBot\", \"verdict\": \"disallowed_by_robots\", \"status\": null, \"pages_measured\": 214, \"cause\": \"robots_txt_disallow\" }, { \"ua\": \"GPTBot\", \"verdict\": \"blocked_by_ua_rule\", \"status\": 403, \"pages_measured\": 50, \"cause\": \"cloudflare_1020\" }, { \"ua\": \"ClaudeBot\", \"verdict\": \"disallowed_by_robots\", \"status\": null, \"pages_measured\": 214, \"cause\": \"robots_txt_disallow\" } ], \"fixes\": [ { \"id\": 1, \"title\": \"Let GPTBot and PerplexityBot through Cloudflare\", \"effect\": { \"technical_seo\": 0, \"ai_readability\": 24 }, \"packet_url\": \"…\" } ], \"links\": { \"nodes\": 214, \"edges\": 779, \"orphans\": 7, \"csv_url\": \"…\" } } The sample shows three of the eight crawler rows, the ones the check found blocked, and one of the sixteen open fixes, the first by rank; a response holds them all. The links to a packet and to the edge list are left out. Rate limit 60 requests a minute. Keys will be created and revoked in Settings; the field reference is the sample above. Read-only means exactly that: nothing you send changes an audit. Planned, in this order, top first No dates. Each ships when it is as reliable as the web app. Item Status Write API: start an audit, mark a fix done, trigger a re-check planned MCP server, so Claude Code, Cursor and agents can audit and fix in one loop planned GitHub check: audit the preview deploy on every pull request designed CLI, npx crawlmouse audit designed Per-call pricing for agents without an account planned Hear when it ships A separate, opt-in list for developers: one email per item above when it is live, and nothing else. Your account’s three kinds of email are unchanged by this; nothing on this list is sent to accounts that did not ask. Email Email me when it ships The audit itself works today, free, in about two minutes. Six AI crawlers on a sample of pages from every template, up to 500 pages crawled, and the three largest fixes as packets your coding tool can run. Website URL Start the audit"
+    },
+    "/status": {
+      "status": 200,
+      "title": "Status · Crawlmouse",
+      "description": "Free, no-install internal-linking grader for any website. Find orphan pages, weak hubs, and pages buried too deep — and get a clear A–F grade in seconds.",
+      "robots": "index, follow",
+      "canonicalPath": "/status",
+      "h1": ["Crawlmouse status"],
+      "jsonLd": [
+        {
+          "@context": "https://schema.org",
+          "@type": "Organization",
+          "name": "Crawlmouse",
+          "url": "https://crawlmouse.com",
+          "logo": "https://crawlmouse.com/apple-icon",
+          "parentOrganization": {
+            "@type": "Organization",
+            "name": "Nahl Technologies Inc",
+            "url": "https://nahltech.com"
+          },
+          "address": {
+            "@type": "PostalAddress",
+            "addressLocality": "Indianapolis",
+            "addressRegion": "IN",
+            "addressCountry": "US"
+          }
+        }
+      ],
+      "mainWords": "Crawlmouse status This page shows what it measures, and says what it does not. Website: answering This page was rendered by the deployment serving crawlmouse.com when you loaded it: version 0.0.1, commit 125e2fe9246db503775a7213cfd117e665a60f83. Audits, email and billing are not monitored on this page. If something looks wrong, email support@crawlmouse.com ."
+    },
+    "/help": {
+      "status": 200,
+      "title": "Help · Crawlmouse",
+      "description": "Answers to the questions people ask about Crawlmouse: audits and grades, crawlers, sign-in, trials, plans and accounts.",
+      "robots": "index, follow",
+      "canonicalPath": "/help",
+      "h1": ["Help"],
+      "jsonLd": [
+        {
+          "@context": "https://schema.org",
+          "@type": "Organization",
+          "name": "Crawlmouse",
+          "url": "https://crawlmouse.com",
+          "logo": "https://crawlmouse.com/apple-icon",
+          "parentOrganization": {
+            "@type": "Organization",
+            "name": "Nahl Technologies Inc",
+            "url": "https://nahltech.com"
+          },
+          "address": {
+            "@type": "PostalAddress",
+            "addressLocality": "Indianapolis",
+            "addressRegion": "IN",
+            "addressCountry": "US"
+          }
+        },
+        {
+          "@context": "https://schema.org",
+          "@type": "BreadcrumbList",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Home",
+              "item": "https://crawlmouse.com/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Help",
+              "item": "https://crawlmouse.com/help"
+            }
+          ]
+        }
+      ],
+      "mainWords": "Help Answers to the questions people ask about audits, plans and accounts. What does a Crawlmouse audit measure? The two grades an audit gives, the sections of its result, and what is scored. How are the grades calculated? The parts of AI readability and Technical SEO, their weights, and when a grade is withheld. Your audit says a crawler is blocked, but we never blocked it. Why? What the audit sent as each AI crawler, what “blocked” means in it, and how to check it yourself. I marked a fix done and it is still open. What marking a fix done starts, what the re-check decides, and why a fix can stay open. Where is my audit? The link says it expired. How long an audit nobody keeps can be read, and how to keep one. I didn’t get the sign-in email. Where the sign-in link comes from, how long it works, and how to ask again. Does the trial need a card? What happens when it ends? The Pro and Agency trials, what each asks for, and what happens at their end. How do I cancel or get a refund? Where cancelling is, when it takes effect, and the refund policy. Why does your score differ from Lighthouse, Semrush or Ahrefs? Each tool grades its own question; what the Crawlmouse grades measure. How does Crawlmouse crawl my site, and how do I allow or block it? The user agents an audit sends, the robots.txt groups it obeys, and how to block it. What is in Free, Pro and Agency? What each plan includes, from the limits the product enforces, and what each costs. How do I delete my account and data? Where deleting is, the days in which it can be undone, and what is kept. Not answered here? Email support"
+    },
+    "/help/what-an-audit-measures": {
+      "status": 200,
+      "title": "What does a Crawlmouse audit measure? · Crawlmouse",
+      "description": "The two grades an audit gives, the sections of its result, and what is scored.",
+      "robots": "index, follow",
+      "canonicalPath": "/help/what-an-audit-measures",
+      "h1": ["What does a Crawlmouse audit measure?"],
+      "jsonLd": [
+        {
+          "@context": "https://schema.org",
+          "@type": "Organization",
+          "name": "Crawlmouse",
+          "url": "https://crawlmouse.com",
+          "logo": "https://crawlmouse.com/apple-icon",
+          "parentOrganization": {
+            "@type": "Organization",
+            "name": "Nahl Technologies Inc",
+            "url": "https://nahltech.com"
+          },
+          "address": {
+            "@type": "PostalAddress",
+            "addressLocality": "Indianapolis",
+            "addressRegion": "IN",
+            "addressCountry": "US"
+          }
+        },
+        {
+          "@context": "https://schema.org",
+          "@type": "BreadcrumbList",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Home",
+              "item": "https://crawlmouse.com/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Help",
+              "item": "https://crawlmouse.com/help"
+            },
+            {
+              "@type": "ListItem",
+              "position": 3,
+              "name": "What does a Crawlmouse audit measure?",
+              "item": "https://crawlmouse.com/help/what-an-audit-measures"
+            }
+          ]
+        }
+      ],
+      "mainWords": "Help What does a Crawlmouse audit measure? An audit gives your site two grades: AI readability and Technical SEO. AI readability asks whether AI crawlers can fetch your pages and read them. Technical SEO asks how well your pages are linked and how cleanly they answer. The result is split into sections: Crawler access, Readable without JavaScript, Site structure, Links and pages, Content an answer engine can quote, Agent-readiness signals and Changes. Some of what an audit shows does not count toward a grade. The AI crawlers that collect training data are listed; the AI search crawlers are the ones scored. Of the agent-readiness signals, schema.org markup and Content Signals in robots.txt add points; the others are listed as experimental. Each fix states its estimated effect on a grade, or why it is not estimated yet. On Free, the three largest fixes of each audit are open, with the steps to make them. See also: How are the grades calculated? Not answered here? Email support"
+    },
+    "/help/how-grades-are-calculated": {
+      "status": 200,
+      "title": "How are the grades calculated? · Crawlmouse",
+      "description": "The parts of AI readability and Technical SEO, their weights, and when a grade is withheld.",
+      "robots": "index, follow",
+      "canonicalPath": "/help/how-grades-are-calculated",
+      "h1": ["How are the grades calculated?"],
+      "jsonLd": [
+        {
+          "@context": "https://schema.org",
+          "@type": "Organization",
+          "name": "Crawlmouse",
+          "url": "https://crawlmouse.com",
+          "logo": "https://crawlmouse.com/apple-icon",
+          "parentOrganization": {
+            "@type": "Organization",
+            "name": "Nahl Technologies Inc",
+            "url": "https://nahltech.com"
+          },
+          "address": {
+            "@type": "PostalAddress",
+            "addressLocality": "Indianapolis",
+            "addressRegion": "IN",
+            "addressCountry": "US"
+          }
+        },
+        {
+          "@context": "https://schema.org",
+          "@type": "BreadcrumbList",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Home",
+              "item": "https://crawlmouse.com/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Help",
+              "item": "https://crawlmouse.com/help"
+            },
+            {
+              "@type": "ListItem",
+              "position": 3,
+              "name": "How are the grades calculated?",
+              "item": "https://crawlmouse.com/help/how-grades-are-calculated"
+            }
+          ]
+        }
+      ],
+      "mainWords": "Help How are the grades calculated? AI readability AI readability adds three parts, scaled from 80 points to 100: Access, up to 40 points: how much of each scored AI crawler’s sample of pages it was served. Readable, up to 30 points: the share of a page’s words it serves without JavaScript. Signals, up to 10 points: the declarations below. Quotable, up to 20 points: the content checks that count toward the grade. It is shown, and not yet in the score. The declarations that score are schema.org markup and Content Signals in robots.txt. Technical SEO Technical SEO adds two parts: Site structure, up to 60 points: how the pages that answer are linked to one another. Crawlability, up to 40 points: the share of crawled addresses that answer with a page and carry no defect such as a redirect chain or a missing title. When a grade is withheld When a part cannot be measured, or the crawl was cut short before it read enough pages, the grade is withheld rather than guessed, and the result says why. For AI readability it says which of these apply: AI readability is graded once a check reads five pages we can grade. AI readability is graded once two scored crawlers can be measured. AI readability is not graded while the site’s robots.txt keeps the scored crawlers out. AI readability needs a JavaScript comparison of each graded template. AI readability is graded once its schema.org and Content Signals checks are decided. Technical SEO is not graded when the audit has too little to grade, for example fewer than five pages it could grade. Not answered here? Email support"
+    },
+    "/help/crawler-shown-as-blocked": {
+      "status": 200,
+      "title": "Your audit says a crawler is blocked, but we never blocked it. Why? · Crawlmouse",
+      "description": "What the audit sent as each AI crawler, what “blocked” means in it, and how to check it yourself.",
+      "robots": "index, follow",
+      "canonicalPath": "/help/crawler-shown-as-blocked",
+      "h1": ["Your audit says a crawler is blocked, but we never blocked it. Why?"],
+      "jsonLd": [
+        {
+          "@context": "https://schema.org",
+          "@type": "Organization",
+          "name": "Crawlmouse",
+          "url": "https://crawlmouse.com",
+          "logo": "https://crawlmouse.com/apple-icon",
+          "parentOrganization": {
+            "@type": "Organization",
+            "name": "Nahl Technologies Inc",
+            "url": "https://nahltech.com"
+          },
+          "address": {
+            "@type": "PostalAddress",
+            "addressLocality": "Indianapolis",
+            "addressRegion": "IN",
+            "addressCountry": "US"
+          }
+        },
+        {
+          "@context": "https://schema.org",
+          "@type": "BreadcrumbList",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Home",
+              "item": "https://crawlmouse.com/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Help",
+              "item": "https://crawlmouse.com/help"
+            },
+            {
+              "@type": "ListItem",
+              "position": 3,
+              "name": "Your audit says a crawler is blocked, but we never blocked it. Why?",
+              "item": "https://crawlmouse.com/help/crawler-shown-as-blocked"
+            }
+          ]
+        }
+      ],
+      "mainWords": "Help Your audit says a crawler is blocked, but we never blocked it. Why? To test an AI crawler, the audit requests a sample of your pages with that crawler’s user agent, sent from our servers with our tag added: “Crawlmouse/2.0 (+https://crawlmouse.com/bot)”. It reports what each request got back. The audit says blocked in two cases: “blocked by robots.txt”, when your robots.txt disallows that crawler, and “blocked by a rule”, when a page refused that crawler’s user agent while it served another crawler the audit sent to the same page. A crawler your robots.txt disallows is your choice, so it is left out of the AI readability score rather than counted against it. When a page refuses everything that claims to be a crawler, the audit cannot tell a rule about that crawler from a rule about who is asking. It then says “challenged: the real crawler may pass” and leaves that page out of the crawler’s score. A rule that refuses crawlers by user agent is often set in a CDN or a firewall in front of the site, rather than in the site itself. Where the audit opens a fix for a blocked crawler, its steps end with a command under Verify that you can run from your own machine. It sends the request with the crawler’s own user agent. Our request differs from it: it carries our tag after the user agent and a From header, and it comes from our servers. A rule that matches the exact user-agent string, reads the From header, or looks at where a request comes from can answer the two differently. Before an alert about a crawler is sent, we read the same pages again ten minutes after the check, and send it only if that second look sees the same. An alert we could not read again says so. Both reads come from the same servers, so the second read rules out a passing answer, such as a timeout or a challenge page, but not a rule that refuses our servers alone. See also: How does Crawlmouse crawl my site, and how do I allow or block it? Not answered here? Email support"
+    },
+    "/help/fix-still-open": {
+      "status": 200,
+      "title": "I marked a fix done and it is still open. · Crawlmouse",
+      "description": "What marking a fix done starts, what the re-check decides, and why a fix can stay open.",
+      "robots": "index, follow",
+      "canonicalPath": "/help/fix-still-open",
+      "h1": ["I marked a fix done and it is still open."],
+      "jsonLd": [
+        {
+          "@context": "https://schema.org",
+          "@type": "Organization",
+          "name": "Crawlmouse",
+          "url": "https://crawlmouse.com",
+          "logo": "https://crawlmouse.com/apple-icon",
+          "parentOrganization": {
+            "@type": "Organization",
+            "name": "Nahl Technologies Inc",
+            "url": "https://nahltech.com"
+          },
+          "address": {
+            "@type": "PostalAddress",
+            "addressLocality": "Indianapolis",
+            "addressRegion": "IN",
+            "addressCountry": "US"
+          }
+        },
+        {
+          "@context": "https://schema.org",
+          "@type": "BreadcrumbList",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Home",
+              "item": "https://crawlmouse.com/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Help",
+              "item": "https://crawlmouse.com/help"
+            },
+            {
+              "@type": "ListItem",
+              "position": 3,
+              "name": "I marked a fix done and it is still open.",
+              "item": "https://crawlmouse.com/help/fix-still-open"
+            }
+          ]
+        }
+      ],
+      "mainWords": "Help I marked a fix done and it is still open. Marking a fix done starts a re-check of the site. It counts toward the site’s re-checks, which are counted over the last 24 hours rather than by calendar day: 2 on Free, 10 on Pro and Agency. If the re-check no longer finds the problem, the fix is verified and closes. If it still finds the problem, the fix opens again. If it could not measure the problem, the fix says it could not be verified. If the site’s re-checks are used up, or a check of the site is already running, the fix stays marked done and the next check of the site measures it. The re-check reads what your site serves at that moment, at the address you audited. A change that is not live there yet, or a cache that still serves the old page, reads as not fixed. The re-check is an ordinary check of the site, not a request for the fix’s pages alone, and the fix is judged from the pages that check reads, as on any other check. Not answered here? Email support"
+    },
+    "/help/audit-expired": {
+      "status": 200,
+      "title": "Where is my audit? The link says it expired. · Crawlmouse",
+      "description": "How long an audit nobody keeps can be read, and how to keep one.",
+      "robots": "index, follow",
+      "canonicalPath": "/help/audit-expired",
+      "h1": ["Where is my audit? The link says it expired."],
+      "jsonLd": [
+        {
+          "@context": "https://schema.org",
+          "@type": "Organization",
+          "name": "Crawlmouse",
+          "url": "https://crawlmouse.com",
+          "logo": "https://crawlmouse.com/apple-icon",
+          "parentOrganization": {
+            "@type": "Organization",
+            "name": "Nahl Technologies Inc",
+            "url": "https://nahltech.com"
+          },
+          "address": {
+            "@type": "PostalAddress",
+            "addressLocality": "Indianapolis",
+            "addressRegion": "IN",
+            "addressCountry": "US"
+          }
+        },
+        {
+          "@context": "https://schema.org",
+          "@type": "BreadcrumbList",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Home",
+              "item": "https://crawlmouse.com/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Help",
+              "item": "https://crawlmouse.com/help"
+            },
+            {
+              "@type": "ListItem",
+              "position": 3,
+              "name": "Where is my audit? The link says it expired.",
+              "item": "https://crawlmouse.com/help/audit-expired"
+            }
+          ]
+        }
+      ],
+      "mainWords": "Help Where is my audit? The link says it expired. An audit nobody keeps can be read for 24 hours after it was requested. After that, its link says it has expired. To keep an audit, use “Keep this audit” on its result. One email creates a free account and keeps the site, which is then checked on its plan’s schedule. The new account also starts 14 days of Pro. The trial is offered once: our trial record refuses it to an email that has had one recently, and can refuse it to a device or network that has had more than one, and the account then stays on Free. A new audit from the home page reads the site again, as it is now. Not answered here? Email support"
+    },
+    "/help/sign-in-email": {
+      "status": 200,
+      "title": "I didn’t get the sign-in email. · Crawlmouse",
+      "description": "Where the sign-in link comes from, how long it works, and how to ask again.",
+      "robots": "index, follow",
+      "canonicalPath": "/help/sign-in-email",
+      "h1": ["I didn’t get the sign-in email."],
+      "jsonLd": [
+        {
+          "@context": "https://schema.org",
+          "@type": "Organization",
+          "name": "Crawlmouse",
+          "url": "https://crawlmouse.com",
+          "logo": "https://crawlmouse.com/apple-icon",
+          "parentOrganization": {
+            "@type": "Organization",
+            "name": "Nahl Technologies Inc",
+            "url": "https://nahltech.com"
+          },
+          "address": {
+            "@type": "PostalAddress",
+            "addressLocality": "Indianapolis",
+            "addressRegion": "IN",
+            "addressCountry": "US"
+          }
+        },
+        {
+          "@context": "https://schema.org",
+          "@type": "BreadcrumbList",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Home",
+              "item": "https://crawlmouse.com/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Help",
+              "item": "https://crawlmouse.com/help"
+            },
+            {
+              "@type": "ListItem",
+              "position": 3,
+              "name": "I didn’t get the sign-in email.",
+              "item": "https://crawlmouse.com/help/sign-in-email"
+            }
+          ]
+        }
+      ],
+      "mainWords": "Help I didn’t get the sign-in email. Sign-in links come from magic@crawlmouse.com. A link works once, for 15 minutes, and asking for a new one replaces it. Give it 1 minute, then look in your spam or junk folder, and in any quarantine your company’s mail filter keeps. Adding magic@crawlmouse.com to your contacts or to the filter’s allow list helps the next one arrive. A link can be asked for 3 times an hour for one email; after that, wait before asking again. Not answered here? Email support"
+    },
+    "/help/trials": {
+      "status": 200,
+      "title": "Does the trial need a card? What happens when it ends? · Crawlmouse",
+      "description": "The Pro and Agency trials, what each asks for, and what happens at their end.",
+      "robots": "index, follow",
+      "canonicalPath": "/help/trials",
+      "h1": ["Does the trial need a card? What happens when it ends?"],
+      "jsonLd": [
+        {
+          "@context": "https://schema.org",
+          "@type": "Organization",
+          "name": "Crawlmouse",
+          "url": "https://crawlmouse.com",
+          "logo": "https://crawlmouse.com/apple-icon",
+          "parentOrganization": {
+            "@type": "Organization",
+            "name": "Nahl Technologies Inc",
+            "url": "https://nahltech.com"
+          },
+          "address": {
+            "@type": "PostalAddress",
+            "addressLocality": "Indianapolis",
+            "addressRegion": "IN",
+            "addressCountry": "US"
+          }
+        },
+        {
+          "@context": "https://schema.org",
+          "@type": "BreadcrumbList",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Home",
+              "item": "https://crawlmouse.com/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Help",
+              "item": "https://crawlmouse.com/help"
+            },
+            {
+              "@type": "ListItem",
+              "position": 3,
+              "name": "Does the trial need a card? What happens when it ends?",
+              "item": "https://crawlmouse.com/help/trials"
+            }
+          ]
+        }
+      ],
+      "mainWords": "Help Does the trial need a card? What happens when it ends? Pro’s trial needs no card: its 14 days start with your email when you first sign in. The trial is offered once: our trial record refuses it to an email that has had one recently, and can refuse it to a device or network that has had more than one, and the account then stays on Free. When the trial ends, the account goes back to Free unless you have chosen Pro. Agency’s trial lasts 14 days and takes a card at the start, and the plan is charged when the trial ends unless you cancel. We email you three days before a trial ends. Back on Free Your first site keeps monthly checks, the three largest fixes of each audit, and its full history. Other sites pause until you choose Pro or remove them; their history stays. Fixes beyond the first three stay listed with their estimated effect, and their steps open again with Pro. Nothing you can see is deleted. See also: How do I cancel or get a refund? Not answered here? Email support"
+    },
+    "/help/cancel-and-refunds": {
+      "status": 200,
+      "title": "How do I cancel or get a refund? · Crawlmouse",
+      "description": "Where cancelling is, when it takes effect, and the refund policy.",
+      "robots": "index, follow",
+      "canonicalPath": "/help/cancel-and-refunds",
+      "h1": ["How do I cancel or get a refund?"],
+      "jsonLd": [
+        {
+          "@context": "https://schema.org",
+          "@type": "Organization",
+          "name": "Crawlmouse",
+          "url": "https://crawlmouse.com",
+          "logo": "https://crawlmouse.com/apple-icon",
+          "parentOrganization": {
+            "@type": "Organization",
+            "name": "Nahl Technologies Inc",
+            "url": "https://nahltech.com"
+          },
+          "address": {
+            "@type": "PostalAddress",
+            "addressLocality": "Indianapolis",
+            "addressRegion": "IN",
+            "addressCountry": "US"
+          }
+        },
+        {
+          "@context": "https://schema.org",
+          "@type": "BreadcrumbList",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Home",
+              "item": "https://crawlmouse.com/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Help",
+              "item": "https://crawlmouse.com/help"
+            },
+            {
+              "@type": "ListItem",
+              "position": 3,
+              "name": "How do I cancel or get a refund?",
+              "item": "https://crawlmouse.com/help/cancel-and-refunds"
+            }
+          ]
+        }
+      ],
+      "mainWords": "Help How do I cancel or get a refund? In Settings › Plan, choose “Cancel, back to Free”. It takes two clicks and no call. The account’s owner sees that page; other members do not. A paid plan carries on to the end of the month or year already paid for, then the account goes back to Free, and nothing more is charged. A trial with a card that you cancel ends on its last day, and the card is not charged. An agency account can also cancel its trial from the Agency trial page. Refunds follow our Terms: “We don’t refund partial periods except where the law requires it.” Stripe emails a receipt after each charge, and the receipts are listed in the billing portal that Settings › Plan opens. See also: Does the trial need a card? What happens when it ends? Not answered here? Email support"
+    },
+    "/help/other-tools-scores": {
+      "status": 200,
+      "title": "Why does your score differ from Lighthouse, Semrush or Ahrefs? · Crawlmouse",
+      "description": "Each tool grades its own question; what the Crawlmouse grades measure.",
+      "robots": "index, follow",
+      "canonicalPath": "/help/other-tools-scores",
+      "h1": ["Why does your score differ from Lighthouse, Semrush or Ahrefs?"],
+      "jsonLd": [
+        {
+          "@context": "https://schema.org",
+          "@type": "Organization",
+          "name": "Crawlmouse",
+          "url": "https://crawlmouse.com",
+          "logo": "https://crawlmouse.com/apple-icon",
+          "parentOrganization": {
+            "@type": "Organization",
+            "name": "Nahl Technologies Inc",
+            "url": "https://nahltech.com"
+          },
+          "address": {
+            "@type": "PostalAddress",
+            "addressLocality": "Indianapolis",
+            "addressRegion": "IN",
+            "addressCountry": "US"
+          }
+        },
+        {
+          "@context": "https://schema.org",
+          "@type": "BreadcrumbList",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Home",
+              "item": "https://crawlmouse.com/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Help",
+              "item": "https://crawlmouse.com/help"
+            },
+            {
+              "@type": "ListItem",
+              "position": 3,
+              "name": "Why does your score differ from Lighthouse, Semrush or Ahrefs?",
+              "item": "https://crawlmouse.com/help/other-tools-scores"
+            }
+          ]
+        }
+      ],
+      "mainWords": "Help Why does your score differ from Lighthouse, Semrush or Ahrefs? Each of those tools answers its own question with its own formula, so their scores are not on one scale with ours, or with each other’s. Crawlmouse asks whether AI crawlers can fetch and read your site, and how well its pages are linked and answer. It requests your pages as each AI crawler and compares what each was sent with what an ordinary browser gets. Its grades do not include page speed, backlinks or search rankings. See also: How are the grades calculated? Not answered here? Email support"
+    },
+    "/help/how-we-crawl": {
+      "status": 200,
+      "title": "How does Crawlmouse crawl my site, and how do I allow or block it? · Crawlmouse",
+      "description": "The user agents an audit sends, the robots.txt groups it obeys, and how to block it.",
+      "robots": "index, follow",
+      "canonicalPath": "/help/how-we-crawl",
+      "h1": ["How does Crawlmouse crawl my site, and how do I allow or block it?"],
+      "jsonLd": [
+        {
+          "@context": "https://schema.org",
+          "@type": "Organization",
+          "name": "Crawlmouse",
+          "url": "https://crawlmouse.com",
+          "logo": "https://crawlmouse.com/apple-icon",
+          "parentOrganization": {
+            "@type": "Organization",
+            "name": "Nahl Technologies Inc",
+            "url": "https://nahltech.com"
+          },
+          "address": {
+            "@type": "PostalAddress",
+            "addressLocality": "Indianapolis",
+            "addressRegion": "IN",
+            "addressCountry": "US"
+          }
+        },
+        {
+          "@context": "https://schema.org",
+          "@type": "BreadcrumbList",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Home",
+              "item": "https://crawlmouse.com/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Help",
+              "item": "https://crawlmouse.com/help"
+            },
+            {
+              "@type": "ListItem",
+              "position": 3,
+              "name": "How does Crawlmouse crawl my site, and how do I allow or block it?",
+              "item": "https://crawlmouse.com/help/how-we-crawl"
+            }
+          ]
+        }
+      ],
+      "mainWords": "Help How does Crawlmouse crawl my site, and how do I allow or block it? Our crawler’s user agent is “Mozilla/5.0 (compatible; Crawlmouse/2.0; +https://crawlmouse.com/bot)”. To test AI crawlers, an audit also requests a sample of pages with each crawler’s published user agent, or just its name where its operator publishes none, with “Crawlmouse/2.0 (+https://crawlmouse.com/bot)” added, and once per sampled page as an ordinary browser, which carries no tag. When a page refuses a crawler, the audit may request it once more as Googlebot, tagged the same way, to see whether the refusal is about that crawler. Our page requests, site-file checks and crawler tests obey the robots.txt groups named Crawlmouse and CrawlmouseBot, and the * group when your file has neither. A request sent as a crawler also obeys that crawler’s own group, or the * group when your file has none for it, and a page that group disallows is not requested. To keep Crawlmouse out, add this group to your robots.txt: User-agent: Crawlmouse Disallow: / The audit still reads robots.txt and your sitemaps, to learn the rule and find pages. To let Crawlmouse in where a broader group keeps bots out, give it a group that allows it: User-agent: Crawlmouse Allow: / See also: Your audit says a crawler is blocked, but we never blocked it. Why? Not answered here? Email support"
+    },
+    "/help/plans": {
+      "status": 200,
+      "title": "What is in Free, Pro and Agency? · Crawlmouse",
+      "description": "What each plan includes, from the limits the product enforces, and what each costs.",
+      "robots": "index, follow",
+      "canonicalPath": "/help/plans",
+      "h1": ["What is in Free, Pro and Agency?"],
+      "jsonLd": [
+        {
+          "@context": "https://schema.org",
+          "@type": "Organization",
+          "name": "Crawlmouse",
+          "url": "https://crawlmouse.com",
+          "logo": "https://crawlmouse.com/apple-icon",
+          "parentOrganization": {
+            "@type": "Organization",
+            "name": "Nahl Technologies Inc",
+            "url": "https://nahltech.com"
+          },
+          "address": {
+            "@type": "PostalAddress",
+            "addressLocality": "Indianapolis",
+            "addressRegion": "IN",
+            "addressCountry": "US"
+          }
+        },
+        {
+          "@context": "https://schema.org",
+          "@type": "BreadcrumbList",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Home",
+              "item": "https://crawlmouse.com/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Help",
+              "item": "https://crawlmouse.com/help"
+            },
+            {
+              "@type": "ListItem",
+              "position": 3,
+              "name": "What is in Free, Pro and Agency?",
+              "item": "https://crawlmouse.com/help/plans"
+            }
+          ]
+        }
+      ],
+      "mainWords": "Help What is in Free, Pro and Agency? Free Free costs nothing and needs no card. One site, checked monthly. Up to 500 pages read per check. The three largest fixes of each audit open, with the steps to make them. Up to 2 re-checks a site in any 24 hours, fixes marked done included. Pro $19 a month, or $190 a year. 5 sites, each checked weekly. Up to 2,000 pages read per check. Every fix open, with the steps to make it. Up to 10 re-checks a site in any 24 hours, fixes marked done included. A note by email or in Slack when a check finds a change. Seats for 2 people. 1 competitor measured per site. Audits as PDF and JSON. Agency $99 a month, or $990 a year. 25 sites, each checked weekly. Up to 2,000 pages read per check. Every fix open, with the steps to make it. Up to 10 re-checks a site in any 24 hours, fixes marked done included. A note by email or in Slack when a check finds a change. Seats for 5 people. 3 competitors measured per site. Audits as PDF and JSON. Reports for clients under your own name, and a client report page on your domain. coming Pro and Agency each have a 14-day trial. See also: Does the trial need a card? What happens when it ends? Not answered here? Email support"
+    },
+    "/help/delete-account": {
+      "status": 200,
+      "title": "How do I delete my account and data? · Crawlmouse",
+      "description": "Where deleting is, the days in which it can be undone, and what is kept.",
+      "robots": "index, follow",
+      "canonicalPath": "/help/delete-account",
+      "h1": ["How do I delete my account and data?"],
+      "jsonLd": [
+        {
+          "@context": "https://schema.org",
+          "@type": "Organization",
+          "name": "Crawlmouse",
+          "url": "https://crawlmouse.com",
+          "logo": "https://crawlmouse.com/apple-icon",
+          "parentOrganization": {
+            "@type": "Organization",
+            "name": "Nahl Technologies Inc",
+            "url": "https://nahltech.com"
+          },
+          "address": {
+            "@type": "PostalAddress",
+            "addressLocality": "Indianapolis",
+            "addressRegion": "IN",
+            "addressCountry": "US"
+          }
+        },
+        {
+          "@context": "https://schema.org",
+          "@type": "BreadcrumbList",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Home",
+              "item": "https://crawlmouse.com/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Help",
+              "item": "https://crawlmouse.com/help"
+            },
+            {
+              "@type": "ListItem",
+              "position": 3,
+              "name": "How do I delete my account and data?",
+              "item": "https://crawlmouse.com/help/delete-account"
+            }
+          ]
+        }
+      ],
+      "mainWords": "Help How do I delete my account and data? In Settings, under Danger, choose “Delete this account”. Deleting is the account owner’s to do; other members have no button for it. You type the account’s hostname or sign-in address, and we email a confirmation link. Nothing is deleted until you confirm on the page the link opens. Signing in stops at once, on every device. For 7 days the restore link in the same email undoes it. After that the accounts, their sites, checks and reports, and your sign-in are erased. A few things are kept: one-way fingerprints that stop a second free trial, any takedown request of yours that is still open, and public reports you published, which no longer name you. A plan, or a trial with a card, is set to end when its current period ends, and nothing more is charged. If that comes after the seven days, it is cancelled when the account is erased. A plan whose payments are overdue or on hold is not set to end when you confirm. It is cancelled when the account is erased, after the seven days. We don’t refund partial periods except where the law requires it. Not answered here? Email support"
+    }
+  }
+}
