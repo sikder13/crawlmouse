@@ -16,6 +16,12 @@
   line-height: var(--v2-line-body);
 }
 
+/* Titles and section heads balance their lines, as the design's do. */
+.checker h1,
+.checker h2 {
+  text-wrap: balance;
+}
+
 .checker :global(main) {
   width: 100%;
   max-width: var(--v2-wrap-max);

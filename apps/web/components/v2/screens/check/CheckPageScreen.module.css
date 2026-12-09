@@ -12,6 +12,12 @@
   padding-bottom: 96px;
 }
 
+/* Titles and section heads balance their lines, as the design's do. */
+.page h1,
+.page h2 {
+  text-wrap: balance;
+}
+
 .top {
   display: flex;
   flex-direction: column;

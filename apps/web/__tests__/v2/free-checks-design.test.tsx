@@ -239,3 +239,12 @@ describe('/ai-readiness-checker on the design', () => {
     expect(rule(sheet(), '.checker form button', PHONE)).toMatchObject({ width: '100%' });
   });
 });
+
+describe('the file, section by section (note 026.2)', () => {
+  it('balances the titles and section heads, as the design does', () => {
+    const check = css('components/v2/screens/check/CheckPageScreen.module.css');
+    const checker = css('app/(v2-kept)/_lib/CheckerShell.module.css');
+    expect(rule(check, '.page h1,\n.page h2')).toMatchObject({ 'text-wrap': 'balance' });
+    expect(rule(checker, '.checker h1,\n.checker h2')).toMatchObject({ 'text-wrap': 'balance' });
+  });
+});
