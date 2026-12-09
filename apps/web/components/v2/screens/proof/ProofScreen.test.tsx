@@ -1,5 +1,7 @@
 import fc from 'fast-check';
 import { JSDOM } from 'jsdom';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { PREVIEWS } from '../../../../app/(v2-preview)/v2-preview/_preview/registry';
@@ -439,12 +441,20 @@ describe('D2’s shared report layout', () => {
   it('sets an arrow, hidden from assistive technology, between a pair’s two sides', () => {
     const sides = page(doc).querySelector('[data-v2-pair-sides]')!;
     const kids = [...sides.children];
-    expect(kids.map((k) => k.getAttribute('data-v2-proof-side') ?? k.textContent)).toEqual([
-      '',
-      PROOF_COPY.arrow,
-      '',
-    ]);
+    expect(
+      kids.map((k) => k.getAttribute('data-v2-proof-side') ?? k.getAttribute('data-arrow')),
+    ).toEqual(['', PROOF_COPY.arrow, '']);
     expect(kids[1]!.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  // CI run 48264564792: axe cannot judge the contrast of text that is only a symbol (U+2192 is in
+  // its icon range), so a text arrow is "undecided" and a11y.spec fails. The stylesheet draws the
+  // same glyph from the attribute, and the span holds no text for axe to weigh.
+  it('draws the arrow from its attribute, so the span carries no text node', () => {
+    const arrow = page(doc).querySelector('[data-v2-pair-sides] > [aria-hidden]')!;
+    expect(arrow.textContent).toBe('');
+    const css = readFileSync(join(__dirname, 'ProofScreen.module.css'), 'utf8');
+    expect(css.replace(/\s+/g, ' ')).toContain('.arrow::before { content: attr(data-arrow); }');
   });
 });
 
