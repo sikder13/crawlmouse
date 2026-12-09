@@ -250,6 +250,10 @@
   text-overflow: ellipsis;
 }
 
+.tickShort {
+  display: none;
+}
+
 .tickKey {
   font-family: var(--v2-font-body);
   font-weight: 600;
@@ -291,6 +295,12 @@
 
 .key li[data-v2-off] {
   visibility: hidden;
+}
+
+/* An item coming and going, under reduced motion too, starts no transition. */
+.key li,
+.key li * {
+  transition: none;
 }
 
 .keyMark {
@@ -498,6 +508,7 @@
 
 .stepLabel::after {
   content: attr(data-v2-label) / '';
+  transition: none;
   font-weight: 600;
   visibility: hidden;
 }
@@ -740,23 +751,25 @@
     gap: 4px;
   }
 
-  /* Two lines held for the page being read, so a long path wraps instead of being cut, and the
-     line never changes height; its figures are left to the larger screens. */
+  /* One line for the page being read: the path's end, cut to fit in the text itself (shortPath), so
+     nothing is cut by the box; its figures are left to the larger screens. */
   .tick {
     font-size: 12px;
     position: absolute;
-    bottom: 118px;
+    /* The line sits where it sat when two lines were held for it (2.8em, not its 18px). */
+    bottom: calc(118px + 2.8em - 18px);
     left: 0;
     right: 0;
     display: block;
-    white-space: normal;
-    overflow-wrap: anywhere;
-    height: calc(2 * 1.4em);
-    overflow: hidden;
   }
 
-  .tick > .tickMeta {
+  .tick > .tickMeta,
+  .tick > .tickPath {
     display: none;
+  }
+
+  .tick > .tickShort {
+    display: inline;
   }
 
   /* The design's phone breadcrumb: only the level above, as a way back. */
