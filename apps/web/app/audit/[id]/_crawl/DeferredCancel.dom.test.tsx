@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 /**
- * The page of a deferred check (R1) has the Cancel control the running page has: the same words in
- * the page's header, the same route, and the same answer when a cancel does not go through.
+ * A deferred check's Cancel control (R1) is the running page's: the same words, the same route, and
+ * the same answer when a cancel does not go through. Where the page draws it is stopped.test.tsx's.
  */
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CANCEL_FAILED } from '../../../../lib/v2/view/crawl';
-import { DeferredNotice } from './DeferredNotice';
+import { DeferredCancel } from './DeferredCancel';
 
 const refresh = vi.hoisted(() => vi.fn());
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
@@ -32,16 +32,7 @@ beforeEach(() => {
   host = document.createElement('div');
   document.body.appendChild(host);
   root = createRoot(host);
-  act(() =>
-    root!.render(
-      <DeferredNotice
-        checkId={CHECK}
-        domain="shop.example"
-        title="This audit is partly done"
-        lines={['The rest resumes at about 14:20 UTC.', 'Crawl: not finished, 120 of 300 pages']}
-      />,
-    ),
-  );
+  act(() => root!.render(<DeferredCancel checkId={CHECK} />));
 });
 afterEach(() => {
   act(() => root?.unmount());
@@ -57,15 +48,10 @@ const respond = (status: number) => {
   answer = Promise.resolve(new Response('{}', { status }));
 };
 
-describe('DeferredNotice (R1)', () => {
-  it('draws the notice and a Cancel control in the page header', () => {
-    expect(host.textContent).toContain('shop.example');
-    expect(host.textContent).toContain('This audit is partly done');
-    expect(host.textContent).toContain('The rest resumes at about 14:20 UTC.');
-    expect(host.textContent).toContain('Crawl: not finished, 120 of 300 pages');
-    const cancel = cancelButton();
-    expect(cancel).toBeDefined();
-    expect(cancel!.closest('header')).not.toBeNull();
+describe('DeferredCancel (R1)', () => {
+  it('draws the Cancel control, and no failure sentence before a cancel', () => {
+    expect(cancelButton()).toBeDefined();
+    expect(host.querySelector('[role="status"]')?.textContent).toBe('');
     expect(host.textContent).not.toContain(CANCEL_FAILED);
   });
 
