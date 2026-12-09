@@ -2,12 +2,16 @@ import { CrawlmouseMark } from '../icons/CrawlmouseMark';
 import styles from './PageShell.module.css';
 
 /** The brand: the CrawlmouseMark and the crawl + orange mouse wordmark, linking home. */
-/**
- * `repeat`: a second copy of the logo on the same page (the signed-in top bar's, shown on a phone
- * where the rail is closed). It is drawn and clickable, but neither focused nor announced, so the
- * page names one home link; the rail's copy is reached through the menu.
- */
-export function BrandLink({ repeat = false }: { repeat?: boolean } = {}) {
+export function BrandLink({
+  repeat = false,
+}: {
+  /**
+   * A second copy on the same page (the signed-in top bar's, shown on a phone where the rail is
+   * closed): drawn and clickable, but neither focused nor announced, so the page names one home
+   * link. The rail's copy is reached through the menu.
+   */
+  repeat?: boolean;
+} = {}) {
   return (
     <a
       href="/"
