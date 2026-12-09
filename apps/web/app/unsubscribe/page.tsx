@@ -1,12 +1,10 @@
+import '../../styles/v2/tokens.css';
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
+import { UnsubscribeScreen } from '@/components/v2/screens/unsubscribe/UnsubscribeScreen';
 import { checksPublicEnabled } from '@/lib/auth/flags';
-import {
-  UNSUBSCRIBE_COPY,
-  UNSUBSCRIBE_DONE_COOKIE,
-  unsubscribePageView,
-} from '@/lib/v2/mail/unsubscribe';
+import { UNSUBSCRIBE_DONE_COOKIE, unsubscribePageView } from '@/lib/v2/mail/unsubscribe';
 
 // The link's token is in this page's URL: no index, and no Referer carries it on.
 export const metadata: Metadata = {
@@ -37,18 +35,5 @@ export default async function UnsubscribePage({
     process.env,
     new Date(),
   );
-  return (
-    <main className="mx-auto max-w-md px-4 py-16">
-      <h1 className="mb-4 text-2xl font-semibold">{UNSUBSCRIBE_COPY.title}</h1>
-      <p className="mb-6">{view.text}</p>
-      {view.state === 'ask' && (
-        <form method="post" action="/api/unsubscribe">
-          <input type="hidden" name="t" value={view.token} />
-          <button type="submit" className="rounded bg-orange-600 px-4 py-2 font-medium text-white">
-            {UNSUBSCRIBE_COPY.button}
-          </button>
-        </form>
-      )}
-    </main>
-  );
+  return <UnsubscribeScreen view={view} />;
 }

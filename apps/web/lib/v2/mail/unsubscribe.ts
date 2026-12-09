@@ -22,6 +22,14 @@ export const UNSUBSCRIBE_COPY = {
     summary: 'Stop the weekly summary email to this address?',
   },
   button: 'Unsubscribe',
+  /** D2's note under the button: what the press stops and what still comes. Account mail and the
+   * trial reminder carry no unsubscribe link (templates/account-links.ts, trial-reminder.ts). */
+  scope: {
+    alerts:
+      'This stops alert emails only. The weekly summary has its own link. Sign-in links, emails about your account and billing notices still come: they have no unsubscribe link.',
+    summary:
+      'This stops the weekly summary only. Alert emails have their own link. Sign-in links, emails about your account and billing notices still come: they have no unsubscribe link.',
+  },
   done: {
     alerts: 'Done. Alerts are no longer emailed to this address.',
     summary: 'Done. The weekly summary is no longer emailed to this address.',
