@@ -252,7 +252,8 @@ function CrawlBody({ state, playing, context, gradeSummaries, resultHref, live }
               {tick ? (
                 <>
                   <span className={styles.tickKey}>Just read</span>{' '}
-                  <span className={styles.tickPath}>{tick.path}</span>{' '}
+                  <span className={styles.tickPath}>{tick.path}</span>
+                  <span className={styles.tickShort}>{shortPath(tick.path)}</span>{' '}
                   <span className={styles.tickMeta}>{tick.meta}</span>
                 </>
               ) : null}
@@ -496,6 +497,12 @@ function useHeldCells(ended: boolean) {
     };
   }, [ended]);
   return ref;
+}
+
+/** On a phone the line keeps one line by showing the path's end, cut in the text, not by the box. */
+const SHORT_PATH = 28;
+function shortPath(path: string): string {
+  return path.length <= SHORT_PATH ? path : `…${path.slice(-(SHORT_PATH - 1))}`;
 }
 
 function Leave() {

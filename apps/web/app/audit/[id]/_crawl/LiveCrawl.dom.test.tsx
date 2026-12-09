@@ -8,7 +8,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { frame } from '../../../api/checks/[id]/stream/serve';
 import { START, type Cursor } from '../../../../lib/v2/pipeline/stream';
-import type { ProgressEvent } from '../../../../lib/v2/progress';
+import { PHASES, type ProgressEvent } from '../../../../lib/v2/progress';
 import { LIVE_EMAIL_DOES, LOST_AFTER_MS, LiveCrawl, retryDelayMs, SILENT_MS } from './LiveCrawl';
 import { STORED_NOTICE } from '../../../../lib/v2/view/crawl';
 
@@ -182,6 +182,26 @@ describe('LiveCrawl', () => {
     expect(source().readyState).toBe(FakeEventSource.CLOSED);
     expect(eyebrow()).toBe('Stopped');
     expect(text()).toContain('The audit of shop.example stopped before it could finish.');
+  });
+
+  // Path 1's main exit (Q1's gate on r1: M2 and M5 survived): the finished check's one primary
+  // link opens this check's result, the address LiveCrawl builds from its id.
+  it('when the check finishes, its primary link opens this check’s result', () => {
+    act(() => source().send(crawling.events, crawling.cursor));
+    // A check finishes only with every step done: the crawl, then each later step in turn.
+    const rest: ProgressEvent[] = [
+      { type: 'stage', at_ms: 15_000, phase: 'crawl', state: 'done' },
+      ...PHASES.slice(PHASES.indexOf('crawl') + 1).flatMap((phase): ProgressEvent[] => [
+        { type: 'stage', at_ms: 15_000, phase, state: 'now' },
+        { type: 'stage', at_ms: 15_000, phase, state: 'done' },
+      ]),
+      { type: 'ended', at_ms: 20_000, status: 'finished' },
+    ];
+    act(() => source().send(rest, { ...crawling.cursor, at: 20_000, ended: true }));
+    expect(host.querySelector('[data-v2-ending]')?.getAttribute('data-v2-ending')).toBe('finished');
+    const open = [...host.querySelectorAll('a')].filter((a) => a.textContent === 'Open the result');
+    expect(open).toHaveLength(1);
+    expect(open[0]!.getAttribute('href')).toBe(`/audit/${CHECK}`);
   });
 
   it('keeps its state through a dropped connection the browser retries', () => {
