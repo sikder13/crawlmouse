@@ -34,7 +34,10 @@ export function ContentScreen({ data }: { data: ContentView }) {
               <Heading level={2} size="s">
                 {data.grid.title}
               </Heading>
-              <div className={styles.sub}>Select a result for the pages that fail it.</div>
+              <div className={styles.sub}>
+                Select a result for the pages that fail it.
+                {data.measured ? ` ${data.measured}` : ''}
+              </div>
             </div>
             <div className={`${layout.row} ${styles.hdActions}`}>
               <ExportCsv frame={frame} offer="Export CSV with Pro" />

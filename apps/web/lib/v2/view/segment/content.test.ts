@@ -17,8 +17,9 @@ describe('contentView: headline and tiles', () => {
     expect(v.headline.pill).toEqual({ state: 'warn', label: '58 / 100' });
     expect(v.headline.body).toBe(
       // Two lines at most, the counts kept (CTO note 095).
-      'Pages that open with a direct, quotable answer: the homepage, 9 of 42 collection pages, 31 of 158 product pages and 11 of 13 blog posts; 52 of 214 in all. Measured 25 Oct 2026 at 02:33 UTC.',
+      'Pages that open with a direct, quotable answer: the homepage, 9 of 42 collection pages, 31 of 158 product pages and 11 of 13 blog posts; 52 of 214 in all.',
     );
+    expect(v.measured).toBe('Measured 25 Oct 2026 at 02:33 UTC.');
   });
 
   it('a section with no score yet shows "not scored yet" in its pill, not a number', () => {

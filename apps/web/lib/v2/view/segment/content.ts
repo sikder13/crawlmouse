@@ -55,6 +55,8 @@ export interface ContentView {
   coverage: { pages: CoverageView } | { read: string };
   fixes: SectionFixesView;
   fixesNote: string | null;
+  /** When the checks ran, under the table they fill: "Measured 25 Oct 2026 at 02:33 UTC." */
+  measured: string | null;
   keep: { title: string; sub: string } | null;
 }
 
@@ -152,8 +154,7 @@ function body(check: Check, rows: readonly Row[]): string {
   );
   const pass = rows.reduce((n, r) => n + r.passing, 0);
   const total = rows.reduce((n, r) => n + r.total, 0);
-  const when = check.tested_at ? ` Measured ${testedAt(check.tested_at)}.` : '';
-  return `Pages that open with a direct, quotable answer: ${listOf(each)}; ${count(pass)} of ${count(total)} in all.${when}`;
+  return `Pages that open with a direct, quotable answer: ${listOf(each)}; ${count(pass)} of ${count(total)} in all.`;
 }
 
 /** The note above the fixes when none here is free: the free ones, Pro, and what waits on them. */
@@ -256,6 +257,7 @@ export function contentView(
       coverage: { read: 'No page was read for these checks.' },
       fixes,
       fixesNote: null,
+      measured: null,
       keep: keepFor('a page'),
     };
   }
@@ -390,6 +392,7 @@ export function contentView(
     },
     fixes,
     fixesNote: fixesNote(d, check, fixes),
+    measured: check.tested_at ? `Measured ${testedAt(check.tested_at)}.` : null,
     keep: keepFor(weakest ? `a ${nameOf(weakest.template_key).adjective} page` : 'a page'),
   };
 }
