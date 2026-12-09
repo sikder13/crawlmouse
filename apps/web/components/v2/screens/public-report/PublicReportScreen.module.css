@@ -361,7 +361,7 @@
 
 .points b {
   display: block;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--v2-fg);
   margin-bottom: 2px;
 }
