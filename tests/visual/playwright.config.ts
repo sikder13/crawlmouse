@@ -33,7 +33,13 @@ export default defineConfig({
   // Compiles each preview route once before the tests (warm-routes.ts).
   globalSetup: './warm-routes.ts',
   timeout: 120_000,
-  retries: 0,
+  // One retry on CI. next dev exits once its used heap passes 80% of its limit (Next 15.5,
+  // start-server.js): the requests in flight end empty and the next ones wait for a recompile. That
+  // is not preventable by heap size here: measured in #352's run, next-server peaked at 11.68 GB RSS
+  // on a 15.6 GB runner with 1.82 GB left, so a larger heap trades the restart for an out-of-memory
+  // kill. A test caught by a restart retries inside the job, rather than the whole job re-running.
+  // Not for the performance budgets: perf-retry.sh retries those itself and reads attempt 1.
+  retries: CI && !process.env.VISUAL_PERF ? 1 : 0,
   workers: 2,
   fullyParallel: true,
   forbidOnly: CI,
