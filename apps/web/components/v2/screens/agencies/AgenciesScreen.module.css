@@ -1,184 +1,480 @@
-/* Final-Agencies layout: sizes and spacing from the locked screen's inline styles. */
+/*
+ * For agencies, drawn to D2's v2-pages.html (handoff footer-pages.md §4): the free check pages'
+ * top, the prospect card, the one-pager preview on its sunken paper, then the plans, stacked. Values
+ * from mk.css's .thero/.tsub/.tform and the .m* rules. The Card, Grade, Table, Field and Button
+ * primitives are used as they are; these rules are scoped to this page.
+ */
 
-.hero {
-  padding-top: 72px;
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-  align-items: flex-start;
+.page {
+  padding-top: 56px;
+  padding-bottom: 96px;
 }
 
-.title {
-  max-width: 820px;
+/* The top: the title, its lines and the trial row, left-aligned at reading width. */
+.top {
+  max-width: 760px;
 }
 
-.sub {
+.top h1 {
   margin: 0;
-  font-size: var(--v2-text-s);
-  line-height: 1.5;
+  font-size: 46px;
+  line-height: 1.06;
+  letter-spacing: -0.025em;
+  color: var(--v2-fg);
+}
+
+.top .sub {
+  margin: 0;
+  margin-top: 16px;
+  font-size: 19px;
+  line-height: 1.55;
   color: var(--v2-fg2);
-  max-width: 720px;
+  max-width: 60ch;
+}
+
+.top .sub + .sub {
+  margin-top: 10px;
 }
 
 .trialRow {
-  gap: 12px;
-  flex-wrap: wrap;
-  font-size: var(--v2-text-small);
-}
-
-.sec {
-  margin-top: 56px;
-}
-
-.prospect {
-  padding: 24px 28px;
   display: flex;
-  justify-content: space-between;
-  gap: 16px;
   flex-wrap: wrap;
   align-items: center;
+  gap: 10px 16px;
+  margin-top: 28px;
 }
 
-.prospectTitle {
-  font-weight: 500;
+.trialRow [data-v2-button] {
+  height: auto;
+  min-height: 48px;
+  padding: 0 22px;
   font-size: 16px;
 }
 
+.trialNote {
+  max-width: 52ch;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--v2-fg2);
+}
+
+.trialNote a {
+  color: var(--v2-fg);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.first {
+  margin-top: 40px;
+}
+
+.sec {
+  margin-top: 64px;
+}
+
+.page h2 {
+  font-size: 20px;
+  line-height: 1.3;
+  max-width: none;
+}
+
 .small {
-  font-size: var(--v2-text-small);
-  margin-top: 2px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--v2-fg2);
 }
 
 .micro {
-  font-size: var(--v2-text-micro);
+  font-family: var(--v2-font-mono);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--v2-mut);
+}
+
+/* "Coming soon": a text pill with a dashed edge, so nothing rests on colour. In the page only:
+   the footer's mark is the shell's. */
+.page span[data-v2-pill] {
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 4px;
+  border: 1px dashed var(--v2-mut);
+  background: var(--v2-neubg);
+  color: var(--v2-fg2);
+  font-family: var(--v2-font-body);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: normal;
+  vertical-align: middle;
+}
+
+.page [data-v2-coming] > span[data-v2-pill] {
+  margin-left: 6px;
+}
+
+/* The prospect card: the copy left, the form right, at 880px and wider. */
+.prospect {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px 32px;
+  align-items: center;
+  padding: 28px;
+  overflow: hidden;
+}
+
+.prospectTitle {
+  margin-bottom: 8px;
+  font-family: var(--v2-font-display);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--v2-fg);
+}
+
+.prospect .small + .small {
+  margin-top: 4px;
 }
 
 .form {
   display: flex;
-  align-items: flex-start;
-  gap: 8px;
   flex-wrap: wrap;
-  flex: 1 1 420px;
-  max-width: 520px;
-}
-
-.formInput {
-  flex: 1 1 200px;
+  align-items: flex-start;
+  gap: 10px;
   min-width: 0;
 }
 
+.form > div {
+  flex: 1 1 240px;
+  min-width: 0;
+  gap: 6px;
+}
+
+.form input {
+  height: 52px;
+  font-size: 16px;
+}
+
+/* The audit form's message regions take no room while empty, as the design's do. */
+.form p:empty {
+  display: none;
+}
+
+.form button {
+  flex: none;
+  min-height: 52px;
+  padding: 0 22px;
+  font-size: 16px;
+}
+
+/* Cards with a head row and a rule under it. */
 .flush {
   padding: 0;
   overflow: hidden;
+  min-width: 0;
 }
 
 .cardHead {
-  padding: 18px 24px;
-  border-bottom: 1px solid var(--v2-line);
-  justify-content: space-between;
-  gap: 12px;
+  display: flex;
   flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 16px;
+  padding: 18px 20px;
+  border-bottom: 1px solid var(--v2-line);
 }
 
+.cardHead h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+/* The one-pager, as the client receives it, on the sunken paper. */
 .paper {
-  padding: 28px 32px;
+  padding: 24px;
   background: var(--v2-s2);
+  border-top: 1px solid var(--v2-line);
 }
 
-.onePager {
-  max-width: 720px;
+.paper .onePager {
+  max-width: 640px;
   margin: 0 auto;
-  padding: 28px 32px;
+  padding: 24px;
+  display: grid;
+  gap: 16px;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
 }
 
 .between {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
-  flex-wrap: wrap;
 }
 
 .agency {
-  gap: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--v2-font-body);
+  font-size: 15px;
   font-weight: 600;
+  line-height: normal;
+  color: var(--v2-fg);
 }
 
 .logo {
-  width: 22px;
-  height: 22px;
-  border-radius: var(--v2-radius-control);
-  background: var(--v2-fg);
   display: inline-block;
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+  background: var(--v2-sec);
 }
 
-.opHeading {
-  margin-top: 22px;
+.onePager h3 {
+  margin: 0;
+  max-width: none;
+  font-size: 19px;
+  line-height: 1.35;
+  letter-spacing: -0.022em;
+  color: var(--v2-fg);
 }
 
 .grades {
-  gap: 28px;
-  margin-top: 18px;
+  display: flex;
   flex-wrap: wrap;
+  gap: 12px;
+}
+
+.grades [data-v2-grade] {
+  flex: 1 1 180px;
+  padding: 12px 14px;
+  border: 1px solid var(--v2-line);
+  border-radius: 6px;
+  background: var(--v2-s1);
+}
+
+.grades [data-v2-grade] > div:first-child {
+  font-family: var(--v2-font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  line-height: normal;
+  text-transform: uppercase;
+  color: var(--v2-mut);
+}
+
+.grades [data-v2-grade] > div:nth-child(2) {
+  align-items: baseline;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.grades span[data-v2-grade-letter] {
+  font-size: 34px;
+  line-height: 1;
+  letter-spacing: normal;
+}
+
+.grades [data-v2-grade] > div:nth-child(2) > span:last-child {
+  padding-bottom: 0;
+  font-family: var(--v2-font-mono);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: normal;
+  color: var(--v2-fg2);
 }
 
 .fixes {
-  margin-top: 18px;
+  border: 1px solid var(--v2-line);
+  border-radius: 6px;
+}
+
+.fixes table {
+  min-width: 420px;
 }
 
 .opFoot {
-  margin-top: 16px;
-  padding-top: 14px;
-  border-top: 1px solid var(--v2-line);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+  display: grid;
+  gap: 2px;
 }
 
-.g2 {
+/* Tables: ruled rows, figures right-aligned. */
+.page table {
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.page table td,
+.page table th {
+  padding: 13px 20px;
+  border-bottom: 1px solid var(--v2-line2);
+  vertical-align: top;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--v2-fg2);
+}
+
+.page table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.page table td:first-child {
+  color: var(--v2-fg);
+}
+
+.fixes table td:first-child,
+.fixes table td:last-child {
+  font-size: 0.92em;
+}
+
+.fixes table td:first-child {
+  width: 1%;
+}
+
+.mono {
+  font-family: var(--v2-font-mono);
+  font-size: 0.92em;
+}
+
+/* The plans: the comparison, then the steps and the cost, stacked. */
+.plans {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+
+.plans thead th {
+  font-family: var(--v2-font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  line-height: normal;
+  text-transform: uppercase;
+  color: var(--v2-mut);
+  white-space: nowrap;
+  border-bottom-color: var(--v2-line);
 }
 
 .stack {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
+  display: grid;
+  gap: 20px;
+  min-width: 0;
 }
 
 .padded {
-  padding: 22px 24px;
+  padding: 24px;
+  overflow: hidden;
+  min-width: 0;
 }
 
 .steps {
-  margin: 10px 0 0;
-  padding-left: 18px;
-  font-size: var(--v2-text-small);
+  display: grid;
+  gap: 12px;
+  margin: 14px 0 0;
+  padding-left: 22px;
+  font-size: 15.5px;
+  line-height: 1.6;
   color: var(--v2-fg2);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+}
+
+.steps li::marker {
+  font-family: var(--v2-font-mono);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--v2-fg);
 }
 
 .costLine {
-  margin: 8px 0 12px;
-  font-size: var(--v2-text-small);
+  margin: 12px 0 0;
+  font-size: 15.5px;
+  line-height: 1.6;
   color: var(--v2-fg2);
 }
 
-/* Half-width cards collapse to one column rather than scroll inside a half (DESIGN-LOCK §7.7). */
-@media (max-width: 1100px) {
-  .g2 {
+.costLine:first-of-type {
+  font-family: var(--v2-font-body);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--v2-fg);
+}
+
+.padded > a {
+  margin-top: 20px;
+  min-height: 44px;
+}
+
+@media (max-width: 879px) {
+  .prospect {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
-@media (max-width: 759px) {
+@media (max-width: 560px) {
+  .page {
+    padding-top: 32px;
+    padding-bottom: 64px;
+  }
+
+  .top h1 {
+    font-size: 32px;
+  }
+
+  .top .sub {
+    font-size: 17px;
+  }
+
+  .sec {
+    margin-top: 48px;
+  }
+
+  .trialRow > * {
+    width: 100%;
+  }
+
+  .trialRow [data-v2-button] {
+    width: 100%;
+  }
+
+  .prospect,
+  .padded {
+    padding: 20px 18px;
+  }
+
+  .cardHead {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .page table td,
+  .page table th {
+    padding: 12px 16px;
+  }
+
   .paper {
+    padding: 14px;
+  }
+
+  .paper .onePager {
     padding: 16px;
   }
 
-  .onePager {
-    padding: 20px;
+  .form {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .form > div {
+    flex: none;
+  }
+
+  .form button {
+    width: 100%;
   }
 }
