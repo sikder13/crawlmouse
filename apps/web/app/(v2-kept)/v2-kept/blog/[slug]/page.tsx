@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import BlogPostPage, { generateMetadata as v1Metadata } from '@/app/blog/[slug]/page';
-import { keptPage } from '@/app/(v2-kept)/_lib/KeptShell';
+import { blogPage } from '@/app/(v2-kept)/_lib/BlogShell';
 import { ArticleLayout } from '@/components/blog/ArticleLayout';
 import { checksPublicEnabled } from '@/lib/auth/flags';
 
@@ -36,8 +36,8 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   };
 }
 
-/** `/blog/<slug>` in the v2 shell while V2_CHECKS_PUBLIC is on (CC-36 D3); a 404 with it off. */
+/** `/blog/<slug>` on the v2 design (`BlogShell`) while V2_CHECKS_PUBLIC is on (CC-36 D3); a 404 with it off. */
 export default async function KeptBlogPostPage(props: Props) {
   if (!checksPublicEnabled()) return notFound();
-  return keptPage(await BlogPostPage(props), [ArticleLayout], 'v2');
+  return blogPage(await BlogPostPage(props), 'post', [ArticleLayout]);
 }

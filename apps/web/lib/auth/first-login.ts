@@ -32,11 +32,18 @@
 import { planEffects, type PlannedEffect } from '../billing/effects';
 import { next, type EntitlementSnapshot, type Transition } from '../billing/state-machine';
 import { toTransitionParams, type EntitlementStore } from '../billing/state-machine-apply';
-import { effectiveTier } from '../entitlement-v2';
+import { effectiveTier, type Tier } from '../entitlement-v2';
 import type { FunnelEvent } from '../analytics-events';
 import { TimeZoneSchema } from '@crawlmouse/types/v2';
 import type { FirstTouch } from '../analytics/first-touch';
-import type { DoorStore, FirstAudit, LedgerHash, MemberAccount, Report } from './door-store';
+import type {
+  DoorStore,
+  FirstAudit,
+  FirstAuditOutcome,
+  LedgerHash,
+  MemberAccount,
+  Report,
+} from './door-store';
 import { hashLedgerValue, ledgerValues } from './ledger';
 import { scheduleFor } from './schedule';
 import { siteLimitAt } from './site-limit';
@@ -125,7 +132,26 @@ export interface FirstLoginResult {
   /** A site was named and the account's plan had no room for it (note 032): the landing says so. */
   siteFull: boolean;
   events: DoorEvent[];
+  /** A started trial's end, as the account row holds it (ISO); absent otherwise. */
+  trialEndsAt?: string;
+  /** The account's zone, to say `trialEndsAt` in; present with it. */
+  zone?: string;
+  /**
+   * The site the Sign-up form named, when it was attached or the plan had no room for it; absent when
+   * none was named, the name was not a site, admission refused it, or the account already had it.
+   */
+  site?: NamedSite;
 }
+
+/** What happened to the named site, for the Continue page to say (lane e2). */
+export type NamedSite =
+  | {
+      host: string;
+      added: true;
+      /** The first audit request's answer; null when it threw or there is no requester. */
+      firstCheck: FirstAuditOutcome | null;
+    }
+  | { host: string; added: false; limit: number; tier: Tier };
 
 export async function runFirstLogin(
   deps: FirstLoginDeps,
@@ -136,6 +162,7 @@ export async function runFirstLogin(
   const events: DoorEvent[] = [];
 
   let trial: TrialOutcome = 'not_first';
+  let trialEndsAt: string | undefined;
   let zone = account.timezone;
   if (isFirstLogin(input.emailConfirmedAt, input.lastSignInAt)) {
     // The sign-up: the verify that confirmed the email is the account's first login (CC-41).
@@ -148,6 +175,7 @@ export async function runFirstLogin(
     if (input.firstTouch) await recordFirstTouch(deps, account.accountId, input.firstTouch);
     const decided = await decideTrial(deps, input, account);
     trial = decided.outcome;
+    trialEndsAt = decided.endsAt;
     if (trial === 'started') {
       events.push({ name: 'trial_started', props: { kind: 'pro', variant: decided.variant } });
     }
@@ -156,12 +184,24 @@ export async function runFirstLogin(
   // A site named on Sign-up is attached at any sign-in that has room: an existing account uses the
   // same form ("Already have an account? Use the same form").
   const attached = await attachNamedSite(deps, input, account, zone);
-  const added = attached === 'full' ? null : attached;
+  const full = attached !== null && 'full' in attached ? attached : null;
+  const added = attached !== null && 'siteId' in attached ? attached : null;
+  let site: NamedSite | undefined;
   if (added !== null) {
     events.push({ name: 'site_added', props: { n: added.n } });
-    await requestFirstAudit(deps, account, added, input.userId);
+    const firstCheck = await requestFirstAudit(deps, account, added, input.userId);
+    site = { host: added.host, added: true, firstCheck };
+  } else if (full !== null) {
+    site = { host: full.host, added: false, limit: full.limit, tier: full.tier };
   }
-  return { trial, siteId: added?.siteId ?? null, siteFull: attached === 'full', events };
+  return {
+    trial,
+    siteId: added?.siteId ?? null,
+    siteFull: full !== null,
+    events,
+    ...(trialEndsAt === undefined ? {} : { trialEndsAt, zone }),
+    ...(site === undefined ? {} : { site }),
+  };
 }
 
 /** The account's first-touch row; a failure is reported, not raised. */
@@ -177,18 +217,19 @@ async function recordFirstTouch(
   }
 }
 
-/** The attached site's first audit; a failure is reported, not raised. */
+/** The attached site's first audit and its answer; a failure is reported, not raised, and is null. */
 async function requestFirstAudit(
   deps: FirstLoginDeps,
   account: MemberAccount,
   site: { siteId: string; host: string },
   userId: string,
-): Promise<void> {
-  if (!deps.firstAudit) return;
+): Promise<FirstAuditOutcome | null> {
+  if (!deps.firstAudit) return null;
   try {
-    await deps.firstAudit({ siteId: site.siteId, host: site.host, userId });
+    return await deps.firstAudit({ siteId: site.siteId, host: site.host, userId });
   } catch {
     deps.report('first-audit-failed', { accountId: account.accountId, siteId: site.siteId });
+    return null;
   }
 }
 
@@ -200,7 +241,7 @@ export async function decideTrial(
   deps: FirstLoginDeps,
   input: FirstLoginInput,
   account: MemberAccount,
-): Promise<{ outcome: TrialOutcome; variant: 'no_card' }> {
+): Promise<{ outcome: TrialOutcome; variant: 'no_card'; endsAt?: string }> {
   const variant = trialVariantFor(input.email);
   if (account.state !== 'free' || account.trialUsedAt !== null)
     return { outcome: 'not_eligible', variant };
@@ -242,6 +283,8 @@ export async function decideTrial(
   }
   if (decision.outcome === 'started') {
     await dispatchTrialEffects(deps, account.accountId, stored.snapshot, planned);
+    const endsAt = planned.state.trialEndsAt;
+    if (endsAt !== null) return { outcome: 'started', variant, endsAt: endsAt.toISOString() };
   }
   return { outcome: decision.outcome, variant };
 }
@@ -280,7 +323,11 @@ async function attachNamedSite(
   input: FirstLoginInput,
   account: MemberAccount,
   zone: string,
-): Promise<{ siteId: string; host: string; n: number } | 'full' | null> {
+): Promise<
+  | { siteId: string; host: string; n: number }
+  | { full: true; host: string; limit: number; tier: Tier }
+  | null
+> {
   const raw = input.signup?.site;
   if (typeof raw !== 'string') return null;
   const host = hostFromSiteInput(raw);
@@ -294,7 +341,8 @@ async function attachNamedSite(
   const current = (await deps.store.loadMember(input.userId)) ?? account;
   const tier = effectiveTier(current, now);
   const kept = await deps.store.countActiveSites(account.accountId);
-  if (kept >= siteLimitAt(current, now)) return 'full';
+  const limit = siteLimitAt(current, now);
+  if (kept >= limit) return { full: true, host, limit, tier };
   const inserted = await deps.store.insertSite({
     accountId: account.accountId,
     ownerSeatId: account.ownerSeatId,

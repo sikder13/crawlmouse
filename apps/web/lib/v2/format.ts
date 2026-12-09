@@ -92,6 +92,16 @@ export function dayDate(ts: string, timeZone: string): string {
   return `${p.weekday} ${p.day} ${p.month}`;
 }
 
+/** "Sat 7 Nov 2026", in the given zone: a date that stands alone, with its year. */
+export function dayDateYear(ts: string, timeZone: string): string {
+  const p = parts(
+    ts,
+    { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' },
+    timeZone,
+  );
+  return `${p.weekday} ${p.day} ${p.month} ${p.year}`;
+}
+
 /** "24 Oct", in the given zone. */
 export function dayMonth(ts: string, timeZone: string): string {
   const p = parts(ts, { day: 'numeric', month: 'short' }, timeZone);

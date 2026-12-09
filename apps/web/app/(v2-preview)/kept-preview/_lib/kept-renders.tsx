@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { blogPage } from '@/app/(v2-kept)/_lib/BlogShell';
 import { keptPage } from '@/app/(v2-kept)/_lib/KeptShell';
 import { legalPage } from '@/app/(v2-kept)/_lib/LegalShell';
 import { KeptAiReadinessChecker } from '@/app/(v2-kept)/_lib/KeptAiReadinessChecker';
@@ -14,22 +15,21 @@ const params = (slug: string) => ({ params: Promise.resolve({ slug }) });
 export const KEPT_RENDERS: Record<string, () => Promise<ReactNode>> = {
   'ai-readiness-checker': async () => <KeptAiReadinessChecker />,
   author: async () =>
-    keptPage(
+    blogPage(
       await (await import('@/app/authors/[slug]/page')).default(params('udaay-sikder')),
-      [],
-      'v2',
+      'index',
     ),
-  blog: async () => keptPage((await import('@/app/blog/page')).default(), [], 'v2'),
+  blog: async () => blogPage((await import('@/app/blog/page')).default(), 'index'),
   'blog-research': async () =>
-    keptPage((await import('@/app/blog/research/page')).default(), [], 'v2'),
+    blogPage((await import('@/app/blog/research/page')).default(), 'index'),
   'blog-post': async () =>
-    keptPage(
+    blogPage(
       await (await import('@/app/blog/[slug]/page')).default(params('orphan-pages')),
+      'post',
       [ArticleLayout],
-      'v2',
     ),
-  bot: async () => keptPage((await import('@/app/bot/page')).default()),
-  guides: async () => keptPage((await import('@/app/guides/page')).default(), [], 'v2'),
+  bot: async () => legalPage((await import('@/app/bot/page')).default()),
+  guides: async () => blogPage((await import('@/app/guides/page')).default(), 'guides'),
   status: async () => keptPage((await import('@/app/status/page')).default()),
   takedown: async () => legalPage((await import('@/app/takedown/page')).default()),
   privacy: async () => legalPage((await import('@/app/privacy/page')).default()),

@@ -438,6 +438,29 @@ describe('POST /login/verify verifies', () => {
     expect(res.headers.get('Cache-Control')).toContain('no-store');
   });
 
+  // Lane e2: what the sign-in decided reaches the Continue page, which says it before going on.
+  it('answers JSON with what the sign-in decided; the no-script post still only redirects', async () => {
+    process.env.V2_ACCOUNT_DOOR = '1';
+    const said = {
+      trial: { started: true, endsAt: '2026-11-19T12:00:00.000Z', zone: 'UTC' },
+      site: { host: 'b.example', added: false, limit: 1, tier: 'free' },
+    };
+    afterSignIn.mockResolvedValue({ dest: '/dashboard?notice=upgrade_required', events: [], said });
+    const json = await POST(
+      post({ cm_auth_otp: otp() }, { origin: ORIGIN, accept: 'application/json' }),
+    );
+    expect(await json.json()).toEqual({
+      next: '/dashboard?notice=upgrade_required',
+      events: [],
+      email: USER.email,
+      said,
+    });
+    const plain = await POST(post({ cm_auth_otp: otp() }));
+    expect(plain.status).toBe(303);
+    expect(plain.headers.get('location')).toBe(`${ORIGIN}/dashboard?notice=upgrade_required`);
+    expect(await plain.text()).not.toContain('b.example');
+  });
+
   it('answers JSON on the expired state too, so the page can show it', async () => {
     const res = await POST(post({}, { origin: ORIGIN, accept: 'application/json' }));
     expect(await res.json()).toEqual({ next: '/login/verify/continue?state=expired', events: [] });
