@@ -238,6 +238,7 @@
 .link:focus-visible,
 .plan:focus-visible,
 .footButton:focus-visible,
+.logOut:focus-visible,
 .menuButton:focus-visible {
   outline: 2px solid var(--v2-focus);
   outline-offset: 2px;
@@ -408,11 +409,11 @@
   color: var(--v2-mut);
 }
 
+/* v2-alerts.html cuts the address with an ellipsis; here it wraps instead, so all of it is read
+   (tests/visual/layout.spec.ts: text fits where it is shown). An address that fits looks the same. */
 .email {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .me .signOut {
