@@ -100,9 +100,11 @@ export function SignalsScreen({ data }: { data: SignalsView }) {
                 public pages. One competitor per site on Pro; three on Agency.
               </div>
             </div>
-            <Button size="sm" href={frame.keepHref}>
-              Compare with Pro
-            </Button>
+            {frame.offerHref ? (
+              <Button size="sm" href={frame.offerHref}>
+                Compare with Pro
+              </Button>
+            ) : null}
           </div>
           <Table
             label="Competitor comparison, preview"

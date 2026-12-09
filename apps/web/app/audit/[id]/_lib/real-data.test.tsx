@@ -12,7 +12,10 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { recordedBuild } from '../../../../../../packages/engine/fixtures/v2/build/recorded';
 import { FAILURE_REASONS } from '../../../../../../inngest/check-events';
 import { accountOf, doorDb, signUp } from '../../../../__tests__/v2/_lib/door-pglite';
+import { effectiveTier, type Tier } from '../../../../lib/entitlement-v2';
 import { loadCheckFor } from '../../../../lib/v2/pipeline/load-for';
+import { REPORT_FILES } from '../../../../lib/v2/reports/generate';
+import { parseReportRequest } from '../../../../lib/v2/reports/generate-request';
 import { checkRef, type CheckRead } from '../../../../lib/v2/pipeline/public';
 import { supportMailto } from '../../../../lib/v2/support/mailto';
 import {
@@ -1292,5 +1295,109 @@ describe('/audit/[id]: a deferred check shows what finished, labelled partial, a
     }>;
     const watch = node.props.children.find((c) => isValidElement(c) && c.type === ResumeWatch);
     expect((watch as ReactElement<{ until: string | null }>).props.until).toBe(until);
+  });
+});
+
+/**
+ * Note 138 (journey FAIL on production, a Pro trial's audit): on a kept audit every ask went to
+ * `href="#"` (frame.ts keepHref), and the export offer said "with Pro" to an account that has it.
+ * A kept check is read here through the database's own keep and membership, with the account's plan
+ * from `planOf`; the trial's plan is `effectiveTier`'s, asserted below.
+ */
+describe('a kept audit, read on each plan (note 138)', () => {
+  let owner: string;
+  let siteId: string;
+  const reads = new Map<Tier, ReadyCheck>();
+  const EXPORTS: SegmentKey[] = ['access', 'content', 'structure', 'nojs'];
+
+  beforeAll(async () => {
+    owner = await signUp(db, 'kept-owner@example.com');
+    siteId = first.check.site_id;
+    await keepSite(db, siteId, (await accountOf(db, owner)).id);
+    for (const tier of ['free', 'pro', 'agency'] as const) {
+      reads.set(tier, await ready(FIRST, { userId: owner }, { ...deps, planOf: async () => tier }));
+    }
+  });
+  const page = (tier: Tier, key: SegmentKey) =>
+    html(<SegmentBody read={reads.get(tier)!} segment={key} />);
+  const hidden = (markup: string, name: string) =>
+    new RegExp(`<input type="hidden" name="${name}" value="([^"]*)"/>`).exec(markup)?.[1];
+
+  it('a Pro trial reads its audit on the Pro plan', () => {
+    const trial = {
+      state: 'pro_trial' as const,
+      tier: 'pro' as const,
+      trialVariant: 'no_card' as const,
+      trialEndsAt: new Date(NOW + 7 * 86_400_000),
+      pastDueTier: null,
+      pastDueSince: null,
+    };
+    expect(effectiveTier(trial, new Date(NOW))).toBe('pro');
+    expect(reads.get('pro')!.plan).toBe('pro');
+    expect(reads.get('agency')!.plan).toBe('pro');
+    expect(reads.get('free')!.plan).toBe('free');
+  });
+
+  it.each(
+    SEGMENT_KEYS.flatMap((k) => (['free', 'pro', 'agency'] as const).map((t) => [k, t] as const)),
+  )('the %s page on %s has no link that goes nowhere', (key, tier) => {
+    const markup = page(tier, key);
+    expect(dead(markup)).toEqual([]);
+    // A kept audit has no keep bar, so nothing may point at one.
+    expect(markup).not.toContain('href="#keep"');
+  });
+
+  it.each(EXPORTS.flatMap((k) => (['pro', 'agency'] as const).map((t) => [k, t] as const)))(
+    'the %s page on %s exports this audit as CSV, through the Reports export, and offers no Pro',
+    (key, tier) => {
+      const markup = page(tier, key);
+      const form = /<form[^>]*action="\/api\/reports"[^>]*>/.exec(markup)?.[0];
+      expect(form).toMatch(/ method="post"/);
+      const fields = Object.fromEntries(
+        ['kind', 'format', 'siteId', 'checkId'].map((n) => [n, hidden(markup, n)]),
+      );
+      expect(parseReportRequest(fields)).toEqual({
+        kind: 'raw_export',
+        format: 'csv',
+        siteId,
+        checkId: FIRST,
+      });
+      expect(markup).toMatch(/<button[^>]*type="submit"[^>]*>Export CSV<\/button>/);
+      expect(markup).not.toContain('with Pro');
+    },
+  );
+
+  it.each(SEGMENT_KEYS.flatMap((k) => (['pro', 'agency'] as const).map((t) => [k, t] as const)))(
+    'the %s page on %s offers nothing "with Pro"',
+    (key, tier) => {
+      expect(page(tier, key)).not.toContain('with Pro');
+    },
+  );
+
+  it.each(EXPORTS)(
+    'the %s page on Free offers the export, and the offer opens the plan page',
+    (key) => {
+      const markup = page('free', key);
+      expect(markup).not.toContain('action="/api/reports"');
+      expect(markup).toMatch(/<a[^>]*href="\/settings\/plan"[^>]*>[^<]*CSV with Pro<\/a>/);
+    },
+  );
+
+  it('the overview on Free sends each "See with Pro" to the plan page, never to a card it lacks', () => {
+    const markup = html(<CheckPage read={reads.get('free')!} />);
+    expect(markup).not.toContain('id="pro"');
+    expect(markup).not.toContain('href="#pro"');
+    expect(markup).toMatch(/<a[^>]*href="\/settings\/plan"[^>]*>See with Pro<\/a>/);
+    expect(dead(markup)).toEqual([]);
+  });
+
+  it.each(['pro', 'agency'] as const)('the overview on %s offers nothing "with Pro"', (tier) => {
+    const markup = html(<CheckPage read={reads.get(tier)!} />);
+    expect(markup).not.toContain('with Pro');
+    expect(dead(markup)).toEqual([]);
+  });
+
+  it('the Reports export of a CSV is stored, and so served, as text/csv', () => {
+    expect(REPORT_FILES.csv.contentType).toBe('text/csv; charset=utf-8');
   });
 });

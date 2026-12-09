@@ -6,7 +6,7 @@ import { Table } from '../../Table';
 import { MapSvg } from '../../map/MapSvg';
 import { hasPacketToCopy } from '../../../../lib/v2/view/no-packet';
 import type { StructureMapView, StructureView } from '../../../../lib/v2/view/segment/structure';
-import { SectionFixes, VerdictCard } from './SegmentParts';
+import { ExportCsv, SectionFixes, VerdictCard } from './SegmentParts';
 import { SegmentShell } from './SegmentShell';
 import layout from '../../layout.module.css';
 import styles from './SegmentScreen.module.css';
@@ -82,9 +82,7 @@ export function StructureScreen({ data }: { data: StructureView }) {
               <Button variant="quiet" size="sm" href={orphans.explorerHref}>
                 Open in the explorer
               </Button>
-              <Button variant="quiet" size="sm" href={frame.keepHref}>
-                Export CSV with Pro
-              </Button>
+              <ExportCsv frame={frame} offer="Export CSV with Pro" />
             </div>
           ) : null}
         </div>
@@ -112,12 +110,7 @@ export function StructureScreen({ data }: { data: StructureView }) {
           </p>
         ))}
       </Card>
-      <SectionFixes
-        id="fixes"
-        heading="Fixes for site structure"
-        fixes={data.fixes}
-        ask={frame.keepHref}
-      />
+      <SectionFixes id="fixes" heading="Fixes for site structure" fixes={data.fixes} asks={frame} />
     </SegmentShell>
   );
 }
