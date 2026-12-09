@@ -143,11 +143,7 @@ const PAGES: Kept[] = [
     v1: () => import('@/app/guides/page'),
     target: () => import('./v2-kept/guides/page'),
   },
-  {
-    from: '/login',
-    v1: () => import('@/app/login/page'),
-    target: () => import('./v2-kept/login/page'),
-  },
+  // `/login`'s target is v2's Log in (lane e), not v1's page in the shell: v2-kept/login/page.test.tsx.
   {
     from: '/status',
     v1: () => import('@/app/status/page'),

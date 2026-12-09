@@ -379,6 +379,23 @@ export const PREVIEWS: PreviewEntry[] = [
     kind: 'screen',
     orange: 0,
   },
+  // Lane e, Log in. Its orange element is "Send my sign-in link" ("Try again" once a send failed).
+  { path: '/v2-preview/screens/login', name: 'Log in', kind: 'screen' },
+  { path: '/v2-preview/screens/login/person-check', name: 'Log in, person check', kind: 'screen' },
+  { path: '/v2-preview/screens/login/sending', name: 'Log in, sending', kind: 'screen' },
+  { path: '/v2-preview/screens/login/bad-email', name: 'Log in, email not valid', kind: 'screen' },
+  {
+    path: '/v2-preview/screens/login/rate-limited',
+    name: 'Log in, too many links',
+    kind: 'screen',
+  },
+  { path: '/v2-preview/screens/login/failed', name: 'Log in, could not send', kind: 'screen' },
+  { path: '/v2-preview/screens/login/signed-out', name: 'Log in, just logged out', kind: 'screen' },
+  {
+    path: '/v2-preview/screens/login/next',
+    name: 'Log in, sent here from a page that needs an account',
+    kind: 'screen',
+  },
   { path: '/v2-preview/screens/continue', name: 'Continue', kind: 'screen' },
   { path: '/v2-preview/screens/continue/expired', name: 'Continue, link expired', kind: 'screen' },
   // CC-31, seats and invitations. Seats' orange element is "Invite someone", shown to a reader who
