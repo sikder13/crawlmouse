@@ -29,7 +29,12 @@ function fakeContext(canvas: HTMLCanvasElement) {
     if (canvas.hasAttribute('data-v2-drawn-nodes')) paints++;
   };
   return new Proxy(
-    { canvas, clearRect, createRadialGradient: () => ({ addColorStop: noop }) },
+    {
+      canvas,
+      clearRect,
+      createRadialGradient: () => ({ addColorStop: noop }),
+      measureText: (t: string) => ({ width: t.length * 7 }),
+    },
     {
       get: (t, k) => (k in t ? t[k as keyof typeof t] : noop),
       set: () => true,

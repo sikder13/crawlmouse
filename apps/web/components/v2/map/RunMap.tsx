@@ -28,7 +28,8 @@ const readColours = (el: Element): Colours => {
     bad: v('--v2-m2-bad', '#b42335'),
     s1: v('--v2-m2-s1', '#ffffff'),
     fg2: v('--v2-m2-fg2', '#33425c'),
-    glow: v('--v2-m2-glow', '26,99,201'),
+    glow: v('--v2-m2-glow', '26,99,201').replace(/\s+/g, ''),
+    font: s.fontFamily || 'sans-serif',
   };
 };
 
@@ -88,6 +89,18 @@ export const RunMap = memo(function RunMap({
     const now = performance.now();
     p.paint(now, still);
     c.dataset.v2DrawnNodes = String(p.painted);
+    // The soft pool of glow behind the home page (the file's atmosphere), where it is drawn.
+    const box = wrap.current;
+    if (box && p.home) {
+      box.style.setProperty(
+        '--v2-run-hx',
+        `${Math.round((p.home.x / (box.clientWidth || 1)) * 100)}%`,
+      );
+      box.style.setProperty(
+        '--v2-run-hy',
+        `${Math.round((p.home.y / (box.clientHeight || 1)) * 100)}%`,
+      );
+    }
     c.dataset.v2Midway = String(p.midway);
     if (!still && p.moving(now) && !raf.current) {
       raf.current = requestAnimationFrame(() => {

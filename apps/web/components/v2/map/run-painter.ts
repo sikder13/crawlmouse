@@ -1,5 +1,5 @@
 import { MAP_VIEWBOX, type Point } from '../../../lib/v2/map-layout';
-import { RUN_RADII, type SceneEdge, type SceneNode } from '../../../lib/v2/view/run-map';
+import { RUN_RADII, type SceneEdge, type SceneNode, type Tier } from '../../../lib/v2/view/run-map';
 
 /**
  * Paints the running check's map on two canvases (Running 3, note 031; the file's third drawing):
@@ -45,6 +45,8 @@ export interface Colours {
   fg2: string;
   /** "r,g,b". */
   glow: string;
+  /** The labels' font family. */
+  font: string;
 }
 
 interface NodeRec {
@@ -72,8 +74,15 @@ export class RunPainter {
   private h = 0;
   private dpr = 1;
   private narrow = false;
+  /** The sections the map names, and where; placed again when the scene or the size changes. */
+  private named: { id: string; text: string; count: string }[] = [];
+  private placed: Label[] | null = null;
+  /** The home page, in CSS pixels, after the last paint; null without one. */
+  home: Point | null = null;
   /** Pages drawn in the last paint. */
   painted = 0;
+  /** Sections named in the last paint. */
+  labels = 0;
   /** Of those, the pages drawn mid-way: landing, moving to a new place, or filling in. */
   midway = 0;
 
@@ -98,6 +107,7 @@ export class RunPainter {
     this.h = h;
     this.dpr = Math.max(1, Math.min(3, dpr));
     this.narrow = w < 700;
+    this.placed = null;
     for (const ctx of [this.edgesCtx, this.nodesCtx]) {
       ctx.canvas.width = Math.round(w * this.dpr);
       ctx.canvas.height = Math.round(h * this.dpr);
@@ -150,6 +160,8 @@ export class RunPainter {
       }
     }
     for (const id of [...this.edges.keys()]) if (!edgeIds.has(id)) this.edges.delete(id);
+    this.named = sections(scene, this.narrow ? 2 : 4);
+    this.placed = null;
   }
 
   /** Whether anything is still moving at `now`. */
@@ -278,7 +290,120 @@ export class RunPainter {
       if (land < 1 || (fill > 0 && fill < 1) || t - rec.moveT < MOVE_MS) midway++;
     }
     this.painted = painted;
+
+    // The sections' names, each where it touches no other name and no page (the file's 56 places).
+    const homeRec = [...this.nodes.values()].find((r) => r.node.tier === 0);
+    this.home = homeRec ? at.get(homeRec.node.id)! : null;
+    this.placed ??= this.place(proj, radii);
+    const hair = new Path2D();
+    xN.font = `600 12px ${c.font}`;
+    xN.textBaseline = 'top';
+    xN.lineJoin = 'round';
+    for (const l of this.placed) {
+      const p = at.get(l.id);
+      if (!p) continue;
+      if (l.far) {
+        const cx = Math.max(l.x, Math.min(p.x, l.x + l.w));
+        const cy = Math.max(l.y, Math.min(p.y, l.y + l.h));
+        const d = Math.hypot(cx - p.x, cy - p.y) || 1;
+        const k = (radii[l.tier]! + 3) / d;
+        hair.moveTo(p.x + (cx - p.x) * k, p.y + (cy - p.y) * k);
+        hair.lineTo(cx, cy);
+      }
+      const name = `${l.text} `;
+      xN.lineWidth = 4;
+      xN.strokeStyle = c.s1;
+      xN.fillStyle = c.hub;
+      xN.strokeText(name, l.x + 2, l.y + 2);
+      xN.fillText(name, l.x + 2, l.y + 2);
+      const nx = l.x + 2 + xN.measureText(name).width;
+      xN.font = `500 12px ${c.font}`;
+      xN.fillStyle = c.fg2;
+      xN.strokeText(`· ${l.count}`, nx, l.y + 2);
+      xN.fillText(`· ${l.count}`, nx, l.y + 2);
+      xN.font = `600 12px ${c.font}`;
+    }
+    xN.lineWidth = lw;
+    xN.strokeStyle = c.fg2;
+    xN.globalAlpha = 0.6;
+    xN.stroke(hair);
+    xN.globalAlpha = 1;
+    this.labels = this.placed.length;
     this.midway = midway;
+  }
+
+  /**
+   * Each named section takes the first of 56 places around it (eight directions, seven distances)
+   * that touches no other name, no page and no edge of the drawing area; with none free it is not
+   * named. The box is measured for a two-digit count. Pages are taken where they are going.
+   */
+  private place(proj: (p: Point) => Point, radii: readonly number[]): Label[] {
+    const x = this.nodesCtx;
+    x.font = `600 12px ${this.colours.font}`;
+    const pages = [...this.nodes.values()].map((r) => ({
+      id: r.node.id,
+      at: proj(r.to),
+      r: radii[r.node.tier]!,
+    }));
+    const out: Label[] = [];
+    for (const n of this.named) {
+      const rec = this.nodes.get(n.id);
+      if (!rec) continue;
+      const a = proj(rec.to);
+      const tier = rec.node.tier;
+      const w = Math.ceil(x.measureText(`${n.text} · 99`).width) + 4;
+      const h = 16;
+      const r = radii[tier]! + 5;
+      const spots: [number, number][] = [];
+      for (const d of [r, r + 9, r + 18, r + 30, r + 44, r + 60, r + 78]) {
+        spots.push(
+          [a.x - w / 2, a.y - d - h],
+          [a.x - w / 2, a.y + d],
+          [a.x + d, a.y - h / 2],
+          [a.x - d - w, a.y - h / 2],
+          [a.x + d * 0.7, a.y - d * 0.7 - h],
+          [a.x - d * 0.7 - w, a.y - d * 0.7 - h],
+          [a.x + d * 0.7, a.y + d * 0.7],
+          [a.x - d * 0.7 - w, a.y + d * 0.7],
+        );
+      }
+      const hit = (bx: number, by: number) => {
+        if (bx < 2 || by < 2 || bx + w > this.w - 2 || by + h > this.h - 2) return true;
+        for (const l of out) {
+          if (bx < l.x + l.w + 4 && bx + w + 4 > l.x && by < l.y + l.h + 2 && by + h + 2 > l.y) {
+            return true;
+          }
+        }
+        for (const m of pages) {
+          if (m.id === n.id) continue;
+          const q = m.r + 2;
+          const cx = Math.max(bx, Math.min(m.at.x, bx + w));
+          const cy = Math.max(by, Math.min(m.at.y, by + h));
+          if ((cx - m.at.x) ** 2 + (cy - m.at.y) ** 2 < q * q) return true;
+        }
+        return false;
+      };
+      for (const [bx, by] of spots) {
+        if (hit(bx, by)) continue;
+        const near = Math.hypot(
+          Math.max(bx, Math.min(a.x, bx + w)) - a.x,
+          Math.max(by, Math.min(a.y, by + h)) - a.y,
+        );
+        out.push({
+          id: n.id,
+          text: n.text,
+          count: n.count,
+          tier,
+          x: Math.round(bx),
+          y: Math.round(by),
+          w,
+          h,
+          far: near > r + 12,
+        });
+        break;
+      }
+    }
+    return out;
   }
 
   private page(
@@ -346,4 +471,62 @@ export class RunPainter {
       }
     }
   }
+}
+
+interface Label {
+  id: string;
+  text: string;
+  count: string;
+  tier: Tier;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** Placed away from its section: a hairline ties it there. */
+  far: boolean;
+}
+
+/**
+ * The sections the map names: pages one click from the home page with three or more pages hanging
+ * under them, the most first, at most `max`. A name is the last part of the page's path, and its
+ * count the pages under it now.
+ */
+export function sections(
+  scene: { nodes: SceneNode[]; edges: SceneEdge[] },
+  max: number,
+): { id: string; text: string; count: string }[] {
+  const kids = new Map<string, string[]>();
+  for (const e of scene.edges) {
+    const list = kids.get(e.parent);
+    if (list) list.push(e.id);
+    else kids.set(e.parent, [e.id]);
+  }
+  const under = (id: string): number => {
+    let n = 0;
+    const stack = [...(kids.get(id) ?? [])];
+    const seen = new Set<string>();
+    while (stack.length) {
+      const c = stack.pop()!;
+      if (seen.has(c)) continue;
+      seen.add(c);
+      n++;
+      stack.push(...(kids.get(c) ?? []));
+    }
+    return n;
+  };
+  return scene.nodes
+    .filter((n) => n.tier === 1 || n.tier === 2)
+    .map((n) => ({ n, below: under(n.id) }))
+    .filter((x) => x.below >= 3)
+    .sort((a, b) => b.below - a.below || (a.n.id < b.n.id ? -1 : 1))
+    .slice(0, max)
+    .map(({ n, below }) => {
+      let text = n.id;
+      try {
+        text = new URL(n.id).pathname.split('/').filter(Boolean).pop() ?? n.id;
+      } catch {
+        // Not a URL: named as it is.
+      }
+      return { id: n.id, text, count: below.toLocaleString('en-US') };
+    });
 }
