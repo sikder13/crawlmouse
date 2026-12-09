@@ -77,6 +77,18 @@ const isCut = (line: string): boolean =>
 /** [ "<path> :: <source line>", "why it is safe" ] — the auditable inventory. */
 const INVENTORY: [entry: string, why: string][] = [
   [
+    "apps/web/lib/v2/copy/site.ts :: : `Fixes ${numbers.slice(0, -1).join(', ')} and ${numbers.at(-1)} are open again.`,",
+    'ARRAY slice of the reopened fixes’ numbers, every one but the last, to join them before "and"; no string is cut and every number is named.',
+  ],
+  [
+    'apps/web/lib/v2/view/dashboard-free.ts :: const listed = fixes.slice(0, open.length + PRO_NAMED);',
+    'ARRAY slice of the check’s fixes: the ones Free opens and the next three named with a Pro tag; the rest are counted in the list’s foot ("And N more"), so nothing is withheld silently.',
+  ],
+  [
+    'apps/web/lib/v2/view/dashboard-free.ts :: const open = fixes.slice(0, FREE_FIXES);',
+    'ARRAY slice of the check’s fixes in the engine’s order: the ones Free opens (FREE_FIXES); no string is cut.',
+  ],
+  [
     'apps/web/lib/v2/monitor/alert-rules.ts :: .slice(0, k)',
     "ARRAY slice of a fix's events in time order, up to the one that reopened it, to find the last marking done before it (F-254); no string is cut.",
   ],
