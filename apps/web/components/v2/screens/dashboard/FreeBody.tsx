@@ -32,20 +32,23 @@ function Head({ free }: { free: FreeView }) {
           ))}
         </div>
       </div>
-      <dl className={styles.facts} aria-label={head.factsTitle}>
+      {/* The title sits outside the list: a <dl> holds only its dt/dd groups (axe definition-list). */}
+      <div className={styles.facts}>
         <div className={styles.factsTitle} aria-hidden="true">
           {head.factsTitle}
         </div>
-        {head.facts.map((f) => (
-          <div key={f.key} className={styles.fact}>
-            <dt>
-              <span className={styles.factLabel}>{f.label}</span>
-              {f.sub ? <span className={styles.factSub}>{f.sub}</span> : null}
-            </dt>
-            <dd>{f.grade ? <GradeText grade={f.grade} /> : f.value}</dd>
-          </div>
-        ))}
-      </dl>
+        <dl className={styles.factsList} aria-label={head.factsTitle}>
+          {head.facts.map((f) => (
+            <div key={f.key} className={styles.fact}>
+              <dt>
+                <span className={styles.factLabel}>{f.label}</span>
+                {f.sub ? <span className={styles.factSub}>{f.sub}</span> : null}
+              </dt>
+              <dd>{f.grade ? <GradeText grade={f.grade} /> : f.value}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
     </Card>
   );
 }

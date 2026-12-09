@@ -132,3 +132,15 @@ describe('Free screen 2 (a fix proven)', () => {
     expect(main(doc).textContent).toContain('Fix 1 · before and after');
   });
 });
+
+describe('the facts list holds only its dt/dd groups (axe definition-list)', () => {
+  it('the title sits outside the <dl>; each child of the <dl> is a div of one dt and one dd', () => {
+    const doc = render(backData());
+    const dl = doc.querySelector('dl[aria-label]')!;
+    expect(dl).not.toBeNull();
+    for (const c of Array.from(dl.children)) {
+      expect(c.tagName).toBe('DIV');
+      expect(Array.from(c.children).map((x) => x.tagName)).toEqual(['DT', 'DD']);
+    }
+  });
+});

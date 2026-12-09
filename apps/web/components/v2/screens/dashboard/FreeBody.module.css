@@ -65,7 +65,11 @@
   padding-bottom: 0;
 }
 
-.factsTitle + .fact {
+.factsList {
+  margin: 0;
+}
+
+.factsList > .fact:first-child {
   padding-top: 12px;
 }
 
