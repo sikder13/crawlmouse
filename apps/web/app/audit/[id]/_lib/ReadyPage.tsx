@@ -12,6 +12,7 @@ import { ChangesScreen } from '../../../../components/v2/screens/segment/Changes
 import { ContentScreen } from '../../../../components/v2/screens/segment/ContentScreen';
 import { LinksScreen } from '../../../../components/v2/screens/segment/LinksScreen';
 import { NoJsScreen } from '../../../../components/v2/screens/segment/NoJsScreen';
+import { LiveActions } from '../../../../components/v2/screens/account/LiveActions';
 import { SignalsScreen } from '../../../../components/v2/screens/segment/SignalsScreen';
 import { StructureScreen } from '../../../../components/v2/screens/segment/StructureScreen';
 import { SeatTheme } from '../../../../components/v2/SeatTheme';
@@ -80,7 +81,11 @@ export function segmentScreen(
   }
 }
 
-/** A segment page's body: the screen, told which audit page it is on. */
+/**
+ * A segment page's body: the screen, told which audit page it is on. It is a live page, so its
+ * forms post: the without-JavaScript page's full-render button is an ActionControl, which stops its
+ * submit outside LiveActions (full-render-live.dom.test.tsx).
+ */
 export function SegmentBody({
   read,
   segment,
@@ -92,7 +97,7 @@ export function SegmentBody({
 }) {
   return (
     <AuditPageProvider page={auditPage(read.checkId, 'segment')}>
-      {segmentScreen(read, segment, fullRender)}
+      <LiveActions>{segmentScreen(read, segment, fullRender)}</LiveActions>
     </AuditPageProvider>
   );
 }
