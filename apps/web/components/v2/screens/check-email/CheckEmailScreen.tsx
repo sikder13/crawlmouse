@@ -169,7 +169,14 @@ export function CheckEmailScreen({
                 disabled={!canResend || !pending || sending}
                 onClick={() => pending && sender.request(pending)}
               >
-                {sending ? 'Sending…' : 'Send the link again'}
+                {sending ? (
+                  <>
+                    <span className={styles.spin} aria-hidden="true" />
+                    Sending…
+                  </>
+                ) : (
+                  'Send the link again'
+                )}
               </Button>
             </div>
             {sender.widget}
@@ -178,17 +185,43 @@ export function CheckEmailScreen({
               className={styles.error}
               text={refused ? SEND_COPY[refused] : null}
             />
-            <LiveRegion
+            {/* One live region throughout: D2's boxed info notice once the link is sent again
+                (ck_resent), the person check's line while it runs, and empty before either. */}
+            <div
               role="status"
-              className={styles.message}
-              text={
+              data-v2-addition=""
+              data-v2-note={sentAt !== null ? 'info' : undefined}
+              className={
                 sentAt !== null
-                  ? `Sent again at ${hourMinuteZoned(sentAt.sentAt, sentAt.zone)}. The earlier link no longer works; use the newest email.`
+                  ? styles.note
                   : sender.state === 'verifying'
-                    ? VERIFYING_COPY
-                    : null
+                    ? styles.message
+                    : layout.srOnly
               }
-            />
+            >
+              {sentAt !== null ? (
+                <>
+                  <span className={styles.noteMark}>
+                    <svg viewBox="0 0 12 12" aria-hidden="true">
+                      <path
+                        d="M2.5 6.2 5 8.5l4.5-5"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.6"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  </span>
+                  <p>
+                    <b>Sent again at {hourMinuteZoned(sentAt.sentAt, sentAt.zone)}.</b> The earlier
+                    link no longer works; use the newest email.
+                  </p>
+                </>
+              ) : sender.state === 'verifying' ? (
+                VERIFYING_COPY
+              ) : null}
+            </div>
             <div className={styles.rowLine}>
               <span>Wrong address?</span>
               {fromAudit ? (
