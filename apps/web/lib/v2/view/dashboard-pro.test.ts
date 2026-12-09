@@ -84,3 +84,66 @@ describe('Sites table', () => {
     expect(home().sites.line).toBe('Checked Fri 30 Oct · next Fri 6 Nov');
   });
 });
+
+describe('This week, by site', () => {
+  it('names a newly blocked scored crawler, a proven fix, or no change', () => {
+    // bad-site.json: example-outfitter.com's 30 Oct check opened "Claude-SearchBot is now blocked"
+    // (ai_search, scored); nahltech.com's resolved the orphans with fix …14, number 1, verified 30 Oct.
+    expect(home().sites.rows.map((r) => [r.host, r.week])).toEqual([
+      ['example-outfitter.com', 'Claude-SearchBot blocked'],
+      ['nahltech.com', 'Fix 01 proven'],
+      ['redbirdaviation.com', 'No change'],
+      ['drivepei.ca', 'No change'],
+      ['staging.example-outfitter.dev', 'No change'],
+    ]);
+  });
+});
+
+describe('Changes this week', () => {
+  const c = home().changes!;
+
+  it('lists the 4 largest of the 6 changes in the latest windows', () => {
+    // Windows: example-outfitter.com 4 (two crawlers, a grade note, content), nahltech.com 1,
+    // redbirdaviation.com 1 (a new baseline): 6. The grade note folds into the crawler's row.
+    expect(c.note).toBe('The 4 largest · all 6 in Changes');
+    expect(c.rows.map((r) => r.title)).toEqual([
+      'Claude-SearchBot is now blocked on example-outfitter.com',
+      'nahltech.com: 3 orphan pages now linked',
+      '17 pages changed content on example-outfitter.com',
+      'ClaudeBot is now blocked on example-outfitter.com',
+    ]);
+  });
+
+  it('words each row from the checks: the score move, the pages, when it was found', () => {
+    // AI readability total 41 at check …05, 22 at …06; coverage.pages_crawled 214 = pages_affected;
+    // detected 10:02Z = 06:02 EDT. nahltech.com technical_seo B 79 at …0b, B+ 84 at …0c.
+    expect(c.rows.map((r) => r.line)).toEqual([
+      'robots.txt · all 214 pages · AI readability 41 → 22 · found Fri 30 Oct 06:02',
+      'Technical SEO B 79 → B+ 84 · proven Fri 30 Oct 06:01',
+      'No grade moved',
+      'Not scored: ClaudeBot trains models; it does not answer people · same robots.txt rule',
+    ]);
+  });
+
+  it('links each row where the design does: the fix, the proof, the change', () => {
+    expect(c.rows.map((r) => [r.link.label, r.link.href])).toEqual([
+      [
+        'Open Fix 00',
+        '/audit/c0000000-0000-4000-8000-000000000006/fix/f0000000-0000-4000-8000-000000000000',
+      ],
+      [
+        'Open the proof',
+        '/audit/c0000000-0000-4000-8000-00000000000c/fix/f0000000-0000-4000-8000-000000000014',
+      ],
+      [
+        'Open the change',
+        '/changes?site=50000000-0000-4000-8000-000000000001&change=90000000-0000-4000-8000-000000000004',
+      ],
+      // ClaudeBot has no fix of its own; the same robots.txt rule's fix removes both blocks.
+      [
+        'Open Fix 00',
+        '/audit/c0000000-0000-4000-8000-000000000006/fix/f0000000-0000-4000-8000-000000000000',
+      ],
+    ]);
+  });
+});
