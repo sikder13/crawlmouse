@@ -184,7 +184,7 @@ function fixesNote(d: ViewDataset, check: Check, fixes: SectionFixesView): strin
   const shown = seo.map((x) => (x === null ? null : formatPoints(x)));
   const same = shown.length > 0 && shown.every((x) => x !== null && x === shown[0]);
   // formatPoints prints "+1"; the sentence says the figure without its sign.
-  const each = same ? shown[0]!.slice(1) : null;
+  const each = same ? shown[0]!.replace(/^\+/, '') : null;
   const adds = each
     ? `Each adds ${each} Technical SEO ${each === '1' ? 'point' : 'points'} now`
     : null;
