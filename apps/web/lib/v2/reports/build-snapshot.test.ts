@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { fixture, FIXTURE_NAMES, findCheck, type FixtureName } from '../fixtures';
 import { freeFixes } from '../view/free-fixes';
 import { points } from '../view/result';
+import { effortText } from '../view/segment/fixes';
 import { FIRST_AUDIT } from '../view/segment/test-helpers';
 import { buildPublicSnapshot } from './build-snapshot';
 import { isV2Snapshot, PublicSnapshotV2Schema } from './snapshot';
@@ -35,6 +36,11 @@ describe.each(FIXTURE_NAMES)('buildPublicSnapshot on %s', (name: FixtureName) =>
     expect(snapshot.topFixes.map((f) => f.title)).toEqual(free);
   });
 
+  it('carries each open fix’s effort in words, as the fix page states it, or null', () => {
+    const free = freeFixes(d, findCheck(d, checkId));
+    expect(snapshot.topFixes.map((f) => f.effort)).toEqual(free.map((f) => effortText(f)));
+  });
+
   it('carries no part of any packet: no body, command or check text', () => {
     if (d.fixes.some((f) => f.packet !== null)) expect(packetText(d).length).toBeGreaterThan(0);
     const shown = strings(snapshot);
@@ -62,6 +68,15 @@ describe('isV2Snapshot', () => {
     expect(isV2Snapshot({ grade: 'B', score: 79, sections: [] })).toBe(false);
     expect(isV2Snapshot(null)).toBe(false);
     expect(PublicSnapshotV2Schema.safeParse(v2).success).toBe(true);
+  });
+
+  it('accepts a snapshot minted before fixes carried an effort (§5: a stored report still renders)', () => {
+    const v2 = buildPublicSnapshot(fixture('bad-site'), FIRST_AUDIT['bad-site'], MINTED);
+    const before = { ...v2, topFixes: v2.topFixes.map(({ effort: _e, ...f }) => f) };
+    expect(isV2Snapshot(before)).toBe(true);
+    expect(isV2Snapshot({ ...v2, topFixes: v2.topFixes.map((f) => ({ ...f, effort: '' })) })).toBe(
+      false,
+    );
   });
 });
 
