@@ -207,6 +207,18 @@ export const PREVIEWS: PreviewEntry[] = [
   { path: '/v2-preview/screens/fix/resolved', name: 'Fix, resolved', kind: 'screen', orange: 0 },
   { path: '/v2-preview/screens/dashboard/day0', name: 'Final-Dashboard-Day0', kind: 'screen' },
   { path: '/v2-preview/screens/dashboard', name: 'Final-Dashboard', kind: 'screen' },
+  // The Pro dashboard (v2-dashboard-pro.html), S1: a week with changes, a quiet week, a payment due.
+  { path: '/v2-preview/screens/dashboard-pro', name: 'Final-Dashboard-Pro', kind: 'screen' },
+  {
+    path: '/v2-preview/screens/dashboard-pro/quiet',
+    name: 'Dashboard Pro, quiet week',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/dashboard-pro/payfail',
+    name: 'Dashboard Pro, payment due',
+    kind: 'screen',
+  },
   {
     path: '/v2-preview/screens/dashboard/clean',
     name: 'Dashboard, clean (stand-in Free account, H5)',
