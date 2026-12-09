@@ -1,37 +1,31 @@
 import type { ReactNode } from 'react';
-import { AuditLink } from './AuditPage';
 import styles from './PageHead.module.css';
 
-export interface Crumb {
-  label: string;
-  /** Omitted on the page the reader is on. */
-  href?: string;
-}
-
 /**
- * The audit page's head (v2-audit-overview.html, v2-audit-sections.html): the breadcrumb, and the
- * page's two actions at its right. The actions are the header's former Share and Re-run links, the
- * same `AuditLinks` routes under the approved file's words; an audit page with no route for one
- * draws nothing for it, as before.
+ * The audit page's crumb (d1/092, access.html `.crumb`): the site in the data face, then the page
+ * it is on. The site links back to the audit's overview.
  */
-export function PageHead({ crumbs, signedIn }: { crumbs: Crumb[]; signedIn: boolean }) {
+export function PageHead({
+  domain,
+  overview,
+  title,
+}: {
+  domain: string;
+  overview: string;
+  title: string;
+}) {
   return (
     <nav className={styles.crumb} aria-label="Breadcrumb">
       <ol>
-        {crumbs.map((c) => (
-          <li key={c.label}>
-            {c.href ? <a href={c.href}>{c.label}</a> : <span aria-current="page">{c.label}</span>}
-          </li>
-        ))}
+        <li>
+          <a href={overview} className={styles.site}>
+            {domain}
+          </a>
+        </li>
+        <li>
+          <span aria-current="page">{title}</span>
+        </li>
       </ol>
-      <div className={styles.pact}>
-        <AuditLink to="share" size="sm">
-          Create a public link
-        </AuditLink>
-        <AuditLink to="rerun" size="sm">
-          {signedIn ? 'Run a check now' : 'Start the audit'}
-        </AuditLink>
-      </div>
     </nav>
   );
 }

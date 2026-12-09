@@ -219,8 +219,6 @@ export function segmentFrame(
     tabs: [
       { label: 'Overview', href: hrefs.overview, current: false },
       ...SEGMENT_KEYS.map((k) => segmentTab(k, hrefs.segment(k), k === key)),
-      // The approved file's last tab: the link-map explorer, every page.
-      { label: 'Link map', href: hrefs.map?.all ?? '#', current: false },
     ],
     back: prev
       ? { label: `Back: ${SEGMENTS[prev].backName}`, href: hrefs.segment(prev) }

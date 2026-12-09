@@ -1,19 +1,14 @@
-/* The audit page's head: v2-audit-sections.html .crumb, .pact and .meta. */
+/* The audit page's crumb and meta line: d1/092 access.html .crumb, overview.html .meta. */
 
 .crumb {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 16px;
-  min-height: 40px;
+  padding-top: 22px;
 }
 
 .crumb ol {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 8px;
+  gap: 0 6px;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -24,22 +19,18 @@
 .crumb li {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
 }
 
 .crumb li + li::before {
-  content: '›';
-  color: var(--v2-ctl);
+  content: '/';
 }
 
 .crumb a {
-  color: var(--v2-fg2);
+  color: var(--v2-mut);
   text-decoration: none;
   border-radius: 4px;
-  min-height: 44px;
-  display: inline-flex;
-  align-items: center;
 }
 
 .crumb a:hover {
@@ -47,23 +38,19 @@
   text-decoration: underline;
 }
 
-.crumb [aria-current] {
-  color: var(--v2-fg);
-  font-weight: 500;
-  overflow-wrap: anywhere;
+.site {
+  font-family: var(--v2-font-mono);
+  font-size: 13px;
 }
 
-.pact {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  flex: none;
+.crumb [aria-current] {
+  overflow-wrap: anywhere;
 }
 
 .meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 16px;
+  gap: 0 6px;
   font-size: 13.5px;
   color: var(--v2-mut);
   margin: 0;
@@ -75,31 +62,9 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0 10px;
+  gap: 0 6px;
 }
 
 .meta li + li::before {
-  content: '';
-  width: 3px;
-  height: 3px;
-  border-radius: 50%;
-  background: var(--v2-ctl);
-  margin-right: 10px;
-}
-
-.meta li:first-child {
-  color: var(--v2-fg2);
-  font-weight: 600;
-}
-
-@media (max-width: 719px) {
-  .pact {
-    width: 100%;
-    flex: 1 1 100%;
-  }
-
-  .pact > * {
-    flex: 1 1 0;
-    min-height: 44px;
-  }
+  content: '·';
 }

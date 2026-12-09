@@ -9,9 +9,8 @@ import layout from '../../layout.module.css';
 import styles from './SegmentScreen.module.css';
 
 /**
- * A segment page's frame: the result page's header, the page head (crumb and actions), the
- * section tabs, the page's
- * content, the keep bar in the flow after it, and the back and next links. The next link is the
+ * A segment page's frame (d1/092): the result page's header with "Share with client", the crumb,
+ * the section tabs, the page's content, the keep bar in the flow after it, and the back and next links. The next link is the
  * page's orange element when the page has no free fix to copy (FACTS orange convention).
  */
 export function SegmentShell({
@@ -26,17 +25,15 @@ export function SegmentShell({
   children: ReactNode;
 }) {
   const last = frame.key === 'changes';
-  const signedIn = frame.keptUntil === null;
   return (
-    <ResultShell signedIn={signedIn} pricing mainClassName={styles.main}>
-      <PageHead
-        signedIn={signedIn}
-        crumbs={[
-          { label: 'Free audit', href: '/' },
-          { label: frame.domain, href: frame.tabs[0]!.href },
-          { label: frame.title },
-        ]}
-      />
+    <ResultShell
+      signedIn={frame.keptUntil === null}
+      share={{ keptUntil: frame.keptUntil, label: 'Share with client' }}
+      // 092 draws Re-run on the overview only; it stays here so no page loses a request it made.
+      rerun
+      mainClassName={styles.main}
+    >
+      <PageHead domain={frame.domain} overview={frame.tabs[0]!.href} title={frame.title} />
       <SegmentTabs tabs={frame.tabs} />
       {children}
       {keep && frame.keptUntil ? (

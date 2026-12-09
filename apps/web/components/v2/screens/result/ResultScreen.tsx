@@ -49,7 +49,7 @@ export function ResultShell({
   /** Replaces the result page's spacing for main (the segment pages set their own). */
   mainClassName?: string;
   /** Offer to share the result; `keptUntil` is null once it is kept. */
-  share?: { keptUntil: string | null };
+  share?: { keptUntil: string | null; label?: string };
   rerun?: boolean;
   /** The public header's Pricing link, as the approved audit files draw it for a signed-out reader. */
   pricing?: boolean;
@@ -66,8 +66,13 @@ export function ResultShell({
         <>
           {actions}
           {share ? (
-            <AuditLink to="share" variant="quiet" size="sm" title={shareNote(share.keptUntil)}>
-              Share
+            <AuditLink
+              to="share"
+              variant={share.label ? 'default' : 'quiet'}
+              size="sm"
+              title={shareNote(share.keptUntil)}
+            >
+              {share.label ?? 'Share'}
             </AuditLink>
           ) : null}
           {rerun ? (
