@@ -28,6 +28,17 @@ export const SETTINGS_COPY = {
     cancelled: (plan: string, date: string) => `${plan} is cancelled. It runs until ${date}.`,
     paid: (plan: string, price: number, per: 'month' | 'year') =>
       `You are on ${plan}, $${price} a ${per}.`,
+    factsTitle: 'Your plan',
+    plan: 'Plan',
+    planPeriod: (plan: string, period: 'monthly' | 'yearly') => `${plan}, ${period}`,
+    nextPayment: 'Next payment',
+    payment: (date: string, price: number) => `${date} · $${price}`,
+    ends: 'Ends',
+    card: 'Card',
+    cardEnding: (last4: string) => `ending ${last4}`,
+    noCard: 'none on file',
+    sites: 'Sites',
+    checks: 'Checks',
     free: (sites: number, schedule: string) =>
       `You are on Free: ${count(sites)} ${plural(sites, 'site', 'sites')}, checked ${schedule}.`,
   },

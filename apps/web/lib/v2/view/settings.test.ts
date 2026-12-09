@@ -452,3 +452,69 @@ describe('Plan & billing, the headline (v2-plan.html)', () => {
     );
   });
 });
+
+describe('Plan & billing, the plan’s facts (v2-plan.html "Your plan")', () => {
+  const ch = fixture('challenged-site');
+  const NW = 'a0000000-0000-4000-8000-0000000000c9';
+  const rows = (p: ReturnType<typeof home>['plan']) => p.facts.rows.map((r) => [r.label, r.value]);
+
+  it('paid: the plan, the next payment from renews_at, the card, the sites', () => {
+    // Northwind on 31 Oct: Agency monthly, renews 1 Nov 14:00Z (09:00 EST, Sun 1 Nov), card 4242.
+    const p = settingsView(ch, { accountId: NW, now: '2026-10-31T12:00:00Z' }).plan;
+    expect(p.facts.title).toBe('Your plan');
+    expect(rows(p).slice(0, 3)).toEqual([
+      ['Plan', 'Agency, monthly'],
+      ['Next payment', 'Sun 1 Nov · $99'],
+      ['Card', 'ending 4242'],
+    ]);
+    expect(rows(p)[3]).toEqual(['Sites', p.usage[0]![1]]);
+  });
+
+  it('set to end: no next payment, and when it ends', () => {
+    const p = settingsView(
+      ch,
+      { accountId: NW, now: '2026-10-31T12:00:00Z' },
+      { billingEnd: '2026-12-07T15:00:00Z' },
+    ).plan;
+    expect(rows(p).slice(0, 2)).toEqual([
+      ['Plan', 'Agency, monthly'],
+      ['Ends', 'Mon 7 Dec'],
+    ]);
+  });
+
+  it('on a trial with no card: when it ends, and no card', () => {
+    expect(rows(home().plan)).toEqual([
+      ['Plan', 'Pro, trial'],
+      ['Ends', 'Sat 7 Nov'],
+      ['Card', 'none on file'],
+      ['Sites', '4 of 5'],
+    ]);
+  });
+
+  it('on Free: the plan, its sites and how often they are checked', () => {
+    expect(rows(free().plan)).toEqual([
+      ['Plan', 'Free'],
+      ['Sites', '1 of 1'],
+      ['Checks', 'monthly'],
+    ]);
+  });
+
+  it('past due: no next payment (the last one failed); the owner sees the card', () => {
+    const p = settingsView(ch, ACCOUNT_VIEWERS.withheld()).plan;
+    expect(rows(p).slice(0, 2)).toEqual([
+      ['Plan', 'Agency, monthly'],
+      ['Card', 'ending 4242'],
+    ]);
+  });
+
+  it('a card on file whose digits this reader is not given: no card row, and nothing said of none', () => {
+    // As the card-decides tests build it: the digits blanked, the card still on file (CC-37 Q25).
+    const d = {
+      ...ch,
+      accounts: ch.accounts.map((a) => (a.id === NW ? { ...a, card_last4: null } : a)),
+      cardsOnFile: [NW],
+    };
+    const p = settingsView(d, { accountId: NW, now: '2026-10-31T12:00:00Z' }).plan;
+    expect(p.facts.rows.map((r) => r.label)).toEqual(['Plan', 'Next payment', 'Sites']);
+  });
+});

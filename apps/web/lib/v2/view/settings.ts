@@ -294,6 +294,8 @@ export interface SettingsView {
     title: string;
     /** Plan & billing's headline (v2-plan.html): the plan as it stands, in the same order as `note`. */
     headline: string;
+    /** "Your plan" beside the headline: the plan, when it renews or ends, the card, the sites. */
+    facts: { title: string; rows: { label: string; value: string; note: string | null }[] };
     name: string;
     left: string | null;
     /** The trial's end and what the card on file means, or Free's limits; null on a paid plan. */
@@ -607,6 +609,56 @@ export function settingsView(
                     ? P.paid(plan, yearly, 'year')
                     : P.paid(plan, monthly, 'month')
                   : P.free(a.limits.sites, FREE_SCHEDULE[GATES.free.schedule]),
+      facts: {
+        title: P.factsTitle,
+        rows: [
+          {
+            label: P.plan,
+            value: trial
+              ? COPY.trialName(plan)
+              : paid
+                ? P.planPeriod(plan, a.billing_period_months === 12 ? 'yearly' : 'monthly')
+                : plan,
+            note: null,
+          },
+          // Next payment: the period end of a subscription not set to cancel and not past due.
+          ...(paid && !trial && !pastDue && ending === null && a.renews_at !== null
+            ? [
+                {
+                  label: P.nextPayment,
+                  value: P.payment(
+                    date(a.renews_at),
+                    a.billing_period_months === 12 ? yearly : monthly,
+                  ),
+                  note: null,
+                },
+              ]
+            : []),
+          ...(trial || ending !== null
+            ? [
+                {
+                  label: P.ends,
+                  value: date(ending ?? a.trial_ends_at!),
+                  note: null,
+                },
+              ]
+            : []),
+          // Digits only for a reader given them (CC-37 Q25); a trial with none says so.
+          ...(card !== null && !withheld
+            ? [{ label: P.card, value: P.cardEnding(card), note: null }]
+            : trial && !onFile && !cardTrial
+              ? [{ label: P.card, value: P.noCard, note: null }]
+              : []),
+          {
+            label: P.sites,
+            value: COPY.of(primarySites(v).length, a.limits.sites),
+            note: null,
+          },
+          ...(paid
+            ? []
+            : [{ label: P.checks, value: FREE_SCHEDULE[GATES.free.schedule], note: null }]),
+        ],
+      },
       name: trial ? COPY.trialName(plan) : plan,
       left: days === null ? null : COPY.daysLeft(days),
       // A plan set to end is said first: a card trial set to cancel is not charged.

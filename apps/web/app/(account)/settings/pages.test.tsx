@@ -436,6 +436,9 @@ describe('/settings/plan', () => {
     const h1 = /<h1[^>]*>([^<]*)<\/h1>/.exec(renderToStaticMarkup(el))?.[1];
     expect(h1).toBe((el.props as { data: SettingsView }).data.plan.headline);
     expect(h1).toMatch(/^You are on Free: 1 site, checked monthly\.$/);
+    // The plan's facts beside it, as a list named by its title.
+    const dl = /<dl[^>]*data-v2-plan-facts=""[^>]*>/.exec(renderToStaticMarkup(el))?.[0];
+    expect(dl).toContain('aria-label="Your plan"');
   });
 
   it('the plan page is a 404 for an account manager and a developer', async () => {
