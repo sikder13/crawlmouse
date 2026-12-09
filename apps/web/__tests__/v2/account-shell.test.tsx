@@ -12,6 +12,7 @@ import { AccountFrame } from '../../components/v2/screens/account/AccountFrame';
 import { ActionControl } from '../../components/v2/screens/account/ActionControl';
 import { shellPreview } from '../../app/(v2-preview)/v2-preview/_preview/accounts';
 import { ACCOUNT_NAV } from '../../lib/v2/view/account-actions';
+import { ACCOUNT_ELEMENTS, CC27_ELEMENTS, CC31_ELEMENTS } from './_lib/screens';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -71,7 +72,9 @@ describe('AccountShell', () => {
   it('names the rail Account and its links Main, and marks the current page once', () => {
     expect(out).toMatch(/<aside [^>]*aria-label="Account"/);
     expect(out).toMatch(/<nav [^>]*aria-label="Main"/);
-    expect(out).toMatch(/<a [^>]*aria-current="page"[^>]*><span>Sites<\/span><span[^>]*>5<\/span><\/a>/);
+    expect(out).toMatch(
+      /<a [^>]*aria-current="page"[^>]*><span>Sites<\/span><span[^>]*>5<\/span><\/a>/,
+    );
     expect(out.match(/aria-current/g)).toHaveLength(1);
     expect(out).toMatch(/><span>Alerts<\/span><\/a>/);
   });
@@ -111,6 +114,17 @@ describe('AccountShell', () => {
     expect(before).toMatch(/<\/aside><div[^>]*><header [^>]*data-v2-top-bar=""/);
     expect(before.endsWith('</header>')).toBe(true);
     expect(out.match(/<header/g)).toHaveLength(1);
+  });
+
+  it('names one home link: the bar’s phone logo is drawn, but not a second link to focus or announce', () => {
+    const homes = [...out.matchAll(/<a [^>]*aria-label="Crawlmouse home"[^>]*>/g)].map((m) => m[0]);
+    expect(homes).toHaveLength(2);
+    const inBar = out.slice(out.indexOf('data-v2-top-bar'));
+    const barHome = homes.find((h) => inBar.includes(h))!;
+    expect(barHome).toContain('aria-hidden="true"');
+    expect(barHome).toContain('tabindex="-1"');
+    const railHome = homes.find((h) => h !== barHome)!;
+    expect(railHome).not.toContain('aria-hidden');
   });
 
   it('titles the top bar with the current rail item, or the page’s own title, and holds its actions', () => {
@@ -331,5 +345,27 @@ describe('the rail’s order (v2-flows §1)', () => {
       'Settings',
       'Plan & billing',
     ]);
+  });
+});
+
+describe('every account preview names its page in the top bar', () => {
+  const elements = { ...ACCOUNT_ELEMENTS, ...CC27_ELEMENTS, ...CC31_ELEMENTS };
+  const titled = Object.entries(elements)
+    .map(([path, el]) => [path, renderToStaticMarkup(el())] as const)
+    .filter(([, html]) => html.includes('data-v2-page-title'));
+  it('renders the shell on the account previews', () => {
+    expect(titled.length).toBeGreaterThan(30);
+  });
+  it.each(titled.map(([p]) => p))('%s', (path) => {
+    const html = titled.find(([p]) => p === path)![1];
+    const title = /data-v2-page-title="">([^<]*)</.exec(html)?.[1] ?? '';
+    expect(title.trim()).not.toBe('');
+  });
+  it('titles the agency gate and switch pages by the page the reader came to', () => {
+    const titleOf = (path: string) =>
+      /data-v2-page-title="">([^<]*)</.exec(renderToStaticMarkup(elements[path]!()))?.[1];
+    expect(titleOf('/v2-preview/screens/agency/gate')).toBe('Clients');
+    expect(titleOf('/v2-preview/screens/agency/open')).toBe('Clients');
+    expect(titleOf('/v2-preview/screens/agency/reports/gate')).toBe('Reports');
   });
 });

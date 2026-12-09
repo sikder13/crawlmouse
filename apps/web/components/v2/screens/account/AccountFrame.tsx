@@ -13,9 +13,12 @@ import { ActionControl } from './ActionControl';
 export function AccountFrame({
   shell,
   currentIs,
+  title,
   children,
 }: {
   shell: ShellView;
+  /** The top bar's title where no rail item is this page's (an agency page shown to a non-agency). */
+  title?: string;
   /** `location` on a page under its rail entry (a site page, under Sites). */
   currentIs?: 'page' | 'location';
   children: ReactNode;
@@ -28,6 +31,7 @@ export function AccountFrame({
       badge={shell.badge}
       account={shell.switcher ? <AccountSwitcher switcher={shell.switcher} /> : null}
       currentIs={currentIs}
+      title={title}
       planLine={t ? `Trial · ${t.left}` : p ? p.title : null}
       card={
         p ? (
