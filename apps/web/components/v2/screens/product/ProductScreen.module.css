@@ -114,9 +114,10 @@
 .m2 .btn.acc:hover {
   filter: brightness(1.06);
 }
-/* A plan not on sale yet: the file's span.btn with aria-disabled, at .6 and no pointer (:981). */
+/* A plan not on sale yet: the file's span.btn with aria-disabled and no pointer (:981). Its inline
+   .6 loses to `.ptab .btn[aria-disabled="true"] { opacity: .8 !important }` (:834), so it reads .8. */
 .m2 .btn.off {
-  opacity: 0.6;
+  opacity: 0.8;
   cursor: default;
 }
 .m2 .btn.ghost {
