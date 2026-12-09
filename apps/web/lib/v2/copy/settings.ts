@@ -39,6 +39,7 @@ export const SETTINGS_COPY = {
     noCard: 'none on file',
     sites: 'Sites',
     checks: 'Checks',
+    trialEnded: (plan: string) => `Your ${plan} trial has ended. This account is on Free.`,
     free: (sites: number, schedule: string) =>
       `You are on Free: ${count(sites)} ${plural(sites, 'site', 'sites')}, checked ${schedule}.`,
   },

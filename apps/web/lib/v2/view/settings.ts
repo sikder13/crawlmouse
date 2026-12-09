@@ -484,6 +484,14 @@ export function settingsView(
   ).toISOString();
   const monthly = v.tier === 'agency' ? AGENCY_MONTHLY : PRO_MONTHLY;
   const P = COPY.planHead;
+  // On Free straight after a trial: the state before Free, from the account's own history.
+  const before = a.state === 'free' ? a.state_history.at(-2)?.state : undefined;
+  const endedTrial =
+    before === 'pro_trial'
+      ? ('pro' as const)
+      : before === 'agency_trial'
+        ? ('agency' as const)
+        : null;
   // A trial with a card becomes the plan at its end, and an account past due on Free gets back by
   // updating its card: neither has a Keep. A trial with no card keeps its plan; Free chooses Pro.
   const keep =
@@ -608,7 +616,9 @@ export function settingsView(
                   ? a.billing_period_months === 12
                     ? P.paid(plan, yearly, 'year')
                     : P.paid(plan, monthly, 'month')
-                  : P.free(a.limits.sites, FREE_SCHEDULE[GATES.free.schedule]),
+                  : endedTrial !== null
+                    ? P.trialEnded(PLAN_NAMES[endedTrial])
+                    : P.free(a.limits.sites, FREE_SCHEDULE[GATES.free.schedule]),
       facts: {
         title: P.factsTitle,
         rows: [

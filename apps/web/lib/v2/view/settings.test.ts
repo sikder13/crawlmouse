@@ -428,6 +428,26 @@ describe('Plan & billing, the headline (v2-plan.html)', () => {
     expect(kestrel.plan.headline).toBe('Your Agency trial ends on Mon 16 Nov.');
   });
 
+  it('on Free after a trial: the trial has ended, read from the state before Free', () => {
+    const d = fixture('bad-site');
+    const ended = {
+      ...d,
+      accounts: d.accounts.map((a) => ({
+        ...a,
+        state: 'free' as const,
+        trial_ends_at: null,
+        limits: { ...a.limits, sites: 1 },
+        state_history: [
+          ...a.state_history,
+          { state: 'free' as const, since: '2026-10-30T10:00:00Z' },
+        ],
+      })),
+    };
+    expect(settingsView(ended, ACCOUNT_VIEWERS.home()).plan.headline).toBe(
+      'Your Pro trial has ended. This account is on Free.',
+    );
+  });
+
   it('on Free: the one site and how often it is checked', () => {
     expect(free().plan.headline).toBe('You are on Free: 1 site, checked monthly.');
   });
