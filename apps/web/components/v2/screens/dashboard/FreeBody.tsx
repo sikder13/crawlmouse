@@ -75,7 +75,8 @@ function Sites({ free }: { free: FreeView }) {
                 Paused on Free
               </StatusPill>
             ) : r.since.pills.length ? (
-              <span key="c" className={shared.pills}>
+              // The verdicts behind a "blocked" pill, as the paid table carries them (FACTS I2).
+              <span key="c" className={shared.pills} data-v2-verdicts={r.since.verdicts.join(' ')}>
                 {r.since.pills.map((p) => (
                   <StatusPill key={p.label} state={p.state}>
                     {p.label}

@@ -628,6 +628,8 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Dashboard, withheld                                 | `/v2-preview/screens/dashboard/withheld`                 | screen    |                                       |
 | Dashboard, back on Free                             | `/v2-preview/screens/dashboard/free`                     | screen    |                                       |
 | Dashboard, Free, first check done                   | `/v2-preview/screens/dashboard/free-first`               | screen    |                                       |
+| Dashboard, Free, a second site paused               | `/v2-preview/screens/dashboard/free-paused`              | screen    |                                       |
+| Dashboard, Free, both re-checks used                | `/v2-preview/screens/dashboard/free-rechecks`            | screen    |                                       |
 | Final-Site                                          | `/v2-preview/screens/site`                               | screen    |                                       |
 | Site, clean (stand-in Free account)                 | `/v2-preview/screens/site/clean`                         | screen    |                                       |
 | Site, withheld                                      | `/v2-preview/screens/site/withheld`                      | screen    |                                       |

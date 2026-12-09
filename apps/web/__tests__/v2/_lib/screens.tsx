@@ -17,6 +17,8 @@ import {
   freeBackDataset,
   freeBackViewer,
   freeFirstViewer,
+  freePausedDataset,
+  freeRechecksViewer,
   firstCheckPreview,
   noSiteEarlierPreview,
   noSitePreview,
@@ -127,6 +129,12 @@ export const ACCOUNT_ELEMENTS: Record<string, () => React.ReactElement> = {
   ),
   '/v2-preview/screens/dashboard/free-first': () => (
     <DashboardScreen data={dashboardView(fixture('bad-site'), freeFirstViewer())} />
+  ),
+  '/v2-preview/screens/dashboard/free-paused': () => (
+    <DashboardScreen data={dashboardView(freePausedDataset(), freeBackViewer())} />
+  ),
+  '/v2-preview/screens/dashboard/free-rechecks': () => (
+    <DashboardScreen data={dashboardView(fixture('bad-site'), freeRechecksViewer())} />
   ),
   '/v2-preview/screens/site': () => (
     <SiteScreen data={sitePreview('home')} shell={shellPreview('home')} />

@@ -11,6 +11,8 @@ import {
   freeBackDataset,
   freeBackViewer,
   freeFirstViewer,
+  freePausedDataset,
+  freeRechecksViewer,
 } from '../../../../app/(v2-preview)/v2-preview/_preview/accounts';
 import { dashboardView } from '../../../../lib/v2/view/dashboard';
 import { fixture } from '../../../../lib/v2/fixtures';
@@ -81,5 +83,39 @@ describe('the Free sites table', () => {
     const paused = rows.filter((r) => r.textContent!.includes('Paused on Free'));
     expect(paused.length).toBe(backData().free!.sites.filter((s) => s.paused).length);
     expect(paused.every((r) => r.textContent!.includes('With Pro'))).toBe(true);
+  });
+});
+
+describe('Free screens 3 and 4 (re-checks used, a second site paused)', () => {
+  const pausedData = () => dashboardView(freePausedDataset(), freeBackViewer());
+  const rechecksData = () => dashboardView(fixture('bad-site'), freeRechecksViewer());
+
+  it('links Remove this site to the kept site’s settings, with Keep Pro the one primary', () => {
+    const doc = render(pausedData());
+    expect(doc.querySelector('h1')!.textContent).toBe(
+      'Free checks one site, so nahltech.com is paused.',
+    );
+    const remove = [...main(doc).querySelectorAll('a')].find(
+      (a) => a.textContent === 'Remove this site',
+    )!;
+    expect(remove.getAttribute('href')).toBe(
+      '/sites/50000000-0000-4000-8000-000000000001#settings',
+    );
+    const primaries = [...main(doc).querySelectorAll('[data-v2-primary]')];
+    expect(primaries.map((p) => p.textContent?.replace(' in the summary', ''))).toEqual([
+      'Keep Pro, $19 a month',
+    ]);
+  });
+
+  it('lists the counted re-checks and when the next is free, with no fix to open in the head', () => {
+    const doc = render(rechecksData());
+    const text = main(doc).textContent!;
+    for (const t of ['Re-checks, last 24 hours', 'a fix re-check', 'run by you', 'Next']) {
+      expect(text).toContain(t);
+    }
+    const head = doc.querySelector('h1')!.closest('section, div')!;
+    expect([...head.querySelectorAll('a')].some((a) => /^Open Fix/.test(a.textContent!))).toBe(
+      false,
+    );
   });
 });

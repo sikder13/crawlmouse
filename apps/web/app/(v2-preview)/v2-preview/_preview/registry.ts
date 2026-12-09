@@ -220,6 +220,16 @@ export const PREVIEWS: PreviewEntry[] = [
     name: 'Dashboard, Free, first check done',
     kind: 'screen',
   },
+  {
+    path: '/v2-preview/screens/dashboard/free-paused',
+    name: 'Dashboard, Free, a second site paused',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/dashboard/free-rechecks',
+    name: 'Dashboard, Free, both re-checks used',
+    kind: 'screen',
+  },
   { path: '/v2-preview/screens/site', name: 'Final-Site', kind: 'screen' },
   {
     path: '/v2-preview/screens/site/clean',
