@@ -2,18 +2,20 @@ import { Button } from '../../Button';
 import { Card } from '../../Card';
 import { Heading } from '../../Heading';
 import { StatusPill } from '../../StatusPill';
-import { Table } from '../../Table';
+import { RecordTable } from '../../RecordTable';
 import type { SignalsView } from '../../../../lib/v2/view/segment/signals';
 import { numberWord } from '../../../../lib/v2/words';
-import { RecommendationTag, VerdictCard } from './SegmentParts';
+import { VerdictCard } from './SegmentParts';
 import { SegmentShell } from './SegmentShell';
 import layout from '../../layout.module.css';
 import styles from './SegmentScreen.module.css';
 import own from './SignalsScreen.module.css';
 
 /**
- * Agent-readiness signals (Final-Seg-Signals): the verdict, the seven signals with what the check
- * found and what each is worth, and, when the audit named one, a competitor held for Pro.
+ * Agent-readiness signals, as the owner-approved file draws it (d2 research, v2-audit-sections.html,
+ * `data-tab="signals"`; CTO note 093): the verdict, one framed table of the signals with what the
+ * check found and what each is worth (a card per signal on a phone), the competitor against this
+ * site, and the ask to compare one when the reader's plan compares none.
  */
 export function SignalsScreen({ data }: { data: SignalsView }) {
   const { frame, competitor } = data;
@@ -27,130 +29,123 @@ export function SignalsScreen({ data }: { data: SignalsView }) {
         coverage={data.coverage}
       />
       <Card as="section" className={styles.panel}>
-        <div className={`${layout.row} ${styles.hd}`}>
-          <div>
-            <Heading level={2} size="s">
-              The {numberWord(data.rows.length)} signals, what each does, and whether it has a
-              measured effect
-            </Heading>
-            <div className={styles.sub}>
-              &quot;Measured lift&quot; means we have seen the signal change how a named engine or
-              agent treats a site in our own crawls. Honest answer for most: not yet.
-            </div>
-          </div>
+        <div className={`${layout.row} ${own.head}`}>
+          <Heading level={2} size="s">
+            The {numberWord(data.rows.length)} signals
+          </Heading>
+          <span className={own.tested}>{data.coverage.read}</span>
         </div>
-        <Table
-          label="Agent-readiness signals"
-          columns={[
-            { header: 'Signal' },
-            { header: 'Status', hideOnPhone: true },
-            { header: 'Our advice' },
-            { header: 'Measured lift', hideOnPhone: true },
-            { header: 'Who reads it', hideOnPhone: true },
-            { header: 'Where we looked', hideOnPhone: true },
-          ]}
-          rows={data.rows.map((r) => ({
-            key: r.signal,
+        <div className={own.body}>
+          <RecordTable
+            label="Agent-readiness signals"
+            columns={[
+              { header: 'Signal' },
+              { header: 'Status' },
+              { header: 'What to do' },
+              { header: 'Measured effect' },
+              { header: 'Who reads it' },
+              { header: 'Grade' },
+            ]}
+            rows={data.rows.map((r) => ({
+              key: r.signal,
+              cells: [
+                <>
+                  <b className={own.name}>{r.name}</b>
+                  <span className={own.where}>{r.where}</span>
+                </>,
+                <StatusPill key="s" state={r.status.state}>
+                  {r.status.label}
+                </StatusPill>,
+                r.advice,
+                r.lift,
+                r.readers,
+                r.weight ?? 'Not checked in this audit.',
+              ],
+            }))}
+          />
+        </div>
+      </Card>
+      {/* F-256: on a plan that compares competitors, each compared one in full, with no ask. */}
+      {data.compared.map((c) => (
+        <Against key={c.host} host={c.host} verdict={c.verdict} rows={c.rows} />
+      ))}
+      {data.compared.length === 0 && competitor ? (
+        <Against host={competitor.host} verdict={competitor.verdict} rows={competitor.rows} />
+      ) : null}
+      {data.compared.length === 0 ? <CompareAsk frame={frame} /> : null}
+    </SegmentShell>
+  );
+}
+
+interface CompareRow {
+  measure: string;
+  own: string;
+  theirs: string;
+  pro?: boolean;
+}
+
+/** "Against <host>": this site and one competitor, measure by measure (the file's `.mtx`). */
+function Against({
+  host,
+  verdict,
+  rows,
+}: {
+  host: string;
+  verdict: string | null;
+  rows: CompareRow[];
+}) {
+  return (
+    <Card as="section" className={styles.panel}>
+      <div className={own.against}>
+        <Heading level={2} size="s">
+          Against {host}
+        </Heading>
+        {verdict ? <p className={own.verdict}>{verdict}</p> : null}
+      </div>
+      <div className={own.body}>
+        <RecordTable
+          label={`Against ${host}`}
+          columns={[{ header: 'Measure' }, { header: 'You' }, { header: host }]}
+          rows={rows.map((r) => ({
+            key: r.measure,
             cells: [
-              <>
-                {r.name}
-                {/* On a phone the status moves under the name, as the locked page does it. */}
-                <div className={own.phoneOnly}>
-                  <StatusPill state={r.status.state}>{r.status.label}</StatusPill>
-                </div>
-                <div data-v2-addition="">
-                  {r.weight ? <div className={own.weight}>{r.weight}</div> : null}
-                  <div className={own.tag}>
-                    <RecommendationTag r={r.recommendation} />
-                  </div>
-                </div>
-              </>,
-              <StatusPill key="s" state={r.status.state}>
-                {r.status.label}
-              </StatusPill>,
-              <>
-                {r.advice}
-                <div className={`${own.phoneOnly} ${own.weight}`}>Measured lift: {r.lift}</div>
-                {/* The two columns a phone hides, kept as lines so no fact is lost (WCAG 1.4.10). */}
-                <div className={`${own.phoneOnly} ${own.weight}`} data-v2-addition="">
-                  Who reads it: {r.readers}
-                </div>
-                <div className={`${own.phoneOnly} ${own.weight}`} data-v2-addition="">
-                  Where we looked: <span className={own.where}>{r.where}</span>
-                </div>
-              </>,
-              r.lift,
-              r.readers,
-              <span key="w" className={own.where}>
-                {r.where}
+              r.measure,
+              <span key="o" className={own.num}>
+                {r.own}
+              </span>,
+              <span key="t" className={r.pro ? `${own.num} ${layout.mut}` : own.num}>
+                {r.theirs}
               </span>,
             ],
           }))}
         />
-      </Card>
-      {competitor ? (
-        <Card as="section" className={styles.panel}>
-          <div className={`${layout.row} ${styles.hd}`}>
-            <div>
-              <Heading level={2} size="s">
-                How {competitor.host} compares
-              </Heading>
-              <div className={styles.sub}>
-                {competitor.host} was named in the audit form and audited the same way from its
-                public pages. One competitor per site on Pro; three on Agency.
-              </div>
-            </div>
-            {frame.offerHref ? (
-              <Button size="sm" href={frame.offerHref}>
-                Compare with Pro
-              </Button>
-            ) : null}
-          </div>
-          <Table
-            label="Competitor comparison, preview"
-            columns={[
-              { header: 'Measure' },
-              { header: frame.domain, numeric: true, mono: true },
-              { header: competitor.host, numeric: true, mono: true },
-            ]}
-            rows={competitor.rows.map((r) => ({
-              key: r.measure,
-              cells: [
-                r.measure,
-                r.own,
-                r.pro ? <span className={layout.mut}>{r.theirs}</span> : r.theirs,
-              ],
-            }))}
-          />
-          {competitor.verdict ? <div className={own.foot}>{competitor.verdict}</div> : null}
-        </Card>
-      ) : null}
-      {/* F-256: on a plan that compares competitors, each compared one in full, with no ask. */}
-      {data.compared.map((c) => (
-        <Card as="section" className={styles.panel} key={c.host} data-v2-addition="">
-          <div className={`${layout.row} ${styles.hd}`}>
-            <div>
-              <Heading level={2} size="s">
-                How {c.host} compares
-              </Heading>
-              <div className={styles.sub}>
-                {c.host} is on this site’s competitor list, and is audited the same way from its
-                public pages.
-              </div>
-            </div>
-          </div>
-          <Table
-            label={`Competitor comparison, ${c.host}`}
-            columns={[
-              { header: 'Measure' },
-              { header: frame.domain, numeric: true, mono: true },
-              { header: c.host, numeric: true, mono: true },
-            ]}
-            rows={c.rows.map((r) => ({ key: r.measure, cells: [r.measure, r.own, r.theirs] }))}
-          />
-          {c.verdict ? <div className={own.foot}>{c.verdict}</div> : null}
-        </Card>
-      ))}
-    </SegmentShell>
+      </div>
+    </Card>
+  );
+}
+
+/**
+ * The ask when no competitor is compared: an unkept audit is asked to keep it (the keep card), a
+ * kept one read on Free goes to the plan page. A paid plan compares one and never sees this.
+ */
+function CompareAsk({ frame }: { frame: SignalsView['frame'] }) {
+  const unkept = frame.keptUntil !== null;
+  const href = unkept ? '#keep' : frame.offerHref;
+  if (!href) return null;
+  return (
+    <Card as="section" className={`${styles.panel} ${own.ask}`}>
+      <div>
+        <Heading level={3} size="s">
+          Compare with a competitor, with Pro
+        </Heading>
+        <p className={own.askText}>
+          Pro compares each site with the competitors you name: crawler access, text without
+          JavaScript and the signals, side by side.
+        </p>
+      </div>
+      <Button size="sm" href={href}>
+        {unkept ? 'Keep this audit' : 'Start 14 days of Pro'}
+      </Button>
+    </Card>
   );
 }

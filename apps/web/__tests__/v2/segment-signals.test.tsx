@@ -60,8 +60,7 @@ describe.each(SEGMENT_VARIANTS)('Signals, %s', (variant) => {
     expect('read' in d.coverage ? d.coverage.read : null).toBe(data.coverage.read);
   });
 
-  it('shows each signal’s class, and says so where a signal carries no weight', () => {
-    expect(html.match(/data-v2-recommendation="/g) ?? []).toHaveLength(data.rows.length);
+  it('says so where a signal carries no weight', () => {
     const none = data.rows.filter((r) => r.weight === 'Carries no weight in the grade.').length;
     expect(html.split('Carries no weight in the grade.').length - 1).toBe(none);
   });
