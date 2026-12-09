@@ -502,7 +502,10 @@ function useHeldCells(ended: boolean) {
 /** On a phone the line keeps one line by showing the path's end, cut in the text, not by the box. */
 const SHORT_PATH = 28;
 function shortPath(path: string): string {
-  return path.length <= SHORT_PATH ? path : `…${path.slice(-(SHORT_PATH - 1))}`;
+  // By code point, so the cut never lands between the halves of a surrogate pair.
+  const chars = Array.from(path);
+  if (chars.length <= SHORT_PATH) return path;
+  return `…${chars.slice(1 - SHORT_PATH).join('')}`;
 }
 
 function Leave() {
