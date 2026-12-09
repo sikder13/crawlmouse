@@ -26,6 +26,7 @@ import {
   primarySites,
   resultChecks,
   viewAt,
+  type AccountView,
   type Viewer,
 } from './account';
 import { ACCOUNT_ACTIONS, action, type ActionView, type RouteSpec } from './account-actions';
@@ -38,8 +39,9 @@ import {
   OWN_ACCOUNT_COPY as OWN,
   REFUSAL_SENTENCES,
   SETTINGS_NOTICES as NOTICES,
+  type Notice,
 } from '../copy/settings-notices';
-import { EMAIL_UNDO_DAYS } from '../account/email-change-page';
+import { EMAIL_CHANGE_LINK_MINUTES, EMAIL_UNDO_DAYS } from '../account/email-change-page';
 import type { SeatRole } from '../account/profile';
 import { SUPPORT_COPY } from '../copy/support';
 import { supportMailto } from '../support/mailto';
@@ -252,7 +254,16 @@ export interface EmailKindRowView {
 
 export interface SettingsView {
   shell: ShellView;
-  header: { title: string; line: string };
+  header: {
+    title: string;
+    line: string;
+    /** The sentence the page opens with (v2-settings.html): the sites watched, or Free's terms. */
+    headline: string;
+    body: string | null;
+    /** Plan & billing for the owner, Sites before any site; null otherwise. Never the orange one. */
+    action: ActionView | null;
+    facts: { title: string; rows: { label: string; value: string; note: string | null }[] };
+  };
   account: {
     title: string;
     email: FieldView;
@@ -523,6 +534,7 @@ export function settingsView(
     header: {
       title: COPY.title,
       line: [a.email, trial ? COPY.trialLeft(plan, days!) : plan].join(' · '),
+      ...settingsHead(v, owner),
     },
     account: {
       title: COPY.accountTitle,
@@ -792,5 +804,113 @@ export function deleteStepView(
         ? routeAction('deleteAccount', COPY.sendDeleteLink)
         : null,
     back: action('emailSettings', COPY.keepAccount),
+  };
+}
+
+const INTEGRATION_NAMES: Record<AccountView['account']['integrations'][number]['kind'], string> = {
+  slack: 'Slack',
+  search_console: 'Search Console',
+  vercel: 'Vercel',
+  cloudflare_analytics: 'Cloudflare Analytics',
+  vercel_drain: 'Vercel log drain',
+};
+
+/** The head of Settings, from the account's sites and integrations as they stand (v2-settings.html). */
+function settingsHead(
+  v: AccountView,
+  owner: boolean,
+): Pick<SettingsView['header'], 'headline' | 'body' | 'action' | 'facts'> {
+  const H = COPY.head;
+  const a = v.account;
+  const sites = v.d.sites.filter((s) => !s.staging_of_site_id);
+  const staging = v.d.sites.length - sites.length;
+  const connected = a.integrations.filter((i) => i.connected).map((i) => INTEGRATION_NAMES[i.kind]);
+  const plan = owner ? action('plan', H.toPlan, {}) : null;
+  const row = (label: string, value: string, note: string | null = null) => ({
+    label,
+    value,
+    note,
+  });
+  if (!sites.length) {
+    return {
+      headline: H.ready,
+      body: H.readyBody,
+      action: action('dashboard', H.toSites, {}),
+      facts: {
+        title: H.thisAccount,
+        rows: [
+          row(H.signIn, a.email),
+          row(H.sites, H.noneYet),
+          row(H.connected, connected.length ? connected.join(', ') : H.nothingYet),
+        ],
+      },
+    };
+  }
+  if (v.tier === 'free') {
+    const checked = primarySite(v);
+    const paused = sites.length - 1;
+    return {
+      headline: H.freeHeadline(checked.host, paused, connected),
+      body: null,
+      action: plan,
+      facts: {
+        title: H.onFree,
+        rows: [
+          row(H.checked, checked.host, H.monthly),
+          ...(paused ? [row(H.paused, H.sitesCount(paused), H.keptHistory)] : []),
+          ...(connected.length ? [row(connected.join(', '), H.pausedValue)] : []),
+        ],
+      },
+    };
+  }
+  return {
+    headline: H.watched(sites.length, connected),
+    body: H.signInBody(a.email),
+    action: plan,
+    facts: {
+      title: H.thisAccount,
+      rows: [
+        row(H.signIn, a.email),
+        row(H.sites, H.slots(sites.length, a.limits.sites), staging ? H.andStaging(staging) : null),
+        row(H.connected, connected.length ? connected.join(', ') : H.nothingYet),
+      ],
+    },
+  };
+}
+
+/**
+ * The head after a form sends the reader back (v2-settings.html screens 5 and 6): the outcome is the
+ * headline. After the address change's link goes out it says where to look and for how long; the
+ * address the link went to is not on the redirect, so it is not named. Otherwise the account's facts
+ * stay, and a refusal drops the head's action so the refusal stands alone.
+ */
+export function noticeHead(
+  header: SettingsView['header'],
+  notice: Notice | null,
+  email: string,
+): SettingsView['header'] {
+  if (notice === null) return header;
+  const H = COPY.head;
+  if (notice.kind === 'email_sent') {
+    return {
+      ...header,
+      headline: H.emailSent,
+      // The sentence the page said before, which names the undo link the old address gets.
+      body: notice.text,
+      action: null,
+      facts: {
+        title: H.theChange,
+        rows: [
+          { label: H.from, value: email, note: null },
+          { label: H.linkWorks, value: H.minutes(EMAIL_CHANGE_LINK_MINUTES), note: H.once },
+        ],
+      },
+    };
+  }
+  return {
+    ...header,
+    headline: notice.text,
+    body: null,
+    action: notice.tone === 'error' ? null : header.action,
   };
 }

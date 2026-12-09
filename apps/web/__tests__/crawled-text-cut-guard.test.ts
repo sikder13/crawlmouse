@@ -77,6 +77,26 @@ const isCut = (line: string): boolean =>
 /** [ "<path> :: <source line>", "why it is safe" ] — the auditable inventory. */
 const INVENTORY: [entry: string, why: string][] = [
   [
+    "apps/web/lib/v2/copy/fix-account.ts :: `Re-checking ${host} for Fix ${n}.${about === null ? '' : ` ${about[0]!.toUpperCase()}${about.slice(1)}.`}`,",
+    'Our own words ("about 2 minutes", from aboutMinutes) with the first letter raised to open a sentence; every character after the first is kept, nothing is cut.',
+  ],
+  [
+    'apps/web/lib/v2/view/fix-account.ts :: return /^[A-Z][a-z]/.test(t) ? `${t[0]!.toLowerCase()}${t.slice(1)}` : t;',
+    'A fix title written by the engine (not crawled text), its first letter lowered to follow "Fixed, and proven:"; every character after the first is kept, nothing is cut.',
+  ],
+  [
+    "apps/web/lib/v2/copy/site.ts :: : `Fixes ${numbers.slice(0, -1).join(', ')} and ${numbers.at(-1)} are open again.`,",
+    'ARRAY slice of the reopened fixes’ numbers, every one but the last, to join them before "and"; no string is cut and every number is named.',
+  ],
+  [
+    'apps/web/lib/v2/view/dashboard-free.ts :: const listed = fixes.slice(0, open.length + PRO_NAMED);',
+    'ARRAY slice of the check’s fixes: the ones Free opens and the next three named with a Pro tag; the rest are counted in the list’s foot ("And N more"), so nothing is withheld silently.',
+  ],
+  [
+    'apps/web/lib/v2/view/dashboard-free.ts :: const open = fixes.slice(0, FREE_FIXES);',
+    'ARRAY slice of the check’s fixes in the engine’s order: the ones Free opens (FREE_FIXES); no string is cut.',
+  ],
+  [
     'apps/web/lib/v2/monitor/alert-rules.ts :: .slice(0, k)',
     "ARRAY slice of a fix's events in time order, up to the one that reopened it, to find the last marking done before it (F-254); no string is cut.",
   ],
@@ -461,8 +481,16 @@ const INVENTORY: [entry: string, why: string][] = [
     'array slice \u2014 cannot split a surrogate pair',
   ],
   [
-    'apps/web/components/v2/screens/crawl/CrawlScreen.tsx :: const shown = frame.findings.slice(0, FINDINGS_SHOWN);',
-    'ARRAY slice over the crawl frame\'s findings in the CC-22 preview screens (development-only, never persisted): no string is indexed, so no surrogate pair can be split. The strip shows the newest one and states the rest as a count ("and N earlier, all in the result").',
+    'apps/web/components/v2/screens/crawl/CrawlScreen.tsx :: return `${day}, ${d.toISOString().slice(11, 16)} UTC`;',
+    "Not a cut of crawled text: the hours and minutes of the check's start, an ISO timestamp of our own clock, in the running page's credit line.",
+  ],
+  [
+    "apps/web/components/v2/screens/crawl/CrawlScreen.tsx :: return `…${chars.slice(1 - SHORT_PATH).join('')}`;",
+    "ARRAY slice of a crawled path's code points (Array.from), so no surrogate pair is split; display only, the phone's 'Just read' line, never persisted.",
+  ],
+  [
+    'apps/web/components/v2/map/run-painter.ts :: .slice(0, max)',
+    "ARRAY slice of the running map's sections, largest first, to the four (two on a phone) it names; no string is indexed. A name is the last segment of a parsed URL path, drawn whole.",
   ],
   [
     'apps/web/components/v2/screens/home/HomeMotion.tsx :: const vis = live.map((v, i) => v && live.slice(i + 1).filter(Boolean).length < 3);',
@@ -503,6 +531,10 @@ const INVENTORY: [entry: string, why: string][] = [
   [
     "apps/web/lib/v2/copy/dashboard.ts :: ? `${kinds.slice(0, -1).join(', ')}, and ${kinds.at(-1)}`",
     'ARRAY slice over the kinds of email an account gets (clauses the copy writes, no crawled text) in the CC-26 account previews (development-only, never persisted): no string is indexed, so no surrogate pair can be split. It joins every kind but the last before ", and", as the locked page lists them.',
+  ],
+  [
+    'apps/web/lib/v2/view/dashboard-pro.ts :: .slice(0, CHANGES_SHOWN)',
+    "ARRAY slice over change records in the Pro dashboard (S1 train 2; previews only, never persisted): no string is indexed, so no surrogate pair can be split. The four largest changes by effect; the card's note states how many there are in all.",
   ],
   [
     'apps/web/lib/v2/view/dashboard.ts :: const shown = all.slice(-HISTORY_CHECKS);',

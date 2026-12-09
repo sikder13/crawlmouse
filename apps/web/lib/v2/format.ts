@@ -27,6 +27,25 @@ export function dateTimeUtc(ts: string): string {
   return `${p.day} ${p.month} ${p.year}, ${p.hour}:${p.minute} UTC`;
 }
 
+/** "Sun 25 Oct 2026, 02:34 UTC": when a shared report's check finished. */
+export function weekdayDateTimeUtc(ts: string): string {
+  const p = parts(ts, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  return `${p.weekday} ${p.day} ${p.month} ${p.year}, ${p.hour}:${p.minute} UTC`;
+}
+
+/** "Thu 12 Nov 2026", the UTC date: the day a report was shared. */
+export function weekdayDateUtc(ts: string): string {
+  const p = parts(ts, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  return `${p.weekday} ${p.day} ${p.month} ${p.year}`;
+}
+
 /** "26 Oct, 02:34 UTC". */
 export function dayTimeUtc(ts: string): string {
   const p = parts(ts, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -203,6 +222,26 @@ export function nextWeekly(
     if (at > Date.parse(now)) return new Date(at).toISOString();
   }
   throw new Error(`No weekly check within eight days of ${now}`);
+}
+
+/**
+ * The next monthly check after `now`: the first given ISO weekday of a month at the hour on the
+ * zone's clock, strictly after `now`, this month or a later one (`next_check_after`, migration
+ * v2_028, whose monthly branch this mirrors).
+ */
+export function nextMonthly(
+  schedule: { iso_weekday: number; hour_local: number },
+  now: string,
+  timeZone: string,
+): string {
+  const today = new Date(localDate(now, timeZone));
+  for (let i = 0; i <= 2; i++) {
+    const first = Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + i, 1);
+    const shift = (schedule.iso_weekday - (new Date(first).getUTCDay() || 7) + 7) % 7;
+    const at = atLocalHour(first + shift * DAY_MS, schedule.hour_local, timeZone);
+    if (at > Date.parse(now)) return new Date(at).toISOString();
+  }
+  throw new Error(`No monthly check within three months of ${now}`);
 }
 
 /** "2 min 11 s", "54 s". */

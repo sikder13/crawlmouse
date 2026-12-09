@@ -24,8 +24,8 @@ test.describe('crawl frame strip', () => {
         getComputedStyle(document.documentElement).getPropertyValue('--v2-bg').trim(),
       );
       expect(token, 'the design tokens are loaded').not.toBe('');
-      // The stage: the status panel, the map, the log and the crawler verdicts.
-      const stage = page.locator('main > section').nth(1);
+      // The stage: the title row and counts, the map, "Just read", the key and the credit.
+      const stage = page.locator('main section[data-v2-replay]');
       await stage.screenshot({
         path: `${OUT}crawl-${String(at).padStart(6, '0')}.png`,
         animations: 'disabled',

@@ -2,13 +2,13 @@
  * The site page's written sentences: the parts no record holds, every number a parameter. The lock
  * corrections for Final-Site follow.
  */
-import type { AlertRule } from '@crawlmouse/types/v2';
+import type { AlertRule, Check } from '@crawlmouse/types/v2';
 import type { Addition, CopyChange } from '../copy-registry';
 import { DEPLOY_BUCKET_S } from '../pipeline/deploy-bucket';
 import { aboutMinutes } from '../recheck';
 import { RESTORE_DAYS } from './restore-window';
 import { SUPPORT_EMAIL } from './support';
-import { plural } from '../words';
+import { count, plural } from '../words';
 import { railChanges } from './dashboard';
 
 /** FACTS D1: one line under every crawler table. */
@@ -24,6 +24,87 @@ const DEPLOY_BUCKET_MINUTES = DEPLOY_BUCKET_S / 60;
 export const FIX_PLACE_HEADER = 'Order';
 
 export const SITE_COPY = {
+  /** The head while a check runs (v2-site.html, "Re-checking"). */
+  running: {
+    title: (
+      host: string,
+      trigger: Check['trigger'],
+      fix: number | null,
+      cadence: string | null,
+      about: string | null,
+    ) => {
+      const what =
+        trigger === 'fix_recheck'
+          ? `Re-checking ${host}${fix === null ? ' after a fix was marked done' : ` after Fix ${fix} was marked done`}.`
+          : trigger === 'scheduled'
+            ? `The ${cadence === 'weekly' || cadence === 'monthly' ? `${cadence} ` : 'scheduled '}check of ${host} is running.`
+            : trigger === 'deploy'
+              ? `Checking ${host} after a deploy.`
+              : `Re-checking ${host}.`;
+      return about === null ? what : `${what} The last check took ${about}.`;
+    },
+    whereItIs: 'Where it is',
+    askedFor: 'Asked for',
+    queued: 'Queued',
+    now: 'Now',
+    status: { queued: 'waiting its turn', running: 'running', deferred: 'waiting for room to run' },
+    comparedWith: 'Compared with',
+  },
+  /** What the latest check read (v2-site.html). */
+  read: {
+    title: 'What the check read',
+    pages: 'Pages',
+    found: (crawled: number, discovered: number, graded: number) =>
+      `${count(crawled)} of ${count(discovered)} found, ${graded === crawled ? 'every one graded' : `${count(graded)} graded`}`,
+    crawlerTests: 'Crawler tests',
+    sampled: (n: number) => `${count(n)} pages, sampled by template`,
+    census: (n: number) => `${count(n)} pages, every one`,
+    links: 'Internal links',
+    orphans: 'Orphan pages',
+    noLinkIn: (n: number) => `${count(n)} with no link in`,
+    deep: 'Deeper than three clicks',
+    deepValue: (n: number, avg: string) =>
+      `${count(n)} ${plural(n, 'page', 'pages')} · average depth ${avg}`,
+    generic: 'Generic anchor text',
+    ofLinks: (pct: number) => `${pct}% of links`,
+    noJs: 'Text without JavaScript',
+    ofText: (pct: number) => `${pct}% of the site’s text`,
+  },
+  /** The table of each check's grades (v2-site.html). */
+  history: {
+    title: 'Grades by check',
+    since: (n: number, day: string) =>
+      `${n} ${plural(n, 'check', 'checks')} since ${day} · newest first`,
+    lastOf: (n: number, of: number) => `The last ${n} of ${of} checks · newest first`,
+    why: {
+      first_audit: 'First check',
+      manual: 'Re-check you asked for',
+      fix_recheck: 'Re-check after a fix',
+      scheduled: 'Scheduled check',
+      deploy: 'After a deploy',
+    } satisfies Record<Check['trigger'], string>,
+  },
+  /** The card beside the site page's headline (v2-site.html). */
+  facts: {
+    thisCheck: 'This check',
+    lastCheck: (day: string) => `Last check, ${day}`,
+    withheld: 'withheld',
+    scored: 'Scored AI crawlers',
+    getIn: (n: number, of: number) => `${n} of ${of} get in`,
+    next: 'Next check',
+    monthlyOnFree: 'Monthly on Free',
+  },
+  /** The page's headline (v2-site.html screens 1, 3, 10); every name in it comes from a record. */
+  sinceWeekday: (day: string) => `Since ${day}’s check`,
+  sinceDate: (date: string) => `Since the check of ${date}`,
+  headlineBlocked: (since: string | null, uas: string, n: number, host: string) =>
+    `${since ? `${since}, ` : ''}${uas} ${n === 1 ? 'is' : 'are'} blocked on ${host}.`,
+  headlineStill: (uas: string, n: number, host: string) =>
+    `${uas} ${n === 1 ? 'is' : 'are'} still blocked on ${host}.`,
+  headlineReopened: (numbers: readonly number[]) =>
+    numbers.length === 1
+      ? `Fix ${numbers[0]} is open again.`
+      : `Fixes ${numbers.slice(0, -1).join(', ')} and ${numbers.at(-1)} are open again.`,
   /**
    * The staging site's deploy hook: what a deploy sends, and where (Goal 1 row 20). Deploys in one
    * clock-aligned DEPLOY_BUCKET_S window find one check (`bucketEnd`, sites-store.ts): a later one
@@ -71,6 +152,20 @@ export const SITE_COPY = {
   alertsFoot: (to: string) => `Sent to ${to}, once per check, only when something fires.`,
   /** A site whose first check has not ended with a result. */
   firstCheck: {
+    /** The card beside a first check's head (v2-site.html). */
+    facts: {
+      siteAdded: 'Site added',
+      whatHappened: 'What happened',
+      pagesRead: 'Pages read',
+      ended: 'Ended',
+      endedValue: (when: string) => `${when}, without a result`,
+      grades: 'Grades',
+      none: 'none',
+      nothingGuessed: 'Nothing is guessed',
+      queued: 'Queued',
+      soFar: (n: string) => `${n} so far`,
+      step: { done: 'done', now: 'now', next: 'next' },
+    },
     queued: 'First check queued',
     running: 'First check running',
     deferred: (until: string) => `First check waiting until ${until}`,
@@ -136,6 +231,19 @@ const ZONE =
 
 export const SITE_CHANGES: CopyChange[] = [
   ...railChanges('site'),
+  {
+    screen: 'site',
+    kind: 'ruling',
+    locked: 'example-outfitter.com Fri 30 Oct · last check today',
+    rendered: `${SITE_COPY.headlineBlocked(
+      SITE_COPY.sinceWeekday('Thursday'),
+      'Claude-SearchBot',
+      1,
+      'example-outfitter.com',
+    )} Fri 30 Oct · last check today`,
+    source:
+      'Owner ruling: the approved v2 app design (d1 v2-site.html screen 1; CTO notes 070 and 073) heads the page with what the latest check found, built from its change records (site-headline.ts); the host moves to the top bar',
+  },
   {
     screen: 'site',
     kind: 'ruling',
@@ -379,6 +487,39 @@ SITE_CHANGES.push(
     source: PLACE_SOURCE,
   },
 );
+
+SITE_CHANGES.push({
+  screen: 'site',
+  kind: 'ruling',
+  locked: 'Open the Claude-SearchBot packet · +19 AI Grades, six checks',
+  rendered:
+    'Open the Claude-SearchBot packet · +19 AI This check Technical SEO B+ 80 on Thu B 79 AI readability D 41 on Thu F 22 Scored AI crawlers 2 of 4 get in Next check Fri 6 Nov around 06:00 EST Grades, six checks',
+  source:
+    'Owner ruling: the approved v2 app design (d1 v2-site.html screen 1, CTO notes 070 and 073) sets a "This check" card beside the headline: each grade beside the one before, the scored AI crawlers that get in, and the next check (view: site.ts siteFacts)',
+});
+
+SITE_CHANGES.push({
+  screen: 'site',
+  kind: 'ruling',
+  // 06:02 is left bare: ZONE_CHANGES zone every 06:02 on this screen after this entry (D-17).
+  locked: 'estimated for 5 open Show all Settings for this site',
+  rendered:
+    'estimated for 5 open Show all Grades by check 6 checks since Sat 24 Oct · newest first Check Why it ran Technical SEO AI readability Fri 30 Oct 06:02 Scheduled check B 79 F 22 Thu 29 Oct 08:42 EDT Re-check you asked for B+ 80 D 41 Wed 28 Oct 16:04 EDT Re-check after a fix B+ 80 D 41 Tue 27 Oct 10:32 EDT Re-check you asked for B+ 80 D 41 Mon 26 Oct 09:14 EDT Re-check you asked for B 79 D 41 Sat 24 Oct 22:34 EDT First check B 79 D 41 What the check read Pages 214 of 214 found, every one graded · Homepage 1, Collections 42, Products 158, Blog 13 Crawler tests 50 pages, sampled by template Internal links 779 Orphan pages 7 with no link in Deeper than three clicks 3 pages · average depth 2.4 Generic anchor text 38% of links Text without JavaScript 31% of the site’s text Settings for this site',
+  source:
+    'Owner ruling: the approved v2 app design (d1 v2-site.html screen 1, CTO notes 070 and 073) adds "Grades by check" after the fixes, each result shown newest first with why it ran, then "What the check read", line by line from the result (view: site.ts gradesByCheck, whatTheCheckRead)',
+});
+
+SITE_CHANGES.push({
+  screen: 'site',
+  kind: 'ruling',
+  // Before ZONE_CHANGES, which zone 19:40 after every other entry (D-17).
+  locked:
+    'Cause now Googlebot allowed by robots.txt; verified bot, not fetched Bingbot allowed by robots.txt; verified bot, not fetched OAI-SearchBot client-rendered template, 31% ChatGPT-User client-rendered template, 31% PerplexityBot Bot Fight Mode challenge Claude-SearchBot robots.txt changed Thu 19:40: Claude-SearchBot disallowed GPTBot Cloudflare firewall rule (error 1020) ClaudeBot robots.txt changed Thu 19:40: ClaudeBot disallowed',
+  rendered:
+    'Cause now Pages tested Googlebot Search engine allowed by robots.txt; verified bot, not fetched 214 Bingbot Search engine allowed by robots.txt; verified bot, not fetched 214 OAI-SearchBot AI search, scored client-rendered template, 31% 50 ChatGPT-User AI search, scored client-rendered template, 31% 50 PerplexityBot AI search, scored Bot Fight Mode challenge 50 Claude-SearchBot AI search, scored robots.txt changed Thu 19:40: Claude-SearchBot disallowed 214 GPTBot AI training, not scored Cloudflare firewall rule (error 1020) 50 ClaudeBot AI training, not scored robots.txt changed Thu 19:40: ClaudeBot disallowed 214',
+  source:
+    'Owner ruling: the approved v2 app design (d1 v2-site.html, "What each crawler got back"; CTO notes 070 and 073) names each crawler’s group under it and the pages the latest check tested as it; the per-check glyphs stay until question 002 is answered (view: site.ts crawlers, result.ts crawlerGroup)',
+});
 
 export const SITE_ADDITIONS: Addition[] = [
   {

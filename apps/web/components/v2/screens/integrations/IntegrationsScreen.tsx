@@ -1,22 +1,33 @@
 import { Button } from '../../Button';
 import { Card } from '../../Card';
+import { Heading } from '../../Heading';
 import { StatusPill } from '../../StatusPill';
 import type { Notice } from '../../../../lib/v2/copy/settings-notices';
 import type { IntegrationCardView, IntegrationsView } from '../../../../lib/v2/view/integrations';
 import { AccountFrame } from '../account/AccountFrame';
 import { ActionControl } from '../account/ActionControl';
-import { CardHead } from '../account/parts';
 import shared from '../account/AccountScreen.module.css';
 import { NoticeLine } from '../settings/NoticeLine';
 import styles from './IntegrationsScreen.module.css';
 
-/** One connection: what it does or holds, its state, and what the reader can do with it. */
+/**
+ * One connection: what it does or holds, its state, and what the reader can do with it. D2's panel
+ * (research/v2-small-pages.html, in_*): the head sits on no rule, the controls on one wrapping row.
+ */
 function IntegrationCard({ card }: { card: IntegrationCardView }) {
   return (
-    <Card as="section" className={shared.panel} data-v2-integration={card.key}>
-      <CardHead title={card.title} sub={card.body}>
-        <StatusPill state={card.status.state}>{card.status.label}</StatusPill>
-      </CardHead>
+    <Card as="section" className={styles.panel} data-v2-integration={card.key}>
+      <div className={styles.head}>
+        <div>
+          <Heading level={2} size="s" className={styles.h2}>
+            {card.title}
+          </Heading>
+          {card.body ? <div className={styles.sub}>{card.body}</div> : null}
+        </div>
+        <div className={styles.state}>
+          <StatusPill state={card.status.state}>{card.status.label}</StatusPill>
+        </div>
+      </div>
       <div className={styles.body}>
         {card.connect ? <ActionControl action={card.connect} size="md" /> : null}
         {card.disabled ? <Button disabled>{card.disabled}</Button> : null}
@@ -26,7 +37,7 @@ function IntegrationCard({ card }: { card: IntegrationCardView }) {
         ) : null}
         {card.upgrade ? <ActionControl action={card.upgrade} size="md" /> : null}
         {card.help ? (
-          <a href={card.help.href} target="_blank" rel="noreferrer" className={styles.help}>
+          <a href={card.help.href} target="_blank" rel="noreferrer" className={styles.lnk}>
             {card.help.label}
           </a>
         ) : null}
@@ -47,8 +58,8 @@ export function IntegrationsScreen({
     <AccountFrame shell={data.shell}>
       <header className={shared.header}>
         <div>
-          <h1 className={shared.title}>{data.title}</h1>
-          <div className={shared.line}>{data.line}</div>
+          <h1 className={`${shared.title} ${styles.title}`}>{data.title}</h1>
+          <div className={`${shared.line} ${styles.line}`}>{data.line}</div>
         </div>
       </header>
       <NoticeLine notice={notice} />

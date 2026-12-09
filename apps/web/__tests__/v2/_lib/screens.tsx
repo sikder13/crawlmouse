@@ -14,12 +14,24 @@ import { FirstCheckScreen } from '../../../components/v2/screens/site/FirstCheck
 import { AccountStateScreen } from '../../../components/v2/screens/account/AccountStateScreen';
 import {
   dashboardPreview,
+  freeBackDataset,
+  freeBackViewer,
+  freeChangeViewer,
+  freeFirstViewer,
+  freePausedDataset,
+  freeProvenDataset,
+  freeProvenViewer,
+  freeRechecksViewer,
   firstCheckPreview,
   noSiteEarlierPreview,
   noSitePreview,
   shellPreview,
   sitePreview,
+  siteRunningPreview,
+  siteRunningShell,
 } from '../../../app/(v2-preview)/v2-preview/_preview/accounts';
+import { dashboardView } from '../../../lib/v2/view/dashboard';
+import { fixture } from '../../../lib/v2/fixtures';
 import { crawlProps } from '../../../app/(v2-preview)/v2-preview/_preview/CrawlPreview';
 import {
   RESULT_PREVIEWS,
@@ -70,6 +82,11 @@ import {
 import { ClientScreen } from '../../../components/v2/screens/agency/ClientScreen';
 import { MatrixScreen } from '../../../components/v2/screens/agency/MatrixScreen';
 import { ClientReportsScreen } from '../../../components/v2/screens/agency/ReportsScreen';
+import { FixAccountScreen } from '../../../components/v2/screens/fix-account/FixAccountScreen';
+import {
+  FIX_ACCOUNT_NAMES,
+  FIX_ACCOUNT_PREVIEWS,
+} from '../../../app/(v2-preview)/v2-preview/_preview/fix-account';
 import {
   AGENCY_PREVIEWS,
   CLIENT_PREVIEWS,
@@ -117,6 +134,30 @@ export const ACCOUNT_ELEMENTS: Record<string, () => React.ReactElement> = {
   '/v2-preview/screens/dashboard/withheld': () => (
     <DashboardScreen data={dashboardPreview('withheld')} />
   ),
+  '/v2-preview/screens/dashboard/free': () => (
+    <DashboardScreen data={dashboardView(freeBackDataset(), freeBackViewer())} />
+  ),
+  '/v2-preview/screens/dashboard/free-first': () => (
+    <DashboardScreen data={dashboardView(fixture('bad-site'), freeFirstViewer())} />
+  ),
+  '/v2-preview/screens/dashboard/free-proven': () => (
+    <DashboardScreen data={dashboardView(freeProvenDataset(), freeProvenViewer())} />
+  ),
+  '/v2-preview/screens/dashboard/free-change': () => (
+    <DashboardScreen data={dashboardView(fixture('bad-site'), freeChangeViewer())} />
+  ),
+  '/v2-preview/screens/dashboard/free-paused': () => (
+    <DashboardScreen data={dashboardView(freePausedDataset(), freeBackViewer())} />
+  ),
+  '/v2-preview/screens/dashboard/free-rechecks': () => (
+    <DashboardScreen data={dashboardView(fixture('bad-site'), freeRechecksViewer())} />
+  ),
+  ...Object.fromEntries(
+    FIX_ACCOUNT_NAMES.map((n) => [
+      `/v2-preview/screens/fix-account/${n}`,
+      () => <FixAccountScreen data={FIX_ACCOUNT_PREVIEWS[n]()} />,
+    ]),
+  ),
   '/v2-preview/screens/site': () => (
     <SiteScreen data={sitePreview('home')} shell={shellPreview('home')} />
   ),
@@ -125,6 +166,9 @@ export const ACCOUNT_ELEMENTS: Record<string, () => React.ReactElement> = {
   ),
   '/v2-preview/screens/site/withheld': () => (
     <SiteScreen data={sitePreview('withheld')} shell={shellPreview('withheld')} />
+  ),
+  '/v2-preview/screens/site/running': () => (
+    <SiteScreen data={siteRunningPreview()} shell={siteRunningShell()} />
   ),
   // CC-26b: the states a live account reaches that no fixture moment holds.
   '/v2-preview/screens/dashboard/no-site': () => <DashboardScreen data={noSitePreview()} />,

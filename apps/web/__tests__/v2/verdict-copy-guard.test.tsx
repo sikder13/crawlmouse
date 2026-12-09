@@ -176,7 +176,7 @@ describe('verdict copy guard', () => {
 
   it('covers every account screen in the preview registry, counted apart from the segments', () => {
     const paths = PREVIEWS.map((p) => p.path).filter((p) =>
-      /\/screens\/(dashboard|site|changes-log|alerts|reports|settings|trial-end|agency)(\/|$)/.test(
+      /\/screens\/(dashboard|site|changes-log|alerts|reports|settings|trial-end|agency|fix-account)(\/|$)/.test(
         p,
       ),
     );

@@ -92,6 +92,7 @@ export const ACCOUNT_ACTIONS = {
     guard: 'Signed-in member of the site’s account.',
   },
   changeLog: { verb: 'GET', route: '/changes', owner: 'built', guard: 'Signed-in member.' },
+  dashboard: { verb: 'GET', route: '/dashboard', owner: 'built', guard: 'Signed-in member.' },
   keepPlan: {
     verb: 'POST',
     route: '/api/billing/checkout',

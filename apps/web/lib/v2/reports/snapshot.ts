@@ -44,6 +44,12 @@ const FixSnapshotSchema = z.strictObject({
    * fail (note 083). The rule only widens, so a snapshot that parsed before still parses.
    */
   points: z.string(),
+  /**
+   * The fix's effort as its page states it ("about 10 minutes", "one template, one deploy"); null
+   * for a fix that records none. Absent from a snapshot minted before it was kept (2026-12-09), which
+   * still parses: the field only widens the rule.
+   */
+  effort: Text.nullable().optional(),
 });
 
 export const PublicSnapshotV2Schema = z.strictObject({
