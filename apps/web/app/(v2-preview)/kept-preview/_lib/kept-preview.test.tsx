@@ -4,13 +4,11 @@
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { rewriteOf } from '@/lib/v2/rewrites';
 import { KEPT_PREVIEW_INDEX } from './kept-index';
 import { KEPT_RENDERS } from './kept-renders';
-import { KeptShell } from '../../../(v2-kept)/_lib/KeptShell';
 
 vi.mock('next/navigation', async (actual) => ({
   ...(await actual<typeof import('next/navigation')>()),
@@ -88,11 +86,9 @@ describe('each kept preview is its target as served', () => {
   );
 });
 
-// tests/visual/finish.spec.ts places a Button in a kept page's v1 body to prove it keeps Plex Sans
-// where the body is Geist. Only an untoned kept page (`keptPage`, no tone) has that body: when #341
-// moved /bot into the legal shell, the spec found no Geist body and failed in CI (#346, run
-// 48262849340, shard 2/1). The pages it opens must stay untoned kept pages.
-describe('the kept page finish.spec.ts measures a Button on', () => {
+// tests/visual/finish.spec.ts opens kept previews by slug: each must be one this preview serves,
+// or the spec measures a 404. (It once needed an untoned page too; it now builds its Geist body.)
+describe('the kept pages finish.spec.ts opens', () => {
   const spec = readFileSync(
     join(__dirname, '../../../../../../tests/visual/finish.spec.ts'),
     'utf8',
@@ -103,12 +99,7 @@ describe('the kept page finish.spec.ts measures a Button on', () => {
     expect(slugs.length).toBeGreaterThan(0);
   });
 
-  it.each(slugs)(
-    '/kept-preview/%s is an untoned kept page, whose body is v1’s Geist',
-    async (slug) => {
-      const page = (await KEPT_RENDERS[slug]!()) as ReactElement<{ tone?: unknown }>;
-      expect(page.type).toBe(KeptShell);
-      expect(page.props.tone).toBeUndefined();
-    },
-  );
+  it.each(slugs)('/kept-preview/%s is a kept preview', (slug) => {
+    expect(Object.hasOwn(KEPT_RENDERS, slug)).toBe(true);
+  });
 });

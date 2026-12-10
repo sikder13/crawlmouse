@@ -16,8 +16,10 @@ import styles from './AgenciesScreen.module.css';
 export type ProspectAudit = 'live' | 'preview' | 'home-link';
 
 /**
- * For agencies (Final-Agencies, CC-29 D4). The one orange element is the trial button (DESIGN-LOCK
- * §6: "For agencies → the trial button"); the prospect's audit form is the home's, neutral. Every
+ * For agencies (Final-Agencies, CC-29 D4), drawn to D2's v2-pages.html: the free check pages' top,
+ * the prospect card, the one-pager preview on its paper, then the plans, stacked. The one orange
+ * element is the trial button (DESIGN-LOCK §6: "For agencies → the trial button"); the prospect's
+ * audit form is the home's, neutral, and so is "Compare all plans". Every
  * piece of copy that names a capability carries it (`Capability`), and the one-pager preview as a
  * whole carries its own.
  */
@@ -40,34 +42,42 @@ export function AgenciesScreen({
         </Button>
       }
     >
-      <main>
-        <section className={`${layout.wrap} ${styles.hero}`}>
-          <Heading level={1} size="xl" className={styles.title}>
-            {data.h1}
-          </Heading>
-          {data.hero.map((item) => (
-            <Capability key={item.text} as="p" item={item} comingLabel={c} className={styles.sub} />
-          ))}
-          <div className={`${layout.row} ${styles.trialRow}`}>
-            <span data-capability={data.trial.capabilities.join(' ')}>
-              <Button variant="primary" size="lg" href={data.trial.href}>
-                {data.trial.text}
-              </Button>
-            </span>
-            {data.opensSoon ? (
-              <span className={layout.mut}>
-                {data.opensSoon.before}{' '}
-                <a href={`mailto:${data.opensSoon.address}`}>{data.opensSoon.address}</a>{' '}
-                {data.opensSoon.after}
+      <main className={styles.page}>
+        <section className={layout.wrap}>
+          <div className={styles.top} data-v2-agc-top="">
+            <Heading level={1} size="xl">
+              {data.h1}
+            </Heading>
+            {data.hero.map((item) => (
+              <Capability
+                key={item.text}
+                as="p"
+                item={item}
+                comingLabel={c}
+                className={styles.sub}
+              />
+            ))}
+            <div className={styles.trialRow}>
+              <span data-capability={data.trial.capabilities.join(' ')}>
+                <Button variant="primary" size="lg" href={data.trial.href}>
+                  {data.trial.text}
+                </Button>
               </span>
-            ) : (
-              <Capability item={data.trialNote} comingLabel={c} className={layout.mut} />
-            )}
+              {data.opensSoon ? (
+                <span className={styles.trialNote}>
+                  {data.opensSoon.before}{' '}
+                  <a href={`mailto:${data.opensSoon.address}`}>{data.opensSoon.address}</a>{' '}
+                  {data.opensSoon.after}
+                </span>
+              ) : (
+                <Capability item={data.trialNote} comingLabel={c} className={styles.trialNote} />
+              )}
+            </div>
           </div>
         </section>
 
-        <section className={`${layout.wrap} ${styles.sec}`}>
-          <Card className={styles.prospect}>
+        <section className={`${layout.wrap} ${styles.first}`} data-v2-agc-prospect="">
+          <Card tone="sunken" className={styles.prospect}>
             <div>
               <Capability
                 as="div"
@@ -81,7 +91,7 @@ export function AgenciesScreen({
                   as="div"
                   item={item}
                   comingLabel={c}
-                  className={`${layout.mut} ${styles.small}`}
+                  className={styles.small}
                 />
               ))}
             </div>
@@ -94,7 +104,6 @@ export function AgenciesScreen({
                 primary={false}
                 start={audit === 'live'}
                 className={styles.form}
-                inputClassName={styles.formInput}
               />
             )}
           </Card>
@@ -108,33 +117,28 @@ export function AgenciesScreen({
             data-capability={op.capabilities.join(' ')}
           >
             <Card className={styles.flush}>
-              <div className={`${layout.row} ${styles.cardHead}`}>
+              <div className={styles.cardHead}>
                 <div>
                   <Heading level={2} size="s">
                     <Capability item={op.title} comingLabel={c} />
                   </Heading>
-                  <Capability
-                    as="div"
-                    item={op.sub}
-                    comingLabel={c}
-                    className={`${layout.mut} ${styles.small}`}
-                  />
+                  <Capability as="div" item={op.sub} comingLabel={c} className={styles.small} />
                 </div>
-                <span className={`${layout.mut} ${styles.micro}`}>{op.label}</span>
+                <span className={styles.micro}>{op.label}</span>
               </div>
               <div className={styles.paper}>
                 <Card className={styles.onePager}>
-                  <div className={`${layout.row} ${styles.between}`}>
-                    <span className={`${layout.row} ${styles.agency}`}>
+                  <div className={styles.between}>
+                    <span className={styles.agency}>
                       <span className={styles.logo} aria-hidden="true" />
                       {op.agency}
                     </span>
-                    <span className={`${layout.mut} ${styles.micro}`}>{op.meta}</span>
+                    <span className={styles.micro}>{op.meta}</span>
                   </div>
-                  <Heading level={3} size="m" className={styles.opHeading}>
+                  <Heading level={3} size="m">
                     {op.heading}
                   </Heading>
-                  <div className={`${layout.row} ${styles.grades}`}>
+                  <div className={styles.grades}>
                     {op.grades.map((g) =>
                       g.withheld ? (
                         <Grade key={g.label} label={g.label} withheld />
@@ -160,7 +164,7 @@ export function AgenciesScreen({
                     ]}
                     rows={op.fixes.map((f) => ({ key: f.key, cells: [f.n, f.title, f.points] }))}
                   />
-                  <div className={`${layout.mut} ${styles.micro} ${styles.opFoot}`}>
+                  <div className={`${styles.micro} ${styles.opFoot}`}>
                     <div>{op.estimates}</div>
                     <div>{op.footer}</div>
                   </div>
@@ -170,7 +174,7 @@ export function AgenciesScreen({
           </section>
         )}
 
-        <section className={`${layout.wrap} ${styles.sec} ${styles.g2}`}>
+        <section className={`${layout.wrap} ${styles.sec} ${styles.plans}`} data-v2-agc-plans="">
           <Card className={styles.flush}>
             <div className={styles.cardHead}>
               <Heading level={2} size="s">
@@ -190,7 +194,7 @@ export function AgenciesScreen({
                   key: r.key,
                   cells: [
                     <Capability key="l" item={r.label} comingLabel={c} />,
-                    <span key="p" data-capability={tag} className={layout.mono}>
+                    <span key="p" data-capability={tag} className={styles.mono}>
                       {r.pro}
                     </span>,
                     <span key="a" data-capability={tag}>
@@ -225,9 +229,7 @@ export function AgenciesScreen({
                   className={styles.costLine}
                 />
               ))}
-              <Button variant="quiet" size="sm" href={data.cost.compare.href}>
-                {data.cost.compare.label}
-              </Button>
+              <Button href={data.cost.compare.href}>{data.cost.compare.label}</Button>
             </Card>
           </div>
         </section>

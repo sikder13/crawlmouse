@@ -144,11 +144,14 @@ describe('Pricing names only capabilities it can account for', () => {
     expect(said).not.toMatch(/\b(?:hours?|days?|minutes?|soon|shortly|within|business)\b/i);
   });
 
-  it('the emails question names the renewal reminders, as FACTS does', () => {
+  // FACTS (L6) names the annual renewal reminders, but they are not built, and the owner's ruling
+  // (9 Dec) is that nothing beside Pro is promised as coming: the answer leaves them out until they are.
+  it('the emails question names the three kinds, and not the unbuilt renewal reminders', () => {
     const emails = PRICING_COPY.faq
       .items(true, true, true)
       .find((i) => i.q === 'Which emails will I get?')!;
     expect(emails.a.text).toMatch(/Three kinds and no others/);
-    expect(emails.a.text).toMatch(/renewal reminders 45 and 20 days before/);
+    expect(emails.a.text).not.toMatch(/renewal/i);
+    expect(emails.a.capabilities).not.toContain('renewal_reminders');
   });
 });

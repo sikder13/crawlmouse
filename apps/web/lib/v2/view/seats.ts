@@ -31,6 +31,7 @@ import { INVITE_LINK_DAYS } from '../agency/seats';
 import { INVITE_COPY, ROLE_ROWS, SEATS_COPY as COPY } from '../copy/seats';
 import { capitalise, count, numberWord, plural } from '../words';
 import {
+  PLAN_NAMES,
   primarySites,
   readerRole,
   readerSeat,
@@ -94,6 +95,10 @@ export interface SeatsView {
   shell: ShellView;
   header: {
     title: string;
+    /** The sentence the page opens with (v2-seats.html): the seats in use against the plan's. */
+    headline: string;
+    /** This plan's seats and the next plan's (v2-seats.html, full and Free); null on Agency, the top. */
+    facts: { title: string; rows: { label: string; value: string; note: string | null }[] } | null;
     /** "4 of 5 used · owner, 2 account managers, 1 developer". */
     line: string;
     /** The page's one orange element: a link to the invite form. Null when the reader may not invite. */
@@ -283,6 +288,30 @@ export function seatsView(
     shell: accountShellView(v, 'Seats', { role: role ?? 'developer' }),
     header: {
       title: COPY.title,
+      // A reader shown only some seats is given no count (the line below says why).
+      headline: partial
+        ? COPY.title
+        : v.tier === 'free' && limit === 1
+          ? COPY.head.free
+          : used === 1 && limit > 1
+            ? COPY.head.alone(PLAN_NAMES[v.tier], limit)
+            : used >= limit
+              ? COPY.head.full(limit)
+              : COPY.head.inUse(used, limit),
+      facts:
+        partial || v.tier === 'agency'
+          ? null
+          : {
+              title: COPY.title,
+              rows: (v.tier === 'free'
+                ? (['free', 'pro'] as const)
+                : (['pro', 'agency'] as const)
+              ).map((t, i) => ({
+                label: PLAN_NAMES[t],
+                value: COPY.head.seats(GATES[t].seats),
+                note: i === 0 ? COPY.head.thisPlan : null,
+              })),
+            },
       line: partial
         ? COPY.partialLine
         : `${count(used)} of ${count(limit)} used · ${roleCounts(seats)}`,
