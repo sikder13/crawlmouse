@@ -126,7 +126,7 @@ export function FixScreen({
       {/* Under the crumb, as on the tab pages: beside it, a phone squeezed the tabs to a sliver. */}
       <SegmentTabs tabs={frame.tabs} />
 
-      <Card as="section" className={segment.verdict}>
+      <Card as="section" className={styles.verdict}>
         <div className={`${layout.row} ${styles.head}`}>
           <Heading level={1} size="m">
             {head.title}
@@ -149,11 +149,11 @@ export function FixScreen({
           </p>
         ))}
         {head.tiles.length ? (
-          <div className={`${layout.row} ${segment.tiles}`}>
+          <div className={`${layout.row} ${styles.tiles}`}>
             {head.tiles.map((t) => (
               <div key={t.label}>
-                <div className={segment.tileLabel}>{t.label}</div>
-                <div className={segment.tileValue}>{t.value}</div>
+                <div className={styles.tileLabel}>{t.label}</div>
+                <div className={styles.tileValue}>{t.value}</div>
               </div>
             ))}
           </div>
