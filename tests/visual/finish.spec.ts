@@ -152,8 +152,9 @@ test.describe('primitive finish, the Button’s own face', () => {
     // it today sits in the v2 header or keep bar, which are Plex already, so inheriting would pass
     // there too. The vector where the two differ: the same Button placed in a Geist body. No kept
     // preview is untoned any more (/bot took the legal shell in #341, /status a shell of its own),
-    // so the body is built here with the shell's own canvas class, inside a kept page.
-    await openPreview(page, '/kept-preview/bot');
+    // so the body is built here with the shell's own canvas class, inside a kept page. /blog is
+    // drawn in KeptShell (BlogShell), the one shell that sets data-v2-kept; the legal shell does not.
+    await openPreview(page, '/kept-preview/blog');
     const seen = await page.evaluate(() => {
       const first = (el: Element) =>
         (getComputedStyle(el).fontFamily.split(',')[0] ?? '').replace(/["']/g, '').trim();
