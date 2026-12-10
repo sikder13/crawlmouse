@@ -351,6 +351,14 @@ describe('Settings, the head (v2-settings.html)', () => {
     ]);
   });
 
+  it('an account manager: no link to Plan & billing, which answers 404 for anyone but the owner', () => {
+    const h = settingsView(fixture('bad-site'), ACCOUNT_VIEWERS.home(), {
+      role: 'account_manager',
+    }).header;
+    expect(h.action).toBeNull();
+    expect(h.headline).toBe('4 sites watched. Slack and Vercel are connected.');
+  });
+
   it('before any site: ready, and the way to add one', () => {
     const d = fixture('bad-site');
     const h = settingsView({ ...d, sites: [], checks: [] }, ACCOUNT_VIEWERS.home()).header;
@@ -404,5 +412,137 @@ describe('Settings, the head after a form sends the reader back (v2-settings.htm
     expect(h.headline).toBe('Saved.');
     expect(h.facts).toEqual(header().facts);
     expect(h.action).toEqual(header().action);
+  });
+});
+
+describe('Plan & billing, the headline (v2-plan.html)', () => {
+  const ch = fixture('challenged-site');
+  const NW = 'a0000000-0000-4000-8000-0000000000c9';
+
+  it('on a trial: when it ends (bad-site’s Pro trial, Kestrel’s Agency trial with a card)', () => {
+    expect(home().plan.headline).toBe('Your Pro trial ends on Sat 7 Nov.');
+    const kestrel = settingsView(ch, {
+      accountId: 'a0000000-0000-4000-8000-0000000000ca',
+      now: ch.as_of,
+    });
+    expect(kestrel.plan.headline).toBe('Your Agency trial ends on Mon 16 Nov.');
+  });
+
+  it('on Free after a trial: the trial has ended, read from the state before Free', () => {
+    const d = fixture('bad-site');
+    const ended = {
+      ...d,
+      accounts: d.accounts.map((a) => ({
+        ...a,
+        state: 'free' as const,
+        trial_ends_at: null,
+        limits: { ...a.limits, sites: 1 },
+        state_history: [
+          ...a.state_history,
+          { state: 'free' as const, since: '2026-10-30T10:00:00Z' },
+        ],
+      })),
+    };
+    expect(settingsView(ended, ACCOUNT_VIEWERS.home()).plan.headline).toBe(
+      'Your Pro trial has ended. This account is on Free.',
+    );
+  });
+
+  it('on Free: the one site and how often it is checked', () => {
+    expect(free().plan.headline).toBe('You are on Free: 1 site, checked monthly.');
+  });
+
+  it('paid: the plan and its price, by the month or by the year (Northwind on 31 Oct)', () => {
+    const at = { accountId: NW, now: '2026-10-31T12:00:00Z' };
+    expect(settingsView(ch, at).plan.headline).toBe('You are on Agency, $99 a month.');
+    const yearly = {
+      ...ch,
+      accounts: ch.accounts.map((a) => (a.id === NW ? { ...a, billing_period_months: 12 } : a)),
+    };
+    expect(settingsView(yearly, at).plan.headline).toBe('You are on Agency, $990 a year.');
+  });
+
+  it('set to end: until when it runs', () => {
+    const p = settingsView(
+      ch,
+      { accountId: NW, now: '2026-10-31T12:00:00Z' },
+      { billingEnd: '2026-12-07T15:00:00Z' },
+    ).plan;
+    expect(p.headline).toBe('Agency is cancelled. It runs until Mon 7 Dec.');
+  });
+
+  it('past due: the payment did not go through, on the plan or after the grace days on Free', () => {
+    expect(settingsView(ch, ACCOUNT_VIEWERS.withheld()).plan.headline).toBe(
+      'Your last payment did not go through.',
+    );
+    expect(settingsView(ch, { accountId: NW, now: '2026-11-08T14:00:00Z' }).plan.headline).toBe(
+      'Your last payment did not go through. This account is on Free.',
+    );
+  });
+});
+
+describe('Plan & billing, the plan’s facts (v2-plan.html "Your plan")', () => {
+  const ch = fixture('challenged-site');
+  const NW = 'a0000000-0000-4000-8000-0000000000c9';
+  const rows = (p: ReturnType<typeof home>['plan']) => p.facts.rows.map((r) => [r.label, r.value]);
+
+  it('paid: the plan, the next payment from renews_at, the card, the sites', () => {
+    // Northwind on 31 Oct: Agency monthly, renews 1 Nov 14:00Z (09:00 EST, Sun 1 Nov), card 4242.
+    const p = settingsView(ch, { accountId: NW, now: '2026-10-31T12:00:00Z' }).plan;
+    expect(p.facts.title).toBe('Your plan');
+    expect(rows(p).slice(0, 3)).toEqual([
+      ['Plan', 'Agency, monthly'],
+      ['Next payment', 'Sun 1 Nov · $99'],
+      ['Card', 'ending 4242'],
+    ]);
+    expect(rows(p)[3]).toEqual(['Sites', p.usage[0]![1]]);
+  });
+
+  it('set to end: no next payment, and when it ends', () => {
+    const p = settingsView(
+      ch,
+      { accountId: NW, now: '2026-10-31T12:00:00Z' },
+      { billingEnd: '2026-12-07T15:00:00Z' },
+    ).plan;
+    expect(rows(p).slice(0, 2)).toEqual([
+      ['Plan', 'Agency, monthly'],
+      ['Ends', 'Mon 7 Dec'],
+    ]);
+  });
+
+  it('on a trial with no card: when it ends, and no card', () => {
+    expect(rows(home().plan)).toEqual([
+      ['Plan', 'Pro, trial'],
+      ['Ends', 'Sat 7 Nov'],
+      ['Card', 'none on file'],
+      ['Sites', '4 of 5'],
+    ]);
+  });
+
+  it('on Free: the plan, its sites and how often they are checked', () => {
+    expect(rows(free().plan)).toEqual([
+      ['Plan', 'Free'],
+      ['Sites', '1 of 1'],
+      ['Checks', 'monthly'],
+    ]);
+  });
+
+  it('past due: no next payment (the last one failed); the owner sees the card', () => {
+    const p = settingsView(ch, ACCOUNT_VIEWERS.withheld()).plan;
+    expect(rows(p).slice(0, 2)).toEqual([
+      ['Plan', 'Agency, monthly'],
+      ['Card', 'ending 4242'],
+    ]);
+  });
+
+  it('a card on file whose digits this reader is not given: no card row, and nothing said of none', () => {
+    // As the card-decides tests build it: the digits blanked, the card still on file (CC-37 Q25).
+    const d = {
+      ...ch,
+      accounts: ch.accounts.map((a) => (a.id === NW ? { ...a, card_last4: null } : a)),
+      cardsOnFile: [NW],
+    };
+    const p = settingsView(d, { accountId: NW, now: '2026-10-31T12:00:00Z' }).plan;
+    expect(p.facts.rows.map((r) => r.label)).toEqual(['Plan', 'Next payment', 'Sites']);
   });
 });

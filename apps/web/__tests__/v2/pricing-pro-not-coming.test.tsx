@@ -2,8 +2,10 @@
  * Owner ruling (9 Dec): nothing under Pro is "Coming soon", in its card or in its column of the
  * compare table. The one Pro capability that was not built, crawlers seen on your site
  * (`observed_crawlers`, nothing reads a site's visits), is off the page rather than promised.
- * Agency's coming rows stay. Measured on the signed-out page: 10 coming marks on main d3d8cb32e,
- * 7 after (the three `observed_crawlers` marks), none of them under Pro.
+ * Agency's coming rows stay. The ruling then widened to any sentence naming Pro (9 Dec), which took
+ * the annual renewal reminders (`renewal_reminders`, not built) off the annual line and the email FAQ.
+ * Measured on the signed-out page: 10 coming marks on main d3d8cb32e, 7 without `observed_crawlers`,
+ * 5 without the renewal reminders, all of them Agency's.
  */
 import { JSDOM } from 'jsdom';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -50,6 +52,16 @@ describe.each(Object.keys(VIEWS) as (keyof typeof VIEWS)[])('Pricing, %s', (v) =
     const doc = page(v);
     expect(doc.querySelectorAll('[data-capability~="observed_crawlers"]')).toHaveLength(0);
     expect(doc.body.textContent).not.toMatch(/observed activity|seen on your site/i);
+  });
+
+  it('no coming mark in a sentence that names Pro (the annual line, the email FAQ)', () => {
+    const doc = page(v);
+    const naming = Array.from(doc.querySelectorAll('[data-v2-coming]'))
+      .map((m) => m.closest('p, li, dd, td') ?? m.parentElement!)
+      .filter((el) => /\bPro\b/.test(el.textContent ?? ''))
+      .map((el) => (el.textContent ?? '').slice(0, 80));
+    expect(naming).toEqual([]);
+    expect(doc.body.textContent).not.toMatch(/renewal reminder|before an annual renewal/i);
   });
 
   it('Agency keeps its coming rows', () => {

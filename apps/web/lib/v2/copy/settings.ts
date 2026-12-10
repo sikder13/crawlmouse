@@ -20,6 +20,29 @@ export const CANCEL_CLICKS = 2;
 export { RESTORE_DAYS as DELETE_GRACE_DAYS } from './deletion';
 
 export const SETTINGS_COPY = {
+  /** Plan & billing's headline (v2-plan.html), one per case the plan card's note reads. */
+  planHead: {
+    trialEnds: (plan: string, date: string) => `Your ${plan} trial ends on ${date}.`,
+    pastDue: (onFree: boolean) =>
+      `Your last payment did not go through.${onFree ? ' This account is on Free.' : ''}`,
+    cancelled: (plan: string, date: string) => `${plan} is cancelled. It runs until ${date}.`,
+    paid: (plan: string, price: number, per: 'month' | 'year') =>
+      `You are on ${plan}, $${price} a ${per}.`,
+    factsTitle: 'Your plan',
+    plan: 'Plan',
+    planPeriod: (plan: string, period: 'monthly' | 'yearly') => `${plan}, ${period}`,
+    nextPayment: 'Next payment',
+    payment: (date: string, price: number) => `${date} · $${price}`,
+    ends: 'Ends',
+    card: 'Card',
+    cardEnding: (last4: string) => `ending ${last4}`,
+    noCard: 'none on file',
+    sites: 'Sites',
+    checks: 'Checks',
+    trialEnded: (plan: string) => `Your ${plan} trial has ended. This account is on Free.`,
+    free: (sites: number, schedule: string) =>
+      `You are on Free: ${count(sites)} ${plural(sites, 'site', 'sites')}, checked ${schedule}.`,
+  },
   /** The head (v2-settings.html): what the account watches and what is connected, or Free's terms. */
   head: {
     watched: (n: number, connected: readonly string[]) =>
@@ -132,6 +155,22 @@ export const SETTINGS_COPY = {
   retypeHint: 'Nothing is deleted until you confirm on the page the link opens.',
   sendDeleteLink: 'Send the confirmation link',
   deleteCardTitle: 'What deleting removes',
+  /** The delete step's head (v2-settings.html screen 9), from what deleteSteps and deleteText say. */
+  deleteHead: {
+    question: (sites: number) =>
+      sites === 0
+        ? 'Delete this account?'
+        : `Delete this account and its ${count(sites)} ${plural(sites, 'site', 'sites')}?`,
+    factsTitle: 'What happens',
+    signIn: 'Signing in',
+    stops: 'stops when you confirm',
+    restore: 'Restore link',
+    days: (n: number) => `${count(n)} ${plural(n, 'day', 'days')}`,
+    sameEmail: 'in the same email',
+    after: 'After that',
+    erased: 'erased',
+    kept: 'apart from what the confirmation page lists',
+  },
   keepAccount: 'Keep the account',
   /** The accounts the person alone holds, which the deletion removes with them (plan-revision R2). */
   removes: (hosts: readonly string[]) =>

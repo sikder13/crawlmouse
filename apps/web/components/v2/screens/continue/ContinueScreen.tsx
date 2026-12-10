@@ -14,7 +14,7 @@ import { StatusPill } from '../../StatusPill';
 import { PageShell } from '../../PageShell';
 import layout from '../../layout.module.css';
 import { SEND_COPY } from '../signup/send-link';
-import { useLinkSender, VERIFYING_COPY } from '../signup/useLinkSender';
+import { useLinkSender, VERIFYING_COPY, type SendState } from '../signup/useLinkSender';
 import { LiveRegion } from '../signup/LiveRegion';
 import styles from '../check-email/Door.module.css';
 import { landedCopy } from './continue-copy';
@@ -43,10 +43,13 @@ const SIGNED_IN_FALLBACK = '/dashboard';
 export function ContinueScreen({
   state: initial,
   landed,
+  send,
 }: {
   state: ContinueState;
   /** Drawn at once instead of the Continue button: the previews' signed-in states. */
   landed?: Landed;
+  /** Fixes the expired form's send for previews (D2 co_verify, co_toomany, co_notperson, co_failed). */
+  send?: SendState;
 }) {
   const [state, setState] = useState<ContinueState>(initial);
   return (
@@ -56,7 +59,7 @@ export function ContinueScreen({
           {state === 'idle' ? (
             <Idle onExpired={() => setState('expired')} landed={landed} />
           ) : (
-            <Expired />
+            <Expired fixed={send} />
           )}
         </section>
       </main>
@@ -159,10 +162,10 @@ function SignedIn({ email, next, said }: Landed) {
   );
 }
 
-function Expired() {
+function Expired({ fixed }: { fixed?: SendState }) {
   const ids = useId();
   const sender = useLinkSender();
-  const { state } = sender;
+  const state = fixed ?? sender.state;
 
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -203,12 +206,12 @@ function Expired() {
         <LiveRegion
           role="alert"
           id={`${ids}-error`}
-          className={styles.error}
+          className={`${styles.msg} ${styles.msgErr}`}
           text={refused ? sender.copy(refused) : null}
         />
         <LiveRegion
           role="status"
-          className={styles.message}
+          className={state === 'verifying' ? styles.msg : styles.message}
           text={
             state === 'sent'
               ? `Sent. Check your email; the new link works for ${AUTH_LINK_MINUTES} minutes.`
