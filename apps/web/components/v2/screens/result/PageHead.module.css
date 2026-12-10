@@ -1,0 +1,70 @@
+/* The audit page's crumb and meta line: d1/092 access.html .crumb, overview.html .meta. */
+
+.crumb {
+  padding-top: 22px;
+}
+
+.crumb ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 14px;
+  color: var(--v2-mut);
+}
+
+.crumb li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.crumb li + li::before {
+  content: '/';
+}
+
+.crumb a {
+  color: var(--v2-mut);
+  text-decoration: none;
+  border-radius: 4px;
+}
+
+.crumb a:hover {
+  color: var(--v2-fg);
+  text-decoration: underline;
+}
+
+.site {
+  font-family: var(--v2-font-mono);
+  font-size: 13px;
+}
+
+.crumb [aria-current] {
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  font-size: 13.5px;
+  color: var(--v2-mut);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.meta li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 6px;
+}
+
+.meta li + li::before {
+  content: '·';
+}

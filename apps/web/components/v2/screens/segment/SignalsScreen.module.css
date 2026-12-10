@@ -1,47 +1,82 @@
-/* Final-Seg-Signals: the signal table's small print, and the competitor table's foot. */
+/* Signals, as the owner-approved file draws it (v2-audit-sections, `data-tab="signals"`): the
+   table's head row, the name and where-looked lines, the competitor table, and the compare ask. */
 
-.weight {
-  font-size: var(--v2-text-micro);
-  color: var(--v2-mut);
-  margin-top: 4px;
+.head {
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 20px 24px 14px;
 }
 
-.tag {
-  margin-top: 6px;
-}
-
-.where {
-  font-family: var(--v2-font-mono);
-  font-size: var(--v2-text-micro);
-}
-
-/* The one line on Free saying what Pro compares, when the audit named no competitor. */
-.note {
-  margin: 0;
+.tested {
   font-size: var(--v2-text-small);
   color: var(--v2-fg2);
 }
 
-.foot {
-  padding: 12px 24px;
-  font-size: var(--v2-text-micro);
-  color: var(--v2-mut);
-  border-top: 1px solid var(--v2-line2);
+.body {
+  padding: 0 24px 24px;
 }
 
-/* Shown on a phone only, where the columns it repeats are hidden (the locked page's .pm). */
-.phoneOnly {
-  display: none;
+.name {
+  display: block;
+  font-weight: 600;
+}
+
+.where {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--v2-text-micro);
+  color: var(--v2-mut);
+  overflow-wrap: anywhere;
+}
+
+.against {
+  padding: 20px 24px 14px;
+}
+
+.verdict {
+  margin: 4px 0 0;
+  color: var(--v2-fg2);
+  font-size: var(--v2-text-small);
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.ask {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 20px;
+  background: var(--v2-s2);
+}
+
+.askText {
+  margin: 4px 0 0;
+  max-width: 62ch;
+  color: var(--v2-fg2);
+  font-size: var(--v2-text-small);
 }
 
 @media (max-width: 760px) {
-  .phoneOnly {
-    display: block;
-    margin-top: 6px;
+  .head,
+  .against {
+    padding: 16px 16px 10px;
   }
-}
 
-/* A path or header in the phone-only line breaks where it must, so the column keeps the phone's width. */
-.phoneOnly .where {
-  overflow-wrap: anywhere;
+  .head {
+    flex-wrap: wrap;
+  }
+
+  .body {
+    padding: 0 16px 16px;
+  }
+
+  .ask {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 16px;
+  }
 }

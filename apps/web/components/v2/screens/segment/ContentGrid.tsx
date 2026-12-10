@@ -2,14 +2,14 @@
 
 import { useState } from 'react';
 import { Heading } from '../../Heading';
-import { ScrollRegion } from '../../ScrollRegion';
+import { RecordTable } from '../../RecordTable';
 import { StatusPill } from '../../StatusPill';
 import { VisuallyHidden } from '../../VisuallyHidden';
 import type { ContentCell, ContentView } from '../../../../lib/v2/view/segment/content';
 import { CopyText } from './CopyText';
 import layout from '../../layout.module.css';
 import table from '../../Table.module.css';
-import { RawBlock, SelectionStatus, revealOnFocus } from './SegmentParts';
+import { RawBlock, SelectionStatus } from './SegmentParts';
 import styles from './SegmentScreen.module.css';
 import own from './ContentScreen.module.css';
 
@@ -19,7 +19,8 @@ type Props = { grid: NonNullable<ContentView['grid']> } & Pick<
 >;
 
 /**
- * The quotability checks by section. Each result is a button: selecting it (click, or Enter or
+ * The quotability checks by section, in the framed table the owner-approved file draws (a card
+ * per check on a phone). Each result is a button: selecting it (click, or Enter or
  * Space on a focused button) shows the pages in the record that fail that check there, and the
  * first words a crawler reads of one of them, in a band that announces the change.
  */
@@ -45,44 +46,31 @@ export function ContentGrid({ grid, initial, noFailing }: Props) {
 
   return (
     <>
-      <ScrollRegion label="Quotability checks by section" className={table.scroll}>
-        <table
-          className={table.table}
-          aria-label="Quotability checks by section"
-          onFocus={revealOnFocus}
-        >
-          <thead>
-            <tr>
-              <th scope="col">Check</th>
-              {grid.columns.map((c) => (
-                <th key={c.key} scope="col">
-                  {c.label}
-                </th>
-              ))}
-              <th scope="col">Why it matters</th>
-            </tr>
-          </thead>
-          <tbody>
-            {grid.rows.map((r) => (
-              <tr key={r.check}>
-                <th scope="row" className={own.check}>
-                  {r.label}
-                </th>
-                {r.cells.map((c, i) =>
-                  c ? (
-                    <td key={c.id}>{cellButton(r.label, c)}</td>
-                  ) : (
-                    <td key={i} className={table.mutedCell}>
-                      —
-                    </td>
-                  ),
-                )}
-                <td className={table.mutedCell}>{r.why}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </ScrollRegion>
+      <RecordTable
+        label="Quotability checks by section"
+        columns={[
+          { header: 'What it looks for' },
+          ...grid.columns.map((c) => ({ header: c.label })),
+        ]}
+        rows={grid.rows.map((r) => ({
+          key: r.check,
+          cells: [
+            <>
+              <b className={own.check}>{r.label}</b>
+              <span className={own.why}>{r.why}</span>
+            </>,
+            ...r.cells.map((c, i) =>
+              c ? (
+                <span key={c.id}>{cellButton(r.label, c)}</span>
+              ) : (
+                <span key={i} className={table.mutedCell}>
+                  —
+                </span>
+              ),
+            ),
+          ],
+        }))}
+      />
       {grid.notChecked ? (
         <p className={own.notChecked} data-v2-addition="">
           {grid.notChecked}

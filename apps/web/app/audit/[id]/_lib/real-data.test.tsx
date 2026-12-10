@@ -146,8 +146,8 @@ describe('/audit/[id]: the result of a measured check, read by a visitor', () =>
     for (const f of live.slice(0, FREE_FIXES))
       expect(markup).toContain(`href="${hrefs.fix(f.id)}"`);
     for (const f of live.slice(FREE_FIXES)) expect(markup).not.toContain(hrefs.fix(f.id));
-    expect(markup).toContain(`${FREE_FIXES} open now`);
-    expect(markup).toContain(`${live.length - FREE_FIXES} on Pro`);
+    expect(markup).toContain(`${FREE_FIXES} open free`);
+    expect(markup).toContain(`${live.length - FREE_FIXES} with Pro`);
     for (const key of SEGMENT_KEYS.filter((k) => k !== 'changes'))
       expect(markup).toContain(`href="${hrefs.segment(key)}"`);
     expect(markup).toContain(`href="${hrefs.map.hubs}"`);

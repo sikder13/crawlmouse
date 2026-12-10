@@ -19,6 +19,7 @@
  */
 
 import { ACCESS_ADDITIONS, ACCESS_CHANGES } from './copy/segment-access';
+import { AUDIT_HEAD_CHANGES } from './copy/audit-head';
 import { CHANGES_ADDITIONS, CHANGES_CHANGES } from './copy/segment-changes';
 import { CONTENT_ADDITIONS, CONTENT_CHANGES } from './copy/segment-content';
 import { DASHBOARD_ADDITIONS, DASHBOARD_CHANGES } from './copy/dashboard';
@@ -454,6 +455,7 @@ const BASE_CHANGES: CopyChange[] = [
 ];
 
 export const COPY_CHANGES: CopyChange[] = [
+  ...AUDIT_HEAD_CHANGES,
   ...BASE_CHANGES,
   ...ACCESS_CHANGES,
   ...NOJS_CHANGES,

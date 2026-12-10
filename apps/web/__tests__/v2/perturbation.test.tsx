@@ -590,7 +590,7 @@ const PERTURB: Record<string, Record<string, Change[]>> = {
         },
         expect: {
           Result: [
-            'two-sentence answer AI after fixes 1 and 2 See with Pro Replace the generic anchor text',
+            'two-sentence answer, 158 pages AI after fixes 1 and 2 See with Pro 5 Replace the generic anchor text',
           ],
         },
       },
@@ -598,13 +598,13 @@ const PERTURB: Record<string, Record<string, Change[]>> = {
     'fixes[].affected_pages': [
       {
         change: (_, d) => (fixRanked(d, 2).affected_pages = 150),
-        expect: { Result: ['Server-render the product template · 150 pages'] },
+        expect: { Result: ['Server-render the product template, 150 pages'] },
       },
     ],
     'fixes[].template_key': [
       {
         change: (_, d) => (fixRanked(d, 1).template_key = '/products/{slug}'),
-        expect: { Result: ['through Cloudflare · 214 pages'] },
+        expect: { Result: ['through Cloudflare, 214 pages'] },
       },
     ],
   },
