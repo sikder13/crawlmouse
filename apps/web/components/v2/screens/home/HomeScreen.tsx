@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { PageShell } from '../../PageShell';
 import { HeaderSlot } from '../../HeaderSlot';
+import { checksPublicEnabled } from '../../../../lib/auth/flags';
 import { MARKETING_NAV } from '../../footer-links';
 import { linkMap, type MapNode } from '../../../../lib/v2/view/home-graph';
 import type { HomeStory, Tone } from '../../../../lib/v2/view/home-story';
@@ -274,6 +275,7 @@ export function HomeScreen({ story, plans, real, start = false, signupHref }: Ho
         footerThemeSwitch
         actions={
           <HeaderSlot
+            settings={checksPublicEnabled()}
             signup={
               signupHref ? (
                 <a className={c('btn inv')} href={signupHref}>

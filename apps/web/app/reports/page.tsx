@@ -4,6 +4,7 @@ import { cookies } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import { LiveActions } from '@/components/v2/screens/account/LiveActions';
 import { ReportsScreen } from '@/components/v2/screens/reports/ReportsScreen';
+import { ReportsProScreen } from '@/components/v2/screens/reports-pro/ReportsProScreen';
 import { checksPublicEnabled } from '@/lib/auth/flags';
 import { siteOrigin } from '@/lib/site-url';
 import { supabaseAdmin } from '@/lib/supabase/admin';
@@ -13,6 +14,8 @@ import { madeLinkIn, SHARE_FLASH_COOKIE, shareUrl } from '@/lib/v2/reports/share
 import { reportFileStates } from '@/lib/v2/reports/share-proof';
 import { withSwitcher } from '@/lib/v2/view/account-shell';
 import { reportsView } from '@/lib/v2/view/reports';
+import { proReportsView } from '@/lib/v2/view/reports-pro';
+import { seesProPages } from '@/lib/v2/view/pro-pages';
 import { loginPath } from '@/lib/auth/login-path';
 
 // Read per request: a build with the flag off would otherwise prerender this page as its 404.
@@ -46,29 +49,40 @@ export default async function ReportsPage({
   const query = await searchParams;
   const made = madeLinkIn((await cookies()).get(SHARE_FLASH_COOKIE)?.value);
   const zone = page.d.accounts[0]?.timezone ?? 'UTC';
+  // Pro and a running trial see the Pro design (v2-reports.html); Free and Agency keep this one.
+  const pro = seesProPages({ tier: page.tier, kind: page.accountKind });
+  const view = (pro ? proReportsView : reportsView)(
+    page.d,
+    { ...page.viewer, seatId: page.seatId },
+    { site: typeof query.site === 'string' ? query.site : undefined },
+    '/reports',
+    {
+      fileStates: await reportFileStates(supabaseAdmin(), page.d.reports),
+      role: page.role,
+      madeLink: made && {
+        reportId: made.reportId,
+        url: shareUrl(siteOrigin(), made.token),
+      },
+    },
+  );
+  const notice = noticeLine(query, zone);
   return (
     <LiveActions>
-      <ReportsScreen
-        notice={noticeLine(query, zone)}
-        data={withSwitcher(
-          reportsView(
-            page.d,
-            { ...page.viewer, seatId: page.seatId },
-            { site: typeof query.site === 'string' ? query.site : undefined },
-            '/reports',
-            {
-              fileStates: await reportFileStates(supabaseAdmin(), page.d.reports),
-              role: page.role,
-              madeLink: made && {
-                reportId: made.reportId,
-                url: shareUrl(siteOrigin(), made.token),
-              },
-            },
-          ),
-          page.accounts,
-          page.viewer.accountId,
-        )}
-      />
+      {pro ? (
+        <ReportsProScreen
+          notice={notice}
+          data={withSwitcher(
+            view as ReturnType<typeof proReportsView>,
+            page.accounts,
+            page.viewer.accountId,
+          )}
+        />
+      ) : (
+        <ReportsScreen
+          notice={notice}
+          data={withSwitcher(view, page.accounts, page.viewer.accountId)}
+        />
+      )}
     </LiveActions>
   );
 }
