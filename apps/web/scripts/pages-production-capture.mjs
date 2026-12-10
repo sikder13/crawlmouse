@@ -4,7 +4,11 @@
  * signed out, as the fixture the §13 pin compares the restyled pages against
  * (`__tests__/v2/pages-production-pin.test.tsx`).
  *
- *   node scripts/pages-production-capture.mjs [origin] [out.json]
+ *   node scripts/pages-production-capture.mjs [origin] [name]
+ *
+ * The file is written to `__tests__/__fixtures__/<name>.json` beside this script's package, and
+ * nowhere else: `name` (default `pages-production`) keeps only lower-case letters, digits and
+ * hyphens, so no argument or fetched text can choose a directory.
  *
  * It reads `<origin>/sitemap.xml`, keeps the entries for /help and its articles, /developers, /agencies and /status, and records
  * each entry (loc path, lastmod, changefreq, priority). For each of those pages it records the
@@ -15,11 +19,15 @@
  * recorded with the time, so a reader knows which deployment the fixture describes.
  */
 import { writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { JSDOM } from 'jsdom';
 
 const origin = process.argv[2] ?? 'https://crawlmouse.com';
-const out = resolve(process.argv[3] ?? '__tests__/__fixtures__/pages-production.json');
+const OUT_DIR = fileURLToPath(new URL('../__tests__/__fixtures__/', import.meta.url));
+const slug = (process.argv[3] ?? 'pages-production').toLowerCase().replace(/[^a-z0-9-]/g, '');
+if (slug === '') throw new Error('the fixture name keeps no letter, digit or hyphen');
+const out = join(OUT_DIR, `${slug}.json`);
 const IN_SET = /^\/(?:help(?:\/|$)|developers$|agencies$|status$)/;
 
 /** The words of an HTML fragment, as the pin reads them. Shared shape with the test's own copy. */
