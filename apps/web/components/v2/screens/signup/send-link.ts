@@ -29,7 +29,22 @@ export function browserZone(): string | undefined {
   }
 }
 
+/** A send's outcome, with when the next is allowed when the route refused for too many. */
+export interface SendResult {
+  outcome: SendOutcome;
+  /** The route's `nextAllowedAt` on a 429 from its own buckets; null otherwise. */
+  nextAllowedAt: string | null;
+}
+
 export async function sendLink(body: LinkRequest): Promise<SendOutcome> {
+  return (await sendLinkResult(body)).outcome;
+}
+
+export async function sendLinkResult(body: LinkRequest): Promise<SendResult> {
+  const outcome = (o: SendOutcome, nextAllowedAt: string | null = null): SendResult => ({
+    outcome: o,
+    nextAllowedAt,
+  });
   let res: Response;
   try {
     res = await fetch('/api/auth/magic-link', {
@@ -38,18 +53,47 @@ export async function sendLink(body: LinkRequest): Promise<SendOutcome> {
       body: JSON.stringify(body),
     });
   } catch {
-    return 'failed';
+    return outcome('failed');
   }
-  if (res.ok) return 'sent';
-  if (res.status === 429) return 'rate_limited';
-  const code = ((await res.json().catch(() => ({}))) as { code?: unknown }).code;
-  if (code === 'invalid_email' || code === 'invalid_site' || code === 'verification') return code;
-  return 'failed';
+  if (res.ok) return outcome('sent');
+  const json = (await res.json().catch(() => ({}))) as { code?: unknown; nextAllowedAt?: unknown };
+  if (res.status === 429) {
+    return outcome(
+      'rate_limited',
+      typeof json.nextAllowedAt === 'string' ? json.nextAllowedAt : null,
+    );
+  }
+  const code = json.code;
+  if (code === 'invalid_email' || code === 'invalid_site' || code === 'verification') {
+    return outcome(code);
+  }
+  return outcome('failed');
+}
+
+/**
+ * When the next link may be asked for, as the viewer's clock says it ("6:42 pm"); null when the
+ * route gave no time or one that does not parse. `timeZone` is for tests; a browser uses its own.
+ */
+export function retryTime(nextAllowedAt: string | null, timeZone?: string): string | null {
+  if (nextAllowedAt === null) return null;
+  const at = new Date(nextAllowedAt);
+  if (Number.isNaN(at.getTime())) return null;
+  return at
+    .toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone })
+    .replace(/\s?(AM|PM)$/, (m) => ` ${m.trim().toLowerCase()}`);
+}
+
+const LAST_LINK = 'or use the last link we sent if you still have it.';
+
+/** The refusal for too many links (note 189): the time to try again, when the route said it. */
+export function rateLimitedCopy(nextAllowedAt: string | null, timeZone?: string): string {
+  const at = retryTime(nextAllowedAt, timeZone);
+  return `Too many sign-in links in the last hour. Try again ${at ? `at ${at}` : 'later'}, ${LAST_LINK}`;
 }
 
 /** What the door's forms say for each refusal. */
 export const SEND_COPY: Record<Exclude<SendOutcome, 'sent'>, string> = {
-  rate_limited: 'Too many sign-in links for this address or network. Try again later.',
+  rate_limited: rateLimitedCopy(null),
   invalid_email: 'That does not look like an email address.',
   invalid_site: 'That does not look like a website address. Try yourdomain.com.',
   verification: 'The check that you are a person did not pass. Try again.',

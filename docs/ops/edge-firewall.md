@@ -51,12 +51,12 @@ Compare with what the file names:
 jq -r '.rules[] | "\(.active) \(.name)"' infra/vercel/firewall.json
 ```
 
-The two lists must be equal. Then check a limit from one IP. This sends 31 sign-in requests with an
+The two lists must be equal. Then check a limit from one IP. This sends 41 sign-in requests with an
 invalid address, so no email goes out. The app answers each with 400, and the edge should deny the
-31st with 403. Your IP is then refused on that route for the rest of the minute.
+41st with 403 (the rule's limit is 40 a minute, above the app's 30 an hour per IP). Your IP is then refused on that route for the rest of the minute.
 
 ```bash
-for i in $(seq 1 31); do curl -s -o /dev/null -w '%{http_code}\n' -X POST https://crawlmouse.com/api/auth/magic-link/ -H 'content-type: application/json' -d '{"email":"x"}'; done | sort | uniq -c
+for i in $(seq 1 41); do curl -s -o /dev/null -w '%{http_code}\n' -X POST https://crawlmouse.com/api/auth/magic-link/ -H 'content-type: application/json' -d '{"email":"x"}'; done | sort | uniq -c
 ```
 
 A rule has to count each spelling Vercel serves its route at. Read on production with GETs on

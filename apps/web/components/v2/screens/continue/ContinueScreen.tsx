@@ -207,7 +207,7 @@ function Expired({ fixed }: { fixed?: SendState }) {
           role="alert"
           id={`${ids}-error`}
           className={`${styles.msg} ${styles.msgErr}`}
-          text={refused ? SEND_COPY[refused] : null}
+          text={refused ? sender.copy(refused) : null}
         />
         <LiveRegion
           role="status"
