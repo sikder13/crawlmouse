@@ -206,7 +206,7 @@ export function planCopy(
             ] as PlanRow[])),
         {
           label: 'all fixes',
-          text: 'Every fix the audit finds, with packets for your coding tool',
+          text: 'Every fix the audit finds, with step-by-step packets wherever the fix can be written',
           capabilities: ['fix_packets'],
         },
         {
@@ -444,7 +444,7 @@ export const PRICING_COPY = {
   } as Tagged,
   lead: (): Tagged[] => [
     {
-      text: `The first audit of any site is free and complete: every crawler, every page up to ${count(GATES.free.pagesPerCheck)}, the ${numberWord(freeFixes())} fixes with the largest effect.`,
+      text: `The first audit of any site is free: every crawler, every page up to ${count(GATES.free.pagesPerCheck)}, the ${numberWord(freeFixes())} fixes with the largest effect.`,
       capabilities: ['free_audit'],
     },
     {
