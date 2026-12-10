@@ -151,9 +151,9 @@ describe('/help and its articles on the design', () => {
       'line-height': '1.4',
       'text-decoration': 'none',
     });
-    // The row is the hit area, and focus rings the whole row.
+    // The row is the hit area; the focused link draws its own ring, so the keyboard walk sees it.
     expect(rule(sheet(), '.index a::after')).toMatchObject({ position: 'absolute', inset: '0' });
-    expect(rule(sheet(), '.index li:has(a:focus-visible)')).toMatchObject({
+    expect(rule(sheet(), '.index a:focus-visible')).toMatchObject({
       outline: '2px solid var(--v2-focus)',
     });
     expect(rule(sheet(), '.index p')).toMatchObject({
