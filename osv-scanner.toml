@@ -119,3 +119,21 @@ reason = "Re-accepted to 2027-01-10 by the owner on 2026-12-05 (before: to 2026-
 id = "GHSA-c859-jr93-m5j4"
 ignoreUntil = 2027-01-10
 reason = "Added 2026-12-01 with owner approval; re-accepted to 2027-01-10 by the owner on 2026-12-05: minimatch@9.0.9 via crawlee, minimatch@10.2.5 via typescript-eslint (fixed: 11.0.8, a new major)"
+
+# Added 2026-12-09, approved by the owner at 21:14 ET on 2026-12-08 (relayed in v2r/d1 note 104). Three advisories
+# on css-what@6.2.2, reached through cheerio's css-select and cheerio-select; the fixed version is 8.1.0.
+
+[[IgnoredVulns]]
+id = "GHSA-2xp8-p559-r942"
+ignoreUntil = 2027-01-10
+reason = "Approved by the owner on 2026-12-09. Every selector cheerio parses is a literal in our code, never crawled content or user input (E1 note 191, e1/191-css-what.md). 8.1.0 is outside the range css-select/cheerio-select declare (^6.1.0) and ESM-only; upgrade when cheerio supports it."
+
+[[IgnoredVulns]]
+id = "GHSA-4x64-245j-54h4"
+ignoreUntil = 2027-01-10
+reason = "Approved by the owner on 2026-12-09. Every selector cheerio parses is a literal in our code, never crawled content or user input (E1 note 191, e1/191-css-what.md). 8.1.0 is outside the range css-select/cheerio-select declare (^6.1.0) and ESM-only; upgrade when cheerio supports it."
+
+[[IgnoredVulns]]
+id = "GHSA-9j36-46c5-8qff"
+ignoreUntil = 2027-01-10
+reason = "Approved by the owner on 2026-12-09. Every selector cheerio parses is a literal in our code, never crawled content or user input (E1 note 191, e1/191-css-what.md). 8.1.0 is outside the range css-select/cheerio-select declare (^6.1.0) and ESM-only; upgrade when cheerio supports it."
