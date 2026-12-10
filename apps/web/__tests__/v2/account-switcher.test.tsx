@@ -174,9 +174,18 @@ describe('AccountSwitcher, as the server sends it', () => {
     expect(fallback.querySelector('[hidden]')).toBeNull();
   });
 
-  it('has no orange element and no link', () => {
+  it('has no orange element, and one link: Crawlmouse home, the last item, in the same tab', () => {
     expect(html).not.toContain('data-v2-primary');
-    expect(doc.querySelector('a')).toBeNull();
+    // The panel's, and the same list again in the copy for a reader without script.
+    const links = [...doc.querySelectorAll('a')].filter((a) => !a.closest('noscript'));
+    expect(doc.querySelectorAll('noscript a')).toHaveLength(1);
+    expect(links.map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['Crawlmouse home', '/'],
+    ]);
+    expect(links[0]!.hasAttribute('target')).toBe(false);
+    const panel = doc.querySelector('[id]')!;
+    const items = [...panel.querySelectorAll('button, a')];
+    expect(items[items.length - 1]).toBe(links[0]);
   });
 });
 
@@ -220,7 +229,7 @@ describe('the account frame', () => {
     const shell = { ...shellPreview('home'), switcher };
     const html = renderToStaticMarkup(<AccountFrame shell={shell}>page</AccountFrame>);
     const [brand, account, nav] = [
-      html.indexOf('aria-label="Crawlmouse home"'),
+      html.indexOf('aria-label="Crawlmouse dashboard"'),
       html.indexOf('data-v2-account-switcher'),
       html.indexOf('aria-label="Main"'),
     ];

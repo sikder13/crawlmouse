@@ -98,12 +98,12 @@ export function AccountShell({
       <aside id={RAIL_ID} className={styles.rail} aria-label="Account">
         {badge ? (
           <div className={styles.brand}>
-            <BrandLink />
+            <BrandLink app />
             <StatusPill state="neutral">{badge}</StatusPill>
           </div>
         ) : (
           <div className={styles.brand}>
-            <BrandLink />
+            <BrandLink app />
           </div>
         )}
         {account ? <div className={styles.account}>{account}</div> : null}
@@ -165,7 +165,7 @@ export function AccountShell({
       <div className={styles.content}>
         <header className={styles.bar} data-v2-top-bar="">
           <span className={styles.barBrand}>
-            <BrandLink repeat />
+            <BrandLink app repeat />
           </span>
           <p className={styles.title} data-v2-page-title="">
             {title ?? here?.label ?? ''}
