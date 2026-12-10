@@ -112,6 +112,16 @@ describe('This week, by site', () => {
       ['staging.example-outfitter.dev', 'No change'],
     ]);
   });
+
+  it('draws each cell as the design’s pill: blocked bad, proven ok, no change neutral', () => {
+    expect(home().sites.rows.map((r) => r.weekTone)).toEqual([
+      'bad',
+      'ok',
+      'neutral',
+      'neutral',
+      'neutral',
+    ]);
+  });
 });
 
 describe('Changes this week', () => {
@@ -305,6 +315,22 @@ describe('Headline', () => {
       'Keep Pro, $19 a month',
       'Keep Pro, $190 a year',
     ]);
+  });
+
+  it('a trial 4 days before its end does not lead with keeping Pro', () => {
+    // Tue 3 Nov: 4 calendar days before Sat 7 Nov, one past the last-3-days line.
+    const h = at('2026-11-03T15:00:00Z').headline;
+    expect(h.situation).not.toBe('trial3');
+  });
+
+  it('the trial day is read from trial_ends_at, not from when the trial began', () => {
+    const d = structuredClone(bad);
+    // A history that says the trial began a week later moves nothing: the end date decides.
+    for (const h of d.accounts[0]!.state_history)
+      if (h.state === 'pro_trial') h.since = '2026-11-01T02:41:00Z';
+    expect(at('2026-11-04T15:00:00Z', d).headline.meta).toBe(
+      'Wed 4 Nov 2026 · Pro trial, day 12 of 14',
+    );
   });
 
   it('a failed payment leads, with the 7-day grace and the billing portal', () => {

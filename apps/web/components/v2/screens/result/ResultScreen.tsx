@@ -25,13 +25,13 @@ import styles from './ResultScreen.module.css';
 const shareNote = (keptUntil: string | null) =>
   keptUntil === null ? undefined : `The link lasts as long as this audit: until ${keptUntil}`;
 
-/** The signed-in shell's first rail entry (Sites, the dashboard), offered in place of Log in. */
-const SIGNED_IN_ENTRY = ACCOUNT_NAV[0];
+/** The public header's entry to the signed-in shell (HeaderSlot's), offered in place of Log in. */
+const SIGNED_IN_ENTRY = { label: 'Dashboard', href: ACCOUNT_NAV[0].href } as const;
 
 /**
  * The Result page's frame. Its header offers what the state can do: `share` a finished result,
  * `rerun` a finished, failed or expired audit. Its caller passes `signedIn` for a kept audit's
- * result, fix, map and segment pages, which then offer Sites in place of Log in; the waiting,
+ * result, fix, map and segment pages, which then offer Dashboard in place of Log in; the waiting,
  * failed, refused and expired states pass nothing and offer Log in.
  */
 export function ResultShell({

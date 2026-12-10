@@ -116,6 +116,17 @@ describe('ProDashboardScreen', () => {
     expect(d.querySelector('[aria-label="Plan use"]')?.textContent).toContain('Full renders');
   });
 
+  it('draws the This week cells as pills in their tones', () => {
+    const pills = [...doc().querySelectorAll('table [data-v2-pill]')];
+    expect(pills.map((p) => [p.getAttribute('data-v2-pill'), p.textContent])).toEqual([
+      ['bad', 'Problem: Claude-SearchBot blocked'],
+      ['ok', 'OK: Fix 01 proven'],
+      ['neutral', 'No change'],
+      ['neutral', 'No change'],
+      ['neutral', 'No change'],
+    ]);
+  });
+
   for (const [situation, data, accountId, now] of [
     ['change', bad, BAD_ACCOUNT, bad.as_of],
     ['payfail', pastDue(), BAD_ACCOUNT, bad.as_of],

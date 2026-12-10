@@ -124,9 +124,13 @@ describe('AccountShell', () => {
     expect(out.match(/<header/g)).toHaveLength(1);
   });
 
-  it('names one home link: the bar’s phone logo is drawn, but not a second link to focus or announce', () => {
-    const homes = [...out.matchAll(/<a [^>]*aria-label="Crawlmouse home"[^>]*>/g)].map((m) => m[0]);
+  it('names one logo link, to the dashboard: the bar’s phone logo is drawn, but not a second link to focus or announce', () => {
+    const homes = [...out.matchAll(/<a [^>]*aria-label="Crawlmouse dashboard"[^>]*>/g)].map(
+      (m) => m[0],
+    );
     expect(homes).toHaveLength(2);
+    for (const h of homes) expect(h).toContain('href="/dashboard"');
+    expect(out).not.toContain('aria-label="Crawlmouse home"');
     const inBar = out.slice(out.indexOf('data-v2-top-bar'));
     const barHome = homes.find((h) => inBar.includes(h))!;
     expect(barHome).toContain('aria-hidden="true"');

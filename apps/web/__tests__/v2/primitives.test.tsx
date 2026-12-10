@@ -581,6 +581,11 @@ describe('PageShell', () => {
     expect(out).toMatch(/<a [^>]*aria-label="Crawlmouse home"/);
   });
 
+  it('links the public logo to the home page, not the dashboard', () => {
+    expect(out).toMatch(/<a href="\/"[^>]*aria-label="Crawlmouse home"/);
+    expect(out).not.toContain('href="/dashboard"');
+  });
+
   it('labels the primary navigation and renders the footer by default', () => {
     expect(out).toContain('aria-label="Primary"');
     expect(out).toContain('<footer');
