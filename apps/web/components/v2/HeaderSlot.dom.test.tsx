@@ -99,7 +99,9 @@ describe('HeaderSlot', () => {
       document.body.appendChild(outside);
       mount(<HeaderSlot settings={settings} />);
       const button = host.querySelector('button[aria-haspopup="menu"]') as HTMLButtonElement;
-      const panel = () => document.getElementById(button.getAttribute('aria-controls')!)!;
+      // The panel follows the button; it is named by aria-controls only while open (axe: a hidden
+      // target is not a valid one).
+      const panel = () => button.nextElementSibling as HTMLElement;
       const items = () => [...panel().querySelectorAll<HTMLElement>('[role="menuitem"]')];
       return { button, panel, items, outside };
     };

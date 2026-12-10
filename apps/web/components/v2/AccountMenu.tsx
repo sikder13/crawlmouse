@@ -95,7 +95,7 @@ export function AccountMenu({
         aria-label="Account"
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-controls={id}
+        aria-controls={open ? id : undefined}
         onClick={() => setOpen((o) => !o)}
       >
         {letter ? (
