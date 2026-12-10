@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { LiveCrawlScreen } from '../../../../components/v2/screens/crawl/CrawlScreen';
 import type { EmailOutcome } from '../../../../components/v2/screens/crawl/EmailAsk';
 import { auditHref } from '../../../../lib/v2/view/audit-hrefs';
-import { liveNotices, type CrawlContext } from '../../../../lib/v2/view/crawl';
+import { liveNotices, type CrawlContext, type CrawlCrumb } from '../../../../lib/v2/view/crawl';
 import { createLiveSource } from './live-source';
 import { useCancelCheck } from './use-cancel';
 
@@ -38,6 +38,8 @@ export interface LiveCrawlProps {
    * the stream, so the screen says what each job has done even when no stream arrives.
    */
   jobs?: NonNullable<Check['progress']>['jobs'] | null;
+  /** The breadcrumb's first link for this reader (`crawlCrumb`); "Free audit" when absent. */
+  crumb?: CrawlCrumb;
 }
 
 /** An instant as the job lines give it: the same on the server and in the browser. */
@@ -65,6 +67,7 @@ export function LiveCrawl({
   stored = null,
   jobs = null,
   startedAt = null,
+  crumb,
 }: LiveCrawlProps) {
   const router = useRouter();
   // The page is asked again through the latest router, without the stream reopening when it changes.
@@ -196,7 +199,19 @@ export function LiveCrawl({
     [checkId],
   );
 
-  const context = useMemo(() => ({ domain: host, crawlers }), [host, crawlers]);
+  // A refresh hands a new crumb object with the same words: the context changes only when they do.
+  const crumbLabel = crumb?.label;
+  const crumbHref = crumb?.href;
+  const context = useMemo<CrawlContext>(
+    () => ({
+      domain: host,
+      crawlers,
+      ...(crumbLabel !== undefined && crumbHref !== undefined
+        ? { crumb: { label: crumbLabel, href: crumbHref } }
+        : {}),
+    }),
+    [host, crawlers, crumbLabel, crumbHref],
+  );
   return (
     <LiveCrawlScreen
       source={source}
