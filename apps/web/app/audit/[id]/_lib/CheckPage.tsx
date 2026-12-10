@@ -9,7 +9,11 @@ import {
 import { dateTimeUtc, hourMinuteZoned } from '../../../../lib/v2/format';
 import type { CheckRead } from '../../../../lib/v2/pipeline/public';
 import { jobSentence, linesOfJobs } from '../../../../lib/v2/view/jobs';
-import { partialNotice, resultView } from '../../../../lib/v2/view/result';
+import {
+  ANONYMOUS_VISIBLE_MS,
+  partialNotice,
+  resultView,
+} from '../../../../lib/v2/view/result';
 import { DeferredCancel } from '../_crawl/DeferredCancel';
 import { LiveCrawl } from '../_crawl/LiveCrawl';
 import { ResumeWatch } from '../_crawl/ResumeWatch';
@@ -83,6 +87,9 @@ export function noticeOf(read: Extract<CheckRead, { state: 'failed' | 'expired' 
       read.finishedAt
         ? `It was crawled on ${dateTimeUtc(read.finishedAt)} and nobody kept it, so it was visible until ${until}.`
         : `Nobody kept this audit, so it was visible until ${until}.`,
+      // The window is the retention the row was written with (ANONYMOUS_VISIBLE_MS); the date above
+      // is the row's own expires_at.
+      `An audit nobody keeps stays visible for ${ANONYMOUS_VISIBLE_MS / 3_600_000} hours.`,
       'A new audit is free and takes about two minutes. One email keeps the next one.',
     ],
   };

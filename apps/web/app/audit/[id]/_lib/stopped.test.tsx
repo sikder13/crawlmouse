@@ -8,6 +8,7 @@ import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { CheckRead } from '../../../../lib/v2/pipeline/public';
+import { dateTimeUtc } from '../../../../lib/v2/format';
 import { CheckPage, deferredNoticeOf, noticeOf, stoppedOf } from './CheckPage';
 
 vi.mock('next/navigation', async (actual) => ({
@@ -110,7 +111,7 @@ describe('the view of a check that is not running and has no result', () => {
   });
 
   it.each([
-    ['graded, then expired', '2026-11-09T14:05:00Z'],
+    ['graded, then expired', '2026-12-08T14:05:00Z'],
     ['never graded', null],
   ])('expired (%s): the notice’s title and both its lines, and a new audit', (_, finishedAt) => {
     const read = expired(finishedAt);
@@ -124,11 +125,25 @@ describe('the view of a check that is not running and has no result', () => {
   });
 });
 
+describe('the expired screen reads the real retention', () => {
+  it('names the 24-hour window and the row’s own expires_at, never a fixed period', () => {
+    const v = stoppedOf(expired('2026-12-08T14:05:00Z'), NOW);
+    expect(v.card.lines).toContain('An audit nobody keeps stays visible for 24 hours.');
+    expect(v.line).toContain(dateTimeUtc('2026-12-09T14:05:00Z'));
+    const moved = stoppedOf(
+      { ...expired(null), expiredAt: '2026-12-03T09:30:00Z' } as Parameters<typeof stoppedOf>[0],
+      NOW,
+    );
+    expect(moved.line).toContain(dateTimeUtc('2026-12-03T09:30:00Z'));
+    expect(JSON.stringify(v)).not.toMatch(/month|30 days/i);
+  });
+});
+
 describe('the page of a check that is not running and has no result', () => {
   it.each([
     ['paused', deferred()],
     ['failed', failed],
-    ['expired', expired('2026-11-09T14:05:00Z')],
+    ['expired', expired('2026-12-08T14:05:00Z')],
   ] as const)('%s is drawn on the Running 3 frame, with no map and every sentence', (_, read) => {
     const out = html(read);
     expect(out).toContain('data-v2-running=""');
