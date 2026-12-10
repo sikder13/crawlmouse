@@ -20,7 +20,7 @@ import type { Point } from '../../../../lib/v2/map-layout';
 import { ANONYMOUS_EXPIRY_HOURS } from '../../../../lib/v2/pipeline/anonymous-expiry';
 import type { Playable } from '../../../../lib/v2/player';
 import type { CrawlState } from '../../../../lib/v2/progress';
-import { crawlFrame, type CrawlContext } from '../../../../lib/v2/view/crawl';
+import { FREE_AUDIT_CRUMB, crawlFrame, type CrawlContext } from '../../../../lib/v2/view/crawl';
 import {
   KEY_WORDS,
   count,
@@ -148,6 +148,7 @@ type CrawlBodyProps = Pick<CrawlScreenProps, 'context' | 'gradeSummaries' | 'res
 
 function CrawlBody({ state, playing, context, gradeSummaries, resultHref, live }: CrawlBodyProps) {
   const host = context.domain;
+  const crumb = context.crumb ?? FREE_AUDIT_CRUMB;
   const frame = crawlFrame(state, context);
   const words = runWords(state, host, 'audit');
   const steps = runSteps(state);
@@ -177,7 +178,7 @@ function CrawlBody({ state, playing, context, gradeSummaries, resultHref, live }
           <nav aria-label="Breadcrumb" className={styles.crumb}>
             <ol>
               <li>
-                <a href="/">Free audit</a>
+                <a href={crumb.href}>{crumb.label}</a>
               </li>
               <li>
                 <span aria-current="page" className={styles.crumbHost}>

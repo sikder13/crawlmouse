@@ -19,6 +19,8 @@ const APP = join(WEB, 'app');
 const PUBLIC_VIEWER_PAGES: Record<string, string> = {
   'app/v2-pricing/page.tsx':
     'Pricing is a public page; it reads the viewer only to label its buttons (rulings Q7).',
+  'app/audit/[id]/overview/page.tsx':
+    'A check page is public (its id is the capability); it reads the viewer only to label the running crawl’s breadcrumb (note 105).',
 };
 
 const strip = (src: string) =>

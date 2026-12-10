@@ -6,6 +6,7 @@ import { AuditNotice } from '../../../../components/v2/screens/result/ResultStat
 import { dateTimeUtc, hourMinuteZoned } from '../../../../lib/v2/format';
 import type { CheckRead } from '../../../../lib/v2/pipeline/public';
 import { jobSentence, linesOfJobs } from '../../../../lib/v2/view/jobs';
+import type { CrawlCrumb } from '../../../../lib/v2/view/crawl';
 import { partialNotice, resultView } from '../../../../lib/v2/view/result';
 import { DeferredNotice } from '../_crawl/DeferredNotice';
 import { LiveCrawl } from '../_crawl/LiveCrawl';
@@ -147,14 +148,17 @@ export function CheckPage({
   read,
   theme = null,
   now = Date.now(),
+  crumb,
 }: {
   read: CheckRead;
   /** The signed-in seat's theme (`sessionTheme`), applied in every state; null for none. */
   theme?: ReactNode;
+  /** The running crawl's breadcrumb for this reader (`sessionCrawlCrumb`); "Free audit" when absent. */
+  crumb?: CrawlCrumb;
   /** Milliseconds since the epoch: whether a deferred check's resume time has passed. */
   now?: number;
 }) {
-  const body = checkBody(read, now);
+  const body = checkBody(read, now, crumb);
   return theme ? (
     <>
       {theme}
@@ -165,7 +169,7 @@ export function CheckPage({
   );
 }
 
-function checkBody(read: CheckRead, now: number) {
+function checkBody(read: CheckRead, now: number, crumb?: CrawlCrumb) {
   if (read.state === 'waiting' && read.status === 'deferred') {
     // What finished, labelled partial, with when the rest resumes, and the running page's Cancel
     // control; never the running crawl, whose clock and copy say it is still going. The page is asked
@@ -195,6 +199,7 @@ function checkBody(read: CheckRead, now: number) {
         stored={stored}
         jobs={read.progress?.jobs ?? null}
         startedAt={read.startedAt}
+        {...(crumb ? { crumb } : {})}
       />
     );
   }

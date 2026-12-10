@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { checksPublicEnabled } from '@/lib/auth/flags';
 import { SeatTheme } from '@/components/v2/SeatTheme';
 import { sessionTheme } from '@/lib/v2/account/session-theme';
+import { sessionCrawlCrumb } from '@/lib/v2/account/crawl-crumb';
 import { readAudit } from '../_lib/access';
 import { CheckPage } from '../_lib/CheckPage';
 import { auditHrefs } from '../_lib/hrefs';
@@ -25,11 +26,13 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
  */
 export default async function AuditOverviewPage({ params }: { params: Params }) {
   if (!checksPublicEnabled()) return notFound();
-  // The theme is read beside the audit, and never fails the page (session-theme.ts).
-  const [read, theme] = await Promise.all([
+  // The theme is read beside the audit, and never fails the page (session-theme.ts). So is the
+  // running crawl's breadcrumb, which names a paid reader's own rail (crawl-crumb.ts, note 105).
+  const [read, theme, crumb] = await Promise.all([
     readAudit((await params).id, 'into-errors'),
     sessionTheme(),
+    sessionCrawlCrumb(),
   ]);
   if (read === null) notFound();
-  return <CheckPage read={read} theme={theme ? <SeatTheme theme={theme} /> : null} />;
+  return <CheckPage read={read} theme={theme ? <SeatTheme theme={theme} /> : null} crumb={crumb} />;
 }
