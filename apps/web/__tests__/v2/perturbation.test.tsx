@@ -534,7 +534,7 @@ const PERTURB: Record<string, Record<string, Change[]>> = {
     'checks[].signals[].state': [
       {
         change: (c) => (c.signals.find((s) => s.signal === 'schema_org')!.state = 'not_detected'),
-        expect: { Result: ['1 of 7 present', 'No Schema'] },
+        expect: { Result: ['One of the two signals that count is present', 'No Schema'] },
       },
     ],
     'checks[].signals[].counts_toward_grade': [

@@ -47,6 +47,7 @@ import { toneOf } from '../letters';
 import type { LayoutNode, Point } from '../map-layout';
 import type { SegmentKey } from './segment/frame';
 import { linksFacts } from './segment/links-facts';
+import { countingWords } from './segment/signal-count';
 import {
   EDGE_PILL,
   EDGE_SENTENCE,
@@ -719,12 +720,14 @@ function signalsDoor(check: Check, notServed: boolean): DoorView {
   // The pill counts what is known present. A signal the check could not determine, or did not
   // record, is not tested, and the coverage line says how many were.
   const tested = present.length + absent.length;
+  const counted = countingWords(check);
   // On a check that read no page, "0 of 7 present" would read as seven signals looked for and missing.
   const label = notServed
     ? tested === 0
       ? 'Not tested'
       : `${present.length} found, ${tested} of ${kinds.length} tested`
-    : `${present.length} of ${kinds.length} present`;
+    : // The Signals tab's own sentence (d1/092), so the overview and the tab say the same thing.
+      counted.title.replace(/\.$/, '');
   const names = (xs: { signal: ScreenSignal }[]) => xs.map((s) => SIGNAL_NAMES[s.signal]);
   const counting = shown.filter((s) => s.counts_toward_grade);
   // What could not be tested is said in the check's own words, grouped where the words agree.
@@ -754,7 +757,15 @@ function signalsDoor(check: Check, notServed: boolean): DoorView {
   return {
     title: 'Agent-readiness signals',
     pill: { state: 'neutral', label },
-    bar: { percent: Math.round((present.length / kinds.length) * 100), tone: 'neutral' },
+    // The bar draws what the pill states: the signals that count, present, out of those that count.
+    bar: {
+      percent: Math.round(
+        notServed || !counted.count.of
+          ? (present.length / kinds.length) * 100
+          : (counted.count.present / counted.count.of) * 100,
+      ),
+      tone: 'neutral',
+    },
     body,
     footer:
       notServed || (!present.length && unknown.length)

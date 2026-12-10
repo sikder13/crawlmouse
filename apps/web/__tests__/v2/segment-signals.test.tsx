@@ -31,13 +31,14 @@ describe.each(SEGMENT_VARIANTS)('Signals, %s', (variant) => {
 
   it('counts what is present as the door does, and as the table rows show it', () => {
     const present = data.rows.filter((r) => r.status.label === 'present').length;
-    // The headline counts only the signals that count (CTO note 095); the door still counts all.
+    // The headline counts only the signals that count (CTO note 095), and the overview's door says
+    // the same sentence (d1/092; Q1 note 193 found the two disagreeing).
     const counting = data.rows.filter((r) => r.weight === 'Counts towards AI readability.');
     const countingPresent = counting.filter((r) => r.status.label === 'present').length;
     expect(data.headline.pill.label).toBe(
       counting.length ? `${countingPresent} of ${counting.length} that count` : 'none count yet',
     );
-    expect(d.pill.label).toBe(`${present} of ${data.rows.length} present`);
+    expect(d.pill.label).toBe(data.headline.title.replace(/\.$/, ''));
     expect(data.tiles[0]!.value).toBe(String(present));
     expect(data.tiles[1]!.value).toBe(
       String(data.rows.filter((r) => r.status.label === 'absent').length),

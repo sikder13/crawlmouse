@@ -9,8 +9,9 @@ import { SCREEN_SIGNALS, screenSignals, type ScreenSignal } from '../screen-sign
 import { findCheck } from '../../fixtures';
 import { percent, testedAt } from '../../format';
 import { isAi, isAllowed } from '../../sentences';
-import { capitalise, numberWord, plural } from '../../words';
+import { numberWord } from '../../words';
 import type { DoorView } from '../result';
+import { countingWords } from './signal-count';
 import { RECOMMENDATION_LABELS, type RecommendationView } from './fixes';
 import { segmentFrame, type SegmentFrame, type SegmentOptions } from './frame';
 import type { ViewDataset } from '../../fixtures';
@@ -188,52 +189,6 @@ function row(check: Check, signal: ScreenSignal): SignalRowView {
       cls: SIGNAL_CLASSES[signal],
       label: RECOMMENDATION_LABELS[SIGNAL_CLASSES[signal]],
     },
-  };
-}
-
-/**
- * The signals that count towards the AI readability grade, and how many of them are present, as the
- * headline, its pill and the one-sentence intro say them (CTO note 095): read from the check, so a
- * change to which signals count changes the words.
- */
-function countingWords(check: Check): {
-  title: string;
-  pill: string;
-  body: string;
-} {
-  const counting = KINDS.filter((k) =>
-    check.signals.some((s) => s.signal === k && s.counts_toward_grade),
-  );
-  const n = counting.length;
-  const rest = KINDS.length - n;
-  if (!n) {
-    return {
-      title: 'No signal counts towards AI readability yet.',
-      pill: 'none count yet',
-      body: `None of the ${numberWord(KINDS.length)} signals counts towards AI readability yet; all are watched.`,
-    };
-  }
-  // The weight in the text face, not as a tile figure (CTO note 095).
-  const max = check.ai_readability?.components.signals.max;
-  const worth =
-    max === undefined ? '' : ` and ${plural(n, 'is', 'are')} worth ${max} of its points`;
-  const present = counting.filter((k) =>
-    check.signals.some((s) => s.signal === k && s.state === 'detected'),
-  ).length;
-  const title =
-    present === n
-      ? n === 1
-        ? 'The one signal that counts is present.'
-        : n === 2
-          ? 'Both signals that count are present.'
-          : `All ${numberWord(n)} signals that count are present.`
-      : n === 1
-        ? 'The one signal that counts is missing.'
-        : `${capitalise(numberWord(present))} of the ${numberWord(n)} signals that count ${plural(present, 'is', 'are')} present.`;
-  return {
-    title,
-    pill: `${present} of ${n} that count`,
-    body: `${capitalise(numberWord(n))} ${plural(n, 'signal counts', 'signals count')} towards AI readability${worth}; the other ${numberWord(rest)} ${plural(rest, 'is', 'are')} watched and ${plural(rest, 'changes', 'change')} nothing yet.`,
   };
 }
 
