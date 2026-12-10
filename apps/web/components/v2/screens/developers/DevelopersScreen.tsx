@@ -20,8 +20,9 @@ import styles from './DevelopersScreen.module.css';
 export type DevelopersAudit = 'live' | 'preview' | 'home-link';
 
 /**
- * Developers, v2 (Final-Developers, CC-29 D5). The one orange element is the closing audit's
- * button, as the artboard draws it; the developer list's button is neutral. The read API's card
+ * Developers, v2 (Final-Developers, CC-29 D5), drawn to D2's v2-pages.html: the free check pages'
+ * top, then cards with a head row, then the closing card. The one orange element is the closing
+ * audit's button; the developer list's button is neutral. The read API's card
  * carries the "coming" mark. The roadmap renders the statuses in lib/v2/copy/developers.ts: the
  * artboard's, except "Write API" and "MCP server", which read "planned" (rulings-3 Q37).
  */
@@ -41,16 +42,18 @@ export function DevelopersScreen({
         </Button>
       }
     >
-      <main>
-        <section className={`${layout.wrap} ${styles.hero}`}>
-          <Heading level={1} size="xl" className={styles.title}>
-            {data.h1}
-          </Heading>
-          <p className={styles.tagline}>{data.tagline}</p>
-          <p className={styles.sub}>{data.intro}</p>
+      <main className={styles.page}>
+        <section className={layout.wrap}>
+          <div className={styles.top} data-v2-dev-top="">
+            <Heading level={1} size="xl">
+              {data.h1}
+            </Heading>
+            <p>{data.tagline}</p>
+            <p>{data.intro}</p>
+          </div>
         </section>
 
-        <section className={`${layout.wrap} ${styles.g2}`}>
+        <section className={`${layout.wrap} ${styles.cards}`} data-v2-dev-cards="">
           <Card className={styles.flush}>
             <div className={styles.cardHead}>
               <Heading level={2} size="s">
@@ -75,7 +78,7 @@ export function DevelopersScreen({
                 <Heading level={2} size="s">
                   {data.roadmap.title}
                 </Heading>
-                <div className={`${layout.mut} ${styles.small}`}>{data.roadmap.sub}</div>
+                <div className={styles.small}>{data.roadmap.sub}</div>
               </div>
               <Table
                 label="Roadmap"
@@ -86,7 +89,7 @@ export function DevelopersScreen({
                   cells: [
                     <span key="i">
                       {r.item}
-                      {r.code ? <span className={layout.mono}>{r.code}</span> : null}
+                      {r.code ? <span className={styles.mono}>{r.code}</span> : null}
                     </span>,
                     <StatusPill key="s" state="neutral">
                       {r.status}
@@ -105,11 +108,11 @@ export function DevelopersScreen({
           </div>
         </section>
 
-        <section className={`${layout.wrap} ${styles.sec}`}>
-          <Card className={styles.closing}>
+        <section className={`${layout.wrap} ${styles.end}`} data-v2-dev-closing="">
+          <Card tone="sunken" className={styles.closing}>
             <div>
               <div className={styles.closingTitle}>{data.closing.title}</div>
-              <div className={`${layout.mut} ${styles.small}`}>{data.closing.sub}</div>
+              <div className={styles.small}>{data.closing.sub}</div>
             </div>
             {audit === 'home-link' ? (
               <Button variant="primary" href="/">
@@ -122,7 +125,6 @@ export function DevelopersScreen({
                 primary
                 start={audit === 'live'}
                 className={styles.form}
-                inputClassName={styles.formInput}
               />
             )}
           </Card>

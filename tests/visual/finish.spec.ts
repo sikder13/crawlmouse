@@ -150,21 +150,22 @@ test.describe('primitive finish, the Button’s own face', () => {
   }) => {
     // A kept page's body is v1 content in Geist (KeptShell's `font-sans` canvas). Every Button on
     // it today sits in the v2 header or keep bar, which are Plex already, so inheriting would pass
-    // there too. The vector where the two differ: the same Button placed in the Geist body.
-    // /status: an untoned kept page (keptPage, no tone), so its body keeps v1's Geist. (It was /bot
-    // until #341 moved /bot into the legal shell; kept-preview.test.tsx holds the page untoned.)
-    await openPreview(page, '/kept-preview/status');
+    // there too. The vector where the two differ: the same Button placed in a Geist body. No kept
+    // preview is untoned any more (/bot took the legal shell in #341, /status a shell of its own),
+    // so the body is built here with the shell's own canvas class, inside a kept page. /blog is
+    // drawn in KeptShell (BlogShell), the one shell that sets data-v2-kept; the legal shell does not.
+    await openPreview(page, '/kept-preview/blog');
     const seen = await page.evaluate(() => {
       const first = (el: Element) =>
         (getComputedStyle(el).fontFamily.split(',')[0] ?? '').replace(/["']/g, '').trim();
       const kept = document.querySelector('[data-v2-kept]');
-      const body = Array.from(kept?.querySelectorAll('div') ?? []).find(
-        (el) => first(el) === 'Geist',
-      );
+      const body = document.createElement('div');
+      body.className = 'font-sans';
+      kept?.append(body);
       const button = Array.from(kept?.querySelectorAll('a, button') ?? []).find(
         (el) => (el.textContent ?? '').trim() === 'Log in',
       );
-      if (!body || !button) return null;
+      if (!kept || !button) return null;
       const copy = button.cloneNode(true) as Element;
       body.prepend(copy);
       return { body: first(body), original: first(button), placed: first(copy) };

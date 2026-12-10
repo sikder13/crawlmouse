@@ -280,8 +280,9 @@ test.describe('footer links', () => {
 
 /**
  * Note 041: a page's own styles stay inside its content. On Product the shell's header and footer, and
- * every element in them, compute as on For agencies, a page with the same shell and no page stylesheet
- * of its own: face, size, weight, line height, spacing, margins, padding, case and measure. Product's
+ * every element in them, compute as on For agencies, a page with the same shell whose own stylesheet
+ * is a CSS module whose classes it applies inside its `main`: face, size, weight, line height,
+ * spacing, margins, padding, case and measure. Product's
  * palette class sits on its own `main`, beside the shell; the unit tests in product-screen.test.tsx
  * hold the class's place and every selector of its sheet, and this is the same claim in a browser.
  */

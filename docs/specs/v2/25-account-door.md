@@ -125,21 +125,28 @@ From `apps/web/lib/v2/copy/account-door.ts`, applied by the lock comparison in `
 
 ## Preview pages
 
-| Path                                         | Name                     | Orange elements |
-| -------------------------------------------- | ------------------------ | --------------- |
-| `/v2-preview/screens/signup`                 | Final-Signup             | 1               |
-| `/v2-preview/screens/signup/submitting`      | Sign-up, sending         | 1               |
-| `/v2-preview/screens/signup/rate-limited`    | Sign-up, rate limited    | 1               |
-| `/v2-preview/screens/check-email/from-audit` | Final-CheckEmail         | 0               |
-| `/v2-preview/screens/check-email/named-site` | Final-CheckEmail-NoAudit | 0               |
-| `/v2-preview/screens/check-email/signin`     | Check-email, sign-in     | 0               |
-| `/v2-preview/screens/check-email/resending`  | Check-email, resending   | 0               |
-| `/v2-preview/screens/check-email/sent-again` | Check-email, sent again  | 0               |
-| `/v2-preview/screens/continue`               | Continue                 | 1               |
-| `/v2-preview/screens/continue/expired`       | Continue, link expired   | 1               |
-| `/v2-preview/screens/continue/trial`         | Continue, trial started  | 1               |
-| `/v2-preview/screens/continue/free`          | Continue, on Free        | 1               |
-| `/v2-preview/screens/continue/site-full`     | Continue, site not added | 1               |
+| Path                                                | Name                                            | Orange elements |
+| --------------------------------------------------- | ----------------------------------------------- | --------------- |
+| `/v2-preview/screens/signup`                        | Final-Signup                                    | 1               |
+| `/v2-preview/screens/signup/submitting`             | Sign-up, sending                                | 1               |
+| `/v2-preview/screens/signup/rate-limited`           | Sign-up, rate limited                           | 1               |
+| `/v2-preview/screens/check-email/from-audit`        | Final-CheckEmail                                | 0               |
+| `/v2-preview/screens/check-email/named-site`        | Final-CheckEmail-NoAudit                        | 0               |
+| `/v2-preview/screens/check-email/signin`            | Check-email, sign-in                            | 0               |
+| `/v2-preview/screens/check-email/resending`         | Check-email, resending                          | 0               |
+| `/v2-preview/screens/check-email/sent-again`        | Check-email, sent again                         | 0               |
+| `/v2-preview/screens/check-email/person-check`      | Check-email, sending again: person check        | 0               |
+| `/v2-preview/screens/check-email/not-a-person`      | Check-email, sending again: person check failed | 0               |
+| `/v2-preview/screens/check-email/send-failed`       | Check-email, sending again: could not send      | 0               |
+| `/v2-preview/screens/continue`                      | Continue                                        | 1               |
+| `/v2-preview/screens/continue/expired`              | Continue, link expired                          | 1               |
+| `/v2-preview/screens/continue/expired-person-check` | Continue, link expired: person check            | 1               |
+| `/v2-preview/screens/continue/expired-too-many`     | Continue, link expired: too many links          | 1               |
+| `/v2-preview/screens/continue/expired-not-a-person` | Continue, link expired: person check failed     | 1               |
+| `/v2-preview/screens/continue/expired-failed`       | Continue, link expired: could not send          | 1               |
+| `/v2-preview/screens/continue/trial`                | Continue, trial started                         | 1               |
+| `/v2-preview/screens/continue/free`                 | Continue, on Free                               | 1               |
+| `/v2-preview/screens/continue/site-full`            | Continue, site not added                        | 1               |
 
 ## Owner setup, in order
 

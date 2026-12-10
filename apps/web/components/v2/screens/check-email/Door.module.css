@@ -106,6 +106,24 @@
   color: var(--v2-fg2);
 }
 
+/* D2's message box (.ce-msg, research/v2-small-pages.html ce_* and co_*): the person-check line,
+   and with .msgErr a refusal, whose left edge is the bad colour. */
+.msg {
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--v2-line);
+  border-left: 3px solid var(--v2-fg2);
+  border-radius: 6px;
+  background: var(--v2-s2);
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--v2-fg);
+}
+
+.msgErr {
+  border-left-color: var(--v2-bad);
+}
+
 /* "Sent again at …": D2's boxed info notice (.note.info), a check mark and the time in bold. */
 .note {
   display: flex;

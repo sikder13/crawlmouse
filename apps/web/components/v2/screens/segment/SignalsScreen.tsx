@@ -125,6 +125,15 @@ export function SignalsScreen({ data }: { data: SignalsView }) {
           {competitor.verdict ? <div className={own.foot}>{competitor.verdict}</div> : null}
         </Card>
       ) : null}
+      {/* Free, a kept audit that named no competitor: one line on what Pro compares (note 168b). */}
+      {data.competitorNote ? (
+        <Card as="section" data-v2-addition="" data-v2-competitor-note="">
+          <p className={own.note}>
+            {data.competitorNote.text}{' '}
+            <a href={data.competitorNote.link.href}>{data.competitorNote.link.label}</a>
+          </p>
+        </Card>
+      ) : null}
       {/* F-256: on a plan that compares competitors, each compared one in full, with no ask. */}
       {data.compared.map((c) => (
         <Card as="section" className={styles.panel} key={c.host} data-v2-addition="">
