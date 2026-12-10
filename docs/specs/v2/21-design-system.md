@@ -585,6 +585,9 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Final-Crawl                                         | `/v2-preview/screens/crawl`                              | screen    | `?at=47000`, `?at=128000`, `?at=end`  |
 | Crawl, clean re-run                                 | `/v2-preview/screens/crawl/clean`                        | screen    | `?at=end`                             |
 | Crawl, challenged                                   | `/v2-preview/screens/crawl/challenged`                   | screen    | `?at=end`                             |
+| Crawl, paused                                       | `/v2-preview/screens/crawl/paused`                       | screen    |                                       |
+| Crawl, failed                                       | `/v2-preview/screens/crawl/failed`                       | screen    |                                       |
+| Crawl, expired                                      | `/v2-preview/screens/crawl/expired`                      | screen    |                                       |
 | Final-Result                                        | `/v2-preview/screens/result`                             | screen    |                                       |
 | Result, clean bill                                  | `/v2-preview/screens/result/clean`                       | screen    |                                       |
 | Result, withheld                                    | `/v2-preview/screens/result/challenged`                  | screen    |                                       |
