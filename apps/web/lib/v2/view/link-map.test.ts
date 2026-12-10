@@ -116,6 +116,32 @@ describe('linkMapView: the hubs and their neighbours (Final-LinkMap)', () => {
     expect(ridge.linksTo.paths).toEqual(v.details['/products/ridge-2p']!.linksTo.paths);
   });
 
+  // Q1 r4 #1: a page with 498 links in listed every one, and the map sat 12,000px down the page.
+  // The approved file lists five ("Links to · 12": five paths, then "7 more").
+  it('lists at most five links each way, and counts the rest, however many the record holds', () => {
+    const d = structuredClone(fixture('bad-site'));
+    const page = d.page_results.find(
+      (p) => p.check_id === BAD && p.url.endsWith('/products/ridge-2p'),
+    )!;
+    const base = d.link_edges.find((e) => e.check_id === BAD && e.to_url === page.url)!;
+    const origin = new URL(page.url).origin;
+    for (let i = 0; i < 40; i++) {
+      d.link_edges.push({ ...base, from_url: `${origin}/blog/post-${i}`, to_url: page.url });
+      d.link_edges.push({ ...base, from_url: page.url, to_url: `${origin}/guides/g-${i}` });
+    }
+    page.links_in = 498;
+    page.links_out = 60;
+    const ridge = linkMapView(d, BAD, { scope: 'hubs', asFirstSeen: true, hrefs }).details[
+      '/products/ridge-2p'
+    ]!;
+    expect(ridge.linkedFrom.heading).toBe('Linked from · 498');
+    expect(ridge.linkedFrom.lines).toHaveLength(5);
+    // The record holds more than are listed, so the rest are not said to be missing from it.
+    expect(ridge.linkedFrom.more).toBe('493 more');
+    expect(ridge.linksTo.paths).toHaveLength(5);
+    expect(ridge.linksTo.more).toBe('55 more');
+  });
+
   it('lists the crawler requests the record holds for a page, and says how many it holds', () => {
     const access = v.details['/products/ridge-2p']!.access!;
     expect(access.rows.map((r) => [r.ua, r.verdict, r.words])).toEqual([

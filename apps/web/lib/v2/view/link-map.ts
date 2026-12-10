@@ -169,6 +169,9 @@ const TEXT_STATE: Record<NonNullable<PageResult['without_js']>['state'], PillVie
   empty_shell: 'bad',
 };
 
+/** The most links listed each way under a selected page (the approved file lists five). */
+const LIST_MAX = 5;
+
 function detailsOf(
   d: ViewDataset,
   check: Check,
@@ -180,8 +183,16 @@ function detailsOf(
   // In the order the record lists them.
   const into = edges.filter((e) => e.to_url === page.url);
   const out = [...new Set(edges.filter((e) => e.from_url === page.url).map((e) => e.to_url))];
-  const more = (total: number, listed: number) =>
-    total > listed ? `${count(total - listed)} more, not in this record` : null;
+  // A page's links are listed up to LIST_MAX each way (the approved file lists five, then "7 more"):
+  // uncapped, a page with 498 links in pushed the map 12,000px down the page (Q1, r4).
+  // "not in this record" is said only when the record holds no more than are listed.
+  const more = (total: number, inRecord: number) => {
+    const listed = Math.min(inRecord, LIST_MAX);
+    if (total <= listed) return null;
+    return inRecord > listed
+      ? `${count(total - listed)} more`
+      : `${count(total - listed)} more, not in this record`;
+  };
   // A page whose links were not all read has no count of its links out (its links_out is 0 when none
   // was read, the links found so far when the read stopped early), so none is shown.
   const linksOut = page.links_read ? page.links_out : null;
@@ -247,7 +258,7 @@ function detailsOf(
     ],
     linkedFrom: {
       heading: `Linked from · ${count(page.links_in)}`,
-      lines: into.map((e) => ({
+      lines: into.slice(0, LIST_MAX).map((e) => ({
         path: pathOf(e.from_url),
         anchor: e.anchor_text,
         generic: e.is_generic_anchor,
@@ -256,7 +267,7 @@ function detailsOf(
     },
     linksTo: {
       heading: `Links to · ${linksOut === null ? 'not read' : count(linksOut)}`,
-      paths: out.map(pathOf),
+      paths: out.slice(0, LIST_MAX).map(pathOf),
       more: linksOut === null ? null : more(linksOut, out.length),
     },
     access:
