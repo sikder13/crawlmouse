@@ -5,47 +5,23 @@
  */
 
 .main {
-  padding-top: 28px;
   padding-bottom: 100px;
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 20px;
 }
 
-.crumbRow {
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-.crumb {
-  gap: 8px;
-  font-size: var(--v2-text-small);
-  flex-wrap: wrap;
-}
-
-.crumb a {
-  color: var(--v2-mut);
-  text-decoration: none;
-}
-
-.crumb a:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-/* The section tabs: one line that scrolls sideways when it does not fit (DESIGN-LOCK §6). */
+/* The section tabs (d1/092 access.html .tabs): an underlined row that scrolls sideways when it
+   does not fit (DESIGN-LOCK §6). The crumb sits 12px above it. */
 .tabs {
   gap: 4px;
+  margin-top: -8px;
   overflow-x: auto;
   white-space: nowrap;
   flex-wrap: nowrap;
   max-width: 100%;
   scrollbar-width: none;
-  flex: 1 1 100%;
-  margin: 0 -16px;
-  padding: 0 16px;
-  box-sizing: border-box;
+  border-bottom: 1px solid var(--v2-line);
 }
 
 .tabs::-webkit-scrollbar {
@@ -56,16 +32,17 @@
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
-  height: var(--v2-control-h-sm);
+  min-height: 44px;
   padding: 0 12px;
-  border-radius: var(--v2-radius-control);
-  font-size: var(--v2-text-small);
+  font-size: 15px;
   color: var(--v2-fg2);
   text-decoration: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
 }
 
 .tab:hover {
-  background: var(--v2-s2);
+  color: var(--v2-fg);
 }
 
 .tab:focus-visible {
@@ -74,52 +51,84 @@
 }
 
 .tabOn {
-  background: var(--v2-s2);
   color: var(--v2-fg);
+  border-bottom-color: var(--v2-fg);
   font-weight: 500;
 }
 
-/* The verdict card: the headline, its pill, the sentence, the tiles. */
-.verdict {
+/* The head card (.top): what was read, the headline and its pill, the sentence, the figures. */
+.top {
   padding: 26px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.top h1 {
+  font: 600 30px/1.2 var(--v2-font-body);
+  letter-spacing: -0.02em;
+  max-width: 28ch;
 }
 
 .verdictHead {
-  gap: 14px;
+  gap: 12px;
   flex-wrap: wrap;
+  align-items: center;
 }
 
 .lede {
-  margin: 12px 0 0;
-  font-size: var(--v2-text-ui);
+  margin: 0;
   color: var(--v2-fg2);
-  max-width: 620px;
+  max-width: 68ch;
 }
 
-.tiles {
-  gap: 28px;
-  margin-top: 20px;
+/* The figures (.facts): the value in the data face over its label. */
+.facts {
+  display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
+  gap: 12px 28px;
+  margin: 8px 0 0;
 }
 
-.tileLabel {
-  font-size: var(--v2-text-micro);
+.fact {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+}
+
+.factLabel {
+  font-size: 13px;
   color: var(--v2-mut);
 }
 
-.tileValue {
-  font-family: var(--v2-font-mono);
-  font-size: 22px;
+.factDd {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
 }
 
-.tileNote {
-  font-size: var(--v2-text-micro);
+.factValue {
+  font: 500 22px/1.3 var(--v2-font-mono);
+  color: var(--v2-fg);
+}
+
+.factNote {
+  font-size: 12.5px;
   color: var(--v2-mut);
 }
 
-.coverage {
-  margin-top: 16px;
+@media (max-width: 760px) {
+  .top {
+    padding: 18px 16px;
+  }
+
+  .top h1 {
+    font-size: 23px;
+  }
+
+  .facts {
+    gap: 12px 18px;
+  }
 }
 
 /* A surface with a header band (.hd) and a table or rows under it. */
@@ -370,4 +379,264 @@
   height: 1px;
   overflow: hidden;
   clip: rect(0, 0, 0, 0);
+}
+
+/* "Fix these", "Seen, no effect" and the Pro line: d1/092 access.html .grp, .fx, .watch, .pro-h. */
+.grp {
+  padding: 0;
+  overflow: hidden;
+}
+
+.grpHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 18px 22px 10px;
+}
+
+.grpNote {
+  font-size: 13px;
+  color: var(--v2-mut);
+}
+
+.fxList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.fx {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) 150px auto;
+  gap: 6px 18px;
+  align-items: start;
+  padding: 16px 22px;
+  border-top: 1px solid var(--v2-line2);
+}
+
+.fxRank {
+  font: 13px var(--v2-font-mono);
+  color: var(--v2-mut);
+  padding-top: 3px;
+}
+
+.fxTitle {
+  font-weight: 500;
+  font-size: 16.5px;
+  color: var(--v2-fg);
+}
+
+.fxScope {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--v2-mut);
+}
+
+.fxGain {
+  display: flex;
+  flex-direction: column;
+  padding-top: 3px;
+}
+
+.fxPoints {
+  font-weight: 500;
+  font-size: 14px;
+  color: var(--v2-sec);
+}
+
+.fxEffort {
+  font-size: 13px;
+  color: var(--v2-mut);
+}
+
+.fxAct {
+  grid-column: 4;
+  grid-row: 1 / 3;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.fxWhy {
+  grid-column: 2 / 4;
+  color: var(--v2-fg2);
+  font-size: 15px;
+}
+
+.fxWhy p {
+  margin: 0 0 4px;
+}
+
+.fxLocked .fxTitle {
+  color: var(--v2-fg2);
+  font-weight: 400;
+}
+
+.fxLocked .fxGain {
+  color: var(--v2-fg2);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.fxFigure {
+  font: 500 13.5px var(--v2-font-mono);
+}
+
+.proTag {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--v2-sec);
+  border-radius: 4px;
+  font-size: 12px;
+  color: var(--v2-sec);
+}
+
+.fold {
+  grid-column: 2 / 5;
+  border-top: 1px solid var(--v2-line2);
+}
+
+.fold > summary,
+.watch > summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 14px;
+  color: var(--v2-mut);
+}
+
+.fold > summary::-webkit-details-marker,
+.watch > summary::-webkit-details-marker {
+  display: none;
+}
+
+.fold > summary::before,
+.watch > summary::before {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  margin: 0 4px 0 2px;
+}
+
+.fold[open] > summary::before,
+.watch[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+/* Inset, so the card that holds a fold cannot cut its ring off. */
+.fold > summary:focus-visible,
+.watch > summary:focus-visible {
+  outline: 2px solid var(--v2-fg);
+  outline-offset: -2px;
+}
+
+.watch {
+  background: var(--v2-s1);
+  border: 1px solid var(--v2-line);
+  border-radius: 8px;
+}
+
+.watch > summary {
+  padding: 8px 22px;
+  font-size: 16px;
+  color: var(--v2-fg);
+}
+
+.watch > summary b {
+  font-weight: 600;
+}
+
+.watchRow {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr);
+  gap: 14px;
+  padding: 12px 22px;
+  border-top: 1px solid var(--v2-line2);
+  font-size: 15px;
+  color: var(--v2-fg2);
+}
+
+.watchRow b {
+  color: var(--v2-fg);
+  font-weight: 500;
+}
+
+.proLine {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 22px;
+}
+
+.proLine p {
+  margin: 0;
+  flex: 1 1 320px;
+  color: var(--v2-fg2);
+}
+
+.proLine b {
+  color: var(--v2-fg);
+}
+
+.inlineCode {
+  font: 0.9em var(--v2-font-mono);
+  background: var(--v2-s2);
+  border-radius: 4px;
+  padding: 0 4px;
+}
+
+@media (max-width: 760px) {
+  .grpHead {
+    padding: 16px 16px 8px;
+  }
+
+  .fx {
+    grid-template-columns: 24px minmax(0, 1fr);
+    padding: 14px 16px;
+  }
+
+  .fxGain,
+  .fxWhy {
+    grid-column: 2;
+  }
+
+  .fxAct {
+    grid-column: 2;
+    grid-row: auto;
+    justify-content: flex-start;
+  }
+
+  .fold {
+    grid-column: 1 / 3;
+  }
+
+  .watch > summary {
+    padding: 8px 16px;
+  }
+
+  .watchRow {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+    padding: 12px 16px;
+  }
+}
+
+/* A closed fold's content is never painted; out of layout too, so it cannot reach past the card
+   that holds it (layout.spec read it as text cut off by the card's overflow). */
+.fold:not([open]) > :not(summary),
+.watch:not([open]) > :not(summary) {
+  display: none;
 }

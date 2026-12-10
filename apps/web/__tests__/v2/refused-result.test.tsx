@@ -265,7 +265,9 @@ describe('the signals card', () => {
   });
 
   it('a check that read pages keeps its count', () => {
-    expect(signals(view()).pill.label).toMatch(/^\d of 7 present$/);
+    expect(signals(view()).pill.label).toMatch(
+      /signals? that counts? (?:is|are) (?:present|missing)$/,
+    );
   });
 });
 

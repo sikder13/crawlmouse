@@ -4,6 +4,8 @@
  * The values view/inventory.ts lists are checked against the fixture by
  * __tests__/v2/perturbation.test.tsx.
  */
+import { AI_READABILITY_LABEL, ANONYMOUS_VISIBLE_MS } from './result-constants';
+import { openFix, type OpenFixView } from './segment/fixes';
 import { jobLinesOf, jobSentence, jobsOf, unfinishedJobs } from './jobs';
 import { CHANGES_LOG_COPY } from '../copy/changes-log';
 import {
@@ -45,6 +47,7 @@ import { toneOf } from '../letters';
 import type { LayoutNode, Point } from '../map-layout';
 import type { SegmentKey } from './segment/frame';
 import { linksFacts } from './segment/links-facts';
+import { countingWords } from './segment/signal-count';
 import {
   EDGE_PILL,
   EDGE_SENTENCE,
@@ -150,14 +153,13 @@ export interface DoorView {
   added?: boolean;
 }
 
-/** The AI readability grade's label: what the views and a snapshot's grades call it. */
-export const AI_READABILITY_LABEL = 'AI readability';
-
 export interface FixRowView {
   key: string;
   title: string;
   scope: string | null;
   points: string;
+  /** The fix's effort as stored (`effortWords`); null for a grouped row or a fix with none. */
+  effort: string | null;
   open: boolean;
   count: number;
   href: string;
@@ -197,7 +199,19 @@ export interface ResultView {
    */
   competitorPrompt: boolean;
   first:
-    | { kind: 'fix'; title: string; body: string; href: string }
+    | {
+        kind: 'fix';
+        title: string;
+        body: string;
+        href: string;
+        /**
+         * The fix's steps, what to keep and the check run afterwards, as the packet block shows them
+         * (`openFix`, segment/fixes.ts); null when the fix has no packet.
+         */
+        steps: string | null;
+        /** The whole packet as plain text for "Copy as a prompt"; null when it has none. */
+        prompt: string | null;
+      }
     | {
         kind: 'all-clear' | 'unmeasured' | 'not-served';
         label: string;
@@ -233,12 +247,6 @@ export type ResultPageView =
   | { state: 'empty'; domain: string; queuedAt: string }
   | { state: 'error'; domain: string; failedAt: string; reason: string }
   | { state: 'expired'; domain: string; expiredAt: string; crawledAt: string };
-
-/**
- * FACTS: anonymous audits are visible for 24 hours. An unkept result whose check stores no expiry
- * (the bad site shown as it was before it was kept) expires this long after its finish.
- */
-export const ANONYMOUS_VISIBLE_MS = 24 * 60 * 60 * 1000;
 
 const SECTIONS: Record<string, FixSection> = {
   access: 'crawler_access',
@@ -712,12 +720,14 @@ function signalsDoor(check: Check, notServed: boolean): DoorView {
   // The pill counts what is known present. A signal the check could not determine, or did not
   // record, is not tested, and the coverage line says how many were.
   const tested = present.length + absent.length;
+  const counted = countingWords(check);
   // On a check that read no page, "0 of 7 present" would read as seven signals looked for and missing.
   const label = notServed
     ? tested === 0
       ? 'Not tested'
       : `${present.length} found, ${tested} of ${kinds.length} tested`
-    : `${present.length} of ${kinds.length} present`;
+    : // The Signals tab's own sentence (d1/092), so the overview and the tab say the same thing.
+      counted.title.replace(/\.$/, '');
   const names = (xs: { signal: ScreenSignal }[]) => xs.map((s) => SIGNAL_NAMES[s.signal]);
   const counting = shown.filter((s) => s.counts_toward_grade);
   // What could not be tested is said in the check's own words, grouped where the words agree.
@@ -747,7 +757,15 @@ function signalsDoor(check: Check, notServed: boolean): DoorView {
   return {
     title: 'Agent-readiness signals',
     pill: { state: 'neutral', label },
-    bar: { percent: Math.round((present.length / kinds.length) * 100), tone: 'neutral' },
+    // The bar draws what the pill states: the signals that count, present, out of those that count.
+    bar: {
+      percent: Math.round(
+        notServed || !counted.count.of
+          ? (present.length / kinds.length) * 100
+          : (counted.count.present / counted.count.of) * 100,
+      ),
+      tone: 'neutral',
+    },
     body,
     footer:
       notServed || (!present.length && unknown.length)
@@ -1019,6 +1037,14 @@ const CHANGE_FOR_CAUSE: Partial<Record<NonNullable<CrawlerResult['cause']>, stri
   verified_bot_only: 'one edge setting',
 };
 
+/** A fix's effort as the engine stored it, in words ("about ten minutes"); null when it has none. */
+export function effortWords(f: Pick<Fix, 'effort'>): string | null {
+  if (!f.effort) return null;
+  return f.effort.kind === 'minutes'
+    ? `about ${numberWord(f.effort.minutes)} ${plural(f.effort.minutes, 'minute', 'minutes')}`
+    : `${numberWord(f.effort.templates)} ${plural(f.effort.templates, 'template', 'templates')}, ${numberWord(f.effort.deploys)} ${plural(f.effort.deploys, 'deploy', 'deploys')}`;
+}
+
 function fixFirstBody(check: Check, f: Fix, siteFixes: readonly Fix[]): string {
   const causes = [
     ...new Set(
@@ -1028,11 +1054,7 @@ function fixFirstBody(check: Check, f: Fix, siteFixes: readonly Fix[]): string {
         .filter((x): x is string => Boolean(x)),
     ),
   ];
-  const effort = !f.effort
-    ? null
-    : f.effort.kind === 'minutes'
-      ? `about ${numberWord(f.effort.minutes)} ${plural(f.effort.minutes, 'minute', 'minutes')}`
-      : `${numberWord(f.effort.templates)} ${plural(f.effort.templates, 'template', 'templates')}, ${numberWord(f.effort.deploys)} ${plural(f.effort.deploys, 'deploy', 'deploys')}`;
+  const effort = effortWords(f);
   const what = [causes.length ? listOf(causes) : null, effort].filter(Boolean).join(', ');
   const ai = check.ai_readability!;
   const seo = check.technical_seo!.score;
@@ -1086,6 +1108,7 @@ function fixRows(
         ? `${count(f.affected_pages)} ${plural(f.affected_pages, 'page', 'pages')}`
         : null,
     points: points(f, siteFixes),
+    effort: effortWords(f),
     open: isOpen,
     count: 1,
     href: isOpen ? fixHref(f.id) : proHref,
@@ -1098,6 +1121,7 @@ function fixRows(
       title: `${capitalise(numberWord(rest.length))} more, grouped by type`,
       scope: null,
       points: restPoints(rest),
+      effort: null,
       open: false,
       count: rest.length,
       href: proHref,
@@ -1324,6 +1348,7 @@ export function resultView(
           title: fixes[0].title,
           body: fixFirstBody(check, fixes[0], siteFixes),
           href: fixHref(fixes[0].id),
+          ...stepsOf(openFix(fixes[0], siteFixes)),
         }
       : notServed
         ? notServedCard(check, statuses, kept)
@@ -1435,3 +1460,8 @@ export function resultStateView(d: ViewDataset, checkId: string, now?: string): 
 
 export { crawlerRows, fixCount };
 export type { CrawlerResult };
+
+/** The Overview's first-fix card: the packet's steps and its prompt, as the section page shows them. */
+const stepsOf = (o: OpenFixView) => ({ steps: o.packet, prompt: o.prompt });
+
+export { AI_READABILITY_LABEL, ANONYMOUS_VISIBLE_MS };

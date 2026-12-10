@@ -113,7 +113,7 @@ describe('number words', () => {
     const base = RESULT_PREVIEWS['bad-site']();
     const fixes = { ...base.fixes!, total: 21, pro: 18 };
     const out = renderToStaticMarkup(<ResultScreen data={{ ...base, fixes }} />);
-    expect(out).toContain('21 fixes, in order of impact');
+    expect(out).toContain('21 fixes, largest effect first');
     expect(out).toContain('All 21, and this site checked every week.');
   });
 });

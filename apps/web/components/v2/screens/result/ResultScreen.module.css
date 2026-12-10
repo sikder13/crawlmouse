@@ -5,11 +5,11 @@
  */
 
 .main {
-  padding-top: 36px;
+  padding-top: 28px;
   padding-bottom: 140px;
   display: flex;
   flex-direction: column;
-  gap: 28px;
+  gap: 20px;
 }
 
 .mainUnbarred {
@@ -159,8 +159,6 @@
 
 /* Fixes and the Pro panel: one surface, two columns */
 .fixes {
-  display: grid;
-  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
   padding: 0;
   overflow: hidden;
 }
@@ -180,7 +178,7 @@
  * (ruling 7), so there it keeps its ordinary wrapping.
  */
 @media (min-width: 761px) {
-  .fixes td:first-child {
+  .fixes td:nth-child(2) {
     overflow-wrap: anywhere;
   }
 
@@ -430,6 +428,48 @@
     border-top: 1px solid var(--v2-line);
   }
 
+  /*
+   * d1/092 at 760px and below: each fix row stacks into a small grid, so the five columns no longer
+   * set a table wider than a phone and push "Open" past the card. Rank on the left down the row, the
+   * title across, the effect and effort under it, the action on the right.
+   */
+  .fixes thead {
+    display: none;
+  }
+
+  .fixes tr {
+    display: grid;
+    grid-template-columns: 26px minmax(0, 1fr) auto;
+    gap: 2px 10px;
+    padding: 12px 14px;
+    border-top: 1px solid var(--v2-line2);
+  }
+
+  /* Under `table`, so it outranks the Table component's own `.table td` padding and border. */
+  .fixes table td {
+    border: 0;
+    padding: 0;
+  }
+
+  .fixes table td:nth-child(1) {
+    grid-row: 1 / 4;
+  }
+
+  .fixes table td:nth-child(2) {
+    grid-column: 2 / 4;
+  }
+
+  .fixes table td:nth-child(3),
+  .fixes table td:nth-child(4) {
+    grid-column: 2;
+  }
+
+  .fixes table td:nth-child(5) {
+    grid-column: 3;
+    grid-row: 2 / 4;
+    align-self: center;
+  }
+
   .main .mapDoor {
     flex-direction: column;
     align-items: stretch;
@@ -483,4 +523,364 @@
 
 .logIdentity a {
   text-decoration: underline;
+}
+
+/* The overview to d1/092 (overview.html): the hero with the two grade cards, the ranked fixes and
+   the Pro panel, the first fix, and "Everything we checked" as rows. */
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 24px 32px;
+  align-items: start;
+}
+
+.heroText {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.hero .meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13.5px;
+  color: var(--v2-mut);
+}
+
+.hero .meta li + li::before {
+  content: '· ';
+}
+
+.metaSite {
+  font-family: var(--v2-font-mono);
+  font-size: 13px;
+}
+
+.headline {
+  font: 600 34px/1.18 var(--v2-font-body);
+  letter-spacing: -0.02em;
+  max-width: 26ch;
+}
+
+.note {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--v2-text-small);
+}
+
+.gaps {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.gap {
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gapLabel {
+  font-size: 14px;
+  color: var(--v2-fg2);
+}
+
+.gapRow {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.gapLetter {
+  font: 600 52px/1 var(--v2-font-body);
+  letter-spacing: -0.02em;
+  color: var(--v2-fg);
+}
+
+.gapLetter.gapBad {
+  color: var(--v2-bad);
+}
+
+.gapScore {
+  font: 500 14px var(--v2-font-mono);
+  color: var(--v2-fg2);
+}
+
+.gapBar {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--v2-s3);
+  overflow: hidden;
+}
+
+.gapBar i {
+  display: block;
+  height: 100%;
+  background: var(--v2-fg2);
+  border-radius: 3px;
+}
+
+.gapHow {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--v2-fg2);
+}
+
+.twoCol {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 20px;
+  align-items: start;
+}
+
+.oneCol {
+  display: block;
+}
+
+.secHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 18px 20px 10px;
+}
+
+.secNote {
+  font-size: 13px;
+  color: var(--v2-mut);
+}
+
+.rank {
+  font: 13px var(--v2-font-mono);
+  color: var(--v2-mut);
+}
+
+.panel {
+  padding: 22px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.panel .proTitle {
+  font-size: 19px;
+  line-height: 1.25;
+}
+
+.panelActions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.fixCard {
+  padding: 24px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.kick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  color: var(--v2-mut);
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--v2-line);
+  border-radius: 4px;
+  font-size: 12px;
+  color: var(--v2-mut);
+}
+
+.fixTitle {
+  font: 600 24px/1.25 var(--v2-font-body);
+  letter-spacing: -0.02em;
+}
+
+.why {
+  margin: 0;
+  max-width: 70ch;
+  color: var(--v2-fg2);
+}
+
+.steps {
+  margin: 14px 0 0;
+  max-width: 78ch;
+  font-family: var(--v2-font-mono);
+  padding: 14px 16px;
+  border-radius: var(--v2-radius-control);
+  background: var(--v2-s2);
+  white-space: pre-wrap;
+  font-size: var(--v2-text-micro);
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.checks {
+  padding: 0;
+  overflow: hidden;
+}
+
+.checkList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.check {
+  display: grid;
+  grid-template-columns: minmax(0, 240px) minmax(0, 1fr) 160px auto;
+  gap: 4px 16px;
+  align-items: center;
+  padding: 14px 20px 4px;
+  border-top: 1px solid var(--v2-line2);
+}
+
+.checkKeep {
+  background: var(--v2-s2);
+}
+
+.checkName {
+  font-weight: 600;
+  color: var(--v2-fg);
+}
+
+.checkFix {
+  font-size: 14px;
+  color: var(--v2-fg2);
+}
+
+.checkOpen {
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--v2-sec);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.checkOpen:hover {
+  text-decoration: underline;
+}
+
+.checkProofs {
+  grid-column: 2 / 5;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+
+.checkFold {
+  grid-column: 2 / 5;
+}
+
+.checkFold > summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  font-size: 13.5px;
+  color: var(--v2-mut);
+}
+
+.checkFold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.checkFold > summary::before {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  margin: 0 4px 0 2px;
+}
+
+.checkFold[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+/* Inset, so the card that holds a fold cannot cut its ring off. */
+.checkFold > summary:focus-visible {
+  outline: 2px solid var(--v2-fg);
+  outline-offset: -2px;
+}
+
+.checkBody {
+  margin: 0 0 12px;
+  font-size: 14px;
+  color: var(--v2-fg2);
+  max-width: 72ch;
+}
+
+@media (max-width: 960px) {
+  .hero,
+  .twoCol {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .headline {
+    font-size: 26px;
+  }
+
+  .gaps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .fixCard {
+    padding: 18px 16px;
+  }
+
+  .check {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 14px 16px 4px;
+  }
+
+  .checkRes,
+  .checkFix,
+  .checkProofs,
+  .checkFold {
+    grid-column: 1 / 3;
+  }
+
+  .checkOpen {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+
+.figure {
+  font: 500 13.5px var(--v2-font-mono);
+}
+
+/* A closed fold's content is never painted; out of layout too, so it cannot reach past the card
+   that holds it (layout.spec read it as text cut off by the card's overflow). */
+.checkFold:not([open]) > :not(summary) {
+  display: none;
 }

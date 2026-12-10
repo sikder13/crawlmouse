@@ -68,3 +68,55 @@
   padding-top: 2px;
   padding-bottom: 2px;
 }
+
+/* d1/092 at 390: one card per crawler. The header row goes; each cell carries its column's name
+   in data-v2-label, the sections sit two to a row, and the text and cause take the full row. */
+@media (max-width: 760px) {
+  .matrix,
+  .matrix tbody {
+    display: block;
+    width: 100%;
+  }
+  .matrix thead {
+    display: none;
+  }
+  .matrix tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px 12px;
+    padding: 14px 16px;
+    border-top: 1px solid var(--v2-line2);
+  }
+  .matrix tbody tr.groupRow {
+    display: block;
+    padding: 0;
+  }
+  .matrix.matrix td,
+  .matrix.matrix th {
+    display: block;
+    border: 0;
+    padding: 0;
+    text-align: left;
+    white-space: normal;
+  }
+  .matrix.matrix .groupRow td {
+    padding: 8px 16px;
+  }
+  .matrix .ua {
+    grid-column: 1 / -1;
+    font-weight: 500;
+  }
+  .matrix td[data-v2-label]::before {
+    content: attr(data-v2-label);
+    display: block;
+    margin-bottom: 4px;
+    font-size: var(--v2-text-micro);
+    color: var(--v2-mut);
+  }
+  .wide {
+    grid-column: 1 / -1;
+  }
+  .matrix.matrix td.noCause {
+    display: none;
+  }
+}

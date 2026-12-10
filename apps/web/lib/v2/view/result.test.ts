@@ -260,9 +260,9 @@ describe('what each door rests on', () => {
 
   it('pills the signals the same way whether a signal was unrecorded or undetermined', () => {
     const pill = (v: ResultView) => door(v, 'Agent-readiness signals').pill.label;
-    expect(pill(view('bad-site'))).toBe('2 of 7 present');
-    expect(pill(view('challenged-site'))).toBe('1 of 7 present');
-    expect(pill(view('clean-site'))).toBe('3 of 7 present');
+    expect(pill(view('bad-site'))).toBe('Both signals that count are present');
+    expect(pill(view('challenged-site'))).toBe('One of the two signals that count is present');
+    expect(pill(view('clean-site'))).toBe('Both signals that count are present');
   });
 
   it('says no page was read when content was not measured, rather than counting zero groups', () => {
@@ -344,6 +344,22 @@ describe('the crawler-access bar', () => {
     const plain = /^(\d+)(?: \/ 100|% of text)$/.exec(label);
     if (plain) return Number(plain[1]);
     if (label === 'blocks all automation') return 100;
+    // The signals door says the Signals tab's sentence (d1/092): read its figure from the words.
+    const WORD: Record<string, number> = {
+      one: 1,
+      two: 2,
+      three: 3,
+      four: 4,
+      five: 5,
+      six: 6,
+      seven: 7,
+      zero: 0,
+      no: 0,
+    };
+    if (/^(The one|Both|All \w+) signals? that counts? (?:is|are) present$/.test(label)) return 100;
+    if (label === 'The one signal that counts is missing') return 0;
+    const part = /^(\w+) of the (\w+) signals that count (?:is|are) present$/i.exec(label);
+    if (part) return Math.round((WORD[part[1]!.toLowerCase()]! / WORD[part[2]!]!) * 100);
     const counts = [...label.matchAll(/(\d+) (?:blocked|challenged|kept out|not measured)/g)];
     if (counts.length) return Math.round((counts.reduce((n, m) => n + Number(m[1]), 0) / ai) * 100);
     return null;

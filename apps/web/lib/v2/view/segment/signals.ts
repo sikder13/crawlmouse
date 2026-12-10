@@ -7,13 +7,13 @@
 import type { Check, RecommendationClass } from '@crawlmouse/types/v2';
 import { SCREEN_SIGNALS, screenSignals, type ScreenSignal } from '../screen-signals';
 import { findCheck } from '../../fixtures';
-import { listOf, percent, testedAt } from '../../format';
+import { percent, testedAt } from '../../format';
 import { isAi, isAllowed } from '../../sentences';
-import { capitalise, numberWord, plural } from '../../words';
+import { numberWord } from '../../words';
 import type { DoorView } from '../result';
+import { countingWords } from './signal-count';
 import { RECOMMENDATION_LABELS, type RecommendationView } from './fixes';
 import { segmentFrame, type SegmentFrame, type SegmentOptions } from './frame';
-import { GATES } from '../../../entitlement-v2';
 import type { ViewDataset } from '../../fixtures';
 
 /**
@@ -114,6 +114,10 @@ const SIGNAL_COPY: Record<ScreenSignal, SignalCopy> = {
 
 const UNTESTED_ADVICE = 'Nothing to do yet: we check it again on the next audit.';
 
+/** A signal's grade words, as its row says them: the screens sort rows by these. */
+export const WEIGHT_SCORED = 'Counts towards AI readability.';
+export const WEIGHT_UNSCORED = 'Carries no weight in the grade.';
+
 export interface SignalRowView {
   signal: ScreenSignal;
   name: string;
@@ -150,11 +154,6 @@ export interface SignalsView {
   coverage: { read: string };
   /** The preview held for Pro: the first compared competitor, for a reader whose plan compares none. */
   competitor: CompetitorView | null;
-  /**
-   * On Free, for a kept audit that named no competitor: the one line saying Pro compares them, with a
-   * link to the plan page. Otherwise null: the held preview, Pro's comparisons, or the keep card say it.
-   */
-  competitorNote: { text: string; link: { label: string; href: string } } | null;
   /** Each compared competitor in full, up to the reader's plan's number (F-256); empty on Free. */
   compared: CompetitorView[];
   keep: { title: string; sub: string } | null;
@@ -185,34 +184,12 @@ function row(check: Check, signal: ScreenSignal): SignalRowView {
     lift: copy.lift,
     readers: copy.readers,
     where: rec ? rec.evidence : 'not checked in this audit',
-    weight: !rec
-      ? null
-      : rec.counts_toward_grade
-        ? 'Counts towards AI readability.'
-        : 'Carries no weight in the grade.',
+    weight: !rec ? null : rec.counts_toward_grade ? WEIGHT_SCORED : WEIGHT_UNSCORED,
     recommendation: {
       cls: SIGNAL_CLASSES[signal],
       label: RECOMMENDATION_LABELS[SIGNAL_CLASSES[signal]],
     },
   };
-}
-
-/** "Two of them, schema and Content Signals, are worth five points each of the AI readability grade…" */
-function weightSentence(check: Check): string {
-  const counting = KINDS.filter((k) =>
-    check.signals.some((s) => s.signal === k && s.counts_toward_grade),
-  );
-  const rest = KINDS.length - counting.length;
-  const max = check.ai_readability?.components.signals.max ?? 0;
-  if (!counting.length) {
-    return 'None of them counts towards the AI readability grade yet, and none adds a fix.';
-  }
-  const names = listOf(counting.map((k) => SIGNAL_COPY[k].short));
-  const share = max / counting.length;
-  const each = Number.isInteger(share) ? numberWord(share) : share.toFixed(1);
-  const worth =
-    counting.length === 1 ? `is worth ${each} points of` : `are worth ${each} points each of`;
-  return `${capitalise(numberWord(counting.length))} of them, ${names}, ${worth} the AI readability grade; the other ${numberWord(rest)} change nothing yet and add no fixes.`;
 }
 
 function competitorOf(
@@ -310,44 +287,25 @@ export function signalsView(
       : [];
   const first = check.competitors[0];
   const competitor = allowed === 0 && first ? competitorOf(check, first, present, true) : null;
-  const proCount = GATES.pro.competitorsPerSite;
-  const competitorNote =
-    allowed === 0 && !first && frame.keptUntil === null
-      ? {
-          text: `Pro compares ${proCount} ${plural(proCount, 'competitor', 'competitors')} per site here, audited the same way from its public pages. Free compares none.`,
-          link: { label: 'See plans', href: '/settings/plan' },
-        }
-      : null;
-  const max = check.ai_readability?.components.signals.max;
+  const words = countingWords(check);
   return {
     frame,
     headline: {
-      title: `${capitalise(numberWord(present))} of ${numberWord(KINDS.length)} agent signals ${plural(present, 'is', 'are')} present.`,
-      pill: { state: 'neutral', label: `${present} of ${KINDS.length}` },
+      title: words.title,
+      pill: { state: 'neutral', label: words.pill },
     },
-    body: [
-      'These are the files and headers that AI agents, not just crawlers, look for when they decide how to read a site. Most are new and some have no measured effect yet.',
-      weightSentence(check),
-      'It tells you what is there, what is not, and which of the missing ones we have seen make a difference.',
-      check.tested_at ? `Checked ${testedAt(check.tested_at)}.` : null,
-    ]
+    body: [words.body, check.tested_at ? `Checked ${testedAt(check.tested_at)}.` : null]
       .filter(Boolean)
       .join(' '),
     tiles: [
       { label: 'Present', value: String(present), note: null },
       { label: 'Absent', value: String(absent), note: null },
       { label: 'Not tested', value: String(KINDS.length - present - absent), note: null },
-      {
-        label: 'Effect on the grade',
-        value: max === undefined ? 'not graded' : `${max} of 100`,
-        note: null,
-      },
     ],
     rows,
     coverage: { read: `Tested ${present + absent} of ${KINDS.length} signals` },
     competitor,
     compared,
-    competitorNote,
     keep: frame.keptUntil
       ? {
           title: `Keep this audit: these ${numberWord(KINDS.length)} signals are re-checked monthly, and the note you get when something changes covers them too.`,

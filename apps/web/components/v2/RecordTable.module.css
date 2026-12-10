@@ -1,0 +1,94 @@
+/* The result tabs' framed table (v2-audit-sections `.mtx`): a box with a shaded header row; on a
+   phone, one card per row with each column's name over its value. */
+
+.frame {
+  border: 1px solid var(--v2-line);
+  border-radius: var(--v2-radius-surface);
+  overflow: hidden;
+}
+
+.table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.table th,
+.table td {
+  text-align: left;
+  vertical-align: top;
+  padding: var(--v2-cell-pad-y) var(--v2-cell-pad-x);
+  border-top: 1px solid var(--v2-line2);
+  font-size: var(--v2-text-small);
+}
+
+.table thead th {
+  background: var(--v2-s2);
+  border-top: 0;
+  color: var(--v2-fg2);
+  font-weight: 500;
+  font-size: var(--v2-text-micro);
+}
+
+.table .name {
+  font-weight: 400;
+}
+
+.mono {
+  font-family: var(--v2-font-mono);
+}
+
+/* The column's name, drawn on a phone only; the header cell is what a screen reader reads. */
+.label {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .frame {
+    border: 0;
+    border-radius: 0;
+    overflow: visible;
+  }
+
+  .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    /* Kept for a screen reader; inset(50%) is the clip the layout check reads as out of sight
+       on purpose, where clip: rect() read as text cut short. */
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .table,
+  .table tbody,
+  .table tr,
+  .table th,
+  .table td {
+    display: block;
+    width: auto;
+  }
+
+  .table tr {
+    border: 1px solid var(--v2-line);
+    border-radius: var(--v2-radius-surface);
+    padding: 4px 0;
+  }
+
+  .table tr + tr {
+    margin-top: 10px;
+  }
+
+  .table th,
+  .table td {
+    border-top: 0;
+    padding: 6px 12px;
+  }
+
+  .label {
+    display: block;
+    font-size: var(--v2-text-micro);
+    color: var(--v2-mut);
+    margin-bottom: 2px;
+  }
+}

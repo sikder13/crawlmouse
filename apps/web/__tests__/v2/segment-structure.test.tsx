@@ -4,7 +4,7 @@ import { SEGMENT_PREVIEWS } from '../../app/(v2-preview)/v2-preview/_preview/seg
 import { RESULT_PREVIEWS } from '../../app/(v2-preview)/v2-preview/_preview/screens';
 import type { ResultView } from '../../lib/v2/view/result';
 import { numberWord } from '../../lib/v2/words';
-import { expected, firstDifference, locked, renderedText, withoutShell } from './_lib/lock';
+import { JSDOM } from 'jsdom';
 import { SEGMENT_VARIANTS, segmentElement } from './_lib/screens';
 
 const RESULT_OF = { 'bad-site': 'bad-site', clean: 'clean', challenged: 'challenged' } as const;
@@ -15,14 +15,9 @@ const primaries = (html: string) => html.match(/<[^>]*data-v2-primary=""[^>]*>[^
 describe('Final-Seg-Structure (Site structure), the bad site', () => {
   const html = renderToStaticMarkup(segmentElement('structure', 'bad-site'));
 
-  it('reads as the locked HTML, outside the shell, with each registered change and nothing else', () => {
-    expect(
-      firstDifference(
-        expected(withoutShell(locked('Final-Seg-Structure.dc.html')).rest, 'segment-structure'),
-        renderedText(withoutShell(html).rest),
-      ),
-    ).toBeNull();
-  });
+  // The Final-Seg-Structure body lock is retired: the tab is rebuilt to the owner-approved d1/092 pattern
+  // (notes 183, 185), whose order the old screen no longer describes. The contract is the r3 block
+  // at the end of this file, read from the view data (D1 note 187).
 
   it('draws the crawl’s map with an accessible name, its legend in a band under it', () => {
     expect(html).toMatch(
@@ -80,5 +75,35 @@ describe.each(SEGMENT_VARIANTS)('Site structure, %s', (variant) => {
     const pro = Number(/(\d+) on Pro/.exec(d.footer)?.[1] ?? 0);
     expect(data.fixes.open.length).toBe(open);
     expect(data.fixes.proCount).toBe(pro);
+  });
+});
+
+describe.each(SEGMENT_VARIANTS)('Site structure to d1/092 (r3), %s', (variant) => {
+  const data = SEGMENT_PREVIEWS.structure(variant);
+  const doc = new JSDOM(renderToStaticMarkup(segmentElement('structure', variant))).window.document;
+  const text = (e: Element | null | undefined) =>
+    (e?.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+  it('heads the page with the view’s headline, then the fixes, then the table', () => {
+    expect(text(doc.querySelector('main h1'))).toBe(data.headline.title);
+    const fix = doc.querySelector('[data-v2-open-fix], [data-v2-pro-fix]');
+    const table = doc.querySelector('svg[role="img"], table');
+    if (fix && table) expect(fix.compareDocumentPosition(table) & 4).toBe(4);
+  });
+
+  it('lists each open fix, then each named Pro fix, in the view’s order', () => {
+    const open = [...doc.querySelectorAll('[data-v2-open-fix]')];
+    expect(open).toHaveLength(data.fixes.open.length);
+    data.fixes.open.forEach((f, i) => expect(text(open[i])).toContain(f.title));
+    const pro = [...doc.querySelectorAll('[data-v2-pro-fix]')];
+    expect(pro).toHaveLength(data.fixes.pro.length);
+    data.fixes.pro.forEach((f, i) => expect(text(pro[i])).toContain(f.title));
+  });
+
+  it('draws the Pro line only where the frame has an offer, after the table', () => {
+    const line = doc.querySelector('[data-v2-pro-line]');
+    expect(line !== null).toBe(data.frame.offerHref !== null);
+    const table = doc.querySelector('svg[role="img"], table');
+    if (line && table) expect(table.compareDocumentPosition(line) & 4).toBe(4);
   });
 });

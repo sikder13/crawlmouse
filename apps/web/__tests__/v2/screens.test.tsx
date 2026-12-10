@@ -20,12 +20,9 @@ import {
   expected,
   firstDifference,
   locked,
-  lockedPills,
   lockedText,
-  renderedPills,
   renderedText,
   splitAtKeep,
-  withoutSkipLink,
   squash,
   withoutShell,
 } from './_lib/lock';
@@ -88,22 +85,16 @@ describe('Final-Result, the bad site', () => {
   const html = renderToStaticMarkup(resultElement('bad-site'));
   const data = RESULT_PREVIEWS['bad-site']();
 
-  it('has exactly one orange element: "Open the fix" (rule 3)', () => {
+  // d1/092: the one orange element moved from "Open the fix" to the free fix's "Copy as a prompt".
+  it('has exactly one orange element: fix 1’s "Copy as a prompt" (rule 3, d1/092)', () => {
     const primaries = html.match(/<[^>]*data-v2-primary=""[^>]*>[^<]*/g) ?? [];
     expect(primaries).toHaveLength(1);
-    expect(primaries[0]).toMatch(/>Open the fix$/);
+    expect(primaries[0]).toMatch(/>Copy as a prompt for your coding tool$/);
   });
 
-  it.each(['Final-Result.dc.html', 'Final-Result-Dark.dc.html'])(
-    'reads as %s above the keep bar, with each registered change and nothing else',
-    (file) => {
-      const [lockedMain] = splitAtKeep(locked(file), '<div id="keep"');
-      const [ourMain] = splitAtKeep(withoutSkipLink(html), '<aside id="keep"');
-      expect(
-        firstDifference(expected(lockedMain + '</x-dc>', 'result'), renderedText(ourMain)),
-      ).toBeNull();
-    },
-  );
+  // The Final-Result and Final-Result-Dark body locks are retired: the overview is rebuilt to the
+  // owner-approved d1/092 (notes 183, 185), whose layout the old screens no longer describe. The
+  // contract is __tests__/v2/overview-r3.test.tsx, read from the view data (D1 note 187).
 
   it('registers each change to a locked screen under the kind its source names', () => {
     for (const screen of ['home', 'result', 'crawl'] as const) {
@@ -136,19 +127,8 @@ describe('Final-Result, the bad site', () => {
     expect(firstDifference(lockedText(`</helmet>${ifs[1]}</x-dc>`), bar('dismissed'))).toBeNull();
   });
 
-  it('draws each status pill in the locked state and glyph, in order', () => {
-    const want = lockedPills(locked('Final-Result.dc.html')).map(({ state, glyph }) => ({
-      state,
-      glyph,
-    }));
-    expect(want.length).toBeGreaterThan(5);
-    // A door the locked screen does not have (the Links and pages door) is an addition, left out.
-    const doc = new JSDOM(`<body>${html}</body>`).window.document;
-    doc.querySelectorAll('[data-v2-addition]').forEach((e) => e.remove());
-    expect(renderedPills(doc.body.innerHTML).map(({ state, glyph }) => ({ state, glyph }))).toEqual(
-      want,
-    );
-  });
+  // The locked-pill order is retired with the body lock above; overview-r3.test.tsx checks each
+  // row's pill against its door in the view.
 
   it('ends with the site footer, after the keep bar, the same footer the shell renders', () => {
     const { cut } = withoutShell(html);
@@ -216,12 +196,14 @@ describe('the other Result variants and states', () => {
   };
 
   it('offers in its header what each state can do: share and re-run a result, re-run a failed or expired audit', () => {
-    const share = (until: string) => `Share (The link lasts as long as this audit: until ${until})`;
+    const share = (until: string) =>
+      `Share with client (The link lasts as long as this audit: until ${until})`;
     expect(Object.fromEntries(RESULT_NAMES.map((n) => [n, headerActions(n)]))).toEqual({
       'bad-site': [share('26 Oct, 02:34 UTC'), 'Re-run, free', 'Log in'],
       clean: [share('28 Oct, 15:31 UTC'), 'Re-run, free', 'Log in'],
       // A kept result is read only by a member: Dashboard in place of Log in (CC-39 D2).
-      challenged: ['Share', 'Re-run, free', 'Dashboard'],
+      // The result page's own label (d1/092 notes 183, 185), with r3b's Dashboard.
+      challenged: ['Share with client', 'Re-run, free', 'Dashboard'],
       loading: ['Log in'],
       empty: ['Log in'],
       error: ['Log in'],

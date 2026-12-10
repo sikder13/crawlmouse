@@ -7,33 +7,16 @@ import { fixture } from '../../lib/v2/fixtures';
 import { signalsView } from '../../lib/v2/view/segment/signals';
 import { SignalsScreen } from '../../components/v2/screens/segment/SignalsScreen';
 import { applyChanges, COPY_CHANGES } from '../../lib/v2/copy-registry';
-import {
-  expected,
-  firstDifference,
-  locked,
-  lockedText,
-  renderedText,
-  squash,
-  withoutShell,
-} from './_lib/lock';
+import { locked, lockedText, squash } from './_lib/lock';
 import { SEGMENT_VARIANTS, segmentElement } from './_lib/screens';
 
 const RESULT_OF = { 'bad-site': 'bad-site', clean: 'clean', challenged: 'challenged' } as const;
 const door = (variant: (typeof SEGMENT_VARIANTS)[number]) =>
   (RESULT_PREVIEWS[RESULT_OF[variant]]() as ResultView).doors[5]!;
 
-describe('Final-Seg-Signals, the bad site', () => {
-  const html = renderToStaticMarkup(segmentElement('signals', 'bad-site'));
-
-  it('reads as the locked HTML, outside the shell, with each registered change and nothing else', () => {
-    expect(
-      firstDifference(
-        expected(withoutShell(locked('Final-Seg-Signals.dc.html')).rest, 'segment-signals'),
-        renderedText(withoutShell(html).rest),
-      ),
-    ).toBeNull();
-  });
-});
+// The body lock against Final-Seg-Signals.dc.html is retired: CTO note 093 rebuilds this tab to the newer
+// owner-approved file (d2 research, v2-audit-sections.html), and segment-signals-r3.test.tsx is its
+// contract now (D1 question 007, notes/v2r/d1/questions/007-old-lock-for-r3-tabs.md).
 
 describe.each(SEGMENT_VARIANTS)('Signals, %s', (variant) => {
   const html = renderToStaticMarkup(segmentElement('signals', variant));
@@ -48,8 +31,14 @@ describe.each(SEGMENT_VARIANTS)('Signals, %s', (variant) => {
 
   it('counts what is present as the door does, and as the table rows show it', () => {
     const present = data.rows.filter((r) => r.status.label === 'present').length;
-    expect(data.headline.pill.label).toBe(`${present} of ${data.rows.length}`);
-    expect(d.pill.label).toBe(`${present} of ${data.rows.length} present`);
+    // The headline counts only the signals that count (CTO note 095), and the overview's door says
+    // the same sentence (d1/092; Q1 note 193 found the two disagreeing).
+    const counting = data.rows.filter((r) => r.weight === 'Counts towards AI readability.');
+    const countingPresent = counting.filter((r) => r.status.label === 'present').length;
+    expect(data.headline.pill.label).toBe(
+      counting.length ? `${countingPresent} of ${counting.length} that count` : 'none count yet',
+    );
+    expect(d.pill.label).toBe(data.headline.title.replace(/\.$/, ''));
     expect(data.tiles[0]!.value).toBe(String(present));
     expect(data.tiles[1]!.value).toBe(
       String(data.rows.filter((r) => r.status.label === 'absent').length),
@@ -60,10 +49,11 @@ describe.each(SEGMENT_VARIANTS)('Signals, %s', (variant) => {
     expect('read' in d.coverage ? d.coverage.read : null).toBe(data.coverage.read);
   });
 
-  it('shows each signal’s class, and says so where a signal carries no weight', () => {
-    expect(html.match(/data-v2-recommendation="/g) ?? []).toHaveLength(data.rows.length);
-    const none = data.rows.filter((r) => r.weight === 'Carries no weight in the grade.').length;
-    expect(html.split('Carries no weight in the grade.').length - 1).toBe(none);
+  it('names each signal that carries no weight under Watching, not in the table (CTO note 095)', () => {
+    const none = data.rows.filter((r) => r.weight === 'Carries no weight in the grade.');
+    const fold = /<details[^>]*data-v2-seen-no-effect=""[\s\S]*?<\/details>/.exec(html)?.[0] ?? '';
+    for (const r of none) expect(fold).toContain(r.name);
+    expect(html.split('Carries no weight in the grade.').length - 1).toBe(0);
   });
 });
 
@@ -94,26 +84,5 @@ describe('Signals for a plan that compares competitors (F-256)', () => {
   });
 });
 
-describe('Signals on Free when the audit named no competitor (note 168b)', () => {
-  const d = fixture('bad-site');
-  const check = d.checks.find((c) => c.competitors.length > 0)!;
-  const base = signalsView(d, check.id, { competitors: 0 });
-  const note = {
-    text: 'Pro compares 1 competitor per site here, audited the same way from its public pages. Free compares none.',
-    link: { label: 'See plans', href: '/settings/plan' },
-  };
-
-  it('draws the line with its link to the plan page', () => {
-    const html = renderToStaticMarkup(
-      <SignalsScreen data={{ ...base, competitor: null, competitorNote: note }} />,
-    );
-    expect(html).toContain('data-v2-competitor-note=""');
-    expect(html).toContain(note.text);
-    expect(html).toMatch(/<a href="\/settings\/plan">See plans<\/a>/);
-  });
-
-  it('draws nothing when there is no line', () => {
-    const html = renderToStaticMarkup(<SignalsScreen data={{ ...base, competitorNote: null }} />);
-    expect(html).not.toContain('data-v2-competitor-note');
-  });
-});
+// Note 168b's one-line Free note gave way to d1/094's 'Compare with a competitor' card (note 192:
+// the approved design decides where D1's tabs and main meet); D1's Signals tests are its contract.
