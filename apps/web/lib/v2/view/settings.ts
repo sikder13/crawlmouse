@@ -292,6 +292,10 @@ export interface SettingsView {
   };
   plan: {
     title: string;
+    /** Plan & billing's headline (v2-plan.html): the plan as it stands, in the same order as `note`. */
+    headline: string;
+    /** "Your plan" beside the headline: the plan, when it renews or ends, the card, the sites. */
+    facts: { title: string; rows: { label: string; value: string; note: string | null }[] };
     name: string;
     left: string | null;
     /** The trial's end and what the card on file means, or Free's limits; null on a paid plan. */
@@ -479,6 +483,15 @@ export function settingsView(
     Date.parse(pastDueSince) + PAST_DUE_GRACE_DAYS * 86_400_000,
   ).toISOString();
   const monthly = v.tier === 'agency' ? AGENCY_MONTHLY : PRO_MONTHLY;
+  const P = COPY.planHead;
+  // On Free straight after a trial: the state before Free, from the account's own history.
+  const before = a.state === 'free' ? a.state_history.at(-2)?.state : undefined;
+  const endedTrial =
+    before === 'pro_trial'
+      ? ('pro' as const)
+      : before === 'agency_trial'
+        ? ('agency' as const)
+        : null;
   // A trial with a card becomes the plan at its end, and an account past due on Free gets back by
   // updating its card: neither has a Keep. A trial with no card keeps its plan; Free chooses Pro.
   const keep =
@@ -590,6 +603,72 @@ export function settingsView(
     },
     plan: {
       title: COPY.planTitle,
+      headline:
+        cardTrial && ending !== null
+          ? P.trialEnds(plan, date(ending))
+          : trial
+            ? P.trialEnds(plan, date(a.trial_ends_at!))
+            : pastDue
+              ? P.pastDue(v.tier === 'free')
+              : ending !== null
+                ? P.cancelled(plan, date(ending))
+                : paid
+                  ? a.billing_period_months === 12
+                    ? P.paid(plan, yearly, 'year')
+                    : P.paid(plan, monthly, 'month')
+                  : endedTrial !== null
+                    ? P.trialEnded(PLAN_NAMES[endedTrial])
+                    : P.free(a.limits.sites, FREE_SCHEDULE[GATES.free.schedule]),
+      facts: {
+        title: P.factsTitle,
+        rows: [
+          {
+            label: P.plan,
+            value: trial
+              ? COPY.trialName(plan)
+              : paid
+                ? P.planPeriod(plan, a.billing_period_months === 12 ? 'yearly' : 'monthly')
+                : plan,
+            note: null,
+          },
+          // Next payment: the period end of a subscription not set to cancel and not past due.
+          ...(paid && !trial && !pastDue && ending === null && a.renews_at !== null
+            ? [
+                {
+                  label: P.nextPayment,
+                  value: P.payment(
+                    date(a.renews_at),
+                    a.billing_period_months === 12 ? yearly : monthly,
+                  ),
+                  note: null,
+                },
+              ]
+            : []),
+          ...(trial || ending !== null
+            ? [
+                {
+                  label: P.ends,
+                  value: date(ending ?? a.trial_ends_at!),
+                  note: null,
+                },
+              ]
+            : []),
+          // Digits only for a reader given them (CC-37 Q25); a trial with none says so.
+          ...(card !== null && !withheld
+            ? [{ label: P.card, value: P.cardEnding(card), note: null }]
+            : trial && !onFile && !cardTrial
+              ? [{ label: P.card, value: P.noCard, note: null }]
+              : []),
+          {
+            label: P.sites,
+            value: COPY.of(primarySites(v).length, a.limits.sites),
+            note: null,
+          },
+          ...(paid
+            ? []
+            : [{ label: P.checks, value: FREE_SCHEDULE[GATES.free.schedule], note: null }]),
+        ],
+      },
       name: trial ? COPY.trialName(plan) : plan,
       left: days === null ? null : COPY.daysLeft(days),
       // A plan set to end is said first: a card trial set to cancel is not charged.
@@ -726,6 +805,10 @@ function deleteText(v: ReturnType<typeof viewAt>, status: string | null | undefi
 export interface DeleteStepView {
   shell: ShellView;
   header: { title: string; line: string };
+  /** The question the step asks (v2-settings.html screen 9), with the sites it removes. */
+  headline: string;
+  /** Beside it: only what `steps` and `text` already promise. */
+  facts: { title: string; rows: { label: string; value: string; note: string | null }[] };
   cardTitle: string;
   /** What deleting removes, and how long the restore link in the email can undo it (FACTS E6, Q16). */
   text: string;
@@ -777,6 +860,20 @@ export function deleteStepView(
   return {
     shell: accountShellView(v, 'Settings', { role }),
     header: { title: COPY.deleteLabel, line: a.email },
+    // Every site goes, staging included, as `text` counts them.
+    headline: COPY.deleteHead.question(v.d.sites.length),
+    facts: {
+      title: COPY.deleteHead.factsTitle,
+      rows: [
+        { label: COPY.deleteHead.signIn, value: COPY.deleteHead.stops, note: null },
+        {
+          label: COPY.deleteHead.restore,
+          value: COPY.deleteHead.days(DELETE_GRACE_DAYS),
+          note: COPY.deleteHead.sameEmail,
+        },
+        { label: COPY.deleteHead.after, value: COPY.deleteHead.erased, note: COPY.deleteHead.kept },
+      ],
+    },
     cardTitle: COPY.deleteCardTitle,
     text: deleteText(v, subscriptionStatus),
     steps: COPY.deleteSteps(site ? COPY.hostnameNoun : COPY.emailNoun, a.email, DELETE_GRACE_DAYS),

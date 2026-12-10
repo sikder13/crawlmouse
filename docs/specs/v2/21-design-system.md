@@ -693,6 +693,9 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Check-email, sign-in                                | `/v2-preview/screens/check-email/signin`                 | screen    |                                       |
 | Check-email, resending                              | `/v2-preview/screens/check-email/resending`              | screen    |                                       |
 | Check-email, sent again                             | `/v2-preview/screens/check-email/sent-again`             | screen    |                                       |
+| Check-email, sending again: person check            | `/v2-preview/screens/check-email/person-check`           | screen    |                                       |
+| Check-email, sending again: person check failed     | `/v2-preview/screens/check-email/not-a-person`           | screen    |                                       |
+| Check-email, sending again: could not send          | `/v2-preview/screens/check-email/send-failed`            | screen    |                                       |
 | Log in                                              | `/v2-preview/screens/login`                              | screen    |                                       |
 | Log in, person check                                | `/v2-preview/screens/login/person-check`                 | screen    |                                       |
 | Log in, sending                                     | `/v2-preview/screens/login/sending`                      | screen    |                                       |
@@ -703,6 +706,10 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Log in, sent here from a page that needs an account | `/v2-preview/screens/login/next`                         | screen    |                                       |
 | Continue                                            | `/v2-preview/screens/continue`                           | screen    |                                       |
 | Continue, link expired                              | `/v2-preview/screens/continue/expired`                   | screen    |                                       |
+| Continue, link expired: person check                | `/v2-preview/screens/continue/expired-person-check`      | screen    |                                       |
+| Continue, link expired: too many links              | `/v2-preview/screens/continue/expired-too-many`          | screen    |                                       |
+| Continue, link expired: person check failed         | `/v2-preview/screens/continue/expired-not-a-person`      | screen    |                                       |
+| Continue, link expired: could not send              | `/v2-preview/screens/continue/expired-failed`            | screen    |                                       |
 | Continue, trial started                             | `/v2-preview/screens/continue/trial`                     | screen    |                                       |
 | Continue, on Free                                   | `/v2-preview/screens/continue/free`                      | screen    |                                       |
 | Continue, site not added                            | `/v2-preview/screens/continue/site-full`                 | screen    |                                       |

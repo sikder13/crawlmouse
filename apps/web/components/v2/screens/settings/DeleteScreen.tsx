@@ -3,6 +3,7 @@ import { Card } from '../../Card';
 import type { DeleteStepView } from '../../../../lib/v2/view/settings';
 import { AccountFrame } from '../account/AccountFrame';
 import { ActionControl } from '../account/ActionControl';
+import { Facts } from '../account/Facts';
 import { CardHead } from '../account/parts';
 import field from '../../Field.module.css';
 import shared from '../account/AccountScreen.module.css';
@@ -28,12 +29,15 @@ export function DeleteScreen({
   const hint = `${f.id}-hint`;
   return (
     <AccountFrame shell={data.shell} currentIs="location">
-      <header className={shared.header}>
-        <div>
-          <h1 className={shared.title}>{header.title}</h1>
-          <div className={shared.line}>{header.line}</div>
-        </div>
-      </header>
+      <div className={styles.head}>
+        <header className={shared.header}>
+          <div>
+            <h1 className={shared.title}>{data.headline}</h1>
+            <div className={shared.line}>{header.line}</div>
+          </div>
+        </header>
+        <Facts title={data.facts.title} rows={data.facts.rows} data-v2-delete-facts="" />
+      </div>
       <NoticeLine notice={notice} />
       <Card as="section" className={shared.panel}>
         <CardHead title={data.cardTitle} sub={data.text} />

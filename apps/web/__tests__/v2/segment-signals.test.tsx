@@ -82,3 +82,6 @@ describe('Signals for a plan that compares competitors (F-256)', () => {
     expect(html).toContain('4 of 7');
   });
 });
+
+// Note 168b's one-line Free note gave way to d1/094's 'Compare with a competitor' card (note 192:
+// the approved design decides where D1's tabs and main meet); D1's Signals tests are its contract.

@@ -31,6 +31,9 @@ interface SentAgain {
   zone: string;
 }
 
+/** The resend states a preview can fix besides sending and sent (D2 ce_verify, ce_notperson, ce_failed). */
+export type FixedSend = 'verifying' | 'verification' | 'failed';
+
 /** How long an anonymous audit stays visible, in hours (FACTS: 24). */
 const ANONYMOUS_VISIBLE_HOURS = ANONYMOUS_VISIBLE_MS / 3_600_000;
 
@@ -56,8 +59,11 @@ export function CheckEmailScreen({
   site: string | null;
   checksPublic: boolean;
   email?: string;
-  /** Fixes the resend's state for previews: on its way, or sent at a time. */
-  resend?: 'sending' | SentAgain;
+  /**
+   * Fixes the resend's state for previews: on its way, the person check running, refused by it,
+   * not sent, or sent at a time.
+   */
+  resend?: 'sending' | FixedSend | SentAgain;
 }) {
   const [pending, setPending] = useState<LinkRequest | null>(
     fixedEmail ? { email: fixedEmail } : null,
@@ -71,23 +77,27 @@ export function CheckEmailScreen({
     [],
   );
   const sender = useLinkSender(onSent);
-  const sending =
-    fixedResend === 'sending' || sender.state === 'verifying' || sender.state === 'sending';
+  const fixedSend =
+    typeof fixedResend === 'string' && fixedResend !== 'sending' ? fixedResend : null;
+  const state = fixedSend ?? sender.state;
+  const sending = fixedResend === 'sending' || state === 'verifying' || state === 'sending';
   const sentAt =
-    fixedResend !== undefined && fixedResend !== 'sending'
-      ? fixedResend
-      : sender.state === 'sent'
-        ? sentAgain
-        : null;
+    typeof fixedResend === 'object' ? fixedResend : state === 'sent' ? sentAgain : null;
   // The page says to wait a minute before sending again: the button waits that long after the page
   // opens and after each link it sends.
   const [canResend, setCanResend] = useState(false);
   const sent = sender.state === 'sent';
+  // A preview of a refused resend shows the button as it is by then: the minute has passed.
+  const refusedPreview = fixedSend !== null && fixedSend !== 'verifying';
   useEffect(() => {
+    if (refusedPreview) {
+      setCanResend(true);
+      return;
+    }
     setCanResend(false);
     const t = window.setTimeout(() => setCanResend(true), RESEND_HINT_MINUTES * 60_000);
     return () => window.clearTimeout(t);
-  }, [sent]);
+  }, [sent, refusedPreview]);
   const masked = pending ? maskEmail(pending.email) : null;
   const fromAudit = kind === 'from-audit';
   const goBack = () => window.history.back();
@@ -102,7 +112,7 @@ export function CheckEmailScreen({
     </Button>
   );
 
-  const refused = sender.state in SEND_COPY ? (sender.state as keyof typeof SEND_COPY) : null;
+  const refused = state in SEND_COPY ? (state as keyof typeof SEND_COPY) : null;
   return (
     <PageShell header="app" footer={false} actions={back}>
       <main className={`${layout.wrap} ${styles.main}`}>
@@ -182,7 +192,7 @@ export function CheckEmailScreen({
             {sender.widget}
             <LiveRegion
               role="alert"
-              className={styles.error}
+              className={`${styles.msg} ${styles.msgErr}`}
               text={refused ? SEND_COPY[refused] : null}
             />
             {/* One live region throughout: D2's boxed info notice once the link is sent again
@@ -192,11 +202,7 @@ export function CheckEmailScreen({
               data-v2-addition=""
               data-v2-note={sentAt !== null ? 'info' : undefined}
               className={
-                sentAt !== null
-                  ? styles.note
-                  : sender.state === 'verifying'
-                    ? styles.message
-                    : layout.srOnly
+                sentAt !== null ? styles.note : state === 'verifying' ? styles.msg : layout.srOnly
               }
             >
               {sentAt !== null ? (
@@ -218,7 +224,7 @@ export function CheckEmailScreen({
                     link no longer works; use the newest email.
                   </p>
                 </>
-              ) : sender.state === 'verifying' ? (
+              ) : state === 'verifying' ? (
                 VERIFYING_COPY
               ) : null}
             </div>

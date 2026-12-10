@@ -15,9 +15,10 @@ import layout from '../../layout.module.css';
 import styles from './Help.module.css';
 
 /**
- * The help centre (CC-33 D4). No artboard exists: one column of reading text in the public shell,
- * with the marketing header as the /check pages have it. Nothing on it is orange: it asks the reader
- * to do nothing.
+ * The help centre (CC-33 D4), drawn to D2's v2-pages.html: one long-form column of reading text,
+ * centred, in the public shell with the marketing header as the /check pages have it. A head (the
+ * crumb, the question, the lead) over a body (the answer, then support). Nothing on it is orange:
+ * it asks the reader to do nothing.
  */
 function HelpShell({
   footerComing,
@@ -36,7 +37,7 @@ function HelpShell({
       }
       footerLineMark={footerComing ? <ComingMark label={footerComing} /> : null}
     >
-      <main className={`${layout.wrap} ${styles.main}`}>
+      <main className={`${layout.wrap} ${styles.main}`} data-v2-help="">
         <div className={styles.column}>{children}</div>
       </main>
     </PageShell>
@@ -108,19 +109,23 @@ function Block({ block, comingLabel }: { block: HelpBlockView; comingLabel: stri
 export function HelpIndexScreen({ data }: { data: HelpIndexView }) {
   return (
     <HelpShell footerComing={data.footerComing}>
-      <Heading level={1} size="l">
-        {data.h1}
-      </Heading>
-      <p className={styles.lead}>{data.lead}</p>
-      <ul className={styles.index}>
-        {data.entries.map((e) => (
-          <li key={e.href}>
-            <a href={e.href}>{e.question}</a>
-            <p>{e.description}</p>
-          </li>
-        ))}
-      </ul>
-      <Support support={data.support} />
+      <div className={styles.head} data-v2-help-head="">
+        <Heading level={1} size="l">
+          {data.h1}
+        </Heading>
+        <p className={styles.lead}>{data.lead}</p>
+      </div>
+      <div className={styles.body} data-v2-help-body="">
+        <ul className={styles.index}>
+          {data.entries.map((e) => (
+            <li key={e.href}>
+              <a href={e.href}>{e.question}</a>
+              <p>{e.description}</p>
+            </li>
+          ))}
+        </ul>
+        <Support support={data.support} />
+      </div>
     </HelpShell>
   );
 }
@@ -128,16 +133,20 @@ export function HelpIndexScreen({ data }: { data: HelpIndexView }) {
 export function HelpArticleScreen({ data }: { data: HelpArticleView }) {
   return (
     <HelpShell footerComing={data.footerComing}>
-      <p className={styles.crumb}>
-        <a href={data.index.href}>{data.index.label}</a>
-      </p>
-      <Heading level={1} size="l" className={styles.title}>
-        {data.h1}
-      </Heading>
-      {data.blocks.map((block, i) => (
-        <Block key={i} block={block} comingLabel={data.comingLabel} />
-      ))}
-      <Support support={data.support} />
+      <div className={styles.head} data-v2-help-head="">
+        <p className={styles.crumb}>
+          <a href={data.index.href}>{data.index.label}</a>
+        </p>
+        <Heading level={1} size="l">
+          {data.h1}
+        </Heading>
+      </div>
+      <div className={styles.body} data-v2-help-body="">
+        {data.blocks.map((block, i) => (
+          <Block key={i} block={block} comingLabel={data.comingLabel} />
+        ))}
+        <Support support={data.support} />
+      </div>
     </HelpShell>
   );
 }

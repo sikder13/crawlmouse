@@ -5,6 +5,7 @@ import { SIGNAL_TABLE } from '../../../../../../packages/engine/src/v2/access/de
 import { SCREEN_SIGNALS } from '../screen-signals';
 import { SIGNAL_CLASSES, signalsView } from './signals';
 import { asFirstSeen, edited } from './test-helpers';
+import { GATES } from '../../../entitlement-v2';
 
 const view = (name: (typeof FIXTURE_NAMES)[number], edit?: Parameters<typeof edited>[1]) => {
   const { d, id } = edited(name, edit);
@@ -258,3 +259,6 @@ describe('the signals the screens do not show', () => {
       expect(SIGNAL_TABLE[k], k).toMatchObject({ counts_toward_grade: false });
   });
 });
+
+// Note 168b's one-line Free note gave way to d1/094's 'Compare with a competitor' card (note 192:
+// the approved design decides where D1's tabs and main meet); D1's Signals tests are its contract.
