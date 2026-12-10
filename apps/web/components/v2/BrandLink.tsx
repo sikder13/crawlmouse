@@ -4,7 +4,13 @@ import styles from './PageShell.module.css';
 /** The brand: the CrawlmouseMark and the crawl + orange mouse wordmark, linking home. */
 export function BrandLink({
   repeat = false,
+  app = false,
 }: {
+  /**
+   * Inside the signed-in shell: the logo goes to the dashboard rather than the home page, and is
+   * named for it. The home page is the account menu's last item there.
+   */
+  app?: boolean;
   /**
    * A second copy on the same page (the signed-in top bar's, shown on a phone where the rail is
    * closed): drawn and clickable, but neither focused nor announced, so the page names one home
@@ -14,9 +20,9 @@ export function BrandLink({
 } = {}) {
   return (
     <a
-      href="/"
+      href={app ? '/dashboard' : '/'}
       className={styles.brand}
-      aria-label="Crawlmouse home"
+      aria-label={app ? 'Crawlmouse dashboard' : 'Crawlmouse home'}
       {...(repeat ? { 'aria-hidden': true, tabIndex: -1 } : {})}
     >
       <CrawlmouseMark size={24} className={styles.mark} />

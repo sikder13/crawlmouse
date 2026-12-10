@@ -41,7 +41,13 @@ function Switch({
   );
 }
 
-/** The person's other accounts: each a form that posts its id to the switch. */
+/** The account menu's last item: the public home page, in the same tab (the logo goes to /dashboard). */
+export const HOME_ITEM = { label: 'Crawlmouse home', href: '/' } as const;
+
+/**
+ * The person's other accounts: each a form that posts its id to the switch. Then the public home
+ * page, last.
+ */
 function Others({ switcher, live }: { switcher: SwitcherView; live: boolean }) {
   return (
     <>
@@ -55,6 +61,9 @@ function Others({ switcher, live }: { switcher: SwitcherView; live: boolean }) {
           </li>
         ))}
       </ul>
+      <a href={HOME_ITEM.href} className={`${styles.item} ${styles.home}`} data-v2-menu-home="">
+        {HOME_ITEM.label}
+      </a>
     </>
   );
 }
