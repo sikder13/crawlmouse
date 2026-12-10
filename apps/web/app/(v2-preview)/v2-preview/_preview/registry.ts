@@ -96,6 +96,10 @@ export const PREVIEWS: PreviewEntry[] = [
     kind: 'screen',
     moments: [{ name: 'end', query: '?at=end', orange: 1 }],
   },
+  // CTO 056: a check that stopped with no result, on the Running 3 frame.
+  { path: '/v2-preview/screens/crawl/paused', name: 'Crawl, paused', kind: 'screen', orange: 0 },
+  { path: '/v2-preview/screens/crawl/failed', name: 'Crawl, failed', kind: 'screen' },
+  { path: '/v2-preview/screens/crawl/expired', name: 'Crawl, expired', kind: 'screen' },
   { path: '/v2-preview/screens/result', name: 'Final-Result', kind: 'screen' },
   { path: '/v2-preview/screens/result/clean', name: 'Result, clean bill', kind: 'screen' },
   { path: '/v2-preview/screens/result/challenged', name: 'Result, withheld', kind: 'screen' },
