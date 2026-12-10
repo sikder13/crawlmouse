@@ -43,7 +43,7 @@ export const AGENCIES_COPY = {
   h1: 'Audit a prospect’s site before the first call.',
   hero: [
     (crawlers: string): Tagged => ({
-      text: `Crawlmouse audits any site in about two minutes, as ${crawlers} AI crawlers.`,
+      text: `Crawlmouse audits any site as ${crawlers} AI crawlers. A small site takes a few minutes.`,
       capabilities: ['free_audit'],
     }),
     (): Tagged => ({
