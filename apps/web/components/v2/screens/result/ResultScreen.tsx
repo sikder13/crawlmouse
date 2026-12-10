@@ -12,7 +12,6 @@ import { VisuallyHidden } from '../../VisuallyHidden';
 import { LOG_IN } from '../../footer-links';
 import { ACCOUNT_NAV } from '../../../../lib/v2/view/account-actions';
 import { MapSvg } from '../../map/MapSvg';
-import { formatPlanPrice } from '../../../../lib/v2/copy/plan-price';
 import type { DoorView, GradeView, ResultView } from '../../../../lib/v2/view/result';
 import { capitalise, count, numberWord, plural } from '../../../../lib/v2/words';
 import { AuditLink, AuditLinkWords } from './AuditPage';
@@ -290,10 +289,7 @@ export function ResultScreen({
                 breaks, and compares you with one competitor. Keeping this audit starts 14 days of
                 it; nothing you can see is deleted after.
               </p>
-              <p className={`${layout.mut} ${styles.proNote}`}>
-                Agencies: 25 client sites and reports under your own brand,{' '}
-                {formatPlanPrice('agency')} a month.
-              </p>
+              {/* CTO 187: no Agency price or feature on a Free or Pro screen while Agency is not open. */}
               <div className={styles.panelActions}>
                 <Button href="#keep">Keep this audit, start 14 days of{'\u00a0'}Pro</Button>
                 <AuditLink to="pro" variant="quiet" size="sm">

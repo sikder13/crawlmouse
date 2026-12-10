@@ -121,3 +121,11 @@ describe('fix 1 in full on the overview (d1/092)', () => {
     },
   );
 });
+
+describe('the Pro panel names no Agency plan (CTO 187)', () => {
+  it.each(VARIANTS)('%s: no Agency price or feature on the overview', (name) => {
+    const text = new JSDOM(renderToStaticMarkup(resultElement(name))).window.document.body
+      .textContent;
+    expect(text).not.toMatch(/Agenc(y|ies)/);
+  });
+});

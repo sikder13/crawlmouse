@@ -5,7 +5,6 @@ import { SIGNAL_TABLE } from '../../../../../../packages/engine/src/v2/access/de
 import { SCREEN_SIGNALS } from '../screen-signals';
 import { SIGNAL_CLASSES, signalsView } from './signals';
 import { asFirstSeen, edited } from './test-helpers';
-import { GATES } from '../../../entitlement-v2';
 
 const view = (name: (typeof FIXTURE_NAMES)[number], edit?: Parameters<typeof edited>[1]) => {
   const { d, id } = edited(name, edit);
