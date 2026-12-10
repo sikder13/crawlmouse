@@ -89,6 +89,12 @@
   border-color: var(--v2-m2-ctl);
 }
 
+/* The cancel's live region sits beside the button: text when a cancel fails, no frame of its own. */
+.crumbActions > [role='status'] {
+  border: 0;
+  padding: 0 0 0 8px;
+}
+
 .oneWidth {
   display: inline-grid;
   justify-items: center;

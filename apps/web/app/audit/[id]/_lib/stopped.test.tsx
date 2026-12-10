@@ -104,7 +104,9 @@ describe('the view of a check that is not running and has no result', () => {
     expect(v.heading).toBe('We could not reach shop.example');
     expect(v.line).toBe('It stopped on 9 Dec 2026, 17:12 UTC.');
     expect(v.counts).toBeNull();
-    expect(v.card.title).toBe('What happened');
+    // No "What happened" heading over a line that begins "What happened:" (the approved card said it twice).
+    expect(v.card.title).toBeNull();
+    expect(v.card.lines[0]).toMatch(/^What happened: /);
     expect([v.card.lines[0], v.line, ...v.card.lines.slice(1)]).toEqual(notice.lines);
     expect(v.card.action).toEqual({ label: 'Start a new audit', href: '/' });
     expect(v.leave).toBeNull();

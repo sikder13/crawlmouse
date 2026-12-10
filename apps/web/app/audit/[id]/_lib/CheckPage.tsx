@@ -174,7 +174,8 @@ export function stoppedOf(
       heading: notice.title.replace(/\bthis site\b/, read.host),
       line: stopped!,
       counts: null,
-      card: { title: 'What happened', list: [], lines: [what!, ...next], action: NEW_AUDIT },
+      // No card heading: its first line already begins "What happened:".
+      card: { title: null, list: [], lines: [what!, ...next], action: NEW_AUDIT },
       leave: null,
     };
   }
