@@ -185,6 +185,14 @@ const INVENTORY: [entry: string, why: string][] = [
     'STRING slice of a `randomUUID()` (or a site id, also a UUID) in PGlite test seeding: `[0-9a-f-]` only, never crawled text, and written only to a test database (CC-26b).',
   ],
   [
+    "apps/web/lib/v2/session-cookie.ts :: ? atob(value.slice(7).replace(/-/g, '+').replace(/_/g, '/'))",
+    'STRING slice of a session cookie value after its fixed ASCII `base64-` prefix (7 chars), for the signed-in header (107). Cookie text, not crawled text: it cannot split a surrogate pair.',
+  ],
+  [
+    'apps/web/lib/v2/session-cookie.ts :: const base = dot ? name.slice(0, dot.index) : name;',
+    'STRING slice of a cookie name (ASCII `sb-<ref>-auth-token`) before its chunk suffix, for the signed-in header (107). Cookie text, not crawled text: it cannot split a surrogate pair.',
+  ],
+  [
     'apps/web/lib/v2/copy/notices.ts :: const capitalised = (t: string) => t[0]!.toUpperCase() + t.slice(1);',
     'STRING slice of our own notice copy (`NOTICE_LINES`, CC-26b), never crawled text: its first character is ASCII, so the cut after it cannot split a surrogate pair.',
   ],
