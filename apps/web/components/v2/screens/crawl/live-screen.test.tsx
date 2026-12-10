@@ -106,3 +106,32 @@ describe('a page address the crawl brought back', () => {
     expect(markup).toContain('%3Cimg');
   });
 });
+
+describe('the running page’s breadcrumb (CTO note 105)', () => {
+  const crumbOf = (context: Parameters<typeof LiveCrawlScreen>[0]['context']) => {
+    const markup = renderToStaticMarkup(
+      <LiveCrawlScreen
+        source={{ subscribe: () => () => undefined, getState: () => INITIAL_STATE }}
+        context={context}
+        resultHref="/audit/0b0e7a52-5f0b-4b53-9c0e-0d4a3a1f2c11"
+        live={live}
+      />,
+    );
+    const nav = /<nav aria-label="Breadcrumb"[^>]*>([\s\S]*?)<\/nav>/.exec(markup)?.[1] ?? '';
+    return Array.from(nav.matchAll(/<a href="([^"]*)">([^<]*)<\/a>/g), (m) => [m[2], m[1]]);
+  };
+
+  it('reads "Free audit", linking home, when the page gives no crumb (signed out or Free)', () => {
+    expect(crumbOf({ domain: 'shop.example', crawlers: [] })).toEqual([['Free audit', '/']]);
+  });
+
+  it('reads "Sites", linking to the dashboard, when the page gives a Pro reader’s crumb', () => {
+    expect(
+      crumbOf({
+        domain: 'shop.example',
+        crawlers: [],
+        crumb: { label: 'Sites', href: '/dashboard' },
+      }),
+    ).toEqual([['Sites', '/dashboard']]);
+  });
+});
