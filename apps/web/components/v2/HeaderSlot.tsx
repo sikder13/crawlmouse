@@ -6,6 +6,7 @@ import { LOG_IN } from './footer-links';
 import { ACCOUNT_NAV } from '../../lib/v2/view/account-actions';
 import { hasSessionCookie, sessionEmail } from '../../lib/v2/session-cookie';
 import { AccountMenu } from './AccountMenu';
+import menuStyles from './AccountMenu.module.css';
 import styles from './HeaderSlot.module.css';
 
 /**
@@ -15,10 +16,12 @@ import styles from './HeaderSlot.module.css';
 export const SIGNED_IN_ENTRY = { label: 'Dashboard', href: ACCOUNT_NAV[0].href } as const;
 
 /**
- * The placeholder's CSS-drawn label in the server's signed-out HTML. It stays the label the slot
- * held before the entry read "Dashboard", so the signed-out header and its HTML are unchanged.
+ * The placeholder in the server's signed-out HTML draws the signed-in state's box without its
+ * content: the entry's label from CSS and an empty box sized by the account button's own class. So
+ * the slot is as wide signed out as signed in, the HTML holds no text and no link to the dashboard,
+ * and the placeholder follows the button's size at every width.
  */
-const GHOST_LABEL = 'Sites';
+const GHOST_LABEL = SIGNED_IN_ENTRY.label;
 
 export interface HeaderSlotProps {
   /**
@@ -74,6 +77,7 @@ export function HeaderSlot({ signedIn = false, signup, settings = false }: Heade
           <Button variant="quiet" presentational>
             <span className={styles.ghost} data-label={GHOST_LABEL} />
           </Button>
+          <span className={menuStyles.trigger} />
         </span>
       )}
     </div>

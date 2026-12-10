@@ -15,11 +15,14 @@ let host: HTMLDivElement;
 
 const COOKIE = 'sb-127-auth-token';
 
-/** The signed-out slot's server HTML, captured from origin/main before this change. */
+/**
+ * The signed-out slot's visible state in the server HTML, captured from origin/main before the entry
+ * read "Dashboard": what a reader with no session sees, and what a crawler reads, is unchanged.
+ */
 const SIGNED_OUT_WITH_SIGNUP =
-  '<div class="_slot_f899a8" data-v2-header-slot=""><div class="_state_f899a8 "><a class="_btn_3efa70 _quiet_3efa70" href="/login" data-v2-button="quiet">Log in</a><a href="/signup">Start free</a></div><span class="_state_f899a8 _off_f899a8" aria-hidden="true"><span class="_btn_3efa70 _quiet_3efa70" data-v2-button="quiet"><span class="_ghost_f899a8" data-label="Sites"></span></span></span></div>';
+  '<div class="_slot_f899a8" data-v2-header-slot=""><div class="_state_f899a8 "><a class="_btn_3efa70 _quiet_3efa70" href="/login" data-v2-button="quiet">Log in</a><a href="/signup">Start free</a></div>';
 const SIGNED_OUT =
-  '<div class="_slot_f899a8" data-v2-header-slot=""><div class="_state_f899a8 "><a class="_btn_3efa70 _quiet_3efa70" href="/login" data-v2-button="quiet">Log in</a></div><span class="_state_f899a8 _off_f899a8" aria-hidden="true"><span class="_btn_3efa70 _quiet_3efa70" data-v2-button="quiet"><span class="_ghost_f899a8" data-label="Sites"></span></span></span></div>';
+  '<div class="_slot_f899a8" data-v2-header-slot=""><div class="_state_f899a8 "><a class="_btn_3efa70 _quiet_3efa70" href="/login" data-v2-button="quiet">Log in</a></div>';
 
 /** A session cookie as `@supabase/ssr` writes it: `base64-` and base64url JSON. */
 const session = (email: string) =>
@@ -71,11 +74,26 @@ describe('HeaderSlot', () => {
     expect(shown().map(([t]) => t)).not.toContain('Log in');
   });
 
-  it('serves the signed-out HTML byte for byte as it was before the entry read Dashboard', () => {
-    expect(renderToStaticMarkup(<HeaderSlot signup={<a href="/signup">Start free</a>} />)).toBe(
-      SIGNED_OUT_WITH_SIGNUP,
+  it('serves the signed-out state byte for byte as it was before the entry read Dashboard', () => {
+    const withSignup = renderToStaticMarkup(
+      <HeaderSlot signup={<a href="/signup">Start free</a>} />,
     );
-    expect(renderToStaticMarkup(<HeaderSlot />)).toBe(SIGNED_OUT);
+    expect(withSignup.slice(0, SIGNED_OUT_WITH_SIGNUP.length + 5)).toBe(
+      `${SIGNED_OUT_WITH_SIGNUP}<span`,
+    );
+    const plain = renderToStaticMarkup(<HeaderSlot />);
+    expect(plain.slice(0, SIGNED_OUT.length + 5)).toBe(`${SIGNED_OUT}<span`);
+  });
+
+  it('holds the signed-in box while signed out: the entry label from CSS and the account button’s box, empty', () => {
+    host.innerHTML = renderToStaticMarkup(<HeaderSlot />);
+    const ghost = host.querySelector('[aria-hidden="true"]')!;
+    expect(ghost.textContent).toBe('');
+    expect(ghost.querySelector('[data-label]')!.getAttribute('data-label')).toBe('Dashboard');
+    const box = ghost.lastElementChild!;
+    expect(box.tagName).toBe('SPAN');
+    expect(box.className).toMatch(/_trigger_/);
+    expect(ghost.querySelector('a, button')).toBeNull();
   });
 
   it('takes the server answer where the page has one (Pricing), without a cookie', () => {
