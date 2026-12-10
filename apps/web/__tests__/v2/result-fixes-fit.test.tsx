@@ -113,3 +113,33 @@ describe('the result’s fixes table beside the Pro panel (CC-39 F3)', () => {
     });
   });
 });
+
+describe('the fixes table on a phone (d1/092, 760px and below)', () => {
+  // The Effort column made five columns wider than a 390px card, and "Open" sat past its edge
+  // (measured: table 443px in a 350px card, all six actions outside). 092 stacks each row instead.
+  const PHONE = '@media (max-width: 760px)';
+  const at = (selector: string) =>
+    rules(CSS).find((r) => r.media === PHONE && r.selector === selector)?.body ?? '';
+
+  it('hides the header row and lays each fix row out as a three-column grid', () => {
+    expect(at('.fixes thead')).toMatch(/display:\s*none/);
+    expect(at('.fixes tr')).toMatch(/display:\s*grid/);
+    expect(at('.fixes tr')).toMatch(/grid-template-columns:\s*26px minmax\(0, 1fr\) auto/);
+  });
+
+  it('puts the action, the fifth cell, in the right column beside the effect and effort', () => {
+    const base = RESULT_PREVIEWS['bad-site']();
+    const doc = new JSDOM(renderToStaticMarkup(<ResultScreen data={base} />)).window.document;
+    const row = doc.querySelector('section[class*="_fixes_"] tbody tr')!;
+    expect(row.querySelectorAll('td')).toHaveLength(5);
+    expect(row.querySelectorAll('td')[4]!.querySelector('a')).not.toBeNull();
+    expect(at('.fixes table td:nth-child(5)')).toMatch(/grid-column:\s*3/);
+    expect(at('.fixes table td:nth-child(2)')).toMatch(/grid-column:\s*2 \/ 4/);
+  });
+
+  it('resets the cell padding and border under `table`, so it outranks the Table component’s `.table td`', () => {
+    const body = at('.fixes table td');
+    expect(body).toMatch(/padding:\s*0/);
+    expect(body).toMatch(/border:\s*0/);
+  });
+});

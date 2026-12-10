@@ -428,6 +428,48 @@
     border-top: 1px solid var(--v2-line);
   }
 
+  /*
+   * d1/092 at 760px and below: each fix row stacks into a small grid, so the five columns no longer
+   * set a table wider than a phone and push "Open" past the card. Rank on the left down the row, the
+   * title across, the effect and effort under it, the action on the right.
+   */
+  .fixes thead {
+    display: none;
+  }
+
+  .fixes tr {
+    display: grid;
+    grid-template-columns: 26px minmax(0, 1fr) auto;
+    gap: 2px 10px;
+    padding: 12px 14px;
+    border-top: 1px solid var(--v2-line2);
+  }
+
+  /* Under `table`, so it outranks the Table component's own `.table td` padding and border. */
+  .fixes table td {
+    border: 0;
+    padding: 0;
+  }
+
+  .fixes table td:nth-child(1) {
+    grid-row: 1 / 4;
+  }
+
+  .fixes table td:nth-child(2) {
+    grid-column: 2 / 4;
+  }
+
+  .fixes table td:nth-child(3),
+  .fixes table td:nth-child(4) {
+    grid-column: 2;
+  }
+
+  .fixes table td:nth-child(5) {
+    grid-column: 3;
+    grid-row: 2 / 4;
+    align-self: center;
+  }
+
   .main .mapDoor {
     flex-direction: column;
     align-items: stretch;
