@@ -83,15 +83,24 @@ export function LiveCrawl({
   useEffect(() => {
     source.started(startedAt === null ? null : Date.parse(startedAt));
   }, [source, startedAt]);
+  // The job lines are the page's, not the stream's (CTO 050): while one is not done, the page is read
+  // again every SILENT_MS even when frames keep coming, or a line keeps what the page said at first.
+  const jobsOpen = useRef(false);
+  jobsOpen.current = jobs !== null && Object.values(jobs).some((j) => j.state !== 'done');
   useEffect(() => {
     let askedAt = -Infinity;
     const watch = window.setInterval(() => {
       if (source.getState().ended !== null) return;
       const now = performance.now();
-      if (now - lastFrame.current < SILENT_MS || now - askedAt < SILENT_MS) return;
-      askedAt = now;
-      setSilent(true);
-      refresh.current();
+      if (now - askedAt < SILENT_MS) return;
+      if (now - lastFrame.current >= SILENT_MS) {
+        askedAt = now;
+        setSilent(true);
+        refresh.current();
+      } else if (jobsOpen.current) {
+        askedAt = now;
+        refresh.current();
+      }
     }, 1000);
     return () => window.clearInterval(watch);
   }, [source]);
@@ -200,6 +209,7 @@ export function LiveCrawl({
         emailDoes: LIVE_EMAIL_DOES,
         notices: liveNotices(state, { reachable, cancelFailed, stored: silent }),
         jobs: jobs ? linesOfJobs(jobs, utcClock).map(jobSentence) : [],
+        startedAt,
       }}
     />
   );

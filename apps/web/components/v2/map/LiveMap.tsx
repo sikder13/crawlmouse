@@ -129,7 +129,7 @@ export function clearNewlyClassified(
  * arrived. `settling` is true until the layout shown is for these pages and, once final, the cold
  * one: it is derived during render, so the DOM never says "settled" before that layout has landed.
  */
-function useMapLayout(
+export function useMapLayout(
   input: LayoutNode[],
   initial: Record<string, Point>,
   final: boolean,
@@ -169,8 +169,10 @@ function useMapLayout(
       { minGapMs: LAYOUT_GAP_MS },
     );
     scheduler.current = s;
-    // A layout asked for before this scheduler existed (a remount) is asked for again.
-    if (requested.current.input !== input || !requested.current.cold) {
+    // A layout asked for before this scheduler existed (a remount) is asked for again, and so is
+    // the first one when no layout came with the pages (the running map draws none on the server).
+    const uncovered = input.some((n) => !Object.hasOwn(initial, n.id));
+    if (requested.current.input !== input || !requested.current.cold || uncovered) {
       ask(s, requested.current.input, requested.current.cold, requested.current.complete);
     }
     return () => s.dispose();

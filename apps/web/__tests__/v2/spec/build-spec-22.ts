@@ -4,7 +4,7 @@ import { format, resolveConfig } from 'prettier';
 import { WEB_ROOT } from '../_lib/tokens-css';
 // Data modules only: nothing here imports a component.
 import { ProgressEventSchema, RECENT_FETCHES_IN_PROGRESS } from '../../../lib/v2/progress';
-import { MOTION, LAYOUT_GAP_MS, LOG_LINE_GAP_MS, type MotionEntry } from '../../../lib/v2/motion';
+import { MOTION, LAYOUT_GAP_MS, type MotionEntry } from '../../../lib/v2/motion';
 import { INVENTORY } from '../../../lib/v2/view/inventory';
 import { ADDED_TEXT, ADDITIONS, COPY_CHANGES } from '../../../lib/v2/copy-registry';
 import { RECORDING_NAMES, recording, recordingSpec } from '../../../lib/v2/recordings';
@@ -169,7 +169,7 @@ function motionSection(): string {
   return [
     '## Motion',
     '',
-    `From \`apps/web/lib/v2/motion.ts\`. The Web Animations read their timings from it; the two CSS transitions are pinned to it by \`apps/web/lib/v2/motion.test.ts\`. Under \`prefers-reduced-motion\` nothing animates (DESIGN-LOCK rule 13 would allow a cross-fade; these screens take the stricter reading); \`tests/visual/motion.spec.ts\` plays each recording to its end on a fake clock with and without it and requires the same final DOM. Log lines slide in at most once every ${LOG_LINE_GAP_MS} ms; the map takes a new layout at most once every ${LAYOUT_GAP_MS} ms.`,
+    `From \`apps/web/lib/v2/motion.ts\`. The running map's painter reads its timings from it, and \`apps/web/lib/v2/motion.test.ts\` pins the page's CSS transitions and the map's breathing to it. Under \`prefers-reduced-motion\` nothing animates (DESIGN-LOCK rule 13 would allow a cross-fade; these screens take the stricter reading); \`tests/visual/motion.spec.ts\` plays each recording to its end on a fake clock with and without it and requires the same final DOM. The map takes a new layout at most once every ${LAYOUT_GAP_MS} ms.`,
     '',
     table(
       ['What moves', 'Trigger', 'Motion', 'Duration', 'Easing', 'Tokens'],

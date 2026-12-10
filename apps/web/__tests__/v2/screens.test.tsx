@@ -15,7 +15,7 @@ import { RESULT_PREVIEWS } from '../../app/(v2-preview)/v2-preview/_preview/scre
 import { COPY_CHANGES } from '../../lib/v2/copy-registry';
 import { findCheck, fixture } from '../../lib/v2/fixtures';
 import { EDGE_PILL } from '../../lib/v2/sentences';
-import { CHECKS, LOCKED_CRAWL_MOMENT, recording } from '../../lib/v2/recordings';
+import { CHECKS } from '../../lib/v2/recordings';
 import {
   expected,
   firstDifference,
@@ -260,135 +260,69 @@ describe('the other Result variants and states', () => {
 describe('Final-Crawl', () => {
   const at = (ms: string) => renderToStaticMarkup(crawlElement('bad-site', ms));
 
-  it('reads as the locked HTML at its moment, with each registered change and nothing else', () => {
-    const html = at(String(LOCKED_CRAWL_MOMENT.at_ms));
-    expect(
-      firstDifference(
-        expected(withoutShell(locked('Final-Crawl.dc.html')).rest, 'crawl'),
-        renderedText(withoutShell(html).rest, 'crawl'),
-      ),
-    ).toBeNull();
+  // Running 3 (note 031) replaced the locked Final-Crawl drawing: what each moment says is pinned by
+  // lib/v2/view/running.test.ts against the approved file; here, the page those words land in.
+  const doc = (html: string) => new JSDOM(`<body>${html}</body>`).window.document;
+  const counts = (d: Document) =>
+    [...d.querySelectorAll('[data-v2-count]')].map((e) => e.textContent);
+  const eyebrow = (d: Document) => d.querySelector('[data-v2-running] h1')?.previousElementSibling;
+
+  it('is the Running 3 page at its moments: the eyebrow, the heading and the three counts', () => {
+    const mid = doc(at('47000'));
+    expect(eyebrow(mid)?.textContent).toBe('Step 3 of 6 · Every page');
+    expect(mid.querySelector('h1')?.textContent).toBe('Checking example-outfitter.com');
+    expect(counts(mid)).toEqual(['128', '412', '0:47']);
+    const end = doc(at('end'));
+    expect(eyebrow(end)?.textContent).toBe('Finished');
+    expect(end.querySelector('h1')?.textContent).toBe(
+      'The audit of example-outfitter.com finished in 2:11.',
+    );
+    expect(counts(end)).toEqual(['214', '779', '2:11']);
   });
 
-  it('has no orange element while it runs, and one, the result button, after the reveal', () => {
-    expect(at('47000').match(/data-v2-primary=""/g)).toBeNull();
-    const end = at('end').match(/<[^>]*data-v2-primary=""[^>]*>[^<]*/g) ?? [];
+  it('has one orange button at each moment: the email ask while it runs, the result once it ends', () => {
+    const primary = (html: string) => html.match(/<[^>]*data-v2-primary=""[^>]*>[^<]*/g) ?? [];
+    for (const ms of ['3000', '47000', '128000']) {
+      const running = primary(at(ms));
+      expect(running, ms).toHaveLength(1);
+      expect(running[0]).toMatch(/>Email me the result$/);
+    }
+    const end = primary(at('end'));
     expect(end).toHaveLength(1);
-    expect(end[0]).toMatch(/>See the full result$/);
+    expect(end[0]).toMatch(/>Open the result$/);
   });
 
-  it('prints no percentage while it runs: the bar is pages crawled of the estimate, said in words', () => {
-    for (const ms of ['3000', '20000', '47000', '70000']) {
-      const html = at(ms);
-      const panel = /<div[^>]*role="progressbar"[^>]*>/.exec(html)![0];
-      const text = renderedText(html.slice(0, html.indexOf('Recent fetches')));
-      expect(text).not.toContain('%');
-      expect(panel).toMatch(/aria-valuetext="\d+ of about \d+ pages"/);
+  it('prints no percentage at any moment', () => {
+    for (const ms of ['0', '3000', '20000', '47000', '70000', '128000', 'end']) {
+      expect(renderedText(at(ms)), ms).not.toContain('%');
     }
-  });
-
-  it('draws no bar before the estimate lands, nothing full and nothing to fill (D3)', () => {
-    const first = recording('bad-site').events.find((e) => e.type === 'pages_estimated')!;
-    for (const ms of [0, 1000, first.at_ms - 1]) {
-      const html = at(String(ms));
-      expect(html).not.toContain('role="progressbar"');
-      const panel = html.slice(0, html.indexOf('Found so far'));
-      expect(panel).not.toMatch(/scaleX\(/);
-    }
-    expect(at(String(first.at_ms))).toContain('role="progressbar"');
-  });
-
-  it('ends with the bar full when every page was crawled, and at its share when the crawl was cut', () => {
-    const full = /<div[^>]*role="progressbar"[^>]*>/.exec(at('end'))![0];
-    expect(full).toMatch(/aria-valuenow="214"/);
-    expect(full).toMatch(/aria-valuemax="214"/);
-    const cut = renderToStaticMarkup(crawlElement('challenged-site', 'end'));
-    const { coverage } = findCheck(fixture('challenged-site'), CHECKS.challengedFirstAudit);
-    const bar = /<div[^>]*role="progressbar"[^>]*>/.exec(cut)![0];
-    expect(bar).toContain(`aria-valuenow="${coverage!.pages_crawled}"`);
-    expect(bar).toContain(`aria-valuemax="${coverage!.pages_discovered}"`);
-    expect(coverage!.pages_crawled).toBeLessThan(coverage!.pages_discovered);
   });
 
   it('stops saying the audit is running once it has ended', () => {
     const running = renderedText(at('47000'));
-    const saysRunning = ['Auditing', 'Cancel this audit', 'the result keeps building'].map(squash);
+    const saysRunning = ['Cancel this audit', 'If you leave this page', 'Email me the result'].map(
+      squash,
+    );
     for (const said of saysRunning) expect(running).toContain(said);
     for (const name of ['bad-site', 'challenged-site'] as const) {
       const end = renderedText(renderToStaticMarkup(crawlElement(name, 'end')));
-      for (const said of saysRunning) expect(end).not.toContain(said);
-      expect(end).toContain(squash('Audited'));
-      expect(end).toContain(squash('The result is ready.'));
+      for (const said of saysRunning) expect(end, `${name}: ${said}`).not.toContain(said);
+      expect(end).toContain(squash('See the result'));
     }
   });
 
-  it('holds the verdicts from the start: over the map, waiting for the tests, and under the stage', () => {
-    const panels = (html: string) =>
-      [...html.matchAll(/<div[^>]*>(?=<div[^>]*>What each AI crawler gets)/g)].map((m) => m[0]);
-    const crawling = at('47000');
-    // Over the map (from 1200px), waiting; under the stage (below it), each not yet tested.
-    expect(panels(crawling)).toHaveLength(2);
-    const over = panels(crawling).filter((p) => p.includes('data-v2-overlay'));
-    expect(over).toHaveLength(1);
-    expect(over[0]).toContain('data-v2-waiting');
-    expect(crawling.match(/not tested yet/g)).toHaveLength(12);
-    const testing = at('72000');
-    expect(panels(testing).some((p) => p.includes('data-v2-waiting'))).toBe(false);
+  it('marks the step it is on while it runs, and every step done once it has finished', () => {
+    const steps = (d: Document) => [...d.querySelectorAll('ol[aria-label="Steps"] > li')];
+    const mid = steps(doc(at('47000')));
+    expect(mid).toHaveLength(6);
+    const now = mid.filter((li) => li.getAttribute('aria-current') === 'step');
+    expect(now.map((li) => li.textContent)).toEqual([expect.stringContaining('Every page')]);
+    const end = steps(doc(at('end')));
+    expect(end.filter((li) => li.hasAttribute('aria-current'))).toHaveLength(0);
+    for (const li of end) expect(li.textContent).toContain('(done)');
   });
 
-  it('draws nothing over the finished map: the verdicts and the log move under the reveal', () => {
-    const end = new JSDOM(`<body>${at('end')}</body>`).window.document;
-    const overlays = [...end.querySelectorAll('[data-v2-overlay]')].map((e) => e.textContent ?? '');
-    expect(overlays.some((t) => t.includes('What each AI crawler gets'))).toBe(false);
-    expect(overlays.some((t) => t.includes('Recent fetches'))).toBe(false);
-    expect(end.querySelectorAll('[data-v2-verdict]')).toHaveLength(6);
-    const text = end.querySelector('main')!.textContent ?? '';
-    const reveal = text.indexOf('See the full result');
-    expect(reveal).toBeGreaterThan(-1);
-    expect(text.indexOf('What each AI crawler gets')).toBeGreaterThan(reveal);
-    // Under the reveal from 901px; on a narrower screen the log stays where it was, under the map.
-    expect(text.lastIndexOf('Recent fetches')).toBeGreaterThan(reveal);
-  });
-
-  // The row under the email ask: the verdicts, and from grading on the step list and the log.
-  const afterRow = (doc: Document) =>
-    doc.querySelector('[data-v2-verdicts="after"]')!.parentElement!;
-  const overlayText = (doc: Document) =>
-    [...doc.querySelectorAll('[data-v2-overlay]')].map((e) => e.textContent ?? '');
-
-  it('while grades are computed, keeps the step panel’s head over the map and shows the panels under the ask', () => {
-    const doc = new JSDOM(`<body>${at('128000')}</body>`).window.document;
-    const overlays = overlayText(doc);
-    // Over the map: the head (heading, clock, counts) and the legend, nothing else.
-    expect(overlays.some((t) => t.startsWith('Grading') && t.includes('elapsed'))).toBe(true);
-    for (const panel of ['Found so far', 'Recent fetches', 'What each AI crawler gets']) {
-      expect(
-        overlays.some((t) => t.includes(panel)),
-        panel,
-      ).toBe(false);
-    }
-    // Under the ask: the step list, the verdicts and the log.
-    const row = afterRow(doc);
-    for (const panel of [
-      'Grading',
-      'Found so far',
-      'Recent fetches',
-      'What each AI crawler gets',
-    ]) {
-      expect(row.textContent, panel).toContain(panel);
-    }
-    // The step list there repeats the one over the map, whose clipped list is read aloud until the
-    // stream ends: it alone is inert, and only until then.
-    const silent = [...row.querySelectorAll('[inert]')];
-    expect(silent).toHaveLength(1);
-    expect(silent[0]!.textContent).toContain('Found so far');
-    expect(silent[0]!.textContent).not.toContain('Recent fetches');
-    const end = new JSDOM(`<body>${at('end')}</body>`).window.document;
-    expect(afterRow(end).querySelectorAll('[inert]')).toHaveLength(0);
-    expect(afterRow(end).textContent).toContain('Found so far');
-  });
-
-  it('graded but not yet ended: still grading, nothing revealed or announced until it ends', () => {
+  it('graded but not yet ended: no grade shown or announced until it ends', () => {
     const props = crawlProps('bad-site', { at: 'end' });
     const events = props.recording.events.filter((e) => e.type !== 'ended');
     const at = events.at(-1)!.at_ms;
@@ -396,11 +330,11 @@ describe('Final-Crawl', () => {
     const html = renderToStaticMarkup(
       <CrawlScreen {...props} recording={{ events, until_ms: at }} startAt={at} autoplay={false} />,
     );
-    const doc = new JSDOM(`<body>${html}</body>`).window.document;
-    expect(doc.querySelector('[data-v2-announce]')?.textContent).toBe('');
-    expect(html).not.toContain('See the full result');
-    expect(overlayText(doc).some((t) => t.startsWith('Grading'))).toBe(true);
-    expect(afterRow(doc).querySelectorAll('[inert]')).toHaveLength(1);
+    const d = doc(html);
+    expect(d.querySelector('[data-v2-announce]')?.textContent).toBe('');
+    expect(d.querySelector('[data-v2-ending]')).toBeNull();
+    expect(html).not.toContain('data-v2-grade=""');
+    expect(renderedText(html)).toContain(squash('Cancel this audit'));
   });
 
   it('a stream that fails after its grades landed says it stopped, and shows none of them', () => {
@@ -412,13 +346,15 @@ describe('Final-Crawl', () => {
     const html = renderToStaticMarkup(
       <CrawlScreen {...props} recording={{ ...props.recording, events }} />,
     );
-    const doc = new JSDOM(`<body>${html}</body>`).window.document;
-    expect(doc.querySelector('[data-v2-announce]')?.textContent).toBe('Stopped in 2:11.');
-    expect(html).not.toContain('See the full result');
-    expect(renderedText(html)).toContain(squash('Audit stopped'));
+    const d = doc(html);
+    expect(d.querySelector('[data-v2-announce]')?.textContent).toBe('Stopped in 2:11.');
+    expect(d.querySelector('[data-v2-ending]')?.getAttribute('data-v2-ending')).toBe('failed');
+    expect(html).not.toContain('data-v2-grade=""');
+    expect(eyebrow(d)?.textContent).toBe('Stopped');
+    expect(renderedText(html)).toContain(squash('so nothing was graded.'));
   });
 
-  it('a stream that stops before grading says so, and draws its panels under the ask, none over its map', () => {
+  it('a stream that stops before grading says so, with no grade and nothing left running', () => {
     const props = crawlProps('bad-site', { at: '115000' });
     const stop = 115_001;
     const events = [
@@ -433,32 +369,11 @@ describe('Final-Crawl', () => {
         autoplay={false}
       />,
     );
-    const doc = new JSDOM(`<body>${html}</body>`).window.document;
-    expect(doc.querySelector('[data-v2-announce]')?.textContent).toBe('Stopped in 1:55.');
-    const overlays = overlayText(doc);
-    const row = afterRow(doc);
-    for (const panel of [
-      'Stopped',
-      'Found so far',
-      'Recent fetches',
-      'What each AI crawler gets',
-    ]) {
-      expect(
-        overlays.some((t) => t.includes(panel)),
-        panel,
-      ).toBe(false);
-      expect(row.textContent, panel).toContain(panel);
-    }
-    expect(row.querySelectorAll('[inert]')).toHaveLength(0);
-  });
-
-  it('announces each finding as it lands, from a live list there from the start', () => {
-    const list = (html: string) =>
-      new JSDOM(`<body>${html}</body>`).window.document.querySelector(
-        '[data-v2-addition] ul[aria-live="polite"]',
-      );
-    expect(list(at('0'))?.children).toHaveLength(0);
-    expect(list(at('end'))?.textContent).toContain('Add author and date to 7 blog posts');
+    const d = doc(html);
+    expect(d.querySelector('[data-v2-announce]')?.textContent).toBe('Stopped in 1:55.');
+    expect(eyebrow(d)?.textContent).toBe('Stopped');
+    expect(html).not.toContain('data-v2-grade=""');
+    expect(renderedText(html)).not.toContain(squash('Cancel this audit'));
   });
 
   it('announces the grades once they land, to a screen reader as to the eye', () => {

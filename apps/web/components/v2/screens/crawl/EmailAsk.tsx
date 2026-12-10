@@ -77,12 +77,10 @@ export function EmailAsk({ send: post, does = RESULT_EMAIL_DOES }: EmailAskProps
     <div className={styles.ask}>
       {sentTo === null ? (
         <>
-          <div className={styles.askTitle}>
-            Don&apos;t want to wait? We&apos;ll email you the result when it&apos;s done.
-          </div>
-          <div className={styles.askSub}>{does}</div>
+          <h2 className={styles.askTitle}>Don’t want to wait? We email you the result.</h2>
+          <p className={styles.askSub}>{does}</p>
           <form
-            className={`${layout.row} ${styles.askForm}`}
+            className={styles.askForm}
             aria-label="Email me the result"
             method="post"
             noValidate
@@ -106,7 +104,7 @@ export function EmailAsk({ send: post, does = RESULT_EMAIL_DOES }: EmailAskProps
                 {error}
               </p>
             </div>
-            <Button type="submit" variant="inverse" className={styles.askButton}>
+            <Button type="submit" variant="primary" className={styles.askButton}>
               Email me the result
             </Button>
           </form>

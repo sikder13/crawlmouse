@@ -76,7 +76,7 @@ export const CONTENT_PERTURB: PerturbTable = {
           f.effect.ai_readability_pending_on = [];
           f.effect.ai_readability = 0;
         },
-        expect: { content: ['The effect on AI readability of two of them is not estimated yet'] },
+        expect: { content: ['the AI effect of two of them is estimated after fixes 1 and 2'] },
       },
     ],
   },

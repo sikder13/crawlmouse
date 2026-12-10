@@ -9,14 +9,14 @@ import styles from './InviteScreen.module.css';
 /**
  * Where an invitation's link lands: what the invitation is, and its one action. A signed-in reader
  * accepts with a POST; a signed-out one is sent to sign in first; a link that cannot be used says so
- * and offers nothing. Built from the design system's pieces: no locked artboard draws this page.
+ * and offers nothing. Drawn as D2's door card (research/v2-small-pages.html, inv_*).
  */
 export function InviteScreen({ data }: { data: InviteView }) {
   return (
     <PageShell>
       <main className={styles.main}>
         <Card as="section" className={styles.card}>
-          <Heading level={1} size="m">
+          <Heading level={1} size="m" className={styles.title}>
             {data.title}
           </Heading>
           {data.notice ? (

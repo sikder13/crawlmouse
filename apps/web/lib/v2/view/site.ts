@@ -8,6 +8,7 @@ import { siteUrl } from '../../site-url';
 import {
   instant,
   scoredCrawlersMeasured,
+  UNMEASURED_VERDICTS,
   type Check,
   type CrawlerResult,
   type Fix,
@@ -31,6 +32,7 @@ import {
   weekdayTimeZoned,
 } from '../format';
 import { aiWithheldSummary } from '../sentences';
+import { siteHeadline } from './site-headline';
 
 /** The verdicts "blocked" names (FACTS I2), the ones the crawler alert fires on. */
 const BLOCKING_VERDICTS: Verdict[] = ['disallowed_by_robots', 'blocked_by_ua_rule'];
@@ -63,7 +65,7 @@ import {
 import { action, type ActionInput, type ActionView } from './account-actions';
 import { accountShellView, type ShellView } from './account-shell';
 import { isFreeFix, placeOrder } from './free-fixes';
-import { points } from './result';
+import { crawlerGroup, points } from './result';
 import { CAUSE_SHORT } from './segment/access';
 import { groupPoints, packetPrompt } from './segment/fixes';
 import { SEGMENTS } from './segment/frame';
@@ -77,7 +79,8 @@ import {
   standingProof,
 } from './fix-proof-link';
 import { findCheck } from '../dataset-lookups';
-import { recheckMinutes } from '../recheck';
+import { aboutMinutes, recheckMinutes } from '../recheck';
+import { STEP_LABELS } from './crawl';
 
 export interface GradeCardView {
   label: string;
@@ -104,6 +107,10 @@ export interface CrawlerGridRowView {
   cause: string;
   /** The verdict differs from the check before: the row is the news. */
   changedNow: boolean;
+  /** "AI search, scored", under the name. */
+  groupLabel: string;
+  /** The pages the latest result tested as this crawler. */
+  pagesTested: string;
 }
 
 export interface FixRowView {
@@ -141,14 +148,39 @@ export interface SitePublicLink {
   mintCheckId: string | null;
 }
 
+export interface SiteFacts {
+  /** "This check" on the day it ran; "Last check, Fri 30 Oct" after. */
+  title: string;
+  rows: { label: string; value: string; note: string | null }[];
+}
+
 export interface SiteView {
-  header: { title: string; line: string; actions: ActionView[] };
+  header: {
+    /** The headline sentence (site-headline.ts), or the host when the check holds none. */
+    title: string;
+    /** The site's host, for the top bar. */
+    host: string;
+    /** The verdicts behind a "blocked" in the title. */
+    verdicts: Verdict[];
+    line: string;
+    actions: ActionView[];
+    /** The card beside the headline: the latest result's grades, crawlers in and next check. */
+    facts: SiteFacts;
+  };
   grades: {
     title: string;
     sub: string;
     cards: [GradeCardView, GradeCardView];
     actions: ActionView[];
   };
+  /** Grades by check: each result shown, newest first. */
+  history: {
+    title: string;
+    sub: string;
+    rows: { key: string; when: string; why: string; seo: string; ai: string }[];
+  };
+  /** What the latest result read, line by line; null when it stored no coverage or structure. */
+  read: { title: string; rows: { label: string; value: string }[] } | null;
   /** `columns` as the axis labels them, `dates` in full for a screen reader. */
   crawlers: { columns: string[]; dates: string[]; rows: CrawlerGridRowView[]; note: string };
   fixes: {
@@ -319,6 +351,170 @@ function aiCard(c: Check, prev: Check | null, zone: string, now: string): GradeC
       ? aiWithheldSummary(c, scoredCrawlersMeasured(c.crawlers))
       : null,
     verdicts,
+  };
+}
+
+function whatTheCheckRead(c: Check): SiteView['read'] {
+  const R = SITE_COPY.read;
+  const cov = c.coverage;
+  const st = c.structure;
+  const rows: { label: string; value: string }[] = [];
+  if (cov) {
+    // The templates are listed as the result stores them; none is named that it does not hold.
+    const templates = cov.templates.map((t) => `${t.label} ${count(t.pages)}`).join(', ');
+    rows.push({
+      label: R.pages,
+      value: [R.found(cov.pages_crawled, cov.pages_discovered, cov.gradeable), templates || null]
+        .filter(Boolean)
+        .join(' · '),
+    });
+    rows.push({
+      label: R.crawlerTests,
+      value:
+        cov.sample_strategy.method === 'census'
+          ? R.census(cov.pages_sampled)
+          : R.sampled(cov.pages_sampled),
+    });
+  }
+  if (st) {
+    rows.push(
+      { label: R.links, value: count(st.internal_links) },
+      { label: R.orphans, value: R.noLinkIn(st.orphan_pages) },
+      { label: R.deep, value: R.deepValue(st.pages_deeper_than_3, st.avg_click_depth.toFixed(1)) },
+      { label: R.generic, value: R.ofLinks(percent(st.generic_anchor_share)) },
+    );
+  }
+  if (c.without_js) {
+    rows.push({ label: R.noJs, value: R.ofText(percent(c.without_js.site_text_share)) });
+  }
+  return rows.length ? { title: R.title, rows } : null;
+}
+
+function gradesByCheck(shown: readonly Check[], total: number, zone: string): SiteView['history'] {
+  const cell = (g: GradeCell | null) => (g ? `${g.letter} ${g.score}` : SITE_COPY.facts.withheld);
+  const first = shown[0]!;
+  return {
+    title: SITE_COPY.history.title,
+    // The page shows the last SHOWN_CHECKS results; when there were more, it says so.
+    sub:
+      total > shown.length
+        ? SITE_COPY.history.lastOf(shown.length, total)
+        : SITE_COPY.history.since(shown.length, dayDate(first.finished_at!, zone)),
+    rows: [...shown].reverse().map((c) => ({
+      key: c.id,
+      when: `${dayDate(c.finished_at!, zone)} ${hourMinuteZoned(c.finished_at!, zone)}`,
+      why: SITE_COPY.history.why[c.trigger],
+      seo: cell(seoOf(c)),
+      ai: cell(aiOf(c)),
+    })),
+  };
+}
+
+/**
+ * The head while one of the site's checks is queued or running (v2-site.html, "Re-checking"): what
+ * is being checked and why, how long the last check took, and where this one is. Null when none is.
+ */
+function runningHead(
+  v: AccountView,
+  site: Site,
+  all: readonly Check[],
+  result: Check,
+): { title: string; facts: SiteFacts } | null {
+  const flight = v.inFlight.find((f) => f.siteId === site.id);
+  if (!flight) return null;
+  const zone = zoneOf(v);
+  const R = SITE_COPY.running;
+  // The fix whose mark queued a re-check: the site's last one marked done by the time it queued.
+  const marked =
+    flight.trigger === 'fix_recheck'
+      ? v.d.fix_events
+          .filter((e) => e.kind === 'marked_done' && instant(e.at) <= instant(flight.queuedAt))
+          .map((e) => ({ e, f: v.d.fixes.find((f) => f.id === e.fix_id && f.site_id === site.id) }))
+          .filter((x) => x.f)
+          .sort((a, b) => instant(a.e.at) - instant(b.e.at))
+          .at(-1)?.f
+      : undefined;
+  const minutes = recheckMinutes(all.at(-1));
+  return {
+    title: R.title(
+      site.host,
+      flight.trigger,
+      marked?.number ?? null,
+      site.schedule?.cadence ?? null,
+      minutes === null ? null : aboutMinutes(minutes),
+    ),
+    facts: {
+      title: R.whereItIs,
+      rows: [
+        {
+          label:
+            flight.trigger === 'manual' || flight.trigger === 'fix_recheck' ? R.askedFor : R.queued,
+          value: hourMinuteZoned(flight.queuedAt, zone),
+          note: null,
+        },
+        { label: R.now, value: R.status[flight.status], note: null },
+        {
+          label: R.comparedWith,
+          value: `${dayDate(result.finished_at!, zone)} ${hourMinuteZoned(result.finished_at!, zone)}`,
+          note: null,
+        },
+      ],
+    },
+  };
+}
+
+const GETS_IN: readonly Verdict[] = ['allowed', 'allowed_thin'];
+
+function siteFacts(
+  v: AccountView,
+  site: Site,
+  result: Check,
+  prev: Check | null,
+  nextAt: string | null,
+): SiteFacts {
+  const zone = zoneOf(v);
+  const cell = (g: GradeCell | null) => (g ? `${g.letter} ${g.score}` : SITE_COPY.facts.withheld);
+  // The grade before, beside each, only when both checks were graded under one version (note 079).
+  const before = (of: (c: Check) => GradeCell | null) => {
+    const was = prev && prev.grade_version === result.grade_version ? of(prev) : null;
+    return was && of(result)
+      ? `${cell(was)} on ${sinceDay(prev!.finished_at!, result.finished_at!, v.now, zone)}`
+      : null;
+  };
+  const scored = result.crawlers.filter(
+    (r) => r.scored && !UNMEASURED_VERDICTS.includes(r.verdict),
+  );
+  const getIn = scored.filter((r) => GETS_IN.includes(r.verdict)).length;
+  const sameDay = dayDate(result.finished_at!, zone) === dayDate(v.now, zone);
+  return {
+    title: sameDay
+      ? SITE_COPY.facts.thisCheck
+      : SITE_COPY.facts.lastCheck(dayDate(result.finished_at!, zone)),
+    rows: [
+      { label: 'Technical SEO', value: cell(seoOf(result)), note: before(seoOf) },
+      { label: 'AI readability', value: cell(aiOf(result)), note: before(aiOf) },
+      ...(scored.length
+        ? [
+            {
+              label: SITE_COPY.facts.scored,
+              value: SITE_COPY.facts.getIn(getIn, scored.length),
+              note: null,
+            },
+          ]
+        : []),
+      ...(nextAt
+        ? [
+            {
+              label: SITE_COPY.facts.next,
+              value: nextAt,
+              note:
+                v.gates.schedule === 'monthly_first_site_only' && site.id === primarySite(v).id
+                  ? SITE_COPY.facts.monthlyOnFree
+                  : null,
+            },
+          ]
+        : []),
+    ],
   };
 }
 
@@ -516,7 +712,7 @@ export type NextChecks = ReadonlyMap<string, string | null>;
  * for a site the scheduler claims (claim_due_sites: not paused, and on Free the first site only, its
  * other sites waiting, owner ruling Q4). A time at or before the viewer's now reads `due now`. A
  * preview's fixture holds no such column, so with no `next`
- * the line is `nextCheck`'s weekly stand-in from the saved schedule.
+ * the line is `nextCheck`'s stand-in from the saved schedule, weekly or monthly.
  */
 export function nextCheckLine(
   site: Site,
@@ -673,10 +869,25 @@ export function siteView(
     ? `${seat?.email ?? v.account.email} and ${slack}`
     : (seat?.email ?? v.account.email);
 
+  const headline = siteHeadline({
+    host: site.host,
+    result,
+    prev,
+    changes: v.d.changes,
+    fixEvents: v.d.fix_events,
+    fixes: v.d.fixes,
+    zone,
+  });
+
+  const running = runningHead(v, site, all, result);
+
   return {
     header: {
-      title: site.host,
+      title: running?.title ?? headline.title,
+      host: site.host,
+      verdicts: running ? [] : headline.verdicts,
       line,
+      facts: running?.facts ?? siteFacts(v, site, result, prev, nextAt),
       actions: [
         openLatest(!target),
         action('runCheck', 'Run a check now', { id: site.id }),
@@ -692,6 +903,8 @@ export function siteView(
           : []),
       ],
     },
+    history: gradesByCheck(shown, all.length, zone),
+    read: whatTheCheckRead(result),
     grades: {
       title: `Grades, ${numberWord(shown.length)} ${plural(shown.length, 'check', 'checks')}`,
       sub: checksLine(shown, site, zone),
@@ -733,6 +946,8 @@ export function siteView(
           verdicts,
           cause: causeNow(r, v),
           changedNow: verdicts.length > 1 && verdicts.at(-1) !== verdicts.at(-2),
+          groupLabel: crawlerGroup(r),
+          pagesTested: count(r.pages_measured),
         };
       }),
       note: TAGGED_UA_LINE,
@@ -962,6 +1177,8 @@ export interface FirstCheckView {
   body: string;
   /** Watch the check while it has one under way; run one again when it failed or never ran. */
   actions: ActionView[];
+  /** Beside the head: where the check is, or what happened to it; null before any check. */
+  facts: SiteFacts | null;
 }
 
 export type SitePageView =
@@ -1022,7 +1239,67 @@ export function sitePage(
       actions: again
         ? [action('runCheck', 'Run a check now', { id: site.id }, { primary: true })]
         : [action('openAudit', copy.watch, { checkId: latest!.id }, { primary: true })],
+      facts: latest ? firstCheckFacts(v, site, latest, state, progress) : null,
     },
+  };
+}
+
+/** The first check's facts: where it is from its own record, or what happened when it ended. */
+function firstCheckFacts(
+  v: AccountView,
+  site: Site,
+  check: Check,
+  state: FirstCheckView['state'],
+  progress: Check['progress'],
+): SiteFacts {
+  const zone = zoneOf(v);
+  const F = SITE_COPY.firstCheck.facts;
+  // A time on the day it is read says only its hour; on another day it says the day too.
+  const when = (ts: string) =>
+    dayDate(ts, zone) === dayDate(v.now, zone)
+      ? hourMinuteZoned(ts, zone)
+      : `${dayDate(ts, zone)} ${hourMinuteZoned(ts, zone)}`;
+  const row = (label: string, value: string, note: string | null = null) => ({
+    label,
+    value,
+    note,
+  });
+  const added = row(F.siteAdded, when(site.created_at));
+  if (state === 'failed') {
+    const read = check.progress?.pages_crawled;
+    return {
+      title: F.whatHappened,
+      rows: [
+        added,
+        ...(read !== undefined ? [row(F.pagesRead, count(read))] : []),
+        row(F.ended, F.endedValue(when(check.finished_at!))),
+        row(F.grades, F.none, F.nothingGuessed),
+      ],
+    };
+  }
+  return {
+    title: SITE_COPY.running.whereItIs,
+    rows: [
+      added,
+      ...(progress
+        ? progress.steps.map((s) =>
+            row(
+              STEP_LABELS[s.phase][s.state === 'done' ? 'done' : 'ongoing'],
+              s.state === 'now' && s.phase === 'crawl'
+                ? F.soFar(count(progress.pages_crawled))
+                : F.step[s.state],
+            ),
+          )
+        : [
+            row(F.queued, when(check.queued_at)),
+            row(
+              SITE_COPY.running.now,
+              SITE_COPY.running.status[
+                state === 'deferred' ? 'deferred' : state === 'running' ? 'running' : 'queued'
+              ],
+            ),
+          ]),
+    ],
   };
 }
 

@@ -7,33 +7,16 @@ import { fixture } from '../../lib/v2/fixtures';
 import { signalsView } from '../../lib/v2/view/segment/signals';
 import { SignalsScreen } from '../../components/v2/screens/segment/SignalsScreen';
 import { applyChanges, COPY_CHANGES } from '../../lib/v2/copy-registry';
-import {
-  expected,
-  firstDifference,
-  locked,
-  lockedText,
-  renderedText,
-  squash,
-  withoutShell,
-} from './_lib/lock';
+import { locked, lockedText, squash } from './_lib/lock';
 import { SEGMENT_VARIANTS, segmentElement } from './_lib/screens';
 
 const RESULT_OF = { 'bad-site': 'bad-site', clean: 'clean', challenged: 'challenged' } as const;
 const door = (variant: (typeof SEGMENT_VARIANTS)[number]) =>
   (RESULT_PREVIEWS[RESULT_OF[variant]]() as ResultView).doors[5]!;
 
-describe('Final-Seg-Signals, the bad site', () => {
-  const html = renderToStaticMarkup(segmentElement('signals', 'bad-site'));
-
-  it('reads as the locked HTML, outside the shell, with each registered change and nothing else', () => {
-    expect(
-      firstDifference(
-        expected(withoutShell(locked('Final-Seg-Signals.dc.html')).rest, 'segment-signals'),
-        renderedText(withoutShell(html).rest),
-      ),
-    ).toBeNull();
-  });
-});
+// The body lock against Final-Seg-Signals.dc.html is retired: CTO note 093 rebuilds this tab to the newer
+// owner-approved file (d2 research, v2-audit-sections.html), and segment-signals-r3.test.tsx is its
+// contract now (D1 question 007, notes/v2r/d1/questions/007-old-lock-for-r3-tabs.md).
 
 describe.each(SEGMENT_VARIANTS)('Signals, %s', (variant) => {
   const html = renderToStaticMarkup(segmentElement('signals', variant));
@@ -48,7 +31,12 @@ describe.each(SEGMENT_VARIANTS)('Signals, %s', (variant) => {
 
   it('counts what is present as the door does, and as the table rows show it', () => {
     const present = data.rows.filter((r) => r.status.label === 'present').length;
-    expect(data.headline.pill.label).toBe(`${present} of ${data.rows.length}`);
+    // The headline counts only the signals that count (CTO note 095); the door still counts all.
+    const counting = data.rows.filter((r) => r.weight === 'Counts towards AI readability.');
+    const countingPresent = counting.filter((r) => r.status.label === 'present').length;
+    expect(data.headline.pill.label).toBe(
+      counting.length ? `${countingPresent} of ${counting.length} that count` : 'none count yet',
+    );
     expect(d.pill.label).toBe(`${present} of ${data.rows.length} present`);
     expect(data.tiles[0]!.value).toBe(String(present));
     expect(data.tiles[1]!.value).toBe(
@@ -60,10 +48,11 @@ describe.each(SEGMENT_VARIANTS)('Signals, %s', (variant) => {
     expect('read' in d.coverage ? d.coverage.read : null).toBe(data.coverage.read);
   });
 
-  it('shows each signal’s class, and says so where a signal carries no weight', () => {
-    expect(html.match(/data-v2-recommendation="/g) ?? []).toHaveLength(data.rows.length);
-    const none = data.rows.filter((r) => r.weight === 'Carries no weight in the grade.').length;
-    expect(html.split('Carries no weight in the grade.').length - 1).toBe(none);
+  it('names each signal that carries no weight under Watching, not in the table (CTO note 095)', () => {
+    const none = data.rows.filter((r) => r.weight === 'Carries no weight in the grade.');
+    const fold = /<details[^>]*data-v2-seen-no-effect=""[\s\S]*?<\/details>/.exec(html)?.[0] ?? '';
+    for (const r of none) expect(fold).toContain(r.name);
+    expect(html.split('Carries no weight in the grade.').length - 1).toBe(0);
   });
 });
 

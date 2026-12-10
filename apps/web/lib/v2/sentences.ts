@@ -46,7 +46,7 @@ export const meetsEdge = (check: Pick<Check, 'crawlers'>) =>
   check.crawlers.some((c) => c.verdict === 'edge_blocks_automation');
 
 /** What happened to a crawler that did not get in, singular and plural. */
-function keptOut(verdict: Verdict, cause: AccessCause | null): [string, string] {
+export function keptOut(verdict: Verdict, cause: AccessCause | null): [string, string] {
   switch (verdict) {
     case 'disallowed_by_robots':
       return ['is blocked by robots.txt', 'are blocked by robots.txt'];

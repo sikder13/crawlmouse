@@ -169,13 +169,13 @@ const PERTURB: Record<string, Record<string, Change[]>> = {
     'checks[].started_at': [
       {
         change: (c) => (c.started_at = '2026-10-25T02:31:40Z'),
-        expect: { Home: ['214 pages read · 2:20'], Crawl: ['2:20 in all'] },
+        expect: { Home: ['214 pages read · 2:20'], Crawl: ['finished in 2:20'] },
       },
     ],
     'checks[].finished_at': [
       {
         change: (c) => (c.finished_at = '2026-10-25T02:36:00Z'),
-        expect: { Home: ['214 pages read · 4:11'], Crawl: ['4:11 in all'] },
+        expect: { Home: ['214 pages read · 4:11'], Crawl: ['finished in 4:11'] },
       },
     ],
   },
@@ -227,7 +227,7 @@ const PERTURB: Record<string, Record<string, Change[]>> = {
         expect: {
           Home: ['Products · 160', '160 product pages empty', 'Reading page 216 of 216'],
           Result: ['so 160 pages are near-empty'],
-          Crawl: ['216 pages crawled'],
+          Crawl: ['Pages read 216'],
         },
       },
     ],
@@ -236,7 +236,7 @@ const PERTURB: Record<string, Record<string, Change[]>> = {
     'checks[].structure.internal_links': [
       {
         change: (c) => (c.structure!.internal_links = 801),
-        expect: { Home: ['801 links'], Result: ['801 links'], Crawl: ['801 links'] },
+        expect: { Home: ['801 links'], Result: ['801 links'], Crawl: ['Links found 801'] },
       },
     ],
   },
@@ -555,13 +555,9 @@ const PERTURB: Record<string, Record<string, Change[]>> = {
   findings: {
     'fixes[].title': [
       {
-        // Rank 5 is the last fix the Result names; the crawl's strip shows the newest finding.
+        // Rank 5 is the last fix the Result names. The running page (Running 3) names no fix.
         change: (_, d) => (fixRanked(d, 5).title = 'Rewrite the six vague anchors'),
         expect: { Result: ['Rewrite the six vague anchors'] },
-      },
-      {
-        change: (_, d) => (fixRanked(d, 9).title = 'Date and sign the seven journal posts'),
-        expect: { Crawl: ['Date and sign the seven journal posts'] },
       },
     ],
     'fixes[].first_seen_check_id': [
@@ -570,7 +566,6 @@ const PERTURB: Record<string, Record<string, Change[]>> = {
         change: (_, d) => (fixRanked(d, 3).first_seen_check_id = CHECKS.badFirstAudit),
         expect: {
           Result: ['Remove the Claude-SearchBot block from robots.txt'],
-          Crawl: ['Fourteen fixes found'],
         },
       },
     ],

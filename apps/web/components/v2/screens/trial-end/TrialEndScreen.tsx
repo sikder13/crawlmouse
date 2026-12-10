@@ -13,20 +13,23 @@ function List({
   label,
   rows,
   columns,
+  d2 = false,
 }: {
   title: string;
   label: string;
   rows: TrialRowView[];
   columns: TrialEndView['columns'];
+  /** D2's after-trial page (v2-small-pages.html, te_*): a ruled table under an uppercase label. */
+  d2?: boolean;
 }) {
   return (
-    <section className={styles.list}>
-      <h3 className={styles.listHead}>{title}</h3>
+    <section className={d2 ? styles.teList : styles.list}>
+      <h3 className={d2 ? styles.teLh : styles.listHead}>{title}</h3>
       <Table
         label={label}
         headersHidden
         rowHeader
-        className={styles.prose}
+        className={d2 ? `${styles.prose} ${styles.teTable}` : styles.prose}
         columns={[{ header: columns.what }, { header: columns.how }]}
         rows={rows.map((r) => ({
           key: r.what,
@@ -47,18 +50,22 @@ function DidCard({
   did,
   tables,
   columns,
+  d2 = false,
 }: {
   did: TrialEndView['did'];
   tables: TrialEndView['tables'];
   columns: TrialEndView['columns'];
+  /** D2's after-trial page: its "What Pro did" panel and ruled table. */
+  d2?: boolean;
 }) {
   return (
-    <Card as="section" className={shared.panel}>
+    <Card as="section" className={d2 ? `${shared.panel} ${styles.tePanel}` : shared.panel}>
       <CardHead title={did.title} sub={did.sub} />
       <Table
         label={tables.did}
         headersHidden
         rowHeader
+        className={d2 ? `${styles.prose} ${styles.teTable} ${styles.teDid}` : undefined}
         columns={[
           { header: columns.item },
           { header: columns.value, numeric: true, mono: true },
@@ -147,35 +154,42 @@ export function TrialEndedScreen({ data }: { data: TrialEndedView }) {
   const { header, banner, did, columns, tables } = data;
   return (
     <AccountFrame shell={data.shell} currentIs="location">
-      <header className={shared.header}>
+      <header className={shared.header} data-v2-te="">
         <div>
-          <h1 className={shared.title}>{header.title}</h1>
-          <div className={shared.line}>{header.line}</div>
+          <h1 className={`${shared.title} ${styles.teH1}`}>{header.title}</h1>
+          <div className={`${shared.line} ${styles.teLine}`}>{header.line}</div>
         </div>
       </header>
 
       {/* What the trial did, above the plan to choose again (note 049); an addition to the lock. */}
       <div data-v2-addition="">
-        <DidCard did={did} tables={tables} columns={columns} />
+        <DidCard did={did} tables={tables} columns={columns} d2 />
       </div>
 
-      <Card as="section" className={styles.banner}>
+      <Card as="section" className={styles.teBanner}>
         <div className={styles.bannerHead}>
           <div className={styles.bannerText}>
-            <h2 className={styles.bannerTitle}>{banner.title}</h2>
-            <div className={styles.bannerSub}>{banner.sub}</div>
+            <h2 className={styles.teBt}>{banner.title}</h2>
+            <div className={styles.teBs}>{banner.sub}</div>
           </div>
-          <div className={shared.actions}>
+          <div className={`${shared.actions} ${styles.teAct}`}>
             {banner.keep ? <ActionControl action={banner.keep} size="md" /> : null}
           </div>
         </div>
-        <div className={styles.lists}>
-          <List title={data.staysTitle} label={tables.stays} rows={data.stays} columns={columns} />
+        <div className={styles.teLists}>
+          <List
+            title={data.staysTitle}
+            label={tables.stays}
+            rows={data.stays}
+            columns={columns}
+            d2
+          />
           <List
             title={data.pausesTitle}
             label={tables.pauses}
             rows={data.pauses}
             columns={columns}
+            d2
           />
         </div>
       </Card>

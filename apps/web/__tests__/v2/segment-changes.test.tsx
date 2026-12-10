@@ -8,7 +8,6 @@ import {
 import { RESULT_PREVIEWS } from '../../app/(v2-preview)/v2-preview/_preview/screens';
 import { fixture } from '../../lib/v2/fixtures';
 import type { ResultView } from '../../lib/v2/view/result';
-import { expected, firstDifference, locked, renderedText, withoutShell } from './_lib/lock';
 import { SEGMENT_VARIANTS, changesHistoryElement, segmentElement } from './_lib/screens';
 
 const RESULT_OF = { 'bad-site': 'bad-site', clean: 'clean', challenged: 'challenged' } as const;
@@ -16,18 +15,9 @@ const door = (variant: (typeof SEGMENT_VARIANTS)[number]) =>
   (RESULT_PREVIEWS[RESULT_OF[variant]]() as ResultView).doors[6]!;
 const primaries = (html: string) => html.match(/<[^>]*data-v2-primary=""[^>]*>[^<]*/g) ?? [];
 
-describe('Final-Seg-Changes, the bad site', () => {
-  const html = renderToStaticMarkup(segmentElement('changes', 'bad-site'));
-
-  it('reads as the locked HTML, outside the shell, with each registered change and nothing else', () => {
-    expect(
-      firstDifference(
-        expected(withoutShell(locked('Final-Seg-Changes.dc.html')).rest, 'segment-changes'),
-        renderedText(withoutShell(html).rest),
-      ),
-    ).toBeNull();
-  });
-});
+// The body lock against Final-Seg-Changes.dc.html is retired: CTO note 093 rebuilds this tab to the newer
+// owner-approved file (d2 research, v2-audit-sections.html), and segment-changes-r3.test.tsx is its
+// contract now (D1 question 007, notes/v2r/d1/questions/007-old-lock-for-r3-tabs.md).
 
 describe.each(SEGMENT_VARIANTS)('Changes, %s: a first audit', (variant) => {
   const html = renderToStaticMarkup(segmentElement('changes', variant));
@@ -69,10 +59,10 @@ describe.each(['history', 'challenged-history'] as const)('Changes, %s: a re-che
       value: String(found.length),
       note: null,
     });
-    const body = /aria-label="Changes found at this check"[\s\S]*?<tbody>([\s\S]*?)<\/tbody>/.exec(
-      html,
-    );
-    expect(body![1]!.match(/<tr/g)).toHaveLength(found.length);
+    // One card per change (CTO note 093: the r3 file draws a change as a card, not a table row).
+    const at = html.indexOf('aria-label="Changes found at this check"');
+    expect(at).toBeGreaterThan(-1);
+    expect(html.slice(at).match(/<article /g)).toHaveLength(found.length);
   });
 
   it('says "first observed", never "caused by", and has no orange element on a kept site', () => {
