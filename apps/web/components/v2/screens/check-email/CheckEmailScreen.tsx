@@ -9,7 +9,7 @@ import {
   SIGNIN_SENDER,
 } from '@/lib/auth/constants';
 import { maskEmail } from '@/lib/auth/mask-email';
-import { ANONYMOUS_VISIBLE_MS } from '@/lib/v2/view/result';
+import { ANONYMOUS_VISIBLE_MS } from '@/lib/v2/view/result-constants';
 import { Button } from '../../Button';
 import { Card } from '../../Card';
 import { Heading } from '../../Heading';

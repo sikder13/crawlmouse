@@ -4,6 +4,7 @@
  * The values view/inventory.ts lists are checked against the fixture by
  * __tests__/v2/perturbation.test.tsx.
  */
+import { AI_READABILITY_LABEL, ANONYMOUS_VISIBLE_MS } from './result-constants';
 import { openFix, type OpenFixView } from './segment/fixes';
 import { jobLinesOf, jobSentence, jobsOf, unfinishedJobs } from './jobs';
 import { CHANGES_LOG_COPY } from '../copy/changes-log';
@@ -151,9 +152,6 @@ export interface DoorView {
   added?: boolean;
 }
 
-/** The AI readability grade's label: what the views and a snapshot's grades call it. */
-export const AI_READABILITY_LABEL = 'AI readability';
-
 export interface FixRowView {
   key: string;
   title: string;
@@ -248,12 +246,6 @@ export type ResultPageView =
   | { state: 'empty'; domain: string; queuedAt: string }
   | { state: 'error'; domain: string; failedAt: string; reason: string }
   | { state: 'expired'; domain: string; expiredAt: string; crawledAt: string };
-
-/**
- * FACTS: anonymous audits are visible for 24 hours. An unkept result whose check stores no expiry
- * (the bad site shown as it was before it was kept) expires this long after its finish.
- */
-export const ANONYMOUS_VISIBLE_MS = 24 * 60 * 60 * 1000;
 
 const SECTIONS: Record<string, FixSection> = {
   access: 'crawler_access',
@@ -1457,3 +1449,5 @@ export type { CrawlerResult };
 
 /** The Overview's first-fix card: the packet's steps and its prompt, as the section page shows them. */
 const stepsOf = (o: OpenFixView) => ({ steps: o.packet, prompt: o.prompt });
+
+export { AI_READABILITY_LABEL, ANONYMOUS_VISIBLE_MS };

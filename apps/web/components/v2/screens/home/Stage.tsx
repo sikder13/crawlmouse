@@ -2,7 +2,7 @@ import { Card } from '../../Card';
 import { Grade } from '../../Grade';
 import { MapSvg } from '../../map/MapSvg';
 import { COMING_SOON, soonSuffix } from '../../../../lib/v2/features';
-import { AI_READABILITY_LABEL } from '../../../../lib/v2/view/result';
+import { AI_READABILITY_LABEL } from '../../../../lib/v2/view/result-constants';
 import type { HomeView } from '../../../../lib/v2/view/home';
 import { count } from '../../../../lib/v2/words';
 import { ComingMark } from '../agencies/Capability';
