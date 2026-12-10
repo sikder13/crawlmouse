@@ -87,9 +87,10 @@
   cursor: pointer;
 }
 
+/* Inset, so the card that holds a fold cannot cut its ring off. */
 .evidence summary:focus-visible {
   outline: 2px solid var(--v2-focus);
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 
 .evidenceBody {
@@ -101,4 +102,10 @@
   margin: 0;
   padding: 18px 24px;
   font-size: var(--v2-text-small);
+}
+
+/* A closed fold's content is never painted; out of layout too, so it cannot reach past the card
+   that holds it (layout.spec read it as text cut off by the card's overflow). */
+.evidence:not([open]) > :not(summary) {
+  display: none;
 }

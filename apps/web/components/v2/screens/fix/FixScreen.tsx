@@ -9,6 +9,7 @@ import { ResultShell } from '../result/ResultScreen';
 import { KeepBar } from '../result/KeepBar';
 import { RecommendationTag } from '../segment/SegmentParts';
 import { SegmentTabs } from '../segment/SegmentTabs';
+import { PageHead } from '../result/PageHead';
 import { FrameworkSwitch } from './FrameworkSwitch';
 import { ChosenDeveloperForm, ChosenPacket, PacketChoice } from './PacketChoice';
 import layout from '../../layout.module.css';
@@ -115,19 +116,15 @@ export function FixScreen({
       mainClassName={segment.main}
     >
       <Notice notice={notice} />
-      <div className={`${layout.row} ${segment.crumbRow}`}>
-        <div className={`${layout.row} ${segment.crumb}`}>
-          <a href={frame.overview}>{frame.domain}</a>
-          <span className={layout.mut}>/</span>
-          <a href={frame.section.href}>{frame.section.title}</a>
-          <span className={layout.mut}>/</span>
-          <span>{frame.position}</span>
-          {frame.keptUntil ? (
-            <span className={layout.mut}>· kept until {frame.keptUntil}</span>
-          ) : null}
-        </div>
-        <SegmentTabs tabs={frame.tabs} />
-      </div>
+      <PageHead
+        domain={frame.domain}
+        overview={frame.overview}
+        section={frame.section}
+        title={frame.position}
+        note={frame.keptUntil ? `kept until ${frame.keptUntil}` : null}
+      />
+      {/* Under the crumb, as on the tab pages: beside it, a phone squeezed the tabs to a sliver. */}
+      <SegmentTabs tabs={frame.tabs} />
 
       <Card as="section" className={segment.verdict}>
         <div className={`${layout.row} ${styles.head}`}>

@@ -72,6 +72,14 @@ export const LINK_MAP_CHANGES: CopyChange[] = [
     source:
       'The fixture’s record: none of the 8 pages drawn is an orphan, so the legend has no key for one (as the Structure page keys only what it draws).',
   },
+  {
+    screen: 'link-map',
+    kind: 'a11y',
+    locked: 'example-outfitter.com / Site structure / Link map',
+    rendered: 'example-outfitter.com Site structure Link map',
+    source:
+      'The crumb is the tab pages’ breadcrumb list (PageHead, d1/092): the separators are drawn by its stylesheet, not written as text, and a screen reader reads the list. Beside the tabs, a phone squeezed both to a word a line (release r3 layout and focus checks, note 193).',
+  },
 ];
 
 export const LINK_MAP_ADDITIONS: Addition[] = [

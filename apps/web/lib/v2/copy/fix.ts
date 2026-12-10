@@ -104,6 +104,14 @@ export const FIX_CHANGES: CopyChange[] = [
     rendered: 'Next fix: Link the 7 orphan pages from their collections · +4 SEO',
     source: 'The fixture’s title for the next fix.',
   },
+  {
+    screen: 'fix',
+    kind: 'a11y',
+    locked: 'example-outfitter.com / Readable without JavaScript / Fix 2',
+    rendered: 'example-outfitter.com Readable without JavaScript Fix 2',
+    source:
+      'The crumb is the tab pages’ breadcrumb list (PageHead, d1/092): the separators are drawn by its stylesheet, not written as text, and a screen reader reads the list. Beside the tabs, a phone squeezed both to a word a line (release r3 layout and focus checks, note 193).',
+  },
 ];
 
 export const FIX_ADDITIONS: Addition[] = [

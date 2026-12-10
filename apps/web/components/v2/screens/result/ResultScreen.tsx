@@ -226,7 +226,8 @@ export function ResultScreen({
             <Table
               label={`${capitalise(numberWord(fixes.total))} ${plural(fixes.total, 'fix', 'fixes')}, largest effect first`}
               columns={[
-                { header: '', muted: true },
+                // Named for a screen reader: axe refuses an empty header (Result, withheld).
+                { header: <VisuallyHidden>Number</VisuallyHidden>, muted: true },
                 { header: 'Fix' },
                 { header: 'Moves' },
                 { header: 'Effort', muted: true },

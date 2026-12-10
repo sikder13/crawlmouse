@@ -21,6 +21,10 @@
   align-items: center;
   gap: 6px;
   min-width: 0;
+  /* An item keeps its width and the list wraps, rather than every item shrinking to a word a
+     line (the link map's longer crumb at 390). A single item longer than the row still wraps. */
+  flex-shrink: 0;
+  max-width: 100%;
 }
 
 .crumb li + li::before {
@@ -67,4 +71,9 @@
 
 .meta li + li::before {
   content: '·';
+}
+
+/* A fact after the page's name (how long the audit is kept), in the crumb's muted face. */
+.note {
+  color: var(--v2-mut);
 }

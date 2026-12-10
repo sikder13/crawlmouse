@@ -824,9 +824,10 @@
   transform: rotate(45deg);
 }
 
+/* Inset, so the card that holds a fold cannot cut its ring off. */
 .checkFold > summary:focus-visible {
   outline: 2px solid var(--v2-fg);
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 
 .checkBody {
@@ -876,4 +877,10 @@
 
 .figure {
   font: 500 13.5px var(--v2-font-mono);
+}
+
+/* A closed fold's content is never painted; out of layout too, so it cannot reach past the card
+   that holds it (layout.spec read it as text cut off by the card's overflow). */
+.checkFold:not([open]) > :not(summary) {
+  display: none;
 }

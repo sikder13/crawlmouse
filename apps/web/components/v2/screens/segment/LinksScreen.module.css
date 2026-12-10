@@ -104,3 +104,9 @@
     padding: 0 16px 16px;
   }
 }
+
+/* A closed fold's content is never painted; out of layout too, so it cannot reach past the card
+   that holds it (layout.spec read it as text cut off by the card's overflow). */
+.more:not([open]) > :not(summary) {
+  display: none;
+}

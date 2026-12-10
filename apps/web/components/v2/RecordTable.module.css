@@ -54,7 +54,9 @@
     width: 1px;
     height: 1px;
     overflow: hidden;
-    clip: rect(0 0 0 0);
+    /* Kept for a screen reader; inset(50%) is the clip the layout check reads as out of sight
+       on purpose, where clip: rect() read as text cut short. */
+    clip-path: inset(50%);
     white-space: nowrap;
   }
 
