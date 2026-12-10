@@ -7,7 +7,12 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { LiveCrawlScreen } from '../../../../components/v2/screens/crawl/CrawlScreen';
 import type { EmailOutcome } from '../../../../components/v2/screens/crawl/EmailAsk';
 import { auditHref } from '../../../../lib/v2/view/audit-hrefs';
-import { liveNotices, type CrawlContext, type CrawlCrumb } from '../../../../lib/v2/view/crawl';
+import {
+  liveNotices,
+  RECONNECT_LINE_MS,
+  type CrawlContext,
+  type CrawlCrumb,
+} from '../../../../lib/v2/view/crawl';
 import { createLiveSource } from './live-source';
 import { useCancelCheck } from './use-cancel';
 
@@ -51,9 +56,6 @@ export const SILENT_MS = 15_000;
 /** What the email ask says of the address on a real check: where it goes in this step. */
 export const LIVE_EMAIL_DOES = 'We use that address to send you this result, and for nothing else.';
 
-/** How long a dropped stream may stay down before the screen says so: a routine reconnect is shorter. */
-export const LOST_AFTER_MS = 5_000;
-
 /** How long after the server refuses a connection the next is tried: doubling, to a minute. */
 export const retryDelayMs = (refusals: number): number =>
   Math.min(60_000, 5000 * 2 ** Math.max(0, refusals - 1));
@@ -76,10 +78,11 @@ export function LiveCrawl({
     refresh.current = () => router.refresh();
   }, [router]);
   const source = useMemo(() => createLiveSource({ now: () => performance.now() }), []);
-  const [reachable, setReachable] = useState(true);
   // When the last frame came, and whether the stored count is what is drawn (note 019).
   const lastFrame = useRef(performance.now());
-  const [silent, setSilent] = useState(false);
+  // CTO 057.4: whether the stream has given no frame and no accepted connection for longer than
+  // RECONNECT_LINE_MS (refused, dropping or silent); until then it is retried without a word.
+  const [reconnecting, setReconnecting] = useState(false);
   useEffect(() => {
     if (stored) source.stored(stored.pages_crawled, stored.links_found);
   }, [source, stored]);
@@ -95,10 +98,10 @@ export function LiveCrawl({
     const watch = window.setInterval(() => {
       if (source.getState().ended !== null) return;
       const now = performance.now();
+      setReconnecting(now - lastFrame.current > RECONNECT_LINE_MS);
       if (now - askedAt < SILENT_MS) return;
       if (now - lastFrame.current >= SILENT_MS) {
         askedAt = now;
-        setSilent(true);
         refresh.current();
       } else if (jobsOpen.current) {
         askedAt = now;
@@ -115,12 +118,9 @@ export function LiveCrawl({
     let retry: number | undefined;
     let refusals = 0;
     let stopped = false;
-    /** Runs while the browser retries by itself; a retry that lands first says nothing. */
-    let lost: number | undefined;
+    // An accepted connection is the stream back, whether or not a frame follows at once.
     const connected = () => {
-      window.clearTimeout(lost);
-      lost = undefined;
-      setReachable(true);
+      lastFrame.current = performance.now();
     };
 
     const connect = () => {
@@ -139,8 +139,6 @@ export function LiveCrawl({
       es.onmessage = (e: MessageEvent<string>) => {
         refusals = 0;
         lastFrame.current = performance.now();
-        setSilent(false);
-        if (lost !== undefined) connected();
         source.receive(e.data, e.lastEventId);
         if (source.getState().ended === null) return;
         // The check is over: the page now answers this URL with the result, or how it failed.
@@ -157,17 +155,11 @@ export function LiveCrawl({
       es.onerror = () => {
         source.interrupted();
         // Still connecting: the browser is reconnecting by itself, with its last event id.
-        if (es.readyState !== EventSource.CLOSED) {
-          lost ??= window.setTimeout(() => setReachable(false), LOST_AFTER_MS);
-          return;
-        }
+        if (es.readyState !== EventSource.CLOSED) return;
         // The server refused. The page is asked again once (the check may be kept, over or gone),
         // and the stream is tried again after a wait.
         es.close();
-        window.clearTimeout(lost);
-        lost = undefined;
         if (stopped) return;
-        setReachable(false);
         refusals++;
         if (refusals === 1) refresh.current();
         retry = window.setTimeout(connect, retryDelayMs(refusals));
@@ -179,7 +171,6 @@ export function LiveCrawl({
       stopped = true;
       stream?.close();
       window.clearTimeout(retry);
-      window.clearTimeout(lost);
       window.clearInterval(clock);
     };
   }, [checkId, source]);
@@ -222,7 +213,7 @@ export function LiveCrawl({
         cancelling,
         sendEmail,
         emailDoes: LIVE_EMAIL_DOES,
-        notices: liveNotices(state, { reachable, cancelFailed, stored: silent }),
+        notices: liveNotices(state, { reconnecting, cancelFailed }),
         jobs: jobs ? linesOfJobs(jobs, utcClock).map(jobSentence) : [],
         startedAt,
       }}

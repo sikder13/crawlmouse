@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
  * The Cancel control's work on a check's page: `POST /api/checks/[id]/cancel`, then the page asked
  * for again when the check was cancelled, or had ended before the cancel arrived (409). Any other
  * answer, or no answer, sets `cancelFailed` and asks nothing. The running page (LiveCrawl) and the
- * deferred one (DeferredNotice) both use it.
+ * deferred one (DeferredCancel) both use it.
  */
 export function useCancelCheck(checkId: string) {
   const router = useRouter();

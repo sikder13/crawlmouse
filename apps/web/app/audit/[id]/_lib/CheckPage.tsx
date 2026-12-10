@@ -2,13 +2,16 @@ import '../../../../styles/v2/tokens.css';
 import type { ReactNode } from 'react';
 import { AuditEvent, AuditPageProvider } from '../../../../components/v2/screens/result/AuditPage';
 import { ResultScreen } from '../../../../components/v2/screens/result/ResultScreen';
-import { AuditNotice } from '../../../../components/v2/screens/result/ResultStates';
+import {
+  StoppedCrawl,
+  type StoppedView,
+} from '../../../../components/v2/screens/crawl/StoppedCrawl';
 import { dateTimeUtc, hourMinuteZoned } from '../../../../lib/v2/format';
 import type { CheckRead } from '../../../../lib/v2/pipeline/public';
 import { jobSentence, linesOfJobs } from '../../../../lib/v2/view/jobs';
 import type { CrawlCrumb } from '../../../../lib/v2/view/crawl';
-import { partialNotice, resultView } from '../../../../lib/v2/view/result';
-import { DeferredNotice } from '../_crawl/DeferredNotice';
+import { ANONYMOUS_VISIBLE_MS, partialNotice, resultView } from '../../../../lib/v2/view/result';
+import { DeferredCancel } from '../_crawl/DeferredCancel';
 import { LiveCrawl } from '../_crawl/LiveCrawl';
 import { ResumeWatch } from '../_crawl/ResumeWatch';
 import {
@@ -81,6 +84,9 @@ export function noticeOf(read: Extract<CheckRead, { state: 'failed' | 'expired' 
       read.finishedAt
         ? `It was crawled on ${dateTimeUtc(read.finishedAt)} and nobody kept it, so it was visible until ${until}.`
         : `Nobody kept this audit, so it was visible until ${until}.`,
+      // The window is the retention the row was written with (ANONYMOUS_VISIBLE_MS); the date above
+      // is the row's own expires_at.
+      `An audit nobody keeps stays visible for ${ANONYMOUS_VISIBLE_MS / 3_600_000} hours.`,
       'A new audit is free and takes about two minutes. One email keeps the next one.',
     ],
   };
@@ -111,6 +117,12 @@ export function deferredNoticeOf(
   read: Extract<CheckRead, { state: 'waiting' }>,
   now: number,
 ): { title: string; lines: string[] } {
+  const p = deferredParts(read, now);
+  return { title: DEFERRED_TITLE, lines: [p.resumes, ...p.jobs, p.update, p.leave] };
+}
+
+/** The deferred notice's sentences by what each says, in the notice's order. */
+function deferredParts(read: Extract<CheckRead, { state: 'waiting' }>, now: number) {
   const until = read.deferredUntil;
   const resumes =
     until !== null && Date.parse(until) > now
@@ -118,15 +130,66 @@ export function deferredNoticeOf(
       : 'The rest is resuming shortly.';
   const jobs = read.progress?.jobs;
   return {
-    title: DEFERRED_TITLE,
-    lines: [
-      resumes,
-      ...(jobs
-        ? linesOfJobs(jobs, utcClock, true).map(jobSentence)
-        : ['What it read so far was not kept, so none is shown here.']),
-      UPDATE_DURING_PAUSE,
-      'This page shows the rest as it runs. You can leave it and come back.',
-    ],
+    resumes,
+    jobs: jobs
+      ? linesOfJobs(jobs, utcClock, true).map(jobSentence)
+      : ['What it read so far was not kept, so none is shown here.'],
+    update: UPDATE_DURING_PAUSE,
+    leave: 'This page shows the rest as it runs. You can leave it and come back.',
+  };
+}
+
+/**
+ * A check that is not running and has no result, as the Running 3 frame draws it (CTO 056, owner
+ * green 2026-12-09): the notice's own sentences, each in its place. No map: none is stored for a
+ * check that did not finish.
+ */
+export function stoppedOf(
+  read: Extract<CheckRead, { state: 'waiting' | 'failed' | 'expired' }>,
+  now: number,
+): StoppedView {
+  if (read.state === 'waiting') {
+    const p = deferredParts(read, now);
+    return {
+      state: 'deferred',
+      host: read.host,
+      eyebrow: 'Paused',
+      heading: `The audit of ${read.host} is partly done`,
+      line: p.resumes,
+      counts: read.progress
+        ? { pages: read.progress.pages_crawled, links: read.progress.links_found }
+        : null,
+      card: { title: 'Where each job stopped', list: p.jobs, lines: [p.update], action: null },
+      leave: p.leave,
+    };
+  }
+  const notice = noticeOf(read);
+  if (read.state === 'failed') {
+    // Every failed notice says when it stopped second; that line goes under the heading.
+    const [what, stopped, ...next] = notice.lines;
+    return {
+      state: 'failed',
+      host: read.host,
+      eyebrow: 'Stopped',
+      // The title names the site where it says "this site" (the approved design).
+      heading: notice.title.replace(/\bthis site\b/, read.host),
+      line: stopped!,
+      counts: null,
+      // No card heading: its first line already begins "What happened:".
+      card: { title: null, list: [], lines: [what!, ...next], action: NEW_AUDIT },
+      leave: null,
+    };
+  }
+  const [when, ...rest] = notice.lines;
+  return {
+    state: 'expired',
+    host: read.host,
+    eyebrow: 'Expired',
+    heading: notice.title,
+    line: when!,
+    counts: null,
+    card: { title: 'What you can do', list: [], lines: rest, action: NEW_AUDIT },
+    leave: null,
   };
 }
 
@@ -176,10 +239,9 @@ function checkBody(read: CheckRead, now: number, crumb?: CrawlCrumb) {
     // for again from the resume time.
     return (
       <>
-        <DeferredNotice
-          checkId={read.checkId}
-          domain={read.host}
-          {...deferredNoticeOf(read, now)}
+        <StoppedCrawl
+          view={stoppedOf(read, now)}
+          cancel={<DeferredCancel checkId={read.checkId} />}
         />
         <ResumeWatch until={read.deferredUntil} />
       </>
@@ -204,7 +266,7 @@ function checkBody(read: CheckRead, now: number, crumb?: CrawlCrumb) {
     );
   }
   if (read.state !== 'ready') {
-    return <AuditNotice domain={read.host} {...noticeOf(read)} action={NEW_AUDIT} />;
+    return <StoppedCrawl view={stoppedOf(read, now)} />;
   }
   const data = resultOf(read);
   const page = auditPage(read.checkId, 'result');

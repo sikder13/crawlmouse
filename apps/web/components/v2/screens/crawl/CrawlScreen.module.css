@@ -89,6 +89,12 @@
   border-color: var(--v2-m2-ctl);
 }
 
+/* The cancel's live region sits beside the button: text when a cancel fails, no frame of its own. */
+.crumbActions > [role='status'] {
+  border: 0;
+  padding: 0 0 0 8px;
+}
+
 .oneWidth {
   display: inline-grid;
   justify-items: center;
@@ -683,6 +689,53 @@
   }
 }
 
+/* A check that is not running and has no result (StoppedCrawl, CTO 056): the stage's band and the
+   cap's words, in the page's flow. No map is drawn, so nothing is laid over anything: the counts sit
+   beside the words, and the card goes under the band, at every width. */
+.stopped {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px 28px;
+  padding: 20px clamp(16px, 3vw, 44px) 24px;
+  background: var(--v2-m2-s1);
+  border-top: 1px solid var(--v2-m2-line);
+  border-bottom: 1px solid var(--v2-m2-line);
+}
+
+.stoppedCap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 640px;
+  min-width: 0;
+}
+
+.stoppedCap .h1 {
+  margin: 0;
+  font-weight: 600;
+  font-size: clamp(22px, 2.4vw, 30px);
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: var(--v2-m2-fg);
+  overflow-wrap: anywhere;
+}
+
+.counts.stoppedCounts {
+  position: static;
+}
+
+.stoppedCard {
+  max-width: 640px;
+}
+
+.stoppedCard p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
 /* A phone: the map turned a quarter (RunMap), the counts and the last page read under it. */
 @media (max-width: 700px) {
   /* Capped as the desktop stage is (820px), which no phone screen reaches, so a page made taller
@@ -850,5 +903,17 @@
 @media (forced-colors: active) {
   .keyMark {
     forced-color-adjust: none;
+  }
+}
+
+@media (max-width: 700px) {
+  .stoppedCap .h1 {
+    font-size: 20px;
+  }
+
+  .counts.stoppedCounts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
   }
 }
