@@ -85,10 +85,11 @@ describe('Final-Result, the bad site', () => {
   const html = renderToStaticMarkup(resultElement('bad-site'));
   const data = RESULT_PREVIEWS['bad-site']();
 
-  it('has exactly one orange element: "Open the fix" (rule 3)', () => {
+  // d1/092: the one orange element moved from "Open the fix" to the free fix's "Copy as a prompt".
+  it('has exactly one orange element: fix 1’s "Copy as a prompt" (rule 3, d1/092)', () => {
     const primaries = html.match(/<[^>]*data-v2-primary=""[^>]*>[^<]*/g) ?? [];
     expect(primaries).toHaveLength(1);
-    expect(primaries[0]).toMatch(/>Open the fix$/);
+    expect(primaries[0]).toMatch(/>Copy as a prompt for your coding tool$/);
   });
 
   // The Final-Result and Final-Result-Dark body locks are retired: the overview is rebuilt to the

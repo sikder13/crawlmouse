@@ -679,6 +679,19 @@
   color: var(--v2-fg2);
 }
 
+.steps {
+  margin: 14px 0 0;
+  max-width: 78ch;
+  font-family: var(--v2-font-mono);
+  padding: 14px 16px;
+  border-radius: var(--v2-radius-control);
+  background: var(--v2-s2);
+  white-space: pre-wrap;
+  font-size: var(--v2-text-micro);
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
 .checks {
   padding: 0;
   overflow: hidden;

@@ -99,3 +99,25 @@ describe('the overview headline (§10: names only what the data holds)', () => {
     expect(ai(null, true)).toBe('The audit of a.com finished.');
   });
 });
+
+describe('fix 1 in full on the overview (d1/092)', () => {
+  it.each(VARIANTS)(
+    '%s: shows the packet’s steps and copies its prompt, as the view gives them',
+    (name) => {
+      const data = RESULT_PREVIEWS[name]() as ResultView;
+      const doc = new JSDOM(renderToStaticMarkup(resultElement(name))).window.document;
+      const card = doc.querySelector('#fix1');
+      if (data.first.kind !== 'fix') {
+        expect(card).toBeNull();
+        return;
+      }
+      expect(card).not.toBeNull();
+      expect(card!.querySelector('pre')?.textContent ?? null).toBe(data.first.steps);
+      const copy = [...card!.querySelectorAll('button')].find((b) =>
+        /Copy as a prompt/.test(b.textContent ?? ''),
+      );
+      expect(Boolean(copy)).toBe(data.first.prompt !== null);
+      expect(card!.querySelector('a')?.getAttribute('href')).toBe(data.first.href);
+    },
+  );
+});

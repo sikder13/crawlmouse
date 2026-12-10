@@ -1,3 +1,4 @@
+import { CopyText } from '../segment/CopyText';
 import { Button } from '../../Button';
 import { Card } from '../../Card';
 import { coverageText } from '../../CoverageLine';
@@ -331,8 +332,16 @@ export function ResultScreen({
           <p className={styles.why}>
             <FixText text={first.body} />
           </p>
+          {/* d1/092: fix 1 in full on the overview, its steps and check as the section page shows them. */}
+          {first.steps ? <pre className={styles.steps}>{first.steps}</pre> : null}
           <div className={`${layout.row} ${styles.actions}`}>
-            <Button variant="primary" href={first.href}>
+            {/* d1/092: the one orange element is the free fix's "Copy as a prompt". */}
+            {first.prompt ? (
+              <CopyText text={first.prompt} variant="primary">
+                Copy as a prompt for your coding tool
+              </CopyText>
+            ) : null}
+            <Button variant={first.prompt ? 'default' : 'primary'} href={first.href}>
               Open the fix
             </Button>
             <AuditLink to="emailFix" size="sm" title={shareNote(data.keptUntil)}>

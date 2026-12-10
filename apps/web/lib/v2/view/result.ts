@@ -4,6 +4,7 @@
  * The values view/inventory.ts lists are checked against the fixture by
  * __tests__/v2/perturbation.test.tsx.
  */
+import { openFix, type OpenFixView } from './segment/fixes';
 import { jobLinesOf, jobSentence, jobsOf, unfinishedJobs } from './jobs';
 import { CHANGES_LOG_COPY } from '../copy/changes-log';
 import {
@@ -199,7 +200,19 @@ export interface ResultView {
    */
   competitorPrompt: boolean;
   first:
-    | { kind: 'fix'; title: string; body: string; href: string }
+    | {
+        kind: 'fix';
+        title: string;
+        body: string;
+        href: string;
+        /**
+         * The fix's steps, what to keep and the check run afterwards, as the packet block shows them
+         * (`openFix`, segment/fixes.ts); null when the fix has no packet.
+         */
+        steps: string | null;
+        /** The whole packet as plain text for "Copy as a prompt"; null when it has none. */
+        prompt: string | null;
+      }
     | {
         kind: 'all-clear' | 'unmeasured' | 'not-served';
         label: string;
@@ -1329,6 +1342,7 @@ export function resultView(
           title: fixes[0].title,
           body: fixFirstBody(check, fixes[0], siteFixes),
           href: fixHref(fixes[0].id),
+          ...stepsOf(openFix(fixes[0], siteFixes)),
         }
       : notServed
         ? notServedCard(check, statuses, kept)
@@ -1440,3 +1454,6 @@ export function resultStateView(d: ViewDataset, checkId: string, now?: string): 
 
 export { crawlerRows, fixCount };
 export type { CrawlerResult };
+
+/** The Overview's first-fix card: the packet's steps and its prompt, as the section page shows them. */
+const stepsOf = (o: OpenFixView) => ({ steps: o.packet, prompt: o.prompt });
