@@ -56,7 +56,8 @@ import {
   resultOf,
   UPDATE_DURING_PAUSE,
 } from './CheckPage';
-import { DeferredNotice } from '../_crawl/DeferredNotice';
+import { DeferredCancel } from '../_crawl/DeferredCancel';
+import { StoppedCrawl } from '../../../../components/v2/screens/crawl/StoppedCrawl';
 import { ResumeWatch } from '../_crawl/ResumeWatch';
 import { partialNotice } from '../../../../lib/v2/view/result';
 import { FAILURE_COPY } from './failure-copy';
@@ -362,7 +363,8 @@ describe('/audit/[id]: the states around a result', () => {
         : reason === 'nothing_read'
           ? 'We could not read this site'
           : 'This audit did not finish';
-    expect(markup).toContain(heading);
+    // The page's title names the site where the notice says "this site" (CTO 056).
+    expect(markup).toContain(heading.replace('this site', read.host));
     expect(markup).not.toContain('before it could grade');
     expect(markup).toContain(`What happened: ${FAILURE_COPY[reason]}.`);
     expect(markup).toContain('6 Nov 2026');
@@ -1220,7 +1222,7 @@ describe('/audit/[id]: a deferred check shows what finished, labelled partial, a
       <CheckPage read={deferred('2026-11-06T14:20:00Z', kept(120, 300))} now={NOW_D} />,
     );
     expect(markup).toContain('built-site.test');
-    expect(markup).toContain(DEFERRED_TITLE);
+    expect(markup).toContain('The audit of built-site.test is partly done');
     expect(markup).toContain('The rest resumes at about 14:20 UTC.');
     expect(markup).toContain('Crawl: not finished, 120 of 300 pages');
     expect(markup).toContain('Crawler tests: waiting');
@@ -1238,8 +1240,11 @@ describe('/audit/[id]: a deferred check shows what finished, labelled partial, a
       read: deferred('2026-11-06T14:20:00Z', kept(120, 300)),
       now: NOW_D,
     }) as ReactElement<{ children: ReactElement[] }>;
-    const notice = node.props.children.find((c) => isValidElement(c) && c.type === DeferredNotice);
-    expect((notice as ReactElement<{ checkId: string }>).props.checkId).toBe(FIRST);
+    const page = node.props.children.find((c) => isValidElement(c) && c.type === StoppedCrawl);
+    const cancel = (page as ReactElement<{ cancel: ReactElement<{ checkId: string }> }>).props
+      .cancel;
+    expect(cancel.type).toBe(DeferredCancel);
+    expect(cancel.props.checkId).toBe(FIRST);
     expect(
       html(<CheckPage read={deferred('2026-11-06T14:20:00Z', kept(120, 300))} now={NOW_D} />),
     ).toContain('Cancel this audit');
@@ -1283,7 +1288,7 @@ describe('/audit/[id]: a deferred check shows what finished, labelled partial, a
 
   it('a deferred check that kept no progress is not an empty page', () => {
     const markup = html(<CheckPage read={deferred('2026-11-06T14:20:00Z', null)} now={NOW_D} />);
-    expect(markup).toContain(DEFERRED_TITLE);
+    expect(markup).toContain('The audit of built-site.test is partly done');
     expect(markup).toContain('The rest resumes at about 14:20 UTC.');
     expect(markup).toContain('What it read so far was not kept, so none is shown here.');
   });

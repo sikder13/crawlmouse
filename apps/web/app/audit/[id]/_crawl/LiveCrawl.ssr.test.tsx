@@ -70,7 +70,7 @@ describe('LiveCrawl on the server', () => {
 });
 
 describe('liveNotices', () => {
-  const fine = { reachable: true, cancelFailed: false };
+  const fine = { reconnecting: false, cancelFailed: false };
   const counted = (pages: number) =>
     reduce(INITIAL_STATE, { type: 'counts', at_ms: 1, pages_crawled: pages, links_found: 0 });
 
@@ -136,9 +136,9 @@ describe('liveNotices', () => {
     expect(liveNotices(few, fine)).toEqual([]);
   });
 
-  it('says the stream is out of reach only while the check has not ended', () => {
-    const lost = { reachable: false, cancelFailed: false };
-    expect(liveNotices(INITIAL_STATE, lost)).toHaveLength(1);
+  it('says it is reconnecting only after a minute out, and only while the check has not ended', () => {
+    const lost = { reconnecting: true, cancelFailed: false };
+    expect(liveNotices(INITIAL_STATE, lost)).toEqual(['Reconnecting… the audit is still running.']);
     const ended = reduce(INITIAL_STATE, { type: 'ended', at_ms: 1, status: 'failed' });
     expect(liveNotices(ended, lost)).toEqual([]);
   });

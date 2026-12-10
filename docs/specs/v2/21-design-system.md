@@ -173,6 +173,7 @@ The brand: the CrawlmouseMark and the crawl + orange mouse wordmark, linking hom
 
 | Prop     | Type                   | Required | Note                                                                                                                                                                                                                                       |
 | -------- | ---------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `app`    | `boolean \| undefined` | no       | Inside the signed-in shell: the logo goes to the dashboard rather than the home page, and is named for it. The home page is the account menu's last item there.                                                                            |
 | `repeat` | `boolean \| undefined` | no       | A second copy on the same page (the signed-in top bar's, shown on a phone where the rail is closed): drawn and clickable, but neither focused nor announced, so the page names one home link. The rail's copy is reached through the menu. |
 
 ### Button
@@ -584,6 +585,9 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Final-Crawl                                         | `/v2-preview/screens/crawl`                              | screen    | `?at=47000`, `?at=128000`, `?at=end`  |
 | Crawl, clean re-run                                 | `/v2-preview/screens/crawl/clean`                        | screen    | `?at=end`                             |
 | Crawl, challenged                                   | `/v2-preview/screens/crawl/challenged`                   | screen    | `?at=end`                             |
+| Crawl, paused                                       | `/v2-preview/screens/crawl/paused`                       | screen    |                                       |
+| Crawl, failed                                       | `/v2-preview/screens/crawl/failed`                       | screen    |                                       |
+| Crawl, expired                                      | `/v2-preview/screens/crawl/expired`                      | screen    |                                       |
 | Final-Result                                        | `/v2-preview/screens/result`                             | screen    |                                       |
 | Result, clean bill                                  | `/v2-preview/screens/result/clean`                       | screen    |                                       |
 | Result, withheld                                    | `/v2-preview/screens/result/challenged`                  | screen    |                                       |

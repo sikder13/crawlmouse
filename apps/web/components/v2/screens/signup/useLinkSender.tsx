@@ -4,7 +4,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { TurnstileInstance } from '@marsidev/react-turnstile';
 import { Turnstile } from '@/components/ui/Turnstile';
 import { turnstileEnabled, TURNSTILE_SITE_KEY } from '@/lib/turnstile-client';
-import { sendLink, type LinkRequest, type SendOutcome } from './send-link';
+import {
+  rateLimitedCopy,
+  sendLinkResult,
+  SEND_COPY,
+  type LinkRequest,
+  type SendOutcome,
+} from './send-link';
 
 export type SendState = 'idle' | 'verifying' | 'sending' | SendOutcome;
 
@@ -27,12 +33,14 @@ export function useLinkSender(onSent?: (body: LinkRequest) => void) {
   const [token, setToken] = useState<string | null>(null);
   const [queued, setQueued] = useState<LinkRequest | null>(null);
   const [state, setState] = useState<SendState>('idle');
+  const [nextAllowedAt, setNextAllowedAt] = useState<string | null>(null);
   const needed = turnstileEnabled(TURNSTILE_SITE_KEY);
 
   const send = useCallback(
     async (body: LinkRequest, turnstileToken?: string) => {
       setState('sending');
-      const outcome = await sendLink({ ...body, turnstileToken });
+      const { outcome, nextAllowedAt: at } = await sendLinkResult({ ...body, turnstileToken });
+      setNextAllowedAt(at);
       setState(outcome);
       if (outcome === 'sent') onSent?.(body);
     },
@@ -70,6 +78,12 @@ export function useLinkSender(onSent?: (body: LinkRequest) => void) {
 
   return {
     state,
+    /** When the next link may be asked for, after a refusal for too many (note 189). */
+    nextAllowedAt,
+    /** What a form says for a refusal: the too-many one carries the time the route gave. */
+    copy(refused: keyof typeof SEND_COPY): string {
+      return refused === 'rate_limited' ? rateLimitedCopy(nextAllowedAt) : SEND_COPY[refused];
+    },
     /** The widget, while a send waits for it; nothing otherwise. */
     widget: needed && queued ? <Turnstile ref={ref} onToken={onToken} /> : null,
     request(body: LinkRequest) {

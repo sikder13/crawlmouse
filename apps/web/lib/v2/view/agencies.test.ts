@@ -147,7 +147,7 @@ const BUILT_ONLY = [
   'Monthly',
   'Yearly',
   'Up to 2,000 pages per audit',
-  'Every fix the audit finds, with packets for your coding tool',
+  'Every fix the audit finds, with step-by-step packets wherever the fix can be written',
   'Any day, with no call. The account goes back to Free.',
   'Sent. Your request goes to our team.',
 ];

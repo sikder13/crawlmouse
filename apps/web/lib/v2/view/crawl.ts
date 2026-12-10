@@ -13,6 +13,8 @@ import { layoutInput } from '../map-layout';
 import { drawnCount } from '../map-cap';
 import { FREE_FIXES } from './free-fixes';
 import type { GradeView } from './result';
+import type { Tier } from '../../entitlement-v2';
+import { ACCOUNT_NAV, AGENCY_NAV } from './account-actions';
 
 /** The step names, as the locked screen words them: past tense once done, otherwise ongoing. */
 export const STEP_LABELS: Record<CheckPhase, { done: string; ongoing: string }> = {
@@ -85,6 +87,28 @@ export interface CrawlContext {
   domain: string;
   /** The AI crawlers the check tests, in the order the panel lists them. */
   crawlers: Pick<CrawlerResult, 'ua' | 'scored'>[];
+  /** The breadcrumb's first link (`crawlCrumb`); "Free audit" when the page gives none. */
+  crumb?: CrawlCrumb;
+}
+
+/** The running page's breadcrumb link: where the reader came from. */
+export interface CrawlCrumb {
+  label: string;
+  href: string;
+}
+
+/** The crumb of a reader with no paid account: signed out, without an account, or on Free. */
+export const FREE_AUDIT_CRUMB: CrawlCrumb = { label: 'Free audit', href: '/' };
+
+/**
+ * The running page's breadcrumb for a reader's tier (CTO note 105): "Free audit" for a reader with
+ * none or on Free; on a paid plan, the first link of the reader's own rail ("Sites" on Pro,
+ * "Clients" on Agency), which names no plan.
+ */
+export function crawlCrumb(tier: Tier | null): CrawlCrumb {
+  if (tier === 'pro') return { label: ACCOUNT_NAV[0].label, href: ACCOUNT_NAV[0].href };
+  if (tier === 'agency') return { label: AGENCY_NAV[0].label, href: AGENCY_NAV[0].href };
+  return FREE_AUDIT_CRUMB;
 }
 
 export interface CrawlFrame {
@@ -404,33 +428,31 @@ function gradeViews(g: NonNullable<CrawlState['grades']>): [GradeView, GradeView
 
 /** What a real check's screen knows beyond the stream's state. */
 export interface LiveCondition {
-  /** Whether the stream is connected, or was until a moment ago. */
-  reachable: boolean;
+  /**
+   * The stream has been out (refused, dropping, or silent past SILENT_MS) for over RECONNECT_LINE_MS.
+   * A shorter gap is retried quietly while the page re-reads the stored count (CTO 057.4).
+   */
+  reconnecting: boolean;
   cancelFailed: boolean;
-  /** No frame for SILENT_MS: the page is read again and its stored count drawn (note 019). */
-  stored?: boolean;
 }
+
+/** How long the stream may be out before the screen says so (CTO 057.4). */
+export const RECONNECT_LINE_MS = 60_000;
+
+/** The one sentence about a stream that has stayed out past RECONNECT_LINE_MS. */
+export const RECONNECTING = 'Reconnecting… the audit is still running.';
 
 /** What a check's page says when a cancel did not go through: the running page and the deferred one. */
 export const CANCEL_FAILED = 'The audit could not be cancelled. Try again.';
 
-/** What the screen says while it draws the stored count because the stream went silent (note 019). */
-export const STORED_NOTICE =
-  'Live updates have stopped, so the count shown is the one stored with the audit, read again every 15 seconds. The audit keeps running.';
-
 /**
  * What a real check's screen says about its stream and its map, each sentence only when it is so:
- * the stream cannot be reached; the map shows fewer pages than the count of pages fetched (a row
+ * the stream has stayed out past RECONNECT_LINE_MS; the map shows fewer pages than the count of pages fetched (a row
  * the stream could not draw, or a batch it could not read); a cancel did not go through.
  */
 export function liveNotices(state: CrawlState, live: LiveCondition): string[] {
   const notices: string[] = [];
-  if (live.stored && state.ended === null) notices.push(STORED_NOTICE);
-  else if (!live.reachable && state.ended === null) {
-    notices.push(
-      `The live view lost its connection, and is trying again. The audit keeps running; the counts here are the last received.`,
-    );
-  }
+  if (live.reconnecting && state.ended === null) notices.push(RECONNECTING);
   // What the map draws: the pages a link from the home page reaches (layoutInput), at most
   // LIVE_MAP_MAX_NODES of them (map-cap.ts), not every page the screen holds: a page no link has
   // reached yet is held and not drawn.

@@ -4,6 +4,7 @@ import type { TaggedView } from '@/lib/v2/view/agencies';
 import { PRICING_COPY } from '@/lib/v2/copy/pricing';
 import { PageShell } from '../../PageShell';
 import { HeaderSlot } from '../../HeaderSlot';
+import { checksPublicEnabled } from '../../../../lib/auth/flags';
 import { VisuallyHidden } from '../../VisuallyHidden';
 import { MARKETING_NAV } from '../../footer-links';
 import { ScrollRegion } from '../../ScrollRegion';
@@ -415,7 +416,7 @@ export function PricingScreen({
       <PageShell
         nav={MARKETING_NAV}
         footerLineMark={view.footerComing ? <ComingMark label={view.footerComing} /> : null}
-        actions={<HeaderSlot signedIn={view.signedIn} />}
+        actions={<HeaderSlot signedIn={view.signedIn} settings={checksPublicEnabled()} />}
       >
         <main>
           {other ? (

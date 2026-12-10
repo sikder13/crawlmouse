@@ -1,6 +1,6 @@
 /**
  * The header knows the session (CC-39 D2, walk-findings items 2 and 5): a signed-in reader is offered
- * the signed-in shell's first rail entry (Sites, the dashboard) where the header said "Log in"; a
+ * Dashboard (to the signed-in shell's first rail entry, Sites) where the header said "Log in"; a
  * reader not known to be signed in still gets Log in. On an audit page "signed in" is a kept audit,
  * which only a member of its account can read.
  */
@@ -26,11 +26,12 @@ const headerLinks = (html: string) => {
     href,
   ]);
 };
-const SITES = [ACCOUNT_NAV[0].label, ACCOUNT_NAV[0].href];
+/** The public header's entry to the shell: "Dashboard", to the rail's first entry. */
+const SITES = ['Dashboard', ACCOUNT_NAV[0].href];
 const LOG_IN = ['Log in', '/login'];
 
 describe('the audit pages’ header', () => {
-  it('a signed-in reader: Sites, and no Log in', () => {
+  it('a signed-in reader: Dashboard, and no Log in', () => {
     const links = headerLinks(renderToStaticMarkup(<ResultShell signedIn>{null}</ResultShell>));
     expect(links).toContainEqual(SITES);
     expect(links).not.toContainEqual(LOG_IN);
@@ -64,7 +65,7 @@ describe('the audit pages’ header', () => {
 });
 
 describe('the Pricing header', () => {
-  it('signed in: Sites, and no Log in', () => {
+  it('signed in: Dashboard, and no Log in', () => {
     const links = headerLinks(renderToStaticMarkup(<PricingScreen view={pricingSignedIn()} />));
     expect(links).toContainEqual(SITES);
     expect(links).not.toContainEqual(LOG_IN);

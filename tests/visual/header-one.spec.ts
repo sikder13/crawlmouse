@@ -9,7 +9,7 @@ import { HEIGHT, openPreview } from './pages';
  * - The file's bar (`.hdrbar`): sticky, glass (`saturate(1.4) blur(14px)` over 72% of the canvas), and
  *   a `--line2` rule along its bottom once the page has scrolled past 8px, eased over .3s.
  * - The wordmark's "mouse" is readable on the light canvas (it measured 2.46:1).
- * - The header slot: "Log in" for a reader with no session, the account's first entry ("Sites") for
+ * - The header slot: "Log in" for a reader with no session, "Dashboard" (note 107) for
  *   one with a session cookie, in the same box, so nothing moves when it resolves. The HTML a crawler
  *   gets is the signed-out header, with no link to the dashboard in it.
  *
@@ -155,14 +155,14 @@ test.describe('the header slot', () => {
   test.use({ viewport: { width: 1280, height: HEIGHT[1280] } });
 
   for (const [name, path] of PAGES) {
-    test(`${name}: "Log in" with no session, "Sites" with one, in the same box`, async ({
+    test(`${name}: "Log in" with no session, "Dashboard" with one, in the same box`, async ({
       page,
     }) => {
       const slot = page.locator('[data-v2-shell] > header [data-v2-header-slot]');
 
       await openPreview(page, path);
       await expect(slot.getByRole('link', { name: 'Log in', exact: true })).toBeVisible();
-      await expect(slot.getByRole('link', { name: 'Sites', exact: true })).toHaveCount(0);
+      await expect(slot.getByRole('link', { name: 'Dashboard', exact: true })).toHaveCount(0);
       if (name === 'Home')
         await expect(slot.getByRole('link', { name: 'Start free', exact: true })).toBeVisible();
       const out = await slot.boundingBox();
@@ -176,9 +176,9 @@ test.describe('the header slot', () => {
         [SESSION.name, SESSION.value] as const,
       );
       await openPreview(page, path);
-      const sites = slot.getByRole('link', { name: 'Sites', exact: true });
-      await expect(sites).toBeVisible();
-      await expect(sites).toHaveAttribute('href', '/dashboard');
+      const dashboard = slot.getByRole('link', { name: 'Dashboard', exact: true });
+      await expect(dashboard).toBeVisible();
+      await expect(dashboard).toHaveAttribute('href', '/dashboard');
       await expect(slot.getByRole('link', { name: 'Log in', exact: true })).toHaveCount(0);
       await expect(slot.getByRole('link', { name: 'Start free', exact: true })).toHaveCount(0);
       expect(await slot.boundingBox(), 'the slot keeps its box').toEqual(out);
@@ -190,6 +190,7 @@ test.describe('the header slot', () => {
       expect(header).toContain('href="/login"');
       expect(header).not.toContain('/dashboard');
       expect(header).not.toMatch(/>Sites</);
+      expect(header).not.toMatch(/>Dashboard</);
     });
   }
 });

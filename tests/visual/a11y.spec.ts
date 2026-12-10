@@ -15,7 +15,8 @@ const AXE = createRequire(
  * nothing else.
  */
 const WORDMARK_ACCENT = '[data-v2-wordmark] > span';
-const BRAND_LINK = 'a[aria-label="Crawlmouse home"]';
+// The logo links home on public pages and to the dashboard inside the app (note 107).
+const BRAND_LINK = 'a[aria-label="Crawlmouse home"], a[aria-label="Crawlmouse dashboard"]';
 /**
  * The same logotype drawn where it is not a link: the chrome of Home's example window
  * (`data-v2-brand`), whose "mouse" is a <b>.
@@ -253,7 +254,9 @@ async function focusedStop(page: Page) {
           ? 'scroll-region'
           : el.tagName.toLowerCase() === 'input'
             ? 'field'
-            : el.getAttribute('aria-label') === 'Crawlmouse home'
+            : ['Crawlmouse home', 'Crawlmouse dashboard'].includes(
+                  el.getAttribute('aria-label') ?? '',
+                )
               ? 'brand'
               : el.tagName.toLowerCase();
     const all = Array.from(document.querySelectorAll('*'));
