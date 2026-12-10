@@ -158,12 +158,14 @@ describe('the words of Seats, the matrix, the client page and client reports tha
   });
 
   it('reads markers on Seats, the matrix and client reports; the client page’s previews draw none', () => {
-    // The rail's sign-out is a marker on every screen (D-23); these counts are of the screens' own.
+    // The rail's markers (its account block, the reader's address and the sign-out, D-23) are on
+    // every screen; these counts are of the screens' own, so the rail is left out.
+    const withoutRail = (html: string) => html.replace(/<aside[\s\S]*?<\/aside>/, '');
     const own = (texts: string[]) => texts.filter((t) => t !== SIGN_OUT);
     const marked = (of: RegExp) =>
       own(
         SCREENS.filter(([path]) => of.test(path)).flatMap(([, , el]) =>
-          markedText(renderToStaticMarkup(<LiveActions>{el()}</LiveActions>)),
+          markedText(withoutRail(renderToStaticMarkup(<LiveActions>{el()}</LiveActions>))),
         ),
       ).length;
     const [seats, client, reports] = [
@@ -177,7 +179,7 @@ describe('the words of Seats, the matrix, the client page and client reports tha
     const matrix = SCREENS.filter(([path]) => ![seats, client, reports].some((r) => r.test(path)));
     expect(matrix.map(([path]) => path)).toContain('/v2-preview/screens/agency');
     expect(
-      own(matrix.flatMap(([, , el]) => markedText(renderToStaticMarkup(el())))).length,
+      own(matrix.flatMap(([, , el]) => markedText(withoutRail(renderToStaticMarkup(el()))))).length,
     ).toBeGreaterThan(0);
   });
 

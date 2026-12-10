@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { buildOutgoing, unsubscribeHeaders } from '../headers';
 import { reportPauseUrl } from '../links';
 import { clientReport, type ClientReportInput } from './client-report';
-import { anchorCount, foreignTargets, htmlTargets, textUrls } from './inspect';
+import { para } from './parts';
+import { bodyAnchorCount, foreignTargets, bodyTargets, textUrls } from './inspect';
 
 const SHARE = 'S'.repeat(22);
 const PAUSE = 'P'.repeat(43);
@@ -30,14 +31,14 @@ describe('client-report (CC-31 D8)', () => {
       'example.com',
       'Checked Fri 30 Oct',
     ]);
-    expect(m.html).toContain('<h1>AI readability went from D to B</h1>');
-    expect(m.html).toContain('<p>example.com</p><p>Checked Fri 30 Oct</p>');
+    expect(m.html).toMatch(/<h1[^>]*>AI readability went from D to B<\/h1>/);
+    expect(m.html).toContain(para('example.com') + para('Checked Fri 30 Oct'));
   });
 
   it('links the report and the pause page, and nothing else', () => {
     const m = clientReport(input());
-    expect(htmlTargets(m.html)).toEqual([REPORT, PAUSE_LINK]);
-    expect(anchorCount(m.html)).toBe(2);
+    expect(bodyTargets(m.html)).toEqual([REPORT, PAUSE_LINK]);
+    expect(bodyAnchorCount(m.html)).toBe(2);
     expect(textUrls(m.text)).toEqual([REPORT, PAUSE_LINK]);
     expect(m.text).toContain(`Open the report: ${REPORT}`);
     expect(m.text).toContain(`Pause these reports: ${PAUSE_LINK}`);
@@ -75,7 +76,7 @@ describe('client-report (CC-31 D8)', () => {
       'List-Unsubscribe': `<${PAUSE_LINK}>`,
       'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
     });
-    expect(htmlTargets(m.html)).toContain(PAUSE_LINK);
+    expect(bodyTargets(m.html)).toContain(PAUSE_LINK);
   });
 
   it.each(['agencyName', 'host', 'headline', 'footer'] as const)(
@@ -86,7 +87,7 @@ describe('client-report (CC-31 D8)', () => {
       expect(m.subject).not.toMatch(/[\r\n]/);
       expect(m.subject.length).toBeLessThanOrEqual(200);
       expect(foreignTargets(m)).toEqual([]);
-      expect(htmlTargets(m.html)).toEqual([REPORT, PAUSE_LINK]);
+      expect(bodyTargets(m.html)).toEqual([REPORT, PAUSE_LINK]);
       expect(() =>
         buildOutgoing({ to: 'a@example.com', mail: m, idempotencyKey: 'client_report:x' }),
       ).not.toThrow();

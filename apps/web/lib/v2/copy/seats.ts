@@ -11,6 +11,21 @@ import { agencyRailChanges } from './agency';
 import { formatExtraPrice } from './plan-price';
 
 export const SEATS_COPY = {
+  /** The headline (v2-seats.html). */
+  head: {
+    free: 'On Free, this account has one seat: yours.',
+    alone: (plan: string, limit: number) =>
+      `You are the only seat. ${plan} includes ${count(limit)}.`,
+    full: (limit: number) =>
+      // Two seats read as both, as v2-seats.html words it; the count is still the limit's.
+      limit === 2
+        ? `Both of your ${count(limit)} seats are in use.`
+        : `All ${count(limit)} of your seats are in use.`,
+    seats: (n: number) => `${count(n)} ${plural(n, 'seat', 'seats')}`,
+    thisPlan: 'This plan',
+    inUse: (used: number, limit: number) =>
+      `${count(used)} of ${count(limit)} ${plural(limit, 'seat', 'seats')} are in use.`,
+  },
   title: 'Seats',
   invite: 'Invite someone',
   people: 'People',
@@ -187,6 +202,15 @@ export const SEATS_CHANGES: CopyChange[] = [
       'The fixture: Northwind’s invoice failed on 1 Nov (state past_due). A past-due account is drawn no buy form, since the purchase route refuses its change, and the foot says what the price waits for',
   },
 ];
+
+SEATS_CHANGES.push({
+  screen: 'agency-seats',
+  kind: 'ruling',
+  locked: 'Seats 4 of 5 used',
+  rendered: '4 of 5 seats are in use. 4 of 5 used',
+  source:
+    'Owner ruling: the approved v2 app design (d1 v2-seats.html, CTO notes 070 and 073) opens Seats with the seats in use against the plan’s; the top bar keeps the page’s name (view: seats.ts header.headline)',
+});
 
 export const SEATS_ADDITIONS: Addition[] = [
   {

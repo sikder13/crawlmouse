@@ -8,7 +8,7 @@ import {
   wherePhrase,
   type AlertMailChange,
 } from './alert';
-import { htmlTargets } from './inspect';
+import { bodyTargets } from './inspect';
 
 const CHECK = 'c0000000-0000-4000-8000-000000000006';
 const UNSUB = 'https://crawlmouse.com/unsubscribe?t=abc.def';
@@ -41,7 +41,7 @@ const base = {
 };
 
 // Every target in any spelling (inspect.ts), so a crawled string linked with `href='…'` is caught.
-const hrefs = htmlTargets;
+const hrefs = bodyTargets;
 
 describe('the alert email (D5, D3)', () => {
   const mail = alertTemplate({
@@ -111,8 +111,11 @@ describe('the alert email (D5, D3)', () => {
     expect(lines.indexOf('AI readability D → F')).toBeLessThan(
       lines.findIndex((l) => l.startsWith('- ')),
     );
-    expect(mail.html).toContain(
-      '<p style="margin:0 0 16px"><strong>AI readability D → F</strong></p>',
+    // In D2's GRADES box, above the first row, and once.
+    expect(mail.html).toMatch(/>Grades<\/p><p class="em-tx"[^>]*>AI readability D → F<\/p>/);
+    expect(mail.html.match(/AI readability D → F</g)).toHaveLength(1);
+    expect(mail.html.indexOf('AI readability D → F')).toBeLessThan(
+      mail.html.indexOf('class="em-ln" style="padding:10px 0'),
     );
   });
 
@@ -122,7 +125,9 @@ describe('the alert email (D5, D3)', () => {
       `- Problem: GPTBot: allowed → disallowed by robots.txt\n  in robots.txt · 214 pages\n  Open the fix: ${fixUrl}\n`,
     );
     expect(mail.text.match(/Open the fix/g)).toHaveLength(1);
-    expect(mail.html).toContain(`<a href="${fixUrl}">Open the fix</a>`);
+    expect(mail.html).toMatch(
+      new RegExp(`<a class="em-lnk" href="${fixUrl}"[^>]*>Open the fix</a>`),
+    );
   });
 
   it('links only to the fix, the check’s page, the alert rules and the unsubscribe URL', () => {
@@ -146,7 +151,7 @@ describe('outside strings (D3)', () => {
   });
 
   it('escapes every outside string in the HTML and never makes one a link', () => {
-    expect(mail.html).not.toContain('<img');
+    expect(mail.html).not.toContain('<img src=x');
     expect(mail.html).not.toContain('"q"');
     expect(mail.html).toContain('&lt;img src=x onerror=alert(1)&gt;');
     expect(hrefs(mail.html).every((h) => h!.startsWith('https://crawlmouse.com/'))).toBe(true);

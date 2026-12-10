@@ -2,11 +2,10 @@ import { Fragment, type ReactNode } from 'react';
 import type { PlanAction, PlanView, PricingView } from '@/lib/v2/view/pricing';
 import type { TaggedView } from '@/lib/v2/view/agencies';
 import { PRICING_COPY } from '@/lib/v2/copy/pricing';
-import { Button } from '../../Button';
 import { PageShell } from '../../PageShell';
+import { HeaderSlot } from '../../HeaderSlot';
 import { VisuallyHidden } from '../../VisuallyHidden';
-import { LOG_IN, MARKETING_NAV } from '../../footer-links';
-import { ACCOUNT_NAV } from '@/lib/v2/view/account-actions';
+import { MARKETING_NAV } from '../../footer-links';
 import { ScrollRegion } from '../../ScrollRegion';
 import { Capability, ComingMark } from '../agencies/Capability';
 import { AuditForm, START_THE_AUDIT } from '../home/AuditForm';
@@ -16,9 +15,6 @@ import { PricingMotion } from './PricingMotion';
 import s from './Pricing.module.css';
 
 export const AGENCY_PLUS_ANCHOR = 'agency-plus';
-
-/** The signed-in shell's first rail entry (Sites, the dashboard), offered in place of Log in. */
-const SIGNED_IN_ENTRY = ACCOUNT_NAV[0];
 
 /** The design's class names, through the module. A name with no rule adds nothing. */
 const c = (names: string) =>
@@ -44,13 +40,16 @@ function Sentences({ items, coming }: { items: TaggedView[]; coming: string }) {
 
 /**
  * A plan's button, as `pricingView` decided it: a link, a form that posts to a billing route, the
- * plan the account is on, or a sentence where a button would be. `small` is the feature table's,
- * which repeats the cards' buttons without the orange: the page has one (DESIGN-LOCK rule 3).
+ * plan the account is on, a plan not on sale yet (dimmed and disabled), or a sentence where a button
+ * would be. `small` is the feature table's, which repeats the cards' buttons; its Pro button keeps
+ * the accent, as pricing-hifi.html's last table row draws it (note 111).
  */
 function PlanAct({ action, small = false }: { action: PlanAction; small?: boolean }) {
   if (action.kind === 'note') return <p className={c('pn')}>{action.note}</p>;
-  const primary = !small && action.kind !== 'current' && action.primary;
-  const cls = c(`btn ${small ? 'sm' : ''} ${primary ? 'acc' : ''}`);
+  const primary = (action.kind === 'link' || action.kind === 'form') && action.primary;
+  const cls = c(
+    `btn ${small ? 'sm' : ''} ${primary ? 'acc' : ''} ${action.kind === 'waiting' ? 'off' : ''}`,
+  );
   const button =
     action.kind === 'link' ? (
       <a className={cls} href={action.href} data-v2-primary={primary ? '' : undefined}>
@@ -280,9 +279,6 @@ function PricingBody({ view, contact }: { view: PricingView; contact?: ContactSt
               </div>
             ))}
           </div>
-          <p className={c('evn micro mut')}>
-            <Sentences items={view.observed} coming={coming} />
-          </p>
         </div>
       </section>
 
@@ -390,11 +386,11 @@ function PricingBody({ view, contact }: { view: PricingView; contact?: ContactSt
           <AuditForm
             fieldId="pricing-url"
             label={START_THE_AUDIT}
-            primary={false}
+            primary
             start={view.startsAudit}
             className={c('form')}
             inputClassName={c('fstack')}
-            buttonClassName={c('btn')}
+            buttonClassName={c('btn acc')}
           />
         </div>
       </section>
@@ -419,17 +415,7 @@ export function PricingScreen({
       <PageShell
         nav={MARKETING_NAV}
         footerLineMark={view.footerComing ? <ComingMark label={view.footerComing} /> : null}
-        actions={
-          view.signedIn ? (
-            <Button variant="quiet" href={SIGNED_IN_ENTRY.href}>
-              {SIGNED_IN_ENTRY.label}
-            </Button>
-          ) : (
-            <Button variant="quiet" href={LOG_IN.href}>
-              {LOG_IN.label}
-            </Button>
-          )
-        }
+        actions={<HeaderSlot signedIn={view.signedIn} />}
       >
         <main>
           {other ? (

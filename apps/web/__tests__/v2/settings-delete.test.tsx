@@ -53,7 +53,7 @@ describe('the delete step, rendered', () => {
   });
 
   it('sits under Settings in the rail', () => {
-    expect(html).toMatch(/aria-current="location"[^>]*>Settings[ <]/);
+    expect(html).toMatch(/aria-current="location"[^>]*><span>Settings</);
   });
 
   it('on an account with no site, asks for the sign-in address instead', () => {
@@ -83,6 +83,43 @@ describe('the delete step, which site it asks for', () => {
     const v = deleteStepView(fixture('clean-site'), { ...CLEAN_VIEWER, adopt: [] });
     expect(v.steps).toMatch(
       /^Type the sign-in address below and we send a confirmation link to owner@trailhead\.example\. /,
+    );
+  });
+});
+
+describe('the delete step’s head (v2-settings.html screen 9)', () => {
+  it('asks the question with the sites it removes, staging included', () => {
+    // bad-site: four sites and staging.example-outfitter.dev.
+    expect(bad().headline).toBe('Delete this account and its 5 sites?');
+  });
+
+  it('an account with no site: the account alone', () => {
+    const d = fixture('bad-site');
+    expect(deleteStepView({ ...d, sites: [], checks: [] }, ACCOUNT_VIEWERS.home()).headline).toBe(
+      'Delete this account?',
+    );
+  });
+
+  it('beside it, what the step’s own text promises: sign-in stops, the restore days, then erased', () => {
+    expect(bad().facts).toEqual({
+      title: 'What happens',
+      rows: [
+        { label: 'Signing in', value: 'stops when you confirm', note: null },
+        { label: 'Restore link', value: '7 days', note: 'in the same email' },
+        {
+          label: 'After that',
+          value: 'erased',
+          note: 'apart from what the confirmation page lists',
+        },
+      ],
+    });
+  });
+
+  it('draws the question as the page’s heading, the facts beside it', () => {
+    const html = renderToStaticMarkup(<DeleteScreen data={bad()} />);
+    expect(/<h1[^>]*>([^<]*)<\/h1>/.exec(html)?.[1]).toBe('Delete this account and its 5 sites?');
+    expect(/<dl[^>]*data-v2-delete-facts=""[^>]*>/.exec(html)?.[0]).toContain(
+      'aria-label="What happens"',
     );
   });
 });

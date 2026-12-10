@@ -92,6 +92,7 @@ export const ACCOUNT_ACTIONS = {
     guard: 'Signed-in member of the site’s account.',
   },
   changeLog: { verb: 'GET', route: '/changes', owner: 'built', guard: 'Signed-in member.' },
+  dashboard: { verb: 'GET', route: '/dashboard', owner: 'built', guard: 'Signed-in member.' },
   keepPlan: {
     verb: 'POST',
     route: '/api/billing/checkout',
@@ -240,13 +241,14 @@ export function action(
   };
 }
 
-/** The rail's links, in the locked order. */
+/** The rail's links, in v2-flows §1's order; the shell draws Plan & billing in the rail's foot. */
 export const ACCOUNT_NAV = [
   { label: 'Sites', href: '/dashboard' },
   { label: 'Changes', href: '/changes' },
   { label: 'Alerts', href: '/alerts' },
-  { label: 'Competitors', href: '/competitors' },
   { label: 'Reports', href: '/reports' },
+  { label: 'Competitors', href: '/competitors' },
+  // Not on v2-flows §1, which makes it a Settings section: it stays until Settings links it.
   { label: 'Integrations', href: '/settings/integrations' },
   // Not on the locked rail: /seats was reached only by typing it (D-24, F-287).
   { label: 'Seats', href: '/seats' },

@@ -106,6 +106,97 @@
   color: var(--v2-fg2);
 }
 
+/* D2's message box (.ce-msg, research/v2-small-pages.html ce_* and co_*): the person-check line,
+   and with .msgErr a refusal, whose left edge is the bad colour. */
+.msg {
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--v2-line);
+  border-left: 3px solid var(--v2-fg2);
+  border-radius: 6px;
+  background: var(--v2-s2);
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--v2-fg);
+}
+
+.msgErr {
+  border-left-color: var(--v2-bad);
+}
+
+/* "Sent again at …": D2's boxed info notice (.note.info), a check mark and the time in bold. */
+.note {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 12px 16px;
+  border: 1px solid var(--v2-line);
+  border-left: 3px solid var(--v2-sec);
+  border-radius: 8px;
+  background: var(--v2-s1);
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--v2-fg);
+  max-width: 88ch;
+}
+
+.note p {
+  margin: 0;
+}
+
+.note b {
+  font-weight: 600;
+}
+
+.noteMark {
+  flex: none;
+  display: inline-flex;
+  margin-top: 2px;
+  color: var(--v2-sec);
+}
+
+.noteMark svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* The turning ring before "Sending…" (D2's .spin), as on the sign-in form. */
+.spin {
+  flex: none;
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: turn 0.8s linear infinite;
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation: none;
+    border-right-color: currentColor;
+    opacity: 0.6;
+  }
+}
+
+.pill {
+  margin: 12px 0 0;
+}
+
+/* What the sign-in decided (Continue, lane e2): a trial, Free, or a site not added. */
+.landed {
+  margin: 12px 0 0;
+  font-size: 15px;
+  color: var(--v2-fg2);
+}
+
 @media (max-width: 760px) {
   .main {
     padding-top: 56px;

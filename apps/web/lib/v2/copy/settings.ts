@@ -20,6 +20,67 @@ export const CANCEL_CLICKS = 2;
 export { RESTORE_DAYS as DELETE_GRACE_DAYS } from './deletion';
 
 export const SETTINGS_COPY = {
+  /** Plan & billing's headline (v2-plan.html), one per case the plan card's note reads. */
+  planHead: {
+    trialEnds: (plan: string, date: string) => `Your ${plan} trial ends on ${date}.`,
+    pastDue: (onFree: boolean) =>
+      `Your last payment did not go through.${onFree ? ' This account is on Free.' : ''}`,
+    cancelled: (plan: string, date: string) => `${plan} is cancelled. It runs until ${date}.`,
+    paid: (plan: string, price: number, per: 'month' | 'year') =>
+      `You are on ${plan}, $${price} a ${per}.`,
+    factsTitle: 'Your plan',
+    plan: 'Plan',
+    planPeriod: (plan: string, period: 'monthly' | 'yearly') => `${plan}, ${period}`,
+    nextPayment: 'Next payment',
+    payment: (date: string, price: number) => `${date} · $${price}`,
+    ends: 'Ends',
+    card: 'Card',
+    cardEnding: (last4: string) => `ending ${last4}`,
+    noCard: 'none on file',
+    sites: 'Sites',
+    checks: 'Checks',
+    trialEnded: (plan: string) => `Your ${plan} trial has ended. This account is on Free.`,
+    free: (sites: number, schedule: string) =>
+      `You are on Free: ${count(sites)} ${plural(sites, 'site', 'sites')}, checked ${schedule}.`,
+  },
+  /** The head (v2-settings.html): what the account watches and what is connected, or Free's terms. */
+  head: {
+    watched: (n: number, connected: readonly string[]) =>
+      `${count(n)} ${plural(n, 'site', 'sites')} watched.${connected.length ? ` ${listOf(connected)} ${connected.length === 1 ? 'is' : 'are'} connected.` : ''}`,
+    signInBody: (email: string) => `You sign in as ${email}. Plan and billing have their own page.`,
+    freeHeadline: (host: string, paused: number, connected: readonly string[]) => {
+      const others = paused ? [`${count(paused)} other ${plural(paused, 'site', 'sites')}`] : [];
+      const held = [...others, ...connected];
+      // "are" for two or more things, or for one count of more than one site.
+      const are = held.length > 1 || paused > 1;
+      return `On Free, ${host} is checked monthly.${held.length ? ` ${capitalise(listOf(held))} ${are ? 'are' : 'is'} paused.` : ''}`;
+    },
+    ready: 'Your account is ready. Add a site to begin.',
+    readyBody: 'Sites, Slack and Vercel appear here once you add them.',
+    toPlan: 'Go to Plan & billing',
+    toSites: 'Go to Sites',
+    thisAccount: 'This account',
+    onFree: 'On Free',
+    signIn: 'Sign-in',
+    sites: 'Sites',
+    slots: (n: number, of: number) => `${count(n)} of ${count(of)} slots`,
+    andStaging: (n: number) => (n === 1 ? 'and a staging site' : `and ${count(n)} staging sites`),
+    connected: 'Connected',
+    nothingYet: 'nothing yet',
+    noneYet: 'none yet',
+    checked: 'Checked',
+    monthly: 'Monthly',
+    paused: 'Paused',
+    sitesCount: (n: number) => `${count(n)} ${plural(n, 'site', 'sites')}`,
+    keptHistory: 'Kept, with their history',
+    pausedValue: 'paused',
+    emailSent: 'Check the new address for a link.',
+    theChange: 'The change',
+    from: 'From',
+    linkWorks: 'Link works',
+    minutes: (n: number) => `${n} minutes`,
+    once: 'Once',
+  },
   title: 'Settings',
   /** The header line for a seat that may not change the account's settings (D-03). */
   notYoursLine: 'Developer seat',
@@ -94,6 +155,22 @@ export const SETTINGS_COPY = {
   retypeHint: 'Nothing is deleted until you confirm on the page the link opens.',
   sendDeleteLink: 'Send the confirmation link',
   deleteCardTitle: 'What deleting removes',
+  /** The delete step's head (v2-settings.html screen 9), from what deleteSteps and deleteText say. */
+  deleteHead: {
+    question: (sites: number) =>
+      sites === 0
+        ? 'Delete this account?'
+        : `Delete this account and its ${count(sites)} ${plural(sites, 'site', 'sites')}?`,
+    factsTitle: 'What happens',
+    signIn: 'Signing in',
+    stops: 'stops when you confirm',
+    restore: 'Restore link',
+    days: (n: number) => `${count(n)} ${plural(n, 'day', 'days')}`,
+    sameEmail: 'in the same email',
+    after: 'After that',
+    erased: 'erased',
+    kept: 'apart from what the confirmation page lists',
+  },
   keepAccount: 'Keep the account',
   /** The accounts the person alone holds, which the deletion removes with them (plan-revision R2). */
   removes: (hosts: readonly string[]) =>
@@ -347,6 +424,16 @@ export const SETTINGS_CHANGES: CopyChange[] = [
       'Owner ruling 11 (with the plan): Integrations is a later step with its own rail entry, so Settings leaves out the Connected card',
   },
 ];
+
+SETTINGS_CHANGES.push({
+  screen: 'settings',
+  kind: 'ruling',
+  locked: 'Settings you@company.com · Pro trial, 8 days left Account',
+  rendered:
+    '4 sites watched. Slack and Vercel are connected. you@company.com · Pro trial, 8 days left You sign in as you@company.com. Plan and billing have their own page. Go to Plan & billing This account Sign-in you@company.com Sites and a staging site 4 of 5 slots Connected Slack, Vercel Account',
+  source:
+    'Owner ruling: the approved v2 app design (d1 v2-settings.html screen 1, CTO notes 070 and 073) opens Settings with what the account watches and what is connected, a link to Plan & billing, and a card of the account’s facts; the top bar keeps the page’s name (view: settings.ts settingsHead)',
+});
 
 export const SETTINGS_ADDITIONS: Addition[] = [
   {

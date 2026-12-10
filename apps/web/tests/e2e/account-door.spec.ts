@@ -21,6 +21,7 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { TRIAL_DAYS } from '../../lib/v2/copy/account';
 
 function scriptsEnv(): Record<string, string> {
   try {
@@ -121,6 +122,12 @@ test('sign-up with a first site → Continue → dashboard: a Pro trial, one sit
   await signUp(page, email);
   const url = await linkFor(email);
   await openLink(page, url);
+  // Continue says what the sign-in decided before going on (lane e2), then Sites is the dashboard.
+  await expect(
+    page.getByRole('heading', { name: `Your account is ready, with ${TRIAL_DAYS} days of Pro.` }),
+  ).toBeVisible();
+  await expect(page.getByText(/^Pro until /)).toBeVisible();
+  await page.getByRole('button', { name: 'Go to Sites' }).click();
   await page.waitForURL(/\/dashboard/);
 
   const account = await accountOf(email);
@@ -156,6 +163,10 @@ test('a second sign-up with the same email, after the first account is gone, sta
   const page = await (await browser.newContext({ extraHTTPHeaders: BYPASS })).newPage();
   await signUp(page, email);
   await openLink(page, await linkFor(email));
+  await expect(
+    page.getByRole('heading', { name: 'Your account is ready, on Free.' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Go to Sites' }).click();
   await page.waitForURL(/\/dashboard/);
   expect((await accountOf(email)).state).toBe('free');
 });

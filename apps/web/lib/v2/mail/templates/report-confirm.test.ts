@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildOutgoing } from '../headers';
-import { foreignTargets, htmlTargets, textUrls } from './inspect';
+import { smallLink } from './parts';
+import { foreignTargets, bodyTargets, textUrls } from './inspect';
 import { reportConfirm } from './report-confirm';
 
 const TOKEN = 'C'.repeat(43);
@@ -23,7 +24,7 @@ describe('report-confirm (CC-31 D8)', () => {
     expect(m.text).toContain(
       'An agency asks to send you reports about example.com. The agency’s account is called “Summit Digital”. Open the link',
     );
-    expect(htmlTargets(m.html)).toEqual([LINK, DECLINE]);
+    expect(bodyTargets(m.html)).toEqual([LINK, DECLINE]);
     expect(textUrls(m.text)).toEqual([LINK, DECLINE]);
   });
 
@@ -38,7 +39,7 @@ describe('report-confirm (CC-31 D8)', () => {
       `You can stop these requests for good with one click.\nDon’t ask me again: ${DECLINE}`,
     );
     expect(m.html).toContain('You can stop these requests for good with one click.');
-    expect(m.html).toContain(`<a href="${DECLINE}">Don’t ask me again</a>`);
+    expect(m.html).toContain(smallLink(DECLINE, 'Don’t ask me again'));
   });
 
   it('says nothing is sent unless they confirm, and that no account is needed', () => {
@@ -86,7 +87,7 @@ describe('report-confirm (CC-31 D8)', () => {
         expect(m.subject).toBe('An agency asks to send you reports about example.com');
       }
       expect(foreignTargets(m)).toEqual([]);
-      expect(htmlTargets(m.html)).toEqual([LINK, DECLINE]);
+      expect(bodyTargets(m.html)).toEqual([LINK, DECLINE]);
       expect(() =>
         buildOutgoing({ to: 'a@example.com', mail: m, idempotencyKey: 'report_confirm:x:1' }),
       ).not.toThrow();

@@ -18,6 +18,8 @@ From `apps/web/styles/v2/tokens.css`. The source column is the comment on each d
 | `--v2-line2`            | `#e1e7f0`                                                                                  | `#1b2842`                                                       | pal1: --line2                                                                                                                                                     |
 | `--v2-ctl`              | `#6c7990`                                                                                  | `#6c7892`                                                       | pal1: --ctl                                                                                                                                                       |
 | `--v2-railbg`           | `#ffffff`                                                                                  | `color-mix(in srgb, var(--v2-bg) 70%, #000 30%)`                | pal1: --rail                                                                                                                                                      |
+| `--v2-rail-on`          | `#e8f0fc`                                                                                  | `var(--v2-s2)`                                                  | pal1: --rail-on                                                                                                                                                   |
+| `--v2-rail-hover`       | `#f2f5fa`                                                                                  | `var(--v2-s1)`                                                  | pal1: --rail-hover                                                                                                                                                |
 | `--v2-table-shade`      | `color-mix( in srgb, var(--v2-fg) 22%, transparent )`                                      | (same)                                                          | derived: --v2-fg at 22%, visible on s1 in both themes                                                                                                             |
 | `--v2-chart-h`          | `194px`                                                                                    | (same)                                                          | derived: GradeHistory H (186) + .chart padding-top (8px)                                                                                                          |
 | `--v2-fg`               | `#0e1a2f`                                                                                  | `#f4efe6`                                                       | pal1: --fg                                                                                                                                                        |
@@ -149,9 +151,7 @@ Exported from `apps/web/components/v2/index.ts`. Summaries and prop notes are th
 
 ### AccountShell
 
-The signed-in frame: a rail of the account's pages beside the page itself (Final-Dashboard). It
-shares PageShell's canvas, type and element defaults, and has no site header or footer. On a
-phone the rail becomes a band across the top.
+(no doc comment)
 
 | Prop        | Type                                | Required | Note                                                                                                                      |
 | ----------- | ----------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------- |
@@ -160,12 +160,20 @@ phone the rail becomes a band across the top.
 | `account`   | `ReactNode`                         | no       | Under the brand: the account acted in and the switch to another (AccountSwitcher), or nothing.                            |
 | `card`      | `ReactNode`                         | no       | The plan card under the links (the trial card), or nothing.                                                               |
 | `theme`     | `ReactNode`                         | no       | The theme row at the foot of the rail.                                                                                    |
+| `planLine`  | `string \| null \| undefined`       | no       | Under Plan & billing in the foot: "Trial · 8 days left", the plan's name; or nothing.                                     |
+| `title`     | `string \| undefined`               | no       | The top bar's title; by default the current rail link's label.                                                            |
+| `actions`   | `ReactNode`                         | no       | The page's actions, in the top bar's right end, the primary one last.                                                     |
+| `email`     | `string \| null \| undefined`       | no       | The reader's address, at the foot beside Log out; none where it is not known.                                             |
 | `currentIs` | `"page" \| "location" \| undefined` | no       | `page` when this page is the rail entry itself (/dashboard); `location` when it sits under it (a site page, under Sites). |
 | `children`  | `ReactNode`                         | yes      |                                                                                                                           |
 
 ### BrandLink
 
 The brand: the CrawlmouseMark and the crawl + orange mouse wordmark, linking home.
+
+| Prop     | Type                   | Required | Note                                                                                                                                                                                                                                       |
+| -------- | ---------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `repeat` | `boolean \| undefined` | no       | A second copy on the same page (the signed-in top bar's, shown on a phone where the rail is closed): drawn and clickable, but neither focused nor announced, so the page names one home link. The rail's copy is reached through the menu. |
 
 ### Button
 
@@ -343,7 +351,7 @@ The page frame: canvas colours, the header with the brand, and the footer.
 
 | Prop                | Type                                                     | Required | Note                                                                                                                                                                              |
 | ------------------- | -------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `header`            | `"marketing" \| "app" \| undefined`                      | no       | `marketing`: 72px header, no rule. `app`: 64px header with a hairline under it.                                                                                                   |
+| `header`            | `"marketing" \| "app" \| undefined`                      | no       | `marketing`: 72px header, sticky glass, with a rule under it once the page has scrolled. `app`: 64px header with a hairline under it.                                             |
 | `nav`               | `NavEntry[] \| undefined`                                | no       | Links, and groups that open as a menu (NavMenu). The marketing header's entries are MARKETING_NAV in footer-links.ts; a planned entry renders as text.                            |
 | `actions`           | `ReactNode`                                              | no       | Buttons at the right of the header.                                                                                                                                               |
 | `footer`            | `boolean \| undefined`                                   | no       |                                                                                                                                                                                   |
@@ -517,13 +525,11 @@ Learn opens as a disclosure (NavMenu). Log in is the header's action, at `/login
 | Product           | Pricing                            | `/pricing`                             |                                                                                                                    |
 | Product           | For agencies                       | `/agencies`                            |                                                                                                                    |
 | Product           | Developers                         | `/developers`                          |                                                                                                                    |
-| Product           | Changelog                          | planned                                |                                                                                                                    |
 | Product           | Status                             | `/status` + status shape               |                                                                                                                    |
 | Learn             | Blog                               | `/blog`                                |                                                                                                                    |
 | Learn             | Screaming Frog alternatives        | `/blog/screaming-frog-alternative`     | The post with the most Search Console impressions (CC-42A brief, decision 7).                                      |
 | Learn             | Research                           | `/blog/research`                       |                                                                                                                    |
 | Learn             | Guides                             | `/guides`                              |                                                                                                                    |
-| Learn             | Docs                               | planned                                |                                                                                                                    |
 | Learn             | How the grade works                | planned                                |                                                                                                                    |
 | Learn             | Our crawler                        | `/bot`                                 |                                                                                                                    |
 | Free checks       | Is GPTBot blocked?                 | `/check/gptbot`                        |                                                                                                                    |
@@ -617,11 +623,32 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Fix, resolved                                       | `/v2-preview/screens/fix/resolved`                       | screen    |                                       |
 | Final-Dashboard-Day0                                | `/v2-preview/screens/dashboard/day0`                     | screen    |                                       |
 | Final-Dashboard                                     | `/v2-preview/screens/dashboard`                          | screen    |                                       |
+| Final-Dashboard-Pro                                 | `/v2-preview/screens/dashboard-pro`                      | screen    |                                       |
+| Dashboard Pro, quiet week                           | `/v2-preview/screens/dashboard-pro/quiet`                | screen    |                                       |
+| Dashboard Pro, payment due                          | `/v2-preview/screens/dashboard-pro/payfail`              | screen    |                                       |
+| Dashboard Pro, first result                         | `/v2-preview/screens/dashboard-pro/done`                 | screen    |                                       |
+| Dashboard Pro, fix re-checking                      | `/v2-preview/screens/dashboard-pro/waiting`              | screen    |                                       |
+| Final-Reports-Pro                                   | `/v2-preview/screens/reports-pro`                        | screen    |                                       |
+| Reports Pro, fix proven                             | `/v2-preview/screens/reports-pro/proof`                  | screen    |                                       |
+| Reports Pro, no site yet                            | `/v2-preview/screens/reports-pro/empty`                  | screen    |                                       |
 | Dashboard, clean (stand-in Free account, H5)        | `/v2-preview/screens/dashboard/clean`                    | screen    |                                       |
 | Dashboard, withheld                                 | `/v2-preview/screens/dashboard/withheld`                 | screen    |                                       |
+| Dashboard, back on Free                             | `/v2-preview/screens/dashboard/free`                     | screen    |                                       |
+| Dashboard, Free, first check done                   | `/v2-preview/screens/dashboard/free-first`               | screen    |                                       |
+| Dashboard, Free, a fix proven                       | `/v2-preview/screens/dashboard/free-proven`              | screen    |                                       |
+| Dashboard, Free, a change the monthly check found   | `/v2-preview/screens/dashboard/free-change`              | screen    |                                       |
+| Dashboard, Free, a second site paused               | `/v2-preview/screens/dashboard/free-paused`              | screen    |                                       |
+| Dashboard, Free, both re-checks used                | `/v2-preview/screens/dashboard/free-rechecks`            | screen    |                                       |
+| Fix, signed in, open, Free opens it                 | `/v2-preview/screens/fix-account/open`                   | screen    |                                       |
+| Fix, signed in, behind the Pro wall                 | `/v2-preview/screens/fix-account/locked`                 | screen    |                                       |
+| Fix, signed in, re-checking after Mark done         | `/v2-preview/screens/fix-account/rechecking`             | screen    |                                       |
+| Fix, signed in, open again after its re-check       | `/v2-preview/screens/fix-account/reopened`               | screen    |                                       |
+| Fix, signed in, fixed and proven by its re-check    | `/v2-preview/screens/fix-account/proven`                 | screen    |                                       |
+| Fix, signed in, its re-check could not verify it    | `/v2-preview/screens/fix-account/no-answer`              | screen    |                                       |
 | Final-Site                                          | `/v2-preview/screens/site`                               | screen    |                                       |
 | Site, clean (stand-in Free account)                 | `/v2-preview/screens/site/clean`                         | screen    |                                       |
 | Site, withheld                                      | `/v2-preview/screens/site/withheld`                      | screen    |                                       |
+| Site, a re-check running                            | `/v2-preview/screens/site/running`                       | screen    |                                       |
 | Dashboard, no site                                  | `/v2-preview/screens/dashboard/no-site`                  | screen    |                                       |
 | Dashboard, no site, earlier audits                  | `/v2-preview/screens/dashboard/earlier`                  | screen    |                                       |
 | Site, first check running                           | `/v2-preview/screens/site/first-check`                   | screen    |                                       |
@@ -664,6 +691,11 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Final-CheckEmail                                    | `/v2-preview/screens/check-email/from-audit`             | screen    |                                       |
 | Final-CheckEmail-NoAudit                            | `/v2-preview/screens/check-email/named-site`             | screen    |                                       |
 | Check-email, sign-in                                | `/v2-preview/screens/check-email/signin`                 | screen    |                                       |
+| Check-email, resending                              | `/v2-preview/screens/check-email/resending`              | screen    |                                       |
+| Check-email, sent again                             | `/v2-preview/screens/check-email/sent-again`             | screen    |                                       |
+| Check-email, sending again: person check            | `/v2-preview/screens/check-email/person-check`           | screen    |                                       |
+| Check-email, sending again: person check failed     | `/v2-preview/screens/check-email/not-a-person`           | screen    |                                       |
+| Check-email, sending again: could not send          | `/v2-preview/screens/check-email/send-failed`            | screen    |                                       |
 | Log in                                              | `/v2-preview/screens/login`                              | screen    |                                       |
 | Log in, person check                                | `/v2-preview/screens/login/person-check`                 | screen    |                                       |
 | Log in, sending                                     | `/v2-preview/screens/login/sending`                      | screen    |                                       |
@@ -674,6 +706,13 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Log in, sent here from a page that needs an account | `/v2-preview/screens/login/next`                         | screen    |                                       |
 | Continue                                            | `/v2-preview/screens/continue`                           | screen    |                                       |
 | Continue, link expired                              | `/v2-preview/screens/continue/expired`                   | screen    |                                       |
+| Continue, link expired: person check                | `/v2-preview/screens/continue/expired-person-check`      | screen    |                                       |
+| Continue, link expired: too many links              | `/v2-preview/screens/continue/expired-too-many`          | screen    |                                       |
+| Continue, link expired: person check failed         | `/v2-preview/screens/continue/expired-not-a-person`      | screen    |                                       |
+| Continue, link expired: could not send              | `/v2-preview/screens/continue/expired-failed`            | screen    |                                       |
+| Continue, trial started                             | `/v2-preview/screens/continue/trial`                     | screen    |                                       |
+| Continue, on Free                                   | `/v2-preview/screens/continue/free`                      | screen    |                                       |
+| Continue, site not added                            | `/v2-preview/screens/continue/site-full`                 | screen    |                                       |
 | Final-Ag-Seats (Northwind)                          | `/v2-preview/screens/seats`                              | screen    |                                       |
 | Seats, Agency with its plan paid: the buy form      | `/v2-preview/screens/seats/paid`                         | screen    |                                       |
 | Seats, Pro with no seat free                        | `/v2-preview/screens/seats/pro-full`                     | screen    |                                       |

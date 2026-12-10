@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { PageShell } from '../../PageShell';
-import { Button } from '../../Button';
-import { LOG_IN, MARKETING_NAV } from '../../footer-links';
+import { HeaderSlot } from '../../HeaderSlot';
+import { MARKETING_NAV } from '../../footer-links';
 import { linkMap, type MapNode } from '../../../../lib/v2/view/home-graph';
 import type { HomeStory, Tone } from '../../../../lib/v2/view/home-story';
 import { TRIAL_DAYS } from '../../../../lib/v2/copy/account';
@@ -11,6 +11,8 @@ import { comingLabel } from '../../../../lib/v2/view/agencies';
 import { readout } from '../../../../lib/v2/view/readout';
 import { HOME_COPY } from '../../../../lib/v2/copy/home';
 import { count } from '../../../../lib/v2/words';
+import { ClosingGrades } from '../closing/ClosingGrades';
+import { CLOSING_COPY } from '../../../../lib/v2/copy/closing';
 import { AuditForm, START_THE_AUDIT } from './AuditForm';
 import { HomeMotion } from './HomeMotion';
 import s from './Home.module.css';
@@ -227,6 +229,12 @@ export function HomeScreen({ story, plans, real, start = false, signupHref }: Ho
     .filter(Boolean)
     .join(' · ');
   const showAi = !story.ai.hidden;
+  // The closing block's grades, as Product's (notes 101, 110): Technical SEO, and AI readability
+  // unless the switch hides it. Product's rule: shown while the letter is marked coming, too.
+  const closingGrades = [
+    { label: CLOSING_COPY.technical, ...story.seo },
+    ...(showAi ? [{ label: CLOSING_COPY.ai, letter: story.ai.letter, score: story.ai.total }] : []),
+  ];
   const templates = story.templates;
   const nojs = story.features.nojs;
   const grid = GRID(templates.length, nojs);
@@ -265,16 +273,15 @@ export function HomeScreen({ story, plans, real, start = false, signupHref }: Ho
         nav={MARKETING_NAV}
         footerThemeSwitch
         actions={
-          <>
-            <Button variant="quiet" href={LOG_IN.href}>
-              {LOG_IN.label}
-            </Button>
-            {signupHref ? (
-              <a className={c('btn inv')} href={signupHref}>
-                {HOME_COPY.startFree}
-              </a>
-            ) : null}
-          </>
+          <HeaderSlot
+            signup={
+              signupHref ? (
+                <a className={c('btn inv')} href={signupHref}>
+                  {HOME_COPY.startFree}
+                </a>
+              ) : null
+            }
+          />
         }
       >
         <main>
@@ -954,30 +961,17 @@ export function HomeScreen({ story, plans, real, start = false, signupHref }: Ho
 
             <section className={c('close2')} data-node="">
               <div className={c('wrap')}>
-                <div className={c('echo')} aria-hidden="true">
-                  <div className={c('ec')}>
-                    <div className={c('k2')}>Example · {story.domain}</div>
-                    <div className={c('eL')}>
-                      <Readout text={story.seo.letter} />
-                    </div>
-                    <div className={c('meter2')}>
-                      <i style={{ width: `${story.seo.score}%` }} />
-                    </div>
-                    <div className={c('sc79 tn')}>{story.seo.score} / 100</div>
-                  </div>
-                  <div className={c('ec you')}>
-                    <div className={c('k2')}>
+                <ClosingGrades
+                  c={c}
+                  host={story.domain}
+                  yours={
+                    <>
                       Yours · <span data-h="yourdom">yourdomain.com</span>
-                    </div>
-                    <div className={c('eL')}>
-                      <Readout text="withheld" />
-                    </div>
-                    <div className={c('meter2')}>
-                      <i />
-                    </div>
-                    <div className={c('sc79 prose')}>{HOME_COPY.close.yours}</div>
-                  </div>
-                </div>
+                    </>
+                  }
+                  grades={closingGrades}
+                  readout={(text) => <Readout text={text} />}
+                />
                 <h2>{HOME_COPY.close.h2}</h2>
                 <p className={c('lead')} style={{ margin: '14px auto 0' }}>
                   {HOME_COPY.formNote}.

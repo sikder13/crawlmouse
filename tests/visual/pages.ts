@@ -25,6 +25,7 @@ const ALL_PREVIEWS = REGISTRY.flatMap((p) =>
         kind: p.kind,
         slug: `${slugOf(p.path)}-${m.name}`,
         orange: m.orange,
+        accents: m.accents ?? p.accents,
       }))
     : [{ ...p, slug: slugOf(p.path), orange: p.orange ?? (p.kind === 'screen' ? 1 : null) }],
 );

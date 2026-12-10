@@ -40,7 +40,13 @@ describe('viewAt', () => {
     const v = viewAt(d, { accountId: BAD_ACCOUNT, now: d.as_of });
     expect(v.d.checks.some((c) => c.status === 'queued')).toBe(false);
     expect(v.inFlight).toEqual([
-      { siteId: '50000000-0000-4000-8000-000000000004', status: 'queued' },
+      {
+        siteId: '50000000-0000-4000-8000-000000000004',
+        status: 'queued',
+        checkId: expect.any(String),
+        trigger: 'manual',
+        queuedAt: '2026-10-30T10:04:50Z',
+      },
     ]);
     // 10:01:00Z: Friday's checks of three sites have started and not finished.
     const mid = viewAt(d, { accountId: BAD_ACCOUNT, now: '2026-10-30T10:01:00Z' });

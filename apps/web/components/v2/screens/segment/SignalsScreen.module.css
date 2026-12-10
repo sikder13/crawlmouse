@@ -15,6 +15,13 @@
   font-size: var(--v2-text-micro);
 }
 
+/* The one line on Free saying what Pro compares, when the audit named no competitor. */
+.note {
+  margin: 0;
+  font-size: var(--v2-text-small);
+  color: var(--v2-fg2);
+}
+
 .foot {
   padding: 12px 24px;
   font-size: var(--v2-text-micro);

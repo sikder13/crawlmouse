@@ -78,6 +78,7 @@ import {
   type ActionView,
 } from './account-actions';
 import { CAPABILITIES, type CapabilityKey } from './capabilities';
+import { freeView, type FreeView } from './dashboard-free';
 import { roleMay } from '../agency/guard';
 import {
   FREE_SCHEDULE,
@@ -308,6 +309,8 @@ export interface DashboardView {
   startPro: { title: string; body: string; start: ActionView } | null;
   /** The viewer's own v1 audits, in the sites card; null when they have none (CC-36 D5). */
   earlier: EarlierAuditsView | null;
+  /** The Free body (dashboard-free.ts), drawn in place of the rest; null on a paid plan or a trial. */
+  free: FreeView | null;
 }
 
 const HISTORY_CHECKS = 6;
@@ -1046,6 +1049,7 @@ function noSiteView(
     threeKinds: null,
     startPro: startPro(v, features),
     earlier,
+    free: null,
   };
 }
 
@@ -1341,5 +1345,6 @@ export function dashboardView(
         : null,
     startPro: startPro(v, features),
     earlier: earlierLine,
+    free: v.tier === 'free' ? freeView(v, result, fixes, rows, firstRun, next, slotsNote) : null,
   };
 }

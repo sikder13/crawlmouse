@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { AccountShell } from '../../AccountShell';
+import { AccountBlock, AccountShell } from '../../AccountShell';
 import { AccountSwitcher } from '../../AccountSwitcher';
 import { ThemeControl } from '../../ThemeControl';
 import { TrialCard } from '../../TrialCard';
@@ -13,9 +13,15 @@ import { ActionControl } from './ActionControl';
 export function AccountFrame({
   shell,
   currentIs,
+  title,
+  actions,
   children,
 }: {
   shell: ShellView;
+  /** The top bar's title where no rail item is this page's (an agency page shown to a non-agency). */
+  title?: string;
+  /** The page's actions in the top bar ("Add a site" on the dashboard). */
+  actions?: ReactNode;
   /** `location` on a page under its rail entry (a site page, under Sites). */
   currentIs?: 'page' | 'location';
   children: ReactNode;
@@ -26,8 +32,18 @@ export function AccountFrame({
     <AccountShell
       nav={shell.nav}
       badge={shell.badge}
-      account={shell.switcher ? <AccountSwitcher switcher={shell.switcher} /> : null}
+      account={
+        shell.switcher ? (
+          <AccountSwitcher switcher={shell.switcher} />
+        ) : (
+          <AccountBlock account={shell.me.account} line={shell.me.line} />
+        )
+      }
+      email={shell.me.email}
       currentIs={currentIs}
+      title={title}
+      planLine={shell.planLine}
+      actions={actions}
       card={
         p ? (
           <TrialCard

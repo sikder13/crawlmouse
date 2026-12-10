@@ -16,6 +16,7 @@ import {
   dayMonth,
   hourMinute,
   hourMinuteZoned,
+  nextMonthly,
   nextWeekly,
   weekday,
   weekdayTimeZoned,
@@ -156,8 +157,10 @@ export function nextCheck(
   dayDateOf: (ts: string) => string,
 ): string | null {
   const sch = s.schedule;
-  if (s.paused || !sch || sch.cadence !== 'weekly') return null;
-  const at = nextWeekly(
+  if (s.paused || !sch || (sch.cadence !== 'weekly' && sch.cadence !== 'monthly')) return null;
+  // Free runs monthly whatever the saved cadence, as claim_due_sites does (questions Q4).
+  const cadence = v.gates.schedule === 'monthly_first_site_only' ? 'monthly' : sch.cadence;
+  const at = (cadence === 'weekly' ? nextWeekly : nextMonthly)(
     { iso_weekday: sch.iso_weekday!, hour_local: sch.hour_local! },
     v.now,
     zoneOf(v),

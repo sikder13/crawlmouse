@@ -14,6 +14,7 @@ import { AccountFrame } from '../account/AccountFrame';
 import { ActionControl } from '../account/ActionControl';
 import { Notice, type NoticeView } from '../account/Notice';
 import { CardHead, GradeText } from '../account/parts';
+import { FreeBody } from './FreeBody';
 import { spokenRun, verdictCell } from '../account/verdict-cells';
 import shared from '../account/AccountScreen.module.css';
 import styles from './DashboardScreen.module.css';
@@ -561,6 +562,22 @@ export function DashboardScreen({
 }) {
   return (
     <AccountFrame shell={data.shell}>
+      {data.free ? (
+        <>
+          <Notice notice={notice} />
+          <FreeBody free={data.free} />
+        </>
+      ) : (
+        <PaidBody data={data} notice={notice} />
+      )}
+    </AccountFrame>
+  );
+}
+
+/** The dashboard on a paid plan or a trial: the header, the strip, the panels and the sites. */
+function PaidBody({ data, notice }: Props & { notice?: NoticeView | null }) {
+  return (
+    <>
       <Header data={data} />
       <Notice notice={notice} />
       {data.startPro ? (
@@ -610,6 +627,6 @@ export function DashboardScreen({
           ) : null}
         </>
       )}
-    </AccountFrame>
+    </>
   );
 }

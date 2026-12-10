@@ -174,16 +174,77 @@ describe('Check-email', () => {
   });
 });
 
+/** The three signed-in states the previews draw (lane e2). */
+const LANDED = {
+  trial: {
+    email: 'a@b.com',
+    next: '/dashboard',
+    said: { trial: { started: true as const, endsAt: '2026-11-08T02:41:00.000Z', zone: 'UTC' } },
+  },
+  free: { email: 'a@b.com', next: '/dashboard', said: { trial: { started: false as const } } },
+  'site-full': {
+    email: 'a@b.com',
+    next: '/dashboard?notice=upgrade_required',
+    said: { site: { host: 'b.example', added: false as const, limit: 1, tier: 'free' as const } },
+  },
+};
+
 describe('the orange convention, from the registry', () => {
   const door = PREVIEWS.filter((p) => /\/screens\/(signup|check-email|continue)/.test(p.path));
-  it('lists the eight door previews', () => {
-    expect(door).toHaveLength(8);
+  it('lists the twenty door previews', () => {
+    // Thirteen, and lane S 7's three resend states and four expired-link states.
+    expect(door).toHaveLength(20);
   });
-  it.each([
+  it.each<[string, string, number]>([
     ['Sign-up', signup(), 1],
     ['Check-email', checkEmail('from-audit', 'x.com'), 0],
+    [
+      'Check-email, resending',
+      renderToStaticMarkup(
+        <CheckEmailScreen kind="signin" site={null} checksPublic={false} resend="sending" />,
+      ),
+      0,
+    ],
+    [
+      'Check-email, sent again',
+      renderToStaticMarkup(
+        <CheckEmailScreen
+          kind="signin"
+          site={null}
+          checksPublic={false}
+          resend={{ sentAt: '2026-10-15T02:40:00.000Z', zone: 'UTC' }}
+        />,
+      ),
+      0,
+    ],
     ['Continue', renderToStaticMarkup(<ContinueScreen state="idle" />), 1],
     ['Continue, expired', renderToStaticMarkup(<ContinueScreen state="expired" />), 1],
+    ...(['verifying', 'verification', 'failed'] as const).map(
+      (resend) =>
+        [
+          `Check-email, resend ${resend}`,
+          renderToStaticMarkup(
+            <CheckEmailScreen kind="signin" site={null} checksPublic={false} resend={resend} />,
+          ),
+          0,
+        ] as [string, string, number],
+    ),
+    ...(['verifying', 'rate_limited', 'verification', 'failed'] as const).map(
+      (send) =>
+        [
+          `Continue, expired, ${send}`,
+          renderToStaticMarkup(<ContinueScreen state="expired" send={send} />),
+          1,
+        ] as [string, string, number],
+    ),
+    ...(['trial', 'free', 'site-full'] as const).map(
+      (state) =>
+        [
+          `Continue, ${state}`,
+          renderToStaticMarkup(<ContinueScreen state="idle" landed={LANDED[state]} />),
+          1,
+        ] as [string, string, number],
+    ),
   ])('%s shows %#: its registered count of orange elements', (_, markup, n) => {
     expect((markup.match(/data-v2-primary=""/g) ?? []).length).toBe(n);
   });

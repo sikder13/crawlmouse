@@ -143,7 +143,10 @@ const HIDE = `
 // The skip link (RC-20) is rendered off screen, so innerText reads it; the locked screens predate it.
 const ADDED =
   '[data-v2-addition], [data-v2-evidence], a[href="#v2-content"] { display: none !important; }';
-const SHELL = 'nav[aria-label="Primary"], footer';
+// The signed-in shell's links, top bar and foot link left the locked rail's design on purpose (PR a),
+// as __tests__/v2/_lib/lock.ts cuts them too; tests/visual/app-shell.spec.ts checks them instead.
+const SHELL =
+  'nav[aria-label="Primary"], footer, nav[aria-label="Main"], [data-v2-top-bar], [data-v2-rail-plan]';
 
 const collapse = (text: string) =>
   text
@@ -152,6 +155,11 @@ const collapse = (text: string) =>
     .trim();
 
 async function visibleText(page: Page, rebuilt?: LockedScreen) {
+  // On a phone the signed-in rail sits behind the top bar's menu (PR a), where the locked screens
+  // drew it inline above the page: it is read with the menu open, so its words are still compared.
+  await page.evaluate(() =>
+    document.querySelector('[data-v2-account-shell]')?.setAttribute('data-menu', 'open'),
+  );
   await page.addStyleTag({
     content: `${HIDE} ${SHELL} { display: none !important; } ${rebuilt ? ADDED : ''}`,
   });

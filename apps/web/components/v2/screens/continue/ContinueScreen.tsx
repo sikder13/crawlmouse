@@ -3,20 +3,30 @@
 import { useId, useState, type FormEvent } from 'react';
 import { track } from '@/lib/analytics';
 import type { DoorEvent } from '@/lib/auth/first-login';
+import type { LandingSaid } from '@/lib/auth/landing';
 import { AUTH_LINK_MINUTES } from '@/lib/auth/constants';
 import { safeNextPath } from '@/lib/safe-next-path';
 import { SignOutForm } from '../../../auth/SignOutForm';
 import { Button } from '../../Button';
 import { Field } from '../../Field';
 import { Heading } from '../../Heading';
+import { StatusPill } from '../../StatusPill';
 import { PageShell } from '../../PageShell';
 import layout from '../../layout.module.css';
 import { SEND_COPY } from '../signup/send-link';
-import { useLinkSender, VERIFYING_COPY } from '../signup/useLinkSender';
+import { useLinkSender, VERIFYING_COPY, type SendState } from '../signup/useLinkSender';
 import { LiveRegion } from '../signup/LiveRegion';
 import styles from '../check-email/Door.module.css';
+import { landedCopy } from './continue-copy';
 
 export type ContinueState = 'idle' | 'expired';
+
+/** The signed-in answer: whose account, where to go, and what the sign-in decided (lane e2). */
+export interface Landed {
+  email: string;
+  next: string;
+  said?: LandingSaid;
+}
 
 /**
  * Where a signed-in browser goes when the server's target is refused: `DASHBOARD` in
@@ -30,22 +40,36 @@ const SIGNED_IN_FALLBACK = '/dashboard';
  * asks for JSON, fires the funnel events the sign-in produced through track() (consent applies),
  * then navigates; without it the form posts and the server redirects.
  */
-export function ContinueScreen({ state: initial }: { state: ContinueState }) {
+export function ContinueScreen({
+  state: initial,
+  landed,
+  send,
+}: {
+  state: ContinueState;
+  /** Drawn at once instead of the Continue button: the previews' signed-in states. */
+  landed?: Landed;
+  /** Fixes the expired form's send for previews (D2 co_verify, co_toomany, co_notperson, co_failed). */
+  send?: SendState;
+}) {
   const [state, setState] = useState<ContinueState>(initial);
   return (
     <PageShell header="app" footer={false}>
       <main className={`${layout.wrap} ${styles.main}`}>
         <section className={styles.column}>
-          {state === 'idle' ? <Idle onExpired={() => setState('expired')} /> : <Expired />}
+          {state === 'idle' ? (
+            <Idle onExpired={() => setState('expired')} landed={landed} />
+          ) : (
+            <Expired fixed={send} />
+          )}
         </section>
       </main>
     </PageShell>
   );
 }
 
-function Idle({ onExpired }: { onExpired: () => void }) {
+function Idle({ onExpired, landed }: { onExpired: () => void; landed?: Landed }) {
   const [busy, setBusy] = useState(false);
-  const [signedIn, setSignedIn] = useState<{ email: string; next: string } | null>(null);
+  const [signedIn, setSignedIn] = useState<Landed | null>(landed ?? null);
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -56,7 +80,12 @@ function Idle({ onExpired }: { onExpired: () => void }) {
         method: 'POST',
         headers: { Accept: 'application/json' },
       });
-      const body = (await res.json()) as { next?: unknown; events?: DoorEvent[]; email?: unknown };
+      const body = (await res.json()) as {
+        next?: unknown;
+        events?: DoorEvent[];
+        email?: unknown;
+        said?: LandingSaid;
+      };
       if (typeof body.next !== 'string') throw new Error('no target');
       for (const ev of body.events ?? []) track(ev.name, ev.props);
       // The server sends a same-origin path; this holds the browser to the rule the server applies
@@ -65,7 +94,8 @@ function Idle({ onExpired }: { onExpired: () => void }) {
       const next = safeNextPath(body.next) ?? SIGNED_IN_FALLBACK;
       if (next.startsWith('/login/verify/continue')) onExpired();
       // Name the account before going on (Q3 of CC-V1FIX), so a link someone else sent is seen as theirs.
-      else if (typeof body.email === 'string') setSignedIn({ email: body.email, next });
+      else if (typeof body.email === 'string')
+        setSignedIn({ email: body.email, next, ...(body.said ? { said: body.said } : {}) });
       else window.location.assign(next);
     } catch {
       // Fall back to the plain post: the server answers it with a redirect.
@@ -93,19 +123,35 @@ function Idle({ onExpired }: { onExpired: () => void }) {
 }
 
 /**
- * The account the link signed in. "Sign out" posts to /api/auth/logout, which ends this browser's
- * session only (`scope: 'local'`), so a real owner signed in elsewhere is not signed out there.
+ * The account the link signed in, and what the sign-in decided: a trial started or refused, the
+ * named site added or not (continue-copy.ts). "Sign out" posts to /api/auth/logout, which ends this
+ * browser's session only (`scope: 'local'`), so a real owner signed in elsewhere is not signed out
+ * there.
  */
-function SignedIn({ email, next }: { email: string; next: string }) {
+function SignedIn({ email, next, said }: Landed) {
+  const copy = landedCopy(said);
+  // The dashboard is Sites in the account's navigation; any other target keeps "Continue".
+  const toSites =
+    copy !== null && new URL(next, 'https://x.invalid').pathname === SIGNED_IN_FALLBACK;
   return (
     <>
       <Heading level={1} size="m">
-        You’re signed in.
+        {copy?.heading ?? 'You’re signed in.'}
       </Heading>
+      {copy?.pill ? (
+        <p className={styles.pill}>
+          <StatusPill state={copy.pill.state}>{copy.pill.text}</StatusPill>
+        </p>
+      ) : null}
       <p className={styles.lead}>Signed in as {email}.</p>
+      {copy?.lines.map((line) => (
+        <p key={line} className={styles.landed} data-landed-line>
+          {line}
+        </p>
+      ))}
       <div className={styles.actions}>
         <Button variant="primary" onClick={() => window.location.assign(next)}>
-          Continue
+          {toSites ? 'Go to Sites' : 'Continue'}
         </Button>
       </div>
       <SignOutForm className={styles.actions}>
@@ -116,10 +162,10 @@ function SignedIn({ email, next }: { email: string; next: string }) {
   );
 }
 
-function Expired() {
+function Expired({ fixed }: { fixed?: SendState }) {
   const ids = useId();
   const sender = useLinkSender();
-  const { state } = sender;
+  const state = fixed ?? sender.state;
 
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -160,12 +206,12 @@ function Expired() {
         <LiveRegion
           role="alert"
           id={`${ids}-error`}
-          className={styles.error}
+          className={`${styles.msg} ${styles.msgErr}`}
           text={refused ? SEND_COPY[refused] : null}
         />
         <LiveRegion
           role="status"
-          className={styles.message}
+          className={state === 'verifying' ? styles.msg : styles.message}
           text={
             state === 'sent'
               ? `Sent. Check your email; the new link works for ${AUTH_LINK_MINUTES} minutes.`

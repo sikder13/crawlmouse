@@ -20,7 +20,9 @@ const render = (name: Parameters<typeof dashboardPreview>[0]) =>
 const primaries = (html: string) => html.match(/data-v2-primary=""/g) ?? [];
 /** The rail's link labels in order, counts removed, from a nav's markup. */
 const railLabels = (nav: string) =>
-  [...nav.matchAll(/<a [^>]*>([^<]+)/g)].map((m) => m[1]!.trim().replaceAll('&amp;', '&'));
+  [...nav.matchAll(/<a [^>]*>(?:<span>)?([^<]+)/g)].map((m) =>
+    m[1]!.trim().replaceAll('&amp;', '&'),
+  );
 
 describe.each([
   ['day0', 'Final-Dashboard-Day0.dc.html', 'dashboard-day0'],
@@ -39,14 +41,21 @@ describe.each([
   });
 
   it('has the rail’s links in the locked order, with Seats before Settings, counted from the view model', () => {
-    const [ours] = withoutShell(html).cut;
+    // Ours: the rail's links, then Plan & billing, which the shell keeps in the rail's foot (PR a).
+    const ours = withoutShell(html)
+      .cut.filter((c) => /aria-label="Main"|data-v2-rail-plan=""/.test(c))
+      .join('');
     const [theirs] = withoutShell(lockedHtml).cut;
     // The locked rail has no Seats; it was reached only by typing its address (D-24, F-287). Nor
     // Plan & billing, reached only through Settings (note 015); both previews read as the owner.
-    const locked = railLabels(theirs!);
+    // v2-flows §1 lists Reports before Competitors; the locked rail had them the other way round.
+    const lockedOrder = railLabels(theirs!);
+    const locked = lockedOrder.filter((l) => l !== 'Reports');
+    locked.splice(locked.indexOf('Competitors'), 0, 'Reports');
+    expect(lockedOrder).toContain('Reports');
     const settings = locked.indexOf('Settings');
     expect(settings).toBeGreaterThan(0);
-    expect(railLabels(ours!)).toEqual([
+    expect(railLabels(ours)).toEqual([
       ...locked.slice(0, settings),
       'Seats',
       ...locked.slice(settings),
@@ -54,9 +63,9 @@ describe.each([
     ]);
     const data = dashboardPreview(name);
     for (const n of data.shell.nav) {
-      if (n.count) expect(ours).toContain(`${n.label} <span`);
+      if (n.count) expect(ours).toContain(`<span>${n.label}</span><span`);
     }
-    expect(ours).toMatch(/aria-current="page"[^>]*>Sites[ <]/);
+    expect(ours).toMatch(/aria-current="page"[^>]*><span>Sites</);
   });
 
   it('has exactly one orange element, in the header (DESIGN-LOCK §7.5)', () => {
@@ -140,7 +149,8 @@ describe('Each action’s context reaches the page it is on', () => {
 
   it.each(['day0', 'home', 'clean', 'withheld'] as const)('dashboard, %s', (name) => {
     const data = dashboardPreview(name);
-    const found = contexts(data);
+    // On Free the screen draws the shell and the Free body in place of the rest (DashboardScreen).
+    const found = contexts(data.free ? { shell: data.shell, free: data.free } : data);
     const page = text(renderToStaticMarkup(<DashboardScreen data={data} />));
     for (const c of found) expect(page, c).toContain(c);
     if (name === 'home') expect(found).toContain('the other changes');

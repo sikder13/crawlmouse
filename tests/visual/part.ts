@@ -58,6 +58,7 @@ export function routesNamedIn(source: string): string[] {
 /** Specs that do not loop over the previews: they run in the first share only, not once per share. */
 export const ONCE_SPECS = [
   'changes-log-fit.spec.ts',
+  'header-one.spec.ts',
   'copy.spec.ts',
   'site-settings-fit.spec.ts',
   'frames.spec.ts',
@@ -72,4 +73,11 @@ export const ONCE_SPECS = [
   'shell.spec.ts',
   'switch.spec.ts',
   'finish.spec.ts',
+  'app-shell.spec.ts',
+  // Opens five fix previews by name; run in every share it compiled them cold past page.goto's
+  // 120 s in a share that did not own them (#345).
+  'fix-narrow.spec.ts',
+  // Opens Home and Product by name; run in every share it opened them cold in the two shares that
+  // did not own them, and failed there on page.goto (#345, note 166).
+  'footer-meets-page.spec.ts',
 ] as const;

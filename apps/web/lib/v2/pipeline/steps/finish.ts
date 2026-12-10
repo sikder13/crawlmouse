@@ -238,7 +238,14 @@ export function finishSteps(
       //   check.ts drops the request from a continuation's event);
       // - a run that met another worker release (a deploy during the pause): it ends now with what
       //   the earlier release read.
-      if (next.action === 'defer' && so?.fullRendered === undefined && so?.redeployed !== true) {
+      // - a first audit (note 174): the person is on the page waiting for the grade. An hour's wait
+      //   reads as a fault, so it ends now, partial, with the reasons it stopped for.
+      if (
+        next.action === 'defer' &&
+        so?.fullRendered === undefined &&
+        so?.redeployed !== true &&
+        check.trigger !== 'first_audit'
+      ) {
         const { continuation, resumeInMs } = next;
         return {
           status,

@@ -10,13 +10,19 @@ export interface PreviewEntry {
    * For a screen that changes as a recording plays: the moments the visual harness opens it at,
    * as query strings, each with the number of orange elements it shows then (rule 3).
    */
-  moments?: { name: string; query: string; orange: 0 | 1 }[];
+  moments?: { name: string; query: string; orange: 0 | 1; accents?: readonly string[] }[];
   /**
    * A screen with no action for the reader shows no orange element; one otherwise. The approved
    * Home (note 057) shows four: its two "Start the audit" buttons, and the Pro plan's button and
    * its "14 days free, no card" tag.
    */
   orange?: 0 | 1 | 4;
+  /**
+   * Where the page's finalized design file draws more than one accent control (note 111): the
+   * orange elements' text, one entry per element. Rule 3 then checks the page's orange elements
+   * are exactly these, in place of counting them with `orange`.
+   */
+  accents?: readonly string[];
   /**
    * `screen`: the page is laid out against the reader's screen (the approved Home sizes its first
    * screen and type by the viewport's height), so growing the viewport to the page's height never
@@ -208,12 +214,103 @@ export const PREVIEWS: PreviewEntry[] = [
   { path: '/v2-preview/screens/fix/resolved', name: 'Fix, resolved', kind: 'screen', orange: 0 },
   { path: '/v2-preview/screens/dashboard/day0', name: 'Final-Dashboard-Day0', kind: 'screen' },
   { path: '/v2-preview/screens/dashboard', name: 'Final-Dashboard', kind: 'screen' },
+  // The Pro dashboard (v2-dashboard-pro.html), S1: a week with changes, a quiet week, a payment due.
+  { path: '/v2-preview/screens/dashboard-pro', name: 'Final-Dashboard-Pro', kind: 'screen' },
+  {
+    path: '/v2-preview/screens/dashboard-pro/quiet',
+    name: 'Dashboard Pro, quiet week',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/dashboard-pro/payfail',
+    name: 'Dashboard Pro, payment due',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/dashboard-pro/done',
+    name: 'Dashboard Pro, first result',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/dashboard-pro/waiting',
+    name: 'Dashboard Pro, fix re-checking',
+    kind: 'screen',
+  },
+  // The Pro Reports page (v2-reports.html), S1: a PDF just made, a fix proven, no site yet.
+  { path: '/v2-preview/screens/reports-pro', name: 'Final-Reports-Pro', kind: 'screen' },
+  {
+    path: '/v2-preview/screens/reports-pro/proof',
+    name: 'Reports Pro, fix proven',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/reports-pro/empty',
+    name: 'Reports Pro, no site yet',
+    kind: 'screen',
+  },
   {
     path: '/v2-preview/screens/dashboard/clean',
     name: 'Dashboard, clean (stand-in Free account, H5)',
     kind: 'screen',
   },
   { path: '/v2-preview/screens/dashboard/withheld', name: 'Dashboard, withheld', kind: 'screen' },
+  // b2: the dashboard on Free (d1 v2-dashboard-free.html), on stand-in accounts built from bad-site.
+  { path: '/v2-preview/screens/dashboard/free', name: 'Dashboard, back on Free', kind: 'screen' },
+  {
+    path: '/v2-preview/screens/dashboard/free-first',
+    name: 'Dashboard, Free, first check done',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/dashboard/free-proven',
+    name: 'Dashboard, Free, a fix proven',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/dashboard/free-change',
+    name: 'Dashboard, Free, a change the monthly check found',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/dashboard/free-paused',
+    name: 'Dashboard, Free, a second site paused',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/dashboard/free-rechecks',
+    name: 'Dashboard, Free, both re-checks used',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/fix-account/open',
+    name: 'Fix, signed in, open, Free opens it',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/fix-account/locked',
+    name: 'Fix, signed in, behind the Pro wall',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/fix-account/rechecking',
+    name: 'Fix, signed in, re-checking after Mark done',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/fix-account/reopened',
+    name: 'Fix, signed in, open again after its re-check',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/fix-account/proven',
+    name: 'Fix, signed in, fixed and proven by its re-check',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/fix-account/no-answer',
+    name: 'Fix, signed in, its re-check could not verify it',
+    kind: 'screen',
+  },
   { path: '/v2-preview/screens/site', name: 'Final-Site', kind: 'screen' },
   {
     path: '/v2-preview/screens/site/clean',
@@ -221,6 +318,7 @@ export const PREVIEWS: PreviewEntry[] = [
     kind: 'screen',
   },
   { path: '/v2-preview/screens/site/withheld', name: 'Site, withheld', kind: 'screen' },
+  { path: '/v2-preview/screens/site/running', name: 'Site, a re-check running', kind: 'screen' },
   { path: '/v2-preview/screens/dashboard/no-site', name: 'Dashboard, no site', kind: 'screen' },
   // CC-36 D5: a viewer who used v1, before a site is added.
   {
@@ -380,6 +478,37 @@ export const PREVIEWS: PreviewEntry[] = [
     kind: 'screen',
     orange: 0,
   },
+  {
+    path: '/v2-preview/screens/check-email/resending',
+    name: 'Check-email, resending',
+    kind: 'screen',
+    orange: 0,
+  },
+  {
+    path: '/v2-preview/screens/check-email/sent-again',
+    name: 'Check-email, sent again',
+    kind: 'screen',
+    orange: 0,
+  },
+  // Lane S 7: the resend states the auth design lacked, boxed as D2's small-pages file draws them.
+  {
+    path: '/v2-preview/screens/check-email/person-check',
+    name: 'Check-email, sending again: person check',
+    kind: 'screen',
+    orange: 0,
+  },
+  {
+    path: '/v2-preview/screens/check-email/not-a-person',
+    name: 'Check-email, sending again: person check failed',
+    kind: 'screen',
+    orange: 0,
+  },
+  {
+    path: '/v2-preview/screens/check-email/send-failed',
+    name: 'Check-email, sending again: could not send',
+    kind: 'screen',
+    orange: 0,
+  },
   // Lane e, Log in. Its orange element is "Send my sign-in link" ("Try again" once a send failed).
   { path: '/v2-preview/screens/login', name: 'Log in', kind: 'screen' },
   { path: '/v2-preview/screens/login/person-check', name: 'Log in, person check', kind: 'screen' },
@@ -399,6 +528,35 @@ export const PREVIEWS: PreviewEntry[] = [
   },
   { path: '/v2-preview/screens/continue', name: 'Continue', kind: 'screen' },
   { path: '/v2-preview/screens/continue/expired', name: 'Continue, link expired', kind: 'screen' },
+  // Lane S 7: a new link from the expired page, in each state D2's small-pages file draws.
+  {
+    path: '/v2-preview/screens/continue/expired-person-check',
+    name: 'Continue, link expired: person check',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/continue/expired-too-many',
+    name: 'Continue, link expired: too many links',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/continue/expired-not-a-person',
+    name: 'Continue, link expired: person check failed',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/continue/expired-failed',
+    name: 'Continue, link expired: could not send',
+    kind: 'screen',
+  },
+  // Lane e2: what the sign-in decided, said before going on.
+  { path: '/v2-preview/screens/continue/trial', name: 'Continue, trial started', kind: 'screen' },
+  { path: '/v2-preview/screens/continue/free', name: 'Continue, on Free', kind: 'screen' },
+  {
+    path: '/v2-preview/screens/continue/site-full',
+    name: 'Continue, site not added',
+    kind: 'screen',
+  },
   // CC-31, seats and invitations. Seats' orange element is "Invite someone", shown to a reader who
   // may invite while a seat is free; the other three states offer no invitation.
   { path: '/v2-preview/screens/seats', name: 'Final-Ag-Seats (Northwind)', kind: 'screen' },
@@ -467,8 +625,21 @@ export const PREVIEWS: PreviewEntry[] = [
   // CC-29: Pricing's orange element is the Pro button (DESIGN-LOCK §6); signed in with the Pro trial
   // used, it is the Pro checkout. The Agency trial's is "Start a 14-day trial"; a used trial shows no
   // form and asks nothing of the reader.
-  { path: '/v2-preview/screens/pricing', name: 'Final-Pricing', kind: 'screen' },
-  { path: '/v2-preview/screens/pricing/signed-in', name: 'Pricing, signed in', kind: 'screen' },
+  // Pricing and Product: the accents pricing-hifi.html and product-v2.html draw (note 111): the Pro
+  // card, the feature table's Pro button and the closing form; the hero form, the plans' Pro button
+  // and the closing form.
+  {
+    path: '/v2-preview/screens/pricing',
+    name: 'Final-Pricing',
+    kind: 'screen',
+    accents: ['Start with 14 days of Pro', 'Start with 14 days of Pro', 'Start the audit'],
+  },
+  {
+    path: '/v2-preview/screens/pricing/signed-in',
+    name: 'Pricing, signed in',
+    kind: 'screen',
+    accents: ['Choose Pro', 'Choose Pro', 'Start the audit'],
+  },
   { path: '/v2-preview/screens/agency-trial', name: 'Final-AgencyTrial', kind: 'screen' },
   {
     path: '/v2-preview/screens/agency-trial/returning',
@@ -491,12 +662,12 @@ export const PREVIEWS: PreviewEntry[] = [
   // closing audit's button. The /check pages have no artboard: each is the Home screen's parts,
   // with the hero form's button orange.
   { path: '/v2-preview/screens/agencies', name: 'Final-Agencies', kind: 'screen' },
-  // Note 030, the Product page: one moment per hero state. Its orange element is the hero's audit
-  // button.
+  // Note 030, the Product page: one moment per hero state.
   {
     path: '/v2-preview/screens/product',
     name: 'Final-Product',
     kind: 'screen',
+    accents: ['Start the audit', 'Start with 14 days of Pro', 'Start the audit'],
     moments: [
       { name: 'thin', query: '?s=thin', orange: 1 },
       { name: 'ch', query: '?s=ch', orange: 1 },

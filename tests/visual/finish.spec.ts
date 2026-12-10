@@ -150,20 +150,22 @@ test.describe('primitive finish, the Button’s own face', () => {
   }) => {
     // A kept page's body is v1 content in Geist (KeptShell's `font-sans` canvas). Every Button on
     // it today sits in the v2 header or keep bar, which are Plex already, so inheriting would pass
-    // there too. The vector where the two differ: the same Button placed in the Geist body.
-    // /bot: an untoned kept page (keptPage, no tone), so its body keeps v1's Geist.
-    await openPreview(page, '/kept-preview/bot');
+    // there too. The vector where the two differ: the same Button placed in a Geist body. No kept
+    // preview is untoned any more (/bot took the legal shell in #341, /status a shell of its own),
+    // so the body is built here with the shell's own canvas class, inside a kept page. /blog is
+    // drawn in KeptShell (BlogShell), the one shell that sets data-v2-kept; the legal shell does not.
+    await openPreview(page, '/kept-preview/blog');
     const seen = await page.evaluate(() => {
       const first = (el: Element) =>
         (getComputedStyle(el).fontFamily.split(',')[0] ?? '').replace(/["']/g, '').trim();
       const kept = document.querySelector('[data-v2-kept]');
-      const body = Array.from(kept?.querySelectorAll('div') ?? []).find(
-        (el) => first(el) === 'Geist',
-      );
+      const body = document.createElement('div');
+      body.className = 'font-sans';
+      kept?.append(body);
       const button = Array.from(kept?.querySelectorAll('a, button') ?? []).find(
         (el) => (el.textContent ?? '').trim() === 'Log in',
       );
-      if (!body || !button) return null;
+      if (!kept || !button) return null;
       const copy = button.cloneNode(true) as Element;
       body.prepend(copy);
       return { body: first(body), original: first(button), placed: first(copy) };
@@ -203,3 +205,49 @@ test.describe('primitive finish, reduced motion', () => {
     await context.close();
   });
 });
+
+/**
+ * Pricing's buttons as pricing-hifi.html draws them (notes 110, 111): the closing form's button and
+ * the feature table's Pro button are `btn acc` (section.final, :767), and Agency, not on sale, is a
+ * dimmed `span.btn` with aria-disabled in its card and in the table (:726, :767). Production drew
+ * the first two plain and Agency as a live "Start free" link. A screenshot under the tolerance can
+ * hold either, so the computed values are read here.
+ */
+for (const scheme of SCHEMES) {
+  test.describe(`Pricing's closing button, ${scheme}`, () => {
+    test.use({ viewport: { width: 1280, height: 900 }, colorScheme: scheme });
+
+    test('Start the audit is the accent button, fill and edge', async ({ page }) => {
+      await openPreview(page, '/v2-preview/screens/pricing');
+      const start = page.getByRole('button', { name: 'Start the audit' });
+      await expect(start).toHaveCount(1);
+      expect(await style(start, 'background-color')).toBe(ACCENT[scheme]);
+      expect(await style(start, 'border-top-color')).toBe(ACCENT[scheme]);
+    });
+
+    test("the feature table's Pro button is the accent, as the file's last row draws it", async ({
+      page,
+    }) => {
+      await openPreview(page, '/v2-preview/screens/pricing');
+      const pro = page.getByRole('table').getByRole('link', { name: 'Start with 14 days of Pro' });
+      await expect(pro).toHaveCount(1);
+      expect(await style(pro, 'background-color')).toBe(ACCENT[scheme]);
+      expect(await style(pro, 'border-top-color')).toBe(ACCENT[scheme]);
+    });
+
+    test('Agency, not on sale: the card and the table draw the file’s dimmed, disabled button', async ({
+      page,
+    }) => {
+      await openPreview(page, '/v2-preview/screens/pricing?agency=closed');
+      for (const where of [page.getByRole('group', { name: 'Agency' }), page.getByRole('table')]) {
+        const waiting = where.getByText('Opens shortly', { exact: true });
+        await expect(waiting).toHaveCount(1);
+        expect(await waiting.evaluate((el) => el.tagName)).toBe('SPAN');
+        await expect(waiting).toHaveAttribute('aria-disabled', 'true');
+        expect(await style(waiting, 'opacity')).toBe('0.6');
+        expect(await style(waiting, 'cursor')).toBe('default');
+        await expect(where.getByRole('link', { name: 'Start free' })).toHaveCount(0);
+      }
+    });
+  });
+}

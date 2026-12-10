@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   ALERTS_SENDER,
   AUTH_LINK_MINUTES,
@@ -16,13 +16,23 @@ import { Heading } from '../../Heading';
 import { PageShell } from '../../PageShell';
 import layout from '../../layout.module.css';
 import { cadenceOf, trialDays } from '../signup/door-copy';
-import { readPending, SEND_COPY, type LinkRequest } from '../signup/send-link';
+import { browserZone, readPending, SEND_COPY, type LinkRequest } from '../signup/send-link';
 import { useLinkSender, VERIFYING_COPY } from '../signup/useLinkSender';
 import { LiveRegion } from '../signup/LiveRegion';
+import { hourMinuteZoned } from '@/lib/v2/format';
 import { numberWord } from '@/lib/v2/words';
 import styles from './Door.module.css';
 
 export type CheckEmailKind = 'signin' | 'named-site' | 'from-audit';
+
+/** When a resend went, and the zone to say it in: the browser's, since there may be no account yet. */
+interface SentAgain {
+  sentAt: string;
+  zone: string;
+}
+
+/** The resend states a preview can fix besides sending and sent (D2 ce_verify, ce_notperson, ce_failed). */
+export type FixedSend = 'verifying' | 'verification' | 'failed';
 
 /** How long an anonymous audit stays visible, in hours (FACTS: 24). */
 const ANONYMOUS_VISIBLE_HOURS = ANONYMOUS_VISIBLE_MS / 3_600_000;
@@ -42,12 +52,18 @@ export function CheckEmailScreen({
   site,
   checksPublic,
   email: fixedEmail,
+  resend: fixedResend,
 }: {
   kind: CheckEmailKind;
   /** A hostname, already validated by the route; null for the sign-in kind. */
   site: string | null;
   checksPublic: boolean;
   email?: string;
+  /**
+   * Fixes the resend's state for previews: on its way, the person check running, refused by it,
+   * not sent, or sent at a time.
+   */
+  resend?: 'sending' | FixedSend | SentAgain;
 }) {
   const [pending, setPending] = useState<LinkRequest | null>(
     fixedEmail ? { email: fixedEmail } : null,
@@ -55,16 +71,33 @@ export function CheckEmailScreen({
   useEffect(() => {
     if (!fixedEmail) setPending(readPending());
   }, [fixedEmail]);
-  const sender = useLinkSender();
+  const [sentAgain, setSentAgain] = useState<SentAgain | null>(null);
+  const onSent = useCallback(
+    () => setSentAgain({ sentAt: new Date().toISOString(), zone: browserZone() ?? 'UTC' }),
+    [],
+  );
+  const sender = useLinkSender(onSent);
+  const fixedSend =
+    typeof fixedResend === 'string' && fixedResend !== 'sending' ? fixedResend : null;
+  const state = fixedSend ?? sender.state;
+  const sending = fixedResend === 'sending' || state === 'verifying' || state === 'sending';
+  const sentAt =
+    typeof fixedResend === 'object' ? fixedResend : state === 'sent' ? sentAgain : null;
   // The page says to wait a minute before sending again: the button waits that long after the page
   // opens and after each link it sends.
   const [canResend, setCanResend] = useState(false);
   const sent = sender.state === 'sent';
+  // A preview of a refused resend shows the button as it is by then: the minute has passed.
+  const refusedPreview = fixedSend !== null && fixedSend !== 'verifying';
   useEffect(() => {
+    if (refusedPreview) {
+      setCanResend(true);
+      return;
+    }
     setCanResend(false);
     const t = window.setTimeout(() => setCanResend(true), RESEND_HINT_MINUTES * 60_000);
     return () => window.clearTimeout(t);
-  }, [sent]);
+  }, [sent, refusedPreview]);
   const masked = pending ? maskEmail(pending.email) : null;
   const fromAudit = kind === 'from-audit';
   const goBack = () => window.history.back();
@@ -79,7 +112,7 @@ export function CheckEmailScreen({
     </Button>
   );
 
-  const refused = sender.state in SEND_COPY ? (sender.state as keyof typeof SEND_COPY) : null;
+  const refused = state in SEND_COPY ? (state as keyof typeof SEND_COPY) : null;
   return (
     <PageShell header="app" footer={false} actions={back}>
       <main className={`${layout.wrap} ${styles.main}`}>
@@ -138,39 +171,63 @@ export function CheckEmailScreen({
           )}
 
           <div className={styles.rows}>
-            <div className={styles.rowLine}>
+            <div className={styles.rowLine} data-resend-row="">
               <span>Nothing after {minutes(RESEND_HINT_MINUTES, true)}? Check spam first.</span>
               <Button
                 variant="quiet"
                 size="sm"
-                disabled={
-                  !canResend ||
-                  !pending ||
-                  sender.state === 'verifying' ||
-                  sender.state === 'sending'
-                }
+                disabled={!canResend || !pending || sending}
                 onClick={() => pending && sender.request(pending)}
               >
-                Send the link again
+                {sending ? (
+                  <>
+                    <span className={styles.spin} aria-hidden="true" />
+                    Sending…
+                  </>
+                ) : (
+                  'Send the link again'
+                )}
               </Button>
             </div>
             {sender.widget}
             <LiveRegion
               role="alert"
-              className={styles.error}
+              className={`${styles.msg} ${styles.msgErr}`}
               text={refused ? SEND_COPY[refused] : null}
             />
-            <LiveRegion
+            {/* One live region throughout: D2's boxed info notice once the link is sent again
+                (ck_resent), the person check's line while it runs, and empty before either. */}
+            <div
               role="status"
-              className={styles.message}
-              text={
-                sender.state === 'sent'
-                  ? 'Sent again. The earlier link no longer works.'
-                  : sender.state === 'verifying'
-                    ? VERIFYING_COPY
-                    : null
+              data-v2-addition=""
+              data-v2-note={sentAt !== null ? 'info' : undefined}
+              className={
+                sentAt !== null ? styles.note : state === 'verifying' ? styles.msg : layout.srOnly
               }
-            />
+            >
+              {sentAt !== null ? (
+                <>
+                  <span className={styles.noteMark}>
+                    <svg viewBox="0 0 12 12" aria-hidden="true">
+                      <path
+                        d="M2.5 6.2 5 8.5l4.5-5"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.6"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  </span>
+                  <p>
+                    <b>Sent again at {hourMinuteZoned(sentAt.sentAt, sentAt.zone)}.</b> The earlier
+                    link no longer works; use the newest email.
+                  </p>
+                </>
+              ) : state === 'verifying' ? (
+                VERIFYING_COPY
+              ) : null}
+            </div>
             <div className={styles.rowLine}>
               <span>Wrong address?</span>
               {fromAudit ? (

@@ -26,6 +26,7 @@ import {
   primarySites,
   resultChecks,
   viewAt,
+  type AccountView,
   type Viewer,
 } from './account';
 import { ACCOUNT_ACTIONS, action, type ActionView, type RouteSpec } from './account-actions';
@@ -38,8 +39,9 @@ import {
   OWN_ACCOUNT_COPY as OWN,
   REFUSAL_SENTENCES,
   SETTINGS_NOTICES as NOTICES,
+  type Notice,
 } from '../copy/settings-notices';
-import { EMAIL_UNDO_DAYS } from '../account/email-change-page';
+import { EMAIL_CHANGE_LINK_MINUTES, EMAIL_UNDO_DAYS } from '../account/email-change-page';
 import type { SeatRole } from '../account/profile';
 import { SUPPORT_COPY } from '../copy/support';
 import { supportMailto } from '../support/mailto';
@@ -252,7 +254,16 @@ export interface EmailKindRowView {
 
 export interface SettingsView {
   shell: ShellView;
-  header: { title: string; line: string };
+  header: {
+    title: string;
+    line: string;
+    /** The sentence the page opens with (v2-settings.html): the sites watched, or Free's terms. */
+    headline: string;
+    body: string | null;
+    /** Plan & billing for the owner, Sites before any site; null otherwise. Never the orange one. */
+    action: ActionView | null;
+    facts: { title: string; rows: { label: string; value: string; note: string | null }[] };
+  };
   account: {
     title: string;
     email: FieldView;
@@ -281,6 +292,10 @@ export interface SettingsView {
   };
   plan: {
     title: string;
+    /** Plan & billing's headline (v2-plan.html): the plan as it stands, in the same order as `note`. */
+    headline: string;
+    /** "Your plan" beside the headline: the plan, when it renews or ends, the card, the sites. */
+    facts: { title: string; rows: { label: string; value: string; note: string | null }[] };
     name: string;
     left: string | null;
     /** The trial's end and what the card on file means, or Free's limits; null on a paid plan. */
@@ -468,6 +483,15 @@ export function settingsView(
     Date.parse(pastDueSince) + PAST_DUE_GRACE_DAYS * 86_400_000,
   ).toISOString();
   const monthly = v.tier === 'agency' ? AGENCY_MONTHLY : PRO_MONTHLY;
+  const P = COPY.planHead;
+  // On Free straight after a trial: the state before Free, from the account's own history.
+  const before = a.state === 'free' ? a.state_history.at(-2)?.state : undefined;
+  const endedTrial =
+    before === 'pro_trial'
+      ? ('pro' as const)
+      : before === 'agency_trial'
+        ? ('agency' as const)
+        : null;
   // A trial with a card becomes the plan at its end, and an account past due on Free gets back by
   // updating its card: neither has a Keep. A trial with no card keeps its plan; Free chooses Pro.
   const keep =
@@ -523,6 +547,7 @@ export function settingsView(
     header: {
       title: COPY.title,
       line: [a.email, trial ? COPY.trialLeft(plan, days!) : plan].join(' · '),
+      ...settingsHead(v, owner),
     },
     account: {
       title: COPY.accountTitle,
@@ -578,6 +603,72 @@ export function settingsView(
     },
     plan: {
       title: COPY.planTitle,
+      headline:
+        cardTrial && ending !== null
+          ? P.trialEnds(plan, date(ending))
+          : trial
+            ? P.trialEnds(plan, date(a.trial_ends_at!))
+            : pastDue
+              ? P.pastDue(v.tier === 'free')
+              : ending !== null
+                ? P.cancelled(plan, date(ending))
+                : paid
+                  ? a.billing_period_months === 12
+                    ? P.paid(plan, yearly, 'year')
+                    : P.paid(plan, monthly, 'month')
+                  : endedTrial !== null
+                    ? P.trialEnded(PLAN_NAMES[endedTrial])
+                    : P.free(a.limits.sites, FREE_SCHEDULE[GATES.free.schedule]),
+      facts: {
+        title: P.factsTitle,
+        rows: [
+          {
+            label: P.plan,
+            value: trial
+              ? COPY.trialName(plan)
+              : paid
+                ? P.planPeriod(plan, a.billing_period_months === 12 ? 'yearly' : 'monthly')
+                : plan,
+            note: null,
+          },
+          // Next payment: the period end of a subscription not set to cancel and not past due.
+          ...(paid && !trial && !pastDue && ending === null && a.renews_at !== null
+            ? [
+                {
+                  label: P.nextPayment,
+                  value: P.payment(
+                    date(a.renews_at),
+                    a.billing_period_months === 12 ? yearly : monthly,
+                  ),
+                  note: null,
+                },
+              ]
+            : []),
+          ...(trial || ending !== null
+            ? [
+                {
+                  label: P.ends,
+                  value: date(ending ?? a.trial_ends_at!),
+                  note: null,
+                },
+              ]
+            : []),
+          // Digits only for a reader given them (CC-37 Q25); a trial with none says so.
+          ...(card !== null && !withheld
+            ? [{ label: P.card, value: P.cardEnding(card), note: null }]
+            : trial && !onFile && !cardTrial
+              ? [{ label: P.card, value: P.noCard, note: null }]
+              : []),
+          {
+            label: P.sites,
+            value: COPY.of(primarySites(v).length, a.limits.sites),
+            note: null,
+          },
+          ...(paid
+            ? []
+            : [{ label: P.checks, value: FREE_SCHEDULE[GATES.free.schedule], note: null }]),
+        ],
+      },
       name: trial ? COPY.trialName(plan) : plan,
       left: days === null ? null : COPY.daysLeft(days),
       // A plan set to end is said first: a card trial set to cancel is not charged.
@@ -714,6 +805,10 @@ function deleteText(v: ReturnType<typeof viewAt>, status: string | null | undefi
 export interface DeleteStepView {
   shell: ShellView;
   header: { title: string; line: string };
+  /** The question the step asks (v2-settings.html screen 9), with the sites it removes. */
+  headline: string;
+  /** Beside it: only what `steps` and `text` already promise. */
+  facts: { title: string; rows: { label: string; value: string; note: string | null }[] };
   cardTitle: string;
   /** What deleting removes, and how long the restore link in the email can undo it (FACTS E6, Q16). */
   text: string;
@@ -765,6 +860,20 @@ export function deleteStepView(
   return {
     shell: accountShellView(v, 'Settings', { role }),
     header: { title: COPY.deleteLabel, line: a.email },
+    // Every site goes, staging included, as `text` counts them.
+    headline: COPY.deleteHead.question(v.d.sites.length),
+    facts: {
+      title: COPY.deleteHead.factsTitle,
+      rows: [
+        { label: COPY.deleteHead.signIn, value: COPY.deleteHead.stops, note: null },
+        {
+          label: COPY.deleteHead.restore,
+          value: COPY.deleteHead.days(DELETE_GRACE_DAYS),
+          note: COPY.deleteHead.sameEmail,
+        },
+        { label: COPY.deleteHead.after, value: COPY.deleteHead.erased, note: COPY.deleteHead.kept },
+      ],
+    },
     cardTitle: COPY.deleteCardTitle,
     text: deleteText(v, subscriptionStatus),
     steps: COPY.deleteSteps(site ? COPY.hostnameNoun : COPY.emailNoun, a.email, DELETE_GRACE_DAYS),
@@ -792,5 +901,113 @@ export function deleteStepView(
         ? routeAction('deleteAccount', COPY.sendDeleteLink)
         : null,
     back: action('emailSettings', COPY.keepAccount),
+  };
+}
+
+const INTEGRATION_NAMES: Record<AccountView['account']['integrations'][number]['kind'], string> = {
+  slack: 'Slack',
+  search_console: 'Search Console',
+  vercel: 'Vercel',
+  cloudflare_analytics: 'Cloudflare Analytics',
+  vercel_drain: 'Vercel log drain',
+};
+
+/** The head of Settings, from the account's sites and integrations as they stand (v2-settings.html). */
+function settingsHead(
+  v: AccountView,
+  owner: boolean,
+): Pick<SettingsView['header'], 'headline' | 'body' | 'action' | 'facts'> {
+  const H = COPY.head;
+  const a = v.account;
+  const sites = v.d.sites.filter((s) => !s.staging_of_site_id);
+  const staging = v.d.sites.length - sites.length;
+  const connected = a.integrations.filter((i) => i.connected).map((i) => INTEGRATION_NAMES[i.kind]);
+  const plan = owner ? action('plan', H.toPlan, {}) : null;
+  const row = (label: string, value: string, note: string | null = null) => ({
+    label,
+    value,
+    note,
+  });
+  if (!sites.length) {
+    return {
+      headline: H.ready,
+      body: H.readyBody,
+      action: action('dashboard', H.toSites, {}),
+      facts: {
+        title: H.thisAccount,
+        rows: [
+          row(H.signIn, a.email),
+          row(H.sites, H.noneYet),
+          row(H.connected, connected.length ? connected.join(', ') : H.nothingYet),
+        ],
+      },
+    };
+  }
+  if (v.tier === 'free') {
+    const checked = primarySite(v);
+    const paused = sites.length - 1;
+    return {
+      headline: H.freeHeadline(checked.host, paused, connected),
+      body: null,
+      action: plan,
+      facts: {
+        title: H.onFree,
+        rows: [
+          row(H.checked, checked.host, H.monthly),
+          ...(paused ? [row(H.paused, H.sitesCount(paused), H.keptHistory)] : []),
+          ...(connected.length ? [row(connected.join(', '), H.pausedValue)] : []),
+        ],
+      },
+    };
+  }
+  return {
+    headline: H.watched(sites.length, connected),
+    body: H.signInBody(a.email),
+    action: plan,
+    facts: {
+      title: H.thisAccount,
+      rows: [
+        row(H.signIn, a.email),
+        row(H.sites, H.slots(sites.length, a.limits.sites), staging ? H.andStaging(staging) : null),
+        row(H.connected, connected.length ? connected.join(', ') : H.nothingYet),
+      ],
+    },
+  };
+}
+
+/**
+ * The head after a form sends the reader back (v2-settings.html screens 5 and 6): the outcome is the
+ * headline. After the address change's link goes out it says where to look and for how long; the
+ * address the link went to is not on the redirect, so it is not named. Otherwise the account's facts
+ * stay, and a refusal drops the head's action so the refusal stands alone.
+ */
+export function noticeHead(
+  header: SettingsView['header'],
+  notice: Notice | null,
+  email: string,
+): SettingsView['header'] {
+  if (notice === null) return header;
+  const H = COPY.head;
+  if (notice.kind === 'email_sent') {
+    return {
+      ...header,
+      headline: H.emailSent,
+      // The sentence the page said before, which names the undo link the old address gets.
+      body: notice.text,
+      action: null,
+      facts: {
+        title: H.theChange,
+        rows: [
+          { label: H.from, value: email, note: null },
+          { label: H.linkWorks, value: H.minutes(EMAIL_CHANGE_LINK_MINUTES), note: H.once },
+        ],
+      },
+    };
+  }
+  return {
+    ...header,
+    headline: notice.text,
+    body: null,
+    action: notice.tone === 'error' ? null : header.action,
   };
 }

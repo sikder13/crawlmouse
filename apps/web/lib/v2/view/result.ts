@@ -1146,13 +1146,16 @@ const GROUP_NAMES: Record<CrawlerResult['group'], string> = {
   ai_training: 'AI training',
 };
 
+/** A crawler's group as a row names it: "Search engine", "AI search, scored", "AI training, not scored". */
+export const crawlerGroup = (c: Pick<CrawlerResult, 'group' | 'scored'>): string =>
+  c.group === 'search_engine'
+    ? GROUP_NAMES[c.group]
+    : `${GROUP_NAMES[c.group]}, ${c.scored ? 'scored' : 'not scored'}`;
+
 function crawlerRows(check: Check): CrawlerRowView[] {
   return check.crawlers.map((c) => ({
     ua: c.ua,
-    group:
-      c.group === 'search_engine'
-        ? GROUP_NAMES[c.group]
-        : `${GROUP_NAMES[c.group]}, ${c.scored ? 'scored' : 'not scored'}`,
+    group: crawlerGroup(c),
     verdict: c.verdict,
     evidence: c.evidence_class,
     // A null status is a robots.txt reading only when the verdict was declared by robots.txt.

@@ -10,7 +10,7 @@ import {
   type FounderEventInput,
   type InvoiceFact,
 } from './founder-event';
-import { foreignTargets, htmlTargets } from './inspect';
+import { foreignTargets, bodyTargets } from './inspect';
 
 const ACCOUNT = 'a0000000-0000-4000-8000-0000000000aa';
 const OWNER = ['owner', 'shop.example'].join('@');
@@ -40,7 +40,7 @@ describe('founderEvent', () => {
     }
     expect(m.text).toContain(`Owner: ${OWNER}`);
     expect(m.text).toContain(`Account: https://crawlmouse.com/internal/accounts/${ACCOUNT}`);
-    expect(htmlTargets(m.html)).toEqual([`https://crawlmouse.com/internal/accounts/${ACCOUNT}`]);
+    expect(bodyTargets(m.html)).toEqual([`https://crawlmouse.com/internal/accounts/${ACCOUNT}`]);
   });
 
   it('marks an internal account’s notice [TEST] and says it is left out of the digests', () => {
@@ -137,9 +137,9 @@ describe('founderEvent', () => {
     expect(m.text).toContain('Account: not known');
     expect(m.text).toContain('Site: none yet');
     expect(m.text).toContain('Owner: not known');
-    expect(htmlTargets(m.html)).toEqual([]);
+    expect(bodyTargets(m.html)).toEqual([]);
     // An id that is not one is not linked.
-    expect(htmlTargets(founderEvent(event({ accountId: '../x' })).html)).toEqual([]);
+    expect(bodyTargets(founderEvent(event({ accountId: '../x' })).html)).toEqual([]);
   });
 
   it('escapes, bounds and folds the host and the address, and links neither', () => {
@@ -181,7 +181,7 @@ describe('founderOverflow', () => {
       '- New sign-up: https://crawlmouse.com/internal/accounts/a0000000-0000-4000-8000-000000000001',
     );
     expect(m.text).toContain('- [TEST] New sign-up: https://crawlmouse.com/internal/accounts/');
-    expect(htmlTargets(m.html)).toHaveLength(2);
+    expect(bodyTargets(m.html)).toHaveLength(2);
     expect(m.text).not.toContain('not listed');
   });
 

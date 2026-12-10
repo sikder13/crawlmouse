@@ -377,11 +377,6 @@ export function compareGroups(
           cells: byTier((t) => (g[t].slack ? true : null)),
         },
         {
-          text: 'Crawlers seen on your site (observed activity)',
-          capabilities: ['observed_crawlers'],
-          cells: byTier((t) => (g[t].observedCrawlerActivity ? true : null)),
-        },
-        {
           text: 'PDF, CSV and JSON export',
           capabilities: ['exports'],
           cells: byTier((t) => (g[t].exports ? true : null)),
@@ -429,12 +424,6 @@ export function compareGroups(
     },
   ];
 }
-
-/** FACTS B2: what Pro adds to the crawler tests. */
-const OBSERVED: Tagged = {
-  text: 'Pro also lists the crawlers it has seen on your site (observed activity).',
-  capabilities: ['observed_crawlers'],
-};
 
 export const PRICING_COPY = {
   /** The page's title, v1's (app/pricing/page.tsx), before the root layout adds the site name. */
@@ -535,13 +524,9 @@ export const PRICING_COPY = {
         : 'Every plan tests the same AI crawlers on a sample of your pages: OAI-SearchBot, ChatGPT-User, PerplexityBot, Claude-SearchBot, GPTBot and ClaudeBot. Googlebot and Bingbot are shown by robots.txt.',
       capabilities: aiLetter ? ['free_audit', 'ai_letter'] : ['free_audit'],
     },
-    OBSERVED,
   ],
-  /** The sentence on the crawlers Pro has seen, which the page shows on its own. */
-  observed: (): Tagged => OBSERVED,
   /** `agencyOnSale`: Agency yearly is offered from Settings only while Agency is on sale (F-251). */
   annual: (billing: boolean, agencyOnSale: boolean): Tagged[] => {
-    const [first, second] = ANNUAL_RENEWAL_REMINDER_DAYS;
     if (!billing) {
       return [
         {
@@ -556,10 +541,6 @@ export const PRICING_COPY = {
           ? `Annual: Pro ${usd(PRO_YEARLY)}, Agency ${usd(AGENCY_YEARLY)} — ${numberWord(monthsFree())} months free, from Settings.`
           : `Annual: Pro ${usd(PRO_YEARLY)}, Agency ${usd(AGENCY_YEARLY)} — ${numberWord(monthsFree())} months free; Pro from Settings, Agency when the Agency plan opens.`,
         capabilities: [],
-      },
-      {
-        text: `We email you ${first} and ${second} days before an annual renewal.`,
-        capabilities: ['renewal_reminders'],
       },
     ];
   },
@@ -607,7 +588,8 @@ export const PRICING_COPY = {
     opensShortly: { note: 'Paid plans open shortly' },
     /** V2_BILLING on, V2_AGENCY_SALES off (F-251): Pro is on sale, Agency is not. */
     agencyOpensShortly: { note: `The Agency plan ${OPENS_SHORTLY}` },
-    agencyStartFree: { label: 'Start free', note: `The Agency plan ${OPENS_SHORTLY}` },
+    /** The design file's disabled button; the note is production's, unchanged (note 111). */
+    agencyWaiting: { label: 'Opens shortly', note: `The Agency plan ${OPENS_SHORTLY}` },
     proTrialBillingOff: {
       label: `Start with ${trialDays} of Pro`,
       note: 'Same account, no card; paid plans open shortly',
@@ -746,7 +728,6 @@ export const PRICING_COPY = {
       billing: boolean,
       agencyOnSale: boolean,
     ): { q: string; a: Tagged }[] => {
-      const [first, second] = ANNUAL_RENEWAL_REMINDER_DAYS;
       if (!billing) {
         return [
           {
@@ -789,10 +770,10 @@ export const PRICING_COPY = {
         },
         {
           q: 'Which emails will I get?',
-          // FACTS: three kinds, with renewal reminders the annual subscriber's exception (L6).
+          // FACTS: three kinds. The annual renewal reminders (L6) are not built, so the page does not promise them (owner, 9 Dec).
           a: {
-            text: `${capitalise(numberWord(EMAIL_KINDS.length))} kinds and no others: a sign-in link, a note when a check finds a change, and one reminder ${numberWord(TRIAL_REMINDER_DAYS_BEFORE_END)} days before the ${trialDays} end; on an annual plan, also renewal reminders ${first} and ${second} days before it renews. If you pay, Stripe sends the receipts.`,
-            capabilities: ['change_emails', 'trial_reminder', 'renewal_reminders'],
+            text: `${capitalise(numberWord(EMAIL_KINDS.length))} kinds and no others: a sign-in link, a note when a check finds a change, and one reminder ${numberWord(TRIAL_REMINDER_DAYS_BEFORE_END)} days before the ${trialDays} end. If you pay, Stripe sends the receipts.`,
+            capabilities: ['change_emails', 'trial_reminder'],
           },
         },
         {
