@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { PageShell } from '../../PageShell';
 import { HeaderSlot } from '../../HeaderSlot';
+import { checksPublicEnabled } from '../../../../lib/auth/flags';
 import palette from '../../PublicPalette.module.css';
 import { VisuallyHidden } from '../../VisuallyHidden';
 import { MARKETING_NAV } from '../../footer-links';
@@ -206,7 +207,7 @@ export function ProductScreen({
       <PageShell
         nav={MARKETING_NAV}
         footerLineMark={data.footerComing ? <ComingMark label={data.footerComing} /> : null}
-        actions={<HeaderSlot />}
+        actions={<HeaderSlot settings={checksPublicEnabled()} />}
       >
         <main className={s.m2} data-v2-product="">
           <div className={c('story')} id={ROOT_ID}>

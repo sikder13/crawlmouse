@@ -104,7 +104,12 @@ async function orangeElements(page: Page) {
     const out: { tag: string; primary: boolean; props: string[]; text: string }[] = [];
     const rendered = (c: string) => c !== 'none' && c !== 'normal';
     for (const el of Array.from(document.querySelectorAll('body *'))) {
-      if (el.closest('a[aria-label="Crawlmouse home"], [data-v2-brand], nextjs-portal')) continue;
+      if (
+        el.closest(
+          'a[aria-label="Crawlmouse home"], a[aria-label="Crawlmouse dashboard"], [data-v2-brand], nextjs-portal',
+        )
+      )
+        continue;
       // The element, and its ::before and ::after when they render (their content is set).
       for (const pseudo of [null, '::before', '::after'] as const) {
         const s = getComputedStyle(el, pseudo);

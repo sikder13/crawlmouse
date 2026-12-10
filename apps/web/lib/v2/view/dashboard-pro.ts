@@ -66,7 +66,11 @@ export interface ProSiteRow {
   next: string | null;
   /** The "This week" cell: what the site's latest check found, in the design's words. */
   week: string;
+  /** The cell's pill tone, as the design draws it: a blocked crawler bad, a proven fix ok. */
+  weekTone: WeekTone;
 }
+
+export type WeekTone = 'bad' | 'ok' | 'neutral';
 
 export interface Link {
   label: string;
@@ -730,13 +734,22 @@ function quietHeadline(v: AccountView): HeadlineView {
 }
 
 /**
- * The trial's day, counted from the day it began as day 1, in the account's zone. (The design's
- * frames disagree by one: "day 1" on Sat 24 Oct, "day 11" on Wed 4 Nov; this follows the first.)
+ * The trial's day, read from the trial's end (`trial_ends_at`): the last day is day 14, so a trial
+ * with N calendar days left in the account's zone is on day 14 − N + 1. Without an end date it is
+ * counted from the day the trial began as day 1. (The design's frames disagree by one: "day 1" on
+ * Sat 24 Oct, "day 11" on Wed 4 Nov; this follows the first.)
  */
 export function trialDay(v: AccountView): number {
-  const since =
-    [...v.account.state_history].reverse().find((h) => h.state === 'pro_trial')?.since ?? v.now;
-  return Math.min(TRIAL_DAYS, Math.max(1, calendarDays(since, v.now, zoneOf(v)) + 1));
+  const zone = zoneOf(v);
+  const ends = v.account.trial_ends_at;
+  const day = ends
+    ? TRIAL_DAYS - calendarDays(v.now, ends, zone) + 1
+    : calendarDays(
+        [...v.account.state_history].reverse().find((h) => h.state === 'pro_trial')?.since ?? v.now,
+        v.now,
+        zone,
+      ) + 1;
+  return Math.min(TRIAL_DAYS, Math.max(1, day));
 }
 
 /** No site yet, on a trial or on Pro: the design's day-one card, with what the plan includes. */
@@ -1369,6 +1382,11 @@ function gettingStarted(v: AccountView): GettingStartedView | null {
 
 /** The "This week" cell: a newly blocked scored crawler, a fix proven, or no change. */
 function weekCell(v: AccountView, s: Site): string {
+  return weekOf(v, s).text;
+}
+
+/** What the site's latest check found this week, and the tone its pill is drawn in. */
+function weekOf(v: AccountView, s: Site): { text: string; tone: WeekTone } {
   const window = siteWindow(v, s);
   const latest = resultChecks(v, s.id).at(-1);
   const blocked = latest
@@ -1376,13 +1394,13 @@ function weekCell(v: AccountView, s: Site): string {
         (c) => c.kind === 'opened' && c.subject === 'crawler_access' && !unscored(latest, c),
       )
     : undefined;
-  if (blocked) return COPY.sites.blocked(blocked.ua!);
+  if (blocked) return { text: COPY.sites.blocked(blocked.ua!), tone: 'bad' };
   const proven = window
     .filter((c) => c.kind === 'resolved' && c.fix_id)
     .map((c) => v.d.fixes.find((f) => f.id === c.fix_id))
     .find((f) => f && standingProof(v.d, f.id, v.now));
-  if (proven) return COPY.sites.proven(fixName(proven.number));
-  return COPY.sites.noChange;
+  if (proven) return { text: COPY.sites.proven(fixName(proven.number)), tone: 'ok' };
+  return { text: COPY.sites.noChange, tone: 'neutral' };
 }
 
 export function proDashboardView(
@@ -1421,6 +1439,7 @@ export function proDashboardView(
           ai: c ? aiOf(c) : null,
           next: nextCell(v, s, next),
           week: weekCell(v, s),
+          weekTone: weekOf(v, s).tone,
         };
       }),
     },

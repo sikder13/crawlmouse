@@ -173,6 +173,7 @@ The brand: the CrawlmouseMark and the crawl + orange mouse wordmark, linking hom
 
 | Prop     | Type                   | Required | Note                                                                                                                                                                                                                                       |
 | -------- | ---------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `app`    | `boolean \| undefined` | no       | Inside the signed-in shell: the logo goes to the dashboard rather than the home page, and is named for it. The home page is the account menu's last item there.                                                                            |
 | `repeat` | `boolean \| undefined` | no       | A second copy on the same page (the signed-in top bar's, shown on a phone where the rail is closed): drawn and clickable, but neither focused nor announced, so the page names one home link. The rail's copy is reached through the menu. |
 
 ### Button

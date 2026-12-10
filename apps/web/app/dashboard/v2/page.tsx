@@ -6,6 +6,7 @@ import { shownFeatures } from '@/lib/feature-switch';
 import { AccountStateScreen } from '@/components/v2/screens/account/AccountStateScreen';
 import { LiveActions } from '@/components/v2/screens/account/LiveActions';
 import { DashboardScreen } from '@/components/v2/screens/dashboard/DashboardScreen';
+import { ProDashboardScreen } from '@/components/v2/screens/dashboard-pro/ProDashboardScreen';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { supabaseServer } from '@/lib/supabase/server';
 import { supabaseAlertRulePorts } from '@/lib/v2/account/alert-rules';
@@ -15,6 +16,8 @@ import { loadViewer } from '@/lib/v2/account/viewer';
 import { reachedByRewrite } from '@/lib/v2/rewrite-target';
 import { withSwitcher } from '@/lib/v2/view/account-shell';
 import { dashboardView, withoutTrialOffer } from '@/lib/v2/view/dashboard';
+import { proDashboardView } from '@/lib/v2/view/dashboard-pro';
+import { seesProPages } from '@/lib/v2/view/pro-pages';
 import { withSlackConnected } from '@/lib/v2/view/integrations';
 import { noticeLine } from '@/lib/v2/copy/notices';
 import { readEarlierAudits } from './earlier-audits';
@@ -74,6 +77,16 @@ export default async function V2Dashboard({
       }),
   ]);
   const query = await searchParams;
+  // Pro and a running trial see the Pro design (v2-dashboard-pro.html); Free and Agency keep this one.
+  if (seesProPages({ tier, kind: account.kind }))
+    return (
+      <LiveActions>
+        <ProDashboardScreen
+          data={withSwitcher(proDashboardView(d, viewer, next, seat.role), accounts, account.id)}
+          notice={noticeLine(query, account.timezone, tier)}
+        />
+      </LiveActions>
+    );
   return (
     <LiveActions>
       <DashboardScreen

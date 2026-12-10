@@ -1,6 +1,7 @@
 import { Button } from '../../Button';
 import { Card } from '../../Card';
 import { Heading } from '../../Heading';
+import { StatusPill } from '../../StatusPill';
 import { Table, type TableColumn } from '../../Table';
 import { PRO_DASHBOARD_COPY as COPY } from '../../../../lib/v2/copy/dashboard-pro';
 import type { HeadlineAction, ProDashboardView } from '../../../../lib/v2/view/dashboard-pro';
@@ -149,7 +150,9 @@ function Sites({ data }: Props) {
             </span>,
             <GradeText key="s" grade={r.seo} />,
             <GradeText key="a" grade={r.ai} />,
-            <span key="w">{r.week}</span>,
+            <StatusPill key="w" state={r.weekTone}>
+              {r.week}
+            </StatusPill>,
             <span key="n">{r.next ?? '—'}</span>,
           ],
         }))}

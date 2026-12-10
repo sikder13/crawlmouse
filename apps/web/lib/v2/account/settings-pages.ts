@@ -42,6 +42,9 @@ export type SettingsPageRead =
       ownPersonalId: string | null;
       /** The reader's own address when mail to it is suppressed (CC-28 D7), else null. */
       undeliverable: Undeliverable | null;
+      /** The account's tier now and its kind, as the viewer read them: which design a page draws. */
+      tier: AccountViewer['tier'];
+      accountKind: AccountViewer['account']['kind'];
     };
 
 export async function readSettingsPage(now = new Date()): Promise<SettingsPageRead> {
@@ -86,6 +89,8 @@ export async function readSettingsPage(now = new Date()): Promise<SettingsPageRe
     accounts: found.viewer.accounts,
     ownPersonalId: own ? accountId : personal?.ok ? personal.accountId : null,
     undeliverable: await suppressionOf(admin, user.email ?? null),
+    tier: found.viewer.tier,
+    accountKind: found.viewer.account.kind,
   };
 }
 

@@ -35,8 +35,95 @@
   padding: 22px 24px;
 }
 
-.historyTable {
+/* A change as a card (v2-audit-sections, `data-tab="changes"`). */
+.cards {
+  display: grid;
+  gap: 12px;
+  padding: 0 24px 24px;
+}
+
+.card {
+  border: 1px dashed var(--v2-line);
+  border-radius: var(--v2-radius-surface);
+  padding: 16px 20px;
+  min-width: 0;
+}
+
+.cardHead {
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.cardHead .when {
+  font-family: var(--v2-font-mono);
+  color: var(--v2-fg2);
+}
+
+.summary {
+  margin: 12px 0 0;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  gap: 6px 16px;
+  margin: 14px 0 0;
+  font-size: var(--v2-text-small);
+}
+
+.facts dt {
+  color: var(--v2-fg2);
+}
+
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.mono {
+  font-family: var(--v2-font-mono);
+}
+
+.card .diff {
   margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: var(--v2-radius-control);
+  background: var(--v2-s2);
+}
+
+.historyList {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+}
+
+.historyList .historyRow {
+  margin: 0;
+  padding: 10px 0;
+  border-top: 1px solid var(--v2-line2);
+}
+
+.historyLabel {
+  flex: 1 1 auto;
+}
+
+@media (max-width: 760px) {
+  .cards {
+    padding: 0 16px 16px;
+  }
+
+  .card {
+    padding: 14px 16px;
+  }
+
+  .facts {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+
+  .facts dd + dt {
+    margin-top: 8px;
+  }
 }
 
 .note {

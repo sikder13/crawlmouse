@@ -1,0 +1,104 @@
+/* Signals' Fix these, in the 092 pattern (d1/092/src/r.css). */
+
+.head {
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 20px 24px 14px;
+  border-bottom: 1px solid var(--v2-line2);
+}
+
+.aside {
+  font-size: var(--v2-text-micro);
+  color: var(--v2-fg2);
+}
+
+/* On a phone the note goes under the heading, so "Fix these" keeps one line. */
+@media (max-width: 760px) {
+  .head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+}
+
+.fixes {
+  list-style: none;
+  margin: 0;
+  padding: 0 24px;
+}
+
+.fix {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: 12px;
+  padding: 18px 0;
+}
+
+.fix + .fix {
+  border-top: 1px solid var(--v2-line2);
+}
+
+.rank {
+  font-family: var(--v2-font-mono);
+  font-size: var(--v2-text-micro);
+  color: var(--v2-fg2);
+  padding-top: 3px;
+}
+
+.fixBody {
+  min-width: 0;
+}
+
+.fixTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 16px;
+}
+
+.fixTitle {
+  flex: 1 1 320px;
+  margin: 0;
+}
+
+.effect {
+  font-family: var(--v2-font-mono);
+  font-size: var(--v2-text-small);
+  color: var(--v2-acc2);
+}
+
+.fixText {
+  margin-top: 8px;
+  max-width: 70ch;
+  font-size: var(--v2-text-small);
+  color: var(--v2-fg2);
+}
+
+.evidence {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--v2-line2);
+  font-size: var(--v2-text-micro);
+  color: var(--v2-fg2);
+}
+
+.evidence summary {
+  cursor: pointer;
+}
+
+.evidence summary:focus-visible {
+  outline: 2px solid var(--v2-focus);
+  outline-offset: 2px;
+}
+
+.evidenceBody {
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+}
+
+.empty {
+  margin: 0;
+  padding: 18px 24px;
+  font-size: var(--v2-text-small);
+}

@@ -9,7 +9,7 @@ import {
   SIGNIN_SENDER,
 } from '@/lib/auth/constants';
 import { maskEmail } from '@/lib/auth/mask-email';
-import { ANONYMOUS_VISIBLE_MS } from '@/lib/v2/view/result';
+import { ANONYMOUS_VISIBLE_MS } from '@/lib/v2/view/result-constants';
 import { Button } from '../../Button';
 import { Card } from '../../Card';
 import { Heading } from '../../Heading';
@@ -193,7 +193,7 @@ export function CheckEmailScreen({
             <LiveRegion
               role="alert"
               className={`${styles.msg} ${styles.msgErr}`}
-              text={refused ? SEND_COPY[refused] : null}
+              text={refused ? sender.copy(refused) : null}
             />
             {/* One live region throughout: D2's boxed info notice once the link is sent again
                 (ck_resent), the person check's line while it runs, and empty before either. */}

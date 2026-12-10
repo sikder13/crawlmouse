@@ -6,7 +6,7 @@
 import type { Check, FixSection } from '@crawlmouse/types/v2';
 import { SCREEN_SIGNALS, screenSignals } from '../screen-signals';
 import { findCheck, siteOf } from '../../dataset-lookups';
-import { dayTimeUtc, percent } from '../../format';
+import { dateTimeUtc, dayTimeUtc, percent } from '../../format';
 import { keptUntilOf } from '../result';
 import { linksFacts } from './links-facts';
 import type { ViewDataset } from '../../dataset-lookups';
@@ -131,6 +131,8 @@ export interface SegmentFrame {
   key: SegmentKey;
   domain: string;
   title: string;
+  /** "Audit of 25 Oct 2026, 02:34 UTC": the page head's meta line (v2-audit-sections.html). */
+  auditOf: string | null;
   /** "26 Oct, 02:34 UTC" while nobody has kept the audit; null once an account keeps it. */
   keptUntil: string | null;
   tabs: (SegmentLink & { current: boolean; added?: boolean })[];
@@ -211,6 +213,7 @@ export function segmentFrame(
     key,
     domain: siteOf(d, check).host,
     title: SEGMENTS[key].title,
+    auditOf: check.finished_at ? `Audit of ${dateTimeUtc(check.finished_at)}` : null,
     keptUntil: keptUntil === null ? null : dayTimeUtc(keptUntil),
     ...asksOf(d, check, keptUntil === null, plan, hrefs),
     tabs: [

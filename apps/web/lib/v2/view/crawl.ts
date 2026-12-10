@@ -13,6 +13,8 @@ import { layoutInput } from '../map-layout';
 import { drawnCount } from '../map-cap';
 import { FREE_FIXES } from './free-fixes';
 import type { GradeView } from './result';
+import type { Tier } from '../../entitlement-v2';
+import { ACCOUNT_NAV, AGENCY_NAV } from './account-actions';
 
 /** The step names, as the locked screen words them: past tense once done, otherwise ongoing. */
 export const STEP_LABELS: Record<CheckPhase, { done: string; ongoing: string }> = {
@@ -85,6 +87,28 @@ export interface CrawlContext {
   domain: string;
   /** The AI crawlers the check tests, in the order the panel lists them. */
   crawlers: Pick<CrawlerResult, 'ua' | 'scored'>[];
+  /** The breadcrumb's first link (`crawlCrumb`); "Free audit" when the page gives none. */
+  crumb?: CrawlCrumb;
+}
+
+/** The running page's breadcrumb link: where the reader came from. */
+export interface CrawlCrumb {
+  label: string;
+  href: string;
+}
+
+/** The crumb of a reader with no paid account: signed out, without an account, or on Free. */
+export const FREE_AUDIT_CRUMB: CrawlCrumb = { label: 'Free audit', href: '/' };
+
+/**
+ * The running page's breadcrumb for a reader's tier (CTO note 105): "Free audit" for a reader with
+ * none or on Free; on a paid plan, the first link of the reader's own rail ("Sites" on Pro,
+ * "Clients" on Agency), which names no plan.
+ */
+export function crawlCrumb(tier: Tier | null): CrawlCrumb {
+  if (tier === 'pro') return { label: ACCOUNT_NAV[0].label, href: ACCOUNT_NAV[0].href };
+  if (tier === 'agency') return { label: AGENCY_NAV[0].label, href: AGENCY_NAV[0].href };
+  return FREE_AUDIT_CRUMB;
 }
 
 export interface CrawlFrame {

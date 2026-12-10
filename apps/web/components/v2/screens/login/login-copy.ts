@@ -1,6 +1,6 @@
 import { AUTH_LINK_MINUTES } from '../../../../lib/auth/constants';
 import { TRIAL_DAYS } from '../../../../lib/billing/state-machine';
-import { SEND_COPY, type SendOutcome } from '../signup/send-link';
+import { retryTime, SEND_COPY, type SendOutcome } from '../signup/send-link';
 
 /** A refusal the log-in form can meet: the route's answers, less the site a log-in never sends. */
 export type LoginRefusal = Exclude<SendOutcome, 'sent' | 'invalid_site'>;
@@ -40,10 +40,7 @@ export const LOGIN_COPY = {
   },
   refused: {
     invalid_email: ['That does not look like an email address. Check for a missing @ or a typo.'],
-    rate_limited: [
-      'Too many sign-in links for this address or network.',
-      'Nothing was sent. Try again later, or use the last link we sent if you still have it.',
-    ],
+    rate_limited: rateLimitedLines(null),
     failed: [
       'The link could not be sent.',
       'Your connection or our mail service did not answer. Nothing was sent. Try again.',
@@ -53,3 +50,12 @@ export const LOGIN_COPY = {
 } as const;
 
 export const SUPPORT_MAILTO = 'mailto:support@crawlmouse.com';
+
+/** The login form's two lines for too many links (note 189), with the time from `nextAllowedAt`. */
+export function rateLimitedLines(nextAllowedAt: string | null, timeZone?: string): string[] {
+  const at = retryTime(nextAllowedAt, timeZone);
+  return [
+    'Too many sign-in links in the last hour.',
+    `Nothing was sent. Try again ${at ? `at ${at}` : 'later'}, or use the last link we sent if you still have it.`,
+  ];
+}
