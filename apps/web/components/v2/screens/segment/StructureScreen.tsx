@@ -6,7 +6,7 @@ import { Table } from '../../Table';
 import { MapSvg } from '../../map/MapSvg';
 import { hasPacketToCopy } from '../../../../lib/v2/view/no-packet';
 import type { StructureMapView, StructureView } from '../../../../lib/v2/view/segment/structure';
-import { ExportCsv, SectionFixes, VerdictCard } from './SegmentParts';
+import { ExportCsv, FixThese, ProLine, VerdictCard } from './SegmentParts';
 import { SegmentShell } from './SegmentShell';
 import layout from '../../layout.module.css';
 import styles from './SegmentScreen.module.css';
@@ -54,8 +54,8 @@ function LinkMap({ map }: { map: StructureMapView }) {
 }
 
 /**
- * Site structure (Final-Seg-Structure): the orphan count and the link graph's figures, the crawl's
- * map, the orphan pages with where each belongs, then the section's fixes and the keep bar.
+ * Site structure, to d1/092: the head, the section's fixes ranked, then the crawl's map and the
+ * orphan pages with where each belongs, and the Pro line.
  */
 export function StructureScreen({ data }: { data: StructureView }) {
   const { frame, headline, orphans } = data;
@@ -69,6 +69,7 @@ export function StructureScreen({ data }: { data: StructureView }) {
         tiles={data.tiles}
         coverage={{ pages: data.coverage }}
       />
+      <FixThese id="fixes" fixes={data.fixes} asks={frame} />
       {data.map ? <LinkMap map={data.map} /> : null}
       <Card as="section" className={styles.panel}>
         <div className={`${layout.row} ${styles.hd}`}>
@@ -111,7 +112,11 @@ export function StructureScreen({ data }: { data: StructureView }) {
           </p>
         ))}
       </Card>
-      <SectionFixes id="fixes" heading="Fixes for site structure" fixes={data.fixes} asks={frame} />
+      <ProLine
+        lead="A new page often goes live with nothing linking to it."
+        text="Pro re-runs the audit weekly and shows the pages added or lost since the last one."
+        href={frame.offerHref}
+      />
     </SegmentShell>
   );
 }

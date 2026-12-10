@@ -3,7 +3,7 @@ import { Heading } from '../../Heading';
 import { hasPacketToCopy } from '../../../../lib/v2/view/no-packet';
 import type { NoJsView } from '../../../../lib/v2/view/segment/nojs';
 import { NoJsTable } from './NoJsTable';
-import { ExportCsv, SectionFixes, VerdictCard } from './SegmentParts';
+import { ExportCsv, FixThese, ProLine, VerdictCard } from './SegmentParts';
 import { SegmentShell } from './SegmentShell';
 import layout from '../../layout.module.css';
 import styles from './SegmentScreen.module.css';
@@ -12,8 +12,9 @@ import { FullRenderControl } from '../full-render/FullRenderControl';
 import type { FullRenderControlView } from '../../../../lib/v2/account/full-render-view';
 
 /**
- * Readable without JavaScript (Final-Seg-JS): the verdict, then how much of each measured page
- * survives without scripts, with the two responses behind the selected page, then the fixes.
+ * Readable without JavaScript, to d1/092: the head, the section's fixes ranked, then how much of
+ * each measured page survives without scripts with the two responses behind the selected page, and
+ * the Pro line.
  */
 
 export function NoJsScreen({
@@ -35,6 +36,7 @@ export function NoJsScreen({
         tiles={data.tiles}
         coverage={{ pages: data.coverage }}
       />
+      <FixThese id="fixes" fixes={data.fixes} asks={frame} note={data.fixesNote ?? undefined} />
       <Card as="section" className={styles.panel}>
         <div className={`${layout.row} ${styles.hd}`}>
           <div>
@@ -72,11 +74,10 @@ export function NoJsScreen({
           <NoJsTable rows={data.rows} initial={data.initial} missing={data.missing} />
         ) : null}
       </Card>
-      <SectionFixes
-        heading="Fixes for text without JavaScript"
-        fixes={data.fixes}
-        footnote={data.fixesNote}
-        asks={frame}
+      <ProLine
+        lead="A theme or app update can move a template to client-side rendering."
+        text="Pro re-runs the audit weekly and tells you when a template breaks."
+        href={frame.offerHref}
       />
     </SegmentShell>
   );
