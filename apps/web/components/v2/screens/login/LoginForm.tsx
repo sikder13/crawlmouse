@@ -7,7 +7,7 @@ import { browserZone, rememberPending, type LinkRequest } from '../signup/send-l
 import { useLinkSender, type SendState } from '../signup/useLinkSender';
 import { LiveRegion } from '../signup/LiveRegion';
 import layout from '../../layout.module.css';
-import { LOGIN_COPY, type LoginRefusal } from './login-copy';
+import { LOGIN_COPY, rateLimitedLines, type LoginRefusal } from './login-copy';
 import styles from './Login.module.css';
 
 export type LoginFormState = Extract<
@@ -137,7 +137,13 @@ export function LoginForm({
       </div>
       {sender.widget}
       <RefusalNote
-        lines={refused && refused !== 'invalid_email' ? LOGIN_COPY.refused[refused] : null}
+        lines={
+          refused === 'rate_limited'
+            ? rateLimitedLines(sender.nextAllowedAt)
+            : refused && refused !== 'invalid_email'
+              ? LOGIN_COPY.refused[refused]
+              : null
+        }
       />
       <LiveRegion
         role="status"

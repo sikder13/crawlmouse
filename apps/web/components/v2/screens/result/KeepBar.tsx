@@ -172,7 +172,7 @@ export function KeepBar({
               role="alert"
               id="save-email-error"
               className={styles.barSub}
-              text={refused ? SEND_COPY[refused] : null}
+              text={refused ? sender.copy(refused) : null}
             />
             <LiveRegion
               role="status"
