@@ -257,7 +257,7 @@ describe('a shown price is the one prices.ts holds (CC-39 ruling 4)', () => {
     expect(rendered.some(([, t]) => [...t.matchAll(PLAN_PRICE)].length > 0)).toBe(true);
   });
 
-  it('Home’s Agency card and the Result’s Pro panel show the decided Agency price', () => {
+  it('Home’s Agency card shows the decided Agency price, and the Result’s Pro panel names none (CTO 187)', () => {
     const agency = `${usd(AGENCY_MONTHLY)} a month`;
     // Home's card: the plan's name, its tag ("opens shortly" or the trial), then its price.
     const html = renderToStaticMarkup(homeElement());
@@ -266,7 +266,8 @@ describe('a shown price is the one prices.ts holds (CC-39 ruling 4)', () => {
     expect(
       text(<div dangerouslySetInnerHTML={{ __html: html.slice(i, html.indexOf('</ul>', i)) }} />),
     ).toContain(agency);
-    expect(text(resultElement('bad-site'))).toContain(`your own brand, ${agency}.`);
+    // CTO 187: Agency is not open, so the Result's Pro panel names no Agency plan or price.
+    expect(text(resultElement('bad-site'))).not.toContain(agency);
   });
 });
 
