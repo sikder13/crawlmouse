@@ -106,11 +106,11 @@ export const FIX_CHANGES: CopyChange[] = [
   },
   {
     screen: 'fix',
-    kind: 'a11y',
+    kind: 'ruling',
     locked: 'example-outfitter.com / Readable without JavaScript / Fix 2',
     rendered: 'example-outfitter.com Readable without JavaScript Fix 2',
     source:
-      'The crumb is the tab pages’ breadcrumb list (PageHead, d1/092): the separators are drawn by its stylesheet, not written as text, and a screen reader reads the list. Beside the tabs, a phone squeezed both to a word a line (release r3 layout and focus checks, note 193).',
+      'V2R register, note 193 (release r3 layout and focus checks): the crumb is the tab pages’ breadcrumb list (PageHead, d1/092), its separators drawn by the stylesheet and not written as text. Beside the tabs, a phone squeezed the tab strip to 67px.',
   },
 ];
 
