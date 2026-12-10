@@ -9,8 +9,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { frame } from '../../../api/checks/[id]/stream/serve';
 import { START, type Cursor } from '../../../../lib/v2/pipeline/stream';
 import { PHASES, type ProgressEvent } from '../../../../lib/v2/progress';
-import { LIVE_EMAIL_DOES, LOST_AFTER_MS, LiveCrawl, retryDelayMs, SILENT_MS } from './LiveCrawl';
-import { STORED_NOTICE } from '../../../../lib/v2/view/crawl';
+import { LIVE_EMAIL_DOES, LiveCrawl, retryDelayMs, SILENT_MS } from './LiveCrawl';
+import { RECONNECT_LINE_MS, RECONNECTING } from '../../../../lib/v2/view/crawl';
 
 const refresh = vi.hoisted(() => vi.fn());
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
@@ -238,41 +238,31 @@ describe('LiveCrawl', () => {
     expect(notices()).toEqual(['The map shows 1 of the 3 pages fetched so far.']);
   });
 
-  const LOST =
-    'The live view lost its connection, and is trying again. The audit keeps running; the counts here are the last received.';
-
+  // CTO 057.4: a dropped stream reconnects quietly; one line only once it has been out over a minute.
   describe('a connection the browser is retrying by itself', () => {
-    const LOST = 'The live view lost its connection';
-
     it('says nothing for a reconnect that succeeds quickly, as the stream’s own 240 s close does', () => {
       const es = FakeEventSource.made[0]!;
       act(() => es.onopen?.());
       act(() => es.drop());
-      act(() => void vi.advanceTimersByTime(LOST_AFTER_MS - 1));
-      expect(host.textContent).not.toContain(LOST);
+      act(() => void vi.advanceTimersByTime(5_000 - 1));
+      expect(host.textContent).not.toContain(RECONNECTING);
       act(() => es.onopen?.());
-      act(() => void vi.advanceTimersByTime(LOST_AFTER_MS * 2));
-      expect(host.textContent).not.toContain(LOST);
+      act(() => void vi.advanceTimersByTime(5_000 * 2));
+      expect(host.textContent).not.toContain(RECONNECTING);
     });
 
-    it('says the connection is lost once it has stayed down, and clears when it returns', () => {
+    it('stays quiet through its first minute down, then says it is reconnecting, and clears when it returns', () => {
       const es = FakeEventSource.made[0]!;
       act(() => es.onopen?.());
       act(() => es.drop());
-      act(() => void vi.advanceTimersByTime(LOST_AFTER_MS));
-      expect(host.textContent).toContain(LOST);
+      act(() => void vi.advanceTimersByTime(RECONNECT_LINE_MS));
+      expect(notices()).toEqual([]);
+      expect(host.textContent).not.toMatch(/Live updates have stopped|lost its connection/);
+      act(() => void vi.advanceTimersByTime(5_000 + 2000));
+      expect(notices()).toContain(RECONNECTING);
       act(() => es.onopen?.());
-      expect(host.textContent).not.toContain(LOST);
-    });
-
-    it('counts from the first failure, when the retries fail one after another', () => {
-      const es = FakeEventSource.made[0]!;
-      act(() => es.onopen?.());
-      act(() => es.drop());
-      act(() => void vi.advanceTimersByTime(LOST_AFTER_MS - 1));
-      act(() => es.drop());
-      act(() => void vi.advanceTimersByTime(1));
-      expect(host.textContent).toContain(LOST);
+      act(() => void vi.advanceTimersByTime(1000));
+      expect(notices()).not.toContain(RECONNECTING);
     });
   });
 
@@ -293,7 +283,8 @@ describe('LiveCrawl', () => {
   it('says so when the server refuses the stream, keeps the last counts, and tries again later', () => {
     act(() => source().send(crawling.events, crawling.cursor));
     act(() => source().refuse());
-    expect(notices()[0]).toBe(LOST);
+    // CTO 057.4: quiet while it retries; the line only after RECONNECT_LINE_MS out.
+    expect(notices()).not.toContain(RECONNECTING);
     expect(counts().pages).toBe('3');
     expect(refresh).toHaveBeenCalledTimes(1);
     expect(FakeEventSource.made).toHaveLength(1);
@@ -314,7 +305,9 @@ describe('LiveCrawl', () => {
     expect(FakeEventSource.made).toHaveLength(2);
     expect(counts().pages).toBe('3');
     expect(text()).not.toContain('Starting');
-    expect(notices()[0]).toBe(LOST);
+    expect(notices()).not.toContain(RECONNECTING);
+    act(() => void vi.advanceTimersByTime(RECONNECT_LINE_MS + 2000));
+    expect(notices()).toContain(RECONNECTING);
   });
 
   it('starts over when a retry opens, and not when the browser reconnects by itself', () => {
@@ -397,17 +390,19 @@ describe('LiveCrawl when the stream goes silent (note 019)', () => {
   const rerender = (stored: { pages_crawled: number; links_found: number } | null) =>
     act(() => root!.render(<LiveCrawl checkId={CHECK} host="shop.example" stored={stored} />));
 
-  it('asks the page again after SILENT_MS without a frame, and says the count is the stored one', () => {
+  it('asks the page again after SILENT_MS without a frame, quietly, and says it is reconnecting after a minute', () => {
     act(() => source().send(crawling.events, crawling.cursor));
     expect(refresh).not.toHaveBeenCalled();
     act(() => vi.advanceTimersByTime(SILENT_MS + 1000));
     expect(refresh).toHaveBeenCalledTimes(1);
-    expect(notices()).toContain(STORED_NOTICE);
+    expect(notices()).not.toContain(RECONNECTING);
     rerender({ pages_crawled: 120, links_found: 900 });
     expect(counts().pages).toBe('120');
     // Asked again while it stays silent, once a SILENT_MS.
     act(() => vi.advanceTimersByTime(SILENT_MS));
     expect(refresh).toHaveBeenCalledTimes(2);
+    act(() => vi.advanceTimersByTime(RECONNECT_LINE_MS));
+    expect(notices()).toContain(RECONNECTING);
   });
 
   it('a page whose stream never sent a count shows the stored one within its first minute', () => {
@@ -429,7 +424,7 @@ describe('LiveCrawl when the stream goes silent (note 019)', () => {
       );
     }
     expect(refresh).not.toHaveBeenCalled();
-    expect(notices()).not.toContain(STORED_NOTICE);
+    expect(notices()).not.toContain(RECONNECTING);
   });
 
   it('never lowers the count: a stored count below the streamed one is not drawn', () => {

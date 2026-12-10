@@ -9,11 +9,7 @@ import {
 import { dateTimeUtc, hourMinuteZoned } from '../../../../lib/v2/format';
 import type { CheckRead } from '../../../../lib/v2/pipeline/public';
 import { jobSentence, linesOfJobs } from '../../../../lib/v2/view/jobs';
-import {
-  ANONYMOUS_VISIBLE_MS,
-  partialNotice,
-  resultView,
-} from '../../../../lib/v2/view/result';
+import { ANONYMOUS_VISIBLE_MS, partialNotice, resultView } from '../../../../lib/v2/view/result';
 import { DeferredCancel } from '../_crawl/DeferredCancel';
 import { LiveCrawl } from '../_crawl/LiveCrawl';
 import { ResumeWatch } from '../_crawl/ResumeWatch';
