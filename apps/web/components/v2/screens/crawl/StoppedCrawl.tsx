@@ -39,6 +39,7 @@ export interface StoppedView {
 export function StoppedCrawl({ view, cancel = null }: { view: StoppedView; cancel?: ReactNode }) {
   const h1Id = useId();
   const cardId = useId();
+  const Card = view.card.title ? 'section' : 'div';
   return (
     <PageShell
       header="app"
@@ -92,9 +93,11 @@ export function StoppedCrawl({ view, cancel = null }: { view: StoppedView; cance
           ) : null}
         </section>
         <div className={styles.pad}>
-          <section
+          {/* A card with no heading is not a region of its own: named after the page heading it
+              would repeat the outer section's landmark (axe landmark-unique), so it is a plain block. */}
+          <Card
             className={`${styles.card} ${styles.stoppedCard}`}
-            {...(view.card.title ? { 'aria-labelledby': cardId } : { 'aria-label': view.heading })}
+            {...(view.card.title ? { 'aria-labelledby': cardId } : {})}
           >
             {view.card.title ? (
               <Heading level={2} size="s" id={cardId}>
@@ -118,7 +121,7 @@ export function StoppedCrawl({ view, cancel = null }: { view: StoppedView; cance
                 </Button>
               </div>
             ) : null}
-          </section>
+          </Card>
           {view.leave ? <p className={styles.notices}>{view.leave}</p> : null}
         </div>
       </main>

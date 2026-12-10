@@ -6,6 +6,7 @@
  */
 import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { JSDOM } from 'jsdom';
 import { describe, expect, it, vi } from 'vitest';
 import type { CheckRead } from '../../../../lib/v2/pipeline/public';
 import { dateTimeUtc } from '../../../../lib/v2/format';
@@ -166,5 +167,32 @@ describe('the page of a check that is not running and has no result', () => {
       expect(words(out)).not.toContain('Cancel this audit');
       expect(out).toMatch(/<a[^>]*href="\/"[^>]*>[^<]*Start a new audit/);
     }
+  });
+});
+
+describe('no two landmarks on a stopped screen share a role and a name (axe landmark-unique)', () => {
+  // A <section> is a region landmark only when it has an accessible name; <nav> always is one.
+  const landmarks = (out: string) => {
+    const doc = new JSDOM(out).window.document;
+    const name = (el: Element) => {
+      const by = el.getAttribute('aria-labelledby');
+      if (by) return doc.getElementById(by)?.textContent?.trim() ?? '';
+      return el.getAttribute('aria-label') ?? '';
+    };
+    return [...doc.querySelectorAll('section, nav, main, aside, form')]
+      .map((el) => ({ role: el.tagName.toLowerCase(), name: name(el) }))
+      .filter((l) => l.role !== 'section' || l.name !== '')
+      .map((l) => `${l.role}:${l.name}`);
+  };
+  it.each([
+    ['paused', deferred()],
+    ['failed', failed],
+    ['failed, stalled', { ...failed, reason: 'stalled' } as CheckRead],
+    ['expired, never graded', expired(null)],
+    ['expired', expired('2026-12-08T14:05:00Z')],
+  ] as const)('%s', (_, read) => {
+    const found = landmarks(html(read));
+    expect(found.length).toBeGreaterThan(1);
+    expect(new Set(found).size).toBe(found.length);
   });
 });
