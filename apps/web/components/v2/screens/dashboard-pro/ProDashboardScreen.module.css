@@ -71,9 +71,13 @@
   color: var(--v2-mut);
 }
 
+/* A fact row: two content-sized columns. The label (a site name, often) may break anywhere, so its
+   smallest width is one character; the grid grows the narrower column to its full width first, so a
+   short value keeps one line beside a long label, and a long value still wraps beside a short one
+   (Q1 214). */
 .evr {
   display: grid;
-  grid-template-columns: minmax(min-content, 1fr) auto;
+  grid-template-columns: auto auto;
   align-items: center;
   gap: 4px 12px;
   padding: 12px 0;
@@ -86,11 +90,13 @@
 }
 
 .evr b {
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-size: var(--v2-text-small);
   font-weight: 600;
 }
 
-/* A value breaks between words, never inside one, and is never narrower than its longest word. */
+/* A value breaks between words, never inside one. */
 .v {
   overflow-wrap: break-word;
   font: 500 var(--v2-text-small) / 1.5 var(--v2-font-body);
