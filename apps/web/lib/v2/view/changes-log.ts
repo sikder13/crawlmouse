@@ -7,10 +7,11 @@
  * ignored too, and the page says so (F-130), in the same words whether or not the id exists.
  */
 import { jobsOf, unfinishedJobs } from './jobs';
-import { instant, type Change, type Check } from '@crawlmouse/types/v2';
+import { instant, type Change, type Check, type Verdict } from '@crawlmouse/types/v2';
 import { CHANGES_LOG_COPY as COPY } from '../copy/changes-log';
 import { findCheck } from '../fixtures';
-import { dayDate, hourMinuteZoned } from '../format';
+import { dayDate, dayDateYear, hourMinuteZoned, weekdayLong } from '../format';
+import { auditHref, auditHrefs } from './audit-hrefs';
 import {
   readerRole,
   resultChecks,
@@ -51,6 +52,23 @@ export interface FilterLinkView {
   current: boolean;
 }
 
+export interface ChangesLogRowView extends ChangeRowView {
+  /** The time of day, with its zone: the day is the group's. */
+  time: string;
+  /** The row's one link: its fix when it has one, otherwise the check that found it. */
+  link: { label: string; href: string };
+}
+
+export interface ChangesBandView {
+  /** The crawler's verdict behind a "blocked" title (FACTS I2), for the page to vouch it. */
+  verdicts: Verdict[];
+  eyebrow: string;
+  title: string;
+  lead: string;
+  action: { label: string; href: string } | null;
+  facts: { title: string; rows: { label: string; value: string; sub: string }[] };
+}
+
 export interface ChangesLogView {
   shell: ShellView;
   title: string;
@@ -62,8 +80,17 @@ export interface ChangesLogView {
   /** The three filters, each with its name, in the order the page draws them. */
   filters: { name: string; links: FilterLinkView[] }[];
   filtersLabel: string;
-  /** CC-23's rows, each naming its site. */
-  rows: ChangeRowView[];
+  /** CC-23's rows, each naming its site, with its time of day and its one link. */
+  rows: ChangesLogRowView[];
+  /**
+   * The head band (d1/research/v2-changes.html `.hl`): the latest check day's largest change, its
+   * fix when one is open, and that day's changes by site. Null while the account has no change.
+   * It is about the account, so a filter does not change it.
+   */
+  band: ChangesBandView | null;
+  listTitle: string;
+  /** The rows grouped by the day they happened, newest first, each day with what it holds. */
+  days: { label: string; rows: ChangesLogRowView[] }[];
   /** Said when the site filter names no site of this account; it does not repeat the id. */
   notice: string | null;
   /** What the page says in place of the table; null when it has rows. */
@@ -191,7 +218,17 @@ export function changesLogView(
     .filter((e) => from === null || instant(timeOf(e)) >= from);
 
   const clock = (ts: string) => `${dayDate(ts, zone)} ${hourMinuteZoned(ts, zone)}`;
-  const rows: ChangeRowView[] = shown.map((e) => {
+  const fixOf = new Map(v.d.fixes.map((f) => [f.id, f]));
+  const linkOf = (e: LogEntry): ChangesLogRowView['link'] =>
+    e.change?.fix_id && e.findings === null && fixOf.has(e.change.fix_id)
+      ? { label: COPY.openFix, href: auditHrefs(e.change.check_id).fix(e.change.fix_id) }
+      : { label: COPY.openCheck, href: auditHref(checkIdOf(e)) };
+  const rowFor = (e: LogEntry): ChangesLogRowView => ({
+    ...baseRow(e),
+    time: hourMinuteZoned(timeOf(e), zone),
+    link: linkOf(e),
+  });
+  const baseRow = (e: LogEntry): ChangeRowView => {
     if (e.change === null) return quietRow(v, e.quiet, clock, hostOf.get(e.quiet.site_id)!);
     const { change: c, findings } = e;
     return {
@@ -220,7 +257,8 @@ export function changesLogView(
           }),
       site: hostOf.get(siteOfCheck.get(c.check_id)!)!,
     };
-  });
+  };
+  const rows = shown.map(rowFor);
 
   const href = (next: Partial<typeof set>) => {
     const q = { ...set, ...next };
@@ -234,7 +272,7 @@ export function changesLogView(
   const filtered = site !== null || kind !== null || since.days !== null;
   const named = [
     ...(site ? [hostOf.get(site)!] : []),
-    ...(kind ? [kind] : []),
+    ...(kind ? [COPY.kinds[kind].toLowerCase()] : []),
     ...(since.days !== null ? [since.label.toLowerCase()] : []),
   ];
   const fresh = newChanges(v).length;
@@ -244,6 +282,75 @@ export function changesLogView(
   // With no change to show, the headline counts the sites audited: a clean first audit has no row.
   const audited = sites.map((s) => resultChecks(v, s.id).length).filter((n) => n > 0);
   const anyRechecked = audited.some((n) => n > 1);
+
+  // ── the head band: the latest check day's largest change ──
+  const isChange = (e: LogEntry) => e.change !== null && e.findings === null;
+  const dayOf = (e: LogEntry) => dayDate(timeOf(e), zone);
+  const latest = all.find(isChange);
+  let band: ChangesBandView | null = null;
+  if (latest) {
+    const day = all.filter((e) => isChange(e) && dayOf(e) === dayOf(latest));
+    const openFix = (e: LogEntry) =>
+      e.change!.kind === 'opened' &&
+      e.change!.fix_id !== null &&
+      fixOf.get(e.change!.fix_id)?.status !== 'verified_resolved' &&
+      fixOf.has(e.change!.fix_id);
+    const moved = (e: LogEntry) =>
+      Math.max(0, ...e.change!.grade_deltas.map((g) => Math.abs(g.to_score - g.from_score)));
+    // An open problem leads; then the largest grade move; then the log's own order.
+    const lead = day
+      .map((e, i) => ({ e, i }))
+      .sort((a, b) => Number(openFix(b.e)) - Number(openFix(a.e)) || moved(b.e) - moved(a.e) || a.i - b.i)[0]!.e;
+    const c = lead.change!;
+    const ts = timeOf(lead);
+    const bySite = sites
+      .map((s) => ({ s, es: day.filter((e) => siteOfCheck.get(checkIdOf(e)) === s.id) }))
+      .filter((x) => x.es.length > 0);
+    const leadRow = rowFor(lead);
+    band = {
+      verdicts: leadRow.verdict ? [leadRow.verdict.verdict] : [],
+      eyebrow: COPY.band.eyebrow(
+        dayDateYear(ts, zone),
+        instant(v.now) - instant(ts) < 7 * DAY_MS,
+      ),
+      title: COPY.band.sentence(leadRow.summary),
+      lead: COPY.band.lead(weekdayLong(ts, zone), day.length, bySite.length),
+      action: openFix(lead)
+        ? { label: COPY.band.openFix(c.ua), href: auditHrefs(c.check_id).fix(c.fix_id!) }
+        : null,
+      facts: {
+        title: COPY.band.factsTitle(dayOf(lead)),
+        rows: bySite.map(({ s, es }) => ({
+          label: s.host,
+          value: COPY.band.changes(es.length),
+          sub: KIND_ORDER.map((k) => [k, es.filter((e) => e.change!.kind === k).length] as const)
+            .filter(([, n]) => n > 0)
+            .map(([k, n]) => COPY.band.kindCount(k, n))
+            .join(' · '),
+        })),
+      },
+    };
+  }
+
+  // ── the list, by day ──
+  const groups: { key: string; entries: LogEntry[]; rows: ChangesLogRowView[] }[] = [];
+  shown.forEach((e, i) => {
+    const key = dayOf(e);
+    const last = groups.at(-1);
+    if (last?.key === key) {
+      last.entries.push(e);
+      last.rows.push(rows[i]!);
+    } else groups.push({ key, entries: [e], rows: [rows[i]!] });
+  });
+  const days = groups.map((g) => ({
+    label: COPY.dayLabel(
+      g.key,
+      g.entries.filter(isChange).length,
+      g.entries.filter((e) => e.change === null).length,
+      g.entries.filter((e) => e.findings !== null).length,
+    ),
+    rows: g.rows,
+  }));
 
   return {
     shell: accountShellView(v, 'Changes', { role: readerRole(v) ?? 'developer' }),
@@ -279,7 +386,7 @@ export function changesLogView(
         name: COPY.groups.kind,
         links: [
           { label: COPY.allKinds, href: href({ kind: null }), current: kind === null },
-          ...kinds.map((k) => ({ label: k, href: href({ kind: k }), current: kind === k })),
+          ...kinds.map((k) => ({ label: COPY.kinds[k], href: href({ kind: k }), current: kind === k })),
         ],
       },
       {
@@ -296,6 +403,9 @@ export function changesLogView(
     notice: query.site && site === null ? COPY.siteNotHere : null,
     empty: rows.length ? null : filtered ? COPY.noMatch : COPY.noChanges,
     tableLabel: COPY.table,
+    band,
+    listTitle: COPY.listTitle,
+    days,
   };
 }
 
