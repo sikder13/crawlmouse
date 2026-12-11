@@ -32,6 +32,28 @@ export const ALERTS_COPY = {
     `${count(emails)} ${plural(emails, 'email', 'emails')} since ${since}, ${ALERTS_COPY.perMessage} · last ${last}`,
   slackOnly: (since: string, messages: number, last: string) =>
     `No emails since ${since}; ${numberWord(messages)} Slack ${plural(messages, 'message', 'messages')}, last ${last}`,
+  /** Where a message went: "email and Slack #seo"; `your` for a sentence: "your email". */
+  toWords: (email: boolean, slack: string | null, your = false) =>
+    [
+      email ? (your ? 'your email' : 'email') : null,
+      slack === null ? null : slack ? `Slack ${slack}` : 'Slack',
+    ]
+      .filter(Boolean)
+      .join(' and '),
+  /** A sent message's heading: its time, its site, where it went. */
+  messageLabel: (when: string, host: string, to: string) => `${when} · ${host} · to ${to}`,
+  /** d1/research/v2-alerts.html's head band: the newest alert. */
+  band: {
+    title: (summary: string) =>
+      `We alerted you: ${/[.!?]$/u.test(summary) ? summary : `${summary}.`}`,
+    lead: (to: string, open: boolean) =>
+      `It went to ${to}.${open ? ' Its fix is still open.' : ''}`,
+    factsTitle: 'That alert',
+    to: 'To',
+    site: 'Site',
+    carried: 'It carried',
+    changes: (n: number) => `${count(n)} ${n === 1 ? 'change' : 'changes'}`,
+  },
   nothingSent: 'No alerts sent yet.',
   /** "1 open: Claude-SearchBot blocked": the sent problems whose fix is still open. */
   open: (names: readonly string[]) => `${count(names.length)} open: ${listOf(names)}`,

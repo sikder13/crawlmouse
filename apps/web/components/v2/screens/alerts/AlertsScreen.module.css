@@ -1,16 +1,62 @@
-/* Final-Alerts: the Fired list, then the channels and the rules side by side. */
+/* Alerts, as d1/research/v2-alerts.html draws it (r5): the head band is the dashboard's headline
+   card; then Sent, grouped by message; then where alerts go and the rules, one under the other. */
 
-.when {
-  white-space: nowrap;
+.grp {
+  margin: 0;
+  padding: 12px 24px;
+  font: 500 var(--v2-text-micro) / 1.5 var(--v2-font-mono);
   color: var(--v2-mut);
+  background: var(--v2-s2);
+  border-top: 1px solid var(--v2-line2);
 }
 
-.to {
-  color: var(--v2-mut);
+.list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 16px;
+  align-items: center;
+  padding: 16px 24px;
+  border-top: 1px solid var(--v2-line2);
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.what {
+  font-weight: 600;
+  font-size: var(--v2-text-ui);
+  overflow-wrap: anywhere;
 }
 
 .empty {
-  padding: 16px;
+  margin: 0;
+  padding: 16px 24px;
   color: var(--v2-mut);
   font-size: var(--v2-text-micro);
+}
+
+@media (max-width: 760px) {
+  .grp,
+  .empty {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .li {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 16px;
+  }
 }

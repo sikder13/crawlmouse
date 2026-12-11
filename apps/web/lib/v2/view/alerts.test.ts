@@ -272,3 +272,39 @@ describe('Alerts, which values are data', () => {
     ).toEqual([true, false, false, false]);
   });
 });
+
+describe('Alerts as d1/research/v2-alerts.html draws it (r5)', () => {
+  it('heads the page with the newest alert: what it said, where it went, and its open fix', () => {
+    const v = home();
+    const band = v.band!;
+    expect(band.eyebrow).toBe('Fri 30 Oct 2026 · 06:03 EDT');
+    expect(band.title).toBe(
+      'We alerted you: Claude-SearchBot is now blocked on example-outfitter.com.',
+    );
+    expect(band.lead).toBe('It went to your email and Slack #seo. Its fix is still open.');
+    expect(band.verdicts).toEqual(['disallowed_by_robots']);
+    expect(band.action).toEqual(v.header.actions[0]);
+    expect(band.facts).toEqual({
+      title: 'That alert',
+      rows: [
+        { label: 'To', value: 'email and Slack #seo', note: null },
+        { label: 'Site', value: 'example-outfitter.com', note: null },
+        { label: 'It carried', value: '3 changes', note: 'crawler blocked ×2, grade moved' },
+      ],
+    });
+  });
+
+  it('heads each sent message with its time, its site and where it went', () => {
+    expect(home().fired.messages.map((m) => m.label)).toEqual([
+      'Fri 30 Oct 06:03 EDT · example-outfitter.com · to email and Slack #seo',
+      'Fri 30 Oct 06:03 EDT · nahltech.com · to email',
+      'Tue 27 Oct 14:13 EDT · staging.example-outfitter.dev · to Slack #seo',
+    ]);
+  });
+
+  it('has no band before anything is sent', () => {
+    const early = alertsView(bad, { accountId: BAD, now: '2026-10-25T03:00:00Z' });
+    expect(early.fired.messages).toHaveLength(0);
+    expect(early.band).toBeNull();
+  });
+});

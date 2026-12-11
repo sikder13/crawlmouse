@@ -14,7 +14,15 @@ import { slackFailureReason } from '../copy/integrations';
 import { TRIAL_DAYS } from '../copy/account';
 import { ALERT_LABELS } from '../copy/site';
 import { findCheck } from '../fixtures';
-import { dayDate, dayMonth, hourMinuteZoned, weekday, weekdayTimeZoned } from '../format';
+import {
+  dayDate,
+  dayDateYear,
+  dayMonth,
+  hourMinuteZoned,
+  weekday,
+  weekdayTimeZoned,
+} from '../format';
+import type { EvidenceRow } from './dashboard-pro';
 import {
   primarySite,
   primarySites,
@@ -48,6 +56,8 @@ export interface FiredRowView {
   what: string;
   /** "email, #seo": the channels, Slack by its channel. */
   to: string;
+  /** The change's own sentence, for the page's head when this row leads it. */
+  summary: string;
   /** The check that found it. */
   open: ActionView;
   /** A row about the problem the header's action fixes: its Open is drawn as a button, not quiet. */
@@ -67,6 +77,24 @@ export interface MessageView {
   rows: FiredRowView[];
   /** The rows the email carried: a message's Slack-only rows are not in its email. */
   emailRows: number;
+  /** The Slack channel it went to, when it went to Slack. */
+  slackChannel: string | null;
+  /** "Fri 30 Oct 06:03 EDT · example-outfitter.com · to email and Slack #seo". */
+  label: string;
+}
+
+/**
+ * The head band (d1/research/v2-alerts.html `.hl`): the newest alert, what it said, where it went,
+ * and the fix of the problem it named while that fix is open. Null until an alert has been sent.
+ */
+export interface AlertsBandView {
+  /** The verdicts of a blocked crawler the title names (FACTS I2). */
+  verdicts: Verdict[];
+  eyebrow: string;
+  title: string;
+  lead: string;
+  action: ActionView | null;
+  facts: { title: string; rows: EvidenceRow[] };
 }
 
 export interface ChannelRowView {
@@ -94,6 +122,7 @@ export interface RuleRowView {
 
 export interface AlertsView {
   shell: ShellView;
+  band: AlertsBandView | null;
   /** `verdicts`: those of the open blocks the line names. */
   header: { title: string; line: string; verdicts: Verdict[]; actions: ActionView[] };
   fired: {
@@ -198,6 +227,7 @@ export function alertsView(
       site: site.host,
       pill: pillOf(c),
       what: what(c),
+      summary: c.summary,
       to: n.channels
         .map((ch) => (ch === 'email' ? COPY.email.toLowerCase() : (n.slack_channel ?? COPY.slack)))
         .join(', '),
@@ -230,17 +260,26 @@ export function alertsView(
           slack: false,
           rows: [],
           emailRows: 0,
+          slackChannel: null,
+          label: '',
         })
         .get(key)!;
     m.email ||= c.notified.channels.includes('email');
     m.slack ||= c.notified.channels.includes('slack');
     if (c.notified.channels.includes('email')) m.emailRows += 1;
+    if (c.notified.channels.includes('slack')) m.slackChannel ??= c.notified.slack_channel ?? null;
     if (at(c.notified.sent_at) > at(m.sentAt)) m.sentAt = c.notified.sent_at;
     m.rows.push(rowOf(c));
   }
   const order = (siteId: string) => at(siteOf.get(siteId)!.created_at);
+  const toWords = (m: MessageView, your = false) =>
+    COPY.toWords(m.email, m.slack ? (m.slackChannel ?? '') : null, your);
   const messages = [...byKey.values()]
-    .map((m) => ({ ...m, rows: [...m.rows].sort((a, b) => a.key.localeCompare(b.key)) }))
+    .map((m) => ({
+      ...m,
+      rows: [...m.rows].sort((a, b) => a.key.localeCompare(b.key)),
+      label: COPY.messageLabel(when(m.sentAt), m.host, toWords(m)),
+    }))
     .sort((a, b) => at(b.sentAt) - at(a.sentAt) || order(a.siteId) - order(b.siteId));
   const rows = messages.flatMap((m) => m.rows);
 
@@ -372,8 +411,37 @@ export function alertsView(
       ]
     : [];
 
+  // ── the head band: the newest alert ──
+  const newest = messages[0];
+  let band: AlertsBandView | null = null;
+  if (newest) {
+    const leadRow = newest.rows.find((r) => r.lead) ?? newest.rows[0]!;
+    const kinds = new Map<string, number>();
+    for (const r of newest.rows) kinds.set(r.pill.label, (kinds.get(r.pill.label) ?? 0) + 1);
+    band = {
+      verdicts: leadRow.verdicts,
+      eyebrow: `${dayDateYear(newest.sentAt, zone)} · ${hourMinuteZoned(newest.sentAt, zone)}`,
+      title: COPY.band.title(leadRow.summary),
+      lead: COPY.band.lead(toWords(newest, true), leadRow.lead),
+      action: leadRow.lead ? (actions[0] ?? null) : null,
+      facts: {
+        title: COPY.band.factsTitle,
+        rows: [
+          { label: COPY.band.to, value: toWords(newest), note: null },
+          { label: COPY.band.site, value: newest.host, note: null },
+          {
+            label: COPY.band.carried,
+            value: COPY.band.changes(newest.rows.length),
+            note: [...kinds].map(([k, n]) => (n > 1 ? `${k} ×${n}` : k)).join(', '),
+          },
+        ],
+      },
+    };
+  }
+
   return {
     shell: accountShellView(v, 'Alerts', { role: readerRole(v) ?? 'developer' }),
+    band,
     header: { title: COPY.title, line, verdicts: [...new Set(open.flatMap(verdictsOf))], actions },
     fired: {
       title: COPY.firedTitle,
