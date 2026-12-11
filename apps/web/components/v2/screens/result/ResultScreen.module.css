@@ -885,3 +885,10 @@
 .checkFold:not([open]) > :not(summary) {
   display: none;
 }
+
+/* The header's "Re-run, free" on a phone: d1/092's `.hide-s`, hidden at 760px and below. */
+@media (max-width: 760px) {
+  .hideSmall {
+    display: none;
+  }
+}

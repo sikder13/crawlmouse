@@ -78,7 +78,9 @@ export function ResultShell({
             </AuditLink>
           ) : null}
           {rerun ? (
-            <AuditLink to="rerun" variant="quiet" size="sm">
+            // d1/092 hides the header's re-run at 760px and below (`.hide-s`); a page whose job is
+            // re-running keeps its own in the body (Q1 notes 205, 206).
+            <AuditLink to="rerun" variant="quiet" size="sm" className={styles.hideSmall}>
               Re-run, free
             </AuditLink>
           ) : null}
