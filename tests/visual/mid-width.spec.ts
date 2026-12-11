@@ -2,7 +2,7 @@ import { test, expect, type Page } from './pw';
 import { openPreview } from './pages';
 
 /**
- * The account and audit screens between the phone and the desktop layouts (r6, CTO note 212). The
+ * The account and audit screens, and every screen that uses the headline card (Reports too), between the phone and the desktop layouts (r6, CTO note 212). The
  * visual and layout suites draw 1280 and 390 only, so a column that fits at both could still squeeze
  * between them: on production at 1024, the Changes band's "1 change" took three lines, and at 800
  * one letter a line.
@@ -25,6 +25,8 @@ const PAGES = [
   ['Pro dashboard', '/v2-preview/screens/dashboard-pro'],
   ['Pro dashboard, quiet', '/v2-preview/screens/dashboard-pro/quiet'],
   ['Dashboard', '/v2-preview/screens/dashboard'],
+  ['Reports, Pro', '/v2-preview/screens/reports-pro'],
+  ['Reports, Pro, a fix proven', '/v2-preview/screens/reports-pro/proof'],
   ['Result', '/v2-preview/screens/result'],
   ['Result, signed in', '/v2-preview/screens/result/challenged'],
   ['A tab', '/v2-preview/screens/segment/access'],
@@ -94,6 +96,27 @@ async function read(page: Page): Promise<Reading> {
   });
 }
 
+/**
+ * The preview's site names are short, and the squeeze measured on production came from a longer one
+ * beside the value: fixme.lab.crawlmouse.com, 24 characters. What the squeeze keys on is the label's
+ * longest unbreakable run, and a line may break after a hyphen, so the name here is longer than
+ * production's and has no hyphen (32 characters, one run). This case renames each fact's label to it
+ * before reading, so the test varies that attribute (§10) instead of relying on the fixture's names.
+ * A fixture row was not used: a new site in the shared fixture would redraw every screen that lists
+ * the sites.
+ */
+const LONG_HOST = 'fixme.staging.lab.crawlmouse.com';
+
+async function lengthenLabels(page: Page): Promise<number> {
+  return page.evaluate((host) => {
+    const labels = [...document.querySelectorAll('[data-v2-fact-value]')]
+      .map((v) => v.previousElementSibling)
+      .filter((l): l is Element => l !== null);
+    for (const l of labels) l.textContent = host;
+    return labels.length;
+  }, LONG_HOST);
+}
+
 for (const width of WIDTHS) {
   test.describe(`between phone and desktop at ${width}px`, () => {
     test.use({ viewport: { width, height: 900 } });
@@ -106,6 +129,15 @@ for (const width of WIDTHS) {
         expect(r.broken, `${name} at ${width}: words broken across lines`).toEqual([]);
         expect(r.split, `${name} at ${width}: short fact values on more than one line`).toEqual([]);
         expect(r.clipped, `${name} at ${width}: content clipped`).toEqual([]);
+        expect(r.sideways).toBeLessThanOrEqual(0);
+      });
+
+      test(`${name}: with a long site name, the fact values still fit`, async ({ page }) => {
+        await openPreview(page, path);
+        test.skip((await lengthenLabels(page)) === 0, 'no headline-card facts on this screen');
+        const r = await read(page);
+        expect(r.broken, `${name} at ${width}: words broken across lines`).toEqual([]);
+        expect(r.split, `${name} at ${width}: short fact values on more than one line`).toEqual([]);
         expect(r.sideways).toBeLessThanOrEqual(0);
       });
     }
