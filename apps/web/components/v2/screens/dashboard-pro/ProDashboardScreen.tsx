@@ -83,7 +83,9 @@ export function HeadlineCard({
           {h.evidence.rows.map((r) => (
             <div key={r.label} className={styles.evr}>
               <b>{r.label}</b>
-              <span className={styles.v}>{r.value}</span>
+              <span className={styles.v} data-v2-fact-value="">
+                {r.value}
+              </span>
               {r.note ? <span className={styles.sub}>{r.note}</span> : null}
             </div>
           ))}
