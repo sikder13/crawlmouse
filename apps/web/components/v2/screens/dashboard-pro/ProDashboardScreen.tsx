@@ -1,9 +1,11 @@
+import { Fragment } from 'react';
 import { Button } from '../../Button';
 import { Card } from '../../Card';
 import { Heading } from '../../Heading';
 import { StatusPill } from '../../StatusPill';
 import { Table, type TableColumn } from '../../Table';
 import { PRO_DASHBOARD_COPY as COPY } from '../../../../lib/v2/copy/dashboard-pro';
+import { hostSegments } from '../../../../lib/v2/host-breaks';
 import type { HeadlineAction, ProDashboardView } from '../../../../lib/v2/view/dashboard-pro';
 import { AccountFrame } from '../account/AccountFrame';
 import { CardHead, GradeText } from '../account/parts';
@@ -53,42 +55,53 @@ export function HeadlineCard({
       className={h.evidence ? styles.hl : `${styles.hl} ${styles.solo}`}
       data-v2-situation={h.situation}
     >
-      <div className={styles.hlL}>
-        <p className={styles.eyebrow}>{h.meta}</p>
-        <Heading level={1} size="m" className={styles.h1}>
-          {h.title}
-        </Heading>
-        <p className={styles.lead}>{h.lead}</p>
-        {h.actions.length ? (
-          <div className={styles.do}>
-            {h.actions.map((a) => (
-              <Act key={a.label} a={a} />
+      <div className={styles.hlIn}>
+        <div className={styles.hlL}>
+          <p className={styles.eyebrow}>{h.meta}</p>
+          <Heading level={1} size="m" className={styles.h1}>
+            {h.title}
+          </Heading>
+          <p className={styles.lead}>{h.lead}</p>
+          {h.actions.length ? (
+            <div className={styles.do}>
+              {h.actions.map((a) => (
+                <Act key={a.label} a={a} />
+              ))}
+            </div>
+          ) : null}
+        </div>
+        {h.evidence ? (
+          <div className={styles.ev}>
+            <h2 className={styles.evTitle}>{h.evidence.title}</h2>
+            {h.evidence.steps ? (
+              <ol className={styles.steps}>
+                {h.evidence.steps.map((st) => (
+                  <li key={st.label} className={styles[st.state]} data-v2-state={st.state}>
+                    <span>{st.label}</span>
+                    <span className={styles.t}>{st.at}</span>
+                  </li>
+                ))}
+              </ol>
+            ) : null}
+            {h.evidence.rows.map((r) => (
+              <div key={r.label} className={styles.evr}>
+                <b>
+                  {hostSegments(r.label).map((seg, i) => (
+                    <Fragment key={i}>
+                      {i > 0 ? <wbr /> : null}
+                      {seg}
+                    </Fragment>
+                  ))}
+                </b>
+                <span className={styles.v} data-v2-fact-value="">
+                  {r.value}
+                </span>
+                {r.note ? <span className={styles.sub}>{r.note}</span> : null}
+              </div>
             ))}
           </div>
         ) : null}
       </div>
-      {h.evidence ? (
-        <div className={styles.ev}>
-          <h2 className={styles.evTitle}>{h.evidence.title}</h2>
-          {h.evidence.steps ? (
-            <ol className={styles.steps}>
-              {h.evidence.steps.map((st) => (
-                <li key={st.label} className={styles[st.state]} data-v2-state={st.state}>
-                  <span>{st.label}</span>
-                  <span className={styles.t}>{st.at}</span>
-                </li>
-              ))}
-            </ol>
-          ) : null}
-          {h.evidence.rows.map((r) => (
-            <div key={r.label} className={styles.evr}>
-              <b>{r.label}</b>
-              <span className={styles.v}>{r.value}</span>
-              {r.note ? <span className={styles.sub}>{r.note}</span> : null}
-            </div>
-          ))}
-        </div>
-      ) : null}
     </section>
   );
 }

@@ -215,3 +215,18 @@ describe('Getting started', () => {
     }
   });
 });
+
+describe('the headline card’s facts (Q1 215)', () => {
+  it('renders each label with a break point after every dot and hyphen, and no other', () => {
+    const labels = [...doc().querySelectorAll('[data-v2-fact-value]')].map(
+      (v) => v.previousElementSibling!,
+    );
+    expect(labels.length).toBeGreaterThan(0);
+    for (const l of labels) {
+      const before = [...l.querySelectorAll('wbr')].map((w) => w.previousSibling?.textContent);
+      const breaks = (l.textContent!.match(/[.-](?=.)/g) ?? []).length;
+      expect(before).toHaveLength(breaks);
+      for (const t of before) expect(t).toMatch(/[.-]$/);
+    }
+  });
+});

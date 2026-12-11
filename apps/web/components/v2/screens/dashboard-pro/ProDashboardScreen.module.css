@@ -1,10 +1,11 @@
 /* Final-Dashboard-Pro, as v2-dashboard-pro.html draws it: the headline card, then the sites, this
    week's changes and plan use. Spacing is the file's 4 / 8 / 12 / 16 / 24 / 32 px scale. */
 
+/* The card is a size container: its facts stack under the lead when the card, not the window, is
+   narrow (r6: with the account rail, a 1024px window leaves the card about 720px, where a 7:5 split
+   gave the facts less than a host name's width). */
 .hl {
-  display: grid;
-  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-  gap: 32px;
+  container-type: inline-size;
   padding: 32px;
   background: var(--v2-s1);
   border: 1px solid var(--v2-card-line);
@@ -12,7 +13,13 @@
   box-shadow: var(--v2-card-shadow);
 }
 
-.solo {
+.hlIn {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: 32px;
+}
+
+.solo .hlIn {
   grid-template-columns: minmax(0, 1fr);
 }
 
@@ -64,9 +71,14 @@
   color: var(--v2-mut);
 }
 
+/* A fact row: two content-sized columns. The label (a site name, often) asks for no minimum width,
+   so the grid grows the narrower column to its full width first: a short value keeps one line beside
+   a long label, and a long value still wraps beside a short one (Q1 214). When both fit on one line,
+   both get their full width. A label that must wrap breaks at a <wbr> after a dot or a hyphen, and
+   inside a segment only when that segment is wider than the column (Q1 215). */
 .evr {
   display: grid;
-  grid-template-columns: minmax(min-content, 1fr) auto;
+  grid-template-columns: auto auto;
   align-items: center;
   gap: 4px 12px;
   padding: 12px 0;
@@ -79,13 +91,15 @@
 }
 
 .evr b {
+  min-width: 0;
+  overflow-wrap: break-word;
   font-size: var(--v2-text-small);
   font-weight: 600;
 }
 
+/* A value breaks between words, never inside one. */
 .v {
-  min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   font: 500 var(--v2-text-small) / 1.5 var(--v2-font-body);
   font-variant-numeric: tabular-nums;
   text-align: right;
@@ -96,8 +110,26 @@
   color: var(--v2-mut);
 }
 
+/* The note spans both columns but takes no part in sizing them: its own width would otherwise widen
+   the value's column and wrap a label that fits (Q1 215). */
 .evr .sub {
   grid-column: 1 / -1;
+  contain: inline-size;
+}
+
+/* After .ev and .evr, so the stacked card's rules win over the side-by-side ones. */
+@container (max-width: 759px) {
+  .hlIn {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+
+  .ev {
+    padding-top: 24px;
+    padding-left: 0;
+    border-top: 1px solid var(--v2-line2);
+    border-left: 0;
+  }
 }
 
 .siteCell {
@@ -327,16 +359,7 @@
   }
 
   .hl {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 24px;
     padding: 24px 16px;
-  }
-
-  .ev {
-    padding-top: 24px;
-    padding-left: 0;
-    border-top: 1px solid var(--v2-line2);
-    border-left: 0;
   }
 
   .evr {
