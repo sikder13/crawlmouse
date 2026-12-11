@@ -68,6 +68,32 @@
   color: var(--v2-mut);
 }
 
+.lnk {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  color: var(--v2-sec);
+  font-weight: 600;
+  font-size: var(--v2-text-small);
+  white-space: nowrap;
+}
+
+.lnk:focus-visible {
+  outline: 2px solid var(--v2-fg);
+  outline-offset: 2px;
+}
+
+.arrow {
+  width: 14px;
+  height: 14px;
+  margin-left: 4px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .empty {
   margin: 0;
   padding: 16px 24px;
@@ -85,5 +111,10 @@
   .li {
     grid-template-columns: minmax(0, 1fr);
     padding: 16px;
+  }
+
+  /* A row's pill, link or switch keeps its own width under the text, never the row's. */
+  .li > :last-child {
+    justify-self: start;
   }
 }

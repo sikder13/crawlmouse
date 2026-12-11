@@ -1,9 +1,10 @@
 import { Card } from '../../Card';
 import { StatusPill } from '../../StatusPill';
 import { Switch } from '../../Switch';
-import { Table } from '../../Table';
+import { VisuallyHidden } from '../../VisuallyHidden';
 import { ALERTS_TABLES } from '../../../../lib/v2/copy/alerts';
 import type { Notice } from '../../../../lib/v2/copy/settings-notices';
+import type { ActionView } from '../../../../lib/v2/view/account-actions';
 import type { AlertsBandView, AlertsView } from '../../../../lib/v2/view/alerts';
 import { ComingMark } from '../agencies/Capability';
 import { AccountFrame } from '../account/AccountFrame';
@@ -12,7 +13,6 @@ import { CardHead } from '../account/parts';
 import { HeadlineCard } from '../dashboard-pro/ProDashboardScreen';
 import shared from '../account/AccountScreen.module.css';
 import { NoticeLine } from '../settings/NoticeLine';
-import settings from '../settings/SettingsTable.module.css';
 import styles from './AlertsScreen.module.css';
 
 const T = ALERTS_TABLES;
@@ -89,7 +89,7 @@ export function AlertsScreen({
                         </span>
                         <b className={styles.what}>{r.what}</b>
                       </div>
-                      <ActionControl action={r.open} variant="quiet" />
+                      <RowLink action={r.open} arrow />
                     </li>
                   ))}
                 </ul>
@@ -117,7 +117,7 @@ export function AlertsScreen({
               {r.fault ? (
                 <StatusPill state="bad">{r.fault}</StatusPill>
               ) : r.action ? (
-                <ActionControl action={r.action} variant="quiet" />
+                <RowLink action={r.action} />
               ) : null}
             </li>
           ))}
@@ -166,5 +166,25 @@ export function AlertsScreen({
         {rules.foot ? <div className={shared.foot}>{rules.foot}</div> : null}
       </Card>
     </AccountFrame>
+  );
+}
+
+/**
+ * A row's way on, as d1/research/v2-alerts.html draws it: a link in the secondary colour, the Sent
+ * rows' with an arrow, and the row it opens said to a screen reader (WCAG 2.4.4). Every row action
+ * here is a GET; anything else keeps the shared control.
+ */
+function RowLink({ action, arrow = false }: { action: ActionView; arrow?: boolean }) {
+  if (action.method !== 'get') return <ActionControl action={action} variant="quiet" />;
+  return (
+    <a className={styles.lnk} href={action.href}>
+      {action.label}
+      {action.context ? <VisuallyHidden>{` ${action.context}`}</VisuallyHidden> : null}
+      {arrow ? (
+        <svg className={styles.arrow} viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M3 8h10M9 4l4 4-4 4" />
+        </svg>
+      ) : null}
+    </a>
   );
 }
