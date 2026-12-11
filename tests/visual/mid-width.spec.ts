@@ -1,5 +1,6 @@
 import { test, expect, type Page } from './pw';
 import { openPreview } from './pages';
+import { hostSegments } from '../../apps/web/lib/v2/host-breaks';
 
 /**
  * The account and audit screens, and every screen that uses the headline card (Reports too), between the phone and the desktop layouts (r6, CTO note 212). The
@@ -99,18 +100,32 @@ async function read(page: Page): Promise<Reading> {
 /**
  * The squeeze is reached wherever the card's side-by-side fact column falls under label plus value,
  * and that width moves with the label's length, so checking chosen widths misses it (Q1 214: on r6's
- * first head it passed 768-1100 and failed at 1180, 1280 and 1366). This sweeps the window from 391 to
- * 1440 in 10px steps, plus 1180, 1280 and 1366, and renames each fact's label to a host of each length
- * first: production's fixme.lab.crawlmouse.com (24 characters, CTO 213) and a 32-character one. Neither
- * has a hyphen, so neither offers the browser a break point.
+ * first head it passed 768-1100 and failed at 1180, 1280 and 1366). This sweeps the window from 320 to
+ * 1600 in 10px steps, plus 1180, 1280, 1366 and 1440, and renames each fact's label to a host first:
+ * production's fixme.lab.crawlmouse.com (24 characters, CTO 213), 31 with no break point at all, 32
+ * with dots, and 35 with hyphens.
  *
- * The label is a host and may wrap or break; the value beside it, three words or fewer, may not.
+ * The rename builds the label the way the card does, from `hostSegments`, so a change to where the
+ * card lets a host break reaches this test too.
+ *
+ * Per fact row, at every width:
+ * - the value (three words or fewer) is on one line (Q1 214);
+ * - the label wraps only when label and value cannot share a line, with or without a note under the
+ *   row (Q1 215 a);
+ * - the label breaks inside a segment only when that segment is wider than the label's column
+ *   (Q1 215 b: "crawlmouse.c|om");
+ * - the page does not scroll sideways.
  * A fixture row was not used: a new site in the shared fixture would redraw every screen listing sites.
  */
-const HOSTS = ['fixme.lab.crawlmouse.com', 'fixme.staging.lab.crawlmouse.com'] as const;
+const HOSTS = [
+  'fixme.lab.crawlmouse.com',
+  'fixmestaginglabcrawlmousecomxyz',
+  'fixme.staging.lab.crawlmouse.com',
+  'fixme-staging.lab-eu.crawlmouse.com',
+] as const;
 const SWEEP = [
   ...new Set([
-    ...Array.from({ length: Math.floor((1440 - 391) / 10) + 1 }, (_, i) => 391 + i * 10),
+    ...Array.from({ length: (1600 - 320) / 10 + 1 }, (_, i) => 320 + i * 10),
     1180,
     1280,
     1366,
@@ -120,13 +135,103 @@ const SWEEP = [
 const FACT_PAGES = PAGES.filter(([n]) => /Changes|Alerts|Pro dashboard|Reports/.test(n));
 
 async function renameLabels(page: Page, host: string): Promise<number> {
-  return page.evaluate((h) => {
+  return page.evaluate((segs) => {
     const labels = [...document.querySelectorAll('[data-v2-fact-value]')]
       .map((v) => v.previousElementSibling)
       .filter((l): l is Element => l !== null);
-    for (const l of labels) l.textContent = h;
+    for (const l of labels) {
+      l.replaceChildren();
+      segs.forEach((seg, i) => {
+        if (i > 0) l.append(document.createElement('wbr'));
+        l.append(document.createTextNode(seg));
+      });
+    }
     return labels.length;
-  }, host);
+  }, hostSegments(host));
+}
+
+/** Every failure of the four rules above, as "what: where" strings. */
+async function readFacts(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const out: string[] = [];
+    // A word's width as the layout sees it: a hidden one-line span with the element's own text
+    // styles, letter-spacing and font features included (a canvas measure leaves those out).
+    const natural = (el: Element, text: string) => {
+      const cs = getComputedStyle(el);
+      const probe = document.createElement('span');
+      for (const p of [
+        'font',
+        'letter-spacing',
+        'word-spacing',
+        'font-feature-settings',
+        'font-variant-numeric',
+        'font-kerning',
+        'text-transform',
+      ])
+        probe.style.setProperty(p, cs.getPropertyValue(p));
+      Object.assign(probe.style, { position: 'absolute', visibility: 'hidden', whiteSpace: 'pre' });
+      probe.textContent = text;
+      document.body.append(probe);
+      const w = probe.getBoundingClientRect().width;
+      probe.remove();
+      return w;
+    };
+    const lines = (node: Node) => {
+      const r = document.createRange();
+      r.selectNodeContents(node);
+      return new Set(
+        [...r.getClientRects()].filter((x) => x.width > 0).map((x) => Math.round(x.top)),
+      ).size;
+    };
+    for (const v of document.querySelectorAll<HTMLElement>('[data-v2-fact-value]')) {
+      const label = v.previousElementSibling as HTMLElement | null;
+      const row = v.parentElement!;
+      const value = (v.textContent ?? '').trim();
+      if (value.split(/\s+/).length <= 3 && lines(v) > 1) out.push(`value on 2+ lines: "${value}"`);
+      if (!label) continue;
+      const text = label.textContent ?? '';
+      const rs = getComputedStyle(row);
+      const cols = rs.gridTemplateColumns.split(' ').length;
+      const rowWidth = row.clientWidth - parseFloat(rs.paddingLeft) - parseFloat(rs.paddingRight);
+      const need =
+        cols > 1
+          ? natural(label, text) + parseFloat(rs.columnGap) + natural(v, value)
+          : natural(label, text);
+      if (lines(label) > 1 && need <= rowWidth - 1)
+        out.push(
+          `label wrapped though it fits: "${text}" (needs ${Math.ceil(need)} of ${rowWidth})`,
+        );
+      // Segments are read from the label's text, split after each dot and hyphen, not from its DOM,
+      // so a label rendered with no break points at all is still judged by where a host may break.
+      const nodes = [...label.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE);
+      const at = (offset: number): [Node, number] => {
+        let o = offset;
+        for (const n of nodes) {
+          const len = (n.textContent ?? '').length;
+          if (o <= len) return [n, o];
+          o -= len;
+        }
+        const last = nodes[nodes.length - 1]!;
+        return [last, (last.textContent ?? '').length];
+      };
+      let start = 0;
+      for (const seg of text.split(/(?<=[.-])/)) {
+        if (seg === '') continue;
+        const r = document.createRange();
+        r.setStart(...at(start));
+        r.setEnd(...at(start + seg.length));
+        start += seg.length;
+        const segLines = new Set(
+          [...r.getClientRects()].filter((x) => x.width > 0).map((x) => Math.round(x.top)),
+        ).size;
+        if (segLines > 1 && natural(label, seg) <= label.clientWidth)
+          out.push(`label broken inside "${seg}" (fits in ${label.clientWidth})`);
+      }
+    }
+    const sideways = document.documentElement.scrollWidth - document.documentElement.clientWidth;
+    if (sideways > 0) out.push(`scrolls sideways by ${sideways}px`);
+    return out;
+  });
 }
 
 for (const width of WIDTHS) {
@@ -147,25 +252,23 @@ for (const width of WIDTHS) {
   });
 }
 
-test.describe('headline-card facts, every width from 391 to 1440', () => {
-  test.use({ viewport: { width: 1440, height: 900 } });
+test.describe('headline-card facts, every width from 320 to 1600', () => {
+  test.use({ viewport: { width: 1600, height: 900 } });
   for (const [name, path] of FACT_PAGES) {
     for (const host of HOSTS) {
-      test(`${name}, a ${host.length}-character site name: no short value wraps`, async ({
+      test(`${name}, a ${host.length}-character site name: values on one line, labels break well`, async ({
         page,
       }) => {
-        test.setTimeout(120_000);
+        test.setTimeout(180_000);
         await openPreview(page, path);
         expect(await renameLabels(page, host), 'facts on this screen').toBeGreaterThan(0);
         const failures: string[] = [];
         for (const w of SWEEP) {
           await page.setViewportSize({ width: w, height: 900 });
           await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => r(null))));
-          const r = await read(page);
-          for (const v of r.split) failures.push(`${w}px: "${v}" on more than one line`);
-          if (r.sideways > 0) failures.push(`${w}px: scrolls sideways by ${r.sideways}px`);
+          for (const f of await readFacts(page)) failures.push(`${w}px: ${f}`);
         }
-        expect(failures).toEqual([]);
+        expect([...new Set(failures)]).toEqual([]);
       });
     }
   }
