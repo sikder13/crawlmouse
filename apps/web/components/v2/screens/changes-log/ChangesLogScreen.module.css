@@ -54,10 +54,6 @@
   background: var(--v2-s1);
   color: var(--v2-fg2);
   font: 500 var(--v2-text-small) / 1 var(--v2-font-body);
-  transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease,
-    color 0.15s ease;
 }
 
 .chip:hover {
