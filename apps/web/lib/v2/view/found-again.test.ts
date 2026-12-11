@@ -48,7 +48,7 @@ describe('a fix found again, on the Changes log', () => {
     const event = d.fix_events.at(-1)! as { check_id: string };
     event.check_id = 'c0000000-0000-4000-8000-00000000dead';
     const v = changesLogView(d, { accountId: ACCOUNT, now: d.as_of }, {}, BASE);
-    expect(v.rows.find((r) => r.key === row.id)?.pill.label).toBe('opened');
+    expect(v.rows.find((r) => r.key === row.id)?.pill.label).toBe('New problem');
   });
 });
 

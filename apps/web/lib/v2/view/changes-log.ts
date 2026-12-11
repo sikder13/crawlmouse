@@ -121,6 +121,15 @@ type LogEntry =
   | { change: Change; findings: number | null; quiet: null }
   | { change: null; findings: null; quiet: Check };
 
+/**
+ * A change row's pill in d1/research/v2-changes.html's kind names. Only the bare kind word is
+ * renamed: a pill that says more ("reopened", a crawler block) keeps what it says.
+ */
+const withKindPill = (r: ChangeRowView): ChangeRowView =>
+  !Object.hasOwn(COPY.kinds, r.kind) || r.pill.label !== r.kind
+    ? r
+    : { ...r, pill: { ...r.pill, label: COPY.kinds[r.kind as keyof typeof COPY.kinds] } };
+
 const checkIdOf = (e: LogEntry) => (e.change ? e.change.check_id : e.quiet.id);
 const timeOf = (e: LogEntry) => (e.change ? e.change.detected_at : e.quiet.finished_at!);
 
@@ -223,8 +232,9 @@ export function changesLogView(
     e.change?.fix_id && e.findings === null && fixOf.has(e.change.fix_id)
       ? { label: COPY.openFix, href: auditHrefs(e.change.check_id).fix(e.change.fix_id) }
       : { label: COPY.openCheck, href: auditHref(checkIdOf(e)) };
+  // The file's pill names the kind ("New problem"); a re-check that changed nothing keeps its own.
   const rowFor = (e: LogEntry): ChangesLogRowView => ({
-    ...baseRow(e),
+    ...withKindPill(baseRow(e)),
     time: hourMinuteZoned(timeOf(e), zone),
     link: linkOf(e),
   });

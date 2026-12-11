@@ -52,7 +52,7 @@ const REPLACED: Record<string, string> = {
   // r5 (CTO note 204): Alerts is built to its approved file; its words are pinned by
   // apps/web/__tests__/v2/alerts.test.tsx and lib/v2/view/alerts.test.ts.
   'Final-Alerts.dc.html':
-    'd1/research/v2-alerts.html (the approved Alerts file, CTO note 204) replaces this lock; Q1 ruling pending in q1/inbox.',
+    'd1/research/v2-alerts.html (approved, CTO 204) replaces the lock: head band, Sent grouped by message, channels and rules stacked. Q1 note 207: yes.',
 };
 
 const SCREENS: { path: string; file: string; scheme: 'light' | 'dark'; screen: LockedScreen }[] = [

@@ -59,7 +59,8 @@ export const ALERTS_COPY = {
   open: (names: readonly string[]) => `${count(names.length)} open: ${listOf(names)}`,
   blocked: (ua: string) => `${ua} blocked`,
   openFix: (name: string) => `Open the ${name} fix`,
-  firedTitle: 'Fired',
+  /** d1/research/v2-alerts.html's card title (r5). */
+  firedTitle: 'Sent',
   firedSub: (sender: string) =>
     `Everything that was sent, newest first. One email per site per check that found something, from ${sender}.`,
   firedEmpty:

@@ -295,6 +295,7 @@ describe('Alerts as d1/research/v2-alerts.html draws it (r5)', () => {
   });
 
   it('heads each sent message with its time, its site and where it went', () => {
+    expect(home().fired.title).toBe('Sent');
     expect(home().fired.messages.map((m) => m.label)).toEqual([
       'Fri 30 Oct 06:03 EDT · example-outfitter.com · to email and Slack #seo',
       'Fri 30 Oct 06:03 EDT · nahltech.com · to email',

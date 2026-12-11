@@ -608,6 +608,15 @@ describe('the Changes page as d1/research/v2-changes.html draws it (r5)', () => 
 
   it('names the kinds as the file does, and the time filter Since', () => {
     const v = log();
+    expect(v.days[0]!.rows.map((r) => r.pill.label)).toEqual([
+      'New problem',
+      'New problem',
+      'Changed',
+      'Changed',
+      'Fixed, proven',
+      'New baseline',
+      'checked',
+    ]);
     expect(v.filters.map((f) => f.name)).toEqual(['Site', 'Kind', 'Since']);
     expect(kindLinks(v).map((l) => l.label)).toEqual([
       'All',
