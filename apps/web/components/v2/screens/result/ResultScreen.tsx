@@ -74,10 +74,20 @@ export function ResultShell({
               size="sm"
               title={shareNote(share.keptUntil)}
             >
-              {share.label ?? 'Share'}
+              {/* On a phone the label reads "Share"; the rest stays in the name a screen reader
+                  hears (Q1 note 208), so it is clipped out of sight, never removed. */}
+              {share.label?.startsWith('Share ') ? (
+                <>
+                  Share<span className={styles.shareTail}>{share.label.replace(/^Share/, '')}</span>
+                </>
+              ) : (
+                (share.label ?? 'Share')
+              )}
             </AuditLink>
           ) : null}
           {rerun ? (
+            // Shown at every width: an action shows on a phone (owner ruling 2026-11-08; Q1 note 208),
+            // where d1/092's `.hide-s` hid it.
             <AuditLink to="rerun" variant="quiet" size="sm">
               Re-run, free
             </AuditLink>

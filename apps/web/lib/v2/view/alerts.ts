@@ -14,7 +14,15 @@ import { slackFailureReason } from '../copy/integrations';
 import { TRIAL_DAYS } from '../copy/account';
 import { ALERT_LABELS } from '../copy/site';
 import { findCheck } from '../fixtures';
-import { dayDate, dayMonth, hourMinuteZoned, weekday, weekdayTimeZoned } from '../format';
+import {
+  dayDate,
+  dayDateYear,
+  dayMonth,
+  hourMinuteZoned,
+  weekday,
+  weekdayTimeZoned,
+} from '../format';
+import type { EvidenceRow } from './dashboard-pro';
 import {
   primarySite,
   primarySites,
@@ -39,6 +47,9 @@ type PillState = (typeof PILL)[keyof typeof PILL] | 'warn';
  */
 const BLOCKING_VERDICTS: Verdict[] = ['disallowed_by_robots', 'blocked_by_ua_rule'];
 
+/** A fix's name as the fix pages give it ("Fix 00"). */
+const fixName = (n: number) => `Fix ${String(n).padStart(2, '0')}`;
+
 export interface FiredRowView {
   key: string;
   /** When it was sent, in the account's zone. */
@@ -48,6 +59,8 @@ export interface FiredRowView {
   what: string;
   /** "email, #seo": the channels, Slack by its channel. */
   to: string;
+  /** The change's own sentence, for the page's head when this row leads it. */
+  summary: string;
   /** The check that found it. */
   open: ActionView;
   /** A row about the problem the header's action fixes: its Open is drawn as a button, not quiet. */
@@ -67,14 +80,36 @@ export interface MessageView {
   rows: FiredRowView[];
   /** The rows the email carried: a message's Slack-only rows are not in its email. */
   emailRows: number;
+  /** The Slack channel it went to, when it went to Slack. */
+  slackChannel: string | null;
+  /** "Fri 30 Oct 06:03 EDT · example-outfitter.com · to email and Slack #seo". */
+  label: string;
+}
+
+/**
+ * The head band (d1/research/v2-alerts.html `.hl`): the newest alert, what it said, where it went,
+ * and the fix of the problem it named while that fix is open. Null until an alert has been sent.
+ */
+export interface AlertsBandView {
+  /** The verdicts of a blocked crawler the title names (FACTS I2). */
+  verdicts: Verdict[];
+  eyebrow: string;
+  title: string;
+  lead: string;
+  action: ActionView | null;
+  facts: { title: string; rows: EvidenceRow[] };
 }
 
 export interface ChannelRowView {
+  /** The small label over the row, as d1/research/v2-alerts.html draws it. */
   label: string;
   value: string;
-  /** The value is data (an address, a workspace), set in the data face; prose is not. */
+  /** The value is data (an address, a channel), set bold; prose is not. */
   data: boolean;
-  state: { state: 'ok' | 'neutral' | 'bad'; label: string } | null;
+  /** What the value covers ("every site", "off"), after the value; null when it says it all. */
+  scope: string | null;
+  /** A fault the reader must see (the last Slack alert did not arrive); null otherwise. */
+  fault: string | null;
   action: ActionView | null;
 }
 
@@ -88,12 +123,19 @@ export interface RuleRowView {
   on: boolean;
   /** The switch, for a reader whose role may edit the account's alerts; null for one who reads them. */
   toggle: ActionView | null;
-  /** The rule's state in words, shown where there is no switch. */
+  /** The rule's state in words: beside the switch, and alone where there is no switch. */
   state: string;
+  /**
+   * When it last sent, from \`last_fired_at\`: "Last sent …", "Not sent yet" only when no fire is
+   * stored, "Not live yet" for a coming rule; null when the stored fire is later than \`now\`, since
+   * an earlier send cannot be seen (Q1 note 209).
+   */
+  sub: string | null;
 }
 
 export interface AlertsView {
   shell: ShellView;
+  band: AlertsBandView | null;
   /** `verdicts`: those of the open blocks the line names. */
   header: { title: string; line: string; verdicts: Verdict[]; actions: ActionView[] };
   fired: {
@@ -104,8 +146,15 @@ export interface AlertsView {
     foot: string | null;
     empty: string | null;
   };
-  channels: { title: string; rows: ChannelRowView[]; foot: string };
-  rules: { title: string; rows: RuleRowView[]; foot: string | null; empty: string | null };
+  channels: { title: string; sub: string; rows: ChannelRowView[]; foot: string | null };
+  rules: {
+    title: string;
+    /** The channels the account's rules send on, and their reach ("Email and Slack · every site"). */
+    sub: string | null;
+    rows: RuleRowView[];
+    foot: string | null;
+    empty: string | null;
+  };
 }
 
 const at = (ts: string) => instant(ts);
@@ -198,17 +247,26 @@ export function alertsView(
       site: site.host,
       pill: pillOf(c),
       what: what(c),
+      summary: c.summary,
       to: n.channels
         .map((ch) => (ch === 'email' ? COPY.email.toLowerCase() : (n.slack_channel ?? COPY.slack)))
         .join(', '),
       lead: openIds.has(c.id),
       verdicts: verdictsOf(c),
-      open: action(
-        'openAudit',
-        COPY.openAction,
-        { checkId: c.check_id },
-        { context: `${pillOf(c).label}: ${what(c)}` },
-      ),
+      // Named for where it goes, in the Changes log's words (Q1 note 209).
+      open: c.fix_id
+        ? action(
+            'packet',
+            COPY.openTheFix,
+            { checkId: c.check_id, fixId: c.fix_id },
+            { context: `${pillOf(c).label}: ${what(c)}` },
+          )
+        : action(
+            'openAudit',
+            COPY.openTheCheck,
+            { checkId: c.check_id },
+            { context: `${pillOf(c).label}: ${what(c)}` },
+          ),
     };
   };
 
@@ -230,17 +288,26 @@ export function alertsView(
           slack: false,
           rows: [],
           emailRows: 0,
+          slackChannel: null,
+          label: '',
         })
         .get(key)!;
     m.email ||= c.notified.channels.includes('email');
     m.slack ||= c.notified.channels.includes('slack');
     if (c.notified.channels.includes('email')) m.emailRows += 1;
+    if (c.notified.channels.includes('slack')) m.slackChannel ??= c.notified.slack_channel ?? null;
     if (at(c.notified.sent_at) > at(m.sentAt)) m.sentAt = c.notified.sent_at;
     m.rows.push(rowOf(c));
   }
   const order = (siteId: string) => at(siteOf.get(siteId)!.created_at);
+  const toWords = (m: MessageView, your = false) =>
+    COPY.toWords(m.email, m.slack ? (m.slackChannel ?? '') : null, your);
   const messages = [...byKey.values()]
-    .map((m) => ({ ...m, rows: [...m.rows].sort((a, b) => a.key.localeCompare(b.key)) }))
+    .map((m) => ({
+      ...m,
+      rows: [...m.rows].sort((a, b) => a.key.localeCompare(b.key)),
+      label: COPY.messageLabel(when(m.sentAt), m.host, toWords(m)),
+    }))
     .sort((a, b) => at(b.sentAt) - at(a.sentAt) || order(a.siteId) - order(b.siteId));
   const rows = messages.flatMap((m) => m.rows);
 
@@ -300,15 +367,15 @@ export function alertsView(
   const slackDown = Boolean(
     v.gates.slack && slack?.connected && slackFailure && !isSoon(features, 'slack'),
   );
+  const slackOn = Boolean(v.gates.slack && slack?.connected && !slackDown);
   const channels: ChannelRowView[] = [
     {
       label: COPY.email,
       value: v.account.email,
       data: true,
-      state: v.account.email_prefs.change_notes
-        ? { state: 'ok', label: COPY.on }
-        : { state: 'neutral', label: COPY.off },
-      action: null,
+      scope: v.account.email_prefs.change_notes ? COPY.everySite : COPY.off,
+      fault: null,
+      action: canEdit ? action('emailSettings', COPY.changeEmail) : null,
     },
     {
       label: COPY.slack,
@@ -321,33 +388,33 @@ export function alertsView(
             : isSoon(features, 'slack')
               ? COMING_SOON
               : COPY.slackNotConnected,
-      data: Boolean(v.gates.slack && slack?.connected && slack.label && !slackDown),
-      state: slackDown
-        ? { state: 'bad', label: COPY.failed }
-        : v.gates.slack && slack?.connected
-          ? { state: 'ok', label: COPY.on }
-          : { state: 'neutral', label: COPY.off },
-      action: null,
-    },
-    {
-      label: COPY.slackSettings,
+      data: Boolean(slackOn && slack?.label),
+      scope: slackOn ? COPY.everySite : null,
+      fault: slackDown ? COPY.failed : null,
       // Integrations is a 404 for a role that may not edit the account's alerts.
-      value: canEdit ? COPY.slackSettingsValue : COPY.slackSettingsOwner,
-      data: false,
-      state: null,
-      action: canEdit ? action('integrations', COPY.openIntegrations) : null,
+      action:
+        canEdit && v.gates.slack && !isSoon(features, 'slack')
+          ? action('integrations', slack?.connected ? COPY.changeChannel : COPY.connectSlack)
+          : null,
     },
     {
-      label: COPY.alertsPerSite,
-      value: COPY.alertsPerSiteValue,
+      label: COPY.channelPerSite,
+      value: COPY.channelPerSiteValue,
       data: false,
-      state: null,
+      scope: null,
+      fault: null,
       action: primary ? action('sitePage', COPY.openSite, { id: primary.id }) : null,
     },
   ];
 
   // ── the rules ──
   const rules = v.d.alert_rules.filter((r) => r.site_id === null);
+  // A fire later than \`now\` is blanked by \`viewAt\`; an earlier send by the same rule is not stored.
+  const firedLater = new Set(
+    d.alert_rules
+      .filter((r) => r.last_fired_at && at(r.last_fired_at) > at(v.now))
+      .map((r) => r.id),
+  );
   const soonRule = (r: (typeof rules)[number]) => ruleSoon(r.kind, features);
   const off = rules.filter((r) => !r.enabled && !soonRule(r));
   const label = (r: (typeof rules)[number]) => ALERT_LABELS[r.kind](r.threshold_points);
@@ -372,8 +439,63 @@ export function alertsView(
       ]
     : [];
 
+  // ── the head band: the newest alert ──
+  const newest = messages[0];
+  let band: AlertsBandView | null = null;
+  if (newest) {
+    const leadRow = newest.rows.find((r) => r.lead) ?? newest.rows[0]!;
+    const leadChange = sent.find((c) => c.id === leadRow.key);
+    const leadFix = leadChange?.fix_id
+      ? (v.d.fixes.find((f) => f.id === leadChange.fix_id) ?? null)
+      : null;
+    const firedRules = v.d.alert_rules
+      .filter(
+        (r) =>
+          (r.site_id === null || r.site_id === newest.siteId) &&
+          r.last_fired_check_id === newest.checkId,
+      )
+      .map(label);
+    const kinds = new Map<string, number>();
+    for (const r of newest.rows) kinds.set(r.pill.label, (kinds.get(r.pill.label) ?? 0) + 1);
+    band = {
+      verdicts: leadRow.verdicts,
+      eyebrow: `${dayDateYear(newest.sentAt, zone)} · ${hourMinuteZoned(newest.sentAt, zone)}`,
+      title: COPY.band.title(leadRow.summary),
+      lead: COPY.band.lead(toWords(newest, true), leadRow.lead),
+      action: leadRow.lead ? (actions[0] ?? null) : null,
+      facts: {
+        title: COPY.band.factsTitle,
+        rows: [
+          { label: COPY.band.to, value: toWords(newest), note: null },
+          // The rules this message's check fired, as stored; with none stored, the site instead.
+          firedRules.length
+            ? { label: COPY.band.rule, value: firedRules.join(' · '), note: null }
+            : { label: COPY.band.site, value: newest.host, note: null },
+          {
+            label: COPY.band.carried,
+            value: COPY.band.changes(newest.rows.length),
+            note: [...kinds].map(([k, n]) => (n > 1 ? `${k} ×${n}` : k)).join(', '),
+          },
+          ...(leadFix
+            ? [
+                {
+                  label: COPY.band.fix,
+                  value: COPY.band.fixValue(
+                    fixName(leadFix.number),
+                    COPY.fixStatus[leadFix.status],
+                  ),
+                  note: leadFix.title,
+                },
+              ]
+            : []),
+        ],
+      },
+    };
+  }
+
   return {
     shell: accountShellView(v, 'Alerts', { role: readerRole(v) ?? 'developer' }),
+    band,
     header: { title: COPY.title, line, verdicts: [...new Set(open.flatMap(verdictsOf))], actions },
     fired: {
       title: COPY.firedTitle,
@@ -385,11 +507,23 @@ export function alertsView(
     },
     channels: {
       title: COPY.channelsTitle,
+      sub: COPY.channelsSub,
       rows: channels,
-      foot: [COPY.slackIsPro, trial ? COPY.trialFoot(TRIAL_DAYS) : COPY.freeFoot].join(' '),
+      // Slack's plan, said where the plan does not carry it; Pro reads the file's card as drawn.
+      foot:
+        v.gates.slack && !trial
+          ? null
+          : [COPY.slackIsPro, trial ? COPY.trialFoot(TRIAL_DAYS) : COPY.freeFoot].join(' '),
     },
     rules: {
       title: COPY.rulesTitle,
+      sub: rules.length
+        ? COPY.rulesSub(
+            (['email', 'slack'] as const).filter((ch) =>
+              rules.some((r) => r.enabled && r.channels.includes(ch)),
+            ),
+          )
+        : null,
       rows: rules.map((r) => ({
         key: r.id,
         label: label(r),
@@ -400,7 +534,14 @@ export function alertsView(
           canEdit && !soonRule(r)
             ? routeAction('accountAlertRules', label(r), {}, { fields: { rule: r.id } })
             : null,
-        state: soonRule(r) ? COMING_SOON : r.enabled ? COPY.on : COPY.off,
+        state: soonRule(r) ? COMING_SOON : r.enabled ? COPY.switchOn : COPY.switchOff,
+        sub: soonRule(r)
+          ? COPY.notLive
+          : r.last_fired_at
+            ? COPY.lastSent(when(r.last_fired_at))
+            : firedLater.has(r.id)
+              ? null
+              : COPY.notSent,
       })),
       foot: rules.length ? [COPY.override, ...quiet].join(' ') : null,
       empty: rules.length ? null : COPY.rulesEmpty,

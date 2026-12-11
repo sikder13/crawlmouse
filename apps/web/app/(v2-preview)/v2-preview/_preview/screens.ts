@@ -2,6 +2,7 @@
  * What each screen preview renders, from the contract fixtures. Kept in one place so the preview
  * pages are one line each and the tests can render exactly what the pages render.
  */
+import type { SlackFailure } from '../../../../lib/v2/account/slack-failure';
 import { ALL_SHOWN, type Features } from '../../../../lib/v2/features';
 import { fixture } from '../../../../lib/v2/fixtures';
 import { stateAt } from '../../../../lib/v2/progress';
@@ -98,8 +99,12 @@ export const changesLogPreview = (query: PreviewQuery = {}) =>
  * Alerts: on bad-site as Final-Dashboard reads it (Final-Alerts), and on CC-26's stand-in Free
  * account over clean-site, which has no rules and has sent nothing (Slack gated).
  */
-export const alertsPreview = (name: 'home' | 'clean') =>
-  alertsView(fixture(DATASET[name]), ACCOUNT_VIEWERS[name]());
+export const alertsPreview = (name: 'home' | 'clean', slackFailure: SlackFailure | null = null) =>
+  alertsView(fixture(DATASET[name]), ACCOUNT_VIEWERS[name](), undefined, slackFailure);
+
+/** Alerts when the last Slack alert did not arrive: its words and red state at every width (Q1 210). */
+export const alertsSlackFailedPreview = () =>
+  alertsPreview('home', { code: 'slack_410', at: '2026-10-30T10:04:00.000Z' });
 
 /** Reports: its preview paths, which the site picker reloads. */
 export const REPORTS_PATHS = {

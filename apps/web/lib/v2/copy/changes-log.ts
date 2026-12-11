@@ -77,13 +77,52 @@ export const CHANGES_LOG_COPY = {
         ? CHANGES_LOG_NOT_COMPARED_SENTENCE(jobs)
         : `${CHANGES_LOG_NOT_COMPARED_SENTENCE(jobs)} The rest was compared with the latest check that measured it.`,
   },
+  /** d1/research/v2-changes.html's kind names, for the filter and the filtered headline. */
+  kinds: {
+    opened: 'New problem',
+    resolved: 'Fixed, proven',
+    changed: 'Changed',
+    baseline: 'New baseline',
+  } as const,
+  listTitle: 'All changes',
+  openFix: 'Open the fix',
+  openCheck: 'Open the check',
+  /** A day of the list: what it holds, counted. */
+  dayLabel: (day: string, changes: number, quiet: number, first: number) =>
+    `${day} · ${[
+      changes ? `${count(changes)} ${plural(changes, 'change', 'changes')}` : null,
+      quiet ? `${count(quiet)} ${plural(quiet, 'check', 'checks')} with no change` : null,
+      first ? `${count(first)} first ${plural(first, 'audit', 'audits')}` : null,
+    ]
+      .filter(Boolean)
+      .join(', ')}`,
+  /** The head band: the latest check day's largest change. */
+  band: {
+    eyebrow: (date: string, thisWeek: boolean) =>
+      `${date} · ${thisWeek ? 'the week’s largest change' : 'the largest change that day'}`,
+    sentence: (s: string) => (/[.!?]$/u.test(s) ? s : `${s}.`),
+    lead: (weekday: string, changes: number, sites: number) =>
+      `${weekday}’s checks found ${count(changes)} ${plural(changes, 'change', 'changes')} on ${count(sites)} ${plural(sites, 'site', 'sites')}.`,
+    openFix: (ua: string | null) => (ua ? `Open the ${ua} fix` : 'Open the fix'),
+    factsTitle: (day: string) => `${day}, by site`,
+    changes: (n: number) => `${count(n)} ${plural(n, 'change', 'changes')}`,
+    kindCount: (kind: 'opened' | 'resolved' | 'changed' | 'baseline', n: number) =>
+      `${count(n)} ${
+        {
+          opened: plural(n, 'new problem', 'new problems'),
+          resolved: 'fixed',
+          changed: 'changed',
+          baseline: plural(n, 'new baseline', 'new baselines'),
+        }[kind]
+      }`,
+  },
   noChanges: 'No changes yet.',
   noMatch: 'No change matches these filters.',
   /** A site filter naming no site of this account, whether or not the id exists (F-130). */
   siteNotHere: 'That site is not one you can see here, so the filter on it is not applied.',
   allSites: 'All sites',
-  allKinds: 'All kinds',
-  groups: { site: 'Site', kind: 'Kind', since: 'Time' },
+  allKinds: 'All',
+  groups: { site: 'Site', kind: 'Kind', since: 'Since' },
   filtersLabel: 'Filters',
   table: 'Changes across the account',
   /** The log's five columns (F-100): each names what its cell holds. */

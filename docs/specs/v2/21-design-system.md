@@ -660,6 +660,7 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Dashboard, more than one account                    | `/v2-preview/screens/dashboard/ambiguous`                | screen    |                                       |
 | Final-Alerts                                        | `/v2-preview/screens/alerts`                             | screen    |                                       |
 | Alerts, free                                        | `/v2-preview/screens/alerts/free`                        | screen    |                                       |
+| Alerts, Slack failed                                | `/v2-preview/screens/alerts/slack-failed`                | screen    |                                       |
 | Final-Reports                                       | `/v2-preview/screens/reports`                            | screen    |                                       |
 | Reports, Agency (Northwind, owner ruling 8)         | `/v2-preview/screens/reports/agency`                     | screen    |                                       |
 | Final-Settings                                      | `/v2-preview/screens/settings`                           | screen    |                                       |

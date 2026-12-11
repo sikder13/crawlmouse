@@ -885,3 +885,16 @@
 .checkFold:not([open]) > :not(summary) {
   display: none;
 }
+
+/* The share button on a phone reads "Share": the rest of its label is clipped out of sight and
+   stays in its accessible name (Q1 note 208). */
+@media (max-width: 459px) {
+  .shareTail {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

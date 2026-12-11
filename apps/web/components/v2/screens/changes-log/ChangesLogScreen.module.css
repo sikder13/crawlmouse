@@ -1,112 +1,189 @@
-/* The account Changes log (D3): no artboard, so it is laid out from the account screens' own parts. */
+/* The account Changes page, as d1/research/v2-changes.html draws it (r5). The head band is the
+   dashboard's headline card; this file draws "All changes": its head, the filter chips, the day
+   groups and the rows. Spacing is the file's 4 / 8 / 12 / 16 / 24 px scale. */
+
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--v2-line2);
+}
+
+.h2 {
+  font: 600 var(--v2-text-s) / 1.25 var(--v2-font-display);
+  margin: 0;
+}
+
+.meta {
+  font-size: var(--v2-text-micro);
+  color: var(--v2-mut);
+}
 
 .filters {
-  display: grid;
-  gap: 8px;
-  padding: 12px 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 24px;
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--v2-line2);
 }
 
 .group {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 14px;
+  align-items: center;
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .groupName {
-  min-width: 48px;
+  margin-right: 4px;
+  font-size: var(--v2-text-micro);
   color: var(--v2-mut);
-  font-size: var(--v2-text-micro);
 }
 
-.link {
-  font-size: var(--v2-text-micro);
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--v2-line);
+  border-radius: var(--v2-radius-control);
+  background: var(--v2-s1);
   color: var(--v2-fg2);
+  font: 500 var(--v2-text-small) / 1 var(--v2-font-body);
 }
 
-/* The choice in force: heavier, in the text colour, and underlined, so it is told apart by more than
-   colour. */
-.link[aria-current='true'] {
+.chip:hover {
+  border-color: var(--v2-ctl);
+  color: var(--v2-fg);
+  text-decoration: none;
+}
+
+/* The choice in force: the file's pressed chip, and heavier, so it is told apart by more than colour. */
+.chip[aria-current='true'] {
+  background: var(--v2-rail-on);
+  border-color: var(--v2-sec);
   color: var(--v2-fg);
   font-weight: 600;
-  text-decoration: underline;
 }
 
-.link:focus-visible {
+.chip:focus-visible,
+.lnk:focus-visible {
   outline: 2px solid var(--v2-fg);
   outline-offset: 2px;
 }
 
+.day {
+  margin: 0;
+  padding: 12px 24px;
+  font: 500 var(--v2-text-micro) / 1.5 var(--v2-font-mono);
+  color: var(--v2-mut);
+  background: var(--v2-s2);
+  border-top: 1px solid var(--v2-line2);
+}
+
+section:first-child > .day {
+  border-top: 0;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 16px;
+  align-items: center;
+  padding: 16px 24px;
+  border-top: 1px solid var(--v2-line2);
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.title {
+  font-weight: 600;
+  font-size: var(--v2-text-ui);
+  overflow-wrap: anywhere;
+}
+
+.subject {
+  font-weight: 400;
+  color: var(--v2-mut);
+}
+
+.sub {
+  font-size: var(--v2-text-micro);
+  color: var(--v2-mut);
+  overflow-wrap: anywhere;
+}
+
+.lnk {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  color: var(--v2-sec);
+  font-weight: 600;
+  font-size: var(--v2-text-small);
+  white-space: nowrap;
+}
+
+.arrow {
+  width: 14px;
+  height: 14px;
+  margin-left: 4px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .empty {
-  padding: 16px;
+  margin: 0;
+  padding: 16px 24px;
   color: var(--v2-mut);
   font-size: var(--v2-text-micro);
 }
 
 .notice {
-  margin: 0 0 12px;
+  margin: 0;
   color: var(--v2-fg2);
   font-size: var(--v2-text-ui);
 }
 
-/* F-100: five columns that fit a desktop window beside the rail (changes-log-fit.spec.ts measures
-   1280 and 1440). Narrower, each keeps a readable width and the table scrolls in its region
-   (DESIGN-LOCK §7.7). A fix title or a Slack channel can hold a long unbroken string, so every cell
-   may break inside a word: `anywhere`, because `break-word` does not narrow the column. */
-.stack {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 2px;
-  min-width: 8rem;
-}
-
-.stack,
-.host,
-.what,
-.effect,
-.cause {
-  overflow-wrap: anywhere;
-}
-
-/* Wide enough for "AI readability" and "Technical SEO" on one line each. */
-.effect {
-  display: block;
-  min-width: 7.5rem;
-}
-
-.under {
-  display: block;
-  overflow-wrap: anywhere;
-  color: var(--v2-mut);
-  font-size: var(--v2-text-micro);
-}
-
-.what {
-  min-width: 12rem;
-}
-
-.cause {
-  display: block;
-  min-width: 14rem;
-}
-
-.cause .under {
-  margin-top: 6px;
-}
-
-@media (min-width: 1101px) {
-  .stack {
-    min-width: 10rem;
+@media (max-width: 760px) {
+  .head,
+  .filters,
+  .day,
+  .empty {
+    padding-left: 16px;
+    padding-right: 16px;
   }
 
-  .what {
-    min-width: 10rem;
+  .chip {
+    min-height: 44px;
   }
 
-  .cause {
-    min-width: 11rem;
+  .li {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 16px;
+  }
+
+  .lnk {
+    min-height: 44px;
   }
 }

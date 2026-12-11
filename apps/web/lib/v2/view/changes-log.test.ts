@@ -75,7 +75,7 @@ describe('the Changes log', () => {
   it('filters by kind, and says how many of how many match', () => {
     const v = log({ kind: 'opened' });
     expect(ids(v)).toEqual(['001', '002']);
-    expect(v.headline).toBe('2 of 14 entries match: opened.');
+    expect(v.headline).toBe('2 of 14 entries match: new problem.');
     expect(v.newNote).toBeNull();
   });
 
@@ -111,13 +111,13 @@ describe('the Changes log', () => {
   it('offers the kinds the account’s changes hold, and every site, as links that keep the other filters', () => {
     const v = log({ kind: 'opened' });
     expect(kindLinks(v).map((l) => l.label)).toEqual([
-      'All kinds',
-      'opened',
-      'resolved',
-      'changed',
-      'baseline',
+      'All',
+      'New problem',
+      'Fixed, proven',
+      'Changed',
+      'New baseline',
     ]);
-    expect(kindLinks(v).find((l) => l.current)!.label).toBe('opened');
+    expect(kindLinks(v).find((l) => l.current)!.label).toBe('New problem');
     expect(siteLinks(v).map((l) => l.label)).toEqual([
       'All sites',
       'example-outfitter.com',
@@ -147,8 +147,8 @@ describe('the Changes log', () => {
     // That day the account holds its first audit, which is a baseline row and not an opened one.
     expect(day0.rows.map((r) => r.kind)).toEqual(['baseline']);
     expect(kindLinks(day0).map((l) => [l.label, l.current])).toEqual([
-      ['All kinds', false],
-      ['baseline', true],
+      ['All', false],
+      ['New baseline', true],
     ]);
     const opened = changesLogView(
       bad,
@@ -420,6 +420,8 @@ describe('a re-check that recorded no change, in the Changes log (F-214)', () =>
       cause: 'Compared with the check of Mon 26 Oct 15:11 EDT.',
       diff: [],
       told: 'nobody was notified',
+      time: '06:01 EDT',
+      link: { label: 'Open the check', href: '/audit/c0000000-0000-4000-8000-000000000020' },
     });
     expect(v.headline).toBe('1 of 14 entries match: drivepei.ca.');
   });
@@ -543,5 +545,86 @@ describe('a re-check that recorded no change, in the Changes log (F-214)', () =>
     expect(row.cause).toBe(
       'First seen at the Sat 24 Oct 22:34 EDT check. What we found: Marked done on 2026-10-28, and found again on this check.',
     );
+  });
+});
+
+describe('the Changes page as d1/research/v2-changes.html draws it (r5)', () => {
+  it('heads the page with the latest check day’s largest change, its fix, and the day by site', () => {
+    const band = log().band!;
+    // Fri 30 Oct (EDT): six changes on three sites; the open Claude-SearchBot block leads.
+    expect(band.eyebrow).toBe('Fri 30 Oct 2026 · the week’s largest change');
+    expect(band.verdicts).toEqual(['disallowed_by_robots']);
+    expect(band.title).toBe('Claude-SearchBot is now blocked on example-outfitter.com.');
+    expect(band.lead).toBe('Friday’s checks found 6 changes on 3 sites.');
+    expect(band.action!.label).toBe('Open the Claude-SearchBot fix');
+    expect(band.action!.href).toMatch(/^\/audit\/[^/]+\/fix\/[^/]+$/);
+    expect(band.facts.title).toBe('Fri 30 Oct, by site');
+    expect(band.facts.rows).toEqual([
+      { label: 'example-outfitter.com', value: '4 changes', sub: '2 new problems · 2 changed' },
+      { label: 'nahltech.com', value: '1 change', sub: '1 fixed' },
+      { label: 'redbirdaviation.com', value: '1 change', sub: '1 new baseline' },
+    ]);
+  });
+
+  it('keeps the band when a filter narrows the list, since it is about the account', () => {
+    expect(log({ kind: 'baseline' }).band!.title).toBe(log().band!.title);
+  });
+
+  it('has no band while there is no change yet, only first audits', () => {
+    const first = changesLogView(
+      { ...bad, changes: bad.changes.filter((c) => c.id.endsWith('007')) },
+      viewer,
+      {},
+      BASE,
+    );
+    expect(first.band).toBeNull();
+  });
+
+  it('groups the list by day, newest first, and counts what each day holds', () => {
+    const v = log();
+    expect(v.listTitle).toBe('All changes');
+    expect(v.days.map((d) => d.label)).toEqual([
+      'Fri 30 Oct · 6 changes, 1 check with no change',
+      'Thu 29 Oct · 2 checks with no change',
+      'Wed 28 Oct · 1 check with no change',
+      'Tue 27 Oct · 1 change, 1 check with no change',
+      'Mon 26 Oct · 1 check with no change',
+      'Sat 24 Oct · 1 first audit',
+    ]);
+    expect(v.days.flatMap((d) => d.rows).map((r) => r.key)).toEqual(v.rows.map((r) => r.key));
+  });
+
+  it('gives every row its time of day and one link: the fix, or the check', () => {
+    const rows = log().days[0]!.rows;
+    expect(rows[0]!.time).toBe('06:02 EDT');
+    expect(rows[0]!.link.label).toBe('Open the fix');
+    expect(rows[0]!.link.href).toMatch(/\/fix\//);
+    const quiet = rows.find((r) => r.kind === 'checked')!;
+    expect(quiet.link).toEqual({
+      label: 'Open the check',
+      href: expect.stringMatching(/^\/audit\/[^/]+$/),
+    });
+  });
+
+  it('names the kinds as the file does, and the time filter Since', () => {
+    const v = log();
+    expect(v.days[0]!.rows.map((r) => r.pill.label)).toEqual([
+      'New problem',
+      'New problem',
+      'Changed',
+      'Changed',
+      'Fixed, proven',
+      'New baseline',
+      'checked',
+    ]);
+    expect(v.filters.map((f) => f.name)).toEqual(['Site', 'Kind', 'Since']);
+    expect(kindLinks(v).map((l) => l.label)).toEqual([
+      'All',
+      'New problem',
+      'Fixed, proven',
+      'Changed',
+      'New baseline',
+    ]);
+    expect(log({ kind: 'opened' }).headline).toBe('2 of 14 entries match: new problem.');
   });
 });

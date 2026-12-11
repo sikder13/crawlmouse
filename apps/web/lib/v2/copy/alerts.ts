@@ -32,12 +32,38 @@ export const ALERTS_COPY = {
     `${count(emails)} ${plural(emails, 'email', 'emails')} since ${since}, ${ALERTS_COPY.perMessage} · last ${last}`,
   slackOnly: (since: string, messages: number, last: string) =>
     `No emails since ${since}; ${numberWord(messages)} Slack ${plural(messages, 'message', 'messages')}, last ${last}`,
+  /** Where a message went: "email and Slack #seo"; `your` for a sentence: "your email". */
+  toWords: (email: boolean, slack: string | null, your = false) =>
+    [
+      email ? (your ? 'your email' : 'email') : null,
+      slack === null ? null : slack ? `Slack ${slack}` : 'Slack',
+    ]
+      .filter(Boolean)
+      .join(' and '),
+  /** A sent message's heading: its time, its site, where it went. */
+  messageLabel: (when: string, host: string, to: string) => `${when} · ${host} · to ${to}`,
+  /** d1/research/v2-alerts.html's head band: the newest alert. */
+  band: {
+    title: (summary: string) =>
+      `We alerted you: ${/[.!?]$/u.test(summary) ? summary : `${summary}.`}`,
+    lead: (to: string, open: boolean) =>
+      `It went to ${to}.${open ? ' Its fix is still open.' : ''}`,
+    factsTitle: 'That alert',
+    to: 'To',
+    site: 'Site',
+    rule: 'Rule',
+    fix: 'Fix',
+    fixValue: (name: string, status: string) => `${name} · ${status}`,
+    carried: 'It carried',
+    changes: (n: number) => `${count(n)} ${n === 1 ? 'change' : 'changes'}`,
+  },
   nothingSent: 'No alerts sent yet.',
   /** "1 open: Claude-SearchBot blocked": the sent problems whose fix is still open. */
   open: (names: readonly string[]) => `${count(names.length)} open: ${listOf(names)}`,
   blocked: (ua: string) => `${ua} blocked`,
   openFix: (name: string) => `Open the ${name} fix`,
-  firedTitle: 'Fired',
+  /** d1/research/v2-alerts.html's card title (r5). */
+  firedTitle: 'Sent',
   firedSub: (sender: string) =>
     `Everything that was sent, newest first. One email per site per check that found something, from ${sender}.`,
   firedEmpty:
@@ -62,7 +88,24 @@ export const ALERTS_COPY = {
     ].join(' '),
   perMessageCap: 'One email per site per check that found something',
   openAction: 'Open',
+  /** The Changes log's link words (copy/changes-log.ts), so a row names where it goes. */
+  openTheFix: 'Open the fix',
+  openTheCheck: 'Open the check',
+  fixStatus: {
+    open: 'open',
+    marked_done: 'marked done',
+    verified_resolved: 'resolved',
+    unable_to_verify: 'can’t verify',
+    reopened: 'reopened',
+  } as const,
   channelsTitle: 'Where alerts go',
+  channelsSub: 'For you; each seat sets its own',
+  everySite: 'every site',
+  changeEmail: 'Change the email',
+  changeChannel: 'Change the channel',
+  connectSlack: 'Connect Slack',
+  channelPerSite: 'Slack channel per site',
+  channelPerSiteValue: 'Set on each site’s page',
   email: 'Email',
   slack: 'Slack',
   slackOnPro: 'on Pro',
@@ -71,6 +114,9 @@ export const ALERTS_COPY = {
   failed: 'failed',
   on: 'on',
   off: 'off',
+  /** A rule's state, beside its switch as v2-alerts.html writes it. */
+  switchOn: 'On',
+  switchOff: 'Off',
   slackSettings: 'Slack settings',
   slackSettingsValue: 'in Integrations',
   slackSettingsOwner: 'with the owner or an account manager',
@@ -83,6 +129,16 @@ export const ALERTS_COPY = {
     `When the ${days} days end, email alerts continue on Free for the first site.`,
   freeFoot: 'On Free, email alerts cover the first site.',
   rulesTitle: 'Rules, all sites',
+  rulesSub: (channels: readonly ('email' | 'slack')[]) =>
+    [
+      listOf(channels.map((c, i) => (c === 'slack' ? 'Slack' : i ? 'email' : 'Email'))),
+      'every site',
+    ]
+      .filter(Boolean)
+      .join(' · '),
+  lastSent: (when: string) => `Last sent ${when}`,
+  notSent: 'Not sent yet',
+  notLive: 'Not live yet',
   rulesEmpty: 'No alert rules yet.',
   override: 'Each site can override these on its own page.',
   /** The rules that are off, named by position when it is the last one. */

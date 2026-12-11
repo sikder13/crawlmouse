@@ -208,13 +208,15 @@ describe('Alerts', () => {
   rule.enabled = true;
   const label = `Text without JavaScript drops more than ${rule.threshold_points} points`;
   const row = (f: typeof SOON) =>
-    [...render(<AlertsScreen data={alertsView(seen, viewer, f)} />).querySelectorAll('tr')].find(
-      (tr) => tr.textContent!.includes(label),
+    [...render(<AlertsScreen data={alertsView(seen, viewer, f)} />).querySelectorAll('li')].find(
+      (li) => li.textContent!.includes(label),
     )!;
 
   it('the text rule is off, labelled, and has no switch, though it is stored on', () => {
     expect(row(SOON).querySelector('[role="switch"]')).toBeNull();
     expect(row(SOON).querySelector('[data-v2-coming]')!.textContent).toContain('Coming soon');
+    // d1/research/v2-alerts.html: a coming rule reads "Not live yet" under its name.
+    expect(row(SOON).textContent).toContain('Not live yet');
     expect(row(LIVE).querySelector('[role="switch"]')!.getAttribute('aria-checked')).toBe('true');
   });
 

@@ -127,15 +127,20 @@ function objects(v: unknown, out: Record<string, unknown>[] = [], seen = new Set
   return out;
 }
 
-/** The Slack line's state pill as each page draws it: the Alerts row, the Integrations card. */
+/**
+ * The Slack line's state as each page draws it: the Alerts row (its fault and its reach, r5's
+ * d1/research/v2-alerts.html rows), the Integrations card (its status pill).
+ */
 const SLACK_STATE: Record<string, (el: unknown) => unknown> = {
-  '/alerts': (el) =>
-    objects(el).find((o) => o.label === 'Slack' && typeof o.state === 'object')?.state,
+  '/alerts': (el) => {
+    const row = objects(el).find((o) => o.label === 'Slack' && 'fault' in o);
+    return row ? { fault: row.fault, scope: row.scope } : undefined;
+  },
   '/settings/integrations': (el) =>
     objects(el).find((o) => o.key === 'slack' && typeof o.status === 'object')?.status,
 };
 const CONNECTED: Record<string, unknown> = {
-  '/alerts': { state: 'ok', label: 'on' },
+  '/alerts': { fault: null, scope: 'every site' },
   '/settings/integrations': { state: 'ok', label: 'connected' },
 };
 
