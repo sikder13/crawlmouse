@@ -71,10 +71,11 @@
   color: var(--v2-mut);
 }
 
-/* A fact row: two content-sized columns. The label (a site name, often) may break anywhere, so its
-   smallest width is one character; the grid grows the narrower column to its full width first, so a
-   short value keeps one line beside a long label, and a long value still wraps beside a short one
-   (Q1 214). */
+/* A fact row: two content-sized columns. The label (a site name, often) asks for no minimum width,
+   so the grid grows the narrower column to its full width first: a short value keeps one line beside
+   a long label, and a long value still wraps beside a short one (Q1 214). When both fit on one line,
+   both get their full width. A label that must wrap breaks at a <wbr> after a dot or a hyphen, and
+   inside a segment only when that segment is wider than the column (Q1 215). */
 .evr {
   display: grid;
   grid-template-columns: auto auto;
@@ -91,7 +92,7 @@
 
 .evr b {
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   font-size: var(--v2-text-small);
   font-weight: 600;
 }
@@ -109,8 +110,11 @@
   color: var(--v2-mut);
 }
 
+/* The note spans both columns but takes no part in sizing them: its own width would otherwise widen
+   the value's column and wrap a label that fits (Q1 215). */
 .evr .sub {
   grid-column: 1 / -1;
+  contain: inline-size;
 }
 
 /* After .ev and .evr, so the stacked card's rules win over the side-by-side ones. */
