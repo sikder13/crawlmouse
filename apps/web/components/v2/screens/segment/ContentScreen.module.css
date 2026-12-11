@@ -1,9 +1,27 @@
 /* Final-Seg-Content: each section's result as a pill button; "—" where a check does not apply. */
 
 .check {
-  font-weight: 400;
+  display: block;
+  font-weight: 600;
   color: var(--v2-fg);
-  font-size: var(--v2-text-ui);
+}
+
+/* Why the check matters, under its name (v2-audit-sections, the content table's first column). */
+.why {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--v2-text-micro);
+  color: var(--v2-mut);
+}
+
+.body {
+  padding: 0 24px 24px;
+}
+
+@media (max-width: 760px) {
+  .body {
+    padding: 0 16px 16px;
+  }
 }
 
 .select {

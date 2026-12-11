@@ -3,13 +3,14 @@ import { Button } from '../../Button';
 import type { SegmentFrame } from '../../../../lib/v2/view/segment/frame';
 import { ResultShell } from '../result/ResultScreen';
 import { KeepBar, type InlineKeep } from '../result/KeepBar';
+import { PageHead } from '../result/PageHead';
 import { SegmentTabs } from './SegmentTabs';
 import layout from '../../layout.module.css';
 import styles from './SegmentScreen.module.css';
 
 /**
- * A segment page's frame: the result page's header, the crumb and section tabs, the page's
- * content, the keep bar in the flow after it, and the back and next links. The next link is the
+ * A segment page's frame (d1/092): the result page's header with "Share with client", the crumb,
+ * the section tabs, the page's content, the keep bar in the flow after it, and the back and next links. The next link is the
  * page's orange element when the page has no free fix to copy (FACTS orange convention).
  */
 export function SegmentShell({
@@ -26,22 +27,14 @@ export function SegmentShell({
   const last = frame.key === 'changes';
   return (
     <ResultShell
-      share={{ keptUntil: frame.keptUntil }}
       signedIn={frame.keptUntil === null}
+      share={{ keptUntil: frame.keptUntil, label: 'Share with client' }}
+      // 092 draws Re-run on the overview only; it stays here so no page loses a request it made.
       rerun
       mainClassName={styles.main}
     >
-      <div className={`${layout.row} ${styles.crumbRow}`}>
-        <div className={`${layout.row} ${styles.crumb}`}>
-          <a href={frame.tabs[0]!.href}>{frame.domain}</a>
-          <span className={layout.mut}>/</span>
-          <span>{frame.title}</span>
-          {frame.keptUntil ? (
-            <span className={layout.mut}>· kept until {frame.keptUntil}</span>
-          ) : null}
-        </div>
-        <SegmentTabs tabs={frame.tabs} />
-      </div>
+      <PageHead domain={frame.domain} overview={frame.tabs[0]!.href} title={frame.title} />
+      <SegmentTabs tabs={frame.tabs} />
       {children}
       {keep && frame.keptUntil ? (
         <KeepBar domain={frame.domain} expires={frame.keptUntil} inline={keep} />

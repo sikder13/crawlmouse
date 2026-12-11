@@ -5,13 +5,13 @@ export const FRAME_INVENTORY = [
   entry(
     'segment-domain',
     ['access', 'nojs', 'structure', 'links', 'content', 'signals', 'changes'],
-    'The site, in the crumb',
+    'The site, in the crumb and the head’s meta line',
     ['sites[].host'],
   ),
   entry(
     'segment-kept-until',
     ['access', 'nojs', 'structure', 'links', 'content', 'signals', 'changes'],
-    'Until when an unkept audit is kept, in the crumb (expires_at, or finished_at + 24 h)',
+    'Until when an unkept audit is kept, in the head’s meta line (expires_at, or finished_at + 24 h)',
     ['checks[].expires_at', 'checks[].finished_at'],
   ),
   entry('segment-next-js', ['access'], 'The next link’s figure: text without JavaScript', [

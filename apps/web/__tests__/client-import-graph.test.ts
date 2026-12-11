@@ -16,8 +16,13 @@ import { describe, expect, it } from 'vitest';
  *
  * What it reads: `import … from`, `export … from`, a bare `import '…'` and `import('…')`, with `@/` and
  * relative specifiers resolved. An `import type` or `export type` is erased and is not followed.
- * What it does not see: a workspace package's own imports (`@crawlmouse/*` is not followed), and an
- * import that `next.config` aliases elsewhere.
+ * A workspace package (`@crawlmouse/*`) is followed into its source through its own `exports` map,
+ * and a `.js` specifier is read as the `.ts` file beside it, as the engine writes its imports.
+ * That was added after the build failed again on the same class of path: `CheckEmailScreen.tsx`
+ * imported one constant from `lib/v2/view/result.ts`, which reached `@crawlmouse/engine/v2/pipeline`
+ * and from there `node:crypto`; with the package not followed, this guard was green.
+ * What it does not see: an npm package's own imports (only `inngest` and `node:` are matched by
+ * name), and an import that `next.config` aliases elsewhere.
  */
 
 const WEB = resolve(__dirname, '..');
@@ -51,16 +56,42 @@ export function specifiers(text: string): string[] {
   return out;
 }
 
+/** Each workspace package's runtime entry points: its name and `exports` subpaths, to source files. */
+const WORKSPACE: Map<string, string> = new Map(
+  // The workspace's packages: each folder under `packages`, and `inngest` at the root.
+  [...readdirSync(join(REPO, 'packages')).map((d) => join('packages', d)), 'inngest'].flatMap(
+    (dir) => {
+      const manifest = join(REPO, dir, 'package.json');
+      if (!existsSync(manifest)) return [];
+      const pkg = JSON.parse(readFileSync(manifest, 'utf8')) as {
+        name: string;
+        exports?: Record<string, string | { import?: string; default?: string }>;
+      };
+      return Object.entries(pkg.exports ?? {}).flatMap(([sub, target]) => {
+        const file = typeof target === 'string' ? target : (target.import ?? target.default);
+        if (!file) return [];
+        const spec = sub === '.' ? pkg.name : `${pkg.name}/${sub.slice(2)}`;
+        return [[spec, join(REPO, dir, file)] as [string, string]];
+      });
+    },
+  ),
+);
+
 function resolveSpec(from: string, spec: string): string | null {
+  if (spec.startsWith('@crawlmouse/')) return WORKSPACE.get(spec) ?? null;
   const base = spec.startsWith('@/')
     ? join(WEB, spec.slice(2))
     : spec.startsWith('.')
       ? resolve(dirname(from), spec)
       : null;
   if (base === null) return null;
-  for (const ext of EXTENSIONS) {
-    const p = base + ext;
-    if (existsSync(p) && statSync(p).isFile()) return p;
+  // The engine writes `./x.js` for `./x.ts`.
+  const bases = /\.js$/.test(base) ? [base.slice(0, -3), base] : [base];
+  for (const b of bases) {
+    for (const ext of EXTENSIONS) {
+      const p = b + ext;
+      if (existsSync(p) && statSync(p).isFile()) return p;
+    }
   }
   return null;
 }
@@ -106,6 +137,23 @@ describe('GUARD: client components do not reach Inngest or a Node built-in', () 
     expect(path?.map(rel)).toEqual(['apps/web/lib/v2/pipeline/limits.ts', 'inngest/check.ts']);
     const hook = pathToServer(join(WEB, 'lib/v2/account/deploy-hook.ts'));
     expect(hook?.map(rel)).toEqual(['apps/web/lib/v2/account/deploy-hook.ts', 'node:crypto']);
+  });
+
+  it('follows a workspace package into its source: the packet reason reaches node: through the engine', () => {
+    const path = pathToServer(join(WEB, 'lib/v2/view/packet-reason.ts'))?.map(rel);
+    expect(path?.[0]).toBe('apps/web/lib/v2/view/packet-reason.ts');
+    expect(path?.[1]).toBe('packages/engine/src/v2/pipeline-surface.ts');
+    expect(path?.at(-1)).toMatch(/^node:/);
+  });
+
+  it('resolves every @crawlmouse specifier the app imports', () => {
+    const specs = new Set(
+      ROOTS.flatMap((r) => files(join(WEB, r)))
+        .flatMap((f) => specifiers(readFileSync(f, 'utf8')))
+        .filter((s) => s.startsWith('@crawlmouse/')),
+    );
+    expect(specs.size).toBeGreaterThan(0);
+    expect([...specs].filter((s) => !WORKSPACE.has(s))).toEqual([]);
   });
 
   it('reads every import form, and passes over type-only ones', () => {

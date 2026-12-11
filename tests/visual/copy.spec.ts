@@ -30,6 +30,27 @@ import {
  * from the lock on purpose, and the second test checks their spacing against
  * components/v2/footer-links.ts instead.
  */
+/**
+ * Screens whose lock an owner-approved file replaces: their body is not compared, one entry per
+ * screen so each can be re-added by deleting its line (Q1 note 201). d1/092 and d1/094 reorder these
+ * pages' sections and rewrite their copy, so registering differences would pin text to a reference
+ * that no longer describes the page. Their words are pinned instead by lib/v2/view/result.test.ts,
+ * lib/v2/view/segment/*.test.ts and __tests__/v2/screens.test.tsx. The header and footer test
+ * below is unaffected: it reads Home.
+ */
+const REPLACED_BY_092_094 =
+  'd1/092 (Final-Result, Final-Segment) and d1/094 (Final-Seg-*) replace these locks; owner-approved, notes 183/185.';
+const REPLACED: Record<string, string> = {
+  'Final-Result.dc.html': REPLACED_BY_092_094,
+  'Final-Result-Dark.dc.html': REPLACED_BY_092_094,
+  'Final-Segment.dc.html': REPLACED_BY_092_094,
+  'Final-Seg-JS.dc.html': REPLACED_BY_092_094,
+  'Final-Seg-Structure.dc.html': REPLACED_BY_092_094,
+  'Final-Seg-Content.dc.html': REPLACED_BY_092_094,
+  'Final-Seg-Signals.dc.html': REPLACED_BY_092_094,
+  'Final-Seg-Changes.dc.html': REPLACED_BY_092_094,
+};
+
 const SCREENS: { path: string; file: string; scheme: 'light' | 'dark'; screen: LockedScreen }[] = [
   // Home is not compared: the owner approved a new Home (note 057, d1/research/home-a-hifi.html)
   // that replaces the Final-Home lock. Its words are pinned by apps/web/__tests__/v2/screens.test.tsx,
@@ -205,6 +226,7 @@ for (const width of WIDTHS) {
         page,
         context,
       }) => {
+        test.skip(Object.hasOwn(REPLACED, s.file), REPLACED[s.file]);
         await openPreview(page, s.path);
         const rendered = await visibleText(page, s.screen);
 

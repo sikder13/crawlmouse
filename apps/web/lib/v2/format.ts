@@ -265,6 +265,23 @@ export function listOf(items: readonly string[]): string {
   return LIST.format(items);
 }
 
+/** How many items listSome names before it counts the rest. */
+export const LIST_NAMED = 3;
+
+/**
+ * A list a sentence can carry however long the data is: at most LIST_NAMED items named, then the
+ * rest counted ("a, b, c and 30 other templates"). A list one longer than that is named in full,
+ * so it never ends "and 1 other". Q1 r4 #4: a site with forty page groups named every one.
+ */
+export function listSome(
+  items: readonly string[],
+  other: readonly [one: string, many: string] = ['other template', 'other templates'],
+): string {
+  if (items.length <= LIST_NAMED + 1) return listOf(items);
+  const rest = items.length - LIST_NAMED;
+  return listOf([...items.slice(0, LIST_NAMED), `${rest.toLocaleString('en-US')} ${other[1]}`]);
+}
+
 /** A share as a whole percentage, as the screens print it. */
 export const percent = (share: number) => Math.round(share * 100);
 

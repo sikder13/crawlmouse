@@ -5,6 +5,7 @@ import { Heading } from '../../Heading';
 import { ScrollRegion } from '../../ScrollRegion';
 import { VerdictCell } from '../../VerdictCell';
 import { VisuallyHidden } from '../../VisuallyHidden';
+import { capitalise } from '../../../../lib/v2/words';
 import type { AccessView, MatrixCell } from '../../../../lib/v2/view/segment/access';
 import { CopyText } from './CopyText';
 import layout from '../../layout.module.css';
@@ -89,14 +90,27 @@ export function AccessMatrix({
                     {r.ua}
                   </th>
                   {r.cells.map((c) => (
-                    <td key={c.id} colSpan={c.span > 1 ? c.span : undefined}>
+                    <td
+                      key={c.id}
+                      colSpan={c.span > 1 ? c.span : undefined}
+                      data-v2-label={capitalise(c.section)}
+                    >
                       {cellButton(r.ua, c)}
                     </td>
                   ))}
-                  <td className={`${table.num} ${table.mono}`} data-v2-numeric="">
+                  <td
+                    className={`${table.num} ${table.mono} ${own.wide}`}
+                    data-v2-numeric=""
+                    data-v2-label="Text it reads"
+                  >
                     {r.text}
                   </td>
-                  <td className={r.cause === '—' ? table.mutedCell : undefined}>{r.cause}</td>
+                  <td
+                    className={`${own.wide} ${r.cause === '—' ? `${table.mutedCell} ${own.noCause}` : ''}`}
+                    data-v2-label="Cause"
+                  >
+                    {r.cause}
+                  </td>
                 </tr>
               ))}
             </tbody>

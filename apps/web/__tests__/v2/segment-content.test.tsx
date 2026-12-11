@@ -3,25 +3,15 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { SEGMENT_PREVIEWS } from '../../app/(v2-preview)/v2-preview/_preview/segments';
 import { RESULT_PREVIEWS } from '../../app/(v2-preview)/v2-preview/_preview/screens';
 import type { ResultView } from '../../lib/v2/view/result';
-import { expected, firstDifference, locked, renderedText, withoutShell } from './_lib/lock';
 import { SEGMENT_VARIANTS, segmentElement } from './_lib/screens';
 
 const RESULT_OF = { 'bad-site': 'bad-site', clean: 'clean', challenged: 'challenged' } as const;
 const door = (variant: (typeof SEGMENT_VARIANTS)[number]) =>
   (RESULT_PREVIEWS[RESULT_OF[variant]]() as ResultView).doors[4]!;
 
-describe('Final-Seg-Content, the bad site', () => {
-  const html = renderToStaticMarkup(segmentElement('content', 'bad-site'));
-
-  it('reads as the locked HTML, outside the shell, with each registered change and nothing else', () => {
-    expect(
-      firstDifference(
-        expected(withoutShell(locked('Final-Seg-Content.dc.html')).rest, 'segment-content'),
-        renderedText(withoutShell(html).rest),
-      ),
-    ).toBeNull();
-  });
-});
+// The body lock against Final-Seg-Content.dc.html is retired: CTO note 093 rebuilds this tab to the newer
+// owner-approved file (d2 research, v2-audit-sections.html), and segment-content-r3.test.tsx is its
+// contract now (D1 question 007, notes/v2r/d1/questions/007-old-lock-for-r3-tabs.md).
 
 describe.each(SEGMENT_VARIANTS)('Content an answer engine can quote, %s', (variant) => {
   const data = SEGMENT_PREVIEWS.content(variant);

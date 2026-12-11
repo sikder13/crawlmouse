@@ -1,7 +1,8 @@
 import type { FocusEvent, ReactNode } from 'react';
 import { Button } from '../../Button';
 import { Card } from '../../Card';
-import { CoverageLine, type Coverage } from '../../CoverageLine';
+import { coverageText, type Coverage } from '../../CoverageLine';
+import { MetaLine } from '../result/PageHead';
 import { Heading } from '../../Heading';
 import { StatusPill, type PillState } from '../../StatusPill';
 import type {
@@ -12,6 +13,8 @@ import type {
 import type { SegmentFrame } from '../../../../lib/v2/view/segment/frame';
 import { ActionControl } from '../account/ActionControl';
 import { PacketActions } from './PacketActions';
+import { CopyText } from './CopyText';
+import { FixText } from './FixText';
 import layout from '../../layout.module.css';
 import styles from './SegmentScreen.module.css';
 
@@ -26,52 +29,66 @@ export interface Tile {
  * the tiles, and what the figures rest on (the coverage line, or what was read instead).
  */
 export function VerdictCard({
+  frame,
   title,
   pill,
   body,
   tiles,
   coverage,
 }: {
+  frame: Pick<SegmentFrame, 'auditOf' | 'keptUntil'>;
   title: string;
   pill: { state: PillState; label: string } | null;
   body: ReactNode;
   tiles: Tile[];
   coverage: { pages: Coverage } | { read: string };
 }) {
+  const read = 'pages' in coverage ? coverageText(coverage.pages) : coverage.read;
+  // The page's head card (d1/092 access.html `.top`): what the audit read, the headline and its
+  // pill, the sentence that explains it, then the figures. The site is in the crumb above.
   return (
-    <section>
-      <Card className={styles.verdict}>
-        <div className={`${layout.row} ${styles.verdictHead}`}>
-          <Heading level={1} size="m">
-            {title}
-          </Heading>
-          {pill ? <StatusPill state={pill.state}>{pill.label}</StatusPill> : null}
-        </div>
-        <p className={styles.lede}>{body}</p>
-        <div className={`${layout.row} ${styles.tiles}`}>
+    <Card as="section" className={styles.top}>
+      <MetaLine
+        items={[
+          ...(frame.auditOf ? [frame.auditOf] : []),
+          <span key="cov" data-v2-coverage="" data-v2-addition="">
+            {read}
+          </span>,
+          // How long an unkept audit stays, where the overview says it too.
+          ...(frame.keptUntil
+            ? [
+                <span key="kept" data-v2-addition="">
+                  Kept until {frame.keptUntil}
+                </span>,
+              ]
+            : []),
+        ]}
+      />
+      <div className={`${layout.row} ${styles.verdictHead}`}>
+        <Heading level={1} size="m">
+          {title}
+        </Heading>
+        {pill ? <StatusPill state={pill.state}>{pill.label}</StatusPill> : null}
+      </div>
+      <p className={styles.lede}>{body}</p>
+      {tiles.length > 0 ? (
+        <dl className={styles.facts}>
           {tiles.map((t) => (
-            <div key={t.label}>
-              <div className={styles.tileLabel}>{t.label}</div>
-              <div className={styles.tileValue}>{t.value}</div>
-              {t.note ? (
-                <div className={styles.tileNote} data-v2-addition="">
-                  {t.note}
-                </div>
-              ) : null}
+            <div key={t.label} className={styles.fact}>
+              <dt className={styles.factLabel}>{t.label}</dt>
+              <dd className={styles.factDd}>
+                <b className={styles.factValue}>{t.value}</b>
+                {t.note ? (
+                  <span className={styles.factNote} data-v2-addition="">
+                    {t.note}
+                  </span>
+                ) : null}
+              </dd>
             </div>
           ))}
-        </div>
-        <div className={styles.coverage} data-v2-addition="">
-          {'pages' in coverage ? (
-            <CoverageLine {...coverage.pages} />
-          ) : (
-            <p className={`${styles.small} ${styles.muted}`} data-v2-coverage="">
-              {coverage.read}
-            </p>
-          )}
-        </div>
-      </Card>
-    </section>
+        </dl>
+      ) : null}
+    </Card>
   );
 }
 
@@ -257,6 +274,221 @@ export function SectionFixes({
         </div>
       ))}
       {footnote ? <div className={`${styles.fixNote} ${styles.fixFoot}`}>{footnote}</div> : null}
+    </Card>
+  );
+}
+
+/**
+ * "Fix these" (d1/092, the pattern for every detail tab): the section's open fixes ranked, each with
+ * its title, its estimated effect and effort, its action, the sentences that say what and why, and
+ * the steps folded under it; then its Pro fixes, named with their effect and marked Pro. Built from
+ * the same `SectionFixesView` as `SectionFixes`, so every ask it makes is the one that made before:
+ * the copy, the email to a developer, the re-check and the Pro offer.
+ */
+export function FixThese({
+  id,
+  fixes,
+  asks,
+  heading = 'Fix these',
+  note,
+}: {
+  id?: string;
+  fixes: SectionFixesView;
+  asks: FixAsks;
+  heading?: string;
+  /** Said under the heading: why none is open here, or what the free ones are. */
+  note?: ReactNode;
+}) {
+  const firstWithPacket = fixes.open.findIndex((f) => f.packet !== null);
+  return (
+    <Card as="section" id={id} className={styles.grp}>
+      <div className={styles.grpHead}>
+        <Heading level={2} size="s">
+          {heading}
+        </Heading>
+        <span className={styles.grpNote}>{fixes.summary}</span>
+      </div>
+      {note ? <div className={styles.fixNote}>{note}</div> : null}
+      <ol className={styles.fxList}>
+        {fixes.open.map((f, i) => (
+          <FixRow
+            key={f.id}
+            rank={i + 1}
+            f={f}
+            primary={i === firstWithPacket}
+            asks={asks}
+            recheck={fixes.recheck}
+          />
+        ))}
+        {fixes.pro.map((p, i) => (
+          <li key={p.key} className={`${styles.fx} ${styles.fxLocked}`} data-v2-pro-fix="">
+            <span className={styles.fxRank}>{fixes.open.length + i + 1}</span>
+            <span className={styles.fxTitle}>
+              <FixText text={p.title} />
+              {p.scope ? <span className={styles.fxScope}>{p.scope}</span> : null}
+            </span>
+            {/* A bare figure ("+2 SEO") in the data face; a sentence about the effect in the text face. */}
+            <span
+              className={`${styles.fxGain} ${BARE_FIGURE.test(p.points) ? styles.fxFigure : ''}`}
+            >
+              {p.points}
+            </span>
+            <span className={styles.fxAct}>
+              {asks.offerHref ? (
+                <Button size="sm" href={asks.offerHref}>
+                  See this fix with Pro
+                </Button>
+              ) : (
+                <span className={styles.proTag}>Pro</span>
+              )}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </Card>
+  );
+}
+
+/** An effect that is only a signed figure and its unit, with no sentence after it. */
+export const BARE_FIGURE = /^[+−-]?\d[\d.,]*( [\p{L}-]+){0,2}$/u;
+
+function FixRow({
+  rank,
+  f,
+  primary,
+  asks,
+  recheck,
+}: {
+  rank: number;
+  f: OpenFixView;
+  primary: boolean;
+  asks: FixAsks;
+  recheck: string;
+}) {
+  const ask = asks.emailHrefs[f.id] ?? null;
+  const again = asks.recheckHrefs[f.id] ?? null;
+  return (
+    <li className={styles.fx} data-v2-open-fix="">
+      <span className={styles.fxRank}>{rank}</span>
+      <span className={styles.fxTitle}>
+        <FixText text={f.title} /> <RecommendationTag r={f.recommendation} />
+      </span>
+      <span className={styles.fxGain}>
+        {f.points ? (
+          // A bare figure ("+4 SEO") is set in mono; a sentence stays in the body face (note 189).
+          <b
+            className={
+              BARE_FIGURE.test(`${f.points} ${f.unit}`)
+                ? `${styles.fxPoints} ${styles.fxFigure}`
+                : styles.fxPoints
+            }
+          >
+            {f.points} {f.unit}
+          </b>
+        ) : null}
+        <span className={styles.fxEffort}>
+          {[`fix ${f.number}`, f.effort].filter(Boolean).join(' · ')}
+        </span>
+      </span>
+      <span className={styles.fxAct}>
+        {f.prompt ? (
+          <CopyText text={f.prompt} variant={primary ? 'primary' : 'default'} size="sm">
+            Copy as a prompt for your coding tool
+          </CopyText>
+        ) : null}
+      </span>
+      <div className={styles.fxWhy}>
+        {f.packet === null ? (
+          <p>{f.notWritten}</p>
+        ) : (
+          f.paragraph.map((p) => (
+            <p key={p}>
+              <FixText text={p} />
+            </p>
+          ))
+        )}
+      </div>
+      {f.packet !== null ? (
+        <details className={styles.fold}>
+          <summary>The fix, step by step</summary>
+          <div className={styles.packetGrid}>
+            <pre className={styles.packet}>{f.packet}</pre>
+            <div className={styles.handoffCol}>
+              {f.handoff ? <div className={styles.handoff}>{f.handoff}</div> : null}
+              <div className={layout.row}>
+                {ask ? (
+                  <Button variant="quiet" size="sm" href={ask}>
+                    Email this fix to my developer
+                  </Button>
+                ) : null}
+                {again ? (
+                  <Button variant="quiet" size="sm" href={again}>
+                    {recheck}
+                  </Button>
+                ) : null}
+              </div>
+            </div>
+          </div>
+        </details>
+      ) : null}
+    </li>
+  );
+}
+
+/**
+ * "Seen, no effect on your grade" (d1/092): what the section saw that the grade does not count,
+ * folded by default. The summary names them; each row says what was seen and why it is not scored.
+ * Draws nothing when there is nothing to name.
+ */
+export function SeenNoEffect({
+  summary,
+  rows,
+  heading = 'Seen, no effect on your grade',
+}: {
+  summary: string;
+  rows: { name: string; text: string }[];
+  heading?: string;
+}) {
+  if (rows.length === 0) return null;
+  return (
+    <details className={`${styles.grp} ${styles.watch}`} data-v2-seen-no-effect="">
+      <summary>
+        <span>
+          <b>{heading}</b> · {summary}
+        </span>
+      </summary>
+      {rows.map((r) => (
+        <div key={r.name} className={styles.watchRow}>
+          <b>{r.name}</b>
+          <span>{r.text}</span>
+        </div>
+      ))}
+    </details>
+  );
+}
+
+/**
+ * The page's Pro line (d1/092 `.pro-h`): what Pro watches on this page, and the offer. Draws
+ * nothing where the reader has no offer to see (`SegmentFrame.offerHref` is null).
+ */
+export function ProLine({
+  lead,
+  text,
+  href,
+  action = 'Start 14 days of Pro',
+}: {
+  lead: string;
+  text: string;
+  href: string | null;
+  action?: string;
+}) {
+  if (href === null) return null;
+  return (
+    <Card className={styles.proLine}>
+      <p data-v2-pro-line="">
+        <b>{lead}</b> {text}
+      </p>
+      <Button href={href}>{action}</Button>
     </Card>
   );
 }

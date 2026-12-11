@@ -237,3 +237,28 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+/* The fix's verdict card and its tiles. These lived in the segment stylesheet until the result
+   pages' redesign (c42c39a75) removed them there, which left this card unpadded with its heading
+   on the card's edge (axe: background undetermined, Fix pages on release r4). Kept here, as the
+   fix page's own. */
+.verdict {
+  padding: 26px 28px;
+}
+
+.tiles {
+  gap: 28px;
+  margin-top: 20px;
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+
+.tileLabel {
+  font-size: var(--v2-text-micro);
+  color: var(--v2-mut);
+}
+
+.tileValue {
+  font-family: var(--v2-font-mono);
+  font-size: 22px;
+}

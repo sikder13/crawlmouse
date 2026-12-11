@@ -487,11 +487,13 @@ test.describe('row headers keep their own screen’s face at 1280px', () => {
 
   // Round 1 put the account screens' row-header style on the shared Table, and it restyled this
   // table's check names (CC-23's approved baseline) until it moved into the account shell.
-  test('CC-23’s content grid: the column-header face it was approved with (13px, 500, muted)', async ({
+  // d1/094 redrew Content as the framed record table, whose check names are the row's own face;
+  // the approved design decides where it and CC-23 differ (note 192).
+  test('Content’s record table: the row’s own face d1/094 draws (14px, 400, body colour)', async ({
     page,
   }) => {
     await openPreview(page, '/v2-preview/screens/segment/content');
-    expect(await rowHeaderFaces(page, 'table th[scope="row"]')).toEqual(['13px 500 mut']);
+    expect(await rowHeaderFaces(page, 'table th[scope="row"]')).toEqual(['14px 400 fg']);
   });
 
   test('the account settings table: the row’s own face (14px, 400, body colour)', async ({

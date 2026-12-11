@@ -155,7 +155,13 @@ describe('Readable without JavaScript, a check that keeps no browser text', () =
     return mount(<NoJsScreen data={nojsView(d, id, { asFirstSeen: true })} />);
   };
   const occurrences = (text: string, of: string) => text.split(of).length - 1;
-  const status = (host: HTMLElement) => host.querySelector('[role="status"]')!.textContent;
+  // The table's own status line: since the fixes moved above the table (d1/092), a copy button's
+  // live region comes first on the page, so the line is read inside the evidence band's panel.
+  const status = (host: HTMLElement) =>
+    host
+      .querySelector('[data-v2-evidence-band]')!
+      .closest('section')!
+      .querySelector('[role="status"]')!.textContent;
 
   it('shows what the server sent, and the browser’s count in one sentence, said once', () => {
     const host = production(true);
