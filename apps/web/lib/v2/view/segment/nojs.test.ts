@@ -21,6 +21,26 @@ describe('nojsView: the headline', () => {
     );
   });
 
+  // Q1 r4 #4: with forty page groups the headline named every fine one.
+  it('names three fine templates and counts the rest on a site with many page groups', () => {
+    const v = view('bad-site', (c) => {
+      const t = c.coverage!.templates;
+      const fine = t.find((x) => x.template_key !== 'product') ?? t[0]!;
+      for (let i = 0; i < 30; i++) {
+        t.push({ ...fine, template_key: `gift-${i}`, label: `/collections/gift-${i}` });
+        // Read by every crawler as the template it copies, so every template is still read.
+        for (const cr of c.crawlers) {
+          const seen = cr.by_template.find((x) => x.template_key === fine.template_key);
+          if (seen) cr.by_template.push({ ...seen, template_key: `gift-${i}` });
+        }
+      }
+    });
+    expect(v.headline.body).not.toContain('gift-3');
+    expect(v.headline.body).toContain(
+      'The homepage, collections, blog and 30 other templates are fine, so this is one template',
+    );
+  });
+
   it('reads the range from the rows, not the copy', () => {
     const v = view('bad-site', (_, d) => {
       d.page_results.find((p) => p.url.endsWith('/alpine-stove'))!.without_js!.text_share = 0.05;

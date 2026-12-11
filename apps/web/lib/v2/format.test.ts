@@ -26,6 +26,7 @@ import {
   dayTimeUtc,
   duration,
   listOf,
+  listSome,
   templateNoun,
   testedAt,
   timeOfDay,
@@ -71,6 +72,18 @@ describe('formatting', () => {
     expect(listOf(['a'])).toBe('a');
     expect(listOf(['a', 'b'])).toBe('a and b');
     expect(listOf(['a', 'b', 'c'])).toBe('a, b and c');
+  });
+
+  // Q1 r4 #4: a site with forty page groups had every one named in a single sentence.
+  it('names at most three and counts the rest, never "and 1 other"', () => {
+    expect(listSome(['a', 'b', 'c'])).toBe('a, b and c');
+    expect(listSome(['a', 'b', 'c', 'd'])).toBe('a, b, c and d');
+    expect(listSome(['a', 'b', 'c', 'd', 'e'])).toBe('a, b, c and 2 other templates');
+    const many = Array.from({ length: 33 }, (_, i) => `g${i}`);
+    expect(listSome(many)).toBe('g0, g1, g2 and 30 other templates');
+    expect(listSome(many, ['other page group', 'other page groups'])).toBe(
+      'g0, g1, g2 and 30 other page groups',
+    );
   });
 
   it('has a listed noun for every template in every contract fixture', () => {

@@ -6,7 +6,7 @@
 import type { AccessTest, Check, FixSection, PageResult } from '@crawlmouse/types/v2';
 import { findCheck } from '../../fixtures';
 import { AI_WAITING } from '../effect-headline';
-import { listOf, percent, templateNoun, testedAt, timeOfDay } from '../../format';
+import { listOf, listSome, percent, templateNoun, testedAt, timeOfDay } from '../../format';
 import {
   EDGE_SENTENCE,
   READABLE_SHARE,
@@ -189,7 +189,7 @@ function body(check: Check, known: string[] | null, rows: readonly PageResult[])
     if (fine.length) {
       const names = fine.map((t) => templateNoun(t.label).inList);
       parts.push(
-        `The ${listOf(names)} ${plural(fine.length, 'is', 'are')} fine${thin.length === 1 ? ', so this is one template, not a site-wide problem' : ''}.`,
+        `The ${listSome(names)} ${plural(fine.length, 'is', 'are')} fine${thin.length === 1 ? ', so this is one template, not a site-wide problem' : ''}.`,
       );
     }
   } else if (known !== null || !meetsEdge(check)) {

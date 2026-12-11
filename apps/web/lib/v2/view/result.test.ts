@@ -783,3 +783,20 @@ describe('the jobs of an ended check (owner rule R2)', () => {
     expect(view('challenged-site', (c) => void (c.status = 'finished')).jobs).toBeNull();
   });
 });
+
+// Q1 r4 #4: with forty page groups, the overview's no-JavaScript row named every one.
+describe('the Readable without JavaScript row on a site with many page groups', () => {
+  it('names three of the fine templates and counts the rest', () => {
+    const v = view('bad-site', (c) => {
+      const t = c.coverage!.templates;
+      const fine = t.find((x) => x.template_key !== 'product') ?? t[0]!;
+      for (let i = 0; i < 30; i++) {
+        t.push({ ...fine, template_key: `gift-${i}`, label: `/collections/gift-${i}` });
+      }
+    });
+    const body = door(v, 'Readable without JavaScript').body;
+    expect(body).not.toContain('gift-3');
+    expect(body).toMatch(/ and \d+ other templates are fine\.$/);
+    expect(body.length).toBeLessThan(200);
+  });
+});

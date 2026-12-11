@@ -89,6 +89,10 @@ const INVENTORY: [entry: string, why: string][] = [
     'ARRAY slice of the reopened fixes’ numbers, every one but the last, to join them before "and"; no string is cut and every number is named.',
   ],
   [
+    "apps/web/lib/v2/format.ts :: return listOf([...items.slice(0, LIST_NAMED), `${rest.toLocaleString('en-US')} ${other[1]}`]);",
+    'ARRAY slice of the names a sentence lists, to the first three; the rest are counted in the same sentence ("and 30 other templates"), so nothing is withheld silently.',
+  ],
+  [
     'apps/web/lib/v2/view/link-map.ts :: lines: into.slice(0, LIST_MAX).map((e) => ({',
     'ARRAY slice of the links into a selected page, to the five the map lists; the rest are counted ("N more"), so nothing is withheld silently.',
   ],

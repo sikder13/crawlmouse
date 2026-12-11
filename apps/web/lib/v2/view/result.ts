@@ -42,7 +42,7 @@ import {
 import { CRAWL_USER_AGENT } from '../help/pinned';
 import { ACCOUNT_ACTIONS, ACCOUNT_NAV } from './account-actions';
 import { SCREEN_SIGNALS, screenSignals, type ScreenSignal } from './screen-signals';
-import { dateTimeUtc, dayTimeUtc, listOf, percent, templateNoun } from '../format';
+import { dateTimeUtc, dayTimeUtc, listOf, listSome, percent, templateNoun } from '../format';
 import { toneOf } from '../letters';
 import type { LayoutNode, Point } from '../map-layout';
 import type { SegmentKey } from './segment/frame';
@@ -444,7 +444,7 @@ function withoutJsDoor(
     .filter((t) => !thin.includes(t.template_key))
     .map((t) => templateNoun(t.label).inList);
   const fineLine = fine.length
-    ? ` ${capitalise(listOf(fine))} ${fine.length === 1 ? 'is' : 'are'} fine.`
+    ? ` ${capitalise(listSome(fine))} ${fine.length === 1 ? 'is' : 'are'} fine.`
     : '';
   let body: string;
   // No AI crawler read a template (the edge, or every one kept out): only the browser measured it.
@@ -603,7 +603,7 @@ function answerSentence(check: Check, rows: readonly ContentRow[]): string | nul
     .map(([g, whole, short], i) => {
       const names = nounsOf(check, g);
       const [one, many] = i === 0 ? whole : short;
-      return `${listOf(names)} ${verbFor(names, one, many)}`;
+      return `${listSome(names, ['other page group', 'other page groups'])} ${verbFor(names, one, many)}`;
     });
   return `${capitalise(clauses.join('; '))}.`;
 }
@@ -627,12 +627,16 @@ function schemaSentence(check: Check, rows: readonly ContentRow[]): string | nul
     return 'Schema is present on every template.';
   if (!full.length && !part.length) return 'No page we checked has schema.';
   const where = [
-    full.length ? `on ${listOf(nounsOf(check, full))}` : null,
-    part.length ? `partly on ${listOf(nounsOf(check, part))}` : null,
+    full.length
+      ? `on ${listSome(nounsOf(check, full), ['other page group', 'other page groups'])}`
+      : null,
+    part.length
+      ? `partly on ${listSome(nounsOf(check, part), ['other page group', 'other page groups'])}`
+      : null,
   ]
     .filter(Boolean)
     .join(', and ');
-  return `Schema is present ${where}${none.length ? `; not on ${listOf(nounsOf(check, none))}` : ''}.`;
+  return `Schema is present ${where}${none.length ? `; not on ${listSome(nounsOf(check, none), ['other page group', 'other page groups'])}` : ''}.`;
 }
 
 function contentDoor(check: Check, fixes: readonly Fix[], isOpen: (f: Fix) => boolean): DoorView {
