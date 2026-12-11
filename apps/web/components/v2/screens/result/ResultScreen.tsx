@@ -78,7 +78,7 @@ export function ResultShell({
                   hears (Q1 note 208), so it is clipped out of sight, never removed. */}
               {share.label?.startsWith('Share ') ? (
                 <>
-                  Share<span className={styles.shareTail}>{share.label.slice(5)}</span>
+                  Share<span className={styles.shareTail}>{share.label.replace(/^Share/, '')}</span>
                 </>
               ) : (
                 (share.label ?? 'Share')
