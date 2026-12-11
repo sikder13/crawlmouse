@@ -164,19 +164,31 @@ describe('/alerts, where alerts go', () => {
     h.dataset = d;
     h.slackLast4 = last4;
     const data = (await child(PAGES.alerts())).props.data as {
-      channels: { rows: { label: string; value: string; state: { label: string } | null }[] };
+      channels: {
+        rows: {
+          label: string;
+          value: string;
+          scope: string | null;
+          action: { label: string } | null;
+        }[];
+      };
     };
     return data.channels.rows.find((r) => r.label === 'Slack')!;
   };
 
   it('says Slack is on when the account has a destination set, naming no channel it does not know', async () => {
-    expect(await slackRow('WXYZ')).toMatchObject({ value: 'Slack', state: { label: 'on' } });
+    expect(await slackRow('WXYZ')).toMatchObject({
+      value: 'Slack',
+      scope: 'every site',
+      action: { label: 'Change the channel' },
+    });
   });
 
   it('says not connected when none is set', async () => {
     expect(await slackRow(null)).toMatchObject({
       value: 'not connected',
-      state: { label: 'off' },
+      scope: null,
+      action: { label: 'Connect Slack' },
     });
   });
 });
