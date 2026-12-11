@@ -74,13 +74,21 @@ export function ResultShell({
               size="sm"
               title={shareNote(share.keptUntil)}
             >
-              {share.label ?? 'Share'}
+              {/* On a phone the label reads "Share"; the rest stays in the name a screen reader
+                  hears (Q1 note 208), so it is clipped out of sight, never removed. */}
+              {share.label?.startsWith('Share ') ? (
+                <>
+                  Share<span className={styles.shareTail}>{share.label.slice(5)}</span>
+                </>
+              ) : (
+                (share.label ?? 'Share')
+              )}
             </AuditLink>
           ) : null}
           {rerun ? (
-            // d1/092 hides the header's re-run at 760px and below (`.hide-s`); a page whose job is
-            // re-running keeps its own in the body (Q1 notes 205, 206).
-            <AuditLink to="rerun" variant="quiet" size="sm" className={styles.hideSmall}>
+            // Shown at every width: an action shows on a phone (owner ruling 2026-11-08; Q1 note 208),
+            // where d1/092's `.hide-s` hid it.
+            <AuditLink to="rerun" variant="quiet" size="sm">
               Re-run, free
             </AuditLink>
           ) : null}
