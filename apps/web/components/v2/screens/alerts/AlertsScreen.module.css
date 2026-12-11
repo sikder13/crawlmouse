@@ -41,6 +41,33 @@
   overflow-wrap: anywhere;
 }
 
+.label,
+.sub {
+  font-size: var(--v2-text-micro);
+  color: var(--v2-mut);
+}
+
+.value {
+  font-size: var(--v2-text-ui);
+  overflow-wrap: anywhere;
+}
+
+.value b {
+  font-weight: 600;
+}
+
+.scope {
+  color: var(--v2-mut);
+}
+
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--v2-text-micro);
+  color: var(--v2-mut);
+}
+
 .empty {
   margin: 0;
   padding: 16px 24px;

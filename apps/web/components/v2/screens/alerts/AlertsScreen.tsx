@@ -103,69 +103,63 @@ export function AlertsScreen({
       </Card>
 
       <Card as="section" className={shared.panel}>
-        <CardHead title={channels.title} />
-        <Table
-          label={T.channels}
-          headersHidden
-          rowHeader
-          className={settings.settings}
-          columns={[
-            { header: T.channel },
-            { header: T.address },
-            { header: T.state, numeric: true },
-          ]}
-          rows={channels.rows.map((r) => ({
-            key: r.label,
-            cells: [
-              r.label,
-              <span key="v" className={r.data ? shared.mono : shared.muted}>
-                {r.value}
-              </span>,
-              r.state ? (
-                <StatusPill key="s" state={r.state.state}>
-                  {r.state.label}
-                </StatusPill>
+        <CardHead title={channels.title} sub={channels.sub} />
+        <ul className={styles.list} aria-label={T.channels}>
+          {channels.rows.map((r) => (
+            <li key={r.label} className={styles.li} data-v2-channel={r.label}>
+              <div className={styles.main}>
+                <span className={styles.label}>{r.label}</span>
+                <span className={styles.value}>
+                  {r.data ? <b>{r.value}</b> : r.value}
+                  {r.scope ? <span className={styles.scope}> · {r.scope}</span> : null}
+                </span>
+              </div>
+              {r.fault ? (
+                <StatusPill state="bad">{r.fault}</StatusPill>
               ) : r.action ? (
-                <ActionControl key="a" action={r.action} variant="quiet" />
-              ) : null,
-            ],
-          }))}
-        />
-        <div className={shared.foot}>{channels.foot}</div>
+                <ActionControl action={r.action} variant="quiet" />
+              ) : null}
+            </li>
+          ))}
+        </ul>
+        {channels.foot ? <div className={shared.foot}>{channels.foot}</div> : null}
       </Card>
 
       <Card as="section" className={shared.panel}>
-        <CardHead title={rules.title} />
+        <CardHead title={rules.title} sub={rules.sub ?? undefined} />
         {rules.rows.length ? (
-          <Table
-            label={T.rules}
-            headersHidden
-            rowHeader
-            className={settings.settings}
-            columns={[{ header: T.rule }, { header: T.on, numeric: true }]}
-            rows={rules.rows.map((r) => ({
-              key: r.key,
-              cells: [
-                <span key="l" data-v2-verdicts={r.verdicts.join(' ')}>
-                  {r.label}
-                </span>,
-                r.toggle ? (
-                  <Switch
-                    key="s"
-                    label={r.label}
-                    name="enabled"
-                    on={r.on}
-                    action={r.toggle.href}
-                    fields={r.toggle.fields}
-                  />
+          <ul className={styles.list} aria-label={T.rules}>
+            {rules.rows.map((r) => (
+              <li
+                key={r.key}
+                className={styles.li}
+                data-v2-rule={r.key}
+                data-v2-verdicts={r.verdicts.join(' ') || undefined}
+              >
+                <div className={styles.main}>
+                  <b className={styles.what}>{r.label}</b>
+                  {r.sub ? <span className={styles.sub}>{r.sub}</span> : null}
+                </div>
+                {r.toggle ? (
+                  <span className={styles.switch}>
+                    <Switch
+                      label={r.label}
+                      name="enabled"
+                      on={r.on}
+                      action={r.toggle.href}
+                      fields={r.toggle.fields}
+                    />
+                    {/* The switch's own state is aria-checked; the word repeats it for the eye. */}
+                    <span aria-hidden="true">{r.state}</span>
+                  </span>
                 ) : r.soon ? (
-                  <ComingMark key="s" label={r.state} />
+                  <ComingMark label={r.state} />
                 ) : (
-                  <span key="s">{r.state}</span>
-                ),
-              ],
-            }))}
-          />
+                  <span className={styles.sub}>{r.state}</span>
+                )}
+              </li>
+            ))}
+          </ul>
         ) : (
           <p className={styles.empty}>{rules.empty}</p>
         )}

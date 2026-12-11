@@ -51,6 +51,9 @@ export const ALERTS_COPY = {
     factsTitle: 'That alert',
     to: 'To',
     site: 'Site',
+    rule: 'Rule',
+    fix: 'Fix',
+    fixValue: (name: string, status: string) => `${name} · ${status}`,
     carried: 'It carried',
     changes: (n: number) => `${count(n)} ${n === 1 ? 'change' : 'changes'}`,
   },
@@ -85,7 +88,24 @@ export const ALERTS_COPY = {
     ].join(' '),
   perMessageCap: 'One email per site per check that found something',
   openAction: 'Open',
+  /** The Changes log's link words (copy/changes-log.ts), so a row names where it goes. */
+  openTheFix: 'Open the fix',
+  openTheCheck: 'Open the check',
+  fixStatus: {
+    open: 'open',
+    marked_done: 'marked done',
+    verified_resolved: 'resolved',
+    unable_to_verify: 'can’t verify',
+    reopened: 'reopened',
+  } as const,
   channelsTitle: 'Where alerts go',
+  channelsSub: 'For you; each seat sets its own',
+  everySite: 'every site',
+  changeEmail: 'Change the email',
+  changeChannel: 'Change the channel',
+  connectSlack: 'Connect Slack',
+  channelPerSite: 'Slack channel per site',
+  channelPerSiteValue: 'Set on each site’s page',
   email: 'Email',
   slack: 'Slack',
   slackOnPro: 'on Pro',
@@ -94,6 +114,9 @@ export const ALERTS_COPY = {
   failed: 'failed',
   on: 'on',
   off: 'off',
+  /** A rule's state, beside its switch as v2-alerts.html writes it. */
+  switchOn: 'On',
+  switchOff: 'Off',
   slackSettings: 'Slack settings',
   slackSettingsValue: 'in Integrations',
   slackSettingsOwner: 'with the owner or an account manager',
@@ -106,6 +129,16 @@ export const ALERTS_COPY = {
     `When the ${days} days end, email alerts continue on Free for the first site.`,
   freeFoot: 'On Free, email alerts cover the first site.',
   rulesTitle: 'Rules, all sites',
+  rulesSub: (channels: readonly ('email' | 'slack')[]) =>
+    [
+      listOf(channels.map((c, i) => (c === 'slack' ? 'Slack' : i ? 'email' : 'Email'))),
+      'every site',
+    ]
+      .filter(Boolean)
+      .join(' · '),
+  lastSent: (when: string) => `Last sent ${when}`,
+  notSent: 'Not sent yet',
+  notLive: 'Not live yet',
   rulesEmpty: 'No alert rules yet.',
   override: 'Each site can override these on its own page.',
   /** The rules that are off, named by position when it is the last one. */

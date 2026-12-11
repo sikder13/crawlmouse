@@ -89,10 +89,19 @@ describe('Alerts, Fired (D4)', () => {
         '#seo',
       ],
     ]);
-    expect(rows.map((r) => r.open.href)).toEqual([
-      ...Array(3).fill('/audit/c0000000-0000-4000-8000-000000000006'),
-      '/audit/c0000000-0000-4000-8000-00000000000c',
-      '/audit/c0000000-0000-4000-8000-000000000029',
+    // Each row opens its fix when it has one, else its check, named so (Q1 note 209).
+    expect(rows.map((r) => [r.open.label, r.open.href])).toEqual([
+      [
+        'Open the fix',
+        '/audit/c0000000-0000-4000-8000-000000000006/fix/f0000000-0000-4000-8000-000000000000',
+      ],
+      ['Open the check', '/audit/c0000000-0000-4000-8000-000000000006'],
+      ['Open the check', '/audit/c0000000-0000-4000-8000-000000000006'],
+      [
+        'Open the fix',
+        '/audit/c0000000-0000-4000-8000-00000000000c/fix/f0000000-0000-4000-8000-000000000014',
+      ],
+      ['Open the check', '/audit/c0000000-0000-4000-8000-000000000029'],
     ]);
   });
 
@@ -122,24 +131,34 @@ describe('Alerts, where they go and the rules', () => {
       at: '2026-12-02T14:26:24.842Z',
     });
     const row = v.channels.rows.find((r) => r.label === 'Slack')!;
-    expect([row.value, row.data, row.state]).toEqual([
+    expect([row.value, row.data, row.scope, row.fault]).toEqual([
       'Last alert did not arrive: Slack says the channel was archived.',
       false,
-      { state: 'bad', label: 'failed' },
+      null,
+      'failed',
     ]);
     // Without one, the line is the workspace, as before.
     expect(home().channels.rows.find((r) => r.label === 'Slack')!.value).toBe('Nahl · #seo');
   });
 
   it('reads the address, the change-note preference and the Slack workspace from the account', () => {
-    expect(home().channels.rows.map((r) => [r.label, r.value, r.state?.label ?? null])).toEqual([
-      ['Email', 'you@company.com', 'on'],
-      ['Slack', 'Nahl · #seo', 'on'],
-      ['Slack settings', 'in Integrations', null],
-      ['Alerts per site', 'set on each site page', null],
+    // d1/research/v2-alerts.html: a label, the value with its reach, and an action naming its target.
+    expect(
+      home().channels.rows.map((r) => [
+        r.label,
+        r.value,
+        r.scope,
+        r.fault,
+        r.action?.label ?? null,
+      ]),
+    ).toEqual([
+      ['Email', 'you@company.com', 'every site', null, 'Change the email'],
+      ['Slack', 'Nahl · #seo', 'every site', null, 'Change the channel'],
+      ['Slack channel per site', 'Set on each site’s page', null, null, 'Open a site'],
     ]);
-    expect(home().channels.rows[2]!.action!.href).toBe('/settings/integrations');
-    expect(home().channels.rows[3]!.action!.href).toBe(
+    expect(home().channels.sub).toBe('For you; each seat sets its own');
+    expect(home().channels.rows[1]!.action!.href).toBe('/settings/integrations');
+    expect(home().channels.rows[2]!.action!.href).toBe(
       '/sites/50000000-0000-4000-8000-000000000001',
     );
     expect(home().channels.foot).toBe(
@@ -174,12 +193,12 @@ describe('Alerts, where they go and the rules', () => {
       return alertsView(d, { accountId: BAD, seatId: seat.id, now: bad.as_of }).rules.rows;
     };
     expect(seated('developer').map((x) => [x.toggle, x.state])).toEqual([
-      [null, 'on'],
-      [null, 'on'],
-      [null, 'on'],
-      [null, 'on'],
-      [null, 'on'],
-      [null, 'off'],
+      [null, 'On'],
+      [null, 'On'],
+      [null, 'On'],
+      [null, 'On'],
+      [null, 'On'],
+      [null, 'Off'],
     ]);
     expect(seated('account_manager').map((x) => x.toggle?.href)).toEqual(
       Array.from({ length: 6 }, () => '/api/alert-rules'),
@@ -192,14 +211,38 @@ describe('Alerts, where they go and the rules', () => {
       const seat = { ...owner, id: '50000000-0000-4000-8000-0000000000d1', role };
       const d = { ...bad, seats: [...bad.seats, seat] };
       return alertsView(d, { accountId: BAD, seatId: seat.id, now: bad.as_of }).channels.rows.find(
-        (r) => r.label === 'Slack settings',
+        (r) => r.label === 'Slack',
       )!;
     };
-    expect([row('developer').value, row('developer').action]).toEqual([
-      'with the owner or an account manager',
-      null,
+    expect(row('developer').action).toBeNull();
+    expect([row('account_manager').action!.label, row('account_manager').action!.href]).toEqual([
+      'Change the channel',
+      '/settings/integrations',
     ]);
-    expect(row('account_manager').action!.href).toBe('/settings/integrations');
+  });
+
+  it('says when each rule last sent, from its stored fire, and "Not sent yet" only when none is stored', () => {
+    const rows = home().rules.rows;
+    expect(rows.map((r) => [r.label, r.sub])).toEqual([
+      ['A crawler becomes blocked', 'Last sent Fri 30 Oct 06:03 EDT'],
+      ['Text without JavaScript drops more than 10 points', 'Not sent yet'],
+      ['A grade moves a full letter', 'Last sent Fri 30 Oct 06:03 EDT'],
+      ['New orphan pages', 'Not sent yet'],
+      ['A fix you marked done regresses', 'Not sent yet'],
+      ['Any change at all, including content', 'Not sent yet'],
+    ]);
+    // A stored fire later than now is blanked by viewAt; an earlier send cannot be seen, so the row
+    // says nothing rather than "Not sent yet" (Q1 note 210).
+    const later = {
+      ...bad,
+      alert_rules: bad.alert_rules.map((r, i) =>
+        i === 3
+          ? { ...r, last_fired_at: '2099-01-01T00:00:00.000Z', last_fired_check_id: r.id }
+          : r,
+      ),
+    };
+    expect(alertsView(later, { accountId: BAD, now: bad.as_of }).rules.rows[3]!.sub).toBeNull();
+    expect(home().rules.sub).toBe('Email and Slack · every site');
   });
 });
 
@@ -216,11 +259,12 @@ describe('Alerts, on the stand-in Free account (clean-site)', () => {
     );
     expect(v.rules.rows).toEqual([]);
     expect(v.rules.empty).toBe('No alert rules yet.');
-    expect(v.channels.rows.map((r) => [r.label, r.value, r.state?.label ?? null])).toEqual([
-      ['Email', 'owner@trailhead.example', 'on'],
-      ['Slack', 'on Pro', 'off'],
-      ['Slack settings', 'in Integrations', null],
-      ['Alerts per site', 'set on each site page', null],
+    expect(
+      v.channels.rows.map((r) => [r.label, r.value, r.scope, r.action?.label ?? null]),
+    ).toEqual([
+      ['Email', 'owner@trailhead.example', 'every site', 'Change the email'],
+      ['Slack', 'on Pro', null, null],
+      ['Slack channel per site', 'Set on each site’s page', null, 'Open a site'],
     ]);
     expect(v.channels.foot).toBe('Slack is Pro. On Free, email alerts cover the first site.');
   });
@@ -266,10 +310,10 @@ describe('Alerts, an opened change that is not a block', () => {
 
 describe('Alerts, which values are data', () => {
   it('sets the address and the workspace in the data face, “on Pro” and “in Integrations” not', () => {
-    expect(home().channels.rows.map((r) => r.data)).toEqual([true, true, false, false]);
+    expect(home().channels.rows.map((r) => r.data)).toEqual([true, true, false]);
     expect(
       alertsView(fixture('clean-site'), CLEAN_VIEWER).channels.rows.map((r) => r.data),
-    ).toEqual([true, false, false, false]);
+    ).toEqual([true, false, false]);
   });
 });
 
@@ -288,10 +332,35 @@ describe('Alerts as d1/research/v2-alerts.html draws it (r5)', () => {
       title: 'That alert',
       rows: [
         { label: 'To', value: 'email and Slack #seo', note: null },
-        { label: 'Site', value: 'example-outfitter.com', note: null },
+        // The rules whose stored last fire is this message's check.
+        {
+          label: 'Rule',
+          value: 'A crawler becomes blocked · A grade moves a full letter',
+          note: null,
+        },
         { label: 'It carried', value: '3 changes', note: 'crawler blocked ×2, grade moved' },
+        {
+          label: 'Fix',
+          value: 'Fix 00 · open',
+          note: 'Remove the Claude-SearchBot block from robots.txt',
+        },
       ],
     });
+  });
+
+  it('names no rule when none stored this check as its last fire: the site instead, never a guess', () => {
+    // Both rules fired at this check and again at a later one: their stored fire is the later check.
+    const d = {
+      ...bad,
+      alert_rules: bad.alert_rules.map((r) =>
+        r.last_fired_check_id
+          ? { ...r, last_fired_check_id: 'c0000000-0000-4000-8000-0000000000ff' }
+          : r,
+      ),
+    };
+    const rows = alertsView(d, { accountId: BAD, now: bad.as_of }).band!.facts.rows;
+    expect(rows.map((r) => r.label)).toEqual(['To', 'Site', 'It carried', 'Fix']);
+    expect(rows[1]!.value).toBe('example-outfitter.com');
   });
 
   it('heads each sent message with its time, its site and where it went', () => {

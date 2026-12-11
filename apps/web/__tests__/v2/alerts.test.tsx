@@ -66,10 +66,14 @@ describe('Alerts as d1/research/v2-alerts.html draws it', () => {
     }
   });
 
-  it('names each Open by the row it opens, for a screen reader (WCAG 2.4.4)', () => {
+  it('names each link by where it goes, and by the row it opens for a screen reader (WCAG 2.4.4)', () => {
     expect(html).toMatch(
-      />Open<span [^>]*data-v2-sr-only=""> crawler blocked: Claude-SearchBot, all pages/,
+      />Open the fix<span [^>]*data-v2-sr-only=""> crawler blocked: Claude-SearchBot, all pages/,
     );
+    expect(html).toMatch(
+      />Open the check<span [^>]*data-v2-sr-only=""> crawler blocked: ClaudeBot/,
+    );
+    expect(html).not.toMatch(/>Open<span/);
   });
 });
 
