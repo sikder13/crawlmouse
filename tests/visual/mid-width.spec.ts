@@ -97,24 +97,36 @@ async function read(page: Page): Promise<Reading> {
 }
 
 /**
- * The preview's site names are short, and the squeeze measured on production came from a longer one
- * beside the value: fixme.lab.crawlmouse.com, 24 characters. What the squeeze keys on is the label's
- * longest unbreakable run, and a line may break after a hyphen, so the name here is longer than
- * production's and has no hyphen (32 characters, one run). This case renames each fact's label to it
- * before reading, so the test varies that attribute (§10) instead of relying on the fixture's names.
- * A fixture row was not used: a new site in the shared fixture would redraw every screen that lists
- * the sites.
+ * The squeeze is reached wherever the card's side-by-side fact column falls under label plus value,
+ * and that width moves with the label's length, so checking chosen widths misses it (Q1 214: on r6's
+ * first head it passed 768-1100 and failed at 1180, 1280 and 1366). This sweeps the window from 391 to
+ * 1440 in 10px steps, plus 1180, 1280 and 1366, and renames each fact's label to a host of each length
+ * first: production's fixme.lab.crawlmouse.com (24 characters, CTO 213) and a 32-character one. Neither
+ * has a hyphen, so neither offers the browser a break point.
+ *
+ * The label is a host and may wrap or break; the value beside it, three words or fewer, may not.
+ * A fixture row was not used: a new site in the shared fixture would redraw every screen listing sites.
  */
-const LONG_HOST = 'fixme.staging.lab.crawlmouse.com';
+const HOSTS = ['fixme.lab.crawlmouse.com', 'fixme.staging.lab.crawlmouse.com'] as const;
+const SWEEP = [
+  ...new Set([
+    ...Array.from({ length: Math.floor((1440 - 391) / 10) + 1 }, (_, i) => 391 + i * 10),
+    1180,
+    1280,
+    1366,
+    1440,
+  ]),
+].sort((a, b) => a - b);
+const FACT_PAGES = PAGES.filter(([n]) => /Changes|Alerts|Pro dashboard|Reports/.test(n));
 
-async function lengthenLabels(page: Page): Promise<number> {
-  return page.evaluate((host) => {
+async function renameLabels(page: Page, host: string): Promise<number> {
+  return page.evaluate((h) => {
     const labels = [...document.querySelectorAll('[data-v2-fact-value]')]
       .map((v) => v.previousElementSibling)
       .filter((l): l is Element => l !== null);
-    for (const l of labels) l.textContent = host;
+    for (const l of labels) l.textContent = h;
     return labels.length;
-  }, LONG_HOST);
+  }, host);
 }
 
 for (const width of WIDTHS) {
@@ -131,15 +143,30 @@ for (const width of WIDTHS) {
         expect(r.clipped, `${name} at ${width}: content clipped`).toEqual([]);
         expect(r.sideways).toBeLessThanOrEqual(0);
       });
-
-      test(`${name}: with a long site name, the fact values still fit`, async ({ page }) => {
-        await openPreview(page, path);
-        test.skip((await lengthenLabels(page)) === 0, 'no headline-card facts on this screen');
-        const r = await read(page);
-        expect(r.broken, `${name} at ${width}: words broken across lines`).toEqual([]);
-        expect(r.split, `${name} at ${width}: short fact values on more than one line`).toEqual([]);
-        expect(r.sideways).toBeLessThanOrEqual(0);
-      });
     }
   });
 }
+
+test.describe('headline-card facts, every width from 391 to 1440', () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+  for (const [name, path] of FACT_PAGES) {
+    for (const host of HOSTS) {
+      test(`${name}, a ${host.length}-character site name: no short value wraps`, async ({
+        page,
+      }) => {
+        test.setTimeout(120_000);
+        await openPreview(page, path);
+        expect(await renameLabels(page, host), 'facts on this screen').toBeGreaterThan(0);
+        const failures: string[] = [];
+        for (const w of SWEEP) {
+          await page.setViewportSize({ width: w, height: 900 });
+          await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => r(null))));
+          const r = await read(page);
+          for (const v of r.split) failures.push(`${w}px: "${v}" on more than one line`);
+          if (r.sideways > 0) failures.push(`${w}px: scrolls sideways by ${r.sideways}px`);
+        }
+        expect(failures).toEqual([]);
+      });
+    }
+  }
+});
