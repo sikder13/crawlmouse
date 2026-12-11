@@ -561,7 +561,8 @@
 }
 
 .headline {
-  font: 600 34px/1.18 var(--v2-font-body);
+  /* The condensed face, as every v2 heading is (note 121) and the result tabs' headings are (Q1 note 201). */
+  font: 600 34px/1.18 var(--v2-font-display);
   letter-spacing: -0.02em;
   max-width: 26ch;
 }
