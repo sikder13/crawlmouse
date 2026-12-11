@@ -37,6 +37,7 @@ import {
   RESULT_PREVIEWS,
   type ResultPreview,
   alertsPreview,
+  alertsSlackFailedPreview,
   changesLogPreview,
   reportsPreview,
   deletePreview,
@@ -187,6 +188,9 @@ export const CC27_ELEMENTS: Record<string, () => React.ReactElement> = {
   '/v2-preview/screens/changes-log': () => <ChangesLogScreen data={changesLogPreview()} />,
   '/v2-preview/screens/alerts': () => <AlertsScreen data={alertsPreview('home')} />,
   '/v2-preview/screens/alerts/free': () => <AlertsScreen data={alertsPreview('clean')} />,
+  '/v2-preview/screens/alerts/slack-failed': () => (
+    <AlertsScreen data={alertsSlackFailedPreview()} />
+  ),
   '/v2-preview/screens/reports': () => <ReportsScreen data={reportsPreview('home')} />,
   '/v2-preview/screens/reports/agency': () => <ReportsScreen data={reportsPreview('withheld')} />,
   '/v2-preview/screens/settings': () => <SettingsScreen data={settingsPreview('home')} />,

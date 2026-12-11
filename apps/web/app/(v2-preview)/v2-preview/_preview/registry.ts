@@ -351,6 +351,7 @@ export const PREVIEWS: PreviewEntry[] = [
   { path: '/v2-preview/screens/alerts', name: 'Final-Alerts', kind: 'screen' },
   // The stand-in Free account has sent nothing, so there is no open fix to act on.
   { path: '/v2-preview/screens/alerts/free', name: 'Alerts, free', kind: 'screen', orange: 0 },
+  { path: '/v2-preview/screens/alerts/slack-failed', name: 'Alerts, Slack failed', kind: 'screen' },
   { path: '/v2-preview/screens/reports', name: 'Final-Reports', kind: 'screen' },
   {
     path: '/v2-preview/screens/reports/agency',
