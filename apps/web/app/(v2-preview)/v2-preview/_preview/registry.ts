@@ -367,14 +367,15 @@ export const PREVIEWS: PreviewEntry[] = [
     orange: 0,
   },
   { path: '/v2-preview/screens/trial-end', name: 'Final-TrialEnd', kind: 'screen' },
-  // The account Changes log has no artboard (CC-27 D3), and nothing on it is the reader's action.
+  // The account Changes page, to d1/research/v2-changes.html (r5): the band's open fix is its one
+  // orange element, and the band does not change with a filter.
   {
     path: '/v2-preview/screens/changes-log',
     name: 'Changes log',
     kind: 'screen',
     moments: [
-      { name: 'all', query: '', orange: 0 },
-      { name: 'opened', query: '?kind=opened', orange: 0 },
+      { name: 'all', query: '', orange: 1 },
+      { name: 'opened', query: '?kind=opened', orange: 1 },
     ],
   },
   // CC-31, the agency's workspace. The matrix's orange element is setup's next step while there is

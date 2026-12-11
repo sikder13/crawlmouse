@@ -145,6 +145,17 @@ section:first-child > .day {
   white-space: nowrap;
 }
 
+.arrow {
+  width: 14px;
+  height: 14px;
+  margin-left: 4px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .empty {
   margin: 0;
   padding: 16px 24px;

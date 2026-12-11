@@ -49,6 +49,10 @@ const REPLACED: Record<string, string> = {
   'Final-Seg-Content.dc.html': REPLACED_BY_092_094,
   'Final-Seg-Signals.dc.html': REPLACED_BY_092_094,
   'Final-Seg-Changes.dc.html': REPLACED_BY_092_094,
+  // r5 (CTO note 204): Alerts is built to its approved file; its words are pinned by
+  // apps/web/__tests__/v2/alerts.test.tsx and lib/v2/view/alerts.test.ts.
+  'Final-Alerts.dc.html':
+    'd1/research/v2-alerts.html (the approved Alerts file, CTO note 204) replaces this lock; Q1 ruling pending in q1/inbox.',
 };
 
 const SCREENS: { path: string; file: string; scheme: 'light' | 'dark'; screen: LockedScreen }[] = [
