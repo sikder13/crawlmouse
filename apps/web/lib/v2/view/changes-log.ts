@@ -300,7 +300,10 @@ export function changesLogView(
     // An open problem leads; then the largest grade move; then the log's own order.
     const lead = day
       .map((e, i) => ({ e, i }))
-      .sort((a, b) => Number(openFix(b.e)) - Number(openFix(a.e)) || moved(b.e) - moved(a.e) || a.i - b.i)[0]!.e;
+      .sort(
+        (a, b) =>
+          Number(openFix(b.e)) - Number(openFix(a.e)) || moved(b.e) - moved(a.e) || a.i - b.i,
+      )[0]!.e;
     const c = lead.change!;
     const ts = timeOf(lead);
     const bySite = sites
@@ -309,10 +312,7 @@ export function changesLogView(
     const leadRow = rowFor(lead);
     band = {
       verdicts: leadRow.verdict ? [leadRow.verdict.verdict] : [],
-      eyebrow: COPY.band.eyebrow(
-        dayDateYear(ts, zone),
-        instant(v.now) - instant(ts) < 7 * DAY_MS,
-      ),
+      eyebrow: COPY.band.eyebrow(dayDateYear(ts, zone), instant(v.now) - instant(ts) < 7 * DAY_MS),
       title: COPY.band.sentence(leadRow.summary),
       lead: COPY.band.lead(weekdayLong(ts, zone), day.length, bySite.length),
       action: openFix(lead)
@@ -386,7 +386,11 @@ export function changesLogView(
         name: COPY.groups.kind,
         links: [
           { label: COPY.allKinds, href: href({ kind: null }), current: kind === null },
-          ...kinds.map((k) => ({ label: COPY.kinds[k], href: href({ kind: k }), current: kind === k })),
+          ...kinds.map((k) => ({
+            label: COPY.kinds[k],
+            href: href({ kind: k }),
+            current: kind === k,
+          })),
         ],
       },
       {

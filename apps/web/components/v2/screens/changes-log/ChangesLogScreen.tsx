@@ -46,14 +46,7 @@ const bandCard = (b: ChangesBandView) => ({
 
 /** A row's line under its sentence: the site, where, how many pages, the effect, the cause, the time. */
 const lineOf = (r: ChangesLogRowView) =>
-  [
-    r.site,
-    r.where,
-    r.pages,
-    r.effect === 'none' ? null : r.effect,
-    r.cause,
-    r.time,
-  ]
+  [r.site, r.where, r.pages, r.effect === 'none' ? null : r.effect, r.cause, r.time]
     .filter(Boolean)
     .join(' · ');
 

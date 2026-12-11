@@ -600,7 +600,10 @@ describe('the Changes page as d1/research/v2-changes.html draws it (r5)', () => 
     expect(rows[0]!.link.label).toBe('Open the fix');
     expect(rows[0]!.link.href).toMatch(/\/fix\//);
     const quiet = rows.find((r) => r.kind === 'checked')!;
-    expect(quiet.link).toEqual({ label: 'Open the check', href: expect.stringMatching(/^\/audit\/[^/]+$/) });
+    expect(quiet.link).toEqual({
+      label: 'Open the check',
+      href: expect.stringMatching(/^\/audit\/[^/]+$/),
+    });
   });
 
   it('names the kinds as the file does, and the time filter Since', () => {
