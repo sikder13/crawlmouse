@@ -456,3 +456,24 @@ test below fails on a head element or a robots directive in the source under `co
 `styles/v2`, or in the rendered screens and shell, and shows its scan catches the `noindex` the
 preview group's layout sets. Its header states what it cannot see:
 `pnpm --filter @crawlmouse/web exec vitest run __tests__/v2/no-noindex.test.tsx`.
+
+## 14. Automation mode
+
+The issue-to-PR workflow in `.github/workflows/builder.yml` is an unattended run. For that run,
+§3's stop for plan approval and §3's 3-reviewer gate do not apply. What replaces those two stops
+is the issue's acceptance criteria, CI on the pull request, and an independent review of the pull
+request before merge. The run stops when the pull request is open. It does not merge and it does
+not deploy. The owner does both. The rest of §3 still applies where it does not conflict with this
+section. Setup and the trigger rules are `docs/BUILD-PIPELINE.md`.
+
+Migrations, billing, auth, row-level security, and secrets need the owner's explicit approval on
+an unattended run, the same as on any other. The label `migration-approved` is how that approval
+is recorded on the issue.
+
+`.claude/settings.json` denies edits to `infra/supabase/migrations/**`, `.github/workflows/**`,
+`.claude/settings.json`, any file whose name starts with `.env`, and the Stripe webhook signature
+checks under `apps/web/app/api/webhooks/stripe/**` and `apps/web/app/api/webhooks/stripe-account/**`.
+Path rules there cannot be switched on a label, so the deny stays in force on every run, including
+one whose issue carries `migration-approved`. A human makes those edits. The same file sets
+`includeCoAuthoredBy` to false and clears commit and pull-request attribution, so the run does not
+add a co-author trailer or a generated-by footer.
