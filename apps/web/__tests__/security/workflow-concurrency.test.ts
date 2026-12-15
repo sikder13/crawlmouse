@@ -24,6 +24,11 @@ const MAIN_PUSHES_SHARE =
   "${{ github.ref == 'refs/heads/main' && github.event_name != 'push' && format('-{0}', github.run_id) || '' }}";
 
 const EXPECTED: Record<string, { group: string; cancel: boolean | string; why: string }> = {
+  'builder.yml': {
+    group: 'builder-${{ github.event.issue.number || github.event.pull_request.number }}',
+    cancel: false,
+    why: 'one build at a time for an issue or pull request; a running build is not cancelled',
+  },
   'ci.yml': {
     group: `ci-\${{ github.ref }}${MAIN_PUSHES_SHARE}`,
     cancel: "${{ github.ref != 'refs/heads/main' }}",

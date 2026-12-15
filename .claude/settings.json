@@ -1,0 +1,19 @@
+{
+  "includeCoAuthoredBy": false,
+  "attribution": {
+    "commit": "",
+    "pr": "",
+    "sessionUrl": false
+  },
+  "permissions": {
+    "deny": [
+      "Edit(/infra/supabase/migrations/**)",
+      "Edit(/.github/workflows/**)",
+      "Edit(/.claude/settings.json)",
+      "Read(.env*)",
+      "Edit(.env*)",
+      "Edit(/apps/web/app/api/webhooks/stripe/**)",
+      "Edit(/apps/web/app/api/webhooks/stripe-account/**)"
+    ]
+  }
+}

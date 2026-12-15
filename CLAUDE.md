@@ -1,25 +1,48 @@
 # Crawlmouse — session bootstrap
 
-> **This file is intentionally UNTRACKED and intentionally thin.** It is a local pointer, not a rules
-> document. The operating law lives in one tracked, versioned place so it cannot drift from what
-> reviewers and fresh worktrees actually read:
->
-> ### → `docs/OPERATING-RULES.md` — the source of truth. Read it first, and follow it.
->
-> Do not copy rules here. If a rule needs to change, change it in `docs/OPERATING-RULES.md` and commit
-> it; anything written here is invisible to review and to every other checkout.
+`docs/OPERATING-RULES.md` is the operating law. Read it first. This file is tracked with the
+repository. When the two disagree, follow `docs/OPERATING-RULES.md` and say so.
 
-Load automatically at session start:
+Also read `PROJECT_OVERVIEW.md` and `docs/specs/00-crawlmouse-master-build-plan.md`, then the one
+spec for the task in front of you.
 
-@docs/OPERATING-RULES.md
-@PROJECT_OVERVIEW.md
-@docs/specs/00-crawlmouse-master-build-plan.md
+## Architecture
 
-Then read the active phase's spec (one spec in context at a time) before planning.
+pnpm 9 and Turborepo. Node 22 (`.nvmrc`).
 
-## Local-only notes (nothing here is a rule)
+- `apps/web` — Next.js 15 App Router product, hosted on Vercel. Supabase for Postgres, Auth, and
+  row-level security. Stripe for billing. Inngest for durable jobs.
+- `packages/engine` — crawl and grading, plain TypeScript.
+- `packages/worker` — crawl worker on Fly. Staging app `crawlmouse-worker-staging`
+  (`packages/worker/fly.toml`). Production app `crawlmouse-worker`
+  (`packages/worker/fly.production.toml`).
+- `packages/types` and `packages/timing` — shared types and timing helpers.
+- `inngest/` — Inngest functions.
+- `infra/supabase/` — SQL migrations.
 
-- `nvm use 22` — the system default is 20, and a stale shell is the usual cause of a confusing failure.
-- A fresh worktree has no `apps/web/.env.local` (it is gitignored), so `next build` fails there on
-  `/api/billing/checkout`. Copy it in from an existing checkout. See `docs/OPERATING-RULES.md` §7.
-- Current phase: SPEC 5.1a — `docs/specs/05_1-engine-honesty-spec.md`.
+## Commands
+
+From the repository root, on Node 22:
+
+- `pnpm install`
+- `pnpm test`
+- `pnpm typecheck`
+- `pnpm lint`
+
+A fresh worktree has no `apps/web/.env.local` (it is gitignored). `next build` fails there on
+`/api/billing/checkout` until that file is copied from an existing checkout. See
+`docs/OPERATING-RULES.md` §7.
+
+## Pull requests
+
+- Conventional commits. Do not squash. The owner merges.
+- A pull request that closes an issue starts its title with that issue's S-ID and contains a
+  `Closes #N` line. The description template is `.github/pull_request_template.md`.
+
+## Do not name the authoring tool
+
+Do not name a coding assistant or its vendor in commits, pull request text, code, comments, or
+docs. Do not add a co-author trailer or a generated-by footer. The full rule, including which
+product names stay, is `docs/OPERATING-RULES.md` §7.
+
+An unattended build follows `docs/OPERATING-RULES.md` §14 and `docs/BUILD-PIPELINE.md`.

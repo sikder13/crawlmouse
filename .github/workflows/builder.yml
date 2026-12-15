@@ -1,0 +1,160 @@
+name: Build
+
+# An issue label or an owner comment can start a build. The build job does not
+# run for a pull request whose head repository is not this one.
+on:
+  issues:
+    types: [labeled]
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+  pull_request_review:
+    types: [submitted]
+
+permissions:
+  contents: read
+
+# One build at a time for an issue or pull request. A running build is left
+# to finish. A newer request waits, and an older waiting request is dropped.
+concurrency:
+  group: builder-${{ github.event.issue.number || github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    name: Gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      proceed: ${{ steps.decide.outputs.proceed }}
+      model: ${{ steps.decide.outputs.model }}
+      effort: ${{ steps.decide.outputs.effort }}
+      number: ${{ steps.decide.outputs.number }}
+      label: ${{ steps.decide.outputs.label }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Decide
+        id: decide
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_JSON: ${{ toJson(github.event) }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/workflows/scripts/builder-gate.py
+
+  build:
+    name: Build
+    needs: gate
+    if: needs.gate.result == 'success' && needs.gate.outputs.proceed == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+    steps:
+      - name: Mint app token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.BUILDER_APP_ID }}
+          private-key: ${{ secrets.BUILDER_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-issues: write
+          permission-workflows: write
+
+      - name: Resolve the app bot
+        id: git-identity
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$APP_SLUG" =~ ^[A-Za-z0-9][A-Za-z0-9-]*$ ]]; then
+            echo "App slug is not usable as a bot login" >&2
+            exit 1
+          fi
+          login="${APP_SLUG}[bot]"
+          id="$(gh api "users/${login}" --jq .id)"
+          if ! [[ "$id" =~ ^[0-9]+$ ]]; then
+            echo "Bot user id was not a number" >&2
+            exit 1
+          fi
+          {
+            printf 'bot_name=%s\n' "$login"
+            printf 'bot_id=%s\n' "$id"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          persist-credentials: true
+          fetch-depth: 1
+
+      - name: Install dependencies
+        uses: ./.github/actions/setup
+
+      - name: Load editor rules
+        id: rules
+        run: |
+          set -euo pipefail
+          {
+            echo "json<<BUILDER_SETTINGS_END"
+            cat .claude/settings.json
+            echo "BUILDER_SETTINGS_END"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Save the triggering event
+        env:
+          EVENT_JSON: ${{ toJson(github.event) }}
+        run: |
+          set -euo pipefail
+          printf '%s\n' "$EVENT_JSON" > /tmp/builder-event.json
+
+      - name: Implement
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ steps.app-token.outputs.token }}
+          bot_id: ${{ steps.git-identity.outputs.bot_id }}
+          bot_name: ${{ steps.git-identity.outputs.bot_name }}
+          trigger_phrase: '@builder'
+          label_trigger: ${{ needs.gate.outputs.label }}
+          base_branch: main
+          branch_prefix: build/
+          allow_fork_prs: 'false'
+          include_fix_links: 'false'
+          display_report: 'false'
+          settings: ${{ steps.rules.outputs.json }}
+          prompt: |
+            Implement GitHub issue or pull request #${{ needs.gate.outputs.number }} in ${{ github.repository }}.
+            Read /tmp/builder-event.json first. It is the event that started this run.
+            Then read CLAUDE.md and docs/OPERATING-RULES.md, including Automation mode.
+
+            Implement only the issue's acceptance criteria. When the event is a comment, follow that comment and stay inside those criteria.
+            Add or adjust tests that encode the acceptance criteria.
+            Dependencies are already installed. Before pushing, run pnpm lint, pnpm typecheck, and the tests that cover the change. Do not push if they fail.
+            Open a pull request against main. Do not push to main.
+            Start the pull request title with the issue's S-ID, the token at the start of the issue title that matches S- and digits, such as S-12. If the title has no S-ID, use S- and the issue number.
+            The pull request body must contain a line Closes #${{ needs.gate.outputs.number }}.
+            Use conventional commits.
+            Do not name a coding assistant or its vendor in commits, pull request text, code, comments, or replies.
+            Do not add a co-author trailer or a generated-by footer.
+            Do not edit infra/supabase/migrations, .github/workflows, .claude/settings.json, any .env file, or the Stripe webhook signature checks under apps/web/app/api/webhooks/stripe and apps/web/app/api/webhooks/stripe-account. Those paths are blocked on every run. The migration-approved label records owner approval and does not lift the block. A human makes those edits.
+            Migrations, billing, auth, row-level security, and secrets need the owner's explicit approval. If the issue requires one of those, stop and say so instead of editing them.
+          claude_args: |
+            --model ${{ needs.gate.outputs.model }}
+            --effort ${{ needs.gate.outputs.effort }}
+            --max-turns 40
+            --append-system-prompt 'Read CLAUDE.md and docs/OPERATING-RULES.md before editing. Implement only the acceptance criteria in the issue. Add or adjust tests. Run pnpm lint, pnpm typecheck, and the tests that cover the change before pushing. Open a pull request whose title starts with the issue S-ID and whose body contains a Closes line for that issue. Use conventional commits. Do not name a coding assistant or its vendor. Do not add a co-author trailer or a generated-by footer. Do not edit migrations, workflow files, env files, or Stripe webhook signature checks.'
+            --settings '{"includeCoAuthoredBy":false,"attribution":{"commit":"","pr":"","sessionUrl":false}}'
