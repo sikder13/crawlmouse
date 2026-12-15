@@ -6,30 +6,27 @@ before the first build.
 
 ## One-time setup
 
-### 1. GitHub App
+### 1. Owner token
 
-Create a GitHub App named **Nahl Builder**, owned by the account that owns this repository.
-
-- Repository permissions: Contents read and write, Pull requests read and write, Issues read and
-  write, Workflows read and write.
-- Leave the app webhook off. Actions events start the workflow.
-- Install the app on this repository only. Do not install it on other repositories, and do not
-  grant it a bypass of branch protection. The owner reviews and merges.
-
-Generate a private key and note the app id.
-
-### 2. Repository secrets for the app
-
-From a checkout of this repository:
+Create a fine-grained personal access token on the owner account, limited to this repository only,
+with read and write on Contents, Pull requests, Issues, and Workflows. Set an expiry and rotate it
+when it lapses.
 
 ```bash
-gh secret set BUILDER_APP_ID --body "<app id>"
-gh secret set BUILDER_APP_PRIVATE_KEY < /path/to/nahl-builder.private-key.pem
+gh secret set BUILDER_GH_TOKEN
 ```
 
-`BUILDER_APP_ID` is the numeric app id. `BUILDER_APP_PRIVATE_KEY` is the PEM, including its begin
-and end lines. The workflow mints an installation token from those two secrets and uses that app's
-bot as the git author on commits and pull requests.
+The workflow checks out, pushes, opens pull requests, and comments with that token, so every action
+shows as the owner. No app or bot account is involved.
+
+### 2. Commit identity
+
+Set the repository variable `GIT_AUTHOR_EMAIL` to an email verified on the owner account (Settings,
+Secrets and variables, Actions, Variables). The run commits as `Udaay Sikder` with that email. If the
+variable is missing, it falls back to the owner's GitHub noreply address.
+
+A comment starts a build only when `@builder` is the first word of the comment, so comments the run
+posts as the owner cannot start another run.
 
 ### 3. Subscription token
 

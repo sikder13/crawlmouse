@@ -14,7 +14,9 @@ import re
 import subprocess
 import sys
 
-TRIGGER = re.compile(r"(^|\s)@builder([\s.,!?;:]|$)")
+# The trigger must open the comment. Build runs comment as the owner, so a trigger anywhere
+# else in a comment could start another run.
+TRIGGER = re.compile(r"^\s*@builder([\s.,!?;:]|$)")
 BUILD_LABELS = {"build", "build-deep"}
 
 COMMENT_ACTIONS = {
