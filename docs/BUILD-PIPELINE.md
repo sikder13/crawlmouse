@@ -51,12 +51,12 @@ gh label create migration-approved --description "Owner approved a migration, bi
 
 ## How a run starts
 
-- Label an issue `build`. The run uses `--model sonnet` and `--effort medium`.
-- Label an issue `build-deep`. The run uses `--model opus` and `--effort high`.
-- As the repository owner, comment `@builder` on an issue or pull request. That matches a
-  conversation comment, a review comment, or a submitted review body, with `@builder` as its own
-  word. If that issue or pull request carries `build-deep`, the run uses `opus` and effort `high`.
-  Otherwise it uses `sonnet` and effort `medium`.
+Every run uses `--model claude-opus-5-5` and `--effort medium`, whatever started it. The model and
+effort are fixed in `.github/workflows/scripts/builder-gate.py`.
+
+- Label an issue `build` or `build-deep`. Both labels start the same kind of run.
+- As the repository owner, comment on an issue or pull request with `@builder` as the first word.
+  That matches a conversation comment, a review comment, or a submitted review body.
 
 Anyone who can add a label can start a labeled run. A comment starts a run only when the comment's
 author association is `OWNER`.
