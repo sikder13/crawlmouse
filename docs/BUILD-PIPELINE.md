@@ -6,6 +6,15 @@ behaviour of the issue-to-PR workflow in `.github/workflows/builder.yml`, unchan
 
 Status of every item is tracked in #420, using the table at the end of the plan.
 
+## Owner decisions (Dec 16, 2026, 1:36 PM ET)
+
+- This plan is approved.
+- S-01 #395 and S-06 #400 are built by builder runs, then the owner reviews and merges them.
+  The builder cannot edit `.github/workflows/**`, so the workflow-file part of S-06 is a
+  separate workflow PR prepared by hand, which the owner reviews and merges.
+- The hold on S-05 #399 is released, and S-05 is built within the 48 hours. PostHog #427 to #438
+  stay on hold.
+
 ## Where things stand (checked Dec 16, 2026, 1:30 PM ET)
 
 - The builder signs in. The last S-00 check build (#439, run 49870386841) finished without an
@@ -50,12 +59,12 @@ visual path. A failed CI run adds one more cycle.
 | Item | Depends on | Builder? |
 |---|---|---|
 | S-00 #394 | none | workflow change, owner |
-| S-01 #395 | S-00 | no, billing |
+| S-01 #395 | S-00 | yes, owner decision; owner reviews and merges |
 | S-02 #396 | S-00 | yes |
 | S-03 #397 | S-00, owner yes | no, migration (builder cannot edit migrations) |
 | S-04 #398 | S-01, S-02 | no, billing |
-| S-05 #399 | S-00 | no, on hold with PostHog #427 to #438 |
-| S-06 #400 | S-00 | no, workflows (builder cannot edit workflows) |
+| S-05 #399 | S-00 | yes, hold released; risk:low, client-only analytics |
+| S-06 #400 | S-00 | yes for the non-workflow parts; workflow files in a separate hand-prepared PR; owner merges both |
 | S-07 #401 | S-00 | yes |
 | S-08 #402 | S-00 | yes |
 | S-09 #403 | S-07, S-08 | yes |
@@ -78,15 +87,19 @@ visual path. A failed CI run adds one more cycle.
 The `build` label is never added to:
 
 - S-03 #397, and any issue that needs a database migration, data fix or restore.
-- Billing and Stripe work: S-01 #395, S-04 #398, S-11 #405, S-16 #410, O-1 #412.
+- Billing and Stripe work: S-04 #398, S-11 #405, S-16 #410, O-1 #412. S-01 #395 is the
+  exception: by owner decision it is built by a builder run, and the owner reviews and merges it.
 - Auth, security and public-access work: S-13 #407, S-15 #409.
-- Workflow files: S-00 #394 and S-06 #400. The builder is denied edits to `.github/workflows/**`
-  and `infra/supabase/migrations/**` on every run.
-- S-05 #399, the O-* issues #412 to #419, and PostHog #427 to #438 (on hold until the owner
-  finalizes them).
+- Workflow files: S-00 #394. The builder is denied edits to `.github/workflows/**`
+  and `infra/supabase/migrations/**` on every run. S-06 #400 is built by a builder run for its
+  non-workflow parts (docs, the rollback rehearsal record); its workflow-file changes go in a
+  separate workflow PR prepared by hand. The owner reviews and merges both.
+- The O-* issues #412 to #419, and PostHog #427 to #438 (on hold until the owner finalizes them).
 - W-2 views and any pricing change.
 
 These are built only after the owner's explicit yes for that item, and the owner merges them.
+S-05 #399 touches analytics code only, not the database, billing, auth or security, so it merges
+as a `risk:low` PR. If its PR turns out to touch any of those areas, only the owner merges it.
 `risk:low` PRs merge after green CI, review and a `checkpoint-pre-<PR>` tag, with
 `gh pr merge --merge --match-head-commit`. Never squash.
 
@@ -98,9 +111,9 @@ Items are grouped into lanes so that two open PRs rarely touch the same files:
 |---|---|---|
 | A Findings | S-07, S-10, S-12, S-14, S-13 | `lib/v2/view/result.ts`, `lib/v2/account/fixes.ts`, `fixes-store.ts` |
 | B Render and regression | S-08, S-09 | `packages/engine`, fixtures |
-| C Observability | S-02 | Sentry bootstrap, `inngest/alerts.ts` (S-04 also touches `alerts.ts`) |
+| C Observability and funnel | S-02, S-05 | Sentry bootstrap, `inngest/alerts.ts` (S-04 also touches `alerts.ts`) |
 | D v1 clean-up | #423, #424, then #425, then #426 | `(v2-kept)/_lib/KeptShell.tsx`, `tests/visual/fonts.spec.ts`, guard allow-list |
-| E Owner items | S-01, S-04, S-03, S-11, S-15, S-16, S-06 | `inngest/trial-*.ts`, `agency/gates.ts`, billing routes |
+| E Owner items | S-01, S-06, S-04, S-03, S-11, S-15, S-16 | `inngest/trial-*.ts`, `agency/gates.ts`, billing routes |
 
 Start with **3 to 4 builds running at once**. Builds on different issues run in parallel jobs; the
 workflow only serializes runs for the same issue. The real ceiling is the usage limit on the
@@ -115,10 +128,10 @@ path for docs and test PRs and the visual path for app and engine PRs.
 
 | Hours | Lane A | Lane B | Lane C | Lane D | Lane E (owner items) |
 |---|---|---|---|---|---|
-| 0 to 2 | Check build #439 verified: author and committer are the owner, no tool names, no co-author trailer. Then label S-02, S-07, S-08 and #423. | | | | Owner: confirm decisions for S-01, S-03, S-06 (window 1) |
-| 2 to 8 | S-07 build, CI, review, merge | S-08 build, CI, review, merge | S-02 build, CI, review, merge | #423 build, CI with visual, review, merge | S-01 and S-06 prepared for the owner |
-| 8 to 14 | S-10 after S-07 merges | S-09 after S-07 and S-08 merge | | #424 after #423 merges | S-03 SQL and rollback shown to the owner; S-04 after S-01 and S-02 |
-| 14 to 20 | S-12 after S-10 merges | | | #425 after #424 merges | S-11 after S-01 (and S-05 decision) |
+| 0 to 2 | Check build #439 verified: author and committer are the owner, no tool names, no co-author trailer. Then label S-02, S-07, S-08 and #423. | | | | Window 1 done: plan approved |
+| 2 to 8 | S-07 build, CI, review, merge | S-08 build, CI, review, merge | S-02 build, CI, review, merge | #423 build, CI with visual, review, merge | S-01 builder run, then owner review and merge; S-06 builder run for the non-workflow parts |
+| 8 to 14 | S-10 after S-07 merges | S-09 after S-07 and S-08 merge | S-05 build, CI, review, merge (after S-02 merges, to stay within 4 builds; S-10 also edits `analytics-registry.ts`, so merge the two one after the other) | #424 after #423 merges | S-03 SQL and rollback shown to the owner; S-04 after S-01 and S-02; hand-prepared S-06 workflow PR |
+| 14 to 20 | S-12 after S-10 merges | | | #425 after #424 merges | S-11 after S-01 and S-05 merge, once the owner provides the sandbox keys |
 | 20 to 26 | S-14 after S-10 merges | | | #426 after #425 merges | S-13 after S-12 (owner merge) |
 | 26 to 32 | S-13 review and owner merge | | | v1 leftover check on Free, Pro and Agency pages | S-15 after S-03, S-13, S-14 |
 | 32 to 38 | | | | | S-16 after S-11, S-13, S-15 |
@@ -139,9 +152,9 @@ between windows. If a window is missed, the lanes that do not depend on it keep 
 
 | Window | Hours | Decisions needed |
 |---|---|---|
-| 1 | before 0 | Approve this plan. Yes or no to building S-01 and S-06 by hand or by an approved run. Confirm S-05 #399 and PostHog #427 to #438 stay on hold. |
-| 2 | 6 to 8 | Review S-01 PR. Review S-03 migration and rollback SQL; explicit yes before any production apply through `db-apply-prod.yml`. Review S-06 workflow PR. |
-| 3 | 14 to 16 | Merge S-01 and S-04. Provide the Stripe sandbox and preview keys for S-11. Decide whether S-11 can proceed while S-05 is on hold. |
+| 1 | before 0 | Done (Dec 16, 1:36 PM ET): plan approved; S-01 and S-06 built by builder runs, then owner review and merge; S-05 hold released. PostHog #427 to #438 stay on hold. |
+| 2 | 6 to 8 | Review S-01 PR. Review S-03 migration and rollback SQL; explicit yes before any production apply through `db-apply-prod.yml`. Review the S-06 PR and the hand-prepared S-06 workflow PR. |
+| 3 | 14 to 16 | Merge S-01 and S-04. Provide the Stripe sandbox and preview keys for S-11. |
 | 4 | 22 to 24 | Merge S-03 (and PR #222 if it is part of it). Merge S-13. Merge S-06. |
 | 5 | 32 to 34 | Merge S-11 and S-15. Dispatch `worker-production` if a merged change touches `packages/**`. |
 | 6 | 44 to 48 | Merge S-16. S-17 sign-off comment. Go/no-go for go-live. |
@@ -214,8 +227,9 @@ blocked. Add the hour of the plan and the count of builds running.
 - **S-17 #411 and the Pro release gate in #420** require "48 h of successful scheduled runs" of the
   billing jobs with the backlog reconciled, and "three clean nightlies". The 48-hour clock starts
   only after S-01 and S-04 are merged and deployed.
-- **S-05 #399** is on hold with PostHog #427 to #438, and S-11 depends on S-05. S-16 depends on
-  S-11. Without an owner decision on S-05, this chain cannot finish.
+- **PostHog #427 to #438** stay on hold. S-05 #399 is no longer on hold, so the S-11 #405 to
+  S-16 #410 chain is no longer blocked by it. S-11 still needs the owner's Stripe sandbox and
+  preview keys.
 - **Phase 1a #424** rebuilds five route groups as native v2, including 18 blog content modules,
   with baselines at six widths in light and dark. It is the largest single UI item.
 - **Phase 0 #423** adds baselines for eight routes and eight non-page artefacts, a new guard test
