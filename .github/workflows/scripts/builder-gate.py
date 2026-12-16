@@ -14,7 +14,9 @@ import re
 import subprocess
 import sys
 
-TRIGGER = re.compile(r"(^|\s)@builder([\s.,!?;:]|$)")
+# The trigger must open the comment. Build runs comment as the owner, so a trigger anywhere
+# else in a comment could start another run.
+TRIGGER = re.compile(r"^\s*@builder([\s.,!?;:]|$)")
 BUILD_LABELS = {"build", "build-deep"}
 
 COMMENT_ACTIONS = {
@@ -86,11 +88,13 @@ def _head_is_other_repo(pull: dict, repo: str) -> bool:
     return _full_name(head.get("repo")).casefold() != repo.casefold()
 
 
+# Every build uses one model and one effort, whatever label or comment started it.
+MODEL = "claude-opus-5-5"
+EFFORT = "medium"
+
+
 def _model_for(applied: str, names: set[str], from_label: bool) -> tuple[str, str]:
-    deep = applied == "build-deep" if from_label else "build-deep" in names
-    if deep:
-        return "opus", "high"
-    return "sonnet", "medium"
+    return MODEL, EFFORT
 
 
 def decide(
@@ -103,8 +107,8 @@ def decide(
     number = _number(event)
     result = {
         "proceed": "false",
-        "model": "sonnet",
-        "effort": "medium",
+        "model": MODEL,
+        "effort": EFFORT,
         "number": number or "0",
         "label": "",
     }
