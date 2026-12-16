@@ -374,6 +374,7 @@ describe('changes.mjs', () => {
       '**/__tests__/**',
       '.github/workflows/db-*.yml',
       '.github/workflows/nightly.yml',
+      '.github/workflows/builder.yml',
       '.github/workflows/worker-staging.yml',
       '.github/workflows/scripts/**',
       'osv-scanner.toml',

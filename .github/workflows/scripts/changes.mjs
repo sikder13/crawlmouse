@@ -36,6 +36,8 @@ export const SKIP = [
   '**/__tests__/**',
   '.github/workflows/db-*.yml',
   '.github/workflows/nightly.yml',
+  // The issue-label builder: it runs on issues, and the app never reads or serves it.
+  '.github/workflows/builder.yml',
   '.github/workflows/worker-staging.yml',
   '.github/workflows/scripts/**',
   'osv-scanner.toml',
