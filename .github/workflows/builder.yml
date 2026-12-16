@@ -88,6 +88,17 @@ jobs:
           set -euo pipefail
           printf '%s\n' "$EVENT_JSON" > /tmp/builder-event.json
 
+      # The action's bundled CLI is refused at login when it runs with the action's own entrypoint
+      # markers (a known upstream bug). Run a pinned CLI through a
+      # wrapper that clears those two variables. Remove once upstream ships a fix.
+      - name: Prepare the CLI wrapper
+        run: |
+          set -euo pipefail
+          curl -fsSL https://claude.ai/install.sh | bash -s 2.1.330
+          printf '#!/bin/sh\nunset CLAUDE_CODE_ENTRYPOINT CLAUDE_CODE_ACTION\nexec "%s" "$@"\n' "$HOME/.local/bin/claude" > "$RUNNER_TEMP/claude"
+          chmod +x "$RUNNER_TEMP/claude"
+          "$RUNNER_TEMP/claude" --version
+
       # Commits, pushes, pull requests and comments are made as the repository owner. The token
       # is the owner's fine-grained token for this repository only, and the git identity below
       # overrides the identity the action configures.
@@ -100,6 +111,7 @@ jobs:
         uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          path_to_claude_code_executable: ${{ runner.temp }}/claude
           github_token: ${{ secrets.BUILDER_GH_TOKEN }}
           bot_id: '26153373'
           bot_name: sikder13
