@@ -1,5 +1,7 @@
 # Build pipeline: 48-hour sprint plan
 
+Builds now commit, push and open pull requests as the repository owner.
+
 This file has two parts. The first is the 48-hour plan for finishing the sprint (S-00 to S-17,
 #394 to #411, and the v1 clean-up, #423 to #426). The second is the one-time setup and run
 behaviour of the issue-to-PR workflow in `.github/workflows/builder.yml`, unchanged from before.
