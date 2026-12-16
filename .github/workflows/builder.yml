@@ -132,6 +132,7 @@ jobs:
             Implement only the issue's acceptance criteria. When the event is a comment, follow that comment and stay inside those criteria.
             Add or adjust tests that encode the acceptance criteria.
             Dependencies are already installed. Before pushing, run pnpm lint, pnpm typecheck, and the tests that cover the change. Do not push if they fail.
+            Run each shell command on its own, with no pipes, redirects, semicolons or && chains. Combined commands are refused. Read files with the Read tool, not cat.
             Open a pull request against main. Do not push to main.
             Start the pull request title with the issue's S-ID, the token at the start of the issue title that matches S- and digits, such as S-12. If the title has no S-ID, use S- and the issue number.
             The pull request body must contain a line Closes #${{ needs.gate.outputs.number }}.
