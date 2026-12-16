@@ -86,7 +86,8 @@ jobs:
           EVENT_JSON: ${{ toJson(github.event) }}
         run: |
           set -euo pipefail
-          printf '%s\n' "$EVENT_JSON" > /tmp/builder-event.json
+          mkdir -p /tmp/builder
+          printf '%s\n' "$EVENT_JSON" > /tmp/builder/event.json
 
       # The action's bundled CLI is refused at login when it runs with the action's own entrypoint
       # markers (a known upstream bug). Run a pinned CLI through a
@@ -125,7 +126,7 @@ jobs:
           settings: ${{ steps.rules.outputs.json }}
           prompt: |
             Implement GitHub issue or pull request #${{ needs.gate.outputs.number }} in ${{ github.repository }}.
-            Read /tmp/builder-event.json first. It is the event that started this run.
+            Read /tmp/builder/event.json first. It is the event that started this run. Read the issue itself with gh issue view.
             Then read CLAUDE.md and docs/OPERATING-RULES.md, including Automation mode.
 
             Implement only the issue's acceptance criteria. When the event is a comment, follow that comment and stay inside those criteria.
@@ -143,6 +144,8 @@ jobs:
             --model ${{ needs.gate.outputs.model }}
             --effort ${{ needs.gate.outputs.effort }}
             --max-turns 40
+            --add-dir /tmp/builder
+            --allowedTools "Read,Edit,Write,Glob,Grep,LS,Bash(gh issue view:*),Bash(gh pr view:*),Bash(gh pr create:*),Bash(gh pr comment:*),Bash(gh issue comment:*),Bash(git:*),Bash(pnpm:*),Bash(node:*),Bash(ls:*),Bash(rg:*)"
             --append-system-prompt 'Read CLAUDE.md and docs/OPERATING-RULES.md before editing. Implement only the acceptance criteria in the issue. Add or adjust tests. Run pnpm lint, pnpm typecheck, and the tests that cover the change before pushing. Open a pull request whose title starts with the issue S-ID and whose body contains a Closes line for that issue. Use conventional commits. Do not name a coding assistant or its vendor. Do not add a co-author trailer or a generated-by footer. Do not edit migrations, workflow files, env files, or Stripe webhook signature checks.'
             --settings '{"includeCoAuthoredBy":false,"attribution":{"commit":"","pr":"","sessionUrl":false}}'
 
