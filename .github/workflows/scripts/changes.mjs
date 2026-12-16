@@ -38,6 +38,14 @@ export const SKIP = [
   '.github/workflows/nightly.yml',
   // The issue-label builder: it runs on issues, and the app never reads or serves it.
   '.github/workflows/builder.yml',
+  // Repository settings, templates and the manual worker deploy: none is read or served by the app.
+  '.github/CODEOWNERS',
+  '.github/ISSUE_TEMPLATE/**',
+  '.github/pull_request_template.md',
+  '.claude/**',
+  '.github/workflows/worker-production.yml',
+  // The k6 load harness, run by hand against staging.
+  'tests/load/**',
   '.github/workflows/worker-staging.yml',
   '.github/workflows/scripts/**',
   'osv-scanner.toml',
