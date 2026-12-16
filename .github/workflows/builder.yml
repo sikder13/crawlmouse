@@ -146,10 +146,42 @@ jobs:
             --append-system-prompt 'Read CLAUDE.md and docs/OPERATING-RULES.md before editing. Implement only the acceptance criteria in the issue. Add or adjust tests. Run pnpm lint, pnpm typecheck, and the tests that cover the change before pushing. Open a pull request whose title starts with the issue S-ID and whose body contains a Closes line for that issue. Use conventional commits. Do not name a coding assistant or its vendor. Do not add a co-author trailer or a generated-by footer. Do not edit migrations, workflow files, env files, or Stripe webhook signature checks.'
             --settings '{"includeCoAuthoredBy":false,"attribution":{"commit":"","pr":"","sessionUrl":false}}'
 
-      # When the editor stops with an error, print only its final error line so the cause is
-      # visible without turning on full output (these logs are public).
-      - name: Show the failure reason
-        if: failure()
+      # After every build, print the final result text, the turn count, and each denied tool
+      # call, so the cause is visible without turning on full output (these logs are public).
+      # From tool inputs only a Bash command (first 80 characters) or a file path is printed.
+      - name: Show the result summary
+        if: always()
         run: |
           f="$RUNNER_TEMP/claude-execution-output.json"
-          if [ -f "$f" ]; then jq -rs 'flatten | map(select(.type == "result")) | last | .result // "no result text"' "$f" | head -c 600; echo; else echo "no output file"; fi
+          if [ ! -f "$f" ]; then echo "no output file"; exit 0; fi
+          jq -rs '
+            def str: if type == "string" then . elif . == null then "" else tostring end;
+            def one_line: gsub("[\\r\\n]+"; " ");
+            def field($k): if type == "object" then .[$k] else null end;
+            (flatten | map(select(type == "object" and .type == "result")) | last) as $r
+            | if $r == null then "no result"
+              else
+                ($r | field("permission_denials")) as $d0
+                | (if ($d0 | type) == "array" then $d0 else [] end) as $d
+                | "result: " + (if ($r | field("result")) == null then "no result text" elif (($r | field("result")) | type) == "string" then ($r | field("result"))[0:600] else "result text is not a string" end),
+                  "num_turns: " + ((($r | field("num_turns")) // "unknown") | str),
+                  "permission_denials_count: " + ((if ($r | field("permission_denials_count")) != null then ($r | field("permission_denials_count")) elif ($d0 | type) == "array" then ($d | length) else "unknown" end) | str),
+                  (if ($d0 | type) != "array" and $d0 != null then "permission_denials: not a list"
+                   elif ($d | length) == 0 then "denied: none"
+                   else
+                     $d[]
+                     | if type != "object" then "denied: unknown"
+                       else
+                         ((.tool_name // "unknown") | str) as $name
+                         | .tool_input as $in
+                         | if $name == "Bash" then
+                             "denied: Bash " + (($in | field("command")) | str | one_line | .[0:80])
+                           elif ($name == "Edit" or $name == "Write" or $name == "Read") then
+                             "denied: " + $name + " " + (($in | field("file_path")) | str | one_line)
+                           else
+                             "denied: " + $name
+                           end
+                       end
+                   end)
+              end
+          ' "$f" 2>&1 || echo "could not read output file"
