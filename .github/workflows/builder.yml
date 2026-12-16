@@ -143,7 +143,7 @@ jobs:
           claude_args: |
             --model ${{ needs.gate.outputs.model }}
             --effort ${{ needs.gate.outputs.effort }}
-            --max-turns 40
+            --max-turns 80
             --add-dir /tmp/builder
             --allowedTools "Read,Edit,Write,Glob,Grep,LS,Bash(gh issue view:*),Bash(gh pr view:*),Bash(gh pr create:*),Bash(gh pr comment:*),Bash(gh issue comment:*),Bash(git:*),Bash(pnpm:*),Bash(node:*),Bash(ls:*),Bash(rg:*)"
             --append-system-prompt 'Read CLAUDE.md and docs/OPERATING-RULES.md before editing. Implement only the acceptance criteria in the issue. Add or adjust tests. Run pnpm lint, pnpm typecheck, and the tests that cover the change before pushing. Open a pull request whose title starts with the issue S-ID and whose body contains a Closes line for that issue. Use conventional commits. Do not name a coding assistant or its vendor. Do not add a co-author trailer or a generated-by footer. Do not edit migrations, workflow files, env files, or Stripe webhook signature checks.'
@@ -151,7 +151,7 @@ jobs:
 
       # After every build, print the final result text, the turn count, and each denied tool
       # call, so the cause is visible without turning on full output (these logs are public).
-      # From tool inputs only a Bash command (first 80 characters) or a file path is printed.
+      # From tool inputs only a Bash command (first 300 characters) or a file path is printed.
       - name: Show the result summary
         if: always()
         run: |
@@ -178,7 +178,7 @@ jobs:
                          ((.tool_name // "unknown") | str) as $name
                          | .tool_input as $in
                          | if $name == "Bash" then
-                             "denied: Bash " + (($in | field("command")) | str | one_line | .[0:80])
+                             "denied: Bash " + (($in | field("command")) | str | one_line | .[0:300])
                            elif ($name == "Edit" or $name == "Write" or $name == "Read") then
                              "denied: " + $name + " " + (($in | field("file_path")) | str | one_line)
                            else
