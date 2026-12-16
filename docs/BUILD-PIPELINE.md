@@ -43,44 +43,44 @@ Status of every item is tracked in #420, using the table at the end of the plan.
 
 ## Time budget per item
 
-| Step | Expected time | Basis |
-|---|---|---|
-| Build (label to PR) | 30 to 90 min | Job limit 90 min, 40 turns. No successful build measured yet. |
-| CI, no visual set | about 12 min | Non-visual jobs finished within about 11 min |
-| CI, with visual set | about 60 to 65 min | 63 min on PR #441 |
-| Review against acceptance criteria | 15 to 30 min | Estimate |
-| Merge, checkpoint tag, production check | about 10 min | Estimate |
+| Step                                    | Expected time      | Basis                                                         |
+| --------------------------------------- | ------------------ | ------------------------------------------------------------- |
+| Build (label to PR)                     | 30 to 90 min       | Job limit 90 min, 40 turns. No successful build measured yet. |
+| CI, no visual set                       | about 12 min       | Non-visual jobs finished within about 11 min                  |
+| CI, with visual set                     | about 60 to 65 min | 63 min on PR #441                                             |
+| Review against acceptance criteria      | 15 to 30 min       | Estimate                                                      |
+| Merge, checkpoint tag, production check | about 10 min       | Estimate                                                      |
 
 One low-risk item therefore takes about 1.5 hours on the short CI path and about 2.5 hours on the
 visual path. A failed CI run adds one more cycle.
 
 ## Dependencies (from the issue bodies)
 
-| Item | Depends on | Builder? |
-|---|---|---|
-| S-00 #394 | none | workflow change, owner |
-| S-01 #395 | S-00 | yes, owner decision; owner reviews and merges |
-| S-02 #396 | S-00 | yes |
-| S-03 #397 | S-00, owner yes | no, migration (builder cannot edit migrations) |
-| S-04 #398 | S-01, S-02 | no, billing |
-| S-05 #399 | S-00 | yes, hold released; risk:low, client-only analytics |
-| S-06 #400 | S-00 | yes for the non-workflow parts; workflow files in a separate hand-prepared PR; owner merges both |
-| S-07 #401 | S-00 | yes |
-| S-08 #402 | S-00 | yes |
-| S-09 #403 | S-07, S-08 | yes |
-| S-10 #404 | S-07 | yes |
-| S-11 #405 | S-01, S-05, owner sandbox keys | no, Stripe |
-| S-12 #406 | S-07, S-10 | yes |
-| S-13 #407 | S-10, S-12 | no, public access to customer data, owner merge |
-| S-14 #408 | S-07, S-10 | yes |
-| S-15 #409 | S-03, S-13, S-14 | no, security, owner merge |
-| S-16 #410 | S-11, S-13, S-15 | no, billing, owner merge |
-| S-17 #411 | all of S-01 to S-16 | docs, owner sign-off |
-| Phase 0 #423 | none | yes |
-| Phase 1a #424 | #423 | yes |
-| Phase 1b #425 | #423 (merge 1a first if both edit `KeptShell.tsx` or shared tests) | yes |
-| Phase 2 #426 | #423 | yes |
-| O-1 to O-8 #412 to #419 | various | no, not labelled |
+| Item                    | Depends on                                                         | Builder?                                                                                         |
+| ----------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| S-00 #394               | none                                                               | workflow change, owner                                                                           |
+| S-01 #395               | S-00                                                               | yes, owner decision; owner reviews and merges                                                    |
+| S-02 #396               | S-00                                                               | yes                                                                                              |
+| S-03 #397               | S-00, owner yes                                                    | no, migration (builder cannot edit migrations)                                                   |
+| S-04 #398               | S-01, S-02                                                         | no, billing                                                                                      |
+| S-05 #399               | S-00                                                               | yes, hold released; risk:low, client-only analytics                                              |
+| S-06 #400               | S-00                                                               | yes for the non-workflow parts; workflow files in a separate hand-prepared PR; owner merges both |
+| S-07 #401               | S-00                                                               | yes                                                                                              |
+| S-08 #402               | S-00                                                               | yes                                                                                              |
+| S-09 #403               | S-07, S-08                                                         | yes                                                                                              |
+| S-10 #404               | S-07                                                               | yes                                                                                              |
+| S-11 #405               | S-01, S-05, owner sandbox keys                                     | no, Stripe                                                                                       |
+| S-12 #406               | S-07, S-10                                                         | yes                                                                                              |
+| S-13 #407               | S-10, S-12                                                         | no, public access to customer data, owner merge                                                  |
+| S-14 #408               | S-07, S-10                                                         | yes                                                                                              |
+| S-15 #409               | S-03, S-13, S-14                                                   | no, security, owner merge                                                                        |
+| S-16 #410               | S-11, S-13, S-15                                                   | no, billing, owner merge                                                                         |
+| S-17 #411               | all of S-01 to S-16                                                | docs, owner sign-off                                                                             |
+| Phase 0 #423            | none                                                               | yes                                                                                              |
+| Phase 1a #424           | #423                                                               | yes                                                                                              |
+| Phase 1b #425           | #423 (merge 1a first if both edit `KeptShell.tsx` or shared tests) | yes                                                                                              |
+| Phase 2 #426            | #423                                                               | yes                                                                                              |
+| O-1 to O-8 #412 to #419 | various                                                            | no, not labelled                                                                                 |
 
 ## Fixed rules: what is never auto-built
 
@@ -94,7 +94,7 @@ The `build` label is never added to:
   and `infra/supabase/migrations/**` on every run. S-06 #400 is built by a builder run for its
   non-workflow parts (docs, the rollback rehearsal record); its workflow-file changes go in a
   separate workflow PR prepared by hand. The owner reviews and merges both.
-- The O-* issues #412 to #419, and PostHog #427 to #438 (on hold until the owner finalizes them).
+- The O-\* issues #412 to #419, and PostHog #427 to #438 (on hold until the owner finalizes them).
 - W-2 views and any pricing change.
 
 These are built only after the owner's explicit yes for that item, and the owner merges them.
@@ -107,13 +107,13 @@ as a `risk:low` PR. If its PR turns out to touch any of those areas, only the ow
 
 Items are grouped into lanes so that two open PRs rarely touch the same files:
 
-| Lane | Items in order | Shared files |
-|---|---|---|
-| A Findings | S-07, S-10, S-12, S-14, S-13 | `lib/v2/view/result.ts`, `lib/v2/account/fixes.ts`, `fixes-store.ts` |
-| B Render and regression | S-08, S-09 | `packages/engine`, fixtures |
-| C Observability and funnel | S-02, S-05 | Sentry bootstrap, `inngest/alerts.ts` (S-04 also touches `alerts.ts`) |
-| D v1 clean-up | #423, #424, then #425, then #426 | `(v2-kept)/_lib/KeptShell.tsx`, `tests/visual/fonts.spec.ts`, guard allow-list |
-| E Owner items | S-01, S-06, S-04, S-03, S-11, S-15, S-16 | `inngest/trial-*.ts`, `agency/gates.ts`, billing routes |
+| Lane                       | Items in order                           | Shared files                                                                   |
+| -------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------ |
+| A Findings                 | S-07, S-10, S-12, S-14, S-13             | `lib/v2/view/result.ts`, `lib/v2/account/fixes.ts`, `fixes-store.ts`           |
+| B Render and regression    | S-08, S-09                               | `packages/engine`, fixtures                                                    |
+| C Observability and funnel | S-02, S-05                               | Sentry bootstrap, `inngest/alerts.ts` (S-04 also touches `alerts.ts`)          |
+| D v1 clean-up              | #423, #424, then #425, then #426         | `(v2-kept)/_lib/KeptShell.tsx`, `tests/visual/fonts.spec.ts`, guard allow-list |
+| E Owner items              | S-01, S-06, S-04, S-03, S-11, S-15, S-16 | `inngest/trial-*.ts`, `agency/gates.ts`, billing routes                        |
 
 Start with **3 to 4 builds running at once**. Builds on different issues run in parallel jobs; the
 workflow only serializes runs for the same issue. The real ceiling is the usage limit on the
@@ -126,21 +126,28 @@ each PR is updated onto `main` before its final CI run when `main` moved after i
 Hours are counted from hour 0, the moment the check build opens its PR. Times assume the short CI
 path for docs and test PRs and the visual path for app and engine PRs.
 
-| Hours | Lane A | Lane B | Lane C | Lane D | Lane E (owner items) |
-|---|---|---|---|---|---|
-| 0 to 2 | Check build #439 verified: author and committer are the owner, no tool names, no co-author trailer. Then label S-02, S-07, S-08 and #423. | | | | Window 1 done: plan approved |
-| 2 to 8 | S-07 build, CI, review, merge | S-08 build, CI, review, merge | S-02 build, CI, review, merge | #423 build, CI with visual, review, merge | S-01 builder run, then owner review and merge; S-06 builder run for the non-workflow parts |
-| 8 to 14 | S-10 after S-07 merges | S-09 after S-07 and S-08 merge | S-05 build, CI, review, merge (after S-02 merges, to stay within 4 builds; S-10 also edits `analytics-registry.ts`, so merge the two one after the other) | #424 after #423 merges | S-03 SQL and rollback shown to the owner; S-04 after S-01 and S-02; hand-prepared S-06 workflow PR |
-| 14 to 20 | S-12 after S-10 merges | | | #425 after #424 merges | S-11 after S-01 and S-05 merge, once the owner provides the sandbox keys |
-| 20 to 26 | S-14 after S-10 merges | | | #426 after #425 merges | S-13 after S-12 (owner merge) |
-| 26 to 32 | S-13 review and owner merge | | | v1 leftover check on Free, Pro and Agency pages | S-15 after S-03, S-13, S-14 |
-| 32 to 38 | | | | | S-16 after S-11, S-13, S-15 |
-| 38 to 42 | Feature freeze at hour 38. Fixes only. | | | | |
-| 42 to 48 | S-17: release checklist, rollback rehearsal, support docs, release gate | | | | Owner: go/no-go (window 6) |
+| Hours    | Lane A                                                                                                                                    | Lane B                         | Lane C                                                                                                                                                    | Lane D                                          | Lane E (owner items)                                                                               |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| 0 to 2   | Check build #439 verified: author and committer are the owner, no tool names, no co-author trailer. Then label S-02, S-07, S-08 and #423. |                                |                                                                                                                                                           |                                                 | Window 1 done: plan approved                                                                       |
+| 2 to 8   | S-07 build, CI, review, merge                                                                                                             | S-08 build, CI, review, merge  | S-02 build, CI, review, merge                                                                                                                             | #423 build, CI with visual, review, merge       | S-01 builder run, then owner review and merge; S-06 builder run for the non-workflow parts         |
+| 8 to 14  | S-10 after S-07 merges                                                                                                                    | S-09 after S-07 and S-08 merge | S-05 build, CI, review, merge (after S-02 merges, to stay within 4 builds; S-10 also edits `analytics-registry.ts`, so merge the two one after the other) | #424 after #423 merges                          | S-03 SQL and rollback shown to the owner; S-04 after S-01 and S-02; hand-prepared S-06 workflow PR |
+| 14 to 20 | S-12 after S-10 merges                                                                                                                    |                                |                                                                                                                                                           | #425 after #424 merges                          | S-11 after S-01 and S-05 merge, once the owner provides the sandbox keys                           |
+| 20 to 26 | S-14 after S-10 merges                                                                                                                    |                                |                                                                                                                                                           | #426 after #425 merges                          | S-13 after S-12 (owner merge)                                                                      |
+| 26 to 32 | S-13 review and owner merge                                                                                                               |                                |                                                                                                                                                           | v1 leftover check on Free, Pro and Agency pages | S-15 after S-03, S-13, S-14                                                                        |
+| 32 to 38 |                                                                                                                                           |                                |                                                                                                                                                           |                                                 | S-16 after S-11, S-13, S-15                                                                        |
+| 38 to 42 | Feature freeze at hour 38. Fixes only.                                                                                                    |                                |                                                                                                                                                           |                                                 |                                                                                                    |
+| 42 to 48 | S-17: release checklist, rollback rehearsal, support docs, release gate                                                                   |                                |                                                                                                                                                           |                                                 | Owner: go/no-go (window 6)                                                                         |
 
 If the visual set is still on the PR path for app and engine PRs, lanes A, B and D each lose about
 50 minutes per PR, and the freeze moves toward hour 42. Lane D is the most exposed: all four v1
 phases add or change visual baselines.
+
+Priority: when a build slot frees and more than one item is ready, the item that touches reports,
+monitoring or alerts goes first. Among committed items those are S-13 #407 (share report), S-16
+#410 (report revocation), S-14 #408 (retest, proof card, scheduled retest) and Phase 2 #426 (client
+report PDF fonts and report share card). S-13 and S-16 wait for the owner's merge, and each still
+waits for its own dependencies. O-5 #416 (watchlist editor, monitoring and alerts) and O-4 #415
+(branded PDF for agency reports) come before the other optional items if optional work runs.
 
 Optional items O-2 to O-8 run only if the committed lanes are ahead at hour 26, in their cut order,
 and only with the owner's yes. O-1 is billing and held.
@@ -150,14 +157,51 @@ and only with the owner's yes. O-1 is billing and held.
 Each window is about 30 minutes at the owner's desk. Items are batched so nothing waits on him
 between windows. If a window is missed, the lanes that do not depend on it keep going.
 
-| Window | Hours | Decisions needed |
-|---|---|---|
-| 1 | before 0 | Done (Dec 16, 1:36 PM ET): plan approved; S-01 and S-06 built by builder runs, then owner review and merge; S-05 hold released. PostHog #427 to #438 stay on hold. |
-| 2 | 6 to 8 | Review S-01 PR. Review S-03 migration and rollback SQL; explicit yes before any production apply through `db-apply-prod.yml`. Review the S-06 PR and the hand-prepared S-06 workflow PR. |
-| 3 | 14 to 16 | Merge S-01 and S-04. Provide the Stripe sandbox and preview keys for S-11. |
-| 4 | 22 to 24 | Merge S-03 (and PR #222 if it is part of it). Merge S-13. Merge S-06. |
-| 5 | 32 to 34 | Merge S-11 and S-15. Dispatch `worker-production` if a merged change touches `packages/**`. |
-| 6 | 44 to 48 | Merge S-16. S-17 sign-off comment. Go/no-go for go-live. |
+| Window | Hours    | Decisions needed                                                                                                                                                                         |
+| ------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1      | before 0 | Done (Dec 16, 1:36 PM ET): plan approved; S-01 and S-06 built by builder runs, then owner review and merge; S-05 hold released. PostHog #427 to #438 stay on hold.                       |
+| 2      | 6 to 8   | Review S-01 PR. Review S-03 migration and rollback SQL; explicit yes before any production apply through `db-apply-prod.yml`. Review the S-06 PR and the hand-prepared S-06 workflow PR. |
+| 3      | 14 to 16 | Merge S-01 and S-04. Provide the Stripe sandbox and preview keys for S-11.                                                                                                               |
+| 4      | 22 to 24 | Merge S-03 (and PR #222 if it is part of it). Merge S-13. Merge S-06.                                                                                                                    |
+| 5      | 32 to 34 | Merge S-11 and S-15. Dispatch `worker-production` if a merged change touches `packages/**`.                                                                                              |
+| 6      | 44 to 48 | Merge S-16. S-17 sign-off comment. Go/no-go for go-live.                                                                                                                                 |
+
+## UX and user-flow gate
+
+UX and user flows are checked as seriously as features. A change that passes its tests but leaves
+a user unsure what to do next, or stuck in an empty, loading or error state, does not pass.
+
+**Before the build.** Every UI issue gets a click-by-click flow, written into the issue before it
+is labelled `build`:
+
+- the entry point (which page, which plan, signed in or out);
+- each action the user takes, and what the user sees next;
+- the empty, loading, error and success states;
+- the mobile state at 390 px, and 360 px where the issue names it.
+
+The flow is part of the issue's acceptance criteria for review. Writing it changes the issue text
+only; no label changes.
+
+**In the PR.** Every UI PR includes preview screenshots of that walk on the Vercel Preview
+deployment, one per step and per state above, at desktop and mobile widths, in the PR description.
+The reviewer walks the flow on the preview and compares it with the screenshots.
+
+**Journey tests.** Playwright journeys cover the three core agency journeys:
+
+| Journey             | Steps                                                                     | Existing coverage                                                                                                                                                                                                                                                                     |
+| ------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Reports             | create, brand, schedule, share or PDF, client view                        | `tests/journeys/STEPS.md` J3.6 (client reports under the agency's brand: create, public link signed out, send, schedule) and J2.6 (reports: create, schedule, send); `tests/e2e/4-agency.spec.ts` "a client report, its share link, the proof page signed out, and the share revoked" |
+| Pinpoint monitoring | add site, first check, drill into findings                                | `STEPS.md` J3.3 (add client sites, each with its first check) and J2.3 (add sites, each with its first check); drilling into findings has no step yet                                                                                                                                 |
+| Alert automation    | set a rule, trigger it, notification received, click through to the issue | `STEPS.md` J2.4d (alerts and integrations: rules save), J2.4i (daily watch, automated in `tests/journeys/j2-sentinel.spec.ts`, which waits for the watch and can take up to a day) and J2.5 (second check, Changes and any alert)                                                     |
+
+What exists today: `tests/journeys/README.md` says that, besides the guard and consistency specs
+CI runs, only the read-only steps SMOKE.1, 6, 7, 8, J0.1, J0.2 and J0.9a to m are automated.
+"Every other step in `STEPS.md` is written but not yet automated", and steps that write wait for
+staging. `tests/e2e/run.sh` runs the launch walk locally against a production build and a stand-in;
+it is not part of CI. Mail steps assert the send, not the inbox, until staging has a test inbox.
+So the three journeys are not green end to end today. Closing that gap means automating the
+missing steps in `tests/journeys/` (and `tests/e2e/` for the local walk) as its own issue, which
+the owner approves before it is labelled.
 
 ## Quality gates per PR
 
@@ -169,6 +213,11 @@ between windows. If a window is missed, the lanes that do not depend on it keep 
    post-deploy checks are done on the preview.
 5. Identity: author and committer are the owner, no tool names, no co-author trailer.
 6. PR description links the issue and states the rollback step.
+7. UI PRs: the UX and user-flow gate. The issue had its click-by-click flow before the build, the
+   PR shows preview screenshots of that walk including the empty, loading, error, success and
+   mobile states, and the reviewer walked the flow on the preview. A PR that touches reports,
+   monitoring or alerts also runs the matching journey steps on staging where they are automated,
+   and records which steps are not automated yet.
 
 **Nightly on main.** The scheduled CI run on `main` (03:00 UTC, 10:00 PM ET) runs the full visual
 set. The separate Nightly workflow runs the strict performance jobs; its last four scheduled runs
@@ -179,6 +228,7 @@ and record the result in #420. The staging journeys run against staging.
 **Release gate (S-17).** Every S-01 to S-16 item merged or explicitly deferred by the owner, CI
 and the full visual set green on the freeze commit, e2e walk green, rollback rehearsal done and
 timed for web and worker, no new production errors in Sentry since the freeze, support docs written,
+the three core agency journeys (reports, pinpoint monitoring, alert automation) green on staging,
 and the owner's sign-off on #411.
 
 ## Shipping each merged item
@@ -212,10 +262,10 @@ and the owner's sign-off on #411.
 
 Post this table in #420 at every status update, with times in ET.
 
-| Item | Issue | Lane | State | PR | CI | Review | Merged | Live check | Blocker |
-|---|---|---|---|---|---|---|---|---|---|
-| S-07 | #401 | A | not started | | | | | | |
-| ... | | | | | | | | | |
+| Item | Issue | Lane | State       | PR  | CI  | Review | Merged | Live check | Blocker |
+| ---- | ----- | ---- | ----------- | --- | --- | ------ | ------ | ---------- | ------- |
+| S-07 | #401  | A    | not started |     |     |        |        |            |         |
+| ...  |       |      |             |     |     |        |        |            |         |
 
 State is one of: not started, building, PR open, CI, review, waiting for owner, merged, live,
 blocked. Add the hour of the plan and the count of builds running.
