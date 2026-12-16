@@ -145,3 +145,11 @@ jobs:
             --max-turns 40
             --append-system-prompt 'Read CLAUDE.md and docs/OPERATING-RULES.md before editing. Implement only the acceptance criteria in the issue. Add or adjust tests. Run pnpm lint, pnpm typecheck, and the tests that cover the change before pushing. Open a pull request whose title starts with the issue S-ID and whose body contains a Closes line for that issue. Use conventional commits. Do not name a coding assistant or its vendor. Do not add a co-author trailer or a generated-by footer. Do not edit migrations, workflow files, env files, or Stripe webhook signature checks.'
             --settings '{"includeCoAuthoredBy":false,"attribution":{"commit":"","pr":"","sessionUrl":false}}'
+
+      # When the editor stops with an error, print only its final error line so the cause is
+      # visible without turning on full output (these logs are public).
+      - name: Show the failure reason
+        if: failure()
+        run: |
+          f="$RUNNER_TEMP/claude-execution-output.json"
+          if [ -f "$f" ]; then jq -rs 'flatten | map(select(.type == "result")) | last | .result // "no result text"' "$f" | head -c 600; echo; else echo "no output file"; fi
