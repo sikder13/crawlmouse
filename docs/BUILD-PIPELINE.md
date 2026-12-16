@@ -1,8 +1,225 @@
-# Build pipeline
+# Build pipeline: 48-hour sprint plan
 
-This is the one-time setup for the issue-to-PR workflow in `.github/workflows/builder.yml`, and
-how a run behaves after that. The workflow file on `main` is the one that runs. Merge this change
-before the first build.
+This file has two parts. The first is the 48-hour plan for finishing the sprint (S-00 to S-17,
+#394 to #411, and the v1 clean-up, #423 to #426). The second is the one-time setup and run
+behaviour of the issue-to-PR workflow in `.github/workflows/builder.yml`, unchanged from before.
+
+Status of every item is tracked in #420, using the table at the end of the plan.
+
+## Where things stand (checked Dec 16, 2026, 1:30 PM ET)
+
+- The builder signs in. The last S-00 check build (#439, run 49870386841) finished without an
+  error after 11 turns, but 5 of its tool calls were denied by permissions, and it pushed no
+  branch and opened no PR. A diagnostics change (#442) and the permission fix are separate work.
+  **Hour 0 of this plan starts only after one check build opens a PR.**
+- CI on a PR runs every job. In PR #441 (run 49738227003) every non-visual job finished within
+  about 11 minutes. The 18 visual shards took 14 to 59 minutes each, and the run took 63 minutes
+  in total. The nightly scheduled run on `main` (49811701986) took 64 minutes.
+- CI already skips the visual set (visual shards, security-browser, zap-baseline) when every file
+  a branch changed is on the skip list in `.github/workflows/scripts/changes.mjs`. Docs,
+  `infra/**`, `scripts/**`, `packages/worker/**` and plain test files are on it.
+  `apps/web/app/**`, `apps/web/components/**`, `packages/engine/**`, `packages/types/**`,
+  `inngest/**` and `tests/visual/**` are not. So most sprint PRs still run the visual set.
+  #443 only adds `builder.yml` to the skip list. `main` always runs the visual set.
+- Deploys: Vercel (`crawlmouse-001`) builds a Preview for every PR branch and deploys Production
+  on every merge to `main`. The worker on Fly deploys to staging on a push to `main` that touches
+  `packages/**`, and to production only by an owner dispatch of `worker-production`. Production
+  migrations apply only through an owner dispatch of `db-apply-prod.yml`.
+- Feature flags are environment variables read at build or request time (`V2_PIPELINE`,
+  `V2_CHECKS_PUBLIC`, `V2_ACCOUNT_DOOR`, `V2_BILLING`, `V2_AGENCY_SALES` and others). A change
+  to one needs a redeploy (`docs/ops/go-live.md`). There is no per-feature runtime flag service,
+  so new sprint features ship with their merge unless an issue adds its own flag.
+- Rollback points: Vercel Instant Rollback to the previous production deployment, the previous
+  Fly worker release, and the git tags `pre-sprint-2026-12-14` and `checkpoint-pre-<PR>`.
+
+## Time budget per item
+
+| Step | Expected time | Basis |
+|---|---|---|
+| Build (label to PR) | 30 to 90 min | Job limit 90 min, 40 turns. No successful build measured yet. |
+| CI, no visual set | about 12 min | Non-visual jobs finished within about 11 min |
+| CI, with visual set | about 60 to 65 min | 63 min on PR #441 |
+| Review against acceptance criteria | 15 to 30 min | Estimate |
+| Merge, checkpoint tag, production check | about 10 min | Estimate |
+
+One low-risk item therefore takes about 1.5 hours on the short CI path and about 2.5 hours on the
+visual path. A failed CI run adds one more cycle.
+
+## Dependencies (from the issue bodies)
+
+| Item | Depends on | Builder? |
+|---|---|---|
+| S-00 #394 | none | workflow change, owner |
+| S-01 #395 | S-00 | no, billing |
+| S-02 #396 | S-00 | yes |
+| S-03 #397 | S-00, owner yes | no, migration (builder cannot edit migrations) |
+| S-04 #398 | S-01, S-02 | no, billing |
+| S-05 #399 | S-00 | no, on hold with PostHog #427 to #438 |
+| S-06 #400 | S-00 | no, workflows (builder cannot edit workflows) |
+| S-07 #401 | S-00 | yes |
+| S-08 #402 | S-00 | yes |
+| S-09 #403 | S-07, S-08 | yes |
+| S-10 #404 | S-07 | yes |
+| S-11 #405 | S-01, S-05, owner sandbox keys | no, Stripe |
+| S-12 #406 | S-07, S-10 | yes |
+| S-13 #407 | S-10, S-12 | no, public access to customer data, owner merge |
+| S-14 #408 | S-07, S-10 | yes |
+| S-15 #409 | S-03, S-13, S-14 | no, security, owner merge |
+| S-16 #410 | S-11, S-13, S-15 | no, billing, owner merge |
+| S-17 #411 | all of S-01 to S-16 | docs, owner sign-off |
+| Phase 0 #423 | none | yes |
+| Phase 1a #424 | #423 | yes |
+| Phase 1b #425 | #423 (merge 1a first if both edit `KeptShell.tsx` or shared tests) | yes |
+| Phase 2 #426 | #423 | yes |
+| O-1 to O-8 #412 to #419 | various | no, not labelled |
+
+## Fixed rules: what is never auto-built
+
+The `build` label is never added to:
+
+- S-03 #397, and any issue that needs a database migration, data fix or restore.
+- Billing and Stripe work: S-01 #395, S-04 #398, S-11 #405, S-16 #410, O-1 #412.
+- Auth, security and public-access work: S-13 #407, S-15 #409.
+- Workflow files: S-00 #394 and S-06 #400. The builder is denied edits to `.github/workflows/**`
+  and `infra/supabase/migrations/**` on every run.
+- S-05 #399, the O-* issues #412 to #419, and PostHog #427 to #438 (on hold until the owner
+  finalizes them).
+- W-2 views and any pricing change.
+
+These are built only after the owner's explicit yes for that item, and the owner merges them.
+`risk:low` PRs merge after green CI, review and a `checkpoint-pre-<PR>` tag, with
+`gh pr merge --merge --match-head-commit`. Never squash.
+
+## Parallel lanes and concurrency
+
+Items are grouped into lanes so that two open PRs rarely touch the same files:
+
+| Lane | Items in order | Shared files |
+|---|---|---|
+| A Findings | S-07, S-10, S-12, S-14, S-13 | `lib/v2/view/result.ts`, `lib/v2/account/fixes.ts`, `fixes-store.ts` |
+| B Render and regression | S-08, S-09 | `packages/engine`, fixtures |
+| C Observability | S-02 | Sentry bootstrap, `inngest/alerts.ts` (S-04 also touches `alerts.ts`) |
+| D v1 clean-up | #423, #424, then #425, then #426 | `(v2-kept)/_lib/KeptShell.tsx`, `tests/visual/fonts.spec.ts`, guard allow-list |
+| E Owner items | S-01, S-04, S-03, S-11, S-15, S-16, S-06 | `inngest/trial-*.ts`, `agency/gates.ts`, billing routes |
+
+Start with **3 to 4 builds running at once**. Builds on different issues run in parallel jobs; the
+workflow only serializes runs for the same issue. The real ceiling is the usage limit on the
+owner's subscription, which is not known. Raise concurrency by one after a wave with no rate-limit
+or usage-limit error in the build logs, and drop back by one if one appears. Merges are serial:
+each PR is updated onto `main` before its final CI run when `main` moved after it was opened.
+
+## 48-hour schedule
+
+Hours are counted from hour 0, the moment the check build opens its PR. Times assume the short CI
+path for docs and test PRs and the visual path for app and engine PRs.
+
+| Hours | Lane A | Lane B | Lane C | Lane D | Lane E (owner items) |
+|---|---|---|---|---|---|
+| 0 to 2 | Check build #439 verified: author and committer are the owner, no tool names, no co-author trailer. Then label S-02, S-07, S-08 and #423. | | | | Owner: confirm decisions for S-01, S-03, S-06 (window 1) |
+| 2 to 8 | S-07 build, CI, review, merge | S-08 build, CI, review, merge | S-02 build, CI, review, merge | #423 build, CI with visual, review, merge | S-01 and S-06 prepared for the owner |
+| 8 to 14 | S-10 after S-07 merges | S-09 after S-07 and S-08 merge | | #424 after #423 merges | S-03 SQL and rollback shown to the owner; S-04 after S-01 and S-02 |
+| 14 to 20 | S-12 after S-10 merges | | | #425 after #424 merges | S-11 after S-01 (and S-05 decision) |
+| 20 to 26 | S-14 after S-10 merges | | | #426 after #425 merges | S-13 after S-12 (owner merge) |
+| 26 to 32 | S-13 review and owner merge | | | v1 leftover check on Free, Pro and Agency pages | S-15 after S-03, S-13, S-14 |
+| 32 to 38 | | | | | S-16 after S-11, S-13, S-15 |
+| 38 to 42 | Feature freeze at hour 38. Fixes only. | | | | |
+| 42 to 48 | S-17: release checklist, rollback rehearsal, support docs, release gate | | | | Owner: go/no-go (window 6) |
+
+If the visual set is still on the PR path for app and engine PRs, lanes A, B and D each lose about
+50 minutes per PR, and the freeze moves toward hour 42. Lane D is the most exposed: all four v1
+phases add or change visual baselines.
+
+Optional items O-2 to O-8 run only if the committed lanes are ahead at hour 26, in their cut order,
+and only with the owner's yes. O-1 is billing and held.
+
+## Udaay decision windows
+
+Each window is about 30 minutes at the owner's desk. Items are batched so nothing waits on him
+between windows. If a window is missed, the lanes that do not depend on it keep going.
+
+| Window | Hours | Decisions needed |
+|---|---|---|
+| 1 | before 0 | Approve this plan. Yes or no to building S-01 and S-06 by hand or by an approved run. Confirm S-05 #399 and PostHog #427 to #438 stay on hold. |
+| 2 | 6 to 8 | Review S-01 PR. Review S-03 migration and rollback SQL; explicit yes before any production apply through `db-apply-prod.yml`. Review S-06 workflow PR. |
+| 3 | 14 to 16 | Merge S-01 and S-04. Provide the Stripe sandbox and preview keys for S-11. Decide whether S-11 can proceed while S-05 is on hold. |
+| 4 | 22 to 24 | Merge S-03 (and PR #222 if it is part of it). Merge S-13. Merge S-06. |
+| 5 | 32 to 34 | Merge S-11 and S-15. Dispatch `worker-production` if a merged change touches `packages/**`. |
+| 6 | 44 to 48 | Merge S-16. S-17 sign-off comment. Go/no-go for go-live. |
+
+## Quality gates per PR
+
+1. Full CI green on the current head, including the visual set when the PR changes rendering.
+2. Review against every acceptance criterion of the linked issue, with evidence in the PR.
+3. UI PRs: visual baselines reviewed at the widths the issue names, light and dark, and the v1
+   guard test (`apps/web/__tests__/v2/v1-leftovers-guard.test.ts`) not loosened.
+4. The Vercel Preview deployment for the PR is checked: the changed pages load, and the issue's
+   post-deploy checks are done on the preview.
+5. Identity: author and committer are the owner, no tool names, no co-author trailer.
+6. PR description links the issue and states the rollback step.
+
+**Nightly on main.** The scheduled CI run on `main` (03:00 UTC, 10:00 PM ET) runs the full visual
+set. The separate Nightly workflow runs the strict performance jobs; its last four scheduled runs
+were cancelled after about 30 minutes, which is what S-06 addresses. The e2e launch walk
+(`bash tests/e2e/run.sh`) is not in CI; run it once a night on the `main` commit during the sprint
+and record the result in #420. The staging journeys run against staging.
+
+**Release gate (S-17).** Every S-01 to S-16 item merged or explicitly deferred by the owner, CI
+and the full visual set green on the freeze commit, e2e walk green, rollback rehearsal done and
+timed for web and worker, no new production errors in Sentry since the freeze, support docs written,
+and the owner's sign-off on #411.
+
+## Shipping each merged item
+
+1. Before merge, tag `main` as `checkpoint-pre-<PR>`.
+2. Merge with `gh pr merge --merge --match-head-commit <sha>`.
+3. Vercel deploys Production from `main`. Confirm the Production deployment for the merge commit
+   is Ready.
+4. If the change touches `packages/**`, staging gets the worker on the push; production worker
+   deploys only when the owner dispatches `worker-production`.
+5. A migration merges as code only. It reaches production only when the owner dispatches
+   `db-apply-prod.yml`, after his yes.
+6. Smoke check after deploy, read-only: the home page, pricing, one audit result and one kept page
+   return 200; Sentry shows no new issue on the new release; PostHog shows events still arriving.
+7. Rollback: Vercel Instant Rollback to the previous production deployment (then resync Inngest,
+   `docs/ops/go-live.md`), the previous Fly release for the worker, or a revert PR from the
+   checkpoint tag.
+
+## Failure handling
+
+- Start with one check build (#439). Label more issues only after it opens a PR.
+- A build that fails or opens no PR is diagnosed from its logged error before any retry. Retry at
+  most once, by removing and re-adding the `build` label. A second failure goes to a human.
+- A PR with failed CI goes back to the builder, by an owner `@builder` comment naming the failing
+  check, at most twice. After the second failed fix, a human takes it.
+- Do not relabel several issues at once while the builder is failing: each failed run sends a
+  failure email.
+- A merge conflict is resolved on the PR branch by updating it onto `main`, then CI reruns.
+
+## Status table for #420
+
+Post this table in #420 at every status update, with times in ET.
+
+| Item | Issue | Lane | State | PR | CI | Review | Merged | Live check | Blocker |
+|---|---|---|---|---|---|---|---|---|---|
+| S-07 | #401 | A | not started | | | | | | |
+| ... | | | | | | | | | |
+
+State is one of: not started, building, PR open, CI, review, waiting for owner, merged, live,
+blocked. Add the hour of the plan and the count of builds running.
+
+## Scope that does not fit 48 hours as written
+
+- **S-06 #400** requires the nightly under 30 minutes "on three consecutive scheduled runs". The
+  schedule runs once a day, so three runs take about three days.
+- **S-17 #411 and the Pro release gate in #420** require "48 h of successful scheduled runs" of the
+  billing jobs with the backlog reconciled, and "three clean nightlies". The 48-hour clock starts
+  only after S-01 and S-04 are merged and deployed.
+- **S-05 #399** is on hold with PostHog #427 to #438, and S-11 depends on S-05. S-16 depends on
+  S-11. Without an owner decision on S-05, this chain cannot finish.
+- **Phase 1a #424** rebuilds five route groups as native v2, including 18 blog content modules,
+  with baselines at six widths in light and dark. It is the largest single UI item.
+- **Phase 0 #423** adds baselines for eight routes and eight non-page artefacts, a new guard test
+  and three docs. It blocks #424, #425 and #426, so lane D is serial at the start.
 
 ## One-time setup
 
