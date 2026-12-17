@@ -1,0 +1,23 @@
+{
+  "case": 3,
+  "name": "store variants are distinguished",
+  "shape": "A store whose product page links its colour variants (the same path with a query), each canonical to the product. The shop also links a copy of the product at another path that declares the product as its canonical. The variants are how the product page works; the copy is a link to change.",
+  "pages": [
+    { "path": "/", "links": ["/shop", "/products/shirt"] },
+    { "path": "/shop", "links": ["/", "/products/shirt", "/products/shirt-red"] },
+    {
+      "path": "/products/shirt",
+      "links": ["/shop", "/products/shirt?colour=red", "/products/shirt?colour=blue"]
+    },
+    { "path": "/products/shirt?colour=red", "canonical": "/products/shirt", "links": ["/shop"] },
+    { "path": "/products/shirt?colour=blue", "canonical": "/products/shirt", "links": ["/shop"] },
+    { "path": "/products/shirt-red", "canonical": "/products/shirt", "links": ["/shop"] }
+  ],
+  "expect": {
+    "detected": [["canonical_mismatch", "/products/shirt-red", ["linked_under_non_canonical"]]],
+    "notDetected": [
+      ["canonical_mismatch", "/products/shirt?colour=red"],
+      ["canonical_mismatch", "/products/shirt?colour=blue"]
+    ]
+  }
+}

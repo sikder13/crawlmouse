@@ -1,0 +1,12 @@
+{
+  "case": 8,
+  "name": "partial coverage is labelled",
+  "shape": "The recorded clean site, re-recorded as a crawl that stopped at its page cap with more pages found than read. The result labels the crawl as partial, with both counts, and the withheld-letter sentence names the cap.",
+  "dataset": "clean-site",
+  "extraDiscovered": 40,
+  "stopped": { "at_cap": true, "time_ran_out": false, "site_stopped": false },
+  "expect": {
+    "crawledLine": "{crawled} of {found} pages crawled",
+    "capCause": "it reached its page cap of {cap}"
+  }
+}
