@@ -12,7 +12,9 @@
  * Inngest serve route registers Sentry's. Until one is registered, nothing is reported.
  */
 import { InngestMiddleware } from 'inngest';
-import { toPersistableText } from '@crawlmouse/engine';
+// The subpath, not the barrel: the client loads this module, and the barrel would pull the whole
+// engine into every module graph that loads the client (the go-live check's among them).
+import { toPersistableText } from '@crawlmouse/engine/text-safety';
 
 /** What the reporter receives. `step` is null when the run failed outside any step. */
 export interface InngestFailureReport {
