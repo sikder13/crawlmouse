@@ -69,7 +69,11 @@ export function KeepBar({
     e.preventDefault();
     if (!claimCheckId) return;
     const email = (e.currentTarget.elements.namedItem('email') as HTMLInputElement).value.trim();
-    if (page) track('keep_clicked', { from: page.from, check_ref: page.checkRef });
+    // A-2: sent at once, as a beacon. Held in posthog-js's batch queue, the event waited out the
+    // person check and the send, then rode on the unload flush of `location.assign` below.
+    if (page) {
+      track('keep_clicked', { from: page.from, check_ref: page.checkRef }, { instant: true });
+    }
     sender.request({ email, claimCheckId, tz: browserZone() });
   }
   const Wrapper = inline ? 'section' : 'aside';
