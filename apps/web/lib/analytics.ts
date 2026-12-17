@@ -70,18 +70,30 @@ export function clientGlobalProperties(
 }
 
 interface SuperPropertyClient {
-  register(props: Record<string, unknown>): void;
-  unregister(name: string): void;
+  register?: unknown;
+  unregister?: unknown;
 }
 
 /**
  * Registers `globals` as super properties, and unregisters the ones `globals` leaves out, so a
  * value an earlier page registered (an `internal` cookie since removed) is not carried on.
+ *
+ * It does not throw. A client without `register` or `unregister` skips that call, and an error from
+ * either call is caught, so the caller's next step (the first-touch cookie, the consent flow) still
+ * runs. Returns whether `register` ran without an error.
  */
-export function registerGlobalProperties(ph: SuperPropertyClient, globals: ClientGlobals): void {
-  ph.register({ ...globals });
-  if (!('app_version' in globals)) ph.unregister('app_version');
-  if (!('internal' in globals)) ph.unregister('internal');
+export function registerGlobalProperties(ph: SuperPropertyClient, globals: ClientGlobals): boolean {
+  try {
+    if (typeof ph.unregister === 'function') {
+      if (!('app_version' in globals)) ph.unregister.call(ph, 'app_version');
+      if (!('internal' in globals)) ph.unregister.call(ph, 'internal');
+    }
+    if (typeof ph.register !== 'function') return false;
+    ph.register.call(ph, { ...globals });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**

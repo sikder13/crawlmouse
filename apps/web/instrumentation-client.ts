@@ -81,16 +81,22 @@ if (
     registerGlobals();
   };
   // A-1: `app_env`, `app_version` and `internal` on every event, registered once PostHog runs.
+  // Errors are caught here, so a client that cannot register them does not stop the first-touch
+  // cookie or the consent flow (__tests__/first-touch-consent.dom.test.tsx).
   const registerGlobals = () => {
-    if (!posthog.__loaded) return;
-    registerGlobalProperties(
-      posthog,
-      clientGlobalProperties(
-        window.location.hostname,
-        document.cookie,
-        process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA,
-      ),
-    );
+    try {
+      if (!posthog.__loaded) return;
+      registerGlobalProperties(
+        posthog,
+        clientGlobalProperties(
+          window.location.hostname,
+          document.cookie,
+          process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA,
+        ),
+      );
+    } catch {
+      /* the event goes out without the global properties */
+    }
   };
   if (mayStart()) startPostHog();
   else if (
