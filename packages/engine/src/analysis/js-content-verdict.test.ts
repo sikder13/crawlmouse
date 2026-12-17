@@ -4,7 +4,7 @@ import {
   JS_CONFIDENCE_LABEL,
   countCouldNotConfirm,
   jsContentVerdict,
-} from './js-detect.js';
+} from './js-content-verdict.js';
 
 const present = { raw: true, rendered: true };
 const renderedOnly = { raw: false, rendered: true };
