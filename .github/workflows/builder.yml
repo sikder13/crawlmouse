@@ -133,6 +133,10 @@ jobs:
             Add or adjust tests that encode the acceptance criteria.
             Dependencies are already installed. Before pushing, run pnpm lint, pnpm typecheck, and the tests that cover the change. Do not push if they fail.
             Run each shell command on its own, with no pipes, redirects, semicolons or && chains. Combined commands are refused. Read files with the Read tool, not cat.
+            Do not start a command with an environment variable assignment. Do not name paths outside the repository and /tmp/builder, quote paths that contain parentheses, and do not name .env files in commands.
+            Use git rm and git mv, not rm and mv. Do not search other issues or pull requests; the issue text is the specification.
+            Run only the test files that cover the change, with pnpm --filter <package> exec vitest run <files>, not the whole suite and not npx.
+            Never run a command in the background. Wait for each command to finish. Do not end your reply until the pull request is open.
             Open a pull request against main. Do not push to main.
             Start the pull request title with the issue's S-ID, the token at the start of the issue title that matches S- and digits, such as S-12. If the title has no S-ID, use S- and the issue number.
             The pull request body must contain a line Closes #${{ needs.gate.outputs.number }}.
@@ -144,7 +148,7 @@ jobs:
           claude_args: |
             --model ${{ needs.gate.outputs.model }}
             --effort ${{ needs.gate.outputs.effort }}
-            --max-turns 80
+            --max-turns 200
             --add-dir /tmp/builder
             --allowedTools "Read,Edit,Write,Glob,Grep,LS,Bash(gh issue view:*),Bash(gh pr view:*),Bash(gh pr create:*),Bash(gh pr comment:*),Bash(gh issue comment:*),Bash(git:*),Bash(pnpm:*),Bash(node:*),Bash(ls:*),Bash(rg:*)"
             --append-system-prompt 'Read CLAUDE.md and docs/OPERATING-RULES.md before editing. Implement only the acceptance criteria in the issue. Add or adjust tests. Run pnpm lint, pnpm typecheck, and the tests that cover the change before pushing. Open a pull request whose title starts with the issue S-ID and whose body contains a Closes line for that issue. Use conventional commits. Do not name a coding assistant or its vendor. Do not add a co-author trailer or a generated-by footer. Do not edit migrations, workflow files, env files, or Stripe webhook signature checks.'
