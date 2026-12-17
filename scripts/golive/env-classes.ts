@@ -114,6 +114,8 @@ export const PLATFORM_ENV: Why = {
   VERCEL: 'Vercel system variable',
   VERCEL_ENV: 'Vercel system variable',
   VERCEL_GIT_COMMIT_SHA: 'Vercel system variable',
+  NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA:
+    'Vercel system variable, exposed to the browser build when system variables are on',
   NEXT_RUNTIME: 'set by Next.js per runtime',
   NODE_ENV: 'set by Next.js and the test runner',
   CI: 'set by CI runners',

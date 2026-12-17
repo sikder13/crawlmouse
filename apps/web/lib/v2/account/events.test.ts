@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { FUNNEL_EVENTS } from '../../analytics-events';
-import type { SendCapture } from '../../analytics-server';
+import { serverGlobalProperties, type SendCapture } from '../../analytics-server';
 import { captureFor, checkStarted, SERVER_EVENTS } from './events';
 
 const req = (cookie?: string) =>
@@ -25,6 +25,7 @@ describe('captureFor', () => {
       properties: {
         n: 1,
         account_id: 'acc-1',
+        ...serverGlobalProperties(),
         $process_person_profile: false,
         $geoip_disable: true,
       },
