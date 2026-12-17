@@ -81,3 +81,47 @@ export const ONCE_SPECS = [
   // did not own them, and failed there on page.goto (#345, note 166).
   'footer-meets-page.spec.ts',
 ] as const;
+
+/**
+ * The specs in ONCE_SPECS, grouped for the `visual-once` jobs: each group runs once, in its own
+ * jobs, instead of in part 1 of every shard's route checks. Specs that open the same preview
+ * routes are kept together (pages), so each group's warm-up compiles the routes its specs open.
+ * motion: the crawl-screen replays, the slowest of these specs. small: specs that open at most one
+ * preview route, or none.
+ */
+export const ONCE_GROUPS = {
+  motion: ['frames.spec.ts', 'motion.spec.ts'],
+  pages: [
+    'header-one.spec.ts',
+    'copy.spec.ts',
+    'site-settings-fit.spec.ts',
+    'parity.spec.ts',
+    'pricing-motion.spec.ts',
+    'reach-product.spec.ts',
+    'theme-choice.spec.ts',
+    'thread-finish.spec.ts',
+    'shell.spec.ts',
+    'switch.spec.ts',
+    'finish.spec.ts',
+    'fix-narrow.spec.ts',
+    'footer-meets-page.spec.ts',
+  ],
+  small: [
+    'changes-log-fit.spec.ts',
+    'product-scroll.spec.ts',
+    'reference.spec.ts',
+    'app-shell.spec.ts',
+  ],
+} as const satisfies Record<string, readonly (typeof ONCE_SPECS)[number][]>;
+
+export type OnceGroup = keyof typeof ONCE_GROUPS;
+
+export function parseOnceGroup(value: string | undefined): OnceGroup | undefined {
+  if (value === undefined || value === '') return undefined;
+  if (!Object.hasOwn(ONCE_GROUPS, value)) {
+    throw new Error(
+      `VISUAL_ONCE_GROUP must be one of ${Object.keys(ONCE_GROUPS).join(', ')}: got "${value}"`,
+    );
+  }
+  return value as OnceGroup;
+}

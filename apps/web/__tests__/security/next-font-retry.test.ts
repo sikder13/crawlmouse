@@ -213,7 +213,7 @@ describe('ci.yml runs each next/font compile through next-font-retry.sh', () => 
 
   it.each([
     ['build', 'next build (apps/web)', 'build-peak.sh pnpm build'],
-    ['visual-shard', 'Production build for the budgets', 'pnpm exec next build'],
+    ['visual-production-build', 'Production build for the budgets', 'pnpm exec next build'],
     [
       'visual-shard',
       'Visual, layout and accessibility checks',
