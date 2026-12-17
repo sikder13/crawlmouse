@@ -1910,6 +1910,17 @@ const LIBS: readonly Spec[] = [
     calls: 1,
   },
   {
+    path: 'apps/web/app/audit/[id]/_lib/report-viewed.ts',
+    v2: true,
+    identity: 'its caller',
+    gate: 'caller',
+    detail:
+      'S-12: reads the check’s site and that site’s account with the service role, only so the audit result’s `report_viewed` can name the keeping account for the internal mark. The account id is not returned to the page. Its caller is the overview, which has already passed `readableCheck`.',
+    callers: ['apps/web/app/audit/[id]/overview/page.tsx'],
+    proof: callerProof,
+    calls: 1,
+  },
+  {
     path: 'apps/web/app/audit/[id]/_lib/ReadyPage.tsx',
     v2: true,
     identity: 'a member of the account that keeps the check',
@@ -2252,6 +2263,7 @@ const LIBS: readonly Spec[] = [
       'apps/web/app/api/webhooks/stripe-account/route.ts',
       'apps/web/app/api/webhooks/stripe/route.ts',
       'apps/web/app/audit/[id]/_lib/ReadyPage.tsx',
+      'apps/web/app/audit/[id]/_lib/report-viewed.ts',
       'apps/web/app/audit/[id]/page.tsx',
       'apps/web/app/compare/[a]/[b]/page.tsx',
       'apps/web/app/dashboard/page.tsx',
