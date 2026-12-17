@@ -43,7 +43,11 @@ describe('jsContentVerdict (S-08)', () => {
 
   it('timeout case: timed-out pages are counted with the pages rendered', () => {
     const pages = [
-      ...Array.from({ length: 22 }, () => ({ rawWords: 5, renderedWords: 50, renderTimedOut: true })),
+      ...Array.from({ length: 22 }, () => ({
+        rawWords: 5,
+        renderedWords: 50,
+        renderTimedOut: true,
+      })),
       ...Array.from({ length: 3 }, () => ({ rawWords: 50, renderedWords: 50 })),
     ];
     expect(countCouldNotConfirm(pages)).toEqual({ couldNotConfirm: 22, of: 25 });
@@ -65,7 +69,11 @@ describe('jsContentVerdict (S-08)', () => {
 
   it('a confirmed absence recommends without a field comparison', () => {
     const v = jsContentVerdict({ rawWords: 0, renderedWords: 300, confirmedAbsence: true });
-    expect(v).toMatchObject({ recommend: true, confidence: 'confirmed', basis: 'confirmed_absence' });
+    expect(v).toMatchObject({
+      recommend: true,
+      confidence: 'confirmed',
+      basis: 'confirmed_absence',
+    });
   });
 
   it('no gap recommends nothing', () => {
