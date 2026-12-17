@@ -22,6 +22,7 @@ import {
   skippable,
 } from '../../../../.github/workflows/scripts/changes.mjs';
 import tailwindConfig from '../../tailwind.config';
+import { requiredChecks } from '../helpers/required-checks';
 
 // CI's trigger, CodeQL's condition, and when the visual shards, security-browser and zap-baseline
 // run (.github/workflows/ci.yml, .github/workflows/scripts/changes.mjs). The workflow is parsed with
@@ -1029,22 +1030,16 @@ describe('migrations-append-only, the commit it compares with', () => {
   });
 });
 
-// The ruleset protect-main requires these checks by name. Each must be reported by exactly one job of
-// ci.yml (a matrix job once per value), or a rename would leave a requirement no job can meet.
+// The ruleset protect-main requires these checks by name; docs/ops/ci-timing.md lists them, and
+// __tests__/docs-required-checks.test.ts holds that list to its shape. Each must be reported by
+// exactly one job of ci.yml (a matrix job once per value), or a rename would leave a requirement no
+// job can meet.
 describe('the required checks', () => {
-  const REQUIRED = [
-    'build',
-    'lint',
-    'typecheck',
-    'test (web)',
-    'test (engine)',
-    'test (inngest)',
-    'test (timing)',
-    'gitleaks',
-    'osv-scanner',
-    'visual',
-    'migrations-append-only',
-  ];
+  const REQUIRED = requiredChecks().map((r) => r.check);
+
+  it('the list is not empty', () => {
+    expect(REQUIRED.length).toBeGreaterThan(0);
+  });
 
   /**
    * The check names a job reports: its name, or its id, once per matrix value it names. A name of
