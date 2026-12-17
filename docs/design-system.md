@@ -1,3 +1,5 @@
+> **Superseded.** This file describes the v1 design (cream canvas, Fraunces, Geist) and is kept as history. The current design is v2: see `docs/design/v2/README.md`, `docs/design/v2/DESIGN-LOCK-v1.md`, `apps/web/styles/v2/tokens.css`, `apps/web/components/v2/`.
+
 # Crawlmouse Design System
 
 > The trust infrastructure for the product (SPEC 00 D6, SPEC 03 §2). We **elevate the brand
