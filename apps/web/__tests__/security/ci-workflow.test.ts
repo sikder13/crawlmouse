@@ -62,10 +62,10 @@ function needs(name: string): string[] {
 }
 
 describe('ci.yml triggers', () => {
-  it('runs on pushes, a pull request opened, reopened or marked ready, a dispatch, and nightly', () => {
+  it('runs on pushes to main, a pull request opened, reopened, marked ready or pushed to, a dispatch, and nightly', () => {
     expect(ci.on).toEqual({
-      push: { branches: ['**'] },
-      pull_request: { types: ['opened', 'reopened', 'ready_for_review'] },
+      push: { branches: ['main'] },
+      pull_request: { types: ['opened', 'reopened', 'ready_for_review', 'synchronize'] },
       workflow_dispatch: {
         inputs: {
           visual: {
@@ -90,14 +90,19 @@ describe('ci.yml triggers', () => {
     expect(ci.concurrency['cancel-in-progress']).toBe("${{ github.ref != 'refs/heads/main' }}");
   });
 
-  // A pull request's later pushes run the visual set from the push itself (its pull request is open),
-  // so a pull_request run on `synchronize` would only run everything a second time.
-  it('runs on a pull request only when it is opened, reopened or marked ready', () => {
+  // Pushes to a branch other than main start no run, so a pull request's later pushes are tested by
+  // its `synchronize` run. Each head gets one run, not a push run and a pull_request run.
+  it('runs on a pull request when it is opened, reopened, marked ready or pushed to', () => {
     expect((ci.on as { pull_request: { types: string[] } }).pull_request.types).toEqual([
       'opened',
       'reopened',
       'ready_for_review',
+      'synchronize',
     ]);
+  });
+
+  it('runs on a push only to main', () => {
+    expect((ci.on as { push: { branches: string[] } }).push.branches).toEqual(['main']);
   });
 });
 
