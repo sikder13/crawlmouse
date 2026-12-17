@@ -153,6 +153,10 @@ const INVENTORY: [entry: string, why: string][] = [
     'Not crawled text: a `URL.pathname` of a request to our own proxy, which is percent-encoded ASCII, cut after the fixed `/ingest` prefix the line above it has just checked.',
   ],
   [
+    'apps/web/lib/analytics.ts :: if (sha && /^[0-9a-f]{7,40}$/i.test(sha)) out.app_version = sha.slice(0, 7).toLowerCase();',
+    'Not crawled text: the build commit SHA (NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA), checked as hex on the same line and shortened to its first 7 characters for the `app_version` analytics property.',
+  ],
+  [
     "apps/web/lib/analytics/first-touch.ts :: return d.toISOString().replace(/\\.\\d{3}Z$/, 'Z');",
     'Not a cut of crawled text: an ISO timestamp of our own clock with its milliseconds removed (CC-41).',
   ],
