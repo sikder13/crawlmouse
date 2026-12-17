@@ -8,7 +8,7 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AccountState } from '@crawlmouse/types/v2';
-import { GATES, type Extras, type PaidTier, type Tier } from '../entitlement-v2';
+import { GATES, NO_EXTRAS, type Extras, type PaidTier, type Tier } from '../entitlement-v2';
 import {
   next,
   sameSnapshot,
@@ -66,6 +66,12 @@ export interface TransitionParams {
 export interface StoredSnapshot {
   version: number;
   snapshot: EntitlementSnapshot;
+  /**
+   * False when the row's written limits are not its plan's (with Agency extras). Only a Free or Pro
+   * row is read that way; the next written transition writes the plan's limits over them. Set by
+   * `snapshotFromRow`; a store that leaves it out reads limits that match.
+   */
+  limitsMatchPlan?: boolean;
 }
 
 /**
@@ -91,28 +97,46 @@ export class EntitlementConflictError extends Error {
 const date = (v: string | Date | null): Date | null => (v === null ? null : new Date(v));
 const iso = (v: Date | null): string | null => (v === null ? null : v.toISOString());
 
-/**
- * The machine's snapshot of an account row. Agency extras are what the written limits hold beyond
- * the plan's own; a row whose limits match no plan and extras throws rather than being read as one.
- */
-export function snapshotFromRow(row: AccountRow): StoredSnapshot {
+type LimitColumns = Pick<AccountRow, 'tier' | 'seat_limit' | 'site_limit' | 'competitor_limit'>;
+
+/** What the written limits hold beyond the plan's own: Agency extras on an Agency row. */
+function extrasOf(row: LimitColumns): Extras {
   const gates = GATES[row.tier];
-  const extras: Extras = {
-    seats: row.seat_limit - gates.seats,
-    sites: row.site_limit - gates.sites,
-  };
-  const consistent =
-    row.competitor_limit === gates.competitorsPerSite &&
+  return { seats: row.seat_limit - gates.seats, sites: row.site_limit - gates.sites };
+}
+
+/** Whether the written limits are the row's plan's, with extras only where the plan sells them. */
+export function limitsMatchPlan(row: LimitColumns): boolean {
+  const extras = extrasOf(row);
+  return (
+    row.competitor_limit === GATES[row.tier].competitorsPerSite &&
     extras.seats >= 0 &&
     extras.sites >= 0 &&
-    (row.tier === 'agency' || (extras.seats === 0 && extras.sites === 0));
-  if (!consistent) {
+    (row.tier === 'agency' || (extras.seats === 0 && extras.sites === 0))
+  );
+}
+
+/**
+ * The machine's snapshot of an account row. Agency extras are what the written limits hold beyond
+ * the plan's own, so an Agency row whose limits match no Agency plan throws rather than being read
+ * as one.
+ *
+ * Free and Pro sell no extras, so their limits are the plan's whatever the row holds. A Free or Pro
+ * row whose limits differ (a Pro row holding Free's 1/1/0) is read with no extras and
+ * `limitsMatchPlan: false`, so the clock can still end its trial or its grace; the transition it
+ * writes carries the plan's limits.
+ */
+export function snapshotFromRow(row: AccountRow): StoredSnapshot {
+  const matches = limitsMatchPlan(row);
+  if (!matches && row.tier === 'agency') {
     throw new Error(
       `account limits ${row.seat_limit}/${row.site_limit}/${row.competitor_limit} match no ${row.tier} plan`,
     );
   }
+  const extras: Extras = row.tier === 'agency' ? extrasOf(row) : NO_EXTRAS;
   return {
     version: row.entitlement_version,
+    limitsMatchPlan: matches,
     snapshot: {
       state: row.state,
       tier: row.tier,
@@ -208,7 +232,20 @@ export function supabaseEntitlementStore(sb: SupabaseClient): EntitlementStore {
         .eq('id', accountId)
         .maybeSingle();
       if (error) throw new Error(`accounts read failed: ${error.message}`);
-      return data ? snapshotFromRow(data as unknown as AccountRow) : null;
+      if (!data) return null;
+      const row = data as unknown as AccountRow;
+      const stored = snapshotFromRow(row);
+      if (stored.limitsMatchPlan === false) {
+        console.warn(
+          JSON.stringify({
+            event: 'billing.limits_mismatch',
+            accountId,
+            tier: row.tier,
+            limits: `${row.seat_limit}/${row.site_limit}/${row.competitor_limit}`,
+          }),
+        );
+      }
+      return stored;
     },
     async commit(params) {
       const { data, error } = await sb.rpc('apply_entitlement_transition', params);

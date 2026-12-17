@@ -119,7 +119,11 @@ describe('applyEntitlementTransition on the real schema', () => {
 
   it('starts from the snapshot handle_new_user creates', async () => {
     const account = await signUp(db);
-    expect(await store.load(account)).toEqual({ version: 0, snapshot: FREE_START });
+    expect(await store.load(account)).toEqual({
+      version: 0,
+      snapshot: FREE_START,
+      limitsMatchPlan: true,
+    });
   });
 
   it('writes a trial: state, tier, limits, trial fields, one more history entry and the version', async () => {
@@ -654,11 +658,46 @@ describe('snapshotFromRow', () => {
     });
   });
 
-  it('refuses limits that match no plan', () => {
-    expect(() =>
-      snapshotFromRow({ ...agencyRow, tier: 'pro', state: 'pro' } as AccountRow),
-    ).toThrow(/limits/);
+  it('refuses Agency limits that match no Agency plan', () => {
     expect(() => snapshotFromRow({ ...agencyRow, competitor_limit: 1 })).toThrow(/limits/);
     expect(() => snapshotFromRow({ ...agencyRow, seat_limit: 4 })).toThrow(/limits/);
+  });
+
+  it('reads matching limits as matching', () => {
+    expect(snapshotFromRow(agencyRow).limitsMatchPlan).toBe(true);
+    const pro = { ...agencyRow, tier: 'pro', state: 'pro', seat_limit: 2, site_limit: 5 };
+    expect(snapshotFromRow({ ...pro, competitor_limit: 1 } as AccountRow).limitsMatchPlan).toBe(
+      true,
+    );
+  });
+
+  // S-01: the trial clock and the past-due sweep failed on every run with this message, on a Pro
+  // row that still held Free's limits.
+  it('reads a Pro row holding Free’s limits 1/1/0 as Pro with no extras, flagged, rather than throwing', () => {
+    const row = {
+      ...agencyRow,
+      state: 'pro_trial',
+      tier: 'pro',
+      trial_variant: 'no_card',
+      trial_ends_at: '2099-01-15T00:00:00.000Z',
+      trial_used_at: '2099-01-01T00:00:00.000Z',
+      current_subscription_id: null,
+      seat_limit: 1,
+      site_limit: 1,
+      competitor_limit: 0,
+    } as unknown as AccountRow;
+    const stored = snapshotFromRow(row);
+    expect(stored.limitsMatchPlan).toBe(false);
+    expect(stored.snapshot).toMatchObject({
+      state: 'pro_trial',
+      tier: 'pro',
+      extras: { seats: 0, sites: 0 },
+    });
+  });
+
+  it('reads a Pro row holding more than Pro’s limits as Pro with no extras: Pro sells none', () => {
+    const stored = snapshotFromRow({ ...agencyRow, tier: 'pro', state: 'pro' } as AccountRow);
+    expect(stored.limitsMatchPlan).toBe(false);
+    expect(stored.snapshot.extras).toEqual({ seats: 0, sites: 0 });
   });
 });
