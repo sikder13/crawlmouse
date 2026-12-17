@@ -42,7 +42,11 @@ import { createExpireAnonymousChecksFn } from '../../../../../inngest/check-expi
 import { createCheckReaperFn } from '../../../../../inngest/check-reaper';
 import { createLedgerBackfillFn, createLedgerWriteFn } from '../../../../../inngest/ledger';
 import { checksPublicEnabled, pipelineEnabled } from '../../auth/flags';
-import { billingFunctions, trialClockFunctions } from '../../billing/inngest-functions';
+import {
+  billingFunctions,
+  billingHeartbeatFunctions,
+  trialClockFunctions,
+} from '../../billing/inngest-functions';
 import { deletionFunctions } from '../account/deletion-ports';
 import { scheduleFunctions } from '../monitor/schedule';
 import { mailFunctions } from '../mail/functions';
@@ -138,6 +142,8 @@ export function inngestFunctions(
   const billing = billingFunctions(env);
   // The no-card trial's reminder and end, with V2_CHECKS_PUBLIC=1 whether or not billing is on.
   const trialClock = checksPublicEnabled(env) ? trialClockFunctions(env) : [];
+  // S-04's heartbeat over those two hourly jobs, when either is registered.
+  const heartbeat = billingHeartbeatFunctions(env);
   // CC-27b's deletion functions, with V2_CHECKS_PUBLIC=1 only (lib/v2/account/deletion-ports.ts).
   const deletion = checksPublicEnabled(env) ? deletionFunctions(env) : [];
   // The mail functions, the check_finished listener and CC-29's contact purge, with
@@ -149,7 +155,16 @@ export function inngestFunctions(
   // SIGNIN_CANARY_TO alone (lib/v2/ops/functions.ts).
   const ops = opsFunctions(env);
   if (!pipelineEnabled(env))
-    return [...v1, ...billing, ...trialClock, ...deletion, ...mail, ...reports, ...ops];
+    return [
+      ...v1,
+      ...billing,
+      ...trialClock,
+      ...heartbeat,
+      ...deletion,
+      ...mail,
+      ...reports,
+      ...ops,
+    ];
   // Built when a function runs, not when the route loads, so a missing variable cannot keep the
   // route from registering v1's functions.
   return [
@@ -179,6 +194,7 @@ export function inngestFunctions(
     createLedgerBackfillFn(() => ledgerWorkFromEnv(env)),
     ...billing,
     ...trialClock,
+    ...heartbeat,
     ...deletion,
     ...mail,
     // CC-28's scheduler tick, with V2_CHECKS_PUBLIC=1 as well (lib/v2/monitor/schedule.ts).
