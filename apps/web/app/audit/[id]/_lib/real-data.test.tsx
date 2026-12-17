@@ -1097,8 +1097,14 @@ describe('nothing internal goes on the wire for a kept check (D3)', () => {
     ).props.children[0]!;
     expect(event.props).toMatchObject({
       event: 'result_viewed',
-      props: { variant: 'withheld', check_ref: checkRef(FIRST) },
+      props: { variant: 'withheld', check_ref: checkRef(FIRST), grade: null },
     });
+    expect(Object.keys((event.props as { props: object }).props).sort()).toEqual([
+      'check_ref',
+      'grade',
+      'is_first_check',
+      'variant',
+    ]);
     expect(JSON.stringify(event.props)).not.toContain(FIRST);
   });
 });

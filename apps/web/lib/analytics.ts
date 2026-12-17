@@ -104,20 +104,46 @@ export const RENAMED_EVENTS: Partial<Record<FunnelEvent, FunnelEvent>> = {
   'email-captured': 'email_captured',
 };
 
-function send(event: string, props?: Record<string, unknown>) {
+export interface TrackOptions {
+  /**
+   * A-2: send the event now, as a beacon, instead of holding it in posthog-js's batch queue. For an
+   * action the page leaves right after (a sign-in link sent, a link followed): a queued event then
+   * depends on the unload flush alone, which is how `keep_clicked` went missing.
+   */
+  instant?: boolean;
+}
+
+/** posthog-js's capture options for an instant event. */
+export const INSTANT_CAPTURE = { send_instantly: true, transport: 'sendBeacon' } as const;
+
+function send(event: string, props?: Record<string, unknown>, options?: TrackOptions) {
   const own = props === undefined ? undefined : renamedProperties(props);
-  posthog.capture(event, own);
+  const capture = (name: string, p: Record<string, unknown> | undefined) =>
+    options?.instant ? posthog.capture(name, p, { ...INSTANT_CAPTURE }) : posthog.capture(name, p);
+  capture(event, own);
   const renamed = RENAMED_EVENTS[event as FunnelEvent];
-  if (renamed) posthog.capture(renamed, own === undefined ? undefined : { ...own });
+  if (renamed) capture(renamed, own === undefined ? undefined : { ...own });
 }
 
 /**
  * Typed funnel tracker — names constrained to the funnel events. A camelCase property is also sent
  * under its snake_case name, and `auditId` is not sent as it is (`renamedProperties`).
  */
-export function track(event: FunnelEvent, props?: Record<string, unknown>) {
+export function track(event: FunnelEvent, props?: Record<string, unknown>, options?: TrackOptions) {
   if (typeof window === 'undefined') return;
-  send(event, props);
+  send(event, props, options);
+}
+
+/**
+ * Whether this browser has been identified as a person before (a sign-in on an earlier visit):
+ * `login_link_requested`'s `is_returning`. False while PostHog is not running.
+ */
+export function browserIsIdentified(): boolean {
+  try {
+    return posthog.get_property?.('$user_state') === 'identified';
+  } catch {
+    return false;
+  }
 }
 
 /** Escape hatch for non-funnel custom events (rare). Its properties are renamed as track()'s. */

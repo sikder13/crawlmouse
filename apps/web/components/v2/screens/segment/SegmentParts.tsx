@@ -3,6 +3,7 @@ import { Button } from '../../Button';
 import { Card } from '../../Card';
 import { coverageText, type Coverage } from '../../CoverageLine';
 import { MetaLine } from '../result/PageHead';
+import { UpgradeButton, UpgradePromptShown } from '../result/AuditPage';
 import { Heading } from '../../Heading';
 import { StatusPill, type PillState } from '../../StatusPill';
 import type {
@@ -177,6 +178,7 @@ function OpenFix({
                 prompt={f.prompt}
                 primary={primary}
                 ask={asks.emailHrefs[f.id] ?? null}
+                fix={{ type: 'prompt', fix_id: f.id, surface: 'segment' }}
               >
                 {asks.recheckHrefs[f.id] ? (
                   <Button variant="quiet" size="sm" href={asks.recheckHrefs[f.id]}>
@@ -309,6 +311,9 @@ export function FixThese({
         <span className={styles.grpNote}>{fixes.summary}</span>
       </div>
       {note ? <div className={styles.fixNote}>{note}</div> : null}
+      {fixes.pro.length && asks.offerHref ? (
+        <UpgradePromptShown trigger="locked_fix" surface="segment_fixes" plan="free" />
+      ) : null}
       <ol className={styles.fxList}>
         {fixes.open.map((f, i) => (
           <FixRow
@@ -335,9 +340,14 @@ export function FixThese({
             </span>
             <span className={styles.fxAct}>
               {asks.offerHref ? (
-                <Button size="sm" href={asks.offerHref}>
+                <UpgradeButton
+                  size="sm"
+                  href={asks.offerHref}
+                  trigger="locked_fix"
+                  surface="segment_fixes"
+                >
                   See this fix with Pro
-                </Button>
+                </UpgradeButton>
               ) : (
                 <span className={styles.proTag}>Pro</span>
               )}
@@ -392,7 +402,12 @@ function FixRow({
       </span>
       <span className={styles.fxAct}>
         {f.prompt ? (
-          <CopyText text={f.prompt} variant={primary ? 'primary' : 'default'} size="sm">
+          <CopyText
+            text={f.prompt}
+            variant={primary ? 'primary' : 'default'}
+            size="sm"
+            fix={{ type: 'prompt', fix_id: f.id, surface: 'segment' }}
+          >
             Copy as a prompt for your coding tool
           </CopyText>
         ) : null}

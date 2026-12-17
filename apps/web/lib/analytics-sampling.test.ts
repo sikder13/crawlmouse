@@ -31,9 +31,19 @@ describe('shouldSendEvent', () => {
 });
 
 describe('FUNNEL_EVENTS list-drift lock', () => {
-  it('has exactly the 74 funnel events (7 launch + 1 A-1 rename + 9 conversion-spine + 10 SPEC 04 viral loop + 7 SPEC 05 AI + 2 CC-25 account door + 6 CC-22b public check flow + 2 CC-26b + 5 CC-27b + 3 CC-28 monitoring + 3 CC-29 + 10 CC-31 + 7 CC-41 payment events + 1 CC-41 sign-up + 1 CC-41 survey trigger) with no duplicates', () => {
-    expect(FUNNEL_EVENTS.length).toBe(74);
-    expect(new Set(FUNNEL_EVENTS).size).toBe(74);
+  it('has exactly the 79 funnel events (7 launch + 1 A-1 rename + 9 conversion-spine + 10 SPEC 04 viral loop + 7 SPEC 05 AI + 2 CC-25 account door + 6 CC-22b public check flow + 2 CC-26b + 5 CC-27b + 3 CC-28 monitoring + 3 CC-29 + 10 CC-31 + 7 CC-41 payment events + 1 CC-41 sign-up + 1 CC-41 survey trigger + 5 A-2 funnel) with no duplicates', () => {
+    expect(FUNNEL_EVENTS.length).toBe(79);
+    expect(new Set(FUNNEL_EVENTS).size).toBe(79);
+    // A-2: the stranger-to-paid funnel's browser events.
+    for (const e of [
+      'finding_expanded',
+      'upgrade_prompt_shown',
+      'cta_clicked',
+      'login_link_requested',
+      'fix_copied',
+    ]) {
+      expect(FUNNEL_EVENTS).toContain(e);
+    }
     // A-1: the snake_case name of `email-captured`, sent beside it for one release.
     expect(FUNNEL_EVENTS).toContain('email_captured');
     for (const e of [

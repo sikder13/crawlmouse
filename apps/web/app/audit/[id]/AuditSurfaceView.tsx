@@ -163,6 +163,7 @@ export function AuditSurfaceMap({
             <UpgradeCard
               headline="Export every finding + page as CSV."
               sub="Sortable spreadsheet of your whole site."
+              trigger="csv_export"
             />
           )}
         </>

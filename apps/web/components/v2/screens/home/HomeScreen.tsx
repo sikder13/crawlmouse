@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
+import { CtaLink } from '../../../analytics/CtaLink';
 import { PageShell } from '../../PageShell';
 import { HeaderSlot } from '../../HeaderSlot';
 import { checksPublicEnabled } from '../../../../lib/auth/flags';
@@ -278,9 +279,14 @@ export function HomeScreen({ story, plans, real, start = false, signupHref }: Ho
             settings={checksPublicEnabled()}
             signup={
               signupHref ? (
-                <a className={c('btn inv')} href={signupHref}>
+                <CtaLink
+                  className={c('btn inv')}
+                  href={signupHref}
+                  ctaId="start_free"
+                  location="nav"
+                >
                   {HOME_COPY.startFree}
-                </a>
+                </CtaLink>
               ) : null
             }
           />
@@ -933,9 +939,14 @@ export function HomeScreen({ story, plans, real, start = false, signupHref }: Ho
                           </span>
                         )
                       ) : (
-                        <a className={c(p.featured ? 'btn acc' : 'btn')} href={p.action.href}>
+                        <CtaLink
+                          className={c(p.featured ? 'btn acc' : 'btn')}
+                          href={p.action.href}
+                          ctaId={`plan_${p.name.toLowerCase()}`}
+                          location="home_plans"
+                        >
                           {p.action.label}
-                        </a>
+                        </CtaLink>
                       )}
                       <ul className={c('lim')}>
                         {p.lines.map((l) => (
@@ -954,9 +965,14 @@ export function HomeScreen({ story, plans, real, start = false, signupHref }: Ho
                   ))}
                 </div>
                 <p className={c('micro mut')} style={{ marginTop: '16px', textAlign: 'center' }}>
-                  <a className={c('sec-link')} href="/pricing">
+                  <CtaLink
+                    className={c('sec-link')}
+                    href="/pricing"
+                    ctaId="compare_plans"
+                    location="home_plans"
+                  >
                     {HOME_COPY.pricing.compare}
-                  </a>
+                  </CtaLink>
                 </p>
               </div>
             </section>

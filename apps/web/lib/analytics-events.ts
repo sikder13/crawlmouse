@@ -127,6 +127,15 @@ export const FUNNEL_EVENTS = [
   // {type}` once Mark done's answer says the mark stands (components/v2/screens/site/MarkDone.tsx).
   // A mark is counted by the server's `fix_marked_done`.
   'fix_done_confirmed',
+  // A-2 — the stranger-to-paid funnel's browser events (docs/analytics/funnel.md). `finding_expanded`,
+  // `cta_clicked` and the v2 upgrade clicks are read from the page by components/analytics/
+  // dom-events.ts; `fix_copied` is sent beside `action_packet_copied` and `ai_packet_copied` for one
+  // release.
+  'finding_expanded',
+  'upgrade_prompt_shown',
+  'cta_clicked',
+  'login_link_requested',
+  'fix_copied',
 ] as const;
 
 export type FunnelEvent = (typeof FUNNEL_EVENTS)[number];
