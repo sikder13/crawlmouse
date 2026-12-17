@@ -980,8 +980,15 @@ function unmeasuredCard(check: Check, kept: boolean): NoFixCard {
 /**
  * The third card when fixes were found and none is in Fix now: it says plainly that nothing material
  * is wrong, and counts what is held for review and what is an opportunity, from the triage.
+ * It always carries one action: on an unkept result, watching the site; on a kept one, opening the
+ * first finding the reader can open (Needs review, then Opportunities), else the plan page.
  */
-function reviewCard(triage: Triage, kept: boolean): NoFixCard {
+function reviewCard(
+  triage: Triage,
+  kept: boolean,
+  isOpen: (f: Fix) => boolean,
+  fixHref: (fixId: string) => string,
+): NoFixCard {
   const review = triage.needsReview.length;
   const opportunities = triage.opportunities.length;
   const parts = [
@@ -992,12 +999,19 @@ function reviewCard(triage: Triage, kept: boolean): NoFixCard {
       ? `${capitalise(numberWord(opportunities))} ${plural(opportunities, 'opportunity is', 'opportunities are')} listed with the fixes.`
       : null,
   ].filter(Boolean);
+  const openable = [...triage.needsReview, ...triage.opportunities]
+    .map((t) => t.fix)
+    .find(isOpen);
   return {
     kind: 'review',
     label: 'Nothing to fix now',
     title: `${NOTHING_MATERIAL}.`,
     body: parts.join(' '),
-    action: kept ? null : { label: 'Watch this site', href: '#keep' },
+    action: !kept
+      ? { label: 'Watch this site', href: '#keep' }
+      : openable
+        ? { label: 'Review the finding', href: fixHref(openable.id) }
+        : { label: 'See the findings with Pro', href: ACCOUNT_ACTIONS.plan.route },
   };
 }
 
@@ -1399,7 +1413,7 @@ export function resultView(
           ...stepsOf(openFix(top, siteFixes)),
         }
       : fixes.length > 0
-        ? reviewCard(triage, kept)
+        ? reviewCard(triage, kept, isOpen, fixHref)
         : notServed
           ? notServedCard(check, statuses, kept)
           : noFix === 'unmeasured'

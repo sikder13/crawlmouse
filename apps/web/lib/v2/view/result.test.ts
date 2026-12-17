@@ -738,6 +738,28 @@ describe('the fix to do first', () => {
     }
     expect(met).toBeGreaterThan(0);
   });
+
+  it('gives the reader one action when every fix is held for review, kept or not', () => {
+    const kinds = new Set<boolean>();
+    for (const name of NAMES) {
+      if (fixture(name).fixes.length === 0) continue;
+      const v = view(name, (_, d) => {
+        for (const f of d.fixes) f.packet = null;
+      });
+      if (v.fixes === null) continue;
+      expect(v.first.kind, name).toBe('review');
+      if (v.first.kind !== 'review') continue;
+      const kept = v.keptUntil === null;
+      kinds.add(kept);
+      expect(v.first.action, name).toEqual(
+        kept
+          ? { label: 'Review the finding', href: '#' }
+          : { label: 'Watch this site', href: '#keep' },
+      );
+    }
+    // Both a kept and an unkept result are met.
+    expect([...kinds].sort()).toEqual([false, true]);
+  });
 });
 
 describe('the jobs of an ended check (owner rule R2)', () => {
