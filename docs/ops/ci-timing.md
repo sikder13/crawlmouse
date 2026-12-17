@@ -60,16 +60,22 @@ changes this table and the ruleset together.
 ## Where the time goes
 
 The nightly run is two workflows started by the same 03:00 UTC schedule: `ci.yml` (every job, the
-visual set included) and `nightly.yml` (`test`, `perf-strict`, `perf-trend`). The last durations
-recorded in this repository (`docs/BUILD-PIPELINE.md`, "Where things stand", checked 2026-12-16):
+visual set included) and `nightly.yml` (`test (<package>)`, `test (web, shard N/3)`,
+`test-templates`, `perf-strict`, `perf-trend`). The last durations recorded in this repository
+(`docs/BUILD-PIPELINE.md`, "Where things stand", checked 2026-12-16, plus the `nightly.yml`
+baseline measured on 2026-12-17 before parallelizing its test jobs):
 
-| run                                                   | what took the time                                    | duration                      |
-| ----------------------------------------------------- | ----------------------------------------------------- | ----------------------------- |
-| CI, scheduled, on `main`, run 49811701986             | the whole run                                         | 64 minutes                    |
-| CI, pull request #441, run 49738227003                | every job outside the visual set                      | within about 11 minutes       |
-| CI, pull request #441, run 49738227003                | the 18 `visual-shard` jobs (6 shards × 3 parts), each | 14 to 59 minutes              |
-| CI, pull request #441, run 49738227003                | the whole run                                         | 63 minutes                    |
-| CI, push run 43091979882 (`docs/specs/v2/ci-cost.md`) | the three `test (web, shard N/3)` jobs                | 3 min, 4 min 25 s, 5 min 27 s |
+| run                                                   | what took the time                                    | duration                            |
+| ----------------------------------------------------- | ----------------------------------------------------- | ----------------------------------- |
+| Nightly, scheduled, on `main`, run 50020880593        | single unsharded `test` job (`pnpm test`)             | 30.3 minutes (cancelled at timeout) |
+| Nightly, scheduled, on `main`, run 50020880593        | `perf-strict` + `perf-trend`                          | 15.9 min + 0.9 min (16.7 min total) |
+| CI, scheduled, on `main`, run 50015559065             | parallel `test (web, shard N/3)` jobs                 | 9.0 min, 6.5 min, 13.9 min          |
+| CI, scheduled, on `main`, run 50015559065             | parallel package `test` jobs + `test-templates`       | 0.5 min to 8.7 min (`worker` max)   |
+| CI, scheduled, on `main`, run 49811701986             | the whole run                                         | 64 minutes                          |
+| CI, pull request #441, run 49738227003                | every job outside the visual set                      | within about 11 minutes             |
+| CI, pull request #441, run 49738227003                | the 18 `visual-shard` jobs (6 shards × 3 parts), each | 14 to 59 minutes                    |
+| CI, pull request #441, run 49738227003                | the whole run                                         | 63 minutes                          |
+| CI, push run 43091979882 (`docs/specs/v2/ci-cost.md`) | the three `test (web, shard N/3)` jobs                | 3 min, 4 min 25 s, 5 min 27 s       |
 
 The visual shards set the length of the run. Shard 1, part 1 also builds the app for production and
 runs the performance budgets and `production.spec.ts` on it, after its own share of the
