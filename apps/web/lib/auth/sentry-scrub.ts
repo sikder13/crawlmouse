@@ -14,8 +14,9 @@
  *   body even with every layer off, so it cannot pin the body setting;
  * - `scrubDoorSecrets`, run on every event and transaction: walks the event's own plain objects
  *   and arrays (never the SDK's `sdkProcessingMetadata`, which holds the live scope and client);
- *   drops `cookie`, `cookies`, `set-cookie`, `token_hash`, `post_login_next` and span cookie-header
- *   keys at any depth; and replaces a `token_hash` or `code` query value (URL-encoded or not), a
+ *   drops `cookie`, `cookies`, `set-cookie`, `token_hash`, `authorization`, `proxy-authorization`,
+ *   `post_login_next` and span cookie- and authorization-header keys at any depth; replaces an
+ *   email address (S-02); and replaces a `token_hash` or `code` query value (URL-encoded or not), a
  *   `post_login_next=` value, a PostgREST `=eq.` filter value, the id after `/check/`,
  *   `/checks/`, `/audit/` or `/audits/` in a path, an emailed account link's token in its
  *   `/account/…/` path, a seat invitation's token in its `/invite/` path, a Slack webhook's secret
@@ -41,7 +42,14 @@ const SECRET_QUERY =
  * `http.request.header.cookie.<name>` attribute), the return target, and the token as a key.
  */
 const DROPPED_KEY =
-  /^(?:cookies?|set-cookie|token_hash)$|^http\.(?:request|response)\.header\.(?:cookie|set_cookie)\b|post_login_next/i;
+  /^(?:cookies?|set-cookie|token_hash|(?:proxy-)?authorization)$|^http\.(?:request|response)\.header\.(?:cookie|set_cookie|authorization)\b|post_login_next/i;
+/**
+ * An email address anywhere in a string (an error message, a URL, a log line; S-02), with its `@`
+ * plain or URL-encoded. The domain must end in a letter label, so a package spec such as
+ * `next@15.5.29` in a stack frame is left.
+ */
+const EMAIL =
+  /[A-Za-z0-9._%+-]+(?:@|%40)[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}(?![A-Za-z0-9-])/g;
 /** A `post_login_next=` pair inside a string (a cookie header, a log line): its value goes. */
 const NEXT_IN_STRING = /(post_login_next=)[^;&\s"]*/gi;
 /**
@@ -156,7 +164,8 @@ function scrub(value: unknown, seen: WeakSet<object>): unknown {
       .replace(SIGNED_TOKEN_QUERY, '$1[Filtered]')
       .replace(SHARE_LINK_PATH, '$1[Filtered]')
       .replace(REPORT_LINK_PATH, '$1[Filtered]')
-      .replace(DEPLOY_HOOK_PATH, '$1[Filtered]');
+      .replace(DEPLOY_HOOK_PATH, '$1[Filtered]')
+      .replace(EMAIL, '[Filtered]');
   }
   if (value === null || typeof value !== 'object') return value;
   if (seen.has(value)) return value;

@@ -62,6 +62,8 @@ export const CHECK_INPUTS = [
   'inngest/check-events.ts',
   'inngest/full-render-time.ts',
   'inngest/client.ts',
+  'inngest/failure-reporting.ts',
+  'packages/engine/src/text-safety.ts',
   'inngest/concurrency.ts',
   '.github/workflows/worker-staging.yml',
   'infra/supabase/migrations',

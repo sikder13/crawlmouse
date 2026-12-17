@@ -1,8 +1,9 @@
 import { serve } from 'inngest/next';
-import { inngest as workerInngest } from '@crawlmouse/inngest';
+import { setInngestFailureReporter, inngest as workerInngest } from '@crawlmouse/inngest';
 import { setAuditFailureReporter, setCrawlHealthReporter } from '@crawlmouse/inngest/audit';
 import { sentryAuditFailureReporter } from '@/lib/audit-failure-sentry';
 import { sentryCrawlHealthReporter } from '@/lib/audit-crawl-health-telemetry';
+import { sentryInngestFailureReporter } from '@/lib/inngest-failure-sentry';
 import { inngestFunctions } from '@/lib/v2/pipeline/functions';
 
 // Wire the worker's failure-reporter seam to the app's Sentry client (which is initialized here in
@@ -16,6 +17,10 @@ setAuditFailureReporter(sentryAuditFailureReporter);
 // v2 audits (the worker gates on result.crawlHealth), so this is inert on the v1 prod path until the
 // ENGINE_V2 flip. Separate `signal: crawl-degraded` tag — the `audit-failed` path above is unchanged.
 setCrawlHealthReporter(sentryCrawlHealthReporter);
+
+// Any step or run that fails its final attempt, in any function this route serves, reaches Sentry
+// with its function id and run id (S-02, inngest/failure-reporting.ts).
+setInngestFailureReporter(sentryInngestFailureReporter);
 
 // This route runs the audit worker (crawlee), which requires the Node.js runtime — never Edge. Pin
 // it explicitly (matching the Stripe webhook route) so a future default change can't move it.

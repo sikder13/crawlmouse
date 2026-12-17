@@ -13,3 +13,5 @@ export const BUILD_ENV = {
 
 export const SENTRY_ORIGIN = 'https://o0.ingest.sentry.invalid';
 export const CSP_REPORT_URL = `${SENTRY_ORIGIN}/api/0/security/?sentry_key=ciplaceholder`;
+/** The report-only policy's reports, under an environment of their own (the CI build has no VERCEL_ENV). */
+export const CSP_REPORT_ONLY_URL = `${CSP_REPORT_URL}&sentry_environment=csp-report-only`;

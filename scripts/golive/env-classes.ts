@@ -87,6 +87,10 @@ export const OPTIONAL_ENV: Why = {
   INNGEST_ENV:
     "the Inngest environment events are sent to and functions served in; set on staging and Preview, unset on production, which uses Inngest's default (settings-parity, c/036)",
   SENTRY_AUTH_TOKEN: 'build-time source-map upload; unset ships without source maps',
+  SENTRY_ENVIRONMENT:
+    'unset tags server events with VERCEL_ENV, else NODE_ENV (S-02, lib/sentry-runtime.ts)',
+  SENTRY_RELEASE:
+    'unset tags server events with VERCEL_GIT_COMMIT_SHA, the release the build plugin uploads source maps under (S-02, lib/sentry-runtime.ts)',
   SIGNIN_CANARY_TO:
     'unset, the sign-in canary is not registered; set, it runs every 10 minutes (CC-33 D6, docs/ops/uptime.md)',
   RENDER_MAX_BROWSER_SECONDS_PER_CHECK:

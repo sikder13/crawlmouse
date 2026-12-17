@@ -21,6 +21,10 @@
     "./v2/pipeline": {
       "types": "./src/v2/pipeline-surface.ts",
       "import": "./src/v2/pipeline-surface.ts"
+    },
+    "./text-safety": {
+      "types": "./src/text-safety.ts",
+      "import": "./src/text-safety.ts"
     }
   },
   "scripts": {
