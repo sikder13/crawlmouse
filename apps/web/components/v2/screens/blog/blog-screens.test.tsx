@@ -406,10 +406,8 @@ describe('Blog.module.css', () => {
       expect(m[1]!.trim()).toBe('var(--v2-card-shadow)');
   });
 
-  it('scrolls a table inside its box, and turns its one transition off under reduced motion', () => {
+  it('scrolls a table inside its box, and starts no transition: a hover swaps its colour', () => {
     expect(css).toMatch(/\.tableWrap\s*\{[^}]*overflow-x:\s*auto/);
-    expect(css).toMatch(
-      /@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.prose \.action\s*\{\s*transition:\s*none/,
-    );
+    expect(css).not.toMatch(/transition/);
   });
 });

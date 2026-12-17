@@ -533,7 +533,6 @@
   font-size: var(--v2-text-ui);
   font-weight: 600;
   text-decoration: none;
-  transition: border-color 0.15s;
 }
 
 .prose .action:hover {
@@ -776,11 +775,5 @@
   .afterList a {
     display: inline-block;
     padding: 6px 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .prose .action {
-    transition: none;
   }
 }
