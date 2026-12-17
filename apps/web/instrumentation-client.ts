@@ -1,5 +1,5 @@
 import posthog from 'posthog-js';
-import { beforeSendSampler } from '@/lib/analytics';
+import { beforeSend, clientGlobalProperties, registerGlobalProperties } from '@/lib/analytics';
 import { sentryBrowserOptions } from '@/lib/auth/sentry-scrub';
 import {
   BROWSER_STORES,
@@ -75,8 +75,22 @@ if (
       ),
       disable_session_recording: true, // do not record by default
       session_recording: { maskAllInputs: true, maskTextSelector: '[data-ph-mask]' },
-      before_send: beforeSendSampler,
+      // Sampling, then each page address written without ids or tokens (A-1, lib/analytics.ts).
+      before_send: beforeSend,
     });
+    registerGlobals();
+  };
+  // A-1: `app_env`, `app_version` and `internal` on every event, registered once PostHog runs.
+  const registerGlobals = () => {
+    if (!posthog.__loaded) return;
+    registerGlobalProperties(
+      posthog,
+      clientGlobalProperties(
+        window.location.hostname,
+        document.cookie,
+        process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA,
+      ),
+    );
   };
   if (mayStart()) startPostHog();
   else if (
@@ -118,9 +132,11 @@ if (
       now: () => new Date(),
     });
   firstTouch();
-  // On the banner's grant: start PostHog, then the first-touch cookie.
+  // On the banner's grant: start PostHog, register the global properties again, then the
+  // first-touch cookie.
   window.addEventListener(CONSENT_GRANTED_EVENT, () => {
     startPostHog();
+    registerGlobals();
     firstTouch();
   });
   // A choice made in another tab of this site reaches this one, and the page's own listeners (the
