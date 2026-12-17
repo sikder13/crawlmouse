@@ -14,7 +14,7 @@
  *
  * Every request goes through `safeFetch`, the engine's SSRF-guarded fetch.
  */
-import { readFileSync } from 'node:fs';
+import liveSites from '../../fixtures/qa-regression/live-sites.json' with { type: 'json' };
 import { extractPage, runAudit, safeFetch } from '@crawlmouse/engine';
 import { jsContentVerdict } from '../../packages/engine/src/analysis/js-content-verdict.js';
 import { isQueryVariant } from '../../packages/engine/src/v2/detectors/canonical-mismatch.js';
@@ -45,9 +45,7 @@ const MAX_FOLLOW = 6;
 const PAGE_CAP = 50;
 const AUDIT = { perHostConcurrency: 2, staggerMs: 250, pageTimeoutMs: 10_000 } as const;
 
-const SITES = JSON.parse(
-  readFileSync(new URL('../../fixtures/qa-regression/live-sites.json', import.meta.url), 'utf8'),
-) as { sites: Record<string, string | null> };
+const SITES: { sites: Record<string, string | null> } = liveSites;
 
 function siteFor(n: number): string | null {
   const flag = `--case${n}=`;
@@ -173,7 +171,7 @@ async function appShell(url: string): Promise<[Outcome, string]> {
   const page = await get(url);
   const body = /<body\b[^>]*>([\s\S]*)<\/body>/i.exec(page.body)?.[1] ?? page.body;
   const text = body
-    .replace(/<script\b[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<script\b[\s\S]*?<\/script\b[^>]*>/gi, ' ')
     .replace(/<style\b[\s\S]*?<\/style>/gi, ' ')
     .replace(/<[^>]+>/g, ' ');
   const rawWords = text.split(/\s+/).filter(Boolean).length;
