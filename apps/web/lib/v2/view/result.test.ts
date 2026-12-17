@@ -480,7 +480,7 @@ describe('the third card when there is no fix', () => {
     expect(v.first.body).toBe(
       'We found nothing to fix in what we measured. Text without JavaScript was not measured.',
     );
-    expect(JSON.stringify(v.first)).not.toMatch(/ships its text|get in|Keep it that way/);
+    expect(JSON.stringify(v.first)).not.toMatch(/ships its text|get in|Nothing material/);
   });
 
   it('names the AI crawlers that were not measured, from the check', () => {
@@ -720,7 +720,7 @@ describe('the fix to do first', () => {
     expect(met).toBeGreaterThan(0);
   });
 
-  it('does not mention steps when the fix it names has no packet', () => {
+  it('never names a fix with no packet: it has no steps, so it is held for review', () => {
     let met = 0;
     for (const name of NAMES) {
       const fix = firstFix(name, view(name));
@@ -729,11 +729,45 @@ describe('the fix to do first', () => {
       const v = view(name, (_, d) => {
         d.fixes.find((f) => f.id === fix.id)!.packet = null;
       });
-      expect(v.first).toMatchObject({ kind: 'fix', title: fix.title });
-      expect(v.first.body, name).not.toMatch(/steps|open, free/i);
+      expect(v.first.kind === 'fix' && v.first.title, name).not.toBe(fix.title);
+      expect(v.triage.fixNow, name).not.toContain(fix.id);
+      expect(v.triage.needsReview.find((r) => r.id === fix.id)?.reasons, name).toContain(
+        'no_steps',
+      );
       expect(v.first.body.endsWith('.'), name).toBe(true);
     }
     expect(met).toBeGreaterThan(0);
+  });
+
+  it('gives the reader one action when every fix is held for review, kept or not', () => {
+    const kinds = new Set<boolean>();
+    for (const name of NAMES) {
+      if (fixture(name).fixes.length === 0) continue;
+      const v = view(name, (_, d) => {
+        for (const f of d.fixes) f.packet = null;
+      });
+      if (v.fixes === null) continue;
+      // A check that did not measure every part keeps its unmeasured card (the review card does
+      // not replace it), and that card does not say nothing was found.
+      if (v.first.kind === 'unmeasured') {
+        expect(v.first.body, name).not.toContain('nothing to fix');
+        continue;
+      }
+      expect(v.first.kind, name).toBe('review');
+      if (v.first.kind !== 'review') continue;
+      const kept = v.keptUntil === null;
+      kinds.add(kept);
+      // Kept or not, the one action reviews the top held finding, by name.
+      const top = v.fixes.rows[0]!;
+      expect(v.first.label, name).toBe('Needs your review');
+      expect(v.first.title, name).not.toContain('Nothing material');
+      expect(v.first.action?.label, name).toMatch(/^Review: /);
+      expect(v.first.action?.href, name).toBe('#');
+      expect(v.first.title, name).toMatch(/^No confirmed fix to start with\. /);
+      expect(top).toBeDefined();
+    }
+    // The action no longer depends on keeping; an unkept result is met, so is the review card.
+    expect(kinds.has(false)).toBe(true);
   });
 });
 

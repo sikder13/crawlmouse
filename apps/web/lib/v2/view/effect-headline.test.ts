@@ -40,6 +40,16 @@ const rowOf = (d: FixtureDataset, name: FixtureName, id: string) =>
   resultOf(d, name).fixes!.rows.find((r) => r.key === id)!.points;
 const segmentOf = (d: FixtureDataset, name: FixtureName, f: Pick<Fix, 'section'>) =>
   sectionFixes(d, findCheck(d, FIRST_AUDIT[name]), f.section);
+/** A copy of `d` whose fix `id` is reproducible and retestable, so Fix now can hold it. */
+function eligible(d: FixtureDataset, id: string): FixtureDataset {
+  const out = structuredClone(d);
+  Object.assign(out.fixes.find((x) => x.id === id)!, {
+    confidence: 'likely',
+    status: 'open',
+    last_state: 'detected',
+  });
+  return out;
+}
 
 describe('the challenged site’s top fix, whose AI effect waits on two measured crawlers', () => {
   const d = fixture('challenged-site');
@@ -54,12 +64,17 @@ describe('the challenged site’s top fix, whose AI effect waits on two measured
     });
   });
 
-  it('reads as waiting on the Result’s first-fix card', () => {
-    const v = resultOf(d, 'challenged-site');
-    expect(v.first.kind === 'fix' && v.first.title).toBe(top.title);
-    const body = v.first.kind === 'fix' ? v.first.body : '';
-    expect(body).toContain(`${WAITING}.`);
-    expect(body).not.toMatch(/Technical SEO|\+0/);
+  it('is the Result’s confirm card, which says AI readability waits and gives no "+0"', () => {
+    // The edge withheld AI readability, so the edge fix is confirmed first (fix-triage.ts
+    // `edgeConfirm`), stored or made eligible, and its card says what waits instead of an effect.
+    for (const data of [d, eligible(d, CHALLENGED_TOP)]) {
+      const v = resultOf(data, 'challenged-site');
+      if (v.first.kind !== 'fix') throw new Error(`got ${v.first.kind}`);
+      expect(v.first.confirm).not.toBeNull();
+      expect(v.triage.fixNow[0]).toBe(top.id);
+      expect(v.first.body).toContain('AI readability stays withheld');
+      expect(v.first.body).not.toMatch(/\+0/);
+    }
   });
 
   it('reads as waiting in the Result’s fixes table', () => {
@@ -99,7 +114,9 @@ function headlines(
   pending: string[],
   refused: boolean,
 ): string[] {
-  const d = structuredClone(fixture(name));
+  // The challenged slot reaches the first-fix card only while Fix now can hold it (fix-triage.ts).
+  const d =
+    name === 'challenged-site' ? eligible(fixture(name), id) : structuredClone(fixture(name));
   const f = d.fixes.find((x) => x.id === id)!;
   f.section = section;
   f.effect = {
@@ -112,12 +129,15 @@ function headlines(
   if (refused) findCheck(d, FIRST_AUDIT[name]).technical_seo!.score = null;
   const out = [rowOf(d, name, id), headOf(d, name, id)];
   const v = resultOf(d, name);
-  if (v.first.kind === 'fix' && v.first.title === f.title) out.push(v.first.body);
+  // The challenged slot is the edge fix to confirm: its card states what was measured, not the
+  // fix's effect, so it is not one of the headlines this collects.
+  if (v.first.kind === 'fix' && !v.first.confirm && v.first.title === f.title)
+    out.push(v.first.body);
   const seg = segmentOf(d, name, f);
   const open = seg.open.find((x) => x.id === id);
   if (open) out.push(`${open.points} ${open.unit}`);
   // each slot reaches the views it is chosen for, so the property cannot pass by reaching none
-  expect(out).toHaveLength(name === 'challenged-site' ? 4 : 2);
+  expect(out).toHaveLength(name === 'challenged-site' ? 3 : 2);
   return out;
 }
 
