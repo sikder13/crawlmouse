@@ -167,7 +167,7 @@ describe('the changes job and the jobs it gates', () => {
   // warming, so each shard runs once per share of the routes, on its own runner (tests/visual/part.ts).
   // Two shares were enough until part 1 of shard 2 crossed the same line mid-run (CC-45 question 009:
   // run 44960197647, "approaching the used memory threshold, restarting"), so there are three.
-  describe('the visual shards split the preview routes in three', () => {
+  describe('the visual shards split the preview routes in six', () => {
     const shard = job('visual-shard') as Job & { strategy?: { matrix?: Record<string, unknown> } };
     const step = (name: string) => {
       const found = (shard.steps ?? []).find((s) => s.name === name);
@@ -175,36 +175,66 @@ describe('the changes job and the jobs it gates', () => {
       return found;
     };
 
-    it('has a part axis of 1, 2 and 3 beside the six shards', () => {
-      expect(shard.strategy?.matrix?.shard).toEqual([1, 2, 3, 4, 5, 6]);
-      expect(shard.strategy?.matrix?.part).toEqual([1, 2, 3]);
+    it('has a part axis of six beside the three shards', () => {
+      expect(shard.strategy?.matrix?.shard).toEqual([1, 2, 3]);
+      expect(shard.strategy?.matrix?.part).toEqual([1, 2, 3, 4, 5, 6]);
     });
 
     it.each(['Visual, layout and accessibility checks', 'Propose baselines from this run'])(
       '"%s" checks the job\'s share, so it proposes for the tests it ran',
       (name) => {
-        expect(step(name).env?.VISUAL_PART).toBe('${{ matrix.part }}/3');
+        expect(step(name).env?.VISUAL_PART).toBe('${{ matrix.part }}/6');
       },
     );
 
-    it('runs the production-build steps once, on shard 1 part 1, over every route', () => {
-      const once = (shard.steps ?? []).filter((s) =>
-        (s as { if?: string }).if?.includes('matrix.shard == 1'),
-      );
-      expect(once.map((s) => s.name)).toEqual([
+    it('leaves the production-build steps to their own jobs, which run beside the shards', () => {
+      const names = (shard.steps ?? []).map((s) => s.name);
+      for (const n of [
         'Production build for the budgets',
         'Runner probe',
         'Performance budgets, on next start',
         'Production checks, on next start',
         'Upload the flake register row',
         'On any Vercel environment the previews are a 404',
-      ]);
-      for (const s of once) {
-        expect((s as { if?: string }).if).toBe(
-          '${{ matrix.shard == 1 && matrix.part == 1 && !cancelled() }}',
-        );
-        expect(s.env?.VISUAL_PART).toBeUndefined();
+      ]) {
+        expect(names).not.toContain(n);
       }
+      const namesOf = (j: string) => (job(j).steps ?? []).map((s) => s.name);
+      expect(namesOf('visual-production-build')).toContain('Production build for the budgets');
+      expect(namesOf('visual-performance')).toEqual(
+        expect.arrayContaining([
+          'Runner probe',
+          'Performance budgets, on next start',
+          'Upload the flake register row',
+        ]),
+      );
+      expect(namesOf('visual-production-checks')).toEqual(
+        expect.arrayContaining([
+          'Production checks, on next start',
+          'On any Vercel environment the previews are a 404',
+        ]),
+      );
+      // The budgets measure the page alone: they keep a runner of their own.
+      expect(namesOf('visual-performance')).not.toContain('Production checks, on next start');
+      for (const j of ['visual-performance', 'visual-production-checks']) {
+        expect(needs(j)).toContain('visual-production-build');
+      }
+    });
+
+    it('runs the specs that do not loop over the previews in visual-once, and not in the route shards', () => {
+      const checks = (shard.steps ?? []).find(
+        (s) => s.name === 'Visual, layout and accessibility checks',
+      );
+      expect(checks?.env?.VISUAL_ROUTES_ONLY).toBe('1');
+      const once = job('visual-once') as Job & {
+        strategy?: { matrix?: { include?: { group: string; shard: number; shards: number }[] } };
+      };
+      expect(once.strategy?.matrix?.include).toEqual([
+        { group: 'motion', shard: 1, shards: 2 },
+        { group: 'motion', shard: 2, shards: 2 },
+        { group: 'pages', shard: 1, shards: 1 },
+        { group: 'small', shard: 1, shards: 1 },
+      ]);
     });
 
     it('names each artifact by its shard and its part, so the shares do not collide', () => {
@@ -220,7 +250,14 @@ describe('the changes job and the jobs it gates', () => {
   });
 
   it('the required visual check needs both, and always runs', () => {
-    expect(needs('visual')).toEqual(['changes', 'visual-shard']);
+    expect(needs('visual')).toEqual([
+      'changes',
+      'visual-shard',
+      'visual-once',
+      'visual-production-build',
+      'visual-performance',
+      'visual-production-checks',
+    ]);
     expect(job('visual').if).toBe('${{ always() }}');
   });
 
@@ -276,21 +313,37 @@ describe('the build artifact security-browser and zap-baseline start', () => {
 describe('the rule the required visual check applies', () => {
   const [step] = job('visual').steps ?? [];
 
-  it('reads the three results and the gate through env', () => {
+  it('reads the results of every visual job, and the gate, through env', () => {
     expect(step?.env).toEqual({
       SHARDS: '${{ needs.visual-shard.result }}',
+      ONCE: '${{ needs.visual-once.result }}',
+      PROD_BUILD: '${{ needs.visual-production-build.result }}',
+      PERF: '${{ needs.visual-performance.result }}',
+      PROD_CHECKS: '${{ needs.visual-production-checks.result }}',
       CHANGES: '${{ needs.changes.result }}',
       VISUAL: '${{ needs.changes.outputs.visual }}',
       GATE: '${{ needs.changes.outputs.gate }}',
     });
   });
 
-  function rule(SHARDS: string, CHANGES: string, VISUAL: string, GATE = 'open') {
+  // The once jobs, the production build, the budgets and the production checks run under the same
+  // condition as the shards, so unless a case says otherwise they end as the shards did.
+  function rule(
+    SHARDS: string,
+    CHANGES: string,
+    VISUAL: string,
+    GATE = 'open',
+    others: { once?: string; prodBuild?: string; perf?: string; prodChecks?: string } = {},
+  ) {
     return spawnSync('bash', ['-c', step?.run ?? 'exit 99'], {
       env: {
         NODE_ENV: 'test',
         PATH: process.env.PATH ?? '/usr/bin:/bin',
         SHARDS,
+        ONCE: others.once ?? SHARDS,
+        PROD_BUILD: others.prodBuild ?? SHARDS,
+        PERF: others.perf ?? SHARDS,
+        PROD_CHECKS: others.prodChecks ?? SHARDS,
         CHANGES,
         VISUAL,
         GATE,

@@ -9,7 +9,8 @@
  * redirects (a stopped 3xx, or a 200 that landed elsewhere) or is gone, or to a page that declares a
  * canonical elsewhere (not in canonical form). A target robots.txt kept our crawler from, and not
  * every search engine, is unread. A link to the page
- * from a crawled 200 page is a link under a non-canonical URL. Any proven condition decides;
+ * from a crawled 200 page is a link under a non-canonical URL, unless the page is a query-string
+ * variant of its canonical (`isQueryVariant`: a pricing selector's annual URL). Any proven condition decides;
  * otherwise an unread fact leaves the record indeterminate, and "nothing links here" needs
  * `absenceUnproven` (scope.ts) to find nothing the crawl missed.
  */
@@ -36,6 +37,23 @@ const parse = (url: string): URL | null => {
     return null;
   }
 };
+
+/**
+ * The page is a query-string variant of its canonical: the same host and path, differing only in the
+ * query (a pricing selector's `?billing=annual`, a sort or a filter). Linking to such a variant is how
+ * the selector works, so a link to it is not a link under a non-canonical URL to change (S-07).
+ */
+export function isQueryVariant(page: string, target: string): boolean {
+  const from = parse(page);
+  const to = parse(target);
+  if (from === null || to === null || from.search === '') return false;
+  return (
+    from.protocol === to.protocol &&
+    sameHostIgnoringWww(from, to) &&
+    from.pathname === to.pathname &&
+    from.search !== to.search
+  );
+}
 
 /** What the canonical's target shows: a broken canonical, an unread fact, or nothing wrong. */
 function judgeTarget(page: string, target: string, s: Scope): TargetFinding {
@@ -91,7 +109,10 @@ function judge(url: string, s: Scope): Detection | null {
   const found = judgeTarget(url, target, s);
   const conditions: Condition[] = [];
   if (found !== null && 'condition' in found) conditions.push(found.condition);
-  if (inbound.length > 0) conditions.push('linked_under_non_canonical');
+  // A selector's variant linked from the site keeps its links: only a broken target is reported.
+  if (inbound.length > 0 && !isQueryVariant(url, target)) {
+    conditions.push('linked_under_non_canonical');
+  }
   const at = s.resolve(target);
   const pages = s.page.has(at) ? [url, at] : [url];
   const base = { affected: [url], pages, edges: inbound, measured: inbound.length };

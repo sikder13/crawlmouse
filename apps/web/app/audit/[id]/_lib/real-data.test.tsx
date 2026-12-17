@@ -167,14 +167,29 @@ describe('/audit/[id]: the result of a measured check, read by a visitor', () =>
     });
     for (const [read, has] of [
       [one, fix.packet !== null],
-      [shaped(null), false],
       [shaped(packet), true],
     ] as const) {
       const data = resultOf(read);
       expect(data.first).toMatchObject({ kind: 'fix', title: fix.title });
+      expect(data.triage.fixNow[0]).toBe(fix.id);
       expect(STEPS.test(data.first.body)).toBe(has);
       expect(STEPS.test(html(<CheckPage read={read} />).replace(/&#x27;/g, "'"))).toBe(has);
     }
+    // S-07: with no packet, no fix has steps, so none is in Fix now and none is named first. The
+    // card asks for a review (never "nothing material is wrong" while findings exist), offers no
+    // steps, and still gives one action.
+    const bare = shaped(null);
+    const data = resultOf(bare);
+    expect(data.triage.fixNow).toEqual([]);
+    expect(data.triage.needsReview.find((r) => r.id === fix.id)?.reasons).toContain('no_steps');
+    expect(data.first).toMatchObject({ kind: 'review', label: 'Needs your review' });
+    expect(data.first.title).toMatch(
+      /^No confirmed fix to start with\. .+ need(s)? a look first\.$/,
+    );
+    expect(STEPS.test(data.first.body)).toBe(false);
+    const markup = html(<CheckPage read={bare} />).replace(/&#x27;/g, "'");
+    expect(STEPS.test(markup)).toBe(false);
+    expect(primaries(markup)).toHaveLength(1);
   });
 
   it('renders no control that has no route in this step', () => {

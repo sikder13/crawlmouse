@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { searchVerdicts, site, u, type PageSpec } from '../../../fixtures/v2/detectors/builders.js';
 import { SEARCH_ENGINES } from './scope.js';
-import { detectCanonicalMismatch } from './canonical-mismatch.js';
+import { detectCanonicalMismatch, isQueryVariant } from './canonical-mismatch.js';
 import type { Detection } from './types.js';
 
 const of = (out: Detection[], path: string) => out.find((d) => d.key === `canonical:${u(path)}`);
@@ -175,6 +175,66 @@ describe('canonical_mismatch', () => {
     const d = of(detectCanonicalMismatch(s), '/p');
     expect(d).toMatchObject({ state: 'detected', conditions: ['linked_under_non_canonical'] });
     expect(d!.evidence.edges).toEqual([{ from_url: u('/'), to_url: u('/p') }]);
+  });
+
+  describe('a pricing selector’s variants (S-07)', () => {
+    // /pricing's selector links to /pricing?billing=annual, which declares /pricing as canonical.
+    const selector = (canonical: string, extra: PageSpec[] = []) =>
+      site([
+        { path: '/', links: ['/pricing'], facts: self('/') },
+        {
+          path: '/pricing',
+          links: ['/pricing?billing=annual', '/pricing?billing=monthly'],
+          facts: self('/pricing'),
+        },
+        { path: '/pricing?billing=annual', facts: { canonical: { href: u(canonical) } } },
+        { path: '/pricing?billing=monthly', facts: { canonical: { href: u(canonical) } } },
+        ...extra,
+      ]);
+
+    it('gives no advice to change the links to the annual and monthly variants', () => {
+      const out = detectCanonicalMismatch(selector('/pricing'));
+      for (const path of ['/pricing?billing=annual', '/pricing?billing=monthly']) {
+        const d = of(out, path)!;
+        expect(d.state, path).toBe('not_detected');
+        expect(d.conditions, path).not.toContain('linked_under_non_canonical');
+      }
+    });
+
+    it('still reports a variant whose canonical is broken', () => {
+      const s = site([
+        { path: '/', links: ['/pricing?billing=annual'], facts: self('/') },
+        { path: '/pricing?billing=annual', facts: { canonical: { href: u('/pricing') } } },
+        { path: '/pricing', status: 410, kind: 'status' },
+      ]);
+      expect(of(detectCanonicalMismatch(s), '/pricing?billing=annual')).toMatchObject({
+        state: 'detected',
+        conditions: ['canonical_target_gone'],
+      });
+    });
+
+    it('still reports a link to a different path that declares another canonical', () => {
+      const s = site([
+        { path: '/', links: ['/plans?billing=annual'], facts: self('/') },
+        { path: '/plans?billing=annual', facts: { canonical: { href: u('/pricing') } } },
+        { path: '/pricing', facts: self('/pricing') },
+      ]);
+      expect(of(detectCanonicalMismatch(s), '/plans?billing=annual')).toMatchObject({
+        state: 'detected',
+        conditions: ['linked_under_non_canonical'],
+      });
+    });
+
+    it('isQueryVariant: same host and path, a query that differs', () => {
+      expect(isQueryVariant(u('/pricing?billing=annual'), u('/pricing'))).toBe(true);
+      expect(isQueryVariant(u('/pricing?billing=annual'), u('/pricing?billing=monthly'))).toBe(
+        true,
+      );
+      expect(isQueryVariant(u('/pricing'), u('/pricing'))).toBe(false);
+      expect(isQueryVariant(u('/p'), u('/c'))).toBe(false);
+      expect(isQueryVariant(u('/plans?billing=annual'), u('/pricing'))).toBe(false);
+      expect(isQueryVariant(u('/pricing?b=1'), 'https://other.test/pricing')).toBe(false);
+    });
   });
 
   it('a proven condition decides even when another is unknown', () => {

@@ -117,7 +117,13 @@ describe('fix 1 in full on the overview (d1/092)', () => {
         /Copy as a prompt/.test(b.textContent ?? ''),
       );
       expect(Boolean(copy)).toBe(data.first.prompt !== null);
-      expect(card!.querySelector('a')?.getAttribute('href')).toBe(data.first.href);
+      const open = [...card!.querySelectorAll('a')].find((a) => a.textContent === 'Open the fix');
+      expect(open?.getAttribute('href')).toBe(data.first.href);
+      // The edge fix to confirm leads with its re-check, wired to the re-run route.
+      const recheck = [...card!.querySelectorAll('a')].find((a) =>
+        /re-check now/.test(a.textContent ?? ''),
+      );
+      expect(recheck?.getAttribute('href') ?? null).toBe(data.first.confirm?.recheck.href ?? null);
     },
   );
 });

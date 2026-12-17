@@ -1,6 +1,8 @@
 import { totalmem } from 'node:os';
+import { readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from './pw';
-import { ONCE_SPECS, parsePart } from './part';
+import { ONCE_GROUPS, ONCE_SPECS, parseOnceGroup, parsePart } from './part';
 
 /**
  * Visual harness for the v2 design system: screenshots, layout, accessibility and motion checks
@@ -17,6 +19,18 @@ const CI = Boolean(process.env.CI);
 const START = process.env.VISUAL_SERVER === 'start';
 /** This job's share of the preview routes (part.ts); the specs that do not loop over them run in the first. */
 const PART = parsePart(process.env.VISUAL_PART);
+/**
+ * A `visual-once` job (CI): only the specs of this group of ONCE_SPECS. The route shards set
+ * VISUAL_ROUTES_ONLY=1 and leave the ONCE_SPECS out, since the once jobs run them. Neither set, as
+ * on a local run, every spec runs.
+ */
+const ONCE_GROUP = parseOnceGroup(process.env.VISUAL_ONCE_GROUP);
+const ROUTES_ONLY = process.env.VISUAL_ROUTES_ONLY === '1';
+if (ONCE_GROUP && ROUTES_ONLY)
+  throw new Error('VISUAL_ONCE_GROUP and VISUAL_ROUTES_ONLY=1 exclude each other');
+const ALL_SPECS = readdirSync(fileURLToPath(new URL('.', import.meta.url))).filter((f) =>
+  f.endsWith('.spec.ts'),
+);
 
 export default defineConfig({
   testDir: '.',
@@ -28,7 +42,12 @@ export default defineConfig({
     // The budgets are set for the production build: they run only on next start.
     ...(process.env.VISUAL_PERF && START ? [] : [/perf\.spec\.ts$/]),
     ...(START ? [] : [/production\.spec\.ts$/]),
-    ...(PART.k > 1 ? ONCE_SPECS.map((f) => `**/${f}`) : []),
+    ...(ROUTES_ONLY || (PART.k > 1 && !ONCE_GROUP) ? ONCE_SPECS.map((f) => `**/${f}`) : []),
+    ...(ONCE_GROUP
+      ? ALL_SPECS.filter((f) => !(ONCE_GROUPS[ONCE_GROUP] as readonly string[]).includes(f)).map(
+          (f) => `**/${f}`,
+        )
+      : []),
   ],
   // Compiles each preview route once before the tests (warm-routes.ts).
   globalSetup: './warm-routes.ts',
