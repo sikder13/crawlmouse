@@ -31,9 +31,11 @@ describe('shouldSendEvent', () => {
 });
 
 describe('FUNNEL_EVENTS list-drift lock', () => {
-  it('has exactly the 73 funnel events (7 launch + 9 conversion-spine + 10 SPEC 04 viral loop + 7 SPEC 05 AI + 2 CC-25 account door + 6 CC-22b public check flow + 2 CC-26b + 5 CC-27b + 3 CC-28 monitoring + 3 CC-29 + 10 CC-31 + 7 CC-41 payment events + 1 CC-41 sign-up + 1 CC-41 survey trigger) with no duplicates', () => {
-    expect(FUNNEL_EVENTS.length).toBe(73);
-    expect(new Set(FUNNEL_EVENTS).size).toBe(73);
+  it('has exactly the 74 funnel events (7 launch + 1 A-1 rename + 9 conversion-spine + 10 SPEC 04 viral loop + 7 SPEC 05 AI + 2 CC-25 account door + 6 CC-22b public check flow + 2 CC-26b + 5 CC-27b + 3 CC-28 monitoring + 3 CC-29 + 10 CC-31 + 7 CC-41 payment events + 1 CC-41 sign-up + 1 CC-41 survey trigger) with no duplicates', () => {
+    expect(FUNNEL_EVENTS.length).toBe(74);
+    expect(new Set(FUNNEL_EVENTS).size).toBe(74);
+    // A-1: the snake_case name of `email-captured`, sent beside it for one release.
+    expect(FUNNEL_EVENTS).toContain('email_captured');
     for (const e of [
       'pricing_viewed',
       'plan_chosen',

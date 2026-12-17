@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { FUNNEL_EVENTS } from '../../analytics-events';
+import { serverGlobalProperties } from '../../analytics-server';
 import { AGENCY_EVENTS, agencyCaptureFor, agencyCaptureWithoutRequest } from './events';
 
 const ACCOUNT = '0b1f6c1e-5a55-4d6e-9d2c-3f1c1b7a9e10';
@@ -38,6 +39,7 @@ describe('the agency events', () => {
           role: 'developer',
           scoped: true,
           account_id: ACCOUNT,
+          ...serverGlobalProperties(),
           $process_person_profile: false,
           $geoip_disable: true,
         },

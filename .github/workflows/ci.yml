@@ -1,13 +1,13 @@
 name: CI
 
-# Every push runs the cheap jobs. The visual set (the six visual shards, security-browser and
-# zap-baseline) runs when a branch is up for merge: on main, when the branch has an open pull
-# request, when a pull request is opened, reopened or marked ready (the `pull_request` trigger, those
-# three types only), or when the workflow is dispatched by hand with `visual: true`. On any other push
-# the `changes` job defers it and the `visual` job takes another name, so the required check `visual`
-# is never reported for that commit. A push whose commit also has a pull_request run (the run that
-# opening a pull request starts) defers it too: that run reports `visual`, so the set runs once per
-# head. docs/specs/v2/ci-cost.md has the rules and their costs.
+# A push to main runs everything. A pull request runs on the `pull_request` trigger only: when it is
+# opened, reopened or marked ready, and on every later push to its branch (`synchronize`). Pushes to
+# other branches start no run, so each pull request head is tested once instead of by a push run and
+# a pull_request run. A branch with no pull request is not tested until one is opened; a dispatch with
+# `visual: true` still runs the visual set on any branch. On a pull request the `changes` job's path
+# filter decides whether the visual set (the six visual shards, security-browser and zap-baseline)
+# can be affected; when it cannot, the `visual` job takes another name and passes.
+# docs/specs/v2/ci-cost.md has the rules and their costs.
 #
 # A pull request event runs every job, not only the visual set: a job skipped by a condition reports
 # success, and a skipped twin of a required check on the head commit could stand in for one that
@@ -20,9 +20,9 @@ name: CI
 # GitHub emails the user who last edited the schedule.
 on:
   push:
-    branches: ['**']
+    branches: [main]
   pull_request:
-    types: [opened, reopened, ready_for_review]
+    types: [opened, reopened, ready_for_review, synchronize]
   workflow_dispatch:
     inputs:
       visual:

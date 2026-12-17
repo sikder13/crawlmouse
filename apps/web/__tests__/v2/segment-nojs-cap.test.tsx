@@ -9,7 +9,7 @@ import { nojsView } from '../../lib/v2/view/segment/nojs';
 import { asFirstSeen, edited } from '../../lib/v2/view/segment/test-helpers';
 
 const LINE =
-  '2 of the 8 rendered pages behind this share reached the 5 s render limit and were read as they stood, possibly still loading.';
+  'Could not confirm 2 of the 8 rendered pages behind this share: they reached the 5 s render limit and were read as they stood, possibly still loading.';
 
 function html(cap?: { pages: number; of: number; cap_ms: number }) {
   const { d, id } = edited('bad-site', (c) => {

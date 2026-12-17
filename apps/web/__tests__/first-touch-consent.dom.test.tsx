@@ -19,7 +19,19 @@ const ph = vi.hoisted(() => ({
   opt_in_capturing: vi.fn(),
   opt_out_capturing: vi.fn(),
   set_config: vi.fn(),
+  register: vi.fn(),
+  unregister: vi.fn(),
+  /** `present`: the stub has register/unregister; `missing`: it has neither; `throws`: both throw. */
+  superProps: 'present' as 'present' | 'missing' | 'throws',
 }));
+
+const superProp = (f: (...a: unknown[]) => unknown) =>
+  ph.superProps === 'missing'
+    ? undefined
+    : (...a: unknown[]) => {
+        if (ph.superProps === 'throws') throw new Error('super properties unavailable');
+        return f(...a);
+      };
 
 vi.mock('posthog-js', () => ({
   default: {
@@ -41,6 +53,12 @@ vi.mock('posthog-js', () => ({
       ph.optedOut = true;
     },
     set_config: ph.set_config,
+    get register() {
+      return superProp(ph.register);
+    },
+    get unregister() {
+      return superProp(ph.unregister);
+    },
   },
 }));
 vi.mock('@sentry/nextjs', () => ({
@@ -60,6 +78,10 @@ function clearCookies() {
 /** A Supabase session cookie's name and a value: what `hasSessionCookie` reads as signed in. */
 const SESSION = 'sb-testref-auth-token=x';
 
+/** The build's commit sha, and the globals a jsdom page (host `localhost`) registers with it. */
+const SHA = '0123456789abcdef0123456789abcdef01234567';
+const GLOBALS = { app_env: 'preview', app_version: '0123456' };
+
 /** The window listeners each load of instrumentation-client adds, removed after each case. */
 const added: [string, EventListenerOrEventListenerObject][] = [];
 const addListener = window.addEventListener.bind(window);
@@ -71,6 +93,7 @@ async function load(path: string, cookies: string[] = []) {
     addListener(type, listener, options);
   });
   vi.stubEnv('NEXT_PUBLIC_POSTHOG_KEY', ['phc', 'test'].join('_'));
+  vi.stubEnv('NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA', SHA);
   for (const c of cookies) document.cookie = `${c}; Path=/`;
   window.history.replaceState(null, '', path);
   await import('../instrumentation-client');
@@ -82,7 +105,15 @@ beforeEach(() => {
   localStorage.clear();
   ph.loaded = false;
   ph.optedOut = false;
-  for (const f of [ph.init, ph.opt_in_capturing, ph.opt_out_capturing, ph.set_config]) {
+  ph.superProps = 'present';
+  for (const f of [
+    ph.init,
+    ph.opt_in_capturing,
+    ph.opt_out_capturing,
+    ph.set_config,
+    ph.register,
+    ph.unregister,
+  ]) {
     f.mockClear();
   }
 });
@@ -105,6 +136,25 @@ describe('instrumentation-client', () => {
       landing_path: '/blog/x',
     });
   });
+
+  it('registers the global properties once PostHog starts (A-1)', async () => {
+    await load('/blog/x', ['cm_consent_required=0']);
+    expect(ph.register.mock.calls).toEqual([[GLOBALS]]);
+    expect(ph.unregister.mock.calls).toEqual([['internal']]);
+  });
+
+  it.each(['missing', 'throws'] as const)(
+    'starts PostHog and writes cm_ft when the client’s register/unregister is %s',
+    async (mode) => {
+      ph.superProps = mode;
+      await load('/blog/x?utm_source=linkedin', ['cm_consent_required=0']);
+      expect(ph.init).toHaveBeenCalledTimes(1);
+      expect(firstTouchFromCookies(document.cookie)).toMatchObject({
+        utm_source: 'linkedin',
+        landing_path: '/blog/x',
+      });
+    },
+  );
 
   it('does not start PostHog, and writes no cm_ft, before consent where it is required', async () => {
     await load('/?utm_source=linkedin', ['cm_consent_required=1']);
@@ -139,9 +189,39 @@ describe('instrumentation-client', () => {
       utm_source: 'reddit',
       landing_path: '/guides/a',
     });
+    // Registered after `init`, and again by the grant listener.
+    expect(ph.register.mock.calls).toEqual([[GLOBALS], [GLOBALS]]);
     act(() => root.unmount());
     host.remove();
   });
+
+  it.each(['missing', 'throws'] as const)(
+    'on the banner grant, still writes cm_ft when the client’s register/unregister is %s',
+    async (mode) => {
+      ph.superProps = mode;
+      const granted = vi.fn();
+      window.addEventListener('cm:consent-granted', granted);
+      await load('/guides/a?utm_source=reddit', ['cm_consent_required=1']);
+      const { CookieConsent } = await import('@/components/consent/CookieConsent');
+      const host = document.createElement('div');
+      document.body.append(host);
+      const root: Root = createRoot(host);
+      act(() => root.render(<CookieConsent />));
+      const allow = [...host.querySelectorAll('button')].find(
+        (b) => b.textContent === 'Allow analytics',
+      );
+      act(() => allow!.click());
+      expect(ph.init).toHaveBeenCalledTimes(1);
+      expect(granted).toHaveBeenCalledTimes(1);
+      expect(firstTouchFromCookies(document.cookie)).toMatchObject({
+        utm_source: 'reddit',
+        landing_path: '/guides/a',
+      });
+      window.removeEventListener('cm:consent-granted', granted);
+      act(() => root.unmount());
+      host.remove();
+    },
+  );
 
   it('never overwrites a cm_ft already there', async () => {
     const kept = encodeURIComponent(

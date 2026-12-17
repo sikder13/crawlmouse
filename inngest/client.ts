@@ -8,6 +8,13 @@ import type {
   CheckFinished,
   CheckRequested,
 } from './check-events';
+import { failureReportingMiddleware } from './failure-reporting';
+
+export {
+  setInngestFailureReporter,
+  type InngestFailureReport,
+  type InngestFailureReporter,
+} from './failure-reporting';
 
 type Events = {
   'audit.requested': {
@@ -110,4 +117,7 @@ type Events = {
 export const inngest = new Inngest({
   id: 'crawlmouse',
   schemas: new EventSchemas().fromRecord<Events>(),
+  // A step or run that fails its final attempt is reported, with its function and run ids, to the
+  // reporter the web app registers (failure-reporting.ts, S-02).
+  middleware: [failureReportingMiddleware],
 });

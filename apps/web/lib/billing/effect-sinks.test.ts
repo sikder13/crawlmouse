@@ -28,6 +28,7 @@ vi.mock('./stripe-account', () => ({
   stripeAccount: () => ({ subscriptions: { retrieve: h.retrieve, cancel: h.cancel } }),
 }));
 
+import { serverGlobalProperties } from '../analytics-server';
 import { billingDispatcher, productionSinks } from './effect-sinks';
 
 beforeEach(() => {
@@ -124,6 +125,7 @@ describe('productionSinks capture', () => {
             plan: 'pro',
             attempt: 2,
             account_id: 'acct-1',
+            ...serverGlobalProperties(),
             $process_person_profile: false,
             $geoip_disable: true,
           },

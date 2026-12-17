@@ -22,6 +22,7 @@ import {
   skippable,
 } from '../../../../.github/workflows/scripts/changes.mjs';
 import tailwindConfig from '../../tailwind.config';
+import { requiredChecks } from '../helpers/required-checks';
 
 // CI's trigger, CodeQL's condition, and when the visual shards, security-browser and zap-baseline
 // run (.github/workflows/ci.yml, .github/workflows/scripts/changes.mjs). The workflow is parsed with
@@ -62,10 +63,10 @@ function needs(name: string): string[] {
 }
 
 describe('ci.yml triggers', () => {
-  it('runs on pushes, a pull request opened, reopened or marked ready, a dispatch, and nightly', () => {
+  it('runs on pushes to main, a pull request opened, reopened, marked ready or pushed to, a dispatch, and nightly', () => {
     expect(ci.on).toEqual({
-      push: { branches: ['**'] },
-      pull_request: { types: ['opened', 'reopened', 'ready_for_review'] },
+      push: { branches: ['main'] },
+      pull_request: { types: ['opened', 'reopened', 'ready_for_review', 'synchronize'] },
       workflow_dispatch: {
         inputs: {
           visual: {
@@ -90,14 +91,19 @@ describe('ci.yml triggers', () => {
     expect(ci.concurrency['cancel-in-progress']).toBe("${{ github.ref != 'refs/heads/main' }}");
   });
 
-  // A pull request's later pushes run the visual set from the push itself (its pull request is open),
-  // so a pull_request run on `synchronize` would only run everything a second time.
-  it('runs on a pull request only when it is opened, reopened or marked ready', () => {
+  // Pushes to a branch other than main start no run, so a pull request's later pushes are tested by
+  // its `synchronize` run. Each head gets one run, not a push run and a pull_request run.
+  it('runs on a pull request when it is opened, reopened, marked ready or pushed to', () => {
     expect((ci.on as { pull_request: { types: string[] } }).pull_request.types).toEqual([
       'opened',
       'reopened',
       'ready_for_review',
+      'synchronize',
     ]);
+  });
+
+  it('runs on a push only to main', () => {
+    expect((ci.on as { push: { branches: string[] } }).push.branches).toEqual(['main']);
   });
 });
 
@@ -1024,22 +1030,16 @@ describe('migrations-append-only, the commit it compares with', () => {
   });
 });
 
-// The ruleset protect-main requires these checks by name. Each must be reported by exactly one job of
-// ci.yml (a matrix job once per value), or a rename would leave a requirement no job can meet.
+// The ruleset protect-main requires these checks by name; docs/ops/ci-timing.md lists them, and
+// __tests__/docs-required-checks.test.ts holds that list to its shape. Each must be reported by
+// exactly one job of ci.yml (a matrix job once per value), or a rename would leave a requirement no
+// job can meet.
 describe('the required checks', () => {
-  const REQUIRED = [
-    'build',
-    'lint',
-    'typecheck',
-    'test (web)',
-    'test (engine)',
-    'test (inngest)',
-    'test (timing)',
-    'gitleaks',
-    'osv-scanner',
-    'visual',
-    'migrations-append-only',
-  ];
+  const REQUIRED = requiredChecks().map((r) => r.check);
+
+  it('the list is not empty', () => {
+    expect(REQUIRED.length).toBeGreaterThan(0);
+  });
 
   /**
    * The check names a job reports: its name, or its id, once per matrix value it names. A name of

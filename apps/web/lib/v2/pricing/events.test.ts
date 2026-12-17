@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { captureServerEvent, type CaptureBody } from '../../analytics-server';
+import {
+  captureServerEvent,
+  serverGlobalProperties,
+  type CaptureBody,
+} from '../../analytics-server';
 import { CONSENT_DECISION_COOKIE } from '../../consent';
 import { pricingCapture } from './events';
 
@@ -31,7 +35,10 @@ describe('pricingCapture', () => {
         properties: {
           interval: 'year',
           signedIn: true,
+          // A-1: the snake_case name too, for one release, and the global properties.
+          signed_in: true,
           account_id: ACCOUNT,
+          ...serverGlobalProperties(),
           $process_person_profile: false,
           $geoip_disable: true,
         },
