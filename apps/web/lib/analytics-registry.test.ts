@@ -141,6 +141,42 @@ describe('the events registry (CC-41 D6)', () => {
     }
   });
 
+  it('sends no server event a second time from the browser (A-2)', () => {
+    const both = (names as EventName[]).filter((n) => {
+      const sides = new Set(EVENT_REGISTRY[n].senders.map((s) => s.side));
+      return sides.has('browser') && sides.has('server');
+    });
+    // The three whose browser and server senders are for different actions (a v1 mint and a v2
+    // mint; the first login's trial and site, and the trial and site routes).
+    expect(both.sort()).toEqual(['report_minted', 'site_added', 'trial_started']);
+    for (const n of [
+      'check_started',
+      'check_finished',
+      'report_viewed',
+      'subscription_started',
+    ] as const) {
+      expect(
+        EVENT_REGISTRY[n].senders.map((s) => s.side),
+        n,
+      ).not.toContain('browser');
+    }
+    // And no source file sends one through the browser's track() or trackRaw().
+    const serverOnly = (names as EventName[]).filter((n) =>
+      EVENT_REGISTRY[n].senders.every((s) => s.side === 'server'),
+    );
+    expect(serverOnly).toContain('check_started');
+    const browserSend = /\btrack(?:Raw)?\(\s*['"`]([^'"`$\n]+)['"`]/g;
+    const offenders = ['app', 'components', 'lib']
+      .flatMap((d) => sourceFiles(join(WEB_ROOT, d)))
+      .flatMap((f) =>
+        [...readFileSync(f, 'utf8').matchAll(browserSend)]
+          .map((m) => m[1]!)
+          .filter((n) => (serverOnly as string[]).includes(n))
+          .map((n) => `${f}: ${n}`),
+      );
+    expect(offenders).toEqual([]);
+  });
+
   it('marks a survey trigger only where a browser sends the event', () => {
     const triggers = (names as EventName[]).filter((n) => EVENT_REGISTRY[n].surveyTrigger);
     expect(triggers.sort()).toEqual(['fix_done_confirmed', 'result_viewed']);

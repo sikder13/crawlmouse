@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Button } from '../../Button';
-import { CopyText } from './CopyText';
+import { CopyText, type CopiedFix } from './CopyText';
 import layout from '../../layout.module.css';
 import styles from './SegmentScreen.module.css';
 
@@ -14,9 +14,12 @@ export function PacketActions({
   primary,
   ask,
   className,
+  fix,
   children,
 }: {
   prompt: string;
+  /** The fix the packet is for: a copy sends `fix_copied` (A-2). */
+  fix?: CopiedFix;
   /** The copy button is the page's orange element (FACTS orange convention). */
   primary: boolean;
   /** Null where there is no keep bar to open (a kept audit): the email ask is then left out. */
@@ -26,7 +29,12 @@ export function PacketActions({
 }) {
   return (
     <div className={[layout.row, styles.packetActions, className].filter(Boolean).join(' ')}>
-      <CopyText text={prompt} variant={primary ? 'primary' : 'default'} size="md">
+      <CopyText
+        text={prompt}
+        variant={primary ? 'primary' : 'default'}
+        size="md"
+        {...(fix ? { fix } : {})}
+      >
         Copy as a prompt for your coding tool
       </CopyText>
       {ask ? (

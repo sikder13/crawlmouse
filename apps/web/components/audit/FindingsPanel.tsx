@@ -49,7 +49,7 @@ export function FindingsPanel({ groups }: { groups: FindingGroup[] }) {
             </ul>
             {g.hidden > 0 && (
               <div className="mt-4">
-                <UpgradeCard headline={`${g.hidden} more ${label.toLowerCase()} are hiding.`} sub="See them all + export CSV" />
+                <UpgradeCard headline={`${g.hidden} more ${label.toLowerCase()} are hiding.`} sub="See them all + export CSV" trigger="hidden_findings" />
               </div>
             )}
           </Card>

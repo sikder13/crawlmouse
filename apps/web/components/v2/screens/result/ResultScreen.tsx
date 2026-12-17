@@ -14,7 +14,9 @@ import { ACCOUNT_NAV } from '../../../../lib/v2/view/account-actions';
 import { MapSvg } from '../../map/MapSvg';
 import type { DoorView, GradeView, ResultView } from '../../../../lib/v2/view/result';
 import { capitalise, count, numberWord, plural } from '../../../../lib/v2/words';
-import { AuditLink, AuditLinkWords } from './AuditPage';
+import { findingOfDoor } from '../../../analytics/funnel-props';
+import { AuditLink, AuditLinkWords, UpgradeButton, UpgradePromptShown } from './AuditPage';
+import { FindingFold } from './FindingFold';
 import { KeepBar } from './KeepBar';
 import { FixText } from '../segment/FixText';
 import { BARE_FIGURE } from '../segment/SegmentParts';
@@ -276,15 +278,17 @@ export function ResultScreen({
                       Open
                     </Button>
                   ) : (
-                    <Button
+                    <UpgradeButton
                       key="o"
                       variant="quiet"
                       size="sm"
                       href={f.href}
                       className={styles.mutedButton}
+                      trigger="locked_fix"
+                      surface="result_fixes"
                     >
                       See with Pro
-                    </Button>
+                    </UpgradeButton>
                   ),
                 ],
               }))}
@@ -292,6 +296,7 @@ export function ResultScreen({
           </Card>
           {kept ? null : (
             <Card as="section" className={styles.panel} id="pro" aria-label="Pro">
+              <UpgradePromptShown trigger="more_fixes" surface="result_panel" plan="free" />
               <Heading level={2} size="s" className={styles.proTitle}>
                 All {numberWord(fixes.total)}, and this site checked every week.
               </Heading>
@@ -302,7 +307,9 @@ export function ResultScreen({
               </p>
               {/* CTO 187: no Agency price or feature on a Free or Pro screen while Agency is not open. */}
               <div className={styles.panelActions}>
-                <Button href="#keep">Keep this audit, start 14 days of{'\u00a0'}Pro</Button>
+                <UpgradeButton href="#keep" trigger="more_fixes" surface="result_panel">
+                  Keep this audit, start 14 days of{'\u00a0'}Pro
+                </UpgradeButton>
                 <AuditLink to="pro" variant="quiet" size="sm">
                   What Pro includes
                 </AuditLink>
@@ -313,6 +320,7 @@ export function ResultScreen({
       ) : kept || first.kind === 'not-served' || !data.competitorPrompt ? null : (
         <div data-v2-addition="">
           <Card as="section" tone="sunken" className={styles.competitor}>
+            <UpgradePromptShown trigger="competitor" surface="result_competitor" plan="free" />
             <Heading level={2} size="s" className={styles.proTitle}>
               Is a competitor this readable?
             </Heading>
@@ -322,7 +330,9 @@ export function ResultScreen({
               audit starts 14 days of it; nothing you can see is deleted after.
             </p>
             <div className={`${layout.row} ${styles.actions}`}>
-              <Button href="#keep">Keep this audit, start 14 days of{'\u00a0'}Pro</Button>
+              <UpgradeButton href="#keep" trigger="competitor" surface="result_competitor">
+                Keep this audit, start 14 days of{'\u00a0'}Pro
+              </UpgradeButton>
             </div>
           </Card>
         </div>
@@ -344,7 +354,11 @@ export function ResultScreen({
           <div className={`${layout.row} ${styles.actions}`}>
             {/* d1/092: the one orange element is the free fix's "Copy as a prompt". */}
             {first.prompt ? (
-              <CopyText text={first.prompt} variant="primary">
+              <CopyText
+                text={first.prompt}
+                variant="primary"
+                fix={{ type: 'prompt', fix_id: fixIdOf(first.href), surface: 'result' }}
+              >
                 Copy as a prompt for your coding tool
               </CopyText>
             ) : null}
@@ -491,6 +505,9 @@ export function headline(data: Pick<ResultView, 'domain' | 'grades'>): string {
   return `AI search reads ${data.domain} as ${article} ${ai.letter}.`;
 }
 
+/** The fix id a fix page's address ends with (`…/fix/<fixId>`); null for any other (a preview's `#`). */
+const fixIdOf = (href: string): string | null => /\/fix\/([^/?#]+)$/.exec(href)?.[1] ?? null;
+
 /** One row of "Everything we checked": the section, its verdict, its fixes, and how it was measured. */
 function CheckRow({ door: d, kept }: { door: DoorView; kept: boolean }) {
   return (
@@ -522,7 +539,7 @@ function CheckRow({ door: d, kept }: { door: DoorView; kept: boolean }) {
           ))}
         </ul>
       ) : null}
-      <details className={styles.checkFold}>
+      <FindingFold className={styles.checkFold} finding={findingOfDoor(d.href, d.pill.state)}>
         <summary>
           {'pages' in d.coverage ? (
             <span data-v2-coverage="" data-v2-addition="">
@@ -535,7 +552,7 @@ function CheckRow({ door: d, kept }: { door: DoorView; kept: boolean }) {
           )}
         </summary>
         <p className={styles.checkBody}>{d.body}</p>
-      </details>
+      </FindingFold>
     </li>
   );
 }
