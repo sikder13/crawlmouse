@@ -68,11 +68,15 @@ describe('the CSS transitions on the audit-flow screens', () => {
     // The approved Product page (note 030) is a marketing page on the same palette, likewise,
     // and so is the approved Pricing page (note 091, `pricing-hifi.html`): its card, button and
     // switch transitions are pinned against that file by tests/visual/pricing-motion.spec.ts.
+    // The blog, research, guides and author pages (issue 424) are marketing pages too: their card
+    // hover (a 2px lift, the hairline darkening, in 150ms) is pinned by blog-screens.test.tsx, which
+    // also checks reduced motion removes every transition and transform there.
     .filter(
       (f) =>
         !f.startsWith(`home${sep}`) &&
         !f.startsWith(`product${sep}`) &&
-        !f.startsWith(`pricing${sep}`),
+        !f.startsWith(`pricing${sep}`) &&
+        !f.startsWith(`blog${sep}`),
     )
     .map((f) => ({
       file: f,

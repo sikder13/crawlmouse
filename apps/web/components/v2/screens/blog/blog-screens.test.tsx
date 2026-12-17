@@ -425,11 +425,15 @@ describe('Blog.module.css', () => {
   it('uses 8px surfaces and 4px pills from the tokens, and a hairline shadow: the card token, a step deeper on hover', () => {
     for (const m of css.matchAll(/border-radius:\s*([^;]+);/g))
       expect(m[1]!.trim()).toMatch(/^var\(--v2-radius-(control|surface|pill)\)$/);
-    for (const m of css.matchAll(/(?<!-)box-shadow:\s*([^;]+);/g))
-      expect(m[1]!.trim()).toMatch(/^var\(--blog-shadow-(rest|lift)\)$/);
-    // At rest, the card is the token's; lifted, a deeper hairline for light and both ways dark is reached.
-    expect(css).toMatch(/--blog-shadow-rest:\s*var\(--v2-card-shadow\);/);
-    expect(css.split('--blog-shadow-lift:').length - 1).toBe(3);
+    const LIFT_LIGHT = '0 1px 2px rgba(14, 26, 47, 0.06), 0 12px 28px -20px rgba(14, 26, 47, 0.24)';
+    const LIFT_DARK = '0 12px 28px -20px rgba(0, 0, 0, 0.6)';
+    const shadows = [...css.matchAll(/(?<!-)box-shadow:\s*([^;]+);/g)].map((m) =>
+      m[1]!.trim().replace(/\s+/g, ' '),
+    );
+    for (const v of shadows) expect(['var(--v2-card-shadow)', LIFT_LIGHT, LIFT_DARK]).toContain(v);
+    // Lifted: one step for light, and one for each way dark is reached (the system, the pinned theme).
+    expect(shadows.filter((v) => v === LIFT_LIGHT)).toHaveLength(1);
+    expect(shadows.filter((v) => v === LIFT_DARK)).toHaveLength(2);
   });
 
   it('darkens a card’s hairline to the text colour on hover, as v2’s buttons do', () => {
@@ -471,10 +475,9 @@ describe('Blog.module.css', () => {
           'color',
           'text-decoration-color',
         ]).toContain(prop);
-        expect(duration).toBe('var(--blog-motion)');
+        expect(duration).toBe('150ms');
       }
     }
-    expect(css).toMatch(/--blog-motion:\s*150ms;/);
   });
 
   it('lifts a card by 2px at most, and draws no arrow on a link', () => {

@@ -10,25 +10,9 @@
  * here is removed (the block at the end of this file), and globals.css shortens any left to 0.01ms.
  */
 
-/*
- * The page's two elevation steps. At rest, the card shadow token (none in dark). Lifted, the same
- * hairline a little deeper; in dark, where the token has no shadow, a soft drop under the lifted card.
- */
+/* No box of its own: it is here so print can reach the shell's header and footer. */
 .frame {
   display: contents;
-  --blog-shadow-rest: var(--v2-card-shadow);
-  --blog-shadow-lift: 0 1px 2px rgba(14, 26, 47, 0.06), 0 12px 28px -20px rgba(14, 26, 47, 0.24);
-  --blog-motion: 150ms;
-}
-
-@media (prefers-color-scheme: dark) {
-  :global(:root:not([data-theme='light'])) .frame {
-    --blog-shadow-lift: 0 12px 28px -20px rgba(0, 0, 0, 0.6);
-  }
-}
-
-:global(:root[data-theme='dark']) .frame {
-  --blog-shadow-lift: 0 12px 28px -20px rgba(0, 0, 0, 0.6);
 }
 
 .content {
@@ -170,23 +154,39 @@
   border: 1px solid var(--v2-card-line);
   border-radius: var(--v2-radius-surface);
   background: var(--v2-s1);
-  box-shadow: var(--blog-shadow-rest);
+  box-shadow: var(--v2-card-shadow);
   transition:
-    transform var(--blog-motion) ease,
-    box-shadow var(--blog-motion) ease,
-    border-color var(--blog-motion) ease,
-    background-color var(--blog-motion) ease;
+    transform 150ms ease,
+    box-shadow 150ms ease,
+    border-color 150ms ease,
+    background-color 150ms ease;
 }
 
 .lift:focus-within {
   border-color: var(--v2-fg);
 }
 
+/*
+ * Lifted: the card's hairline shadow a step deeper. Dark has no card shadow at rest (the token is
+ * none there), so a lifted card gets only a soft drop, for the system's dark and the pinned one.
+ */
 @media (hover: hover) {
   .lift:hover {
     border-color: var(--v2-fg);
-    box-shadow: var(--blog-shadow-lift);
+    box-shadow:
+      0 1px 2px rgba(14, 26, 47, 0.06),
+      0 12px 28px -20px rgba(14, 26, 47, 0.24);
     transform: translateY(-2px);
+  }
+
+  :global(:root[data-theme='dark']) .lift:hover {
+    box-shadow: 0 12px 28px -20px rgba(0, 0, 0, 0.6);
+  }
+}
+
+@media (hover: hover) and (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme='light'])) .lift:hover {
+    box-shadow: 0 12px 28px -20px rgba(0, 0, 0, 0.6);
   }
 }
 
@@ -314,8 +314,8 @@
   font-weight: 500;
   text-decoration: none;
   transition:
-    border-color var(--blog-motion) ease,
-    color var(--blog-motion) ease;
+    border-color 150ms ease,
+    color 150ms ease;
 }
 
 .tag:hover {
@@ -392,7 +392,7 @@
   border: 1px solid var(--v2-card-line);
   border-radius: var(--v2-radius-surface);
   background: var(--v2-s1);
-  box-shadow: var(--blog-shadow-rest);
+  box-shadow: var(--v2-card-shadow);
 }
 
 .card > :last-child {
@@ -738,8 +738,8 @@
 
 .prose .action {
   transition:
-    border-color var(--blog-motion) ease,
-    background-color var(--blog-motion) ease;
+    border-color 150ms ease,
+    background-color 150ms ease;
 }
 
 .prose .action:hover {
@@ -917,7 +917,7 @@
   border: 1px solid var(--v2-card-line);
   border-radius: var(--v2-radius-surface);
   background: var(--v2-s1);
-  box-shadow: var(--blog-shadow-rest);
+  box-shadow: var(--v2-card-shadow);
 }
 
 .afterList > li {
