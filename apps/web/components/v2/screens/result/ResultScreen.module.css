@@ -574,6 +574,101 @@
   font-size: var(--v2-text-small);
 }
 
+/* S-12: the first screen's answer under the headline. Static, server-drawn, no reserved height. */
+.decision {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.verdict {
+  margin: 0;
+  font-size: var(--v2-text-body);
+  font-weight: 500;
+  color: var(--v2-fg);
+  overflow-wrap: anywhere;
+}
+
+.decisionMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  margin: 0;
+  font-size: var(--v2-text-small);
+  color: var(--v2-mut);
+  font-variant-numeric: tabular-nums;
+}
+
+.decisionNote {
+  margin: 0;
+  max-width: 70ch;
+  font-size: var(--v2-text-small);
+  color: var(--v2-fg2);
+}
+
+.access {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--v2-text-small);
+}
+
+.accessCell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.accessUa {
+  font-family: var(--v2-font-mono);
+  font-size: 12.5px;
+  color: var(--v2-fg2);
+}
+
+/* The top finding's evidence and its controls. */
+.evidence {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 78ch;
+  min-width: 0;
+}
+
+.evidenceLabel {
+  font-size: var(--v2-text-small);
+  color: var(--v2-mut);
+}
+
+.evidenceCommand {
+  font-family: var(--v2-font-mono);
+  font-size: var(--v2-text-micro);
+  overflow-wrap: anywhere;
+}
+
+.evidenceOutput {
+  display: block;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--v2-radius-control);
+  background: var(--v2-s2);
+  font-family: var(--v2-font-mono);
+  font-size: var(--v2-text-micro);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.controls {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 .gaps {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

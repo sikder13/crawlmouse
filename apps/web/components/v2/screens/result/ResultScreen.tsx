@@ -13,6 +13,7 @@ import { LOG_IN } from '../../footer-links';
 import { ACCOUNT_NAV } from '../../../../lib/v2/view/account-actions';
 import { MapSvg } from '../../map/MapSvg';
 import type { DoorView, GradeView, ResultView } from '../../../../lib/v2/view/result';
+import type { DecisionView, EvidenceView } from '../../../../lib/v2/view/decision';
 import { capitalise, count, numberWord, plural } from '../../../../lib/v2/words';
 import { findingOfDoor } from '../../../analytics/funnel-props';
 import { AuditLink, AuditLinkWords, UpgradeButton, UpgradePromptShown } from './AuditPage';
@@ -202,6 +203,7 @@ export function ResultScreen({
           <Heading level={1} size="m" className={styles.headline}>
             {headline(data)}
           </Heading>
+          <Decision d={data.decision} />
           {data.jobs?.length ? (
             <ul className={`${layout.mut} ${styles.note}`} data-v2-jobs="">
               {data.jobs.map((line) => (
@@ -349,7 +351,9 @@ export function ResultScreen({
               {first.title}
             </Heading>
             <p className={styles.why}>{first.body}</p>
+            <Evidence evidence={first.evidence} />
             {first.steps ? <pre className={styles.steps}>{first.steps}</pre> : null}
+            <FindingControls href={first.href} />
             <div className={`${layout.row} ${styles.actions}`}>
               <Button variant="primary" href={first.confirm.recheck.href}>
                 {first.confirm.recheck.label}
@@ -383,8 +387,10 @@ export function ResultScreen({
           <p className={styles.why}>
             <FixText text={first.body} />
           </p>
+          <Evidence evidence={first.evidence} />
           {/* d1/092: fix 1 in full on the overview, its steps and check as the section page shows them. */}
           {first.steps ? <pre className={styles.steps}>{first.steps}</pre> : null}
+          <FindingControls href={first.href} />
           <div className={`${layout.row} ${styles.actions}`}>
             {/* d1/092: the one orange element is the free fix's "Copy as a prompt". */}
             {first.prompt ? (
@@ -537,6 +543,84 @@ export function headline(data: Pick<ResultView, 'domain' | 'grades'>): string {
   if (ai.withheld || ai.letter === null) return `The audit of ${data.domain} finished.`;
   const article = /^[AEF]/.test(ai.letter) ? 'an' : 'a';
   return `AI search reads ${data.domain} as ${article} ${ai.letter}.`;
+}
+
+/** The words of the first screen's finding controls (S-12). */
+export const FINDING_CONTROLS = {
+  ticket: 'Open ticket',
+  intentional: 'Mark as intentional',
+  retest: 'Retest',
+  /** Neither marking nor retesting has a route yet; the controls say so rather than do nothing. */
+  waiting: 'Marking as intentional and retesting are not available yet.',
+} as const;
+
+/**
+ * S-12: the first screen's answer, under the headline: the verdict with its confidence label, the
+ * coverage line, a tiny sample in plain words, and each AI crawler's access. Drawn on the server
+ * with the rest of the hero, so it moves nothing once the page has painted.
+ */
+function Decision({ d }: { d: DecisionView }) {
+  return (
+    <div className={styles.decision} data-v2-addition="" data-v2-decision="">
+      <p className={styles.verdict} data-v2-verdict="">
+        <FixText text={d.verdict} />
+      </p>
+      <p className={styles.decisionMeta}>
+        <span data-v2-confidence="">{d.confidence}</span>
+        <span data-v2-decision-coverage="">{coverageText(d.coverage)}</span>
+      </p>
+      {d.smallSample ? (
+        <p className={styles.decisionNote} data-v2-small-sample="">
+          {d.smallSample}
+        </p>
+      ) : null}
+      {d.access.length ? (
+        <ul className={styles.access} aria-label="AI crawler access" data-v2-access="">
+          {d.access.map((c) => (
+            <li key={c.ua} className={styles.accessCell}>
+              <span className={styles.accessUa}>{c.ua}</span>
+              <StatusPill state={c.pill}>{c.word}</StatusPill>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
+/** S-12: what the check recorded of the top finding, as it printed it. */
+function Evidence({ evidence }: { evidence: EvidenceView | null }) {
+  if (!evidence) return null;
+  return (
+    <div className={styles.evidence} data-v2-addition="" data-v2-evidence-snippet="">
+      <div className={styles.evidenceLabel}>What we recorded</div>
+      {evidence.command ? <code className={styles.evidenceCommand}>{evidence.command}</code> : null}
+      <samp className={styles.evidenceOutput}>{evidence.output}</samp>
+    </div>
+  );
+}
+
+/**
+ * S-12: the top finding's next controls. Open ticket goes to the finding's page; marking it as
+ * intentional and retesting are drawn disabled, with a line saying they are not available yet.
+ */
+function FindingControls({ href }: { href: string }) {
+  return (
+    <div className={styles.controls} data-v2-addition="" data-v2-finding-controls="">
+      <div className={`${layout.row} ${styles.actions}`}>
+        <Button size="sm" href={href}>
+          {FINDING_CONTROLS.ticket}
+        </Button>
+        <Button size="sm" variant="quiet" disabled>
+          {FINDING_CONTROLS.intentional}
+        </Button>
+        <Button size="sm" variant="quiet" disabled>
+          {FINDING_CONTROLS.retest}
+        </Button>
+      </div>
+      <p className={styles.decisionNote}>{FINDING_CONTROLS.waiting}</p>
+    </div>
+  );
 }
 
 /** The fix id a fix page's address ends with (`…/fix/<fixId>`); null for any other (a preview's `#`). */

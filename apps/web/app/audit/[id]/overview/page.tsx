@@ -8,6 +8,7 @@ import { readAudit } from '../_lib/access';
 import { CheckPage } from '../_lib/CheckPage';
 import { auditHrefs } from '../_lib/hrefs';
 import { checkPageMetadata } from '../_lib/page-metadata';
+import { reportViewedAfterResponse } from '../_lib/report-viewed';
 
 /** A read that stalls is bounded (lib/supabase/bounded-fetch.ts); the page itself never runs past this. */
 export const maxDuration = 30;
@@ -34,5 +35,7 @@ export default async function AuditOverviewPage({ params }: { params: Params }) 
     sessionCrawlCrumb(),
   ]);
   if (read === null) notFound();
+  // S-12: a drawn result is a report read; sent after the response, as the report route sends its own.
+  if (read.state === 'ready') await reportViewedAfterResponse(read.checkId);
   return <CheckPage read={read} theme={theme ? <SeatTheme theme={theme} /> : null} crumb={crumb} />;
 }
