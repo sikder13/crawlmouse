@@ -19,15 +19,49 @@ env:
   TURBO_TELEMETRY_DISABLED: '1'
 
 jobs:
+  # Per-package test matrix, matching ci.yml. Running the whole workspace in one unsharded
+  # `pnpm test` job hit the 30-minute timeout on every scheduled run (e.g. run 50020880593,
+  # cancelled at 30.3 min while perf-strict + perf-trend finished in 16.7 min).
   test:
+    name: test (${{ matrix.package }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [engine, inngest, types, scripts, worker, timing]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - run: pnpm test
+      - run: pnpm --filter @crawlmouse/${{ matrix.package }} test
+
+  # The web suite in three parallel vitest shards, matching ci.yml so nightly finishes well
+  # under 30 minutes without dropping any test coverage.
+  test-web-shard:
+    name: test (web, shard ${{ matrix.shard }}/3)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm --filter @crawlmouse/web exec vitest run --shard=${{ matrix.shard }}/3
+
+  test-templates:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
       - run: pnpm test:templates
 
   # Every absolute timing budget at its real threshold (docs/ops/ci-timing.md): the unit budgets
