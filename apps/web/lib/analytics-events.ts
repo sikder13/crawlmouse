@@ -136,6 +136,12 @@ export const FUNNEL_EVENTS = [
   'cta_clicked',
   'login_link_requested',
   'fix_copied',
+  // S-10 — a finding's developer ticket: `ticket_copied {finding_type, surface, plan}` from the
+  // browser when it is copied as Markdown, and `ticket_sent {finding_type, plan, tickets_used}` from
+  // the server when its email is accepted (lib/v2/account/fixes.ts). Neither carries ticket text,
+  // an address or a URL.
+  'ticket_copied',
+  'ticket_sent',
 ] as const;
 
 export type FunnelEvent = (typeof FUNNEL_EVENTS)[number];

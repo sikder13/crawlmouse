@@ -12,9 +12,26 @@ const h = vi.hoisted(() => ({
   sent: [] as unknown[],
   limited: new Set<string>(),
   limits: [] as [string, number, number, unknown][],
+  /** The PostHog payloads as the server sender would post them. */
+  posthog: [] as { event: string; distinct_id: string; properties: Record<string, unknown> }[],
+  sendFails: false,
 }));
 
 vi.mock('server-only', () => ({}));
+// The product's server sender, with only its last step (the post to PostHog) recorded instead.
+vi.mock('@/lib/analytics-server', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@/lib/analytics-server')>();
+  return {
+    ...real,
+    captureServerEvent: (
+      cookie: string | null,
+      event: Parameters<typeof real.captureServerEvent>[1],
+    ) =>
+      real.captureServerEvent(cookie, event, async (payload) => {
+        h.posthog.push(payload as (typeof h.posthog)[number]);
+      }),
+  };
+});
 vi.mock('@/lib/supabase/server', async () => {
   const { clients } = await import('@/lib/v2/account/test-support/fix-world');
   return {
@@ -48,6 +65,7 @@ vi.mock('@/lib/rate-limit', () => ({
 vi.mock('../../../../../../../inngest/client', () => ({
   inngest: {
     send: async (event: unknown) => {
+      if (h.sendFails) throw new Error('inngest: 503');
       h.log.push('inngest.send');
       h.sent.push(event);
       return { ids: ['x'] };
@@ -55,7 +73,7 @@ vi.mock('../../../../../../../inngest/client', () => ({
   },
 }));
 
-import { fixWorld, type FixWorld } from '@/lib/v2/account/test-support/fix-world';
+import { fixWorld, makePro, type FixWorld } from '@/lib/v2/account/test-support/fix-world';
 import { fixture } from '@/lib/v2/fixtures';
 import { withBodies } from '@/lib/v2/view/test-support/multi-body';
 import { POST } from './route';
@@ -68,13 +86,17 @@ beforeAll(async () => {
 afterAll(async () => {
   await fw?.db.close();
 });
-beforeEach(() => {
+beforeEach(async () => {
   process.env.V2_CHECKS_PUBLIC = '1';
   h.log.length = 0;
   h.sent.length = 0;
   h.limits.length = 0;
+  h.posthog.length = 0;
+  h.sendFails = false;
   h.limited.clear();
   h.user = fw.w.ownerId;
+  // Each case starts with none of the account's tickets spent (S-10: Free sends 3).
+  await fw.db.query(`delete from public.fix_email_requests`);
 });
 
 const post = (id: string, body: string, type = 'application/json') =>
@@ -336,5 +358,101 @@ describe('POST /api/fixes/[id]/email-developer from a live form', () => {
   it('a fix the tier does not open: back with upgrade_required', async () => {
     const res = await post(fw.ranked[3]!, 'email=dev%40agency.example', FORM);
     expect(where(res)).toEqual([303, '/dashboard?notice=upgrade_required']);
+  });
+});
+
+// S-10: Free sends 3 developer tickets per account; Pro and Agency are not limited. `ticket_sent`
+// is read from the PostHog payloads the server sender would post.
+describe('POST /api/fixes/[id]/email-developer, the plan’s tickets (S-10)', () => {
+  const ticketSent = () => h.posthog.filter((p) => p.event === 'ticket_sent');
+  const accountRequests = async () =>
+    (
+      await fw.db.query<{ n: number }>(
+        `select count(*)::int as n from public.fix_email_requests where account_id = $1`,
+        [fw.w.accountId],
+      )
+    ).rows[0]!.n;
+
+  it('sends one ticket_sent per ticket, counting the account’s tickets, with no text, address or URL', async () => {
+    for (const [i, id] of [fw.ranked[0]!, fw.ranked[1]!, fw.ranked[2]!].entries()) {
+      h.posthog.length = 0;
+      expect(await answer(await post(id, json('dev@agency.example')))).toEqual([
+        200,
+        { queued: true },
+      ]);
+      expect(ticketSent()).toHaveLength(1);
+      expect(ticketSent()[0]!.properties).toMatchObject({
+        finding_type: 'orphan_pages',
+        plan: 'free',
+        tickets_used: i + 1,
+        account_id: fw.w.accountId,
+      });
+      const props = JSON.stringify(ticketSent()[0]!.properties);
+      expect(props).not.toMatch(/agency\.example|https?:|\/audit\/|Reproduce|@/);
+      expect(Object.keys(ticketSent()[0]!.properties)).not.toEqual(
+        expect.arrayContaining(['email', 'to', 'url', 'ticket', 'markdown']),
+      );
+    }
+  });
+
+  it('a Free account’s fourth ticket: 402 tickets, no row, nothing sent, no limit spent, no ticket_sent', async () => {
+    for (const id of [fw.ranked[0]!, fw.ranked[1]!, fw.ranked[2]!]) {
+      expect((await post(id, json('dev@agency.example'))).status).toBe(200);
+    }
+    h.sent.length = 0;
+    h.limits.length = 0;
+    h.posthog.length = 0;
+    expect(await answer(await post(fw.ranked[0]!, json('dev@agency.example')))).toEqual([
+      402,
+      { code: 'upgrade_required', gate: 'tickets' },
+    ]);
+    expect(await accountRequests()).toBe(3);
+    expect(h.sent).toEqual([]);
+    expect(h.limits).toEqual([]);
+    expect(ticketSent()).toEqual([]);
+  });
+
+  it('the limit is the account’s: a second member’s ticket counts against it, and a form goes back', async () => {
+    h.user = fw.w.scopedUserId;
+    for (const id of [fw.ranked[0]!, fw.ranked[1]!]) {
+      expect((await post(id, json('dev@agency.example'))).status).toBe(200);
+    }
+    h.user = fw.w.ownerId;
+    expect((await post(fw.ranked[2]!, json('dev@agency.example'))).status).toBe(200);
+    const res = await post(
+      fw.ranked[2]!,
+      'email=dev%40agency.example',
+      'application/x-www-form-urlencoded',
+    );
+    expect([res.status, res.headers.get('location')]).toEqual([
+      303,
+      '/dashboard?notice=upgrade_required',
+    ]);
+  });
+
+  it('a send that fails sends no ticket_sent', async () => {
+    h.sendFails = true;
+    await expect(post(fw.ranked[0]!, json('dev@agency.example'))).rejects.toThrow('inngest');
+    expect(ticketSent()).toEqual([]);
+  });
+
+  it('a request a rate limit refuses sends no ticket_sent', async () => {
+    h.limited.add('fix-email:user');
+    expect((await post(fw.ranked[0]!, json('dev@agency.example'))).status).toBe(429);
+    expect(ticketSent()).toEqual([]);
+  });
+
+  // Last: it moves the shared account to Pro.
+  it('Pro is not limited: a fourth ticket is sent, tickets_used 4, plan pro', async () => {
+    await makePro(fw.db, fw.w.accountId);
+    for (const id of [fw.ranked[0]!, fw.ranked[1]!, fw.ranked[2]!, fw.ranked[4]!]) {
+      expect((await post(id, json('dev@agency.example'))).status).toBe(200);
+    }
+    expect(ticketSent().map((p) => [p.properties.plan, p.properties.tickets_used])).toEqual([
+      ['pro', 1],
+      ['pro', 2],
+      ['pro', 3],
+      ['pro', 4],
+    ]);
   });
 });

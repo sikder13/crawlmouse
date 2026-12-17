@@ -31,9 +31,12 @@ describe('shouldSendEvent', () => {
 });
 
 describe('FUNNEL_EVENTS list-drift lock', () => {
-  it('has exactly the 79 funnel events (7 launch + 1 A-1 rename + 9 conversion-spine + 10 SPEC 04 viral loop + 7 SPEC 05 AI + 2 CC-25 account door + 6 CC-22b public check flow + 2 CC-26b + 5 CC-27b + 3 CC-28 monitoring + 3 CC-29 + 10 CC-31 + 7 CC-41 payment events + 1 CC-41 sign-up + 1 CC-41 survey trigger + 5 A-2 funnel) with no duplicates', () => {
-    expect(FUNNEL_EVENTS.length).toBe(79);
-    expect(new Set(FUNNEL_EVENTS).size).toBe(79);
+  it('has exactly the 81 funnel events (7 launch + 1 A-1 rename + 9 conversion-spine + 10 SPEC 04 viral loop + 7 SPEC 05 AI + 2 CC-25 account door + 6 CC-22b public check flow + 2 CC-26b + 5 CC-27b + 3 CC-28 monitoring + 3 CC-29 + 10 CC-31 + 7 CC-41 payment events + 1 CC-41 sign-up + 1 CC-41 survey trigger + 5 A-2 funnel + 2 S-10 ticket) with no duplicates', () => {
+    expect(FUNNEL_EVENTS.length).toBe(81);
+    expect(new Set(FUNNEL_EVENTS).size).toBe(81);
+    // S-10: the developer ticket's copy and send.
+    expect(FUNNEL_EVENTS).toContain('ticket_copied');
+    expect(FUNNEL_EVENTS).toContain('ticket_sent');
     // A-2: the stranger-to-paid funnel's browser events.
     for (const e of [
       'finding_expanded',
