@@ -1,0 +1,61 @@
+{
+  "case": 7,
+  "name": "missing app content is identified",
+  "shape": "A client-rendered app: its pages answer an empty mount node and a script, and a browser renders the content. One page has a field comparison, one is confirmed empty, and a marketing page shows only a word-count gap.",
+  "pages": [
+    {
+      "path": "/app",
+      "evidence": { "rawWords": 0, "renderedWords": 840, "confirmedAbsence": true },
+      "expect": {
+        "recommend": true,
+        "confidence": "confirmed",
+        "basis": "confirmed_absence",
+        "missingFields": []
+      }
+    },
+    {
+      "path": "/app/projects",
+      "evidence": {
+        "rawWords": 12,
+        "renderedWords": 610,
+        "fields": {
+          "title": { "raw": true, "rendered": true },
+          "h1": { "raw": false, "rendered": true },
+          "main_text": { "raw": false, "rendered": true },
+          "json_ld": { "raw": false, "rendered": false }
+        }
+      },
+      "expect": {
+        "recommend": true,
+        "confidence": "confirmed",
+        "basis": "field_difference",
+        "missingFields": ["h1", "main_text"]
+      }
+    },
+    {
+      "path": "/features",
+      "evidence": { "rawWords": 520, "renderedWords": 590 },
+      "expect": {
+        "recommend": false,
+        "confidence": "could_not_confirm",
+        "basis": "word_count_only",
+        "missingFields": []
+      }
+    },
+    {
+      "path": "/app/settings",
+      "evidence": {
+        "rawWords": 0,
+        "renderedWords": 300,
+        "confirmedAbsence": true,
+        "renderTimedOut": true
+      },
+      "expect": {
+        "recommend": false,
+        "confidence": "could_not_confirm",
+        "basis": "render_timed_out",
+        "missingFields": []
+      }
+    }
+  ]
+}

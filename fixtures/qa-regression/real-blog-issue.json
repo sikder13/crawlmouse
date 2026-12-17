@@ -1,0 +1,71 @@
+{
+  "case": 4,
+  "name": "a real blog issue ranks first",
+  "shape": "A blog with one real defect (posts no page links to), next to findings that are larger on paper and cannot be acted on or retested: a homepage schema suggestion with no steps, an inconclusive finding, one the last check could not read, and a best-practice opportunity.",
+  "dataset": "clean-site",
+  "fixes": [
+    {
+      "key": "schema-suggestion",
+      "title": "Describe the homepage in its schema",
+      "type": "missing_schema_description",
+      "section": "content",
+      "recommendation_class": "documented_requirement",
+      "confidence": "inconclusive",
+      "packet": null,
+      "effort": null,
+      "affected_pages": 1,
+      "effect": { "technical_seo": 0, "ai_readability": 3 }
+    },
+    {
+      "key": "question-headings",
+      "title": "Add question headings to the guides",
+      "recommendation_class": "best_practice",
+      "confidence": "likely",
+      "affected_pages": 40,
+      "effect": { "technical_seo": 0, "ai_readability": 2 }
+    },
+    {
+      "key": "unread-redirect",
+      "title": "Shorten the redirect chain to the archive",
+      "recommendation_class": "confirmed_defect",
+      "confidence": "confirmed",
+      "last_state": "indeterminate",
+      "affected_pages": 3,
+      "effect": { "technical_seo": 1.5, "ai_readability": 0 }
+    },
+    {
+      "key": "unsure-anchors",
+      "title": "Vary the anchor text into the tag pages",
+      "recommendation_class": "confirmed_defect",
+      "confidence": "inconclusive",
+      "affected_pages": 12,
+      "effect": { "technical_seo": 1.2, "ai_readability": 0 }
+    },
+    {
+      "key": "orphaned-posts",
+      "title": "Link the blog posts no page links to",
+      "recommendation_class": "confirmed_defect",
+      "confidence": "confirmed",
+      "affected_pages": 9,
+      "effect": { "technical_seo": 0.8, "ai_readability": 0.1 }
+    },
+    {
+      "key": "deep-archive",
+      "title": "Bring the archive pages closer to the homepage",
+      "recommendation_class": "confirmed_defect",
+      "confidence": "likely",
+      "affected_pages": 6,
+      "effect": { "technical_seo": 0.4, "ai_readability": 0 }
+    }
+  ],
+  "expect": {
+    "first": "orphaned-posts",
+    "fixNow": ["orphaned-posts", "deep-archive"],
+    "opportunities": ["question-headings"],
+    "needsReview": {
+      "schema-suggestion": ["inconclusive", "no_steps", "no_verify"],
+      "unread-redirect": ["not_detected"],
+      "unsure-anchors": ["inconclusive"]
+    }
+  }
+}

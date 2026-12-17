@@ -1,0 +1,42 @@
+{
+  "case": 6,
+  "name": "a tiny sample is explained",
+  "shape": "A three-page site read completely: every page fetched, three we can grade, under the floor of five. The result explains that this is the whole site and why no letter is given, and does not call it a partial read. The same counts from a crawl that was cut short are explained as the crawl falling short, not the site being small.",
+  "complete": {
+    "triggers": ["site_too_small_to_measure"],
+    "coverage": {
+      "fetched": 3,
+      "gradeable": 3,
+      "excluded": [],
+      "sitemapDeclared": 3,
+      "sitemapRobotsExcluded": 0,
+      "estimatedTotal": 3,
+      "estimateSource": "sitemap",
+      "coverageRatio": 1
+    }
+  },
+  "cutShort": {
+    "triggers": ["too_few_gradeable_pages"],
+    "coverage": {
+      "fetched": 3,
+      "gradeable": 3,
+      "excluded": [],
+      "sitemapDeclared": 120,
+      "sitemapRobotsExcluded": 0,
+      "estimatedTotal": 120,
+      "estimateSource": "sitemap",
+      "coverageRatio": 0.025
+    }
+  },
+  "expect": {
+    "complete": {
+      "headline": "Your site is too small for an internal-linking grade",
+      "opening": "We crawled all 3 pages — that’s the whole site, not a partial read.",
+      "floor": "Below 5 pages we don’t publish a letter"
+    },
+    "cutShort": {
+      "headline": "We didn’t read enough of your site to grade it",
+      "sentence": "We fetched 3 pages of an estimated 120; only 3 were content pages we can grade."
+    }
+  }
+}
