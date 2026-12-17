@@ -8,6 +8,7 @@ import type {
   CheckFinished,
   CheckRequested,
 } from './check-events';
+import type { BillingJobSummary } from './billing-job-report';
 import { failureReportingMiddleware } from './failure-reporting';
 
 export {
@@ -49,6 +50,9 @@ type Events = {
     data: { accountId: string; trialEndsAt: string; variant: 'no_card' | 'card_required' };
   };
   'trial.converted': { data: { accountId: string } };
+  // S-04: one billing job run's summary (billing-job-report.ts): counts, reasons and account ids,
+  // never an address. Nothing is triggered by it; the heartbeat and the status script read it back.
+  'billing.job.summary': { data: BillingJobSummary };
   'entitlement.changed': { data: { accountId: string; from: AccountState; to: AccountState } };
   // CC-28's mailer handles it; nothing in CC-03 does.
   // CC-27b's three account emails name one link row (account_tokens), never an address or a token;

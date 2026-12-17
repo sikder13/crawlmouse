@@ -115,6 +115,54 @@ The existing signal rules (`signal:audit-failed`, `signal:check-failed`, `signal
 `signal:founder-notice-failed`) are unchanged. `signal:inngest-failed` needs no rule of its own: a
 new one is a new production issue.
 
+## Billing job alerts (S-04, issue #398)
+
+The hourly billing jobs, `crawlmouse.trial.clock` and `crawlmouse.billing.past-due-sweep`, record a
+summary of every run: `due`, `processed`, `skipped` with a count per reason, and `failed` with
+account ids (`inngest/billing-job-report.ts`). Each summary is logged as a JSON line
+(`"event":"billing.job.summary"`) and sent as the Inngest event `billing.job.summary`.
+
+A Sentry event tagged `signal:billing-job-failed` is raised (`apps/web/lib/billing/job-report.ts`)
+when:
+
+| `billing.alert` tag | When                                                                                                                                         |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `failed`            | an account's step failed past its retries; the extra `failedAccountIds` names the accounts                                                   |
+| `exception`         | the job's list read (`due`, `candidates`) failed past its retries, or the trial clock's reminder read failed (`stage`)                       |
+| `missed`            | `crawlmouse.billing.job-heartbeat` (hourly at :45) found no summary for a job's latest slot, 15 minutes after it (`expectedAt`, `lastRunAt`) |
+
+The `billing.job` tag names the job. The event's fingerprint is the signal, the job and the kind, so
+a recurring failure is one issue. Verify:
+`pnpm --filter @crawlmouse/inngest exec vitest run trial-clock.test.ts past-due-sweep.test.ts billing-heartbeat.test.ts billing-job-report.test.ts`.
+
+The heartbeat reads the summaries through Inngest's REST API with `INNGEST_SIGNING_KEY` (and
+`INNGEST_ENV` on a branch environment). It runs on Inngest, so it does not see an outage that stops
+every function of the app.
+
+### The owner alert for it (apply in Sentry)
+
+The rule above pages only on a new issue, and a recurring billing failure is one issue. Add a
+second issue alert so each failure pages:
+
+| Field           | Value                                                         |
+| --------------- | ------------------------------------------------------------- |
+| Name            | `Production: billing job failed (owner)`                      |
+| Environment     | `production`                                                  |
+| When            | "The issue is seen more than 0 times in 1 minute"             |
+| If              | "The event's tags match `signal` equals `billing-job-failed`" |
+| Then            | "Send a notification to Member: <owner>"                      |
+| Action interval | 5 minutes                                                     |
+
+### The last 48 hours
+
+```bash
+pnpm --filter @crawlmouse/scripts exec tsx ops/billing-job-status.ts
+pnpm --filter @crawlmouse/scripts exec tsx ops/billing-job-status.ts --hours=12
+```
+
+Read only, with `INNGEST_SIGNING_KEY` set. It prints one line per run, oldest first, then one line
+per hourly slot that has no run, and exits 1 when a run failed or a slot was missed.
+
 ## Rollback
 
 Revert the S-02 commits. The server SDK then picks its own environment again, Inngest failures go

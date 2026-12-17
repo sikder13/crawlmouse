@@ -52,6 +52,7 @@ pnpm --filter @crawlmouse/scripts exec tsx golive/signals.ts
 Set as a literal:
 
 - `audit-failed`
+- `billing-job-failed`
 - `check-failed`
 - `crawl-degraded`
 - `founder-notice-failed`

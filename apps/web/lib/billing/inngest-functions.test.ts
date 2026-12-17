@@ -146,6 +146,65 @@ describe('billingFunctions (CC-03 D9)', { timeout: 60_000 }, () => {
   });
 });
 
+describe('billingHeartbeatFunctions (S-04)', { timeout: 60_000 }, () => {
+  type Handler = (ctx: { step: unknown }) => Promise<unknown>;
+  const step = { run: async (_id: string, fn: () => unknown) => fn() };
+
+  it('is empty when neither hourly billing job is registered', async () => {
+    const { billingHeartbeatFunctions } = await import('./inngest-functions');
+    expect(billingHeartbeatFunctions({})).toEqual([]);
+  });
+
+  it.each([
+    [{ V2_BILLING: '1' }, ['crawlmouse.billing.past-due-sweep']],
+    [{ V2_CHECKS_PUBLIC: '1' }, ['crawlmouse.trial.clock']],
+    [
+      { V2_BILLING: '1', V2_CHECKS_PUBLIC: '1' },
+      ['crawlmouse.billing.past-due-sweep', 'crawlmouse.trial.clock'],
+    ],
+  ])('with %o checks %o, the jobs registered', async (env, jobs) => {
+    const { billingHeartbeatFunctions } = await import('./inngest-functions');
+    const fns = billingHeartbeatFunctions({ ...env, INNGEST_SIGNING_KEY: 'signkey-test-x' });
+    expect(configsOf(fns).map((c) => c.id)).toEqual([
+      'crawlmouse-crawlmouse.billing.job-heartbeat',
+    ]);
+    // Inngest answers no summaries: every job checked is missed, and alerted in its own step.
+    const fetch = vi.fn(async () => new Response(JSON.stringify({ data: [] }), { status: 200 }));
+    vi.stubGlobal('fetch', fetch);
+    const ran: string[] = [];
+    const recording = {
+      run: async (id: string, body: () => unknown) => {
+        ran.push(id);
+        // The alert steps are not run: they would raise a Sentry event.
+        return id.startsWith('alert-') ? null : step.run(id, body);
+      },
+    };
+    try {
+      const fn = (fns[0] as unknown as { fn: Handler }).fn;
+      expect(await fn({ step: recording })).toEqual({ checked: jobs, missed: jobs });
+      expect(ran).toEqual(['check', ...jobs.map((j) => `alert-missed-${j}`)]);
+      expect(fetch).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('without a signing key alerts as its own exception and fails', async () => {
+    const { billingHeartbeatFunctions } = await import('./inngest-functions');
+    const [heartbeat] = billingHeartbeatFunctions({ V2_BILLING: '1' });
+    const ran: string[] = [];
+    const recording = {
+      run: async (id: string, body: () => unknown) => {
+        ran.push(id);
+        return id.startsWith('alert-') ? null : step.run(id, body);
+      },
+    };
+    const fn = (heartbeat as unknown as { fn: Handler }).fn;
+    await expect(fn({ step: recording })).rejects.toThrow('no signing key');
+    expect(ran).toEqual(['check', 'alert-error']);
+  });
+});
+
 describe('the Inngest serve route’s function list', { timeout: 60_000 }, () => {
   // The route registers CC-20b's inngestFunctions(process.env), which holds v1's four as the same
   // objects (lib/v2/pipeline/functions.test.ts); here, which functions in which order.
@@ -169,11 +228,12 @@ describe('the Inngest serve route’s function list', { timeout: 60_000 }, () =>
     expect(await routeIds(undefined)).toEqual(V1);
   });
 
-  it('with V2_BILLING=1 is v1’s four, first, then the two billing functions and the founder notices (CC-33)', async () => {
+  it('with V2_BILLING=1 is v1’s four, first, then the two billing functions, their heartbeat (S-04) and the founder notices (CC-33)', async () => {
     expect(await routeIds('1')).toEqual([
       ...V1,
       'crawlmouse-crawlmouse.trial.lifecycle',
       'crawlmouse-crawlmouse.billing.past-due-sweep',
+      'crawlmouse-crawlmouse.billing.job-heartbeat',
       'crawlmouse-crawlmouse.founder.entitlement',
       'crawlmouse-crawlmouse.founder.entitlement-failure',
       'crawlmouse-crawlmouse.founder.sweep',

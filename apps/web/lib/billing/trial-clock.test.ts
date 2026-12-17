@@ -300,7 +300,8 @@ describe('the hourly function on the real machine', () => {
       expire: clock.expire,
       dispatch: clock.dispatch,
     };
-    const fn = (createTrialClockFn(() => ports) as unknown as { fn: Handler }).fn;
+    const noReport = () => ({ record: async () => {}, alert: async () => {} });
+    const fn = (createTrialClockFn(() => ports, noReport) as unknown as { fn: Handler }).fn;
     return { go: () => fn({ step }), sent, cancel };
   }
 
@@ -369,7 +370,14 @@ describe('the hourly function on the real machine', () => {
       [[ended, reminding]],
     );
     const r = run(END + HOUR);
-    expect(await r.go()).toEqual({ handled: 2, applied: 2, ignored: 0 });
+    expect(await r.go()).toMatchObject({
+      job: 'crawlmouse.trial.clock',
+      due: 2,
+      processed: 2,
+      skipped: { count: 0, reasons: [] },
+      failed: { count: 0, accountIds: [] },
+      error: null,
+    });
     const { rows } = await db.query<{ id: string; state: string }>(
       `select id, state from public.accounts where id = any($1::uuid[])`,
       [[ended, reminding]],

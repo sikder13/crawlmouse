@@ -9,12 +9,20 @@
 import { createClient } from '@supabase/supabase-js';
 import type { InngestFunction } from 'inngest';
 import { setAccountReconcile } from '../../../../inngest/billing';
+import {
+  createBillingHeartbeatFn,
+  PAST_DUE_SWEEP_SCHEDULE,
+  TRIAL_CLOCK_SCHEDULE,
+} from '../../../../inngest/billing-heartbeat';
+import { inngestSummaryHistory } from '../../../../inngest/billing-job-report';
 import { createPastDueSweepFn } from '../../../../inngest/past-due-sweep';
 import { createTrialClockFn } from '../../../../inngest/trial-clock';
 import { createTrialLifecycleFn } from '../../../../inngest/trial-lifecycle';
 import { billingClock, supabaseDeletionState, supabaseSweepReads, type ClockDeps } from './clock';
 import { productionSinks } from './effect-sinks';
+import { checksPublicEnabled } from '../auth/flags';
 import { billingV2Enabled } from './flags';
+import { billingJobReport, reportBillingJobAlert } from './job-report';
 import { accountReconcileFromEnv } from './reconcile-v2';
 import { supabaseEntitlementStore } from './state-machine-apply';
 import { supabaseTrialClockReads, trialClockDue } from './trial-clock';
@@ -27,7 +35,35 @@ export function billingFunctions(env: Env = process.env): InngestFunction.Like[]
   // Built when a step runs, not when the route loads, so a missing variable cannot keep the route
   // from registering v1's functions.
   const clock = () => billingClock(clockDeps(env));
-  return [createTrialLifecycleFn(clock), createPastDueSweepFn(clock)];
+  return [createTrialLifecycleFn(clock), createPastDueSweepFn(clock, billingJobReport)];
+}
+
+/**
+ * S-04's heartbeat over the hourly billing jobs the route registers: the past-due sweep with
+ * V2_BILLING=1, the trial clock with V2_CHECKS_PUBLIC=1. None when neither is registered. The
+ * summaries are read through Inngest's REST API with INNGEST_SIGNING_KEY (and INNGEST_ENV on a
+ * branch environment), when the heartbeat runs.
+ */
+export function billingHeartbeatFunctions(env: Env = process.env): InngestFunction.Like[] {
+  const jobs = [
+    ...(billingV2Enabled(env) ? [PAST_DUE_SWEEP_SCHEDULE] : []),
+    ...(checksPublicEnabled(env) ? [TRIAL_CLOCK_SCHEDULE] : []),
+  ];
+  if (jobs.length === 0) return [];
+  return [
+    createBillingHeartbeatFn(jobs, () => ({
+      now: Date.now,
+      history: async (since) =>
+        (
+          await inngestSummaryHistory({
+            signingKey: env.INNGEST_SIGNING_KEY ?? '',
+            env: env.INNGEST_ENV ?? null,
+            since,
+          })
+        ).summaries,
+      alert: reportBillingJobAlert,
+    })),
+  ];
 }
 
 /**
@@ -47,7 +83,7 @@ export function trialClockFunctions(env: Env = process.env): InngestFunction.Lik
         expire: clock.expire,
         dispatch: clock.dispatch,
       };
-    }),
+    }, billingJobReport),
   ];
 }
 
