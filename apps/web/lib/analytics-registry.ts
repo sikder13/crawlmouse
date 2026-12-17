@@ -365,6 +365,11 @@ export const EVENT_REGISTRY: Record<EventName, EventEntry> = {
   report_viewed: {
     senders: [
       server('app/api/reports/[slug]/view/route.ts', visitor('report:<slug>'), 'request', ['kind']),
+      // S-12: an audit's own result page, `kind: 'audit'`.
+      server('app/audit/[id]/_lib/report-viewed.ts', visitor('check:<check_ref>'), 'request', [
+        'kind',
+        'check_ref',
+      ]),
     ],
   },
   subscription_started: {
