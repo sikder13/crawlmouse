@@ -125,16 +125,22 @@ describe('nojsView: pages read at the render cap (CTO notes 040.2 and 044.4)', (
 
   it('says how many of the rendered pages behind the share reached the cap', () => {
     expect(capped({ pages: 2, of: 8, cap_ms: 5000 }).capLine).toBe(
-      '2 of the 8 rendered pages behind this share reached the 5 s render limit and were read as they stood, possibly still loading.',
+      'Could not confirm 2 of the 8 rendered pages behind this share: they reached the 5 s render limit and were read as they stood, possibly still loading.',
     );
+  });
+
+  it('reports a timeout as uncertainty with the pages it affects (S-08)', () => {
+    const line = capped({ pages: 22, of: 25, cap_ms: 5000 }).capLine!;
+    expect(line).toMatch(/^Could not confirm 22 of the 25 rendered pages/);
+    expect(line).not.toMatch(/missing|rebuild/i);
   });
 
   it('renders each number from the record', () => {
     expect(capped({ pages: 1234, of: 2000, cap_ms: 7500 }).capLine).toBe(
-      '1,234 of the 2,000 rendered pages behind this share reached the 7.5 s render limit and were read as they stood, possibly still loading.',
+      'Could not confirm 1,234 of the 2,000 rendered pages behind this share: they reached the 7.5 s render limit and were read as they stood, possibly still loading.',
     );
     expect(capped({ pages: 1, of: 1, cap_ms: 15000 }).capLine).toBe(
-      '1 of the 1 rendered page behind this share reached the 15 s render limit and was read as it stood, possibly still loading.',
+      'Could not confirm 1 of the 1 rendered page behind this share: it reached the 15 s render limit and was read as it stood, possibly still loading.',
     );
   });
 

@@ -133,11 +133,15 @@ function evidenceOf(tests: readonly AccessTest[], page: PageResult): NoJsEvidenc
 const cutShort = (check: Check) =>
   check.ai_readability?.withheld_reasons.includes('too_few_pages_read') ?? false;
 
-/** The line for pages read at the render cap, from the check's own count; null when there are none. */
+/**
+ * The line for pages read at the render cap, from the check's own count; null when there are none.
+ * S-08: a render that reached its limit is uncertainty, so the line says "could not confirm" and how
+ * many pages it affects.
+ */
 function capLineOf(w: NonNullable<Check['without_js']>): string | null {
   const cap = w.reached_render_cap;
   if (!cap || cap.pages === 0) return null;
-  return `${count(cap.pages)} of the ${count(cap.of)} rendered ${plural(cap.of, 'page', 'pages')} behind this share reached the ${cap.cap_ms / 1000} s render limit and ${plural(cap.pages, 'was read as it stood', 'were read as they stood')}, possibly still loading.`;
+  return `Could not confirm ${count(cap.pages)} of the ${count(cap.of)} rendered ${plural(cap.of, 'page', 'pages')} behind this share: ${plural(cap.pages, 'it', 'they')} reached the ${cap.cap_ms / 1000} s render limit and ${plural(cap.pages, 'was read as it stood', 'were read as they stood')}, possibly still loading.`;
 }
 
 /** The headline: its title from the rule the Result door shares (`withoutJsTitle`), and the pill. */
