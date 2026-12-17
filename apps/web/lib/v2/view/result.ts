@@ -1047,6 +1047,8 @@ function edgeCrawlers(check: Check, f: Fix): string[] {
 
 /** The line the confirm card adds to the packet's steps. */
 export const EDGE_KEEP_STEP = 'Keep the challenge for unknown automation if you need it.';
+/** The same sentence without its final period: the packet's own keep line continues it with "; only the crawlers...". */
+const EDGE_KEEP_WITHOUT_PERIOD = EDGE_KEEP_STEP.replace(/\.$/, '');
 
 /**
  * The first card when the edge withheld AI readability and its fix is to be confirmed: what was
@@ -1074,7 +1076,7 @@ function confirmCard(
     `AI readability stays withheld: ${AI_WAITING.too_few_crawlers_measured.replace(/^AI readability is graded/, 'it is graded')}.`,
   ].join(' ');
   const steps = open.packet
-    ? open.packet.includes(EDGE_KEEP_STEP)
+    ? open.packet.includes(EDGE_KEEP_WITHOUT_PERIOD)
       ? open.packet
       : `${open.packet}\n${EDGE_KEEP_STEP}`
     : EDGE_KEEP_STEP;

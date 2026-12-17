@@ -395,7 +395,11 @@ describe('the Result screen’s first card', () => {
         expect(v.first.body).toContain('AI readability stays withheld');
         expect(v.first.steps).toContain('Cloudflare › Security › Settings');
         expect(v.first.steps).toContain(
-          'Keep the challenge for unknown automation if you need it.',
+          'Keep the challenge for unknown automation if you need it; only the crawlers you want need a way through.',
+        );
+        // the keep line is shown once, not repeated at the bottom of the steps
+        expect(v.first.steps!.split('Keep the challenge for unknown automation').length - 1).toBe(
+          1,
         );
         expect(v.first.confirm?.recheck.label).toBe("I've updated Cloudflare, re-check now");
         // the challenged site is kept: it re-runs from Sites, and there is no keep bar
