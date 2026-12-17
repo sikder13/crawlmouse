@@ -1,0 +1,10 @@
+{
+  "case": 5,
+  "name": "a healthy SaaS site is accepted with zero fixes",
+  "shape": "The recorded clean site: a sound site whose check found nothing to fix. The result accepts it: no fix, no group holds anything, and the first card says plainly that nothing material is wrong.",
+  "dataset": "clean-site",
+  "expect": {
+    "fixes": 0,
+    "first": { "kind": "all-clear", "title": "Nothing material is wrong." }
+  }
+}
