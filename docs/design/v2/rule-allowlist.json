@@ -1,0 +1,1356 @@
+{
+  "description": "The v1 markers and v2 rule breaks in source on the day the guard was added (issue #423), per rule and file. apps/web/__tests__/v2/v1-leftovers-guard.test.ts fails on a new file/rule pair, on more hits than maxCount, on a maxCount above the count on disk, and on an entry whose file is gone, so this list can only shrink. Entries with `approved` are exceptions the issue names as approved, not to fix.",
+  "notes": [
+    {
+      "file": "apps/web/lib/v2/copy/product.ts",
+      "what": "The Product page's chapter numbering, n: '01' to '04' (rule 10 forbids 01/02/03 numbering).",
+      "status": "Owner decision pending. Not a guard failure and not changed by this phase."
+    }
+  ],
+  "entries": [
+    {
+      "rule": "arrow-link",
+      "file": "apps/web/app/embed/[domain]/route.ts",
+      "maxCount": 1
+    },
+    {
+      "rule": "arrow-link",
+      "file": "apps/web/app/page.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "arrow-link",
+      "file": "apps/web/app/r/[slug]/page.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "arrow-link",
+      "file": "apps/web/components/audit/finding-meta.ts",
+      "maxCount": 1
+    },
+    {
+      "rule": "arrow-link",
+      "file": "apps/web/components/report/ReportLegacyFallback.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "arrow-link",
+      "file": "apps/web/lib/v2/copy/segment-structure.ts",
+      "maxCount": 8
+    },
+    {
+      "rule": "arrow-link",
+      "file": "apps/web/lib/v2/motion.ts",
+      "maxCount": 2
+    },
+    {
+      "rule": "arrow-link",
+      "file": "apps/web/lib/v2/view/crawl.ts",
+      "maxCount": 1
+    },
+    {
+      "rule": "arrow-link",
+      "file": "apps/web/lib/v2/view/settings.ts",
+      "maxCount": 1
+    },
+    {
+      "rule": "banned-copy",
+      "file": "apps/web/app/login/LoginForm.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "banned-copy",
+      "file": "apps/web/components/ai/AiReadinessSection.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "banned-copy",
+      "file": "apps/web/components/audit/CureWall.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "banned-copy",
+      "file": "apps/web/components/billing/PlanStatusCard.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "banned-copy",
+      "file": "apps/web/components/billing/UpgradeLink.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "banned-copy",
+      "file": "apps/web/lib/seo/banned-phrases.ts",
+      "maxCount": 2
+    },
+    {
+      "rule": "banned-copy",
+      "file": "apps/web/lib/v2/copy/segment-structure.ts",
+      "maxCount": 1
+    },
+    {
+      "rule": "glass",
+      "file": "apps/web/components/v2/PageShell.module.css",
+      "maxCount": 2,
+      "approved": "Marketing header glass: approved."
+    },
+    {
+      "rule": "glass",
+      "file": "apps/web/components/v2/screens/home/Home.module.css",
+      "maxCount": 9,
+      "approved": "Marketing page (Home, Pricing, Product): approved wider motion and decoration story."
+    },
+    {
+      "rule": "gradient",
+      "file": "apps/web/components/v2/map/RunMap.module.css",
+      "maxCount": 1,
+      "approved": "Running map glow: approved."
+    },
+    {
+      "rule": "gradient",
+      "file": "apps/web/components/v2/map/RunMap.tsx",
+      "maxCount": 1,
+      "approved": "Running map glow: approved."
+    },
+    {
+      "rule": "gradient",
+      "file": "apps/web/components/v2/screens/home/Home.module.css",
+      "maxCount": 18,
+      "approved": "Marketing page (Home, Pricing, Product): approved wider motion and decoration story."
+    },
+    {
+      "rule": "gradient",
+      "file": "apps/web/components/v2/screens/pricing/Pricing.module.css",
+      "maxCount": 7,
+      "approved": "Marketing page (Home, Pricing, Product): approved wider motion and decoration story."
+    },
+    {
+      "rule": "gradient",
+      "file": "apps/web/components/v2/screens/product/ProductScreen.module.css",
+      "maxCount": 10,
+      "approved": "Marketing page (Home, Pricing, Product): approved wider motion and decoration story."
+    },
+    {
+      "rule": "gradient",
+      "file": "apps/web/components/v2/Table.module.css",
+      "maxCount": 2,
+      "approved": "Table scroll-edge shade: approved."
+    },
+    {
+      "rule": "infinite",
+      "file": "apps/web/components/v2/longform/longform.module.css",
+      "maxCount": 1,
+      "approved": "The file names a spinner: recorded as the approved busy-state spinner exception."
+    },
+    {
+      "rule": "infinite",
+      "file": "apps/web/components/v2/map/RunMap.module.css",
+      "maxCount": 1,
+      "approved": "Running map glow: approved."
+    },
+    {
+      "rule": "infinite",
+      "file": "apps/web/components/v2/screens/check-email/Door.module.css",
+      "maxCount": 1,
+      "approved": "The file names a spinner: recorded as the approved busy-state spinner exception."
+    },
+    {
+      "rule": "infinite",
+      "file": "apps/web/components/v2/screens/home/Home.module.css",
+      "maxCount": 3,
+      "approved": "Marketing page (Home, Pricing, Product): approved wider motion and decoration story."
+    },
+    {
+      "rule": "infinite",
+      "file": "apps/web/components/v2/screens/login/Login.module.css",
+      "maxCount": 2,
+      "approved": "The file names a spinner: recorded as the approved busy-state spinner exception."
+    },
+    {
+      "rule": "infinite",
+      "file": "apps/web/components/v2/screens/product/ProductScreen.module.css",
+      "maxCount": 2,
+      "approved": "Marketing page (Home, Pricing, Product): approved wider motion and decoration story."
+    },
+    {
+      "rule": "raw-hex-v2",
+      "file": "apps/web/components/v2/PageShell.module.css",
+      "maxCount": 2
+    },
+    {
+      "rule": "raw-hex-v2",
+      "file": "apps/web/components/v2/screens/home/Home.module.css",
+      "maxCount": 4,
+      "approved": "Marketing page (Home, Pricing, Product): approved wider motion and decoration story."
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/app/(v2-kept)/_lib/BlogShell.module.css",
+      "maxCount": 6
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/app/compare/[a]/[b]/page.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/app/developers/page.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/app/embed/[domain]/route.ts",
+      "maxCount": 1
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/app/r/[slug]/opengraph-image.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/app/subprocessors/page.tsx",
+      "maxCount": 3
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/app/takedown/TakedownForm.tsx",
+      "maxCount": 3
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/components/ai/AiPacketList.tsx",
+      "maxCount": 2
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/components/ai/AiReadinessSection.tsx",
+      "maxCount": 8
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/components/ai/HomepageAiView.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/components/ai/WhatAiSeesSimulator.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/components/audit/ActivityFeed.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/components/audit/AuditUrlHeader.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/components/audit/CureWall.tsx",
+      "maxCount": 2
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/components/audit/EducationalCards.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/components/audit/FreeFixCard.tsx",
+      "maxCount": 2
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/components/audit/GapPanel.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/components/audit/LinkGraphSlot.tsx",
+      "maxCount": 2
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/components/audit/NodeDetail.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/components/audit/ResultError.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/components/audit/ResultView.tsx",
+      "maxCount": 3
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/components/dashboard/FixChecklist.tsx",
+      "maxCount": 2
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/components/dashboard/ReportBrandingSettings.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/components/dashboard/SiteCard.tsx",
+      "maxCount": 2
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/components/layout/Footer.tsx",
+      "maxCount": 3
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/components/report/owner/ClaimControl.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/components/report/owner/VisibilityControls.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/components/report/owner/WhiteLabelControls.tsx",
+      "maxCount": 2
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/components/report/owner/WhiteLabelVisibilityPrompt.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/components/share/CompareForm.tsx",
+      "maxCount": 2
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/components/share/CompareView.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/components/share/ShareSurface.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/components/ui/Badge.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/components/ui/GradeCard.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/components/v2/longform/longform.module.css",
+      "maxCount": 3
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/components/v2/screens/agencies/AgenciesScreen.module.css",
+      "maxCount": 2
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/components/v2/screens/check/CheckPageScreen.module.css",
+      "maxCount": 1
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/components/v2/screens/crawl/CrawlScreen.module.css",
+      "maxCount": 1
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/components/v2/screens/home/Home.module.css",
+      "maxCount": 1,
+      "approved": "Marketing page (Home, Pricing, Product): approved wider motion and decoration story."
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/components/v2/screens/login/Login.module.css",
+      "maxCount": 1
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/components/v2/screens/pricing/Pricing.module.css",
+      "maxCount": 3,
+      "approved": "Marketing page (Home, Pricing, Product): approved wider motion and decoration story."
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/components/v2/screens/product/ProductScreen.module.css",
+      "maxCount": 1,
+      "approved": "Marketing page (Home, Pricing, Product): approved wider motion and decoration story."
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/components/v2/screens/trial-end/TrialEndScreen.module.css",
+      "maxCount": 2
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/components/v2/screens/trial-end/TrialEndScreen.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/lib/blog/content/block-ai-crawlers-robots-txt.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/lib/blog/content/can-ai-crawlers-see-javascript.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/lib/blog/content/discovered-currently-not-indexed.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/lib/blog/content/find-orphan-pages-shopify.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/lib/blog/content/find-orphan-pages-squarespace.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/lib/blog/content/find-orphan-pages-webflow.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/lib/blog/content/find-orphan-pages-wordpress.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/lib/blog/content/free-internal-link-audit.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/lib/blog/content/orphan-pages.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/lib/blog/content/screaming-frog-vs-lumar-deepcrawl.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/lib/blog/content/sitebulb-alternative.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/lib/blog/content/sitebulb-vs-jetoctopus-vs-oncrawl.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/lib/blog/content/sitebulb-vs-screaming-frog.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/lib/refusal-copy.ts",
+      "maxCount": 2
+    },
+    {
+      "rule": "uppercase",
+      "file": "apps/web/lib/v2/mail/templates/parts.ts",
+      "maxCount": 2,
+      "approved": "Email template: inline colours and type are required by mail clients."
+    },
+    {
+      "rule": "v1-face",
+      "file": "apps/web/app/globals.css",
+      "maxCount": 10
+    },
+    {
+      "rule": "v1-face",
+      "file": "apps/web/app/layout.tsx",
+      "maxCount": 6
+    },
+    {
+      "rule": "v1-face",
+      "file": "apps/web/components/v2/Button.module.css",
+      "maxCount": 1
+    },
+    {
+      "rule": "v1-face",
+      "file": "apps/web/components/v2/PageShell.module.css",
+      "maxCount": 1
+    },
+    {
+      "rule": "v1-face",
+      "file": "apps/web/components/v2/SiteFooter.module.css",
+      "maxCount": 1
+    },
+    {
+      "rule": "v1-face",
+      "file": "apps/web/lib/fonts.ts",
+      "maxCount": 12
+    },
+    {
+      "rule": "v1-face",
+      "file": "apps/web/lib/v2/reports/pdf.ts",
+      "maxCount": 5
+    },
+    {
+      "rule": "v1-face",
+      "file": "apps/web/tailwind.config.ts",
+      "maxCount": 3
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/app/(v2-kept)/_lib/BlogShell.module.css",
+      "maxCount": 2
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/app/(v2-kept)/_lib/KeptShell.tsx",
+      "maxCount": 4
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/app/(v2-kept)/_lib/KeptV2Tone.module.css",
+      "maxCount": 23
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/app/ai-readiness-checker/AiReadinessChecker.tsx",
+      "maxCount": 38
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/app/apple-icon.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/app/audit/[id]/AuditSurfaceView.tsx",
+      "maxCount": 5
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/app/aup/page.tsx",
+      "maxCount": 11
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/app/authors/[slug]/page.tsx",
+      "maxCount": 5
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/app/blog/[slug]/opengraph-image.tsx",
+      "maxCount": 5
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/app/blog/page.tsx",
+      "maxCount": 3
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/app/blog/research/page.tsx",
+      "maxCount": 6
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/app/bot/page.tsx",
+      "maxCount": 20
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/app/compare/[a]/[b]/page.tsx",
+      "maxCount": 2
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/app/compare/page.tsx",
+      "maxCount": 2
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/app/dashboard/page.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/app/developers/page.tsx",
+      "maxCount": 9
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/app/globals.css",
+      "maxCount": 6
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/app/guides/page.tsx",
+      "maxCount": 16
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/app/icon.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/app/layout.tsx",
+      "maxCount": 2
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/app/login/LoginForm.tsx",
+      "maxCount": 2
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/app/opengraph-image.tsx",
+      "maxCount": 6
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/app/page.tsx",
+      "maxCount": 33
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/app/pricing/page.tsx",
+      "maxCount": 2
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/app/privacy/page.tsx",
+      "maxCount": 26
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/app/r/[slug]/page.tsx",
+      "maxCount": 2
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/app/status/page.tsx",
+      "maxCount": 9
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/app/subprocessors/page.tsx",
+      "maxCount": 22
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/app/takedown/TakedownForm.tsx",
+      "maxCount": 7
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/app/terms/page.tsx",
+      "maxCount": 37
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/app/top/[platform]/page.tsx",
+      "maxCount": 6
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/app/verify/[id]/page.tsx",
+      "maxCount": 2
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/app/verify/[id]/VerifyClient.tsx",
+      "maxCount": 9
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/ai/AiPacketList.tsx",
+      "maxCount": 3
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/ai/AiReadinessSection.tsx",
+      "maxCount": 9
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/ai/HomepageAiView.tsx",
+      "maxCount": 3
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/ai/TrackedDetails.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/ai/WhatAiSeesSimulator.tsx",
+      "maxCount": 5
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/audit/ActivityFeed.tsx",
+      "maxCount": 10
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/audit/AuditProgress.tsx",
+      "maxCount": 7
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/audit/AuditUrlHeader.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/audit/DiagnosisBanners.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/audit/EducationalCards.tsx",
+      "maxCount": 7
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/audit/EmailWhenDone.tsx",
+      "maxCount": 7
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/audit/FindingsPanel.tsx",
+      "maxCount": 5
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/audit/FreeFixCard.tsx",
+      "maxCount": 7
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/audit/GapPanel.tsx",
+      "maxCount": 5
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/audit/GradeGauge.tsx",
+      "maxCount": 3
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/audit/GradeReveal.tsx",
+      "maxCount": 3
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/audit/graph-logic.ts",
+      "maxCount": 1
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/audit/LinkGraph.tsx",
+      "maxCount": 2
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/audit/LinkGraphSlot.tsx",
+      "maxCount": 5
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/audit/LockedCureCard.tsx",
+      "maxCount": 2
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/audit/NodeDetail.tsx",
+      "maxCount": 4
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/audit/result-logic.ts",
+      "maxCount": 3
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/audit/ResultError.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/audit/ResultView.tsx",
+      "maxCount": 3
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/audit/SaveAndMonitorCta.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/audit/UrlForm.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/billing/ActivatingPro.tsx",
+      "maxCount": 2
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/billing/PlanStatusCard.tsx",
+      "maxCount": 4
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/billing/PricingCards.tsx",
+      "maxCount": 10
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/billing/UpgradeCard.tsx",
+      "maxCount": 4
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/blog/ArticleLayout.tsx",
+      "maxCount": 24
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/blog/ClusterLinks.tsx",
+      "maxCount": 7
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/consent/CookieSettingsButton.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/dashboard/DashboardView.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/dashboard/FixChecklist.tsx",
+      "maxCount": 5
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/dashboard/ReportBrandingSettings.tsx",
+      "maxCount": 2
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/dashboard/SiteCard.tsx",
+      "maxCount": 3
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/developers/WaitlistForm.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/home/FeatureCards.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/icons/CrawlmouseMark.tsx",
+      "maxCount": 5
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/layout/AuthNavView.tsx",
+      "maxCount": 12
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/layout/Footer.tsx",
+      "maxCount": 22
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/layout/Header.tsx",
+      "maxCount": 4
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/layout/HeaderNav.tsx",
+      "maxCount": 3
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/layout/MobileMenuView.tsx",
+      "maxCount": 8
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/layout/V1NotFound.tsx",
+      "maxCount": 4
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/legal/LegalPage.tsx",
+      "maxCount": 2
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/report/AiReadinessReportSection.tsx",
+      "maxCount": 28
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/report/owner/ClaimControl.tsx",
+      "maxCount": 2
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/report/owner/VisibilityControls.tsx",
+      "maxCount": 3
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/report/owner/WhiteLabelControls.tsx",
+      "maxCount": 7
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/report/PrintButton.tsx",
+      "maxCount": 2
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/report/ReportBrandHeader.tsx",
+      "maxCount": 3
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/report/ReportLegacyFallback.tsx",
+      "maxCount": 6
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/report/sections.tsx",
+      "maxCount": 18
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/share/CompareForm.tsx",
+      "maxCount": 2
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/share/CompareView.tsx",
+      "maxCount": 9
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/share/EmbedSnippet.tsx",
+      "maxCount": 2
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/share/SharePanel.tsx",
+      "maxCount": 9
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/share/ShareSurface.tsx",
+      "maxCount": 3
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/ui/Badge.tsx",
+      "maxCount": 5
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/ui/Button.tsx",
+      "maxCount": 2
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/ui/Card.tsx",
+      "maxCount": 6
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/ui/Explainer.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/ui/GradeCard.tsx",
+      "maxCount": 3
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/ui/GradeCardSkeleton.tsx",
+      "maxCount": 9
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/components/ui/Input.tsx",
+      "maxCount": 4
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/lib/blog/content/ai-crawler-access-test-2026.tsx",
+      "maxCount": 21
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/lib/blog/content/block-ai-crawlers-robots-txt.tsx",
+      "maxCount": 20
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/lib/blog/content/can-ai-crawlers-see-javascript.tsx",
+      "maxCount": 26
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/lib/blog/content/cloudflare-ai-crawler-defaults-september-15.tsx",
+      "maxCount": 6
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/lib/blog/content/discovered-currently-not-indexed.tsx",
+      "maxCount": 8
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/lib/blog/content/find-orphan-pages-shopify.tsx",
+      "maxCount": 8
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/lib/blog/content/find-orphan-pages-squarespace.tsx",
+      "maxCount": 9
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/lib/blog/content/find-orphan-pages-webflow.tsx",
+      "maxCount": 8
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/lib/blog/content/find-orphan-pages-wordpress.tsx",
+      "maxCount": 8
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/lib/blog/content/free-internal-link-audit.tsx",
+      "maxCount": 8
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/lib/blog/content/orphan-pages.tsx",
+      "maxCount": 8
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/lib/blog/content/screaming-frog-alternative.tsx",
+      "maxCount": 19
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/lib/blog/content/screaming-frog-vs-lumar-deepcrawl.tsx",
+      "maxCount": 29
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/lib/blog/content/sitebulb-alternative.tsx",
+      "maxCount": 27
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/lib/blog/content/sitebulb-vs-jetoctopus-vs-oncrawl.tsx",
+      "maxCount": 28
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/lib/blog/content/sitebulb-vs-screaming-frog.tsx",
+      "maxCount": 29
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/lib/blog/post-card.tsx",
+      "maxCount": 9
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/lib/brand.ts",
+      "maxCount": 7
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/lib/v2/reports/share-gone.ts",
+      "maxCount": 6
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/styles/v2/tokens.css",
+      "maxCount": 1
+    },
+    {
+      "rule": "v1-hex",
+      "file": "apps/web/tailwind.config.ts",
+      "maxCount": 2
+    },
+    {
+      "rule": "weight-700",
+      "file": "apps/web/app/ai-readiness-checker/AiReadinessChecker.tsx",
+      "maxCount": 6
+    },
+    {
+      "rule": "weight-700",
+      "file": "apps/web/app/apple-icon.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "weight-700",
+      "file": "apps/web/app/audit/[id]/AuditSurfaceView.tsx",
+      "maxCount": 2
+    },
+    {
+      "rule": "weight-700",
+      "file": "apps/web/app/aup/page.tsx",
+      "maxCount": 5
+    },
+    {
+      "rule": "weight-700",
+      "file": "apps/web/app/authors/[slug]/page.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "weight-700",
+      "file": "apps/web/app/blog/[slug]/opengraph-image.tsx",
+      "maxCount": 3
+    },
+    {
+      "rule": "weight-700",
+      "file": "apps/web/app/blog/page.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "weight-700",
+      "file": "apps/web/app/blog/research/page.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "weight-700",
+      "file": "apps/web/app/bot/page.tsx",
+      "maxCount": 6
+    },
+    {
+      "rule": "weight-700",
+      "file": "apps/web/app/compare/[a]/[b]/page.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "weight-700",
+      "file": "apps/web/app/compare/page.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "weight-700",
+      "file": "apps/web/app/dashboard/page.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "weight-700",
+      "file": "apps/web/app/developers/page.tsx",
+      "maxCount": 3
+    },
+    {
+      "rule": "weight-700",
+      "file": "apps/web/app/embed/[domain]/route.ts",
+      "maxCount": 1
+    },
+    {
+      "rule": "weight-700",
+      "file": "apps/web/app/global-error.tsx",
+      "maxCount": 2
+    },
+    {
+      "rule": "weight-700",
+      "file": "apps/web/app/globals.css",
+      "maxCount": 1
+    },
+    {
+      "rule": "weight-700",
+      "file": "apps/web/app/guides/page.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "weight-700",
+      "file": "apps/web/app/icon.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "weight-700",
+      "file": "apps/web/app/login/LoginForm.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "weight-700",
+      "file": "apps/web/app/opengraph-image.tsx",
+      "maxCount": 3
+    },
+    {
+      "rule": "weight-700",
+      "file": "apps/web/app/page.tsx",
+      "maxCount": 3
+    },
+    {
+      "rule": "weight-700",
+      "file": "apps/web/app/pricing/page.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "weight-700",
+      "file": "apps/web/app/privacy/page.tsx",
+      "maxCount": 16
+    },
+    {
+      "rule": "weight-700",
+      "file": "apps/web/app/r/[slug]/opengraph-image.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "weight-700",
+      "file": "apps/web/app/status/page.tsx",
+      "maxCount": 2
+    },
+    {
+      "rule": "weight-700",
+      "file": "apps/web/app/subprocessors/page.tsx",
+      "maxCount": 5
+    },
+    {
+      "rule": "weight-700",
+      "file": "apps/web/app/takedown/TakedownForm.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "weight-700",
+      "file": "apps/web/app/terms/page.tsx",
+      "maxCount": 21
+    },
+    {
+      "rule": "weight-700",
+      "file": "apps/web/app/top/[platform]/page.tsx",
+      "maxCount": 2
+    },
+    {
+      "rule": "weight-700",
+      "file": "apps/web/app/verify/[id]/page.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "weight-700",
+      "file": "apps/web/app/verify/[id]/VerifyClient.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "weight-700",
+      "file": "apps/web/components/audit/FindingsPanel.tsx",
+      "maxCount": 2
+    },
+    {
+      "rule": "weight-700",
+      "file": "apps/web/components/billing/ActivatingPro.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "weight-700",
+      "file": "apps/web/components/billing/PlanStatusCard.tsx",
+      "maxCount": 2
+    },
+    {
+      "rule": "weight-700",
+      "file": "apps/web/components/billing/PricingCards.tsx",
+      "maxCount": 6
+    },
+    {
+      "rule": "weight-700",
+      "file": "apps/web/components/blog/ArticleLayout.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "weight-700",
+      "file": "apps/web/components/developers/WaitlistForm.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "weight-700",
+      "file": "apps/web/components/layout/Footer.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "weight-700",
+      "file": "apps/web/components/layout/V1NotFound.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "weight-700",
+      "file": "apps/web/components/legal/LegalPage.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "weight-700",
+      "file": "apps/web/components/share/CompareView.tsx",
+      "maxCount": 3
+    },
+    {
+      "rule": "weight-700",
+      "file": "apps/web/components/share/EmbedSnippet.tsx",
+      "maxCount": 1
+    },
+    {
+      "rule": "weight-700",
+      "file": "apps/web/components/share/SharePanel.tsx",
+      "maxCount": 3
+    },
+    {
+      "rule": "weight-700",
+      "file": "apps/web/components/ui/GradeCard.tsx",
+      "maxCount": 2
+    },
+    {
+      "rule": "weight-700",
+      "file": "apps/web/tailwind.config.ts",
+      "maxCount": 3
+    }
+  ]
+}

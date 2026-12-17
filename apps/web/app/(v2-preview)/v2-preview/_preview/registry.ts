@@ -701,4 +701,50 @@ export const PREVIEWS: PreviewEntry[] = [
   { path: '/v2-preview/screens/help', name: 'Help', kind: 'screen', orange: 0 },
   { path: '/v2-preview/screens/help-article', name: 'Help article', kind: 'screen', orange: 0 },
   { path: '/v2-preview/screens/error', name: 'Error screen', kind: 'screen' },
+  // Issue #423: live routes that need a session or a database, rendered from the fixtures so each
+  // has a baseline before v1 is removed (SAFETY_NET_PATHS, below). The orange element is the primary
+  // action: the account form's Save, the unsubscribe and link pages' one button, and Trial ended's.
+  // The plan card on a trial with no card, and a connected Slack card, have no primary action.
+  { path: '/v2-preview/screens/unsubscribe', name: 'Unsubscribe, alerts', kind: 'screen' },
+  {
+    path: '/v2-preview/screens/settings/plan',
+    name: 'Settings, Plan',
+    kind: 'screen',
+    orange: 0,
+  },
+  {
+    path: '/v2-preview/screens/settings/integrations',
+    name: 'Settings, Integrations, Slack connected',
+    kind: 'screen',
+    orange: 0,
+  },
+  {
+    path: '/v2-preview/screens/settings/agency',
+    name: 'Settings, an agency (Northwind)',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/account/email',
+    name: 'Change of sign-in address, ready',
+    kind: 'screen',
+  },
+  { path: '/v2-preview/screens/account/delete', name: 'Delete link, ready', kind: 'screen' },
+  { path: '/v2-preview/screens/account/restore', name: 'Restore link, ready', kind: 'screen' },
+  { path: '/v2-preview/screens/trial-ended', name: 'Trial ended, back on Free', kind: 'screen' },
+];
+
+/**
+ * The previews issue #423 added for live routes with no baseline: the visual harness draws these at
+ * the six test widths (390, 800, 1024, 1180, 1280, 1440), light and dark, and runs its font, canvas,
+ * reduced-motion and axe checks on each.
+ */
+export const SAFETY_NET_PATHS: readonly string[] = [
+  '/v2-preview/screens/unsubscribe',
+  '/v2-preview/screens/settings/plan',
+  '/v2-preview/screens/settings/integrations',
+  '/v2-preview/screens/settings/agency',
+  '/v2-preview/screens/account/email',
+  '/v2-preview/screens/account/delete',
+  '/v2-preview/screens/account/restore',
+  '/v2-preview/screens/trial-ended',
 ];

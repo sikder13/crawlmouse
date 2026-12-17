@@ -14,8 +14,19 @@ import { alertsView } from '../../../../lib/v2/view/alerts';
 import { changesLogView } from '../../../../lib/v2/view/changes-log';
 import { reportsView } from '../../../../lib/v2/view/reports';
 import { deleteStepView, settingsView } from '../../../../lib/v2/view/settings';
-import { trialEndView, trialEndViewer } from '../../../../lib/v2/view/trial-end';
-import { ACCOUNT_VIEWERS, BAD_ACCOUNT_ID, DATASET } from './accounts';
+import { trialEndView, trialEndViewer, trialEndedView } from '../../../../lib/v2/view/trial-end';
+import { integrationsView } from '../../../../lib/v2/view/integrations';
+import type { DeletionFlow, DeletionLinkView } from '../../../../lib/v2/account/deletion-link';
+import type { EmailLinkView } from '../../../../lib/v2/account/email-change-page';
+import { maskEmail } from '../../../../lib/auth/mask-email';
+import { UNSUBSCRIBE_COPY, type UnsubscribePageView } from '../../../../lib/v2/mail/unsubscribe';
+import {
+  ACCOUNT_VIEWERS,
+  BAD_ACCOUNT_ID,
+  DATASET,
+  freeBackDataset,
+  freeBackViewer,
+} from './accounts';
 import { fixHref } from './fixes';
 import { MAP_PATHS, segmentHrefs } from './segments';
 
@@ -141,6 +152,64 @@ export const trialEndPreview = () => {
 
 /** The step “Delete…” opens, on bad-site (owner ruling 12). */
 export const deletePreview = () => deleteStepView(fixture(DATASET.home), ACCOUNT_VIEWERS.home());
+
+// ── Issue #423: baselines for live routes the harness cannot open without a session or database ──
+
+/** Settings › Plan on bad-site, the plan card as the owner reads it on day 9 of the Pro trial. */
+export const planPreview = () =>
+  settingsView(fixture(DATASET.home), ACCOUNT_VIEWERS.home(), { rail: 'Plan & billing' });
+
+/** Settings › Integrations on bad-site, with a Slack webhook connected (its last four, WXYZ). */
+export const integrationsPreview = () =>
+  integrationsView(fixture(DATASET.home), ACCOUNT_VIEWERS.home(), 'WXYZ', 'owner');
+
+/**
+ * Settings of an agency, read by its owner acting in it: Northwind Digital on challenged-site. The
+ * sign-in address and Delete belong to the owner's own account, so neither is offered (CC-31 D2b);
+ * the owner's personal account is not in the fixture, so no switch to it is offered either.
+ */
+export const settingsAgencyPreview = () =>
+  settingsView(fixture(DATASET.withheld), ACCOUNT_VIEWERS.withheld(), {
+    notOwnAccount: { personalAccountId: null },
+  });
+
+/** The unsubscribe page as an alert email's footer link opens it: the ask, with its one button. */
+export const unsubscribePreview = (): UnsubscribePageView => ({
+  state: 'ask',
+  kind: 'alerts',
+  text: UNSUBSCRIBE_COPY.ask.alerts,
+  token: 'preview.token',
+});
+
+/** The page the address-change link opens, ready to confirm the new address, masked as live. */
+export const emailChangePreview = (): EmailLinkView => ({
+  state: 'ready',
+  address: maskEmail('ops@example-outfitter.com')!,
+});
+
+/**
+ * The page a deletion's confirmation link (`deleteConfirm`) or restore link (`restore`) opens, with
+ * a working link: bad-site's account, its Pro trial's subscription trialing; restorable until the
+ * end of the 30-day window.
+ */
+export const deletionPreview = (flow: DeletionFlow): DeletionLinkView => ({
+  ok: true,
+  accounts: [
+    {
+      id: BAD_ACCOUNT_ID,
+      host: 'example-outfitter.com',
+      subscription: flow === 'deleteConfirm' ? 'trialing' : null,
+    },
+  ],
+  purgeAfter: flow === 'restore' ? '2026-12-08T00:00:00.000Z' : null,
+});
+
+/** Trial ended: bad-site the day after its Pro trial ended unpaid, back on Free. */
+export const trialEndedPreview = () => {
+  const view = trialEndedView(freeBackDataset(), freeBackViewer());
+  if (view === null) throw new Error('bad-site back on Free has no ended trial to show');
+  return view;
+};
 
 /** Each CC-27 preview: the fixture it reads, who reads it and when, and its view model. */
 export const CC27_PREVIEWS = {
