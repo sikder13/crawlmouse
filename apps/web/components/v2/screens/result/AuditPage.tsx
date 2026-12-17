@@ -3,6 +3,11 @@
 import { createContext, useContext, useEffect, type ReactNode } from 'react';
 import { track } from '../../../../lib/analytics';
 import { Button, type ButtonProps } from '../../Button';
+import {
+  upgradeClickProps,
+  type UpgradeSurface,
+  type UpgradeTrigger,
+} from '../../../analytics/funnel-props';
 
 /**
  * Where a control goes on an audit page that has a route for it. A control named here with no
@@ -67,13 +72,53 @@ export function AuditLinkWords({
   return page && page.links[to] === undefined ? otherwise : children;
 }
 
+/**
+ * A-2 — an upsell on an audit page: one `upgrade_prompt_shown {trigger, surface, plan}` when it is
+ * drawn. A preview, with no audit page around it, sends none.
+ */
+export function UpgradePromptShown({
+  trigger,
+  surface,
+  plan,
+}: {
+  trigger: UpgradeTrigger;
+  surface: UpgradeSurface;
+  plan: string;
+}) {
+  const live = useAuditPage() !== null;
+  // Once per mount: an upsell drawn is one prompt shown.
+  useEffect(() => {
+    if (live) track('upgrade_prompt_shown', { trigger, surface, plan });
+  }, []);
+  return null;
+}
+
+/**
+ * A-2 — a Button that opens an upsell on an audit page: one `upgrade_clicked {trigger, surface,
+ * return_to}` per click, sent at once since the reader may leave the page. A preview sends none.
+ */
+export function UpgradeButton({
+  trigger,
+  surface,
+  ...button
+}: { trigger: UpgradeTrigger; surface: UpgradeSurface } & Omit<ButtonProps, 'onClick'>) {
+  const page = useAuditPage();
+  const onClick = page
+    ? () =>
+        track('upgrade_clicked', upgradeClickProps(trigger, surface, window.location.pathname), {
+          instant: true,
+        })
+    : undefined;
+  return <Button {...button} {...(onClick ? { onClick } : {})} />;
+}
+
 /** Sends one product event when the page it is on mounts. */
 export function AuditEvent({
   event,
   props,
 }: {
   event: 'result_viewed' | 'fix_opened';
-  props: Record<string, string | boolean>;
+  props: Record<string, string | boolean | null>;
 }) {
   // Once per mount: the props are fixed for a rendered page.
   useEffect(() => {

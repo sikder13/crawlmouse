@@ -8,6 +8,7 @@ import {
   type SweepClock,
 } from './past-due-sweep';
 import type { ClockDecision } from './trial-lifecycle';
+import type { BillingJobReport, BillingJobSummary } from './billing-job-report';
 
 const A = '11111111-1111-4111-8111-111111111111';
 const B = '22222222-2222-4222-8222-222222222222';
@@ -81,14 +82,39 @@ function fakeClock(due: SweepCandidate[], over: Partial<SweepClock> = {}) {
   };
 }
 
+function fakeReport() {
+  return {
+    record: vi.fn<BillingJobReport['record']>(async () => {}),
+    alert: vi.fn<BillingJobReport['alert']>(async () => {}),
+  };
+}
+
+function summaryOf(over: Partial<BillingJobSummary>): BillingJobSummary {
+  return {
+    job: PAST_DUE_SWEEP_FN_ID,
+    at: NOW,
+    due: 0,
+    processed: 0,
+    skipped: { count: 0, reasons: [] },
+    failed: { count: 0, accountIds: [] },
+    error: null,
+    ...over,
+  };
+}
+
 type Handler = (ctx: { step: unknown }) => Promise<unknown>;
-const handlerOf = (clock: SweepClock) =>
-  (createPastDueSweepFn(() => clock) as unknown as { fn: Handler }).fn;
+const handlerOf = (clock: SweepClock, report: BillingJobReport = fakeReport()) =>
+  (
+    createPastDueSweepFn(
+      () => clock,
+      () => report,
+    ) as unknown as { fn: Handler }
+  ).fn;
 
 describe('pastDueSweepFn config (CC-03 D9c)', () => {
   it('runs at the top of every hour, one run at a time', () => {
     const [config] = (
-      createPastDueSweepFn(() => fakeClock([])) as unknown as {
+      createPastDueSweepFn(() => fakeClock([]), fakeReport) as unknown as {
         getConfig(o: { baseUrl: URL; appPrefix: string }): Record<string, unknown>[];
       }
     ).getConfig({
@@ -119,6 +145,7 @@ describe('pastDueSweepFn steps', () => {
       `lapse-effects-${A}`,
       `expire-${B}`,
       `expire-effects-${B}`,
+      'summary',
     ]);
     expect(SWEEP_LIMIT).toBe(100);
     expect(clock.candidates).toHaveBeenCalledWith(new Date(NOW), 100);
@@ -128,10 +155,10 @@ describe('pastDueSweepFn steps', () => {
       [[{ kind: 'send', id: `lapse:${A}` }]],
       [[{ kind: 'send', id: `expire:${B}` }]],
     ]);
-    expect(result).toEqual({ out: { swept: 2, applied: 2, ignored: 0 } });
+    expect(result).toEqual({ out: summaryOf({ due: 2, processed: 2 }) });
   });
 
-  it('counts what the machine ignored as ignored', async () => {
+  it('counts what the machine ignored as skipped, by its reason', async () => {
     const clock = fakeClock([{ accountId: A, kind: 'lapse' }], {
       lapse: async () => ({
         outcome: 'ignored',
@@ -140,7 +167,12 @@ describe('pastDueSweepFn steps', () => {
       }),
     });
     const result = await inngestLike().execute(handlerOf(clock));
-    expect(result).toEqual({ out: { swept: 1, applied: 0, ignored: 1 } });
+    expect(result).toEqual({
+      out: summaryOf({
+        due: 1,
+        skipped: { count: 1, reasons: [{ reason: 'the grace window is still open', count: 1 }] },
+      }),
+    });
   });
 
   it('uses the time its first step recorded on every replay, whatever the clock reads later', async () => {
@@ -173,7 +205,7 @@ describe('pastDueSweepFn steps', () => {
       [[{ kind: 'send', id: `lapse:${A}` }]],
       [[{ kind: 'send', id: `lapse:${A}` }]],
     ]);
-    expect(result).toEqual({ out: { swept: 1, applied: 1, ignored: 0 } });
+    expect(result).toEqual({ out: summaryOf({ due: 1, processed: 1 }) });
   });
 
   it('an account that fails every attempt does not stop the others; the run then fails naming it', async () => {
@@ -189,22 +221,72 @@ describe('pastDueSweepFn steps', () => {
         },
       },
     );
+    const report = fakeReport();
     const { execute, ran } = inngestLike();
-    const result = await execute(handlerOf(clock));
+    const result = await execute(handlerOf(clock, report));
     expect(ran.filter((id) => id === `lapse-${A}`)).toHaveLength(3);
     expect(ran).toContain(`lapse-effects-${B}`);
     expect(clock.dispatch.mock.calls).toEqual([[[{ kind: 'send', id: `lapse:${B}` }]]]);
     expect('error' in result && result.error.name).toBe('NonRetriableError');
     expect('error' in result && result.error.message).toContain(A);
     expect('error' in result && result.error.message).not.toContain(B);
+    // S-04, partial failure: the summary names the failed account, and the alert is raised.
+    expect(ran.slice(-2)).toEqual(['summary', 'alert']);
+    expect(report.record.mock.calls).toEqual([
+      [summaryOf({ due: 2, processed: 1, failed: { count: 1, accountIds: [A] } })],
+    ]);
+    expect(report.alert.mock.calls).toEqual([
+      [
+        {
+          job: PAST_DUE_SWEEP_FN_ID,
+          kind: 'failed',
+          at: NOW,
+          failedAccountIds: [A],
+          stage: null,
+          expectedAt: null,
+          lastRunAt: null,
+        },
+      ],
+    ]);
   });
 
-  it('with nothing due it reads the time and the candidates, and nothing else', async () => {
+  it('with nothing due it reads the time and the candidates, records a summary of zeros, and alerts nothing', async () => {
     const clock = fakeClock([]);
+    const report = fakeReport();
     const { execute, ran } = inngestLike();
-    expect(await execute(handlerOf(clock))).toEqual({
-      out: { swept: 0, applied: 0, ignored: 0 },
+    expect(await execute(handlerOf(clock, report))).toEqual({ out: summaryOf({}) });
+    expect(ran).toEqual(['now', 'candidates', 'summary']);
+    expect(report.record.mock.calls).toEqual([[summaryOf({})]]);
+    expect(report.alert).not.toHaveBeenCalled();
+  });
+
+  it('all succeed: records the summary once and raises no alert', async () => {
+    const report = fakeReport();
+    const clock = fakeClock([
+      { accountId: A, kind: 'lapse' },
+      { accountId: B, kind: 'expire' },
+    ]);
+    await inngestLike().execute(handlerOf(clock, report));
+    expect(report.record.mock.calls).toEqual([[summaryOf({ due: 2, processed: 2 })]]);
+    expect(report.alert).not.toHaveBeenCalled();
+  });
+
+  it('an unexpected exception listing the candidates records it, alerts, and fails the run with it', async () => {
+    const report = fakeReport();
+    const clock = fakeClock([], {
+      candidates: async () => {
+        throw new Error('accounts read failed');
+      },
     });
-    expect(ran).toEqual(['now', 'candidates']);
+    const { execute, ran } = inngestLike();
+    const result = await execute(handlerOf(clock, report));
+    expect((result as { error: Error }).error.message).toContain('accounts read failed');
+    expect(ran.slice(-2)).toEqual(['summary', 'alert']);
+    expect(report.record.mock.calls).toEqual([[summaryOf({ error: 'candidates' })]]);
+    expect(report.alert.mock.calls[0]![0]).toMatchObject({
+      job: PAST_DUE_SWEEP_FN_ID,
+      kind: 'exception',
+      stage: 'candidates',
+    });
   });
 });

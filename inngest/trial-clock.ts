@@ -15,8 +15,18 @@
  * caught, the rest are handled, and the run then ends failed, naming it. The next hour's run reads it
  * again if it is still due. A reminder read that fails beside due expiries ends the run failed too,
  * after the expiries are done.
+ *
+ * S-04: every run then records its summary (`summary`; due, processed, skipped by reason, failed by
+ * account id) and answers it; a failed account, or a `due` step that failed past its retries,
+ * raises the alert (`alert`) before the run ends failed (billing-job-report.ts).
  */
 import { NonRetriableError } from 'inngest';
+import {
+  alertOf,
+  summarize,
+  type AccountOutcome,
+  type BillingJobReport,
+} from './billing-job-report';
 import { inngest } from './client';
 import type { ClockDecision } from './trial-lifecycle';
 
@@ -51,40 +61,65 @@ export interface TrialClockPorts {
   dispatch(planned: unknown[]): Promise<void>;
 }
 
-export function createTrialClockFn(clock: () => TrialClockPorts) {
+export function createTrialClockFn(clock: () => TrialClockPorts, report: () => BillingJobReport) {
   return inngest.createFunction(
     { id: TRIAL_CLOCK_FN_ID, concurrency: { limit: 1 } },
     // Off the hour, away from the past-due sweep (:00).
     { cron: '20 * * * *' },
     async ({ step }) => {
       const at = new Date(await step.run('now', async () => new Date(clock().now()).toISOString()));
-      const { due, reminderReadFailed } = await step.run('due', () =>
-        clock().due(at, TRIAL_CLOCK_LIMIT),
-      );
+      let listed: TrialClockList | null = null;
+      let thrown: unknown = null;
+      try {
+        listed = await step.run('due', () => clock().due(at, TRIAL_CLOCK_LIMIT));
+      } catch (error) {
+        thrown = error;
+      }
+      const due = listed?.due ?? [];
 
-      const decided = { applied: 0, ignored: 0 };
-      const failed: string[] = [];
+      const outcomes: AccountOutcome[] = [];
       for (const { accountId, kind } of due) {
         try {
           const decision = await step.run(`${kind}-${accountId}`, () =>
             kind === 'remind' ? clock().remind(accountId, at) : clock().expire(accountId, at),
           );
           await step.run(`${kind}-effects-${accountId}`, () => clock().dispatch(decision.planned));
-          decided[decision.outcome] += 1;
+          outcomes.push(
+            decision.outcome === 'applied'
+              ? { accountId, outcome: 'applied' }
+              : { accountId, outcome: 'ignored', reason: decision.reason },
+          );
         } catch {
-          failed.push(accountId);
+          outcomes.push({ accountId, outcome: 'failed' });
         }
       }
+
+      // S-04: the summary is recorded, and the alert raised, each in a step of its own, so a replay
+      // does neither twice. A record that fails past its retries does not hold up the alert.
+      const stage = thrown !== null ? 'due' : listed?.reminderReadFailed ? 'reminders' : null;
+      const summary = summarize(TRIAL_CLOCK_FN_ID, at, due.length, outcomes, stage);
+      let unrecorded: unknown = null;
+      try {
+        await step.run('summary', () => report().record(summary));
+      } catch (error) {
+        unrecorded = error;
+      }
+      const alert = alertOf(summary);
+      if (alert !== null) await step.run('alert', () => report().alert(alert));
+
+      if (thrown !== null) throw thrown;
+      const failed = summary.failed.accountIds;
       if (failed.length > 0) {
         throw new NonRetriableError(
           `trial clock: ${failed.length} of ${due.length} accounts failed: ${failed.join(', ')}`,
         );
       }
       // After the expiries, so a read that keeps failing does not hold them up. The run ends failed.
-      if (reminderReadFailed) {
+      if (stage === 'reminders') {
         throw new NonRetriableError('trial clock: the reminders could not be read this run');
       }
-      return { handled: due.length, ...decided };
+      if (unrecorded !== null) throw unrecorded;
+      return summary;
     },
   );
 }

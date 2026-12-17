@@ -1,12 +1,17 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const { capture } = vi.hoisted(() => ({ capture: vi.fn() }));
-vi.mock('posthog-js', () => ({ default: { capture } }));
+const { capture, get_property } = vi.hoisted(() => ({
+  capture: vi.fn(),
+  get_property: vi.fn(),
+}));
+vi.mock('posthog-js', () => ({ default: { capture, get_property } }));
 
 // Force the "browser" branch of the `typeof window` guard inside track/trackRaw.
 vi.stubGlobal('window', {});
 
 import {
+  browserIsIdentified,
+  INSTANT_CAPTURE,
   track,
   trackRaw,
   beforeSend,
@@ -63,6 +68,32 @@ describe('track', () => {
       ['reaudit_clicked', { audit_ref: 'legacy-7' }],
     ]);
     expect(JSON.stringify(capture.mock.calls)).not.toContain(UUID);
+  });
+
+  it('sends an instant event at once as a beacon, and leaves the others to the batch queue (A-2)', () => {
+    expect(INSTANT_CAPTURE).toEqual({ send_instantly: true, transport: 'sendBeacon' });
+    track('keep_clicked', { from: 'result', check_ref: 'r' }, { instant: true });
+    track('result_viewed', { variant: 'issues' });
+    track('email-captured', { source: 'keep' }, { instant: true });
+    expect(capture.mock.calls).toEqual([
+      ['keep_clicked', { from: 'result', check_ref: 'r' }, INSTANT_CAPTURE],
+      ['result_viewed', { variant: 'issues' }],
+      ['email-captured', { source: 'keep' }, INSTANT_CAPTURE],
+      ['email_captured', { source: 'keep' }, INSTANT_CAPTURE],
+    ]);
+  });
+});
+
+describe('browserIsIdentified (A-2)', () => {
+  it('is true only for a browser PostHog has identified', () => {
+    get_property.mockReturnValueOnce('identified');
+    expect(browserIsIdentified()).toBe(true);
+    get_property.mockReturnValueOnce('anonymous');
+    expect(browserIsIdentified()).toBe(false);
+    get_property.mockImplementationOnce(() => {
+      throw new Error('not loaded');
+    });
+    expect(browserIsIdentified()).toBe(false);
   });
 });
 

@@ -14,8 +14,18 @@
  * An account whose step still fails after Inngest's retries does not hold up the accounts after it:
  * its error is caught, the others are swept, and the run then ends failed, naming it. The next hour's
  * run reads it again if it is still due.
+ *
+ * S-04: every run then records its summary (`summary`; due, processed, skipped by reason, failed by
+ * account id) and answers it; a failed account, or a `candidates` step that failed past its
+ * retries, raises the alert (`alert`) before the run ends failed (billing-job-report.ts).
  */
 import { NonRetriableError } from 'inngest';
+import {
+  alertOf,
+  summarize,
+  type AccountOutcome,
+  type BillingJobReport,
+} from './billing-job-report';
 import { inngest } from './client';
 import type { ClockDecision } from './trial-lifecycle';
 
@@ -43,33 +53,64 @@ export interface SweepClock {
   dispatch(planned: unknown[]): Promise<void>;
 }
 
-export function createPastDueSweepFn(clock: () => SweepClock) {
+export function createPastDueSweepFn(clock: () => SweepClock, report: () => BillingJobReport) {
   return inngest.createFunction(
     { id: PAST_DUE_SWEEP_FN_ID, concurrency: { limit: 1 } },
     { cron: '0 * * * *' },
     async ({ step }) => {
       const at = new Date(await step.run('now', async () => new Date(clock().now()).toISOString()));
-      const due = await step.run('candidates', () => clock().candidates(at, SWEEP_LIMIT));
+      let due: SweepCandidate[] = [];
+      let thrown: unknown = null;
+      try {
+        due = await step.run('candidates', () => clock().candidates(at, SWEEP_LIMIT));
+      } catch (error) {
+        thrown = error;
+      }
 
-      const decided = { applied: 0, ignored: 0 };
-      const failed: string[] = [];
+      const outcomes: AccountOutcome[] = [];
       for (const { accountId, kind } of due) {
         try {
           const decision = await step.run(`${kind}-${accountId}`, () =>
             kind === 'lapse' ? clock().lapse(accountId, at) : clock().expire(accountId, at),
           );
           await step.run(`${kind}-effects-${accountId}`, () => clock().dispatch(decision.planned));
-          decided[decision.outcome] += 1;
+          outcomes.push(
+            decision.outcome === 'applied'
+              ? { accountId, outcome: 'applied' }
+              : { accountId, outcome: 'ignored', reason: decision.reason },
+          );
         } catch {
-          failed.push(accountId);
+          outcomes.push({ accountId, outcome: 'failed' });
         }
       }
+
+      // S-04: the summary is recorded, and the alert raised, each in a step of its own, so a replay
+      // does neither twice. A record that fails past its retries does not hold up the alert.
+      const summary = summarize(
+        PAST_DUE_SWEEP_FN_ID,
+        at,
+        due.length,
+        outcomes,
+        thrown !== null ? 'candidates' : null,
+      );
+      let unrecorded: unknown = null;
+      try {
+        await step.run('summary', () => report().record(summary));
+      } catch (error) {
+        unrecorded = error;
+      }
+      const alert = alertOf(summary);
+      if (alert !== null) await step.run('alert', () => report().alert(alert));
+
+      if (thrown !== null) throw thrown;
+      const failed = summary.failed.accountIds;
       if (failed.length > 0) {
         throw new NonRetriableError(
           `past-due sweep: ${failed.length} of ${due.length} accounts failed: ${failed.join(', ')}`,
         );
       }
-      return { swept: due.length, ...decided };
+      if (unrecorded !== null) throw unrecorded;
+      return summary;
     },
   );
 }

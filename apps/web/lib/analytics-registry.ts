@@ -110,6 +110,12 @@ const account = (fallback: string) => ({ kind: 'account', fallback }) as const;
 const PAYMENT = 'lib/billing/payment-events.ts';
 const REPORT_PROPS = ['kind', 'format'] as const;
 const CHECK_STARTED = ['trigger', 'check_ref'] as const;
+/** A-2: an upsell's click, and its being shown (components/analytics/funnel-props.ts). */
+const UPGRADE_CLICK = ['trigger', 'surface', 'return_to'] as const;
+const UPGRADE_SHOWN = ['trigger', 'surface', 'plan'] as const;
+const CTA = ['cta_id', 'location', 'destination'] as const;
+const LOGIN_LINK = ['from_page', 'is_returning'] as const;
+const FIX_COPIED = ['type', 'fix_id', 'surface'] as const;
 /** The spec that named the conversion-spine events whose senders are not built yet. */
 const SPEC_02 = 'SPEC 02 (docs/specs/02-conversion-core-spec.md)';
 
@@ -149,8 +155,12 @@ export const EVENT_REGISTRY: Record<EventName, EventEntry> = {
     senders: [browser('components/audit/ActionPacketCopy.tsx', ['fixId'])],
   },
   wall_viewed: { senders: [], plannedBy: SPEC_02 },
+  // A-2: `return_to` is written by `sanitiseUrl` (`/audit/~`), never the address with its id.
   upgrade_clicked: {
-    senders: [browser('components/billing/UpgradeLink.tsx', ['returnTo', 'return_to'])],
+    senders: [
+      browser('components/billing/UpgradeLink.tsx', UPGRADE_CLICK),
+      browser('components/v2/screens/result/AuditPage.tsx', UPGRADE_CLICK),
+    ],
   },
   checkout_started: { senders: [], plannedBy: SPEC_02 },
   // `auditId` holds the check id, the capability to read the check, so it is not sent (A-1).
@@ -245,7 +255,14 @@ export const EVENT_REGISTRY: Record<EventName, EventEntry> = {
     ],
   },
   result_viewed: {
-    senders: [browser('app/audit/[id]/_lib/CheckPage.tsx', ['variant', 'check_ref'])],
+    senders: [
+      browser('app/audit/[id]/_lib/CheckPage.tsx', [
+        'variant',
+        'check_ref',
+        'grade',
+        'is_first_check',
+      ]),
+    ],
     surveyTrigger: 'also',
   },
   fix_opened: {
@@ -372,6 +389,42 @@ export const EVENT_REGISTRY: Record<EventName, EventEntry> = {
   fix_done_confirmed: {
     senders: [browser('components/v2/screens/site/MarkDone.tsx', ['type'])],
     surveyTrigger: 'only',
+  },
+  finding_expanded: {
+    senders: [
+      browser('components/v2/screens/result/FindingFold.tsx', [
+        'finding_type',
+        'severity',
+        'surface',
+        'check_ref',
+      ]),
+    ],
+  },
+  upgrade_prompt_shown: {
+    senders: [
+      browser('components/v2/screens/result/AuditPage.tsx', UPGRADE_SHOWN),
+      browser('components/billing/UpgradeCard.tsx', UPGRADE_SHOWN),
+    ],
+  },
+  cta_clicked: {
+    senders: [
+      browser('components/analytics/CtaLink.tsx', CTA),
+      browser('components/v2/CtaButton.tsx', CTA),
+    ],
+  },
+  login_link_requested: {
+    senders: [
+      browser('components/v2/screens/login/LoginForm.tsx', LOGIN_LINK),
+      browser('components/v2/screens/signup/SignupForm.tsx', LOGIN_LINK),
+    ],
+  },
+  // Sent beside `action_packet_copied` and `ai_packet_copied` for one release.
+  fix_copied: {
+    senders: [
+      browser('components/v2/screens/segment/CopyText.tsx', FIX_COPIED),
+      browser('components/audit/ActionPacketCopy.tsx', FIX_COPIED),
+      browser('components/ai/AiPacketCopy.tsx', FIX_COPIED),
+    ],
   },
   'security.refused': {
     senders: [

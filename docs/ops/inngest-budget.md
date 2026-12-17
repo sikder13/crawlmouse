@@ -18,25 +18,26 @@ from the step calls it cites; no test derives that number from the code.
 
 ## The fixed floor: crons with nothing due, all four flags on, 31 days
 
-| Function                            | File                          | Registered with                | Schedule            | Steps when idle                                                                      | Executions a day |
-| ----------------------------------- | ----------------------------- | ------------------------------ | ------------------- | ------------------------------------------------------------------------------------ | ---------------- |
-| `crawlmouse.stripe-reconcile`       | `inngest/billing.ts`          | v1                             | cron `0 3 * * *`    | 2 (reconcile-dry-run; reconcile-accounts in v2 mode (V2_BILLING=1), counted here)    | 3                |
-| `crawlmouse.audits-ttl-cleanup`     | `inngest/billing.ts`          | v1                             | cron `0 4 * * *`    | 2 (delete-expired, prune-rate-limits)                                                | 3                |
-| `crawlmouse.check.reaper`           | `inngest/check-reaper.ts`     | V2_PIPELINE                    | cron `*/10 * * * *` | 1 (reap)                                                                             | 288              |
-| `crawlmouse.check.expiry`           | `inngest/check-expiry.ts`     | V2_PIPELINE                    | cron `17 5 * * *`   | 3 (expire-unkept, settle-kept, purge-removed)                                        | 4                |
-| `crawlmouse.ledger.backfill`        | `inngest/ledger.ts`           | V2_PIPELINE                    | cron `41 */6 * * *` | 1 (backfill)                                                                         | 8                |
-| `crawlmouse.billing.past-due-sweep` | `inngest/past-due-sweep.ts`   | V2_BILLING                     | cron `0 * * * *`    | 2 (now, candidates; then two per due account, none when nothing is due)              | 72               |
-| `crawlmouse.trial.clock`            | `inngest/trial-clock.ts`      | V2_CHECKS_PUBLIC               | cron `20 * * * *`   | 2 (now, due; then two per due account, none when nothing is due)                     | 72               |
-| `crawlmouse.account.purge-deleted`  | `inngest/deletion.ts`         | V2_CHECKS_PUBLIC               | cron `30 3 * * *`   | 2 (now, due; then one per person due)                                                | 3                |
-| `crawlmouse.mail.contact-purge`     | `inngest/mail.ts`             | V2_CHECKS_PUBLIC               | cron `43 5 * * *`   | 1 (purge)                                                                            | 2                |
-| `crawlmouse.report.schedules`       | `inngest/report-schedules.ts` | V2_CHECKS_PUBLIC               | cron `7 * * * *`    | 1 (run-due: the due client report schedules, in one step)                            | 48               |
-| `crawlmouse.schedule.tick`          | `inngest/schedule.ts`         | V2_PIPELINE+V2_CHECKS_PUBLIC   | cron `*/10 * * * *` | 2 (pause-gate, claim-0; then request:{site} per site claimed (counted per re-check)) | 432              |
-| `crawlmouse.sentinel.tick`          | `inngest/sentinel.ts`         | V2_PIPELINE+V2_CHECKS_PUBLIC   | cron `23 * * * *`   | 1 (due, which sends the watch events itself)                                         | 48               |
-| `crawlmouse.summary.tick`           | `inngest/summary.ts`          | V2_PIPELINE+V2_CHECKS_PUBLIC   | cron `11 * * * *`   | 2 (clock, due-0; then request-{page} when a page has summaries due)                  | 72               |
-| `crawlmouse.founder.sweep`          | `inngest/founder.ts`          | V2_BILLING or V2_CHECKS_PUBLIC | cron `*/5 * * * *`  | 1 (sweep: sign-ups, agency accounts and cancellations, read and noticed in one step) | 576              |
-| `crawlmouse.founder.digest`         | `inngest/founder.ts`          | V2_BILLING or V2_CHECKS_PUBLIC | cron `7 * * * *`    | 2 (clock, digest: the daily and weekly digests and the "N more" notice, in one step) | 72               |
+| Function                            | File                           | Registered with                | Schedule            | Steps when idle                                                                                                                      | Executions a day |
+| ----------------------------------- | ------------------------------ | ------------------------------ | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ---------------- |
+| `crawlmouse.stripe-reconcile`       | `inngest/billing.ts`           | v1                             | cron `0 3 * * *`    | 2 (reconcile-dry-run; reconcile-accounts in v2 mode (V2_BILLING=1), counted here)                                                    | 3                |
+| `crawlmouse.audits-ttl-cleanup`     | `inngest/billing.ts`           | v1                             | cron `0 4 * * *`    | 2 (delete-expired, prune-rate-limits)                                                                                                | 3                |
+| `crawlmouse.check.reaper`           | `inngest/check-reaper.ts`      | V2_PIPELINE                    | cron `*/10 * * * *` | 1 (reap)                                                                                                                             | 288              |
+| `crawlmouse.check.expiry`           | `inngest/check-expiry.ts`      | V2_PIPELINE                    | cron `17 5 * * *`   | 3 (expire-unkept, settle-kept, purge-removed)                                                                                        | 4                |
+| `crawlmouse.ledger.backfill`        | `inngest/ledger.ts`            | V2_PIPELINE                    | cron `41 */6 * * *` | 1 (backfill)                                                                                                                         | 8                |
+| `crawlmouse.billing.past-due-sweep` | `inngest/past-due-sweep.ts`    | V2_BILLING                     | cron `0 * * * *`    | 3 (now, candidates, summary; then two per due account, none when nothing is due, and alert when an account or the candidates failed) | 96               |
+| `crawlmouse.trial.clock`            | `inngest/trial-clock.ts`       | V2_CHECKS_PUBLIC               | cron `20 * * * *`   | 3 (now, due, summary; then two per due account, none when nothing is due, and alert when an account or a read failed)                | 96               |
+| `crawlmouse.billing.job-heartbeat`  | `inngest/billing-heartbeat.ts` | V2_BILLING or V2_CHECKS_PUBLIC | cron `45 * * * *`   | 1 (check; then alert-missed-{job} per job that missed its slot, or alert-error)                                                      | 48               |
+| `crawlmouse.account.purge-deleted`  | `inngest/deletion.ts`          | V2_CHECKS_PUBLIC               | cron `30 3 * * *`   | 2 (now, due; then one per person due)                                                                                                | 3                |
+| `crawlmouse.mail.contact-purge`     | `inngest/mail.ts`              | V2_CHECKS_PUBLIC               | cron `43 5 * * *`   | 1 (purge)                                                                                                                            | 2                |
+| `crawlmouse.report.schedules`       | `inngest/report-schedules.ts`  | V2_CHECKS_PUBLIC               | cron `7 * * * *`    | 1 (run-due: the due client report schedules, in one step)                                                                            | 48               |
+| `crawlmouse.schedule.tick`          | `inngest/schedule.ts`          | V2_PIPELINE+V2_CHECKS_PUBLIC   | cron `*/10 * * * *` | 2 (pause-gate, claim-0; then request:{site} per site claimed (counted per re-check))                                                 | 432              |
+| `crawlmouse.sentinel.tick`          | `inngest/sentinel.ts`          | V2_PIPELINE+V2_CHECKS_PUBLIC   | cron `23 * * * *`   | 1 (due, which sends the watch events itself)                                                                                         | 48               |
+| `crawlmouse.summary.tick`           | `inngest/summary.ts`           | V2_PIPELINE+V2_CHECKS_PUBLIC   | cron `11 * * * *`   | 2 (clock, due-0; then request-{page} when a page has summaries due)                                                                  | 72               |
+| `crawlmouse.founder.sweep`          | `inngest/founder.ts`           | V2_BILLING or V2_CHECKS_PUBLIC | cron `*/5 * * * *`  | 1 (sweep: sign-ups, agency accounts and cancellations, read and noticed in one step)                                                 | 576              |
+| `crawlmouse.founder.digest`         | `inngest/founder.ts`           | V2_BILLING or V2_CHECKS_PUBLIC | cron `7 * * * *`    | 2 (clock, digest: the daily and weekly digests and the "N more" notice, in one step)                                                 | 72               |
 
-**Floor: 52,793 executions a month.** v1's own crons are 186 of it, counted as
+**Floor: 55,769 executions a month.** v1's own crons are 186 of it, counted as
 they run with V2_BILLING on (the reconcile's second step); with every flag off they are one step fewer a day.
 
 Not in the floor: `crawlmouse.ops.signin-canary` (`inngest/signin-canary.ts`, cron `*/10 * * * *`, 3 steps idle: request, wait (a sleep), look; then report-{stage} when it raises its signal) runs once `SIGNIN_CANARY_TO` is set, whatever the flags, and adds 17,856 executions a month.
@@ -47,8 +48,8 @@ Not in the floor: `crawlmouse.ops.signin-canary` (`inngest/signin-canary.ts`, cr
 | ---------------------------------------------------------- | ------------- |
 | V2_PIPELINE                                                | 9,486         |
 | V2_PIPELINE, V2_ACCOUNT_DOOR                               | 9,486         |
-| V2_PIPELINE, V2_ACCOUNT_DOOR, V2_CHECKS_PUBLIC             | 50,561        |
-| V2_PIPELINE, V2_ACCOUNT_DOOR, V2_CHECKS_PUBLIC, V2_BILLING | 52,793        |
+| V2_PIPELINE, V2_ACCOUNT_DOOR, V2_CHECKS_PUBLIC             | 52,793        |
+| V2_PIPELINE, V2_ACCOUNT_DOOR, V2_CHECKS_PUBLIC, V2_BILLING | 55,769        |
 
 A cron registered under two flags (`V2_PIPELINE+V2_CHECKS_PUBLIC`) starts with the second of them.
 
@@ -111,9 +112,9 @@ start `crawlmouse.check.cancelled` and the failed-check mail instead.
 
 | Checks a month | typical | large   | heaviest searched |
 | -------------- | ------- | ------- | ----------------- |
-| 100            | 55,993  | 60,693  | 110,793           |
-| 1,000          | 84,793  | 131,793 | 632,793           |
-| 5,000          | 212,793 | 447,793 | 2,952,793         |
+| 100            | 58,969  | 63,669  | 113,769           |
+| 1,000          | 87,769  | 134,769 | 635,769           |
+| 5,000          | 215,769 | 450,769 | 2,955,769         |
 
 Every figure is a clean run: a step that fails and is retried is one more execution, and an
 `onFailure` handler's run and steps are more again. The totals are a floor under real traffic.
@@ -123,7 +124,7 @@ the brief measured 85 audits in production in the 30 days to 2026-11-13 (F2), co
 
 ## The rule (CC-35 D2)
 
-The floor plus 1,000 typical checks is **84,793** against the line of 800,000.
+The floor plus 1,000 typical checks is **87,769** against the line of 800,000.
 It is under the line: the Pro plan passes `golive:check`.
 
 The largest part of the floor is `crawlmouse.founder.sweep`, on cron `*/5 * * * *` (17,856 a month).

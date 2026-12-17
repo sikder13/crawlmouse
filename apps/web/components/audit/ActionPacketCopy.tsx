@@ -16,6 +16,8 @@ export function ActionPacketCopy({ packet, fixId }: { packet: ActionPacket; fixI
       await navigator.clipboard.writeText(actionPacketClipboardText(packet));
       setCopied(true);
       track('action_packet_copied', { fixId });
+      // A-2: the one name for a copied fix, sent beside the old one for one release.
+      track('fix_copied', { type: 'action_packet', fix_id: fixId, surface: 'audit' });
       setTimeout(() => setCopied(false), 2000);
     } catch {
       // Clipboard unavailable / permission denied — leave the label unchanged.
@@ -23,7 +25,13 @@ export function ActionPacketCopy({ packet, fixId }: { packet: ActionPacket; fixI
   }
 
   return (
-    <Button type="button" variant="secondary" size="sm" onClick={copy} aria-label={packet.copyLabel}>
+    <Button
+      type="button"
+      variant="secondary"
+      size="sm"
+      onClick={copy}
+      aria-label={packet.copyLabel}
+    >
       {copied ? 'Copied ✓' : packet.copyLabel}
     </Button>
   );

@@ -413,6 +413,18 @@ function steps() {
 
 type Handler = (ctx: { event?: unknown; step: unknown }) => Promise<unknown>;
 const handler = (fn: unknown) => (fn as { fn: Handler }).fn;
+/** S-04's run report, recording and alerting nothing: these cases read the accounts and the sends. */
+const noReport = () => ({ record: async () => {}, alert: async () => {} });
+/** The sweep's run summary (S-04) with `due`, `processed` and `skipped` counts as given. */
+const swept = (due: number, processed: number, skipped: number) =>
+  expect.objectContaining({
+    job: 'crawlmouse.billing.past-due-sweep',
+    due,
+    processed,
+    skipped: expect.objectContaining({ count: skipped }),
+    failed: { count: 0, accountIds: [] },
+    error: null,
+  });
 
 const trialStarted = (accountId: string) => ({
   name: 'trial.started',
@@ -506,11 +518,12 @@ describe('pastDueSweepFn over the app clock', () => {
     const trial = await noCardTrial();
     const { sinks: s, sent } = sinks();
     const run = handler(
-      createPastDueSweepFn(() =>
-        billingClock(deps(Date.parse(TRIAL_END) + 3_600_000, { sinks: s })),
+      createPastDueSweepFn(
+        () => billingClock(deps(Date.parse(TRIAL_END) + 3_600_000, { sinks: s })),
+        noReport,
       ),
     );
-    expect(await run({ step: steps().step })).toEqual({ swept: 1, applied: 1, ignored: 0 });
+    expect(await run({ step: steps().step })).toEqual(swept(1, 1, 0));
     expect(await stateOf(trial)).toMatchObject({ state: 'free', tier: 'free' });
     expect(sent).toEqual([
       [
@@ -529,11 +542,17 @@ describe('pastDueSweepFn over the app clock', () => {
     const inGrace = await pastDue(new Date(Date.parse(PAST_DUE_SINCE) + 2));
     const { sinks: s } = sinks();
     const run = handler(
-      createPastDueSweepFn(() => billingClock(deps(GRACE_ENDS + 1, { sinks: s }))),
+      createPastDueSweepFn(() => billingClock(deps(GRACE_ENDS + 1, { sinks: s })), noReport),
     );
     const { step, ran } = steps();
-    expect(await run({ step })).toEqual({ swept: 1, applied: 1, ignored: 0 });
-    expect(ran).toEqual(['now', 'candidates', `lapse-${lapsing}`, `lapse-effects-${lapsing}`]);
+    expect(await run({ step })).toEqual(swept(1, 1, 0));
+    expect(ran).toEqual([
+      'now',
+      'candidates',
+      `lapse-${lapsing}`,
+      `lapse-effects-${lapsing}`,
+      'summary',
+    ]);
     expect(await stateOf(lapsing)).toMatchObject({ state: 'free' });
     expect(await stateOf(inGrace)).toMatchObject({ state: 'past_due', tier: 'pro' });
   });
@@ -550,11 +569,12 @@ describe('pastDueSweepFn over the app clock', () => {
     );
     const { sinks: s, sent } = sinks();
     const run = handler(
-      createPastDueSweepFn(() =>
-        billingClock(deps(Date.parse(TRIAL_END) + 3_600_000, { sinks: s })),
+      createPastDueSweepFn(
+        () => billingClock(deps(Date.parse(TRIAL_END) + 3_600_000, { sinks: s })),
+        noReport,
       ),
     );
-    expect(await run({ step: steps().step })).toEqual({ swept: 2, applied: 2, ignored: 0 });
+    expect(await run({ step: steps().step })).toEqual(swept(2, 2, 0));
     for (const id of [trial, lapsing]) {
       expect(await stateOf(id)).toMatchObject({ state: 'free', tier: 'free' });
     }
@@ -580,11 +600,12 @@ describe('pastDueSweepFn over the app clock', () => {
     };
     const { sinks: s } = sinks();
     const run = handler(
-      createPastDueSweepFn(() =>
-        billingClock(deps(GRACE_ENDS - 1, { sinks: s, reads: everyPastDue })),
+      createPastDueSweepFn(
+        () => billingClock(deps(GRACE_ENDS - 1, { sinks: s, reads: everyPastDue })),
+        noReport,
       ),
     );
-    expect(await run({ step: steps().step })).toEqual({ swept: 1, applied: 0, ignored: 1 });
+    expect(await run({ step: steps().step })).toEqual(swept(1, 0, 1));
     expect(await stateOf(inGrace)).toMatchObject({ state: 'past_due', tier: 'pro' });
     expect(s.send).not.toHaveBeenCalled();
   });

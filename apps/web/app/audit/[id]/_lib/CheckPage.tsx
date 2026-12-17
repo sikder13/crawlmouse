@@ -92,6 +92,26 @@ export function noticeOf(read: Extract<CheckRead, { state: 'failed' | 'expired' 
   };
 }
 
+/**
+ * `result_viewed`'s properties (A-2): the result's variant, the check's reference (never its id),
+ * `grade`, the letter the page's headline names (AI readability), or null when it is withheld, and
+ * `is_first_check`, whether the site had no check before this one.
+ */
+export function resultViewedProps(
+  read: ReadyCheck,
+  data: ReturnType<typeof resultOf>,
+  checkRef: string,
+): { variant: string; check_ref: string; grade: string | null; is_first_check: boolean } {
+  const ai = data.grades[1];
+  const own = read.dataset.checks.find((c) => c.id === read.checkId);
+  return {
+    variant: data.variant,
+    check_ref: checkRef,
+    grade: ai.withheld ? null : ai.letter,
+    is_first_check: (own?.previous_check_id ?? null) === null,
+  };
+}
+
 /** The partial label of a deferred check's page (R1, owner choice d). */
 export const DEFERRED_TITLE = 'This audit is partly done';
 
@@ -272,10 +292,7 @@ function checkBody(read: CheckRead, now: number, crumb?: CrawlCrumb) {
   const page = auditPage(read.checkId, 'result');
   return (
     <AuditPageProvider page={page}>
-      <AuditEvent
-        event="result_viewed"
-        props={{ variant: data.variant, check_ref: page.checkRef }}
-      />
+      <AuditEvent event="result_viewed" props={resultViewedProps(read, data, page.checkRef)} />
       <ResultScreen data={data} notice={noticeOfReady(read)} />
     </AuditPageProvider>
   );

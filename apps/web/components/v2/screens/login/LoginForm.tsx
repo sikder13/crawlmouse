@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useId, useState, type FormEvent } from 'react';
+import { browserIsIdentified, track } from '../../../../lib/analytics';
 import { Button } from '../../Button';
 import { Field } from '../../Field';
 import { browserZone, rememberPending, type LinkRequest } from '../signup/send-link';
@@ -104,6 +105,12 @@ export function LoginForm({
     e.preventDefault();
     setSentHere(false);
     const email = (e.currentTarget.elements.namedItem('email') as HTMLInputElement).value.trim();
+    // A-2: one per submit, with no address; sent at once, since a sent link leaves the page.
+    track(
+      'login_link_requested',
+      { from_page: 'login', is_returning: browserIsIdentified() },
+      { instant: true },
+    );
     sender.request({ email, tz: browserZone(), ...(next ? { next } : {}) });
   }
 

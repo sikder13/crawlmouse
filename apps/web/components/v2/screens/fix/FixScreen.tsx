@@ -7,6 +7,7 @@ import type { FixView } from '../../../../lib/v2/view/fix';
 import { Notice, type NoticeView } from '../account/Notice';
 import { ResultShell } from '../result/ResultScreen';
 import { KeepBar } from '../result/KeepBar';
+import { UpgradeButton, UpgradePromptShown } from '../result/AuditPage';
 import { RecommendationTag } from '../segment/SegmentParts';
 import { SegmentTabs } from '../segment/SegmentTabs';
 import { PageHead } from '../result/PageHead';
@@ -78,9 +79,15 @@ function WallCard({
       </div>
       {data.wall.action ? (
         <div className={`${layout.row} ${styles.actions}`}>
-          <Button variant={primary ? 'primary' : 'default'} href={data.wall.action.href}>
+          <UpgradePromptShown trigger="locked_fix" surface="fix_wall" plan="free" />
+          <UpgradeButton
+            variant={primary ? 'primary' : 'default'}
+            href={data.wall.action.href}
+            trigger="locked_fix"
+            surface="fix_wall"
+          >
             {data.wall.action.label}
-          </Button>
+          </UpgradeButton>
         </div>
       ) : null}
     </Card>

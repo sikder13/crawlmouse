@@ -1,3 +1,4 @@
+import { CtaButton } from '../../CtaButton';
 import { Button } from '../../Button';
 import { Card } from '../../Card';
 import { Grade } from '../../Grade';
@@ -59,9 +60,15 @@ export function AgenciesScreen({
             ))}
             <div className={styles.trialRow}>
               <span data-capability={data.trial.capabilities.join(' ')}>
-                <Button variant="primary" size="lg" href={data.trial.href}>
+                <CtaButton
+                  variant="primary"
+                  size="lg"
+                  href={data.trial.href}
+                  ctaId="agency_trial"
+                  location="agencies"
+                >
                   {data.trial.text}
-                </Button>
+                </CtaButton>
               </span>
               {data.opensSoon ? (
                 <span className={styles.trialNote}>
