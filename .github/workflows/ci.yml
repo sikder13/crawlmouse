@@ -674,7 +674,10 @@ jobs:
           cp "$RUNNER_TEMP/visual-last-run.json" test-results/visual/.last-run.json 2>/dev/null || true
           # safety-net.spec.ts takes screenshots too (the extra widths); without it a shard whose only
           # failures are there redraws nothing ("No tests found").
-          pnpm exec playwright test -c ../../tests/visual/playwright.config.ts visual.spec.ts safety-net.spec.ts --last-failed --update-snapshots=all || true
+          # Through the same font retry as the checks above: a next dev that could not fetch the fonts
+          # would otherwise draw the proposed baselines in the fallback face, or stall until the job's limit
+          # (run 49994950721, visual-shard (6, 1)).
+          NEXT_FONT_PORTS="${VISUAL_PORT:-3130}" ../../.github/workflows/scripts/next-font-retry.sh pnpm exec playwright test -c ../../tests/visual/playwright.config.ts visual.spec.ts safety-net.spec.ts --last-failed --update-snapshots=all || true
       - name: Upload proposed baselines and diffs
         if: failure()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
