@@ -901,6 +901,10 @@ const INVENTORY: [entry: string, why: string][] = [
     'ARRAY slice of the record’s rendered pages (`RenderedPage[]`), to bound how many a packet lists; the line counts the rest. No string is cut (CC-30).',
   ],
   [
+    'packages/engine/src/v2/packets/by-type/client-rendered-template.ts :: const capitalised = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);',
+    'Our own words (JS_CONFIDENCE_LABEL, "could not confirm"), not crawled text, with the first letter raised to open a sentence; every character after the first is kept, nothing is cut (S-08).',
+  ],
+  [
     'packages/engine/src/v2/detectors/js-only-navigation.ts :: js_only_targets: targets.slice(0, MAX_JS_ONLY_TARGETS),',
     'ARRAY slice of a page’s JS-only link targets (`string[]`), to bound how many a record keeps; `js_only_count` keeps the whole count. No string is cut (CC-32 D6).',
   ],

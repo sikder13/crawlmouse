@@ -25,6 +25,11 @@
  * keeps the text of scripts, styles and menus, so its number is not the audit's: `today` and `after`
  * give the audit's two counts and say which way the rough count differs.
  */
+import {
+  JS_CONFIDENCE_LABEL,
+  jsContentVerdict,
+  type JsContentVerdict,
+} from '../../../analysis/js-content-verdict.js';
 import type { RenderedDetection, RenderedPage } from '../../detectors/rendered.js';
 import { EMPTY_ROOT_MAX_RENDERS } from '../../render/empty-root.js';
 import { EMPTY_SHELL_LEAVES_ABOVE, READABLE_FROM } from '../../render/state.js';
@@ -79,6 +84,8 @@ const COUNT_WORDS = [
   'END { print n + 0; exit !(n >= need + 0) }',
 ].join(' ');
 
+const capitalised = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
 const pagesOf = (n: number) => ours(n === 1 ? 'page' : 'pages');
 const wordsOf = (n: number) => ours(n === 1 ? 'word' : 'words');
 
@@ -111,6 +118,21 @@ function sample({ pages, graded, rendered }: RenderedDetection['extent']): Safe 
   );
 }
 
+/**
+ * S-08: what the record supports (analysis/js-content-verdict.ts). The record holds word counts and no
+ * field comparison. A template with no graded page is decided by its empty-root pages, whose HTML
+ * response the empty-root rule (render/empty-root.ts) found empty: a confirmed absence. A template
+ * decided by its graded pages rests on word counts alone, which do not confirm missing content.
+ */
+export function recordVerdict(record: RenderedDetection): JsContentVerdict {
+  const page = renderedPages(record)[0];
+  return jsContentVerdict({
+    rawWords: page?.raw_words ?? 0,
+    renderedWords: page?.rendered_words ?? 0,
+    confirmedAbsence: record.extent.graded === 0 && record.extent.rendered > 0,
+  });
+}
+
 function context(record: RenderedDetection, facts: PacketFacts): Line[] {
   const { pages, graded, rendered } = record.extent;
   // the pages the verdict reads: the graded ones, or, with none, those too thin to grade
@@ -120,8 +142,11 @@ function context(record: RenderedDetection, facts: PacketFacts): Line[] {
   const shown = all.slice(0, PAGES_SHOWN);
   const rest = all.length - shown.length;
   const unrendered = read - rendered;
+  const verdict = recordVerdict(record);
   const lines: Line[] = [
-    line`The HTML response of the template ${code(record.template_key)} holds far fewer words than its pages show once rendered in a browser: the difference is content added in the browser. ${sample(record.extent)}`,
+    verdict.recommend
+      ? line`The HTML response of the template ${code(record.template_key)} holds far fewer words than its pages show once rendered in a browser, and the HTML response holds no content of its own: ${ours(JS_CONFIDENCE_LABEL.confirmed)}. ${sample(record.extent)}`
+      : line`The HTML response of the template ${code(record.template_key)} holds far fewer words than its pages show once rendered in a browser. ${ours(capitalised(JS_CONFIDENCE_LABEL.could_not_confirm))} that content is missing without JavaScript: the audit compared word counts only, not the title, H1, main text or JSON-LD. ${sample(record.extent)}`,
     ...shown.map(
       (p) =>
         line`${code(servedAt(facts, p.url))}: ${count(p.raw_words)} ${wordsOf(p.raw_words)} in the HTML response, ${count(p.rendered_words)} once rendered in a browser.`,
@@ -166,6 +191,28 @@ const KEEP: Line[] = [
 ];
 
 const DEPLOY = line`Deploy, then run the check below.`;
+
+/**
+ * S-08: on word counts alone the packet recommends no rebuild. It asks for the field comparison the
+ * audit did not make, and names the server-side render only for a field that comparison finds.
+ */
+function compareFirst(record: RenderedDetection): Change {
+  const template = code(record.template_key);
+  return {
+    change: [
+      line`Open a page of ${template} twice: its HTML response (view source, or the check below) and the page in a browser. Compare four fields: the title, the H1, the main text block and the JSON-LD.`,
+      line`If each field is in the HTML response, there is nothing to change: the extra words come from parts of the page that are not its content.`,
+      line`If a field shows only once rendered, render that field on the server, or at build time, so the HTML response of each page of the template holds it.`,
+    ],
+    keep: KEEP,
+  };
+}
+
+/** The stack's change when the record confirms the absence; the comparison first otherwise. */
+const gated =
+  (write: (record: RenderedDetection) => Change) =>
+  (record: RenderedDetection): Change =>
+    recordVerdict(record).recommend ? write(record) : compareFirst(record);
 
 function generic(record: RenderedDetection): Change {
   const template = code(record.template_key);
@@ -265,10 +312,10 @@ function hydrogen(record: RenderedDetection): Change {
 export const clientRenderedTemplate: PacketEntry<'client_rendered_template'> = {
   kind: 'builder',
   context,
-  generic,
+  generic: gated(generic),
   stacks: {
-    nextjs: { write: nextjs, sources: NEXTJS_SOURCES },
-    shopify_hydrogen: { write: hydrogen, sources: HYDROGEN_SOURCES },
+    nextjs: { write: gated(nextjs), sources: NEXTJS_SOURCES },
+    shopify_hydrogen: { write: gated(hydrogen), sources: HYDROGEN_SOURCES },
   },
   verify: (record, facts) => {
     const page = renderedPages(record)[0];
