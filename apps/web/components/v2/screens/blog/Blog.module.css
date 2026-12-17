@@ -1,0 +1,786 @@
+/*
+ * The blog, research, author and guides pages on v2 (issue 424, Phase 1a): native markup on the tokens, with
+ * no v1 class. Lists of posts are ruled rows; a card holds one object (the author, the prompt);
+ * a post is the long-form article. Type is IBM Plex at 400, 500 and 600 only.
+ */
+
+/* No box of its own: it is here so print can reach the shell's header and footer. */
+.frame {
+  display: contents;
+}
+
+.content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  font-family: var(--v2-font-body);
+  color: var(--v2-fg);
+}
+
+.main {
+  width: 100%;
+  max-width: var(--v2-wrap-max);
+  margin: 0 auto;
+  padding: 56px var(--v2-gutter) 96px;
+  box-sizing: border-box;
+}
+
+/* A list page reads at a column, not the product's full wrap. */
+.narrow {
+  max-width: calc(800px + 2 * var(--v2-gutter));
+}
+
+/* A post reads at 68 characters. */
+.reading {
+  max-width: calc(68ch + 2 * var(--v2-gutter));
+}
+
+.main a:focus-visible,
+.main summary:focus-visible {
+  outline: 2px solid var(--v2-focus);
+  outline-offset: 2px;
+}
+
+/* ── Headings and the line under them ─────────────────────────────────────────────────────────── */
+
+.head {
+  max-width: 64ch;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--v2-font-display);
+  font-size: 40px;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: var(--v2-fg);
+  text-wrap: balance;
+}
+
+.lead {
+  margin: 14px 0 0;
+  font-size: 18px;
+  line-height: 1.6;
+  color: var(--v2-fg2);
+}
+
+/* A text link in running copy: the secondary colour, underlined. */
+.text {
+  color: var(--v2-sec);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+
+.text:hover {
+  text-decoration-thickness: 2px;
+}
+
+/* ── The breadcrumb ───────────────────────────────────────────────────────────────────────────── */
+
+.crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 0 0 20px;
+  font-size: var(--v2-text-small);
+  line-height: var(--v2-line-body);
+  color: var(--v2-mut);
+}
+
+.crumbs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 4px;
+  color: var(--v2-fg2);
+  text-decoration: underline;
+  text-decoration-color: var(--v2-line);
+  text-underline-offset: 2px;
+}
+
+.crumbs a:first-child {
+  padding-left: 0;
+}
+
+.crumbs a:hover {
+  color: var(--v2-fg);
+  text-decoration-color: currentColor;
+}
+
+.sep {
+  padding: 0 6px;
+  color: var(--v2-mut);
+}
+
+/* ── A list of posts: ruled rows ──────────────────────────────────────────────────────────────── */
+
+.rows {
+  margin: 40px 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--v2-line);
+}
+
+.row {
+  margin: 0;
+  padding: 24px 0;
+  border-bottom: 1px solid var(--v2-line);
+}
+
+.rowLink {
+  display: block;
+  color: var(--v2-fg);
+  text-decoration: none;
+}
+
+.rowLink:hover {
+  text-decoration: none;
+}
+
+.rowTitle {
+  margin: 0;
+  font-family: var(--v2-font-display);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  color: var(--v2-fg);
+  text-wrap: balance;
+}
+
+.rowLink:hover .rowTitle {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+/* Post metadata: the micro size, in mono, as data. */
+.meta {
+  margin-top: 8px;
+  font-family: var(--v2-font-mono);
+  font-size: var(--v2-text-micro);
+  line-height: 1.5;
+  color: var(--v2-mut);
+}
+
+.excerpt {
+  margin: 10px 0 0;
+  font-size: var(--v2-text-body);
+  line-height: 1.6;
+  color: var(--v2-fg2);
+}
+
+.more {
+  display: inline-block;
+  margin-top: 10px;
+  font-size: var(--v2-text-ui);
+  font-weight: 500;
+  color: var(--v2-sec);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 0;
+}
+
+/* A topic: a 4px pill. */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: var(--v2-radius-pill);
+  background: var(--v2-neubg);
+  color: var(--v2-neu);
+  font-size: var(--v2-text-micro);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.tag:hover {
+  text-decoration: underline;
+}
+
+/* ── One object: the author, the prompt ───────────────────────────────────────────────────────── */
+
+.card {
+  padding: 28px;
+  border: 1px solid var(--v2-card-line);
+  border-radius: var(--v2-radius-surface);
+  background: var(--v2-s1);
+  box-shadow: var(--v2-card-shadow);
+}
+
+.card > :last-child {
+  margin-bottom: 0;
+}
+
+.role {
+  margin: 10px 0 0;
+  font-size: 17px;
+  line-height: 1.5;
+  color: var(--v2-fg2);
+}
+
+.profile {
+  margin: 8px 0 0;
+  font-size: var(--v2-text-ui);
+}
+
+.prompt {
+  margin-top: 56px;
+}
+
+.promptTitle {
+  margin: 0;
+  font-family: var(--v2-font-display);
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  color: var(--v2-fg);
+  text-wrap: balance;
+}
+
+.promptText {
+  margin: 8px 0 0;
+  line-height: 1.6;
+  color: var(--v2-fg2);
+}
+
+.promptAction {
+  margin-top: 20px;
+}
+
+/* ── /guides: a section per topic, each a list of ruled rows ──────────────────────────────────── */
+
+.topic {
+  margin-top: 48px;
+  scroll-margin-top: 88px;
+}
+
+.topicTitle {
+  margin: 0;
+  font-family: var(--v2-font-display);
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: var(--v2-fg);
+  text-wrap: balance;
+}
+
+.blurb {
+  margin: 8px 0 0;
+  font-size: var(--v2-text-body);
+  line-height: 1.6;
+  color: var(--v2-fg2);
+}
+
+.topic .rows {
+  margin-top: 20px;
+}
+
+.topic .row {
+  padding: 0;
+}
+
+.topic .rowLink {
+  padding: 16px 0;
+}
+
+.guideTitle {
+  display: block;
+  font-family: var(--v2-font-display);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+  color: var(--v2-fg);
+}
+
+.rowLink:hover .guideTitle {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.guideText {
+  display: block;
+  margin-top: 6px;
+  font-size: var(--v2-text-ui);
+  line-height: 1.55;
+  color: var(--v2-fg2);
+}
+
+/* ── A post ───────────────────────────────────────────────────────────────────────────────────── */
+
+.byline {
+  margin-top: 16px;
+  font-size: var(--v2-text-small);
+  line-height: 1.6;
+  color: var(--v2-mut);
+}
+
+.byline a {
+  color: var(--v2-fg2);
+  text-decoration: underline;
+  text-decoration-color: var(--v2-line);
+  text-underline-offset: 2px;
+}
+
+.byline a:hover {
+  color: var(--v2-fg);
+  text-decoration-color: currentColor;
+}
+
+.author {
+  color: var(--v2-fg2);
+}
+
+.dot {
+  padding: 0 6px;
+}
+
+.summary {
+  margin: 20px 0 0;
+  font-size: 19px;
+  line-height: 1.6;
+  color: var(--v2-fg);
+}
+
+/* The body: the post's own elements, styled by tag. */
+.prose,
+.questions {
+  font-size: 17px;
+  line-height: 1.7;
+  color: var(--v2-fg2);
+}
+
+.prose {
+  margin-top: 32px;
+}
+
+.prose p,
+.prose ul,
+.prose ol,
+.prose dl,
+.prose pre,
+.questions p {
+  margin: 0 0 18px;
+}
+
+.prose h2,
+.questions h2 {
+  margin: 44px 0 12px;
+  font-family: var(--v2-font-display);
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  color: var(--v2-fg);
+  text-wrap: balance;
+}
+
+.prose > h2:first-child {
+  margin-top: 0;
+}
+
+.prose h3,
+.questions h3 {
+  margin: 28px 0 10px;
+  font-family: var(--v2-font-display);
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  color: var(--v2-fg);
+}
+
+.prose ul,
+.prose ol {
+  padding-left: 22px;
+}
+
+.prose ul {
+  list-style: disc;
+}
+
+.prose ol {
+  list-style: decimal;
+}
+
+.prose li {
+  margin: 0 0 10px;
+  padding-left: 4px;
+}
+
+.prose li::marker {
+  color: var(--v2-mut);
+}
+
+.prose strong,
+.prose b,
+.prose th {
+  font-weight: 600;
+  color: var(--v2-fg);
+}
+
+.prose a {
+  color: var(--v2-sec);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+
+.prose a:hover {
+  text-decoration-thickness: 2px;
+}
+
+.prose code,
+.prose pre {
+  font-family: var(--v2-font-mono);
+}
+
+.prose code {
+  padding: 1px 5px;
+  border: 1px solid var(--v2-line2);
+  border-radius: var(--v2-radius-pill);
+  background: var(--v2-s2);
+  color: var(--v2-fg);
+  font-size: 0.86em;
+  overflow-wrap: anywhere;
+}
+
+.prose pre {
+  padding: 16px;
+  overflow-x: auto;
+  border: 1px solid var(--v2-line);
+  border-radius: var(--v2-radius-surface);
+  background: var(--v2-s1);
+  color: var(--v2-fg);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.prose pre code {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: inherit;
+  overflow-wrap: normal;
+}
+
+/* A quote: a hairline rule at its left, no box. */
+.prose blockquote {
+  margin: 0 0 18px;
+  padding: 0 0 0 16px;
+  border-left: 1px solid var(--v2-line);
+  color: var(--v2-fg2);
+}
+
+/* A box in the body: a surface step and a hairline. */
+.box {
+  margin: 0 0 24px;
+  padding: 20px 24px;
+  border: 1px solid var(--v2-line);
+  border-radius: var(--v2-radius-surface);
+  background: var(--v2-s1);
+}
+
+.box > :last-child {
+  margin-bottom: 0;
+}
+
+/* The quick answer: the box, its label in the small size, normal case. */
+.answerLabel {
+  margin-bottom: 6px;
+  font-size: var(--v2-text-small);
+  font-weight: 600;
+  color: var(--v2-mut);
+}
+
+.answer .answerLabel + div {
+  color: var(--v2-fg);
+}
+
+.boxTitle {
+  font-family: var(--v2-font-display);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  color: var(--v2-fg);
+}
+
+/* A link the body draws as a button: neutral, as the page's one orange is the prompt's. */
+.prose .action {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--v2-control-h);
+  padding: 0 18px;
+  border: 1px solid var(--v2-line);
+  border-radius: var(--v2-radius-control);
+  background: transparent;
+  color: var(--v2-fg);
+  font-size: var(--v2-text-ui);
+  font-weight: 600;
+  text-decoration: none;
+  transition: border-color 0.15s;
+}
+
+.prose .action:hover {
+  border-color: var(--v2-ctl);
+  text-decoration: none;
+}
+
+/* The sources line and the note at a post's end. */
+.note {
+  margin-top: 32px;
+  font-size: var(--v2-text-small);
+  line-height: 1.7;
+  color: var(--v2-mut);
+}
+
+.prose p.note {
+  margin-top: 32px;
+}
+
+/* A table scrolls inside its own box and never widens the page. */
+.tableWrap {
+  max-width: 100%;
+  margin: 24px 0 28px;
+  overflow-x: auto;
+  border: 1px solid var(--v2-line);
+  border-radius: var(--v2-radius-surface);
+  background: var(--v2-s1);
+}
+
+.prose table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--v2-text-ui);
+  line-height: 1.5;
+  font-feature-settings: 'tnum' 1;
+}
+
+.prose th,
+.prose td {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--v2-line2);
+  text-align: left;
+  vertical-align: top;
+}
+
+.prose thead th {
+  border-bottom-color: var(--v2-line);
+  font-size: var(--v2-text-micro);
+  color: var(--v2-mut);
+}
+
+.prose tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.prose caption {
+  caption-side: bottom;
+  padding: 10px 16px 12px;
+  border-top: 1px solid var(--v2-line2);
+  font-size: 13.5px;
+  line-height: 1.5;
+  text-align: left;
+  color: var(--v2-mut);
+}
+
+/* Footnotes: small mono marks; the source a mark opens is lit, kept below the header. */
+.prose sup {
+  font-size: 0.7em;
+  line-height: 0;
+}
+
+.prose sup a {
+  padding: 0 1px;
+  font-family: var(--v2-font-mono);
+  text-decoration: none;
+}
+
+.prose sup a:hover {
+  text-decoration: underline;
+}
+
+.prose ol[id='data'] {
+  font-size: 14.5px;
+  line-height: 1.55;
+}
+
+.prose ol[id='data'] > li {
+  scroll-margin-top: 88px;
+}
+
+.prose ol[id='data'] > li:target {
+  background: var(--v2-s2);
+  outline: 1px solid var(--v2-line);
+  border-radius: var(--v2-radius-pill);
+}
+
+/* The questions: in the body (a list) and after it (the answer layer), under a hairline. */
+.prose > section,
+.questions {
+  margin: 48px 0 0;
+  padding-top: 28px;
+  border-top: 1px solid var(--v2-line);
+}
+
+.prose dl > div {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--v2-line2);
+}
+
+.prose dt {
+  margin: 0;
+  font-family: var(--v2-font-display);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+  color: var(--v2-fg);
+}
+
+.prose dd {
+  margin: 8px 0 0;
+  color: var(--v2-fg2);
+}
+
+.questions h3 {
+  margin-top: 24px;
+}
+
+/* After the article: Keep reading and Related guides, as ruled lists of text links. */
+.after {
+  margin-top: 40px;
+  font-size: var(--v2-text-body);
+}
+
+.afterTitle {
+  margin: 0 0 12px;
+  font-family: var(--v2-font-display);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  color: var(--v2-fg);
+}
+
+.afterList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--v2-line2);
+}
+
+.afterList > li {
+  margin: 0;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--v2-line2);
+}
+
+.afterText {
+  margin: 4px 0 0;
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--v2-fg2);
+}
+
+.aside {
+  font-size: 14.5px;
+  color: var(--v2-mut);
+}
+
+.hub {
+  margin: 12px 0 0;
+  font-size: var(--v2-text-ui);
+}
+
+/* Print: a page is its content, without the shell's header and footer. */
+@media print {
+  .frame [data-v2-shell] > header,
+  .frame [data-v2-shell] > [data-v2-footer] {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .main {
+    padding-left: var(--v2-gutter-phone);
+    padding-right: var(--v2-gutter-phone);
+  }
+
+  .narrow {
+    max-width: calc(800px + 2 * var(--v2-gutter-phone));
+  }
+
+  .reading {
+    max-width: calc(68ch + 2 * var(--v2-gutter-phone));
+  }
+}
+
+@media (max-width: 560px) {
+  .main {
+    padding-top: 32px;
+    padding-bottom: 64px;
+  }
+
+  .title {
+    font-size: 30px;
+  }
+
+  .lead {
+    font-size: 17px;
+  }
+
+  .rowTitle {
+    font-size: 20px;
+  }
+
+  .card {
+    padding: 20px 18px;
+  }
+
+  .summary {
+    font-size: 17.5px;
+  }
+
+  .prose,
+  .questions {
+    font-size: 16.5px;
+  }
+
+  .prose h2,
+  .questions h2 {
+    margin-top: 36px;
+    font-size: 21px;
+  }
+
+  .crumbs a,
+  .tag {
+    min-height: 44px;
+  }
+
+  .afterList a {
+    display: inline-block;
+    padding: 6px 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .prose .action {
+    transition: none;
+  }
+}
