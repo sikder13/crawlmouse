@@ -120,6 +120,11 @@ export interface TriagedFix<F extends Fix = Fix> {
   fix: F;
   eligibility: Eligibility;
   intentional: boolean;
+  /**
+   * Held in Fix now to be confirmed and fixed (`edgeConfirm`): the edge fix of a site whose AI
+   * readability is withheld because its edge challenges automation. False for every other fix.
+   */
+  confirm: boolean;
 }
 
 export interface ReviewFix<F extends Fix = Fix> extends TriagedFix<F> {
@@ -136,18 +141,45 @@ export interface Triage<F extends Fix = Fix> {
 export interface TriageOptions {
   /** Ids of the fixes the site's owner marked as intentional. */
   intentional?: ReadonlySet<string>;
+  /**
+   * The check's AI readability is withheld because its edge challenges automation. The edge fix is
+   * then kept in Fix now to be confirmed (`edgeConfirm`).
+   */
+  edgeWithheld?: boolean;
+}
+
+/** The reasons an edge fix may carry and still be confirmed and fixed: the edge hid the crawlers. */
+const EDGE_WAIVED = new Set<EligibilityReason>(['not_detected', 'inconclusive', 'not_retestable']);
+/** The states an edge measurement leaves: detected, or indeterminate behind the challenge. */
+const EDGE_STATES = new Set<Fix['last_state']>(['detected', 'indeterminate']);
+/** The statuses an edge fix can be confirmed from: open, or not verifiable behind the challenge. */
+const EDGE_STATUSES = new Set<Fix['status']>(['open', 'reopened', 'unable_to_verify']);
+
+/**
+ * Whether a fix is the edge fix to confirm on a site whose AI readability is withheld by its edge:
+ * an `edge_rule_blocks_crawler` fix with written steps and a verify command, still open or not
+ * verifiable, last seen detected or indeterminate. Its `inconclusive` confidence, indeterminate
+ * state and `unable_to_verify` status are what the challenge causes, so they do not hold it back.
+ */
+export function edgeConfirm(f: Fix, edgeWithheld: boolean): boolean {
+  if (!edgeWithheld || f.type !== 'edge_rule_blocks_crawler') return false;
+  if (!EDGE_STATES.has(f.last_state) || !EDGE_STATUSES.has(f.status)) return false;
+  return fixEligibility(f).reasons.every((r) => EDGE_WAIVED.has(r));
 }
 
 export function triageFixes<F extends Fix>(
   fixes: readonly F[],
-  { intentional = new Set() }: TriageOptions = {},
+  { intentional = new Set(), edgeWithheld = false }: TriageOptions = {},
 ): Triage<F> {
   const out: Triage<F> = { fixNow: [], needsReview: [], opportunities: [] };
   for (const fix of fixes) {
     const eligibility = fixEligibility(fix);
     const marked = intentional.has(fix.id);
-    const row = { fix, eligibility, intentional: marked };
-    if (!eligibility.eligible || marked) {
+    const confirm = !marked && edgeConfirm(fix, edgeWithheld);
+    const row = { fix, eligibility, intentional: marked, confirm };
+    if (confirm) {
+      out.fixNow.push(row);
+    } else if (!eligibility.eligible || marked) {
       const reasons: ReviewReason[] = [...eligibility.reasons];
       if (marked) reasons.push('marked_intentional');
       out.needsReview.push({ ...row, reasons });
@@ -158,11 +190,12 @@ export function triageFixes<F extends Fix>(
     }
   }
   const byRank = (a: TriagedFix<F>, b: TriagedFix<F>) => compareFixes(a.fix, b.fix);
-  out.fixNow.sort(byRank);
+  // An edge fix to confirm comes first: until it is made, nothing behind the edge can be measured.
+  out.fixNow.sort((a, b) => Number(b.confirm) - Number(a.confirm) || byRank(a, b));
   out.opportunities.sort(byRank);
   out.needsReview.sort(byRank);
   return out;
 }
 
-/** The plain statement for a result whose Fix now group is empty. */
+/** The plain statement for a result with no finding at all (the all-clear card only). */
 export const NOTHING_MATERIAL = 'Nothing material is wrong';

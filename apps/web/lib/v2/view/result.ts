@@ -166,6 +166,16 @@ export interface FixRowView {
   href: string;
 }
 
+/** The first fix card's extras when it is the edge fix to confirm and fix. */
+export interface ConfirmView {
+  label: string;
+  badge: string;
+  /** Re-checks after the change: a kept site re-runs from Sites, an unkept one is a new audit. */
+  recheck: { label: string; href: string };
+  /** The keep bar under the card on an audit nobody has kept; null once kept. */
+  keep: { body: string; label: string; href: string } | null;
+}
+
 export interface CrawlerRowView {
   ua: string;
   group: string;
@@ -212,9 +222,14 @@ export interface ResultView {
         steps: string | null;
         /** The whole packet as plain text for "Copy as a prompt"; null when it has none. */
         prompt: string | null;
+        /**
+         * The edge fix of a site whose AI readability the edge withheld, shown to confirm and fix
+         * (fix-triage.ts `edgeConfirm`); null for every other first fix.
+         */
+        confirm: ConfirmView | null;
       }
     | {
-        /** `review`: fixes were found, and none is eligible for Fix now (fix-triage.ts). */
+        /** `review`: findings exist, and none is eligible for Fix now (fix-triage.ts). */
         kind: 'all-clear' | 'unmeasured' | 'not-served' | 'review';
         label: string;
         title: string;
@@ -953,7 +968,7 @@ function notServedCard(check: Check, statuses: readonly number[], kept: boolean)
 }
 
 /** The third card when no fix was found and not everything was measured: it names what was not. */
-function unmeasuredCard(check: Check, kept: boolean): NoFixCard {
+function unmeasuredCard(check: Check, kept: boolean, findings: number): NoFixCard {
   const out = check.crawlers.filter(isAi).filter((c) => c.verdict === 'not_measured');
   const parts = [
     out.length
@@ -970,46 +985,121 @@ function unmeasuredCard(check: Check, kept: boolean): NoFixCard {
     label: 'No fix found',
     title: 'Not everything was measured',
     body: [
-      ...(anySectionMeasured(check) ? ['We found nothing to fix in what we measured.'] : []),
+      // With findings held for review, "nothing to fix" would contradict the fixes table below.
+      ...(anySectionMeasured(check) && findings === 0
+        ? ['We found nothing to fix in what we measured.']
+        : []),
       ...parts,
     ].join(' '),
     action: kept ? null : { label: 'Watch this site', href: '#keep' },
   };
 }
 
+/** Why a finding is held for review, in plain words, one clause per reason it carries. */
+const REVIEW_WORDS: Record<ReviewReason, string> = {
+  not_detected: 'the last check did not detect it',
+  page_gone: 'its page is gone',
+  inconclusive: 'the evidence is inconclusive',
+  no_steps: 'no steps are written for it yet',
+  no_verify: 'there is no check to confirm it once changed',
+  not_retestable: 'a re-check cannot move it in its current status',
+  marked_intentional: 'it is marked as intentional',
+};
+
 /**
- * The third card when fixes were found and none is in Fix now: it says plainly that nothing material
- * is wrong, and counts what is held for review and what is an opportunity, from the triage.
- * It always carries one action: on an unkept result, watching the site; on a kept one, opening the
- * first finding the reader can open (Needs review, then Opportunities), else the plan page.
+ * The third card when findings exist and none is in Fix now. It never says nothing material is
+ * wrong (that is the all-clear card's alone): it counts the findings, names the top one (Needs
+ * review first, then Opportunities), says in plain words why it is held, and links to it.
  */
-function reviewCard(
-  triage: Triage,
-  kept: boolean,
-  isOpen: (f: Fix) => boolean,
-  fixHref: (fixId: string) => string,
-): NoFixCard {
+function reviewCard(triage: Triage, fixHref: (fixId: string) => string): NoFixCard {
   const review = triage.needsReview.length;
   const opportunities = triage.opportunities.length;
-  const parts = [
+  const n = review + opportunities;
+  const topReview = triage.needsReview[0];
+  const top = topReview?.fix ?? triage.opportunities[0]!.fix;
+  const why = topReview
+    ? `It is held because ${listOf(topReview.reasons.map((r) => REVIEW_WORDS[r]))}.`
+    : 'It is a suggestion rather than a confirmed defect, so check it fits the site before acting.';
+  const counts = [
     review
-      ? `${capitalise(numberWord(review))} ${plural(review, 'finding needs', 'findings need')} review before ${plural(review, 'it is', 'they are')} worth acting on.`
+      ? `${capitalise(numberWord(review))} ${plural(review, 'finding is', 'findings are')} held for review.`
       : null,
     opportunities
-      ? `${capitalise(numberWord(opportunities))} ${plural(opportunities, 'opportunity is', 'opportunities are')} listed with the fixes.`
+      ? `${capitalise(numberWord(opportunities))} ${plural(opportunities, 'is an opportunity, not a confirmed defect', 'are opportunities, not confirmed defects')}.`
       : null,
   ].filter(Boolean);
-  const openable = [...triage.needsReview, ...triage.opportunities].map((t) => t.fix).find(isOpen);
   return {
     kind: 'review',
-    label: 'Nothing to fix now',
-    title: `${NOTHING_MATERIAL}.`,
-    body: parts.join(' '),
-    action: !kept
-      ? { label: 'Watch this site', href: '#keep' }
-      : openable
-        ? { label: 'Review the finding', href: fixHref(openable.id) }
-        : { label: 'See the findings with Pro', href: ACCOUNT_ACTIONS.plan.route },
+    label: 'Needs your review',
+    title: `No confirmed fix to start with. ${capitalise(numberWord(n))} ${plural(n, 'finding needs', 'findings need')} a look first.`,
+    body: [...counts, `Start with “${top.title}”.`, why].join(' '),
+    action: { label: `Review: ${top.title}`, href: fixHref(top.id) },
+  };
+}
+
+/** The crawlers the edge fix names that are scored AI crawlers of the check, else every one it names. */
+function edgeCrawlers(check: Check, f: Fix): string[] {
+  const scored = f.crawler_uas.filter((ua) =>
+    check.crawlers.some((c) => c.ua === ua && isAi(c) && c.scored),
+  );
+  return scored.length ? scored : f.crawler_uas;
+}
+
+/** The line the confirm card adds to the packet's steps. */
+export const EDGE_KEEP_STEP = 'Keep the challenge for unknown automation if you need it.';
+
+/**
+ * The first card when the edge withheld AI readability and its fix is to be confirmed: what was
+ * measured, what was challenged, and that the crawlers themselves are only likely challenged.
+ */
+function confirmCard(
+  check: Check,
+  f: Fix,
+  open: OpenFixView,
+  kept: boolean,
+  fixHref: (fixId: string) => string,
+): Extract<ResultView['first'], { kind: 'fix' }> {
+  const crawlers = edgeCrawlers(check, f);
+  const seo = check.technical_seo!;
+  const structure =
+    seo.grade === null
+      ? 'Technical SEO is not graded for this audit.'
+      : `We could still measure the site’s structure, so Technical SEO is graded (${seo.grade}, ${seo.score}/100).`;
+  const body = [
+    'Requests from our published IPs hit your edge’s challenge, with or without a crawler user agent.',
+    crawlers.length
+      ? `So AI crawlers such as ${listOf(crawlers)} are likely challenged too; that is not confirmed for the crawlers themselves.`
+      : 'So AI crawlers are likely challenged too; that is not confirmed for the crawlers themselves.',
+    structure,
+    `AI readability stays withheld: ${AI_WAITING.too_few_crawlers_measured.replace(/^AI readability is graded/, 'it is graded')}.`,
+  ].join(' ');
+  const steps = open.packet
+    ? open.packet.includes(EDGE_KEEP_STEP)
+      ? open.packet
+      : `${open.packet}\n${EDGE_KEEP_STEP}`
+    : EDGE_KEEP_STEP;
+  return {
+    kind: 'fix',
+    title: "Your firewall is challenging automated visitors, so we couldn't grade AI readability",
+    body,
+    href: fixHref(f.id),
+    steps,
+    prompt: open.prompt,
+    confirm: {
+      label: 'Start here',
+      badge: 'Confirm and fix',
+      recheck: {
+        label: "I've updated Cloudflare, re-check now",
+        href: kept ? SITES_ACTION.href : NEW_AUDIT_ACTION.href,
+      },
+      keep: kept
+        ? null
+        : {
+            body: "Keep this audit and we'll re-check after your change. Start 14 days of Pro: weekly checks and an alert if a crawler gets blocked again.",
+            label: 'Keep this audit, start 14 days of Pro',
+            href: '#keep',
+          },
+    },
   };
 }
 
@@ -1381,9 +1471,12 @@ export function resultView(
   const keptUntil = keptUntilOf(d, check, asFirstSeen);
   const kept = keptUntil === null;
   const cadence = site.schedule ? (CADENCE[site.schedule.cadence] ?? null) : null;
-  const triage = triageFixes(fixes, { intentional });
-  // Only a fix that can be reproduced, safely acted on and retested is recommended first.
-  const top = triage.fixNow[0]?.fix;
+  // AI readability withheld because the edge challenges automation: the edge fix is confirmed first.
+  const triage = triageFixes(fixes, { intentional, edgeWithheld: withheld && meetsEdge(check) });
+  // Only a fix that can be reproduced, safely acted on and retested is recommended first, or the
+  // edge fix to confirm.
+  const head = triage.fixNow[0];
+  const top = head?.fix;
 
   return {
     state: 'result',
@@ -1403,19 +1496,22 @@ export function resultView(
     keptUntil: keptUntil ? dayTimeUtc(keptUntil) : null,
     grades,
     first: top
-      ? {
-          kind: 'fix',
-          title: top.title,
-          body: fixFirstBody(check, top, siteFixes),
-          href: fixHref(top.id),
-          ...stepsOf(openFix(top, siteFixes)),
-        }
-      : fixes.length > 0
-        ? reviewCard(triage, kept, isOpen, fixHref)
-        : notServed
-          ? notServedCard(check, statuses, kept)
-          : noFix === 'unmeasured'
-            ? unmeasuredCard(check, kept)
+      ? head?.confirm
+        ? confirmCard(check, top, openFix(top, siteFixes), kept, fixHref)
+        : {
+            kind: 'fix',
+            title: top.title,
+            body: fixFirstBody(check, top, siteFixes),
+            href: fixHref(top.id),
+            ...stepsOf(openFix(top, siteFixes)),
+            confirm: null,
+          }
+      : notServed
+        ? notServedCard(check, statuses, kept)
+        : noFix === 'unmeasured'
+          ? unmeasuredCard(check, kept, fixes.length)
+          : fixes.length > 0
+            ? reviewCard(triage, fixHref)
             : allClear(check, kept, cadence, measuredWithoutJs),
     doors: [
       accessDoor(check, fixes, isOpen, sampled),

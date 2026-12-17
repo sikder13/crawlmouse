@@ -328,7 +328,41 @@ export function ResultScreen({
         </div>
       )}
 
-      {first.kind === 'fix' ? (
+      {first.kind === 'fix' && first.confirm ? (
+        <>
+          <Card as="section" className={styles.fixCard} id="fix1">
+            <div className={styles.kick}>
+              <span className={styles.tag}>{first.confirm.label}</span>
+              <StatusPill state="warn">{first.confirm.badge}</StatusPill>
+            </div>
+            <Heading level={2} size="s" className={styles.fixTitle}>
+              {first.title}
+            </Heading>
+            <p className={styles.why}>{first.body}</p>
+            {first.steps ? <pre className={styles.steps}>{first.steps}</pre> : null}
+            <div className={`${layout.row} ${styles.actions}`}>
+              <Button variant="primary" href={first.confirm.recheck.href}>
+                {first.confirm.recheck.label}
+              </Button>
+              {first.prompt ? (
+                <CopyText text={first.prompt}>Copy as a prompt for your coding tool</CopyText>
+              ) : null}
+              <Button href={first.href}>Open the fix</Button>
+              <AuditLink to="emailFix" size="sm" title={shareNote(data.keptUntil)}>
+                Email this fix to my developer
+              </AuditLink>
+            </div>
+          </Card>
+          {first.confirm.keep ? (
+            <Card as="section" tone="sunken" className={styles.competitor}>
+              <p className={styles.proBody}>{first.confirm.keep.body}</p>
+              <div className={`${layout.row} ${styles.actions}`}>
+                <Button href={first.confirm.keep.href}>{first.confirm.keep.label}</Button>
+              </div>
+            </Card>
+          ) : null}
+        </>
+      ) : first.kind === 'fix' ? (
         <Card as="section" className={styles.fixCard} id="fix1">
           <div className={styles.kick}>
             <span className={styles.tag}>If you fix one thing today</span>
