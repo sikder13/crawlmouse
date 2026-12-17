@@ -5,9 +5,11 @@
  * - it exports what v1's page exports, by name, and each export is v1's: the metadata (deep-equal,
  *   or for a page that reads params, the same answer for a representative param), the static
  *   params, and each route-segment literal;
- * - with the flag on it draws v2's shell, and inside the shell exactly v1's markup with v1's header
- *   and footer taken out. The expected markup is cut from v1's render with a DOM parser, not with
- *   the element walk the target uses (`withoutV1Chrome`), so the two are not the same code.
+ * - with the flag on it draws v2's shell, and inside the shell v1's markup with v1's header and
+ *   footer taken out: exactly, or for the long-form pages v1's words, headings and links, or for the
+ *   blog, research, post, guides and author pages (issue #424, drawn natively on v2) v1's words,
+ *   headings, links and JSON-LD. The expected markup is cut from v1's render with a DOM parser, not
+ *   with the element walk a target uses (`withoutV1Chrome`), so the two are not the same code.
  *
  * Header and Footer are stood in for by elements this file can find. Data a page reads (the audit,
  * the verification, the report row) comes from stubs.
@@ -18,6 +20,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import type { PublicReportRow } from '@/lib/reports';
+import { allPostSlugs } from '@/lib/blog/posts';
+import { publishedAuthors } from '@/lib/blog/authors';
 
 vi.mock('@/components/layout/Header', () => ({
   Header: () => <header data-v1-chrome="header">v1 header</header>,
@@ -238,10 +242,13 @@ async function render(mod: Module, p: Kept): Promise<string> {
 }
 
 /**
- * F-265: the pages whose content wrapper carries the v2 tone (`KeptV2Tone.module.css`), listed here
- * rather than read from the targets, so a target that drops or gains it fails.
+ * Issue #424: the blog, research, post, guides and author pages, drawn natively on v2
+ * (`components/v2/screens/blog`) rather than as v1's markup. For these the contract is content
+ * parity with v1's own page: the same visible words, headings in order, links (href and text) and
+ * JSON-LD, with one allowed difference, the decorative arrow after "Read more" in a post row. None
+ * carries v1's content wrapper or the v2 tone any more (F-265's tone was for v1's markup).
  */
-const TONED = new Set(['/blog', '/blog/:slug', '/blog/research', '/guides', '/authors/:slug']);
+const BLOG = new Set(['/blog', '/blog/:slug', '/blog/research', '/guides', '/authors/:slug']);
 
 /**
  * Lane L: the pages on D2's long-form template, which drops v1's utility classes and adds the
@@ -263,6 +270,42 @@ const headings = (root: ParentNode) =>
 
 const links = (root: ParentNode) =>
   [...root.querySelectorAll('a[href]')].map((a) => `${a.getAttribute('href')} ${words(a)}`);
+
+/**
+ * The one change to the words a blog page may make (issue #424, item 4): the decorative arrow after
+ * "Read more" in a post row is dropped. Applied to v1's side only, so the v2 side must match it.
+ */
+const withoutReadMoreArrow = (text: string) => text.replace(/Read more →/g, 'Read more');
+
+/** Each JSON-LD block in a page, in order, as parsed data. */
+const jsonLdOf = (root: ParentNode) =>
+  [...root.querySelectorAll('script[type="application/ld+json"]')].map((s) =>
+    JSON.parse(s.textContent ?? 'null'),
+  );
+
+/** The v1 class names the issue lists (acceptance criterion 1), none of which a blog page may carry. */
+const V1_MARKERS =
+  /\b(?:bg-cream|font-display|text-ink|border-oat|text-peach|bg-oat|rounded-card|bg-white|font-bold|hover:text-peach)\b/;
+
+/**
+ * Content parity between v1's page (chrome cut out) and the v2 target: the words of `main`, the
+ * headings in order, the links, and the JSON-LD, the arrow after "Read more" aside. The target holds
+ * no v1 class and none of v1's wrapper.
+ */
+function expectBlogParity(want: HTMLElement, page: HTMLElement, markup: string) {
+  const got = page.querySelector('[data-v2-shell] > [data-v2-blog-content]');
+  expect(got, 'the v2 blog content sits directly in the shell').not.toBeNull();
+  expect(page.querySelectorAll('[data-v1-content], [data-v1-tone]')).toHaveLength(0);
+  expect(markup).not.toMatch(V1_MARKERS);
+  const [mine, theirs] = [got!.querySelectorAll('main'), want.querySelectorAll('main')];
+  expect(mine).toHaveLength(1);
+  expect(theirs).toHaveLength(1);
+  expect(words(mine[0]!)).toBe(withoutReadMoreArrow(words(theirs[0]!)));
+  expect(words(mine[0]!).length).toBeGreaterThan(150);
+  expect(headings(got!)).toEqual(headings(want));
+  expect(links(got!)).toEqual(links(want).map(withoutReadMoreArrow));
+  expect(jsonLdOf(page)).toEqual(jsonLdOf(want));
+}
 
 beforeEach(() => vi.stubEnv('V2_CHECKS_PUBLIC', '1'));
 afterEach(() => vi.unstubAllEnvs());
@@ -309,15 +352,20 @@ describe.each(PAGES)('the kept page $from', (p) => {
     }
   }, 60_000);
 
-  it('draws v2’s shell around v1’s own markup, v1’s header and footer taken out', async () => {
+  it(`draws v2’s shell around ${BLOG.has(p.from) ? 'v1’s content, natively' : 'v1’s own markup'}, v1’s header and footer taken out`, async () => {
     const [v1, target] = [await p.v1(), await p.target()];
     const want = fragment(withoutChromeByDom(await render(v1, p)));
-    const page = fragment(await render(target, p));
+    const markup = await render(target, p);
+    const page = fragment(markup);
     expect(page.querySelectorAll('[data-v1-chrome]')).toHaveLength(0);
     expect(
       page.querySelectorAll('[data-v2-shell] > header nav[aria-label="Primary"]'),
     ).toHaveLength(1);
     expect(page.querySelectorAll('[data-v2-shell] > footer')).toHaveLength(1);
+    if (BLOG.has(p.from)) {
+      expectBlogParity(want, page, markup);
+      return;
+    }
     const got = page.querySelector('[data-v2-shell] > [data-v1-content]')!;
     if (LONGFORM.has(p.from)) {
       const mine = withoutAdditions(got as HTMLElement);
@@ -341,23 +389,58 @@ describe.each(PAGES)('the kept page $from', (p) => {
     expect(got.innerHTML.length).toBeGreaterThan(200);
   }, 60_000);
 
-  it(`${TONED.has(p.from) ? 'carries' : 'does not carry'} the v2 tone on its content wrapper`, async () => {
+  it('does not carry the v2 tone', async () => {
     const page = fragment(await render(await p.target(), p));
-    // The legal pages' wrapper sits inside LegalShell's frame, not directly under the shell.
+    expect(page.querySelectorAll('[data-v1-tone]')).toHaveLength(0);
+    // The legal pages' wrapper sits inside LegalShell's frame, not directly under the shell. A blog
+    // page has no v1 wrapper at all.
     const contents = page.querySelectorAll('[data-v1-content]');
-    expect(contents).toHaveLength(1);
-    const content = contents[0]!;
-    if (TONED.has(p.from)) {
-      expect(content.parentElement!.matches('[data-v2-shell]')).toBe(true);
-      expect(content.getAttribute('data-v1-tone')).toBe('v2');
-      // The module's class beside v1's own, which stay as they were.
-      expect(content.className).toMatch(
-        /^flex-1 bg-cream text-ink font-sans antialiased \S*tone\S*$/,
-      );
-    } else {
-      expect(content.hasAttribute('data-v1-tone')).toBe(false);
-      expect(content.className).not.toMatch(/tone/);
-    }
-    expect(page.querySelectorAll('[data-v1-tone]')).toHaveLength(TONED.has(p.from) ? 1 : 0);
+    expect(contents).toHaveLength(BLOG.has(p.from) ? 0 : 1);
+    for (const content of contents) expect(content.className).not.toMatch(/tone/);
+  }, 60_000);
+});
+
+/**
+ * Issue #424, acceptance criteria 1 and 4 over every post and every author, not one of each: each
+ * target's content equals v1's page's, and its markup holds none of the listed v1 classes.
+ */
+describe('every blog post and every author page, against v1', () => {
+  const sweep: Kept[] = [
+    ...allPostSlugs().map((slug) => ({
+      from: `/blog/${slug}`,
+      v1: () => import('@/app/blog/[slug]/page'),
+      target: () => import('./v2-kept/blog/[slug]/page'),
+      params: { slug },
+    })),
+    ...publishedAuthors().map((a) => ({
+      from: `/authors/${a.slug}`,
+      v1: () => import('@/app/authors/[slug]/page'),
+      target: () => import('./v2-kept/authors/[slug]/page'),
+      params: { slug: a.slug },
+    })),
+  ];
+
+  it('covers each post and each published author', () => {
+    expect(sweep.filter((p) => p.from.startsWith('/blog/')).length).toBeGreaterThan(15);
+    expect(sweep.filter((p) => p.from.startsWith('/authors/')).length).toBeGreaterThan(0);
+  });
+
+  it.each(sweep)(
+    '$from: same words, headings, links and JSON-LD as v1, and no v1 class',
+    async (p) => {
+      const want = fragment(withoutChromeByDom(await render(await p.v1(), p)));
+      const markup = await render(await p.target(), p);
+      expectBlogParity(want, fragment(markup), markup);
+    },
+    60_000,
+  );
+
+  it('the arrow rule is live: a v1 post row carries the arrow, and the target does not', async () => {
+    const p = PAGES.find((x) => x.from === '/blog')!;
+    const v1 = await render(await p.v1(), p);
+    const target = await render(await p.target(), p);
+    expect(v1).toContain('Read more →');
+    expect(target).not.toContain('→');
+    expect(target).toContain('Read more');
   }, 60_000);
 });

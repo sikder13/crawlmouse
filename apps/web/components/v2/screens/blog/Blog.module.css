@@ -1,0 +1,1125 @@
+/*
+ * The blog, research, author and guides pages on v2 (issue 424, Phase 1a): native markup on the tokens, with
+ * no v1 class, in the live v2 language. Lists of posts and guides are cards on a responsive grid (two
+ * columns from 761px, one below): --v2-s1 on --v2-bg, a 1px hairline, the card shadow token; the newest
+ * post on /blog, the study on /blog/research and an author's newest post lead as a card across the grid.
+ * Type is IBM Plex at 400, 500 and 600 only; the page's one orange is the prompt's button.
+ *
+ * Hover answers as v2's buttons do: the hairline darkens to the text colour, and the card lifts 2px on a
+ * slightly deeper hairline shadow, in 150ms. Under prefers-reduced-motion every transition and transform
+ * here is removed (the block at the end of this file), and globals.css shortens any left to 0.01ms.
+ */
+
+/* No box of its own: it is here so print can reach the shell's header and footer. */
+.frame {
+  display: contents;
+}
+
+.content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  font-family: var(--v2-font-body);
+  color: var(--v2-fg);
+}
+
+.main {
+  width: 100%;
+  max-width: var(--v2-wrap-max);
+  margin: 0 auto;
+  padding: 64px var(--v2-gutter) 112px;
+  box-sizing: border-box;
+}
+
+/* A list page: wide enough for two columns of cards. */
+.wide {
+  max-width: calc(1080px + 2 * var(--v2-gutter));
+}
+
+/* A post reads at 68 characters. */
+.reading {
+  max-width: calc(68ch + 2 * var(--v2-gutter));
+}
+
+.main a:focus-visible,
+.main summary:focus-visible {
+  outline: 2px solid var(--v2-focus);
+  outline-offset: 2px;
+}
+
+/* ── Headings and the line under them ─────────────────────────────────────────────────────────── */
+
+.head {
+  max-width: 64ch;
+}
+
+/* A list page's header: the title at display size, its line, room to breathe, a hairline under. */
+.hero {
+  max-width: none;
+  padding-bottom: 40px;
+  border-bottom: 1px solid var(--v2-line2);
+}
+
+.hero .title {
+  max-width: 20ch;
+  font-size: 52px;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+
+.hero .lead {
+  max-width: 60ch;
+  margin-top: 18px;
+  font-size: 19px;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--v2-font-display);
+  font-size: 40px;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: var(--v2-fg);
+  text-wrap: balance;
+}
+
+.lead {
+  margin: 14px 0 0;
+  font-size: 18px;
+  line-height: 1.6;
+  color: var(--v2-fg2);
+}
+
+/* A text link in running copy: the secondary colour, underlined. */
+.text {
+  color: var(--v2-sec);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+
+.text:hover {
+  text-decoration-thickness: 2px;
+}
+
+/* ── The breadcrumb ───────────────────────────────────────────────────────────────────────────── */
+
+.crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 0 0 20px;
+  font-size: var(--v2-text-small);
+  line-height: var(--v2-line-body);
+  color: var(--v2-mut);
+}
+
+.crumbs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 4px;
+  color: var(--v2-fg2);
+  text-decoration: underline;
+  text-decoration-color: var(--v2-line);
+  text-underline-offset: 2px;
+}
+
+.crumbs a:first-child {
+  padding-left: 0;
+}
+
+.crumbs a:hover {
+  color: var(--v2-fg);
+  text-decoration-color: currentColor;
+}
+
+.sep {
+  padding: 0 6px;
+  color: var(--v2-mut);
+}
+
+/* ── A card that lifts: a post, a guide, a related post ───────────────────────────────────────── */
+
+/*
+ * The card is the list item; its link covers the card (an ::after over it), and its topics sit above
+ * that cover so each stays its own link (an <a> inside an <a> is invalid HTML).
+ */
+.lift {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  border: 1px solid var(--v2-card-line);
+  border-radius: var(--v2-radius-surface);
+  background: var(--v2-s1);
+  box-shadow: var(--v2-card-shadow);
+  transition:
+    transform 150ms ease,
+    box-shadow 150ms ease,
+    border-color 150ms ease,
+    background-color 150ms ease;
+}
+
+.lift:focus-within {
+  border-color: var(--v2-fg);
+}
+
+/*
+ * Lifted: the card's hairline shadow a step deeper. Dark has no card shadow at rest (the token is
+ * none there), so a lifted card gets only a soft drop, for the system's dark and the pinned one.
+ */
+@media (hover: hover) {
+  .lift:hover {
+    border-color: var(--v2-fg);
+    box-shadow:
+      0 1px 2px rgba(14, 26, 47, 0.06),
+      0 12px 28px -20px rgba(14, 26, 47, 0.24);
+    transform: translateY(-2px);
+  }
+
+  :global(:root[data-theme='dark']) .lift:hover {
+    box-shadow: 0 12px 28px -20px rgba(0, 0, 0, 0.6);
+  }
+}
+
+@media (hover: hover) and (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme='light'])) .lift:hover {
+    box-shadow: 0 12px 28px -20px rgba(0, 0, 0, 0.6);
+  }
+}
+
+.cover {
+  color: var(--v2-fg);
+  text-decoration: none;
+  border-radius: var(--v2-radius-surface);
+}
+
+.cover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--v2-radius-surface);
+}
+
+.cover:hover {
+  text-decoration: none;
+}
+
+.main .cover:focus-visible {
+  outline-offset: -2px;
+}
+
+/* ── A list of posts: cards on a grid ─────────────────────────────────────────────────────────── */
+
+.rows {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  margin: 48px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  min-width: 0;
+}
+
+.rowLink {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 28px 28px 0;
+}
+
+.rowLink:last-child {
+  padding-bottom: 28px;
+}
+
+.rowTitle {
+  margin: 0;
+  font-family: var(--v2-font-display);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  color: var(--v2-fg);
+  text-wrap: balance;
+}
+
+.lift:hover .rowTitle,
+.lift:hover .guideTitle,
+.lift:hover .afterLink {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+/* Post metadata: the micro size, in mono, as data. */
+.meta {
+  margin: 10px 0 0;
+  font-family: var(--v2-font-mono);
+  font-size: var(--v2-text-micro);
+  line-height: 1.5;
+  color: var(--v2-mut);
+}
+
+.excerpt {
+  margin: 12px 0 0;
+  font-size: var(--v2-text-body);
+  line-height: 1.6;
+  color: var(--v2-fg2);
+}
+
+/* "Read more": the words of v1's card link, without its arrow (rule 10). */
+.more {
+  display: inline-block;
+  align-self: flex-start;
+  margin-top: auto;
+  padding-top: 20px;
+  font-size: var(--v2-text-ui);
+  font-weight: 500;
+  color: var(--v2-sec);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+
+.lift:hover .more {
+  text-decoration-thickness: 2px;
+}
+
+.tags {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 16px 28px 24px;
+}
+
+/* A topic: a 4px pill with a hairline. */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--v2-line2);
+  border-radius: var(--v2-radius-pill);
+  background: var(--v2-neubg);
+  color: var(--v2-neu);
+  font-size: var(--v2-text-micro);
+  font-weight: 500;
+  text-decoration: none;
+  transition:
+    border-color 150ms ease,
+    color 150ms ease;
+}
+
+.tag:hover {
+  border-color: var(--v2-fg);
+  color: var(--v2-fg);
+  text-decoration: underline;
+}
+
+/* The lead post: across the grid, on the tinted surface, at a larger size. */
+.featured > .row:first-child {
+  grid-column: 1 / -1;
+}
+
+.featured > .row:first-child .rowLink {
+  padding: 40px 44px 0;
+}
+
+.featured > .row:first-child .rowLink:last-child {
+  padding-bottom: 40px;
+}
+
+.featured > .row:first-child .tags {
+  padding: 18px 44px 36px;
+}
+
+.featured > .row:first-child .rowTitle {
+  font-size: 34px;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+}
+
+.featured > .row:first-child .excerpt {
+  margin-top: 14px;
+  font-size: 17px;
+}
+
+/* On a wide screen the lead reads as a spread: its title at the left, the rest at the right. */
+@media (min-width: 761px) {
+  .featured > .row:first-child .rowLink {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    column-gap: 56px;
+  }
+
+  .featured > .row:first-child .rowTitle {
+    grid-column: 1;
+    grid-row: 1 / span 3;
+  }
+
+  .featured > .row:first-child .meta {
+    grid-column: 2;
+    grid-row: 1;
+    margin-top: 8px;
+  }
+
+  .featured > .row:first-child .excerpt {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .featured > .row:first-child .more {
+    grid-column: 2;
+    grid-row: 3;
+    align-self: end;
+    justify-self: start;
+  }
+}
+
+/* ── One object: the author, the prompt ───────────────────────────────────────────────────────── */
+
+.card {
+  padding: 32px;
+  border: 1px solid var(--v2-card-line);
+  border-radius: var(--v2-radius-surface);
+  background: var(--v2-s1);
+  box-shadow: var(--v2-card-shadow);
+}
+
+.card > :last-child {
+  margin-bottom: 0;
+}
+
+/* The author: a tinted card, the name at display size. */
+.authorCard {
+  max-width: none;
+  padding: 40px 44px;
+}
+
+.role {
+  margin: 12px 0 0;
+  font-size: 18px;
+  line-height: 1.5;
+  color: var(--v2-fg2);
+}
+
+.profile {
+  margin: 12px 0 0;
+  font-size: var(--v2-text-ui);
+}
+
+/* The prompt: words at the left, its button at the right; stacked on a phone. */
+.prompt {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 32px;
+  align-items: center;
+  margin-top: 64px;
+  padding: 36px 40px;
+}
+
+.promptTitle {
+  grid-column: 1;
+  margin: 0;
+  font-family: var(--v2-font-display);
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: var(--v2-fg);
+  text-wrap: balance;
+}
+
+.promptText {
+  grid-column: 1;
+  margin: 10px 0 0;
+  line-height: 1.6;
+  color: var(--v2-fg2);
+}
+
+.promptAction {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+/* In a post's reading column the prompt stacks, as two columns there would crowd the words. */
+.reading .prompt {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.reading .promptAction {
+  grid-column: 1;
+  grid-row: auto;
+  margin-top: 24px;
+}
+
+/* ── /guides: a section per topic, each a grid of guide cards ─────────────────────────────────── */
+
+.topic {
+  margin-top: 64px;
+  scroll-margin-top: 88px;
+}
+
+.topicHead {
+  max-width: 64ch;
+}
+
+.topicTitle {
+  margin: 0;
+  font-family: var(--v2-font-display);
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: var(--v2-fg);
+  text-wrap: balance;
+}
+
+.blurb {
+  margin: 10px 0 0;
+  font-size: 17px;
+  line-height: 1.6;
+  color: var(--v2-fg2);
+}
+
+.topic .rows {
+  margin-top: 24px;
+  gap: 20px;
+}
+
+.guideLink {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 24px 26px;
+}
+
+.guideTitle {
+  display: block;
+  font-family: var(--v2-font-display);
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+  color: var(--v2-fg);
+}
+
+.guideText {
+  display: block;
+  margin-top: 8px;
+  font-size: var(--v2-text-ui);
+  line-height: 1.55;
+  color: var(--v2-fg2);
+}
+
+/* ── A post ───────────────────────────────────────────────────────────────────────────────────── */
+
+.byline {
+  margin-top: 16px;
+  font-size: var(--v2-text-small);
+  line-height: 1.6;
+  color: var(--v2-mut);
+}
+
+.byline a {
+  color: var(--v2-fg2);
+  text-decoration: underline;
+  text-decoration-color: var(--v2-line);
+  text-underline-offset: 2px;
+}
+
+.byline a:hover {
+  color: var(--v2-fg);
+  text-decoration-color: currentColor;
+}
+
+.author {
+  color: var(--v2-fg2);
+}
+
+.dot {
+  padding: 0 6px;
+}
+
+.summary {
+  margin: 20px 0 0;
+  font-size: 19px;
+  line-height: 1.6;
+  color: var(--v2-fg);
+}
+
+/* The body: the post's own elements, styled by tag. */
+.prose,
+.questions {
+  font-size: 17px;
+  line-height: 1.7;
+  color: var(--v2-fg2);
+}
+
+.prose {
+  margin-top: 32px;
+}
+
+.prose p,
+.prose ul,
+.prose ol,
+.prose dl,
+.prose pre,
+.questions p {
+  margin: 0 0 18px;
+}
+
+.prose h2,
+.questions h2 {
+  margin: 44px 0 12px;
+  font-family: var(--v2-font-display);
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  color: var(--v2-fg);
+  text-wrap: balance;
+}
+
+.prose > h2:first-child {
+  margin-top: 0;
+}
+
+.prose h3,
+.questions h3 {
+  margin: 28px 0 10px;
+  font-family: var(--v2-font-display);
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  color: var(--v2-fg);
+}
+
+.prose ul,
+.prose ol {
+  padding-left: 22px;
+}
+
+.prose ul {
+  list-style: disc;
+}
+
+.prose ol {
+  list-style: decimal;
+}
+
+.prose li {
+  margin: 0 0 10px;
+  padding-left: 4px;
+}
+
+.prose li::marker {
+  color: var(--v2-mut);
+}
+
+.prose strong,
+.prose b,
+.prose th {
+  font-weight: 600;
+  color: var(--v2-fg);
+}
+
+.prose a {
+  color: var(--v2-sec);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+
+.prose a:hover {
+  text-decoration-thickness: 2px;
+}
+
+.prose code,
+.prose pre {
+  font-family: var(--v2-font-mono);
+}
+
+.prose code {
+  padding: 1px 5px;
+  border: 1px solid var(--v2-line2);
+  border-radius: var(--v2-radius-pill);
+  background: var(--v2-s2);
+  color: var(--v2-fg);
+  font-size: 0.86em;
+  overflow-wrap: anywhere;
+}
+
+.prose pre {
+  padding: 16px;
+  overflow-x: auto;
+  border: 1px solid var(--v2-line);
+  border-radius: var(--v2-radius-surface);
+  background: var(--v2-s1);
+  color: var(--v2-fg);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.prose pre code {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: inherit;
+  overflow-wrap: normal;
+}
+
+/* A quote: a hairline rule at its left, no box. */
+.prose blockquote {
+  margin: 0 0 18px;
+  padding: 0 0 0 16px;
+  border-left: 1px solid var(--v2-line);
+  color: var(--v2-fg2);
+}
+
+/* A box in the body: a surface step and a hairline. */
+.box {
+  margin: 0 0 24px;
+  padding: 20px 24px;
+  border: 1px solid var(--v2-line);
+  border-radius: var(--v2-radius-surface);
+  background: var(--v2-s1);
+}
+
+.box > :last-child {
+  margin-bottom: 0;
+}
+
+/* The quick answer: the box, its label in the small size, normal case. */
+.answerLabel {
+  margin-bottom: 6px;
+  font-size: var(--v2-text-small);
+  font-weight: 600;
+  color: var(--v2-mut);
+}
+
+.answer .answerLabel + div {
+  color: var(--v2-fg);
+}
+
+.boxTitle {
+  font-family: var(--v2-font-display);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  color: var(--v2-fg);
+}
+
+/* A link the body draws as a button: neutral, as the page's one orange is the prompt's. */
+.prose .action {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--v2-control-h);
+  padding: 0 18px;
+  border: 1px solid var(--v2-line);
+  border-radius: var(--v2-radius-control);
+  background: transparent;
+  color: var(--v2-fg);
+  font-size: var(--v2-text-ui);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.prose .action {
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease;
+}
+
+.prose .action:hover {
+  border-color: var(--v2-ctl);
+  background: var(--v2-s2);
+  text-decoration: none;
+}
+
+/* The sources line and the note at a post's end. */
+.note {
+  margin-top: 32px;
+  font-size: var(--v2-text-small);
+  line-height: 1.7;
+  color: var(--v2-mut);
+}
+
+.prose p.note {
+  margin-top: 32px;
+}
+
+/* A table scrolls inside its own box and never widens the page. */
+.tableWrap {
+  max-width: 100%;
+  margin: 24px 0 28px;
+  overflow-x: auto;
+  border: 1px solid var(--v2-line);
+  border-radius: var(--v2-radius-surface);
+  background: var(--v2-s1);
+}
+
+.prose table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--v2-text-ui);
+  line-height: 1.5;
+  font-feature-settings: 'tnum' 1;
+}
+
+.prose th,
+.prose td {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--v2-line2);
+  text-align: left;
+  vertical-align: top;
+}
+
+.prose thead th {
+  border-bottom-color: var(--v2-line);
+  font-size: var(--v2-text-micro);
+  color: var(--v2-mut);
+}
+
+.prose tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.prose caption {
+  caption-side: bottom;
+  padding: 10px 16px 12px;
+  border-top: 1px solid var(--v2-line2);
+  font-size: 13.5px;
+  line-height: 1.5;
+  text-align: left;
+  color: var(--v2-mut);
+}
+
+/* Footnotes: small mono marks; the source a mark opens is lit, kept below the header. */
+.prose sup {
+  font-size: 0.7em;
+  line-height: 0;
+}
+
+.prose sup a {
+  padding: 0 1px;
+  font-family: var(--v2-font-mono);
+  text-decoration: none;
+}
+
+.prose sup a:hover {
+  text-decoration: underline;
+}
+
+.prose ol[id='data'] {
+  font-size: 14.5px;
+  line-height: 1.55;
+}
+
+.prose ol[id='data'] > li {
+  scroll-margin-top: 88px;
+}
+
+.prose ol[id='data'] > li:target {
+  background: var(--v2-s2);
+  outline: 1px solid var(--v2-line);
+  border-radius: var(--v2-radius-pill);
+}
+
+/* The questions: in the body (a list) and after it (the answer layer), under a hairline. */
+.prose > section,
+.questions {
+  margin: 48px 0 0;
+  padding-top: 28px;
+  border-top: 1px solid var(--v2-line);
+}
+
+.prose dl > div {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--v2-line2);
+}
+
+.prose dt {
+  margin: 0;
+  font-family: var(--v2-font-display);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+  color: var(--v2-fg);
+}
+
+.prose dd {
+  margin: 8px 0 0;
+  color: var(--v2-fg2);
+}
+
+.questions h3 {
+  margin-top: 24px;
+}
+
+/* After the article: Keep reading as lifting cards, Related guides as one card of links. */
+.after {
+  margin-top: 56px;
+  font-size: var(--v2-text-body);
+}
+
+.afterTitle {
+  margin: 0 0 16px;
+  font-family: var(--v2-font-display);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  color: var(--v2-fg);
+}
+
+.afterCards {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.afterCards > li {
+  padding: 22px 24px;
+}
+
+.afterLink {
+  font-family: var(--v2-font-display);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+  color: var(--v2-fg);
+}
+
+.lift:hover .afterLink {
+  color: var(--v2-sec);
+}
+
+.afterList {
+  margin: 0;
+  padding: 4px 24px;
+  list-style: none;
+  border: 1px solid var(--v2-card-line);
+  border-radius: var(--v2-radius-surface);
+  background: var(--v2-s1);
+  box-shadow: var(--v2-card-shadow);
+}
+
+.afterList > li {
+  margin: 0;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--v2-line2);
+}
+
+.afterList > li:last-child {
+  border-bottom: 0;
+}
+
+.afterText {
+  margin: 6px 0 0;
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--v2-fg2);
+}
+
+.aside {
+  font-size: 14.5px;
+  color: var(--v2-mut);
+}
+
+.hub {
+  margin: 16px 0 0;
+  font-size: var(--v2-text-ui);
+}
+
+/* Print: a page is its content, without the shell's header and footer. */
+@media print {
+  .frame [data-v2-shell] > header,
+  .frame [data-v2-shell] > [data-v2-footer] {
+    display: none;
+  }
+}
+
+@media (max-width: 1024px) {
+  .hero .title {
+    font-size: 44px;
+  }
+}
+
+@media (max-width: 760px) {
+  .main {
+    padding-left: var(--v2-gutter-phone);
+    padding-right: var(--v2-gutter-phone);
+  }
+
+  .wide {
+    max-width: calc(1080px + 2 * var(--v2-gutter-phone));
+  }
+
+  .reading {
+    max-width: calc(68ch + 2 * var(--v2-gutter-phone));
+  }
+
+  .rows {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .featured > .row:first-child .rowLink {
+    padding: 28px 24px 0;
+  }
+
+  .featured > .row:first-child .rowLink:last-child {
+    padding-bottom: 28px;
+  }
+
+  .featured > .row:first-child .tags {
+    padding: 16px 24px 24px;
+  }
+
+  .featured > .row:first-child .rowTitle {
+    font-size: 26px;
+  }
+
+  .prompt {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 28px 24px;
+  }
+
+  .promptAction {
+    grid-column: 1;
+    grid-row: auto;
+    margin-top: 20px;
+  }
+}
+
+@media (max-width: 560px) {
+  .main {
+    padding-top: 36px;
+    padding-bottom: 72px;
+  }
+
+  .title {
+    font-size: 30px;
+  }
+
+  .hero {
+    padding-bottom: 28px;
+  }
+
+  .hero .title {
+    font-size: 36px;
+  }
+
+  .lead,
+  .hero .lead {
+    font-size: 17px;
+  }
+
+  .rows {
+    margin-top: 32px;
+  }
+
+  .rowLink {
+    padding: 22px 20px 0;
+  }
+
+  .rowLink:last-child {
+    padding-bottom: 22px;
+  }
+
+  .tags {
+    padding: 14px 20px 20px;
+  }
+
+  .rowTitle {
+    font-size: 20px;
+  }
+
+  .featured > .row:first-child .rowTitle {
+    font-size: 24px;
+  }
+
+  .featured > .row:first-child .excerpt {
+    font-size: 16.5px;
+  }
+
+  .guideLink {
+    padding: 20px;
+  }
+
+  .topic {
+    margin-top: 48px;
+  }
+
+  .topicTitle {
+    font-size: 24px;
+  }
+
+  .card {
+    padding: 22px 20px;
+  }
+
+  .authorCard {
+    padding: 28px 22px;
+  }
+
+  .summary {
+    font-size: 17.5px;
+  }
+
+  .prose,
+  .questions {
+    font-size: 16.5px;
+  }
+
+  .prose h2,
+  .questions h2 {
+    margin-top: 36px;
+    font-size: 21px;
+  }
+
+  .crumbs a,
+  .tag {
+    min-height: 44px;
+  }
+
+  .afterList a {
+    display: inline-block;
+    padding: 6px 0;
+  }
+}
+
+/*
+ * Reduced motion: no transition and no transform anywhere on these pages. A hover still answers, by
+ * colour and border alone. Each selector here is one that sets a transition or a transform above.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .crumbs a,
+  .lift,
+  .lift:hover,
+  .tag,
+  .prose .action {
+    transition: none;
+  }
+
+  .lift,
+  .lift:hover {
+    transform: none;
+  }
+}

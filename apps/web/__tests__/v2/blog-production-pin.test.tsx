@@ -1,7 +1,8 @@
 /**
  * §13 for the blog set, pinned to production: every page under /blog, /guides and /authors that
  * production's sitemap lists keeps, on this branch, production's words, title, meta description,
- * robots, canonical, h1, JSON-LD and sitemap entry. The restyle is design only.
+ * robots, canonical, h1, JSON-LD and sitemap entry. The restyle is design only, but for the one
+ * change issue #424 makes to the words: the decorative arrow after "Read more" is dropped.
  *
  * The fixture is production read signed out on 2026-12-09 at 05:12 UTC, at production commit 125e2fe92
  * (its `capturedAt` and `commit`), so a failure after production changes reads as "re-capture".
@@ -109,6 +110,14 @@ function words(html: string): string {
   return text.replace(/\s+/g, ' ').trim();
 }
 
+/**
+ * The one change to production's words this branch makes (issue #424, item 4): the decorative arrow
+ * after "Read more" in a post row on /blog, /blog/research and an author page is dropped. Applied
+ * to production's side, so this branch's words must match it exactly.
+ */
+const withoutReadMoreArrow = (text: string | null) =>
+  text === null ? null : text.replace(/Read more →/g, 'Read more');
+
 /** A JSON value with its object keys sorted, as one string: equal blocks give equal strings. */
 const canon = (v: unknown): string =>
   JSON.stringify(v, (_k, x: unknown) =>
@@ -185,7 +194,7 @@ describe('each page keeps what production serves', () => {
       ];
       expect(built.map(canon).sort(), `${path} JSON-LD`).toEqual(prod.jsonLd.map(canon).sort());
 
-      expect(words(main!.innerHTML), `${path} words`).toBe(prod.mainWords);
+      expect(words(main!.innerHTML), `${path} words`).toBe(withoutReadMoreArrow(prod.mainWords));
     });
   }
 });

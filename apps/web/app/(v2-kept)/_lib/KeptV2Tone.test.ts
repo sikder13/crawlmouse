@@ -1,7 +1,11 @@
 /**
  * F-265: the v2 tone for the kept blog, guides and author pages (`KeptV2Tone.module.css`).
  *
- * The sweep: it follows the imports of the five kept pages that carry the tone, collects each
+ * Issue #424 drew those five pages natively on v2, so no kept page carries the tone now; the module
+ * and `KeptShell`'s `tone` stay until v1 is removed, a later phase. The sweep still holds the module
+ * complete for the v1 pages it was written for, so it does not rot while it is kept.
+ *
+ * The sweep: it follows the imports of the five v1 pages the tone was made for, collects each
  * colour or type utility class those files spell, and fails if the module has no rule for one. The
  * class list is read from the files, so a class added to a post or a component later fails here
  * until it is mapped. It also requires a rule for each `.article-prose` rule in `app/globals.css`
@@ -21,13 +25,14 @@ import {
 const MODULE = join(__dirname, 'KeptV2Tone.module.css');
 const css = existsSync(MODULE) ? readFileSync(MODULE, 'utf8') : '';
 
-/** The five kept pages that carry the tone. */
+/** The five v1 pages the tone was made for, and the shell that applies it. */
 const ENTRIES = [
-  'app/(v2-kept)/v2-kept/blog/page.tsx',
-  'app/(v2-kept)/v2-kept/blog/[slug]/page.tsx',
-  'app/(v2-kept)/v2-kept/blog/research/page.tsx',
-  'app/(v2-kept)/v2-kept/guides/page.tsx',
-  'app/(v2-kept)/v2-kept/authors/[slug]/page.tsx',
+  'app/blog/page.tsx',
+  'app/blog/[slug]/page.tsx',
+  'app/blog/research/page.tsx',
+  'app/guides/page.tsx',
+  'app/authors/[slug]/page.tsx',
+  'app/(v2-kept)/_lib/KeptShell.tsx',
 ];
 
 /**
