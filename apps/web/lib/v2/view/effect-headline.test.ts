@@ -40,6 +40,16 @@ const rowOf = (d: FixtureDataset, name: FixtureName, id: string) =>
   resultOf(d, name).fixes!.rows.find((r) => r.key === id)!.points;
 const segmentOf = (d: FixtureDataset, name: FixtureName, f: Pick<Fix, 'section'>) =>
   sectionFixes(d, findCheck(d, FIRST_AUDIT[name]), f.section);
+/** A copy of `d` whose fix `id` is reproducible and retestable, so Fix now can hold it. */
+function eligible(d: FixtureDataset, id: string): FixtureDataset {
+  const out = structuredClone(d);
+  Object.assign(out.fixes.find((x) => x.id === id)!, {
+    confidence: 'likely',
+    status: 'open',
+    last_state: 'detected',
+  });
+  return out;
+}
 
 describe('the challenged site’s top fix, whose AI effect waits on two measured crawlers', () => {
   const d = fixture('challenged-site');
@@ -55,7 +65,9 @@ describe('the challenged site’s top fix, whose AI effect waits on two measured
   });
 
   it('reads as waiting on the Result’s first-fix card', () => {
-    const v = resultOf(d, 'challenged-site');
+    // The stored fix is inconclusive and unable to verify, so it is not in Fix now (fix-triage.ts);
+    // made eligible here, the card's wording is what is pinned.
+    const v = resultOf(eligible(d, CHALLENGED_TOP), 'challenged-site');
     expect(v.first.kind === 'fix' && v.first.title).toBe(top.title);
     const body = v.first.kind === 'fix' ? v.first.body : '';
     expect(body).toContain(`${WAITING}.`);
@@ -99,7 +111,9 @@ function headlines(
   pending: string[],
   refused: boolean,
 ): string[] {
-  const d = structuredClone(fixture(name));
+  // The challenged slot reaches the first-fix card only while Fix now can hold it (fix-triage.ts).
+  const d =
+    name === 'challenged-site' ? eligible(fixture(name), id) : structuredClone(fixture(name));
   const f = d.fixes.find((x) => x.id === id)!;
   f.section = section;
   f.effect = {

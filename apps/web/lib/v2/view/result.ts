@@ -72,6 +72,7 @@ import {
 import { capitalise, count, numberWord, plural } from '../words';
 import type { ViewDataset } from '../dataset-lookups';
 import { PROOF_LINK, proofHref, standingProof } from './fix-proof-link';
+import { NOTHING_MATERIAL, triageFixes, type ReviewReason, type Triage } from './fix-triage';
 
 const NOT_COMPARED = CHANGES_LOG_COPY.notCompared;
 
@@ -213,7 +214,8 @@ export interface ResultView {
         prompt: string | null;
       }
     | {
-        kind: 'all-clear' | 'unmeasured' | 'not-served';
+        /** `review`: fixes were found, and none is eligible for Fix now (fix-triage.ts). */
+        kind: 'all-clear' | 'unmeasured' | 'not-served' | 'review';
         label: string;
         title: string;
         body: string;
@@ -223,6 +225,15 @@ export interface ResultView {
         logIdentity?: { agent: string; href: string; untaggedControl: boolean };
       };
   doors: DoorView[];
+  /**
+   * The check's fixes in three groups, by id, each in its group's order (fix-triage.ts). The first
+   * card is the head of `fixNow`; a Needs review row carries why it is held.
+   */
+  triage: {
+    fixNow: string[];
+    needsReview: { id: string; reasons: ReviewReason[] }[];
+    opportunities: string[];
+  };
   fixes: { total: number; open: number; pro: number; rows: FixRowView[] } | null;
   crawlers: CrawlerRowView[] | null;
   map: {
@@ -967,6 +978,30 @@ function unmeasuredCard(check: Check, kept: boolean): NoFixCard {
 }
 
 /**
+ * The third card when fixes were found and none is in Fix now: it says plainly that nothing material
+ * is wrong, and counts what is held for review and what is an opportunity, from the triage.
+ */
+function reviewCard(triage: Triage, kept: boolean): NoFixCard {
+  const review = triage.needsReview.length;
+  const opportunities = triage.opportunities.length;
+  const parts = [
+    review
+      ? `${capitalise(numberWord(review))} ${plural(review, 'finding needs', 'findings need')} review before ${plural(review, 'it is', 'they are')} worth acting on.`
+      : null,
+    opportunities
+      ? `${capitalise(numberWord(opportunities))} ${plural(opportunities, 'opportunity is', 'opportunities are')} listed with the fixes.`
+      : null,
+  ].filter(Boolean);
+  return {
+    kind: 'review',
+    label: 'Nothing to fix now',
+    title: `${NOTHING_MATERIAL}.`,
+    body: parts.join(' '),
+    action: kept ? null : { label: 'Watch this site', href: '#keep' },
+  };
+}
+
+/**
  * The third card when there is nothing to fix: what the AI crawlers' verdicts and the templates
  * show, what would change it, and how the site is watched.
  */
@@ -1008,7 +1043,7 @@ function allClear(
   return {
     kind: 'all-clear',
     label: 'Nothing to fix today',
-    title: 'Keep it that way',
+    title: `${NOTHING_MATERIAL}.`,
     body: `${capitalise(access)}${text}. What changes that is a deploy, a plugin or a new firewall rule; ${watch}`,
     action: kept ? null : { label: 'Watch this site', href: '#keep' },
   };
@@ -1252,6 +1287,11 @@ export interface ResultOptions {
   fixHref?: (fixId: string) => string;
   /** Where the map door opens: the link-map explorer. Omitted, "#". */
   mapHref?: string;
+  /**
+   * Ids of the fixes marked as intentional: held out of Fix now and listed under Needs review, the
+   * fix and its evidence unchanged. Omitted, none.
+   */
+  intentional?: ReadonlySet<string>;
 }
 
 /** The doors' order, by the segment each opens. */
@@ -1292,6 +1332,7 @@ export function resultView(
     segmentHref,
     fixHref = () => '#',
     mapHref = '#',
+    intentional,
   }: ResultOptions,
 ): ResultView {
   const check = findCheck(d, checkId);
@@ -1328,6 +1369,9 @@ export function resultView(
   const keptUntil = keptUntilOf(d, check, asFirstSeen);
   const kept = keptUntil === null;
   const cadence = site.schedule ? (CADENCE[site.schedule.cadence] ?? null) : null;
+  const triage = triageFixes(fixes, { intentional });
+  // Only a fix that can be reproduced, safely acted on and retested is recommended first.
+  const top = triage.fixNow[0]?.fix;
 
   return {
     state: 'result',
@@ -1346,19 +1390,21 @@ export function resultView(
     crawledAt: dateTimeUtc(check.finished_at!),
     keptUntil: keptUntil ? dayTimeUtc(keptUntil) : null,
     grades,
-    first: fixes[0]
+    first: top
       ? {
           kind: 'fix',
-          title: fixes[0].title,
-          body: fixFirstBody(check, fixes[0], siteFixes),
-          href: fixHref(fixes[0].id),
-          ...stepsOf(openFix(fixes[0], siteFixes)),
+          title: top.title,
+          body: fixFirstBody(check, top, siteFixes),
+          href: fixHref(top.id),
+          ...stepsOf(openFix(top, siteFixes)),
         }
-      : notServed
-        ? notServedCard(check, statuses, kept)
-        : noFix === 'unmeasured'
-          ? unmeasuredCard(check, kept)
-          : allClear(check, kept, cadence, measuredWithoutJs),
+      : fixes.length > 0
+        ? reviewCard(triage, kept)
+        : notServed
+          ? notServedCard(check, statuses, kept)
+          : noFix === 'unmeasured'
+            ? unmeasuredCard(check, kept)
+            : allClear(check, kept, cadence, measuredWithoutJs),
     doors: [
       accessDoor(check, fixes, isOpen, sampled),
       withoutJsDoor(
@@ -1378,6 +1424,11 @@ export function resultView(
       // The keep door asks for an email; every other door opens its segment.
       door.keep || !segmentHref ? door : { ...door, href: segmentHref(DOOR_SEGMENTS[i]!) },
     ),
+    triage: {
+      fixNow: triage.fixNow.map((t) => t.fix.id),
+      needsReview: triage.needsReview.map((t) => ({ id: t.fix.id, reasons: t.reasons })),
+      opportunities: triage.opportunities.map((t) => t.fix.id),
+    },
     fixes: fixes.length
       ? {
           total: fixes.length,

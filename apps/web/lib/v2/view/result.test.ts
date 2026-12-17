@@ -480,7 +480,7 @@ describe('the third card when there is no fix', () => {
     expect(v.first.body).toBe(
       'We found nothing to fix in what we measured. Text without JavaScript was not measured.',
     );
-    expect(JSON.stringify(v.first)).not.toMatch(/ships its text|get in|Keep it that way/);
+    expect(JSON.stringify(v.first)).not.toMatch(/ships its text|get in|Nothing material/);
   });
 
   it('names the AI crawlers that were not measured, from the check', () => {
@@ -720,7 +720,7 @@ describe('the fix to do first', () => {
     expect(met).toBeGreaterThan(0);
   });
 
-  it('does not mention steps when the fix it names has no packet', () => {
+  it('never names a fix with no packet: it has no steps, so it is held for review', () => {
     let met = 0;
     for (const name of NAMES) {
       const fix = firstFix(name, view(name));
@@ -729,8 +729,11 @@ describe('the fix to do first', () => {
       const v = view(name, (_, d) => {
         d.fixes.find((f) => f.id === fix.id)!.packet = null;
       });
-      expect(v.first).toMatchObject({ kind: 'fix', title: fix.title });
-      expect(v.first.body, name).not.toMatch(/steps|open, free/i);
+      expect(v.first.kind === 'fix' && v.first.title, name).not.toBe(fix.title);
+      expect(v.triage.fixNow, name).not.toContain(fix.id);
+      expect(v.triage.needsReview.find((r) => r.id === fix.id)?.reasons, name).toContain(
+        'no_steps',
+      );
       expect(v.first.body.endsWith('.'), name).toBe(true);
     }
     expect(met).toBeGreaterThan(0);
