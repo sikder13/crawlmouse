@@ -1,6 +1,7 @@
 import { headers } from 'next/headers';
 import { after } from 'next/server';
 import { captureServerEvent, visitorDistinctId } from '../../../../lib/analytics-server';
+import { supabaseAdmin } from '../../../../lib/supabase/admin';
 import { checkRef } from '../../../../lib/v2/pipeline/public';
 
 /**
@@ -13,15 +14,37 @@ import { checkRef } from '../../../../lib/v2/pipeline/public';
 export function sendReportViewed(
   checkId: string,
   request: { cookie: string | null; userAgent: string | null },
+  accountId: string | null,
   capture: typeof captureServerEvent = captureServerEvent,
 ): Promise<void> {
   const ref = checkRef(checkId);
   return capture(request.cookie, {
     event: 'report_viewed',
     distinctId: visitorDistinctId(request.cookie, null, `check:${ref}`),
+    // The account that keeps the check's site, or null for a check no account keeps: what
+    // `captureServerEvent` reads to mark an event about an internal account (CC-33 D1).
+    accountId,
     properties: { kind: 'audit', check_ref: ref },
     userAgent: request.userAgent,
   });
+}
+
+/**
+ * The account that keeps `checkId`'s site, or null for a check no account keeps. A failed read
+ * answers null, so the event is sent unmarked rather than not at all (as the report route does).
+ */
+export async function accountKeepingCheck(checkId: string): Promise<string | null> {
+  try {
+    const admin = supabaseAdmin();
+    const check = await admin.from('checks').select('site_id').eq('id', checkId).maybeSingle();
+    const siteId = (check.data as { site_id: string | null } | null)?.site_id ?? null;
+    if (check.error || siteId === null) return null;
+    const site = await admin.from('sites').select('account_id').eq('id', siteId).maybeSingle();
+    if (site.error) return null;
+    return (site.data as { account_id: string | null } | null)?.account_id ?? null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -32,7 +55,10 @@ export async function reportViewedAfterResponse(checkId: string): Promise<void> 
   try {
     const h = await headers();
     const request = { cookie: h.get('cookie'), userAgent: h.get('user-agent') };
-    after(() => sendReportViewed(checkId, request));
+    after(async () => {
+      const accountId = await accountKeepingCheck(checkId);
+      await sendReportViewed(checkId, request, accountId);
+    });
   } catch {
     // No request scope: nothing to send.
   }
