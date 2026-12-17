@@ -73,6 +73,7 @@ import { capitalise, count, numberWord, plural } from '../words';
 import type { ViewDataset } from '../dataset-lookups';
 import { PROOF_LINK, proofHref, standingProof } from './fix-proof-link';
 import { NOTHING_MATERIAL, triageFixes, type ReviewReason, type Triage } from './fix-triage';
+import { decisionOf, evidenceOf, type DecisionView, type EvidenceView } from './decision';
 
 const NOT_COMPARED = CHANGES_LOG_COPY.notCompared;
 
@@ -201,6 +202,11 @@ export interface ResultView {
   keptUntil: string | null;
   grades: [GradeView, GradeView];
   /**
+   * S-12: the first screen's answer, before anything else: the verdict with its confidence, the
+   * coverage line, a tiny sample in plain words, and the AI crawlers' access (decision.ts).
+   */
+  decision: DecisionView;
+  /**
    * The third card: the one fix to make today; with no fix, what that rests on (`noFixKind`): a clean
    * bill, a check that did not measure everything, or a site that served no page.
    */
@@ -222,6 +228,8 @@ export interface ResultView {
         steps: string | null;
         /** The whole packet as plain text for "Copy as a prompt"; null when it has none. */
         prompt: string | null;
+        /** S-12: what the check recorded of the finding (`evidenceOf`); null when it holds none. */
+        evidence: EvidenceView | null;
         /**
          * The edge fix of a site whose AI readability the edge withheld, shown to confirm and fix
          * (fix-triage.ts `edgeConfirm`); null for every other first fix.
@@ -1087,6 +1095,7 @@ function confirmCard(
     href: fixHref(f.id),
     steps,
     prompt: open.prompt,
+    evidence: evidenceOf(f),
     confirm: {
       label: 'Start here',
       badge: 'Confirm and fix',
@@ -1479,6 +1488,25 @@ export function resultView(
   // edge fix to confirm.
   const head = triage.fixNow[0];
   const top = head?.fix;
+  const first: ResultView['first'] = top
+    ? head?.confirm
+      ? confirmCard(check, top, openFix(top, siteFixes), kept, fixHref)
+      : {
+          kind: 'fix',
+          title: top.title,
+          body: fixFirstBody(check, top, siteFixes),
+          href: fixHref(top.id),
+          ...stepsOf(openFix(top, siteFixes)),
+          evidence: evidenceOf(top),
+          confirm: null,
+        }
+    : notServed
+      ? notServedCard(check, statuses, kept)
+      : noFix === 'unmeasured'
+        ? unmeasuredCard(check, kept, fixes.length)
+        : fixes.length > 0
+          ? reviewCard(triage, fixHref)
+          : allClear(check, kept, cadence, measuredWithoutJs);
 
   return {
     state: 'result',
@@ -1497,24 +1525,8 @@ export function resultView(
     crawledAt: dateTimeUtc(check.finished_at!),
     keptUntil: keptUntil ? dayTimeUtc(keptUntil) : null,
     grades,
-    first: top
-      ? head?.confirm
-        ? confirmCard(check, top, openFix(top, siteFixes), kept, fixHref)
-        : {
-            kind: 'fix',
-            title: top.title,
-            body: fixFirstBody(check, top, siteFixes),
-            href: fixHref(top.id),
-            ...stepsOf(openFix(top, siteFixes)),
-            confirm: null,
-          }
-      : notServed
-        ? notServedCard(check, statuses, kept)
-        : noFix === 'unmeasured'
-          ? unmeasuredCard(check, kept, fixes.length)
-          : fixes.length > 0
-            ? reviewCard(triage, fixHref)
-            : allClear(check, kept, cadence, measuredWithoutJs),
+    decision: decisionOf(check, first, top ?? null, sampled),
+    first,
     doors: [
       accessDoor(check, fixes, isOpen, sampled),
       withoutJsDoor(
