@@ -26,3 +26,7 @@ docs/ops/access-matrix.md
 # Supabase Auth email templates: the owner applies this HTML to Supabase as written, and an email
 # client renders its whitespace and inline markup as authored.
 infra/supabase/email-templates/*.html
+
+# Rendered by react-dom/server; the global-error baseline test compares it byte-for-byte with the
+# render (apps/web/__tests__/v2/global-error-baseline.test.tsx).
+apps/web/__tests__/v2/__snapshots__/*.html
