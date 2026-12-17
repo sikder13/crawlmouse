@@ -25,9 +25,10 @@ const MAIN_PUSHES_SHARE =
 
 const EXPECTED: Record<string, { group: string; cancel: boolean | string; why: string }> = {
   'builder.yml': {
-    group: 'builder-${{ github.event.issue.number || github.event.pull_request.number }}',
+    group:
+      "builder-${{ github.event.issue.number || github.event.pull_request.number }}${{ !((github.event_name == 'issues' && (github.event.label.name == 'build' || github.event.label.name == 'build-deep')) || startsWith(github.event.comment.body || github.event.review.body || '', '@builder')) && format('-{0}', github.run_id) || '' }}",
     cancel: false,
-    why: 'one build at a time for an issue or pull request; a running build is not cancelled',
+    why: 'one build at a time for an issue or pull request; a running build is not cancelled; an event that cannot start a build has its own group, so it never drops a waiting request',
   },
   'ci.yml': {
     group: `ci-\${{ github.ref }}${MAIN_PUSHES_SHARE}`,
