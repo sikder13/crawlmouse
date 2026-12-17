@@ -41,6 +41,9 @@ The jobs of `ci.yml` that report a check `main` does not require:
 - `changes`: decides whether the visual set runs; `visual` reads its result.
 - `test-web-shard`: the three shards behind `test (web)`.
 - `visual-shard`: the visual shards behind `visual`.
+- `visual-once`, `visual-production-build`, `visual-performance` and `visual-production-checks`: the checks
+  that do not loop over the previews, the production build, the performance budgets and the
+  production checks, all behind the required `visual` check.
 - `test`, on the `types`, `scripts` and `worker` legs: `test (types)`, `test (scripts)` and
   `test (worker)` run on every push and are not required.
 - `test-templates`, `prettier`, `actionlint` and `db-cli-files`: run on every push, not required.
