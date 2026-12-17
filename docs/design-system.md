@@ -8,6 +8,7 @@
 > expects density. The UI is how trust is felt.
 
 ## Principles
+
 1. **One source of truth.** All color lives in `apps/web/lib/brand.ts`; `tailwind.config.ts`
    imports it. The two can't drift (enforced by `apps/web/__tests__/design-tokens.test.ts`).
 2. **Tokens, not ad-hoc values.** No raw hex or one-off font sizes in page/component code —
@@ -22,33 +23,36 @@
    `font-display/sans/mono`) — non-owned surfaces (`/r/[slug]`, OG, embed, blog) depend on them.
 
 ## Color tokens
+
 Raw palette (`brand.ts`): `cream #fdfaf5` · `white #ffffff` · `oat #e8e2d4` · `ink #1a1a18` ·
 `inkMuted #5c5a52` · `peach #ff7849` · `peachLight #ffd7c2` · `peachText #d8603a` ·
 `sage #7a9b7e` · `sageLight #c9d6c5` · `warning #ff5630`.
 
 Semantic roles (use these in new code):
 
-| Role (Tailwind) | Value | Use |
-|---|---|---|
-| `surface` / `bg-cream` | cream | app background |
-| `surface-raised` | white | cards, inputs |
-| `text-ink` | ink | primary text |
-| `text-ink-muted` | inkMuted | secondary text, labels |
-| `accent` / `bg-peach` | peach | brand accent — wordmark, borders, grade ring, focus rings, graph accents |
-| `bg-accent-fill` | accentFill `#c84e1e` | **fill** for solid buttons + peach badges (white text, AA 4.60:1) |
-| `text-accent-text` | peachText | accent **text** on cream (large/emphasis only — see AA) |
-| `positive` / `bg-sage` | sage | positive / passing accent (non-text uses) |
-| `bg-sage-fill` | sageFill `#5a7a5e` | **fill** for solid sage/success badges (white text, AA 4.79:1) |
-| `bg-warning` | warning | warning accent (non-text: invalid border/ring) |
-| `bg-warning-fill` | warningFill `#cf421e` | **fill** for destructive button + warning badge (white text, AA 4.72:1) |
-| `locked` | inkMuted | locked/disabled affordances |
+| Role (Tailwind)        | Value                 | Use                                                                      |
+| ---------------------- | --------------------- | ------------------------------------------------------------------------ |
+| `surface` / `bg-cream` | cream                 | app background                                                           |
+| `surface-raised`       | white                 | cards, inputs                                                            |
+| `text-ink`             | ink                   | primary text                                                             |
+| `text-ink-muted`       | inkMuted              | secondary text, labels                                                   |
+| `accent` / `bg-peach`  | peach                 | brand accent — wordmark, borders, grade ring, focus rings, graph accents |
+| `bg-accent-fill`       | accentFill `#c84e1e`  | **fill** for solid buttons + peach badges (white text, AA 4.60:1)        |
+| `text-accent-text`     | peachText             | accent **text** on cream (large/emphasis only — see AA)                  |
+| `positive` / `bg-sage` | sage                  | positive / passing accent (non-text uses)                                |
+| `bg-sage-fill`         | sageFill `#5a7a5e`    | **fill** for solid sage/success badges (white text, AA 4.79:1)           |
+| `bg-warning`           | warning               | warning accent (non-text: invalid border/ring)                           |
+| `bg-warning-fill`      | warningFill `#cf421e` | **fill** for destructive button + warning badge (white text, AA 4.72:1)  |
+| `locked`               | inkMuted              | locked/disabled affordances                                              |
 
 ## Type scale (`fontSize`)
+
 `display 3.5rem/700` · `h1 2.5rem/700` · `h2 1.875rem/700` · `h3 1.375rem/600` ·
 `body-lg 1.125rem` · `body 1rem` · `caption 0.8125rem` · `overline 0.6875rem/600` (tracked).
 Families: `font-display` (Fraunces), `font-sans` (Geist), `font-mono` (Geist Mono).
 
 ## Spacing · radius · elevation · motion
+
 - **Radius:** `rounded-control` (0.625rem — buttons/inputs) · `rounded-card` (1rem) ·
   `rounded-card-lg` (1.5rem — grade/feature cards) · `rounded-full` (pills).
 - **Elevation:** `shadow-surface` < `shadow-raised` < `shadow-overlay` (ink-tinted). Default
@@ -56,6 +60,7 @@ Families: `font-display` (Fraunces), `font-sans` (Geist), `font-mono` (Geist Mon
 - **Motion:** keyframes `reveal-up`, `grade-pop`, `shimmer`. All gated by reduced-motion.
 
 ## Component inventory (`components/ui/*`)
+
 - **Button** — variants `primary | secondary | ghost | destructive`; sizes `sm | md | lg`;
   `loading` (spinner + `aria-busy`, auto-disabled). hover/active/disabled + focus-visible ring
   on every variant. Fills carry **ink** text (AA).
@@ -68,28 +73,30 @@ Families: `font-display` (Fraunces), `font-sans` (Geist), `font-mono` (Geist Mon
   AA text, reduced-motion skeleton.
 
 ## WCAG AA contrast record (§9)
+
 Measured by `components/ui/contrast.ts` (AA-normal ≥ 4.5, AA-large/UI ≥ 3.0):
 
-| Pair | Ratio | Verdict |
-|---|---|---|
-| ink / cream | 16.74 | ✅ AA |
-| ink-muted / cream | 6.64 | ✅ AA |
-| ink / white | 17.43 | ✅ AA |
-| ink-muted / white | 6.91 | ✅ AA |
-| ink / peach | 6.67 | ✅ AA |
-| ink / sage | 5.66 | ✅ AA |
-| ink / warning | 5.50 | ✅ AA |
-| ink / peachLight | 13.07 | ✅ AA |
-| **white / accent-fill** | **4.60** | ✅ AA — darkened orange fill (buttons + peach badges) |
-| **white / sage-fill** | **4.79** | ✅ AA — darkened sage fill (sage/success badges) |
+| Pair                     | Ratio    | Verdict                                                     |
+| ------------------------ | -------- | ----------------------------------------------------------- |
+| ink / cream              | 16.74    | ✅ AA                                                       |
+| ink-muted / cream        | 6.64     | ✅ AA                                                       |
+| ink / white              | 17.43    | ✅ AA                                                       |
+| ink-muted / white        | 6.91     | ✅ AA                                                       |
+| ink / peach              | 6.67     | ✅ AA                                                       |
+| ink / sage               | 5.66     | ✅ AA                                                       |
+| ink / warning            | 5.50     | ✅ AA                                                       |
+| ink / peachLight         | 13.07    | ✅ AA                                                       |
+| **white / accent-fill**  | **4.60** | ✅ AA — darkened orange fill (buttons + peach badges)       |
+| **white / sage-fill**    | **4.79** | ✅ AA — darkened sage fill (sage/success badges)            |
 | **white / warning-fill** | **4.72** | ✅ AA — darkened warning fill (destructive + warning badge) |
-| accent-text / cream | 3.57 | ⚠️ AA-large only |
-| accent-text / white | 3.71 | ⚠️ AA-large only |
-| **white / peach** | **2.61** | ❌ fails |
-| **white / sage** | **3.08** | ❌ fails AA-normal |
-| **peach / cream** | **2.51** | ❌ fails (peach is a fill, not text-on-cream) |
+| accent-text / cream      | 3.57     | ⚠️ AA-large only                                            |
+| accent-text / white      | 3.71     | ⚠️ AA-large only                                            |
+| **white / peach**        | **2.61** | ❌ fails                                                    |
+| **white / sage**         | **3.08** | ❌ fails AA-normal                                          |
+| **peach / cream**        | **2.51** | ❌ fails (peach is a fill, not text-on-cream)               |
 
 **Rules that follow:**
+
 - **Every solid saturated fill carries WHITE text on a darkened `*-fill` token** (all ≥ 4.5:1):
   `accent-fill` #c84e1e (4.60), `sage-fill` #5a7a5e (4.79), `warning-fill` #cf421e (4.72). Used by
   filled buttons (primary, destructive) + the peach/sage/warning badges.
@@ -108,12 +115,12 @@ These are enforced by tests, not just convention:
 - **Links that look like buttons render as ONE element.** Use `buttonClasses({ variant, size, className })`
   from `components/ui/Button.tsx` on the `<a>`/`<Link>` itself — never wrap a `<Button>` in an `<a>`/`<Link>`
   (nested interactive content = two tab stops + ambiguous activation, WCAG 4.1.2). `<Button>` is for
-  controls that *do* something (`onClick`, `type="submit"`). The guard
+  controls that _do_ something (`onClick`, `type="submit"`). The guard
   `components/no-nested-interactive.test.ts` fails if the wrapping pattern reappears in owned UI.
 - **Every interactive control shows a visible keyboard focus ring** (`focus-visible:ring-2` + offset) and
   **yields to `prefers-reduced-motion`** (`motion-reduce:*` on every transition/animation; plus the global
   guard in `globals.css`). Pinned by `components/a11y-smoke.test.tsx`.
-- **Inputs have an accessible name** — a `<label>` or `aria-label`; a `placeholder` is *not* a label.
+- **Inputs have an accessible name** — a `<label>` or `aria-label`; a `placeholder` is _not_ a label.
 - **The grade reveal announces to screen readers** via an `sr-only` `role="status" aria-live="polite"`
   region (`GradeReveal`); `ActivatingPro` does the same for the post-purchase wait.
 - **No `dangerouslySetInnerHTML` on crawled strings** — titles/anchors/URLs/rationale/packet bodies render
