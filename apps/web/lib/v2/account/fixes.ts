@@ -30,7 +30,9 @@ import {
   type RequestBody,
 } from './route';
 import { readEntitlement, type Entitlement } from './viewer-read';
-import type { Tier } from '../../entitlement-v2';
+import { TICKETS_GATE, TICKETS_PER_ACCOUNT } from './ticket-limits';
+
+export { TICKETS_GATE, TICKETS_PER_ACCOUNT };
 import { packetBodies, packetPrompt } from '../view/segment/fixes';
 import { isFreeFix } from '../view/free-fixes';
 import { fixStateLine } from '../view/fix';
@@ -282,18 +284,7 @@ export async function packet(
 
 // ─── Email a developer ──────────────────────────────────────────────────────────────────────────
 
-/**
- * S-10: the developer tickets an account may send by email, by tier; null is no limit. A ticket is a
- * `fix_email_requests` row, so the count is the account's own, whichever member sent it.
- */
-export const TICKETS_PER_ACCOUNT: Readonly<Record<Tier, number | null>> = Object.freeze({
-  free: 3,
-  pro: null,
-  agency: null,
-});
-
-/** The gate a refusal names when the plan's tickets are spent. */
-export const TICKETS_GATE = 'tickets';
+// TICKETS_PER_ACCOUNT and TICKETS_GATE live in ./ticket-limits so public pages can read the cap without importing viewer-read.
 
 /** One limit's verdict, as `checkRateLimit` (lib/rate-limit.ts) answers it. */
 export interface LimitVerdict {

@@ -25,7 +25,7 @@ import { supabaseAdmin } from '../../../../lib/supabase/admin';
 import { findCheck } from '../../../../lib/v2/fixtures';
 import { supportMailto } from '../../../../lib/v2/support/mailto';
 import { emailDeveloperAction } from '../../../../lib/v2/view/account-actions';
-import { TICKETS_PER_ACCOUNT } from '../../../../lib/v2/account/fixes';
+import { TICKETS_PER_ACCOUNT } from '../../../../lib/v2/account/ticket-limits';
 import { supabaseFixesStore } from '../../../../lib/v2/account/fixes-store';
 import { TICKET_COPY } from '../../../../lib/v2/copy/ticket';
 import { fixView } from '../../../../lib/v2/view/fix';
