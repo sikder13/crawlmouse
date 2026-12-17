@@ -25,6 +25,7 @@ export const SERVER_EVENTS = [
   'fix_marked_done',
   'fix_closed',
   'trial_started',
+  'ticket_sent',
 ] as const satisfies readonly FunnelEvent[];
 
 export type ServerEventName = (typeof SERVER_EVENTS)[number];
@@ -35,6 +36,8 @@ export interface ServerEvents extends Record<ServerEventName, object> {
   fix_marked_done: { type: string };
   fix_closed: { type: string; checksToClose: number };
   trial_started: { kind: 'pro'; variant: 'no_card' };
+  /** S-10: a developer ticket sent by email. No ticket text, address or URL. */
+  ticket_sent: { finding_type: string; plan: 'free' | 'pro' | 'agency'; tickets_used: number };
 }
 
 /**

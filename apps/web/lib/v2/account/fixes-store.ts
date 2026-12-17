@@ -47,6 +47,11 @@ export interface FixesStore {
   markDone(fixId: string, seatId: string): Promise<MarkOutcome>;
   /** Records the request and returns its id. */
   requestEmail(req: EmailRequest): Promise<string>;
+  /**
+   * S-10: the developer tickets the account has sent, as its `fix_email_requests` rows. Read in one
+   * request, so a count past PostgREST's row cap reads as the cap; Free's limit of 3 is far below it.
+   */
+  ticketsSent(accountId: string): Promise<number>;
 }
 
 export interface EmailRequest {
@@ -118,6 +123,13 @@ export function supabaseFixesStore(
       });
       if (r.error) throw new Error(`fixes-store: fix_email_requests insert: ${r.error.message}`);
       return id;
+    },
+
+    async ticketsSent(accountId) {
+      return rows(
+        'fix_email_requests read',
+        await admin.from('fix_email_requests').select('id').eq('account_id', accountId),
+      ).length;
     },
   };
 }

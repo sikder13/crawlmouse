@@ -426,6 +426,17 @@ export const EVENT_REGISTRY: Record<EventName, EventEntry> = {
       browser('components/ai/AiPacketCopy.tsx', FIX_COPIED),
     ],
   },
+  // S-10: no ticket text, address or URL in either.
+  ticket_copied: {
+    senders: [
+      browser('components/v2/screens/fix/TicketCard.tsx', ['finding_type', 'surface', 'plan']),
+    ],
+  },
+  ticket_sent: {
+    senders: [
+      server('lib/v2/account/fixes.ts', USER, 'request', ['finding_type', 'plan', 'tickets_used']),
+    ],
+  },
   'security.refused': {
     senders: [
       server('lib/security/refusal-event.ts', account('server:security'), 'none', [

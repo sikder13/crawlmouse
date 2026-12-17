@@ -77,7 +77,8 @@ export const ACCOUNT_ACTIONS = {
     verb: 'POST',
     route: '/api/fixes/[id]/email-developer',
     owner: 'CC-26b',
-    guard: 'Signed-in member; the fix is visible to the tier; rate limited as on the fix page.',
+    guard:
+      'Signed-in member; the fix is visible to the tier; 3 tickets per account on Free (402 `tickets`), none on Pro and Agency; rate limited as on the fix page.',
   },
   openAudit: {
     verb: 'GET',

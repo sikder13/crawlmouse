@@ -30,6 +30,7 @@ import {
   type RequestBody,
 } from './route';
 import { readEntitlement, type Entitlement } from './viewer-read';
+import type { Tier } from '../../entitlement-v2';
 import { packetBodies, packetPrompt } from '../view/segment/fixes';
 import { isFreeFix } from '../view/free-fixes';
 import { fixStateLine } from '../view/fix';
@@ -281,6 +282,19 @@ export async function packet(
 
 // ─── Email a developer ──────────────────────────────────────────────────────────────────────────
 
+/**
+ * S-10: the developer tickets an account may send by email, by tier; null is no limit. A ticket is a
+ * `fix_email_requests` row, so the count is the account's own, whichever member sent it.
+ */
+export const TICKETS_PER_ACCOUNT: Readonly<Record<Tier, number | null>> = Object.freeze({
+  free: 3,
+  pro: null,
+  agency: null,
+});
+
+/** The gate a refusal names when the plan's tickets are spent. */
+export const TICKETS_GATE = 'tickets';
+
 /** One limit's verdict, as `checkRateLimit` (lib/rate-limit.ts) answers it. */
 export interface LimitVerdict {
   allowed: boolean;
@@ -324,13 +338,14 @@ export const EmailBody = z.strictObject({
 /**
  * POST /api/fixes/[id]/email-developer `{email, framework?}` once membership is established: 402
  * `fixesVisible` for a fix the tier does not see; 400 `invalid_email`; 400 `invalid` for a
- * framework the fix's packet has no body for; 429 `rate_limited` with
+ * framework the fix's packet has no body for; 402 `tickets` once the account has sent its plan's
+ * TICKETS_PER_ACCOUNT, before any rate limit; 429 `rate_limited` with
  * `Retry-After` past either limit, both failing closed, the per-fix one counted first so a request
  * it refuses spends none of the caller's hourly sends; otherwise a `fix_email_requests` row holding
  * the address, then one `fix.email_developer_requested` event naming that row and, when one was
  * posted, the framework as the packet records it, with the row's id in the event id, and
- * `{queued: true}`. CC-28's mailer reads the row and sends; nothing is sent
- * from here (owner ruling Q8).
+ * `{queued: true}`, with one `ticket_sent {finding_type, plan, tickets_used}`. CC-28's mailer reads
+ * the row and sends; nothing is sent from here (owner ruling Q8).
  */
 export async function emailDeveloper(
   deps: EmailDeps,
@@ -353,6 +368,13 @@ export async function emailDeveloper(
       : packetBodies(r.fix.packet).find((b) => b.framework === named);
   // A framework the packet has no steps for: the mail could not hold what the form said it would.
   if (named !== undefined && written === undefined) return refuseTo(kind, back, 400, 'invalid');
+
+  // S-10: the plan's tickets, counted on the site's own account before any rate limit is spent.
+  const cap = TICKETS_PER_ACCOUNT[r.entitlement.tier];
+  const used = await deps.store.ticketsSent(r.site.account_id);
+  if (cap !== null && used >= cap) {
+    return refuseTo(kind, back, 402, 'upgrade_required', { gate: TICKETS_GATE });
+  }
 
   for (const limit of [deps.limits.perFix, deps.limits.perUser]) {
     const verdict = await limit();
@@ -379,6 +401,12 @@ export async function emailDeveloper(
     name: 'fix.email_developer_requested',
     data: written ? { requestId, framework: written.framework } : { requestId },
   });
+  // Once the request is recorded and the mailer has taken it; not for a refusal or a failed send.
+  await deps.capture(
+    'ticket_sent',
+    { accountId: r.site.account_id, userId: caller.userId },
+    { finding_type: r.fix.type, plan: r.entitlement.tier, tickets_used: used + 1 },
+  );
   return kind === 'form' ? noticeTo(back, 'email_requested') : Response.json({ queued: true });
 }
 
