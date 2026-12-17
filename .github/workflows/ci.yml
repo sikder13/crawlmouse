@@ -672,7 +672,9 @@ jobs:
           # tests differently from the run above, so it would redraw another shard's screenshots.
           mkdir -p test-results/visual
           cp "$RUNNER_TEMP/visual-last-run.json" test-results/visual/.last-run.json 2>/dev/null || true
-          pnpm exec playwright test -c ../../tests/visual/playwright.config.ts visual.spec.ts --last-failed --update-snapshots=all || true
+          # safety-net.spec.ts takes screenshots too (the extra widths); without it a shard whose only
+          # failures are there redraws nothing ("No tests found").
+          pnpm exec playwright test -c ../../tests/visual/playwright.config.ts visual.spec.ts safety-net.spec.ts --last-failed --update-snapshots=all || true
       - name: Upload proposed baselines and diffs
         if: failure()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
