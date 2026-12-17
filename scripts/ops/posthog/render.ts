@@ -5,10 +5,12 @@ import {
   CONSENT_GATES,
   DISTINCT_ID_KINDS,
   EVENT_REGISTRY,
+  NAMING_RULES,
   SURVEY_TRIGGERS,
   type EventEntry,
   type Sender,
 } from '../../../apps/web/lib/analytics-registry';
+import { PROPERTY_RENAMES } from '../../../apps/web/lib/analytics-events';
 import { POSTHOG_HOST, REQUIRED_SCOPES } from './client';
 import {
   DATE_FROM_DAYS,
@@ -214,7 +216,8 @@ function idText(s: Sender): string {
 function eventRows(name: string, e: EventEntry): string[] {
   const trigger = e.surveyTrigger ?? '—';
   if (e.senders.length === 0) {
-    return [`| ${code(name)} | none | — | — | — | — | ${trigger} |`];
+    const planned = e.plannedBy ? ` (planned by ${cell(e.plannedBy)})` : '';
+    return [`| ${code(name)} | none${planned} | — | — | — | — | ${trigger} |`];
   }
   return e.senders.map(
     (s) =>
@@ -228,7 +231,19 @@ export function renderEventsDoc(registry: Record<string, EventEntry> = EVENT_REG
     '',
     '<!-- Rendered by `pnpm ops:posthog:docs` from apps/web/lib/analytics-registry.ts. Do not edit by hand. -->',
     '',
-    'One row per sender. "Named in" is the file, under `apps/web`, that writes the event name at its send. An event with sender "none" is one no source file names. A server event\'s own properties are listed; `captureServerEvent` (`lib/analytics-server.ts`) adds `account_id`, `internal`, `$process_person_profile` and `$geoip_disable` to what it sends.',
+    'One row per sender. "Named in" is the file, under `apps/web`, that writes the event name at its send. An event with sender "none" is one no source file names, with the issue or spec that plans its sender. A server event\'s own properties are listed; `captureServerEvent` (`lib/analytics-server.ts`) adds `account_id`, `internal`, `app_env`, `$host`, `$process_person_profile` and `$geoip_disable` to what it sends. A browser event also carries the super properties `app_env`, `app_version` (when the build has a commit sha) and `internal` (when the browser holds `cm_internal=1`), and its page addresses are sent with each id-like path segment written `~` and only `utm_*` and `ref` kept in the query (`lib/analytics/url-sanitiser.ts`).',
+    '',
+    '## Naming rules',
+    '',
+    ...NAMING_RULES.map((r) => `- ${r}`),
+    '',
+    `For one release a camelCase property is also sent under its snake_case name: ${Object.entries(
+      PROPERTY_RENAMES,
+    )
+      .map(([from, to]) => `${code(from)} as ${code(to)}`)
+      .join(
+        ', ',
+      )}. \`email-captured\` is also sent as \`email_captured\`. \`auditId\` is not sent: a check id is dropped, and any other value is sent as \`audit_ref\`.`,
     '',
     '## Distinct ids',
     '',

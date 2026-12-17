@@ -1,15 +1,39 @@
 /**
- * The data dictionary of the funnel events (CC-41 D6): for each name in FUNNEL_EVENTS, who sends it,
- * under which distinct id, with which properties, and behind which consent gate. It is read by
- * scripts/ops/posthog/render.ts, which writes docs/analytics/events.md from it, and by the PostHog
- * spec's tests (survey triggers). Nothing in the app reads it at run time.
+ * Naming rules (A-1) for every event and property added from here on:
+ *
+ * - Events are snake_case `object_action`, the action in the past tense (`report_minted`).
+ * - Properties are snake_case (`duration_ms`).
+ * - Enum values are lowercase strings (`'manual'`, `'agency'`).
+ * - Money is an integer number of cents plus a currency (`amount_cents`, `currency`).
+ *
+ * Older names that break them are being moved: `email-captured` is also sent as `email_captured`,
+ * and camelCase properties also under their snake_case names (PROPERTY_RENAMES,
+ * lib/analytics-events.ts), for one release. NAMING_RULES below is what docs/analytics/events.md
+ * prints.
+ *
+ * The data dictionary of the PostHog events (CC-41 D6): for each name in FUNNEL_EVENTS, and the
+ * server-only OTHER_EVENTS, who sends it, under which distinct id, with which properties, and behind
+ * which consent gate. It is read by scripts/ops/posthog/render.ts, which writes
+ * docs/analytics/events.md from it, and by the PostHog spec's tests (survey triggers). Nothing in the
+ * app reads it at run time.
  *
  * `file` is the file, under apps/web, that writes the event's name at its send (analytics-registry
- * .test.ts checks that it does). An event with no sender is one no source file names.
+ * .test.ts checks that it does). An event with no sender is one no source file names; it carries
+ * `plannedBy`, the issue or spec that plans its sender.
  */
 import type { FunnelEvent } from './analytics-events';
 
-export type EventName = FunnelEvent;
+export const NAMING_RULES: readonly string[] = [
+  'Events are snake_case `object_action`, the action in the past tense (`report_minted`).',
+  'Properties are snake_case (`duration_ms`).',
+  "Enum values are lowercase strings (`'manual'`, `'agency'`).",
+  'Money is an integer number of cents plus a currency (`amount_cents`, `currency`).',
+];
+
+/** PostHog events that are not funnel events: sent by a sender of their own, not by track(). */
+export const OTHER_EVENTS = ['security.refused'] as const;
+
+export type EventName = FunnelEvent | (typeof OTHER_EVENTS)[number];
 
 /** Who the event is about: DISTINCT_ID_KINDS says what each kind is. */
 export type DistinctId =
@@ -20,7 +44,7 @@ export type DistinctId =
   | { kind: 'account'; fallback: string };
 
 /** What lets the event be sent: CONSENT_GATES says what each gate is. */
-export type ConsentGate = 'browser' | 'request' | 'no_request';
+export type ConsentGate = 'browser' | 'request' | 'no_request' | 'none';
 
 export const DISTINCT_ID_KINDS: Record<DistinctId['kind'], string> = {
   browser:
@@ -37,6 +61,7 @@ export const CONSENT_GATES: Record<ConsentGate, string> = {
   request: "`serverCaptureAllowed` on the request's `Cookie` header (lib/consent.ts)",
   no_request:
     'a step, cron or webhook with no request: `serverCaptureAllowed` is given no cookie, so no visitor’s decision is read',
+  none: 'no consent check: an event about the service, which carries nothing of the visitor (no id, address, path or header value)',
 };
 
 export interface Sender {
@@ -49,6 +74,8 @@ export interface Sender {
 
 export interface EventEntry {
   senders: readonly Sender[];
+  /** For an event with no sender: the issue or spec that plans one. */
+  plannedBy?: string;
   /** SURVEY_TRIGGERS says what each value means. */
   surveyTrigger?: SurveyTrigger;
 }
@@ -83,6 +110,8 @@ const account = (fallback: string) => ({ kind: 'account', fallback }) as const;
 const PAYMENT = 'lib/billing/payment-events.ts';
 const REPORT_PROPS = ['kind', 'format'] as const;
 const CHECK_STARTED = ['trigger', 'check_ref'] as const;
+/** The spec that named the conversion-spine events whose senders are not built yet. */
+const SPEC_02 = 'SPEC 02 (docs/specs/02-conversion-core-spec.md)';
 
 export const EVENT_REGISTRY: Record<EventName, EventEntry> = {
   'landing-view': {
@@ -97,7 +126,9 @@ export const EVENT_REGISTRY: Record<EventName, EventEntry> = {
         'score',
         'confidence',
         'coveragePct',
+        'coverage_pct',
         'blockRate',
+        'block_rate',
         'partial',
       ]),
     ],
@@ -105,20 +136,26 @@ export const EVENT_REGISTRY: Record<EventName, EventEntry> = {
   'email-captured': {
     senders: [browser('lib/notify-submit.ts', ['source']), browser('app/login/LoginForm.tsx')],
   },
+  // Sent by track() beside each `email-captured`, with the same properties (RENAMED_EVENTS).
+  email_captured: { senders: [browser('lib/analytics.ts', ['source'])] },
   'public-share-clicked': { senders: [browser('components/share/SharePanel.tsx', ['slug'])] },
-  'csv-download': { senders: [browser('app/audit/[id]/AuditSurfaceView.tsx', ['auditId'])] },
+  // `auditId` holds the check id, the capability to read the check, so it is not sent (A-1).
+  'csv-download': { senders: [browser('app/audit/[id]/AuditSurfaceView.tsx')] },
   'pro-upgrade': { senders: [browser('components/billing/ActivatingPro.tsx')] },
   grade_revealed: { senders: [browser('app/audit/[id]/AuditView.tsx', ['grade'])] },
-  gap_viewed: { senders: [] },
-  free_fix_viewed: { senders: [] },
+  gap_viewed: { senders: [], plannedBy: SPEC_02 },
+  free_fix_viewed: { senders: [], plannedBy: SPEC_02 },
   action_packet_copied: {
     senders: [browser('components/audit/ActionPacketCopy.tsx', ['fixId'])],
   },
-  wall_viewed: { senders: [] },
-  upgrade_clicked: { senders: [browser('components/billing/UpgradeLink.tsx', ['returnTo'])] },
-  checkout_started: { senders: [] },
-  reaudit_clicked: { senders: [browser('components/dashboard/ReauditButton.tsx', ['auditId'])] },
-  delta_viewed: { senders: [] },
+  wall_viewed: { senders: [], plannedBy: SPEC_02 },
+  upgrade_clicked: {
+    senders: [browser('components/billing/UpgradeLink.tsx', ['returnTo', 'return_to'])],
+  },
+  checkout_started: { senders: [], plannedBy: SPEC_02 },
+  // `auditId` holds the check id, the capability to read the check, so it is not sent (A-1).
+  reaudit_clicked: { senders: [browser('components/dashboard/ReauditButton.tsx')] },
+  delta_viewed: { senders: [], plannedBy: SPEC_02 },
   report_minted: {
     senders: [
       browser('lib/mint-share.ts', ['slug']),
@@ -192,8 +229,10 @@ export const EVENT_REGISTRY: Record<EventName, EventEntry> = {
         'status',
         'pages',
         'durationMs',
+        'duration_ms',
         'seo',
         'aiReadability',
+        'ai_readability',
         'withheld',
         'check_ref',
       ]),
@@ -221,6 +260,7 @@ export const EVENT_REGISTRY: Record<EventName, EventEntry> = {
       server('lib/v2/pipeline/persist.ts', account('account:<id>'), 'no_request', [
         'type',
         'checksToClose',
+        'checks_to_close',
       ]),
     ],
   },
@@ -298,6 +338,7 @@ export const EVENT_REGISTRY: Record<EventName, EventEntry> = {
       server('app/v2-pricing/page.tsx', visitor('anon:<random uuid>'), 'request', [
         'interval',
         'signedIn',
+        'signed_in',
       ]),
     ],
   },
@@ -331,5 +372,16 @@ export const EVENT_REGISTRY: Record<EventName, EventEntry> = {
   fix_done_confirmed: {
     senders: [browser('components/v2/screens/site/MarkDone.tsx', ['type'])],
     surveyTrigger: 'only',
+  },
+  'security.refused': {
+    senders: [
+      server('lib/security/refusal-event.ts', account('server:security'), 'none', [
+        'reason',
+        'route',
+        'class',
+        'method',
+        'status',
+      ]),
+    ],
   },
 };
