@@ -1,6 +1,7 @@
 import type { PGlite } from '@electric-sql/pglite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { doorDb } from '../../../__tests__/v2/_lib/door-pglite';
+import { serverGlobalProperties } from '../../../lib/analytics-server';
 import { checkRef } from '../../../lib/v2/pipeline/public';
 import { sqlPipelineStore } from '../../../lib/v2/pipeline/test-support/sql-store';
 import type { StartDeps } from './_lib/start';
@@ -312,6 +313,7 @@ describe('POST /api/checks, `check_started`', () => {
           properties: {
             trigger: 'first_audit',
             check_ref: checkRef(CHECK),
+            ...serverGlobalProperties(),
             $process_person_profile: false,
             $geoip_disable: true,
           },
