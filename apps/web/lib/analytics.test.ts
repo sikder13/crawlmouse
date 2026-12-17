@@ -159,6 +159,22 @@ describe('clientGlobalProperties (A-1)', () => {
     registerGlobalProperties(ph, { app_env: 'production', app_version: 'abc1234', internal: true });
     expect(ph.unregister).not.toHaveBeenCalled();
   });
+
+  it('does not throw for a client without register/unregister, or whose calls throw', () => {
+    expect(registerGlobalProperties({}, { app_env: 'preview' })).toBe(false);
+    const boom = () => {
+      throw new Error('boom');
+    };
+    expect(
+      registerGlobalProperties({ register: boom, unregister: boom }, { app_env: 'preview' }),
+    ).toBe(false);
+    const unregister = vi.fn();
+    expect(registerGlobalProperties({ unregister }, { app_env: 'preview' })).toBe(false);
+    expect(unregister).toHaveBeenCalledTimes(2);
+    expect(
+      registerGlobalProperties({ register: vi.fn(), unregister: vi.fn() }, { app_env: 'preview' }),
+    ).toBe(true);
+  });
 });
 
 describe('trackRaw', () => {
