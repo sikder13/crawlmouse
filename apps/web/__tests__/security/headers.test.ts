@@ -267,7 +267,7 @@ describe('next dev allows eval for React Refresh, and only next dev', () => {
 describe('CSP reports carry the environment, and report-only reports one of their own (S-02)', () => {
   const reportTargets = async (path: string) => {
     const h = await headersFor(path);
-    const reportUri = (policy: string | null) =>
+    const reportUri = (policy: string | null | undefined) =>
       (policy ?? '').split('; ').find((d) => d.startsWith('report-uri '));
     return {
       enforced: reportUri(h['content-security-policy']),
