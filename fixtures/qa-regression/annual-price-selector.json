@@ -1,0 +1,24 @@
+{
+  "case": 1,
+  "name": "annual price selector is preserved",
+  "shape": "A SaaS site whose pricing page links its own monthly and annual selector URLs. Each selector URL declares the pricing page as its canonical.",
+  "pages": [
+    { "path": "/", "links": ["/pricing", "/features", "/docs"] },
+    { "path": "/features", "links": ["/", "/pricing"] },
+    { "path": "/docs", "links": ["/", "/docs/setup"] },
+    { "path": "/docs/setup", "links": ["/docs"] },
+    {
+      "path": "/pricing",
+      "links": ["/", "/pricing?billing=monthly", "/pricing?billing=annual"]
+    },
+    { "path": "/pricing?billing=monthly", "canonical": "/pricing", "links": ["/pricing"] },
+    { "path": "/pricing?billing=annual", "canonical": "/pricing", "links": ["/pricing"] }
+  ],
+  "expect": {
+    "detected": [],
+    "notDetected": [
+      ["canonical_mismatch", "/pricing?billing=monthly"],
+      ["canonical_mismatch", "/pricing?billing=annual"]
+    ]
+  }
+}

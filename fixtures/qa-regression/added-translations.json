@@ -1,0 +1,76 @@
+{
+  "case": 2,
+  "name": "added translations are tolerated",
+  "shape": "A small English site that has added French and Canadian French translations. Every page declares itself canonical and names each translation, itself and an x-default, and every translation names it back.",
+  "pages": [
+    {
+      "path": "/",
+      "links": ["/about", "/fr", "/fr-ca"],
+      "hreflang": [
+        ["en", "/"],
+        ["fr", "/fr"],
+        ["fr-CA", "/fr-ca"],
+        ["x-default", "/"]
+      ]
+    },
+    {
+      "path": "/about",
+      "links": ["/", "/fr/a-propos", "/fr-ca/a-propos"],
+      "hreflang": [
+        ["en", "/about"],
+        ["fr", "/fr/a-propos"],
+        ["fr-CA", "/fr-ca/a-propos"],
+        ["x-default", "/about"]
+      ]
+    },
+    {
+      "path": "/fr",
+      "links": ["/", "/fr/a-propos"],
+      "hreflang": [
+        ["en", "/"],
+        ["fr", "/fr"],
+        ["fr-CA", "/fr-ca"],
+        ["x-default", "/"]
+      ]
+    },
+    {
+      "path": "/fr/a-propos",
+      "links": ["/fr"],
+      "hreflang": [
+        ["en", "/about"],
+        ["fr", "/fr/a-propos"],
+        ["fr-CA", "/fr-ca/a-propos"],
+        ["x-default", "/about"]
+      ]
+    },
+    {
+      "path": "/fr-ca",
+      "links": ["/", "/fr-ca/a-propos"],
+      "hreflang": [
+        ["en", "/"],
+        ["fr", "/fr"],
+        ["fr-CA", "/fr-ca"],
+        ["x-default", "/"]
+      ]
+    },
+    {
+      "path": "/fr-ca/a-propos",
+      "links": ["/fr-ca"],
+      "hreflang": [
+        ["en", "/about"],
+        ["fr", "/fr/a-propos"],
+        ["fr-CA", "/fr-ca/a-propos"],
+        ["x-default", "/about"]
+      ]
+    }
+  ],
+  "expect": {
+    "detected": [],
+    "notDetected": [
+      ["hreflang_gap", "/"],
+      ["hreflang_gap", "/about"],
+      ["canonical_mismatch", "/fr"],
+      ["canonical_mismatch", "/fr-ca/a-propos"]
+    ]
+  }
+}
