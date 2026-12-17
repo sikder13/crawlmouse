@@ -15,7 +15,9 @@ import type { Capture } from './harness/posthog';
  *   3. the Stripe customer and the Checkout Session's `subscription_data` carry
  *      `posthog_person_distinct_id` = `users.id`, and `account_id`;
  *   4. the payment events arrive keyed to `users.id` with `account_id`, a `uuid` and the Stripe
- *      event's time, and the replayed delivery sends no second capture.
+ *      event's time, and the replayed delivery sends no second capture;
+ *   5. (A-1) browser events carry `app_env`, server events `app_env` and `$host`, and no captured
+ *      page address holds an `/audit/<id>` or `/sites/<uuid>` path.
  * Run only by `bash tests/e2e/run.sh 8-data` (a build with PostHog pointed at the stub). The
  * evidence is written to $WALK_EVIDENCE for harness/d7-report.ts.
  */
@@ -277,4 +279,43 @@ test('one visitor: landing → check → sign-up → Checkout → paid, one Post
   }
   expect(afterReplay.length, 'the replayed delivery sent no capture').toBe(beforeReplay.length);
   expect(offMachine, 'no request left the machine').toEqual([]);
+
+  // 5. A-1: the global properties, and no id in a page address.
+  const browserEvents = all.filter(
+    (c) => c.source === 'browser' && !c.event.startsWith('$identify'),
+  );
+  expect(browserEvents.length).toBeGreaterThan(0);
+  for (const c of browserEvents) {
+    // The walk's host is not crawlmouse.com, so its browser events are `preview`.
+    expect(c.properties.app_env, c.event).toBe('preview');
+  }
+  for (const c of servers) {
+    expect(['preview', 'development'], `${c.event} app_env`).toContain(c.properties.app_env);
+    expect(c.properties.$host, c.event).toBe('preview.crawlmouse');
+  }
+  const ADDRESS_KEYS = [
+    '$current_url',
+    '$pathname',
+    '$referrer',
+    '$initial_current_url',
+    '$initial_referrer',
+    '$initial_pathname',
+    '$prev_pageview_pathname',
+  ];
+  const ID_PATH = /\/(audit|sites)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+  const leaks = all.flatMap((c) =>
+    [c.properties, c.$set ?? {}, c.$set_once ?? {}].flatMap((props) =>
+      ADDRESS_KEYS.filter((k) => ID_PATH.test(String(props[k] ?? ''))).map(
+        (k) => `${c.event} ${k}`,
+      ),
+    ),
+  );
+  expect(leaks, 'no /audit/<id> or /sites/<uuid> in a captured page address').toEqual([]);
+  expect(
+    all.some((c) => c.properties.$pathname === '/audit/~'),
+    'the result page was captured, as /audit/~',
+  ).toBe(true);
+  expect(
+    JSON.stringify(all.map((c) => [c.properties.$current_url, c.properties.$pathname])),
+  ).not.toContain(checkId);
 });
