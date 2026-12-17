@@ -2,7 +2,87 @@
 
 A red X on a timing check has to mean the code got slower. This file is the rule timing checks
 follow, what each kind of check lets through, how to run the strict job yourself, how to read the
-nightly trend, and a dated register of the timing failures found to be noise.
+nightly trend, and a dated register of the timing failures found to be noise. It also lists the
+checks `main` requires and the latest measured durations of the CI and nightly runs.
+
+## Required checks for `main`
+
+The owner sets the `protect-main` ruleset in the repository settings. These are the check names it
+requires. The table is read by the tests: each name must be reported by exactly one job of
+`.github/workflows/ci.yml`, under the job named next to it, and each job of `ci.yml` must be in the
+table or in the list under it:
+
+```bash
+pnpm --filter @crawlmouse/web exec vitest run __tests__/docs-required-checks.test.ts __tests__/security/ci-workflow.test.ts
+```
+
+<!-- required-checks:start -->
+
+| check                    | job in `ci.yml`          | what passes it                                                                      |
+| ------------------------ | ------------------------ | ----------------------------------------------------------------------------------- |
+| `lint`                   | `lint`                   | `pnpm lint`                                                                         |
+| `typecheck`              | `typecheck`              | `pnpm typecheck`                                                                    |
+| `build`                  | `build`                  | `next build` of `apps/web` with the placeholder env, under the memory budget        |
+| `test (web)`             | `test-web`               | the three `test (web, shard N/3)` jobs all passed                                   |
+| `test (engine)`          | `test`                   | `pnpm --filter @crawlmouse/engine test`                                             |
+| `test (inngest)`         | `test`                   | `pnpm --filter @crawlmouse/inngest test`                                            |
+| `test (timing)`          | `test`                   | `pnpm --filter @crawlmouse/timing test`                                             |
+| `visual`                 | `visual`                 | every `visual-shard` job passed, or the `changes` job found nothing that can render |
+| `gitleaks`               | `gitleaks`               | no secret in the history of any ref                                                 |
+| `osv-scanner`            | `osv-scanner`            | no vulnerable package in the lockfile outside `osv-scanner.toml`                    |
+| `migrations-append-only` | `migrations-append-only` | no existing migration file changed                                                  |
+
+<!-- required-checks:end -->
+
+The jobs of `ci.yml` that report a check `main` does not require:
+
+<!-- not-required-jobs:start -->
+
+- `changes`: decides whether the visual set runs; `visual` reads its result.
+- `test-web-shard`: the three shards behind `test (web)`.
+- `visual-shard`: the visual shards behind `visual`.
+- `test`, on the `types`, `scripts` and `worker` legs: `test (types)`, `test (scripts)` and
+  `test (worker)` run on every push and are not required.
+- `test-templates`, `prettier`, `actionlint` and `db-cli-files`: run on every push, not required.
+- `security-browser` and `zap-baseline`: the visual set's browser checks; ZAP is advisory
+  (`docs/ops/security-baseline.md`).
+- `codeql` and `semgrep`: scans with their own reviewed baselines (`docs/ops/security-baseline.md`).
+
+<!-- not-required-jobs:end -->
+
+A check name is the job's `name:`, or its id when it has none, with the matrix value filled in. A
+rename of a required job leaves a requirement no job can meet, so a pull request that renames one
+changes this table and the ruleset together.
+
+## Where the time goes
+
+The nightly run is two workflows started by the same 03:00 UTC schedule: `ci.yml` (every job, the
+visual set included) and `nightly.yml` (`test`, `perf-strict`, `perf-trend`). The last durations
+recorded in this repository (`docs/BUILD-PIPELINE.md`, "Where things stand", checked 2026-12-16):
+
+| run                                                   | what took the time                                    | duration                      |
+| ----------------------------------------------------- | ----------------------------------------------------- | ----------------------------- |
+| CI, scheduled, on `main`, run 49811701986             | the whole run                                         | 64 minutes                    |
+| CI, pull request #441, run 49738227003                | every job outside the visual set                      | within about 11 minutes       |
+| CI, pull request #441, run 49738227003                | the 18 `visual-shard` jobs (6 shards × 3 parts), each | 14 to 59 minutes              |
+| CI, pull request #441, run 49738227003                | the whole run                                         | 63 minutes                    |
+| CI, push run 43091979882 (`docs/specs/v2/ci-cost.md`) | the three `test (web, shard N/3)` jobs                | 3 min, 4 min 25 s, 5 min 27 s |
+
+The visual shards set the length of the run. Shard 1, part 1 also builds the app for production and
+runs the performance budgets and `production.spec.ts` on it, after its own share of the
+screenshots. In pull request #421 `visual-shard (5, 1)` reached its 90-minute limit while `next/font`
+retried its download of IBM Plex Sans from Google Fonts (`next-font-retry.sh`).
+
+Read the durations of a run's jobs with:
+
+```bash
+gh run view <run id> --json jobs --jq '.jobs[] | [.name, .startedAt, .completedAt] | @tsv'
+```
+
+The target is a nightly under 30 minutes on three scheduled runs in a row (S-06). The workflow
+change that splits the production steps out of shard 1 is made by hand, outside the builder
+(`docs/BUILD-PIPELINE.md`, "Owner decisions"); the durations after it are added here with their run
+URLs once three scheduled runs have finished.
 
 ## The rule
 
