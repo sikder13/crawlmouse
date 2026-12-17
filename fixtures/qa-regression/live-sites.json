@@ -1,0 +1,13 @@
+{
+  "about": "Public sites for the live check (scripts/qa/first-finding-live.ts). Not read by CI. A case with no URL is printed as SKIP; pass one with --caseN=<url>.",
+  "sites": {
+    "1": null,
+    "2": null,
+    "3": null,
+    "4": null,
+    "5": "https://healthy.lab.crawlmouse.com/",
+    "6": null,
+    "7": "https://app-shell.lab.crawlmouse.com/",
+    "8": "https://large.lab.crawlmouse.com/"
+  }
+}
