@@ -78,16 +78,45 @@ function enforcedDirectives(frameAncestors) {
   ];
 }
 
-/** @param {{ origin: string, endpoint: string } | null} sentry */
-const reporting = (sentry) => (sentry ? [`report-uri ${sentry.endpoint}`, 'report-to csp'] : []);
+/** The Reporting API group the report-only policy reports to; the enforced policy keeps `csp`. */
+export const REPORT_ONLY_GROUP = 'csp-report-only';
+
+/**
+ * Where each policy's reports go (S-02). The enforced policy's reports are real breakage and carry
+ * the deploy's environment (`sentry_environment`) when the build knows it. The report-only policy is
+ * the stricter one still on trial, whose reports are expected: they go to the same Sentry project
+ * under an environment of their own, `<environment>-csp-report-only` (or `csp-report-only`), so they
+ * can be left out of the issue stream and the alert rules without hiding an enforced-policy report
+ * (docs/ops/sentry-alerts.md).
+ *
+ * @param {{ origin: string, endpoint: string }} sentry
+ * @param {string | undefined} environment
+ * @returns {{ enforced: string, reportOnly: string }}
+ */
+export function cspReportEndpoints(sentry, environment) {
+  const env = environment ? environment.trim() : '';
+  /** @param {string} name */
+  const tagged = (name) => `${sentry.endpoint}&sentry_environment=${encodeURIComponent(name)}`;
+  return {
+    enforced: env ? tagged(env) : sentry.endpoint,
+    reportOnly: tagged(env ? `${env}-${REPORT_ONLY_GROUP}` : REPORT_ONLY_GROUP),
+  };
+}
+
+/**
+ * @param {string | null} endpoint
+ * @param {string} group
+ */
+const reporting = (endpoint, group) =>
+  endpoint ? [`report-uri ${endpoint}`, `report-to ${group}`] : [];
 
 /**
  * @param {string} frameAncestors
- * @param {{ origin: string, endpoint: string } | null} sentry
+ * @param {{ enforced: string, reportOnly: string } | null} report
  * @param {string[]} connect the origins the browser calls besides our own
  * @param {boolean} dev
  */
-function reportOnlyPolicy(frameAncestors, sentry, connect, dev) {
+function reportOnlyPolicy(frameAncestors, report, connect, dev) {
   return [
     "default-src 'self'",
     // 'unsafe-eval' only under next dev, whose React Refresh needs it.
@@ -102,18 +131,18 @@ function reportOnlyPolicy(frameAncestors, sentry, connect, dev) {
     // The enforced directives too, so enforcing this policy later is a change of header name.
     // upgrade-insecure-requests is not among them: browsers ignore it in a report-only policy.
     ...enforcedDirectives(frameAncestors),
-    ...reporting(sentry),
+    ...reporting(report?.reportOnly ?? null, REPORT_ONLY_GROUP),
   ].join('; ');
 }
 
 /**
  * @param {string} frameAncestors
- * @param {{ origin: string, endpoint: string } | null} sentry
+ * @param {{ enforced: string, reportOnly: string } | null} report
  * @param {string[]} connect
  * @param {boolean} dev
  * @returns {{ key: string, value: string }[]}
  */
-function headerSet(frameAncestors, sentry, connect, dev) {
+function headerSet(frameAncestors, report, connect, dev) {
   return [
     { key: 'X-Content-Type-Options', value: 'nosniff' },
     { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
@@ -126,14 +155,21 @@ function headerSet(frameAncestors, sentry, connect, dev) {
       value: [
         ...enforcedDirectives(frameAncestors),
         'upgrade-insecure-requests',
-        ...reporting(sentry),
+        ...reporting(report?.enforced ?? null, 'csp'),
       ].join('; '),
     },
     {
       key: 'Content-Security-Policy-Report-Only',
-      value: reportOnlyPolicy(frameAncestors, sentry, connect, dev),
+      value: reportOnlyPolicy(frameAncestors, report, connect, dev),
     },
-    ...(sentry ? [{ key: 'Reporting-Endpoints', value: `csp="${sentry.endpoint}"` }] : []),
+    ...(report
+      ? [
+          {
+            key: 'Reporting-Endpoints',
+            value: `csp="${report.enforced}", ${REPORT_ONLY_GROUP}="${report.reportOnly}"`,
+          },
+        ]
+      : []),
   ];
 }
 
@@ -142,11 +178,14 @@ function headerSet(frameAncestors, sentry, connect, dev) {
  * header refreshes its session) and, when `NEXT_PUBLIC_POSTHOG_HOST` names one, a PostHog host other
  * than the same-origin `/ingest` proxy; PostHog's toolbar talks to `us.posthog.com`.
  *
- * @param {{ sentryDsn?: string, supabaseUrl?: string, posthogHost?: string, dev?: boolean }} options
+ * `environment` is the deploy's (Vercel's `VERCEL_ENV`), which the CSP reports carry to Sentry.
+ *
+ * @param {{ sentryDsn?: string, supabaseUrl?: string, posthogHost?: string, dev?: boolean, environment?: string }} options
  * @returns {{ source: string, headers: { key: string, value: string }[] }[]}
  */
-export function securityHeaders({ sentryDsn, supabaseUrl, posthogHost, dev = false }) {
+export function securityHeaders({ sentryDsn, supabaseUrl, posthogHost, dev = false, environment }) {
   const sentry = sentryCspTarget(sentryDsn);
+  const report = sentry ? cspReportEndpoints(sentry, environment) : null;
   const connect = [
     ...new Set(
       [sentry?.origin, originOf(supabaseUrl), originOf(posthogHost), POSTHOG_TOOLBAR].filter(
@@ -159,11 +198,11 @@ export function securityHeaders({ sentryDsn, supabaseUrl, posthogHost, dev = fal
       source: DEFAULT_SOURCE,
       headers: [
         { key: 'X-Frame-Options', value: 'DENY' },
-        ...headerSet("'none'", sentry, connect, dev),
+        ...headerSet("'none'", report, connect, dev),
       ],
     },
     // The badge is framed by the sites that show it: no X-Frame-Options, any ancestor.
-    { source: EMBED_SOURCE, headers: headerSet('*', sentry, connect, dev) },
+    { source: EMBED_SOURCE, headers: headerSet('*', report, connect, dev) },
     // A next.config header replaces the one a route sets, and a later entry replaces an earlier one:
     // the sign-in landing sends no referrer off our origin (its route sets the same value).
     { source: SIGN_IN_SOURCE, headers: [{ key: 'Referrer-Policy', value: 'same-origin' }] },

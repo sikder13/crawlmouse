@@ -1,6 +1,6 @@
 import { expect, test, type APIResponse } from '@playwright/test';
 import { ROUTE_POLICIES, isStateChanging } from '../../../lib/security/route-policy';
-import { BUILD_ENV, CSP_REPORT_URL, SENTRY_ORIGIN } from './build-env';
+import { BUILD_ENV, CSP_REPORT_ONLY_URL, CSP_REPORT_URL, SENTRY_ORIGIN } from './build-env';
 
 // The headers and the cross-site refusal as the built app serves them. The unit tests read the
 // config and the middleware; this reads what `next start` sends, so a matcher that misses a path or
@@ -31,8 +31,8 @@ const reportOnly = (fa: string) =>
     "object-src 'none'",
     "base-uri 'self'",
     `form-action 'self' ${STRIPE}`,
-    `report-uri ${CSP_REPORT_URL}`,
-    'report-to csp',
+    `report-uri ${CSP_REPORT_ONLY_URL}`,
+    'report-to csp-report-only',
   ].join('; ');
 
 function securityHeaders(res: APIResponse) {
@@ -55,7 +55,7 @@ const page = (referrer = 'strict-origin-when-cross-origin') => ({
   'x-frame-options': 'DENY',
   'content-security-policy': enforced("'none'"),
   'content-security-policy-report-only': reportOnly("'none'"),
-  'reporting-endpoints': `csp="${CSP_REPORT_URL}"`,
+  'reporting-endpoints': `csp="${CSP_REPORT_URL}", csp-report-only="${CSP_REPORT_ONLY_URL}"`,
 });
 
 test.describe('every route class carries the security headers', () => {

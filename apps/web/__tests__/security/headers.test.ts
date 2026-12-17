@@ -10,6 +10,10 @@ import { sentryCspTarget } from '../../lib/security/headers.mjs';
 const DSN = 'https://abc123@o42.ingest.us.sentry.io/4507';
 const SENTRY_ORIGIN = 'https://o42.ingest.us.sentry.io';
 const REPORT_URL = 'https://o42.ingest.us.sentry.io/api/4507/security/?sentry_key=abc123';
+// With no VERCEL_ENV: the enforced policy's reports as before, the report-only policy's under an
+// environment of their own (S-02).
+const REPORT_ONLY_URL = `${REPORT_URL}&sentry_environment=csp-report-only`;
+const REPORTING_ENDPOINTS = `csp="${REPORT_URL}", csp-report-only="${REPORT_ONLY_URL}"`;
 
 const SUPABASE = 'https://abcdefgh.supabase.co';
 const STRIPE = 'https://checkout.stripe.com https://billing.stripe.com';
@@ -33,7 +37,7 @@ const reportOnly = (fa: string, withSentry: boolean) =>
     "object-src 'none'",
     "base-uri 'self'",
     `form-action 'self' ${STRIPE}`,
-    ...(withSentry ? [`report-uri ${REPORT_URL}`, 'report-to csp'] : []),
+    ...(withSentry ? [`report-uri ${REPORT_ONLY_URL}`, 'report-to csp-report-only'] : []),
   ].join('; ');
 
 const COMMON = {
@@ -77,6 +81,7 @@ async function headersFor(path: string): Promise<Record<string, string | null>> 
 beforeEach(() => {
   vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', `${SUPABASE}/`);
   vi.stubEnv('NEXT_PUBLIC_POSTHOG_HOST', '');
+  vi.stubEnv('VERCEL_ENV', '');
 });
 afterEach(() => vi.unstubAllEnvs());
 
@@ -95,7 +100,7 @@ describe.each([
         'x-frame-options': 'DENY',
         'content-security-policy': enforced("'none'", withSentry),
         'content-security-policy-report-only': reportOnly("'none'", withSentry),
-        'reporting-endpoints': withSentry ? `csp="${REPORT_URL}"` : null,
+        'reporting-endpoints': withSentry ? REPORTING_ENDPOINTS : null,
       });
     },
   );
@@ -109,7 +114,7 @@ describe.each([
         'x-frame-options': null,
         'content-security-policy': enforced('*', withSentry),
         'content-security-policy-report-only': reportOnly('*', withSentry),
-        'reporting-endpoints': withSentry ? `csp="${REPORT_URL}"` : null,
+        'reporting-endpoints': withSentry ? REPORTING_ENDPOINTS : null,
       });
     },
   );
@@ -256,6 +261,45 @@ describe('next dev allows eval for React Refresh, and only next dev', () => {
     expect((await headersFor('/'))['content-security-policy-report-only']).not.toContain(
       'unsafe-eval',
     );
+  });
+});
+
+describe('CSP reports carry the environment, and report-only reports one of their own (S-02)', () => {
+  const reportTargets = async (path: string) => {
+    const h = await headersFor(path);
+    const reportUri = (policy: string | null) =>
+      (policy ?? '').split('; ').find((d) => d.startsWith('report-uri '));
+    return {
+      enforced: reportUri(h['content-security-policy']),
+      reportOnly: reportUri(h['content-security-policy-report-only']),
+      endpoints: h['reporting-endpoints'],
+    };
+  };
+
+  it.each(['production', 'preview'])('VERCEL_ENV=%s', async (env) => {
+    vi.stubEnv('NEXT_PUBLIC_SENTRY_DSN', DSN);
+    vi.stubEnv('VERCEL_ENV', env);
+    const enforcedUrl = `${REPORT_URL}&sentry_environment=${env}`;
+    const reportOnlyUrl = `${REPORT_URL}&sentry_environment=${env}-csp-report-only`;
+    for (const path of ['/', '/embed/example.com']) {
+      expect(await reportTargets(path), path).toEqual({
+        enforced: `report-uri ${enforcedUrl}`,
+        reportOnly: `report-uri ${reportOnlyUrl}`,
+        endpoints: `csp="${enforcedUrl}", csp-report-only="${reportOnlyUrl}"`,
+      });
+    }
+  });
+
+  it('the two policies never share a report target, so filtering one cannot hide the other', async () => {
+    for (const env of ['', 'production', 'preview', 'development']) {
+      vi.stubEnv('NEXT_PUBLIC_SENTRY_DSN', DSN);
+      vi.stubEnv('VERCEL_ENV', env);
+      const t = await reportTargets('/');
+      expect(t.enforced, env).toBeDefined();
+      expect(t.reportOnly, env).toBeDefined();
+      expect(t.enforced, env).not.toBe(t.reportOnly);
+      expect(t.enforced, env).not.toContain('csp-report-only');
+    }
   });
 });
 
