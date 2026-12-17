@@ -3,9 +3,13 @@ import { Card } from '@/components/ui/Card';
 import type { FindingGroup } from '@/lib/findings';
 
 const LABELS: Record<string, string> = {
-  orphan: 'Orphan pages', near_orphan: 'Near-orphan pages', deep_page: 'Pages too deep',
-  unreachable_page: 'Unreachable pages', over_optimized_anchor: 'Over-optimized anchors',
-  generic_anchor_overuse: 'Generic anchor overuse', under_linked_important: 'Under-linked key pages',
+  orphan: 'Orphan pages',
+  near_orphan: 'Near-orphan pages',
+  deep_page: 'Pages too deep',
+  unreachable_page: 'Unreachable pages',
+  over_optimized_anchor: 'Over-optimized anchors',
+  generic_anchor_overuse: 'Generic anchor overuse',
+  under_linked_important: 'Under-linked key pages',
   incomplete_crawl: 'Too few pages to grade confidently (grade capped)',
   js_rendered: 'This site renders its links with JavaScript',
 };
@@ -18,7 +22,8 @@ const LABELS: Record<string, string> = {
 const INFORMATIONAL: Record<string, string> = {
   js_rendered:
     "Your links are built in the browser, so AI crawlers like ChatGPT and Claude can't see them either. Crawlmouse reads the same static HTML they do, so we held back orphan detection here.",
-  incomplete_crawl: 'We reached too few pages to certify a confident grade, so the score is capped.',
+  incomplete_crawl:
+    'We reached too few pages to certify a confident grade, so the score is capped.',
 };
 
 // `groups` is computed + capped server-side (see groupAndCapFindings); this is presentation only.
@@ -42,14 +47,25 @@ export function FindingsPanel({ groups }: { groups: FindingGroup[] }) {
         return (
           <Card key={g.category}>
             <div className="font-display font-bold text-lg mb-3">
-              {label} <span className="text-ink/50 font-normal text-sm">· {g.total} found{g.hidden > 0 ? `, showing ${g.shown.length}` : ''}</span>
+              {label}{' '}
+              <span className="text-ink/50 font-normal text-sm">
+                · {g.total} found{g.hidden > 0 ? `, showing ${g.shown.length}` : ''}
+              </span>
             </div>
             <ul className="space-y-1 font-mono text-sm">
-              {g.shown.map((r, i) => <li key={i} className="text-ink/80 truncate">{r.pages?.url ?? '—'}</li>)}
+              {g.shown.map((r, i) => (
+                <li key={i} className="text-ink/80 truncate">
+                  {r.pages?.url ?? '—'}
+                </li>
+              ))}
             </ul>
             {g.hidden > 0 && (
               <div className="mt-4">
-                <UpgradeCard headline={`${g.hidden} more ${label.toLowerCase()} are hiding.`} sub="See them all + export CSV" trigger="hidden_findings" />
+                <UpgradeCard
+                  headline={`${g.hidden} more ${label.toLowerCase()} are hiding.`}
+                  sub="See them all + export CSV"
+                  trigger="hidden_findings"
+                />
               </div>
             )}
           </Card>

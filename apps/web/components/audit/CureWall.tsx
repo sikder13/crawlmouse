@@ -21,10 +21,13 @@ export function CureWall({ audit }: { audit: ClientAuditV2 }) {
       <Card variant="raised">
         <div className="text-overline uppercase text-ink-muted">Your action packets</div>
         <p className="mt-2 text-body text-ink-muted">
-          You have {locked.length} more {locked.length === 1 ? 'cure' : 'cures'} ready — open them, copy
-          the action packets, and re-audit to watch your grade climb.
+          You have {locked.length} more {locked.length === 1 ? 'cure' : 'cures'} ready — open them,
+          copy the action packets, and re-audit to watch your grade climb.
         </p>
-        <Link href={{ pathname: '/dashboard' }} className={buttonClasses({ variant: 'primary', className: 'mt-3' })}>
+        <Link
+          href={{ pathname: '/dashboard' }}
+          className={buttonClasses({ variant: 'primary', className: 'mt-3' })}
+        >
           Open your dashboard →
         </Link>
       </Card>
