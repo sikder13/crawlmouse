@@ -551,8 +551,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
-        part: [1, 2, 3]
+        shard: [1, 2, 3]
+        part: [1, 2, 3, 4, 5, 6]
     container:
       image: mcr.microsoft.com/playwright:v1.60.0-noble@sha256:9bd26ad900bb5e0f4dee75839e957a89ae89c2b7ab1e76050e559790e946b948
     # Steps in a container job default to sh, which has no `set -o pipefail`.
@@ -567,7 +567,8 @@ jobs:
       - name: Visual, layout and accessibility checks
         working-directory: apps/web
         env:
-          VISUAL_PART: ${{ matrix.part }}/3
+          VISUAL_PART: ${{ matrix.part }}/6
+          VISUAL_ROUTES_ONLY: '1'
         run: |
           set -euo pipefail
           set -a
@@ -580,89 +581,17 @@ jobs:
           # A next dev that could not fetch the fonts draws every page in the fallback face: that run
           # is stopped and run again, not checked (CTO 108, next-font-retry.sh).
           # The webServer's port (playwright.config.ts, VISUAL_PORT or 3130), freed between attempts.
-          NEXT_FONT_PORTS="${VISUAL_PORT:-3130}" ../../.github/workflows/scripts/next-font-retry.sh pnpm exec playwright test -c ../../tests/visual/playwright.config.ts --shard=${{ matrix.shard }}/6 || status=$?
+          NEXT_FONT_PORTS="${VISUAL_PORT:-3130}" ../../.github/workflows/scripts/next-font-retry.sh pnpm exec playwright test -c ../../tests/visual/playwright.config.ts --shard=${{ matrix.shard }}/3 || status=$?
           ../../.github/workflows/scripts/dev-memory.sh report "$RUNNER_TEMP/dev-memory.log"
           # Kept for "Propose baselines": a later Playwright step in this shard clears the output folder.
           cp test-results/visual/.last-run.json "$RUNNER_TEMP/visual-last-run.json" 2>/dev/null || true
           exit "$status"
-      # The performance budgets and the production checks run on the production build, so shard 1
-      # builds it once the next dev run above has finished (one build or server at a time). They
-      # run whether or not the screenshots above matched: a baseline waiting to be redrawn says
-      # nothing about performance, and their numbers are wanted on every run.
-      - name: Production build for the budgets
-        if: ${{ matrix.shard == 1 && matrix.part == 1 && !cancelled() }}
-        working-directory: apps/web
-        run: |
-          set -euo pipefail
-          set -a
-          . ./.env.ci
-          set +a
-          ../../.github/workflows/scripts/next-font-retry.sh pnpm exec next build
-      # A fixed CPU workload timed on this runner, against its time on a runner of normal speed
-      # (packages/timing/src/probe.ts). The budgets step reads it when deciding what a failure means.
-      - name: Runner probe
-        if: ${{ matrix.shard == 1 && matrix.part == 1 && !cancelled() }}
-        run: |
-          set -euo pipefail
-          pnpm --silent --filter @crawlmouse/timing exec tsx src/probe-cli.ts | tee "$RUNNER_TEMP/probe.json"
-      # Alone and on one worker, so they measure the page and not the other specs. next start
-      # serves the previews only with V2_PREVIEW_ON_NEXT_START=1, which playwright.config.ts sets
-      # for VISUAL_SERVER=start. perf-retry.sh runs the budgets and reads attempt 1 first: a failure
-      # that is not a budget miss fails the job at once; a budget-only failure is retried once,
-      # and the second attempt and the probe decide; docs/ops/ci-timing.md has the
-      # rule. This is the one retried step in the workflow.
-      - name: Performance budgets, on next start
-        if: ${{ matrix.shard == 1 && matrix.part == 1 && !cancelled() }}
-        working-directory: apps/web
-        env:
-          VISUAL_PERF: '1'
-          VISUAL_SERVER: start
-          # Relative to apps/web: the repository root, where the upload below finds it.
-          FLAKE_ENTRY: ../../flake-entry.md
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}
-        run: |
-          set -euo pipefail
-          set -a
-          . ./.env.ci
-          set +a
-          export PERF_PROBE="$RUNNER_TEMP/probe.json"
-          ../../packages/timing/scripts/perf-retry.sh "$RUNNER_TEMP/probe.json" -- \
-            pnpm exec playwright test -c ../../tests/visual/playwright.config.ts perf.spec.ts --workers=1
-      - name: Production checks, on next start
-        if: ${{ matrix.shard == 1 && matrix.part == 1 && !cancelled() }}
-        working-directory: apps/web
-        env:
-          VISUAL_SERVER: start
-        run: |
-          set -euo pipefail
-          set -a
-          . ./.env.ci
-          set +a
-          pnpm exec playwright test -c ../../tests/visual/playwright.config.ts production.spec.ts --workers=1
-      # A budget failure that passed on retry, or failed twice on a slow runner, leaves a row for
-      # the flake register in docs/ops/ci-timing.md. The PR author commits it.
-      - name: Upload the flake register row
-        if: ${{ matrix.shard == 1 && matrix.part == 1 && !cancelled() }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: flake-entry-${{ github.run_id }}-${{ github.run_attempt }}
-          path: flake-entry.md
-          retention-days: 30
-          if-no-files-found: ignore
-      - name: On any Vercel environment the previews are a 404
-        if: ${{ matrix.shard == 1 && matrix.part == 1 && !cancelled() }}
-        working-directory: apps/web
-        run: |
-          set -euo pipefail
-          set -a
-          . ./.env.ci
-          set +a
-          ../../tests/visual/vercel-guard.sh
       - name: Propose baselines from this run
         if: failure()
         working-directory: apps/web
         env:
-          VISUAL_PART: ${{ matrix.part }}/3
+          VISUAL_PART: ${{ matrix.part }}/6
+          VISUAL_ROUTES_ONLY: '1'
         run: |
           set -uo pipefail
           set -a
@@ -690,6 +619,204 @@ jobs:
           retention-days: 14
           if-no-files-found: warn
 
+  # The production build the performance budgets and the production checks run on. It was built by
+  # visual-shard (1, 1) after that shard's screenshots, so those checks started ~50 minutes into the
+  # run. Built here from the start, beside the shards, in the same image and with the same command.
+  visual-production-build:
+    needs: changes
+    if: needs.changes.outputs.visual == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    container:
+      image: mcr.microsoft.com/playwright:v1.60.0-noble@sha256:9bd26ad900bb5e0f4dee75839e957a89ae89c2b7ab1e76050e559790e946b948
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Production build for the budgets
+        working-directory: apps/web
+        run: |
+          set -euo pipefail
+          set -a
+          . ./.env.ci
+          set +a
+          ../../.github/workflows/scripts/next-font-retry.sh pnpm exec next build
+      # A fixed CPU workload timed on this runner, against its time on a runner of normal speed
+      # (packages/timing/src/probe.ts). The budgets step reads it when deciding what a failure means.
+      # Named by the run, not the attempt, and replaceable, as the build job's artifact is: a re-run of
+      # a failed job finds the build of the attempt that made it.
+      - name: Keep the production build for the budgets and the production checks
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: visual-production-build-${{ github.run_id }}
+          overwrite: true
+          path: |
+            apps/web/.next
+            !apps/web/.next/cache
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  # The runner probe and the performance budgets, alone on their runner and on one worker, as before.
+  visual-performance:
+    needs: [changes, visual-production-build]
+    if: needs.changes.outputs.visual == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    container:
+      image: mcr.microsoft.com/playwright:v1.60.0-noble@sha256:9bd26ad900bb5e0f4dee75839e957a89ae89c2b7ab1e76050e559790e946b948
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: visual-production-build-${{ github.run_id }}
+          path: apps/web/.next
+      - name: Runner probe
+        run: |
+          set -euo pipefail
+          pnpm --silent --filter @crawlmouse/timing exec tsx src/probe-cli.ts | tee "$RUNNER_TEMP/probe.json"
+      # Alone and on one worker, so they measure the page and not the other specs. next start
+      # serves the previews only with V2_PREVIEW_ON_NEXT_START=1, which playwright.config.ts sets
+      # for VISUAL_SERVER=start. perf-retry.sh runs the budgets and reads attempt 1 first: a failure
+      # that is not a budget miss fails the job at once; a budget-only failure is retried once,
+      # and the second attempt and the probe decide; docs/ops/ci-timing.md has the
+      # rule. This is the one retried step in the workflow.
+      - name: Performance budgets, on next start
+        working-directory: apps/web
+        env:
+          VISUAL_PERF: '1'
+          VISUAL_SERVER: start
+          # Relative to apps/web: the repository root, where the upload below finds it.
+          FLAKE_ENTRY: ../../flake-entry.md
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          set -a
+          . ./.env.ci
+          set +a
+          export PERF_PROBE="$RUNNER_TEMP/probe.json"
+          ../../packages/timing/scripts/perf-retry.sh "$RUNNER_TEMP/probe.json" -- \
+            pnpm exec playwright test -c ../../tests/visual/playwright.config.ts perf.spec.ts --workers=1
+      - name: Upload the flake register row
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: flake-entry-${{ github.run_id }}-${{ github.run_attempt }}
+          path: flake-entry.md
+          retention-days: 30
+          if-no-files-found: ignore
+
+  # production.spec.ts and the Vercel guard, on the same production build, beside the budgets.
+  visual-production-checks:
+    needs: [changes, visual-production-build]
+    if: needs.changes.outputs.visual == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    container:
+      image: mcr.microsoft.com/playwright:v1.60.0-noble@sha256:9bd26ad900bb5e0f4dee75839e957a89ae89c2b7ab1e76050e559790e946b948
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: visual-production-build-${{ github.run_id }}
+          path: apps/web/.next
+      - name: Production checks, on next start
+        working-directory: apps/web
+        env:
+          VISUAL_SERVER: start
+        run: |
+          set -euo pipefail
+          set -a
+          . ./.env.ci
+          set +a
+          pnpm exec playwright test -c ../../tests/visual/playwright.config.ts production.spec.ts --workers=1
+      # A budget failure that passed on retry, or failed twice on a slow runner, leaves a row for
+      # the flake register in docs/ops/ci-timing.md. The PR author commits it.
+      - name: On any Vercel environment the previews are a 404
+        working-directory: apps/web
+        run: |
+          set -euo pipefail
+          set -a
+          . ./.env.ci
+          set +a
+          ../../tests/visual/vercel-guard.sh
+
+  # The specs that do not loop over the previews (ONCE_SPECS, tests/visual/part.ts). They ran in
+  # part 1 of the route shards only, which made part 1 the slow part. Each group runs once, here,
+  # on its own runner and its own dev server, which warms only the routes the group's specs open.
+  # The motion group is split in two shards; the other groups are one job each.
+  visual-once:
+    name: visual-once (${{ matrix.group }}${{ matrix.shards > 1 && format(', {0}/{1}', matrix.shard, matrix.shards) || '' }})
+    needs: changes
+    if: needs.changes.outputs.visual == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { group: motion, shard: 1, shards: 2 }
+          - { group: motion, shard: 2, shards: 2 }
+          - { group: pages, shard: 1, shards: 1 }
+          - { group: small, shard: 1, shards: 1 }
+    container:
+      image: mcr.microsoft.com/playwright:v1.60.0-noble@sha256:9bd26ad900bb5e0f4dee75839e957a89ae89c2b7ab1e76050e559790e946b948
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Checks that do not loop over the previews
+        working-directory: apps/web
+        env:
+          VISUAL_ONCE_GROUP: ${{ matrix.group }}
+        run: |
+          set -euo pipefail
+          set -a
+          . ./.env.ci
+          set +a
+          ../../.github/workflows/scripts/dev-memory.sh start "$RUNNER_TEMP/dev-memory.log"
+          status=0
+          NEXT_FONT_PORTS="${VISUAL_PORT:-3130}" ../../.github/workflows/scripts/next-font-retry.sh pnpm exec playwright test -c ../../tests/visual/playwright.config.ts --shard=${{ matrix.shard }}/${{ matrix.shards }} || status=$?
+          ../../.github/workflows/scripts/dev-memory.sh report "$RUNNER_TEMP/dev-memory.log"
+          exit "$status"
+      - name: Upload the report and traces
+        if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: visual-${{ github.run_id }}-${{ github.run_attempt }}-once-${{ matrix.group }}-${{ matrix.shard }}
+          path: |
+            apps/web/test-results/visual/
+            apps/web/playwright-report/visual/
+          retention-days: 14
+          if-no-files-found: warn
+
   # The check named `visual`, as before the shards, for branch protection and for a reader of the
   # PR. It passes when every shard passed, or when the shards were skipped because the `changes` job
   # passed and set visual=false. Everything else fails: a shard that failed or was cancelled, and
@@ -703,23 +830,35 @@ jobs:
     name: "${{ needs.changes.outputs.gate == 'deferred' && 'visual (deferred: not up for merge, or another run reports it)' || 'visual' }}"
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    needs: [changes, visual-shard]
+    needs:
+      [
+        changes,
+        visual-shard,
+        visual-once,
+        visual-production-build,
+        visual-performance,
+        visual-production-checks,
+      ]
     if: ${{ always() }}
     permissions: {}
     steps:
       - name: Every shard passed, or nothing that can affect rendering changed
         env:
           SHARDS: ${{ needs.visual-shard.result }}
+          ONCE: ${{ needs.visual-once.result }}
+          PROD_BUILD: ${{ needs.visual-production-build.result }}
+          PERF: ${{ needs.visual-performance.result }}
+          PROD_CHECKS: ${{ needs.visual-production-checks.result }}
           CHANGES: ${{ needs.changes.result }}
           VISUAL: ${{ needs.changes.outputs.visual }}
           GATE: ${{ needs.changes.outputs.gate }}
         run: |
           set -euo pipefail
-          echo "changes: $CHANGES (gate=${GATE}, visual=${VISUAL}); visual-shard: $SHARDS"
-          if [ "$SHARDS" = success ]; then
+          echo "changes: $CHANGES (gate=${GATE}, visual=${VISUAL}); visual-shard: $SHARDS; visual-once: $ONCE; visual-production-build: $PROD_BUILD; visual-performance: $PERF; visual-production-checks: $PROD_CHECKS"
+          if [ "$SHARDS" = success ] && [ "$ONCE" = success ] && [ "$PROD_BUILD" = success ] && [ "$PERF" = success ] && [ "$PROD_CHECKS" = success ]; then
             exit 0
           fi
-          if [ "$SHARDS" = skipped ] && [ "$CHANGES" = success ] && [ "$VISUAL" = false ]; then
+          if [ "$SHARDS" = skipped ] && [ "$ONCE" = skipped ] && [ "$PROD_BUILD" = skipped ] && [ "$PERF" = skipped ] && [ "$PROD_CHECKS" = skipped ] && [ "$CHANGES" = success ] && [ "$VISUAL" = false ]; then
             if [ "$GATE" = deferred ]; then
               echo "the gate deferred the shards (no open pull request, or a pull_request run of this commit runs them); this check is not the required one"
             else
@@ -730,7 +869,7 @@ jobs:
           if [ "$CHANGES" != success ]; then
             echo "::error::the changes job is '$CHANGES', so whether the visuals were needed is unknown"
           else
-            echo "::error::visual-shard is '$SHARDS' with visual=${VISUAL}"
+            echo "::error::visual-shard is '$SHARDS', visual-once is '$ONCE', visual-production-build is '$PROD_BUILD', visual-performance is '$PERF', visual-production-checks is '$PROD_CHECKS', with visual=${VISUAL}"
           fi
           exit 1
 
