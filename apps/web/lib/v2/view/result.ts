@@ -999,9 +999,7 @@ function reviewCard(
       ? `${capitalise(numberWord(opportunities))} ${plural(opportunities, 'opportunity is', 'opportunities are')} listed with the fixes.`
       : null,
   ].filter(Boolean);
-  const openable = [...triage.needsReview, ...triage.opportunities]
-    .map((t) => t.fix)
-    .find(isOpen);
+  const openable = [...triage.needsReview, ...triage.opportunities].map((t) => t.fix).find(isOpen);
   return {
     kind: 'review',
     label: 'Nothing to fix now',
