@@ -1,12 +1,34 @@
 /*
  * The blog, research, author and guides pages on v2 (issue 424, Phase 1a): native markup on the tokens, with
- * no v1 class. Lists of posts are ruled rows; a card holds one object (the author, the prompt);
- * a post is the long-form article. Type is IBM Plex at 400, 500 and 600 only.
+ * no v1 class, in the live v2 language. Lists of posts and guides are cards on a responsive grid (two
+ * columns from 761px, one below): --v2-s1 on --v2-bg, a 1px hairline, the card shadow token; the newest
+ * post on /blog, the study on /blog/research and an author's newest post lead as a card across the grid.
+ * Type is IBM Plex at 400, 500 and 600 only; the page's one orange is the prompt's button.
+ *
+ * Hover answers as v2's buttons do: the hairline darkens to the text colour, and the card lifts 2px on a
+ * slightly deeper hairline shadow, in 150ms. Under prefers-reduced-motion every transition and transform
+ * here is removed (the block at the end of this file), and globals.css shortens any left to 0.01ms.
  */
 
-/* No box of its own: it is here so print can reach the shell's header and footer. */
+/*
+ * The page's two elevation steps. At rest, the card shadow token (none in dark). Lifted, the same
+ * hairline a little deeper; in dark, where the token has no shadow, a soft drop under the lifted card.
+ */
 .frame {
   display: contents;
+  --blog-shadow-rest: var(--v2-card-shadow);
+  --blog-shadow-lift: 0 1px 2px rgba(14, 26, 47, 0.06), 0 12px 28px -20px rgba(14, 26, 47, 0.24);
+  --blog-motion: 150ms;
+}
+
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme='light'])) .frame {
+    --blog-shadow-lift: 0 12px 28px -20px rgba(0, 0, 0, 0.6);
+  }
+}
+
+:global(:root[data-theme='dark']) .frame {
+  --blog-shadow-lift: 0 12px 28px -20px rgba(0, 0, 0, 0.6);
 }
 
 .content {
@@ -21,13 +43,13 @@
   width: 100%;
   max-width: var(--v2-wrap-max);
   margin: 0 auto;
-  padding: 56px var(--v2-gutter) 96px;
+  padding: 64px var(--v2-gutter) 112px;
   box-sizing: border-box;
 }
 
-/* A list page reads at a column, not the product's full wrap. */
-.narrow {
-  max-width: calc(800px + 2 * var(--v2-gutter));
+/* A list page: wide enough for two columns of cards. */
+.wide {
+  max-width: calc(1080px + 2 * var(--v2-gutter));
 }
 
 /* A post reads at 68 characters. */
@@ -45,6 +67,26 @@
 
 .head {
   max-width: 64ch;
+}
+
+/* A list page's header: the title at display size, its line, room to breathe, a hairline under. */
+.hero {
+  max-width: none;
+  padding-bottom: 40px;
+  border-bottom: 1px solid var(--v2-line2);
+}
+
+.hero .title {
+  max-width: 20ch;
+  font-size: 52px;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+
+.hero .lead {
+  max-width: 60ch;
+  margin-top: 18px;
+  font-size: 19px;
 }
 
 .title {
@@ -114,29 +156,85 @@
   color: var(--v2-mut);
 }
 
-/* ── A list of posts: ruled rows ──────────────────────────────────────────────────────────────── */
+/* ── A card that lifts: a post, a guide, a related post ───────────────────────────────────────── */
+
+/*
+ * The card is the list item; its link covers the card (an ::after over it), and its topics sit above
+ * that cover so each stays its own link (an <a> inside an <a> is invalid HTML).
+ */
+.lift {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  border: 1px solid var(--v2-card-line);
+  border-radius: var(--v2-radius-surface);
+  background: var(--v2-s1);
+  box-shadow: var(--blog-shadow-rest);
+  transition:
+    transform var(--blog-motion) ease,
+    box-shadow var(--blog-motion) ease,
+    border-color var(--blog-motion) ease,
+    background-color var(--blog-motion) ease;
+}
+
+.lift:focus-within {
+  border-color: var(--v2-fg);
+}
+
+@media (hover: hover) {
+  .lift:hover {
+    border-color: var(--v2-fg);
+    box-shadow: var(--blog-shadow-lift);
+    transform: translateY(-2px);
+  }
+}
+
+.cover {
+  color: var(--v2-fg);
+  text-decoration: none;
+  border-radius: var(--v2-radius-surface);
+}
+
+.cover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--v2-radius-surface);
+}
+
+.cover:hover {
+  text-decoration: none;
+}
+
+.main .cover:focus-visible {
+  outline-offset: -2px;
+}
+
+/* ── A list of posts: cards on a grid ─────────────────────────────────────────────────────────── */
 
 .rows {
-  margin: 40px 0 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  margin: 48px 0 0;
   padding: 0;
   list-style: none;
-  border-top: 1px solid var(--v2-line);
 }
 
 .row {
-  margin: 0;
-  padding: 24px 0;
-  border-bottom: 1px solid var(--v2-line);
+  min-width: 0;
 }
 
 .rowLink {
-  display: block;
-  color: var(--v2-fg);
-  text-decoration: none;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 28px 28px 0;
 }
 
-.rowLink:hover {
-  text-decoration: none;
+.rowLink:last-child {
+  padding-bottom: 28px;
 }
 
 .rowTitle {
@@ -150,7 +248,9 @@
   text-wrap: balance;
 }
 
-.rowLink:hover .rowTitle {
+.lift:hover .rowTitle,
+.lift:hover .guideTitle,
+.lift:hover .afterLink {
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
@@ -158,7 +258,7 @@
 
 /* Post metadata: the micro size, in mono, as data. */
 .meta {
-  margin-top: 8px;
+  margin: 10px 0 0;
   font-family: var(--v2-font-mono);
   font-size: var(--v2-text-micro);
   line-height: 1.5;
@@ -166,15 +266,18 @@
 }
 
 .excerpt {
-  margin: 10px 0 0;
+  margin: 12px 0 0;
   font-size: var(--v2-text-body);
   line-height: 1.6;
   color: var(--v2-fg2);
 }
 
+/* "Read more": the words of v1's card link, without its arrow (rule 10). */
 .more {
   display: inline-block;
-  margin-top: 10px;
+  align-self: flex-start;
+  margin-top: auto;
+  padding-top: 20px;
   font-size: var(--v2-text-ui);
   font-weight: 500;
   color: var(--v2-sec);
@@ -183,90 +286,149 @@
   text-underline-offset: 2px;
 }
 
+.lift:hover .more {
+  text-decoration-thickness: 2px;
+}
+
 .tags {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin: 12px 0 0;
+  margin: 0;
+  padding: 16px 28px 24px;
 }
 
-/* A topic: a 4px pill. */
+/* A topic: a 4px pill with a hairline. */
 .tag {
   display: inline-flex;
   align-items: center;
   min-height: 28px;
   padding: 0 10px;
+  border: 1px solid var(--v2-line2);
   border-radius: var(--v2-radius-pill);
   background: var(--v2-neubg);
   color: var(--v2-neu);
   font-size: var(--v2-text-micro);
   font-weight: 500;
   text-decoration: none;
+  transition:
+    border-color var(--blog-motion) ease,
+    color var(--blog-motion) ease;
 }
 
 .tag:hover {
+  border-color: var(--v2-fg);
+  color: var(--v2-fg);
   text-decoration: underline;
+}
+
+/* The lead post: across the grid, on the tinted surface, at a larger size. */
+.featured > .row:first-child {
+  grid-column: 1 / -1;
+}
+
+.featured > .row:first-child .rowLink {
+  padding: 40px 44px 0;
+}
+
+.featured > .row:first-child .rowLink:last-child {
+  padding-bottom: 40px;
+}
+
+.featured > .row:first-child .tags {
+  padding: 18px 44px 36px;
+}
+
+.featured > .row:first-child .rowTitle {
+  font-size: 34px;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+}
+
+.featured > .row:first-child .excerpt {
+  margin-top: 14px;
+  font-size: 17px;
+}
+
+/* On a wide screen the lead reads as a spread: its title at the left, the rest at the right. */
+@media (min-width: 761px) {
+  .featured > .row:first-child .rowLink {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    column-gap: 56px;
+  }
+
+  .featured > .row:first-child .rowTitle {
+    grid-column: 1;
+    grid-row: 1 / span 3;
+  }
+
+  .featured > .row:first-child .meta {
+    grid-column: 2;
+    grid-row: 1;
+    margin-top: 8px;
+  }
+
+  .featured > .row:first-child .excerpt {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .featured > .row:first-child .more {
+    grid-column: 2;
+    grid-row: 3;
+    align-self: end;
+    justify-self: start;
+  }
 }
 
 /* ── One object: the author, the prompt ───────────────────────────────────────────────────────── */
 
 .card {
-  padding: 28px;
+  padding: 32px;
   border: 1px solid var(--v2-card-line);
   border-radius: var(--v2-radius-surface);
   background: var(--v2-s1);
-  box-shadow: var(--v2-card-shadow);
+  box-shadow: var(--blog-shadow-rest);
 }
 
 .card > :last-child {
   margin-bottom: 0;
 }
 
+/* The author: a tinted card, the name at display size. */
+.authorCard {
+  max-width: none;
+  padding: 40px 44px;
+}
+
 .role {
-  margin: 10px 0 0;
-  font-size: 17px;
+  margin: 12px 0 0;
+  font-size: 18px;
   line-height: 1.5;
   color: var(--v2-fg2);
 }
 
 .profile {
-  margin: 8px 0 0;
+  margin: 12px 0 0;
   font-size: var(--v2-text-ui);
 }
 
+/* The prompt: words at the left, its button at the right; stacked on a phone. */
 .prompt {
-  margin-top: 56px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 32px;
+  align-items: center;
+  margin-top: 64px;
+  padding: 36px 40px;
 }
 
 .promptTitle {
-  margin: 0;
-  font-family: var(--v2-font-display);
-  font-size: 24px;
-  font-weight: 600;
-  line-height: 1.25;
-  letter-spacing: -0.02em;
-  color: var(--v2-fg);
-  text-wrap: balance;
-}
-
-.promptText {
-  margin: 8px 0 0;
-  line-height: 1.6;
-  color: var(--v2-fg2);
-}
-
-.promptAction {
-  margin-top: 20px;
-}
-
-/* ── /guides: a section per topic, each a list of ruled rows ──────────────────────────────────── */
-
-.topic {
-  margin-top: 48px;
-  scroll-margin-top: 88px;
-}
-
-.topicTitle {
+  grid-column: 1;
   margin: 0;
   font-family: var(--v2-font-display);
   font-size: 26px;
@@ -277,44 +439,83 @@
   text-wrap: balance;
 }
 
+.promptText {
+  grid-column: 1;
+  margin: 10px 0 0;
+  line-height: 1.6;
+  color: var(--v2-fg2);
+}
+
+.promptAction {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+/* In a post's reading column the prompt stacks, as two columns there would crowd the words. */
+.reading .prompt {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.reading .promptAction {
+  grid-column: 1;
+  grid-row: auto;
+  margin-top: 24px;
+}
+
+/* ── /guides: a section per topic, each a grid of guide cards ─────────────────────────────────── */
+
+.topic {
+  margin-top: 64px;
+  scroll-margin-top: 88px;
+}
+
+.topicHead {
+  max-width: 64ch;
+}
+
+.topicTitle {
+  margin: 0;
+  font-family: var(--v2-font-display);
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: var(--v2-fg);
+  text-wrap: balance;
+}
+
 .blurb {
-  margin: 8px 0 0;
-  font-size: var(--v2-text-body);
+  margin: 10px 0 0;
+  font-size: 17px;
   line-height: 1.6;
   color: var(--v2-fg2);
 }
 
 .topic .rows {
-  margin-top: 20px;
+  margin-top: 24px;
+  gap: 20px;
 }
 
-.topic .row {
-  padding: 0;
-}
-
-.topic .rowLink {
-  padding: 16px 0;
+.guideLink {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 24px 26px;
 }
 
 .guideTitle {
   display: block;
   font-family: var(--v2-font-display);
-  font-size: 18px;
+  font-size: 19px;
   font-weight: 600;
   line-height: 1.35;
   letter-spacing: -0.02em;
   color: var(--v2-fg);
 }
 
-.rowLink:hover .guideTitle {
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 3px;
-}
-
 .guideText {
   display: block;
-  margin-top: 6px;
+  margin-top: 8px;
   font-size: var(--v2-text-ui);
   line-height: 1.55;
   color: var(--v2-fg2);
@@ -535,8 +736,15 @@
   text-decoration: none;
 }
 
+.prose .action {
+  transition:
+    border-color var(--blog-motion) ease,
+    background-color var(--blog-motion) ease;
+}
+
 .prose .action:hover {
   border-color: var(--v2-ctl);
+  background: var(--v2-s2);
   text-decoration: none;
 }
 
@@ -661,37 +869,69 @@
   margin-top: 24px;
 }
 
-/* After the article: Keep reading and Related guides, as ruled lists of text links. */
+/* After the article: Keep reading as lifting cards, Related guides as one card of links. */
 .after {
-  margin-top: 40px;
+  margin-top: 56px;
   font-size: var(--v2-text-body);
 }
 
 .afterTitle {
-  margin: 0 0 12px;
+  margin: 0 0 16px;
   font-family: var(--v2-font-display);
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 600;
   line-height: 1.3;
   letter-spacing: -0.02em;
   color: var(--v2-fg);
 }
 
-.afterList {
+.afterCards {
+  display: grid;
+  gap: 16px;
   margin: 0;
   padding: 0;
   list-style: none;
-  border-top: 1px solid var(--v2-line2);
+}
+
+.afterCards > li {
+  padding: 22px 24px;
+}
+
+.afterLink {
+  font-family: var(--v2-font-display);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+  color: var(--v2-fg);
+}
+
+.lift:hover .afterLink {
+  color: var(--v2-sec);
+}
+
+.afterList {
+  margin: 0;
+  padding: 4px 24px;
+  list-style: none;
+  border: 1px solid var(--v2-card-line);
+  border-radius: var(--v2-radius-surface);
+  background: var(--v2-s1);
+  box-shadow: var(--blog-shadow-rest);
 }
 
 .afterList > li {
   margin: 0;
-  padding: 12px 0;
+  padding: 14px 0;
   border-bottom: 1px solid var(--v2-line2);
 }
 
+.afterList > li:last-child {
+  border-bottom: 0;
+}
+
 .afterText {
-  margin: 4px 0 0;
+  margin: 6px 0 0;
   font-size: 14.5px;
   line-height: 1.55;
   color: var(--v2-fg2);
@@ -703,7 +943,7 @@
 }
 
 .hub {
-  margin: 12px 0 0;
+  margin: 16px 0 0;
   font-size: var(--v2-text-ui);
 }
 
@@ -715,41 +955,128 @@
   }
 }
 
+@media (max-width: 1024px) {
+  .hero .title {
+    font-size: 44px;
+  }
+}
+
 @media (max-width: 760px) {
   .main {
     padding-left: var(--v2-gutter-phone);
     padding-right: var(--v2-gutter-phone);
   }
 
-  .narrow {
-    max-width: calc(800px + 2 * var(--v2-gutter-phone));
+  .wide {
+    max-width: calc(1080px + 2 * var(--v2-gutter-phone));
   }
 
   .reading {
     max-width: calc(68ch + 2 * var(--v2-gutter-phone));
   }
+
+  .rows {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .featured > .row:first-child .rowLink {
+    padding: 28px 24px 0;
+  }
+
+  .featured > .row:first-child .rowLink:last-child {
+    padding-bottom: 28px;
+  }
+
+  .featured > .row:first-child .tags {
+    padding: 16px 24px 24px;
+  }
+
+  .featured > .row:first-child .rowTitle {
+    font-size: 26px;
+  }
+
+  .prompt {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 28px 24px;
+  }
+
+  .promptAction {
+    grid-column: 1;
+    grid-row: auto;
+    margin-top: 20px;
+  }
 }
 
 @media (max-width: 560px) {
   .main {
-    padding-top: 32px;
-    padding-bottom: 64px;
+    padding-top: 36px;
+    padding-bottom: 72px;
   }
 
   .title {
     font-size: 30px;
   }
 
-  .lead {
+  .hero {
+    padding-bottom: 28px;
+  }
+
+  .hero .title {
+    font-size: 36px;
+  }
+
+  .lead,
+  .hero .lead {
     font-size: 17px;
+  }
+
+  .rows {
+    margin-top: 32px;
+  }
+
+  .rowLink {
+    padding: 22px 20px 0;
+  }
+
+  .rowLink:last-child {
+    padding-bottom: 22px;
+  }
+
+  .tags {
+    padding: 14px 20px 20px;
   }
 
   .rowTitle {
     font-size: 20px;
   }
 
+  .featured > .row:first-child .rowTitle {
+    font-size: 24px;
+  }
+
+  .featured > .row:first-child .excerpt {
+    font-size: 16.5px;
+  }
+
+  .guideLink {
+    padding: 20px;
+  }
+
+  .topic {
+    margin-top: 48px;
+  }
+
+  .topicTitle {
+    font-size: 24px;
+  }
+
   .card {
-    padding: 20px 18px;
+    padding: 22px 20px;
+  }
+
+  .authorCard {
+    padding: 28px 22px;
   }
 
   .summary {
@@ -775,5 +1102,24 @@
   .afterList a {
     display: inline-block;
     padding: 6px 0;
+  }
+}
+
+/*
+ * Reduced motion: no transition and no transform anywhere on these pages. A hover still answers, by
+ * colour and border alone. Each selector here is one that sets a transition or a transform above.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .crumbs a,
+  .lift,
+  .lift:hover,
+  .tag,
+  .prose .action {
+    transition: none;
+  }
+
+  .lift,
+  .lift:hover {
+    transform: none;
   }
 }

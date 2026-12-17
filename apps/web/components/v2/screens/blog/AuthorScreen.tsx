@@ -5,7 +5,7 @@ import { BlogFrame } from './BlogFrame';
 import { PostList } from './PostList';
 import styles from './Blog.module.css';
 
-/** /authors/<slug>: one object, the author, then their posts as ruled rows. */
+/** /authors/<slug>: one object, the author, on a tinted card; then their posts as cards, the newest leading. */
 export function AuthorScreen({
   author,
   posts,
@@ -17,8 +17,8 @@ export function AuthorScreen({
 }) {
   return (
     <BlogFrame kind="author" ld={ld}>
-      <main className={`${styles.main} ${styles.narrow}`}>
-        <header className={`${styles.head} ${styles.card}`} data-v2-author="">
+      <main className={`${styles.main} ${styles.wide}`}>
+        <header className={`${styles.head} ${styles.card} ${styles.authorCard}`} data-v2-author="">
           <h1 className={styles.title}>{author.name}</h1>
           <p className={styles.role}>{author.role}</p>
           <p className={styles.profile}>
@@ -27,7 +27,7 @@ export function AuthorScreen({
             </a>
           </p>
         </header>
-        <PostList posts={posts} />
+        <PostList posts={posts} featured />
       </main>
     </BlogFrame>
   );

@@ -16,7 +16,10 @@ export interface BlogIndexProps {
   ld?: ReactNode;
 }
 
-/** /blog and /blog/research: the title and its line, then the posts as ruled rows. */
+/**
+ * /blog and /blog/research: the title and its line as the page's hero, then the posts as cards, the
+ * newest (on research, the study) leading across the grid.
+ */
 export function BlogIndexScreen({
   kind,
   title,
@@ -28,13 +31,13 @@ export function BlogIndexScreen({
 }: BlogIndexProps) {
   return (
     <BlogFrame kind={kind} ld={ld}>
-      <main className={`${styles.main} ${styles.narrow}`}>
+      <main className={`${styles.main} ${styles.wide}`}>
         {breadcrumb ? <Breadcrumb /> : null}
-        <header className={styles.head}>
+        <header className={`${styles.head} ${styles.hero}`}>
           <h1 className={styles.title}>{title}</h1>
           <p className={styles.lead}>{lead}</p>
         </header>
-        <PostList posts={posts} hideTag={hideTag} />
+        <PostList posts={posts} hideTag={hideTag} featured />
       </main>
     </BlogFrame>
   );
