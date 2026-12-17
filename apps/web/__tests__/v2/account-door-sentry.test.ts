@@ -123,6 +123,10 @@ const SCRUBBER_ONLY = [
   'SLACKCANARY',
   'UNSUBCANARY',
   'UNSUBPAGECANARY',
+  // S-02: email addresses (in an error's message and, URL-encoded, in a query) and a bearer token.
+  'emailcanary.leak',
+  'urlcanary.leak',
+  'BEARERCANARY',
 ];
 
 describe('the server SDK sends no door secret in an event or a transaction', () => {
@@ -164,6 +168,9 @@ describe('the server SDK sends no door secret in an event or a transaction', () 
       'SLACKCANARY',
       'UNSUBCANARY',
       'UNSUBPAGECANARY',
+      'emailcanary.leak',
+      'urlcanary.leak',
+      'BEARERCANARY',
     ]) {
       expect(out, canary).toContain(canary);
     }

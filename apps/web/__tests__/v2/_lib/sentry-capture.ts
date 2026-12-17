@@ -5,8 +5,9 @@
  * session cookie, and a second to the claim route, whose path and Referer hold a check id; inside
  * the handler make an outgoing PostgREST-shaped request (an `id=eq.` filter, which becomes a
  * breadcrumb) and a POST to a Slack-webhook-shaped path, finish a forced transaction, and capture a
- * message; two more requests carry an unsubscribe token in their URLs; then print what reached the
- * transport.
+ * message and an error whose message holds an email address; two more requests carry an
+ * unsubscribe token in their URLs; then print what reached the transport. The claim request also
+ * carries an email address in its query and a bearer token in its Authorization header (S-02).
  */
 import { createRequire } from 'node:module';
 import { createServer, request } from 'node:http';
@@ -25,6 +26,7 @@ type SentryNext = {
   startSpan: (o: { name: string; forceTransaction: boolean }, fn: () => void) => void;
   requestDataIntegration: (o: { include: { cookies: false; data: false } }) => unknown;
   captureMessage: (m: string) => void;
+  captureException: (e: unknown) => void;
   flush: (ms: number) => Promise<boolean>;
 };
 
@@ -57,6 +59,8 @@ async function capturedWith(options: Record<string, unknown>): Promise<string> {
       });
       Sentry.startSpan({ name: 'door-transaction', forceTransaction: true }, () => {});
       Sentry.captureMessage('auth.landing-failed');
+      // S-02: an email address in an error's message (a server error naming the person it failed for).
+      Sentry.captureException(new Error('no account for emailcanary.leak@example.com'));
       res.end('ok');
     })();
   });
@@ -87,9 +91,13 @@ async function capturedWith(options: Record<string, unknown>): Promise<string> {
     request(
       {
         port,
-        path: `/api/checks/${CHECK_ID}/claim`,
+        // S-02: an email address in the query, URL-encoded, and a bearer token in a header.
+        path: `/api/checks/${CHECK_ID}/claim?email=urlcanary.leak%40example.com`,
         method: 'POST',
-        headers: { referer: `http://localhost:${port}/check/${CHECK_ID}` },
+        headers: {
+          referer: `http://localhost:${port}/check/${CHECK_ID}`,
+          authorization: 'Bearer BEARERCANARY_91',
+        },
       },
       (res) => {
         res.resume();

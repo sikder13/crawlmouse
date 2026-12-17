@@ -296,3 +296,60 @@ describe('trace headers on the server’s outbound calls', () => {
     expect(propagates(url)).toBe(true);
   });
 });
+
+// S-02: no email address or bearer token reaches Sentry. The SDK pipeline's run of the same rules is
+// in __tests__/v2/account-door-sentry.test.ts.
+describe('scrubDoorSecrets, an email address', () => {
+  it.each([
+    ['an error message', 'no account for jane.doe+tag@example.co.uk', 'no account for [Filtered]'],
+    ['upper case', 'From: JANE@EXAMPLE.COM', 'From: [Filtered]'],
+    ['a query, URL-encoded', '/api/x?email=jane%40example.com&y=1', '/api/x?email=[Filtered]&y=1'],
+    ['two in one string', 'a@b.io to c@d.dev', '[Filtered] to [Filtered]'],
+    ['in quotes', 'user "ann_o@mail.example.org" failed', 'user "[Filtered]" failed'],
+  ])('%s', (_, text, scrubbed) => {
+    expect(scrubDoorSecrets({ text }).text).toBe(scrubbed);
+  });
+
+  it('in each place an event holds one: message, exception, extra, breadcrumbs, request', () => {
+    const event = scrubDoorSecrets({
+      message: 'failed for a@example.com',
+      exception: { values: [{ type: 'Error', value: 'no account for b@example.com' }] },
+      extra: { error: { message: 'c@example.com' } },
+      breadcrumbs: [{ message: 'sent to d@example.com' }],
+      request: {
+        url: 'https://crawlmouse.com/x?to=e%40example.com',
+        query_string: 'to=f@example.com',
+      },
+    });
+    expect(JSON.stringify(event)).not.toMatch(/[a-f](?:@|%40)example\.com/);
+  });
+
+  it('leaves package specs, versions and scoped names in stack frames', () => {
+    for (const text of [
+      'node_modules/.pnpm/inngest@3.54.2_@opentelemetry+core@2.12.0/node_modules/inngest',
+      'next@15.5.29',
+      '@sentry/nextjs',
+      'webpack-internal:///(rsc)/./node_modules/@sentry/core/build/esm/index.js',
+    ]) {
+      expect(scrubDoorSecrets({ text }).text).toBe(text);
+    }
+  });
+});
+
+describe('scrubDoorSecrets, a bearer token in a header', () => {
+  it('drops the Authorization and Proxy-Authorization headers, at any depth and in any case', () => {
+    const event = scrubDoorSecrets({
+      request: {
+        headers: {
+          authorization: 'Bearer TOKEN1',
+          Authorization: 'Bearer TOKEN2',
+          'proxy-authorization': 'Basic TOKEN3',
+          accept: 'text/html',
+        },
+      },
+      spans: [{ data: { 'http.request.header.authorization': 'Bearer TOKEN4' } }],
+    });
+    expect(JSON.stringify(event)).not.toMatch(/TOKEN\d/);
+    expect(event.request.headers).toEqual({ accept: 'text/html' });
+  });
+});
