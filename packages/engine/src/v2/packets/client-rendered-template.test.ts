@@ -94,7 +94,7 @@ describe('the client-rendered template packet, from its record', () => {
       29,
     );
     expect(compose(builder, record, factsOf()).context).toEqual([
-      'The HTML response of the template `/guides/{slug}` holds far fewer words than its pages show once rendered in a browser: the difference is content added in the browser. The audit rendered 2 of its 31 graded pages in a browser.',
+      'The HTML response of the template `/guides/{slug}` holds far fewer words than its pages show once rendered in a browser. Could not confirm that content is missing without JavaScript: the audit compared word counts only, not the title, H1, main text or JSON-LD. The audit rendered 2 of its 31 graded pages in a browser.',
       '`https://a.test/guides/g-0`: 41 words in the HTML response, 312 once rendered in a browser.',
       '`https://a.test/guides/g-1`: 38 words in the HTML response, 290 once rendered in a browser.',
       'Across the rendered pages, a median of 13% of the rendered words is in the HTML response. A crawler that does not run JavaScript reads the smaller number.',
@@ -107,10 +107,26 @@ describe('the client-rendered template packet, from its record', () => {
     const p = compose(builder, detected('https://a.test', [[32, 312]], 3), factsOf());
     const text = allText(p).join('\n');
     expect(text).not.toMatch(/empty shell|by JavaScript|a script fetches|useEffect/);
+    // S-08, word-count-only case: no rebuild, a field comparison first, in every stack
+    expect(p.change[0]).toBe(
+      'Open a page of `/guides/{slug}` twice: its HTML response (view source, or the check below) and the page in a browser. Compare four fields: the title, the H1, the main text block and the JSON-LD.',
+    );
+    for (const body of p.packets) {
+      expect(body.change[0], body.framework).toMatch(/^Open a page of/);
+      expect(body.change.join('\n'), body.framework).not.toMatch(
+        /getStaticProps|loader|Find what adds|content added in the browser/,
+      );
+    }
+    expect(text).not.toMatch(/the difference is content added in the browser/);
+  });
+
+  it('S-08: a confirmed absence (empty-root pages) keeps the server-render change, labelled confirmed', () => {
+    const record = detected('https://a.test', [[0, 312]], 0);
+    const p = compose(builder, { ...record, extent: { ...record.extent, graded: 0 } }, factsOf());
+    expect(p.context[0]).toMatch(/holds no content of its own: confirmed\./);
     expect(p.change[0]).toBe(
       'Find what adds the content of the pages of `/guides/{slug}` in the browser. The audit measured the words, not what adds them.',
     );
-    for (const body of p.packets) expect(body.change[0], body.framework).toMatch(/^Find what adds/);
   });
 
   it('shows no identifier of ours: every value is said in words', () => {
@@ -267,7 +283,10 @@ describe('the client-rendered template packet, from its record', () => {
   });
 
   it('writes a body for the stacks whose documentation supports one, each with its sources', () => {
-    const p = compose(builder, detected('https://a.test', [[41, 312]]), factsOf());
+    // a confirmed absence (decided by empty-root pages): the stack bodies are written (S-08)
+    const record = detected('https://a.test', [[41, 312]]);
+    const confirmed = { ...record, extent: { ...record.extent, graded: 0 } };
+    const p = compose(builder, confirmed, factsOf());
     expect(p.framework).toBe('generic');
     expect(p.frameworks).toEqual(['generic', 'nextjs', 'shopify_hydrogen']);
     const next = p.packets.find((b) => b.framework === 'nextjs')!;

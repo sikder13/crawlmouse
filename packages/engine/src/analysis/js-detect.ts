@@ -1,5 +1,8 @@
 import * as cheerio from 'cheerio';
 
+// S-08: the safeguard on a recommendation about JavaScript-only content (no cheerio needed there).
+export * from './js-content-verdict.js';
+
 /**
  * JS/SPA false-orphan floor (A4). The crawler uses CheerioCrawler, which reads STATIC
  * HTML only — it does not execute JavaScript. A client-rendered single-page app ships a

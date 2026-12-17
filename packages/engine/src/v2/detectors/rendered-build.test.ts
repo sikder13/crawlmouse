@@ -81,7 +81,7 @@ describe('detected: every rendered page of the template is an empty shell', () =
     expect(FixSchema.safeParse(fix).success).toBe(true);
     expect(fix!.packet!.frameworks).toEqual(['generic', 'nextjs', 'shopify_hydrogen']);
     expect(fix!.packet!.context[0]).toBe(
-      `The HTML response of the template \`${PRODUCTS}\` holds far fewer words than its pages show once rendered in a browser: the difference is content added in the browser. The audit rendered ${rendered.length} of its ${graded.length} graded pages in a browser.`,
+      `The HTML response of the template \`${PRODUCTS}\` holds far fewer words than its pages show once rendered in a browser. Could not confirm that content is missing without JavaScript: the audit compared word counts only, not the title, H1, main text or JSON-LD. The audit rendered ${rendered.length} of its ${graded.length} graded pages in a browser.`,
     );
     expect(fix!.packet!.context[1]).toBe(
       `\`${rendered.map((p) => p.url).sort()[0]}\`: ${SHELL_RAW_WORDS} words in the HTML response, 170 once rendered in a browser.`,
