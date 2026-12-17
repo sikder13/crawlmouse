@@ -1,4 +1,5 @@
 import { memo, type ReactNode } from 'react';
+import { CtaLink } from '../analytics/CtaLink';
 import { BrandLink } from './BrandLink';
 import { HeaderScroll } from './HeaderScroll';
 import { NavMenu } from './NavMenu';
@@ -44,8 +45,19 @@ function NavItem({ entry }: { entry: NavEntry }) {
       </span>
     );
   }
-  return <a href={entry.href}>{entry.label}</a>;
+  return (
+    <CtaLink href={entry.href} ctaId={navCtaId(entry.label)} location="nav">
+      {entry.label}
+    </CtaLink>
+  );
 }
+
+/** A nav link's `cta_id` (A-2): its label as a lowercase slug, "For agencies" → `nav_for_agencies`. */
+export const navCtaId = (label: string): string =>
+  `nav_${label
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_|_$/g, '')}`;
 
 /**
  * The brand and the footer change with nothing a page does, so a page that renders many times a

@@ -17,8 +17,12 @@ permissions:
 
 # One build at a time for an issue or pull request. A running build is left
 # to finish. A newer request waits, and an older waiting request is dropped.
+# Only an event that can start a build joins that group: a build label, or a
+# comment or review whose body starts with @builder. Any other event (a bot's
+# preview comment, the build's own reply, another label) gets a group of its
+# own, so it can never drop a waiting build request; the gate then stops it.
 concurrency:
-  group: builder-${{ github.event.issue.number || github.event.pull_request.number }}
+  group: builder-${{ github.event.issue.number || github.event.pull_request.number }}${{ !((github.event_name == 'issues' && (github.event.label.name == 'build' || github.event.label.name == 'build-deep')) || startsWith(github.event.comment.body || github.event.review.body || '', '@builder')) && format('-{0}', github.run_id) || '' }}
   cancel-in-progress: false
 
 jobs:

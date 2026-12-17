@@ -6,6 +6,7 @@ import {
   visitorDistinctId,
   captureServerEvent,
   posthogSend,
+  serverGlobalProperties,
   type CaptureBody,
 } from './analytics-server';
 import type { InternalLookup } from './v2/ops/internal-marker';
@@ -27,17 +28,75 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
+/** What every server event carries outside a Vercel deployment (A-1). */
+const LOCAL = { app_env: 'development', $host: 'preview.crawlmouse' } as const;
+
 describe('captureServerEvent', () => {
   it('sends the event with no person profile and no GeoIP lookup', async () => {
+    vi.stubEnv('VERCEL_ENV', '');
     const r = recorder();
     await captureServerEvent(null, EVENT, r.send);
     expect(r.sent).toEqual([
       {
         event: 'check_started',
         distinct_id: 'check:abc',
-        properties: { trigger: 'manual', $process_person_profile: false, $geoip_disable: true },
+        properties: {
+          trigger: 'manual',
+          ...LOCAL,
+          $process_person_profile: false,
+          $geoip_disable: true,
+        },
       },
     ]);
+  });
+
+  it.each([
+    ['production', { app_env: 'production', $host: 'crawlmouse.com' }],
+    ['preview', { app_env: 'preview', $host: 'preview.crawlmouse' }],
+    ['development', LOCAL],
+    ['', LOCAL],
+  ])('with VERCEL_ENV=%s carries app_env and $host (A-1)', async (env, globals) => {
+    vi.stubEnv('VERCEL_ENV', env);
+    expect(serverGlobalProperties()).toEqual(globals);
+    const r = recorder();
+    await captureServerEvent(
+      null,
+      { ...EVENT, properties: { app_env: 'forged', $host: 'evil.example' } },
+      r.send,
+    );
+    expect(r.sent[0]!.properties).toEqual({
+      ...globals,
+      $process_person_profile: false,
+      $geoip_disable: true,
+    });
+  });
+
+  it('sends a camelCase property under its snake_case name too, and no check id (A-1)', async () => {
+    vi.stubEnv('VERCEL_ENV', 'preview');
+    const r = recorder();
+    await captureServerEvent(
+      null,
+      {
+        event: 'check_finished',
+        distinctId: 'check:abc',
+        properties: {
+          durationMs: 1200,
+          aiReadability: 'b',
+          auditId: '3f2b9c1e-8d4a-4b6f-9a1c-2e7d5f0b8c3a',
+        },
+      },
+      r.send,
+    );
+    expect(r.sent[0]!.properties).toEqual({
+      durationMs: 1200,
+      duration_ms: 1200,
+      aiReadability: 'b',
+      ai_readability: 'b',
+      app_env: 'preview',
+      $host: 'preview.crawlmouse',
+      $process_person_profile: false,
+      $geoip_disable: true,
+    });
   });
 
   it('does not let a caller switch the person profile or the GeoIP lookup back on', async () => {
@@ -48,6 +107,7 @@ describe('captureServerEvent', () => {
       r.send,
     );
     expect(r.sent[0]!.properties).toEqual({
+      ...serverGlobalProperties(),
       $process_person_profile: false,
       $geoip_disable: true,
     });
@@ -94,6 +154,7 @@ describe('the internal marker (CC-33 D1)', () => {
     expect(r.sent[0]!.properties).toEqual({
       trigger: 'manual',
       internal: true,
+      ...serverGlobalProperties(),
       $process_person_profile: false,
       $geoip_disable: true,
     });
@@ -238,6 +299,7 @@ describe('account_id (CC-41 D1)', () => {
     expect(r.sent[0]!.properties).toEqual({
       trigger: 'manual',
       account_id: ACCOUNT,
+      ...serverGlobalProperties(),
       $process_person_profile: false,
       $geoip_disable: true,
     });

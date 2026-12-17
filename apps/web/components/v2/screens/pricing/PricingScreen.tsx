@@ -2,6 +2,7 @@ import { Fragment, type ReactNode } from 'react';
 import type { PlanAction, PlanView, PricingView } from '@/lib/v2/view/pricing';
 import type { TaggedView } from '@/lib/v2/view/agencies';
 import { PRICING_COPY } from '@/lib/v2/copy/pricing';
+import { CtaLink } from '../../../analytics/CtaLink';
 import { PageShell } from '../../PageShell';
 import { HeaderSlot } from '../../HeaderSlot';
 import { checksPublicEnabled } from '../../../../lib/auth/flags';
@@ -45,7 +46,16 @@ function Sentences({ items, coming }: { items: TaggedView[]; coming: string }) {
  * would be. `small` is the feature table's, which repeats the cards' buttons; its Pro button keeps
  * the accent, as pricing-hifi.html's last table row draws it (note 111).
  */
-function PlanAct({ action, small = false }: { action: PlanAction; small?: boolean }) {
+function PlanAct({
+  action,
+  small = false,
+  tier,
+}: {
+  action: PlanAction;
+  small?: boolean;
+  /** The plan's tier: a link's `cta_clicked` names it (`plan_pro`, A-2). */
+  tier: string;
+}) {
   if (action.kind === 'note') return <p className={c('pn')}>{action.note}</p>;
   const primary = (action.kind === 'link' || action.kind === 'form') && action.primary;
   const cls = c(
@@ -53,9 +63,15 @@ function PlanAct({ action, small = false }: { action: PlanAction; small?: boolea
   );
   const button =
     action.kind === 'link' ? (
-      <a className={cls} href={action.href} data-v2-primary={primary ? '' : undefined}>
+      <CtaLink
+        className={cls}
+        href={action.href}
+        data-v2-primary={primary ? '' : undefined}
+        ctaId={`plan_${tier}`}
+        location="pricing"
+      >
         {action.label}
-      </a>
+      </CtaLink>
     ) : action.kind === 'form' ? (
       <form method="post" action={action.action}>
         {Object.entries(action.fields).map(([name, value]) => (
@@ -117,7 +133,7 @@ function PlanCard({ plan, coming }: { plan: PlanView; coming: string }) {
         <b className={c('tn')}>{plan.sites}</b>
       </div>
       <Capability as="p" className={c('pd')} item={plan.description} comingLabel={coming} />
-      <PlanAct action={plan.action} />
+      <PlanAct action={plan.action} tier={plan.tier} />
       <ul className={c('lim')}>
         {plan.rows.map((row) => (
           <li key={row.label} data-capability={row.capabilities.join(' ')}>
@@ -329,7 +345,7 @@ function PricingBody({ view, contact }: { view: PricingView; contact?: ContactSt
                   <td />
                   {view.plans.map((p) => (
                     <td key={p.tier} className={c(p.tier === 'pro' ? 'pro' : '')}>
-                      <PlanAct action={p.action} small />
+                      <PlanAct action={p.action} small tier={p.tier} />
                     </td>
                   ))}
                 </tr>

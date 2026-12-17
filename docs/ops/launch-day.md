@@ -52,10 +52,12 @@ pnpm --filter @crawlmouse/scripts exec tsx golive/signals.ts
 Set as a literal:
 
 - `audit-failed`
+- `billing-job-failed`
 - `check-failed`
 - `crawl-degraded`
 - `founder-notice-failed`
 - `full-render-nothing-rendered`
+- `inngest-failed`
 - `landing-failed`
 - `ledger-key-missing`
 - `ledger-write-failed`
@@ -79,7 +81,7 @@ Set from a value, so the name is read from the file:
 
 The list between the markers is pinned to that reading by
 `pnpm --filter @crawlmouse/scripts exec vitest run golive/launch-day.test.ts`; CC-33 added
-`signin-canary` and `founder-notice-failed` (`docs/ops/uptime.md`). Row 17 added `full-render-nothing-rendered`: a full render whose plan held pages and rendered none (`apps/web/lib/v2/pipeline/full-render-sentry.ts`).
+`signin-canary` and `founder-notice-failed` (`docs/ops/uptime.md`). Row 17 added `full-render-nothing-rendered`: a full render whose plan held pages and rendered none (`apps/web/lib/v2/pipeline/full-render-sentry.ts`). S-02 added `inngest-failed`: an Inngest step or run that failed its final attempt (`apps/web/lib/inngest-failure-sentry.ts`, `docs/ops/sentry-alerts.md`).
 
 ### Check failure rate
 

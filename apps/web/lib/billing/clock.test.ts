@@ -413,6 +413,18 @@ function steps() {
 
 type Handler = (ctx: { event?: unknown; step: unknown }) => Promise<unknown>;
 const handler = (fn: unknown) => (fn as { fn: Handler }).fn;
+/** S-04's run report, recording and alerting nothing: these cases read the accounts and the sends. */
+const noReport = () => ({ record: async () => {}, alert: async () => {} });
+/** The sweep's run summary (S-04) with `due`, `processed` and `skipped` counts as given. */
+const swept = (due: number, processed: number, skipped: number) =>
+  expect.objectContaining({
+    job: 'crawlmouse.billing.past-due-sweep',
+    due,
+    processed,
+    skipped: expect.objectContaining({ count: skipped }),
+    failed: { count: 0, accountIds: [] },
+    error: null,
+  });
 
 const trialStarted = (accountId: string) => ({
   name: 'trial.started',
@@ -506,11 +518,12 @@ describe('pastDueSweepFn over the app clock', () => {
     const trial = await noCardTrial();
     const { sinks: s, sent } = sinks();
     const run = handler(
-      createPastDueSweepFn(() =>
-        billingClock(deps(Date.parse(TRIAL_END) + 3_600_000, { sinks: s })),
+      createPastDueSweepFn(
+        () => billingClock(deps(Date.parse(TRIAL_END) + 3_600_000, { sinks: s })),
+        noReport,
       ),
     );
-    expect(await run({ step: steps().step })).toEqual({ swept: 1, applied: 1, ignored: 0 });
+    expect(await run({ step: steps().step })).toEqual(swept(1, 1, 0));
     expect(await stateOf(trial)).toMatchObject({ state: 'free', tier: 'free' });
     expect(sent).toEqual([
       [
@@ -529,13 +542,54 @@ describe('pastDueSweepFn over the app clock', () => {
     const inGrace = await pastDue(new Date(Date.parse(PAST_DUE_SINCE) + 2));
     const { sinks: s } = sinks();
     const run = handler(
-      createPastDueSweepFn(() => billingClock(deps(GRACE_ENDS + 1, { sinks: s }))),
+      createPastDueSweepFn(() => billingClock(deps(GRACE_ENDS + 1, { sinks: s })), noReport),
     );
     const { step, ran } = steps();
-    expect(await run({ step })).toEqual({ swept: 1, applied: 1, ignored: 0 });
-    expect(ran).toEqual(['now', 'candidates', `lapse-${lapsing}`, `lapse-effects-${lapsing}`]);
+    expect(await run({ step })).toEqual(swept(1, 1, 0));
+    expect(ran).toEqual([
+      'now',
+      'candidates',
+      `lapse-${lapsing}`,
+      `lapse-effects-${lapsing}`,
+      'summary',
+    ]);
     expect(await stateOf(lapsing)).toMatchObject({ state: 'free' });
     expect(await stateOf(inGrace)).toMatchObject({ state: 'past_due', tier: 'pro' });
+  });
+
+  // S-01: every run failed with "account limits 1/1/0 match no pro plan" on a Pro row that held
+  // Free's limits. Both kinds of account, seeded in that shape, now complete.
+  it('completes on a trial and a past-due account that hold Free’s limits 1/1/0, and moves both to Free', async () => {
+    const trial = await noCardTrial();
+    const lapsing = await pastDue();
+    await db.query(
+      `update public.accounts set seat_limit = 1, site_limit = 1, competitor_limit = 0
+        where id = any($1::uuid[])`,
+      [[trial, lapsing]],
+    );
+    const { sinks: s, sent } = sinks();
+    const run = handler(
+      createPastDueSweepFn(
+        () => billingClock(deps(Date.parse(TRIAL_END) + 3_600_000, { sinks: s })),
+        noReport,
+      ),
+    );
+    expect(await run({ step: steps().step })).toEqual(swept(2, 2, 0));
+    for (const id of [trial, lapsing]) {
+      expect(await stateOf(id)).toMatchObject({ state: 'free', tier: 'free' });
+    }
+    const limits = await db.query<{ l: string }>(
+      `select seat_limit || '/' || site_limit || '/' || competitor_limit as l from public.accounts
+        where id = any($1::uuid[])`,
+      [[trial, lapsing]],
+    );
+    expect(limits.rows).toEqual([{ l: '1/1/0' }, { l: '1/1/0' }]);
+    expect(sent.flat().map((e) => [e.name, e.data])).toEqual(
+      expect.arrayContaining([
+        ['entitlement.changed', { accountId: trial, from: 'pro_trial', to: 'free' }],
+        ['entitlement.changed', { accountId: lapsing, from: 'past_due', to: 'free' }],
+      ]),
+    );
   });
 
   it('a read widened past the grace is still stopped by the machine: the account stays past due', async () => {
@@ -546,11 +600,12 @@ describe('pastDueSweepFn over the app clock', () => {
     };
     const { sinks: s } = sinks();
     const run = handler(
-      createPastDueSweepFn(() =>
-        billingClock(deps(GRACE_ENDS - 1, { sinks: s, reads: everyPastDue })),
+      createPastDueSweepFn(
+        () => billingClock(deps(GRACE_ENDS - 1, { sinks: s, reads: everyPastDue })),
+        noReport,
       ),
     );
-    expect(await run({ step: steps().step })).toEqual({ swept: 1, applied: 0, ignored: 1 });
+    expect(await run({ step: steps().step })).toEqual(swept(1, 0, 1));
     expect(await stateOf(inGrace)).toMatchObject({ state: 'past_due', tier: 'pro' });
     expect(s.send).not.toHaveBeenCalled();
   });

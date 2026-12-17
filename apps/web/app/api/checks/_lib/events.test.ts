@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { FUNNEL_EVENTS } from '../../../../lib/analytics-events';
 import { checkRef } from '../../../../lib/v2/pipeline/public';
-import type { CaptureBody } from '../../../../lib/analytics-server';
+import { serverGlobalProperties, type CaptureBody } from '../../../../lib/analytics-server';
 import type { Subject } from '../../../../lib/v2/ops/internal-marker';
 import { capturePublicEvent } from './events';
 
@@ -36,6 +36,7 @@ describe('capturePublicEvent', () => {
         properties: {
           trigger: 'first_audit',
           check_ref: checkRef(CHECK),
+          ...serverGlobalProperties(),
           $process_person_profile: false,
           $geoip_disable: true,
         },

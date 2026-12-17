@@ -153,6 +153,10 @@ const INVENTORY: [entry: string, why: string][] = [
     'Not crawled text: a `URL.pathname` of a request to our own proxy, which is percent-encoded ASCII, cut after the fixed `/ingest` prefix the line above it has just checked.',
   ],
   [
+    'apps/web/lib/analytics.ts :: if (sha && /^[0-9a-f]{7,40}$/i.test(sha)) out.app_version = sha.slice(0, 7).toLowerCase();',
+    'Not crawled text: the build commit SHA (NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA), checked as hex on the same line and shortened to its first 7 characters for the `app_version` analytics property.',
+  ],
+  [
     "apps/web/lib/analytics/first-touch.ts :: return d.toISOString().replace(/\\.\\d{3}Z$/, 'Z');",
     'Not a cut of crawled text: an ISO timestamp of our own clock with its milliseconds removed (CC-41).',
   ],
@@ -899,6 +903,10 @@ const INVENTORY: [entry: string, why: string][] = [
   [
     'packages/engine/src/v2/packets/by-type/client-rendered-template.ts :: const shown = all.slice(0, PAGES_SHOWN);',
     'ARRAY slice of the record’s rendered pages (`RenderedPage[]`), to bound how many a packet lists; the line counts the rest. No string is cut (CC-30).',
+  ],
+  [
+    'packages/engine/src/v2/packets/by-type/client-rendered-template.ts :: const capitalised = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);',
+    'Our own words (JS_CONFIDENCE_LABEL, "could not confirm"), not crawled text, with the first letter raised to open a sentence; every character after the first is kept, nothing is cut (S-08).',
   ],
   [
     'packages/engine/src/v2/detectors/js-only-navigation.ts :: js_only_targets: targets.slice(0, MAX_JS_ONLY_TARGETS),',

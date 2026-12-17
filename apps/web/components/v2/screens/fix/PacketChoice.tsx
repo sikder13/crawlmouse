@@ -85,7 +85,13 @@ export function ChosenPacket({
         <div className={styles.hdSub}>{body.stack}</div>
       </div>
       <PacketBlock body={body} />
-      <PacketActions prompt={body.prompt} primary={primary} ask={ask} className={styles.actions}>
+      <PacketActions
+        prompt={body.prompt}
+        primary={primary}
+        ask={ask}
+        className={styles.actions}
+        fix={{ type: 'prompt', fix_id: null, surface: 'fix_page' }}
+      >
         <DownloadText text={body.prompt} filename={download}>
           Download as .md
         </DownloadText>

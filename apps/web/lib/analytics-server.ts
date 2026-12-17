@@ -26,9 +26,14 @@
  *
  * The account axis (CC-41 D1). An event whose caller passes `accountId` carries it as `account_id`;
  * that property is this module's too, so a caller's own `account_id` is dropped.
+ *
+ * Global properties (A-1). Every event carries `app_env` and `$host` (`serverGlobalProperties`), so
+ * the project's host-based test filter applies to server events as it does to the browser's. Both are
+ * this module's: a caller's own are dropped. A caller's camelCase property is also sent under its
+ * snake_case name, and `auditId` is not sent as it is (`renamedProperties`, analytics-events.ts).
  */
 import { isBlockedUA } from 'posthog-js/lib/src/utils/blocked-uas';
-import type { FunnelEvent } from './analytics-events';
+import { renamedProperties, type FunnelEvent } from './analytics-events';
 import { serverCaptureAllowed } from './consent';
 import { isInternalEvent, type InternalLookup } from './v2/ops/internal-marker';
 
@@ -93,7 +98,31 @@ export const posthogSend: SendCapture = async (body) => {
 };
 
 /** Properties only this module sets. */
-const OWNED_PROPERTIES: ReadonlySet<string> = new Set(['internal', 'account_id']);
+const OWNED_PROPERTIES: ReadonlySet<string> = new Set([
+  'internal',
+  'account_id',
+  'app_env',
+  '$host',
+]);
+
+export type ServerAppEnv = 'production' | 'preview' | 'development';
+
+/** The fixed `$host` of every server event outside production. */
+export const PREVIEW_HOST_LABEL = 'preview.crawlmouse';
+
+/**
+ * The properties every server event carries (A-1): `app_env` from `VERCEL_ENV` (`production`,
+ * `preview`, else `development`), and `$host`: `crawlmouse.com` in production, PREVIEW_HOST_LABEL
+ * otherwise.
+ */
+export function serverGlobalProperties(vercelEnv: string | undefined = process.env.VERCEL_ENV): {
+  app_env: ServerAppEnv;
+  $host: string;
+} {
+  const app_env: ServerAppEnv =
+    vercelEnv === 'production' ? 'production' : vercelEnv === 'preview' ? 'preview' : 'development';
+  return { app_env, $host: app_env === 'production' ? 'crawlmouse.com' : PREVIEW_HOST_LABEL };
+}
 
 /** What a browser's PostHog distinct id may be, here: at most 200 of these characters. */
 const BROWSER_DISTINCT_ID = /^[A-Za-z0-9._:@-]{1,200}$/;
@@ -164,8 +193,8 @@ export async function captureServerEvent(
 ): Promise<void> {
   if (!serverCaptureAllowed(cookieHeader)) return;
   if (isBlockedUA(userAgent ?? undefined)) return;
-  const own = Object.fromEntries(
-    Object.entries(properties).filter(([k]) => !OWNED_PROPERTIES.has(k)),
+  const own = renamedProperties(
+    Object.fromEntries(Object.entries(properties).filter(([k]) => !OWNED_PROPERTIES.has(k))),
   );
   const internal = await isInternalEvent(distinctId, accountId, lookup);
   try {
@@ -176,6 +205,7 @@ export async function captureServerEvent(
         ...own,
         ...(typeof accountId === 'string' ? { account_id: accountId } : {}),
         ...(internal ? { internal: true } : {}),
+        ...serverGlobalProperties(),
         $process_person_profile: false,
         $geoip_disable: true,
       },

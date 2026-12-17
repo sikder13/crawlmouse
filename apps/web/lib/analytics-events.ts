@@ -8,6 +8,9 @@ export const FUNNEL_EVENTS = [
   'audit-submitted',
   'audit-completed',
   'email-captured',
+  // A-1 — the snake_case name of `email-captured`. track() sends both for one release (A-12 removes
+  // the old one): lib/analytics.ts RENAMED_EVENTS.
+  'email_captured',
   'public-share-clicked',
   'csv-download',
   'pro-upgrade',
@@ -124,6 +127,59 @@ export const FUNNEL_EVENTS = [
   // {type}` once Mark done's answer says the mark stands (components/v2/screens/site/MarkDone.tsx).
   // A mark is counted by the server's `fix_marked_done`.
   'fix_done_confirmed',
+  // A-2 — the stranger-to-paid funnel's browser events (docs/analytics/funnel.md). `finding_expanded`,
+  // `cta_clicked` and the v2 upgrade clicks are read from the page by components/analytics/
+  // dom-events.ts; `fix_copied` is sent beside `action_packet_copied` and `ai_packet_copied` for one
+  // release.
+  'finding_expanded',
+  'upgrade_prompt_shown',
+  'cta_clicked',
+  'login_link_requested',
+  'fix_copied',
 ] as const;
 
 export type FunnelEvent = (typeof FUNNEL_EVENTS)[number];
+
+/**
+ * A-1 — camelCase properties renamed to snake_case. For one release an event carries both names
+ * (A-12 removes the old ones); `renamedProperties` adds the new name beside the old.
+ */
+export const PROPERTY_RENAMES = {
+  durationMs: 'duration_ms',
+  aiReadability: 'ai_readability',
+  coveragePct: 'coverage_pct',
+  blockRate: 'block_rate',
+  signedIn: 'signed_in',
+  returnTo: 'return_to',
+  checksToClose: 'checks_to_close',
+} as const;
+
+const CHECK_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * `props` with each PROPERTY_RENAMES name it holds also sent under its snake_case name (a caller's
+ * own snake_case value wins). `auditId` is never sent: a check id (a uuid, the capability to read
+ * the check) is dropped, and any other value is sent as `audit_ref`.
+ */
+export function renamedProperties(
+  props: Readonly<Record<string, unknown>>,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(props)) {
+    if (k === 'auditId') continue;
+    out[k] = v;
+  }
+  for (const [from, to] of Object.entries(PROPERTY_RENAMES)) {
+    if (Object.hasOwn(props, from) && !Object.hasOwn(props, to)) out[to] = props[from];
+  }
+  if (Object.hasOwn(props, 'auditId')) {
+    const id = props.auditId;
+    if (
+      !(typeof id === 'string' && CHECK_ID.test(id)) &&
+      id != null &&
+      !Object.hasOwn(props, 'audit_ref')
+    )
+      out.audit_ref = id;
+  }
+  return out;
+}

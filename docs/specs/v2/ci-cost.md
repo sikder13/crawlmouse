@@ -21,8 +21,8 @@ merge…"). It is `open` when:
   request whose head is the branch (`GET /repos/{repo}/pulls?state=open&head={owner}:{branch}`;
   the job has `pull-requests: read`). A draft is an open pull request, so pushes to a draft run the
   visual set;
-- (c) the event is `pull_request`, which `ci.yml` receives only for `opened`, `reopened` and
-  `ready_for_review`;
+- (c) the event is `pull_request`, which `ci.yml` receives for `opened`, `reopened`,
+  `ready_for_review` and `synchronize` (every later push to the pull request's branch);
 - (d) the event is a `workflow_dispatch` with the input `visual: true`.
 
 When GitHub cannot be asked, or answers something that is not a count, the gate opens with a
@@ -42,14 +42,18 @@ commit. The `protect-main` ruleset does not require a branch to be up to date wi
 (`strict_required_status_checks_policy: false`), so the merge commit a run tested can differ from the
 one that merges when `main` has moved since.
 
+Since Dec 16, 2026 the `push` trigger runs only for `main` (`branches: [main]`), and a pull
+request's later pushes are tested by its `synchronize` run. A push to any other branch starts no run,
+so (b) is reached only by a dispatch without `visual: true`, and D1a's push-run case no longer occurs
+on a pull request branch. The owner approved this on Dec 16, 2026 to stop each pull request head
+being run twice while the Actions queue was the bottleneck.
+
 What a branch costs, in order:
 
-1. Each push before the pull request opens: the cheap jobs, and `visual` reported under its
-   deferred name.
-2. Opening the pull request: one full run, the `pull_request` run. The push run of the same head
-   does not run the visual set as well (D1a).
-3. Each push after that: a full run (or the cheap jobs and a passing `visual` when the path filter
-   finds nothing that renders, D2).
+1. Each push before the pull request opens: nothing.
+2. Opening the pull request: one full run, the `pull_request` run.
+3. Each push after that: one `synchronize` run, a full run (or the cheap jobs and a passing
+   `visual` when the path filter finds nothing that renders, D2).
 
 How this was proven on this branch's own pull request is in its description.
 

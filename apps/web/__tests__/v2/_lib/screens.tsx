@@ -41,9 +41,14 @@ import {
   changesLogPreview,
   reportsPreview,
   deletePreview,
+  integrationsPreview,
+  planPreview,
+  settingsAgencyPreview,
   settingsPreview,
   trialEndPreview,
 } from '../../../app/(v2-preview)/v2-preview/_preview/screens';
+import { PlanScreen } from '../../../components/v2/screens/settings/PlanScreen';
+import { IntegrationsScreen } from '../../../components/v2/screens/integrations/IntegrationsScreen';
 import type { RecordingName } from '../../../lib/v2/recordings';
 import {
   ChangesHistoryPreview,
@@ -197,6 +202,12 @@ export const CC27_ELEMENTS: Record<string, () => React.ReactElement> = {
   '/v2-preview/screens/settings/free': () => <SettingsScreen data={settingsPreview('clean')} />,
   '/v2-preview/screens/settings/delete': () => <DeleteScreen data={deletePreview()} />,
   '/v2-preview/screens/trial-end': () => <TrialEndScreen data={trialEndPreview()} />,
+  // Issue #423: the Settings pages the safety net added previews of.
+  '/v2-preview/screens/settings/plan': () => <PlanScreen data={planPreview()} />,
+  '/v2-preview/screens/settings/integrations': () => (
+    <IntegrationsScreen data={integrationsPreview()} />
+  ),
+  '/v2-preview/screens/settings/agency': () => <SettingsScreen data={settingsAgencyPreview()} />,
 };
 
 /** CC-31 workstream B2: the proof page, by registry path. */

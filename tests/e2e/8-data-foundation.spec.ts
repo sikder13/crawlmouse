@@ -15,7 +15,12 @@ import type { Capture } from './harness/posthog';
  *   3. the Stripe customer and the Checkout Session's `subscription_data` carry
  *      `posthog_person_distinct_id` = `users.id`, and `account_id`;
  *   4. the payment events arrive keyed to `users.id` with `account_id`, a `uuid` and the Stripe
- *      event's time, and the replayed delivery sends no second capture.
+ *      event's time, and the replayed delivery sends no second capture;
+ *   5. (A-1) browser events carry `app_env`, server events `app_env` and `$host`, and no captured
+ *      page address holds an `/audit/<id>` or `/sites/<uuid>` path;
+ *   6. (A-2) the funnel (docs/analytics/funnel.md): `home_viewed`, the server's `check_started`,
+ *      `result_viewed {grade, is_first_check}`, one `upgrade_clicked` and one `keep_clicked` for
+ *      one press each, and `account_created`, with no check id, user id or address in them.
  * Run only by `bash tests/e2e/run.sh 8-data` (a build with PostHog pointed at the stub). The
  * evidence is written to $WALK_EVIDENCE for harness/d7-report.ts.
  */
@@ -277,4 +282,94 @@ test('one visitor: landing → check → sign-up → Checkout → paid, one Post
   }
   expect(afterReplay.length, 'the replayed delivery sent no capture').toBe(beforeReplay.length);
   expect(offMachine, 'no request left the machine').toEqual([]);
+
+  // 5. A-1: the global properties, and no id in a page address.
+  const browserEvents = all.filter(
+    (c) => c.source === 'browser' && !c.event.startsWith('$identify'),
+  );
+  expect(browserEvents.length).toBeGreaterThan(0);
+  for (const c of browserEvents) {
+    // The walk's host is not crawlmouse.com, so its browser events are `preview`.
+    expect(c.properties.app_env, c.event).toBe('preview');
+  }
+  for (const c of servers) {
+    expect(['preview', 'development'], `${c.event} app_env`).toContain(c.properties.app_env);
+    expect(c.properties.$host, c.event).toBe('preview.crawlmouse');
+  }
+  const ADDRESS_KEYS = [
+    '$current_url',
+    '$pathname',
+    '$referrer',
+    '$initial_current_url',
+    '$initial_referrer',
+    '$initial_pathname',
+    '$prev_pageview_pathname',
+  ];
+  const ID_PATH = /\/(audit|sites)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+  const leaks = all.flatMap((c) =>
+    [c.properties, c.$set ?? {}, c.$set_once ?? {}].flatMap((props) =>
+      ADDRESS_KEYS.filter((k) => ID_PATH.test(String(props[k] ?? ''))).map(
+        (k) => `${c.event} ${k}`,
+      ),
+    ),
+  );
+  expect(leaks, 'no /audit/<id> or /sites/<uuid> in a captured page address').toEqual([]);
+  expect(
+    all.some((c) => c.properties.$pathname === '/audit/~'),
+    'the result page was captured, as /audit/~',
+  ).toBe(true);
+  expect(
+    JSON.stringify(all.map((c) => [c.properties.$current_url, c.properties.$pathname])),
+  ).not.toContain(checkId);
+
+  // 6. A-2: the funnel. Landing, a check started, its result viewed, Keep pressed, the sign-up; each
+  //    browser event once per action, with its documented properties and nothing that names the
+  //    check, the person or their address.
+  const named = (event: string) => browserEvents.filter((c) => c.event === event);
+  expect(named('home_viewed').length, 'home_viewed').toBeGreaterThanOrEqual(1);
+  expect(
+    servers.filter((c) => c.event === 'check_started').length,
+    'check_started, from the server',
+  ).toBeGreaterThanOrEqual(1);
+  expect(named('check_started'), 'no browser copy of check_started').toEqual([]);
+  expect(named('check_finished'), 'no browser copy of check_finished').toEqual([]);
+  const viewed = named('result_viewed');
+  expect(viewed.length, 'result_viewed').toBeGreaterThanOrEqual(1);
+  for (const v of viewed) {
+    expect(v.properties).toMatchObject({ is_first_check: true });
+    expect(typeof v.properties.check_ref).toBe('string');
+    expect(['issues', 'clean', 'withheld']).toContain(v.properties.variant);
+    expect(v.properties).toHaveProperty('grade');
+  }
+  // One press of "Keep this audit, start 14 days of Pro", and one Keep submit.
+  const upgrades = named('upgrade_clicked');
+  expect(upgrades, 'one upgrade_clicked for one press').toHaveLength(1);
+  expect(upgrades[0]!.properties).toMatchObject({ return_to: '/audit/~/overview' });
+  expect(['more_fixes', 'competitor']).toContain(upgrades[0]!.properties.trigger);
+  const shown = named('upgrade_prompt_shown');
+  expect(shown.length, 'the result page’s upsell was shown').toBeGreaterThanOrEqual(1);
+  for (const s of shown) expect(s.properties).toMatchObject({ plan: 'free' });
+  const keeps = named('keep_clicked');
+  expect(keeps, 'keep_clicked arrives, once for one submit').toHaveLength(1);
+  expect(keeps[0]!.properties).toMatchObject({
+    from: 'result',
+    check_ref: viewed[0]!.properties.check_ref,
+  });
+  expect(named('account_created'), 'account_created').toHaveLength(1);
+  const a2 = [
+    'result_viewed',
+    'upgrade_clicked',
+    'upgrade_prompt_shown',
+    'keep_clicked',
+    'finding_expanded',
+    'cta_clicked',
+    'login_link_requested',
+    'fix_copied',
+  ];
+  const a2Events = browserEvents.filter((c) => a2.includes(c.event));
+  const own = (c: Capture) =>
+    Object.fromEntries(Object.entries(c.properties).filter(([k]) => !k.startsWith('$')));
+  expect(JSON.stringify(a2Events.map(own))).not.toContain(checkId);
+  expect(JSON.stringify(a2Events.map(own))).not.toContain(EMAIL);
+  expect(JSON.stringify(a2Events.map(own))).not.toContain(userId);
 });

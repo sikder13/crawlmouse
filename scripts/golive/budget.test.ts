@@ -155,8 +155,9 @@ describe('the function rows against the code', () => {
     'inngest/check-reaper.ts': 1, // 39
     'inngest/check-expiry.ts': 3, // 51 54 58 (CC-GL D2)
     'inngest/trial-lifecycle.ts': 6, // 87 89 99 102 103 113
-    'inngest/past-due-sweep.ts': 4, // 51 52 58 61
-    'inngest/trial-clock.ts': 4, // 60 61 69 72
+    'inngest/past-due-sweep.ts': 6, // 61 65 73 76 98 103 (S-04)
+    'inngest/trial-clock.ts': 6, // 70 74 83 86 103 108 (S-04)
+    'inngest/billing-heartbeat.ts': 3, // 69 76 90 (S-04)
     'inngest/deletion.ts': 6, // 73 85 97 98 106 110
     'inngest/mail.ts': 8, // 115 126 137 153 164 182 195 210
     'inngest/report-schedules.ts': 1, // 30
@@ -380,10 +381,14 @@ describe('the month', () => {
     // Since CC-GL D2 the check expiry runs three steps (expire-unkept, settle-kept, purge-removed): 1 + 3.
     // The trial clock, hourly, reads the time and who is due when nobody is: 24×3.
     // Row 23's sentinel tick, hourly, asks who is due: 24×2.
+    // S-04: the sweep and the trial clock each record a summary, one step more: 24×1 each; their
+    // heartbeat, hourly, checks: 24×2.
     const hand =
       (144 * 2 +
         144 * 3 +
         24 * 3 * 2 +
+        24 * 2 +
+        24 * 1 * 2 +
         24 * 2 +
         (2 + 1) +
         (2 + 1) +
@@ -397,7 +402,7 @@ describe('the month', () => {
         24 * 2) *
       31;
     expect(monthlyFloor()).toBe(hand);
-    expect(FUNCTIONS.filter((f) => f.runsPerDay > 0).map(cronPerDay)).toHaveLength(16);
+    expect(FUNCTIONS.filter((f) => f.runsPerDay > 0).map(cronPerDay)).toHaveLength(17);
     // The canary, idle: 144 runs a day of request, wait and look.
     expect(canaryMonthly()).toBe(144 * (1 + 3) * 31);
   });
@@ -428,10 +433,13 @@ describe('the floor by switch-on step', () => {
     expect(door!.floor).toBe(pipeline!.floor);
     // V2_CHECKS_PUBLIC adds the purge 3, the contact purge 2, the schedule tick 432, the summary tick 72,
     // CC-31's report schedules 48, CC-33's founder sweep 576 and digest tick 72 (either flag), and
-    // the trial clock 72, and row 23's sentinel tick 48.
-    expect(checks!.floor).toBe(door!.floor + (3 + 2 + 432 + 72 + 48 + 576 + 72 + 72 + 48) * 31);
-    // V2_BILLING adds the past-due sweep, 72 a day.
-    expect(billing!.floor).toBe(checks!.floor + 72 * 31);
+    // the trial clock 96 (S-04's summary step included), row 23's sentinel tick 48, and S-04's
+    // billing job heartbeat 48 (either flag).
+    expect(checks!.floor).toBe(
+      door!.floor + (3 + 2 + 432 + 72 + 48 + 576 + 72 + 96 + 48 + 48) * 31,
+    );
+    // V2_BILLING adds the past-due sweep, 96 a day with its summary step.
+    expect(billing!.floor).toBe(checks!.floor + 96 * 31);
     expect(billing!.floor).toBe(monthlyFloor());
   });
 });

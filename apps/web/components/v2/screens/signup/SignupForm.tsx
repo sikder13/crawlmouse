@@ -2,6 +2,7 @@
 
 import { useCallback, useId, type FormEvent } from 'react';
 import { hostFromSiteInput } from '@/lib/auth/site-host';
+import { browserIsIdentified, track } from '@/lib/analytics';
 import { Button } from '../../Button';
 import { Field } from '../../Field';
 import { emailKindsSentence, siteHelper } from './door-copy';
@@ -49,6 +50,12 @@ export function SignupForm({
     const form = e.currentTarget.elements;
     const email = (form.namedItem('email') as HTMLInputElement).value.trim();
     const site = (form.namedItem('site') as HTMLInputElement).value.trim();
+    // A-2: one per submit, with no address or site; sent at once, since a sent link leaves the page.
+    track(
+      'login_link_requested',
+      { from_page: 'signup', is_returning: browserIsIdentified() },
+      { instant: true },
+    );
     sender.request({ email, ...(site ? { site } : {}), tz: browserZone() });
   }
 

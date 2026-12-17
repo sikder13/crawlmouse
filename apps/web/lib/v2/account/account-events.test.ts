@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { captureServerEvent, type CaptureBody } from '../../analytics-server';
+import {
+  captureServerEvent,
+  serverGlobalProperties,
+  type CaptureBody,
+} from '../../analytics-server';
 import { accountCapture } from './account-events';
 
 const ACCOUNT = '00000000-0000-4000-8000-000000000001';
@@ -30,6 +34,7 @@ describe('the account events', () => {
         properties: {
           tier: 'pro',
           account_id: ACCOUNT,
+          ...serverGlobalProperties(),
           $process_person_profile: false,
           $geoip_disable: true,
         },
@@ -62,6 +67,7 @@ describe('the account events', () => {
     expect(sent[0]!.properties).toEqual({
       counts: { 'accounts deleted': 1 },
       account_id: ACCOUNT,
+      ...serverGlobalProperties(),
       $process_person_profile: false,
       $geoip_disable: true,
     });

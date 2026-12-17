@@ -300,7 +300,8 @@ describe('the hourly function on the real machine', () => {
       expire: clock.expire,
       dispatch: clock.dispatch,
     };
-    const fn = (createTrialClockFn(() => ports) as unknown as { fn: Handler }).fn;
+    const noReport = () => ({ record: async () => {}, alert: async () => {} });
+    const fn = (createTrialClockFn(() => ports, noReport) as unknown as { fn: Handler }).fn;
     return { go: () => fn({ step }), sent, cancel };
   }
 
@@ -352,6 +353,45 @@ describe('the hourly function on the real machine', () => {
     expect(by.get(other)!.paused_reason).toBe('trial_ended');
     expect(by.get(third)!.paused_reason).toBe('trial_ended');
     expect(r.sent.map((e) => e.name)).toEqual(['entitlement.changed']);
+  });
+
+  // S-01: every run failed with "account limits 1/1/0 match no pro plan" on a Pro trial that held
+  // Free's limits.
+  it('completes on trials that hold Free’s limits 1/1/0: the reminder goes out and the ended trial moves to Free', async () => {
+    const ended = await noCardTrial();
+    const reminding = await noCardTrial();
+    await db.query(`update public.accounts set trial_ends_at = $2 where id = $1`, [
+      reminding,
+      new Date(END + 2 * DAY),
+    ]);
+    await db.query(
+      `update public.accounts set seat_limit = 1, site_limit = 1, competitor_limit = 0
+        where id = any($1::uuid[])`,
+      [[ended, reminding]],
+    );
+    const r = run(END + HOUR);
+    expect(await r.go()).toMatchObject({
+      job: 'crawlmouse.trial.clock',
+      due: 2,
+      processed: 2,
+      skipped: { count: 0, reasons: [] },
+      failed: { count: 0, accountIds: [] },
+      error: null,
+    });
+    const { rows } = await db.query<{ id: string; state: string }>(
+      `select id, state from public.accounts where id = any($1::uuid[])`,
+      [[ended, reminding]],
+    );
+    expect(new Map(rows.map((x) => [x.id, x.state]))).toEqual(
+      new Map([
+        [ended, 'free'],
+        [reminding, 'pro_trial'],
+      ]),
+    );
+    expect(r.sent.map((e) => [e.name, e.data.accountId])).toEqual([
+      ['entitlement.changed', ended],
+      ['email.requested', reminding],
+    ]);
   });
 
   it('makes no Stripe call', async () => {
