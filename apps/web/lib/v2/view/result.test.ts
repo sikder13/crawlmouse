@@ -747,18 +747,27 @@ describe('the fix to do first', () => {
         for (const f of d.fixes) f.packet = null;
       });
       if (v.fixes === null) continue;
+      // A check that did not measure every part keeps its unmeasured card (the review card does
+      // not replace it), and that card does not say nothing was found.
+      if (v.first.kind === 'unmeasured') {
+        expect(v.first.body, name).not.toContain('nothing to fix');
+        continue;
+      }
       expect(v.first.kind, name).toBe('review');
       if (v.first.kind !== 'review') continue;
       const kept = v.keptUntil === null;
       kinds.add(kept);
-      expect(v.first.action, name).toEqual(
-        kept
-          ? { label: 'Review the finding', href: '#' }
-          : { label: 'Watch this site', href: '#keep' },
-      );
+      // Kept or not, the one action reviews the top held finding, by name.
+      const top = v.fixes.rows[0]!;
+      expect(v.first.label, name).toBe('Needs your review');
+      expect(v.first.title, name).not.toContain('Nothing material');
+      expect(v.first.action?.label, name).toMatch(/^Review: /);
+      expect(v.first.action?.href, name).toBe('#');
+      expect(v.first.title, name).toMatch(/^No confirmed fix to start with\. /);
+      expect(top).toBeDefined();
     }
-    // Both a kept and an unkept result are met.
-    expect([...kinds].sort()).toEqual([false, true]);
+    // The action no longer depends on keeping; an unkept result is met, so is the review card.
+    expect(kinds.has(false)).toBe(true);
   });
 });
 

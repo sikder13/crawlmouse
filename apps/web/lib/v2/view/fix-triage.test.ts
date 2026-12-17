@@ -303,15 +303,55 @@ describe('the Result screen’s first card', () => {
     expect(v.first.kind === 'fix' && v.first.title).not.toBe('Describe the homepage in its schema');
   });
 
-  it('example.com-style: a one-page site whose only finding has no steps gets no fix, and says nothing material is wrong', () => {
+  it('example.com-style: a one-page site whose only finding has no steps gets the Needs your review card, never "nothing material"', () => {
     const { v } = view('clean-site', (c, d) => {
       d.fixes.push(homepageSuggestion(d, c, 2));
     });
     expect(v.triage.fixNow).toEqual([]);
     expect(v.triage.needsReview).toHaveLength(1);
     if (v.first.kind !== 'review') throw new Error(`got ${v.first.kind}`);
-    expect(v.first.title).toBe(`${NOTHING_MATERIAL}.`);
-    expect(v.first.body).toBe('One finding needs review before it is worth acting on.');
+    expect(v.first.label).toBe('Needs your review');
+    expect(v.first.title).toBe('No confirmed fix to start with. One finding needs a look first.');
+    expect(v.first.title).not.toContain(NOTHING_MATERIAL);
+    expect(v.first.body).toBe(
+      'One finding is held for review. Start with “Describe the homepage in its schema”. It is held because the evidence is inconclusive, no steps are written for it yet and there is no check to confirm it once changed.',
+    );
+    expect(v.first.action).toEqual({
+      label: 'Review: Describe the homepage in its schema',
+      href: '#',
+    });
+  });
+
+  it('opportunities only: the Needs your review card names the top opportunity and links to it', () => {
+    const OPP = 'f0000000-0000-4000-8000-000000000977';
+    const { v } = view('clean-site', (c, d) => {
+      d.fixes.push(
+        FixSchema.parse({
+          ...fix({ id: OPP, number: 77, recommendation_class: 'best_practice' }),
+          site_id: c.site_id,
+          last_measured_check_id: c.id,
+          first_seen_check_id: c.id,
+          title: 'Add question headings to guides',
+        }),
+      );
+    });
+    expect(v.triage.opportunities).toEqual([OPP]);
+    if (v.first.kind !== 'review') throw new Error(`got ${v.first.kind}`);
+    expect(v.first.label).toBe('Needs your review');
+    expect(v.first.title).toBe('No confirmed fix to start with. One finding needs a look first.');
+    expect(v.first.body).toContain('One is an opportunity, not a confirmed defect.');
+    expect(v.first.body).toContain('Start with “Add question headings to guides”.');
+    expect(v.first.action?.label).toBe('Review: Add question headings to guides');
+  });
+
+  it('the review card does not replace the unmeasured card when a part was not measured', () => {
+    const { v } = view('clean-site', (c, d) => {
+      d.fixes.push(homepageSuggestion(d, c, 3));
+      c.without_js = null;
+    });
+    expect(v.triage.needsReview).toHaveLength(1);
+    if (v.first.kind !== 'unmeasured') throw new Error(`got ${v.first.kind}`);
+    expect(v.first.body).not.toContain('nothing to fix');
   });
 
   it('a store site: the first card is the head of Fix now, and every Fix now fix is eligible', () => {
@@ -323,6 +363,82 @@ describe('the Result screen’s first card', () => {
     expect(v.first.title).toBe(byId.get(v.triage.fixNow[0]!)!.title);
     const sorted = v.triage.fixNow.map((id) => byId.get(id)!);
     expect([...sorted].sort(compareFixes)).toEqual(sorted);
+  });
+
+  describe('the challenged site: AI readability withheld by the edge', () => {
+    const EDGE = 'f0000000-0000-4000-8000-0000000000c9';
+    const cases: [string, (c: Check, d: FixtureDataset) => void][] = [
+      ['stored', () => {}],
+      [
+        'fresh open',
+        (_c, d) => {
+          const f = d.fixes.find((x) => x.id === EDGE)!;
+          f.status = 'open';
+        },
+      ],
+    ];
+    for (const [name, edit] of cases) {
+      it(`${name}: the edge fix is first, as Confirm and fix, and nothing says "nothing material"`, () => {
+        const { v } = view('challenged-site', edit);
+        expect(v.variant).toBe('withheld');
+        expect(v.triage.fixNow[0]).toBe(EDGE);
+        if (v.first.kind !== 'fix') throw new Error(`got ${v.first.kind}`);
+        expect(v.first.confirm?.label).toBe('Start here');
+        expect(v.first.confirm?.badge).toBe('Confirm and fix');
+        expect(v.first.title).toBe(
+          "Your firewall is challenging automated visitors, so we couldn't grade AI readability",
+        );
+        expect(v.first.body).toContain('likely challenged too');
+        expect(v.first.body).toContain('not confirmed for the crawlers themselves');
+        expect(v.first.body).toMatch(/OAI-SearchBot.*PerplexityBot.*Claude-SearchBot/);
+        expect(v.first.body).toContain('Technical SEO is graded');
+        expect(v.first.body).toContain('AI readability stays withheld');
+        expect(v.first.steps).toContain('Cloudflare › Security › Settings');
+        expect(v.first.steps).toContain(
+          'Keep the challenge for unknown automation if you need it.',
+        );
+        expect(v.first.confirm?.recheck.label).toBe("I've updated Cloudflare, re-check now");
+        // the challenged site is kept: it re-runs from Sites, and there is no keep bar
+        expect(v.keptUntil).toBeNull();
+        expect(v.first.confirm?.recheck.href).toBe('/dashboard');
+        expect(v.first.confirm?.keep).toBeNull();
+        expect(JSON.stringify(v.first)).not.toContain(NOTHING_MATERIAL);
+        expect(JSON.stringify(v.first)).not.toContain('Review the finding');
+      });
+    }
+
+    it('unkept: the keep bar sits under the card, and the re-check is a new audit', () => {
+      const { v } = view('challenged-site', (c, d) => {
+        d.sites.find((s) => s.id === c.site_id)!.account_id = null;
+      });
+      if (v.first.kind !== 'fix') throw new Error(`got ${v.first.kind}`);
+      expect(v.first.confirm?.recheck.href).toBe('/');
+      expect(v.first.confirm?.keep).toEqual({
+        body: "Keep this audit and we'll re-check after your change. Start 14 days of Pro: weekly checks and an alert if a crawler gets blocked again.",
+        label: 'Keep this audit, start 14 days of Pro',
+        href: '#keep',
+      });
+    });
+
+    it('marked intentional still moves the edge fix out of Fix now', () => {
+      const { v } = view('challenged-site', () => {}, new Set([EDGE]));
+      expect(v.triage.fixNow).not.toContain(EDGE);
+      expect(v.triage.needsReview.find((r) => r.id === EDGE)?.reasons).toContain(
+        'marked_intentional',
+      );
+      expect(v.first.kind === 'fix' && v.first.confirm).toBeFalsy();
+    });
+
+    it('the edge fix is not promoted when AI readability is not withheld', () => {
+      const edge = fixture('challenged-site').fixes.find((f) => f.id === EDGE)!;
+      expect(triageFixes([edge]).fixNow).toEqual([]);
+      expect(triageFixes([edge], { edgeWithheld: true }).fixNow.map((t) => t.confirm)).toEqual([
+        true,
+      ]);
+      expect(triageFixes([{ ...edge, type: 'deep_pages' }], { edgeWithheld: true }).fixNow).toEqual(
+        [],
+      );
+    });
   });
 
   it('marking the first fix intentional hides it from Fix now and keeps its evidence', () => {

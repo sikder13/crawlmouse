@@ -64,14 +64,17 @@ describe('the challenged site’s top fix, whose AI effect waits on two measured
     });
   });
 
-  it('reads as waiting on the Result’s first-fix card', () => {
-    // The stored fix is inconclusive and unable to verify, so it is not in Fix now (fix-triage.ts);
-    // made eligible here, the card's wording is what is pinned.
-    const v = resultOf(eligible(d, CHALLENGED_TOP), 'challenged-site');
-    expect(v.first.kind === 'fix' && v.first.title).toBe(top.title);
-    const body = v.first.kind === 'fix' ? v.first.body : '';
-    expect(body).toContain(`${WAITING}.`);
-    expect(body).not.toMatch(/Technical SEO|\+0/);
+  it('is the Result’s confirm card, which says AI readability waits and gives no "+0"', () => {
+    // The edge withheld AI readability, so the edge fix is confirmed first (fix-triage.ts
+    // `edgeConfirm`), stored or made eligible, and its card says what waits instead of an effect.
+    for (const data of [d, eligible(d, CHALLENGED_TOP)]) {
+      const v = resultOf(data, 'challenged-site');
+      if (v.first.kind !== 'fix') throw new Error(`got ${v.first.kind}`);
+      expect(v.first.confirm).not.toBeNull();
+      expect(v.triage.fixNow[0]).toBe(top.id);
+      expect(v.first.body).toContain('AI readability stays withheld');
+      expect(v.first.body).not.toMatch(/\+0/);
+    }
   });
 
   it('reads as waiting in the Result’s fixes table', () => {
@@ -126,12 +129,15 @@ function headlines(
   if (refused) findCheck(d, FIRST_AUDIT[name]).technical_seo!.score = null;
   const out = [rowOf(d, name, id), headOf(d, name, id)];
   const v = resultOf(d, name);
-  if (v.first.kind === 'fix' && v.first.title === f.title) out.push(v.first.body);
+  // The challenged slot is the edge fix to confirm: its card states what was measured, not the
+  // fix's effect, so it is not one of the headlines this collects.
+  if (v.first.kind === 'fix' && !v.first.confirm && v.first.title === f.title)
+    out.push(v.first.body);
   const seg = segmentOf(d, name, f);
   const open = seg.open.find((x) => x.id === id);
   if (open) out.push(`${open.points} ${open.unit}`);
   // each slot reaches the views it is chosen for, so the property cannot pass by reaching none
-  expect(out).toHaveLength(name === 'challenged-site' ? 4 : 2);
+  expect(out).toHaveLength(name === 'challenged-site' ? 3 : 2);
   return out;
 }
 

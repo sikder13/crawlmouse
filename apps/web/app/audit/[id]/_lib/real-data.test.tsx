@@ -176,12 +176,16 @@ describe('/audit/[id]: the result of a measured check, read by a visitor', () =>
       expect(STEPS.test(html(<CheckPage read={read} />).replace(/&#x27;/g, "'"))).toBe(has);
     }
     // S-07: with no packet, no fix has steps, so none is in Fix now and none is named first. The
-    // card says nothing material is wrong, offers no steps, and still gives one action.
+    // card asks for a review (never "nothing material is wrong" while findings exist), offers no
+    // steps, and still gives one action.
     const bare = shaped(null);
     const data = resultOf(bare);
     expect(data.triage.fixNow).toEqual([]);
     expect(data.triage.needsReview.find((r) => r.id === fix.id)?.reasons).toContain('no_steps');
-    expect(data.first).toMatchObject({ kind: 'review', title: 'Nothing material is wrong.' });
+    expect(data.first).toMatchObject({ kind: 'review', label: 'Needs your review' });
+    expect(data.first.title).toMatch(
+      /^No confirmed fix to start with\. .+ need(s)? a look first\.$/,
+    );
     expect(STEPS.test(data.first.body)).toBe(false);
     const markup = html(<CheckPage read={bare} />).replace(/&#x27;/g, "'");
     expect(STEPS.test(markup)).toBe(false);
