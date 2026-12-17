@@ -38,8 +38,8 @@ const NOSCRIPT_JS_NOTICE = /enable JavaScript|requires JavaScript|need.*JavaScri
 // heading, video, list, ...). Branch (c) additionally REQUIRES a script bundle — a page with no
 // JavaScript at all cannot be client-rendered — so a CSS/SVG-heavy static splash, an image
 // gallery, a video landing, or a script-free landing page can never trip it.
-const MIN_LINKS_FOR_COMBO = 3;   // a real navigable page almost always has >= 3 links
-const MAX_SHELL_TEXT = 64;       // a blank shell carries almost no inline text (e.g. "Loading…")
+const MIN_LINKS_FOR_COMBO = 3; // a real navigable page almost always has >= 3 links
+const MAX_SHELL_TEXT = 64; // a blank shell carries almost no inline text (e.g. "Loading…")
 // Elements that constitute REAL rendered content. If any survives the strip below, the body is
 // not a blank shell and branch (c) must not fire.
 const CONTENT_SELECTOR =
