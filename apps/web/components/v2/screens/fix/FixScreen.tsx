@@ -19,6 +19,17 @@ import styles from './FixScreen.module.css';
 import { LiveActions } from '../account/LiveActions';
 import { FixStateLive } from './FixStateLive';
 import { CodeSpans } from './CodeSpans';
+import { TicketCard, type TicketCopied } from './TicketCard';
+import type { FindingTicket } from '../../../../lib/v2/view/ticket';
+
+/** S-10: the live fix page's client summary and developer ticket card. */
+export interface FixTicketView {
+  data: FindingTicket;
+  event: TicketCopied;
+  send: ActionView | null;
+  href: string | null;
+  remaining?: string | null;
+}
 
 /**
  * The packet card of an open fix: the packet as written for the chosen framework and what to do
@@ -105,11 +116,13 @@ export function FixScreen({
   support,
   developer,
   notice,
+  ticket,
 }: {
   data: FixView;
   support?: string;
   developer?: ActionView | null;
   notice?: NoticeView | null;
+  ticket?: FixTicketView | null;
 }) {
   const { frame, head } = data;
   const copies = data.kind === 'open' && data.packet !== null;
@@ -278,6 +291,20 @@ export function FixScreen({
           </PacketChoice>
         </section>
       )}
+
+      {data.kind === 'open' && ticket ? (
+        <div data-v2-addition="" data-v2-fix-ticket="">
+          <LiveActions>
+            <TicketCard
+              data={ticket.data}
+              event={ticket.event}
+              send={ticket.send}
+              href={ticket.href}
+              remaining={ticket.remaining ?? null}
+            />
+          </LiveActions>
+        </div>
+      ) : null}
 
       {data.keep && frame.keptUntil ? (
         <KeepBar domain={frame.domain} expires={frame.keptUntil} inline={data.keep} />

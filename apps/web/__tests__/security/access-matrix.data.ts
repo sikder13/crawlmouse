@@ -1926,13 +1926,13 @@ const LIBS: readonly Spec[] = [
     identity: 'a member of the account that keeps the check',
     gate: 'member',
     detail:
-      'The Without-JS page’s full-render control (row 17): read with the service role only for a kept check, after `readableCheck` has found its reader a member of the keeping account; an unkept check reads nothing.',
+      'The Without-JS page’s full-render control (row 17) and the Fix page’s Free developer-ticket count (S-10): read with the service role only for a kept check, after `readableCheck` has found its reader a member of the keeping account; an unkept check reads nothing.',
     check: at('lib/v2/pipeline/load-for.ts', 'readableCheck'),
     proof: by(
       'app/audit/[id]/_lib/full-render-read.test.ts',
       'an unkept check opens no service-role client and shows no control',
     ),
-    calls: 1,
+    calls: 2,
   },
   {
     path: 'apps/web/app/api/checks/[id]/_lib/deps.ts',
