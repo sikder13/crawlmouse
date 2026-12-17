@@ -30,3 +30,6 @@ infra/supabase/email-templates/*.html
 # Rendered by react-dom/server; the global-error baseline test compares it byte-for-byte with the
 # render (apps/web/__tests__/v2/global-error-baseline.test.tsx).
 apps/web/__tests__/v2/__snapshots__/*.html
+
+# The embed badge HTML baseline: compared byte-for-byte with the route's response by safety-net.spec.ts.
+tests/visual/__snapshots__/*.html
