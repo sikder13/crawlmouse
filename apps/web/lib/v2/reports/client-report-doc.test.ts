@@ -128,6 +128,62 @@ describe('fixes shipped since the last report (R-1)', () => {
     ]);
   });
 
+  describe('where: the real address the re-check read, else the template pattern', () => {
+    const page = BAD.page_results[0]!;
+    /** The verified fix scoped to `/blog/{slug}`, and page rows of the verifying check (`S2B`). */
+    function scoped(rows: Array<{ url: string; template_key: string; status_code?: number }>) {
+      return {
+        ...BAD,
+        fixes: BAD.fixes.map((f) =>
+          f.id === VERIFIED_FIX ? { ...f, template_key: '/blog/{slug}' } : f,
+        ),
+        page_results: [
+          ...BAD.page_results,
+          ...rows.map((r) => ({ ...page, check_id: S2B, status_code: 200, ...r })),
+        ],
+      } as ViewDataset;
+    }
+    const whereIn = (d: ViewDataset) =>
+      fixesVerifiedBetween(d, check(d, S2A), check(d, S2B)).map((f) => f.where);
+
+    it('one page of the template at the verifying check: its real address', () => {
+      const d = scoped([
+        { url: 'https://nahltech.com/blog/first', template_key: '/blog/{slug}' },
+        { url: 'https://nahltech.com/about', template_key: '/about' },
+      ]);
+      expect(whereIn(d)).toEqual(['https://nahltech.com/blog/first']);
+    });
+
+    it('several pages: the first address, and how many more', () => {
+      const d = scoped([
+        { url: 'https://nahltech.com/blog/zeta', template_key: '/blog/{slug}' },
+        { url: 'https://nahltech.com/blog/alpha', template_key: '/blog/{slug}' },
+        { url: 'https://nahltech.com/blog/mid', template_key: '/blog/{slug}' },
+      ]);
+      expect(whereIn(d)).toEqual(['https://nahltech.com/blog/alpha and 2 more pages']);
+    });
+
+    it('no readable page of the template at that check: falls back to the pattern', () => {
+      const gone = scoped([
+        { url: 'https://nahltech.com/blog/gone', template_key: '/blog/{slug}', status_code: 404 },
+      ]);
+      expect(whereIn(gone)).toEqual(['https://nahltech.com/blog/{slug}']);
+      // Rows of another check do not stand in for the verifying check's.
+      const other = scoped([]);
+      other.page_results.push({
+        ...page,
+        check_id: S2A,
+        url: 'https://nahltech.com/blog/old',
+        template_key: '/blog/{slug}',
+      });
+      expect(whereIn(other)).toEqual(['https://nahltech.com/blog/{slug}']);
+    });
+
+    it('a fix with no template keeps the site’s address', () => {
+      expect(whereIn(BAD)).toEqual(['https://nahltech.com/']);
+    });
+  });
+
   it('does not list a fix only marked done, nor one a re-check found again', () => {
     // Fix 2 of site 1 was marked done and reopened at the fourth check.
     expect(fixesVerifiedBetween(BAD, check(BAD, S1[2]!), check(BAD, S1[3]!))).toEqual([]);

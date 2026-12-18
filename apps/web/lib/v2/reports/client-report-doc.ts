@@ -35,6 +35,8 @@ export const CLIENT_REPORT_COPY = {
   fix: 'Fix',
   where: 'Where',
   verified: 'Date verified',
+  morePages: (url: string, more: number) =>
+    `${url} and ${count(more)} more ${plural(more, 'page', 'pages')}`,
 
   noTrend: 'First report: no trend yet.',
   trendCaption: (n: number) => `The last ${count(n)} checks, oldest first`,
@@ -63,7 +65,8 @@ export const CLIENT_REPORT_COPY = {
 
 const C = CLIENT_REPORT_COPY;
 
-type Records = Pick<ViewDataset, 'checks' | 'fixes' | 'fix_events' | 'sites'>;
+type Records = Pick<ViewDataset, 'checks' | 'fixes' | 'fix_events' | 'sites'> &
+  Partial<Pick<ViewDataset, 'page_results'>>;
 
 const graded = (c: Check) => c.status === 'finished' || c.status === 'partial';
 
@@ -126,6 +129,33 @@ export interface ShippedFix {
 }
 
 /**
+ * Where a shipped fix is. The address of a page of its template that the verifying check read, when
+ * the records hold that check's page rows; with more than one such page, the first by address and how
+ * many more. Otherwise the template's pattern on the site's host, or the host's home page for a fix
+ * with no template.
+ */
+export function whereOf(
+  d: Partial<Pick<ViewDataset, 'page_results'>>,
+  fix: Fix,
+  verifiedBy: string,
+  host: string | null,
+): string {
+  const key = fix.template_key;
+  if (key !== null) {
+    const urls = (d.page_results ?? [])
+      .filter((p) => p.check_id === verifiedBy && p.template_key === key)
+      .filter((p) => p.status_code >= 200 && p.status_code < 300)
+      .map((p) => p.url)
+      .sort();
+    const [first] = urls;
+    if (first !== undefined) {
+      return urls.length === 1 ? first : C.morePages(first, urls.length - 1);
+    }
+  }
+  return host === null ? C.notMeasured : `https://${host}${key ?? '/'}`;
+}
+
+/**
  * The fixes a check after `earlier` and up to `now` verified, and that still stand verified at
  * `now`'s finish; oldest verification first. A fix only marked done has no `verified` event and is
  * not listed.
@@ -152,11 +182,10 @@ export function fixesVerifiedBetween(d: Records, earlier: Check, now: Check): Sh
       .sort((a, b) => instant(a.at) - instant(b.at));
     const last = measured.at(-1);
     if (last?.kind !== 'verified' || !inWindow.has(last.check_id)) continue;
-    const host = site?.host ?? null;
     shipped.push({
       fixId: fix.id,
       title: fix.title,
-      where: host === null ? C.notMeasured : `https://${host}${fix.template_key ?? '/'}`,
+      where: whereOf(d, fix, last.check_id, site?.host ?? null),
       verifiedAt: last.at,
     });
   }
