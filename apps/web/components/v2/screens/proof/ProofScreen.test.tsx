@@ -505,6 +505,25 @@ describe('D2’s shared report layout', () => {
     expect(css).not.toContain('.crumb > :last-child');
   });
 
+  // R-1 re-audit: at 390 the fixes table squeezed each column to its longest word, drawing the fix
+  // title a word a line and cutting the date column at the card's edge. On a phone a cell keeps a
+  // readable width and breaks only between words, so a table too wide scrolls in its region.
+  it('keeps a table’s columns readable on a phone, so a wide table scrolls instead of squeezing', () => {
+    const css = readFileSync(join(__dirname, 'ProofScreen.module.css'), 'utf8').replace(
+      /\s+/g,
+      ' ',
+    );
+    const phone = css.slice(css.indexOf('@media (max-width: 760px)'));
+    expect(phone).toContain(
+      '.tableWrap th, .tableWrap td { min-width: 112px; overflow-wrap: normal; word-break: normal; }',
+    );
+    // Outside the phone rule no cell may break inside a word either.
+    const desktop = css.slice(0, css.indexOf('@media (max-width: 760px)'));
+    const tableRules = desktop.match(/\.tableWrap[^{]*\{[^}]*\}/g) ?? [];
+    expect(tableRules.length).toBeGreaterThan(0);
+    for (const rule of tableRules) expect(rule).not.toMatch(/overflow-wrap: anywhere|break-all/);
+  });
+
   it('draws the arrow from its attribute, so the span carries no text node', () => {
     const arrow = page(doc).querySelector('[data-v2-pair-sides] > [aria-hidden]')!;
     expect(arrow.textContent).toBe('');

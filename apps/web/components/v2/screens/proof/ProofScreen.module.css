@@ -278,6 +278,18 @@
     padding: 16px;
   }
 
+  /* A table too wide for a phone's card scrolls in its region (Table's `.scroll`) at readable
+     column widths, rather than squeezing each column to its longest word: at 390 the fixes table
+     drew its fix title a word a line and cut its date column at the card's edge. Here a cell keeps
+     112px of text and a line breaks between words. Checked in a browser at 390 and 1280 by
+     tests/visual/client-report-table-fit.spec.ts. */
+  .tableWrap th,
+  .tableWrap td {
+    min-width: 112px;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+
   .sides {
     grid-template-columns: 1fr;
   }
