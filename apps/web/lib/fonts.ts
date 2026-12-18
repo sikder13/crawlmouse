@@ -1,22 +1,31 @@
-import { Fraunces, Geist, Geist_Mono } from 'next/font/google';
+import localFont from 'next/font/local';
 
-export const fraunces = Fraunces({
-  subsets: ['latin'],
+export const fraunces = localFont({
+  src: './font-files/fraunces-variable.woff2',
+  weight: '100 900',
+  style: 'normal',
   variable: '--font-fraunces',
   display: 'swap',
-  axes: ['SOFT', 'WONK', 'opsz'],
+  adjustFontFallback: 'Times New Roman',
+  declarations: [{ prop: 'font-family', value: "'Fraunces'" }],
 });
 
-export const geist = Geist({
-  subsets: ['latin'],
+export const geist = localFont({
+  src: './font-files/geist-variable.woff2',
+  weight: '100 900',
+  style: 'normal',
   variable: '--font-geist',
   display: 'swap',
+  declarations: [{ prop: 'font-family', value: "'Geist'" }],
 });
 
-export const geistMono = Geist_Mono({
-  subsets: ['latin'],
+export const geistMono = localFont({
+  src: './font-files/geist-mono-variable.woff2',
+  weight: '100 900',
+  style: 'normal',
   variable: '--font-geist-mono',
   display: 'swap',
+  declarations: [{ prop: 'font-family', value: "'Geist Mono'" }],
 });
 
 /*

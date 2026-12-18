@@ -22,10 +22,10 @@ export default defineConfig({
       'server-only': fileURLToPath(
         new URL('./__tests__/helpers/server-only-stub.ts', import.meta.url),
       ),
-      // `next/font/google` is filled in by Next's compiler only; under vitest each loader returns a
-      // font with no class (the stub names the loaders the app uses).
-      'next/font/google': fileURLToPath(
-        new URL('./__tests__/helpers/next-font-google-stub.ts', import.meta.url),
+      // `next/font/local` is filled in by Next's compiler only; under vitest the loader returns a
+      // font with no class.
+      'next/font/local': fileURLToPath(
+        new URL('./__tests__/helpers/next-font-local-stub.ts', import.meta.url),
       ),
     },
   },
