@@ -13,9 +13,13 @@
  *
  * `retest_requested {finding_type, scheduled, plan}` is sent once, when the retest starts: its
  * re-check was queued now or joined the one this 2-minute bucket already queued. A retest whose
- * re-check was not queued, and a refused one, sends nothing.
+ * re-check was not queued, and a refused one, sends no `retest_requested`.
+ *
+ * As Mark done does, `fix_marked_done {type}` is sent for the call that marked the fix, and
+ * `check_started` when its re-check created a check. A refused retest sends neither.
  */
 import { GATES } from '../../entitlement-v2';
+import { checkStarted } from './events';
 import type { FixDeps, FixCaller } from './fixes';
 import { reach, visible } from './fixes';
 import type { RecheckOutcome, RequestRecheck } from './recheck';
@@ -57,6 +61,8 @@ export async function retest(
     if (m.outcome === 'not_found' || m.outcome === 'removed') return notFound();
     marked = m.outcome === 'marked';
   }
+  const who = { accountId: r.site.account_id, userId: caller.userId };
+  if (marked) await deps.capture('fix_marked_done', who, { type: r.fix.type });
 
   const outcome: RecheckOutcome = await deps.requestRecheck({
     siteId: r.site.id,
@@ -64,13 +70,16 @@ export async function retest(
     cap: r.entitlement.gates.manualChecksPerSiteDay,
     requestedByUserId: caller.userId,
   });
+  if (outcome.queued && outcome.created) {
+    await deps.capture('check_started', who, checkStarted('fix_recheck', outcome.checkId));
+  }
   const started = outcome.queued;
   if (started) {
-    await deps.capture(
-      'retest_requested',
-      { accountId: r.site.account_id, userId: caller.userId },
-      { finding_type: r.fix.type, scheduled: false, plan: tier },
-    );
+    await deps.capture('retest_requested', who, {
+      finding_type: r.fix.type,
+      scheduled: false,
+      plan: tier,
+    });
   }
   return Response.json({
     status: started ? 'retest_started' : 'retest_not_started',
