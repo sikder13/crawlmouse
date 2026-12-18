@@ -80,13 +80,24 @@ const V1_CREAM = 'rgb(253, 250, 245)';
  * (kept-preview/_lib/kept-renders.tsx). Their fonts and canvas are recorded and printed, not failed
  * on. A later phase that moves a page's body to v2 removes its entry here, and the check holds it.
  */
-/** Issue #424 (Phase 1a): the kept previews whose body is native v2 now, held by the check. */
+/**
+ * The kept previews whose body is native v2 now, held by the check: Phase 1a's (issue #424) and
+ * Phase 1b's (issue #425).
+ */
 const NATIVE_V2_KEPT: readonly string[] = [
   'blog',
   'blog-research',
   'blog-post',
   'guides',
   'author',
+  'ai-readiness-checker',
+  'status',
+  'privacy',
+  'terms',
+  'aup',
+  'subprocessors',
+  'bot',
+  'takedown',
 ];
 const KNOWN_V1_BODY: readonly string[] = KEPT_PAGES.flatMap((p) =>
   NATIVE_V2_KEPT.includes(p.slug) ? [p.v1] : [p.v1, p.v2],

@@ -164,3 +164,76 @@ for (const p of KEPT_PAGES.filter((x) => (BLOG_KEPT_SLUGS as readonly string[]).
     });
   }
 }
+
+/**
+ * Issue #425: the checker, status, legal, bot and takedown pages, drawn natively on v2 (their kept
+ * previews, which `kept-preview.test.tsx` holds equal to the served targets). The same checks as
+ * the blog pages above, read from the page's own content (`[data-v2-native]`): no element in
+ * Fraunces, Geist or Geist Mono; each heading in the condensed face and the text in Plex Sans; no
+ * computed weight of 700 or more. These eight were on the safety net's known-v1 list
+ * (safety-net.spec.ts) and are off it now.
+ */
+const NATIVE_KEPT_SLUGS = [
+  'ai-readiness-checker',
+  'status',
+  'privacy',
+  'terms',
+  'aup',
+  'subprocessors',
+  'bot',
+  'takedown',
+] as const;
+
+for (const p of KEPT_PAGES.filter((x) =>
+  (NATIVE_KEPT_SLUGS as readonly string[]).includes(x.slug),
+)) {
+  for (const colorScheme of SCHEMES) {
+    test.describe(`native kept fonts ${colorScheme}`, () => {
+      test.use({ viewport: { width: 1280, height: HEIGHT[1280] }, colorScheme });
+
+      test(`${p.name}: IBM Plex only, headings condensed, no weight of 700 or more`, async ({
+        page,
+      }) => {
+        await openPreview(page, p.v2);
+        const seen = await page.evaluate(async () => {
+          await document.fonts.ready;
+          const first = (el: Element) =>
+            (getComputedStyle(el).fontFamily.split(',')[0] ?? '').replace(/["']/g, '').trim();
+          const shell = document.querySelector('[data-v2-shell]')!;
+          const content = document.querySelector('[data-v2-native]')!;
+          const all = Array.from(shell.querySelectorAll('*')).filter(
+            (el) => !el.closest('script, style, noscript, template'),
+          );
+          const body = content.querySelector('main p') ?? content.querySelector('main');
+          return {
+            text: body ? first(body) : null,
+            headings: [
+              ...new Set(
+                Array.from(content.querySelectorAll('h1, h2, h3')).map(
+                  (h) => `${h.tagName}: ${first(h)}`,
+                ),
+              ),
+            ],
+            families: [...new Set(all.map((el) => first(el)))],
+            heavy: all
+              .filter((el) => Number(getComputedStyle(el).fontWeight) >= 700)
+              .map(
+                (el) =>
+                  `${el.tagName.toLowerCase()}: ${(el.textContent ?? '').trim().slice(0, 40)}`,
+              )
+              .slice(0, 20),
+            loaded: Array.from(document.fonts)
+              .filter((f) => f.status === 'loaded')
+              .map((f) => f.family.replace(/["']/g, '')),
+          };
+        });
+        expect(seen.text).toBe('IBM Plex Sans');
+        expect(seen.headings.length).toBeGreaterThan(0);
+        for (const h of seen.headings) expect(h).toMatch(/: IBM Plex Sans Condensed$/);
+        expect(seen.families.filter((f) => /fraunces|geist/i.test(f))).toEqual([]);
+        expect(seen.loaded.filter((f) => /fraunces|geist/i.test(f))).toEqual([]);
+        expect(seen.heavy, 'no element computes to 700 or more').toEqual([]);
+      });
+    });
+  }
+}

@@ -355,11 +355,6 @@
     },
     {
       "rule": "uppercase",
-      "file": "apps/web/components/v2/longform/longform.module.css",
-      "maxCount": 3
-    },
-    {
-      "rule": "uppercase",
       "file": "apps/web/components/v2/screens/agencies/AgenciesScreen.module.css",
       "maxCount": 2
     },
