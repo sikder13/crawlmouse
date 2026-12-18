@@ -7,7 +7,7 @@ import { AuditNotice } from '../../../../components/v2/screens/result/ResultStat
 import { ExplorerScreen } from '../../../../components/v2/screens/map/ExplorerScreen';
 import type { NoticeView } from '../../../../components/v2/screens/account/Notice';
 import { LiveActions } from '../../../../components/v2/screens/account/LiveActions';
-import { FixScreen } from '../../../../components/v2/screens/fix/FixScreen';
+import { FixScreen, type FixTicketView } from '../../../../components/v2/screens/fix/FixScreen';
 import { AccessScreen } from '../../../../components/v2/screens/segment/AccessScreen';
 import { ChangesScreen } from '../../../../components/v2/screens/segment/ChangesScreen';
 import { ContentScreen } from '../../../../components/v2/screens/segment/ContentScreen';
@@ -25,7 +25,11 @@ import { supabaseAdmin } from '../../../../lib/supabase/admin';
 import { findCheck } from '../../../../lib/v2/fixtures';
 import { supportMailto } from '../../../../lib/v2/support/mailto';
 import { emailDeveloperAction } from '../../../../lib/v2/view/account-actions';
+import { TICKETS_PER_ACCOUNT } from '../../../../lib/v2/account/ticket-limits';
+import { supabaseFixesStore } from '../../../../lib/v2/account/fixes-store';
+import { TICKET_COPY } from '../../../../lib/v2/copy/ticket';
 import { fixView } from '../../../../lib/v2/view/fix';
+import { fixTicket } from '../../../../lib/v2/view/fix-ticket';
 import { isFreeFix } from '../../../../lib/v2/view/free-fixes';
 import { linkMapView } from '../../../../lib/v2/view/link-map';
 import { accessView } from '../../../../lib/v2/view/segment/access';
@@ -142,17 +146,85 @@ export async function SegmentPage({ id, segment }: { id: string; segment: Segmen
  * open fix of a kept audit, whose reader `readableCheck` has found to be a member, and only with a
  * packet, since the mail is the packet.
  */
-export function fixOf(read: ReadyCheck, fixId: string, recheck: RecheckAfterMark | null = null) {
+/**
+ * S-10: how many developer tickets a Free keeping account has sent so far, so the fix page's
+ * TicketCard shows the Free 3-ticket counter and hides the send form once spent. Only runs on a
+ * kept Free check whose reader `readableCheck` has already proven a member; an unkept or paid check
+ * opens no service-role client. A read that fails never fails the page (the route still enforces the
+ * limit).
+ */
+export async function freeTicketsUsed(read: ReadyCheck): Promise<number | null> {
+  if (!read.kept || read.plan !== 'free') return null;
+  const check = findCheck(read.dataset, read.checkId);
+  const accountId = read.dataset.sites.find((s) => s.id === check.site_id)?.account_id ?? null;
+  if (accountId === null) return null;
+  try {
+    return await supabaseFixesStore(supabaseAdmin()).ticketsSent(accountId);
+  } catch {
+    return null;
+  }
+}
+
+function ticketOf(
+  read: ReadyCheck,
+  fixId: string,
+  fixType: string,
+  title: string,
+  canEmail: boolean,
+  ticketsUsed: number | null,
+): FixTicketView | null {
+  const data = fixTicket(read.dataset, read.checkId, fixId);
+  if (!data) return null;
+  const cap = TICKETS_PER_ACCOUNT[read.plan];
+  let send: ReturnType<typeof emailDeveloperAction> | null = null;
+  let remaining: string | null = null;
+  if (canEmail) {
+    if (cap !== null && ticketsUsed !== null) {
+      const left = Math.max(0, cap - ticketsUsed);
+      remaining = TICKET_COPY.remaining(left, cap);
+      send =
+        left > 0 ? emailDeveloperAction(fixId, TICKET_COPY.actions.send, `about: ${title}`) : null;
+    } else {
+      send = emailDeveloperAction(fixId, TICKET_COPY.actions.send, `about: ${title}`);
+    }
+  }
+  return {
+    data,
+    event: { finding_type: fixType, surface: 'result', plan: read.plan },
+    send,
+    href: null,
+    remaining,
+  };
+}
+
+export function fixOf(
+  read: ReadyCheck,
+  fixId: string,
+  recheck: RecheckAfterMark | null = null,
+  ticketsUsed: number | null = null,
+) {
   const fix = read.dataset.fixes.find((f) => f.id === fixId);
   if (!fix) return null;
   const check = findCheck(read.dataset, read.checkId);
   const site = read.dataset.sites.find((s) => s.id === check.site_id);
   const view = fixView(read.dataset, read.checkId, fixId, { ...viewOptions(read), recheck });
+  const isKept = view.frame.keptUntil === null;
   return {
     view,
     developer:
-      view.kind === 'open' && view.packet !== null && view.frame.keptUntil === null
+      view.kind === 'open' && view.packet !== null && isKept
         ? emailDeveloperAction(fixId, 'Email this fix to my developer', `about: ${view.head.title}`)
+        : null,
+    ticket:
+      view.kind === 'open'
+        ? ticketOf(
+            read,
+            fixId,
+            fix.type,
+            view.head.title,
+            isKept && view.packet !== null,
+            ticketsUsed,
+          )
         : null,
     type: fix.type,
     free: isFreeFix(read.dataset, check, fix),
@@ -190,7 +262,8 @@ export function FixBody({
         data={found.view}
         support={found.support}
         developer={found.developer}
-        notice={found.developer ? notice : null}
+        ticket={found.ticket}
+        notice={found.developer || found.ticket?.send ? notice : null}
       />
     </AuditPageProvider>
   );
@@ -211,10 +284,15 @@ export async function FixPage({
   // before (journey 6c). Only a kept audit's fix can be marked, so only it is read.
   const own = findCheck(read.dataset, read.checkId);
   const kept = read.dataset.sites.some((s) => s.id === own.site_id && s.account_id !== null);
-  const recheck = kept
-    ? recheckAfterMark(await siteCheckRows(own.site_id), read.dataset.fix_events, fixId)
-    : null;
-  const found = fixOf(read, fixId, recheck);
+  const [recheck, ticketsUsed] = await Promise.all([
+    kept
+      ? siteCheckRows(own.site_id).then((rows) =>
+          recheckAfterMark(rows, read.dataset.fix_events, fixId),
+        )
+      : Promise.resolve(null),
+    freeTicketsUsed(read),
+  ]);
+  const found = fixOf(read, fixId, recheck, ticketsUsed);
   if (!found) notFound();
   return (
     <>
