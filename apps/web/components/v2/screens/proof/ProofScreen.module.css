@@ -282,9 +282,12 @@
      column widths, rather than squeezing each column to its longest word: at 390 the fixes table
      drew its fix title a word a line and cut its date column at the card's edge. Here a cell keeps
      112px of text and a line breaks between words. Checked in a browser at 390 and 1280 by
-     tests/visual/client-report-table-fit.spec.ts. */
+     tests/visual/client-report-table-fit.spec.ts. The page sets `box-sizing: border-box` on every
+     element (app/globals.css), which made the 112px include the cell's side padding: CI measured
+     80px of text (112 less 2 × 16px). `content-box` makes the minimum the text's own width. */
   .tableWrap th,
   .tableWrap td {
+    box-sizing: content-box;
     min-width: 112px;
     overflow-wrap: normal;
     word-break: normal;

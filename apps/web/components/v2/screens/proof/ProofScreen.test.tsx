@@ -514,9 +514,14 @@ describe('D2’s shared report layout', () => {
       ' ',
     );
     const phone = css.slice(css.indexOf('@media (max-width: 760px)'));
+    // The minimum is the text's width: app/globals.css sets `box-sizing: border-box` on every
+    // element, and under it the 112px held the cell's padding too, leaving 80px of text (CI run
+    // 50343455846). content-box keeps the padding outside the minimum.
     expect(phone).toContain(
-      '.tableWrap th, .tableWrap td { min-width: 112px; overflow-wrap: normal; word-break: normal; }',
+      '.tableWrap th, .tableWrap td { box-sizing: content-box; min-width: 112px; overflow-wrap: normal; word-break: normal; }',
     );
+    const globals = readFileSync(join(__dirname, '../../../../app/globals.css'), 'utf8');
+    expect(globals.replace(/\s+/g, ' ')).toContain('* { box-sizing: border-box;');
     // Outside the phone rule no cell may break inside a word either.
     const desktop = css.slice(0, css.indexOf('@media (max-width: 760px)'));
     const tableRules = desktop.match(/\.tableWrap[^{]*\{[^}]*\}/g) ?? [];
