@@ -101,6 +101,9 @@ const statusOf = async (id: string) =>
   ).rows[0]!.status;
 const events = () =>
   h.posthog.filter((p) => p.event === 'retest_requested' || p.event === 'fix_verified');
+/** Mark done's two events, which a retest that marks a fix or creates a check sends too. */
+const markEvents = () =>
+  h.posthog.filter((p) => p.event === 'fix_marked_done' || p.event === 'check_started');
 
 describe('POST /api/fixes/[id]/retest', () => {
   it('404 with V2_CHECKS_PUBLIC unset, before anything else runs', async () => {
@@ -152,6 +155,7 @@ describe('POST /api/fixes/[id]/retest', () => {
     expect(await statusOf(fw.ranked[1]!)).toBe('open');
     expect(h.log).not.toContain('requestRecheck');
     expect(events()).toEqual([]);
+    expect(markEvents()).toEqual([]);
   });
 
   it('Pro is not limited: a second proof on the site may be retested', async () => {
@@ -203,5 +207,40 @@ describe('POST /api/fixes/[id]/retest', () => {
     expect(status).toBe(200);
     expect(body).toMatchObject({ status: 'retest_not_started', recheck: { reason: 'capped' } });
     expect(events()).toEqual([]);
+  });
+
+  it('as Mark done: fix_marked_done for the call that marks, check_started when the re-check created a check', async () => {
+    const id = fw.ranked[2]!;
+    expect(await statusOf(id)).toBe('open');
+    const [status, body] = await answer(await post(id));
+    expect([status, body.status, body.marked]).toEqual([200, 'retest_started', true]);
+    expect(markEvents().map((p) => [p.event, p.properties])).toEqual([
+      ['fix_marked_done', expect.objectContaining({ type: expect.any(String) })],
+      [
+        'check_started',
+        expect.objectContaining({
+          trigger: 'fix_recheck',
+          check_ref: expect.any(String),
+          account_id: fw.w.accountId,
+        }),
+      ],
+    ]);
+
+    // Again: the fix is already marked and the re-check joins the queued one, so neither is sent.
+    h.posthog.length = 0;
+    h.outcome = { queued: true, checkId: '7a000000-0000-4000-8000-000000000001', created: false };
+    const [, again] = await answer(await post(id));
+    expect([again.status, again.marked]).toEqual(['retest_started', false]);
+    expect(markEvents()).toEqual([]);
+    expect(events().map((p) => p.event)).toEqual(['retest_requested']);
+  });
+
+  it('a mark whose re-check was not queued still sends fix_marked_done, and no check_started', async () => {
+    const id = fw.ranked[3]!;
+    expect(await statusOf(id)).toBe('open');
+    h.outcome = { queued: false, reason: 'capped', nextAllowedAt: '2026-12-18T00:00:00Z' };
+    const [status, body] = await answer(await post(id));
+    expect([status, body.status, body.marked]).toEqual([200, 'retest_not_started', true]);
+    expect(markEvents().map((p) => p.event)).toEqual(['fix_marked_done']);
   });
 });

@@ -230,6 +230,7 @@ export const EVENT_REGISTRY: Record<EventName, EventEntry> = {
       server('app/api/sites/route.ts', USER, 'request', CHECK_STARTED),
       server('app/api/sites/[id]/checks/route.ts', USER, 'request', CHECK_STARTED),
       server('lib/v2/account/fixes.ts', USER, 'request', CHECK_STARTED),
+      server('lib/v2/account/retest.ts', USER, 'request', CHECK_STARTED),
     ],
   },
   check_finished: {
@@ -271,7 +272,12 @@ export const EVENT_REGISTRY: Record<EventName, EventEntry> = {
   keep_clicked: {
     senders: [browser('components/v2/screens/result/KeepBar.tsx', ['from', 'check_ref'])],
   },
-  fix_marked_done: { senders: [server('lib/v2/account/fixes.ts', USER, 'request', ['type'])] },
+  fix_marked_done: {
+    senders: [
+      server('lib/v2/account/fixes.ts', USER, 'request', ['type']),
+      server('lib/v2/account/retest.ts', USER, 'request', ['type']),
+    ],
+  },
   fix_closed: {
     senders: [
       server('lib/v2/pipeline/persist.ts', account('account:<id>'), 'no_request', [

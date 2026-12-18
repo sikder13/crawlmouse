@@ -155,4 +155,49 @@ describe('FixScreen, the fix proof card (S-14)', () => {
     });
     expect(wrap.textContent).toContain('Free includes 1 proof per site');
   });
+
+  it('Retest’s status region is in the page before the click, and focus lands on it once the button goes', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        Response.json({
+          status: 'retest_started',
+          marked: true,
+          recheck: { queued: true, created: true },
+        }),
+      ),
+    );
+    draw({ card: null, retest: { ...offer, label: C.retest } });
+    const wrap = host.querySelector('[data-v2-retest]')!;
+    const region = wrap.querySelector('[role="status"]');
+    expect(region).not.toBeNull();
+    expect(region!.textContent).toBe('');
+    const button = wrap.querySelector('button')!;
+    button.focus();
+    await act(async () => {
+      button.click();
+    });
+    expect(wrap.querySelector('button')).toBeNull();
+    expect(wrap.querySelector('[role="status"]')).toBe(region);
+    expect(region!.textContent).toContain('Retest started.');
+    expect(document.activeElement).toBe(region);
+  });
+
+  it('a refused Retest keeps the button, and focus with it', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        Response.json({ code: 'upgrade_required', gate: 'fixProofs' }, { status: 402 }),
+      ),
+    );
+    draw({ card: null, retest: { ...offer, label: C.retest } });
+    const wrap = host.querySelector('[data-v2-retest]')!;
+    const region = wrap.querySelector('[role="status"]');
+    await act(async () => {
+      wrap.querySelector('button')!.click();
+    });
+    expect(wrap.querySelector('button')).not.toBeNull();
+    expect(wrap.querySelector('[role="status"]')).toBe(region);
+    expect(document.activeElement).not.toBe(region);
+  });
 });
