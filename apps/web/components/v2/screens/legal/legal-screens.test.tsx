@@ -19,6 +19,12 @@ import { BotScreen } from './BotScreen';
 import { StatusScreen } from '../status/StatusScreen';
 import { AiReadinessCheckerScreen } from '../ai-readiness/AiReadinessCheckerScreen';
 import lf from '../../longform/longform.module.css';
+import { KEPT_PREVIEW_INDEX } from '../../../../app/(v2-preview)/kept-preview/_lib/kept-index';
+import {
+  EXTRA_WIDTHS,
+  PHASE_1B_SLUGS,
+  SUBPROCESSORS_SCROLL,
+} from '../../../../../../tests/visual/kept-native';
 
 vi.mock('next/navigation', async (actual) => ({
   ...(await actual<typeof import('next/navigation')>()),
@@ -148,6 +154,15 @@ describe('LongformScreen', () => {
     ]);
   });
 
+  // tests/visual waits on this selector for the shade's mark before it captures the page.
+  it('names the subprocessors table’s shaded scroll region in the visual harness’s selector', () => {
+    const doc = docOf(<SubprocessorsScreen />);
+    const found = doc.querySelectorAll(SUBPROCESSORS_SCROLL);
+    expect(found).toHaveLength(1);
+    expect(found[0]!.querySelector('table[aria-label="Subprocessors"]')).not.toBeNull();
+    expect(found[0]!.parentElement!.className).toMatch(/_shade_/);
+  });
+
   it('boxes a boxed section with its heading inside', () => {
     const doc = docOf(
       <LongformScreen title="T" sections={[{ heading: 'One', body: <p>a</p>, boxed: true }]} />,
@@ -263,5 +278,53 @@ describe('the new code keeps the design rules (acceptance criteria 3, 9, 12)', (
   it('the contents label is sentence case: no all-caps eyebrow in the long-form styles', () => {
     const css = strip(readFileSync(join(__dirname, '../../longform/longform.module.css'), 'utf8'));
     expect(css).not.toMatch(/text-transform\s*:\s*uppercase/);
+  });
+});
+
+// The visual baselines (criterion 7): the eight pages at the six test widths, light and dark.
+// visual.spec.ts draws 1280 and 390; kept-native-v2.spec.ts draws the other four.
+describe('the eight native pages’ visual baselines', () => {
+  const VISUAL = join(__dirname, '../../../../../../tests/visual');
+  const source = (f: string) => readFileSync(join(VISUAL, f), 'utf8');
+
+  it('names the eight kept previews this issue rebuilt, each once', () => {
+    expect([...PHASE_1B_SLUGS].sort()).toEqual(
+      [
+        'aup',
+        'ai-readiness-checker',
+        'bot',
+        'privacy',
+        'status',
+        'subprocessors',
+        'takedown',
+        'terms',
+      ].sort(),
+    );
+    const kept = KEPT_PREVIEW_INDEX.map((p) => p.slug);
+    for (const slug of PHASE_1B_SLUGS) expect(kept).toContain(slug);
+  });
+
+  it('draws the four widths visual.spec.ts does not, making the six test widths', () => {
+    expect([...EXTRA_WIDTHS, 1280, 390].sort((a, b) => a - b)).toEqual([
+      390, 800, 1024, 1180, 1280, 1440,
+    ]);
+    const spec = source('kept-native-v2.spec.ts');
+    expect(spec).toMatch(/for \(const width of EXTRA_WIDTHS\)/);
+    expect(spec).toMatch(/for \(const colorScheme of SCHEMES\)/);
+    expect(spec).toContain('toHaveScreenshot(`kept-${p.slug}-v2-${width}-${colorScheme}.png`)');
+    expect(source('pages.ts')).toMatch(/export const SCHEMES = \['light', 'dark'\]/);
+  });
+
+  // The shade's mark is set after load; a capture taken before it showed the phone table bare.
+  it('waits for the subprocessors table’s scroll-edge mark before each capture, required at 390', () => {
+    const visual = source('visual.spec.ts');
+    const kept = visual.slice(visual.indexOf('for (const p of KEPT_PAGES)'));
+    const wait = kept.indexOf('settleScrollEdges(page, SUBPROCESSORS_SCROLL, width === 390)');
+    expect(wait).toBeGreaterThan(-1);
+    expect(wait).toBeLessThan(kept.indexOf('toHaveScreenshot(`kept-${p.slug}-v2-'));
+    const extra = source('kept-native-v2.spec.ts');
+    const extraWait = extra.indexOf('settleScrollEdges(page, SUBPROCESSORS_SCROLL)');
+    expect(extraWait).toBeGreaterThan(-1);
+    expect(extraWait).toBeLessThan(extra.indexOf('toHaveScreenshot('));
   });
 });
