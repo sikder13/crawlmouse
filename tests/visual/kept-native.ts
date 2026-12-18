@@ -25,3 +25,14 @@ export const EXTRA_WIDTHS = [800, 1024, 1180, 1440] as const;
  * under `next dev`.
  */
 export const SUBPROCESSORS_SCROLL = '[data-v2-subprocessors] [data-v2-scroll-region]';
+
+/**
+ * The per-pixel colour threshold the subprocessors captures compare with. Playwright's default,
+ * 0.2, counts a pixel as changed only past a YIQ distance of 0.2 of the largest. The table's edge
+ * shade is `--v2-table-shade` (the text colour at 22%) fading to nothing over 14px, and none of its
+ * columns passes that distance on either theme's surface, so a capture with the shade matched a
+ * baseline without it (legal-screens.test.tsx works the distances out from tokens.css). At this
+ * threshold most of the strip's columns count, which on the 390px page is more pixels than the
+ * 0.2% the config allows. It is stricter than the default, not looser.
+ */
+export const SHADE_THRESHOLD = 0.05;

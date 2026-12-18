@@ -23,6 +23,7 @@ import { KEPT_PREVIEW_INDEX } from '../../../../app/(v2-preview)/kept-preview/_l
 import {
   EXTRA_WIDTHS,
   PHASE_1B_SLUGS,
+  SHADE_THRESHOLD,
   SUBPROCESSORS_SCROLL,
 } from '../../../../../../tests/visual/kept-native';
 
@@ -329,7 +330,9 @@ describe('the eight native pages’ visual baselines', () => {
     const spec = nativeBlock();
     expect(spec).toMatch(/for \(const width of EXTRA_WIDTHS\)/);
     expect(spec).toMatch(/for \(const colorScheme of SCHEMES\)/);
-    expect(spec).toContain('toHaveScreenshot(`kept-${p.slug}-v2-${width}-${colorScheme}.png`)');
+    expect(spec).toMatch(
+      /toHaveScreenshot\(\s*`kept-\$\{p\.slug\}-v2-\$\{width\}-\$\{colorScheme\}\.png`/,
+    );
     expect(source('pages.ts')).toMatch(/export const SCHEMES = \['light', 'dark'\]/);
   });
 
@@ -339,10 +342,83 @@ describe('the eight native pages’ visual baselines', () => {
     const kept = visual.slice(visual.indexOf('for (const p of KEPT_PAGES)'));
     const wait = kept.indexOf('settleScrollEdges(page, SUBPROCESSORS_SCROLL, width === 390)');
     expect(wait).toBeGreaterThan(-1);
-    expect(wait).toBeLessThan(kept.indexOf('toHaveScreenshot(`kept-${p.slug}-v2-'));
+    const capture = kept.search(/toHaveScreenshot\(\s*`kept-\$\{p\.slug\}-v2-/);
+    expect(capture).toBeGreaterThan(-1);
+    expect(wait).toBeLessThan(capture);
     const extra = nativeBlock();
     const extraWait = extra.indexOf('settleScrollEdges(page, SUBPROCESSORS_SCROLL)');
     expect(extraWait).toBeGreaterThan(-1);
     expect(extraWait).toBeLessThan(extra.indexOf('toHaveScreenshot('));
+  });
+
+  // CI run on 4aac23767: the 390px capture drew the shade and still passed against baselines drawn
+  // before it. The wait was not the cause: at Playwright's default per-pixel threshold (0.2), no
+  // column of the shade's gradient counts as a changed pixel. The pixel distance below is
+  // pixelmatch's, as Playwright 1.60 runs it (playwright-core coreBundle.js, `colorDelta`).
+  describe('the subprocessors captures see the edge shade', () => {
+    const tokens = readFileSync(join(__dirname, '../../../../styles/v2/tokens.css'), 'utf8');
+    /** A token's hex value in the light block (`:root`) or in the dark one. */
+    const hexOf = (name: string, scheme: 'light' | 'dark') => {
+      const all = [...tokens.matchAll(new RegExp(`${name}:\\s*(#[0-9a-f]{6})`, 'gi'))];
+      const hit = scheme === 'light' ? all[0] : all.at(-1);
+      expect(hit, `${name} (${scheme}) in tokens.css`).toBeDefined();
+      const h = hit![1]!;
+      return [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)) as [number, number, number];
+    };
+    const share = Number(/--v2-table-shade:[^;]*var\(--v2-fg\)\s*(\d+)%/.exec(tokens)?.[1]) / 100;
+    const width = Number(
+      /\.edgeEnd\s*\{[^}]*width:\s*(\d+)px/.exec(
+        readFileSync(join(__dirname, '../../Table.module.css'), 'utf8'),
+      )?.[1],
+    );
+    type Rgb = [number, number, number];
+    const yiq = ([r, g, b]: Rgb) => [
+      r * 0.29889531 + g * 0.58662247 + b * 0.11448223,
+      r * 0.59597799 - g * 0.2741761 - b * 0.32180189,
+      r * 0.21147017 - g * 0.52261711 + b * 0.31114694,
+    ];
+    const counts = (a: Rgb, b: Rgb, threshold: number) => {
+      const [y1, i1, q1] = yiq(a);
+      const [y2, i2, q2] = yiq(b);
+      const d = 0.5053 * (y1! - y2!) ** 2 + 0.299 * (i1! - i2!) ** 2 + 0.1957 * (q1! - q2!) ** 2;
+      return d > 35215 * threshold * threshold;
+    };
+    /** How many of the strip's columns, drawn over `surface`, count as changed at `threshold`. */
+    const changedColumns = (surface: Rgb, fg: Rgb, threshold: number) =>
+      Array.from({ length: width }, (_, x) => {
+        const alpha = share * (1 - (x + 0.5) / width);
+        const px = surface.map((c, k) => Math.round(c + (fg[k]! - c) * alpha)) as Rgb;
+        return counts(px, surface, threshold);
+      }).filter(Boolean).length;
+
+    it('reads the shade from the tokens and the table', () => {
+      expect(share).toBe(0.22);
+      expect(width).toBe(14);
+    });
+
+    for (const scheme of ['light', 'dark'] as const) {
+      for (const surface of ['--v2-s1', '--v2-bg']) {
+        it(`${scheme}, on ${surface}: no column counts at 0.2, most do at SHADE_THRESHOLD`, () => {
+          const fg = hexOf('--v2-fg', scheme);
+          const bg = hexOf(surface, scheme);
+          expect(changedColumns(bg, fg, 0.2)).toBe(0);
+          expect(changedColumns(bg, fg, SHADE_THRESHOLD)).toBeGreaterThanOrEqual(width / 2);
+        });
+      }
+    }
+
+    it('is stricter than the default, so no check is loosened', () => {
+      expect(SHADE_THRESHOLD).toBeGreaterThan(0);
+      expect(SHADE_THRESHOLD).toBeLessThan(0.2);
+    });
+
+    it('compares each subprocessors capture at SHADE_THRESHOLD', () => {
+      const visual = source('visual.spec.ts');
+      const kept = visual.slice(visual.indexOf('for (const p of KEPT_PAGES)'));
+      for (const block of [kept, nativeBlock()]) {
+        expect(block).toContain("const shaded = p.slug === 'subprocessors';");
+        expect(block).toContain('shaded ? { threshold: SHADE_THRESHOLD } : {}');
+      }
+    });
   });
 });

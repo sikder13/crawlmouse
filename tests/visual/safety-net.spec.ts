@@ -13,7 +13,7 @@ import {
   settleAnimations,
   settleScrollEdges,
 } from './pages';
-import { EXTRA_WIDTHS, PHASE_1B_SLUGS, SUBPROCESSORS_SCROLL } from './kept-native';
+import { EXTRA_WIDTHS, PHASE_1B_SLUGS, SHADE_THRESHOLD, SUBPROCESSORS_SCROLL } from './kept-native';
 
 /**
  * Issue #423, Phase 0: the safety net before v1 is removed. It changes no page; it records what the
@@ -88,11 +88,16 @@ for (const width of EXTRA_WIDTHS) {
       for (const p of NATIVE_PAGES) {
         test(`${p.name}, in the v2 shell`, async ({ page }) => {
           await openPreview(page, p.v2);
-          // A table that scrolls at this width is drawn with its edge shade, as the reader sees it.
-          if (p.slug === 'subprocessors') await settleScrollEdges(page, SUBPROCESSORS_SCROLL);
+          // A table that scrolls at this width is drawn with its edge shade, as the reader sees it,
+          // and compared at SHADE_THRESHOLD, so the shade counts as a change (kept-native.ts).
+          const shaded = p.slug === 'subprocessors';
+          if (shaded) await settleScrollEdges(page, SUBPROCESSORS_SCROLL);
           await pinYear(page);
           await fitViewportToPage(page);
-          await expect(page).toHaveScreenshot(`kept-${p.slug}-v2-${width}-${colorScheme}.png`);
+          await expect(page).toHaveScreenshot(
+            `kept-${p.slug}-v2-${width}-${colorScheme}.png`,
+            shaded ? { threshold: SHADE_THRESHOLD } : {},
+          );
         });
       }
     });
