@@ -97,8 +97,11 @@ export function ShareLinkControls({ slug }: { slug: string }) {
           ? `${expired ? 'expired on' : 'on'} ${day(control.expiresAt)}`
           : 'never';
 
+  // A link that loads already revoked says so, so the disabled select is not left unexplained.
   const status =
-    loaded.state === 'failed' ? "This link's settings could not be read. Reload the page." : said;
+    loaded.state === 'failed'
+      ? "This link's settings could not be read. Reload the page."
+      : said || (revoked ? 'Link revoked' : '');
 
   return (
     <span className={styles.controls} data-v2-share-controls="">

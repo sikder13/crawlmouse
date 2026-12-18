@@ -170,6 +170,13 @@ describe('the first read of the link settings', () => {
     expect(button('Restore link')).not.toBeNull();
     expect(button('Revoke link')).toBeNull();
     expect(select().disabled).toBe(true);
+    expect(statuses()).toContain('Link revoked');
+  });
+
+  it('an active link that loads says nothing in its status', async () => {
+    vi.stubGlobal('fetch', server().fetcher);
+    await draw();
+    expect(statuses()).not.toContain('Link revoked');
   });
 
   it('a failed read says so and leaves nothing changeable', async () => {
