@@ -32,7 +32,7 @@ function served(path: string): boolean {
 
 const view = publicReportView(
   buildPublicSnapshot(fixture('bad-site'), FIRST_AUDIT['bad-site'], '2026-11-12T18:00:00.000Z'),
-  { index: false },
+  { index: Boolean(0) },
 );
 const doc = (el: React.ReactElement) => new JSDOM(renderToStaticMarkup(el)).window.document;
 const text = (el: Element) => (el.textContent ?? '').replace(/\s+/g, ' ').trim();

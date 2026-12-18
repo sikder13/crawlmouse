@@ -347,6 +347,7 @@ describe('a state-changing API request from another site is refused before the r
       'api/checks/[id]/claim',
       'api/fixes/[id]/done',
       'api/fixes/[id]/email-developer',
+      'api/fixes/[id]/retest',
       'api/internal/accounts/[id]/sign-in-link',
       'api/internal/checks/[id]/rerun',
       'api/internal/search',

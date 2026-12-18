@@ -54,7 +54,7 @@ export interface FixCaller {
   userId: string;
 }
 
-interface Reached {
+export interface Reached {
   fix: Fix;
   site: { id: string; account_id: string; paused_reason: string | null };
   entitlement: Entitlement;
@@ -73,7 +73,7 @@ function failed(what: string, error: { message: string }): never {
 }
 
 /** The fix, its live site, the site's account's entitlement and the caller's seat; null for a 404. */
-async function reach(deps: FixDeps, caller: FixCaller): Promise<Reached | null> {
+export async function reach(deps: FixDeps, caller: FixCaller): Promise<Reached | null> {
   const fix = await deps.store.fix(caller.fixId);
   if (fix === null) return null;
   const site = await deps.session
@@ -135,7 +135,7 @@ export function freeOpens(site: SiteFixes, fix: Pick<Fix, 'id'>, asOf: Date): bo
   return isFreeFix(dataset as unknown as FixtureDataset, check, fix);
 }
 
-async function visible(deps: FixDeps, r: Reached): Promise<boolean> {
+export async function visible(deps: FixDeps, r: Reached): Promise<boolean> {
   if (r.entitlement.gates.fixesVisible === 'all') return true;
   return freeOpens(await deps.store.siteFixes(r.site.id), r.fix, deps.now());
 }

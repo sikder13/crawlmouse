@@ -26,6 +26,7 @@ import { nojsView } from '../view/segment/nojs';
 import { signalsView } from '../view/segment/signals';
 import { structureView } from '../view/segment/structure';
 import type { DocBlock, DocSection, DocSide, ReportDoc } from './generate';
+import { fixProofCard, proofCardLines } from '../view/fix-proof-card';
 
 /** One check, and the records its pages are drawn from. */
 export interface CheckRecords {
@@ -448,6 +449,23 @@ export function fixProofDoc(
   if (resolved.kind !== 'resolved') throw new Error('the later check did not verify the fix');
   const dateOf = datesOf(after);
   const dates = { before: dateOf(earlier.id), after: dateOf(later.id) };
+  // S-14: the fix proof card, as the later check's fix page shows it, in the shared proof document.
+  const card = fixProofCard(
+    after.dataset,
+    later,
+    fixId,
+    'pro',
+    before.dataset.page_results.filter((p) => p.check_id !== after.checkId),
+  );
+  const cardSection: DocSection[] =
+    card === null || card.locked
+      ? []
+      : [
+          {
+            heading: card.title,
+            blocks: proofCardLines(card).map((text) => ({ type: 'text', text })),
+          },
+        ];
   return {
     title: COPY.fixProofTitle,
     lines: [resolved.frame.domain, resolved.head.title],
@@ -473,6 +491,7 @@ export function fixProofDoc(
           },
         ],
       },
+      ...cardSection,
       { heading: COPY.grades, blocks: gradePairs(was, is, dates) },
       ...earlierGaps(was),
     ],

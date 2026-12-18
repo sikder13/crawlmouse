@@ -649,6 +649,20 @@ const ROUTES: readonly Spec[] = [
     calls: 1,
   },
   {
+    path: 'api/fixes/[id]/retest',
+    v2: true,
+    identity: 'signed-in seat covering the fix’s site, any role',
+    gate: 'member',
+    detail:
+      'Retests a fix once `is_member_for_fix` holds: marks it done when it can be and queues a fix re-check, within Free’s one proof per site.',
+    check: at('app/api/fixes/[id]/retest/route.ts', 'is_member_for_fix'),
+    proof: by(
+      'app/api/fixes/[id]/retest/route.test.ts',
+      'the same 404 for another account’s fix, no such fix and a malformed id, with no service-role client',
+    ),
+    calls: 1,
+  },
+  {
     path: 'api/fixes/[id]/state',
     v2: true,
     identity: 'signed-in seat covering the fix’s site, any role',
@@ -2247,6 +2261,7 @@ const LIBS: readonly Spec[] = [
       'apps/web/app/api/fixes/[id]/done/route.ts',
       'apps/web/app/api/fixes/[id]/email-developer/route.ts',
       'apps/web/app/api/fixes/[id]/packet/route.ts',
+      'apps/web/app/api/fixes/[id]/retest/route.ts',
       'apps/web/app/api/fixes/[id]/state/route.ts',
       'apps/web/app/api/hooks/deploy/[hook]/route.ts',
       'apps/web/app/api/me/route.ts',
@@ -2316,6 +2331,7 @@ const LIBS: readonly Spec[] = [
       'apps/web/lib/v2/account/settings-pages.ts',
       'apps/web/lib/v2/account/viewer.ts',
       'apps/web/lib/v2/ops/operator.ts',
+      'apps/web/lib/v2/pipeline/fix-verified.ts',
       'apps/web/lib/v2/pipeline/public-deps.ts',
       'apps/web/lib/v2/pricing/read.ts',
     ],

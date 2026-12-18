@@ -146,6 +146,11 @@ export const FUNNEL_EVENTS = [
   // is created after arriving from one. Both from the server.
   'share_viewed',
   'share_signup',
+  // S-14 — a fix's retest: `retest_requested {finding_type, scheduled, plan}` from the server when a
+  // retest starts (lib/v2/account/retest.ts), and `fix_verified {finding_type, hours_to_fix, plan}`
+  // from the server when a fix re-check confirms the fix (lib/v2/pipeline/fix-verified.ts).
+  'retest_requested',
+  'fix_verified',
 ] as const;
 
 export type FunnelEvent = (typeof FUNNEL_EVENTS)[number];

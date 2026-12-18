@@ -38,3 +38,12 @@ export const siteCheckRows = cache(async (siteId: string) => {
   const { deps } = await requestAccess();
   return deps.read.rows('checks', 'site_id', [siteId]);
 });
+
+/**
+ * S-14: the stored page rows of one earlier check of the same site, for the fix proof card's
+ * "before". The caller has already read the check shown, which decided who may see the site.
+ */
+export const checkPageRows = cache(async (checkId: string) => {
+  const { deps } = await requestAccess();
+  return deps.read.rows('page_results', 'check_id', [checkId]);
+});
