@@ -137,6 +137,17 @@ Account: a new Agency trial; seeded `+agency`, `+agency-dev`, `+agencytrial`, `+
 | J3.8 | Plan, seats and billing screens: extra seats, extra sites                                           | They say what applies                                      | desktop | no     | F-094, F-106, F-108                      |
 | J3.9 | Seeded `+agency`, `+agency-dev`, `+agencytrial`, `+demo`                                            | Each dashboard matches the seed                            | desktop | no     | F-095, F-102, F-105, F-115, F-124        |
 
+## AJ — Agency journeys (U-1)
+
+Account: a new Agency trial on staging, started through the trial page and Checkout. New ids, so J1 to J3 keep
+their meaning.
+
+| Step | The customer                                                                                                                                                                       | Passes when                                                                               | Devices        | Writes | Expected to fail today |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | -------------- | ------ | ---------------------- |
+| AJ1  | Add a client site to first report: as a new Agency trial account, add a client site (`client-*.lab.crawlmouse.com`) from Clients, wait for its first check, open the client's page | The client is listed; its first check finishes; its page shows the site and its result    | desktop, phone | yes    | —                      |
+| AJ2  | Set up monitoring to alert: turn on "Text without JavaScript drops" for a client site (`text-drop.lab.crawlmouse.com`), re-check across the UTC hour so the watched change happens | The alert is recorded and its email is sent (the send record, not an inbox)               | desktop        | yes    | —                      |
+| AJ3  | Branded report to client share: open a client report, make its share link, open it signed out                                                                                      | The report opens signed out with the agency's brand and no "Checked with Crawlmouse" line | desktop, phone | yes    | —                      |
+
 ## J4 — Somebody else's data
 
 Account: two accounts A and B, A's removed member, a user with no v2 account, signed out.

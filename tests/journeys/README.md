@@ -111,8 +111,13 @@ JOURNEY_BASE_URL=https://crawlmouse.com ../../apps/web/node_modules/.bin/playwri
 ```
 
 Besides the pure guard and consistency tests, that lists the read-only steps SMOKE.1, 6, 7 and 8,
-J0.1, J0.2, and J0.9a–m. Every other step in `STEPS.md` is written but not yet
-automated. Steps that write wait for staging.
+J0.1, J0.2, and J0.9a–m, and the writing steps J2.4i (`j2-sentinel.spec.ts`) and U-1's agency
+journeys AJ1–AJ3 (`aj.spec.ts`, `lib/agency.ts`). Every other step in `STEPS.md` is written but not
+yet automated. Steps that write wait for staging.
+
+The agency journeys each start a new Agency trial as a `j3` test person, through `/agency-trial` and
+Stripe's test-mode Checkout, and remove every client site they add when they end. AJ2 waits for the
+text-drop lab site's hour to turn, so it can take up to three hours.
 
 ## What it cannot see
 

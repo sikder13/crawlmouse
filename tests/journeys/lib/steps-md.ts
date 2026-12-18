@@ -25,7 +25,8 @@ export function parseSteps(md: string): Map<string, StepMeta> {
       .slice(1, -1)
       .map((c) => c.trim());
     const id = cells[0];
-    if (!id || !/^(J\d(\.\d+[a-z]?)?|SMOKE\.\d+)$/.test(id)) continue;
+    // J0–J4 and their sub-steps, U-1's agency journeys AJ1–AJ3, and the smoke set.
+    if (!id || !/^(J\d(\.\d+[a-z]?)?|AJ\d+|SMOKE\.\d+)$/.test(id)) continue;
     // SMOKE rows have no devices column: the smoke set runs on every device.
     const smoke = id.startsWith('SMOKE.');
     const devices = smoke

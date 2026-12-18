@@ -65,6 +65,14 @@ test('a D step writes unless it is declared with exactly "no"', () => {
   expect(() => parseSteps(`${list}\n| D.F-001 | yes |\n| D.F-001 | no |\n`)).toThrow(/twice/);
 });
 
+test('the agency journeys AJ1–AJ3 are steps that write, with their devices (U-1)', () => {
+  expect(STEPS.get('AJ1')).toMatchObject({ devices: ['desktop', 'phone'], writes: true });
+  expect(STEPS.get('AJ2')).toMatchObject({ devices: ['desktop'], writes: true });
+  expect(STEPS.get('AJ3')).toMatchObject({ devices: ['desktop', 'phone'], writes: true });
+  // New ids: J3's steps keep theirs.
+  expect(STEPS.get('J3.6')?.devices).toEqual(['desktop']);
+});
+
 test('expected-fail.json names only defects the index lists', () => {
   const ids = Object.values(EXPECTED).flat();
   expect(ids.length).toBeGreaterThan(0);

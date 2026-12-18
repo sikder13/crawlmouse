@@ -252,6 +252,23 @@ for jid,(title,acct,steps) in J.items():
     for sid,what,passes,dev,wr in steps:
         w(f'| {sid} | {what} | {passes} | {dev} | {wr} | {xf(sid)} |')
     w('')
+# U-1: the three core agency journeys, added after CC-45. Their ids are new, so J1 to J3 keep their meaning;
+# the register names none of them, so their expected-fail cell is a dash.
+AJ = [
+ ('AJ1','Add a client site to first report: as a new Agency trial account, add a client site (`client-*.lab.crawlmouse.com`) from Clients, wait for its first check, open the client\'s page','The client is listed; its first check finishes; its page shows the site and its result','desktop, phone','yes'),
+ ('AJ2','Set up monitoring to alert: turn on "Text without JavaScript drops" for a client site (`text-drop.lab.crawlmouse.com`), re-check across the UTC hour so the watched change happens','The alert is recorded and its email is sent (the send record, not an inbox)','desktop','yes'),
+ ('AJ3','Branded report to client share: open a client report, make its share link, open it signed out','The report opens signed out with the agency\'s brand and no "Checked with Crawlmouse" line','desktop, phone','yes'),
+]
+w('## AJ — Agency journeys (U-1)')
+w('')
+w('Account: a new Agency trial on staging, started through the trial page and Checkout. New ids, so J1 to J3 keep')
+w('their meaning.')
+w('')
+w('| Step | The customer | Passes when | Devices | Writes | Expected to fail today |')
+w('|---|---|---|---|---|---|')
+for sid,what,passes,dev,wr in AJ:
+    w(f'| {sid} | {what} | {passes} | {dev} | {wr} | — |')
+w('')
 w('## SMOKE — run on every gate')
 w('')
 w('| Step | What | Passes when | Writes |')
