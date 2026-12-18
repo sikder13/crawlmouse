@@ -232,6 +232,42 @@ describe('generateReport', () => {
     ]);
   });
 
+  it('R-1: stores a client report opened by its summary, the fixes the re-check verified and the trend', async () => {
+    // A row as `write_client_report` writes one: the last sent report's check first.
+    const id = crypto.randomUUID();
+    await db.query(
+      `insert into public.reports (id, account_id, site_id, kind, format, status, made_by, created_at,
+                                   covers_check_ids, scheduled_for, recipient_email, file_state,
+                                   storage_path)
+       values ($1, $2, $3, 'client_report', 'html', 'scheduled', 'report_schedule', now(),
+               $4::uuid[], now(), 'contact@client.example', 'pending',
+               public.report_file_path($2, $1, 'html'))`,
+      [id, owner.accountId, siteId, [FIRST, SECOND]],
+    );
+    const memory = memoryReportBucket();
+    expect(
+      await generateReport({ store, bucket: memory.bucket, read, home: HOME }, id),
+    ).toMatchObject({ outcome: 'stored' });
+    const doc = docIn(memory.objects.get(reportPath(owner.accountId, id, 'html'))!);
+    expect(doc.title).toBe('Before and after');
+    expect(doc.sections.slice(0, 4).map((s) => s.heading)).toEqual([
+      'Summary',
+      'Fixes shipped since the last report',
+      'Grade trend',
+      'Grades',
+    ]);
+    // Each fix the second check verified, as the engine recorded it; a fix only marked done has no
+    // `verified` event.
+    const verified = second.fix_events.filter((e) => e.kind === 'verified').map((e) => e.fix_id);
+    const titles = second.fixes.filter((f) => verified.includes(f.id)).map((f) => f.title);
+    expect(titles.length).toBeGreaterThan(0);
+    const shipped = doc.sections[1]!.blocks[0]!;
+    expect(shipped.type).toBe('table');
+    expect(shipped.type === 'table' && shipped.rows.map((r) => r[0]).sort()).toEqual(titles.sort());
+    const trend = doc.sections[2]!.blocks[0]!;
+    expect(trend.type === 'table' && trend.rows).toHaveLength(2);
+  });
+
   it('marks the row build_failed, with nothing of what was thrown, and stores no file', async () => {
     const stillOpen = second.fixes.find((f) => f.status === 'open')!;
     const unverified = await make({
