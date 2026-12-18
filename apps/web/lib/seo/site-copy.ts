@@ -46,6 +46,14 @@ export const V2_SHARE_CARD = {
   footer: 'Free · No install · Re-checked monthly',
 } as const;
 
+/** The root share card's words while V2_CHECKS_PUBLIC is off: v1's, as main served them. */
+export const V1_SHARE_CARD = {
+  alt: "Crawlmouse — Grade your site's internal linking",
+  headline: "Grade your site's internal linking",
+  sub: 'Find orphan pages, weak hubs, and deep pages — in seconds.',
+  footer: 'Free · No install · Instantly shareable',
+} as const;
+
 /** The company behind Crawlmouse, for Organization structured data. No street address, by decision. */
 export const PARENT_ORGANIZATION = {
   name: 'Nahl Technologies Inc',

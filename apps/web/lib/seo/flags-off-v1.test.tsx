@@ -43,15 +43,26 @@ describe('flags off: what D2 changes is what main served', () => {
     expect(JSON.parse(JSON.stringify(metadata))).toEqual(fixture.layoutMetadata);
   });
 
-  it('the root share card: alt, size, type and the PNG bytes', async () => {
+  // Issue #426 redrew the card on the v2 tokens on purpose, so its PNG is no longer main's at
+  // `capturedFrom` (fixture.ogImage.pngSha256 is that capture). What stays v1's with the flags off is
+  // its alt, size, type and words; the drawing is held in __tests__/v2/rule-breaks-426.test.tsx.
+  it('the root share card: alt, size, type and v1’s words', async () => {
     const og = await import('../../app/opengraph-image');
     expect({ alt: og.alt, size: og.size, contentType: og.contentType }).toEqual({
       alt: fixture.ogImage.alt,
       size: fixture.ogImage.size,
       contentType: fixture.ogImage.contentType,
     });
+    const { V1_SHARE_CARD } = await import('./site-copy');
+    expect(V1_SHARE_CARD).toEqual({
+      alt: fixture.ogImage.alt,
+      headline: "Grade your site's internal linking",
+      sub: 'Find orphan pages, weak hubs, and deep pages — in seconds.',
+      footer: 'Free · No install · Instantly shareable',
+    });
     const png = Buffer.from(await og.default().arrayBuffer());
-    expect(createHash('sha256').update(png).digest('hex')).toBe(fixture.ogImage.pngSha256);
+    expect(png.subarray(1, 4).toString('latin1')).toBe('PNG');
+    expect(createHash('sha256').update(png).digest('hex')).not.toBe(fixture.ogImage.pngSha256);
   });
 
   it('Organization, WebSite and SoftwareApplication structured data', async () => {

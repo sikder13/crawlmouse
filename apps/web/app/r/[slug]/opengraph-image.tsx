@@ -1,6 +1,6 @@
 import { ImageResponse } from 'next/og';
 import { getPublicReport } from '@/lib/reports';
-import { BRAND } from '@/lib/brand';
+import { SHARE_TOKENS } from '@/lib/v2/social-card';
 import { siteHost } from '@/lib/site-url';
 import { buildOgReportModel } from '@/lib/og-report-model';
 import { reportCardOf, type PublicReportCard } from '@/lib/v2/view/public-report';
@@ -65,24 +65,23 @@ export default async function Image({ params }: { params: Promise<{ slug: string
 
   const { grade, score, passing, brand } = model;
 
+  // A v1 report's grade card, on the v2 tokens (issue #426): the label in its authored case.
   return new ImageResponse(
     <div
       style={{
         width: '100%',
         height: '100%',
-        background: BRAND.cream,
+        background: V2.bg,
         display: 'flex',
         flexDirection: 'column',
         padding: 60,
-        fontFamily: 'serif',
+        fontFamily: 'sans-serif',
       }}
     >
       <div
         style={{
-          color: BRAND.inkMuted,
+          color: V2.mut,
           fontSize: 22,
-          textTransform: brand ? 'none' : 'uppercase',
-          letterSpacing: 2,
           marginBottom: 16,
           overflow: 'hidden',
           textOverflow: 'ellipsis',
@@ -92,7 +91,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
       </div>
       <div
         style={{
-          color: BRAND.ink,
+          color: V2.fg,
           fontSize: 36,
           fontWeight: 600,
           marginBottom: 40,
@@ -106,29 +105,30 @@ export default async function Image({ params }: { params: Promise<{ slug: string
         <div
           style={{
             fontSize: 280,
-            fontWeight: 800,
+            fontWeight: 600,
             lineHeight: 1,
-            color: passing ? BRAND.sage : BRAND.peach,
+            color: passing ? V2.ok : V2.bad,
           }}
         >
           {grade}
         </div>
-        <div style={{ fontSize: 64, color: BRAND.ink, marginBottom: 30 }}>{score} / 100</div>
+        <div style={{ fontSize: 64, color: V2.fg, marginBottom: 30 }}>{score} / 100</div>
       </div>
-      <div style={{ marginTop: 'auto', color: BRAND.inkMuted, fontSize: 24 }}>{siteHost()}</div>
+      <div style={{ marginTop: 'auto', color: V2.mut, fontSize: 24 }}>{siteHost()}</div>
     </div>,
     { ...size, headers: OG_CARD_HEADERS },
   );
 }
 
-/** The v2 design tokens' light colours (DESIGN-LOCK §2), as plain values: satori reads no CSS. */
+/** The v2 light tokens (lib/v2/social-card.tsx), as plain values: satori reads no CSS. */
 const V2 = {
-  bg: '#F7F8FA',
-  line: '#E2E6EB',
-  fg: '#13161B',
-  fg2: '#3D4654',
-  mut: '#5B6472',
-  bad: '#9B2613',
+  bg: SHARE_TOKENS['--v2-bg'],
+  line: SHARE_TOKENS['--v2-line'],
+  fg: SHARE_TOKENS['--v2-fg'],
+  fg2: SHARE_TOKENS['--v2-fg2'],
+  mut: SHARE_TOKENS['--v2-mut'],
+  ok: SHARE_TOKENS['--v2-ok'],
+  bad: SHARE_TOKENS['--v2-bad'],
 };
 
 function V2Card({ card }: { card: PublicReportCard }) {

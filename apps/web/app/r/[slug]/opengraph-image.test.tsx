@@ -3,6 +3,8 @@
  * card from its snapshot: host, both grades, the headline. Every other row draws what it drew
  * before: v1's grade card, or the placeholder for a report that is gone.
  */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -79,7 +81,8 @@ describe('/r/<slug>/opengraph-image', () => {
     expect(card).toContain('>B<');
     expect(card).toContain('41 / 100');
     expect(card).toContain(v2.headline);
-    expect(card).toContain('#9B2613');
+    // Issue #426: the bad grade in the v2 --v2-bad token.
+    expect(card).toContain('#ad1f30');
   });
 
   it('with the flag off, a v2 report is the placeholder', async () => {
@@ -111,6 +114,42 @@ describe('/r/<slug>/opengraph-image', () => {
       takedown_requested_at: MINTED,
     });
     expect(await drawn()).toBe('<div style="font-size:48px">Crawlmouse</div>');
+  });
+});
+
+describe('issue #426: both report cards draw on the v2 tokens', () => {
+  const TOKENS_CSS = readFileSync(join(process.cwd(), 'styles/v2/tokens.css'), 'utf8');
+  const TOKEN_HEXES = new Set(
+    [...TOKENS_CSS.matchAll(/#[0-9a-fA-F]{6}\b/g)].map((m) => m[0].toLowerCase()),
+  );
+
+  function expectOnTokens(card: string) {
+    const hexes = [...card.matchAll(/#[0-9a-fA-F]{3,8}\b/g)].map((m) => m[0].toLowerCase());
+    expect(hexes.length).toBeGreaterThan(1);
+    for (const h of hexes) expect(TOKEN_HEXES.has(h), h).toBe(true);
+    for (const v1 of ['#fdfaf5', '#ff7849', '#1a1a18', '#f7f8fa', '#13161b', '#9b2613'])
+      expect(card.toLowerCase()).not.toContain(v1);
+    expect(card).toContain('background:#f2f5fa');
+    expect(card).not.toMatch(/font-weight:(700|800|900)|font-family:serif|text-transform/);
+  }
+
+  it('the v2 card', async () => {
+    store.row = row({ report_snapshot: v2 as unknown as PublicReportRow['report_snapshot'] });
+    expectOnTokens(await drawn());
+  });
+
+  it('the v1 grade card: its words, the label in its authored case, the grade in ok or bad', async () => {
+    store.row = row({ grade: 'B', score: 79, claimed_at: MINTED });
+    const passing = await drawn();
+    expectOnTokens(passing);
+    expect(passing).toContain('>crawlmouse audit<');
+    expect(passing).toContain('>example-outfitter.com<');
+    expect(passing).toContain('>B<');
+    expect(passing).toContain('#0c6a43');
+    store.row = row({ grade: 'F', score: 21, claimed_at: MINTED });
+    const failing = await drawn();
+    expectOnTokens(failing);
+    expect(failing).toContain('#ad1f30');
   });
 });
 
