@@ -260,11 +260,28 @@ describe('the Link expires select', () => {
 });
 
 describe('Revoke and Restore', () => {
-  it('Revoke posts revoked true, swaps to Restore, disables the select and says Link revoked', async () => {
+  it('Revoke asks inline first: Confirm revoke and Cancel, and posts nothing yet', async () => {
     const s = server({ expiresAt: inDays(7), revokedAt: null });
     vi.stubGlobal('fetch', s.fetcher);
     await draw();
     await click('Revoke link');
+    expect(s.posts()).toEqual([]);
+    expect(button('Revoke link')).toBeNull();
+    expect(button('Confirm revoke')).not.toBeNull();
+    expect(button('Cancel')).not.toBeNull();
+    await click('Cancel');
+    expect(s.posts()).toEqual([]);
+    expect(button('Revoke link')).not.toBeNull();
+    expect(button('Confirm revoke')).toBeNull();
+    expect(s.current().revokedAt).toBeNull();
+  });
+
+  it('Confirm revoke posts revoked true, swaps to Restore, disables the select and says Link revoked', async () => {
+    const s = server({ expiresAt: inDays(7), revokedAt: null });
+    vi.stubGlobal('fetch', s.fetcher);
+    await draw();
+    await click('Revoke link');
+    await click('Confirm revoke');
     expect(s.posts()).toEqual([{ url: PATH, method: 'POST', body: { revoked: true } }]);
     expect(button('Restore link')).not.toBeNull();
     expect(button('Revoke link')).toBeNull();
@@ -285,6 +302,20 @@ describe('Revoke and Restore', () => {
     expect(statuses()).toContain('Link restored');
   });
 
+  it('Restore on a link whose expiry has passed does not say Link restored, and says how to reopen it', async () => {
+    const s = server({ expiresAt: inDays(-2), revokedAt: inDays(-1) });
+    vi.stubGlobal('fetch', s.fetcher);
+    await draw();
+    await click('Restore link');
+    expect(s.posts()).toEqual([{ url: PATH, method: 'POST', body: { revoked: false } }]);
+    expect(statuses()).not.toContain('Link restored');
+    expect(statuses()).toContain(
+      'Revocation cleared, but the link has expired. Set a new expiry to reopen it.',
+    );
+    expect(select().disabled).toBe(false);
+    expect(shown()).toMatch(/^expired on /);
+  });
+
   it.each([
     ['a refusal', 500 as const],
     ['a network failure', 'network' as const],
@@ -294,12 +325,14 @@ describe('Revoke and Restore', () => {
     await draw();
     s.failNext(f);
     await click('Revoke link');
+    await click('Confirm revoke');
     expect(button('Revoke link')).not.toBeNull();
     expect(button('Revoke link')!.disabled).toBe(false);
     expect(select().disabled).toBe(false);
     expect(statuses()).toContain('That did not save. Try again.');
     // And a retry works.
     await click('Revoke link');
+    await click('Confirm revoke');
     expect(button('Restore link')).not.toBeNull();
     expect(statuses()).toContain('Link revoked');
   });

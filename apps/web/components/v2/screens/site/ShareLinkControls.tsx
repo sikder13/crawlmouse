@@ -28,6 +28,7 @@ export function ShareLinkControls({ slug }: { slug: string }) {
   const [said, setSaid] = useState('');
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const path = `/api/reports/${slug}/share-control`;
 
   useEffect(() => {
@@ -67,13 +68,22 @@ export function ShareLinkControls({ slug }: { slug: string }) {
         setFailed(true);
         return;
       }
-      const c = (await res.json()) as Control;
+      const c = (await res.json()) as Control & { expired?: boolean };
       setLoaded({
         state: 'ready',
         control: { expiresAt: c.expiresAt ?? null, revokedAt: c.revokedAt ?? null },
       });
+      // Clearing the revocation of a link whose expiry has passed leaves it closed: say so.
+      const stillExpired =
+        c.expired ?? (c.expiresAt != null && Date.parse(c.expiresAt) <= Date.now());
       setSaid(
-        body.revoked === true ? 'Link revoked' : body.revoked === false ? 'Link restored' : 'Saved',
+        body.revoked === true
+          ? 'Link revoked'
+          : body.revoked === false
+            ? stillExpired
+              ? 'Revocation cleared, but the link has expired. Set a new expiry to reopen it.'
+              : 'Link restored'
+            : 'Saved',
       );
     } catch {
       setSaid('That did not save. Try again.');
@@ -136,13 +146,26 @@ export function ShareLinkControls({ slug }: { slug: string }) {
         >
           Restore link
         </Button>
+      ) : confirming ? (
+        // One accidental click must not cut off a shared link: revoking asks once more, inline.
+        <>
+          <Button
+            variant="quiet"
+            size="sm"
+            disabled={locked}
+            onClick={() => {
+              setConfirming(false);
+              void send({ revoked: true });
+            }}
+          >
+            Confirm revoke
+          </Button>
+          <Button variant="quiet" size="sm" disabled={busy} onClick={() => setConfirming(false)}>
+            Cancel
+          </Button>
+        </>
       ) : (
-        <Button
-          variant="quiet"
-          size="sm"
-          disabled={locked}
-          onClick={() => void send({ revoked: true })}
-        >
+        <Button variant="quiet" size="sm" disabled={locked} onClick={() => setConfirming(true)}>
           Revoke link
         </Button>
       )}

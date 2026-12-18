@@ -30,6 +30,9 @@ const h = vi.hoisted(() => ({
   /** When set, every bucket read fails with this error. */
   readError: null as { message: string; statusCode?: string } | null,
   events: [] as { event: string; distinctId: string; properties: Record<string, unknown> }[],
+  /** Each rate-limit key asked for, and whether the bound is spent. */
+  limits: [] as string[],
+  limited: false,
 }));
 
 vi.mock('server-only', () => ({}));
@@ -63,11 +66,10 @@ vi.mock('@/lib/supabase/admin', () => ({
   }),
 }));
 vi.mock('@/lib/rate-limit', () => ({
-  checkRateLimit: async () => ({
-    allowed: true,
-    remaining: 1,
-    resetAt: new Date(Date.now() + 1000),
-  }),
+  checkRateLimit: async (key: string) => {
+    h.limits.push(key);
+    return { allowed: !h.limited, remaining: 1, resetAt: new Date(Date.now() + 1000) };
+  },
 }));
 vi.mock('@/lib/analytics-server', async (original) => ({
   ...(await original<typeof import('@/lib/analytics-server')>()),
@@ -107,6 +109,8 @@ beforeEach(async () => {
   h.objects = new Map();
   h.readError = null;
   h.events = [];
+  h.limits = [];
+  h.limited = false;
   vi.stubEnv('V2_CHECKS_PUBLIC', '1');
   vi.stubEnv('NEXT_PUBLIC_BASE_URL', ORIGIN);
 });
@@ -232,6 +236,40 @@ describe('S-13 /api/reports/[slug]/share-control', () => {
     as(w.owner);
     expect((await post(slug, { expiresInDays: null })).status).toBe(200);
     expect(await page(slug)).not.toContain(GONE);
+  });
+
+  it('restoring a revoked link whose expiry has passed answers expired: true, and the link stays closed', async () => {
+    const slug = await mintAs(w.owner, w.site1.check);
+    const past = new Date(Date.now() - 1000).toISOString();
+    h.objects.set(
+      shareControlPath(slug),
+      JSON.stringify({ v: 1, expiresAt: past, revokedAt: past }),
+    );
+    as(w.owner);
+    const read = await get(slug);
+    expect(await read.json()).toMatchObject({ expiresAt: past, revokedAt: past, expired: true });
+    const res = await post(slug, { revoked: false });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ expiresAt: past, revokedAt: null, expired: true });
+    expect(await page(slug)).toContain(GONE);
+    // Extending the expiry reopens it.
+    as(w.owner);
+    const extended = await post(slug, { expiresInDays: 7 });
+    expect(await extended.json()).toMatchObject({ revokedAt: null, expired: false });
+    expect(await page(slug)).not.toContain(GONE);
+  });
+
+  it('reads do not spend the bound on changes; only POST is rate limited', async () => {
+    const slug = await mintAs(w.owner, w.site1.check);
+    as(w.owner);
+    h.limits = [];
+    h.limited = true;
+    for (let i = 0; i < 3; i += 1) expect((await get(slug)).status).toBe(200);
+    expect(h.limits).toEqual([]);
+    const res = await post(slug, { revoked: true });
+    expect(res.status).toBe(429);
+    expect(h.limits).toEqual([`share-control:${w.owner.id}`]);
+    expect(h.objects.size).toBe(0);
   });
 
   it('fails closed: a control that cannot be read shows the neutral page, and is not overwritten', async () => {

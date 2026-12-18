@@ -73,11 +73,14 @@ async function authorize(slug: string) {
   const may = await sb.rpc('seat_may', { p_account: row.account_id, p_action: 'mint_report' });
   if (may.error) throw new Error(`seat_may failed: ${may.error.message}`);
   if (may.data !== true) return { error: json({ error: 'role_refused' }, 403) };
-  const limit = await checkRateLimit(`share-control:${user.id}`, PER_USER_HOUR, HOUR_MS);
-  if (!limit.allowed) return { error: json({ error: 'rate_limited' }, 429) };
   return { sb, admin, user, accountId: row.account_id };
 }
 
+/** Whether the control's expiry has passed: a link can be unrevoked and still closed by it. */
+const expiredAt = (expiresAt: string | null, now: Date) =>
+  expiresAt !== null && Date.parse(expiresAt) <= now.getTime();
+
+/** A read: the Site page asks on every load, so a read does not spend the bound on changes. */
 export async function GET(_req: Request, { params }: Context) {
   if (!checksPublicEnabled()) return new Response(null, { status: 404 });
   const { slug } = await params;
@@ -86,7 +89,11 @@ export async function GET(_req: Request, { params }: Context) {
   const read = await supabaseShareControlStore(a.admin).read(slug);
   if (read.state === 'unavailable') return json({ error: 'unavailable' }, 503);
   const control = read.state === 'set' ? read.control : NO_CONTROL;
-  return json({ ...control, choices: EXPIRY_DAYS });
+  return json({
+    ...control,
+    expired: expiredAt(control.expiresAt, new Date()),
+    choices: EXPIRY_DAYS,
+  });
 }
 
 export async function POST(req: Request, { params }: Context) {
@@ -94,6 +101,9 @@ export async function POST(req: Request, { params }: Context) {
   const { slug } = await params;
   const a = await authorize(slug);
   if ('error' in a) return a.error;
+  // Changes only: PER_USER_HOUR per signed-in user.
+  const limit = await checkRateLimit(`share-control:${a.user.id}`, PER_USER_HOUR, HOUR_MS);
+  if (!limit.allowed) return json({ error: 'rate_limited' }, 429);
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return json({ error: 'invalid_request' }, 400);
 
@@ -132,5 +142,5 @@ export async function POST(req: Request, { params }: Context) {
       properties: { kind: 'public_link', format: 'html', plan: entitlement?.tier ?? 'unknown' },
     });
   }
-  return json(next);
+  return json({ ...next, expired: expiredAt(next.expiresAt, now) });
 }
