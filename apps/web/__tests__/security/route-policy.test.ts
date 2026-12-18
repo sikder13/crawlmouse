@@ -474,6 +474,7 @@ describe('cross-site refusal covers every state change a session or a visitor ca
       'api/reports',
       'api/reports/[slug]/claim',
       'api/reports/[slug]/logo',
+      'api/reports/[slug]/share-control',
       'api/reports/[slug]/view',
       'api/reports/[slug]/visibility',
       'api/reports/[slug]/white-label',

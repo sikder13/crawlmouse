@@ -17,6 +17,7 @@ import { readEntitlement } from '@/lib/v2/account/viewer';
 import { agencyCaptureFor } from '@/lib/v2/agency/events';
 import { REPORTS_PAGE, revokeShare, shareReport, type ReportToShare } from '@/lib/v2/reports/share';
 import { supabaseShareStore } from '@/lib/v2/reports/share-store';
+import { shortenShareLink } from '@/lib/v2/reports/share-expiry';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -106,10 +107,39 @@ async function act(req: Request, { params }: Context, method: 'DELETE' | null) {
       { 'retry-after': String(seconds) },
     );
   }
-  return shareReport(
-    { store, capture: agencyCaptureFor(req), now },
+  // S-13: an expiry the owner chose, in days (1 to 30); absent keeps the 30 days the link is made with.
+  const chosen = body?.fields.expiresInDays;
+  let days: number | null = null;
+  if (chosen !== undefined && chosen !== null && chosen !== '') {
+    const n = typeof chosen === 'string' ? Number(chosen) : chosen;
+    if (typeof n !== 'number' || !Number.isInteger(n) || n < 1 || n > 30) {
+      return refuse(400, 'invalid_expiry');
+    }
+    days = n;
+  }
+  const res = await shareReport(
+    { store, capture: agencyCaptureFor(req), now, plan: entitlement.tier },
     { userId: user.id, origin: resolveOrigin(req) },
     report,
     kind,
   );
+  if (days !== null && res.status < 400) {
+    // Shorten the link just made. A failure leaves the 30-day link and says so.
+    const expiresAt = await shortenShareLink(supabaseAdmin(), report.id, days, now()).catch(
+      () => null,
+    );
+    if (expiresAt === null) {
+      res.headers.set('X-Share-Expiry', 'unchanged');
+      return res;
+    }
+    // A JSON answer names the expiry the link now has, not the 30 days it was made with.
+    if ((res.headers.get('content-type') ?? '').includes('application/json')) {
+      const body = (await res.json()) as Record<string, unknown>;
+      return new Response(JSON.stringify({ ...body, expiresAt }), {
+        status: res.status,
+        headers: res.headers,
+      });
+    }
+  }
+  return res;
 }

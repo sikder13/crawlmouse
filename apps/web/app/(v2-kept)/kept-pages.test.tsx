@@ -323,11 +323,22 @@ describe.each(PAGES)('the kept page $from', (p) => {
 
   it('exports what v1’s page exports, each the same: metadata, static params, segment literals', async () => {
     const [v1, target] = [await p.v1(), await p.target()];
-    expect(Object.keys(target).sort()).toEqual(Object.keys(v1).sort());
+    // S-13: the shared report is rendered per request, so it also exports `dynamic`.
+    const keys = (m: object) =>
+      Object.keys(m)
+        .filter((k) => !(p.from === '/r/:slug' && k === 'dynamic'))
+        .sort();
+    expect(keys(target)).toEqual(keys(v1));
+    if (p.from === '/r/:slug')
+      expect((target as { dynamic?: string }).dynamic).toBe('force-dynamic');
     if ('metadata' in v1) expect(target.metadata).toEqual(v1.metadata);
     if ('generateStaticParams' in v1)
       expect(target.generateStaticParams).toBe(v1.generateStaticParams);
-    for (const key of SEGMENT_CONFIG) expect(target[key], key).toBe(v1[key]);
+    for (const key of SEGMENT_CONFIG) {
+      if (p.from === '/r/:slug' && (key === 'dynamic' || key === 'revalidate')) continue;
+      expect(target[key], key).toBe(v1[key]);
+    }
+    if (p.from === '/r/:slug') expect((target as { revalidate?: number }).revalidate).toBe(0);
     if ('generateMetadata' in v1) {
       type Gen = (props: never) => Promise<Metadata>;
       const want = await (v1.generateMetadata as Gen)(propsOf(p));

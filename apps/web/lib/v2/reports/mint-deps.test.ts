@@ -164,12 +164,20 @@ describe('supabaseMintDeps', () => {
   it('sends report_minted {kind: v2} keyed by the person who minted, with the account, when the visitor’s consent allows', async () => {
     const quiet = client('x', { data: null, error: null });
     await supabaseMintDeps(quiet, quiet, 'cm_consent=granted').reportMinted('acct-1', 'u-1');
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
-    expect(JSON.parse(String(init.body))).toMatchObject({
+    // S-13: a new public link is also one `report_shared`, sent after `report_minted`.
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const bodies = fetchMock.mock.calls.map(
+      (c) => JSON.parse(String((c as unknown as [string, RequestInit])[1].body)) as object,
+    );
+    expect(bodies[0]).toMatchObject({
       event: 'report_minted',
       distinct_id: 'u-1',
       properties: { kind: 'v2', account_id: 'acct-1' },
+    });
+    expect(bodies[1]).toMatchObject({
+      event: 'report_shared',
+      distinct_id: 'u-1',
+      properties: { kind: 'public_link', format: 'html', account_id: 'acct-1' },
     });
   });
 

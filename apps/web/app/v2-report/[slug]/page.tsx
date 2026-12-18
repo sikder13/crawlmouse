@@ -4,10 +4,15 @@ import V1ReportPage, { generateMetadata as v1Metadata } from '../../r/[slug]/pag
 import { keptPage } from '@/app/(v2-kept)/_lib/KeptShell';
 import { LivePublicReport } from '@/components/v2/screens/public-report/LivePublicReport';
 import { ReportViewBeacon } from '@/components/v2/screens/public-report/ReportViewBeacon';
+import { ShareUnavailable } from '@/components/v2/screens/share-unavailable/ShareUnavailable';
 import { checksPublicEnabled } from '@/lib/auth/flags';
 import { getPublicReport } from '@/lib/reports';
+import { isReportGoneEitherKind } from '@/lib/report-visibility';
+import { supabaseAdmin } from '@/lib/supabase/admin';
 import { socialMetadata } from '@/lib/v2/social-metadata';
 import { publicReportTitle, reportPageOf } from '@/lib/v2/view/public-report';
+import { isV2Snapshot } from '@/lib/v2/reports/snapshot';
+import { shareStateOf, supabaseShareControlStore } from '@/lib/v2/reports/share-control';
 
 /**
  * The shared report while V2_CHECKS_PUBLIC is on (CC-29 D1, D6): `/r/<slug>` is rewritten here
@@ -17,17 +22,42 @@ import { publicReportTitle, reportPageOf } from '@/lib/v2/view/public-report';
  * the v2 shell (CC-36 D3).
  * With the flag off it is a 404 (the rewrite is not applied then, and `/r/<slug>` is v1's files).
  *
- * Cached as v1's page is, so it reads no request header; a view of either kind is counted by a
- * beacon from the page (`ReportViewBeacon`). `purgePublicReport` revalidates this path beside `/r/<slug>`.
+ * S-13: rendered per request, so an expiry or a revocation the owner set takes effect on the next
+ * open rather than after a cache window. A link that expired, was revoked, hidden or taken down, or
+ * whose control or snapshot could not be read, renders the neutral "no longer available" page,
+ * which carries nothing of the report. A view by someone who is not on the report's account sends
+ * `share_viewed`, sent by the view route the page's beacon posts to.
  */
-export const revalidate = 300;
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
 
 type Props = { params: Promise<{ slug: string }> };
 
+const GONE_METADATA: Metadata = {
+  title: { absolute: 'This report is no longer available' },
+  robots: { index: false, follow: false },
+  alternates: { canonical: null },
+  referrer: 'no-referrer',
+};
+
+async function shareOpen(slug: string, rowGone: boolean): Promise<boolean> {
+  try {
+    const read = await supabaseShareControlStore(() => supabaseAdmin()).read(slug);
+    return shareStateOf(read, rowGone, new Date()).open;
+  } catch {
+    return false;
+  }
+}
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const page = reportPageOf(await getPublicReport(slug));
-  if (page.kind !== 'v2') return v1Metadata({ params });
+  const row = await getPublicReport(slug);
+  const page = reportPageOf(row);
+  if (page.kind !== 'v2') {
+    if (row && isV2Snapshot(row.report_snapshot) && checksPublicEnabled()) return GONE_METADATA;
+    return v1Metadata({ params });
+  }
+  if (!(await shareOpen(slug, false))) return GONE_METADATA;
   // The words a share shows come from the snapshot: its host and its headline.
   const title = publicReportTitle(page.view.host);
   return {
@@ -48,16 +78,40 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function V2ReportPage({ params }: Props) {
   if (!checksPublicEnabled()) return notFound();
   const { slug } = await params;
-  const page = reportPageOf(await getPublicReport(slug));
-  // v1's page answers 404 itself for a row that is gone; the beacon renders only beside a report.
-  // v1's report is drawn in the v2 shell, its own header and footer taken out (CC-36 D3).
-  if (page.kind === 'v1')
+  const row = await getPublicReport(slug);
+  const page = reportPageOf(row);
+
+  if (page.kind === 'v1') {
+    // A v2 row that is hidden or taken down is v1's 404 today; S-13 answers the neutral page.
+    if (row && isV2Snapshot(row.report_snapshot)) {
+      return <ShareUnavailable slug={slug} />;
+    }
     return keptPage(
       <>
         <ReportViewBeacon slug={slug} />
         {await V1ReportPage({ params })}
       </>,
     );
-  if (page.kind === 'gone') notFound();
-  return <LivePublicReport slug={slug} view={page.view} />;
+  }
+  if (page.kind === 'gone') {
+    return <ShareUnavailable slug={slug} />;
+  }
+
+  let state;
+  try {
+    const read = await supabaseShareControlStore(() => supabaseAdmin()).read(slug);
+    state = shareStateOf(read, isReportGoneEitherKind(row), new Date());
+  } catch {
+    // Fails closed: a control that cannot be read shows the neutral page, never the report.
+    state = {
+      open: false as const,
+      reason: 'unavailable' as const,
+      expired: false,
+      revoked: false,
+    };
+  }
+  if (!state.open) {
+    return <ShareUnavailable slug={slug} />;
+  }
+  return <LivePublicReport slug={slug} view={page.view} share />;
 }

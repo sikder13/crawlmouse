@@ -450,7 +450,7 @@ const ROUTES: readonly Spec[] = [
       SHARE_TEST,
       'refuses a developer whose seat covers the site: 403 role_refused, and nothing is written',
     ),
-    calls: 1,
+    calls: 2,
   },
   {
     path: 's/[token]',
@@ -882,6 +882,21 @@ const ROUTES: readonly Spec[] = [
     calls: 1,
   },
   {
+    path: 'api/reports/[slug]/share-control',
+    v2: true,
+    identity: 'signed-in seat covering the link’s site',
+    gate: 'seat_may',
+    action: 'mint_report',
+    detail:
+      'S-13: the owner reads or sets a public share link’s expiry and revocation, and records a copy. The link’s site is read with the service role, then the caller’s session must be a member of the site and its seat must pass seat_may(mint_report); another account’s link is the same 404 as a missing one.',
+    check: at('app/api/reports/[slug]/share-control/route.ts', 'seat_may'),
+    proof: by(
+      'app/api/reports/[slug]/share-control/route.test.tsx',
+      'a developer whose seat covers the site may not change the link (403); a removed seat learns nothing',
+    ),
+    calls: 1,
+  },
+  {
     path: 'api/reports/[slug]/view',
     v2: false,
     identity: 'anyone',
@@ -892,7 +907,7 @@ const ROUTES: readonly Spec[] = [
       'app/api/reports/[slug]/view/route.test.ts',
       'a live v2 report: 204 and one report_viewed {kind: v2}, keyed by the report',
     ),
-    calls: 1,
+    calls: 3,
   },
   {
     path: 'api/reports/hide',
@@ -1137,7 +1152,7 @@ const ROUTES: readonly Spec[] = [
       'app/login/verify/route.csrf.test.ts',
       "records no device row for the victim's browser and claims none of its audits",
     ),
-    calls: 1,
+    calls: 2,
   },
   {
     path: 'api/developers',
@@ -1702,7 +1717,11 @@ const ENTRIES: readonly Spec[] = [
     identity: 'anyone',
     gate: 'public',
     detail: 'A minted public v2 report: the snapshot taken at mint, nothing private.',
-    proof: by('app/v2-report/[slug]/page.test.tsx', 'a hidden or taken-down v2 report is a 404'),
+    proof: by(
+      'app/v2-report/[slug]/page.test.tsx',
+      'a hidden or taken-down v2 report shows the neutral page',
+    ),
+    calls: 2,
   },
   ...(
     [
@@ -1796,6 +1815,7 @@ const ENTRIES: readonly Spec[] = [
     gate: 'public',
     detail: 'The public report’s card; a hidden or taken-down report gets the placeholder.',
     proof: by('app/r/[slug]/opengraph-image.test.tsx', 'a hidden v2 report is the placeholder'),
+    calls: 1,
   },
   {
     path: 'apps/web/app/sitemap.ts',
@@ -2137,6 +2157,7 @@ const LIBS: readonly Spec[] = [
       'apps/web/app/api/report-files/schedules/site/[siteId]/route.ts',
       'apps/web/app/api/reports/[slug]/claim/route.ts',
       'apps/web/app/api/reports/[slug]/logo/route.ts',
+      'apps/web/app/api/reports/[slug]/share-control/route.ts',
       'apps/web/app/api/reports/[slug]/view/route.ts',
       'apps/web/app/api/reports/[slug]/visibility/route.ts',
       'apps/web/app/api/reports/[slug]/white-label/route.ts',
@@ -2256,6 +2277,7 @@ const LIBS: readonly Spec[] = [
       'apps/web/app/api/reports/[slug]/claim/route.ts',
       'apps/web/app/api/reports/[slug]/logo/route.ts',
       'apps/web/app/api/reports/[slug]/mine/route.ts',
+      'apps/web/app/api/reports/[slug]/share-control/route.ts',
       'apps/web/app/api/reports/[slug]/view/route.ts',
       'apps/web/app/api/reports/[slug]/visibility/route.ts',
       'apps/web/app/api/reports/[slug]/white-label/route.ts',
@@ -2286,6 +2308,7 @@ const LIBS: readonly Spec[] = [
       'apps/web/app/embed/[domain]/route.ts',
       'apps/web/app/invite/page.tsx',
       'apps/web/app/login/verify/route.ts',
+      'apps/web/app/r/[slug]/opengraph-image.tsx',
       'apps/web/app/reports/[id]/page.tsx',
       'apps/web/app/reports/page.tsx',
       'apps/web/app/s/[token]/route.ts',
@@ -2298,6 +2321,7 @@ const LIBS: readonly Spec[] = [
       'apps/web/app/sitemap.ts',
       'apps/web/app/sites/[id]/page.tsx',
       'apps/web/app/top/[platform]/page.tsx',
+      'apps/web/app/v2-report/[slug]/page.tsx',
       'apps/web/lib/auth/door-deps.ts',
       'apps/web/lib/billing/reconcile-v2.ts',
       'apps/web/lib/rate-limit.ts',

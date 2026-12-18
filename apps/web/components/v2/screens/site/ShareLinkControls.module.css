@@ -1,0 +1,66 @@
+/*
+ * S-13: the owner's expiry and revocation controls beside the public link's Copy, Open and Update.
+ * The row is the public link's own (SiteScreen.module.css .publicLink): inline, wrapping, centred,
+ * 4px apart. The select is the v2 Select's (Select.module.css): the small control height, the 8px
+ * radius and the control hairline (--v2-ctl), on the small buttons' text size so it sits with them.
+ */
+
+.controls {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--v2-font-body);
+}
+
+.expiry {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: 4px;
+  font-size: var(--v2-text-small);
+  color: var(--v2-fg2);
+  white-space: nowrap;
+}
+
+.select {
+  box-sizing: border-box;
+  height: var(--v2-control-h-sm);
+  max-width: 100%;
+  padding: 0 10px;
+  border: 1px solid var(--v2-ctl);
+  border-radius: var(--v2-radius-control);
+  background: var(--v2-s1);
+  color: var(--v2-fg);
+  font-family: var(--v2-font-body);
+  font-size: var(--v2-text-small);
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.select:hover:not(:disabled) {
+  border-color: var(--v2-fg);
+}
+
+.select:focus-visible {
+  outline: 2px solid var(--v2-focus);
+  outline-offset: 2px;
+}
+
+.select:disabled {
+  color: var(--v2-mut);
+  border-color: var(--v2-line);
+  cursor: not-allowed;
+}
+
+/* Status and error text, set as the copied notice beside Copy link (SegmentScreen .notice). */
+.status {
+  padding: 0 6px;
+  font-size: var(--v2-text-micro);
+  color: var(--v2-mut);
+}
+
+.error {
+  color: var(--v2-bad);
+}

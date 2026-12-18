@@ -87,7 +87,8 @@ describe('the shared report of the bad site', () => {
   });
 
   it('says it is unlisted, who shared it and when, and links the takedown page', () => {
-    const foot = main(d).querySelector(':scope > p')!;
+    // S-13: the "Made with Crawlmouse" line is a direct <p> too; the foot is the one that names the sharer.
+    const foot = main(d).querySelector(':scope > p[class*="foot"]')!;
     expect(text(foot)).toBe(
       `${view.sharedOn} Unlisted: search engines are told not to index this page. Report this page`,
     );

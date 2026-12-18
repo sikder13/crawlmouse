@@ -28,6 +28,7 @@ export function CopyText({
   variant = 'quiet',
   size = 'sm',
   fix,
+  onCopied,
 }: {
   text: string;
   children: string;
@@ -35,6 +36,8 @@ export function CopyText({
   size?: ButtonSize;
   /** A fix's packet: a copy that succeeds on an audit page sends one `fix_copied` (A-2). */
   fix?: CopiedFix;
+  /** S-13: called after a copy that succeeded. */
+  onCopied?: () => void;
 }) {
   const page = useAuditPage();
   const [notice, setNotice] = useState('');
@@ -53,6 +56,7 @@ export function CopyText({
       if (!navigator.clipboard) throw new Error('no clipboard API');
       await navigator.clipboard.writeText(text);
       say('Copied');
+      onCopied?.();
       if (fix && page) {
         // The fix page's packet names no id; the page's own address does (`/audit/<id>/fix/<fixId>`).
         const fromPath = /\/fix\/([^/?#]+)$/.exec(window.location.pathname)?.[1] ?? null;

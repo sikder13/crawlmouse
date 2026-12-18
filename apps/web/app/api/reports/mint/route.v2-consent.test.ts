@@ -93,11 +93,17 @@ describe('POST /api/reports/mint {checkId}: report_minted through the consent ga
 
   it('sends one report_minted {kind: v2}, keyed by the person who minted, with the account, when the visitor granted', async () => {
     expect((await mint('cm_consent=granted')).status).toBe(200);
-    expect(sent()).toHaveLength(1);
+    // S-13: a new public link is also one `report_shared`, sent after `report_minted`.
+    expect(sent()).toHaveLength(2);
     expect(sent()[0]).toMatchObject({
       event: 'report_minted',
       distinct_id: 'u-1',
       properties: { kind: 'v2', account_id: 'acct-1' },
+    });
+    expect(sent()[1]).toMatchObject({
+      event: 'report_shared',
+      distinct_id: 'u-1',
+      properties: { kind: 'public_link', format: 'html', account_id: 'acct-1' },
     });
   });
 });

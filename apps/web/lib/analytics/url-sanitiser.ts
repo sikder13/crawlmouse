@@ -52,7 +52,7 @@ export function sanitiseUrl(raw: unknown): string {
     } catch {
       return UNREADABLE_URL;
     }
-    return `${landingShape(u.pathname)}${keptQuery(u.searchParams)}`;
+    return `${hideShareSegment(landingShape(u.pathname))}${keptQuery(u.searchParams)}`;
   }
   let u: URL;
   try {
@@ -61,7 +61,7 @@ export function sanitiseUrl(raw: unknown): string {
     return UNREADABLE_URL;
   }
   if (u.protocol !== 'https:' && u.protocol !== 'http:') return UNREADABLE_URL;
-  return `${u.origin}${landingShape(u.pathname)}${keptQuery(u.searchParams)}`;
+  return `${u.origin}${hideShareSegment(landingShape(u.pathname))}${keptQuery(u.searchParams)}`;
 }
 
 /**
@@ -74,4 +74,26 @@ export function sanitiseUrlProperties<T extends Record<string, unknown>>(props: 
     if (Object.hasOwn(out, key) && out[key] != null) out[key] = sanitiseUrl(out[key]);
   }
   return out as T;
+}
+
+/**
+ * S-13: a share link's own segment (`/r/<slug>`, `/v2-report/<slug>`, `/s/<token>`, and the shared
+ * proof page `/s/view/<report id>`) is always written `~`, even when the slug is a lowercase word
+ * the general rule would keep.
+ */
+export function hideShareSegment(path: string): string {
+  const parts = path.split('/');
+  if (parts[1] === 'r' || parts[1] === 'v2-report') {
+    if (parts.length > 2 && parts[2] !== '') parts[2] = '~';
+  } else if (parts[1] === 's') {
+    if (parts[2] === 'view' && parts.length > 3 && parts[3] !== '') parts[3] = '~';
+    else if (
+      parts.length > 2 &&
+      parts[2] !== '' &&
+      !['confirm', 'decline', 'pause', 'view'].includes(parts[2]!)
+    )
+      parts[2] = '~';
+    else if (parts.length > 3 && parts[3] !== '') parts[3] = '~';
+  }
+  return parts.join('/');
 }

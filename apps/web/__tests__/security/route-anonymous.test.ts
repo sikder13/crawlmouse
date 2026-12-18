@@ -99,6 +99,8 @@ const ANONYMOUS: Record<
   'api/reports/[slug]/logo': { status: 401, body: { error: 'auth_required' } },
   // The owner island's probe: a caller with no session gets the deny answer before any read.
   'api/reports/[slug]/mine': { status: 200, body: { owned: false } },
+  // S-13: the owner's share link control needs a session.
+  'api/reports/[slug]/share-control': { status: 401, body: { error: 'auth_required' } },
   'api/reports/[slug]/visibility': { status: 401, body: { error: 'auth_required' } },
   'api/reports/[slug]/white-label': { status: 401, body: { error: 'auth_required' } },
   'api/seats': { status: 401, body: { code: 'auth_required' } },

@@ -8,6 +8,8 @@ import { notFound } from '@/lib/v2/account/route';
 import { agencyCaptureFor } from '@/lib/v2/agency/events';
 import { isShareToken, openShareLink, shareNotFound, shareTooMany } from '@/lib/v2/reports/share';
 import { supabaseShareFiles, supabaseShareStore } from '@/lib/v2/reports/share-store';
+import { linkFacts, recordShareLinkView, shareRefCookie } from '@/lib/v2/reports/share-link-view';
+import { refOf, SHARE_REF_SECONDS } from '@/lib/v2/reports/share-events';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -39,7 +41,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ token: s
     return shareTooMany(Math.ceil((limit.resetAt.getTime() - Date.now()) / 1000));
   }
   const admin = supabaseAdmin();
-  return openShareLink(
+  const res = await openShareLink(
     {
       store: supabaseShareStore(admin),
       files: supabaseShareFiles(admin),
@@ -49,4 +51,18 @@ export async function GET(req: Request, { params }: { params: Promise<{ token: s
     resolveOrigin(req),
     token,
   );
+  // S-13: a known link that opens, expired or revoked, is one `share_viewed` by a non-owner, and
+  // the arrival is remembered for `share_signup`. An unknown token records nothing.
+  if (res.status !== 404 && res.status !== 429) {
+    const facts = await linkFacts(admin, token, new Date()).catch(() => null);
+    if (facts) {
+      await recordShareLinkView(admin, req.headers.get('cookie'), facts);
+      const url = new URL(req.url);
+      res.headers.append(
+        'Set-Cookie',
+        shareRefCookie({ ref: refOf(url.search), kind: 'share_link' }, SHARE_REF_SECONDS),
+      );
+    }
+  }
+  return res;
 }

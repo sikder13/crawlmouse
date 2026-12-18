@@ -13,6 +13,9 @@ import { CAUSE_SHORT } from '../view/segment/access';
 import { crawlerRows, resultView, type ResultView } from '../view/result';
 import { freeFixes } from '../view/free-fixes';
 import { effortText } from '../view/segment/fixes';
+import { decisionOf } from '../view/decision';
+import { sampledCoverage } from '../view/result';
+import { fixTicket } from '../view/fix-ticket';
 import { PublicSnapshotV2Schema, type PublicSnapshotV2 } from './snapshot';
 
 /**
@@ -67,6 +70,7 @@ export function buildPublicSnapshot(
   const view = resultView(d, checkId, { map: null });
   const rows = openFixRows(d, check, view);
   return PublicSnapshotV2Schema.parse({
+    share: shareFacts(d, checkId, view, rows),
     version: 2,
     host: siteOf(d, check).host,
     checkedAt: check.finished_at,
@@ -88,4 +92,58 @@ export function buildPublicSnapshot(
     }),
     topFixes: rows.map(({ title, scope, points, effort }) => ({ title, scope, points, effort })),
   });
+}
+
+/** Whether coverage counts can be drawn as the coverage line (`coverageText`'s own rules). */
+function drawableCoverage(c: { tested: number; total: number; groups: number }): boolean {
+  const whole = (n: number) => Number.isInteger(n) && n >= 0;
+  if (![c.tested, c.total, c.groups].every(whole) || c.tested > c.total) return false;
+  return c.tested === 0 ? c.groups === 0 : c.groups >= 1 && c.groups <= c.tested;
+}
+
+/**
+ * S-13: the decision facts of the check, frozen with the snapshot. The verdict and its confidence
+ * are S-12's (`decisionOf`), the coverage is the sample tested as the crawlers, and each top fix
+ * carries its confidence and S-10's client summary. A summary that cannot be built falls back to
+ * the fix's own title, so a mint never fails for it.
+ */
+function shareFacts(
+  d: ViewDataset,
+  checkId: string,
+  view: ResultView,
+  rows: ReturnType<typeof openFixRows>,
+): NonNullable<PublicSnapshotV2['share']> {
+  const check = findCheck(d, checkId);
+  const opened = new Map(freeFixes(d, check).map((f) => [f.id, f]));
+  const top = rows.length ? (opened.get(rows[0]!.key) ?? null) : null;
+  let coverage: { tested: number; total: number; groups: number } | null = null;
+  try {
+    const c = sampledCoverage(d, check);
+    coverage = drawableCoverage(c) ? c : null;
+  } catch {
+    coverage = null;
+  }
+  const decision = decisionOf(
+    check,
+    view.first,
+    top,
+    coverage ?? { tested: 0, total: 0, groups: 0 },
+  );
+  const label = decision.confidence.replace(/^Confidence:\s*/, '');
+  const confidence = (['confirmed', 'likely', 'inconclusive'] as const).find((c) => c === label);
+  return {
+    verdict: decision.verdict,
+    confidence: confidence ?? 'inconclusive',
+    coverage,
+    findings: rows.map(({ key, title }) => {
+      const fix = opened.get(key);
+      let summary = title;
+      try {
+        summary = fixTicket(d, checkId, key)?.summary.text ?? title;
+      } catch {
+        summary = title;
+      }
+      return { confidence: fix?.confidence ?? 'inconclusive', summary: summary || title };
+    }),
+  };
 }

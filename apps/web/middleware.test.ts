@@ -363,6 +363,7 @@ describe('a state-changing API request from another site is refused before the r
       'api/reports',
       'api/reports/[slug]/claim',
       'api/reports/[slug]/logo',
+      'api/reports/[slug]/share-control',
       'api/reports/[slug]/view',
       'api/reports/[slug]/visibility',
       'api/reports/[slug]/white-label',

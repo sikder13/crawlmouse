@@ -78,6 +78,15 @@ vi.mock('@/lib/rate-limit', () => ({
     };
   },
 }));
+// S-13: the shortening of a link is its own unit; here only what the route answers with it.
+const shorten = vi.hoisted(() => ({ to: undefined as string | null | undefined }));
+vi.mock('@/lib/v2/reports/share-expiry', async (original) => {
+  const real = await original<typeof import('@/lib/v2/reports/share-expiry')>();
+  return {
+    shortenShareLink: (...a: Parameters<typeof real.shortenShareLink>) =>
+      shorten.to === undefined ? real.shortenShareLink(...a) : Promise.resolve(shorten.to),
+  };
+});
 vi.mock('@/lib/v2/agency/events', async (original) => ({
   ...(await original<typeof import('@/lib/v2/agency/events')>()),
   agencyCaptureFor: () => h.capture,
@@ -286,9 +295,49 @@ describe('POST /api/report-files/[id]/share', () => {
       [
         'report_shared',
         { accountId: w.owner.accountId, userId: w.owner.id },
-        { kind: 'audit_pdf', format: 'pdf' },
+        // S-13: `report_shared` also names the plan.
+        { kind: 'audit_pdf', format: 'pdf', plan: 'agency' },
       ],
     ]);
+  });
+
+  it('answers the shortened expiry when expiresInDays is passed, not the 30-day one', async () => {
+    const w = await world();
+    as(w.owner);
+    const shortened = new Date(Date.now() + 7 * 86_400_000).toISOString();
+    shorten.to = shortened;
+    try {
+      const res = await POST(
+        request(`/api/report-files/${w.pdf}/share`, 'POST', JSON.stringify({ expiresInDays: 7 })),
+        ctx(w.pdf),
+      );
+      expect(res.status).toBe(201);
+      expect(res.headers.get('x-share-expiry')).toBeNull();
+      expect(res.headers.get('cache-control')).toBe('no-store');
+      const body = (await res.json()) as { url: string; expiresAt: string };
+      expect(Object.keys(body).sort()).toEqual(['expiresAt', 'url']);
+      expect(body.expiresAt).toBe(shortened);
+    } finally {
+      shorten.to = undefined;
+    }
+  });
+
+  it('keeps the 30-day expiry and says unchanged when the link could not be shortened', async () => {
+    const w = await world();
+    as(w.owner);
+    shorten.to = null;
+    try {
+      const res = await POST(
+        request(`/api/report-files/${w.pdf}/share`, 'POST', JSON.stringify({ expiresInDays: 7 })),
+        ctx(w.pdf),
+      );
+      expect(res.status).toBe(201);
+      expect(res.headers.get('x-share-expiry')).toBe('unchanged');
+      const body = (await res.json()) as { expiresAt: string };
+      expect(body.expiresAt).toBe((await links(w.pdf))[0]!.expires_at.toISOString());
+    } finally {
+      shorten.to = undefined;
+    }
   });
 
   it('lets an account manager share', async () => {
@@ -474,7 +523,10 @@ describe('GET /s/[token]', () => {
     expect(res.headers.get('location')).toBe(`https://files.example/${w.pdfPath}?signed=1`);
     expect(h.signed).toEqual([{ bucket: 'reports', path: w.pdfPath, seconds: 60 }]);
     expect(headersOf(res)).toEqual(HEADERS);
-    expect(res.headers.get('set-cookie')).toBeNull();
+    // S-13: opening a share link remembers the arrival for `share_signup`, with no slug or token.
+    expect(res.headers.get('set-cookie')).toBe(
+      'cm_share_ref=none.share_link; Path=/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax',
+    );
     expect((await links(w.pdf))[0]!.view_count).toBe(1);
     await open(token);
     expect((await links(w.pdf))[0]!.view_count).toBe(2);
@@ -501,7 +553,7 @@ describe('GET /s/[token]', () => {
     expect(res.headers.get('location')).toBe(`${ORIGIN}/s/view/${w.proof}`);
     expect(res.headers.get('location')).not.toContain(token);
     expect(res.headers.get('set-cookie')).toBe(
-      `cm_share=${token}; Path=/s/view/${w.proof}; Max-Age=600; HttpOnly; Secure; SameSite=Lax`,
+      `cm_share=${token}; Path=/s/view/${w.proof}; Max-Age=600; HttpOnly; Secure; SameSite=Lax, cm_share_ref=none.share_link; Path=/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax`,
     );
     expect(headersOf(res)).toEqual(HEADERS);
     expect(h.signed).toEqual([]);

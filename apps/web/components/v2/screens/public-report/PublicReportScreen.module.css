@@ -561,3 +561,76 @@
     box-sizing: border-box;
   }
 }
+
+/* S-13: the decision block, as S-12 draws it on the first screen (ResultScreen.module.css). */
+.decision {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.verdict {
+  margin: 0;
+  font-size: var(--v2-text-body);
+  font-weight: 500;
+  color: var(--v2-fg);
+  overflow-wrap: anywhere;
+}
+
+.decisionMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  margin: 0;
+  font-size: var(--v2-text-small);
+  color: var(--v2-mut);
+  font-variant-numeric: tabular-nums;
+}
+
+.decisionNote {
+  margin: 0;
+  max-width: 70ch;
+  font-size: var(--v2-text-small);
+  color: var(--v2-fg2);
+}
+
+.access {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--v2-text-small);
+}
+
+.accessCell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.accessUa {
+  font-family: var(--v2-font-mono);
+  font-size: 12.5px;
+  color: var(--v2-fg2);
+}
+
+.clientSummary,
+.findingConfidence {
+  display: block;
+  margin-top: 4px;
+  font-size: var(--v2-text-small);
+  color: var(--v2-fg2);
+}
+
+.findingConfidence {
+  color: var(--v2-mut);
+}
+
+.madeWith {
+  margin: 0;
+  font-size: var(--v2-text-small);
+}
