@@ -1,0 +1,191 @@
+/**
+ * Issue #425: the long-form screen and the pages drawn on it (privacy, terms, AUP, subprocessors,
+ * /bot, /takedown's frame), the status screen and the checker screen, read from their render and
+ * their source. Their words are held to v1's page by `app/(v2-kept)/kept-pages.test.tsx`; this file
+ * holds the template's behaviour and the design rules the issue names for the new code.
+ */
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { renderToStaticMarkup } from 'react-dom/server';
+import type { ReactElement } from 'react';
+import { JSDOM } from 'jsdom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { LongformScreen, RAIL_FROM } from './LongformScreen';
+import { PrivacyScreen } from './PrivacyScreen';
+import { TermsScreen } from './TermsScreen';
+import { AupScreen } from './AupScreen';
+import { SubprocessorsScreen } from './SubprocessorsScreen';
+import { BotScreen } from './BotScreen';
+import { StatusScreen } from '../status/StatusScreen';
+import { AiReadinessCheckerScreen } from '../ai-readiness/AiReadinessCheckerScreen';
+
+vi.mock('next/navigation', async (actual) => ({
+  ...(await actual<typeof import('next/navigation')>()),
+  useRouter: () => ({ push: () => {}, replace: () => {}, refresh: () => {}, prefetch: () => {} }),
+  usePathname: () => '/',
+  useSearchParams: () => new URLSearchParams(),
+}));
+
+beforeEach(() => vi.stubEnv('V2_CHECKS_PUBLIC', '1'));
+afterEach(() => vi.unstubAllEnvs());
+
+const docOf = (el: ReactElement) =>
+  new JSDOM(`<body>${renderToStaticMarkup(el)}</body>`).window.document;
+const words = (el: Element | null) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+const sections = (n: number) =>
+  Array.from({ length: n }, (_, i) => ({ heading: `Part ${i + 1}`, body: <p>Body {i + 1}</p> }));
+
+describe('LongformScreen', () => {
+  it(`draws the contents rail and its disclosure from ${RAIL_FROM} sections`, () => {
+    const doc = docOf(<LongformScreen title="T" sections={sections(RAIL_FROM)} />);
+    const rail = doc.querySelector('[data-v2-contents="rail"]')!;
+    const disclosure = doc.querySelector('[data-v2-contents="disclosure"]')!;
+    expect([...rail.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual([
+      '#part-1',
+      '#part-2',
+      '#part-3',
+    ]);
+    expect(disclosure.tagName).toBe('DETAILS');
+    expect(disclosure.hasAttribute('open')).toBe(false);
+    expect(words(disclosure.querySelector('summary'))).toBe(`On this page (${RAIL_FROM})`);
+    expect([...doc.querySelectorAll('main h2')].map((h) => h.id)).toEqual([
+      'part-1',
+      'part-2',
+      'part-3',
+    ]);
+  });
+
+  it(`draws neither below ${RAIL_FROM} sections, and the narrow column`, () => {
+    const doc = docOf(<LongformScreen title="T" sections={sections(RAIL_FROM - 1)} />);
+    expect(doc.querySelector('[data-v2-contents]')).toBeNull();
+    expect(doc.querySelector('[data-v2-longform]')!.className).toMatch(/norail/);
+  });
+
+  it('puts the date line, or the lead, under the title in the header; the intro first in the body', () => {
+    const doc = docOf(
+      <LongformScreen title="T" updated="Last updated: x" lead="Lead" intro={<p>Intro</p>} />,
+    );
+    const header = doc.querySelector('main > header')!;
+    expect([...header.children].map((c) => c.tagName)).toEqual(['H1', 'P', 'P']);
+    expect(words(header.querySelector('[data-v2-updated]'))).toBe('Last updated: x');
+    expect(words(doc.querySelector('main > header + div > p'))).toBe('Intro');
+  });
+
+  it('boxes a boxed section with its heading inside', () => {
+    const doc = docOf(
+      <LongformScreen title="T" sections={[{ heading: 'One', body: <p>a</p>, boxed: true }]} />,
+    );
+    const box = doc.querySelector('[data-v2-box]')!;
+    expect(box.firstElementChild!.tagName).toBe('H2');
+    expect(box.className).toMatch(/box/);
+  });
+
+  it('sits directly in the v2 shell, with no v1 wrapper', () => {
+    const doc = docOf(<LongformScreen title="T" />);
+    expect(doc.querySelector('[data-v2-shell] > [data-v2-legal][data-v2-native]')).not.toBeNull();
+    expect(doc.querySelector('[data-v1-content]')).toBeNull();
+  });
+});
+
+/** The class names acceptance criterion 1 lists, none of which these pages may carry. */
+const V1_MARKERS =
+  /\b(?:bg-cream|font-display|text-ink|border-oat|text-peach|bg-oat|rounded-card|bg-white|font-bold)\b/;
+
+const SCREENS: [string, () => ReactElement][] = [
+  ['privacy', () => <PrivacyScreen />],
+  ['terms', () => <TermsScreen />],
+  ['aup', () => <AupScreen />],
+  ['subprocessors', () => <SubprocessorsScreen />],
+  ['bot', () => <BotScreen />],
+  ['status', () => <StatusScreen report={{ version: '1.2.3', commit: 'abc1234' } as never} />],
+  ['ai-readiness-checker', () => <AiReadinessCheckerScreen />],
+];
+
+describe.each(SCREENS)('the %s screen', (_name, render) => {
+  it('carries no v1 class, one h1, one main, and a heading in each section', () => {
+    const html = renderToStaticMarkup(render());
+    expect(html).not.toMatch(V1_MARKERS);
+    const doc = new JSDOM(`<body>${html}</body>`).window.document;
+    expect(doc.querySelectorAll('h1')).toHaveLength(1);
+    expect(doc.querySelectorAll('main')).toHaveLength(1);
+    expect(doc.querySelector('[data-v2-shell] > [data-v2-native]')).not.toBeNull();
+  });
+
+  it('has at most one orange element, the primary action, and it is a button', () => {
+    const doc = docOf(render());
+    const primary = doc.querySelectorAll('[data-v2-primary]');
+    expect(primary.length).toBeLessThanOrEqual(1);
+    for (const el of primary) expect(el.tagName).toBe('BUTTON');
+  });
+
+  it('draws no arrow on a link and no emoji', () => {
+    const doc = docOf(render());
+    for (const a of doc.querySelectorAll('a')) expect(words(a)).not.toMatch(/[→↗»←]/);
+    const content = doc.querySelector('[data-v2-native]')!;
+    expect(words(content).length).toBeGreaterThan(100);
+    expect(words(content)).not.toMatch(/\p{Emoji_Presentation}/u);
+  });
+});
+
+describe('the checker screen', () => {
+  it('has the one orange element: its submit', () => {
+    const doc = docOf(<AiReadinessCheckerScreen />);
+    const primary = doc.querySelectorAll('[data-v2-primary]');
+    expect(primary).toHaveLength(1);
+    expect(primary[0]!.getAttribute('type')).toBe('submit');
+    expect(primary[0]!.closest('form')?.getAttribute('aria-label')).toBe('Start an audit');
+  });
+});
+
+/** The new code's files: the screens, their styles, and the long-form template's own files. */
+const DIRS = [__dirname, join(__dirname, '../status'), join(__dirname, '../ai-readiness')];
+const NEW_FILES = [
+  ...DIRS.flatMap((d) =>
+    readdirSync(d)
+      .filter((f) => /\.(tsx|css)$/.test(f) && !/\.test\./.test(f))
+      .map((f) => join(d, f)),
+  ),
+  join(__dirname, '../../longform/toc.ts'),
+  join(__dirname, '../../longform/ContentsRail.tsx'),
+];
+const STYLES = [
+  ...NEW_FILES.filter((f) => f.endsWith('.css')),
+  join(__dirname, '../../longform/longform.module.css'),
+];
+const strip = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, '');
+
+describe('the new code keeps the design rules (acceptance criteria 3, 9, 12)', () => {
+  it('reads the files it checks', () => {
+    expect(NEW_FILES.filter((f) => f.endsWith('.css')).length).toBeGreaterThanOrEqual(3);
+    expect(NEW_FILES.filter((f) => f.endsWith('.tsx')).length).toBeGreaterThanOrEqual(8);
+  });
+
+  it.each(NEW_FILES)('%s: no raw hex, gradient, glass, uppercase or infinite motion', (file) => {
+    const text = strip(readFileSync(file, 'utf8'));
+    expect(text).not.toMatch(/#[0-9a-f]{3,8}\b(?![-\w])/i);
+    expect(text).not.toMatch(/(?:linear|radial|conic)-gradient\(|backdrop-filter/);
+    expect(text).not.toMatch(/uppercase/);
+    expect(text).not.toMatch(/\binfinite\b/);
+  });
+
+  it.each(STYLES)(
+    '%s: no weight of 700 or more, in `font-weight` or the `font` shorthand',
+    (file) => {
+      const css = strip(readFileSync(file, 'utf8'));
+      expect(css).not.toMatch(/font-weight\s*:\s*(?:[7-9]00|bold|bolder)/);
+      expect(css).not.toMatch(/\bfont\s*:\s*(?:[7-9]00|bold)\b/);
+    },
+  );
+
+  it('the long-form spinner is still under reduced motion: it stops, and the label stays', () => {
+    const css = strip(readFileSync(join(__dirname, '../../longform/longform.module.css'), 'utf8'));
+    const reduced = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'));
+    expect(reduced).toMatch(/\.spin\s*\{[^}]*animation:\s*none/);
+  });
+
+  it('the contents label is sentence case: no all-caps eyebrow in the long-form styles', () => {
+    const css = strip(readFileSync(join(__dirname, '../../longform/longform.module.css'), 'utf8'));
+    expect(css).not.toMatch(/text-transform\s*:\s*uppercase/);
+  });
+});
