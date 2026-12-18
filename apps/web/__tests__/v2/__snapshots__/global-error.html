@@ -1,13 +1,15 @@
 <html lang="en"><head><style>
+:root{color-scheme:dark light;--v2-bg:#0b1322;--v2-fg:#f4efe6;--v2-fg2:#cfc8bb;--v2-acc:#ff7849;--v2-on-acc:#1a1008;--v2-sec:#7cc8ff;--v2-focus:#7cc8ff}
+@media (prefers-color-scheme: light){:root{--v2-bg:#f2f5fa;--v2-fg:#0e1a2f;--v2-fg2:#2c3a52;--v2-acc:#f0602a;--v2-on-acc:#1a1008;--v2-sec:#1757b8;--v2-focus:#1757b8}}
 body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:2rem;
-background:#14161a;color:#eceae6;font-family:ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+background:var(--v2-bg);color:var(--v2-fg);font-family:ui-sans-serif, system-ui, sans-serif}
 .gerr{max-width:30rem;text-align:center;display:flex;flex-direction:column;gap:12px}
-.gerr .gw{font-weight:700;font-size:18px;margin:0;letter-spacing:.01em}
-.gerr h1{font-weight:700;font-size:26px;line-height:1.25;margin:0}
-.gerr p{margin:0;line-height:1.55;font-size:16px}
+.gerr .gw{font-weight:600;font-size:18px;margin:0}
+.gerr h1{font-weight:600;font-size:26px;line-height:1.25;letter-spacing:-0.02em;margin:0}
+.gerr p{margin:0;line-height:1.55;font-size:16px;color:var(--v2-fg2)}
+.gerr .gw,.gerr h1{color:var(--v2-fg)}
 .gerr .ga{display:flex;gap:16px;justify-content:center;align-items:center;flex-wrap:wrap;margin-top:8px}
-.gerr button{min-height:44px;padding:0 20px;border:0;border-radius:8px;background:#f26a2e;color:#111827;font:600 16px system-ui,sans-serif;cursor:pointer}
-.gerr a{color:inherit;text-decoration:underline;text-underline-offset:2px;min-height:44px;display:inline-flex;align-items:center}
-.gerr button:focus-visible,.gerr a:focus-visible{outline:3px solid currentColor;outline-offset:3px}
-@media (prefers-color-scheme: light){body{background:#f7f8fa;color:#13161b}}
+.gerr button{min-height:44px;padding:0 20px;border:0;border-radius:8px;background:var(--v2-acc);color:var(--v2-on-acc);font:600 16px ui-sans-serif, system-ui, sans-serif;cursor:pointer}
+.gerr a{color:var(--v2-sec);text-decoration:underline;text-underline-offset:2px;min-height:44px;display:inline-flex;align-items:center;border-radius:8px}
+.gerr button:focus-visible,.gerr a:focus-visible{outline:2px solid var(--v2-focus);outline-offset:2px}
 </style></head><body><main class="gerr"><p class="gw">crawlmouse</p><h1>Crawlmouse stopped with an error.</h1><p>The whole page failed to load, and the error was reported to us. Nothing you saved is affected.</p><p class="ga"><button type="button">Try again</button> <a href="mailto:support@crawlmouse.com?subject=Crawlmouse%3A%20a%20page%20showed%20an%20error&amp;body=%0D%0AWhat%20were%20you%20doing%20when%20it%20happened%3F%0D%0A">Email support</a></p></main></body></html>
