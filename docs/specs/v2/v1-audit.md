@@ -82,12 +82,12 @@ show up through the items that use them (A-7, B-F8).
 | kind | keep | retire | delete | total |
 | --- | ---: | ---: | ---: | ---: |
 | page | 20 | 6 | 0 | 26 |
-| metadata | 25 | 0 | 0 | 25 |
+| metadata | 44 | 0 | 0 | 44 |
 | route | 30 | 9 | 0 | 39 |
 | inngest | 2 | 2 | 0 | 4 |
 | cron | 1 | 1 | 0 | 2 |
 | table | 11 | 7 | 0 | 18 |
-| **all** | 89 | 25 | 0 | 114 |
+| **all** | 108 | 25 | 0 | 133 |
 <!-- /v1-inventory:counts -->
 <!-- prettier-ignore-end -->
 
@@ -182,6 +182,25 @@ rows that matter here are reproduced below so this repository holds the basis of
 | metadata | `app/changes/error.tsx` | keep | error boundary of the changes log (CC-33 D5): the v2 error screen with a retry, the support link and the Sentry event id | apps/web/app/changes/error.tsx:1 |
 | metadata | `app/dashboard/v2/error.tsx` | keep | error boundary of the v2 dashboard (CC-33 D5): the v2 error screen with a retry, the support link and the Sentry event id | apps/web/app/dashboard/v2/error.tsx:1 |
 | metadata | `app/sites/error.tsx` | keep | error boundary of a site's page (CC-33 D5): the v2 error screen with a retry, the support link and the Sentry event id | apps/web/app/sites/error.tsx:1 |
+| metadata | `app/agency/clients/[siteId]/error.tsx` | keep | error boundary of a client's page (U-1): the v2 error screen with a retry, the support link and the Sentry event id | apps/web/app/agency/clients/[siteId]/error.tsx:7 |
+| metadata | `app/agency/clients/[siteId]/loading.tsx` | keep | loading state of a client's page (U-1): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data | apps/web/app/agency/clients/[siteId]/loading.tsx:5 |
+| metadata | `app/agency/error.tsx` | keep | error boundary of Clients, the agency's matrix (U-1): the v2 error screen with a retry, the support link and the Sentry event id | apps/web/app/agency/error.tsx:7 |
+| metadata | `app/agency/loading.tsx` | keep | loading state of Clients, the agency's matrix (U-1): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data | apps/web/app/agency/loading.tsx:5 |
+| metadata | `app/agency/reports/error.tsx` | keep | error boundary of Client reports (U-1): the v2 error screen with a retry, the support link and the Sentry event id | apps/web/app/agency/reports/error.tsx:7 |
+| metadata | `app/agency/reports/loading.tsx` | keep | loading state of Client reports (U-1): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data | apps/web/app/agency/reports/loading.tsx:5 |
+| metadata | `app/alerts/loading.tsx` | keep | loading state of the Alerts page (U-1): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data | apps/web/app/alerts/loading.tsx:5 |
+| metadata | `app/changes/loading.tsx` | keep | loading state of the changes log (U-1): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data | apps/web/app/changes/loading.tsx:5 |
+| metadata | `app/competitors/error.tsx` | keep | error boundary of Competitors (U-1): the v2 error screen with a retry, the support link and the Sentry event id | apps/web/app/competitors/error.tsx:7 |
+| metadata | `app/competitors/loading.tsx` | keep | loading state of Competitors (U-1): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data | apps/web/app/competitors/loading.tsx:5 |
+| metadata | `app/dashboard/v2/loading.tsx` | keep | loading state of the v2 dashboard (U-1): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data | apps/web/app/dashboard/v2/loading.tsx:5 |
+| metadata | `app/reports/[id]/error.tsx` | keep | error boundary of a report's page (U-1): the v2 error screen with a retry, the support link and the Sentry event id | apps/web/app/reports/[id]/error.tsx:7 |
+| metadata | `app/reports/[id]/loading.tsx` | keep | loading state of a report's page (U-1): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data | apps/web/app/reports/[id]/loading.tsx:5 |
+| metadata | `app/reports/error.tsx` | keep | error boundary of Reports and exports (U-1): the v2 error screen with a retry, the support link and the Sentry event id | apps/web/app/reports/error.tsx:7 |
+| metadata | `app/reports/loading.tsx` | keep | loading state of Reports and exports (U-1): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data | apps/web/app/reports/loading.tsx:5 |
+| metadata | `app/seats/error.tsx` | keep | error boundary of Seats (U-1): the v2 error screen with a retry, the support link and the Sentry event id | apps/web/app/seats/error.tsx:7 |
+| metadata | `app/seats/loading.tsx` | keep | loading state of Seats (U-1): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data | apps/web/app/seats/loading.tsx:5 |
+| metadata | `app/sites/[id]/loading.tsx` | keep | loading state of a site's page (U-1): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data | apps/web/app/sites/[id]/loading.tsx:5 |
+| metadata | `app/sites/loading.tsx` | keep | loading state of a page under Sites (U-1): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data | apps/web/app/sites/loading.tsx:5 |
 | metadata | `app/sitemap.ts` | keep | sitemap; outside this step's allowed paths (§13) | ARCH-2 §6.2 (owner cutover plan, ~/crawlmouse-plan/ARCH-2.md "6.2 URLs") |
 | route | `app/api/admin/takedown/process/route.ts` | keep | takedown processing; legal obligation | apps/web/lib/security/route-policy.ts:37 |
 | route | `app/api/audits/[id]/cancel/route.ts` | retire | v1 audit API, replaced by the checks API | ARCH-2 §6.2 (owner cutover plan, ~/crawlmouse-plan/ARCH-2.md "6.2 URLs") |
@@ -294,6 +313,13 @@ is the verdict word; the full verdict with its evidence is the entry's `checks` 
 | `app/changes/error.tsx` | keep | n/a | pass | n/a | n/a | pass | pass | n/a |
 | `app/dashboard/v2/error.tsx` | keep | n/a | pass | n/a | n/a | pass | pass | n/a |
 | `app/sites/error.tsx` | keep | n/a | pass | n/a | n/a | pass | pass | n/a |
+| `app/agency/clients/[siteId]/error.tsx` | keep | n/a | pass | n/a | n/a | pass | pass | n/a |
+| `app/agency/error.tsx` | keep | n/a | pass | n/a | n/a | pass | pass | n/a |
+| `app/agency/reports/error.tsx` | keep | n/a | pass | n/a | n/a | pass | pass | n/a |
+| `app/competitors/error.tsx` | keep | n/a | pass | n/a | n/a | pass | pass | n/a |
+| `app/reports/[id]/error.tsx` | keep | n/a | pass | n/a | n/a | pass | pass | n/a |
+| `app/reports/error.tsx` | keep | n/a | pass | n/a | n/a | pass | pass | n/a |
+| `app/seats/error.tsx` | keep | n/a | pass | n/a | n/a | pass | pass | n/a |
 | `app/api/admin/takedown/process/route.ts` | keep | pass | pass | pass | n/a | pass | n/a | finding |
 | `app/api/audits/[id]/cancel/route.ts` | retire | pass | pass | pass | n/a | pass | n/a | pass |
 | `app/api/audits/[id]/export/route.ts` | retire | pass | pass | finding | n/a | pass | pass | n/a |
