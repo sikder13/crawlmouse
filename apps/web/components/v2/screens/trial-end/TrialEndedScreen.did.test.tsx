@@ -52,7 +52,7 @@ describe('Trial ended keeps what the trial did', () => {
 });
 
 // D2's after-trial page (research/v2-small-pages.html, te_free and te_one): the lists are ruled tables
-// under uppercase labels, the panel and banner take D2's padding and faces. The reminder page before
+// under muted labels, the panel and banner take D2's padding and faces. The reminder page before
 // the end is the locked Final-TrialEnd and keeps its own parts.
 describe('Trial ended in D2’s parts', () => {
   const css = readFileSync(join(__dirname, 'TrialEndScreen.module.css'), 'utf8');
@@ -94,7 +94,7 @@ describe('Trial ended in D2’s parts', () => {
     expect(rule('.teTable table th, .teTable table td')).toContain(
       'border-top: 1px solid var(--v2-line2);',
     );
-    expect(rule('.teLh')).toContain('text-transform: uppercase;');
+    expect(rule('.teLh')).not.toContain('text-transform');
     expect(rule('.teLh')).toContain('font: 600 13px var(--v2-font-body);');
     expect(rule('.teBt')).toContain('font: 600 19px/1.35 var(--v2-font-display);');
     expect(rule('.teH1')).toContain('font: 600 28px/1.25 var(--v2-font-display);');

@@ -217,9 +217,7 @@
   padding: 0 16px 10px 0;
   border-bottom: 1px solid var(--v2-line);
   font: 600 12px var(--v2-font-mono);
-  letter-spacing: 0.05em;
   text-align: left;
-  text-transform: uppercase;
   color: var(--v2-mut);
 }
 
@@ -261,8 +259,6 @@
 .narrow dt {
   margin-top: 0;
   font: 600 12px var(--v2-font-mono);
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
   color: var(--v2-mut);
 }
 
@@ -297,8 +293,6 @@
 .tocHead {
   margin: 6px 0 10px;
   font: 600 12px var(--v2-font-mono);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--v2-mut);
 }
 

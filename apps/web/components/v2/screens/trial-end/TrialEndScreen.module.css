@@ -95,7 +95,7 @@
 }
 
 /* D2's after-trial page (research/v2-small-pages.html, te_free and te_one): the header line, the
-   "What Pro did" panel, the banner and its two lists as ruled tables under uppercase labels. Only
+   "What Pro did" panel, the banner and its two lists as ruled tables under muted labels. Only
    TrialEndedScreen uses these; the reminder page above keeps the locked design. */
 
 .teH1 {
@@ -150,8 +150,6 @@
 .teLh {
   margin: 0 0 4px;
   font: 600 13px var(--v2-font-body);
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
   color: var(--v2-fg2);
 }
 
