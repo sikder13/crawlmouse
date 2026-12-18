@@ -6,9 +6,10 @@
  *   or for a page that reads params, the same answer for a representative param), the static
  *   params, and each route-segment literal;
  * - with the flag on it draws v2's shell, and inside the shell v1's markup with v1's header and
- *   footer taken out: exactly, or for the long-form pages v1's words, headings and links, or for the
- *   blog, research, post, guides and author pages (issue #424, drawn natively on v2) v1's words,
- *   headings, links and JSON-LD. The expected markup is cut from v1's render with a DOM parser, not
+ *   footer taken out: exactly, or for the blog, research, post, guides and author pages (issue
+ *   #424, drawn natively on v2) v1's words, headings, links and JSON-LD, or for the checker,
+ *   status, legal, bot and takedown pages (issue #425, drawn natively on v2) v1's words, headings,
+ *   links, form fields, labels and JSON-LD. The expected markup is cut from v1's render with a DOM parser, not
  *   with the element walk a target uses (`withoutV1Chrome`), so the two are not the same code.
  *
  * Header and Footer are stood in for by elements this file can find. Data a page reads (the audit,
@@ -251,11 +252,24 @@ async function render(mod: Module, p: Kept): Promise<string> {
 const BLOG = new Set(['/blog', '/blog/:slug', '/blog/research', '/guides', '/authors/:slug']);
 
 /**
- * Lane L: the pages on D2's long-form template, which drops v1's utility classes and adds the
- * contents rail. For these the contract is §13's, read from the rendered page: v1's words in v1's
- * order, v1's headings, and v1's links, with nothing added but the rail and its disclosure.
+ * Issue #425: the checker, status, legal, bot and takedown pages, drawn natively on v2
+ * (`components/v2/screens/{ai-readiness,status,legal}`) rather than as v1's markup. For these the
+ * contract is content parity with v1's own page: the same visible words in `main`, the headings in
+ * order, the links (href and text), the form fields and their labels, and the JSON-LD, with nothing
+ * added but the long-form contents rail and its disclosure. Two parts are compared apart: the
+ * checker's form, which is v2's (v1's posts to a route the cutover retires, Q4), and the
+ * subprocessors list, one v2 table where v1 drew a table and, for phones, the same rows as cards.
  */
-const LONGFORM = new Set(['/privacy', '/terms', '/aup', '/subprocessors', '/bot', '/takedown']);
+const NATIVE = new Set([
+  '/ai-readiness-checker',
+  '/status',
+  '/privacy',
+  '/terms',
+  '/aup',
+  '/subprocessors',
+  '/bot',
+  '/takedown',
+]);
 
 const words = (el: Element | null) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
@@ -307,6 +321,58 @@ function expectBlogParity(want: HTMLElement, page: HTMLElement, markup: string) 
   expect(jsonLdOf(page)).toEqual(jsonLdOf(want));
 }
 
+/** Each form field, as what a reader and the request see of it: its kind, type and constraints. */
+const fields = (root: ParentNode) =>
+  [...root.querySelectorAll('input, textarea, select')].map((el) =>
+    [
+      el.tagName.toLowerCase(),
+      el.getAttribute('type') ?? '',
+      el.hasAttribute('required') ? 'required' : '',
+      el.getAttribute('placeholder') ?? '',
+      el.getAttribute('minlength') ?? '',
+      el.getAttribute('rows') ?? '',
+    ].join('|'),
+  );
+
+const labels = (root: ParentNode) => [...root.querySelectorAll('label')].map(words);
+
+/**
+ * Content parity between v1's page (chrome cut out) and the native v2 target (issue #425). The
+ * target holds none of the listed v1 classes and none of v1's wrapper.
+ */
+function expectNativeParity(p: Kept, want: HTMLElement, page: HTMLElement, markup: string) {
+  const got = page.querySelector<HTMLElement>('[data-v2-shell] > [data-v2-native]');
+  expect(got, 'the native v2 content sits directly in the shell').not.toBeNull();
+  expect(page.querySelectorAll('[data-v1-content], [data-v1-tone]')).toHaveLength(0);
+  expect(markup).not.toMatch(V1_MARKERS);
+  const mine = withoutAdditions(got!);
+  if (p.from === '/subprocessors') {
+    // v1's phone cards repeat the table's rows; the v2 page draws the one table at every width.
+    const cards = [...want.querySelectorAll('[class~="md:hidden"]')];
+    expect(cards).toHaveLength(1);
+    for (const el of cards) el.remove();
+    expect(mine.querySelectorAll('table')).toHaveLength(1);
+  }
+  if (p.from === '/ai-readiness-checker') {
+    expect(formBox(want).querySelector('form')).not.toBeNull();
+    const form = formBox(mine).querySelector('form[aria-label="Start an audit"]');
+    expect(form?.querySelector('input[name="url"]')).not.toBeNull();
+    expect(form?.querySelector('label')).not.toBeNull();
+    formBox(want).innerHTML = '';
+    formBox(mine).innerHTML = '';
+  }
+  const [ours, theirs] = [mine.querySelectorAll('main'), want.querySelectorAll('main')];
+  expect(ours).toHaveLength(1);
+  expect(theirs).toHaveLength(1);
+  expect(words(ours[0]!)).toBe(words(theirs[0]!));
+  expect(words(ours[0]!).length).toBeGreaterThan(150);
+  expect(headings(mine)).toEqual(headings(want));
+  expect(links(mine)).toEqual(links(want));
+  expect(fields(mine)).toEqual(fields(want));
+  expect(labels(mine)).toEqual(labels(want));
+  expect(jsonLdOf(page)).toEqual(jsonLdOf(want));
+}
+
 beforeEach(() => vi.stubEnv('V2_CHECKS_PUBLIC', '1'));
 afterEach(() => vi.unstubAllEnvs());
 
@@ -352,7 +418,7 @@ describe.each(PAGES)('the kept page $from', (p) => {
     }
   }, 60_000);
 
-  it(`draws v2’s shell around ${BLOG.has(p.from) ? 'v1’s content, natively' : 'v1’s own markup'}, v1’s header and footer taken out`, async () => {
+  it(`draws v2’s shell around ${BLOG.has(p.from) || NATIVE.has(p.from) ? 'v1’s content, natively' : 'v1’s own markup'}, v1’s header and footer taken out`, async () => {
     const [v1, target] = [await p.v1(), await p.target()];
     const want = fragment(withoutChromeByDom(await render(v1, p)));
     const markup = await render(target, p);
@@ -366,25 +432,11 @@ describe.each(PAGES)('the kept page $from', (p) => {
       expectBlogParity(want, page, markup);
       return;
     }
-    const got = page.querySelector('[data-v2-shell] > [data-v1-content]')!;
-    if (LONGFORM.has(p.from)) {
-      const mine = withoutAdditions(got as HTMLElement);
-      expect(mine.querySelectorAll('main')).toHaveLength(1);
-      expect(words(mine.querySelector('main'))).toBe(words(want.querySelector('main')));
-      expect(headings(mine)).toEqual(headings(want));
-      expect(links(mine)).toEqual(links(want));
-      expect(words(mine).length).toBeGreaterThan(150);
+    if (NATIVE.has(p.from)) {
+      expectNativeParity(p, want, page, markup);
       return;
     }
-    if (p.from === '/ai-readiness-checker') {
-      // The one part that differs: v1's form posts to a route the cutover retires (Q4).
-      expect(formBox(want).querySelector('form')).not.toBeNull();
-      expect(
-        formBox(page).querySelector('form[aria-label="Start an audit"] input[name="url"]'),
-      ).not.toBeNull();
-      formBox(want).innerHTML = '';
-      formBox(page).innerHTML = '';
-    }
+    const got = page.querySelector('[data-v2-shell] > [data-v1-content]')!;
     expect(got.innerHTML).toBe(`${p.before ?? ''}${want.innerHTML}`);
     expect(got.innerHTML.length).toBeGreaterThan(200);
   }, 60_000);
@@ -392,10 +444,10 @@ describe.each(PAGES)('the kept page $from', (p) => {
   it('does not carry the v2 tone', async () => {
     const page = fragment(await render(await p.target(), p));
     expect(page.querySelectorAll('[data-v1-tone]')).toHaveLength(0);
-    // The legal pages' wrapper sits inside LegalShell's frame, not directly under the shell. A blog
-    // page has no v1 wrapper at all.
+    // A page drawn natively on v2 (the blog pages, issue #424; the checker, status, legal, bot and
+    // takedown pages, issue #425) has no v1 wrapper at all.
     const contents = page.querySelectorAll('[data-v1-content]');
-    expect(contents).toHaveLength(BLOG.has(p.from) ? 0 : 1);
+    expect(contents).toHaveLength(BLOG.has(p.from) || NATIVE.has(p.from) ? 0 : 1);
     for (const content of contents) expect(content.className).not.toMatch(/tone/);
   }, 60_000);
 });

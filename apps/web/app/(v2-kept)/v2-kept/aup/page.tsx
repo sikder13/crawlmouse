@@ -1,12 +1,14 @@
 import { notFound } from 'next/navigation';
-import AupPage from '@/app/aup/page';
-import { legalPage } from '@/app/(v2-kept)/_lib/LegalShell';
+import { AupScreen } from '@/components/v2/screens/legal/AupScreen';
 import { checksPublicEnabled } from '@/lib/auth/flags';
 
 export { metadata } from '@/app/aup/page';
 
-/** `/aup` in the v2 shell while V2_CHECKS_PUBLIC is on (CC-36 D3, `V2_REWRITES`); a 404 with it off. */
+/**
+ * `/aup` on v2, drawn natively (issue #425), while V2_CHECKS_PUBLIC is on (CC-36 D3,
+ * `V2_REWRITES`); a 404 with it off.
+ */
 export default function KeptAupPage() {
   if (!checksPublicEnabled()) return notFound();
-  return legalPage(AupPage());
+  return <AupScreen />;
 }

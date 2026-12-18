@@ -1,14 +1,14 @@
 import { notFound } from 'next/navigation';
-import { KeptAiReadinessChecker } from '@/app/(v2-kept)/_lib/KeptAiReadinessChecker';
+import { AiReadinessCheckerScreen } from '@/components/v2/screens/ai-readiness/AiReadinessCheckerScreen';
 import { checksPublicEnabled } from '@/lib/auth/flags';
 
 export { metadata } from '@/app/ai-readiness-checker/AiReadinessChecker';
 
 /**
- * `/ai-readiness-checker` in the v2 shell while V2_CHECKS_PUBLIC is on (CC-36 D3, `V2_REWRITES`);
- * a 404 with it off.
+ * `/ai-readiness-checker` on v2, drawn natively (issue #425), while V2_CHECKS_PUBLIC is on (CC-36
+ * D3, `V2_REWRITES`); a 404 with it off.
  */
 export default function KeptAiReadinessCheckerPage() {
   if (!checksPublicEnabled()) return notFound();
-  return <KeptAiReadinessChecker />;
+  return <AiReadinessCheckerScreen />;
 }
