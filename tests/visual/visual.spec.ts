@@ -11,7 +11,9 @@ import {
   fitViewportToPage,
   openPreview,
   openV1Page,
+  settleScrollEdges,
 } from './pages';
+import { SUBPROCESSORS_SCROLL } from './kept-native';
 
 /**
  * The footer renders the current year, so a baseline would move every 1 January. Screenshots show
@@ -100,6 +102,11 @@ for (const width of WIDTHS) {
         }
         test(`${p.name}, in the v2 shell`, async ({ page }) => {
           await openPreview(page, p.v2);
+          // The table's right-edge shade is drawn once its scroll-edge mark is set, after load: the
+          // capture waits for it, so the phone baseline shows the shade a phone reader sees.
+          if (p.slug === 'subprocessors') {
+            await settleScrollEdges(page, SUBPROCESSORS_SCROLL, width === 390);
+          }
           await pinYear(page);
           await fitViewportToPage(page);
           await expect(page).toHaveScreenshot(`kept-${p.slug}-v2-${width}-${colorScheme}.png`);
