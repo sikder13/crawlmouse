@@ -1,7 +1,7 @@
 import { ImageResponse } from 'next/og';
 import { checksPublicEnabled } from '@/lib/auth/flags';
 import { V1_SHARE_CARD, V2_SHARE_CARD } from '@/lib/seo/site-copy';
-import { RootShareCard } from '@/lib/v2/social-card';
+import { RootShareCard, shareFonts } from '@/lib/v2/social-card';
 
 // Default social card for every page that doesn't define its own. Next auto-wires this into the
 // page metadata (og:image + twitter:image), so shares render a branded 1200×630 card.
@@ -18,5 +18,6 @@ export default function OpengraphImage() {
   const { headline, sub, footer } = card();
   return new ImageResponse(<RootShareCard headline={headline} sub={sub} footer={footer} />, {
     ...size,
+    fonts: shareFonts(),
   });
 }

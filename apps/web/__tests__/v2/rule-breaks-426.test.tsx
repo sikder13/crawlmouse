@@ -6,7 +6,8 @@
  * - B: the global error page draws only with colours tokens.css declares, at weight 600 at most, with
  *   text and button contrast of 4.5:1 or more in both schemes.
  * - C: the root, blog and report share cards and the two icons draw with v2 token colours, none of
- *   v1's cream, peach or ink, and no weight above 600; their words are unchanged.
+ *   v1's cream, peach or ink, and no weight above 600; their words are unchanged. The cards set
+ *   their text in IBM Plex, which they hand satori (lib/v2/share-fonts.ts).
  *
  * The PDF's fonts and colours are held in lib/v2/reports/pdf.test.ts; the Product page's chapter
  * numbering in components/v2/screens/product/product-screen.test.tsx.
@@ -192,7 +193,23 @@ describe('B: the global error page', () => {
 
 // ── C. Share cards and icons ────────────────────────────────────────────────────────────────────
 
-type Drawn = { element: ReactElement; options: { width: number; height: number } };
+type Drawn = {
+  element: ReactElement;
+  options: { width: number; height: number; fonts?: { name: string; weight: number }[] };
+};
+
+/** The faces a card hands satori, by family and weight. */
+const facesOf = (r: unknown) => (r as Drawn).options.fonts?.map((f) => `${f.name} ${f.weight}`);
+const PLEX_FACES = ['IBM Plex Sans Condensed 600', 'IBM Plex Sans 400', 'IBM Plex Mono 400'];
+
+/** A card's text is set in IBM Plex: the families it names are Plex's, and no generic face. */
+function expectPlex(markup: string) {
+  const families = [...new Set([...markup.matchAll(/font-family:([^;"]+)/g)].map((m) => m[1]))];
+  expect(families).toContain('IBM Plex Sans');
+  expect(families).toContain('IBM Plex Sans Condensed');
+  for (const f of families) expect(f).toMatch(/^IBM Plex (Sans|Sans Condensed|Mono)$/);
+  expect(markup).not.toMatch(/sans-serif|serif|system-ui/);
+}
 const markupOf = (r: unknown) =>
   renderToStaticMarkup((r as Drawn).element)
     .replace(/&#x27;/g, "'")
@@ -214,6 +231,30 @@ describe('C: the share images’ tokens', () => {
     for (const [name, value] of Object.entries(SHARE_TOKENS))
       expect(tokenValue(name, 'light'), name).toBe(value);
     expect(Object.values(SHARE_TOKENS).some((v) => V1_HEX.includes(v))).toBe(false);
+  });
+});
+
+describe('C: the share cards’ faces (rule 4)', () => {
+  it('are the IBM Plex TrueType files, read whole: Condensed 600, Sans 400, Mono 400', async () => {
+    const { SHARE_FONT_DIR, SHARE_FONT_FILES, shareFonts } =
+      await import('../../lib/v2/share-fonts');
+    const { FONT_DIR } = await import('../../lib/v2/reports/pdf');
+    expect(SHARE_FONT_DIR).toBe(FONT_DIR);
+    const fonts = shareFonts();
+    expect(fonts.map((f) => `${f.name} ${f.weight}`)).toEqual(PLEX_FACES);
+    fonts.forEach((f, i) => {
+      const file = readFileSync(join(WEB, SHARE_FONT_DIR, SHARE_FONT_FILES[i]!.file));
+      expect(Buffer.from(f.data).equals(file), f.name).toBe(true);
+      expect(f.style).toBe('normal');
+    });
+    // Read once for the process.
+    expect(shareFonts()).toBe(fonts);
+  });
+
+  it('are traced into each card route, which reads them from disk', () => {
+    const config = readFileSync(join(WEB, 'next.config.mjs'), 'utf8');
+    expect(config).toContain(`'opengraph-image': ['./lib/v2/reports/fonts/IBMPlex*.ttf']`);
+    expect(config).toContain(`'/og/': ['./lib/v2/reports/fonts/IBMPlex*.ttf']`);
   });
 });
 
@@ -248,9 +289,11 @@ describe('C: the root share card', () => {
     expect(og.alt).toBe(copy.alt);
     expect(og.size).toEqual({ width: 1200, height: 630 });
     const r = og.default() as unknown as Drawn;
-    expect(r.options).toEqual({ width: 1200, height: 630 });
+    expect(r.options).toMatchObject({ width: 1200, height: 630 });
+    expect(facesOf(r)).toEqual(PLEX_FACES);
     const markup = markupOf(r);
     expectV2Image(markup);
+    expectPlex(markup);
     for (const words of [copy.headline, copy.sub, copy.footer, 'Crawlmouse', 'crawlmouse.com'])
       expect(markup).toContain(`>${words}<`);
     expect(markup).toContain('viewBox="0 0 48 44"');
@@ -264,9 +307,11 @@ describe('C: the blog post card', () => {
     expect(og.alt).toBe('A Crawlmouse guide to internal linking and site structure');
     expect(og.size).toEqual({ width: 1200, height: 630 });
     const r = (await og.default({ params: Promise.resolve({ slug: 'orphan-pages' }) })) as unknown;
-    expect((r as Drawn).options).toEqual({ width: 1200, height: 630 });
+    expect((r as Drawn).options).toMatchObject({ width: 1200, height: 630 });
+    expect(facesOf(r)).toEqual(PLEX_FACES);
     const markup = markupOf(r);
     expectV2Image(markup);
+    expectPlex(markup);
     expect(markup).toContain(`>${POSTS_BY_SLUG.get('orphan-pages')!.title}<`);
     expect(markup).toContain('>The Crawlmouse blog<');
     expect(markup).toContain('>crawlmouse.com · internal linking, graded<');

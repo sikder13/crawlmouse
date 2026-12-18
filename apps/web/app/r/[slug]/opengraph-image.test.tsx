@@ -131,7 +131,26 @@ describe('issue #426: both report cards draw on the v2 tokens', () => {
       expect(card.toLowerCase()).not.toContain(v1);
     expect(card).toContain('background:#f2f5fa');
     expect(card).not.toMatch(/font-weight:(700|800|900)|font-family:serif|text-transform/);
+    // Rule 4: headings and grades in Plex Sans Condensed, text in Plex Sans, scores in Plex Mono.
+    const families = new Set([...card.matchAll(/font-family:([^;"]+)/g)].map((m) => m[1]));
+    expect([...families].sort()).toEqual([
+      'IBM Plex Mono',
+      'IBM Plex Sans',
+      'IBM Plex Sans Condensed',
+    ]);
+    expect(card).not.toContain('sans-serif');
   }
+
+  it('hands satori the IBM Plex faces, on both cards', async () => {
+    const { shareFonts } = await import('@/lib/v2/share-fonts');
+    for (const r of [
+      row({ report_snapshot: v2 as unknown as PublicReportRow['report_snapshot'] }),
+      row({ grade: 'B', score: 79, claimed_at: MINTED }),
+    ]) {
+      store.row = r;
+      expect((await response()).options).toMatchObject({ fonts: shareFonts() });
+    }
+  });
 
   it('the v2 card', async () => {
     store.row = row({ report_snapshot: v2 as unknown as PublicReportRow['report_snapshot'] });

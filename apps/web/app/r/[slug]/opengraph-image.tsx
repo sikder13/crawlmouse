@@ -1,6 +1,6 @@
 import { ImageResponse } from 'next/og';
 import { getPublicReport } from '@/lib/reports';
-import { SHARE_TOKENS } from '@/lib/v2/social-card';
+import { SHARE_FAMILY, SHARE_TOKENS, shareFonts } from '@/lib/v2/social-card';
 import { siteHost } from '@/lib/site-url';
 import { buildOgReportModel } from '@/lib/og-report-model';
 import { reportCardOf, type PublicReportCard } from '@/lib/v2/view/public-report';
@@ -44,7 +44,13 @@ export default async function Image({ params }: { params: Promise<{ slug: string
     }
   }
   const card = closed ? null : reportCardOf(report);
-  if (card) return new ImageResponse(<V2Card card={card} />, { ...size, headers: OG_CARD_HEADERS });
+  if (card) {
+    return new ImageResponse(<V2Card card={card} />, {
+      ...size,
+      fonts: shareFonts(),
+      headers: OG_CARD_HEADERS,
+    });
+  }
 
   // Every decision about WHAT this card may show lives in buildOgReportModel, which is pure and
   // unit-tested (lib/og-report-model.test.ts) — the card is a PNG, so that model is the only place the
@@ -75,7 +81,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
         display: 'flex',
         flexDirection: 'column',
         padding: 60,
-        fontFamily: 'sans-serif',
+        fontFamily: SHARE_FAMILY.text,
       }}
     >
       <div
@@ -92,6 +98,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
       <div
         style={{
           color: V2.fg,
+          fontFamily: SHARE_FAMILY.heading,
           fontSize: 36,
           fontWeight: 600,
           marginBottom: 40,
@@ -104,6 +111,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
       <div style={{ display: 'flex', alignItems: 'flex-end', gap: 30 }}>
         <div
           style={{
+            fontFamily: SHARE_FAMILY.heading,
             fontSize: 280,
             fontWeight: 600,
             lineHeight: 1,
@@ -112,11 +120,15 @@ export default async function Image({ params }: { params: Promise<{ slug: string
         >
           {grade}
         </div>
-        <div style={{ fontSize: 64, color: V2.fg, marginBottom: 30 }}>{score} / 100</div>
+        <div
+          style={{ fontFamily: SHARE_FAMILY.data, fontSize: 64, color: V2.fg, marginBottom: 30 }}
+        >
+          {`${score} / 100`}
+        </div>
       </div>
       <div style={{ marginTop: 'auto', color: V2.mut, fontSize: 24 }}>{siteHost()}</div>
     </div>,
-    { ...size, headers: OG_CARD_HEADERS },
+    { ...size, fonts: shareFonts(), headers: OG_CARD_HEADERS },
   );
 }
 
@@ -141,11 +153,19 @@ function V2Card({ card }: { card: PublicReportCard }) {
         display: 'flex',
         flexDirection: 'column',
         padding: 64,
-        fontFamily: 'sans-serif',
+        fontFamily: SHARE_FAMILY.text,
         color: V2.fg,
       }}
     >
-      <div style={{ display: 'flex', fontSize: 40, fontWeight: 600, letterSpacing: -0.8 }}>
+      <div
+        style={{
+          display: 'flex',
+          fontFamily: SHARE_FAMILY.heading,
+          fontSize: 40,
+          fontWeight: 600,
+          letterSpacing: -0.8,
+        }}
+      >
         {card.host}
       </div>
       <div style={{ display: 'flex', gap: 72, marginTop: 40 }}>
@@ -156,6 +176,7 @@ function V2Card({ card }: { card: PublicReportCard }) {
               <div
                 style={{
                   display: 'flex',
+                  fontFamily: SHARE_FAMILY.heading,
                   fontSize: g.score === null ? 64 : 140,
                   fontWeight: 600,
                   lineHeight: 1,
@@ -165,7 +186,15 @@ function V2Card({ card }: { card: PublicReportCard }) {
                 {g.mark}
               </div>
               {g.score === null ? null : (
-                <div style={{ display: 'flex', fontSize: 36, color: V2.mut, marginBottom: 14 }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    fontFamily: SHARE_FAMILY.data,
+                    fontSize: 36,
+                    color: V2.mut,
+                    marginBottom: 14,
+                  }}
+                >
                   {g.score}
                 </div>
               )}

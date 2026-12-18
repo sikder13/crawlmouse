@@ -19,6 +19,9 @@ import { HELP_COPY } from './help/copy';
 import { HELP_QUESTIONS, HELP_SLUGS, helpPath } from './help/questions';
 import { PRICING_COPY } from './copy/pricing';
 import { PRODUCT_COPY } from './copy/product';
+import { SHARE_FAMILY, shareFonts } from './share-fonts';
+
+export { SHARE_FAMILY, shareFonts };
 
 export const SOCIAL_CARD_SIZE = { width: 1200, height: 630 } as const;
 
@@ -107,6 +110,9 @@ export function ShareIcon({ size }: { size: number }) {
   );
 }
 
+/** A heading's face: IBM Plex Sans Condensed SemiBold, display tracking (rule 5). */
+const HEADING = { fontFamily: SHARE_FAMILY.heading, fontWeight: 600 } as const;
+
 /** The root share card (app/opengraph-image.tsx): its words, whichever the flag gives it. */
 export function RootShareCard({
   headline,
@@ -128,13 +134,13 @@ export function RootShareCard({
         flexDirection: 'column',
         justifyContent: 'space-between',
         padding: 64,
-        fontFamily: 'sans-serif',
+        fontFamily: SHARE_FAMILY.text,
         color: t['--v2-fg'],
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 20 }}>
         <ShareMark size={64} />
-        <div style={{ display: 'flex', fontSize: 40, fontWeight: 600, letterSpacing: -0.8 }}>
+        <div style={{ display: 'flex', ...HEADING, fontSize: 40, letterSpacing: -0.8 }}>
           Crawlmouse
         </div>
       </div>
@@ -142,8 +148,8 @@ export function RootShareCard({
         <div
           style={{
             display: 'flex',
+            ...HEADING,
             fontSize: 72,
-            fontWeight: 600,
             lineHeight: 1.1,
             letterSpacing: -1.5,
           }}
@@ -183,21 +189,21 @@ export function BlogShareCard({ title }: { title: string }) {
         flexDirection: 'column',
         justifyContent: 'space-between',
         padding: 64,
-        fontFamily: 'sans-serif',
+        fontFamily: SHARE_FAMILY.text,
         color: t['--v2-fg'],
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
         <ShareMark size={48} />
-        <div style={{ display: 'flex', fontSize: 28, fontWeight: 600, color: t['--v2-fg2'] }}>
+        <div style={{ display: 'flex', ...HEADING, fontSize: 28, color: t['--v2-fg2'] }}>
           The Crawlmouse blog
         </div>
       </div>
       <div
         style={{
           display: 'flex',
+          ...HEADING,
           fontSize: 60,
-          fontWeight: 600,
           lineHeight: 1.12,
           letterSpacing: -1.2,
         }}
@@ -274,19 +280,19 @@ function Card({ card }: { card: SocialCard }) {
         display: 'flex',
         flexDirection: 'column',
         padding: 64,
-        fontFamily: 'sans-serif',
+        fontFamily: SHARE_FAMILY.text,
         color: t['--v2-fg'],
       }}
     >
-      <div style={{ display: 'flex', fontSize: 40, fontWeight: 600, letterSpacing: -0.8 }}>
+      <div style={{ display: 'flex', ...HEADING, fontSize: 40, letterSpacing: -0.8 }}>
         Crawlmouse
       </div>
       <div
         style={{
           display: 'flex',
           marginTop: 56,
+          ...HEADING,
           fontSize: 72,
-          fontWeight: 600,
           lineHeight: 1.1,
           letterSpacing: -1.5,
         }}
@@ -316,6 +322,7 @@ export function socialCardResponse(key: string): Response {
   if (!card.served()) return new Response(null, { status: 404 });
   return new ImageResponse(<Card card={card} />, {
     ...SOCIAL_CARD_SIZE,
+    fonts: shareFonts(),
     headers: { 'CDN-Cache-Control': SOCIAL_CARD_CDN_CACHE },
   });
 }

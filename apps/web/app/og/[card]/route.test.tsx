@@ -27,7 +27,7 @@ vi.mock('@/lib/v2/social-card', async (importOriginal) => {
 });
 
 const { GET } = await import('./route');
-const { CARD_TOKENS, SOCIAL_CARDS, socialCardPath, socialCardResponse } =
+const { CARD_TOKENS, SHARE_FAMILY, SOCIAL_CARDS, shareFonts, socialCardPath, socialCardResponse } =
   await import('@/lib/v2/social-card');
 const { AGENCIES_COPY } = await import('@/lib/v2/copy/agencies');
 const { CHECK_COPY } = await import('@/lib/v2/copy/check-pages');
@@ -80,12 +80,17 @@ describe('GET /og/<card>', () => {
     expect(res.options).toEqual({
       width: 1200,
       height: 630,
+      fonts: shareFonts(),
       headers: { 'CDN-Cache-Control': 'public, max-age=86400' },
     });
     const markup = renderToStaticMarkup(res.element!)
       .replace(/&#x27;/g, "'")
       .replace(/&amp;/g, '&');
     expect(markup).toContain(`>${title}<`);
+    // Issue #426, rule 4: the text in IBM Plex Sans, the headings in Plex Sans Condensed.
+    expect(markup).toContain(`font-family:${SHARE_FAMILY.text}`);
+    expect(markup).toContain(`font-family:${SHARE_FAMILY.heading}`);
+    expect(markup).not.toContain('sans-serif');
     expect(markup).toContain(`crawlmouse.com${SOCIAL_CARDS[card]!.path}`);
     expect(markup).not.toMatch(/internal.linking/i);
     for (const value of Object.values(CARD_TOKENS)) expect(markup).toContain(value);
