@@ -1,9 +1,11 @@
+import { PRO_MONTHLY, PRO_YEARLY, usd } from '@/lib/billing/prices';
 import { LongformScreen } from './LongformScreen';
 
 /**
  * `/terms` on the long-form template. The words are v1's page's (`app/terms/page.tsx`), word for
  * word and in its order; legal text changes only with the owner's sign-off, and
- * `kept-pages.test.tsx` holds the two equal.
+ * `kept-pages.test.tsx` holds the two equal. Pro's prices are read from `lib/billing/prices.ts`
+ * (CC-39 ruling 4), so they render as v1 types them.
  */
 export function TermsScreen() {
   return (
@@ -48,7 +50,7 @@ export function TermsScreen() {
             <p>
               Crawlmouse crawls the public pages of a website and grades its internal-linking
               structure. A free tier is available with rate limits. Pro lifts most limits and costs{' '}
-              <strong>$19/month</strong> or <strong>$190/year</strong>.
+              <strong>{usd(PRO_MONTHLY)}/month</strong> or <strong>{usd(PRO_YEARLY)}/year</strong>.
             </p>
           ),
         },
