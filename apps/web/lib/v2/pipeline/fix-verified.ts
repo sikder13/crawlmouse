@@ -9,7 +9,7 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { effectiveTier, type Tier } from '../../entitlement-v2';
-import { ACCOUNT_CLOCK_COLUMNS, clockFromAccountRow } from './load-for';
+import { ACCOUNT_CLOCK_COLUMNS, clockFromAccountRow } from './account-clock';
 import { sendWithoutRequest, type Sender } from '../account/events';
 
 export interface VerifiedFix {
