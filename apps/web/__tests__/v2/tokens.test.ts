@@ -253,9 +253,12 @@ describe('v2 tokens: values match their stated source', () => {
     // lib/fonts.ts re-exports these calls for the root layout (the test below).
     const fontsTs = readFileSync(join(WEB_ROOT, 'lib', 'marketing-fonts.ts'), 'utf8');
     const variableOf = (family: string) => {
-      const ctor = family.replace(/ /g, '_');
-      const m = new RegExp(`= ${ctor}\\(\\{[\\s\\S]*?variable: '([^']+)'`).exec(fontsTs);
-      return m?.[1];
+      const calls = fontsTs.match(/localFont\(\{[\s\S]*?\n\}\);/g) ?? [];
+      for (const call of calls) {
+        if (!call.includes(`value: "'${family}'"`)) continue;
+        return /variable: '([^']+)'/.exec(call)?.[1];
+      }
+      return undefined;
     };
     const cited = decls.filter((d) => d.source?.startsWith('font:'));
     expect(cited.map((d) => d.source)).toEqual([
@@ -313,11 +316,15 @@ describe('v2 tokens: values match their stated source', () => {
     );
     expect(fontsTs).not.toMatch(/IBM_Plex/);
     const marketing = readFileSync(join(WEB_ROOT, 'lib', 'marketing-fonts.ts'), 'utf8');
+    const calls = marketing.match(/localFont\(\{[\s\S]*?\n\}\);/g) ?? [];
     for (const v of ['--font-plex-condensed', '--font-plex-sans', '--font-plex-mono']) {
-      const call = new RegExp(`\\(\\{[^}]*variable: '${v}'[^}]*\\}\\)`).exec(marketing)?.[0] ?? '';
+      const call = calls.find((c) => c.includes(`variable: '${v}'`)) ?? '';
       expect(call, v).not.toBe('');
       expect(call, v).not.toContain('preload');
     }
+    // S-06: fonts must be loaded locally so builds and CI never fetch from Google Fonts.
+    expect(fontsTs).not.toContain('next/font/google');
+    expect(marketing).not.toContain('next/font/google');
   });
 
   it("names palette 1's families outright: a --v2-m2-* token never reads a next/font variable", () => {
