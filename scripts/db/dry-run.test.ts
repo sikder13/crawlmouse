@@ -34,6 +34,7 @@ const files = listMigrations().filter((f) => f.version <= '20261103000001');
 const V2_SET_CHECKS = listChecks().filter(
   (c) =>
     c.file !== '01-client-table-privileges.sql' &&
+    c.file !== '06-client-functions.sql' &&
     c.file !== '08-v1-client-grants.sql' &&
     c.file !== '09-definer-search-path.sql',
 );
@@ -60,13 +61,12 @@ describe('the fixture of production before P1 and P2 holds what was measured the
 });
 
 describe('the v2-set fixture', () => {
-  it('runs checks 02 to 07 and 10, every check but 01, 08 and 09', () => {
+  it('runs checks 02 to 05, 07 and 10, every check but 01, 06, 08 and 09', () => {
     expect(V2_SET_CHECKS.map((c) => c.file)).toEqual([
       '02-partitions-rls-owner-only.sql',
       '03-worker-roles-no-login.sql',
       '04-private-schemas.sql',
       '05-private-buckets.sql',
-      '06-client-functions.sql',
       '07-partition-triggers.sql',
       '10-analytics-no-pii.sql',
     ]);

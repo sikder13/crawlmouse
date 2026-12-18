@@ -205,19 +205,21 @@ describe('is_member_for_site(p_site): true only when the caller’s own active s
   });
 });
 
-describe('usage_counts(p_account): counts for a member, zero rows for anyone else', () => {
-  // seedWorld writes one billable check_finished event per site, two per account.
-  it('a member of A reads A’s counts', async () => {
-    for (const user of [A.ownerId, A.scopedUserId]) {
-      expect(await usage(user, A.accountId)).toEqual([{ kind: 'check_finished', events: 2 }]);
+describe('usage_counts(p_account): revoked from authenticated and anon in S-03 (20261217000001)', () => {
+  it('authenticated cannot execute it (owner, scoped seat, other account, removed/invited)', async () => {
+    for (const user of [
+      A.ownerId,
+      A.scopedUserId,
+      B.ownerId,
+      removedUser,
+      invitedUser,
+      D.ownerId,
+    ]) {
+      await expect(usage(user, A.accountId)).rejects.toThrow(/permission denied/);
     }
   });
 
-  it('a signed-in caller with no active seat on A gets zero rows', async () => {
-    expect(await usage(B.ownerId, A.accountId), 'seat on a different account').toEqual([]);
-    expect(await usage(removedUser, A.accountId), 'removed seat').toEqual([]);
-    expect(await usage(invitedUser, A.accountId), 'invited seat').toEqual([]);
-    expect(await usage(D.ownerId, D.accountId), 'deleted account').toEqual([]);
+  it('service_role still holds EXECUTE (returns zero rows with no auth.uid())', async () => {
     const server = await asRole(
       db,
       'service_role',

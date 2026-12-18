@@ -412,10 +412,11 @@ describe('migration 001 catalog posture', () => {
     expect(grantees.filter((g) => !['postgres', 'service_role'].includes(g))).toEqual([]);
   });
 
-  it('the client-executable routines in public are exactly the membership helpers, is_operator and usage_counts, for authenticated only', async () => {
-    // is_member_for_site arrives with migration 003, usage_counts with 006b, is_member_for_fix with
-    // 20261112000001, member_covers_all and seat_may with 20261114000002, and is_operator with
-    // 20261115000001; this suite applies every migration.
+  it('the client-executable routines in public are exactly the membership helpers, seat_may and is_operator, for authenticated only', async () => {
+    // is_member_for_site arrives with migration 003, usage_counts arrives with 006b and is revoked
+    // from authenticated in 20261217000001 (S-03), is_member_for_fix arrives with 20261112000001,
+    // member_covers_all and seat_may with 20261114000002, and is_operator with 20261115000001;
+    // this suite applies every migration.
     expect(await clientExecutable(db)).toEqual([
       { name: 'is_member', anon: false, authed: true },
       { name: 'is_member_for_fix', anon: false, authed: true },
@@ -424,7 +425,6 @@ describe('migration 001 catalog posture', () => {
       { name: 'member_covers_all', anon: false, authed: true },
       { name: 'member_role', anon: false, authed: true },
       { name: 'seat_may', anon: false, authed: true },
-      { name: 'usage_counts', anon: false, authed: true },
     ]);
   });
 });

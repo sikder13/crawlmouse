@@ -112,6 +112,25 @@ ${table(of('entry'), false)}
 ## Files that open a service-role client
 
 ${table(of('service-client'), true)}
+
+## Database \`SECURITY DEFINER\` client-callable functions (S-03)
+
+All 128 \`SECURITY DEFINER\` functions in \`public\`, \`research\` and \`partitions\` were audited against
+production (\`20261217000001_s03_lockdown_usage_counts_definer.sql\`, check \`06-client-functions.sql\`).
+121 are restricted to \`service_role\`/\`crawl_worker\` only. Of the 7 that were executable by
+\`authenticated\`, \`public.usage_counts(uuid)\` is revoked from \`PUBLIC\`, \`anon\` and \`authenticated\`,
+and the remaining 6 are intentionally user-facing RLS/session helpers that enforce \`auth.uid()\`
+ownership inside their bodies:
+
+| Function | \`anon\` | \`authenticated\` | \`service_role\` | Purpose & caller ownership guard |
+|---|---|---|---|---|
+| \`public.usage_counts(uuid)\` | denied | **denied (revoked in S-03)** | allowed | Unused by app/RLS/jobs; revoked from \`authenticated\` so scoped seats cannot read account-wide usage counts. Server reads \`usage_events\` directly. |
+| \`public.is_member(uuid)\` | denied | allowed | allowed | 7 RLS policies + \`/api/seats/switch\`; checks \`seats.user_id = auth.uid()\`, \`status = 'active'\`, live account. |
+| \`public.is_member_for_site(uuid)\` | denied | allowed | allowed | 16 RLS policies + 11 session RPCs; checks \`auth.uid()\`, active seat, live account, and \`client_scope_all\` or \`seat_sites\`. |
+| \`public.is_member_for_fix(uuid)\` | denied | allowed | allowed | 5 fix/report API routes; delegates to \`is_member_for_site(f.site_id)\`. |
+| \`public.member_role(uuid)\` | denied | allowed | allowed | 4 RLS policies + \`seat_may\` (INVOKER) + 11 session RPCs; checks \`seats.user_id = auth.uid()\`, active seat, live account. |
+| \`public.member_covers_all(uuid)\` | denied | allowed | allowed | \`seats_member_read\` RLS policy; checks \`auth.uid()\`, active seat, \`client_scope_all\`, live account. |
+| \`public.is_operator()\` | denied | allowed | allowed | \`apps/web/lib/v2/ops/operator.ts\`; zero-arg check against \`operators.user_id = auth.uid()\`. |
 `;
 }
 
