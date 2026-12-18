@@ -18,8 +18,10 @@ import { homepageOf } from './request';
 import { robotsMissOf } from './robots-miss';
 import { answeredOf } from './statuses';
 import { crawlerUpdated } from './redeploy';
+import { ACCOUNT_CLOCK_COLUMNS, clockFromAccountRow } from './account-clock';
 import { loadCheck, withSiteHistory, type EdgeRead } from './load';
 import { linksNotAllHeld } from '../view/segment/links-facts';
+
 import {
   isExpired,
   readableCheck,
@@ -30,6 +32,8 @@ import {
   type Viewer,
 } from './public';
 import type { CheckDataset } from './types';
+
+export { ACCOUNT_CLOCK_COLUMNS, clockFromAccountRow };
 
 const PointSchema = z.strictObject({ x: z.number().finite(), y: z.number().finite() });
 const MapDrawingSchema = z.strictObject({
@@ -68,24 +72,6 @@ export async function storedDrawing(
 /** What an account's tier opens of a check's fixes at `now`: Free the Free three, a paid tier each. */
 export const fixPlanOf = (account: EntitlementClock, now: Date): FixPlan =>
   effectiveTier(account, now) === 'free' ? 'free' : 'pro';
-
-const date = (value: unknown): Date | null => (typeof value === 'string' ? new Date(value) : null);
-
-/** An `accounts` row's entitlement columns, as PostgREST returns them, as the clock `effectiveTier` reads. */
-export function clockFromAccountRow(row: Record<string, unknown>): EntitlementClock {
-  return {
-    state: row.state as EntitlementClock['state'],
-    tier: row.tier as EntitlementClock['tier'],
-    pastDueTier: (row.past_due_tier ?? null) as EntitlementClock['pastDueTier'],
-    pastDueSince: date(row.past_due_since),
-    trialVariant: (row.trial_variant ?? null) as EntitlementClock['trialVariant'],
-    trialEndsAt: date(row.trial_ends_at),
-  };
-}
-
-/** The columns `clockFromAccountRow` reads. */
-export const ACCOUNT_CLOCK_COLUMNS =
-  'state, tier, past_due_tier, past_due_since, trial_variant, trial_ends_at';
 
 /** The entitlement clock of `accountId`, from its `accounts` row. */
 export async function readAccountClock(

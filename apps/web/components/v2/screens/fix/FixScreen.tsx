@@ -21,6 +21,16 @@ import { FixStateLive } from './FixStateLive';
 import { CodeSpans } from './CodeSpans';
 import { TicketCard, type TicketCopied } from './TicketCard';
 import type { FindingTicket } from '../../../../lib/v2/view/ticket';
+import type { FixProofCardView } from '../../../../lib/v2/view/fix-proof-card';
+import { FixProofCard } from './FixProofCard';
+import { LiveActions as LiveRetest } from '../account/LiveActions';
+import { RetestButton, type RetestOffer } from './RetestButton';
+
+/** S-14: the live fix page's proof card and its Retest offer. */
+export interface FixProofMount {
+  card: FixProofCardView | null;
+  retest: RetestOffer | null;
+}
 
 /** S-10: the live fix page's client summary and developer ticket card. */
 export interface FixTicketView {
@@ -117,12 +127,14 @@ export function FixScreen({
   developer,
   notice,
   ticket,
+  proof,
 }: {
   data: FixView;
   support?: string;
   developer?: ActionView | null;
   notice?: NoticeView | null;
   ticket?: FixTicketView | null;
+  proof?: FixProofMount | null;
 }) {
   const { frame, head } = data;
   const copies = data.kind === 'open' && data.packet !== null;
@@ -304,6 +316,19 @@ export function FixScreen({
             />
           </LiveActions>
         </div>
+      ) : null}
+
+      {proof?.card ? (
+        <FixProofCard
+          card={proof.card}
+          retest={proof.card.outcome === 'pending' ? null : proof.retest}
+        />
+      ) : proof?.retest ? (
+        <Card as="section" className={styles.card} data-v2-addition="" data-v2-fix-retest="">
+          <LiveRetest>
+            <RetestButton offer={proof.retest} />
+          </LiveRetest>
+        </Card>
       ) : null}
 
       {data.keep && frame.keptUntil ? (
