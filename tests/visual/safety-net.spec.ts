@@ -238,9 +238,11 @@ test.describe('safety net: reduced motion', () => {
 // ── 4. The non-page artefacts ───────────────────────────────────────────────────────────────────
 
 /**
- * What could not be baselined, and why. Read by the PR and by later phases.
+ * What could not be baselined here, and why. Read by the PR and by later phases.
  * - The report card `/r/<slug>/opengraph-image` reads the report's row (`getPublicReport`): the
- *   harness has no database, so there is no report to draw.
+ *   harness has no database, so there is no report to draw. Issue #426 baselines it, with the read
+ *   stubbed, in apps/web/__tests__/v2/artefact-images.test.tsx, beside the client-report PDF's first
+ *   page.
  * - The embed badge with a grade reads the latest report from the database likewise. The badge a
  *   domain with no report gets is drawn without one, for a domain too long to look up, and is
  *   baselined below.
