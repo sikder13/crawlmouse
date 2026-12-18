@@ -11,6 +11,7 @@
  * facts under it; its sentences and values are a stand-in.
  */
 import { fixture } from '../../../../lib/v2/fixtures';
+import { withClientSections } from '../../../../lib/v2/reports/client-report-doc';
 import type { ReportDoc } from '../../../../lib/v2/reports/generate';
 import { baselineDoc, compareDoc } from '../../../../lib/v2/reports/generate-doc';
 import { proofView, type ProofView } from '../../../../lib/v2/view/proof';
@@ -70,6 +71,44 @@ const FIX: ReportDoc = {
   footer: { text: 'Checked with Crawlmouse · Fri 30 Oct', href: HOME },
 };
 
+/**
+ * R-1: a client report as `generate-run.ts` stores one, the comparison of bad-site's fifth and sixth
+ * checks with the summary, the fixes shipped and the grade trend first (`withClientSections`, over
+ * the same records). No fix was verified between those checks, and the site has six graded checks.
+ */
+const clientReport = (): ReportDoc => {
+  const dataset = fixture('bad-site');
+  return withClientSections(
+    compareDoc({ dataset, checkId: BAD_FIFTH }, { dataset, checkId: BAD_SIXTH }, { home: HOME }),
+    dataset,
+    BAD_SIXTH,
+    BAD_FIFTH,
+  );
+};
+
+const NAHLTECH_FIRST = 'c0000000-0000-4000-8000-00000000000b';
+const NAHLTECH_SECOND = 'c0000000-0000-4000-8000-00000000000c';
+
+/**
+ * R-1's three sections over bad-site's nahltech.com, whose second check verified a fix: the fixes
+ * shipped as a table, and a trend of two checks. The sections are the generator's; the title, lines
+ * and closing line are stand-ins, and the comparison under them is left out, because those checks
+ * carry too little for the audit's own views.
+ */
+const clientReportFixes = (): ReportDoc =>
+  withClientSections(
+    {
+      title: 'Before and after',
+      lines: ['nahltech.com', 'Checked Mon 26 Oct 19:01 and Fri 30 Oct 10:01'],
+      sections: [],
+      notMeasured: [],
+      footer: { text: 'Checked with Crawlmouse · Fri 30 Oct', href: HOME },
+    },
+    fixture('bad-site'),
+    NAHLTECH_SECOND,
+    NAHLTECH_FIRST,
+  );
+
 export const PROOF_PREVIEWS = {
   /** A compare of two checks: both grades moved, and what the later check found changed. */
   '/v2-preview/screens/proof': compare(),
@@ -77,6 +116,10 @@ export const PROOF_PREVIEWS = {
   '/v2-preview/screens/proof/fix': FIX,
   /** One check of a site with nothing in a crawler's way. */
   '/v2-preview/screens/proof/baseline': baseline(),
+  /** R-1: a client report, no fix verified since the last report, a trend of six checks. */
+  '/v2-preview/screens/proof/client-report': clientReport(),
+  /** R-1: a client report's sections with one fix shipped and a trend of two checks. */
+  '/v2-preview/screens/proof/client-report/fixes': clientReportFixes(),
 } as const satisfies Record<string, ReportDoc>;
 
 export type ProofPreview = keyof typeof PROOF_PREVIEWS;

@@ -618,6 +618,19 @@ export const PREVIEWS: PreviewEntry[] = [
     kind: 'screen',
     orange: 0,
   },
+  // R-1, a client report on the share page: the summary, the fixes shipped and the grade trend first.
+  {
+    path: '/v2-preview/screens/proof/client-report',
+    name: 'Proof, client report, no fixes verified',
+    kind: 'screen',
+    orange: 0,
+  },
+  {
+    path: '/v2-preview/screens/proof/client-report/fixes',
+    name: 'Proof, client report, a fix shipped',
+    kind: 'screen',
+    orange: 0,
+  },
   // CC-31, the page a client report's recipient lands on. Its orange element is the one button; a
   // link that cannot be used offers nothing.
   { path: '/v2-preview/screens/report-link', name: 'Report link, confirm', kind: 'screen' },

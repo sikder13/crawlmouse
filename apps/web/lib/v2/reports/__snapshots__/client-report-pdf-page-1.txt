@@ -1,0 +1,72 @@
+page 1 of A4 595.28 x 841.89
+rule @ 48.00,786.89 width 499.28
+text regular 8 muted @ 48.00,798.79: Checked with Crawlmouse · 30 Oct 2026, 10:02 UTC
+link @ 48.00,790.89 459.28 x 11.00: https://crawlmouse.com/
+text mono 8 muted @ 542.48,798.79: 1
+text semibold 22 ink @ 48.00,72.60: Before and after
+text mono 9 muted @ 48.00,91.20: example-outfitter.com
+text mono 9 muted @ 48.00,104.20: 29 Oct 2026, 12:42 UTC
+text mono 9 muted @ 48.00,117.20: 30 Oct 2026, 10:02 UTC
+rule @ 48.00,142.00 width 499.28
+text semibold 13 ink @ 48.00,159.90: Summary
+text regular 10 ink @ 48.00,183.25: The Technical SEO grade is B (79 of 100), down from B+ (80 of 100) at the last report.
+text regular 10 ink @ 48.00,205.75: The most important open problem: A firewall or CDN rule blocks a crawler (214 pages).
+text regular 10 ink @ 48.00,228.25: We crawled all 214 discovered pages.
+text regular 10 ink @ 48.00,250.75: We have not measured a loss of traffic or AI mentions.
+rule @ 48.00,276.00 width 499.28
+text semibold 13 ink @ 48.00,293.90: Fixes shipped since the last report
+text regular 10 ink @ 48.00,317.25: No fixes were verified since the last report.
+rule @ 48.00,342.50 width 499.28
+text semibold 13 ink @ 48.00,360.40: Grade trend
+text semibold 10 ink @ 48.00,383.75: The last 6 checks, oldest first
+text semibold 8.5 muted @ 48.00,398.55: Checked
+text semibold 8.5 muted @ 283.85,398.55: Technical SEO
+text semibold 8.5 muted @ 425.06,398.55: AI readability
+rule @ 48.00,403.00 width 499.28
+text regular 9 ink @ 48.00,416.95: 25 Oct 2026, 02:34 UTC
+text regular 9 ink @ 283.85,416.95: B (79 of 100)
+text regular 9 ink @ 425.06,416.95: D (41 of 100)
+text regular 9 ink @ 48.00,433.45: 26 Oct 2026, 13:14 UTC
+text regular 9 ink @ 283.85,433.45: B (79 of 100)
+text regular 9 ink @ 425.06,433.45: D (41 of 100)
+text regular 9 ink @ 48.00,449.95: 27 Oct 2026, 14:32 UTC
+text regular 9 ink @ 283.85,449.95: B+ (80 of 100)
+text regular 9 ink @ 425.06,449.95: D (41 of 100)
+text regular 9 ink @ 48.00,466.45: 28 Oct 2026, 20:04 UTC
+text regular 9 ink @ 283.85,466.45: B+ (80 of 100)
+text regular 9 ink @ 425.06,466.45: D (41 of 100)
+text regular 9 ink @ 48.00,482.95: 29 Oct 2026, 12:42 UTC
+text regular 9 ink @ 283.85,482.95: B+ (80 of 100)
+text regular 9 ink @ 425.06,482.95: D (41 of 100)
+text regular 9 ink @ 48.00,499.45: 30 Oct 2026, 10:02 UTC
+text regular 9 ink @ 283.85,499.45: B (79 of 100)
+text regular 9 ink @ 425.06,499.45: F (22 of 100)
+rule @ 48.00,528.00 width 499.28
+text semibold 13 ink @ 48.00,545.90: Grades
+text semibold 11 ink @ 48.00,570.05: Technical SEO
+text semibold 9 muted @ 48.00,583.70: Before
+text semibold 9 muted @ 309.64,583.70: After
+text mono 8.5 muted @ 48.00,596.05: 29 Oct 2026, 12:42 UTC
+text mono 8.5 muted @ 309.64,596.05: 30 Oct 2026, 10:02 UTC
+text semibold 14 ink @ 48.00,613.20: B+
+text semibold 14 ink @ 309.64,613.20: B
+text regular 9 ink @ 48.00,627.45: 80
+text regular 9 ink @ 309.64,627.45: 79
+text regular 9 ink @ 48.00,639.95: Sound structure; seven pages nobody links to. Two fixes
+text regular 9 ink @ 309.64,639.95: Sound structure; seven pages nobody links to. Two fixes
+text regular 9 ink @ 48.00,652.45: take it to A-; both are open now.
+text regular 9 ink @ 309.64,652.45: take it to A-; both are open now.
+text semibold 11 ink @ 48.00,675.05: AI readability
+text semibold 9 muted @ 48.00,688.70: Before
+text semibold 9 muted @ 309.64,688.70: After
+text mono 8.5 muted @ 48.00,701.05: 29 Oct 2026, 12:42 UTC
+text mono 8.5 muted @ 309.64,701.05: 30 Oct 2026, 10:02 UTC
+text semibold 14 ink @ 48.00,718.20: D
+text semibold 14 ink @ 309.64,718.20: F
+text regular 9 ink @ 48.00,732.45: 41
+text regular 9 ink @ 309.64,732.45: 22
+text regular 9 ink @ 48.00,744.95: PerplexityBot gets a challenge page; product pages are
+text regular 9 ink @ 309.64,744.95: Claude-SearchBot is blocked by robots.txt;
+text regular 9 ink @ 48.00,757.45: empty to the other three.
+text regular 9 ink @ 309.64,757.45: PerplexityBot gets a challenge page; product pages are
+text regular 9 ink @ 309.64,769.95: empty to the other two.
