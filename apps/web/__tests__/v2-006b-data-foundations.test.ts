@@ -1273,7 +1273,7 @@ describe('usage_events', () => {
     expect(gone.rows).toEqual([]);
   });
 
-  it('members read counts only: usage_counts(), and no row of usage_events', async () => {
+  it('client roles read neither usage_counts() nor usage_events (S-03 revoked authenticated EXECUTE on usage_counts)', async () => {
     const w = await seedWorld(db, 'usage-counts');
     await insertRow(db, 'usage_events', {
       ...ROWS.usage_events(randomUUID(), w.accountId, null),
@@ -1281,28 +1281,24 @@ describe('usage_events', () => {
       result: 'refused',
       billable: false,
     });
-    const counts = (user: string) =>
-      asRole(db, 'authenticated', user, (tx) =>
-        tx.query<{ month: Date; kind: string; result: string; billable: boolean; events: number }>(
-          `select month, kind, result, billable, events::int as events from public.usage_counts($1)`,
-          [w.accountId],
+    for (const user of [w.ownerId, w.scopedUserId, world.ownerId]) {
+      await expect(
+        asRole(db, 'authenticated', user, (tx) =>
+          tx.query(`select * from public.usage_counts($1)`, [w.accountId]),
         ),
-      );
-    // seedWorld writes one delivered check_finished event per site, dated T2 (October 2026).
-    const expected = [
-      { kind: 'check_finished', result: 'delivered', billable: true, events: 2 },
-      { kind: 'export', result: 'refused', billable: false, events: 1 },
-    ];
-    for (const user of [w.ownerId, w.scopedUserId]) {
-      const { rows } = await counts(user);
-      expect(rows.map(({ month: _m, ...r }) => r)).toEqual(expected);
-      expect(rows.every((r) => r.month.toISOString().startsWith('2026-10-01'))).toBe(true);
+      ).rejects.toThrow(/permission denied/);
     }
-    expect((await counts(world.ownerId)).rows).toEqual([]);
     const server = await asRole(db, 'service_role', null, (tx) =>
       tx.query(`select * from public.usage_counts($1)`, [w.accountId]),
     );
     expect(server.rows, 'no signed-in user, no seat').toEqual([]);
+    const directRows = await asRole(db, 'service_role', null, (tx) =>
+      tx.query<{ n: number }>(
+        `select count(*)::int as n from public.usage_events where account_id = $1`,
+        [w.accountId],
+      ),
+    );
+    expect(directRows.rows[0]?.n).toBe(3);
     await expect(
       asRole(db, 'authenticated', w.ownerId, (tx) => tx.query(`select 1 from public.usage_events`)),
     ).rejects.toThrow(/permission denied/);

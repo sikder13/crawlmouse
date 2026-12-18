@@ -234,8 +234,12 @@ describe('each check fails on what it guards', () => {
       'public.is_member(uuid): anon may execute it',
     ],
     [
-      'revoke execute on function public.usage_counts(uuid) from authenticated',
-      'public.usage_counts(uuid): authenticated is declared to execute it and cannot',
+      'grant execute on function public.usage_counts(uuid) to authenticated',
+      'public.usage_counts(uuid): authenticated may execute it',
+    ],
+    [
+      'revoke execute on function public.is_member(uuid) from authenticated',
+      'public.is_member(uuid): authenticated is declared to execute it and cannot',
     ],
   ])('06: %s', async (mutation, expected) => {
     await expectFinding('06-', mutation, expected);
