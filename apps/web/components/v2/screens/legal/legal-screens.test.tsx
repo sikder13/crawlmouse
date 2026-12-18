@@ -18,6 +18,7 @@ import { SubprocessorsScreen } from './SubprocessorsScreen';
 import { BotScreen } from './BotScreen';
 import { StatusScreen } from '../status/StatusScreen';
 import { AiReadinessCheckerScreen } from '../ai-readiness/AiReadinessCheckerScreen';
+import lf from '../../longform/longform.module.css';
 
 vi.mock('next/navigation', async (actual) => ({
   ...(await actual<typeof import('next/navigation')>()),
@@ -89,6 +90,40 @@ describe('LongformScreen', () => {
     const prose = doc.querySelector('main p:not([data-v2-updated])')!;
     expect(prose.closest('header, details, nav')).toBeNull();
     expect(words(prose).length).toBeGreaterThan(80);
+  });
+
+  // A `<code>` that no long-form rule reaches falls to the global `code` face, v1's Geist Mono
+  // (tests/visual/fonts.spec.ts and safety-net.spec.ts, /bot's lead). The containers are read from
+  // the stylesheet's own `.<container> code` rules that set the v2 mono face.
+  it.each([
+    ['privacy', PrivacyScreen],
+    ['terms', TermsScreen],
+    ['aup', AupScreen],
+    ['subprocessors', SubprocessorsScreen],
+    ['bot', BotScreen],
+  ])('sets each code sample on %s in a container whose code rule is v2 mono', (_, Screen) => {
+    const css = strip(readFileSync(join(__dirname, '../../longform/longform.module.css'), 'utf8'));
+    const containers = new Set<string>();
+    for (const [, selectors, block] of css.matchAll(/([^{}]+)\{([^}]*)\}/g)) {
+      if (!/font-family\s*:\s*var\(--v2-font-mono\)/.test(block!)) continue;
+      for (const sel of selectors!.split(',')) {
+        const m = /^\s*\.([\w-]+)\s+code\s*$/.exec(sel);
+        if (m) containers.add(m[1]!);
+      }
+    }
+    expect(containers.size).toBeGreaterThan(0);
+    const doc = docOf(<Screen />);
+    const codes = [...doc.querySelectorAll('main code')];
+    for (const code of codes) {
+      const reached = [...containers].some((c) => lf[c] && code.closest(`.${lf[c]}`));
+      expect(reached, `"${words(code)}" is outside ${[...containers].join(', ')}`).toBe(true);
+    }
+  });
+
+  it('has code samples in /bot’s header, so the check above covers the lead', () => {
+    const doc = docOf(<BotScreen />);
+    const lead = [...doc.querySelectorAll('main > header code')].map(words);
+    expect(lead).toEqual(['Crawlmouse/2.0', 'CrawlmouseBot']);
   });
 
   it('boxes a boxed section with its heading inside', () => {

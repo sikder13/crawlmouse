@@ -154,7 +154,9 @@
   outline-offset: 2px;
 }
 
-.body code {
+/* The lead sits in the header, outside .body: /bot's lead names its user agents in code. */
+.body code,
+.lead code {
   padding: 1px 5px;
   border: 1px solid var(--v2-line2);
   border-radius: 4px;
