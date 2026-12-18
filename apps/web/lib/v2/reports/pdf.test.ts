@@ -156,15 +156,49 @@ describe('what the file is set in, and coloured with (issue #426)', () => {
     return [...names].sort();
   }
 
-  it('embeds IBM Plex and no Geist', async () => {
+  it('embeds IBM Plex, under IBM’s PostScript names, and no Geist', async () => {
     const names = await fontNamesOf(await renderPdf(AUDIT));
-    expect(names).toEqual([
-      'IBMPlexMono-Regular',
-      'IBMPlexSans-Regular',
-      'IBMPlexSansCondensed-SemiBold',
-    ]);
+    expect(names).toEqual(['IBMPlexMono', 'IBMPlexSans', 'IBMPlexSansCond-SmBld']);
     expect(names.join(' ')).not.toMatch(/geist/i);
   });
+
+  it('names each page font resource after its font’s BaseFont, so the two agree', async () => {
+    const pdf = await PDFDocument.load(await renderPdf(AUDIT));
+    let seen = 0;
+    for (const page of pdf.getPages()) {
+      const fonts = page.node.Resources()?.lookupMaybe(PDFName.of('Font'), PDFDict);
+      for (const [key, ref] of fonts?.entries() ?? []) {
+        const font = pdf.context.lookup(ref, PDFDict);
+        const base = font.lookup(PDFName.of('BaseFont'), PDFName).decodeText();
+        expect(key.decodeText().startsWith(base + '-'), `${key.decodeText()} / ${base}`).toBe(true);
+        expect(font.get(PDFName.of('ToUnicode'))).toBeDefined();
+        seen++;
+      }
+    }
+    expect(seen).toBeGreaterThanOrEqual(3);
+  });
+
+  it('keeps its text readable: pdf.js extracts the drawn words from every face', async () => {
+    const { texts, bytes } = await textsReachingTheFile(AUDIT);
+    const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+    const loading = pdfjs.getDocument({
+      data: bytes.slice(),
+      useSystemFonts: false,
+      disableFontFace: true,
+    });
+    const doc = await loading.promise;
+    let extracted = '';
+    for (let i = 1; i <= doc.numPages; i++) {
+      const content = await (await doc.getPage(i)).getTextContent();
+      for (const item of content.items) if ('str' in item) extracted += item.str + '\n';
+    }
+    await loading.destroy();
+    const squash = (s: string) => s.replace(/\s+/g, '');
+    expect(extracted).not.toContain('�');
+    // Each string pdf-lib was given to draw is found in the extracted text.
+    const all = squash(extracted);
+    for (const t of texts) expect(all, t).toContain(squash(t));
+  }, 60_000);
 
   it('draws with v2 light token values, read from styles/v2/tokens.css', () => {
     const tokens = readFileSync(path.join(process.cwd(), 'styles/v2/tokens.css'), 'utf8');

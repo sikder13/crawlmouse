@@ -50,14 +50,22 @@ function readFonts(): Promise<Record<Face, Uint8Array>> {
 
 export type Fonts = Record<Face, PDFFont>;
 
-/** A new document with the three fonts embedded as subsets. */
+/**
+ * A new document with the three fonts embedded as subsets.
+ *
+ * Each font's `BaseFont` is the font's own PostScript name. pdf-lib names a page's font resource
+ * after that same PostScript name (plus a random suffix), so the two agree, as they did when the
+ * Geist files' names matched their PostScript names. `pdf.test.ts` checks that agreement and that
+ * pdf.js extracts the drawn text; `agency-isolation.test.ts` reads the text through the two names.
+ */
 export async function openPdf(): Promise<{ pdf: PDFDocument; fonts: Fonts }> {
   const files = await readFonts();
   const pdf = await PDFDocument.create({ updateMetadata: false });
   pdf.registerFontkit(fontkit);
   const embedded = await Promise.all(
     FACES.map(async (face) => {
-      const name = path.basename(FONT_FILES[face], '.ttf');
+      const name = fontkit.create(files[face]).postscriptName;
+      if (!name) throw new Error(`${FONT_FILES[face]} has no PostScript name`);
       return [face, await pdf.embedFont(files[face], { subset: true, customName: name })] as const;
     }),
   );
