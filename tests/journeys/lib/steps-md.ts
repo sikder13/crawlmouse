@@ -5,7 +5,10 @@ export interface StepMeta {
   id: string;
   devices: readonly string[];
   writes: boolean;
-  /** The "Expected to fail today" cell, ids only (judged ones included). */
+  /**
+   * The "Expected to fail today" cell, ids only (judged ones included): register defects (F-nnn) and
+   * known failures outside the register (K-nnn, STEPS.md "Known failures outside the register").
+   */
   listed: readonly string[];
 }
 
@@ -40,7 +43,7 @@ export function parseSteps(md: string): Map<string, StepMeta> {
     if (!/^(yes|no)\b/.test(cell))
       throw new Error(`STEPS.md ${id}: Writes cell "${cell}" is neither yes nor no`);
     const writes = cell !== 'no';
-    const listed = smoke ? [] : [...(cells[5] ?? '').matchAll(/F-\d{3}/g)].map((m) => m[0]);
+    const listed = smoke ? [] : [...(cells[5] ?? '').matchAll(/\b[FK]-\d{3}\b/g)].map((m) => m[0]);
     out.set(id, { id, devices, writes, listed });
   }
   // Defect-named steps (D.F-nnn) have no journey row: every device, and writing unless declared below.

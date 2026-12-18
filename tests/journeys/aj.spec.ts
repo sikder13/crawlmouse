@@ -54,12 +54,31 @@ step('AJ1', 'Add a client site to first report', async ({ context, baseURL }, in
     expect(['finished', 'partial'], `the first check of ${host} ended ${first.status}`).toContain(
       first.status,
     );
-    // The client's page: the site and its result.
-    const opened = await who.page.goto(`/agency/clients/${site}`);
-    expect(opened?.status(), 'the client page answers').toBe(200);
-    await expect(who.page.locator('[data-v2-shell]')).toHaveCount(1);
-    expect(await mainText(who.page), 'the client page names the site').toContain(host);
-    await expect(who.page.getByRole('heading', { level: 1 })).toBeVisible();
+    // The client's first report, made from its first check on Reports, as a customer makes it.
+    const { page } = who;
+    const reports = await page.goto(`/reports?site=${site}`);
+    expect(reports?.status(), 'Reports answers for the client').toBe(200);
+    await page.getByRole('button', { name: /^Make the PDF/ }).click();
+    await page.waitForURL(/\/reports(\?|$)/, { timeout: 2 * MINUTE });
+    // The report is listed under Reports made, on the client's row.
+    const row = page
+      .getByRole('table', { name: 'Reports' })
+      .getByRole('row')
+      .filter({ hasText: host })
+      .filter({ hasText: 'PDF audit report' })
+      .first();
+    await expect(row, 'the client report is listed under Reports made').toBeVisible();
+    // Open it: the row's own link, which hands over the stored file.
+    const open = row.getByRole('link', { name: /^Download/ }).first();
+    await expect(open, 'the client report can be opened from its row').toBeVisible();
+    const href = await open.getAttribute('href');
+    expect(href, 'the row links to the report').toBeTruthy();
+    const file = await page.request.get(new URL(href!, page.url()).toString());
+    expect(file.status(), 'the client report opens').toBe(200);
+    expect(file.headers()['content-type'] ?? '', 'the client report is the PDF').toContain('pdf');
+    const body = await file.body();
+    expect(body.subarray(0, 5).toString('latin1'), 'the client report is a PDF file').toBe('%PDF-');
+    expect(body.length, 'the client report has content').toBeGreaterThan(1024);
   } finally {
     await cleanup(who, kept);
   }
@@ -180,10 +199,13 @@ step('AJ3', 'Branded report to client share', async ({ context, baseURL }, info)
       expect(opened?.status(), 'the share link opens signed out').toBe(200);
       await expect(outsider.getByRole('heading', { level: 1 })).toBeVisible();
       const text = await outsider.locator('body').innerText();
-      expect(text, 'the report carries the agency’s brand').toContain(who.agencyName);
-      expect(text, 'no "Checked with Crawlmouse" line on an Agency report').not.toContain(
-        CHECKED_WITH,
-      );
+      // K-001 (STEPS.md): on main the report ends with the product's line and does not show the
+      // agency's name. Each assertion names K-001 only for that symptom.
+      expect(
+        text,
+        'K-001: an Agency report still carries the "Checked with Crawlmouse" line',
+      ).not.toContain(CHECKED_WITH);
+      expect(text, 'K-001: the report does not carry the agency’s name').toContain(who.agencyName);
     } finally {
       await visitor.close();
     }

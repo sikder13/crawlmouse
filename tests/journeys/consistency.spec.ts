@@ -10,6 +10,17 @@ const md = readFileSync(new URL('./STEPS.md', import.meta.url), 'utf8');
 const dSteps = new Set([...md.matchAll(/\bD\.F-\d{3}\b/g)].map((m) => m[0]));
 // Prettier pads table cells, so the pattern allows spaces around each id.
 const index = new Set([...md.matchAll(/^\|\s*(F-\d{3})\s*\|/gm)].map((m) => m[1]));
+// Known failures outside the register (U-1): K-nnn | steps | reason | issue.
+const known = new Map(
+  [...md.matchAll(/^\|\s*(K-\d{3})\s*\|([^|]*)\|([^|]*)\|([^|]*)\|\s*$/gm)].map((m) => [
+    m[1]!,
+    {
+      steps: m[2]!.split(',').map((s) => s.trim()),
+      reason: m[3]!.trim(),
+      issue: m[4]!.trim(),
+    },
+  ]),
+);
 
 test('STEPS.md parses into the journey and smoke steps', () => {
   expect(STEPS.size).toBeGreaterThan(80);
@@ -76,5 +87,28 @@ test('the agency journeys AJ1–AJ3 are steps that write, with their devices (U-
 test('expected-fail.json names only defects the index lists', () => {
   const ids = Object.values(EXPECTED).flat();
   expect(ids.length).toBeGreaterThan(0);
-  expect(ids.filter((f) => !index.has(f))).toEqual([]);
+  expect(ids.filter((f) => !index.has(f) && !known.has(f))).toEqual([]);
+});
+
+test('each known failure names its steps, its reason and its issue, and agrees with expected-fail.json (U-1)', () => {
+  expect([...known.keys()]).toEqual(['K-001', 'K-002']);
+  for (const [id, k] of known) {
+    expect(k.reason.length, `${id} has a reason`).toBeGreaterThan(20);
+    expect(k.issue, `${id} names its issue`).toMatch(/#\d+/);
+    for (const s of k.steps) {
+      expect(STEPS.get(s)?.listed, `${s}'s row lists ${id}`).toContain(id);
+      expect(EXPECTED[s], `expected-fail.json lists ${id} for ${s}`).toContain(id);
+    }
+  }
+  // And back: a K id on a step is in that id's own row of the table.
+  const stray = Object.entries(EXPECTED).flatMap(([s, ids]) =>
+    ids
+      .filter((f) => f.startsWith('K-') && !known.get(f)?.steps.includes(s))
+      .map((f) => `${s}: ${f}`),
+  );
+  expect(stray).toEqual([]);
+  // AJ3's brand check waits on the branding work; every AJ step is unrun on staging until a run deletes K-002.
+  expect(EXPECTED['AJ3']).toEqual(['K-001', 'K-002']);
+  expect(EXPECTED['AJ1']).toEqual(['K-002']);
+  expect(EXPECTED['AJ2']).toEqual(['K-002']);
 });

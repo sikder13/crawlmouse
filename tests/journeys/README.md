@@ -80,6 +80,11 @@ browser steps run against a deployment.
   the step passes.
 
 - **A PR that fixes a defect** deletes that id from `expected-fail.json`. It edits nothing else there.
+- **Known failures outside the register.** The CC-45 register names none of the AJ steps, so their
+  expected failures are `K-nnn` ids in `STEPS.md`'s "Known failures outside the register" table, each
+  with its steps, its reason and its issue. K-001 is AJ3's missing agency brand (#449, waiting on the
+  branding work); K-002 marks AJ1–AJ3 as not yet run on staging. `consistency.spec.ts` checks that each
+  K id has a reason and an issue, and that the table, the step rows and `expected-fail.json` agree.
 - **Judged ids.** Some ids a test cannot observe: positioning, legal wording, a published address, or a
   server-side PostHog event a browser step cannot see (F-050). Judged is not closed: F-050 stays open in the
   register until its fix has evidence for both halves, the bot rule and the internal marker.
@@ -87,7 +92,7 @@ browser steps run against a deployment.
   The gate checks them by hand.
 - **Consistency.** `consistency.spec.ts` keeps `expected-fail.json` inside `STEPS.md`:
   - every key is a step;
-  - every id is in that step's row and in the defect index;
+  - every id is in that step's row and in the defect index, or, for a K id, in the known-failures table;
   - a defect-named step (`D.F-nnn`) lists exactly its own defect.
 
   A spec that names a step id `STEPS.md` does not list fails at collection.
@@ -116,7 +121,8 @@ journeys AJ1–AJ3 (`aj.spec.ts`, `lib/agency.ts`). Every other step in `STEPS.m
 yet automated. Steps that write wait for staging.
 
 The agency journeys each start a new Agency trial as a `j3` test person, through `/agency-trial` and
-Stripe's test-mode Checkout, and remove every client site they add when they end. AJ2 waits for the
+Stripe's test-mode Checkout, and remove every client site they add when they end. AJ1 makes the
+client's first report from its first check on Reports and opens it from its row. AJ2 waits for the
 text-drop lab site's hour to turn, so it can take up to three hours.
 
 ## What it cannot see
