@@ -55,8 +55,9 @@ export type Fonts = Record<Face, PDFFont>;
  *
  * Each font's `BaseFont` is the font's own PostScript name. pdf-lib names a page's font resource
  * after that same PostScript name (plus a random suffix), so the two agree, as they did when the
- * Geist files' names matched their PostScript names. `pdf.test.ts` checks that agreement and that
- * pdf.js extracts the drawn text; `agency-isolation.test.ts` reads the text through the two names.
+ * earlier font files' names matched their PostScript names. `pdf.test.ts` checks that agreement and
+ * that pdf.js extracts the drawn text; `agency-isolation.test.ts` reads the text through the two
+ * names.
  */
 export async function openPdf(): Promise<{ pdf: PDFDocument; fonts: Fonts }> {
   const files = await readFonts();
