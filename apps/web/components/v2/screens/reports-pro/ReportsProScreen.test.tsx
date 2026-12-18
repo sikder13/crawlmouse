@@ -51,4 +51,13 @@ describe('ReportsProScreen', () => {
       expectEveryLinkAndFormAnswers(d);
     });
   }
+
+  it('with nothing made, links Reports made to the Make a report card, one click away (U-1)', () => {
+    const d = doc({ ...structuredClone(bad), reports: [] }, '2026-10-30T13:00:00Z');
+    const made = d.querySelector('section[aria-label="Reports made"]')!;
+    const next = [...made.querySelectorAll('a')].find((a) => a.textContent === 'Make a report');
+    expect(next?.getAttribute('href')).toBe('#make-report');
+    expect(d.getElementById('make-report')?.getAttribute('aria-label')).toBe('Make a report');
+    expectEveryLinkAndFormAnswers(d);
+  });
 });

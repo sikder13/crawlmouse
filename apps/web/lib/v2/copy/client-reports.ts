@@ -16,8 +16,12 @@ export const CLIENT_REPORTS_COPY = {
   inSeat: (line: string) => `${line}, of the client sites in your seat`,
   noClients: 'No client site yet',
   noClientsInSeat: 'No client site is in your seat yet',
-  /** The Clients card with no client: what the reader does next (U-1). The header keeps `noClients`. */
-  noClientsNext: 'No client site yet. Add one on Clients; its report schedule is set here.',
+  /**
+   * The Clients card with no client: what the reader does next, one click away (U-1). The header
+   * keeps `noClients`; `addClient` is the link to Clients, where a client site is added.
+   */
+  noClientsNext: 'No client site yet. Once one is added, its report schedule is set here.',
+  addClient: 'Add a client site',
   noClientsInSeatNext:
     'No client site is in your seat yet. The account’s owner chooses which clients a seat covers.',
   /** The header's action, for a client that has no schedule. */

@@ -71,6 +71,9 @@ export const REPORTS_COPY = {
   madeSub: (days: number) =>
     `Kept with the account; a share link to one expires after ${days} days`,
   madeEmpty: 'No reports yet. They are made in Make a report, above.',
+  /** Nothing made, while a report can be made: the line before the link to Make a report (U-1). */
+  madeNone: 'No reports yet.',
+  madeNoneInSeat: 'No reports yet for the sites in your seat.',
   firstAudit: 'first audit',
   checkOf: (date: string) => `check of ${date}`,
   vs: (a: string, b: string) => `${a} vs ${b}`,

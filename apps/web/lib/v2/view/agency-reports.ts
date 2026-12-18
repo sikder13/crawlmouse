@@ -48,6 +48,8 @@ type RouteKey = keyof typeof CLIENT_REPORT_ROUTES;
 
 /** Where a sent report's document is read by a member: `app/reports/[id]/page.tsx`. */
 const PROOF_ROUTE = '/reports/[id]';
+/** Clients, the agency's matrix, where a client site is added. */
+const CLIENTS_ROUTE = '/agency';
 
 /** How many sent reports the page lists; its line says how many there are. */
 export const SENT_SHOWN = 20;
@@ -195,8 +197,12 @@ export interface ClientReportsView {
     title: string;
     sub: string;
     rows: ClientReportRowView[];
-    /** In place of the table when there is no client. */
-    empty: string | null;
+    /**
+     * In place of the table when there is no client: what to do next, and the link that does it
+     * (to Clients, where a client site is added). A seat's reader is told who chooses its clients,
+     * with no link.
+     */
+    empty: { text: string; action: ActionView | null } | null;
   };
   change: ClientChangeView | null;
   sent: {
@@ -510,7 +516,11 @@ function reportsView(
           actions: maySchedule ? rowActions(s, contact, base) : [],
         };
       }),
-      empty: clients.length ? null : scoped ? COPY.noClientsInSeatNext : COPY.noClientsNext,
+      empty: clients.length
+        ? null
+        : scoped
+          ? { text: COPY.noClientsInSeatNext, action: null }
+          : { text: COPY.noClientsNext, action: link(CLIENTS_ROUTE, COPY.addClient) },
     },
     change: chosen ? changeOf(v, chosen) : null,
     sent: {

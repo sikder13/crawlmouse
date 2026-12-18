@@ -323,16 +323,21 @@ describe('the clients', () => {
     );
     expect(empty.clients).toMatchObject({
       rows: [],
-      empty: 'No client site yet. Add one on Clients; its report schedule is set here.',
+      empty: {
+        text: 'No client site yet. Once one is added, its report schedule is set here.',
+        // The next step is one click: a link to Clients, where a client site is added.
+        action: { label: 'Add a client site', href: '/agency', method: 'get', primary: false },
+      },
     });
     expect(empty.header.line).toBe('No client site yet');
     const scoped = reports(
       edit(() => ({ sites: [] })),
       as(PRIYA),
     );
-    expect(scoped.clients.empty).toBe(
-      'No client site is in your seat yet. The account’s owner chooses which clients a seat covers.',
-    );
+    expect(scoped.clients.empty).toEqual({
+      text: 'No client site is in your seat yet. The account’s owner chooses which clients a seat covers.',
+      action: null,
+    });
     expect(scoped.header.line).toBe('No client site is in your seat yet');
   });
 });
