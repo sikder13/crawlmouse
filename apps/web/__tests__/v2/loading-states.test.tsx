@@ -9,6 +9,8 @@ import { join } from 'node:path';
 import { act, type ComponentType } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
+import { ACCOUNT_RAIL_ID, SIGN_OUT, SKIP_TO_PAGE } from '../../components/v2/AccountShell';
+import { REPORT_BACK } from '../../lib/v2/copy/proof';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -85,8 +87,9 @@ describe.each(SEGMENTS)('app/%s/loading.tsx', (segment, shape, label, load) => {
     // The bars are not read; the one sentence above is.
     expect(status.querySelector('[aria-hidden="true"] [data-v2-skeleton-bar]')).not.toBeNull();
     expect(host.querySelector('[data-v2-skeleton-header]')).not.toBeNull();
-    // Nothing on it is a control or a heading that the page would replace.
-    expect(host.querySelectorAll('a, button, input, h1, h2')).toHaveLength(0);
+    // Nothing in the placeholder is a control or a heading that the page would replace.
+    expect(status.querySelectorAll('a, button, input, h1, h2')).toHaveLength(0);
+    expect(host.querySelectorAll('h1, h2, input')).toHaveLength(0);
   });
 
   it('stands in the frame its page is drawn in', async () => {
@@ -98,6 +101,44 @@ describe.each(SEGMENTS)('app/%s/loading.tsx', (segment, shape, label, load) => {
     expect(frame.hasAttribute('data-v2-account-shell')).toBe(shape !== 'document');
     expect(host.querySelectorAll('aside').length).toBe(shape === 'document' ? 0 : 1);
     expect(host.querySelectorAll('main')).toHaveLength(1);
+  });
+
+  it('keeps the real shell’s brand and controls, so the reader can move on while it loads', async () => {
+    const { default: Loading } = await load();
+    const host = mount(Loading);
+    const links = [...host.querySelectorAll('a')].map((a) => [
+      a.getAttribute('href'),
+      a.getAttribute('aria-label') ?? a.textContent,
+    ]);
+    if (shape === 'document') {
+      // The proof page, as `/reports/<id>` draws it: no Crawlmouse brand, and its way back.
+      expect(host.querySelector('[data-v2-shell]')!.hasAttribute('data-v2-proof')).toBe(true);
+      expect(host.querySelector('[data-v2-wordmark]')).toBeNull();
+      expect(links).toEqual([[REPORT_BACK.href, REPORT_BACK.label]]);
+      expect(
+        host.querySelector('nav[aria-label="Breadcrumb"] [data-v2-proof-back] a'),
+      ).not.toBeNull();
+      return;
+    }
+    // AccountShell's skip link, the rail's brand link, the top bar's repeat of it, and the menu.
+    expect(links).toEqual([
+      ['#account-main', SKIP_TO_PAGE],
+      ['/dashboard', 'Crawlmouse dashboard'],
+      ['/dashboard', 'Crawlmouse dashboard'],
+      [`#${ACCOUNT_RAIL_ID}`, 'Open the menu'],
+    ]);
+    const rail = host.querySelector('aside')!;
+    expect(rail.id).toBe(ACCOUNT_RAIL_ID);
+    expect(rail.getAttribute('aria-hidden')).toBeNull();
+    expect(
+      rail.querySelector('a[aria-label="Crawlmouse dashboard"] [data-v2-wordmark]'),
+    ).not.toBeNull();
+    // The rail's links depend on the account, so they are bars, hidden from screen readers.
+    expect(rail.querySelector('[aria-hidden="true"] [data-v2-skeleton-rail]')).not.toBeNull();
+    expect(
+      [...host.querySelectorAll('button')].map((b) => [b.getAttribute('type'), b.textContent]),
+    ).toEqual([['submit', SIGN_OUT]]);
+    expect(host.querySelector('main')!.id).toBe('account-main');
   });
 });
 
@@ -126,11 +167,14 @@ describe('the skeleton’s shapes', () => {
     );
     expect(css).toMatch(/\.main \{[^}]*gap: 16px;[^}]*padding-top: 28px;\s*padding-bottom: 48px;/);
     expect(readFileSync(CSS, 'utf8')).toMatch(/\.documentBody \{\s*gap: 16px;/);
-    // The breadcrumb's row stands first, then the header, then the cards, each in the page's class.
-    const body = host.querySelector('[role="status"] > [aria-hidden="true"]')!;
-    const [crumb, header, ...cards] = [...body.children];
+    // The breadcrumb's row stands first, then the placeholder: the header, then the cards, each in
+    // the page's class.
+    const [crumb, status] = [...main.children];
     expect(crumb!.hasAttribute('data-v2-skeleton-crumb')).toBe(true);
     expect(crumb!.classList.contains(proof.crumb!)).toBe(true);
+    expect(status!.getAttribute('role')).toBe('status');
+    const body = status!.querySelector(':scope > [aria-hidden="true"]')!;
+    const [header, ...cards] = [...body.children];
     expect(header!.hasAttribute('data-v2-skeleton-header')).toBe(true);
     expect(header!.classList.contains(proof.head!)).toBe(true);
     expect(cards.length).toBeGreaterThan(0);

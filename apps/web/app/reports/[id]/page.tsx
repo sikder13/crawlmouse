@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { loginPath } from '@/lib/auth/login-path';
 import { ProofScreen } from '@/components/v2/screens/proof/ProofScreen';
+import { REPORT_BACK } from '@/lib/v2/copy/proof';
 import { checksPublicEnabled } from '@/lib/auth/flags';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { supabaseServer } from '@/lib/supabase/server';
@@ -51,10 +52,7 @@ export default async function ReportProofPage({ params }: { params: Promise<{ id
   return (
     <>
       {theme ? <SeatTheme theme={theme} /> : null}
-      <ProofScreen
-        data={proofView(proof.doc)}
-        back={{ href: '/reports', label: 'Back to Reports' }}
-      />
+      <ProofScreen data={proofView(proof.doc)} back={REPORT_BACK} />
     </>
   );
 }

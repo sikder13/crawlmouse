@@ -1,8 +1,14 @@
+import { SignOutForm } from '../../../auth/SignOutForm';
+import { ACCOUNT_RAIL_ID, SIGN_OUT, SKIP_TO_PAGE } from '../../AccountShell';
+import { BrandLink } from '../../BrandLink';
 import { Card } from '../../Card';
+import { FeedbackButton } from '../../FeedbackButton';
+import { ShellMenu } from '../../ShellMenu';
 import { VisuallyHidden } from '../../VisuallyHidden';
 import layout from '../../layout.module.css';
 import shell from '../../PageShell.module.css';
 import frame from '../../AccountShell.module.css';
+import { REPORT_BACK } from '../../../../lib/v2/copy/proof';
 import proof from '../proof/ProofScreen.module.css';
 import styles from './RouteSkeleton.module.css';
 
@@ -110,13 +116,10 @@ function Body({ shape }: { shape: SkeletonShape }) {
     );
   }
   if (shape === 'document') {
-    // The proof page's own classes: its breadcrumb row, its meta line over the title, its cards.
+    // The proof page's own classes: its meta line over the title, and its cards. The breadcrumb's
+    // row stands before this region, with its real way back.
     return (
       <>
-        <div className={`${proof.crumb} ${styles.crumb}`} data-v2-skeleton-crumb="">
-          <Bar w="s" />
-          <span className={styles.pill} />
-        </div>
         <div className={proof.head} data-v2-skeleton-header="">
           <Bar w="m" className={styles.meta} />
           <Bar w="l" className={styles.docTitle} />
@@ -150,9 +153,12 @@ function Body({ shape }: { shape: SkeletonShape }) {
 }
 
 /**
- * A signed-in page while it loads: the account frame the page is drawn in (the rail, the top bar
- * and the page column, with AccountShell's own classes so nothing moves when the page arrives),
- * and grey bars in place of the header, cards and table rows. It is a polite live region marked
+ * A signed-in page while it loads. What does not depend on the page's data stays real, so the
+ * reader keeps the way out and the brand while the page arrives: in the account frame the skip
+ * link, the brand link (rail and top bar), the phone menu, Feedback and Log out, all as
+ * AccountShell draws them; on a report's page its "Back to Reports" link. What does depend on the
+ * data (the rail's links, the title, the header, cards and table rows) is grey bars, in the page's
+ * own classes so nothing moves when the page arrives. The bars sit in a polite live region marked
  * busy, read as "Loading {label}". It has no motion: the bars are still, so reduced motion has
  * nothing to turn off (rule 10 forbids infinite motion).
  */
@@ -175,27 +181,73 @@ export function RouteSkeleton({ shape, label }: RouteSkeletonProps) {
     </div>
   );
   if (shape === 'document') {
+    // The proof page (no Crawlmouse header, `data-v2-proof`), with its breadcrumb's way back, as the
+    // signed-in report page draws it; the site's name and the read-only pill are bars until it loads.
     return (
-      <div className={shell.shell} data-v2-shell="">
-        <main className={`${layout.wrap} ${proof.main}`}>{status}</main>
+      <div className={shell.shell} data-v2-shell="" data-v2-proof="">
+        <main className={`${layout.wrap} ${proof.main}`}>
+          <nav
+            className={`${proof.crumb} ${styles.crumb}`}
+            aria-label="Breadcrumb"
+            data-v2-skeleton-crumb=""
+          >
+            <ol>
+              <li data-v2-proof-back="">
+                <a href={REPORT_BACK.href}>{REPORT_BACK.label}</a>
+              </li>
+              <li aria-hidden="true">
+                <Bar w="s" className={styles.crumbSite} />
+              </li>
+            </ol>
+            <div className={proof.pact} aria-hidden="true">
+              <span className={styles.pill} />
+            </div>
+          </nav>
+          {status}
+        </main>
       </div>
     );
   }
   return (
     <div className={`${shell.shell} ${frame.frame}`} data-v2-shell="" data-v2-account-shell="">
-      <aside className={frame.rail} aria-hidden="true">
-        <Bar w="m" className={styles.brand} />
-        <div className={frame.nav}>
+      <a href="#account-main" className={frame.skip} data-v2-sr-only="">
+        {SKIP_TO_PAGE}
+      </a>
+      <aside id={ACCOUNT_RAIL_ID} className={frame.rail} aria-label="Account">
+        <div className={frame.brand}>
+          <BrandLink app />
+        </div>
+        <div className={frame.nav} aria-hidden="true">
           {Array.from({ length: RAIL_LINKS }, (_, i) => (
             <span key={i} className={styles.railLink} data-v2-skeleton-rail="" />
           ))}
         </div>
+        <div className={frame.foot} data-v2-rail-foot="">
+          <FeedbackButton className={frame.footButton} />
+          <div className={frame.me} data-v2-rail-me="">
+            <span className={frame.signOut}>
+              <SignOutForm>
+                <button type="submit" className={frame.logOut}>
+                  {SIGN_OUT}
+                </button>
+              </SignOutForm>
+            </span>
+          </div>
+        </div>
       </aside>
       <div className={frame.content}>
-        <div className={frame.bar} aria-hidden="true">
-          <Bar w="m" />
-        </div>
-        <main className={frame.main}>{status}</main>
+        <header className={frame.bar} data-v2-top-bar="">
+          <span className={frame.barBrand}>
+            <BrandLink app repeat />
+          </span>
+          <span className={styles.barTitle} aria-hidden="true">
+            <Bar w="l" />
+          </span>
+          <ShellMenu railId={ACCOUNT_RAIL_ID} />
+        </header>
+        <main id="account-main" className={frame.main}>
+          {status}
+        </main>
       </div>
     </div>
   );

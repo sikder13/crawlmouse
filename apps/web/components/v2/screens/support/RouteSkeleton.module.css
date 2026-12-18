@@ -135,9 +135,16 @@
   background: var(--v2-s2);
 }
 
-.brand {
-  height: 24px;
-  margin: 8px 8px 0;
+/* The site's name in the breadcrumb, after the real way back. */
+.crumbSite {
+  width: 120px;
+}
+
+/* The top bar's title, beside the real brand and menu. */
+.barTitle {
+  display: block;
+  flex: 0 1 200px;
+  min-width: 0;
 }
 
 .railLink {
