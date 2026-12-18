@@ -602,7 +602,7 @@ const INVENTORY: [entry: string, why: string][] = [
   ],
   [
     'apps/web/lib/v2/mail/templates/client-report.ts :: const rows = t.rows.slice(0, limit).map(pick);',
-    "ARRAY slice over a client report table's rows (each row an array of whole cell strings), to the rows the email lists: no string is indexed, so no surrogate pair can be split. The rest are counted on the same table's `more` line (\"And N more fixes, listed in the report.\"), so nothing is withheld silently.",
+    'ARRAY slice over a client report table\'s rows (each row an array of whole cell strings), to the rows the email lists: no string is indexed, so no surrogate pair can be split. The rest are counted on the same table\'s `more` line ("And N more fixes, listed in the report."), so nothing is withheld silently.',
   ],
   [
     "apps/web/lib/v2/mail/transport.ts :: content: Buffer.from(a.content).toString('base64'),",
