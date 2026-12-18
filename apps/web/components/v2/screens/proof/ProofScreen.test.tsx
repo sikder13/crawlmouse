@@ -505,23 +505,22 @@ describe('D2’s shared report layout', () => {
     expect(css).not.toContain('.crumb > :last-child');
   });
 
-  // R-1 re-audit: at 390 the fixes table squeezed each column to its longest word, drawing the fix
-  // title a word a line and cutting the date column at the card's edge. On a phone a cell keeps a
-  // readable width and breaks only between words, so a table too wide scrolls in its region.
-  it('keeps a table’s columns readable on a phone, so a wide table scrolls instead of squeezing', () => {
+  // R-1 re-audit: at 390 a 112px cell minimum pushed the last column of a three-column table past
+  // the card's edge, where the scroll region cut it ("Score" read "Sc", CI run 50352771133). On a
+  // phone a cell breaks only between words, sets no minimum width, and takes 8px side padding, so
+  // the share page's tables fit the card. The browser check is
+  // tests/visual/client-report-table-fit.spec.ts.
+  it('keeps every column of a table inside the card on a phone, breaking only between words', () => {
     const css = readFileSync(join(__dirname, 'ProofScreen.module.css'), 'utf8').replace(
       /\s+/g,
       ' ',
     );
     const phone = css.slice(css.indexOf('@media (max-width: 760px)'));
-    // The minimum is the text's width: app/globals.css sets `box-sizing: border-box` on every
-    // element, and under it the 112px held the cell's padding too, leaving 80px of text (CI run
-    // 50343455846). content-box keeps the padding outside the minimum.
     expect(phone).toContain(
-      '.tableWrap th, .tableWrap td { box-sizing: content-box; min-width: 112px; overflow-wrap: normal; word-break: normal; }',
+      '.tableWrap table th, .tableWrap table td { padding-left: 8px; padding-right: 8px; overflow-wrap: normal; word-break: normal; }',
     );
-    const globals = readFileSync(join(__dirname, '../../../../app/globals.css'), 'utf8');
-    expect(globals.replace(/\s+/g, ' ')).toContain('* { box-sizing: border-box;');
+    const phoneTableRules = phone.match(/\.tableWrap[^{]*\{[^}]*\}/g) ?? [];
+    for (const rule of phoneTableRules) expect(rule).not.toMatch(/min-width|box-sizing/);
     // Outside the phone rule no cell may break inside a word either.
     const desktop = css.slice(0, css.indexOf('@media (max-width: 760px)'));
     const tableRules = desktop.match(/\.tableWrap[^{]*\{[^}]*\}/g) ?? [];
