@@ -131,6 +131,67 @@ ownership inside their bodies:
 | \`public.member_role(uuid)\` | denied | allowed | allowed | 4 RLS policies + \`seat_may\` (INVOKER) + 11 session RPCs; checks \`seats.user_id = auth.uid()\`, active seat, live account. |
 | \`public.member_covers_all(uuid)\` | denied | allowed | allowed | \`seats_member_read\` RLS policy; checks \`auth.uid()\`, active seat, \`client_scope_all\`, live account. |
 | \`public.is_operator()\` | denied | allowed | allowed | \`apps/web/lib/v2/ops/operator.ts\`; zero-arg check against \`operators.user_id = auth.uid()\`. |
+
+## Agency isolation result matrix (S-15)
+
+Issue #409. Every cell below is run by \`apps/web/__tests__/security/agency-isolation.test.ts\` on
+PGlite with every migration applied (S-03's \`20261217000001\` included): the routes' and pages' own
+exports, the session client as the caller so row security and the membership functions answer, and
+the reports bucket in memory. Run it with
+\`pnpm --filter @crawlmouse/web exec vitest run __tests__/security/agency-isolation.test.ts\`.
+
+The world: one Agency account with two client sites, client A (\`built-site.test\`, the engine's
+recorded site) and client B, each with a contact, a schedule, a stored PDF and a stored CSV, and
+client A a stored proof page; usage rows for both clients. People: the owner; **member**: an account
+manager whose seat covers every client; **dev A** / **dev B**: developers whose seats cover client A
+or client B only; **revoked**: a member whose seat was removed; **outsider**: the owner of another
+account; **signed out**.
+
+Allowed answers: a page rendered, a route's 200/201/202/302. Denied answers: 404 (the answer a
+missing id gets, so a client out of scope is not told apart from one that does not exist), 403
+\`role_refused\` (the seat covers the client but the role may not), 401 \`auth_required\`, or the
+sign-in redirect for a page. "own" means the page renders and names only the clients the seat covers.
+
+| Resource | owner | member | dev A | dev B | revoked | outsider | signed out |
+|---|---|---|---|---|---|---|---|
+| Sites, list: \`/agency\`, \`/dashboard/v2\` | own (A, B) | own (A, B) | own (A) | own (B) | own account's gate, no client | own account's gate, no client | sign-in |
+| Sites, detail: \`/sites/[id]\`, \`/agency/clients/[siteId]\` | allowed | allowed | own client only | own client only | 404 | 404 | sign-in |
+| Sites, edit: \`PATCH /api/sites/[id]\` | 200 | 200 | own client 403, other 404 | own client 403, other 404 | 404 | 404 | 401 |
+| Checks: re-check \`POST /api/sites/[id]/checks\` | 202 | 202 | own client only | own client only | 404 | 404 | 401 |
+| Checks: the read behind \`/audit/[id]\` (\`readAudit\`) | read | read | own client only | own client only | nothing | nothing | nothing |
+| Reports, list: \`/reports\` | own (A, B) | own (A, B) | own (A) | own (B) | own account, no client | own account, no client | sign-in |
+| Reports, detail: proof page \`/reports/[id]\` of client A | drawn | drawn | drawn | 404 | 404 | 404 | sign-in |
+| Reports, make: \`POST /api/reports\` (CSV export) | 201 | 201 | own client only | own client only | 404 | 404 | 401 |
+| Downloads: \`GET /api/report-files/[id]/download\`, PDF and CSV | 302 to own object | 302 | own client only | own client only | 404, nothing signed | 404, nothing signed | 401, nothing signed |
+| Share links, make: \`POST /api/report-files/[id]/share\` | 201 | 201 | own client 403, other 404 | own client 403, other 404 | 404 | 404 | 401 |
+| Share links, open: \`GET /s/[token]\` | a bearer link: whoever holds the token opens that report's own stored object, signed in or not | | | | | | |
+| Schedules: \`PUT /api/report-files/schedules/site/[siteId]\` | 200 | 200 | own client 403, other 404 | own client 403, other 404 | 404 | 404 | 401 |
+| Schedules and contacts, list: \`/agency/reports\` | own (A, B, both contacts) | own (A, B) | own (A, contact A) | own (B, contact B) | own account's gate | own account's gate | sign-in |
+| Usage rows: \`select … from usage_events\`, \`usage_counts(account)\` | denied | denied | denied | denied | denied | denied | denied |
+
+**Two clients in one agency.** Client A's stored PDF, CSV and proof page, and client B's stored PDF
+and CSV, are read as text (a PDF through its fonts' ToUnicode maps); each names its own client and
+holds no host, id, check or contact of the other. Each client's share link is sent to its own stored
+object and never the other client's. The confirmation mail and the client report mail of each
+client go to that client's contact, name that client's host, hold nothing of the other client, and
+the report mail's link opens that client's own report. The list pages (\`/agency\`, \`/dashboard/v2\`,
+\`/reports\`, \`/agency/reports\`) and the detail pages (\`/sites/[id]\`, \`/agency/clients/[siteId]\`,
+\`/reports/[id]\`) are checked over their whole element tree for the other client's marks.
+
+**A revoked member.** An account manager makes a share link for each client, then the owner removes
+the seat with \`remove_seat\`. On the very next request every detail page and route above answers as
+it does for a stranger, list pages show none of the agency's clients, and no download is signed. The
+removed member can no longer make, replace or withdraw a share link (404). A link they made keeps
+opening for whoever holds its token, the removed member included: a share link is a bearer link
+made for the client it is sent to (docs/specs/v2/31-agency.md §10, "opens the report for 30 days for
+whoever holds it"), and it stops opening when the owner withdraws it (410), when it is replaced, or
+when it expires. Withdrawing such links when their maker is removed is a product decision that
+would change \`remove_seat\` (a migration), so it is not changed here. The removed member's database
+role reads none of the account's \`sites\`, \`checks\`, \`reports\`, \`report_schedules\` or
+\`share_links\`.
+
+**Failures found:** none. Every allowed and denied cell answered as docs/specs/v2/31-agency.md §3
+says, so no fix and no migration was needed.
 `;
 }
 
