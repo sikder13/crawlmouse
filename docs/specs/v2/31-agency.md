@@ -621,10 +621,9 @@ Times in a document are the views' for a check read without its account: UTC, an
 (`grep -E '"(pdf-lib|@pdf-lib/fontkit)"' apps/web/package.json`), no browser. The fonts are IBM
 Plex Sans Regular, Plex Sans Condensed SemiBold and Plex Mono Regular (SIL Open Font License 1.1,
 `OFL-IBM-Plex.txt`), in `apps/web/lib/v2/reports/fonts/`, embedded as subsets (issue #426). Each is
-the latin WOFF2 file in `apps/web/lib/font-files/` converted to TrueType by
-`apps/web/scripts/woff2-to-ttf.mjs`; `woff2-to-ttf.test.ts` pins the files to the converter's output
-and `pdf.test.ts` reads the embedded font names. They are read from disk, so `next.config.mjs` names them in
-`outputFileTracingIncludes` for `/api/reports` and the Inngest route.
+IBM's own TrueType file from the `@ibm/plex` 5.1.3 npm release, unmodified (`fonts/README.md`);
+`pdf.test.ts` pins their sha256 and reads the embedded font names. They are read from disk, so
+`next.config.mjs` names them in `outputFileTracingIncludes` for `/api/reports` and the Inngest route.
 
 Text is wrapped at white space; a word wider than its column is broken between characters; a table's
 column names are drawn again on each page it runs onto; a row or a pair taller than a page runs on.

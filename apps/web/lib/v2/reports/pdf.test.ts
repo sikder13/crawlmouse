@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import fontkit from '@pdf-lib/fontkit';
 import fc from 'fast-check';
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFPage, PDFString } from 'pdf-lib';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -63,6 +64,11 @@ async function linksOf(bytes: Uint8Array): Promise<string[][]> {
   });
 }
 
+const sha = (file: string) =>
+  createHash('sha256')
+    .update(readFileSync(path.join(process.cwd(), FONT_DIR, file)))
+    .digest('hex');
+
 describe('the font files', () => {
   it('are IBM Plex Sans, Sans Condensed SemiBold and Mono, beside the Plex licence', () => {
     expect(FONT_FILES).toEqual({
@@ -75,12 +81,60 @@ describe('the font files', () => {
     expect(licence).toContain('SIL OPEN FONT LICENSE Version 1.1');
   });
 
-  // Their bytes are what scripts/woff2-to-ttf.mjs makes of lib/font-files: woff2-to-ttf.test.ts.
+  // The sha256 of each file in IBM's npm release @ibm/plex@5.1.3 (fonts/README.md), and of its
+  // LICENSE.txt: the files are IBM's, unmodified.
+  it('are IBM’s own files and licence, byte for byte', () => {
+    expect({
+      ...Object.fromEntries(Object.values(FONT_FILES).map((f) => [f, sha(f)])),
+      'OFL-IBM-Plex.txt': sha('OFL-IBM-Plex.txt'),
+    }).toEqual({
+      'IBMPlexSans-Regular.ttf': '208607f209c1277f4e998624d163d4a5c8c562ddc48bdadbb4393e21c21772da',
+      'IBMPlexSansCondensed-SemiBold.ttf':
+        'a61dbc00d9ced5cd5b3558859f904d6b91290aa19d0961d8cebd930fb833b483',
+      'IBMPlexMono-Regular.ttf': '0b1292004f8bc6ff82d4490820e01e42cf839248822c0b9835aa795a8235f79c',
+      'OFL-IBM-Plex.txt': '7e6b2818edbd8f6a01ae80641cc8f16a51080d08fb4e532be3a0b6f74adb07da',
+    });
+  });
+
+  // The latin subsets the web pages load (lib/font-files/, Google Fonts' cut) are what the earlier,
+  // converted files were made from. IBM's files hold more characters than those, and of the subset's
+  // own characters lack only the ones listed: spaces and marks Google's build adds.
+  it.each([
+    [
+      'IBMPlexSans-Regular.ttf',
+      'IBMPlexSans',
+      'ibm-plex-sans.woff2',
+      [0x2002, 0x2009, 0x200b, 0xfeff, 0xfffd],
+    ],
+    [
+      'IBMPlexSansCondensed-SemiBold.ttf',
+      'IBMPlexSansCond-SmBld',
+      'ibm-plex-sans-condensed-600.woff2',
+      [],
+    ],
+    [
+      'IBMPlexMono-Regular.ttf',
+      'IBMPlexMono',
+      'ibm-plex-mono-400.woff2',
+      [0xa4, 0x2032, 0x2033, 0x2215],
+    ],
+  ])('%s carries IBM’s name and more than the latin subset', (file, name, subset, lacks) => {
+    type Font = { postscriptName: string; copyright: string; characterSet: number[] };
+    const open = (p: string) =>
+      fontkit.create(readFileSync(path.join(process.cwd(), p))) as never as Font;
+    const font = open(path.join(FONT_DIR, file));
+    const latin = open(path.join('lib/font-files', subset));
+    expect(font.postscriptName).toBe(name);
+    expect(font.copyright).toMatch(/IBM Corp/);
+    const has = new Set(font.characterSet);
+    expect(latin.characterSet.filter((c) => !has.has(c))).toEqual(lacks);
+    expect(font.characterSet.length).toBeGreaterThan(2 * latin.characterSet.length);
+    // Latin Extended-A, which the latin subset drops.
+    expect(has.has('Ł'.codePointAt(0)!)).toBe(true);
+    expect(latin.characterSet.includes('Ł'.codePointAt(0)!)).toBe(false);
+  });
+
   it('leave the Geist files on disk, unreferenced, for a later cleanup (issue #426)', () => {
-    const sha = (file: string) =>
-      createHash('sha256')
-        .update(readFileSync(path.join(process.cwd(), FONT_DIR, file)))
-        .digest('hex');
     expect(sha('Geist-Regular.ttf')).toBe(
       '2c460a7a71063e53491f343d44b382267bc0cf496e31db64865f962af3152e68',
     );
