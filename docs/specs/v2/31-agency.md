@@ -618,10 +618,12 @@ Times in a document are the views' for a check read without its account: UTC, an
 ### The PDF
 
 `lib/v2/reports/pdf.ts` and `pdf-layout.ts`: A4, with `pdf-lib` 1.17.1 and `@pdf-lib/fontkit` 1.1.1
-(`grep -E '"(pdf-lib|@pdf-lib/fontkit)"' apps/web/package.json`), no browser. The fonts are Geist
-Regular and SemiBold and Geist Mono Regular from the npm package `geist` 1.9.2 (SIL Open Font
-License 1.1), in `apps/web/lib/v2/reports/fonts/` with the licence, embedded as subsets; `pdf.test.ts`
-pins each file's sha256. They are read from disk, so `next.config.mjs` names them in
+(`grep -E '"(pdf-lib|@pdf-lib/fontkit)"' apps/web/package.json`), no browser. The fonts are IBM
+Plex Sans Regular, Plex Sans Condensed SemiBold and Plex Mono Regular (SIL Open Font License 1.1,
+`OFL-IBM-Plex.txt`), in `apps/web/lib/v2/reports/fonts/`, embedded as subsets (issue #426). Each is
+the latin WOFF2 file in `apps/web/lib/font-files/` converted to TrueType by
+`apps/web/scripts/woff2-to-ttf.mjs`; `woff2-to-ttf.test.ts` pins the files to the converter's output
+and `pdf.test.ts` reads the embedded font names. They are read from disk, so `next.config.mjs` names them in
 `outputFileTracingIncludes` for `/api/reports` and the Inngest route.
 
 Text is wrapped at white space; a word wider than its column is broken between characters; a table's
