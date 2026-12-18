@@ -1,0 +1,140 @@
+/*
+ * The loading placeholder of a signed-in page (U-1): bars on the s2/s3 steps, no shadow beyond
+ * Card's own, the 8px and 4px radii, and no motion (rules 2, 9 and 10). The column's gaps are
+ * AccountShell's `.main` gaps, so the page arrives where the placeholder stood.
+ */
+
+.status {
+  display: flex;
+  flex-direction: column;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.document {
+  flex: 1;
+  padding-top: 32px;
+  padding-bottom: 64px;
+}
+
+.bar {
+  display: block;
+  height: 14px;
+  border-radius: var(--v2-radius-pill);
+  background: var(--v2-s3);
+}
+
+.s {
+  width: 25%;
+  min-width: 64px;
+}
+
+.m {
+  width: 45%;
+}
+
+.l {
+  width: 70%;
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* The page title's line: Heading's 28px at 1.15. */
+.title {
+  height: 32px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.cardTitle {
+  height: 18px;
+}
+
+.figure {
+  height: 40px;
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+}
+
+/* One table row: AccountShell's 10px 14px cell padding at 14px text. */
+.row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 41px;
+  border-top: 1px solid var(--v2-line2);
+}
+
+.cell {
+  flex: none;
+}
+
+/* A number's column sits at the right (rule 6). */
+.num {
+  flex: none;
+  margin-left: auto;
+  width: 48px;
+  min-width: 48px;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.input {
+  display: block;
+  height: 40px;
+  border: 1px solid var(--v2-line);
+  border-radius: var(--v2-radius-control);
+  background: var(--v2-s2);
+}
+
+.brand {
+  height: 24px;
+  margin: 8px 8px 0;
+}
+
+.railLink {
+  display: block;
+  min-height: 40px;
+  border-radius: var(--v2-radius-control);
+  background: var(--v2-s2);
+}
+
+@media (max-width: 760px) {
+  .body {
+    gap: 16px;
+  }
+
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .document {
+    padding-top: 20px;
+  }
+}
