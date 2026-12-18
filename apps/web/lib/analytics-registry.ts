@@ -442,6 +442,21 @@ export const EVENT_REGISTRY: Record<EventName, EventEntry> = {
       server('lib/v2/account/fixes.ts', USER, 'request', ['finding_type', 'plan', 'tickets_used']),
     ],
   },
+  // S-14: no URL, host or page text in either.
+  retest_requested: {
+    senders: [
+      server('lib/v2/account/retest.ts', USER, 'request', ['finding_type', 'scheduled', 'plan']),
+    ],
+  },
+  fix_verified: {
+    senders: [
+      server('lib/v2/pipeline/fix-verified.ts', account('account:<id>'), 'no_request', [
+        'finding_type',
+        'hours_to_fix',
+        'plan',
+      ]),
+    ],
+  },
   'security.refused': {
     senders: [
       server('lib/security/refusal-event.ts', account('server:security'), 'none', [

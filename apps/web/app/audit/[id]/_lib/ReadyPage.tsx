@@ -7,7 +7,14 @@ import { AuditNotice } from '../../../../components/v2/screens/result/ResultStat
 import { ExplorerScreen } from '../../../../components/v2/screens/map/ExplorerScreen';
 import type { NoticeView } from '../../../../components/v2/screens/account/Notice';
 import { LiveActions } from '../../../../components/v2/screens/account/LiveActions';
-import { FixScreen, type FixTicketView } from '../../../../components/v2/screens/fix/FixScreen';
+import {
+  FixScreen,
+  type FixProofMount,
+  type FixTicketView,
+} from '../../../../components/v2/screens/fix/FixScreen';
+import { FIX_PROOF_CARD_COPY, fixProofCard } from '../../../../lib/v2/view/fix-proof-card';
+import { pageResultFromRow } from '../../../../lib/v2/pipeline/rows';
+import type { PageResult } from '@crawlmouse/types/v2';
 import { AccessScreen } from '../../../../components/v2/screens/segment/AccessScreen';
 import { ChangesScreen } from '../../../../components/v2/screens/segment/ChangesScreen';
 import { ContentScreen } from '../../../../components/v2/screens/segment/ContentScreen';
@@ -40,7 +47,7 @@ import { linksView } from '../../../../lib/v2/view/segment/links';
 import { nojsView } from '../../../../lib/v2/view/segment/nojs';
 import { signalsView } from '../../../../lib/v2/view/segment/signals';
 import { structureView } from '../../../../lib/v2/view/segment/structure';
-import { readAudit, siteCheckRows } from './access';
+import { checkPageRows, readAudit, siteCheckRows } from './access';
 import type { EdgeRead } from '../../../../lib/v2/pipeline/load';
 import {
   recheckAfterMark,
@@ -245,9 +252,11 @@ export function FixBody({
   read,
   found,
   notice,
+  proof,
 }: {
   read: ReadyCheck;
   found: NonNullable<ReturnType<typeof fixOf>>;
+  proof?: FixProofMount | null;
   /** What the email form did. Shown only with the form: anyone can type a notice into an address. */
   notice?: NoticeView | null;
 }) {
@@ -263,6 +272,7 @@ export function FixBody({
         support={found.support}
         developer={found.developer}
         ticket={found.ticket}
+        proof={proof}
         notice={found.developer || found.ticket?.send ? notice : null}
       />
     </AuditPageProvider>
@@ -294,10 +304,11 @@ export async function FixPage({
   ]);
   const found = fixOf(read, fixId, recheck, ticketsUsed);
   if (!found) notFound();
+  const proof = kept ? await proofMount(read, fixId) : null;
   return (
     <>
       {theme ? <SeatTheme theme={theme} /> : null}
-      <FixBody read={read} found={found} notice={notice} />
+      <FixBody read={read} found={found} notice={notice} proof={proof} />
     </>
   );
 }
@@ -346,4 +357,41 @@ export async function MapPage({ id, scope }: { id: string; scope: 'hubs' | 'all'
       <MapBody read={read} scope={scope} />
     </>
   );
+}
+
+/**
+ * S-14: the fix proof card and the Retest offer of a kept audit's fix page. A read that fails leaves
+ * the card out rather than failing the page; the retest route still enforces the plan.
+ */
+async function proofMount(read: ReadyCheck, fixId: string): Promise<FixProofMount | null> {
+  try {
+    const shown = findCheck(read.dataset, read.checkId);
+    const fix = read.dataset.fixes.find((f) => f.id === fixId);
+    if (!fix) return null;
+    let earlier: PageResult[] | null = null;
+    if (fix.first_seen_check_id !== read.checkId) {
+      earlier = (await checkPageRows(fix.first_seen_check_id)).map(pageResultFromRow);
+    }
+    const tier = read.plan === 'free' ? 'free' : 'pro';
+    const card = fixProofCard(read.dataset, shown, fixId, tier, earlier);
+    const retest =
+      read.kept && (card === null || card.outcome !== 'pending')
+        ? {
+            href: `/api/fixes/${fixId}/retest`,
+            label: card === null ? FIX_PROOF_CARD_COPY.retest : FIX_PROOF_CARD_COPY.retestAgain,
+            hint: FIX_PROOF_CARD_COPY.retestHint,
+          }
+        : null;
+    if (card === null && retest === null) return null;
+    // Retest is offered on a fix that is live or was re-checked; a locked fix is not.
+    const locked = found(read, fixId);
+    return { card, retest: locked ? null : retest };
+  } catch {
+    return null;
+  }
+}
+
+function found(read: ReadyCheck, fixId: string): boolean {
+  const f = fixOf(read, fixId);
+  return f?.view.kind === 'locked';
 }

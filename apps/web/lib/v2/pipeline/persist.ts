@@ -53,6 +53,7 @@ import {
   type Sender,
   type ServerEvents,
 } from '../account/events';
+import { sendFixVerified, type ReadVerifiedFacts } from './fix-verified';
 import { PERSIST_RPC } from './columns';
 import { DiffInputsSchema, withCoverageAdded } from './rows';
 import type {
@@ -399,6 +400,7 @@ async function finishCheck(
   calls: PersistCalls,
   input: PersistInput,
   send: Sender,
+  verifiedFacts?: ReadVerifiedFacts,
 ): Promise<PersistOutcome> {
   for (const s of calls.stages) {
     const staged = z
@@ -422,6 +424,8 @@ async function finishCheck(
       };
       await send(FIX_CLOSED, accountId, properties).catch(() => undefined);
     }
+    // S-14: fix_verified for each fix a fix re-check confirmed (lib/v2/pipeline/fix-verified.ts).
+    await sendFixVerified(calls.checkId, accountId, outcome.verified, send, verifiedFacts);
   }
   return outcome;
 }
@@ -435,12 +439,13 @@ export async function persistBuiltCheck(
   db: PersistDb,
   input: PersistInput,
   send: Sender = sendWithoutRequest,
+  verifiedFacts?: ReadVerifiedFacts,
 ): Promise<PersistOutcome> {
   const calls = persistCalls(input);
   for (let attempt = 0; ; attempt++) {
     await writePieces(db, calls, 0, calls.pieces.length);
     const short = await shortfallOf(db, calls);
-    if (short === null) return finishCheck(db, calls, input, send);
+    if (short === null) return finishCheck(db, calls, input, send, verifiedFacts);
     if (attempt > 0) throw shortfallError(calls.checkId, short);
   }
 }
@@ -473,6 +478,7 @@ export async function persistStep(
   input: PersistInput,
   at: StepAt,
   send: Sender = sendWithoutRequest,
+  verifiedFacts?: ReadVerifiedFacts,
 ): Promise<PersistStep> {
   const calls = persistCalls(input);
   const { from, restarted = false, perStep = calls.cut.perStep } = at;
@@ -487,7 +493,7 @@ export async function persistStep(
     if (restarted) throw shortfallError(calls.checkId, short);
     return { next: 0, restarted: true };
   }
-  return { next: null, outcome: await finishCheck(db, calls, input, send) };
+  return { next: null, outcome: await finishCheck(db, calls, input, send, verifiedFacts) };
 }
 
 /**

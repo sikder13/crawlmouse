@@ -4,9 +4,10 @@ import { describe, expect, it } from 'vitest';
 import { recordedBuild } from '../../../../../packages/engine/fixtures/v2/build/recorded';
 import { VERDICTS } from '../../../components/v2/verdicts';
 import { footerLine, REPORT_DOC_COPY } from '../copy/report-doc';
-import { fixture, type ViewDataset } from '../fixtures';
+import { findCheck, fixture, type ViewDataset } from '../fixtures';
 import { secondInput } from '../pipeline/test-support/public-checks';
 import { fixView } from '../view/fix';
+import { fixProofCard, proofCardLines } from '../view/fix-proof-card';
 import { partialNotice, resultView } from '../view/result';
 import { accessView } from '../view/segment/access';
 import { changesView, lettersUnmoved } from '../view/segment/changes';
@@ -579,6 +580,22 @@ function recordedPair() {
   };
 }
 
+/** S-14: the fix proof card's lines, which the fix proof document carries from the same view. */
+const cardLines = (
+  after: { dataset: ViewDataset; checkId: string },
+  before: { dataset: ViewDataset },
+  fixId: string,
+) => {
+  const card = fixProofCard(
+    after.dataset,
+    findCheck(after.dataset, after.checkId),
+    fixId,
+    'pro',
+    before.dataset.page_results,
+  );
+  return card === null ? [] : [card.title, ...proofCardLines(card)];
+};
+
 const verifiedIn = (build: BuiltCheck) =>
   build.fix_events.filter((e) => e.kind === 'verified' && e.check_id === build.check.id);
 
@@ -629,6 +646,7 @@ describe('fixProofDoc', () => {
         ...pageStrings(before.dataset, before.checkId),
         ...pageStrings(after.dataset, after.checkId),
         ...leaves([open, resolved]),
+        ...cardLines(after, before, fixId),
       ],
       resultView(after.dataset, after.checkId, { map: null }).crawledAt,
     );
@@ -679,7 +697,12 @@ describe('property: no document holds a string its pages do not say', () => {
             fixView(r.dataset, r.checkId, e.fix_id, { plan: 'pro', rerun: false });
           expectSaidByThePages(
             fixProofDoc(before, after, e.fix_id, OPTIONS),
-            [...saidBefore, ...saidAfter, ...leaves([fix(before), fix(after)])],
+            [
+              ...saidBefore,
+              ...saidAfter,
+              ...leaves([fix(before), fix(after)]),
+              ...cardLines(after, before, e.fix_id),
+            ],
             at(after),
           );
         }
