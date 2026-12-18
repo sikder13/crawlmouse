@@ -126,6 +126,28 @@ describe('LongformScreen', () => {
     expect(lead).toEqual(['Crawlmouse/2.0', 'CrawlmouseBot']);
   });
 
+  // PR #482 review: at 390px the vendor table ran past its box with nothing to say it scrolls, so
+  // the Region column read as cut off. The table opts into Table's `shade`: the strips that mark
+  // the edge it continues past sit beside its scroll region.
+  it('shades the edge the subprocessors table scrolls past', () => {
+    const doc = docOf(<SubprocessorsScreen />);
+    const table = doc.querySelector('main table[aria-label="Subprocessors"]')!;
+    const region = table.closest('[data-v2-scroll-region]')!;
+    const wrap = region.parentElement!;
+    expect(wrap.className).toMatch(/_shade_/);
+    expect([...wrap.children].map((c) => c.getAttribute('class')!.match(/_(\w+)_/)![1])).toEqual([
+      'scroll',
+      'edgeStart',
+      'edgeEnd',
+    ]);
+    expect([...table.querySelectorAll('thead th')].map((th) => words(th))).toEqual([
+      'Subprocessor',
+      'Purpose',
+      'Data',
+      'Region',
+    ]);
+  });
+
   it('boxes a boxed section with its heading inside', () => {
     const doc = docOf(
       <LongformScreen title="T" sections={[{ heading: 'One', body: <p>a</p>, boxed: true }]} />,

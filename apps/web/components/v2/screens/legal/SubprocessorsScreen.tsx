@@ -6,7 +6,8 @@ import { LongformScreen } from './LongformScreen';
  * `/subprocessors` on the long-form template. The words are v1's page's
  * (`app/subprocessors/page.tsx`), in its order; the list of vendors is a list of records, so it is
  * one v2 table at every width (rule 8), scrolling inside its own box on a phone, where v1 drew a
- * table and, below 768px, the same rows again as cards.
+ * table and, below 768px, the same rows again as cards. The table opts into `shade`, so on a phone
+ * the edge it continues past is shaded and the Region column does not read as cut off.
  */
 export function SubprocessorsScreen() {
   return (
@@ -30,6 +31,7 @@ export function SubprocessorsScreen() {
             <Table
               label="Subprocessors"
               rowHeader
+              shade
               columns={[
                 { header: 'Subprocessor' },
                 { header: 'Purpose' },
