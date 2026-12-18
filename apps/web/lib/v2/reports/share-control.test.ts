@@ -22,6 +22,12 @@ describe('S-13 share referral', () => {
       'abc.share_link',
     );
   });
+
+  it('answers null for a referral cookie that is not valid percent-encoding, never throws', () => {
+    expect(() => cookieIn(`${SHARE_REF_COOKIE}=%E0%A4%A`, SHARE_REF_COOKIE)).not.toThrow();
+    expect(cookieIn(`${SHARE_REF_COOKIE}=%`, SHARE_REF_COOKIE)).toBeNull();
+    expect(decodeShareRef(cookieIn(`${SHARE_REF_COOKIE}=%`, SHARE_REF_COOKIE))).toBeNull();
+  });
 });
 
 describe('S-13 share link control', () => {

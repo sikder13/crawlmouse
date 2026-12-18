@@ -34,10 +34,19 @@ export function decodeShareRef(value: string | undefined | null): ShareRef | nul
   return { ref, kind: kind as ShareKind };
 }
 
+/**
+ * The named cookie's value, or null. A value that is not valid percent-encoding answers null rather
+ * than throwing: the sign-in route reads this, and a bad referral cookie must not fail a sign-in.
+ */
 export function cookieIn(header: string | null, name: string): string | null {
   for (const part of (header ?? '').split(';')) {
     const [key, ...value] = part.trim().split('=');
-    if (key === name) return decodeURIComponent(value.join('='));
+    if (key !== name) continue;
+    try {
+      return decodeURIComponent(value.join('='));
+    } catch {
+      return null;
+    }
   }
   return null;
 }
