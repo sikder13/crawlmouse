@@ -28,6 +28,35 @@ describe('the mail preview registry (D2)', () => {
   );
 });
 
+describe('the client report preview shows the R-1 layout', () => {
+  it('the summary, the fixes shipped and the grade trend, in order, and the attached PDF named', () => {
+    const m = mailPreview('client-report')!.render();
+    const at = (s: string) => m.text.indexOf(s);
+    for (const s of [
+      'Summary',
+      'The Technical SEO grade is ',
+      'Fixes shipped since the last report',
+      'Link the 3 orphan pages from their sections',
+      'Grade trend',
+      'Open the report: ',
+      'The report is attached as a PDF: ',
+      'Pause these reports: ',
+    ]) {
+      expect(at(s), s).toBeGreaterThan(-1);
+    }
+    expect(at('Summary')).toBeLessThan(at('Fixes shipped'));
+    expect(at('Fixes shipped')).toBeLessThan(at('Grade trend'));
+    expect(at('Grade trend')).toBeLessThan(at('Open the report'));
+    // The trend is a table with column headers in the HTML part.
+    expect(m.html).toContain('Technical SEO');
+    expect(m.html).toContain('AI readability');
+    expect(m.attachments?.map((a) => a.filename)).toEqual([
+      expect.stringMatching(/^[A-Za-z0-9][A-Za-z0-9.-]*\.pdf$/),
+    ]);
+    expect(m.text).toContain(`attached as a PDF: ${m.attachments![0]!.filename}.`);
+  });
+});
+
 describe('the alert and summary previews show the lines rulings-3 added', () => {
   it('the alert: counts in the opening line, a grade line, a fix link and where phrases', () => {
     const m = mailPreview('alert')!.render();
