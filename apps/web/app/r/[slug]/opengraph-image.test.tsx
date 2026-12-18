@@ -12,6 +12,15 @@ import { buildPublicSnapshot } from '@/lib/v2/reports/build-snapshot';
 import { FIRST_AUDIT } from '@/lib/v2/view/segment/test-helpers';
 
 const store = vi.hoisted(() => ({ row: null as unknown }));
+// S-13: these tests are about a link with no expiry or revocation set, so its control reads 'none'.
+vi.mock('@/lib/v2/reports/share-control', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/v2/reports/share-control')>()),
+  supabaseShareControlStore: () => ({
+    read: async () => ({ state: 'none' }),
+    write: async () => {},
+  }),
+}));
+
 vi.mock('@/lib/reports', () => ({ getPublicReport: async () => store.row }));
 vi.mock('next/og', () => ({
   ImageResponse: class {

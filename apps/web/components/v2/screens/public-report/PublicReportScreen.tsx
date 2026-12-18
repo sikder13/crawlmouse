@@ -1,4 +1,5 @@
 import { Button } from '../../Button';
+import type { PublicDecisionView } from '../../../../lib/v2/view/public-report';
 import { DotLetter } from '../../DotLetter';
 import { PageShell } from '../../PageShell';
 import { StatusPill } from '../../StatusPill';
@@ -32,6 +33,47 @@ function GradeCard({ g }: { g: PublicGradeView }) {
         </div>
       )}
       <p className={styles.summary}>{g.summary}</p>
+    </section>
+  );
+}
+
+/**
+ * S-13: the share report's decision block, drawn as S-12 draws it on the first screen: the verdict
+ * with its confidence label, the coverage line, a tiny sample in plain words, and the AI crawlers'
+ * access strip. Every word comes from the snapshot.
+ */
+function Decision({ d }: { d: PublicDecisionView }) {
+  return (
+    <section
+      className={`${styles.card} ${styles.decision}`}
+      aria-labelledby="decision"
+      data-v2-share-decision=""
+    >
+      <div className={styles.sectionHead}>
+        <h2 id="decision">The verdict</h2>
+      </div>
+      <p className={styles.verdict} data-v2-verdict="">
+        {d.verdict}
+      </p>
+      <p className={styles.decisionMeta}>
+        <span data-v2-confidence="">{d.confidence}</span>
+        <span data-v2-decision-coverage="">{d.coverage}</span>
+      </p>
+      {d.smallSample ? (
+        <p className={styles.decisionNote} data-v2-small-sample="">
+          {d.smallSample}
+        </p>
+      ) : null}
+      {d.access.length ? (
+        <ul className={styles.access} aria-label="AI crawler access" data-v2-access="">
+          {d.access.map((c) => (
+            <li key={c.ua} className={styles.accessCell}>
+              <span className={styles.accessUa}>{c.ua}</span>
+              <StatusPill state={c.pill}>{c.word}</StatusPill>
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </section>
   );
 }
@@ -83,6 +125,8 @@ export function PublicReportScreen({
           </ul>
           <h1>{view.headline}</h1>
         </header>
+
+        <Decision d={view.decision} />
 
         <div className={styles.grades}>
           {view.grades.map((g) => (
@@ -156,6 +200,14 @@ export function PublicReportScreen({
                     {f.title}
                     {f.scope ? <span className={styles.mut}> · {f.scope}</span> : null}
                     {f.effort ? <span className={styles.effort}>{f.effort}</span> : null}
+                    {f.summary ? (
+                      <span className={styles.clientSummary} data-v2-client-summary="">
+                        {f.summary}
+                      </span>
+                    ) : null}
+                    <span className={styles.findingConfidence} data-v2-finding-confidence="">
+                      {f.confidence}
+                    </span>
                   </span>
                   <span className={styles.effect}>{f.points}</span>
                 </li>
@@ -214,6 +266,15 @@ export function PublicReportScreen({
             <p className={styles.mut}>{offer.proLine}</p>
           </div>
         </section>
+
+        {view.madeWith ? (
+          <p className={`${styles.mut} ${styles.madeWith}`} data-v2-made-with="">
+            Made with Crawlmouse.{' '}
+            <a className={styles.link} href="/?ref=share">
+              Check your own site free
+            </a>
+          </p>
+        ) : null}
 
         <section className={`${styles.card} ${styles.own}`} id="own" aria-labelledby="own-title">
           <div>

@@ -21,6 +21,17 @@ import { FIRST_AUDIT } from '@/lib/v2/view/segment/test-helpers';
 const store = vi.hoisted(() => ({
   row: null as unknown,
   v1Params: [] as unknown[],
+  // S-13: the link's expiry and revocation, as the control store reads it.
+  control: { state: 'none' } as unknown,
+}));
+
+// S-13: these tests are about a link with no expiry or revocation set, so its control reads 'none'.
+vi.mock('@/lib/v2/reports/share-control', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/v2/reports/share-control')>()),
+  supabaseShareControlStore: () => ({
+    read: async () => store.control,
+    write: async () => {},
+  }),
 }));
 
 vi.mock('@/lib/reports', () => ({ getPublicReport: async () => store.row }));
@@ -98,6 +109,7 @@ function readable(markup: string): string[] {
 }
 
 beforeEach(() => {
+  store.control = { state: 'none' };
   vi.stubEnv('V2_CHECKS_PUBLIC', '1');
   store.row = null;
   store.v1Params = [];
@@ -105,13 +117,20 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs());
 
 describe('app/v2-report/[slug]', () => {
-  it('is the target of the /r/:slug rewrite, cached for 300 s as v1’s page is', () => {
+  // S-13: rendered per request, so a revocation or an expiry takes effect on the next open.
+  it('is the target of the /r/:slug rewrite, rendered per request', () => {
     expect(V2_REWRITES.find((r) => r.from === '/r/:slug')?.to).toBe('/v2-report/:slug');
-    expect(route.revalidate).toBe(300);
-    expect(Object.keys(route).sort()).toEqual(['default', 'generateMetadata', 'revalidate']);
+    expect(route.dynamic).toBe('force-dynamic');
+    expect(route.revalidate).toBe(0);
+    expect(Object.keys(route).sort()).toEqual([
+      'default',
+      'dynamic',
+      'generateMetadata',
+      'revalidate',
+    ]);
   });
 
-  it('reads no request header, so the cached render is the same for every visitor', () => {
+  it('reads no request header, so the render is the same for every visitor', () => {
     const src = readFileSync(resolve(__dirname, 'page.tsx'), 'utf8');
     expect(src).not.toMatch(/next\/headers|\bcookies\(|\bheaders\(/);
   });
@@ -184,10 +203,13 @@ describe('app/v2-report/[slug]', () => {
     expect(store.v1Params).toEqual([]);
   });
 
-  it('a hidden or taken-down v2 report is a 404', async () => {
+  // S-13: a hidden or taken-down v2 report shows the neutral page, with nothing of the report.
+  it('a hidden or taken-down v2 report shows the neutral page', async () => {
     for (const extra of [{ hidden_at: MINTED }, { takedown_requested_at: MINTED }]) {
       store.row = rowWith(snapshotOf('bad-site'), extra);
-      await expect(render()).rejects.toMatchObject({ digest: expect.stringContaining('404') });
+      const markup = await render();
+      expect(markup).toContain('This report is no longer available');
+      expect(markup).not.toContain(snapshotOf('bad-site').headline.slice(0, 20));
     }
   });
 });
@@ -205,6 +227,91 @@ describe('the visitor’s theme (F-292, D-29)', () => {
       expect(markup).not.toContain('data-theme');
     },
   );
+});
+
+// S-13: expiry, revocation and a control that cannot be read close the link with the neutral page.
+describe('S-13 share link control', () => {
+  const SLUG = 'abc123';
+  const snap = () => snapshotOf('bad-site');
+  const neutral = (markup: string) => {
+    expect(markup).toContain('This report is no longer available');
+    expect(markup).not.toContain(snap().host);
+    expect(markup).not.toContain(snap().headline.slice(0, 20));
+    for (const f of snap().topFixes) expect(markup).not.toContain(f.title);
+  };
+  const set = (expiresAt: string | null, revokedAt: string | null) => {
+    store.control = { state: 'set', control: { expiresAt, revokedAt } };
+  };
+  const future = () => new Date(Date.now() + 86_400_000).toISOString();
+  const past = () => new Date(Date.now() - 1000).toISOString();
+
+  it('opens a link whose expiry is still ahead', async () => {
+    store.row = rowWith(snap());
+    set(future(), null);
+    const markup = await render(SLUG);
+    expect(markup).not.toContain('This report is no longer available');
+    expect(markup).toContain(snap().host);
+  });
+
+  it('shows the neutral page, with nothing of the report, once the link has expired', async () => {
+    store.row = rowWith(snap());
+    set(past(), null);
+    neutral(await render(SLUG));
+    expect(await route.generateMetadata(props(SLUG))).toMatchObject({
+      title: { absolute: 'This report is no longer available' },
+      robots: { index: false, follow: false },
+    });
+  });
+
+  it('shows the neutral page once the owner revoked the link, and opens it again once restored', async () => {
+    store.row = rowWith(snap());
+    set(null, past());
+    neutral(await render(SLUG));
+    set(null, null);
+    expect(await render(SLUG)).toContain(snap().host);
+  });
+
+  it('fails closed: a control that cannot be read, or a read that throws, shows the neutral page', async () => {
+    store.row = rowWith(snap());
+    store.control = { state: 'unavailable' };
+    neutral(await render(SLUG));
+    store.control = null; // a read that answers nothing usable throws inside the page
+    neutral(await render(SLUG));
+  });
+
+  it('shows the verdict, its confidence, the coverage line and the access strip, signed out', async () => {
+    store.row = rowWith(snap());
+    const markup = await render(SLUG);
+    const d = new JSDOM('<body>' + markup + '</body>').window.document;
+    expect(d.querySelector('[data-v2-share-decision]')).not.toBeNull();
+    expect(d.querySelector('[data-v2-verdict]')?.textContent).toBeTruthy();
+    expect(d.querySelector('[data-v2-confidence]')?.textContent).toMatch(/^Confidence: /);
+    expect(d.querySelector('[data-v2-decision-coverage]')?.textContent).toMatch(
+      /^(Tested |Coverage: not measured)/,
+    );
+    expect(d.querySelector('[data-v2-access]')).not.toBeNull();
+  });
+
+  it('says Made with Crawlmouse on a share that is not white-label, and not on a white-label one', async () => {
+    store.row = rowWith(snap());
+    expect(await render(SLUG)).toContain('Made with Crawlmouse');
+    store.row = rowWith(snap(), { white_label: { brandName: 'Acme Agency', logoPath: null } });
+    expect(await render(SLUG)).not.toContain('Made with Crawlmouse');
+  });
+
+  it('puts no account email, internal id or token in the page source, for either account’s report', async () => {
+    for (const slug of ['acct-one-report', 'acct-two-report']) {
+      store.row = rowWith(snap());
+      const markup = await render(slug);
+      // The only address on the page is Crawlmouse's own support address in the footer.
+      const addresses = markup.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+.[a-z]{2,}/g) ?? [];
+      expect(addresses.filter((a) => a !== 'support@crawlmouse.com')).toEqual([]);
+      expect(markup).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/);
+      expect(markup).not.toMatch(/minted_by|account_id|check_id|site_id|token/i);
+      // Only this report: the page links to no other report.
+      expect(markup).not.toContain('href=' + JSON.stringify('/r/'));
+    }
+  });
 });
 
 describe('generateMetadata', () => {
@@ -240,7 +347,12 @@ describe('generateMetadata', () => {
   it('gives every other row v1’s metadata', async () => {
     store.row = rowWith({ version: 1 }, { grade: 'B' });
     expect(await meta()).toEqual({ title: 'Crawlmouse Report' });
+    // S-13: a hidden v2 report's metadata names nothing of the report.
     store.row = rowWith(snapshotOf('bad-site'), { hidden_at: MINTED });
-    expect(await meta()).toEqual({ title: 'Crawlmouse Report' });
+    expect(await meta()).toMatchObject({
+      title: { absolute: 'This report is no longer available' },
+      robots: { index: false, follow: false },
+    });
+    expect(JSON.stringify(await meta())).not.toContain(snapshotOf('bad-site').host);
   });
 });

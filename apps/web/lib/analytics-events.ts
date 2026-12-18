@@ -142,6 +142,10 @@ export const FUNNEL_EVENTS = [
   // an address or a URL.
   'ticket_copied',
   'ticket_sent',
+  // S-13 — share links: `share_viewed` when a non-owner opens one, `share_signup` when an account
+  // is created after arriving from one. Both from the server.
+  'share_viewed',
+  'share_signup',
 ] as const;
 
 export type FunnelEvent = (typeof FUNNEL_EVENTS)[number];

@@ -16,6 +16,21 @@ const store = vi.hoisted(() => ({
   buckets: [] as string[],
   reads: 0,
 }));
+// S-13: the link's control, the signed-in viewer and whether they sit on the report's account.
+const ctl = vi.hoisted(() => ({
+  control: { state: 'none' } as unknown,
+  user: null as { id: string } | null,
+  seat: false,
+}));
+vi.mock('@/lib/v2/reports/share-control', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/v2/reports/share-control')>()),
+  supabaseShareControlStore: () => ({ read: async () => ctl.control, write: async () => {} }),
+}));
+vi.mock('@/lib/supabase/server', () => ({
+  supabaseServer: async () => ({
+    auth: { getUser: async () => ({ data: { user: ctl.user }, error: null }) },
+  }),
+}));
 vi.mock('@/lib/reports', () => ({
   getPublicReport: async () => {
     store.reads++;
@@ -25,13 +40,26 @@ vi.mock('@/lib/reports', () => ({
 vi.mock('server-only', () => ({}));
 vi.mock('@/lib/supabase/admin', () => ({
   supabaseAdmin: () => ({
-    from: () => ({
-      select: () => ({
-        eq: () => ({
-          maybeSingle: async () => ({ data: { account_id: store.accountId }, error: null }),
-        }),
-      }),
-    }),
+    from: (table: string) =>
+      table === 'seats'
+        ? {
+            select: () => ({
+              eq: () => ({
+                eq: () => ({
+                  eq: () => ({
+                    limit: async () => ({ data: ctl.seat ? [{ id: 'seat-1' }] : [], error: null }),
+                  }),
+                }),
+              }),
+            }),
+          }
+        : {
+            select: () => ({
+              eq: () => ({
+                maybeSingle: async () => ({ data: { account_id: store.accountId }, error: null }),
+              }),
+            }),
+          },
   }),
 }));
 vi.mock('@/lib/rate-limit', () => ({
@@ -179,5 +207,88 @@ describe("POST /api/reports/[slug]/view: an internal account's report", () => {
     expect(events).toHaveLength(1);
     expect(events[0].properties.internal).toBe(true);
     fetchMock.mockImplementation((async () => new Response(null, { status: 200 })) as never);
+  });
+});
+
+// S-13: a share view (?share=1, from the share page's beacon).
+describe('POST /api/reports/[slug]/view?share=1 (S-13)', () => {
+  const sharePost = (query = 'share=1', cookie = 'cm_consent=granted', slug = 'abc123') =>
+    POST(
+      new Request('https://crawlmouse.com/api/reports/' + slug + '/view?' + query, {
+        method: 'POST',
+        headers: { cookie, 'x-forwarded-for': '9.9.9.9' },
+      }),
+      { params: Promise.resolve({ slug }) },
+    );
+  const viewed = () => sent().filter((e) => e.event === 'share_viewed');
+
+  beforeEach(() => {
+    ctl.control = { state: 'none' };
+    ctl.user = null;
+    ctl.seat = false;
+    store.accountId = 'acct-1';
+  });
+
+  it('a signed-out viewer of an open link: one share_viewed, and the arrival remembered without the slug', async () => {
+    const res = await sharePost('share=1&ref=News-Letter');
+    expect(res.status).toBe(204);
+    expect(viewed()).toHaveLength(1);
+    expect(viewed()[0].properties).toMatchObject({
+      kind: 'public_link',
+      expired: false,
+      revoked: false,
+      viewer_signed_in: false,
+    });
+    const cookies = res.headers.getSetCookie();
+    expect(cookies).toEqual([
+      'cm_share_ref=news-letter.public_link; Path=/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax',
+    ]);
+    for (const e of sent()) expect(JSON.stringify(e.properties)).not.toContain('abc123');
+  });
+
+  it('an expired link and a revoked link still record the view, with the flag set', async () => {
+    ctl.control = {
+      state: 'set',
+      control: { expiresAt: new Date(Date.now() - 1000).toISOString(), revokedAt: null },
+    };
+    expect((await sharePost()).status).toBe(204);
+    expect(viewed()).toHaveLength(1);
+    expect(viewed()[0].properties).toMatchObject({ expired: true, revoked: false });
+
+    fetchMock.mockClear();
+    ctl.control = { state: 'set', control: { expiresAt: null, revokedAt: MINTED } };
+    expect((await sharePost()).status).toBe(204);
+    expect(viewed()).toHaveLength(1);
+    expect(viewed()[0].properties).toMatchObject({ expired: false, revoked: true });
+  });
+
+  it('a hidden or taken-down v2 link records the view as revoked, and answers 204 with no data', async () => {
+    store.row = v2Row({ hidden_at: MINTED });
+    const res = await sharePost();
+    expect(res.status).toBe(204);
+    expect(await res.text()).toBe('');
+    expect(viewed()).toHaveLength(1);
+    expect(viewed()[0].properties).toMatchObject({ revoked: true });
+  });
+
+  it('the owner, or a seat of the account, opening their own link is not counted as share_viewed', async () => {
+    ctl.user = { id: 'u-owner' };
+    ctl.seat = true;
+    expect((await sharePost()).status).toBe(204);
+    expect(viewed()).toHaveLength(0);
+  });
+
+  it('a signed-in viewer from another account is counted, as signed in', async () => {
+    ctl.user = { id: 'u-other' };
+    ctl.seat = false;
+    expect((await sharePost()).status).toBe(204);
+    expect(viewed()).toHaveLength(1);
+    expect(viewed()[0].properties).toMatchObject({ viewer_signed_in: true });
+  });
+
+  it('a plain view (no ?share=1) sends no share_viewed and sets no cookie', async () => {
+    const res = await post();
+    expect(viewed()).toHaveLength(0);
+    expect(res.headers.getSetCookie()).toEqual([]);
   });
 });

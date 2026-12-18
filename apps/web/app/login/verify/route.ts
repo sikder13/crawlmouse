@@ -22,6 +22,13 @@ import {
 } from '@/lib/auth/continue-intent';
 import { consentedFirstTouch } from '@/lib/analytics/first-touch';
 import { afterSignIn, type LandingSaid } from '@/lib/auth/landing';
+import {
+  cookieIn,
+  decodeShareRef,
+  sendShareSignup,
+  defaultAccountOf,
+  SHARE_REF_COOKIE,
+} from '@/lib/v2/reports/share-events';
 import { doorDeps } from '@/lib/auth/door-deps';
 import { sentryReport } from '@/lib/auth/stores';
 import type { DoorEvent } from '@/lib/auth/first-login';
@@ -179,7 +186,21 @@ export async function POST(request: Request) {
       }
     }
 
+    // S-13: an account created after arriving from a share link sends one `share_signup {ref, kind}`,
+    // server side, at this first confirmed login. The cookie holds the referral code and kind only.
+    const shareRef = decodeShareRef(cookieIn(request.headers.get('cookie'), SHARE_REF_COOKIE));
+    if (user && shareRef && events.some((e) => e.name === 'account_created')) {
+      const accountId = await defaultAccountOf(supabaseAdmin(), user.id).catch(() => null);
+      if (accountId)
+        await sendShareSignup(request.headers.get('cookie'), user.id, accountId, shareRef).catch(
+          () => {},
+        );
+    }
+
     const res = respond(dest, events, user?.email ?? undefined, said);
+    if (shareRef && events.some((e) => e.name === 'account_created')) {
+      res.cookies.set(SHARE_REF_COOKIE, '', { path: '/', maxAge: 0 });
+    }
     // Someone else's link leaves this browser's own door request in place until it expires, so the
     // owner's link still finds it and a second foreign link is still recognised as one.
     if (!foreign) {

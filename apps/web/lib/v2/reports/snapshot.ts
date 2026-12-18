@@ -52,6 +52,31 @@ const FixSnapshotSchema = z.strictObject({
   effort: Text.nullable().optional(),
 });
 
+const CoverageFactsSchema = z.strictObject({
+  tested: z.number().int().min(0),
+  total: z.number().int().min(0),
+  groups: z.number().int().min(0),
+});
+
+const ShareFactsSchema = z.strictObject({
+  /** The S-12 verdict sentence: the most important confirmed finding, or that nothing material is wrong. */
+  verdict: Text,
+  /** "confirmed", "likely" or "inconclusive": the confidence the verdict rests on. */
+  confidence: z.enum(['confirmed', 'likely', 'inconclusive']),
+  /** Null when the check's coverage counts could not be drawn as the coverage line. */
+  coverage: CoverageFactsSchema.nullable(),
+  /** One entry per `topFixes` entry, in the same order. */
+  findings: z
+    .array(
+      z.strictObject({
+        confidence: z.enum(['confirmed', 'likely', 'inconclusive']),
+        /** S-10's client summary: plain words a client can read as they stand. */
+        summary: Text,
+      }),
+    )
+    .max(3),
+});
+
 export const PublicSnapshotV2Schema = z.strictObject({
   version: z.literal(2),
   host: Text,
@@ -67,6 +92,13 @@ export const PublicSnapshotV2Schema = z.strictObject({
   crawlers: z.array(CrawlerSnapshotSchema),
   /** The fixes Free opens, largest effect first: titles and effects only. */
   topFixes: z.array(FixSnapshotSchema).max(3),
+  /**
+   * S-13: the decision facts the share report shows (verdict confidence, coverage, and each top
+   * fix's confidence and client summary). Absent from snapshots minted before S-13, which still
+   * parse: the field only widens the rule, and the page then says "not measured" where a fact is
+   * missing rather than inventing it.
+   */
+  share: ShareFactsSchema.optional(),
 });
 
 export type PublicSnapshotV2 = z.infer<typeof PublicSnapshotV2Schema>;

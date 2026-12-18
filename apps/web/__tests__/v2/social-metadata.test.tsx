@@ -22,6 +22,15 @@ import { PRODUCT_COPY } from '../../lib/v2/copy/product';
 import { FIRST_AUDIT } from '../../lib/v2/view/segment/test-helpers';
 
 const store = vi.hoisted(() => ({ row: null as unknown }));
+// S-13: these tests are about a link with no expiry or revocation set, so its control reads 'none'.
+vi.mock('@/lib/v2/reports/share-control', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/v2/reports/share-control')>()),
+  supabaseShareControlStore: () => ({
+    read: async () => ({ state: 'none' }),
+    write: async () => {},
+  }),
+}));
+
 vi.mock('@/lib/reports', () => ({ getPublicReport: async () => store.row }));
 // The approved Pricing's fonts come from next/font/google, which only Next's compiler can load.
 vi.mock('@/lib/marketing-fonts', () => ({ MARKETING_FONT_VARIABLES: '' }));

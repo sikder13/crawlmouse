@@ -306,7 +306,17 @@ export const EVENT_REGISTRY: Record<EventName, EventEntry> = {
   report_downloaded: {
     senders: [server('app/api/report-files/[id]/download/route.ts', USER, 'request', REPORT_PROPS)],
   },
-  report_shared: { senders: [server('lib/v2/reports/share.ts', USER, 'request', REPORT_PROPS)] },
+  report_shared: {
+    senders: [
+      server('lib/v2/reports/share.ts', USER, 'request', [...REPORT_PROPS, 'plan']),
+      server('lib/v2/reports/mint-deps.ts', USER, 'request', ['kind', 'format', 'plan']),
+      server('app/api/reports/[slug]/share-control/route.ts', USER, 'request', [
+        'kind',
+        'format',
+        'plan',
+      ]),
+    ],
+  },
   share_link_opened: {
     senders: [server('lib/v2/reports/share.ts', visitor('account:<id>'), 'request', REPORT_PROPS)],
   },
@@ -441,6 +451,19 @@ export const EVENT_REGISTRY: Record<EventName, EventEntry> = {
     senders: [
       server('lib/v2/account/fixes.ts', USER, 'request', ['finding_type', 'plan', 'tickets_used']),
     ],
+  },
+  share_viewed: {
+    senders: [
+      server('lib/v2/reports/share-events.ts', visitor('visitor:share'), 'request', [
+        'kind',
+        'expired',
+        'revoked',
+        'viewer_signed_in',
+      ]),
+    ],
+  },
+  share_signup: {
+    senders: [server('lib/v2/reports/share-events.ts', USER, 'request', ['ref', 'kind'])],
   },
   'security.refused': {
     senders: [

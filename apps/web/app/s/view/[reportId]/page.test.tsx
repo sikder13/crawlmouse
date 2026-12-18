@@ -276,12 +276,18 @@ describe('/s/view/[reportId]', () => {
     expect(h.limits).toEqual([]);
   });
 
-  it('is a 404 once the link is revoked, and once it has expired', async () => {
+  // S-13: a link that was made and no longer opens shows the neutral page, which carries nothing of the report.
+  const neutral = (markup: string) => {
+    expect(markup).toContain('This report is no longer available');
+    expect(markup).not.toContain('Before and after');
+  };
+
+  it('shows the neutral page once the link is revoked, and once it has expired', async () => {
     const w = await world();
     h.cookies.set('cm_share', await link(w, w.proof));
     await sharedPage(w.proof);
     await h.db.query(`select public.revoke_share_links($1, now())`, [w.proof]);
-    await expect(sharedPage(w.proof)).rejects.toBeInstanceOf(NotFound);
+    neutral(await sharedPage(w.proof));
 
     h.cookies.set('cm_share', await link(w, w.proof));
     await sharedPage(w.proof);
@@ -289,7 +295,7 @@ describe('/s/view/[reportId]', () => {
       `update public.share_links set expires_at = now() - interval '1 second' where report_id = $1`,
       [w.proof],
     );
-    await expect(sharedPage(w.proof)).rejects.toBeInstanceOf(NotFound);
+    neutral(await sharedPage(w.proof));
   });
 
   it('is a 404 for another report’s link, though that link opens its own', async () => {
@@ -304,14 +310,14 @@ describe('/s/view/[reportId]', () => {
     expect(await sharedPage(other)).toContain('Before and after');
   });
 
-  it('is a 404 for a file’s link, a malformed id, and a stored object that is not a document', async () => {
+  it('is a 404 for a file’s link and a malformed id, and neutral for a stored object that is not a document', async () => {
     const w = await world();
     h.cookies.set('cm_share', await link(w, w.pdf));
     await expect(sharedPage(w.pdf)).rejects.toBeInstanceOf(NotFound);
     await expect(sharedPage('not-an-id')).rejects.toBeInstanceOf(NotFound);
     h.cookies.set('cm_share', await link(w, w.proof));
     h.objects.set(`${w.owner.accountId}/${w.proof}.doc.json`, '<html>');
-    await expect(sharedPage(w.proof)).rejects.toBeInstanceOf(NotFound);
+    neutral(await sharedPage(w.proof));
     expect(h.capture).not.toHaveBeenCalled();
   });
 

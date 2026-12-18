@@ -8,6 +8,7 @@ import { Button } from '../../Button';
 import { ActionControl } from '../account/ActionControl';
 import { useLive } from '../account/LiveActions';
 import { CopyText } from '../segment/CopyText';
+import { ShareLinkControls } from './ShareLinkControls';
 
 const COPY = SITE_COPY.publicLink;
 
@@ -57,9 +58,28 @@ export function PublicLinkControl({
     }
   };
 
+  const slugOf = (url: string) => /\/r\/([A-Za-z0-9_-]{1,64})(?:[?#]|$)/.exec(url)?.[1] ?? null;
+
+  // S-13: a copy of the link by its owner is one `report_shared`, sent by the server.
+  const copied = async (url: string) => {
+    const slug = slugOf(url);
+    if (!slug) return;
+    await fetch(`/api/reports/${slug}/share-control`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ copied: true }),
+    }).catch(() => {});
+  };
+
+  const slug = link.url ? slugOf(link.url) : null;
+
   return (
     <>
-      {link.url ? <CopyText text={link.url}>{COPY.copy}</CopyText> : null}
+      {link.url ? (
+        <CopyText text={link.url} onCopied={() => void copied(link.url!)}>
+          {COPY.copy}
+        </CopyText>
+      ) : null}
       {open ? <ActionControl action={open} variant="quiet" /> : null}
       {link.mintCheckId ? (
         <Button
@@ -72,6 +92,7 @@ export function PublicLinkControl({
         </Button>
       ) : null}
       {said ? <span role="status">{said}</span> : null}
+      {slug && live ? <ShareLinkControls slug={slug} /> : null}
     </>
   );
 }

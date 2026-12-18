@@ -157,6 +157,8 @@ export interface ShareDeps {
   store: ShareStore;
   capture: AgencyCapture;
   now(): Date;
+  /** S-13: the account's plan, sent as `report_shared {plan}`. */
+  plan?: string;
 }
 
 /** The report a route read through the caller's own session. */
@@ -192,6 +194,7 @@ export async function shareReport(
     {
       kind: report.kind,
       format: report.format,
+      ...(deps.plan === undefined ? {} : { plan: deps.plan }),
     },
   );
   if (kind === 'json') {

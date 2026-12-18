@@ -20,7 +20,8 @@ describe('sanitiseUrl (A-1)', () => {
   });
 
   it('keeps a lowercase slug, as in /r/<slug>', () => {
-    expect(sanitiseUrl('/r/acme-weekly-report')).toBe('/r/acme-weekly-report');
+    // S-13: a share link's slug is hidden even when it is a lowercase word.
+    expect(sanitiseUrl('/r/acme-weekly-report')).toBe('/r/~');
     expect(sanitiseUrl('/blog/ai-crawler-access-test-2026')).toBe(
       '/blog/ai-crawler-access-test-2026',
     );

@@ -286,7 +286,8 @@ describe('POST /api/report-files/[id]/share', () => {
       [
         'report_shared',
         { accountId: w.owner.accountId, userId: w.owner.id },
-        { kind: 'audit_pdf', format: 'pdf' },
+        // S-13: `report_shared` also names the plan.
+        { kind: 'audit_pdf', format: 'pdf', plan: 'agency' },
       ],
     ]);
   });
@@ -474,7 +475,10 @@ describe('GET /s/[token]', () => {
     expect(res.headers.get('location')).toBe(`https://files.example/${w.pdfPath}?signed=1`);
     expect(h.signed).toEqual([{ bucket: 'reports', path: w.pdfPath, seconds: 60 }]);
     expect(headersOf(res)).toEqual(HEADERS);
-    expect(res.headers.get('set-cookie')).toBeNull();
+    // S-13: opening a share link remembers the arrival for `share_signup`, with no slug or token.
+    expect(res.headers.get('set-cookie')).toBe(
+      'cm_share_ref=none.share_link; Path=/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax',
+    );
     expect((await links(w.pdf))[0]!.view_count).toBe(1);
     await open(token);
     expect((await links(w.pdf))[0]!.view_count).toBe(2);
@@ -501,7 +505,7 @@ describe('GET /s/[token]', () => {
     expect(res.headers.get('location')).toBe(`${ORIGIN}/s/view/${w.proof}`);
     expect(res.headers.get('location')).not.toContain(token);
     expect(res.headers.get('set-cookie')).toBe(
-      `cm_share=${token}; Path=/s/view/${w.proof}; Max-Age=600; HttpOnly; Secure; SameSite=Lax`,
+      `cm_share=${token}; Path=/s/view/${w.proof}; Max-Age=600; HttpOnly; Secure; SameSite=Lax, cm_share_ref=none.share_link; Path=/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax`,
     );
     expect(headersOf(res)).toEqual(HEADERS);
     expect(h.signed).toEqual([]);

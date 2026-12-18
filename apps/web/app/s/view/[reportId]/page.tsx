@@ -15,6 +15,8 @@ import { parseStoredDoc } from '@/lib/v2/reports/share-doc';
 import { pageCapture } from '@/lib/v2/reports/share-proof';
 import { supabaseShareFiles, supabaseShareStore } from '@/lib/v2/reports/share-store';
 import { proofView } from '@/lib/v2/view/proof';
+import { ShareUnavailable } from '@/components/v2/screens/share-unavailable/ShareUnavailable';
+import { linkFacts } from '@/lib/v2/reports/share-link-view';
 
 /** Views of shared pages one address may ask for in an hour: the link's own bound (`/s/[token]`). */
 const PER_IP_HOUR = 60;
@@ -56,15 +58,40 @@ export default async function SharedProofPage({
   );
   if (!limit.allowed) return notFound();
   const admin = supabaseAdmin();
-  const shared = await sharedProof(
-    { store: supabaseShareStore(admin), files: supabaseShareFiles(admin), now: () => new Date() },
-    reportId,
-    raw,
-  );
-  const doc = shared && parseStoredDoc(shared.bytes);
-  if (!shared || !doc) return notFound();
+  // S-13: a link of this report that was made and no longer opens (expired or revoked) shows the
+  // neutral page. A token no link holds, or another report's link, stays the 404 it was.
+  const noLongerOpens = async () => {
+    const facts = await linkFacts(admin, raw, new Date()).catch(() => null);
+    return facts !== null && facts.reportId === reportId && (facts.expired || facts.revoked);
+  };
+  let shared;
+  try {
+    shared = await sharedProof(
+      { store: supabaseShareStore(admin), files: supabaseShareFiles(admin), now: () => new Date() },
+      reportId,
+      raw,
+    );
+  } catch {
+    return <ShareUnavailable />;
+  }
+  let doc = null;
+  try {
+    doc = shared && parseStoredDoc(shared.bytes);
+  } catch {
+    doc = null;
+  }
+  // S-13: a link that expired or was revoked after it was opened, or a stored document that cannot
+  // be read, shows the neutral page, which carries nothing of the report.
+  if (!shared) return (await noLongerOpens()) ? <ShareUnavailable /> : notFound();
+  if (!doc) return <ShareUnavailable />;
+  let data;
+  try {
+    data = proofView(doc);
+  } catch {
+    return <ShareUnavailable />;
+  }
   await (
     await pageCapture()
   )('proof_viewed', { accountId: shared.report.accountId, visitor: true }, { via: 'share' });
-  return <ProofScreen data={proofView(doc)} />;
+  return <ProofScreen data={data} />;
 }

@@ -268,6 +268,13 @@ export const ROUTE_POLICIES: readonly RoutePolicy[] = [
   { route: 'api/reports/[slug]/claim', methods: ['POST'], class: 'user', origin: 'strict' },
   { route: 'api/reports/[slug]/logo', methods: ['POST'], class: 'user', origin: 'strict' },
   { route: 'api/reports/[slug]/mine', methods: ['GET'], class: 'user', origin: 'any' },
+  // S-13: the owner's expiry and revocation of a public share link, and a copy of it.
+  {
+    route: 'api/reports/[slug]/share-control',
+    methods: ['GET', 'POST'],
+    class: 'user',
+    origin: 'strict',
+  },
   { route: 'api/reports/[slug]/visibility', methods: ['POST'], class: 'user', origin: 'strict' },
   { route: 'api/reports/[slug]/white-label', methods: ['POST'], class: 'user', origin: 'strict' },
   { route: 'api/seats/switch', methods: ['POST'], class: 'member', origin: 'strict' },

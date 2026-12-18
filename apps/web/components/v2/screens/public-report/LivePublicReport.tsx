@@ -15,11 +15,20 @@ function liveOffer() {
   return clientOffer({ billingOpen, agencyOpen: billingOpen && agencySalesOpen() });
 }
 
-export function LivePublicReport({ slug, view }: { slug: string; view: PublicReportView }) {
+export function LivePublicReport({
+  slug,
+  view,
+  share = false,
+}: {
+  slug: string;
+  view: PublicReportView;
+  /** S-13: remember that this browser opened a share link, for `share_signup`. */
+  share?: boolean;
+}) {
   return (
     <>
       <ReferralCapture />
-      <ReportViewBeacon slug={slug} />
+      <ReportViewBeacon slug={slug} share={share} />
       <PublicReportScreen view={view} offer={liveOffer()} start />
     </>
   );

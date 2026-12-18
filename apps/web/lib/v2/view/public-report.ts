@@ -19,6 +19,8 @@ import { formatPlanPrice } from '../copy/plan-price';
 import { isLetter, toneOf } from '../letters';
 import { isV2Snapshot, type PublicSnapshotV2 } from '../reports/snapshot';
 import { count, numberWord, plural } from '../words';
+import { isAllowed, isBlocked, isChallenged } from '../sentences';
+import { MIN_GRADEABLE_PAGES } from '@crawlmouse/types';
 
 export interface PublicGradeView {
   label: string;
@@ -48,9 +50,36 @@ export interface PublicFixView {
   points: string;
   /** "Effort: about 10 minutes"; null when the snapshot holds none for the fix. */
   effort: string | null;
+  /** "Confidence: confirmed" … or "Confidence: not measured" (minted before S-13). */
+  confidence: string;
+  /** S-10's client summary in plain words; null when the snapshot holds none. */
+  summary: string | null;
+  confirmed: boolean;
+}
+
+/** S-13: one AI crawler's access, in the strip's words (S-12). */
+export interface PublicAccessCell {
+  ua: string;
+  word: 'allowed' | 'blocked' | 'challenged' | 'not measured';
+  pill: 'ok' | 'bad' | 'warn' | 'unverified';
+}
+
+/** S-13: the decision block of the share report, from the snapshot alone. */
+export interface PublicDecisionView {
+  verdict: string;
+  /** "Confidence: confirmed" …, or "Confidence: not measured" for a snapshot minted before S-13. */
+  confidence: string;
+  /** "Tested N of M pages across K groups", or "Coverage: not measured". */
+  coverage: string;
+  smallSample: string | null;
+  access: PublicAccessCell[];
 }
 
 export interface PublicReportView {
+  /** S-13: verdict, confidence, coverage and the AI crawlers' access strip. */
+  decision: PublicDecisionView;
+  /** S-13: false on an Agency white-label report, which carries no Crawlmouse line. */
+  madeWith: boolean;
   host: string;
   /** When the check finished: "25 Oct 2026, 02:34 UTC". */
   checkedAt: string;
@@ -118,7 +147,10 @@ function crawlerNote(s: PublicSnapshotV2): string | null {
   return `* ${listOf(names)} ${one ? 'renders' : 'render'} JavaScript and ${one ? 'is' : 'are'} allowed by robots.txt; we do not send requests in ${one ? 'its' : 'their'} name, so ${one ? 'its' : 'their'} share is what a browser renders.`;
 }
 
-function fixesView(s: PublicSnapshotV2): PublicReportView['fixes'] {
+function fixesView(
+  s: PublicSnapshotV2,
+  facts: NonNullable<PublicSnapshotV2['share']>['findings'] | null,
+): PublicReportView['fixes'] {
   const shown = s.topFixes.length;
   if (s.fixCount < shown)
     throw new Error(`the snapshot shows ${shown} fixes of ${s.fixCount} found`);
@@ -130,21 +162,30 @@ function fixesView(s: PublicSnapshotV2): PublicReportView['fixes'] {
         ? 'The fix with the largest estimated effect'
         : `The ${numberWord(shown)} fixes with the largest estimated effect`,
     more: rest > 0 ? `${count(rest)} more in the full audit` : null,
-    rows: s.topFixes.map((f, i) => ({
-      rank: String(i + 1).padStart(2, '0'),
-      title: f.title,
-      scope: f.scope,
-      points: f.points,
-      effort: f.effort ? `Effort: ${f.effort}` : null,
-    })),
+    rows: s.topFixes.map((f, i) => {
+      const fact = facts && facts.length === s.topFixes.length ? facts[i]! : null;
+      return {
+        rank: String(i + 1).padStart(2, '0'),
+        title: f.title,
+        scope: f.scope,
+        points: f.points,
+        effort: f.effort ? `Effort: ${f.effort}` : null,
+        confidence: fact ? `Confidence: ${fact.confidence}` : NOT_MEASURED_CONFIDENCE,
+        summary: fact ? fact.summary : null,
+        confirmed: fact?.confidence === 'confirmed',
+      };
+    }),
   };
 }
 
 export function publicReportView(
   s: PublicSnapshotV2,
-  { index = false }: { index?: boolean } = {},
+  { index = false, whiteLabel = false }: { index?: boolean; whiteLabel?: boolean } = {},
 ): PublicReportView {
+  const facts = s.share && s.share.findings.length === s.topFixes.length ? s.share : undefined;
   return {
+    decision: decisionView(s),
+    madeWith: !whiteLabel,
     host: s.host,
     checkedAt: dateTimeUtc(s.checkedAt),
     meta: [
@@ -156,7 +197,7 @@ export function publicReportView(
     grades: s.grades.map(gradeView),
     crawlers: s.crawlers.map(crawlerView),
     crawlerNote: crawlerNote(s),
-    fixes: fixesView(s),
+    fixes: fixesView(s, facts?.findings ?? null),
     ownQuestion: `Is your own site readable by these ${numberWord(s.crawlers.length)}?`,
     sharedOn: `Shared by the site’s owner on ${weekdayDateUtc(s.mintedAt)}.`,
     unlisted: !index,
@@ -176,7 +217,11 @@ export function reportPageOf(row: PublicReportRow | null): ReportPage {
   if (row === null || !isV2Snapshot(row.report_snapshot)) return { kind: 'v1' };
   if (isReportGoneEitherKind(row)) return { kind: 'gone' };
   const index = reportRobotsIndex(row);
-  return { kind: 'v2', view: publicReportView(row.report_snapshot, { index }), index };
+  return {
+    kind: 'v2',
+    view: publicReportView(row.report_snapshot, { index, whiteLabel: row.white_label != null }),
+    index,
+  };
 }
 
 /** The client card's offer (D2's "Sending this to a client?"), from the plan data and the doors. */
@@ -231,4 +276,66 @@ export function publicReportCard(s: PublicSnapshotV2): PublicReportCard {
 export function reportCardOf(row: PublicReportRow | null): PublicReportCard | null {
   if (!checksPublicEnabled() || row === null || !isV2Snapshot(row.report_snapshot)) return null;
   return isReportGoneEitherKind(row) ? null : publicReportCard(row.report_snapshot);
+}
+
+const NOT_MEASURED_CONFIDENCE = 'Confidence: not measured';
+
+const ACCESS_PILL = {
+  allowed: 'ok',
+  blocked: 'bad',
+  challenged: 'warn',
+  'not measured': 'unverified',
+} as const;
+
+function accessWord(verdict: string): PublicAccessCell['word'] {
+  const parsed = VerdictSchema.safeParse(verdict);
+  if (!parsed.success) return 'not measured';
+  const v = parsed.data;
+  if (isAllowed(v)) return 'allowed';
+  if (isBlocked(v)) return 'blocked';
+  if (isChallenged(v)) return 'challenged';
+  return 'not measured';
+}
+
+/** The small-sample words of S-12, from the snapshot's coverage. */
+function smallSample(c: { tested: number; total: number }): string | null {
+  if (c.tested >= MIN_GRADEABLE_PAGES) return null;
+  if (c.tested === 0) {
+    return 'We could not test any page as the AI crawlers, so this result says nothing yet about how they read the site.';
+  }
+  const pages = `${numberWord(c.tested)} ${plural(c.tested, 'page', 'pages')}`;
+  const scope =
+    c.tested === c.total
+      ? c.tested === 1
+        ? 'the only page we found'
+        : 'every page we found'
+      : `of the ${count(c.total)} we found`;
+  return `We tested ${pages}, ${scope}. A sample this small is a first look: one unusual page can change the result, so read it as a pointer, not a measure of the whole site.`;
+}
+
+function coverageWords(c: { tested: number; total: number; groups: number }): string {
+  const n = (x: number) => x.toLocaleString('en-US');
+  return `Tested ${n(c.tested)} of ${n(c.total)} ${c.total === 1 ? 'page' : 'pages'} across ${n(c.groups)} ${c.groups === 1 ? 'group' : 'groups'}`;
+}
+
+/**
+ * S-13: the decision block. The verdict, its confidence and the coverage come from the share facts
+ * frozen at mint; a snapshot minted before S-13 keeps its headline as the verdict and says "not
+ * measured" for what it did not keep. The access strip is read from the snapshot's crawlers, which
+ * every v2 snapshot holds.
+ */
+export function decisionView(s: PublicSnapshotV2): PublicDecisionView {
+  const share = s.share;
+  return {
+    verdict: share?.verdict ?? s.headline,
+    confidence: share ? `Confidence: ${share.confidence}` : NOT_MEASURED_CONFIDENCE,
+    coverage: share?.coverage ? coverageWords(share.coverage) : 'Coverage: not measured',
+    smallSample: share?.coverage ? smallSample(share.coverage) : null,
+    access: s.crawlers
+      .filter((c) => c.group !== 'search_engine')
+      .map((c) => {
+        const word = accessWord(c.verdict);
+        return { ua: c.ua, word, pill: ACCESS_PILL[word] };
+      }),
+  };
 }

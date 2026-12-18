@@ -1,0 +1,41 @@
+.main {
+  box-sizing: border-box;
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: 96px 40px 120px;
+  display: flex;
+  justify-content: center;
+}
+
+.card {
+  width: 100%;
+  max-width: 520px;
+}
+
+.card h1 {
+  margin: 0;
+  font-family: var(--v2-font-display);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-size: 26px;
+  line-height: 1.15;
+}
+
+.card p {
+  margin: 12px 0 0;
+  color: var(--v2-fg2);
+}
+
+.own a {
+  color: var(--v2-fg);
+}
+
+@media (max-width: 760px) {
+  .main {
+    padding: 56px 20px 72px;
+  }
+
+  .card h1 {
+    font-size: 22px;
+  }
+}

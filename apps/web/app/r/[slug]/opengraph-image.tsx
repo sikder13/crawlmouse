@@ -5,6 +5,9 @@ import { siteHost } from '@/lib/site-url';
 import { buildOgReportModel } from '@/lib/og-report-model';
 import { reportCardOf, type PublicReportCard } from '@/lib/v2/view/public-report';
 import { OG_CARD_HEADERS } from '@/lib/og-card-cache';
+import { supabaseAdmin } from '@/lib/supabase/admin';
+import { isV2Snapshot } from '@/lib/v2/reports/snapshot';
+import { shareStateOf, supabaseShareControlStore } from '@/lib/v2/reports/share-control';
 
 export const runtime = 'nodejs';
 export const size = { width: 1200, height: 630 };
@@ -25,7 +28,22 @@ export default async function Image({ params }: { params: Promise<{ slug: string
 
   // CC-29 D6: a live v2 report, with V2_CHECKS_PUBLIC on, draws the v2 card from its snapshot.
   // Every other row is drawn below as before.
-  const card = reportCardOf(report);
+  // S-13: a v2 link that expired, was revoked, or whose control cannot be read unfurls the bare
+  // placeholder, never its host or grades.
+  let closed = false;
+  if (report && isV2Snapshot(report.report_snapshot)) {
+    try {
+      const state = shareStateOf(
+        await supabaseShareControlStore(() => supabaseAdmin()).read(slug),
+        false,
+        new Date(),
+      );
+      closed = !state.open;
+    } catch {
+      closed = true;
+    }
+  }
+  const card = closed ? null : reportCardOf(report);
   if (card) return new ImageResponse(<V2Card card={card} />, { ...size, headers: OG_CARD_HEADERS });
 
   // Every decision about WHAT this card may show lives in buildOgReportModel, which is pure and
@@ -37,7 +55,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
   // the next render draws the placeholder; a CDN copy already held lasts at most
   // OG_CARD_EDGE_SECONDS (deploy-order-safe: hidden_at is undefined on a pre-migration read → not
   // gone). Mirrors the page's gate exactly.
-  const model = buildOgReportModel(report);
+  const model = closed ? ({ kind: 'placeholder' } as const) : buildOgReportModel(report);
   if (model.kind === 'placeholder') {
     return new ImageResponse(<div style={{ fontSize: 48 }}>Crawlmouse</div>, {
       ...size,

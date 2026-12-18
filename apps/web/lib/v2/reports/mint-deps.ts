@@ -5,6 +5,7 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { captureServerEvent } from '../../analytics-server';
+import { readEntitlement } from '../account/viewer';
 import { normalizeDomain } from '../../domain';
 import { hostTakenDown } from '../../host-takedown';
 import { MINT_REPORTS_PER_DAY } from '../../limits';
@@ -85,13 +86,22 @@ export function supabaseMintDeps(
       };
     },
     insert: async (row) => admin.from('public_reports').insert(row),
-    reportMinted: (accountId, userId) =>
-      captureServerEvent(cookieHeader, {
+    reportMinted: async (accountId, userId) => {
+      await captureServerEvent(cookieHeader, {
         event: 'report_minted',
         distinctId: userId,
         accountId,
         properties: { kind: 'v2' },
-      }),
+      });
+      // S-13: a new public link is a share link the owner created: one `report_shared`.
+      const entitlement = await readEntitlement(session, accountId, new Date()).catch(() => null);
+      await captureServerEvent(cookieHeader, {
+        event: 'report_shared',
+        distinctId: userId,
+        accountId,
+        properties: { kind: 'public_link', format: 'html', plan: entitlement?.tier ?? 'unknown' },
+      });
+    },
     newSlug: newReportSlug,
     now: () => new Date(),
   };
