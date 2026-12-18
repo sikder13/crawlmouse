@@ -1,7 +1,7 @@
 /**
  * Data only, so a unit test can import it without Playwright.
  *
- * Issue #425 (Phase 1b): the eight kept pages drawn natively on v2. kept-native-v2.spec.ts draws
+ * Issue #425 (Phase 1b): the eight kept pages drawn natively on v2. safety-net.spec.ts draws
  * their baselines at the four widths visual.spec.ts does not (it draws 1280 and 390), light and
  * dark, as blog-v2.spec.ts does for Phase 1a's pages (issue #424).
  */

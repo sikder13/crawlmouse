@@ -4,7 +4,7 @@
  * their source. Their words are held to v1's page by `app/(v2-kept)/kept-pages.test.tsx`; this file
  * holds the template's behaviour and the design rules the issue names for the new code.
  */
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { ReactElement } from 'react';
@@ -282,10 +282,28 @@ describe('the new code keeps the design rules (acceptance criteria 3, 9, 12)', (
 });
 
 // The visual baselines (criterion 7): the eight pages at the six test widths, light and dark.
-// visual.spec.ts draws 1280 and 390; kept-native-v2.spec.ts draws the other four.
+// visual.spec.ts draws 1280 and 390; safety-net.spec.ts draws the other four, in its own block, so
+// CI's baseline proposal (which re-runs that spec's failures) redraws them.
 describe('the eight native pages’ visual baselines', () => {
   const VISUAL = join(__dirname, '../../../../../../tests/visual');
   const source = (f: string) => readFileSync(join(VISUAL, f), 'utf8');
+  /** safety-net.spec.ts's block for these pages: from its list of them to the next section. */
+  const nativeBlock = () => {
+    const spec = source('safety-net.spec.ts');
+    const start = spec.indexOf('const NATIVE_PAGES = KEPT_PAGES.filter(');
+    expect(start).toBeGreaterThan(-1);
+    const end = spec.indexOf('// ── 2.', start);
+    expect(end).toBeGreaterThan(start);
+    return spec.slice(start, end);
+  };
+
+  it('the four extra widths live only in safety-net.spec.ts, not a spec of their own', () => {
+    expect(existsSync(join(VISUAL, 'kept-native-v2.spec.ts'))).toBe(false);
+    const spec = source('safety-net.spec.ts');
+    expect(spec).toMatch(/import \{[^}]*\bEXTRA_WIDTHS\b[^}]*\} from '\.\/kept-native'/);
+    expect(spec).toMatch(/import \{[^}]*\bPHASE_1B_SLUGS\b[^}]*\} from '\.\/kept-native'/);
+    expect(nativeBlock()).toContain('(PHASE_1B_SLUGS as readonly string[]).includes(p.slug)');
+  });
 
   it('names the eight kept previews this issue rebuilt, each once', () => {
     expect([...PHASE_1B_SLUGS].sort()).toEqual(
@@ -308,7 +326,7 @@ describe('the eight native pages’ visual baselines', () => {
     expect([...EXTRA_WIDTHS, 1280, 390].sort((a, b) => a - b)).toEqual([
       390, 800, 1024, 1180, 1280, 1440,
     ]);
-    const spec = source('kept-native-v2.spec.ts');
+    const spec = nativeBlock();
     expect(spec).toMatch(/for \(const width of EXTRA_WIDTHS\)/);
     expect(spec).toMatch(/for \(const colorScheme of SCHEMES\)/);
     expect(spec).toContain('toHaveScreenshot(`kept-${p.slug}-v2-${width}-${colorScheme}.png`)');
@@ -322,7 +340,7 @@ describe('the eight native pages’ visual baselines', () => {
     const wait = kept.indexOf('settleScrollEdges(page, SUBPROCESSORS_SCROLL, width === 390)');
     expect(wait).toBeGreaterThan(-1);
     expect(wait).toBeLessThan(kept.indexOf('toHaveScreenshot(`kept-${p.slug}-v2-'));
-    const extra = source('kept-native-v2.spec.ts');
+    const extra = nativeBlock();
     const extraWait = extra.indexOf('settleScrollEdges(page, SUBPROCESSORS_SCROLL)');
     expect(extraWait).toBeGreaterThan(-1);
     expect(extraWait).toBeLessThan(extra.indexOf('toHaveScreenshot('));

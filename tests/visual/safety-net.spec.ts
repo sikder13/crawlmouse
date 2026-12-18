@@ -11,7 +11,9 @@ import {
   openPreview,
   openV1Page,
   settleAnimations,
+  settleScrollEdges,
 } from './pages';
+import { EXTRA_WIDTHS, PHASE_1B_SLUGS, SUBPROCESSORS_SCROLL } from './kept-native';
 
 /**
  * Issue #423, Phase 0: the safety net before v1 is removed. It changes no page; it records what the
@@ -33,8 +35,7 @@ import {
  * Baselines are drawn by CI's visual-shard jobs (README.md, "Update a baseline on purpose").
  */
 
-/** The four widths visual.spec.ts does not draw; with its 1280 and 390, the six test widths. */
-const EXTRA_WIDTHS = [800, 1024, 1180, 1440] as const;
+/** The four widths visual.spec.ts does not draw (kept-native.ts); with its 1280 and 390, the six. */
 const EXTRA_HEIGHT = { 800: 900, 1024: 900, 1180: 900, 1440: 900 } as const;
 
 const NEW_PREVIEWS = PREVIEWS.filter((p) => SAFETY_NET_PATHS.includes(p.path));
@@ -61,6 +62,37 @@ for (const width of EXTRA_WIDTHS) {
           await pinYear(page);
           await fitViewportToPage(page);
           await expect(page).toHaveScreenshot(`${p.slug}-${width}-${colorScheme}.png`);
+        });
+      }
+    });
+  }
+}
+
+// ── 1b. Phase 1b's native kept pages at the four other widths ──────────────────────────────────
+
+/**
+ * Issue #425 (Phase 1b): the checker, status, legal, crawler and takedown pages, drawn natively on
+ * v2. Each is checked through its kept preview (`/kept-preview/<slug>`), which `kept-preview.test.tsx`
+ * holds equal to the served target. Drawn here at the four widths visual.spec.ts does not draw,
+ * light and dark, as blog-v2.spec.ts draws Phase 1a's (issue #424). They sit in this spec so CI's
+ * baseline proposal, which re-runs this spec's failures, redraws them.
+ */
+const NATIVE_PAGES = KEPT_PAGES.filter((p) =>
+  (PHASE_1B_SLUGS as readonly string[]).includes(p.slug),
+);
+
+for (const width of EXTRA_WIDTHS) {
+  for (const colorScheme of SCHEMES) {
+    test.describe(`kept native v2 ${width}px ${colorScheme}`, () => {
+      test.use({ viewport: { width, height: EXTRA_HEIGHT[width] }, colorScheme });
+      for (const p of NATIVE_PAGES) {
+        test(`${p.name}, in the v2 shell`, async ({ page }) => {
+          await openPreview(page, p.v2);
+          // A table that scrolls at this width is drawn with its edge shade, as the reader sees it.
+          if (p.slug === 'subprocessors') await settleScrollEdges(page, SUBPROCESSORS_SCROLL);
+          await pinYear(page);
+          await fitViewportToPage(page);
+          await expect(page).toHaveScreenshot(`kept-${p.slug}-v2-${width}-${colorScheme}.png`);
         });
       }
     });
