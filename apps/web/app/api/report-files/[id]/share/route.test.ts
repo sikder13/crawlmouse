@@ -78,6 +78,15 @@ vi.mock('@/lib/rate-limit', () => ({
     };
   },
 }));
+// S-13: the shortening of a link is its own unit; here only what the route answers with it.
+const shorten = vi.hoisted(() => ({ to: undefined as string | null | undefined }));
+vi.mock('@/lib/v2/reports/share-expiry', async (original) => {
+  const real = await original<typeof import('@/lib/v2/reports/share-expiry')>();
+  return {
+    shortenShareLink: (...a: Parameters<typeof real.shortenShareLink>) =>
+      shorten.to === undefined ? real.shortenShareLink(...a) : Promise.resolve(shorten.to),
+  };
+});
 vi.mock('@/lib/v2/agency/events', async (original) => ({
   ...(await original<typeof import('@/lib/v2/agency/events')>()),
   agencyCaptureFor: () => h.capture,
@@ -290,6 +299,45 @@ describe('POST /api/report-files/[id]/share', () => {
         { kind: 'audit_pdf', format: 'pdf', plan: 'agency' },
       ],
     ]);
+  });
+
+  it('answers the shortened expiry when expiresInDays is passed, not the 30-day one', async () => {
+    const w = await world();
+    as(w.owner);
+    const shortened = new Date(Date.now() + 7 * 86_400_000).toISOString();
+    shorten.to = shortened;
+    try {
+      const res = await POST(
+        request(`/api/report-files/${w.pdf}/share`, 'POST', JSON.stringify({ expiresInDays: 7 })),
+        ctx(w.pdf),
+      );
+      expect(res.status).toBe(201);
+      expect(res.headers.get('x-share-expiry')).toBeNull();
+      expect(res.headers.get('cache-control')).toBe('no-store');
+      const body = (await res.json()) as { url: string; expiresAt: string };
+      expect(Object.keys(body).sort()).toEqual(['expiresAt', 'url']);
+      expect(body.expiresAt).toBe(shortened);
+    } finally {
+      shorten.to = undefined;
+    }
+  });
+
+  it('keeps the 30-day expiry and says unchanged when the link could not be shortened', async () => {
+    const w = await world();
+    as(w.owner);
+    shorten.to = null;
+    try {
+      const res = await POST(
+        request(`/api/report-files/${w.pdf}/share`, 'POST', JSON.stringify({ expiresInDays: 7 })),
+        ctx(w.pdf),
+      );
+      expect(res.status).toBe(201);
+      expect(res.headers.get('x-share-expiry')).toBe('unchanged');
+      const body = (await res.json()) as { expiresAt: string };
+      expect(body.expiresAt).toBe((await links(w.pdf))[0]!.expires_at.toISOString());
+    } finally {
+      shorten.to = undefined;
+    }
   });
 
   it('lets an account manager share', async () => {

@@ -1,6 +1,41 @@
 import { describe, expect, it } from 'vitest';
 import { cookieIn, decodeShareRef, encodeShareRef, refOf, SHARE_REF_COOKIE } from './share-events';
-import { expiryFrom, NO_CONTROL, shareControlPath, shareStateOf } from './share-control';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import {
+  expiryFrom,
+  isMissingObject,
+  NO_CONTROL,
+  shareControlPath,
+  shareStateOf,
+  supabaseShareControlStore,
+} from './share-control';
+
+const storeAnswering = (error: object) =>
+  supabaseShareControlStore({
+    storage: { from: () => ({ download: async () => ({ data: null, error }) }) },
+  } as unknown as SupabaseClient);
+
+describe('S-13 share control read: only a missing object is "no control"', () => {
+  it('reads an object-not-found answer as none', async () => {
+    const missing = { message: 'Object not found', statusCode: '404', error: 'not_found' };
+    expect(isMissingObject(missing)).toBe(true);
+    expect(await storeAnswering(missing).read('slug')).toEqual({ state: 'none' });
+  });
+
+  it('fails closed on a missing bucket and on any other storage error, even with a 404', async () => {
+    for (const error of [
+      { message: 'Bucket not found', statusCode: '404', error: 'Bucket not found' },
+      { message: 'not found', statusCode: '404' },
+      { message: 'Not Found', statusCode: '404' },
+      { message: 'new row violates row-level security policy', statusCode: '403' },
+      { message: 'Internal Server Error', statusCode: '500' },
+      { statusCode: '404' },
+    ]) {
+      expect(isMissingObject(error), JSON.stringify(error)).toBe(false);
+      expect(await storeAnswering(error).read('slug')).toEqual({ state: 'unavailable' });
+    }
+  });
+});
 
 // S-13: the referral cookie and the share link control, as pure functions.
 describe('S-13 share referral', () => {

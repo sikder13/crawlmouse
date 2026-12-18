@@ -125,8 +125,21 @@ async function act(req: Request, { params }: Context, method: 'DELETE' | null) {
   );
   if (days !== null && res.status < 400) {
     // Shorten the link just made. A failure leaves the 30-day link and says so.
-    const ok = await shortenShareLink(supabaseAdmin(), report.id, days, now()).catch(() => false);
-    if (!ok) res.headers.set('X-Share-Expiry', 'unchanged');
+    const expiresAt = await shortenShareLink(supabaseAdmin(), report.id, days, now()).catch(
+      () => null,
+    );
+    if (expiresAt === null) {
+      res.headers.set('X-Share-Expiry', 'unchanged');
+      return res;
+    }
+    // A JSON answer names the expiry the link now has, not the 30 days it was made with.
+    if ((res.headers.get('content-type') ?? '').includes('application/json')) {
+      const body = (await res.json()) as Record<string, unknown>;
+      return new Response(JSON.stringify({ ...body, expiresAt }), {
+        status: res.status,
+        headers: res.headers,
+      });
+    }
   }
   return res;
 }

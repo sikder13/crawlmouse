@@ -11,12 +11,12 @@ import { fixture } from '@/lib/v2/fixtures';
 import { buildPublicSnapshot } from '@/lib/v2/reports/build-snapshot';
 import { FIRST_AUDIT } from '@/lib/v2/view/segment/test-helpers';
 
-const store = vi.hoisted(() => ({ row: null as unknown }));
-// S-13: these tests are about a link with no expiry or revocation set, so its control reads 'none'.
+const store = vi.hoisted(() => ({ row: null as unknown, control: { state: 'none' } as unknown }));
+// S-13: the link's control reads 'none' (no expiry, not revoked) unless a test sets another.
 vi.mock('@/lib/v2/reports/share-control', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/v2/reports/share-control')>()),
   supabaseShareControlStore: () => ({
-    read: async () => ({ state: 'none' }),
+    read: async () => store.control,
     write: async () => {},
   }),
 }));
@@ -63,7 +63,10 @@ async function drawn(): Promise<string> {
   return renderToStaticMarkup((await response()).element);
 }
 
-beforeEach(() => vi.stubEnv('V2_CHECKS_PUBLIC', '1'));
+beforeEach(() => {
+  store.control = { state: 'none' };
+  vi.stubEnv('V2_CHECKS_PUBLIC', '1');
+});
 afterEach(() => vi.unstubAllEnvs());
 
 describe('/r/<slug>/opengraph-image', () => {
@@ -108,6 +111,36 @@ describe('/r/<slug>/opengraph-image', () => {
       takedown_requested_at: MINTED,
     });
     expect(await drawn()).toBe('<div style="font-size:48px">Crawlmouse</div>');
+  });
+});
+
+describe('S-13: a closed share link unfurls the neutral placeholder', () => {
+  const PLACEHOLDER = '<div style="font-size:48px">Crawlmouse</div>';
+  const past = new Date(Date.now() - 60_000).toISOString();
+  const ahead = new Date(Date.now() + 86_400_000).toISOString();
+
+  it.each([
+    ['revoked', { state: 'set', control: { expiresAt: null, revokedAt: past } }],
+    ['expired', { state: 'set', control: { expiresAt: past, revokedAt: null } }],
+    ['revoked and expired', { state: 'set', control: { expiresAt: past, revokedAt: past } }],
+    ['unreadable', { state: 'unavailable' }],
+  ])('a %s link draws the placeholder, with no host, grade or headline', async (_n, control) => {
+    store.row = row({ report_snapshot: v2 as unknown as PublicReportRow['report_snapshot'] });
+    store.control = control;
+    const res = await response();
+    const card = renderToStaticMarkup(res.element);
+    expect(card).toBe(PLACEHOLDER);
+    expect(card).not.toContain('example-outfitter.com');
+    expect(card).not.toContain(v2.headline);
+    expect(res.options.headers?.['cache-control']).toBe(
+      'public, max-age=0, s-maxage=300, no-transform',
+    );
+  });
+
+  it('a link whose expiry is still ahead draws the report card', async () => {
+    store.row = row({ report_snapshot: v2 as unknown as PublicReportRow['report_snapshot'] });
+    store.control = { state: 'set', control: { expiresAt: ahead, revokedAt: null } };
+    expect(await drawn()).toContain('example-outfitter.com');
   });
 });
 

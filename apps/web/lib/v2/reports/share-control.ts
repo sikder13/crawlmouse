@@ -42,10 +42,17 @@ export interface ShareControlStore {
   write(slug: string, control: ShareControl): Promise<void>;
 }
 
-const isMissing = (error: { message?: string; statusCode?: string | number } | null): boolean => {
+/**
+ * Only Storage's answer for an object that does not exist is "no control". A missing bucket, a
+ * permission error, or any other failure (even one that also carries a 404) fails closed.
+ */
+export const isMissingObject = (
+  error: { message?: string; error?: string; statusCode?: string | number } | null,
+): boolean => {
   if (!error) return false;
-  const code = String(error.statusCode ?? '');
-  return code === '404' || /not.?found/i.test(error.message ?? '');
+  const message = (error.message ?? '').trim();
+  if (/bucket/i.test(message) || /bucket/i.test(error.error ?? '')) return false;
+  return /^object not found$/i.test(message) || error.error === 'NoSuchKey';
 };
 
 export function supabaseShareControlStore(
@@ -62,7 +69,8 @@ export function supabaseShareControlStore(
           { cacheNonce: String(Date.now()) },
           { cache: 'no-store' },
         );
-        if (error || !data) return isMissing(error) ? { state: 'none' } : { state: 'unavailable' };
+        if (error || !data)
+          return isMissingObject(error) ? { state: 'none' } : { state: 'unavailable' };
         const parsed = ControlSchema.safeParse(JSON.parse(await data.text()));
         return parsed.success
           ? {
