@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { buildOutgoing, unsubscribeHeaders } from '../headers';
+import type { ClientSections } from '../../reports/client-report-doc';
+import { buildOutgoing, HeaderRefused, unsubscribeHeaders } from '../headers';
 import { reportPauseUrl } from '../links';
-import { clientReport, type ClientReportInput } from './client-report';
+import { clientReport, MAIL_FIX_ROWS, type ClientReportInput } from './client-report';
 import { para } from './parts';
 import { bodyAnchorCount, foreignTargets, bodyTargets, textUrls } from './inspect';
 
@@ -100,6 +101,125 @@ describe('client-report (CC-31 D8)', () => {
     expect(foreignTargets(m)).toEqual([]);
     expect(m.text.split('\n')[1]!.length).toBeLessThanOrEqual(300);
     expect(m.text.split('\n')[2]).toBe('second');
+  });
+
+  describe('R-1: the summary, fixes shipped, trend and attachment', () => {
+    const sections: ClientSections = {
+      summaryHeading: 'Summary',
+      summary: [
+        'The Technical SEO grade is B+ (84 of 100), up from B (79 of 100) at the last report.',
+        'This check found no open problems.',
+      ],
+      fixes: {
+        heading: 'Fixes shipped since the last report',
+        empty: null,
+        columns: ['Fix', 'Where', 'Date verified'],
+        rows: Array.from({ length: MAIL_FIX_ROWS + 2 }, (_, i) => [
+          `Fix number ${i + 1}`,
+          'https://client.example/',
+          '30 Oct 2026, 10:01 UTC',
+        ]),
+      },
+      trend: {
+        heading: 'Grade trend',
+        empty: null,
+        columns: ['Checked', 'Technical SEO', 'AI readability'],
+        rows: [
+          ['26 Oct 2026, 19:01 UTC', 'B (79 of 100)', 'A (93 of 100)'],
+          ['30 Oct 2026, 10:01 UTC', 'B+ (84 of 100)', 'A (93 of 100)'],
+        ],
+      },
+    };
+    const attachment = {
+      filename: 'crawlmouse-example.com-2026-11-13-report.pdf',
+      content: new Uint8Array([1]),
+    };
+
+    it('shows the summary, then the fixes, then the trend, before the report link', () => {
+      const m = clientReport(input({ sections }));
+      const at = (s: string) => m.text.indexOf(s);
+      expect(at('Summary')).toBeGreaterThan(at('Checked Fri 30 Oct'));
+      expect(at(sections.summary[0]!)).toBeGreaterThan(at('Summary'));
+      expect(at('Fixes shipped since the last report')).toBeGreaterThan(at(sections.summary[1]!));
+      expect(at('Grade trend')).toBeGreaterThan(at('Fix number 1'));
+      expect(at('Open the report:')).toBeGreaterThan(at('B+ (84 of 100) · A (93 of 100)'));
+      // Headings in order under the title, and the trend as a table with column headers.
+      expect(
+        m.html.match(/<h[12][^>]*>[^<]*<\/h[12]>/g)!.map((h) => h.replace(/<[^>]+>/g, '')),
+      ).toEqual([
+        'AI readability went from D to B',
+        'Summary',
+        'Fixes shipped since the last report',
+        'Grade trend',
+      ]);
+      expect(m.html).toContain('<th scope="col"');
+    });
+
+    it('lists at most MAIL_FIX_ROWS fixes and counts the rest; their addresses stay in the report', () => {
+      const m = clientReport(input({ sections }));
+      expect(m.text).toContain(`Fix number ${MAIL_FIX_ROWS}`);
+      expect(m.text).not.toContain(`Fix number ${MAIL_FIX_ROWS + 1}`);
+      expect(m.text).toContain('And 2 more fixes, listed in the report.');
+      expect(textUrls(m.text)).toEqual([REPORT, PAUSE_LINK]);
+      expect(bodyTargets(m.html)).toEqual([REPORT, PAUSE_LINK]);
+    });
+
+    it('says so in a section’s own sentence when it has no rows', () => {
+      const m = clientReport(
+        input({
+          sections: {
+            ...sections,
+            fixes: {
+              ...sections.fixes,
+              empty: 'No fixes were verified since the last report.',
+              rows: [],
+            },
+            trend: { ...sections.trend, empty: 'First report: no trend yet.', rows: [] },
+          },
+        }),
+      );
+      expect(m.text).toContain(
+        'Fixes shipped since the last report\nNo fixes were verified since the last report.',
+      );
+      expect(m.text).toContain('Grade trend\nFirst report: no trend yet.');
+    });
+
+    it('names the attached PDF in the text and carries it as the message’s attachment', () => {
+      const m = clientReport(input({ sections, attachment }));
+      expect(m.attachments).toEqual([attachment]);
+      expect(m.text).toContain(`The report is attached as a PDF: ${attachment.filename}.`);
+      const out = buildOutgoing({
+        to: 'a@example.com',
+        mail: m,
+        idempotencyKey: 'client_report:x',
+      });
+      expect(out.attachments).toEqual([attachment]);
+      expect(out.idempotencyKey).toBe('client_report:x');
+    });
+
+    it('without a PDF the message still reads complete, with the link, and has no attachment field', () => {
+      const m = clientReport(input({ sections, attachment: null }));
+      expect(m.attachments).toBeUndefined();
+      expect(m.text).not.toContain('attached');
+      expect(m.text).toContain(`Open the report: ${REPORT}`);
+      const out = buildOutgoing({
+        to: 'a@example.com',
+        mail: m,
+        idempotencyKey: 'client_report:x',
+      });
+      expect('attachments' in out).toBe(false);
+    });
+
+    it('a document made before R-1 is shown as before', () => {
+      expect(clientReport(input({ sections: null }))).toEqual(clientReport(input()));
+    });
+
+    it('refuses an attachment name that is not a plain file name', () => {
+      const m = clientReport(input({ attachment: { ...attachment, filename: '../x\r\n.pdf' } }));
+      expect(() =>
+        buildOutgoing({ to: 'a@example.com', mail: m, idempotencyKey: 'client_report:x' }),
+      ).toThrow(HeaderRefused);
+    });
   });
 
   it.each([
