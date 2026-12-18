@@ -171,4 +171,12 @@
   .docTitle {
     height: 28px;
   }
+
+  /* On a phone the title takes only the room between the brand and the menu, as AccountShell's
+     `.title` does there (`flex: 1 1 0`). A 200px basis was wider than that room at 390px, so the
+     bar wrapped: the menu fell to a second row and the brand to the bar's top edge. */
+  .barTitle {
+    flex: 1 1 0;
+    min-width: 0;
+  }
 }

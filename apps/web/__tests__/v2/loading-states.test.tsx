@@ -181,6 +181,42 @@ describe('the skeleton’s shapes', () => {
     for (const card of cards) expect(card.classList.contains(proof.card!)).toBe(true);
   });
 
+  it('keeps the phone top bar on one row: brand, a flexible title, then the menu', async () => {
+    const skeleton = (await import('../../components/v2/screens/support/RouteSkeleton.module.css'))
+      .default as Record<string, string>;
+    const frame = (await import('../../components/v2/AccountShell.module.css')).default as Record<
+      string,
+      string
+    >;
+    const shapes = [
+      ['list', () => import('../../app/reports/loading')],
+      ['detail', () => import('../../app/sites/[id]/loading')],
+      ['settings', () => import('../../app/(account)/settings/loading')],
+    ] as const;
+    for (const [shape, load] of shapes) {
+      const host = mount((await load()).default);
+      expect(host.querySelector('[data-v2-skeleton]')!.getAttribute('data-v2-skeleton')).toBe(shape);
+      const bar = host.querySelector('[data-v2-top-bar]')!;
+      const [brand, title, menu] = [...bar.children];
+      expect(brand!.classList.contains(frame.barBrand!)).toBe(true);
+      expect(title!.classList.contains(skeleton.barTitle!)).toBe(true);
+      expect(menu).toBeTruthy();
+      act(() => root?.unmount());
+      root = null;
+    }
+    // At 760px and below the title shares the room left by the brand and the menu, as AccountShell's
+    // `.title` does there, instead of a fixed basis that wraps the menu onto a second row at 390px.
+    const css = readFileSync(CSS, 'utf8');
+    const phone = css.slice(css.indexOf('@media (max-width: 760px)'));
+    expect(phone).toMatch(/\.barTitle \{\s*flex: 1 1 0;\s*min-width: 0;\s*\}/);
+    const frameCss = readFileSync(
+      join(__dirname, '..', '..', 'components', 'v2', 'AccountShell.module.css'),
+      'utf8',
+    );
+    const framePhone = frameCss.slice(frameCss.indexOf('@media (max-width: 760px)'));
+    expect(framePhone).toMatch(/\.title \{\s*flex: 1 1 0;/);
+  });
+
   it('has no motion and no shadow of its own (rules 2, 10 and 13)', () => {
     const css = readFileSync(CSS, 'utf8');
     expect(css).not.toMatch(/animation|transition|box-shadow|gradient/);
