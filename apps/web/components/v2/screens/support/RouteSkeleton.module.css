@@ -15,10 +15,33 @@
   gap: 24px;
 }
 
-.document {
-  flex: 1;
-  padding-top: 32px;
-  padding-bottom: 64px;
+/* A report's page: ProofScreen's column, whose children are 16px apart at every width. */
+.documentBody {
+  gap: 16px;
+}
+
+/* The breadcrumb's row: its links and current item are 44px tall. */
+.crumb {
+  min-height: 44px;
+}
+
+/* The read-only pill at the breadcrumb's end. */
+.pill {
+  display: block;
+  width: 88px;
+  height: 24px;
+  border-radius: var(--v2-radius-pill);
+  background: var(--v2-s2);
+}
+
+/* The meta line over the title: 13.5px text. */
+.meta {
+  height: 12px;
+}
+
+/* The report's title: 26px at 1.25, 22px on a phone. */
+.docTitle {
+  height: 33px;
 }
 
 .bar {
@@ -134,7 +157,11 @@
     gap: 16px;
   }
 
-  .document {
-    padding-top: 20px;
+  .documentBody {
+    gap: 16px;
+  }
+
+  .docTitle {
+    height: 28px;
   }
 }

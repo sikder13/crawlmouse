@@ -112,6 +112,31 @@ describe('the skeleton’s shapes', () => {
     expect(settings.querySelectorAll('[data-v2-skeleton-row]')).toHaveLength(0);
   });
 
+  it('a report draws in the proof page’s own column, breadcrumb, header and cards, so nothing jumps', async () => {
+    const proof = (await import('../../components/v2/screens/proof/ProofScreen.module.css'))
+      .default as Record<string, string>;
+    const host = mount((await import('../../app/reports/[id]/loading')).default);
+    // The column: ProofScreen's `.main`, with its 28px and 48px padding and 16px gaps.
+    const main = host.querySelector('main')!;
+    expect(proof.main).toBeTruthy();
+    expect(main.classList.contains(proof.main!)).toBe(true);
+    const css = readFileSync(
+      join(__dirname, '..', '..', 'components', 'v2', 'screens', 'proof', 'ProofScreen.module.css'),
+      'utf8',
+    );
+    expect(css).toMatch(/\.main \{[^}]*gap: 16px;[^}]*padding-top: 28px;\s*padding-bottom: 48px;/);
+    expect(readFileSync(CSS, 'utf8')).toMatch(/\.documentBody \{\s*gap: 16px;/);
+    // The breadcrumb's row stands first, then the header, then the cards, each in the page's class.
+    const body = host.querySelector('[role="status"] > [aria-hidden="true"]')!;
+    const [crumb, header, ...cards] = [...body.children];
+    expect(crumb!.hasAttribute('data-v2-skeleton-crumb')).toBe(true);
+    expect(crumb!.classList.contains(proof.crumb!)).toBe(true);
+    expect(header!.hasAttribute('data-v2-skeleton-header')).toBe(true);
+    expect(header!.classList.contains(proof.head!)).toBe(true);
+    expect(cards.length).toBeGreaterThan(0);
+    for (const card of cards) expect(card.classList.contains(proof.card!)).toBe(true);
+  });
+
   it('has no motion and no shadow of its own (rules 2, 10 and 13)', () => {
     const css = readFileSync(CSS, 'utf8');
     expect(css).not.toMatch(/animation|transition|box-shadow|gradient/);

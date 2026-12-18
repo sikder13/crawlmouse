@@ -3,6 +3,7 @@ import { VisuallyHidden } from '../../VisuallyHidden';
 import layout from '../../layout.module.css';
 import shell from '../../PageShell.module.css';
 import frame from '../../AccountShell.module.css';
+import proof from '../proof/ProofScreen.module.css';
 import styles from './RouteSkeleton.module.css';
 
 /**
@@ -11,7 +12,9 @@ import styles from './RouteSkeleton.module.css';
  *   Alerts, Changes, Seats).
  * - `detail`: the header, two summary cards side by side, then a table card (a site, a client).
  * - `settings`: the header, then a card of form fields.
- * - `document`: a report's page, with no rail (the proof page).
+ * - `document`: a report's page, with no rail (the proof page). It is drawn with ProofScreen's own
+ *   classes (its column's 28px and 48px padding and 16px gaps, the breadcrumb row, the meta line
+ *   over the title, its cards), so the page arrives where the placeholder stood.
  */
 export type SkeletonShape = 'list' | 'detail' | 'settings' | 'document';
 
@@ -107,11 +110,33 @@ function Body({ shape }: { shape: SkeletonShape }) {
     );
   }
   if (shape === 'document') {
+    // The proof page's own classes: its breadcrumb row, its meta line over the title, its cards.
     return (
       <>
-        <Header />
-        <SummaryCard />
-        <TableCard />
+        <div className={`${proof.crumb} ${styles.crumb}`} data-v2-skeleton-crumb="">
+          <Bar w="s" />
+          <span className={styles.pill} />
+        </div>
+        <div className={proof.head} data-v2-skeleton-header="">
+          <Bar w="m" className={styles.meta} />
+          <Bar w="l" className={styles.docTitle} />
+        </div>
+        <div className={proof.card} data-v2-skeleton-card="">
+          <Bar w="s" className={styles.cardTitle} />
+          <Bar w="l" />
+          <Bar w="m" />
+        </div>
+        <div className={proof.card} data-v2-skeleton-card="">
+          <Bar w="s" className={styles.cardTitle} />
+          <div className={styles.rows}>
+            {Array.from({ length: ROWS }, (_, i) => (
+              <div key={i} className={styles.row} data-v2-skeleton-row="">
+                <Bar w="m" />
+                <Bar w="s" className={styles.cell} />
+              </div>
+            ))}
+          </div>
+        </div>
       </>
     );
   }
@@ -141,7 +166,10 @@ export function RouteSkeleton({ shape, label }: RouteSkeletonProps) {
       data-v2-skeleton={shape}
     >
       <VisuallyHidden>{`Loading ${label}`}</VisuallyHidden>
-      <div className={styles.body} aria-hidden="true">
+      <div
+        className={`${styles.body} ${shape === 'document' ? styles.documentBody : ''}`}
+        aria-hidden="true"
+      >
         <Body shape={shape} />
       </div>
     </div>
@@ -149,7 +177,7 @@ export function RouteSkeleton({ shape, label }: RouteSkeletonProps) {
   if (shape === 'document') {
     return (
       <div className={shell.shell} data-v2-shell="">
-        <main className={`${layout.wrap} ${styles.document}`}>{status}</main>
+        <main className={`${layout.wrap} ${proof.main}`}>{status}</main>
       </div>
     );
   }
