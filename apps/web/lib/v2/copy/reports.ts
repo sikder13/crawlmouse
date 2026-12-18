@@ -43,7 +43,8 @@ export const REPORTS_COPY = {
    */
   sitesInSeat: (n: number) => `${count(n)} ${plural(n, 'site', 'sites')} in your seat`,
   ofSeat: (line: string) => `${line} for the sites in your seat`,
-  madeEmptyInSeat: 'No reports yet for the sites in your seat.',
+  madeEmptyInSeat:
+    'No reports yet for the sites in your seat. They are made in Make a report, above.',
   noSitesInSeat: 'No site is in your seat yet: reports are made from a site’s checks.',
   exportsOn: (plan: string) => `exports and PDF on ${plan}`,
   exportsAre: (plan: string) => `exports and PDF are ${plan}`,
@@ -69,7 +70,7 @@ export const REPORTS_COPY = {
   madeTitle: 'Reports made',
   madeSub: (days: number) =>
     `Kept with the account; a share link to one expires after ${days} days`,
-  madeEmpty: 'No reports yet.',
+  madeEmpty: 'No reports yet. They are made in Make a report, above.',
   firstAudit: 'first audit',
   checkOf: (date: string) => `check of ${date}`,
   vs: (a: string, b: string) => `${a} vs ${b}`,

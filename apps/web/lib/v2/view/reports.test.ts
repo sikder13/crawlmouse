@@ -331,7 +331,9 @@ describe('Reports, read by a seat that covers some of the account’s clients', 
 
   it('says of nothing made, nothing to send and no site that it is so for the seat’s sites', () => {
     const empty = as(sam.id, samReads({ reports: [] }));
-    expect(empty.made.empty).toBe('No reports yet for the sites in your seat.');
+    expect(empty.made.empty).toBe(
+      'No reports yet for the sites in your seat. They are made in Make a report, above.',
+    );
     expect(empty.scheduled.sub).toBe('None for the sites in your seat');
     const noSite = as(
       sam.id,
@@ -343,7 +345,7 @@ describe('Reports, read by a seat that covers some of the account’s clients', 
     );
     // The same records read by the owner are the account's, and are said of it.
     const owner = as(seat('Alex').id, samReads({ reports: [] }));
-    expect(owner.made.empty).toBe('No reports yet.');
+    expect(owner.made.empty).toBe('No reports yet. They are made in Make a report, above.');
     expect(owner.scheduled.sub).toBe('None');
     expect(
       as(seat('Alex').id, samReads({ sites: [], checks: [], fixes: [], changes: [], reports: [] }))
@@ -367,7 +369,7 @@ describe('Reports, on the stand-in Free account', () => {
     });
     expect(v.make.raw.actions).toEqual([]);
     expect(v.made.rows).toEqual([]);
-    expect(v.made.empty).toBe('No reports yet.');
+    expect(v.made.empty).toBe('No reports yet. They are made in Make a report, above.');
   });
 
   it('says which plan makes reports, in the gate’s words; a plan that makes them says nothing', () => {

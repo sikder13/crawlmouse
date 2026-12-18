@@ -16,6 +16,10 @@ export const CLIENT_REPORTS_COPY = {
   inSeat: (line: string) => `${line}, of the client sites in your seat`,
   noClients: 'No client site yet',
   noClientsInSeat: 'No client site is in your seat yet',
+  /** The Clients card with no client: what the reader does next (U-1). The header keeps `noClients`. */
+  noClientsNext: 'No client site yet. Add one on Clients; its report schedule is set here.',
+  noClientsInSeatNext:
+    'No client site is in your seat yet. The account’s owner chooses which clients a seat covers.',
   /** The header's action, for a client that has no schedule. */
   scheduleFor: (host: string) => `Schedule a report for ${host}`,
   /**
@@ -94,9 +98,11 @@ export const CLIENT_REPORTS_COPY = {
     `${count(shown)} of ${count(total)} shown, the newest first`,
   sentLabel: 'Sent reports',
   sentColumns: { sent: 'Sent', client: 'Client', to: 'To', actions: 'Actions' },
-  sentEmpty: 'No report has been sent to a client yet.',
+  sentEmpty:
+    'No report has been sent to a client yet. A client with a schedule and a confirmed contact gets its first report at its next run, and it is listed here.',
   /** For a seat that covers some clients, whose records hold no report sent to another client. */
-  sentEmptyInSeat: 'No report has been sent to a client in your seat yet.',
+  sentEmptyInSeat:
+    'No report has been sent to a client in your seat yet. A client with a schedule and a confirmed contact gets its first report at its next run, and it is listed here.',
   open: 'Open',
 } as const;
 

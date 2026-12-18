@@ -510,7 +510,7 @@ function reportsView(
           actions: maySchedule ? rowActions(s, contact, base) : [],
         };
       }),
-      empty: clients.length ? null : noClients,
+      empty: clients.length ? null : scoped ? COPY.noClientsInSeatNext : COPY.noClientsNext,
     },
     change: chosen ? changeOf(v, chosen) : null,
     sent: {

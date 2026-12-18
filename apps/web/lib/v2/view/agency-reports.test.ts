@@ -22,6 +22,7 @@ import { AGENCY_MONTHLY } from '../../billing/prices';
 import { ZONES } from '../account/profile';
 import { agencyGateMessage, gateMessage } from '../agency/gates';
 import { parseScheduleBody } from '../agency/schedules';
+import { CLIENT_REPORTS_COPY } from '../copy/client-reports';
 import { fixture } from '../fixtures';
 import type { Viewer } from './account';
 import {
@@ -315,17 +316,23 @@ describe('the clients', () => {
     );
   });
 
-  it('says so in place of the table when there is no client', () => {
+  it('says so in place of the table when there is no client, and what to do next (U-1)', () => {
     const empty = reports(
       edit(() => ({ sites: [] })),
       northwind,
     );
-    expect(empty.clients).toMatchObject({ rows: [], empty: 'No client site yet' });
+    expect(empty.clients).toMatchObject({
+      rows: [],
+      empty: 'No client site yet. Add one on Clients; its report schedule is set here.',
+    });
+    expect(empty.header.line).toBe('No client site yet');
     const scoped = reports(
       edit(() => ({ sites: [] })),
       as(PRIYA),
     );
-    expect(scoped.clients.empty).toBe('No client site is in your seat yet');
+    expect(scoped.clients.empty).toBe(
+      'No client site is in your seat yet. The account’s owner chooses which clients a seat covers.',
+    );
     expect(scoped.header.line).toBe('No client site is in your seat yet');
   });
 });
@@ -775,7 +782,8 @@ describe('the reports sent', () => {
     );
     expect(none.sent).toMatchObject({
       rows: [],
-      empty: 'No report has been sent to a client yet.',
+      empty:
+        'No report has been sent to a client yet. A client with a schedule and a confirmed contact gets its first report at its next run, and it is listed here.',
     });
   });
 
@@ -792,18 +800,19 @@ describe('the reports sent', () => {
     const view = reports(read, as(SAM));
     expect(view.sent).toMatchObject({
       rows: [],
-      empty: 'No report has been sent to a client in your seat yet.',
+      empty:
+        'No report has been sent to a client in your seat yet. A client with a schedule and a confirmed contact gets its first report at its next run, and it is listed here.',
     });
     expect(view.header.line).toBe('1 monthly, of the client sites in your seat');
     // The owner, and a manager whose seat covers every client, read the account's.
     const all = edit((x) => ({ reports: x.reports.filter((r) => r.id !== SENT_REPORT) }));
-    expect(reports(all, northwind).sent.empty).toBe('No report has been sent to a client yet.');
+    expect(reports(all, northwind).sent.empty).toBe(CLIENT_REPORTS_COPY.sentEmpty);
     expect(reports(d, northwind).header.line).toBe('1 weekly, 1 monthly');
     const unscoped = {
       ...all,
       seats: all.seats.map((x) => (x.id === SAM ? { ...x, client_scope: 'all' as const } : x)),
     };
-    expect(reports(unscoped, as(SAM)).sent.empty).toBe('No report has been sent to a client yet.');
+    expect(reports(unscoped, as(SAM)).sent.empty).toBe(CLIENT_REPORTS_COPY.sentEmpty);
   });
 
   it('does not list a report of another kind, whatever its status', () => {
