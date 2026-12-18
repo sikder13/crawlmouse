@@ -204,9 +204,16 @@ for (const p of KEPT_PAGES.filter((x) =>
           const all = Array.from(shell.querySelectorAll('*')).filter(
             (el) => !el.closest('script, style, noscript, template'),
           );
-          const body = content.querySelector('main p') ?? content.querySelector('main');
+          // The text is read from the first paragraph of the page's prose. The long-form pages'
+          // date line ("Last updated: … · Version …", `[data-v2-updated]`) is a paragraph too, and
+          // comes first, but it is data, set in Plex Mono on purpose (rule 4), so it is read on its
+          // own below rather than standing in for the text.
+          const body =
+            content.querySelector('main p:not([data-v2-updated])') ?? content.querySelector('main');
+          const dated = content.querySelector('main [data-v2-updated]');
           return {
             text: body ? first(body) : null,
+            dated: dated ? first(dated) : null,
             headings: [
               ...new Set(
                 Array.from(content.querySelectorAll('h1, h2, h3')).map(
@@ -228,6 +235,7 @@ for (const p of KEPT_PAGES.filter((x) =>
           };
         });
         expect(seen.text).toBe('IBM Plex Sans');
+        if (seen.dated !== null) expect(seen.dated, 'the date line is data').toBe('IBM Plex Mono');
         expect(seen.headings.length).toBeGreaterThan(0);
         for (const h of seen.headings) expect(h).toMatch(/: IBM Plex Sans Condensed$/);
         expect(seen.families.filter((f) => /fraunces|geist/i.test(f))).toEqual([]);

@@ -72,6 +72,25 @@ describe('LongformScreen', () => {
     expect(words(doc.querySelector('main > header + div > p'))).toBe('Intro');
   });
 
+  // tests/visual/fonts.spec.ts reads the page's text face from `main p:not([data-v2-updated])` and
+  // the date line, which is data set in Plex Mono, from `[data-v2-updated]`. This holds those
+  // selectors to the elements they mean on each dated page.
+  it.each([
+    ['privacy', PrivacyScreen],
+    ['terms', TermsScreen],
+    ['aup', AupScreen],
+    ['subprocessors', SubprocessorsScreen],
+  ])('marks %s’s date line, so the first prose paragraph is the text', (_, Screen) => {
+    const doc = docOf(<Screen />);
+    const dated = doc.querySelectorAll('main [data-v2-updated]');
+    expect(dated).toHaveLength(1);
+    expect(words(dated[0]!)).toMatch(/^Last updated: /);
+    expect(doc.querySelector('main p')).toBe(dated[0]);
+    const prose = doc.querySelector('main p:not([data-v2-updated])')!;
+    expect(prose.closest('header, details, nav')).toBeNull();
+    expect(words(prose).length).toBeGreaterThan(80);
+  });
+
   it('boxes a boxed section with its heading inside', () => {
     const doc = docOf(
       <LongformScreen title="T" sections={[{ heading: 'One', body: <p>a</p>, boxed: true }]} />,
