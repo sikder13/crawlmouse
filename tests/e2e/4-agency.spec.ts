@@ -1,12 +1,29 @@
+import { createHash } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { createClient } from '../../apps/web/node_modules/@supabase/supabase-js';
+import { PDFDocument } from '../../apps/web/node_modules/pdf-lib';
+import { reportMailHandlers } from '../../apps/web/lib/v2/mail/handlers';
+import { memoryLedger, memoryTransport } from '../../apps/web/lib/v2/mail/memory';
+import { supabaseReportMailStore } from '../../apps/web/lib/v2/mail/report-mail-store';
+import { supabaseCheckReader } from '../../apps/web/lib/v2/pipeline/load';
+import {
+  generateReport,
+  supabaseReportBucket,
+  supabaseReportStore,
+} from '../../apps/web/lib/v2/reports/generate-run';
+import { renderPdf } from '../../apps/web/lib/v2/reports/pdf';
+import { supabaseShareFiles } from '../../apps/web/lib/v2/reports/share-store';
 import { expect, test, type Page } from './pw';
 import { QA_HOSTS } from '../../scripts/qa/accounts';
-import { control, events, holdStripe, qa, shot, signIn, sql } from './walk';
+import { control, events, holdStripe, qa, shot, signIn, sql, STANDIN } from './walk';
 
 /**
  * Journey 4 (CC-38 D4): `qa+agencytrial` starts the Agency trial (card taken at Checkout, then the
  * webhook), adds clients up to six, invites a developer scoped to one client; the developer sees only
  * that client; the owner makes a client report, shares it, the proof page opens signed out, and the
- * share is revoked; then CC-37 D5: the developer sees no card digits and cannot publish a report.
+ * share is revoked; R-1 (journey step J3.6a): the owner schedules a client report, it is mailed with
+ * its summary, fixes shipped and grade trend and the PDF attached, and its link opens the same
+ * report signed out; then CC-37 D5: the developer sees no card digits and cannot publish a report.
  */
 const J = '4-agency';
 const DEV = 'developer@walk.example';
@@ -204,6 +221,186 @@ test('a client report, its share link, the proof page signed out, and the share 
   const after = await outsider.goto(share);
   expect(after?.status()).toBe(410);
   await shot(outsider, J, 'proof-gone');
+  await visitor.close();
+});
+
+/** The client's contact, who receives the scheduled reports. */
+const CONTACT = 'reader@client-2.walk.example';
+const sha256 = (v: string) => createHash('sha256').update(v, 'utf8').digest('hex');
+/** The app's directory: `renderPdf` reads its fonts from there (lib/v2/reports/pdf.ts FONT_DIR). */
+const APP_DIR = fileURLToPath(new URL('../../apps/web/', import.meta.url));
+
+/**
+ * The mailer of a client report schedule as production wires it (lib/v2/mail/functions.ts
+ * `productionReportMailHandlers`): the real store and report generator over the stand-in, as the
+ * service role, and the real PDF renderer. Only the transport and the ledger are in memory: the
+ * walk sends no mail, so the message is read where Resend would be handed it.
+ */
+function reportMailer() {
+  // The app resolves its own copy of supabase-js; the client is the same at run time.
+  const admin = createClient(STANDIN, process.env.SUPABASE_SERVICE_ROLE_KEY ?? '', {
+    auth: { persistSession: false },
+  }) as unknown as Parameters<typeof supabaseReportStore>[0];
+  const transport = memoryTransport();
+  const linkSecret = process.env.EMAIL_LINK_SECRET ?? '';
+  const handlers = reportMailHandlers({
+    mail: {
+      ledger: memoryLedger(),
+      transport,
+      pepper: 'walk-mail-pepper-'.padEnd(40, '0'),
+      now: () => new Date(),
+      log: () => {},
+    },
+    store: supabaseReportMailStore({
+      admin,
+      generate: (reportId) =>
+        generateReport(
+          {
+            store: supabaseReportStore(admin),
+            bucket: supabaseReportBucket(admin),
+            read: supabaseCheckReader(admin),
+            home: `${process.env.WALK_BASE ?? 'http://localhost:3238'}/`,
+          },
+          reportId,
+        ),
+      files: supabaseShareFiles(admin),
+      linkSecret,
+    }),
+    capture: async () => undefined,
+    pauseLinks: linkSecret.length > 0,
+    pdf: async (doc) => {
+      const was = process.cwd();
+      process.chdir(APP_DIR);
+      try {
+        return await renderPdf(doc);
+      } finally {
+        process.chdir(was);
+      }
+    },
+  });
+  return { handlers, transport };
+}
+
+/** The one token in `text` under `path`: `length` base64url characters and no more. */
+function tokenIn(text: string, path: string, length: number): string {
+  const found = [
+    ...text.matchAll(new RegExp(`${path}([A-Za-z0-9_-]{${length}})(?![A-Za-z0-9_/-])`, 'g')),
+  ].map((m) => m[1]!);
+  expect(new Set(found).size, path).toBe(1);
+  return found[0]!;
+}
+
+test('R-1: a scheduled client report is mailed with its PDF attached, and its link opens the same report', async ({
+  page,
+  context,
+  browser,
+}) => {
+  await signIn(context, qa('agencytrial'));
+  await openAgency(page);
+  const { id: accountId } = await agency();
+  // The client with two finished checks (the report test above ran the second).
+  const [site] = await sql<{ id: string }>(
+    `select id from public.sites where host = $1 and removed_at is null`,
+    [CLIENTS[0]],
+  );
+  const [latest] = await sql<{ id: string }>(
+    `select id from public.checks where site_id = $1 and status = 'finished'
+      order by finished_at desc limit 1`,
+    [site!.id],
+  );
+  await sql(`select public.set_client($1, $2, $3::jsonb)`, [
+    site!.id,
+    accountId,
+    JSON.stringify({ client_contact_email: CONTACT }),
+  ]);
+
+  // The agency schedules the report through the Client reports page's own route.
+  const saved = await page.evaluate(async (siteId) => {
+    const r = await fetch(`/api/report-files/schedules/site/${siteId}`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        cadence: 'weekly',
+        isoWeekday: 1,
+        timeLocal: '09:00',
+        timezone: 'UTC',
+        sendWhenUnchanged: true,
+      }),
+    });
+    return { status: r.status, body: await r.text() };
+  }, site!.id);
+  expect(saved.status, saved.body).toBeLessThan(300);
+
+  // The contact confirms from the confirmation mail's link: nothing is sent before that.
+  const { handlers, transport } = reportMailer();
+  expect(await handlers.reportConfirm(site!.id, 'walk-r1')).toBe('sent');
+  const confirm = tokenIn(transport.sent[0]!.text, '/s/confirm/', 43);
+  await sql(`select public.confirm_report_recipient($1, now())`, [sha256(confirm)]);
+
+  // The hourly run's report row for the latest check (schedules-run.ts writes it the same way), at
+  // last week's Monday 09:00 UTC slot.
+  const monday = new Date();
+  monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7) - 7);
+  monday.setUTCHours(9, 0, 0, 0);
+  const [written] = await sql<{ r: { report_id: string } }>(
+    `select public.write_client_report($1, $2, $3, now()) r`,
+    [site!.id, monday.toISOString(), latest!.id],
+  );
+  const reportId = written!.r.report_id;
+
+  expect(await handlers.clientReport(reportId)).toBe('sent');
+  // A retried run sends nothing twice: the same idempotency key is claimed once.
+  expect(await handlers.clientReport(reportId)).not.toBe('sent');
+  const mails = transport.sent.filter((m) => m.idempotencyKey === `client_report:${reportId}`);
+  expect(mails).toHaveLength(1);
+  const m = mails[0]!;
+  expect(m.to).toBe(CONTACT);
+
+  // The email: the summary, the fixes shipped and the trend, in order, then the report link, the
+  // attached file named, and the pause link.
+  const at = (s: string) => m.text.indexOf(s);
+  for (const s of [
+    'Summary',
+    'Fixes shipped since the last report',
+    'Grade trend',
+    'Open the report: ',
+    'The report is attached as a PDF: ',
+    'Pause these reports: ',
+  ]) {
+    expect(at(s), s).toBeGreaterThan(-1);
+  }
+  expect(at('Summary')).toBeLessThan(at('Fixes shipped since the last report'));
+  expect(at('Fixes shipped since the last report')).toBeLessThan(at('Grade trend'));
+  tokenIn(m.text, '/s/pause/', 43);
+
+  // The PDF attached: a PDF file, named in the text, of the same document the link serves.
+  expect(m.attachments).toHaveLength(1);
+  const file = m.attachments![0]!;
+  expect(file.filename).toMatch(/\.pdf$/);
+  expect(m.text).toContain(`attached as a PDF: ${file.filename}.`);
+  expect(Buffer.from(file.content).subarray(0, 5).toString('latin1')).toBe('%PDF-');
+  const pdf = await PDFDocument.load(file.content, { updateMetadata: false });
+  expect(pdf.getPageCount()).toBeGreaterThan(0);
+
+  // The link, opened signed out: the same report, its three sections first.
+  const share = tokenIn(m.text, '/s/', 22);
+  const visitor = await browser.newContext();
+  const reader = await visitor.newPage();
+  const opened = await reader.goto(`/s/${share}`);
+  expect(opened?.status()).toBe(200);
+  await expect(reader.getByRole('heading', { level: 1 })).toHaveText(pdf.getTitle() ?? '');
+  const h2 = await reader.getByRole('heading', { level: 2 }).allInnerTexts();
+  expect(h2.slice(0, 3).map((h) => h.trim())).toEqual([
+    'Summary',
+    'Fixes shipped since the last report',
+    'Grade trend',
+  ]);
+  // Each summary sentence the email gives is on the page.
+  const summary = m.text.split('\n\n').find((b) => b.startsWith('Summary\n'))!;
+  for (const line of summary.split('\n').slice(1)) {
+    await expect(reader.getByText(line, { exact: true }).first()).toBeVisible();
+  }
+  await shot(reader, J, 'client-report-signed-out');
   await visitor.close();
 });
 
