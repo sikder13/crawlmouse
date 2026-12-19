@@ -38,10 +38,10 @@ const draw = (state: FixCardState) => {
 };
 
 describe('fixCardState', () => {
-  it('reads the four states and falls back to open', () => {
+  it('reads the four states and falls back to resolved', () => {
     for (const s of FIX_CARD_STATES) expect(fixCardState(s)).toBe(s);
-    expect(fixCardState(undefined)).toBe('open');
-    expect(fixCardState('nope')).toBe('open');
+    expect(fixCardState(undefined)).toBe('resolved');
+    expect(fixCardState('nope')).toBe('resolved');
     expect(fixCardState(['locked', 'open'])).toBe('locked');
   });
 });

@@ -9,7 +9,10 @@ async function FixCards({ searchParams }: { searchParams: FixCardsSearchParams }
   return <FixScreen data={data} ticket={ticket} proof={proof} />;
 }
 
-/** The kept fix page's mounted cards, `?state=open|resolved|reopened|locked` (_preview/fix-cards.ts). */
+/**
+ * The kept fix page's mounted cards, `?state=open|resolved|reopened|locked`, `resolved` when none
+ * is named (_preview/fix-cards.ts).
+ */
 export default function FixCardsPreview(props: { searchParams: FixCardsSearchParams }) {
   // The guard runs first, before anything is read from the request.
   previewOnly();

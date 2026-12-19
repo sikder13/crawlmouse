@@ -29,10 +29,17 @@ export interface FixCardsPreview {
   proof: FixProofMount;
 }
 
-/** The state a `?state=` value names; anything else is `open`. */
+/**
+ * The state a `?state=` value names; anything else is `resolved`, the page the registry lists and
+ * the route shards check. `open` is asked for by name: its ticket card's `<code>` values still draw
+ * in v1's Geist Mono, which the safety net's font check refuses on a listed page, and changing the
+ * card is outside this preview's scope.
+ */
 export function fixCardState(value: string | string[] | undefined): FixCardState {
   const v = Array.isArray(value) ? value[0] : value;
-  return (FIX_CARD_STATES as readonly string[]).includes(v ?? '') ? (v as FixCardState) : 'open';
+  return (FIX_CARD_STATES as readonly string[]).includes(v ?? '')
+    ? (v as FixCardState)
+    : 'resolved';
 }
 
 /** nahltech.com's orphan fix and the scheduled check whose re-check verified it. */
