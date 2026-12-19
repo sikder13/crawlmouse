@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { KEPT_PAGES, MAIL_PREVIEWS, PREVIEWS } from './pages';
-import { ONCE_GROUPS, parseOnceGroup, routesNamedIn } from './part';
+import { KEPT_PAGES, MAIL_PREVIEWS, PREVIEWS, ownsPath } from './pages';
+import { API_WARMUPS, ONCE_GROUPS, parseOnceGroup, routesNamedIn } from './part';
 
 /**
  * Before any test: request each preview route once, one at a time. `next dev` compiles a route on
@@ -34,5 +34,22 @@ export default async function warmRoutes() {
   for (const route of routes) {
     const res = await fetch(`${base}${route}`, { signal: AbortSignal.timeout(300_000) });
     if (!res.ok) throw new Error(`${route} answered ${res.status} while warming`);
+  }
+  // The API routes a spec calls from a preview this share checks (part.ts, API_WARMUPS). Only the
+  // route shards warm them: rule-breaks-controls.spec.ts, which calls the magic-link route, runs there.
+  const apis = onceGroup ? [] : API_WARMUPS.filter((w) => ownsPath(w.page));
+  for (const w of apis) {
+    const res = await fetch(`${base}${w.route}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(w.body),
+      signal: AbortSignal.timeout(300_000),
+    });
+    const code = ((await res.json().catch(() => ({}))) as { code?: unknown }).code;
+    if (res.status !== w.status || code !== w.code) {
+      throw new Error(
+        `${w.route} answered ${res.status} ${String(code)} while warming, not ${w.status} ${w.code}`,
+      );
+    }
   }
 }

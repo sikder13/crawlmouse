@@ -39,7 +39,6 @@ export function ProductMotion({ rootId }: { rootId: string }) {
     let top = 0; // the story's top, in page coordinates
     let H = 0;
     let ey = 0;
-    let kickers: { el: HTMLElement; y: number }[] = [];
     let lights: { el: SVGElement; y: number }[] = [];
     let clips: SVGElement[] = [];
     const litOf = () => (reduce ? H : window.scrollY - top + window.innerHeight * 0.6);
@@ -48,7 +47,6 @@ export function ProductMotion({ rootId }: { rootId: string }) {
     const update = () => {
       const litY = litOf();
       const on = c('on');
-      for (const k of kickers) k.el.classList.toggle(on, litY > k.y);
       for (const l of lights) l.el.classList.toggle(on, litY > l.y);
       const h = String(Math.max(ey, litY));
       for (const r of clips) r.setAttribute('height', h);
@@ -64,19 +62,16 @@ export function ProductMotion({ rootId }: { rootId: string }) {
       const ev = from.getBoundingClientRect();
       ey = ev.bottom - sr.top;
       const ex = ev.left - sr.left + 28;
+      // Each chapter's node sits level with its heading (the chapters carry no kicker label).
       const nodes = [...root.querySelectorAll<HTMLElement>('[data-node]')].map((n) => {
-        const pk = n.querySelector<HTMLElement>('[data-kicker]') ?? n.querySelector('h2')!;
-        const r = pk.getBoundingClientRect();
-        return { pk, y: r.top - sr.top + r.height / 2, px: r.left - sr.left };
+        const r = n.querySelector('h2')!.getBoundingClientRect();
+        return { y: r.top - sr.top + r.height / 2, px: r.left - sr.left };
       });
       if (!nodes.length) return;
       const join = ey + 110; // where the hero's curve meets the gutter's line
       const last = nodes[nodes.length - 1]!.y;
       const curve = `M${ex} ${ey} C ${ex} ${ey + 60}, ${x} ${ey + 30}, ${x} ${join}`;
       const line = `M${x} ${join} L ${x} ${last}`;
-      kickers = nodes
-        .filter((n) => n.pk.hasAttribute('data-kicker'))
-        .map((n) => ({ el: n.pk, y: n.y }));
       lights = [];
       clips = [];
       const lightAt = (el: SVGElement, y: number) => {

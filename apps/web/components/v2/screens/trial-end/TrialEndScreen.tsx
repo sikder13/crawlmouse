@@ -19,7 +19,7 @@ function List({
   label: string;
   rows: TrialRowView[];
   columns: TrialEndView['columns'];
-  /** D2's after-trial page (v2-small-pages.html, te_*): a ruled table under an uppercase label. */
+  /** D2's after-trial page (v2-small-pages.html, te_*): a ruled table under a muted label. */
   d2?: boolean;
 }) {
   return (

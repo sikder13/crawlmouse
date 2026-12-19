@@ -34,7 +34,11 @@ for (const width of [1280, 390] as const) {
           attributeFilter: ['width', 'height', 'viewBox', 'style'],
         });
       });
-      const lit = () => page.locator('[data-kicker][class*="_on__"]').count();
+      // The thread draws one node per chapter, level with the chapter's h2 (the chapters carry no
+      // kicker label), and lights a node once the reader scrolls past that heading.
+      const node = '[data-thread] circle[class*="_node__"]';
+      await expect(page.locator(node)).toHaveCount(await page.locator('[data-node]').count());
+      const lit = () => page.locator(`${node}[class*="_on__"]`).count();
       const before = await lit();
       for (let i = 0; i < 30; i++) {
         await page.mouse.wheel(0, 200);

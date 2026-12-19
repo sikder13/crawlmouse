@@ -1012,6 +1012,18 @@ const INVENTORY: [entry: string, why: string][] = [
     "packages/engine/src/v2/packets/text.ts :: return safe(`\\`${points.slice(0, max).join('')}\\` (cut from ${points.length} characters)`);",
     'CODE-POINT cut, not a char-index one: the receiver is `[...text]`, an array of whole code points, so the cut cannot split a surrogate pair; `clean` (packets/text.ts) has already removed lone surrogates (`\\p{Cs}`). Crawled text in a packet line, cut to its bound; the line says how long the text was (CC-30, code).',
   ],
+  [
+    'apps/web/lib/v2/reports/pdf.ts :: parseInt(hex.slice(1, 3), 16) / 255,',
+    'NOT crawled text: `fromHex` reads the red pair of a `#rrggbb` colour, and its only callers pass the `PDF_TOKENS` constants (`--v2-fg`, `--v2-mut`, `--v2-line`) defined beside it, ASCII hex the module wrote. Nothing cut is persisted or rendered as text (S-426).',
+  ],
+  [
+    'apps/web/lib/v2/reports/pdf.ts :: parseInt(hex.slice(3, 5), 16) / 255,',
+    'NOT crawled text: `fromHex` reads the green pair of a `#rrggbb` colour, and its only callers pass the `PDF_TOKENS` constants (`--v2-fg`, `--v2-mut`, `--v2-line`) defined beside it, ASCII hex the module wrote. Nothing cut is persisted or rendered as text (S-426).',
+  ],
+  [
+    'apps/web/lib/v2/reports/pdf.ts :: parseInt(hex.slice(5, 7), 16) / 255,',
+    'NOT crawled text: `fromHex` reads the blue pair of a `#rrggbb` colour, and its only callers pass the `PDF_TOKENS` constants (`--v2-fg`, `--v2-mut`, `--v2-line`) defined beside it, ASCII hex the module wrote. Nothing cut is persisted or rendered as text (S-426).',
+  ],
 ];
 
 function sourceFiles(dir: string, out: string[] = []): string[] {

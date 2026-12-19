@@ -47,10 +47,14 @@ const nextConfig = {
   transpilePackages: ['@crawlmouse/engine', '@crawlmouse/types'],
   // The report PDF's fonts are read from disk when a report is made (lib/v2/reports/pdf.ts), which
   // the file tracer does not follow, so they are named for the route that makes a report and for
-  // the Inngest route.
+  // the Inngest route. The share cards read the same IBM Plex files (lib/v2/share-fonts.ts); a key
+  // matches any route whose path contains it, so 'opengraph-image' names the root, blog and report
+  // cards and '/og/' the v2 pages' cards.
   outputFileTracingIncludes: {
     '/api/reports': ['./lib/v2/reports/fonts/*'],
     '/api/webhooks/inngest': ['./lib/v2/reports/fonts/*'],
+    'opengraph-image': ['./lib/v2/reports/fonts/IBMPlex*.ttf'],
+    '/og/': ['./lib/v2/reports/fonts/IBMPlex*.ttf'],
   },
   serverExternalPackages: [
     'crawlee',

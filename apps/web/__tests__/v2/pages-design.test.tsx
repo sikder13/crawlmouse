@@ -381,7 +381,7 @@ describe('/agencies on the design', () => {
     expectDashedPill(sheet(), '.page span[data-v2-pill]');
   });
 
-  it('draws the plans as stacked cards: the table head in mono capitals, the steps, the cost', () => {
+  it('draws the plans as stacked cards: the table head in mono, not capitals, the steps, the cost', () => {
     expect(rule(sheet(), '.plans')).toMatchObject({
       display: 'grid',
       'grid-template-columns': 'minmax(0, 1fr)',
@@ -390,8 +390,8 @@ describe('/agencies on the design', () => {
     expect(rule(sheet(), '.plans thead th')).toMatchObject({
       'font-family': 'var(--v2-font-mono)',
       'font-size': '12px',
-      'text-transform': 'uppercase',
     });
+    expect(rule(sheet(), '.plans thead th')['text-transform']).toBeUndefined();
     expect(rule(sheet(), '.steps')).toMatchObject({ 'font-size': '15.5px', gap: '12px' });
     expect(rule(sheet(), '.costLine:first-of-type')).toMatchObject({ 'font-size': '18px' });
   });

@@ -129,9 +129,9 @@ describe('the /check pages on the design', () => {
     expect(rule(sheet(), '.body .crawlerTable table')).toMatchObject({ 'min-width': '560px' });
     expect(rule(sheet(), '.body .crawlerTable thead th')).toMatchObject({
       'font-family': 'var(--v2-font-mono)',
-      'text-transform': 'uppercase',
       'font-size': '12px',
     });
+    expect(rule(sheet(), '.body .crawlerTable thead th')['text-transform']).toBeUndefined();
     expect(rule(sheet(), '.body .crawlerTable tbody th')).toMatchObject({
       'font-family': 'var(--v2-font-mono)',
       'font-size': '14px',

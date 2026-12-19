@@ -1,12 +1,6 @@
 {
   "description": "The v1 markers and v2 rule breaks in source on the day the guard was added (issue #423), per rule and file. apps/web/__tests__/v2/v1-leftovers-guard.test.ts fails on a new file/rule pair, on more hits than maxCount, on a maxCount above the count on disk, and on an entry whose file is gone, so this list can only shrink. Entries with `approved` are exceptions the issue names as approved, not to fix.",
-  "notes": [
-    {
-      "file": "apps/web/lib/v2/copy/product.ts",
-      "what": "The Product page's chapter numbering, n: '01' to '04' (rule 10 forbids 01/02/03 numbering).",
-      "status": "Owner decision pending. Not a guard failure and not changed by this phase."
-    }
-  ],
+  "notes": [],
   "entries": [
     {
       "rule": "arrow-link",
@@ -205,11 +199,6 @@
     },
     {
       "rule": "uppercase",
-      "file": "apps/web/app/r/[slug]/opengraph-image.tsx",
-      "maxCount": 1
-    },
-    {
-      "rule": "uppercase",
       "file": "apps/web/app/subprocessors/page.tsx",
       "maxCount": 3
     },
@@ -355,34 +344,14 @@
     },
     {
       "rule": "uppercase",
-      "file": "apps/web/components/v2/screens/agencies/AgenciesScreen.module.css",
-      "maxCount": 2
-    },
-    {
-      "rule": "uppercase",
-      "file": "apps/web/components/v2/screens/check/CheckPageScreen.module.css",
-      "maxCount": 1
-    },
-    {
-      "rule": "uppercase",
-      "file": "apps/web/components/v2/screens/crawl/CrawlScreen.module.css",
-      "maxCount": 1
-    },
-    {
-      "rule": "uppercase",
       "file": "apps/web/components/v2/screens/home/Home.module.css",
       "maxCount": 1,
       "approved": "Marketing page (Home, Pricing, Product): approved wider motion and decoration story."
     },
     {
       "rule": "uppercase",
-      "file": "apps/web/components/v2/screens/login/Login.module.css",
-      "maxCount": 1
-    },
-    {
-      "rule": "uppercase",
       "file": "apps/web/components/v2/screens/pricing/Pricing.module.css",
-      "maxCount": 3,
+      "maxCount": 1,
       "approved": "Marketing page (Home, Pricing, Product): approved wider motion and decoration story."
     },
     {
@@ -390,16 +359,6 @@
       "file": "apps/web/components/v2/screens/product/ProductScreen.module.css",
       "maxCount": 1,
       "approved": "Marketing page (Home, Pricing, Product): approved wider motion and decoration story."
-    },
-    {
-      "rule": "uppercase",
-      "file": "apps/web/components/v2/screens/trial-end/TrialEndScreen.module.css",
-      "maxCount": 2
-    },
-    {
-      "rule": "uppercase",
-      "file": "apps/web/components/v2/screens/trial-end/TrialEndScreen.tsx",
-      "maxCount": 1
     },
     {
       "rule": "uppercase",
@@ -509,11 +468,6 @@
     },
     {
       "rule": "v1-face",
-      "file": "apps/web/lib/v2/reports/pdf.ts",
-      "maxCount": 5
-    },
-    {
-      "rule": "v1-face",
       "file": "apps/web/tailwind.config.ts",
       "maxCount": 3
     },
@@ -539,11 +493,6 @@
     },
     {
       "rule": "v1-hex",
-      "file": "apps/web/app/apple-icon.tsx",
-      "maxCount": 1
-    },
-    {
-      "rule": "v1-hex",
       "file": "apps/web/app/audit/[id]/AuditSurfaceView.tsx",
       "maxCount": 5
     },
@@ -555,11 +504,6 @@
     {
       "rule": "v1-hex",
       "file": "apps/web/app/authors/[slug]/page.tsx",
-      "maxCount": 5
-    },
-    {
-      "rule": "v1-hex",
-      "file": "apps/web/app/blog/[slug]/opengraph-image.tsx",
       "maxCount": 5
     },
     {
@@ -609,11 +553,6 @@
     },
     {
       "rule": "v1-hex",
-      "file": "apps/web/app/icon.tsx",
-      "maxCount": 1
-    },
-    {
-      "rule": "v1-hex",
       "file": "apps/web/app/layout.tsx",
       "maxCount": 2
     },
@@ -621,11 +560,6 @@
       "rule": "v1-hex",
       "file": "apps/web/app/login/LoginForm.tsx",
       "maxCount": 2
-    },
-    {
-      "rule": "v1-hex",
-      "file": "apps/web/app/opengraph-image.tsx",
-      "maxCount": 6
     },
     {
       "rule": "v1-hex",
@@ -1129,11 +1063,6 @@
     },
     {
       "rule": "weight-700",
-      "file": "apps/web/app/apple-icon.tsx",
-      "maxCount": 1
-    },
-    {
-      "rule": "weight-700",
       "file": "apps/web/app/audit/[id]/AuditSurfaceView.tsx",
       "maxCount": 2
     },
@@ -1146,11 +1075,6 @@
       "rule": "weight-700",
       "file": "apps/web/app/authors/[slug]/page.tsx",
       "maxCount": 1
-    },
-    {
-      "rule": "weight-700",
-      "file": "apps/web/app/blog/[slug]/opengraph-image.tsx",
-      "maxCount": 3
     },
     {
       "rule": "weight-700",
@@ -1194,11 +1118,6 @@
     },
     {
       "rule": "weight-700",
-      "file": "apps/web/app/global-error.tsx",
-      "maxCount": 2
-    },
-    {
-      "rule": "weight-700",
       "file": "apps/web/app/globals.css",
       "maxCount": 1
     },
@@ -1209,18 +1128,8 @@
     },
     {
       "rule": "weight-700",
-      "file": "apps/web/app/icon.tsx",
-      "maxCount": 1
-    },
-    {
-      "rule": "weight-700",
       "file": "apps/web/app/login/LoginForm.tsx",
       "maxCount": 1
-    },
-    {
-      "rule": "weight-700",
-      "file": "apps/web/app/opengraph-image.tsx",
-      "maxCount": 3
     },
     {
       "rule": "weight-700",
@@ -1236,11 +1145,6 @@
       "rule": "weight-700",
       "file": "apps/web/app/privacy/page.tsx",
       "maxCount": 16
-    },
-    {
-      "rule": "weight-700",
-      "file": "apps/web/app/r/[slug]/opengraph-image.tsx",
-      "maxCount": 1
     },
     {
       "rule": "weight-700",

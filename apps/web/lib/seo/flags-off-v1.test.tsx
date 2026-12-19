@@ -24,6 +24,12 @@ const fixture = JSON.parse(
 );
 const FLAGS = ['V2_ACCOUNT_DOOR', 'V2_PIPELINE', 'V2_CHECKS_PUBLIC', 'V2_BILLING'];
 
+/**
+ * The sha256 of the root share card's PNG with the flags off, as issue #426 redrew it. Redrawn on
+ * purpose only: a change here is a change to the card everyone shares while the flags are off.
+ */
+const REDRAWN_V1_CARD_SHA256 = 'd30eb197bf597c22f4318e13adf6d92ecb26f422f7ecd41768e5c34ded7ab74a';
+
 describe('flags off: what D2 changes is what main served', () => {
   beforeEach(() => {
     vi.resetModules();
@@ -43,15 +49,38 @@ describe('flags off: what D2 changes is what main served', () => {
     expect(JSON.parse(JSON.stringify(metadata))).toEqual(fixture.layoutMetadata);
   });
 
-  it('the root share card: alt, size, type and the PNG bytes', async () => {
+  // Issue #426 redrew the card on the v2 tokens, in IBM Plex, on purpose, so its PNG is no longer
+  // main's at `capturedFrom` (fixture.ogImage.pngSha256 is that capture). What stays v1's with the
+  // flags off is its alt, size, type and words; the drawing is pinned below as the redrawn card's own
+  // PNG, and its markup is held in __tests__/v2/rule-breaks-426.test.tsx.
+  it('the root share card: alt, size, type and v1’s words', async () => {
     const og = await import('../../app/opengraph-image');
     expect({ alt: og.alt, size: og.size, contentType: og.contentType }).toEqual({
       alt: fixture.ogImage.alt,
       size: fixture.ogImage.size,
       contentType: fixture.ogImage.contentType,
     });
+    const { V1_SHARE_CARD } = await import('./site-copy');
+    expect(V1_SHARE_CARD).toEqual({
+      alt: fixture.ogImage.alt,
+      headline: "Grade your site's internal linking",
+      sub: 'Find orphan pages, weak hubs, and deep pages — in seconds.',
+      footer: 'Free · No install · Instantly shareable',
+    });
     const png = Buffer.from(await og.default().arrayBuffer());
-    expect(createHash('sha256').update(png).digest('hex')).toBe(fixture.ogImage.pngSha256);
+    expect(png.subarray(1, 4).toString('latin1')).toBe('PNG');
+    // The IHDR's width and height: the PNG is drawn at the size the metadata declares.
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([
+      fixture.ogImage.size.width,
+      fixture.ogImage.size.height,
+    ]);
+    const sha = createHash('sha256').update(png).digest('hex');
+    expect(sha).not.toBe(fixture.ogImage.pngSha256);
+    // Still deterministic, as the capture was: a second render gives the same bytes.
+    const again = Buffer.from(await og.default().arrayBuffer());
+    expect(createHash('sha256').update(again).digest('hex')).toBe(sha);
+    // The redrawn card with v1's words: v2 tokens, the mouse mark and IBM Plex (issue #426).
+    expect(sha).toBe(REDRAWN_V1_CARD_SHA256);
   });
 
   it('Organization, WebSite and SoftwareApplication structured data', async () => {

@@ -18,7 +18,7 @@
  * `banned-copy` and `arrow-link` skip lines that hold only a comment; `arrow-link` reads only lines
  * that carry a link (an anchor, a Link, an href, or "link").
  */
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
@@ -168,9 +168,12 @@ describe('the v1-leftovers guard: the ratchet', () => {
     expect(compare(hits, list, exists)).toEqual([]);
   });
 
-  it('records the Product page numbering as a note with the owner decision pending, not as an entry', () => {
-    const note = list.notes.find((n) => n.file === 'apps/web/lib/v2/copy/product.ts');
-    expect(note?.status).toMatch(/owner decision pending/i);
+  // Issue #426: the owner decided (15 December) to remove the Product page's chapter numbering, so
+  // the note that recorded it as pending is gone; product-screen.test.tsx holds that none renders.
+  it('no longer records the Product page numbering as pending: it was removed', () => {
+    expect(list.notes.find((n) => n.file === 'apps/web/lib/v2/copy/product.ts')).toBeUndefined();
+    const copy = readFileSync(join(REPO_ROOT, 'apps/web/lib/v2/copy/product.ts'), 'utf8');
+    expect(copy).not.toMatch(/\bn:\s*'0\d'/);
   });
 
   describe('fails where it should (each case is the real list, changed one way)', () => {

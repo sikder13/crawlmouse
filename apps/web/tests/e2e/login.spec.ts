@@ -151,7 +151,10 @@ test.describe('D2’s values on Log in (v2-auth.html, measured there at 1280 and
   // otherwise agree with itself.
   const wide = (page: Page) => page.viewportSize()!.width >= 1280;
 
-  test('the kicker is Plex Mono, uppercase, 12px at 500 with 0.96px tracking', async ({ page }) => {
+  // Issue #426: no capitals (rule 10), and no tracking that was there only for them.
+  test('the kicker is Plex Mono, in its authored case, 12px at 500 with no tracking', async ({
+    page,
+  }) => {
     await page.goto('/login');
     const kicker = page.getByRole('main').getByText('Step 1 of 3', { exact: true });
     const s = await style(kicker, [
@@ -164,10 +167,10 @@ test.describe('D2’s values on Log in (v2-auth.html, measured there at 1280 and
     ]);
     expect(s['font-family']).toMatch(/Plex.?Mono/i);
     expect(s).toMatchObject({
-      'text-transform': 'uppercase',
+      'text-transform': 'none',
       'font-size': '12px',
       'font-weight': '500',
-      'letter-spacing': '0.96px',
+      'letter-spacing': 'normal',
       'line-height': '15.6px',
     });
   });
