@@ -82,6 +82,8 @@ export const ONCE_SPECS = [
   'footer-meets-page.spec.ts',
   // Opens the two client report previews by name (R-1): run once, as fix-narrow.spec.ts is.
   'client-report-table-fit.spec.ts',
+  // Opens the same two client report previews and clicks their footer link (R-1).
+  'client-report-controls.spec.ts',
 ] as const;
 
 /**
@@ -108,6 +110,7 @@ export const ONCE_GROUPS = {
     'fix-narrow.spec.ts',
     'footer-meets-page.spec.ts',
     'client-report-table-fit.spec.ts',
+    'client-report-controls.spec.ts',
   ],
   small: [
     'changes-log-fit.spec.ts',
