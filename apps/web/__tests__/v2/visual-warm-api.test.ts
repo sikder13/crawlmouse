@@ -60,7 +60,9 @@ describe('the API routes the visual warm-up compiles', () => {
     const waited = new Set<string>();
     for (const f of readdirSync(VISUAL).filter((n) => n.endsWith('.spec.ts'))) {
       const source = readFileSync(join(VISUAL, f), 'utf8');
-      for (const m of source.matchAll(/waitFor(?:Request|Response)\(\s*['"`]\*\*(\/api\/[^'"`?]+)/g))
+      for (const m of source.matchAll(
+        /waitFor(?:Request|Response)\(\s*['"`]\*\*(\/api\/[^'"`?]+)/g,
+      ))
         waited.add(m[1]!);
     }
     expect([...waited]).toContain('/api/auth/magic-link');
