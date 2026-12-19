@@ -55,10 +55,31 @@ prints a pass/fail table. It is a hand-run check: its answer depends on sites we
 ```bash
 pnpm --filter @crawlmouse/scripts qa:live-cases
 pnpm --filter @crawlmouse/scripts qa:live-cases -- --case1=https://example.com/pricing
+pnpm --filter @crawlmouse/scripts qa:live-cases -- --allow-skip
 ```
 
-Sites are read from `fixtures/qa-regression/live-sites.json`; `--caseN=<url>` overrides one. A case
-with no site, or whose site does not show the shape (no selector links, no translations, no empty
-mount node), prints SKIP. The script exits with status 1 when a row is FAIL. Cases 4, 5, 6 and 8 run
-an in-process engine audit at a 50-page cap; cases 1, 2, 3 and 7 fetch single pages through
-`safeFetch`.
+Sites are read from `fixtures/qa-regression/live-sites.json`; `--caseN=<url>` overrides one. The
+sites in that file on 2026-12-19, each chosen by running its case's probe and reading the row:
+
+| Case | Site                                                                                    | Shape it shows                                                         |
+| ---- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| 1    | https://www.lastpass.com/pricing                                                        | the pricing page's plan selector links `?tab=business`, canonical back |
+| 2    | https://www.mozilla.org/en-US/                                                          | hreflang alternates that name the page back                            |
+| 3    | https://www.columbia.com/p/mens-steens-mountain-2.0-full-zip-fleece-jacket-1476671.html | colour swatches link `?color=<code>`, canonical to the product         |
+| 4    | https://overreacted.io/                                                                 | a blog whose first fix is a link fix on a page that answered 200       |
+| 5    | https://cron-job.org/en/                                                                | a SaaS site that is graded with no fix                                 |
+| 6    | https://neverssl.com/                                                                   | a small site read whole, refused as too small to measure               |
+| 7    | https://excalidraw.com/                                                                 | an app whose HTML is an empty mount node                               |
+| 8    | https://books.toscrape.com/                                                             | a site larger than the 50-page cap                                     |
+
+The file's `sites` table is the list in force; `pnpm --filter @crawlmouse/scripts exec vitest run
+qa/first-finding-live.test.ts` fails when a case from 1 to 8 has no URL there. A site can stop
+showing its shape; when one does, find another by running the probe and replace it.
+
+A case with no site, or whose site does not show the shape (no selector links, no translations, no
+empty mount node), prints SKIP. The script exits with status 1 when a row is FAIL or SKIP, so a run
+that did not check every case fails. `--allow-skip` lets SKIP rows through and still exits 1 on a
+FAIL; the rule is `exitStatus` in the script, tested in the same test file. The script prints the
+pass, fail and skip counts and the run time. Cases 4, 5, 6 and 8 run an in-process engine audit at a
+50-page cap; cases 1, 2, 3 and 7 fetch single pages through `safeFetch`. The run of 2026-12-19 took
+25.2 s.
