@@ -5,6 +5,7 @@ import { Table } from '../../Table';
 import { VisuallyHidden } from '../../VisuallyHidden';
 import { REPORTS_COPY } from '../../../../lib/v2/copy/reports';
 import { PRO_REPORTS_COPY as COPY } from '../../../../lib/v2/copy/reports-pro';
+import { MAKE_ANCHOR } from '../../../../lib/v2/view/reports';
 import type { ProReportsView } from '../../../../lib/v2/view/reports-pro';
 import { AccountFrame } from '../account/AccountFrame';
 import { ActionControl } from '../account/ActionControl';
@@ -90,9 +91,19 @@ export function ReportsProScreen({
               ],
             }))}
           />
-        ) : (
-          <p className={live.empty}>{made.empty}</p>
-        )}
+        ) : made.empty ? (
+          <p className={live.empty}>
+            {made.empty.text}
+            {made.empty.action ? (
+              <>
+                {' '}
+                <a href={made.empty.action.href} className={live.inlineLink}>
+                  {made.empty.action.label}
+                </a>
+              </>
+            ) : null}
+          </p>
+        ) : null}
         <div className={shared.foot}>{made.foot}</div>
       </Card>
 
@@ -155,7 +166,7 @@ export function ReportsProScreen({
         </Card>
       ) : null}
 
-      <Card as="section" className={shared.panel} aria-label={make.title}>
+      <Card as="section" id={MAKE_ANCHOR} className={shared.panel} aria-label={make.title}>
         <CardHead title={make.title} sub={make.sub}>
           {make.sites.length ? (
             <form method="get" action={make.pick.href} className={live.pick}>

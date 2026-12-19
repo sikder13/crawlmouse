@@ -60,6 +60,26 @@ describe('Reports against Final-Reports', () => {
   });
 });
 
+describe('Reports, nothing made yet (U-1)', () => {
+  it('links the empty Reports made to the Make a report card, one click away', () => {
+    const data = reportsView(
+      { ...fixture('challenged-site'), reports: [] },
+      ACCOUNT_VIEWERS.withheld(),
+      {},
+      REPORTS_PATHS.home,
+    );
+    expect(data.made.rows).toEqual([]);
+    const doc = new JSDOM(main(renderToStaticMarkup(<ReportsScreen data={data} />))).window
+      .document;
+    const next = [...doc.querySelectorAll('a')].find((a) => a.textContent === 'Make a report');
+    expect(next?.getAttribute('href')).toBe('#make-report');
+    // The link lands on the card that makes a report.
+    expect(doc.getElementById('make-report')?.textContent).toContain('Make the PDF');
+    // Still one orange element.
+    expect(primaries(main(doc.documentElement.outerHTML))).toHaveLength(1);
+  });
+});
+
 describe('Reports, a share link just made', () => {
   const URL = 'https://crawlmouse.com/s/kJ8sT2mQ9x_p4VnR7bWc-A';
   const data = reportsPreview('home');

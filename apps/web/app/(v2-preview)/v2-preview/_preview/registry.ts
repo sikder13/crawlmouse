@@ -701,6 +701,33 @@ export const PREVIEWS: PreviewEntry[] = [
   { path: '/v2-preview/screens/help', name: 'Help', kind: 'screen', orange: 0 },
   { path: '/v2-preview/screens/help-article', name: 'Help article', kind: 'screen', orange: 0 },
   { path: '/v2-preview/screens/error', name: 'Error screen', kind: 'screen' },
+  // U-1: a signed-in segment's error state (SegmentError), and its loading state in each of the
+  // shared skeleton's shapes. A skeleton asks nothing of the reader, so nothing on it is orange.
+  { path: '/v2-preview/screens/error/segment', name: 'Error screen, a segment', kind: 'screen' },
+  {
+    path: '/v2-preview/screens/loading/list',
+    name: 'Loading, a list page',
+    kind: 'screen',
+    orange: 0,
+  },
+  {
+    path: '/v2-preview/screens/loading/detail',
+    name: 'Loading, a detail page',
+    kind: 'screen',
+    orange: 0,
+  },
+  {
+    path: '/v2-preview/screens/loading/settings',
+    name: 'Loading, settings',
+    kind: 'screen',
+    orange: 0,
+  },
+  {
+    path: '/v2-preview/screens/loading/document',
+    name: 'Loading, a report',
+    kind: 'screen',
+    orange: 0,
+  },
   // Issue #423: live routes that need a session or a database, rendered from the fixtures so each
   // has a baseline before v1 is removed (SAFETY_NET_PATHS, below). The orange element is the primary
   // action: the account form's Save, the unsubscribe and link pages' one button, and Trial ended's.

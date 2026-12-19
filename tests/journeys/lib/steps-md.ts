@@ -5,7 +5,10 @@ export interface StepMeta {
   id: string;
   devices: readonly string[];
   writes: boolean;
-  /** The "Expected to fail today" cell, ids only (judged ones included). */
+  /**
+   * The "Expected to fail today" cell, ids only (judged ones included): register defects (F-nnn) and
+   * known failures outside the register (K-nnn, STEPS.md "Known failures outside the register").
+   */
   listed: readonly string[];
 }
 
@@ -25,7 +28,8 @@ export function parseSteps(md: string): Map<string, StepMeta> {
       .slice(1, -1)
       .map((c) => c.trim());
     const id = cells[0];
-    if (!id || !/^(J\d(\.\d+[a-z]?)?|SMOKE\.\d+)$/.test(id)) continue;
+    // J0–J4 and their sub-steps, U-1's agency journeys AJ1–AJ3, and the smoke set.
+    if (!id || !/^(J\d(\.\d+[a-z]?)?|AJ\d+|SMOKE\.\d+)$/.test(id)) continue;
     // SMOKE rows have no devices column: the smoke set runs on every device.
     const smoke = id.startsWith('SMOKE.');
     const devices = smoke
@@ -39,7 +43,7 @@ export function parseSteps(md: string): Map<string, StepMeta> {
     if (!/^(yes|no)\b/.test(cell))
       throw new Error(`STEPS.md ${id}: Writes cell "${cell}" is neither yes nor no`);
     const writes = cell !== 'no';
-    const listed = smoke ? [] : [...(cells[5] ?? '').matchAll(/F-\d{3}/g)].map((m) => m[0]);
+    const listed = smoke ? [] : [...(cells[5] ?? '').matchAll(/\b[FK]-\d{3}\b/g)].map((m) => m[0]);
     out.set(id, { id, devices, writes, listed });
   }
   // Defect-named steps (D.F-nnn) have no journey row: every device, and writing unless declared below.

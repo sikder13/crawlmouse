@@ -619,6 +619,25 @@ describe('client reports for a reader who is not offered the forms', () => {
     expect(tr.textContent).not.toMatch(/Ask to confirm|Ask again/);
   });
 
+  it('with no client, the Clients card links to Clients, one click away (U-1)', () => {
+    const d = fixture('challenged-site');
+    const account = d.sites.find((s) => s.id === GRANITEPEAK_SITE)!.account_id!;
+    const none = { ...d, sites: d.sites.filter((s) => s.account_id !== account) };
+    const html = renderToStaticMarkup(
+      <ClientReportsScreen
+        data={agencyReportsView(none, { accountId: account, now: d.as_of }, {}, '/agency/reports')}
+      />,
+    );
+    const doc = new JSDOM(main(html)).window.document;
+    const next = [...doc.querySelectorAll('a')].find((a) =>
+      a.textContent?.startsWith('Add a client site'),
+    );
+    expect(next?.getAttribute('href')).toBe('/agency');
+    expect(next?.closest('p')?.textContent).toContain(
+      'No client site yet. Once one is added, its report schedule is set here.',
+    );
+  });
+
   it('each table that heads its rows carries the class that takes the line off the last row’s header', () => {
     for (const file of [
       'agency/MatrixScreen.tsx',

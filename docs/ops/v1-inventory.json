@@ -785,6 +785,202 @@
     },
     {
       "kind": "metadata",
+      "path": "app/agency/clients/[siteId]/error.tsx",
+      "ruling": "keep",
+      "reason": "error boundary of a client's page (U-1): the v2 error screen with a retry, the support link and the Sentry event id",
+      "evidence": "apps/web/app/agency/clients/[siteId]/error.tsx:7",
+      "checks": {
+        "input": "n/a — reads no param, query or body; the path it puts in the support link is the browser's own, kept only when it matches the builder's pattern (lib/v2/support/mailto.ts)",
+        "output": "pass — the error is sent to Sentry, not rendered; the screen shows its event id only (components/v2/screens/support/SegmentError.tsx)",
+        "cache": "n/a — a client boundary, rendered in the browser after an error; nothing of its own is cached",
+        "redirect": "n/a — no redirect and no next/returnTo param in the file",
+        "errors": "pass — no message, stack or digest in the markup",
+        "escaping": "pass — JSX text only; the mailto's values are encoded and each is dropped unless it has its field's shape (lib/v2/support/mailto.ts)",
+        "abuse": "n/a — no action that costs money or sends mail"
+      }
+    },
+    {
+      "kind": "metadata",
+      "path": "app/agency/clients/[siteId]/loading.tsx",
+      "ruling": "keep",
+      "reason": "loading state of a client's page (U-1): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data",
+      "evidence": "apps/web/app/agency/clients/[siteId]/loading.tsx:5"
+    },
+    {
+      "kind": "metadata",
+      "path": "app/agency/error.tsx",
+      "ruling": "keep",
+      "reason": "error boundary of Clients, the agency's matrix (U-1): the v2 error screen with a retry, the support link and the Sentry event id",
+      "evidence": "apps/web/app/agency/error.tsx:7",
+      "checks": {
+        "input": "n/a — reads no param, query or body; the path it puts in the support link is the browser's own, kept only when it matches the builder's pattern (lib/v2/support/mailto.ts)",
+        "output": "pass — the error is sent to Sentry, not rendered; the screen shows its event id only (components/v2/screens/support/SegmentError.tsx)",
+        "cache": "n/a — a client boundary, rendered in the browser after an error; nothing of its own is cached",
+        "redirect": "n/a — no redirect and no next/returnTo param in the file",
+        "errors": "pass — no message, stack or digest in the markup",
+        "escaping": "pass — JSX text only; the mailto's values are encoded and each is dropped unless it has its field's shape (lib/v2/support/mailto.ts)",
+        "abuse": "n/a — no action that costs money or sends mail"
+      }
+    },
+    {
+      "kind": "metadata",
+      "path": "app/agency/loading.tsx",
+      "ruling": "keep",
+      "reason": "loading state of Clients, the agency's matrix (U-1): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data",
+      "evidence": "apps/web/app/agency/loading.tsx:5"
+    },
+    {
+      "kind": "metadata",
+      "path": "app/agency/reports/error.tsx",
+      "ruling": "keep",
+      "reason": "error boundary of Client reports (U-1): the v2 error screen with a retry, the support link and the Sentry event id",
+      "evidence": "apps/web/app/agency/reports/error.tsx:7",
+      "checks": {
+        "input": "n/a — reads no param, query or body; the path it puts in the support link is the browser's own, kept only when it matches the builder's pattern (lib/v2/support/mailto.ts)",
+        "output": "pass — the error is sent to Sentry, not rendered; the screen shows its event id only (components/v2/screens/support/SegmentError.tsx)",
+        "cache": "n/a — a client boundary, rendered in the browser after an error; nothing of its own is cached",
+        "redirect": "n/a — no redirect and no next/returnTo param in the file",
+        "errors": "pass — no message, stack or digest in the markup",
+        "escaping": "pass — JSX text only; the mailto's values are encoded and each is dropped unless it has its field's shape (lib/v2/support/mailto.ts)",
+        "abuse": "n/a — no action that costs money or sends mail"
+      }
+    },
+    {
+      "kind": "metadata",
+      "path": "app/agency/reports/loading.tsx",
+      "ruling": "keep",
+      "reason": "loading state of Client reports (U-1): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data",
+      "evidence": "apps/web/app/agency/reports/loading.tsx:5"
+    },
+    {
+      "kind": "metadata",
+      "path": "app/alerts/loading.tsx",
+      "ruling": "keep",
+      "reason": "loading state of the Alerts page (U-1): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data",
+      "evidence": "apps/web/app/alerts/loading.tsx:5"
+    },
+    {
+      "kind": "metadata",
+      "path": "app/changes/loading.tsx",
+      "ruling": "keep",
+      "reason": "loading state of the changes log (U-1): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data",
+      "evidence": "apps/web/app/changes/loading.tsx:5"
+    },
+    {
+      "kind": "metadata",
+      "path": "app/competitors/error.tsx",
+      "ruling": "keep",
+      "reason": "error boundary of Competitors (U-1): the v2 error screen with a retry, the support link and the Sentry event id",
+      "evidence": "apps/web/app/competitors/error.tsx:7",
+      "checks": {
+        "input": "n/a — reads no param, query or body; the path it puts in the support link is the browser's own, kept only when it matches the builder's pattern (lib/v2/support/mailto.ts)",
+        "output": "pass — the error is sent to Sentry, not rendered; the screen shows its event id only (components/v2/screens/support/SegmentError.tsx)",
+        "cache": "n/a — a client boundary, rendered in the browser after an error; nothing of its own is cached",
+        "redirect": "n/a — no redirect and no next/returnTo param in the file",
+        "errors": "pass — no message, stack or digest in the markup",
+        "escaping": "pass — JSX text only; the mailto's values are encoded and each is dropped unless it has its field's shape (lib/v2/support/mailto.ts)",
+        "abuse": "n/a — no action that costs money or sends mail"
+      }
+    },
+    {
+      "kind": "metadata",
+      "path": "app/competitors/loading.tsx",
+      "ruling": "keep",
+      "reason": "loading state of Competitors (U-1): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data",
+      "evidence": "apps/web/app/competitors/loading.tsx:5"
+    },
+    {
+      "kind": "metadata",
+      "path": "app/dashboard/v2/loading.tsx",
+      "ruling": "keep",
+      "reason": "loading state of the v2 dashboard (U-1): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data",
+      "evidence": "apps/web/app/dashboard/v2/loading.tsx:5"
+    },
+    {
+      "kind": "metadata",
+      "path": "app/reports/[id]/error.tsx",
+      "ruling": "keep",
+      "reason": "error boundary of a report's page (U-1): the v2 error screen with a retry, the support link and the Sentry event id",
+      "evidence": "apps/web/app/reports/[id]/error.tsx:7",
+      "checks": {
+        "input": "n/a — reads no param, query or body; the path it puts in the support link is the browser's own, kept only when it matches the builder's pattern (lib/v2/support/mailto.ts)",
+        "output": "pass — the error is sent to Sentry, not rendered; the screen shows its event id only (components/v2/screens/support/SegmentError.tsx)",
+        "cache": "n/a — a client boundary, rendered in the browser after an error; nothing of its own is cached",
+        "redirect": "n/a — no redirect and no next/returnTo param in the file",
+        "errors": "pass — no message, stack or digest in the markup",
+        "escaping": "pass — JSX text only; the mailto's values are encoded and each is dropped unless it has its field's shape (lib/v2/support/mailto.ts)",
+        "abuse": "n/a — no action that costs money or sends mail"
+      }
+    },
+    {
+      "kind": "metadata",
+      "path": "app/reports/[id]/loading.tsx",
+      "ruling": "keep",
+      "reason": "loading state of a report's page (U-1): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data",
+      "evidence": "apps/web/app/reports/[id]/loading.tsx:5"
+    },
+    {
+      "kind": "metadata",
+      "path": "app/reports/error.tsx",
+      "ruling": "keep",
+      "reason": "error boundary of Reports and exports (U-1): the v2 error screen with a retry, the support link and the Sentry event id",
+      "evidence": "apps/web/app/reports/error.tsx:7",
+      "checks": {
+        "input": "n/a — reads no param, query or body; the path it puts in the support link is the browser's own, kept only when it matches the builder's pattern (lib/v2/support/mailto.ts)",
+        "output": "pass — the error is sent to Sentry, not rendered; the screen shows its event id only (components/v2/screens/support/SegmentError.tsx)",
+        "cache": "n/a — a client boundary, rendered in the browser after an error; nothing of its own is cached",
+        "redirect": "n/a — no redirect and no next/returnTo param in the file",
+        "errors": "pass — no message, stack or digest in the markup",
+        "escaping": "pass — JSX text only; the mailto's values are encoded and each is dropped unless it has its field's shape (lib/v2/support/mailto.ts)",
+        "abuse": "n/a — no action that costs money or sends mail"
+      }
+    },
+    {
+      "kind": "metadata",
+      "path": "app/reports/loading.tsx",
+      "ruling": "keep",
+      "reason": "loading state of Reports and exports (U-1): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data",
+      "evidence": "apps/web/app/reports/loading.tsx:5"
+    },
+    {
+      "kind": "metadata",
+      "path": "app/seats/error.tsx",
+      "ruling": "keep",
+      "reason": "error boundary of Seats (U-1): the v2 error screen with a retry, the support link and the Sentry event id",
+      "evidence": "apps/web/app/seats/error.tsx:7",
+      "checks": {
+        "input": "n/a — reads no param, query or body; the path it puts in the support link is the browser's own, kept only when it matches the builder's pattern (lib/v2/support/mailto.ts)",
+        "output": "pass — the error is sent to Sentry, not rendered; the screen shows its event id only (components/v2/screens/support/SegmentError.tsx)",
+        "cache": "n/a — a client boundary, rendered in the browser after an error; nothing of its own is cached",
+        "redirect": "n/a — no redirect and no next/returnTo param in the file",
+        "errors": "pass — no message, stack or digest in the markup",
+        "escaping": "pass — JSX text only; the mailto's values are encoded and each is dropped unless it has its field's shape (lib/v2/support/mailto.ts)",
+        "abuse": "n/a — no action that costs money or sends mail"
+      }
+    },
+    {
+      "kind": "metadata",
+      "path": "app/seats/loading.tsx",
+      "ruling": "keep",
+      "reason": "loading state of Seats (U-1): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data",
+      "evidence": "apps/web/app/seats/loading.tsx:5"
+    },
+    {
+      "kind": "metadata",
+      "path": "app/sites/[id]/loading.tsx",
+      "ruling": "keep",
+      "reason": "loading state of a site's page (U-1): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data",
+      "evidence": "apps/web/app/sites/[id]/loading.tsx:5"
+    },
+    {
+      "kind": "metadata",
+      "path": "app/sites/loading.tsx",
+      "ruling": "keep",
+      "reason": "loading state of a page under Sites (U-1): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data",
+      "evidence": "apps/web/app/sites/loading.tsx:5"
+    },
+    {
+      "kind": "metadata",
       "path": "app/sitemap.ts",
       "ruling": "keep",
       "reason": "sitemap; outside this step's allowed paths (§13)",

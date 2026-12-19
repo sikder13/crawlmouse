@@ -84,9 +84,17 @@ function Clients({ clients }: { clients: ClientReportsView['clients'] }) {
             ],
           }))}
         />
-      ) : (
-        <p className={shared.note}>{clients.empty}</p>
-      )}
+      ) : clients.empty ? (
+        <p className={shared.note}>
+          {clients.empty.text}
+          {clients.empty.action ? (
+            <>
+              {' '}
+              <ActionControl action={clients.empty.action} variant="quiet" />
+            </>
+          ) : null}
+        </p>
+      ) : null}
     </Card>
   );
 }

@@ -751,6 +751,11 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Help                                                | `/v2-preview/screens/help`                               | screen    |                                       |
 | Help article                                        | `/v2-preview/screens/help-article`                       | screen    |                                       |
 | Error screen                                        | `/v2-preview/screens/error`                              | screen    |                                       |
+| Error screen, a segment                             | `/v2-preview/screens/error/segment`                      | screen    |                                       |
+| Loading, a list page                                | `/v2-preview/screens/loading/list`                       | screen    |                                       |
+| Loading, a detail page                              | `/v2-preview/screens/loading/detail`                     | screen    |                                       |
+| Loading, settings                                   | `/v2-preview/screens/loading/settings`                   | screen    |                                       |
+| Loading, a report                                   | `/v2-preview/screens/loading/document`                   | screen    |                                       |
 | Unsubscribe, alerts                                 | `/v2-preview/screens/unsubscribe`                        | screen    |                                       |
 | Settings, Plan                                      | `/v2-preview/screens/settings/plan`                      | screen    |                                       |
 | Settings, Integrations, Slack connected             | `/v2-preview/screens/settings/integrations`              | screen    |                                       |

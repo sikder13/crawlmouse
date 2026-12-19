@@ -5,6 +5,8 @@
  * resetting the boundary inside one transition, and links support with the mailto the builder makes
  * from the page's path, the ids in it, the event id and the error's digest.
  */
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { act, type ComponentType } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -40,6 +42,7 @@ vi.mock('next/navigation', () => ({ usePathname: () => nav.path, useRouter: () =
 const SITE = '0b0e7a52-5f0b-4b53-9c0e-0d4a3a1f2c11';
 const EVENT = '4f0b6c1d2e3a4b5c6d7e8f9a0b1c2d3e';
 const DIGEST = '2384917703';
+const APP = join(__dirname, '..', '..', 'app');
 
 let root: Root | null = null;
 afterEach(() => {
@@ -67,7 +70,54 @@ const BOUNDARIES: [string, string, () => Promise<{ default: ComponentType<Segmen
     ['dashboard/v2', '/dashboard', () => import('../../app/dashboard/v2/error')],
     ['alerts', '/alerts', () => import('../../app/alerts/error')],
     ['changes', '/changes', () => import('../../app/changes/error')],
+    // U-1: the segments that had none.
+    ['reports', '/reports', () => import('../../app/reports/error')],
+    ['reports/[id]', `/reports/${SITE}`, () => import('../../app/reports/[id]/error')],
+    ['agency', '/agency', () => import('../../app/agency/error')],
+    [
+      'agency/clients/[siteId]',
+      `/agency/clients/${SITE}`,
+      () => import('../../app/agency/clients/[siteId]/error'),
+    ],
+    ['agency/reports', '/agency/reports', () => import('../../app/agency/reports/error')],
+    ['competitors', '/competitors', () => import('../../app/competitors/error')],
+    ['seats', '/seats', () => import('../../app/seats/error')],
   ];
+
+describe('the error boundaries on disk', () => {
+  it('each signed-in v2 segment U-1 names has one, and each is in the list above', () => {
+    const named = BOUNDARIES.map(([segment]) => segment);
+    for (const segment of [
+      'dashboard/v2',
+      'sites',
+      'reports',
+      'reports/[id]',
+      'agency',
+      'agency/clients/[siteId]',
+      'agency/reports',
+      'alerts',
+      'changes',
+      'competitors',
+      'seats',
+      '(account)',
+    ]) {
+      expect(existsSync(join(APP, segment, 'error.tsx')), segment).toBe(true);
+      expect(named, segment).toContain(segment);
+    }
+  });
+
+  it('the error is announced when the boundary replaces the page', async () => {
+    const { default: Boundary } = await import('../../app/reports/error');
+    nav.path = '/reports';
+    const host = await mount(Boundary, { error: new Error('boom'), reset: vi.fn() });
+    const alert = host.querySelector('[role="alert"]');
+    expect(alert?.textContent).toBe(SUPPORT_COPY.error.what);
+    const retry = [...host.querySelectorAll('button')].find(
+      (b) => b.textContent === SUPPORT_COPY.error.retry,
+    )!;
+    expect(retry.tabIndex).toBe(0);
+  });
+});
 
 describe.each(BOUNDARIES)('app/%s/error.tsx', (_segment, path, load) => {
   it('reports the error, shows its reference, and links support with the builder’s mailto', async () => {
