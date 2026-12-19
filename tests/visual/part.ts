@@ -55,6 +55,36 @@ export function routesNamedIn(source: string): string[] {
   return [...new Set(found.map(routeOf))];
 }
 
+/**
+ * An API route a preview's form calls in a spec, and the request the warm-up sends it so that
+ * `next dev` compiles it before any test's clock starts (warm-routes.ts). `page` is the preview
+ * whose share does the warming. The request is one the route refuses before it spends a rate-limit
+ * bucket or calls out; `status` and `code` are what it must answer.
+ */
+export interface ApiWarmup {
+  page: string;
+  route: string;
+  body: Record<string, unknown>;
+  status: number;
+  code: string;
+}
+
+/**
+ * The magic-link route compiled cold inside rule-breaks-controls.spec.ts's bad-address test: on CI
+ * run 50460041586 and run 50468606296 the alert waited past its 15 s while the route compiled
+ * beside the other worker's pages. Measured locally on a cold `next dev`: the first answer took
+ * 1.9 s alone and 6.1 s while three pages compiled; later answers took under 100 ms.
+ */
+export const API_WARMUPS: readonly ApiWarmup[] = [
+  {
+    page: '/v2-preview/screens/login',
+    route: '/api/auth/magic-link',
+    body: { email: 'not-an-email' },
+    status: 400,
+    code: 'invalid_email',
+  },
+];
+
 /** Specs that do not loop over the previews: they run in the first share only, not once per share. */
 export const ONCE_SPECS = [
   'changes-log-fit.spec.ts',

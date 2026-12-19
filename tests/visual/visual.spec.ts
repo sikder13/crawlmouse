@@ -14,6 +14,7 @@ import {
   settleScrollEdges,
 } from './pages';
 import { SHADE_THRESHOLD, SUBPROCESSORS_SCROLL } from './kept-native';
+import { LOGIN_SCREENSHOT, isLoginPreview } from './login-compare';
 
 /**
  * The footer renders the current year, so a baseline would move every 1 January. Screenshots show
@@ -30,7 +31,8 @@ async function pinYear(page: Page) {
 }
 
 // One whole-page baseline per preview page, width and colour scheme (see fitViewportToPage). A
-// diff above 0.2% of the pixels fails (playwright.config.ts). README.md says how to update a
+// diff above 0.2% of the pixels fails (playwright.config.ts); on /login, any counted pixel fails
+// (login-compare.ts). README.md says how to update a
 // baseline on purpose.
 for (const width of WIDTHS) {
   for (const colorScheme of SCHEMES) {
@@ -51,7 +53,10 @@ for (const width of WIDTHS) {
             }, HEIGHT[width]);
           await pinYear(page);
           await fitViewportToPage(page);
-          await expect(page).toHaveScreenshot(`${p.slug}-${width}-${colorScheme}.png`);
+          const name = `${p.slug}-${width}-${colorScheme}.png`;
+          // /login is compared stricter than the 0.2% whole-page default (login-compare.ts).
+          if (isLoginPreview(p.path)) await expect(page).toHaveScreenshot(name, LOGIN_SCREENSHOT);
+          else await expect(page).toHaveScreenshot(name);
         });
       }
 

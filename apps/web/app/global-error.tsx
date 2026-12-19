@@ -5,24 +5,13 @@ import { reportToSentry } from '@/lib/sentry-lazy';
 import { SUPPORT_COPY } from '@/lib/v2/copy/support';
 import { idsInPath, supportMailto } from '@/lib/v2/support/mailto';
 import { reloadPage } from '@/lib/v2/support/reload';
+import { GLOBAL_ERROR_CSS } from '@/lib/v2/global-error-style';
 
 /**
  * The page's only styles: the root layout is gone, so nothing else loads (D2's v2-404.html, screen
- * 7, `.gerr`). Dark first, as the design draws it; light when the device asks for it.
+ * 7, `.gerr`). The v2 tokens' values, inlined; see lib/v2/global-error-style.ts.
  */
-const CSS = `
-body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:2rem;
-background:#14161a;color:#eceae6;font-family:ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
-.gerr{max-width:30rem;text-align:center;display:flex;flex-direction:column;gap:12px}
-.gerr .gw{font-weight:700;font-size:18px;margin:0;letter-spacing:.01em}
-.gerr h1{font-weight:700;font-size:26px;line-height:1.25;margin:0}
-.gerr p{margin:0;line-height:1.55;font-size:16px}
-.gerr .ga{display:flex;gap:16px;justify-content:center;align-items:center;flex-wrap:wrap;margin-top:8px}
-.gerr button{min-height:44px;padding:0 20px;border:0;border-radius:8px;background:#f26a2e;color:#111827;font:600 16px system-ui,sans-serif;cursor:pointer}
-.gerr a{color:inherit;text-decoration:underline;text-underline-offset:2px;min-height:44px;display:inline-flex;align-items:center}
-.gerr button:focus-visible,.gerr a:focus-visible{outline:3px solid currentColor;outline-offset:3px}
-@media (prefers-color-scheme: light){body{background:#f7f8fa;color:#13161b}}
-`;
+const CSS = GLOBAL_ERROR_CSS;
 
 /**
  * Last-resort boundary: renders only when the ROOT layout/template itself throws on the client,

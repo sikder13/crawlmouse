@@ -6,9 +6,11 @@
  * `pdf.test.ts` reads pdf-lib's own `drawText` calls during a render and compares them with what a
  * recording sink was given for the same document.
  *
- * The fonts are Geist Regular and SemiBold and Geist Mono Regular, read from `fonts/` beside this
- * file through `process.cwd()` (the app's directory) and embedded as subsets. A character the fonts
- * have no glyph for is drawn as the font's missing-glyph box.
+ * The fonts are IBM Plex (rule 4): Sans for text, Sans Condensed SemiBold for headings and labels,
+ * Mono for data, read from `fonts/` beside this file through `process.cwd()` (the app's directory)
+ * and embedded as subsets (`fonts/README.md` says where the files come from). A character the fonts
+ * have no glyph for is drawn as the font's missing-glyph box. The colours are v2 light tokens
+ * (`PDF_TOKENS`), which `pdf.test.ts` holds to styles/v2/tokens.css.
  *
  * The file's bytes depend on the document alone. The document is created without pdf-lib's own
  * metadata (its producer and the creation and modification times, which are the clock's); the
@@ -23,9 +25,9 @@ import { drawDoc, PAGE, type Face, type Measure, type PdfSink, type Tone } from 
 
 /** The font file of each face, in `lib/v2/reports/fonts/`. */
 export const FONT_FILES: Record<Face, string> = {
-  regular: 'Geist-Regular.ttf',
-  semibold: 'Geist-SemiBold.ttf',
-  mono: 'GeistMono-Regular.ttf',
+  regular: 'IBMPlexSans-Regular.ttf',
+  semibold: 'IBMPlexSansCondensed-SemiBold.ttf',
+  mono: 'IBMPlexMono-Regular.ttf',
 };
 
 const FACES = Object.keys(FONT_FILES) as Face[];
@@ -48,14 +50,23 @@ function readFonts(): Promise<Record<Face, Uint8Array>> {
 
 export type Fonts = Record<Face, PDFFont>;
 
-/** A new document with the three fonts embedded as subsets. */
+/**
+ * A new document with the three fonts embedded as subsets.
+ *
+ * Each font's `BaseFont` is the font's own PostScript name. pdf-lib names a page's font resource
+ * after that same PostScript name (plus a random suffix), so the two agree, as they did when the
+ * earlier font files' names matched their PostScript names. `pdf.test.ts` checks that agreement and
+ * that pdf.js extracts the drawn text; `agency-isolation.test.ts` reads the text through the two
+ * names.
+ */
 export async function openPdf(): Promise<{ pdf: PDFDocument; fonts: Fonts }> {
   const files = await readFonts();
   const pdf = await PDFDocument.create({ updateMetadata: false });
   pdf.registerFontkit(fontkit);
   const embedded = await Promise.all(
     FACES.map(async (face) => {
-      const name = path.basename(FONT_FILES[face], '.ttf');
+      const name = fontkit.create(files[face]).postscriptName;
+      if (!name) throw new Error(`${FONT_FILES[face]} has no PostScript name`);
       return [face, await pdf.embedFont(files[face], { subset: true, customName: name })] as const;
     }),
   );
@@ -76,11 +87,25 @@ export function measureWith(fonts: Fonts): Measure {
   };
 }
 
+/** The v2 light tokens the page draws with, by their names in styles/v2/tokens.css. */
+export const PDF_TOKENS = {
+  '--v2-fg': '#0e1a2f',
+  '--v2-mut': '#4d5b72',
+  '--v2-line': '#cfd8e5',
+} as const;
+
+const fromHex = (hex: string) =>
+  rgb(
+    parseInt(hex.slice(1, 3), 16) / 255,
+    parseInt(hex.slice(3, 5), 16) / 255,
+    parseInt(hex.slice(5, 7), 16) / 255,
+  );
+
 const COLOR: Record<Tone, ReturnType<typeof rgb>> = {
-  ink: rgb(0.09, 0.09, 0.09),
-  muted: rgb(0.4, 0.4, 0.4),
+  ink: fromHex(PDF_TOKENS['--v2-fg']),
+  muted: fromHex(PDF_TOKENS['--v2-mut']),
 };
-const RULE_COLOR = rgb(0.82, 0.82, 0.82);
+const RULE_COLOR = fromHex(PDF_TOKENS['--v2-line']);
 
 /** `href` as a PDF link may open it: an http or https address, as its URL is written; else null. */
 function linkTarget(href: string): string | null {

@@ -275,9 +275,7 @@
   font-family: var(--v2-font-mono);
   font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.05em;
   line-height: normal;
-  text-transform: uppercase;
   color: var(--v2-mut);
 }
 
@@ -371,9 +369,7 @@
   font-family: var(--v2-font-mono);
   font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.05em;
   line-height: normal;
-  text-transform: uppercase;
   color: var(--v2-mut);
   white-space: nowrap;
   border-bottom-color: var(--v2-line);

@@ -125,9 +125,7 @@
   font-family: var(--v2-font-mono);
   font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.05em;
   line-height: normal;
-  text-transform: uppercase;
   color: var(--v2-mut);
   border-bottom-color: var(--v2-line);
   white-space: normal;

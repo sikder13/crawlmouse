@@ -66,56 +66,38 @@ export const PRODUCT_COPY = {
   },
   chapters: {
     access: {
-      n: '01',
-      kicker: 'Crawler access',
       h2: 'See what each crawler got back.',
       lead: 'We fetch a sample of pages from every template as each AI crawler, from published IPs, and keep the answer. Select a crawler to see it.',
     },
     grade: {
-      n: '02',
-      kicker: 'The grade',
       h2: 'Know what the grade is made of.',
       lead: 'Two grades. AI readability is three measured parts: whether crawlers get in, how much text reaches them, and the signals they read. Content checks are listed as findings until they are proven. No language model in the engine: the same site gets the same grade every time.',
     },
     fix: {
-      n: '03',
-      kicker: 'The fix',
       h2: 'Get the fix, ready to paste.',
       lead: 'Every fix names the setting, the template or the line, with the command that proves it worked. Ranked by its estimated effect, so the first one is worth the most.',
     },
     proven: {
-      n: '04',
-      kicker: 'Fixed, and proven',
       h2: 'Know that it held.',
       lead: 'Marking a fix done starts a re-check. The fix closes only when the re-check measures the change; if nothing moved, it stays open and says what the re-check saw.',
     },
     watched: {
-      n: '05',
-      kicker: 'Watched',
       h2: 'Hear about the next break. Only that.',
       lead: 'Pick the day and hour. Each check compares itself with the last one and writes to you once, per site, when a rule you keep on fires.',
     },
     audit: {
-      n: '06',
-      kicker: 'One audit',
       h2: (total: string) => `Start to finish in ${total}.`,
       lead: (pages: number) =>
         `The example's first audit, from its own record: ${n(pages)} pages read, every AI crawler tested, one page rendered in a browser, two grades. Yours runs the same way; a free audit takes a few minutes and you can leave the page.`,
     },
     agencies: {
-      n: '07',
-      kicker: 'For agencies',
       h2: "Every client's site, watched.",
     },
     how: {
-      n: '08',
-      kicker: 'How we grade',
       h2: 'The same site gets the same grade, every time.',
       lead: "Grades come from what we fetched and counted, not from a model's opinion. A check that has not been proven is listed as a finding and kept out of the score, as Quotable is today.",
     },
     plans: {
-      n: '09',
-      kicker: 'Plans',
       h2: 'Every plan, side by side.',
       lead: (days: number) =>
         `Every new account gets Pro for ${days} days. When that ends, nothing you can see is deleted.`,

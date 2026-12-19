@@ -19,6 +19,9 @@ import { HELP_COPY } from './help/copy';
 import { HELP_QUESTIONS, HELP_SLUGS, helpPath } from './help/questions';
 import { PRICING_COPY } from './copy/pricing';
 import { PRODUCT_COPY } from './copy/product';
+import { SHARE_FAMILY, shareFonts } from './share-fonts';
+
+export { SHARE_FAMILY, shareFonts };
 
 export const SOCIAL_CARD_SIZE = { width: 1200, height: 630 } as const;
 
@@ -41,6 +44,186 @@ export const CARD_TOKENS = {
   '--v2-fg': '#0e1a2f',
   '--v2-mut': '#4d5b72',
 } as const;
+
+/**
+ * The other v2 light tokens the generated images draw with (issue #426): the mark, the root and blog
+ * cards' second lines, and the report card's grades. `__tests__/v2/share-images.test.tsx` holds each
+ * to styles/v2/tokens.css. The mark takes `--v2-acc`, not `--v2-brand`: the brand token is v1's peach.
+ */
+export const SHARE_TOKENS = {
+  ...CARD_TOKENS,
+  '--v2-fg2': '#2c3a52',
+  '--v2-acc': '#f0602a',
+  '--v2-ok': '#0c6a43',
+  '--v2-bad': '#ad1f30',
+} as const;
+
+/**
+ * The Crawlmouse mouse mark (components/icons/CrawlmouseMark.tsx's drawing) in v2 tokens, for satori:
+ * the ink lines in `--v2-fg`, the head and ears in `--v2-acc`, the eyes in the canvas `--v2-bg`.
+ */
+export function ShareMark({ size }: { size: number }) {
+  const t = SHARE_TOKENS;
+  const ink = t['--v2-fg'];
+  const body = t['--v2-acc'];
+  return (
+    <svg
+      width={size}
+      height={Math.round(size * (44 / 48))}
+      viewBox="0 0 48 44"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <line x1="12" y1="10" x2="24" y2="26" stroke={ink} strokeWidth="2.2" strokeLinecap="round" />
+      <line x1="36" y1="10" x2="24" y2="26" stroke={ink} strokeWidth="2.2" strokeLinecap="round" />
+      <path
+        d="M 32 31 Q 42 33, 45 42"
+        stroke={ink}
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        fill="none"
+      />
+      <circle cx="12" cy="10" r="5" fill={body} />
+      <circle cx="36" cy="10" r="5" fill={body} />
+      <circle cx="24" cy="26" r="9" fill={body} />
+      <circle cx="20.5" cy="24" r="1.3" fill={t['--v2-bg']} />
+      <circle cx="27.5" cy="24" r="1.3" fill={t['--v2-bg']} />
+    </svg>
+  );
+}
+
+/** A favicon or apple icon: the mark on the v2 canvas, filling `size` less a margin. */
+export function ShareIcon({ size }: { size: number }) {
+  return (
+    <div
+      style={{
+        width: '100%',
+        height: '100%',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        background: SHARE_TOKENS['--v2-bg'],
+      }}
+    >
+      <ShareMark size={Math.round(size * 0.86)} />
+    </div>
+  );
+}
+
+/** A heading's face: IBM Plex Sans Condensed SemiBold, display tracking (rule 5). */
+const HEADING = { fontFamily: SHARE_FAMILY.heading, fontWeight: 600 } as const;
+
+/** The root share card (app/opengraph-image.tsx): its words, whichever the flag gives it. */
+export function RootShareCard({
+  headline,
+  sub,
+  footer,
+}: {
+  headline: string;
+  sub: string;
+  footer: string;
+}) {
+  const t = SHARE_TOKENS;
+  return (
+    <div
+      style={{
+        width: '100%',
+        height: '100%',
+        background: t['--v2-bg'],
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'space-between',
+        padding: 64,
+        fontFamily: SHARE_FAMILY.text,
+        color: t['--v2-fg'],
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', gap: 20 }}>
+        <ShareMark size={64} />
+        <div style={{ display: 'flex', ...HEADING, fontSize: 40, letterSpacing: -0.8 }}>
+          Crawlmouse
+        </div>
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+        <div
+          style={{
+            display: 'flex',
+            ...HEADING,
+            fontSize: 72,
+            lineHeight: 1.1,
+            letterSpacing: -1.5,
+          }}
+        >
+          {headline}
+        </div>
+        <div style={{ display: 'flex', fontSize: 33, color: t['--v2-fg2'] }}>{sub}</div>
+      </div>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          paddingTop: 28,
+          borderTop: `1px solid ${t['--v2-line']}`,
+          fontSize: 27,
+          color: t['--v2-mut'],
+        }}
+      >
+        <div style={{ display: 'flex' }}>crawlmouse.com</div>
+        <div style={{ display: 'flex' }}>{footer}</div>
+      </div>
+    </div>
+  );
+}
+
+/** A blog post's share card (app/blog/[slug]/opengraph-image.tsx): the post's title. */
+export function BlogShareCard({ title }: { title: string }) {
+  const t = SHARE_TOKENS;
+  return (
+    <div
+      style={{
+        width: '100%',
+        height: '100%',
+        background: t['--v2-bg'],
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'space-between',
+        padding: 64,
+        fontFamily: SHARE_FAMILY.text,
+        color: t['--v2-fg'],
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+        <ShareMark size={48} />
+        <div style={{ display: 'flex', ...HEADING, fontSize: 28, color: t['--v2-fg2'] }}>
+          The Crawlmouse blog
+        </div>
+      </div>
+      <div
+        style={{
+          display: 'flex',
+          ...HEADING,
+          fontSize: 60,
+          lineHeight: 1.12,
+          letterSpacing: -1.2,
+        }}
+      >
+        {title}
+      </div>
+      <div
+        style={{
+          display: 'flex',
+          paddingTop: 28,
+          borderTop: `1px solid ${t['--v2-line']}`,
+          fontSize: 26,
+          color: t['--v2-mut'],
+        }}
+      >
+        crawlmouse.com · internal linking, graded
+      </div>
+    </div>
+  );
+}
 
 export interface SocialCard {
   /** The page's address, shown in the card's foot. */
@@ -97,19 +280,19 @@ function Card({ card }: { card: SocialCard }) {
         display: 'flex',
         flexDirection: 'column',
         padding: 64,
-        fontFamily: 'sans-serif',
+        fontFamily: SHARE_FAMILY.text,
         color: t['--v2-fg'],
       }}
     >
-      <div style={{ display: 'flex', fontSize: 40, fontWeight: 600, letterSpacing: -0.8 }}>
+      <div style={{ display: 'flex', ...HEADING, fontSize: 40, letterSpacing: -0.8 }}>
         Crawlmouse
       </div>
       <div
         style={{
           display: 'flex',
           marginTop: 56,
+          ...HEADING,
           fontSize: 72,
-          fontWeight: 600,
           lineHeight: 1.1,
           letterSpacing: -1.5,
         }}
@@ -139,6 +322,7 @@ export function socialCardResponse(key: string): Response {
   if (!card.served()) return new Response(null, { status: 404 });
   return new ImageResponse(<Card card={card} />, {
     ...SOCIAL_CARD_SIZE,
+    fonts: shareFonts(),
     headers: { 'CDN-Cache-Control': SOCIAL_CARD_CDN_CACHE },
   });
 }

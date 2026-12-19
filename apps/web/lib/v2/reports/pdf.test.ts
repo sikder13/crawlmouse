@@ -1,13 +1,14 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import fontkit from '@pdf-lib/fontkit';
 import fc from 'fast-check';
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFPage, PDFString } from 'pdf-lib';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fixture } from '../fixtures';
 import type { ReportDoc } from './generate';
 import { auditDoc, compareDoc } from './generate-doc';
-import { FONT_DIR, FONT_FILES, measureWith, openPdf, renderPdf } from './pdf';
+import { FONT_DIR, FONT_FILES, PDF_TOKENS, measureWith, openPdf, renderPdf } from './pdf';
 import { drawDoc } from './pdf-layout';
 import { anyDoc, expectDrawsTheDocument, recorder } from './pdf-test-support';
 
@@ -63,23 +64,179 @@ async function linksOf(bytes: Uint8Array): Promise<string[][]> {
   });
 }
 
+const sha = (file: string) =>
+  createHash('sha256')
+    .update(readFileSync(path.join(process.cwd(), FONT_DIR, file)))
+    .digest('hex');
+
 describe('the font files', () => {
-  it('are the three copied from geist@1.9.2, with its licence', () => {
-    const sha = (file: string) =>
-      createHash('sha256')
-        .update(readFileSync(path.join(process.cwd(), FONT_DIR, file)))
-        .digest('hex');
-    expect({
-      [FONT_FILES.regular]: sha(FONT_FILES.regular),
-      [FONT_FILES.semibold]: sha(FONT_FILES.semibold),
-      [FONT_FILES.mono]: sha(FONT_FILES.mono),
-      'OFL.txt': sha('OFL.txt'),
-    }).toEqual({
-      'Geist-Regular.ttf': '2c460a7a71063e53491f343d44b382267bc0cf496e31db64865f962af3152e68',
-      'Geist-SemiBold.ttf': '01923aa148e5202ae70a2e11b2ab4dc41b80bcc374aedccc913d47bb2f591c06',
-      'GeistMono-Regular.ttf': '686914333e77a620c85b35481064788deb33fc25f69901bdbf296c1bbc26a7fe',
-      'OFL.txt': '930853ee1daa68554d9e35c8a9175affb74f699fad9a5da6ee5ebe76379d9137',
+  it('are IBM Plex Sans, Sans Condensed SemiBold and Mono, beside the Plex licence', () => {
+    expect(FONT_FILES).toEqual({
+      regular: 'IBMPlexSans-Regular.ttf',
+      semibold: 'IBMPlexSansCondensed-SemiBold.ttf',
+      mono: 'IBMPlexMono-Regular.ttf',
     });
+    const licence = readFileSync(path.join(process.cwd(), FONT_DIR, 'OFL-IBM-Plex.txt'), 'utf8');
+    expect(licence).toMatch(/^Copyright © 2017 IBM Corp\. with Reserved Font Name "Plex"/);
+    expect(licence).toContain('SIL OPEN FONT LICENSE Version 1.1');
+  });
+
+  // The sha256 of each file in IBM's npm release @ibm/plex@5.1.3 (fonts/README.md), and of its
+  // LICENSE.txt: the files are IBM's, unmodified.
+  it('are IBM’s own files and licence, byte for byte', () => {
+    expect({
+      ...Object.fromEntries(Object.values(FONT_FILES).map((f) => [f, sha(f)])),
+      'OFL-IBM-Plex.txt': sha('OFL-IBM-Plex.txt'),
+    }).toEqual({
+      'IBMPlexSans-Regular.ttf': '208607f209c1277f4e998624d163d4a5c8c562ddc48bdadbb4393e21c21772da',
+      'IBMPlexSansCondensed-SemiBold.ttf':
+        'a61dbc00d9ced5cd5b3558859f904d6b91290aa19d0961d8cebd930fb833b483',
+      'IBMPlexMono-Regular.ttf': '0b1292004f8bc6ff82d4490820e01e42cf839248822c0b9835aa795a8235f79c',
+      'OFL-IBM-Plex.txt': '7e6b2818edbd8f6a01ae80641cc8f16a51080d08fb4e532be3a0b6f74adb07da',
+    });
+  });
+
+  // The latin subsets the web pages load (lib/font-files/, Google Fonts' cut) are what the earlier,
+  // converted files were made from. IBM's files hold more characters than those, and of the subset's
+  // own characters lack only the ones listed: spaces and marks Google's build adds.
+  it.each([
+    [
+      'IBMPlexSans-Regular.ttf',
+      'IBMPlexSans',
+      'ibm-plex-sans.woff2',
+      [0x2002, 0x2009, 0x200b, 0xfeff, 0xfffd],
+    ],
+    [
+      'IBMPlexSansCondensed-SemiBold.ttf',
+      'IBMPlexSansCond-SmBld',
+      'ibm-plex-sans-condensed-600.woff2',
+      [],
+    ],
+    [
+      'IBMPlexMono-Regular.ttf',
+      'IBMPlexMono',
+      'ibm-plex-mono-400.woff2',
+      [0xa4, 0x2032, 0x2033, 0x2215],
+    ],
+  ])('%s carries IBM’s name and more than the latin subset', (file, name, subset, lacks) => {
+    type Font = { postscriptName: string; copyright: string; characterSet: number[] };
+    const open = (p: string) =>
+      fontkit.create(readFileSync(path.join(process.cwd(), p))) as never as Font;
+    const font = open(path.join(FONT_DIR, file));
+    const latin = open(path.join('lib/font-files', subset));
+    expect(font.postscriptName).toBe(name);
+    expect(font.copyright).toMatch(/IBM Corp/);
+    const has = new Set(font.characterSet);
+    expect(latin.characterSet.filter((c) => !has.has(c))).toEqual(lacks);
+    expect(font.characterSet.length).toBeGreaterThan(2 * latin.characterSet.length);
+    // Latin Extended-A, which the latin subset drops.
+    expect(has.has('Ł'.codePointAt(0)!)).toBe(true);
+    expect(latin.characterSet.includes('Ł'.codePointAt(0)!)).toBe(false);
+  });
+
+  it('leave the Geist files on disk, unreferenced, for a later cleanup (issue #426)', () => {
+    expect(sha('Geist-Regular.ttf')).toBe(
+      '2c460a7a71063e53491f343d44b382267bc0cf496e31db64865f962af3152e68',
+    );
+    expect(Object.values(FONT_FILES).join(' ')).not.toMatch(/geist/i);
+  });
+});
+
+describe('what the file is set in, and coloured with (issue #426)', () => {
+  /** The BaseFont of each font the file embeds, without its subset tag. */
+  async function fontNamesOf(bytes: Uint8Array): Promise<string[]> {
+    const pdf = await PDFDocument.load(bytes);
+    const names = new Set<string>();
+    for (const [, obj] of pdf.context.enumerateIndirectObjects()) {
+      if (!(obj instanceof PDFDict)) continue;
+      if (obj.get(PDFName.of('Type')) !== PDFName.of('Font')) continue;
+      const base = obj.get(PDFName.of('BaseFont'));
+      if (base instanceof PDFName) names.add(base.decodeText().replace(/^[A-Z]{6}\+/, ''));
+    }
+    return [...names].sort();
+  }
+
+  it('embeds IBM Plex, under IBM’s PostScript names, and no Geist', async () => {
+    const names = await fontNamesOf(await renderPdf(AUDIT));
+    expect(names).toEqual(['IBMPlexMono', 'IBMPlexSans', 'IBMPlexSansCond-SmBld']);
+    expect(names.join(' ')).not.toMatch(/geist/i);
+  });
+
+  it('names each page font resource after its font’s BaseFont, so the two agree', async () => {
+    const pdf = await PDFDocument.load(await renderPdf(AUDIT));
+    let seen = 0;
+    for (const page of pdf.getPages()) {
+      const fonts = page.node.Resources()?.lookupMaybe(PDFName.of('Font'), PDFDict);
+      for (const [key, ref] of fonts?.entries() ?? []) {
+        const font = pdf.context.lookup(ref, PDFDict);
+        const base = font.lookup(PDFName.of('BaseFont'), PDFName).decodeText();
+        expect(key.decodeText().startsWith(base + '-'), `${key.decodeText()} / ${base}`).toBe(true);
+        expect(font.get(PDFName.of('ToUnicode'))).toBeDefined();
+        seen++;
+      }
+    }
+    expect(seen).toBeGreaterThanOrEqual(3);
+  });
+
+  it('keeps its text readable: pdf.js extracts the drawn words from every face', async () => {
+    const { texts, bytes } = await textsReachingTheFile(AUDIT);
+    const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+    const loading = pdfjs.getDocument({
+      data: bytes.slice(),
+      useSystemFonts: false,
+      disableFontFace: true,
+    });
+    const doc = await loading.promise;
+    let extracted = '';
+    for (let i = 1; i <= doc.numPages; i++) {
+      const content = await (await doc.getPage(i)).getTextContent();
+      for (const item of content.items) if ('str' in item) extracted += item.str + '\n';
+    }
+    await loading.destroy();
+    const squash = (s: string) => s.replace(/\s+/g, '');
+    expect(extracted).not.toContain('�');
+    // Each string pdf-lib was given to draw is found in the extracted text.
+    const all = squash(extracted);
+    for (const t of texts) expect(all, t).toContain(squash(t));
+  }, 60_000);
+
+  it('draws with v2 light token values, read from styles/v2/tokens.css', () => {
+    const tokens = readFileSync(path.join(process.cwd(), 'styles/v2/tokens.css'), 'utf8');
+    const light = tokens.slice(0, tokens.indexOf('@media (prefers-color-scheme: dark)'));
+    for (const [name, value] of Object.entries(PDF_TOKENS)) {
+      expect(new RegExp(`${name}:\\s*([^;]+);`).exec(light)?.[1]?.trim(), name).toBe(value);
+    }
+  });
+
+  it('gives pdf-lib those colours for text and rules, and no other', async () => {
+    const colours = new Set<string>();
+    const hex = (c: { red: number; green: number; blue: number }) =>
+      '#' +
+      [c.red, c.green, c.blue]
+        .map((v) =>
+          Math.round(v * 255)
+            .toString(16)
+            .padStart(2, '0'),
+        )
+        .join('');
+    const text = PDFPage.prototype.drawText;
+    const line = PDFPage.prototype.drawLine;
+    const rect = PDFPage.prototype.drawRectangle;
+    vi.spyOn(PDFPage.prototype, 'drawText').mockImplementation(function (this: PDFPage, t, o) {
+      colours.add(hex(o!.color as never));
+      return text.call(this, t, o);
+    });
+    vi.spyOn(PDFPage.prototype, 'drawLine').mockImplementation(function (this: PDFPage, o) {
+      colours.add(hex(o.color as never));
+      return line.call(this, o);
+    });
+    vi.spyOn(PDFPage.prototype, 'drawRectangle').mockImplementation(function (this: PDFPage, o) {
+      colours.add(hex(o!.color as never));
+      return rect.call(this, o);
+    });
+    await renderPdf(AUDIT);
+    expect(colours.size).toBeGreaterThan(1);
+    for (const c of colours) expect(Object.values(PDF_TOKENS)).toContain(c);
   });
 });
 
@@ -93,13 +250,12 @@ describe('renderPdf', () => {
     for (const page of pdf.getPages()) {
       expect(page.getSize()).toEqual({ width: 595.28, height: 841.89 });
     }
-    // The three font files are 402,436 bytes together; a file that held them whole would be larger.
+    // Each font is embedded as a subset: the file is smaller than the three font files together.
     const whole = Object.values(FONT_FILES).reduce(
       (n, f) => n + readFileSync(path.join(process.cwd(), FONT_DIR, f)).length,
       0,
     );
-    expect(whole).toBe(402_436);
-    expect(bytes.length).toBeLessThan(whole / 4);
+    expect(bytes.length).toBeLessThan(whole / 2);
   });
 
   it('gives pdf-lib the texts drawDoc draws, in order, and no other', async () => {

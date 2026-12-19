@@ -12,13 +12,7 @@ import { ALLOWLIST_PATH, generate, readAllowlist, type Allowlist } from './rule-
 const FIRST: Allowlist = {
   description:
     'The v1 markers and v2 rule breaks in source on the day the guard was added (issue #423), per rule and file. apps/web/__tests__/v2/v1-leftovers-guard.test.ts fails on a new file/rule pair, on more hits than maxCount, on a maxCount above the count on disk, and on an entry whose file is gone, so this list can only shrink. Entries with `approved` are exceptions the issue names as approved, not to fix.',
-  notes: [
-    {
-      file: 'apps/web/lib/v2/copy/product.ts',
-      what: "The Product page's chapter numbering, n: '01' to '04' (rule 10 forbids 01/02/03 numbering).",
-      status: 'Owner decision pending. Not a guard failure and not changed by this phase.',
-    },
-  ],
+  notes: [],
   entries: [],
 };
 

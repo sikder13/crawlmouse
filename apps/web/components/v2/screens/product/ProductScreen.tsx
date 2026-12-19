@@ -40,26 +40,14 @@ const Mark = ({ label }: { label: string | null }) =>
     </>
   ) : null;
 
-/** A chapter's head: its number and name (the thread's node), the h2, and the lead. */
-function Head({
-  n,
-  kicker,
-  h2,
-  lead,
-  carry,
-}: {
-  n: string;
-  kicker: string;
-  h2: string;
-  lead?: string;
-  carry?: string;
-}) {
+/**
+ * A chapter's head: the h2 (the thread's node) and the lead. No chapter number or kicker label
+ * (rule 10; owner decision of 15 December on issue #426).
+ */
+function Head({ h2, lead, carry }: { h2: string; lead?: string; carry?: string }) {
   return (
     <div className={c('hd')}>
       <div>
-        <span className={c('pillk')} data-kicker="">
-          <b>{n}</b> {kicker}
-        </span>
         <h2>{h2}</h2>
       </div>
       {lead || carry ? (
@@ -253,8 +241,6 @@ export function ProductScreen({
             <section className={c('chap')} id="access" data-node="">
               <div className={c('wrap')}>
                 <Head
-                  n={ch.access.n}
-                  kicker={ch.access.kicker}
                   h2={ch.access.h2}
                   lead={ch.access.lead}
                   carry={`${COPY.example}: ${ex.host}, ${ex.date}`}
@@ -265,12 +251,7 @@ export function ProductScreen({
 
             <section className={c('chap')} id="grade" data-node="">
               <div className={c('wrap')}>
-                <Head
-                  n={ch.grade.n}
-                  kicker={ch.grade.kicker}
-                  h2={ch.grade.h2}
-                  lead={ch.grade.lead}
-                />
+                <Head h2={ch.grade.h2} lead={ch.grade.lead} />
                 <div className={c('g2')}>
                   <Frame badge={ex.label} head={`${ex.host} · ${ex.date}`} className="gcard">
                     <div className={c('fbd')}>
@@ -389,8 +370,6 @@ export function ProductScreen({
             <section className={c('chap')} id="fix" data-node="">
               <div className={c('wrap')}>
                 <Head
-                  n={ch.fix.n}
-                  kicker={ch.fix.kicker}
                   h2={ch.fix.h2}
                   lead={ch.fix.lead}
                   carry={COPY.fix.carry(data.fix.rank, data.fix.of)}
@@ -443,12 +422,7 @@ export function ProductScreen({
             {data.recheck ? (
               <section className={c('chap')} id="proven" data-node="">
                 <div className={c('wrap')}>
-                  <Head
-                    n={ch.proven.n}
-                    kicker={ch.proven.kicker}
-                    h2={ch.proven.h2}
-                    lead={ch.proven.lead}
-                  />
+                  <Head h2={ch.proven.h2} lead={ch.proven.lead} />
                   <div className={c('ba2')}>
                     <div>
                       <div className={c('micro mut')}>{COPY.recheck.before(data.recheck.fix)}</div>
@@ -470,12 +444,7 @@ export function ProductScreen({
 
             <section className={c('chap')} id="watched" data-node="">
               <div className={c('wrap')}>
-                <Head
-                  n={ch.watched.n}
-                  kicker={ch.watched.kicker}
-                  h2={ch.watched.h2}
-                  lead={ch.watched.lead}
-                />
+                <Head h2={ch.watched.h2} lead={ch.watched.lead} />
                 <div className={c('split2')}>
                   <Frame badge={COPY.watch.account} head={COPY.watch.head}>
                     <div className={c('fbd mon')}>
@@ -545,12 +514,7 @@ export function ProductScreen({
 
             <section className={c('chap')} id="audit" data-node="">
               <div className={c('wrap')}>
-                <Head
-                  n={ch.audit.n}
-                  kicker={ch.audit.kicker}
-                  h2={ch.audit.h2(log.total)}
-                  lead={ch.audit.lead(log.pages)}
-                />
+                <Head h2={ch.audit.h2(log.total)} lead={ch.audit.lead(log.pages)} />
                 <Frame
                   badge={ex.label}
                   head={`${ex.host} · ${COPY.log.head}`}
@@ -605,12 +569,7 @@ export function ProductScreen({
             {data.agency ? (
               <section className={c('chap')} id="agencies" data-node="">
                 <div className={c('wrap')}>
-                  <Head
-                    n={ch.agencies.n}
-                    kicker={ch.agencies.kicker}
-                    h2={ch.agencies.h2}
-                    lead={data.agency.lead}
-                  />
+                  <Head h2={ch.agencies.h2} lead={data.agency.lead} />
                   <div className={c('agsplit')}>
                     <Frame
                       badge={COPY.agency.example}
@@ -715,7 +674,7 @@ export function ProductScreen({
 
             <section className={c('chap')} id="how" data-node="">
               <div className={c('wrap')}>
-                <Head n={ch.how.n} kicker={ch.how.kicker} h2={ch.how.h2} lead={ch.how.lead} />
+                <Head h2={ch.how.h2} lead={ch.how.lead} />
                 <div className={c('how')}>
                   {COPY.how.map((h) => (
                     <div key={h.head} className={c('card')}>
@@ -759,12 +718,7 @@ export function ProductScreen({
 
             <section className={c('chap')} id="plans" data-node="">
               <div className={c('wrap')}>
-                <Head
-                  n={ch.plans.n}
-                  kicker={ch.plans.kicker}
-                  h2={ch.plans.h2}
-                  lead={ch.plans.lead(data.plans.trialLengthDays)}
-                />
+                <Head h2={ch.plans.h2} lead={ch.plans.lead(data.plans.trialLengthDays)} />
                 <table className={c('ptab')}>
                   <thead>
                     <tr>

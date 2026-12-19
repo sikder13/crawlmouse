@@ -61,6 +61,44 @@ describe('the hero’s evidence', () => {
   });
 });
 
+describe('the chapters (rule 10; owner decision on issue #426)', () => {
+  it('render no 01/02/03/04 numbering and no kicker label, and keep their headings', () => {
+    const doc = render();
+    const main = doc.querySelector('main')!;
+    expect(main.querySelectorAll('[data-kicker]')).toHaveLength(0);
+    // No element whose own text is a chapter number.
+    for (const el of main.querySelectorAll('*')) {
+      const own = [...el.childNodes]
+        .filter((n) => n.nodeType === 3)
+        .map((n) => n.textContent!.trim())
+        .join(' ')
+        .trim();
+      expect(own, el.outerHTML.slice(0, 120)).not.toMatch(/^0[1-9]$/);
+    }
+    // Each chapter's head is its h2 alone, and the h2s are unchanged.
+    const chapters = [...main.querySelectorAll('[data-node]')];
+    expect(chapters.length).toBeGreaterThanOrEqual(4);
+    const heads = chapters.map((n) => n.querySelector('h2')?.textContent);
+    for (const h2 of [
+      PRODUCT_COPY.chapters.access.h2,
+      PRODUCT_COPY.chapters.grade.h2,
+      PRODUCT_COPY.chapters.fix.h2,
+      PRODUCT_COPY.chapters.proven.h2,
+    ])
+      expect(heads).toContain(h2);
+    const titles: string[] = Object.values(PRODUCT_COPY.chapters).flatMap((ch) =>
+      typeof ch.h2 === 'string' ? [ch.h2] : [],
+    );
+    const chapterH2s = [...main.querySelectorAll('h2')].filter((h) =>
+      titles.includes(h.textContent!),
+    );
+    expect(chapterH2s.length).toBe(titles.length);
+    for (const h2 of chapterH2s) {
+      expect(h2.previousElementSibling?.outerHTML ?? null, h2.textContent!).toBeNull();
+    }
+  });
+});
+
 describe('the page', () => {
   it('carries the product’s logo: the header’s and the footer’s brand are the shared BrandLink', () => {
     const shared = new JSDOM(renderToStaticMarkup(<BrandLink />)).window.document.body.innerHTML;
