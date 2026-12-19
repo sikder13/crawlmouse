@@ -114,6 +114,24 @@ describe('the /login comparison in visual.spec.ts', () => {
   });
 });
 
+/**
+ * The one comparison option visual.spec.ts may set outside LOGIN_SCREENSHOT: the Subprocessors
+ * kept-page capture at SHADE_THRESHOLD (kept-native.ts), chosen by its slug.
+ */
+const SUBPROCESSORS_SHADE = 'shaded ? { threshold: SHADE_THRESHOLD } : {}';
+const SUBPROCESSORS_SHADED = "const shaded = p.slug === 'subprocessors';";
+
+/**
+ * Comparison options in visual.spec.ts other than the /login LOGIN_SCREENSHOT call and the one
+ * Subprocessors SHADE_THRESHOLD use. Returns the offending matches; empty when there are none.
+ */
+function otherOptions(spec: string): string[] {
+  const shade = spec.split(SUBPROCESSORS_SHADE).length - 1;
+  if (shade !== 1) return [`${shade} Subprocessors SHADE_THRESHOLD uses, expected 1`];
+  const rest = spec.replace(SUBPROCESSORS_SHADE, '');
+  return rest.match(/maxDiffPixel\w*|\bthreshold\b\s*[:,}]/g) ?? [];
+}
+
 describe('which captures visual.spec.ts compares with the /login options', () => {
   const spec = readFileSync(join(VISUAL, 'visual.spec.ts'), 'utf8');
 
@@ -131,6 +149,56 @@ describe('which captures visual.spec.ts compares with the /login options', () =>
       /if \(isLoginPreview\(p\.path\)\) await expect\(page\)\.toHaveScreenshot\(name, LOGIN_SCREENSHOT\);\s*else await expect\(page\)\.toHaveScreenshot\(name\);/,
     );
     expect(spec.match(/LOGIN_SCREENSHOT\)/g)).toHaveLength(1);
-    expect(spec).not.toMatch(/maxDiffPixel|threshold:/);
+    expect(otherOptions(spec)).toEqual([]);
+  });
+
+  it('allows SHADE_THRESHOLD on the Subprocessors kept-page capture only', () => {
+    expect(spec).toContain(SUBPROCESSORS_SHADED);
+    expect(spec.split(SUBPROCESSORS_SHADE)).toHaveLength(2);
+    expect(spec).toMatch(
+      /toHaveScreenshot\(\s*`kept-\$\{p\.slug\}-v2-\$\{width\}-\$\{colorScheme\}\.png`,\s*shaded \? \{ threshold: SHADE_THRESHOLD \} : \{\},\s*\);/,
+    );
+  });
+
+  it('fails when another option is added anywhere in visual.spec.ts', () => {
+    const mutated = [
+      // a threshold on another capture
+      spec.replace(
+        'toHaveScreenshot(`footer-${width}-${colorScheme}.png`)',
+        'toHaveScreenshot(`footer-${width}-${colorScheme}.png`, { threshold: 0.3 })',
+      ),
+      // a threshold on the other preview captures
+      spec.replace(
+        'else await expect(page).toHaveScreenshot(name);',
+        'else await expect(page).toHaveScreenshot(name, { threshold: 0.3 });',
+      ),
+      // an option on the /login captures beside LOGIN_SCREENSHOT
+      spec.replace(
+        'toHaveScreenshot(name, LOGIN_SCREENSHOT)',
+        'toHaveScreenshot(name, { ...LOGIN_SCREENSHOT, threshold: 0.3 })',
+      ),
+      // a ratio or a pixel count on a mail capture
+      spec.replace(
+        'toHaveScreenshot(`${p.slug}-${width}-${colorScheme}.png`)',
+        'toHaveScreenshot(`${p.slug}-${width}-${colorScheme}.png`, { maxDiffPixelRatio: 0.5 })',
+      ),
+      spec.replace(
+        'toHaveScreenshot(`${p.slug}-${width}-${colorScheme}.png`)',
+        'toHaveScreenshot(`${p.slug}-${width}-${colorScheme}.png`, { maxDiffPixels: 900 })',
+      ),
+      // a second SHADE_THRESHOLD use, or the shorthand form
+      spec.replace(
+        'toHaveScreenshot(`kept-${p.slug}-v1-${width}.png`)',
+        'toHaveScreenshot(`kept-${p.slug}-v1-${width}.png`, shaded ? { threshold: SHADE_THRESHOLD } : {})',
+      ),
+      spec.replace(
+        'toHaveScreenshot(`kept-${p.slug}-v1-${width}.png`)',
+        'toHaveScreenshot(`kept-${p.slug}-v1-${width}.png`, { threshold })',
+      ),
+    ];
+    for (const m of mutated) {
+      expect(m).not.toBe(spec);
+      expect(otherOptions(m)).not.toEqual([]);
+    }
   });
 });
