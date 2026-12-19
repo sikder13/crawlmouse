@@ -8,8 +8,8 @@
  *
  * `capture` fetches each page (the list below, and every /blog/<slug> and /authors/<slug> URL in the
  * server's /sitemap.xml) without following redirects and records: the status and Location; the
- * stylesheets linked (each href and the sha256 of the file it serves); the title, canonical, robots
- * meta, every og: and twitter: meta in order, the JSON-LD blocks parsed, the h1 texts; and the
+ * stylesheets linked (each href and the sha256 of the file it serves); the title, description
+ * meta, canonical, robots meta, every og: and twitter: meta in order, the JSON-LD blocks parsed, the h1 texts; and the
  * `<main>` HTML. The whole document is read, not only <head>, because Next can stream metadata into
  * the body. On /ai-readiness-checker the form's container (the parent of the one <form>) is emptied
  * in `main` and its form's own attributes are recorded as `form`: that is the one part of a kept
@@ -68,6 +68,7 @@ async function capture(base, path, cssCache) {
     location: res.headers.get('location'),
     stylesheets,
     title: document.title,
+    description: attr('meta[name="description"]', 'content'),
     canonical: attr('link[rel="canonical"]', 'href'),
     robots: attr('meta[name="robots"]', 'content'),
     og: [...document.querySelectorAll('meta[property^="og:"]')].map((m) => [
@@ -109,6 +110,7 @@ if (mode === 'capture') {
           'status',
           'location',
           'title',
+          'description',
           'canonical',
           'robots',
           'og',

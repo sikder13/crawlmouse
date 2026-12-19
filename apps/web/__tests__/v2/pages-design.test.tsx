@@ -404,26 +404,23 @@ describe('/agencies on the design', () => {
 });
 
 describe('/status on the design', () => {
-  const sheet = () => css('app/(v2-kept)/_lib/StatusShell.module.css');
+  const sheet = () => css('components/v2/screens/status/StatusScreen.module.css');
 
-  it('is v1’s content in the status frame, directly under the shell', async () => {
+  it('is drawn natively in the long-form frame, directly under the shell (issue #425)', async () => {
     const { default: Page } = await import('../../app/(v2-kept)/v2-kept/status/page');
     const doc = docOf(renderToStaticMarkup(Page() as ReactElement));
-    const content = doc.querySelector('[data-v2-shell] > [data-v1-content]')!;
-    expect(content.hasAttribute('data-v2-status')).toBe(true);
-    expect(content.className).toMatch(mod('status'));
-    expect(doc.querySelector('[data-v2-status-frame]')!.className).toMatch(mod('frame'));
+    const content = doc.querySelector('[data-v2-shell] > [data-v2-native]')!;
+    expect(content).not.toBeNull();
+    expect(doc.querySelector('[data-v1-content]')).toBeNull();
+    expect(doc.querySelector('[data-v2-legal-frame]')!.className).toMatch(mod('frame'));
     expect(doc.querySelector('[data-v2-kept]')).toBeNull();
     expect(doc.querySelectorAll('h1')).toHaveLength(1);
     expect(doc.querySelectorAll('main')).toHaveLength(1);
+    const main = content.querySelector('main[data-v2-status]')!;
+    expect(main.className).toMatch(mod('main'));
     // The two facts, as cards, then the support line.
-    expect([...content.querySelector('main')!.children].map((el) => el.tagName)).toEqual([
-      'H1',
-      'P',
-      'DIV',
-      'DIV',
-      'P',
-    ]);
+    expect([...main.children].map((el) => el.tagName)).toEqual(['H1', 'P', 'DIV', 'DIV', 'P']);
+    expect(main.querySelectorAll(':scope > div')[0]!.className).toMatch(mod('card'));
   }, 60_000);
 
   it('the visual harness draws the same frame', async () => {
@@ -431,44 +428,44 @@ describe('/status on the design', () => {
     const html = renderToStaticMarkup((await KEPT_RENDERS.status!()) as ReactElement);
     expect(html).toContain('data-v2-status=""');
     expect(html).not.toContain('data-v2-kept');
+    expect(html).not.toContain('data-v1-content');
   }, 60_000);
 
   it('draws the narrow long-form column, the facts as cards, the commit wrapping anywhere', () => {
-    expect(rule(sheet(), '.status :global(main)')).toMatchObject({
+    expect(rule(sheet(), '.main')).toMatchObject({
       'max-width': 'calc(560px + 2 * var(--v2-gutter))',
       padding: '56px var(--v2-gutter) 96px',
     });
-    expect(rule(sheet(), '.status h1')).toMatchObject({
+    expect(rule(sheet(), '.title')).toMatchObject({
       'font-size': '40px',
+      'font-weight': '600',
       'line-height': '1.1',
+      'text-wrap': 'balance',
     });
-    expect(rule(sheet(), '.status :global(main) > div')).toMatchObject({
+    expect(rule(sheet(), '.card')).toMatchObject({
       padding: '24px',
       'border-radius': '8px',
       background: 'var(--v2-s1)',
     });
-    expect(rule(sheet(), '.status [data-status-measured] > p:first-child')).toMatchObject({
-      'font-size': '20px',
-    });
-    expect(rule(sheet(), '.status :global(main) > div p')).toMatchObject({
-      'overflow-wrap': 'anywhere',
-    });
-    expect(rule(sheet(), '.status :global(main) > p:last-child')).toMatchObject({
-      'margin-top': '24px',
+    expect(rule(sheet(), '.state')).toMatchObject({ 'font-size': '20px', 'font-weight': '600' });
+    expect(rule(sheet(), '.card p')).toMatchObject({ 'overflow-wrap': 'anywhere' });
+    expect(rule(sheet(), '.support')).toMatchObject({
+      margin: '24px 0 0',
       'font-size': '15px',
     });
   });
 
   it('on a phone: a 30px title, the facts at 16.5px, the cards keeping their 24px padding', () => {
-    expect(rule(sheet(), '.status h1', PHONE)).toMatchObject({ 'font-size': '30px' });
-    // The design's 390px screen keeps the cards' 24px (mk.css's later `.lf .box` wins there).
-    const phone = rule(sheet(), '.status :global(main) > div', PHONE);
-    expect(phone).toEqual({ 'font-size': '16.5px' });
+    expect(rule(sheet(), '.title', PHONE)).toMatchObject({ 'font-size': '30px' });
+    expect(rule(sheet(), '.main', PHONE)).toMatchObject({ 'font-size': '16.5px' });
+    // The design's 390px screen keeps the cards' 24px: the phone block sets no card rule.
+    const phone = sheet().slice(sheet().indexOf(PHONE));
+    expect(phone).not.toMatch(/\.card/);
   });
 
-  it('prints the content only', () => {
-    expect(sheet()).toMatch(
-      /@media print\s*\{\s*\.frame > \[data-v2-shell\] > header,\s*\.frame > \[data-v2-shell\] > \[data-v2-footer\]\s*\{\s*display: none;/,
+  it('prints the content only: the long-form frame hides the header and footer', () => {
+    expect(css('components/v2/screens/legal/LongformScreen.module.css')).toMatch(
+      /@media print\s*\{\s*\.frame > \[data-v2-shell\] > header,\s*\.frame > \[data-v2-shell\] > \[data-v2-footer\],/,
     );
   });
 });
@@ -478,7 +475,7 @@ describe('the file, section by section (note 026.2)', () => {
     help: () => css('components/v2/screens/help/Help.module.css'),
     developers: () => css('components/v2/screens/developers/DevelopersScreen.module.css'),
     agencies: () => css('components/v2/screens/agencies/AgenciesScreen.module.css'),
-    status: () => css('app/(v2-kept)/_lib/StatusShell.module.css'),
+    status: () => css('components/v2/screens/status/StatusScreen.module.css'),
   };
 
   it('balances each page’s title and section heads, as the design does', () => {
@@ -489,9 +486,7 @@ describe('the file, section by section (note 026.2)', () => {
     expect(rule(sheets.agencies(), '.page h1,\n.page h2')).toMatchObject({
       'text-wrap': 'balance',
     });
-    expect(rule(sheets.status(), '.status h1,\n.status h2')).toMatchObject({
-      'text-wrap': 'balance',
-    });
+    expect(rule(sheets.status(), '.title')).toMatchObject({ 'text-wrap': 'balance' });
   });
 
   it('bullets an article’s lists, as the design does', () => {

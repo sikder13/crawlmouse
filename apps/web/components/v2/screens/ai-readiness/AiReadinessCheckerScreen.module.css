@@ -1,0 +1,270 @@
+/*
+ * /ai-readiness-checker drawn as the /check pages are (D2's v2-tools.html, handoff
+ * footer-pages.md §3): the title, its line and the audit form at reading width, then the sections,
+ * the steps as three cards in a row, the questions as a ruled list.
+ */
+
+/* No box of its own: it is here so print can reach the shell's header and footer. */
+.frame {
+  display: contents;
+}
+
+.checker {
+  flex: 1;
+  color: var(--v2-fg2);
+  font-family: var(--v2-font-body);
+  font-size: var(--v2-text-body);
+  line-height: var(--v2-line-body);
+}
+
+.main {
+  width: 100%;
+  max-width: var(--v2-wrap-max);
+  margin: 0 auto;
+  padding: 56px var(--v2-gutter) 96px;
+  box-sizing: border-box;
+}
+
+/* The top: the title, its line and the form, left-aligned at reading width. */
+.top {
+  max-width: 760px;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--v2-font-display);
+  font-size: 46px;
+  font-weight: 600;
+  line-height: 1.06;
+  letter-spacing: -0.02em;
+  color: var(--v2-fg);
+  text-wrap: balance;
+}
+
+.lead {
+  margin: 16px 0 0;
+  max-width: 60ch;
+  font-size: 19px;
+  line-height: 1.55;
+  color: var(--v2-fg2);
+}
+
+.formBox {
+  margin-top: 28px;
+}
+
+.form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  max-width: 640px;
+}
+
+.form > div {
+  flex: 1 1 240px;
+  text-align: left;
+}
+
+.form input {
+  height: 52px;
+  font-size: 16px;
+}
+
+.form button {
+  flex: none;
+  min-height: 52px;
+  padding: 0 22px;
+  font-size: 16px;
+}
+
+/* The body: headings, text at reading width. */
+.section {
+  margin-top: 64px;
+}
+
+.heading {
+  margin: 0;
+  max-width: 30ch;
+  font-family: var(--v2-font-display);
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--v2-fg);
+  text-wrap: balance;
+}
+
+.section > p {
+  margin: 16px 0 0;
+  max-width: 68ch;
+  font-size: 17px;
+  line-height: 1.7;
+  color: var(--v2-fg2);
+}
+
+.checker strong {
+  font-weight: 600;
+  color: var(--v2-fg);
+}
+
+.section a {
+  color: var(--v2-sec);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.section a:focus-visible {
+  outline: 2px solid var(--v2-focus);
+  outline-offset: 2px;
+}
+
+/* How it works: three numbered cards in a row. */
+.steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+  color: var(--v2-fg2);
+}
+
+.steps > li {
+  counter-increment: step;
+  padding: 20px;
+  border: 1px solid var(--v2-line);
+  border-radius: var(--v2-radius-surface);
+  background: var(--v2-s1);
+  box-shadow: var(--v2-card-shadow);
+  font-size: 15.5px;
+  line-height: 1.6;
+  color: var(--v2-fg2);
+}
+
+.steps > li::before {
+  content: counter(step);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin-bottom: 12px;
+  border: 1px solid var(--v2-line);
+  border-radius: 50%;
+  font: 600 14px var(--v2-font-mono);
+  color: var(--v2-fg);
+}
+
+.steps > li > strong {
+  display: block;
+  margin-bottom: 6px;
+  font-family: var(--v2-font-display);
+  font-size: 17px;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+
+/* The questions, a ruled list. */
+.faq {
+  max-width: 68ch;
+  margin: 20px 0 0;
+}
+
+.faq > div {
+  padding: 18px 0;
+  border-top: 1px solid var(--v2-line2);
+}
+
+.faq > div:last-child {
+  border-bottom: 1px solid var(--v2-line2);
+}
+
+.faq dt {
+  font-family: var(--v2-font-display);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  color: var(--v2-fg);
+}
+
+.faq dd {
+  margin: 8px 0 0;
+  font-size: 16px;
+  line-height: 1.65;
+  color: var(--v2-fg2);
+}
+
+/* A printed page is its content: no header, no footer. */
+@media print {
+  .frame > [data-v2-shell] > header,
+  .frame > [data-v2-shell] > [data-v2-footer] {
+    display: none;
+  }
+
+  .frame > [data-v2-shell] {
+    min-height: 0;
+    background: Canvas !important;
+    color-scheme: light !important;
+  }
+
+  .checker,
+  .checker * {
+    color: CanvasText !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+}
+
+/* The gutter narrows where the product wrap's does (layout.module.css), as on the /check pages. */
+@media (max-width: 760px) {
+  .main {
+    padding-left: var(--v2-gutter-phone);
+    padding-right: var(--v2-gutter-phone);
+  }
+}
+
+@media (max-width: 879px) {
+  .steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .main {
+    padding-top: 32px;
+    padding-bottom: 64px;
+  }
+
+  .section {
+    margin-top: 48px;
+  }
+
+  .title {
+    font-size: 32px;
+  }
+
+  .lead {
+    font-size: 17px;
+  }
+
+  .heading {
+    font-size: 24px;
+  }
+
+  .form {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .form > div {
+    flex: none;
+  }
+
+  .form button {
+    width: 100%;
+  }
+}

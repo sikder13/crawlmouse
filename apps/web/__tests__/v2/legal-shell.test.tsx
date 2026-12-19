@@ -1,6 +1,7 @@
 /**
- * RC-08: the legal pages on the v2 design. The words are the v1 page's own output, so a layout change
- * cannot alter legal text; `kept-pages.test.tsx` holds the markup equal to v1's.
+ * RC-08: the legal pages on the v2 design, drawn natively since issue #425
+ * (`components/v2/screens/legal`); `kept-pages.test.tsx` holds their words, headings and links
+ * equal to v1's page's.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,6 +16,7 @@ const PAGES = [
   ['/aup', () => import('../../app/(v2-kept)/v2-kept/aup/page')],
   ['/subprocessors', () => import('../../app/(v2-kept)/v2-kept/subprocessors/page')],
   ['/takedown', () => import('../../app/(v2-kept)/v2-kept/takedown/page')],
+  ['/bot', () => import('../../app/(v2-kept)/v2-kept/bot/page')],
 ] as const;
 
 beforeEach(() => vi.stubEnv('V2_CHECKS_PUBLIC', '1'));
@@ -28,8 +30,9 @@ const docOf = async (load: (typeof PAGES)[number][1]) => {
 describe.each(PAGES)('%s on v2', (_path, load) => {
   it('is in the v2 shell and is no longer a kept v1 body', async () => {
     const doc = await docOf(load);
-    expect(doc.querySelector('[data-v2-shell] > [data-v2-legal]')).not.toBeNull();
+    expect(doc.querySelector('[data-v2-shell] > [data-v2-legal][data-v2-native]')).not.toBeNull();
     expect(doc.querySelector('[data-v2-kept]')).toBeNull();
+    expect(doc.querySelector('[data-v1-content]')).toBeNull();
     expect(doc.querySelectorAll('h1')).toHaveLength(1);
     expect(doc.querySelectorAll('main')).toHaveLength(1);
     expect(doc.querySelector('[data-v2-shell] > footer')).not.toBeNull();
@@ -37,7 +40,7 @@ describe.each(PAGES)('%s on v2', (_path, load) => {
 });
 
 describe('what the visual harness draws', () => {
-  it.each(['takedown', 'privacy', 'terms', 'aup', 'subprocessors'])(
+  it.each(['takedown', 'privacy', 'terms', 'aup', 'subprocessors', 'bot'])(
     'the %s preview is the page on the v2 design',
     async (key) => {
       const { KEPT_RENDERS } =
@@ -52,25 +55,28 @@ describe('what the visual harness draws', () => {
 
 describe('printing a legal page', () => {
   const css = readFileSync(
-    join(__dirname, '../../app/(v2-kept)/_lib/LegalShell.module.css'),
+    join(__dirname, '../../components/v2/screens/legal/LongformScreen.module.css'),
     'utf8',
   );
   // The print block runs to the end of the file: the page's own sizes live in longform.module.css.
   const print = css.slice(css.indexOf('@media print'));
 
-  it('hides the header and footer, and prints dark text', () => {
+  it('hides the header, the footer and the contents, and prints dark text on paper', () => {
     expect(css.indexOf('@media print')).toBeGreaterThan(-1);
     expect(print).toMatch(/\.frame > \[data-v2-shell\] > header/);
     expect(print).toMatch(/\.frame > \[data-v2-shell\] > \[data-v2-footer\]/);
+    expect(print).toMatch(/\.legal \[data-v2-contents\]/);
     expect(print).toMatch(/display:\s*none/);
     expect(print).toMatch(
-      /\.legal \*,[^{]*\{[^}]*[\s;{]color: #13161b !important;[^}]*background: transparent !important/,
+      /\.legal \*,[^{]*\{[^}]*[\s;{]color: CanvasText !important;[^}]*background: transparent !important/,
     );
-    expect(print).toMatch(/\.frame > \[data-v2-shell\] \{[^}]*--v2-line: #e2e6eb/);
-    expect(print).toMatch(/\.frame > \[data-v2-shell\] \{[^}]*--v2-ctl: #808996/);
-    expect(print).toMatch(/\.frame > \[data-v2-shell\] \{[^}]*background: #fff !important/);
+    expect(print).toMatch(/\.frame > \[data-v2-shell\] \{[^}]*background: Canvas !important/);
     expect(print).toMatch(/\.frame > \[data-v2-shell\] \{[^}]*color-scheme: light !important/);
     expect(print).toMatch(/\.legal input::placeholder/);
+  });
+
+  it('writes no colour of its own: no raw hex in the file (rule: colours come from tokens.css)', () => {
+    expect(css).not.toMatch(/#[0-9a-f]{3,8}\b/i);
   });
 
   it('those selectors name what the page draws', async () => {
