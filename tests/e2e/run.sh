@@ -41,12 +41,13 @@ stop() {
   echo "ports after: $WEB_PORT $(ss -ltnH "sport = :$WEB_PORT" | wc -l) listening, $STANDIN_PORT $(ss -ltnH "sport = :$STANDIN_PORT" | wc -l) listening"
 }
 
-# The build's and the server's environment: CI's placeholders, then the stand-in and the four flags.
+# The build's and the server's environment: CI's placeholders, then the stand-in and the five flags.
+# V2_AGENCY_SALES opens /agency-trial, which journey 4 starts from (it redirects to /agencies without).
 set -a; . ./.env.ci; set +a
 part() { printf '%s' "$@"; }
 export NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:$STANDIN_PORT NEXT_PUBLIC_SUPABASE_ANON_KEY=standin-anon-key
 export SUPABASE_SERVICE_ROLE_KEY=standin-service-role-key NEXT_PUBLIC_BASE_URL=http://localhost:$WEB_PORT
-export V2_ACCOUNT_DOOR=1 V2_PIPELINE=1 V2_CHECKS_PUBLIC=1 V2_BILLING=1
+export V2_ACCOUNT_DOOR=1 V2_PIPELINE=1 V2_CHECKS_PUBLIC=1 V2_BILLING=1 V2_AGENCY_SALES=1
 # A Vercel preview: Turnstile's permissive path and a test-mode Stripe key are allowed there.
 export VERCEL_ENV=preview
 # Sample secrets, built from parts. The webhook secret is the repo's StripeFake's (lib/billing/stripe.fake.ts).
