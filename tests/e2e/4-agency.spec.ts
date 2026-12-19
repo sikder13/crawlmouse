@@ -237,8 +237,12 @@ test('a client report, its share link, the proof page signed out, and the share 
   await visitor.close();
 });
 
-/** The client's contact, who receives the scheduled reports. */
-const CONTACT = 'reader@client-2.walk.example';
+/**
+ * The client's contact, who receives the scheduled reports. The walk account is in its Agency
+ * trial, and a trial account is issued a confirmation only when the contact is the owner's own
+ * address (docs/specs/v2/31-agency.md, Sending, item 3), so the trial owner is the contact here.
+ */
+const CONTACT = qa('agencytrial');
 const sha256 = (v: string) => createHash('sha256').update(v, 'utf8').digest('hex');
 /** The app's directory: `renderPdf` reads its fonts from there (lib/v2/reports/pdf.ts FONT_DIR). */
 const APP_DIR = fileURLToPath(new URL('../../apps/web/', import.meta.url));
@@ -412,7 +416,7 @@ test('R-1: a scheduled client report is mailed with its PDF attached, and its li
   const mails = transport.sent.filter((m) => m.idempotencyKey === `client_report:${reportId}`);
   expect(mails).toHaveLength(1);
   const m = mails[0]!;
-  expect(m.to).toBe(CONTACT);
+  expect(m.to).toBe(qa('agencytrial'));
 
   // The email: the summary, the fixes shipped and the trend, in order, then the report link, the
   // attached file named, and the pause link.
