@@ -12,8 +12,8 @@ import { openPreview } from './pages';
  * - `?state=reopened`: the proof card of a fix a re-check found again ("Not fixed yet").
  * - `?state=locked`: the proof card on Free, on a site with two proven fixes.
  *
- * Each card is snapshotted at 390 and 1280 px, light and dark, after the body's canvas is checked
- * against the theme. Then, on `open`, Copy as Markdown and Retest are clicked. PostHog (its hosts
+ * Each card is snapshotted at 390 and 1280 px, light and dark, after the body's canvas (the v2
+ * shell's background) is checked against the theme. Then, on `open`, Copy as Markdown and Retest are clicked. PostHog (its hosts
  * and the same-origin `/ingest` proxy) and Sentry are aborted on every page; the Retest route is
  * answered inside the test, so no check is queued.
  */
@@ -53,11 +53,20 @@ async function blockTelemetry(page: Page): Promise<string[]> {
 
 let aborted: string[] = [];
 
+/**
+ * The canvas the body shows: the v2 shell's background, which covers the body (the body itself
+ * keeps the app's global colour, under the shell). One shell per page.
+ */
 async function expectCanvas(page: Page, scheme: keyof typeof CANVAS) {
+  await expect(page.locator('body [data-v2-shell]')).toHaveCount(1);
   await expect
-    .poll(() => page.evaluate(() => getComputedStyle(document.body).backgroundColor), {
-      message: `the body's canvas is the ${scheme} theme's`,
-    })
+    .poll(
+      () =>
+        page.evaluate(
+          () => getComputedStyle(document.querySelector('body [data-v2-shell]')!).backgroundColor,
+        ),
+      { message: `the body's canvas is the ${scheme} theme's` },
+    )
     .toBe(CANVAS[scheme]);
 }
 
