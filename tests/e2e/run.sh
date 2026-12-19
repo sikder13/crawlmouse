@@ -82,7 +82,9 @@ elif [ "$(cat .next/WALK_MODE 2>/dev/null || echo default)" != "$WALK_MODE" ]; t
 fi
 
 : > "$LOGS/serve.out"
-setsid pnpm exec tsx "$ROOT/tests/e2e/harness/serve.ts" > "$LOGS/serve.out" 2> "$LOGS/serve.err" < /dev/null &
+# The stand-in reaches app modules that import `server-only`, a package the app does not install; the
+# QA CLI's hook resolves it to a stub for this process, as `qa:seed` does (scripts/package.json).
+setsid pnpm exec tsx --import "$ROOT/scripts/qa/server-only-hook.mjs" "$ROOT/tests/e2e/harness/serve.ts" > "$LOGS/serve.out" 2> "$LOGS/serve.err" < /dev/null &
 GROUPS_STARTED+=($!)
 for i in $(seq 1 120); do [ -s "$LOGS/serve.out" ] && break; sleep 2; done
 [ -s "$LOGS/serve.out" ] || { echo "STAND-IN NOT READY"; tail -20 "$LOGS/serve.err"; stop; exit 1; }

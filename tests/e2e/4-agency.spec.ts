@@ -1,18 +1,7 @@
 import { createHash } from 'node:crypto';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { createClient } from '../../apps/web/node_modules/@supabase/supabase-js';
-import { PDFDocument } from '../../apps/web/node_modules/pdf-lib';
-import { reportMailHandlers } from '../../apps/web/lib/v2/mail/handlers';
-import { memoryLedger, memoryTransport } from '../../apps/web/lib/v2/mail/memory';
-import { supabaseReportMailStore } from '../../apps/web/lib/v2/mail/report-mail-store';
-import { supabaseCheckReader } from '../../apps/web/lib/v2/pipeline/load';
-import {
-  generateReport,
-  supabaseReportBucket,
-  supabaseReportStore,
-} from '../../apps/web/lib/v2/reports/generate-run';
-import { renderPdf } from '../../apps/web/lib/v2/reports/pdf';
-import { supabaseShareFiles } from '../../apps/web/lib/v2/reports/share-store';
+import { register } from 'tsx/esm/api';
 import { expect, test, type Page } from './pw';
 import { QA_HOSTS } from '../../scripts/qa/accounts';
 import { control, events, holdStripe, qa, shot, signIn, sql, STANDIN } from './walk';
@@ -25,6 +14,18 @@ import { control, events, holdStripe, qa, shot, signIn, sql, STANDIN } from './w
  * its summary, fixes shipped and grade trend and the PDF attached, and its link opens the same
  * report signed out; then CC-37 D5: the developer sees no card digits and cannot publish a report.
  */
+/**
+ * supabase-js and pdf-lib are installed for apps/web only, and Node's ES module loader does not
+ * import a package folder by path. A require anchored at apps/web resolves each by name from there.
+ */
+const appRequire = createRequire(new URL('../../apps/web/package.json', import.meta.url));
+const { createClient } = appRequire(
+  '@supabase/supabase-js',
+) as typeof import('../../apps/web/node_modules/@supabase/supabase-js');
+const { PDFDocument } = appRequire(
+  'pdf-lib',
+) as typeof import('../../apps/web/node_modules/pdf-lib');
+
 const J = '4-agency';
 const DEV = 'developer@walk.example';
 /** The Agency trial's first client, as qa:seed adds it (scripts/qa/accounts.ts QA_HOSTS). */
@@ -236,7 +237,52 @@ const APP_DIR = fileURLToPath(new URL('../../apps/web/', import.meta.url));
  * service role, and the real PDF renderer. Only the transport and the ledger are in memory: the
  * walk sends no mail, so the message is read where Resend would be handed it.
  */
-function reportMailer() {
+async function reportMailer() {
+  // Playwright's loader cannot take these modules: they import JSON with no import attribute
+  // (lib/v2/fixtures.ts) and `server-only`, which the app does not install. tsx loads them, with the
+  // QA CLI's hook resolving `server-only` to its stub (scripts/qa/server-only-hook.mjs). tsx's hooks
+  // are on only while these load. (tsx's namespaced `tsImport` stalled on generate-run.ts here.)
+  await import('../../scripts/qa/server-only-hook.mjs');
+  const unregister = register();
+  const load = <T>(path: string) => import(path) as Promise<T>;
+  const loaded = Promise.all([
+    load<typeof import('../../apps/web/lib/v2/mail/handlers')>(
+      '../../apps/web/lib/v2/mail/handlers.ts',
+    ),
+    load<typeof import('../../apps/web/lib/v2/mail/memory')>(
+      '../../apps/web/lib/v2/mail/memory.ts',
+    ),
+    load<typeof import('../../apps/web/lib/v2/mail/report-mail-store')>(
+      '../../apps/web/lib/v2/mail/report-mail-store.ts',
+    ),
+    load<typeof import('../../apps/web/lib/v2/pipeline/load')>(
+      '../../apps/web/lib/v2/pipeline/load.ts',
+    ),
+    load<typeof import('../../apps/web/lib/v2/reports/generate-run')>(
+      '../../apps/web/lib/v2/reports/generate-run.ts',
+    ),
+    load<typeof import('../../apps/web/lib/v2/reports/pdf')>(
+      '../../apps/web/lib/v2/reports/pdf.ts',
+    ),
+    load<typeof import('../../apps/web/lib/v2/reports/share-store')>(
+      '../../apps/web/lib/v2/reports/share-store.ts',
+    ),
+  ]);
+  let modules: Awaited<typeof loaded>;
+  try {
+    modules = await loaded;
+  } finally {
+    await unregister();
+  }
+  const [
+    { reportMailHandlers },
+    { memoryLedger, memoryTransport },
+    { supabaseReportMailStore },
+    { supabaseCheckReader },
+    { generateReport, supabaseReportBucket, supabaseReportStore },
+    { renderPdf },
+    { supabaseShareFiles },
+  ] = modules;
   // The app resolves its own copy of supabase-js; the client is the same at run time.
   const admin = createClient(STANDIN, process.env.SUPABASE_SERVICE_ROLE_KEY ?? '', {
     auth: { persistSession: false },
@@ -332,7 +378,7 @@ test('R-1: a scheduled client report is mailed with its PDF attached, and its li
   expect(saved.status, saved.body).toBeLessThan(300);
 
   // The contact confirms from the confirmation mail's link: nothing is sent before that.
-  const { handlers, transport } = reportMailer();
+  const { handlers, transport } = await reportMailer();
   expect(await handlers.reportConfirm(site!.id, 'walk-r1')).toBe('sent');
   const confirm = tokenIn(transport.sent[0]!.text, '/s/confirm/', 43);
   await sql(`select public.confirm_report_recipient($1, now())`, [sha256(confirm)]);
