@@ -191,7 +191,12 @@ describe('the simple filters still work', () => {
     expect(await ids([['id', 'in.(1,3)']])).toEqual([1, 3]);
     expect(await ids([['expires_at', 'is.null']])).toEqual([1, 4]);
     expect(await ids([['expires_at', 'not.is.null']])).toEqual([2, 3]);
-    expect(await ids([['id', 'gte.2'], ['id', 'lt.4']])).toEqual([2, 3]);
+    expect(
+      await ids([
+        ['id', 'gte.2'],
+        ['id', 'lt.4'],
+      ]),
+    ).toEqual([2, 3]);
   });
 });
 
