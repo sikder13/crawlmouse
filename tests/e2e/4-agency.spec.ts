@@ -42,11 +42,23 @@ const agency = async () =>
     )
   )[0]!;
 
-/** The agency is a second account: a browser acts in the personal one until it switches. */
+/**
+ * Into the agency, acting in it. The agency is a second account. With no switch recorded, a person
+ * lands by F-105 (lib/v2/account/seat-pick.ts `landingSeat`): the owner, whose personal account holds
+ * no site (qa:seed puts the trial's client on the agency), lands in the one agency they own, so
+ * `/agency` already acts in it. The developer, who only holds a seat on it, lands in their personal
+ * account, and `/agency` offers the switch (AGENCY_COPY.open). Either way the rail then names it.
+ */
 async function openAgency(page: Page): Promise<void> {
   await page.goto('/agency');
-  await page.getByRole('button', { name: 'Open QA Agency Trial' }).click();
-  await page.waitForLoadState('networkidle');
+  const open = page.getByRole('button', { name: 'Open QA Agency Trial' });
+  const acting = page.getByRole('button', { name: 'Account: QA Agency Trial', exact: true });
+  await expect(open.or(acting).first()).toBeVisible();
+  if (await open.isVisible()) {
+    await open.click();
+    await page.waitForLoadState('networkidle');
+  }
+  await expect(acting).toBeVisible();
 }
 
 test('the Agency trial starts through Checkout and the webhook', async ({ page, context }) => {
@@ -84,7 +96,7 @@ test('the Agency trial starts through Checkout and the webhook', async ({ page, 
   expect(delivered.status, delivered.body).toBe(200);
   expect((await agency()).state).toBe('agency_trial');
 
-  // The trial is a second account: the workspace offers the switch into it.
+  // The trial is a second account; its owner, whose personal account holds no site, lands in it.
   await openAgency(page);
   await shot(page, J, 'matrix');
 
