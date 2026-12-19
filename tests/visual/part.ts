@@ -80,6 +80,8 @@ export const ONCE_SPECS = [
   // Opens Home and Product by name; run in every share it opened them cold in the two shares that
   // did not own them, and failed there on page.goto (#345, note 166).
   'footer-meets-page.spec.ts',
+  // Opens the segment error preview and the four loading previews by name (U-1).
+  'loading-error-controls.spec.ts',
 ] as const;
 
 /**
@@ -105,6 +107,7 @@ export const ONCE_GROUPS = {
     'finish.spec.ts',
     'fix-narrow.spec.ts',
     'footer-meets-page.spec.ts',
+    'loading-error-controls.spec.ts',
   ],
   small: [
     'changes-log-fit.spec.ts',
