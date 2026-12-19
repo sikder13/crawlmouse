@@ -73,7 +73,7 @@ describe('A: the labels the issue lists set no capitals', () => {
     ['screens/agencies/AgenciesScreen.module.css', '.grades [data-v2-grade] > div:first-child'],
     ['screens/agencies/AgenciesScreen.module.css', '.plans thead th'],
     ['screens/check/CheckPageScreen.module.css', '.body .crawlerTable thead th'],
-    ['longform/longform.module.css', '.body th'],
+    ['longform/longform.module.css', '.wide th'],
     ['longform/longform.module.css', '.narrow dt'],
     ['longform/longform.module.css', '.tocHead'],
     ['screens/pricing/Pricing.module.css', '.m2 .mat tr.grp td'],
