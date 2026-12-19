@@ -116,6 +116,8 @@ export const ONCE_SPECS = [
   'client-report-table-fit.spec.ts',
   // Opens the same two client report previews and clicks their footer link (R-1).
   'client-report-controls.spec.ts',
+  // Opens the fix-cards preview by name and clicks its ticket and Retest cards (S-10, S-14).
+  'fix-cards.spec.ts',
 ] as const;
 
 /**
@@ -150,6 +152,7 @@ export const ONCE_GROUPS = {
     'product-scroll.spec.ts',
     'reference.spec.ts',
     'app-shell.spec.ts',
+    'fix-cards.spec.ts',
   ],
 } as const satisfies Record<string, readonly (typeof ONCE_SPECS)[number][]>;
 

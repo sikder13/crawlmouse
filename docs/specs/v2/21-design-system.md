@@ -626,6 +626,7 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Fix, challenged site                                | `/v2-preview/screens/fix/challenged`                     | screen    |                                       |
 | Fix, on Pro                                         | `/v2-preview/screens/fix/locked`                         | screen    |                                       |
 | Fix, resolved                                       | `/v2-preview/screens/fix/resolved`                       | screen    |                                       |
+| Fix, kept, proof card resolved                      | `/v2-preview/screens/fix-cards`                          | screen    |                                       |
 | Final-Dashboard-Day0                                | `/v2-preview/screens/dashboard/day0`                     | screen    |                                       |
 | Final-Dashboard                                     | `/v2-preview/screens/dashboard`                          | screen    |                                       |
 | Final-Dashboard-Pro                                 | `/v2-preview/screens/dashboard-pro`                      | screen    |                                       |
