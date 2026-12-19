@@ -20,27 +20,27 @@ rule @ 48.00,342.50 width 499.28
 text semibold 13 ink @ 48.00,360.40: Grade trend
 text semibold 10 ink @ 48.00,383.75: The last 6 checks, oldest first
 text semibold 8.5 muted @ 48.00,398.55: Checked
-text semibold 8.5 muted @ 283.85,398.55: Technical SEO
-text semibold 8.5 muted @ 425.06,398.55: AI readability
+text semibold 8.5 muted @ 279.61,398.55: Technical SEO
+text semibold 8.5 muted @ 422.38,398.55: AI readability
 rule @ 48.00,403.00 width 499.28
 text regular 9 ink @ 48.00,416.95: 25 Oct 2026, 02:34 UTC
-text regular 9 ink @ 283.85,416.95: B (79 of 100)
-text regular 9 ink @ 425.06,416.95: D (41 of 100)
+text regular 9 ink @ 279.61,416.95: B (79 of 100)
+text regular 9 ink @ 422.38,416.95: D (41 of 100)
 text regular 9 ink @ 48.00,433.45: 26 Oct 2026, 13:14 UTC
-text regular 9 ink @ 283.85,433.45: B (79 of 100)
-text regular 9 ink @ 425.06,433.45: D (41 of 100)
+text regular 9 ink @ 279.61,433.45: B (79 of 100)
+text regular 9 ink @ 422.38,433.45: D (41 of 100)
 text regular 9 ink @ 48.00,449.95: 27 Oct 2026, 14:32 UTC
-text regular 9 ink @ 283.85,449.95: B+ (80 of 100)
-text regular 9 ink @ 425.06,449.95: D (41 of 100)
+text regular 9 ink @ 279.61,449.95: B+ (80 of 100)
+text regular 9 ink @ 422.38,449.95: D (41 of 100)
 text regular 9 ink @ 48.00,466.45: 28 Oct 2026, 20:04 UTC
-text regular 9 ink @ 283.85,466.45: B+ (80 of 100)
-text regular 9 ink @ 425.06,466.45: D (41 of 100)
+text regular 9 ink @ 279.61,466.45: B+ (80 of 100)
+text regular 9 ink @ 422.38,466.45: D (41 of 100)
 text regular 9 ink @ 48.00,482.95: 29 Oct 2026, 12:42 UTC
-text regular 9 ink @ 283.85,482.95: B+ (80 of 100)
-text regular 9 ink @ 425.06,482.95: D (41 of 100)
+text regular 9 ink @ 279.61,482.95: B+ (80 of 100)
+text regular 9 ink @ 422.38,482.95: D (41 of 100)
 text regular 9 ink @ 48.00,499.45: 30 Oct 2026, 10:02 UTC
-text regular 9 ink @ 283.85,499.45: B (79 of 100)
-text regular 9 ink @ 425.06,499.45: F (22 of 100)
+text regular 9 ink @ 279.61,499.45: B (79 of 100)
+text regular 9 ink @ 422.38,499.45: F (22 of 100)
 rule @ 48.00,528.00 width 499.28
 text semibold 13 ink @ 48.00,545.90: Grades
 text semibold 11 ink @ 48.00,570.05: Technical SEO
@@ -66,7 +66,7 @@ text semibold 14 ink @ 309.64,718.20: F
 text regular 9 ink @ 48.00,732.45: 41
 text regular 9 ink @ 309.64,732.45: 22
 text regular 9 ink @ 48.00,744.95: PerplexityBot gets a challenge page; product pages are
-text regular 9 ink @ 309.64,744.95: Claude-SearchBot is blocked by robots.txt;
+text regular 9 ink @ 309.64,744.95: Claude-SearchBot is blocked by robots.txt; PerplexityBot
 text regular 9 ink @ 48.00,757.45: empty to the other three.
-text regular 9 ink @ 309.64,757.45: PerplexityBot gets a challenge page; product pages are
-text regular 9 ink @ 309.64,769.95: empty to the other two.
+text regular 9 ink @ 309.64,757.45: gets a challenge page; product pages are empty to the
+text regular 9 ink @ 309.64,769.95: other two.

@@ -13,8 +13,8 @@ text mono 8.5 muted @ 48.00,143.55: 29 Oct 2026, 12:42 UTC
 text mono 8.5 muted @ 309.64,143.55: 30 Oct 2026, 10:02 UTC
 text semibold 14 ink @ 48.00,160.70: —
 text semibold 14 ink @ 309.64,160.70: opened
-text regular 9 ink @ 309.64,174.95: First observed after robots.txt changed Thu 19:40: a
-text regular 9 ink @ 309.64,187.45: group for "User-agent: ClaudeBot" and "User-agent:
+text regular 9 ink @ 309.64,174.95: First observed after robots.txt changed Thu 19:40: a group
+text regular 9 ink @ 309.64,187.45: for "User-agent: ClaudeBot" and "User-agent:
 text regular 9 ink @ 309.64,199.95: Claude-SearchBot" with "Disallow: /" was added.
 text regular 9 ink @ 309.64,212.45: User-agent: ClaudeBot
 text regular 9 ink @ 309.64,224.95: User-agent: Claude-SearchBot
@@ -32,8 +32,8 @@ text mono 8.5 muted @ 48.00,337.55: 29 Oct 2026, 12:42 UTC
 text mono 8.5 muted @ 309.64,337.55: 30 Oct 2026, 10:02 UTC
 text semibold 14 ink @ 48.00,354.70: —
 text semibold 14 ink @ 309.64,354.70: opened
-text regular 9 ink @ 309.64,368.95: First observed after robots.txt changed Thu 19:40: a
-text regular 9 ink @ 309.64,381.45: group for "User-agent: ClaudeBot" and "User-agent:
+text regular 9 ink @ 309.64,368.95: First observed after robots.txt changed Thu 19:40: a group
+text regular 9 ink @ 309.64,381.45: for "User-agent: ClaudeBot" and "User-agent:
 text regular 9 ink @ 309.64,393.95: Claude-SearchBot" with "Disallow: /" was added.
 text regular 9 ink @ 309.64,406.45: User-agent: ClaudeBot
 text regular 9 ink @ 309.64,418.95: User-agent: Claude-SearchBot

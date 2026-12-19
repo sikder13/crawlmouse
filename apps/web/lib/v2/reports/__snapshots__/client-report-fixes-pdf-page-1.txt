@@ -16,22 +16,22 @@ rule @ 48.00,263.00 width 499.28
 text semibold 13 ink @ 48.00,280.90: Fixes shipped since the last report
 text semibold 10 ink @ 48.00,304.25: Each confirmed by a re-check
 text semibold 8.5 muted @ 48.00,319.05: Fix
-text semibold 8.5 muted @ 291.51,319.05: Where
-text semibold 8.5 muted @ 421.97,319.05: Date verified
+text semibold 8.5 muted @ 289.04,319.05: Where
+text semibold 8.5 muted @ 418.01,319.05: Date verified
 rule @ 48.00,323.50 width 499.28
 text regular 9 ink @ 48.00,337.45: Link the 3 orphan pages from their sections
-text regular 9 ink @ 291.51,337.45: https://nahltech.com/
-text regular 9 ink @ 421.97,337.45: 30 Oct 2026, 10:01 UTC
+text regular 9 ink @ 289.04,337.45: https://nahltech.com/
+text regular 9 ink @ 418.01,337.45: 30 Oct 2026, 10:01 UTC
 rule @ 48.00,366.00 width 499.28
 text semibold 13 ink @ 48.00,383.90: Grade trend
 text semibold 10 ink @ 48.00,407.25: The last 2 checks, oldest first
 text semibold 8.5 muted @ 48.00,422.05: Checked
-text semibold 8.5 muted @ 279.48,422.05: Technical SEO
-text semibold 8.5 muted @ 422.94,422.05: AI readability
+text semibold 8.5 muted @ 279.61,422.05: Technical SEO
+text semibold 8.5 muted @ 422.38,422.05: AI readability
 rule @ 48.00,426.50 width 499.28
 text regular 9 ink @ 48.00,440.45: 26 Oct 2026, 19:01 UTC
-text regular 9 ink @ 279.48,440.45: B (79 of 100)
-text regular 9 ink @ 422.94,440.45: A (93 of 100)
+text regular 9 ink @ 279.61,440.45: B (79 of 100)
+text regular 9 ink @ 422.38,440.45: A (93 of 100)
 text regular 9 ink @ 48.00,456.95: 30 Oct 2026, 10:01 UTC
-text regular 9 ink @ 279.48,456.95: B+ (84 of 100)
-text regular 9 ink @ 422.94,456.95: A (93 of 100)
+text regular 9 ink @ 279.61,456.95: B+ (84 of 100)
+text regular 9 ink @ 422.38,456.95: A (93 of 100)
