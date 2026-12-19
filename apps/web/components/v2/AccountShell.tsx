@@ -13,8 +13,12 @@ export const SIGN_OUT = 'Log out';
 /** The rail link drawn in the rail's foot, over the plan line, rather than among the links. */
 export const PLAN_LINK = 'Plan & billing';
 
+/** The skip link's words: the first tab stop of the frame, before the rail. */
+export const SKIP_TO_PAGE = 'Skip to the page';
+
 /** The rail's id: the menu button's target and the `:target` that opens it without script. */
-const RAIL_ID = 'account-rail';
+export const ACCOUNT_RAIL_ID = 'account-rail';
+const RAIL_ID = ACCOUNT_RAIL_ID;
 
 export interface RailLink {
   label: string;
@@ -93,7 +97,7 @@ export function AccountShell({
   return (
     <div className={`${shell.shell} ${styles.frame}`} data-v2-shell="" data-v2-account-shell="">
       <a href="#account-main" className={styles.skip} data-v2-sr-only="">
-        Skip to the page
+        {SKIP_TO_PAGE}
       </a>
       <aside id={RAIL_ID} className={styles.rail} aria-label="Account">
         {badge ? (

@@ -252,6 +252,41 @@ for jid,(title,acct,steps) in J.items():
     for sid,what,passes,dev,wr in steps:
         w(f'| {sid} | {what} | {passes} | {dev} | {wr} | {xf(sid)} |')
     w('')
+# U-1: the three core agency journeys, added after CC-45. Their ids are new, so J1 to J3 keep their meaning.
+# The register names none of them, so their expected failures are the K ids in KNOWN, not register rows.
+AJ = [
+ ('AJ1','Add a client site to first report: as a new Agency trial account, add a client site (`client-*.lab.crawlmouse.com`) from Clients, wait for its first check, open the client report','The client is listed; its first check finishes; its client report opens and shows the site and its result','desktop, phone','yes'),
+ ('AJ2','Set up monitoring to alert: turn on "Text without JavaScript drops" for a client site (`text-drop.lab.crawlmouse.com`), re-check across the UTC hour so the watched change happens','The alert is recorded and its email is sent (the send record, not an inbox)','desktop','yes'),
+ ('AJ3','Branded report to client share: open a client report, make its share link, open it signed out','The report opens signed out with the agency\'s brand and no "Checked with Crawlmouse" line','desktop, phone','yes'),
+]
+# Known failures of the AJ steps, outside the register: id, steps, reason, issue.
+KNOWN = [
+ ('K-001',['AJ3'],'No agency brand on a client report yet: on `main`, `lib/v2/reports/generate-doc.ts` ends every report with `footerLine` ("Checked with Crawlmouse · date"), and the report\'s page does not show the agency\'s name (`agencyNameHint` in `lib/v2/copy/agency-trial.ts`).','#449, waiting on the branding work in #410 and #415 and on R-1'),
+ ('K-002',['AJ1','AJ2','AJ3'],'Not yet run on staging: the run that wrote these steps had no staging base URL or staging credentials. The first staging run with `JOURNEY_ALLOW_WRITES=1` that passes a step deletes K-002 from it.','#449'),
+]
+def known_of(sid):
+    return [kid for kid,ss,*_ in KNOWN if sid in ss]
+w('## AJ — Agency journeys (U-1)')
+w('')
+w('Account: a new Agency trial on staging, started through the trial page and Checkout. New ids, so J1 to J3 keep')
+w('their meaning.')
+w('')
+w('| Step | The customer | Passes when | Devices | Writes | Expected to fail today |')
+w('|---|---|---|---|---|---|')
+for sid,what,passes,dev,wr in AJ:
+    w(f'| {sid} | {what} | {passes} | {dev} | {wr} | {", ".join(known_of(sid)) or "—"} |')
+w('')
+w('### Known failures outside the register')
+w('')
+w('The CC-45 register names none of the AJ steps, so their expected failures get `K-nnn` ids here instead of `F-nnn`')
+w('ones. Each names its reason and its issue. Delete an id from this table, from its rows above and from')
+w('`expected-fail.json` when its step passes.')
+w('')
+w('| Known | Steps | Reason | Issue |')
+w('| --- | --- | --- | --- |')
+for kid,ss,reason,issue in KNOWN:
+    w(f'| {kid} | {", ".join(ss)} | {reason} | {issue} |')
+w('')
 w('## SMOKE — run on every gate')
 w('')
 w('| Step | What | Passes when | Writes |')
@@ -300,6 +335,8 @@ for sid in all_steps + [x for x,*_ in SMOKE] + [d for d in by_step if d.startswi
     judged = set(JUDGED.get(sid, [])) | ({f for sub in subs_of(sid) for f in JUDGED.get(sub, [])} if sid in PARENTS else set())
     ids = [f for f in ids if f not in judged]
     if ids: expected[sid] = ids
+for sid,*_ in AJ:
+    if known_of(sid): expected[sid] = known_of(sid)
 json.dump(expected, open(os.path.join(os.path.dirname(out), 'expected-fail.json'), 'w'), indent=2, sort_keys=True)
 open(os.path.join(os.path.dirname(out), 'expected-fail.json'), 'a').write('\n')
 print('rows',len(index),'dsteps',len(dsteps),'orphan',orphan)

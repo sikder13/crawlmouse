@@ -72,6 +72,8 @@ const DUAL_WRITE =
 const RECONCILE =
   'CC-03 extends reconcile to `accounts.state` (ARCH-2 §3.3); the `pro_until` repair is deleted in 009.';
 const DROP_009 = 'Deleted in 009, with `users.pro_until`.';
+const JOURNEY_HELPER =
+  'Journey helper; it imports `tests/journeys/lib/pro.ts` and reads no v1 entitlement.';
 /**
  * The plan for every file that reads or writes v1 entitlement. The spec test fails when the scan
  * finds a file missing from this map, or the map names a file the scan no longer finds, so the two
@@ -100,6 +102,7 @@ export const V1_READER_PLAN: Readonly<Record<string, string>> = Object.freeze({
   'packages/types/src/audit.ts': DROP_009,
   'packages/types/src/billing.ts': DROP_009,
   'scripts/p5/reconcile-dryrun.ts': RECONCILE,
+  'tests/journeys/lib/agency.ts': JOURNEY_HELPER,
 });
 
 // ─── Gates ────────────────────────────────────────────────────────────────────────────────────────

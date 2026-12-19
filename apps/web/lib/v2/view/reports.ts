@@ -47,6 +47,8 @@ export { SHARE_LINK_DAYS } from '../copy/reports';
 
 /** Where a proof page is read by a member: `app/reports/[id]/page.tsx`. */
 const PROOF_ROUTE = '/reports/[id]';
+/** The Make a report card's id: an empty Reports made links to it. */
+export const MAKE_ANCHOR = 'make-report';
 
 /** Whether a report's file is in the bucket yet (`reports.file_state`). */
 export type FileState = 'pending' | 'stored' | 'failed';
@@ -110,7 +112,17 @@ export interface ReportsView {
     compare: { title: string; text: string; action: ActionView | null };
     raw: { title: string; text: string; actions: ActionView[] };
   };
-  made: { title: string; sub: string; rows: MadeRowView[]; foot: string; empty: string | null };
+  made: {
+    title: string;
+    sub: string;
+    rows: MadeRowView[];
+    foot: string;
+    /**
+     * In place of the table when nothing is made: what to do next and, when a report can be made,
+     * the link to the Make a report card (`MAKE_ANCHOR`), one click away (U-1).
+     */
+    empty: { text: string; action: ActionView | null } | null;
+  };
   scheduled: {
     title: string;
     /** "None", or how many are still to send. */
@@ -373,7 +385,22 @@ export function reportsView(
             : null,
       })),
       foot: COPY.madeFoot(SHARE_LINK_DAYS, exportsPlan),
-      empty: made.length ? null : scoped ? COPY.madeEmptyInSeat : COPY.madeEmpty,
+      empty: made.length
+        ? null
+        : canMake
+          ? {
+              text: scoped ? COPY.madeNoneInSeat : COPY.madeNone,
+              action: {
+                label: COPY.makeTitle,
+                route: base,
+                href: `#${MAKE_ANCHOR}`,
+                method: 'get',
+                fields: {},
+                primary: false,
+                context: null,
+              },
+            }
+          : { text: scoped ? COPY.madeEmptyInSeat : COPY.madeEmpty, action: null },
     },
     scheduled: {
       title: COPY.scheduledTitle,

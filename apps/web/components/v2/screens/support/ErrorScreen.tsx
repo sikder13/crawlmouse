@@ -53,7 +53,10 @@ export function ErrorScreen({ request, onRetry }: ErrorScreenProps) {
             <Heading level={1} size="l" className={styles.title}>
               {COPY.title}
             </Heading>
-            <p className={styles.lede}>{COPY.what}</p>
+            {/* Announced when the boundary replaces the page (U-1): what happened and what to do. */}
+            <p className={styles.lede} role="alert">
+              {COPY.what}
+            </p>
             <div className={styles.actions}>
               <Button variant="primary" onClick={onRetry}>
                 {COPY.retry}
