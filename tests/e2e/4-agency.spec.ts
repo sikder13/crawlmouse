@@ -512,6 +512,8 @@ test('the developer sees no card digits and cannot publish a report; the owner c
   await openAgency(page);
   // Not shown to the developer, and shown to the owner: the digits are on the page that reads them.
   await page.goto('/settings/plan');
+  // The settings loading screen shows first; wait for the plan page itself before reading it.
+  await expect(page.locator('body')).toContainText(DIGITS);
   await shot(page, J, 'owner-card');
   expect(await page.locator('body').innerText()).toContain(DIGITS);
   const minted = await mint(page);
