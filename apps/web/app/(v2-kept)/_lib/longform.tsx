@@ -3,9 +3,9 @@ import { Card } from '@/components/ui/Card';
 import { TakedownForm } from '@/app/takedown/TakedownForm';
 import { TakedownFormV2 } from './TakedownFormV2';
 import styles from '@/components/v2/longform/longform.module.css';
+import { slug, type TocEntry } from '@/components/v2/longform/toc';
 
-/** A section of a long-form page, as the contents rail lists it. */
-export type TocEntry = { id: string; text: string };
+export { slug, type TocEntry };
 
 type Props = { children?: ReactNode; className?: string; [key: string]: unknown };
 
@@ -16,21 +16,6 @@ export function textOf(node: ReactNode): string {
   if (Array.isArray(node)) return node.map(textOf).join('');
   if (isValidElement<Props>(node)) return textOf(node.props.children);
   return '';
-}
-
-/**
- * A heading's id, made from its words: lower case, letters and digits, a hyphen between runs.
- * Apostrophes join the word they sit in ("Don’t" is "dont"), so a pasted `#section` reads as the
- * heading does.
- */
-export function slug(text: string): string {
-  return text
-    .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/['’]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
 }
 
 /**

@@ -17,6 +17,17 @@ vi.mock('next/navigation', async (actual) => ({
 
 /** Issue #424: the blog, research, post, guides and author pages, drawn natively on v2. */
 const NATIVE_V2 = new Set(['author', 'blog', 'blog-research', 'blog-post', 'guides']);
+/** Issue #425: the checker, status, legal, bot and takedown pages, drawn natively on v2. */
+const NATIVE_PAGES = new Set([
+  'ai-readiness-checker',
+  'status',
+  'privacy',
+  'terms',
+  'aup',
+  'subprocessors',
+  'bot',
+  'takedown',
+]);
 
 describe('the kept-page previews', () => {
   it('has one render for each page in the index, and no other', () => {
@@ -29,11 +40,12 @@ describe('the kept-page previews', () => {
       expect(rewriteOf(p.v1)?.to).toBe(`/v2-kept${p.v1}`);
       const markup = renderToStaticMarkup(<>{await KEPT_RENDERS[p.slug]!()}</>);
       expect(markup).toContain('data-v2-shell=""');
-      // A native v2 page has its own content wrapper, not v1's.
+      // A native v2 page has its own content wrapper, not v1's; every kept preview is native now.
+      expect(NATIVE_V2.has(p.slug) || NATIVE_PAGES.has(p.slug)).toBe(true);
       expect(markup).toContain(
-        NATIVE_V2.has(p.slug) ? 'data-v2-blog-content=""' : 'data-v1-content=""',
+        NATIVE_V2.has(p.slug) ? 'data-v2-blog-content=""' : 'data-v2-native=""',
       );
-      if (NATIVE_V2.has(p.slug)) expect(markup).not.toContain('data-v1-content');
+      expect(markup).not.toContain('data-v1-content');
       expect(markup.match(/<h1[\s>]/g)).toHaveLength(1);
     },
     60_000,

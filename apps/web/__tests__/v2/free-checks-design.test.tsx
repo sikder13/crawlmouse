@@ -2,7 +2,7 @@
  * The free checks on the v2 design (v2r D2, build 1): `/check/gptbot`, `/check/javascript`,
  * `/check/robots-ai` and `/ai-readiness-checker`, drawn to D2's `v2-tools.html`. A restyle only:
  * every word, title and heading stays as it was. `public-pages.test.tsx` holds the check pages'
- * metadata, h1 and single orange button; `kept-pages.test.tsx` holds the checker's markup equal to
+ * metadata, h1 and single orange button; `kept-pages.test.tsx` holds the checker's words equal to
  * v1's. This file holds what the restyle adds: which parts carry the design's classes, and the
  * design's values in the stylesheets, read from the files so a changed value fails here.
  */
@@ -154,55 +154,60 @@ describe('/ai-readiness-checker on the design', () => {
     return new JSDOM(renderToStaticMarkup(Page() as ReactElement)).window.document;
   };
 
-  it('is v1’s content in the checker frame, directly under the shell, with v2’s form', async () => {
+  it('is the native checker screen, directly under the shell, with v2’s form', async () => {
     const doc = await docOf();
-    const content = doc.querySelector('[data-v2-shell] > [data-v1-content]');
+    const content = doc.querySelector(
+      '[data-v2-checker-frame] > [data-v2-shell] > [data-v2-checker]',
+    );
     expect(content).not.toBeNull();
-    expect(content!.hasAttribute('data-v2-checker')).toBe(true);
+    expect(content!.hasAttribute('data-v2-native')).toBe(true);
     expect(content!.className).toMatch(mod('checker'));
+    expect(doc.querySelector('[data-v1-content]')).toBeNull();
     expect(doc.querySelector('[data-v2-kept]')).toBeNull();
     expect(doc.querySelectorAll('h1')).toHaveLength(1);
     expect(doc.querySelectorAll('main')).toHaveLength(1);
     expect(doc.querySelectorAll('[data-v2-primary]')).toHaveLength(1);
     expect(doc.querySelector('form[aria-label="Start an audit"] input[name="url"]')).not.toBeNull();
+    expect(doc.querySelector('h1')!.className).toMatch(mod('title'));
+    expect(doc.querySelector('ol')!.className).toMatch(mod('steps'));
+    expect(doc.querySelector('dl')!.className).toMatch(mod('faq'));
   }, 60_000);
 
-  const sheet = () => css('app/(v2-kept)/_lib/CheckerShell.module.css');
+  const sheet = () => css('components/v2/screens/ai-readiness/AiReadinessCheckerScreen.module.css');
 
   it('draws the top as the /check pages’ top', () => {
-    expect(rule(sheet(), '.checker :global(main) > section:first-of-type')).toMatchObject({
-      'text-align': 'left',
-      'max-width': '760px',
-    });
-    expect(rule(sheet(), '.checker h1')).toMatchObject({
+    expect(rule(sheet(), '.top')).toMatchObject({ 'max-width': '760px' });
+    expect(rule(sheet(), '.title')).toMatchObject({
       'font-size': '46px',
       'line-height': '1.06',
+      'font-weight': '600',
+      'letter-spacing': '-0.02em',
     });
-    expect(rule(sheet(), '.checker form')).toMatchObject({ 'max-width': '640px' });
-    expect(rule(sheet(), '.checker form input')).toMatchObject({ height: '52px' });
-    expect(rule(sheet(), '.checker form button')).toMatchObject({ 'min-height': '52px' });
+    expect(rule(sheet(), '.form')).toMatchObject({ 'max-width': '640px' });
+    expect(rule(sheet(), '.form input')).toMatchObject({ height: '52px' });
+    expect(rule(sheet(), '.form button')).toMatchObject({ 'min-height': '52px' });
   });
 
   it('draws How it works as three numbered cards in a row, one column under 880px', () => {
-    expect(rule(sheet(), '.checker ol')).toMatchObject({
+    expect(rule(sheet(), '.steps')).toMatchObject({
       display: 'grid',
       'grid-template-columns': 'repeat(3, minmax(0, 1fr))',
       'list-style': 'none',
     });
-    expect(rule(sheet(), '.checker ol > li::before')).toMatchObject({
+    expect(rule(sheet(), '.steps > li::before')).toMatchObject({
       content: 'counter(step)',
       width: '28px',
       height: '28px',
     });
-    expect(rule(sheet(), '.checker ol', '@media (max-width: 879px)')).toMatchObject({
+    expect(rule(sheet(), '.steps', '@media (max-width: 879px)')).toMatchObject({
       'grid-template-columns': 'minmax(0, 1fr)',
     });
   });
 
   it('draws the questions as a ruled list at reading width', () => {
-    expect(rule(sheet(), '.checker dl')).toMatchObject({ 'max-width': '68ch' });
-    expect(rule(sheet(), '.checker dt')).toMatchObject({ 'font-size': '18px' });
-    expect(rule(sheet(), '.checker dd')).toMatchObject({
+    expect(rule(sheet(), '.faq')).toMatchObject({ 'max-width': '68ch' });
+    expect(rule(sheet(), '.faq dt')).toMatchObject({ 'font-size': '18px' });
+    expect(rule(sheet(), '.faq dd')).toMatchObject({
       'font-size': '16px',
       'line-height': '1.65',
     });
@@ -211,7 +216,7 @@ describe('/ai-readiness-checker on the design', () => {
   it('prints dark text on white without the shell’s header and footer, whatever the theme', () => {
     const print = rule(sheet(), '.frame > [data-v2-shell]', '@media print');
     expect(print).toMatchObject({
-      background: '#fff !important',
+      background: 'Canvas !important',
       'color-scheme': 'light !important',
     });
     expect(
@@ -221,30 +226,29 @@ describe('/ai-readiness-checker on the design', () => {
         '@media print',
       ),
     ).toMatchObject({ display: 'none' });
-    expect(
-      rule(sheet(), '.checker,\n  .checker *,\n  .checker input::placeholder', '@media print'),
-    ).toMatchObject({
-      color: '#13161b !important',
+    expect(rule(sheet(), '.checker,\n  .checker *', '@media print')).toMatchObject({
+      color: 'CanvasText !important',
     });
   });
 
   it('narrows the gutter where the product wrap does', () => {
-    expect(rule(sheet(), '.checker :global(main)', '@media (max-width: 760px)')).toMatchObject({
+    expect(rule(sheet(), '.main', '@media (max-width: 760px)')).toMatchObject({
       'padding-left': 'var(--v2-gutter-phone)',
     });
   });
 
   it('on a phone: a 32px title and the button full width', () => {
-    expect(rule(sheet(), '.checker h1', PHONE)).toMatchObject({ 'font-size': '32px' });
-    expect(rule(sheet(), '.checker form button', PHONE)).toMatchObject({ width: '100%' });
+    expect(rule(sheet(), '.title', PHONE)).toMatchObject({ 'font-size': '32px' });
+    expect(rule(sheet(), '.form button', PHONE)).toMatchObject({ width: '100%' });
   });
 });
 
 describe('the file, section by section (note 026.2)', () => {
   it('balances the titles and section heads, as the design does', () => {
     const check = css('components/v2/screens/check/CheckPageScreen.module.css');
-    const checker = css('app/(v2-kept)/_lib/CheckerShell.module.css');
+    const checker = css('components/v2/screens/ai-readiness/AiReadinessCheckerScreen.module.css');
     expect(rule(check, '.page h1,\n.page h2')).toMatchObject({ 'text-wrap': 'balance' });
-    expect(rule(checker, '.checker h1,\n.checker h2')).toMatchObject({ 'text-wrap': 'balance' });
+    expect(rule(checker, '.title')).toMatchObject({ 'text-wrap': 'balance' });
+    expect(rule(checker, '.heading')).toMatchObject({ 'text-wrap': 'balance' });
   });
 });

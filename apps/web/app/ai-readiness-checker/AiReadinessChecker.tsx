@@ -4,42 +4,14 @@ import type { ReactNode } from 'react';
 import { TrackView } from '@/components/analytics/TrackView';
 import { ReferralCapture } from '@/components/analytics/ReferralCapture';
 import { JsonLd, webPageLd, faqLd } from '@/lib/seo/jsonld';
-import type { FaqItem } from '@/lib/seo/faq';
+import {
+  AI_READINESS_DESCRIPTION as DESCRIPTION,
+  AI_READINESS_FAQ as FAQ,
+  AI_READINESS_TITLE as TITLE,
+} from '@/lib/seo/ai-readiness-checker';
 
-const TITLE = 'Free AI Readiness Checker — Whole-Site Test';
-const DESCRIPTION =
-  'Check whether ChatGPT, Claude, and Perplexity can find and read your website. A free, whole-site ' +
-  'AI readiness score with the exact reasons and fixes.';
-
-// Rendered BOTH as visible content and as the FAQPage JSON-LD below, from this one source — Google
-// requires the structured data to match what is on the page.
-const FAQ: readonly FaqItem[] = [
-  {
-    question: 'What is an AI readiness check?',
-    answer:
-      'It’s a test of whether AI systems — ChatGPT, Claude, Perplexity, and the crawlers behind them — can find, access, and read your website’s content. It covers crawler permissions, whether your content exists without JavaScript, machine-readable structure, and whether readable pages are linked so they can be reached.',
-  },
-  {
-    question: 'What does my AI readiness score mean?',
-    answer:
-      'The 0–100 score measures discoverability: how much of your site AI crawlers are allowed to reach, can read without JavaScript, can parse for meaning, and can arrive at through links. The four components are weighted by impact, with content-without-JavaScript the heaviest at 40% — because a page AI can’t read fails regardless of everything else.',
-  },
-  {
-    question: 'Does a good score mean AI will recommend my business?',
-    answer:
-      'No, and be wary of any tool that says otherwise. A good score means AI systems can read your site — which is the necessary first step. What they do with readable content depends on factors no auditor controls. A bad score, though, reliably means you’re invisible.',
-  },
-  {
-    question: 'Which AI crawlers does it check?',
-    answer:
-      'The access matrix covers the major AI crawler tokens, including OpenAI’s, Anthropic’s, Perplexity’s, Google-Extended, Applebot-Extended, Meta’s, Amazon’s, and Common Crawl’s — and distinguishes retrieval crawlers (fetching pages to answer a live question) from training crawlers.',
-  },
-  {
-    question: 'Is it really free?',
-    answer:
-      'Yes — the whole-site check, the score, and one complete fix, free forever, no signup. Paid plans exist for people who want every fix and client-ready reports; the check itself isn’t a teaser.',
-  },
-];
+// The title, description and questions live in lib/seo/ai-readiness-checker.ts, which the v2 page
+// reads too.
 
 export const metadata = {
   title: TITLE,

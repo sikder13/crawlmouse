@@ -17,6 +17,8 @@ export interface ButtonProps {
   presentational?: boolean;
   type?: 'button' | 'submit';
   disabled?: boolean;
+  /** Working on the press (sending): `aria-busy`, with the label kept; only a `<button>` carries it. */
+  busy?: boolean;
   title?: string;
   className?: string;
   /** A toggle's state, as `aria-pressed`; only a `<button>` carries it. */
@@ -35,6 +37,7 @@ export function Button({
   presentational = false,
   type = 'button',
   disabled = false,
+  busy,
   title,
   className,
   pressed,
@@ -83,6 +86,7 @@ export function Button({
       disabled={disabled}
       title={title}
       aria-pressed={pressed}
+      aria-busy={busy || undefined}
       aria-label={ariaLabel}
       onClick={onClick}
       {...data}

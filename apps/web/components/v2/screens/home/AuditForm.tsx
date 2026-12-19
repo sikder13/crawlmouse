@@ -148,6 +148,7 @@ export function AuditForm({
         size="lg"
         className={buttonClassName}
         disabled={busy}
+        busy={busy}
       >
         {START_THE_AUDIT}
       </Button>

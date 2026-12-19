@@ -110,6 +110,38 @@ export async function openV1Page(page: Page, path: string) {
   await settleAnimations(page);
 }
 
+/**
+ * Wait until the scroll regions `selector` matches have marked their far edge the way the reader
+ * sees it: `data-v2-more-end` on each region that continues past its right edge, and on no other.
+ * ScrollRegion sets the mark in an effect after hydration, so a capture taken at load shows a
+ * shaded table with no shade. With `overflows`, at least one region must carry the mark: a phone
+ * width where the table is known to scroll, so a shade that never appears fails rather than waits
+ * out its time and passes on the bare table.
+ */
+export async function settleScrollEdges(page: Page, selector: string, overflows = false) {
+  if (overflows) {
+    await expect(
+      page.locator(`${selector}[data-v2-more-end]`),
+      `${selector}: the scroll-edge mark is set`,
+    ).not.toHaveCount(0, { timeout: 10_000 });
+  }
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          (sel) =>
+            Array.from(document.querySelectorAll<HTMLElement>(sel)).every(
+              (el) =>
+                el.hasAttribute('data-v2-more-end') ===
+                el.scrollLeft + el.clientWidth < el.scrollWidth - 1,
+            ),
+          selector,
+        ),
+      { message: `${selector}: the scroll-edge mark matches the overflow`, timeout: 10_000 },
+    )
+    .toBe(true);
+}
+
 /** The large map's preview. Its canvas renderer is a lazy chunk behind an empty placeholder. */
 const CANVAS_PREVIEW = '/v2-preview/screens/map/large';
 

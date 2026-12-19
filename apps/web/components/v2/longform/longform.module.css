@@ -75,7 +75,7 @@
 .body ol,
 .body dl,
 .body pre,
-.body table,
+.body [data-v2-subprocessors],
 .wide,
 .narrow {
   margin: 0 0 18px;
@@ -154,7 +154,9 @@
   outline-offset: 2px;
 }
 
-.body code {
+/* The lead sits in the header, outside .body: /bot's lead names its user agents in code. */
+.body code,
+.lead code {
   padding: 1px 5px;
   border: 1px solid var(--v2-line2);
   border-radius: 4px;
@@ -205,31 +207,44 @@
   margin-top: 0;
 }
 
-/* Tables: mono capitals for heads, the first column bold, rules between rows. */
-.body table {
+/*
+ * v1's table as the converter draws it (`.wide`): small heads in the muted colour, the first column
+ * in the heading weight, rules between rows. A v2 `Table` in a native page draws itself.
+ */
+.wide table {
   width: 100%;
   border-collapse: collapse;
   font-size: 15px;
   line-height: 1.5;
 }
 
-.body th {
+.wide th {
   padding: 0 16px 10px 0;
   border-bottom: 1px solid var(--v2-line);
-  font: 600 12px var(--v2-font-mono);
+  font: 600 13px var(--v2-font-body);
   text-align: left;
   color: var(--v2-mut);
 }
 
-.body td {
+.wide td {
   padding: 12px 16px 12px 0;
   border-bottom: 1px solid var(--v2-line2);
   vertical-align: top;
 }
 
-.body td:first-child {
+.wide td:first-child {
   font-weight: 600;
   color: var(--v2-fg);
+}
+
+/* The vendor list (/subprocessors), a v2 table: each vendor's name in the text colour and weight. */
+.body [data-v2-subprocessors] td:first-child {
+  font-weight: 600;
+  color: var(--v2-fg);
+}
+
+.body [data-v2-subprocessors] td {
+  vertical-align: top;
 }
 
 /* Production's pair (/subprocessors): the table at 768px and wider, in its own scroll box; cards below. */
@@ -258,7 +273,7 @@
 
 .narrow dt {
   margin-top: 0;
-  font: 600 12px var(--v2-font-mono);
+  font: 600 13px var(--v2-font-body);
   color: var(--v2-mut);
 }
 
@@ -290,9 +305,10 @@
   padding-right: 4px;
 }
 
+/* Sentence case, as a label: rule 10 forbids an all-caps eyebrow. */
 .tocHead {
   margin: 6px 0 10px;
-  font: 600 12px var(--v2-font-mono);
+  font: 600 13px var(--v2-font-body);
   color: var(--v2-mut);
 }
 
@@ -489,6 +505,13 @@ textarea.input {
   line-height: 1.5;
 }
 
+/* Focus lands on the refusal or the confirmation when either arrives (TakedownFormV2). */
+.refused:focus-visible,
+.formBox:focus-visible {
+  outline: 2px solid var(--v2-focus);
+  outline-offset: 2px;
+}
+
 .mark {
   display: inline-flex;
   flex: none;
@@ -499,7 +522,7 @@ textarea.input {
   border-radius: 50%;
   background: var(--v2-bad);
   color: var(--v2-bg);
-  font: 700 13px var(--v2-font-body);
+  font: 600 13px var(--v2-font-body);
 }
 
 .submit {

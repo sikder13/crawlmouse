@@ -1,0 +1,39 @@
+/* The frame around a long-form page; the page itself is longform.module.css. */
+/* No box of its own: it is here so print can reach the shell's header and footer. */
+.frame {
+  display: contents;
+}
+
+.legal {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+/*
+ * A printed page is its content, dark on paper, whatever the screen's theme. The colours are the
+ * system's own paper and ink (`Canvas`, `CanvasText`) in the light scheme, so no colour is written
+ * here outside the tokens.
+ */
+@media print {
+  .frame > [data-v2-shell] > header,
+  .frame > [data-v2-shell] > [data-v2-footer],
+  .legal [data-v2-contents] {
+    display: none;
+  }
+
+  .frame > [data-v2-shell] {
+    min-height: 0;
+    background: Canvas !important;
+    color-scheme: light !important;
+  }
+
+  .legal,
+  .legal *,
+  .legal input::placeholder,
+  .legal textarea::placeholder {
+    color: CanvasText !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+}

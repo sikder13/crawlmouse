@@ -23,6 +23,7 @@ const PRIVACY = 'app/privacy/page.tsx';
 const TERMS = 'app/terms/page.tsx';
 const AUP = 'app/aup/page.tsx';
 const SUBPROC = 'app/subprocessors/page.tsx';
+const SUBPROC_LIST = 'lib/legal/subprocessors.ts';
 const LEGAL_PAGES = [PRIVACY, TERMS, AUP, SUBPROC] as const;
 
 describe('legal docs are shipped (DraftBanner removed)', () => {
@@ -190,10 +191,27 @@ describe('Acceptable Use Policy — crawler bright lines', () => {
 });
 
 describe('Subprocessors — disclosure intact', () => {
+  // The page renders the vendor list from `lib/legal/subprocessors.ts` (the v2 screen reads the same
+  // list), so the vendors are pinned there, and the page is pinned to render that list.
   const src = read(SUBPROC);
+  const list = read(SUBPROC_LIST);
+  it('renders the shared vendor list', () => {
+    expect(src).toContain("import { SUBPROCESSORS } from '@/lib/legal/subprocessors'");
+    expect(src).toContain('SUBPROCESSORS.map(');
+  });
+
   it('still lists all eight vetted vendors', () => {
-    for (const v of ['Supabase', 'Stripe', 'Resend', 'PostHog', 'Sentry', 'Cloudflare', 'Vercel', 'Inngest']) {
-      expect(src, `subprocessors page missing ${v}`).toContain(v);
+    for (const v of [
+      'Supabase',
+      'Stripe',
+      'Resend',
+      'PostHog',
+      'Sentry',
+      'Cloudflare',
+      'Vercel',
+      'Inngest',
+    ]) {
+      expect(list, `subprocessors list missing ${v}`).toContain(`name: '${v}'`);
     }
   });
 });

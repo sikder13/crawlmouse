@@ -2,14 +2,15 @@
  * Lane L (note 142): the legal pages, /bot and /takedown on D2's long-form template
  * (research/v2-longform.html, research/handoff/footer-pages.md §1), read from the rendered page.
  * The words, headings and links are pinned against v1 in kept-pages.test.tsx; this file pins what
- * the template adds and drops.
+ * the template adds and drops. Since issue #425 the served pages are drawn natively
+ * (`components/v2/screens/legal`), not converted from v1's markup.
  */
 import { renderToStaticMarkup } from 'react-dom/server';
 import { JSDOM } from 'jsdom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
-import { slug } from './longform';
-import { RAIL_FROM } from './LegalShell';
+import { slug } from '@/components/v2/longform/toc';
+import { RAIL_FROM } from '@/components/v2/screens/legal/LongformScreen';
 
 vi.mock('next/navigation', async (actual) => ({
   ...(await actual<typeof import('next/navigation')>()),
@@ -114,18 +115,29 @@ describe.each(PAGES.filter(([p]) => !['/bot', '/takedown'].includes(p)))(
   },
 );
 
-describe('/subprocessors: production’s pair', () => {
-  it('keeps the table and the cards, each in the template’s own box', async () => {
+describe('/subprocessors: the vendor list (issue #425)', () => {
+  it('is one v2 table at every width, each vendor a row, scrolling in its own region', async () => {
     const doc = await docOf(PAGES[3]![1]);
-    const table = doc.querySelector('main table')!;
-    const wide = table.parentElement!;
-    expect(wide.className).toMatch(/wide/);
-    const narrow = doc.querySelector('main dl')!.closest('[class*="narrow"]');
-    expect(narrow).not.toBeNull();
-    const rows = [...table.querySelectorAll('tbody tr')].map((tr) => words(tr.firstElementChild));
-    const cards = [...narrow!.children].map((card) => words(card.firstElementChild));
-    expect(cards).toEqual(rows);
+    const tables = doc.querySelectorAll('main table');
+    expect(tables).toHaveLength(1);
+    const table = tables[0]!;
+    expect(table.getAttribute('aria-label')).toBe('Subprocessors');
+    expect([...table.querySelectorAll('thead th')].map(words)).toEqual([
+      'Subprocessor',
+      'Purpose',
+      'Data',
+      'Region',
+    ]);
+    const { SUBPROCESSORS } = await import('@/lib/legal/subprocessors');
+    const rows = [...table.querySelectorAll('tbody tr')].map((tr) =>
+      [...tr.children].map((c) => words(c)),
+    );
+    expect(rows).toEqual(SUBPROCESSORS.map((s) => [s.name, s.purpose, s.data, s.region]));
     expect(rows.length).toBeGreaterThan(5);
+    // The region the table scrolls in on a phone: it joins the tab order, named, once it overflows.
+    expect(table.closest('[data-v2-scroll-region]')).not.toBeNull();
+    // v1's phone cards are gone: the rows are not drawn twice.
+    expect(doc.querySelector('main dl')).toBeNull();
   });
 });
 
