@@ -195,7 +195,9 @@ describe('the skeleton’s shapes', () => {
     ] as const;
     for (const [shape, load] of shapes) {
       const host = mount((await load()).default);
-      expect(host.querySelector('[data-v2-skeleton]')!.getAttribute('data-v2-skeleton')).toBe(shape);
+      expect(host.querySelector('[data-v2-skeleton]')!.getAttribute('data-v2-skeleton')).toBe(
+        shape,
+      );
       const bar = host.querySelector('[data-v2-top-bar]')!;
       const [brand, title, menu] = [...bar.children];
       expect(brand!.classList.contains(frame.barBrand!)).toBe(true);
