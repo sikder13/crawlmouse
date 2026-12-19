@@ -1,0 +1,37 @@
+page 1 of A4 595.28 x 841.89
+rule @ 48.00,786.89 width 499.28
+text regular 8 muted @ 48.00,798.79: Checked with Crawlmouse · Fri 30 Oct
+link @ 48.00,790.89 459.28 x 11.00: https://crawlmouse.com/
+text mono 8 muted @ 542.48,798.79: 1
+text semibold 22 ink @ 48.00,72.60: Before and after
+text mono 9 muted @ 48.00,91.20: nahltech.com
+text mono 9 muted @ 48.00,104.20: Checked Mon 26 Oct 19:01 and Fri 30 Oct 10:01
+rule @ 48.00,129.00 width 499.28
+text semibold 13 ink @ 48.00,146.90: Summary
+text regular 10 ink @ 48.00,170.25: The Technical SEO grade is B+ (84 of 100), up from B (79 of 100) at the last report.
+text regular 10 ink @ 48.00,192.75: This check found no open problems.
+text regular 10 ink @ 48.00,215.25: We crawled all 120 discovered pages.
+text regular 10 ink @ 48.00,237.75: We have not measured a loss of traffic or AI mentions.
+rule @ 48.00,263.00 width 499.28
+text semibold 13 ink @ 48.00,280.90: Fixes shipped since the last report
+text semibold 10 ink @ 48.00,304.25: Each confirmed by a re-check
+text semibold 8.5 muted @ 48.00,319.05: Fix
+text semibold 8.5 muted @ 289.04,319.05: Where
+text semibold 8.5 muted @ 418.01,319.05: Date verified
+rule @ 48.00,323.50 width 499.28
+text regular 9 ink @ 48.00,337.45: Link the 3 orphan pages from their sections
+text regular 9 ink @ 289.04,337.45: https://nahltech.com/
+text regular 9 ink @ 418.01,337.45: 30 Oct 2026, 10:01 UTC
+rule @ 48.00,366.00 width 499.28
+text semibold 13 ink @ 48.00,383.90: Grade trend
+text semibold 10 ink @ 48.00,407.25: The last 2 checks, oldest first
+text semibold 8.5 muted @ 48.00,422.05: Checked
+text semibold 8.5 muted @ 279.61,422.05: Technical SEO
+text semibold 8.5 muted @ 422.38,422.05: AI readability
+rule @ 48.00,426.50 width 499.28
+text regular 9 ink @ 48.00,440.45: 26 Oct 2026, 19:01 UTC
+text regular 9 ink @ 279.61,440.45: B (79 of 100)
+text regular 9 ink @ 422.38,440.45: A (93 of 100)
+text regular 9 ink @ 48.00,456.95: 30 Oct 2026, 10:01 UTC
+text regular 9 ink @ 279.61,456.95: B+ (84 of 100)
+text regular 9 ink @ 422.38,456.95: A (93 of 100)

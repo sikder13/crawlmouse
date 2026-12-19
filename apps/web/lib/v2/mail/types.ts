@@ -63,11 +63,20 @@ export const UNSUBSCRIBE_KIND = {
 } as const satisfies Partial<Record<MailKind, string>>;
 export type UnsubscribeKind = (typeof UNSUBSCRIBE_KIND)[keyof typeof UNSUBSCRIBE_KIND];
 
+/** A file sent with a message (R-1: a client report's PDF). */
+export interface MailAttachment {
+  /** Letters, digits, dots and hyphens only (`reportFileName`); `buildOutgoing` refuses others. */
+  filename: string;
+  content: Uint8Array;
+}
+
 /** What a template renders: a pure function of its input (D2). */
 export interface RenderedMail {
   subject: string;
   text: string;
   html: string;
+  /** Files sent with the message; none when absent. */
+  attachments?: readonly MailAttachment[];
 }
 
 export type Template<I> = (input: I) => RenderedMail;
@@ -83,4 +92,6 @@ export interface OutgoingMail {
   headers: Readonly<Record<string, string>>;
   /** The ledger key, sent to the provider as its idempotency key. */
   idempotencyKey: string;
+  /** Files sent with the message; absent when there are none. */
+  attachments?: readonly MailAttachment[];
 }

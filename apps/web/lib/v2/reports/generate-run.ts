@@ -10,7 +10,8 @@
  * `compare` is its document as JSON (a baseline of one check, two checks before and after, or a
  * fix the later of two checks verified); a `raw_export` is the check's pages as CSV, its links as an
  * edge list, or its records as JSON; a `client_report` is a comparison's document as JSON, of the
- * check it covers or of the two it covers (`write_client_report`). A comparison lists the changes of
+ * check it covers or of the two it covers (`write_client_report`), opened by R-1's summary, fixes
+ * shipped and grade trend (client-report-doc.ts). A comparison lists the changes of
  * each check after the earlier one up to the later one, read here for those checks.
  *
  * A failure is recorded as one of `FAIL_REASONS`, a word of this file's own: what was thrown is not
@@ -39,6 +40,7 @@ import {
   type CheckRecords,
   type DocOptions,
 } from './generate-doc';
+import { withClientSections } from './client-report-doc';
 import { renderPdf } from './pdf';
 
 /**
@@ -133,17 +135,27 @@ async function withChangesSince(
 
 const text = (s: string): Uint8Array => new TextEncoder().encode(s);
 
-async function compareDocOf(read: CheckReader, row: ReportRow, options: DocOptions) {
+/** The comparison's document, with the records of its later check and the earlier check's id. */
+async function compareDocOf(
+  read: CheckReader,
+  row: ReportRow,
+  options: DocOptions,
+): Promise<{ doc: ReportDoc; later: CheckRecords; earlierId: string | null }> {
   const loaded = await Promise.all(row.covers_check_ids.map((id) => recordsOf(read, id)));
-  if (loaded.length === 1) return baselineDoc(loaded[0]!, options);
+  if (loaded.length === 1) {
+    return { doc: baselineDoc(loaded[0]!, options), later: loaded[0]!, earlierId: null };
+  }
   const queued = (r: CheckRecords) =>
     instant(r.dataset.checks.find((c) => c.id === r.checkId)!.queued_at);
   const [before, later] = loaded.sort((a, b) => queued(a) - queued(b)) as [
     CheckRecords,
     CheckRecords,
   ];
-  if (row.subject_fix_id !== null) return fixProofDoc(before, later, row.subject_fix_id, options);
-  return compareDoc(before, await withChangesSince(read, before, later), options);
+  const doc =
+    row.subject_fix_id !== null
+      ? fixProofDoc(before, later, row.subject_fix_id, options)
+      : compareDoc(before, await withChangesSince(read, before, later), options);
+  return { doc, later, earlierId: before.checkId };
 }
 
 /** The bytes of `row`'s file. */
@@ -153,10 +165,14 @@ async function build(read: CheckReader, row: ReportRow, options: DocOptions): Pr
   switch (made) {
     case 'audit_pdf pdf':
       return renderPdf(auditDoc(await recordsOf(read, checkId), options));
-    case 'compare html':
-    case 'client_report html': {
-      const doc: ReportDoc = await compareDocOf(read, row, options);
+    case 'compare html': {
+      const { doc } = await compareDocOf(read, row, options);
       return text(JSON.stringify(doc));
+    }
+    case 'client_report html': {
+      // R-1: the summary, the fixes verified since the last report and the grade trend, first.
+      const { doc, later, earlierId } = await compareDocOf(read, row, options);
+      return text(JSON.stringify(withClientSections(doc, later.dataset, later.checkId, earlierId)));
     }
     case 'raw_export csv':
       return text(pagesCsv(await loadCheck(read, checkId), checkId));

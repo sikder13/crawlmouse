@@ -601,6 +601,18 @@ const INVENTORY: [entry: string, why: string][] = [
     'ARRAY slice over report records on the client reports page: no string is indexed, so no surrogate pair can be split. The newest sent client reports the Sent table lists; the line over it states how many are shown of how many.',
   ],
   [
+    'apps/web/lib/v2/mail/templates/client-report.ts :: const rows = t.rows.slice(0, limit).map(pick);',
+    'ARRAY slice over a client report table\'s rows (each row an array of whole cell strings), to the rows the email lists: no string is indexed, so no surrogate pair can be split. The rest are counted on the same table\'s `more` line ("And N more fixes, listed in the report."), so nothing is withheld silently.',
+  ],
+  [
+    "apps/web/lib/v2/mail/transport.ts :: content: Buffer.from(a.content).toString('base64'),",
+    'NOT A CUT: the whole bytes of an attachment (a `Uint8Array`, the rendered PDF) encoded as base64 for the mail API. No length or offset is given, so nothing is dropped, and the output is base64 ASCII, not crawled text.',
+  ],
+  [
+    'apps/web/lib/v2/reports/client-report-doc.ts :: .slice(-TREND_CHECKS)',
+    "ARRAY slice over the site's graded check records, sorted oldest first, to the last TREND_CHECKS (six) the client report's grade trend shows: no string is indexed, so no surrogate pair can be split. Each kept check's date and grades are carried whole.",
+  ],
+  [
     'apps/web/lib/v2/view/free-fixes.ts :: return fixesAsOf(d, check).slice(0, FREE_FIXES);',
     'ARRAY slice over fix records in the v2 preview screens (development-only, never persisted): no string is indexed, so no surrogate pair can be split. The fixes the Free plan opens (FACTS: three per audit), the one rule the Result, the segments and the fix page share.',
   ],

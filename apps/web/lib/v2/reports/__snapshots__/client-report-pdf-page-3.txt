@@ -1,0 +1,11 @@
+page 3 of A4 595.28 x 841.89
+rule @ 48.00,786.89 width 499.28
+text regular 8 muted @ 48.00,798.79: Checked with Crawlmouse · 30 Oct 2026, 10:02 UTC
+link @ 48.00,790.89 459.28 x 11.00: https://crawlmouse.com/
+text mono 8 muted @ 542.48,798.79: 3
+rule @ 48.00,53.00 width 499.28
+text semibold 13 ink @ 48.00,70.90: Not measured at the earlier check
+text regular 10 ink @ 48.00,94.25: Tested 6 of 7 signals
+rule @ 48.00,119.50 width 499.28
+mark @ 48.00,130.25 size 3.00
+text regular 10 ink @ 60.00,134.75: Tested 6 of 7 signals

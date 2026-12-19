@@ -1,13 +1,31 @@
+import { createHash } from 'node:crypto';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { register } from 'tsx/esm/api';
 import { expect, test, type Page } from './pw';
 import { QA_HOSTS } from '../../scripts/qa/accounts';
-import { control, events, holdStripe, qa, shot, signIn, sql } from './walk';
+import { control, events, holdStripe, qa, shot, signIn, sql, STANDIN } from './walk';
 
 /**
  * Journey 4 (CC-38 D4): `qa+agencytrial` starts the Agency trial (card taken at Checkout, then the
  * webhook), adds clients up to six, invites a developer scoped to one client; the developer sees only
  * that client; the owner makes a client report, shares it, the proof page opens signed out, and the
- * share is revoked; then CC-37 D5: the developer sees no card digits and cannot publish a report.
+ * share is revoked; R-1 (journey step J3.6a): the owner schedules a client report, it is mailed with
+ * its summary, fixes shipped and grade trend and the PDF attached, and its link opens the same
+ * report signed out; then CC-37 D5: the developer sees no card digits and cannot publish a report.
  */
+/**
+ * supabase-js and pdf-lib are installed for apps/web only, and Node's ES module loader does not
+ * import a package folder by path. A require anchored at apps/web resolves each by name from there.
+ */
+const appRequire = createRequire(new URL('../../apps/web/package.json', import.meta.url));
+const { createClient } = appRequire(
+  '@supabase/supabase-js',
+) as typeof import('../../apps/web/node_modules/@supabase/supabase-js');
+const { PDFDocument } = appRequire(
+  'pdf-lib',
+) as typeof import('../../apps/web/node_modules/pdf-lib');
+
 const J = '4-agency';
 const DEV = 'developer@walk.example';
 /** The Agency trial's first client, as qa:seed adds it (scripts/qa/accounts.ts QA_HOSTS). */
@@ -24,11 +42,23 @@ const agency = async () =>
     )
   )[0]!;
 
-/** The agency is a second account: a browser acts in the personal one until it switches. */
+/**
+ * Into the agency, acting in it. The agency is a second account. With no switch recorded, a person
+ * lands by F-105 (lib/v2/account/seat-pick.ts `landingSeat`): the owner, whose personal account holds
+ * no site (qa:seed puts the trial's client on the agency), lands in the one agency they own, so
+ * `/agency` already acts in it. The developer, who only holds a seat on it, lands in their personal
+ * account, and `/agency` offers the switch (AGENCY_COPY.open). Either way the rail then names it.
+ */
 async function openAgency(page: Page): Promise<void> {
   await page.goto('/agency');
-  await page.getByRole('button', { name: 'Open QA Agency Trial' }).click();
-  await page.waitForLoadState('networkidle');
+  const open = page.getByRole('button', { name: 'Open QA Agency Trial' });
+  const acting = page.getByRole('button', { name: 'Account: QA Agency Trial', exact: true });
+  await expect(open.or(acting).first()).toBeVisible();
+  if (await open.isVisible()) {
+    await open.click();
+    await page.waitForLoadState('networkidle');
+  }
+  await expect(acting).toBeVisible();
 }
 
 test('the Agency trial starts through Checkout and the webhook', async ({ page, context }) => {
@@ -66,7 +96,7 @@ test('the Agency trial starts through Checkout and the webhook', async ({ page, 
   expect(delivered.status, delivered.body).toBe(200);
   expect((await agency()).state).toBe('agency_trial');
 
-  // The trial is a second account: the workspace offers the switch into it.
+  // The trial is a second account; its owner, whose personal account holds no site, lands in it.
   await openAgency(page);
   await shot(page, J, 'matrix');
 
@@ -207,6 +237,235 @@ test('a client report, its share link, the proof page signed out, and the share 
   await visitor.close();
 });
 
+/**
+ * The client's contact, who receives the scheduled reports. The walk account is in its Agency
+ * trial, and a trial account is issued a confirmation only when the contact is the owner's own
+ * address (docs/specs/v2/31-agency.md, Sending, item 3), so the trial owner is the contact here.
+ */
+const CONTACT = qa('agencytrial');
+const sha256 = (v: string) => createHash('sha256').update(v, 'utf8').digest('hex');
+/** The app's directory: `renderPdf` reads its fonts from there (lib/v2/reports/pdf.ts FONT_DIR). */
+const APP_DIR = fileURLToPath(new URL('../../apps/web/', import.meta.url));
+
+/**
+ * The mailer of a client report schedule as production wires it (lib/v2/mail/functions.ts
+ * `productionReportMailHandlers`): the real store and report generator over the stand-in, as the
+ * service role, and the real PDF renderer. Only the transport and the ledger are in memory: the
+ * walk sends no mail, so the message is read where Resend would be handed it.
+ */
+async function reportMailer() {
+  // Playwright's loader cannot take these modules: they import JSON with no import attribute
+  // (lib/v2/fixtures.ts) and `server-only`, which the app does not install. tsx loads them, with the
+  // QA CLI's hook resolving `server-only` to its stub (scripts/qa/server-only-hook.mjs). tsx's hooks
+  // are on only while these load. (tsx's namespaced `tsImport` stalled on generate-run.ts here.)
+  await import('../../scripts/qa/server-only-hook.mjs');
+  const unregister = register();
+  const load = <T>(path: string) => import(path) as Promise<T>;
+  const loaded = Promise.all([
+    load<typeof import('../../apps/web/lib/v2/mail/handlers')>(
+      '../../apps/web/lib/v2/mail/handlers.ts',
+    ),
+    load<typeof import('../../apps/web/lib/v2/mail/memory')>(
+      '../../apps/web/lib/v2/mail/memory.ts',
+    ),
+    load<typeof import('../../apps/web/lib/v2/mail/report-mail-store')>(
+      '../../apps/web/lib/v2/mail/report-mail-store.ts',
+    ),
+    load<typeof import('../../apps/web/lib/v2/pipeline/load')>(
+      '../../apps/web/lib/v2/pipeline/load.ts',
+    ),
+    load<typeof import('../../apps/web/lib/v2/reports/generate-run')>(
+      '../../apps/web/lib/v2/reports/generate-run.ts',
+    ),
+    load<typeof import('../../apps/web/lib/v2/reports/pdf')>(
+      '../../apps/web/lib/v2/reports/pdf.ts',
+    ),
+    load<typeof import('../../apps/web/lib/v2/reports/share-store')>(
+      '../../apps/web/lib/v2/reports/share-store.ts',
+    ),
+  ]);
+  let modules: Awaited<typeof loaded>;
+  try {
+    modules = await loaded;
+  } finally {
+    await unregister();
+  }
+  const [
+    { reportMailHandlers },
+    { memoryLedger, memoryTransport },
+    { supabaseReportMailStore },
+    { supabaseCheckReader },
+    { generateReport, supabaseReportBucket, supabaseReportStore },
+    { renderPdf },
+    { supabaseShareFiles },
+  ] = modules;
+  // The app resolves its own copy of supabase-js; the client is the same at run time.
+  const admin = createClient(STANDIN, process.env.SUPABASE_SERVICE_ROLE_KEY ?? '', {
+    auth: { persistSession: false },
+  }) as unknown as Parameters<typeof supabaseReportStore>[0];
+  const transport = memoryTransport();
+  const linkSecret = process.env.EMAIL_LINK_SECRET ?? '';
+  const handlers = reportMailHandlers({
+    mail: {
+      ledger: memoryLedger(),
+      transport,
+      pepper: 'walk-mail-pepper-'.padEnd(40, '0'),
+      now: () => new Date(),
+      log: () => {},
+    },
+    store: supabaseReportMailStore({
+      admin,
+      generate: (reportId) =>
+        generateReport(
+          {
+            store: supabaseReportStore(admin),
+            bucket: supabaseReportBucket(admin),
+            read: supabaseCheckReader(admin),
+            home: `${process.env.WALK_BASE ?? 'http://localhost:3238'}/`,
+          },
+          reportId,
+        ),
+      files: supabaseShareFiles(admin),
+      linkSecret,
+    }),
+    capture: async () => undefined,
+    pauseLinks: linkSecret.length > 0,
+    pdf: async (doc) => {
+      const was = process.cwd();
+      process.chdir(APP_DIR);
+      try {
+        return await renderPdf(doc);
+      } finally {
+        process.chdir(was);
+      }
+    },
+  });
+  return { handlers, transport };
+}
+
+/** The one token in `text` under `path`: `length` base64url characters and no more. */
+function tokenIn(text: string, path: string, length: number): string {
+  const found = [
+    ...text.matchAll(new RegExp(`${path}([A-Za-z0-9_-]{${length}})(?![A-Za-z0-9_/-])`, 'g')),
+  ].map((m) => m[1]!);
+  expect(new Set(found).size, path).toBe(1);
+  return found[0]!;
+}
+
+test('R-1: a scheduled client report is mailed with its PDF attached, and its link opens the same report', async ({
+  page,
+  context,
+  browser,
+}) => {
+  await signIn(context, qa('agencytrial'));
+  await openAgency(page);
+  const { id: accountId } = await agency();
+  // The client with two finished checks (the report test above ran the second).
+  const [site] = await sql<{ id: string }>(
+    `select id from public.sites where host = $1 and removed_at is null`,
+    [CLIENTS[0]],
+  );
+  const [latest] = await sql<{ id: string }>(
+    `select id from public.checks where site_id = $1 and status = 'finished'
+      order by finished_at desc limit 1`,
+    [site!.id],
+  );
+  await sql(`select public.set_client($1, $2, $3::jsonb)`, [
+    site!.id,
+    accountId,
+    JSON.stringify({ client_contact_email: CONTACT }),
+  ]);
+
+  // The agency schedules the report through the Client reports page's own route.
+  const saved = await page.evaluate(async (siteId) => {
+    const r = await fetch(`/api/report-files/schedules/site/${siteId}`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        cadence: 'weekly',
+        isoWeekday: 1,
+        timeLocal: '09:00',
+        timezone: 'UTC',
+        sendWhenUnchanged: true,
+      }),
+    });
+    return { status: r.status, body: await r.text() };
+  }, site!.id);
+  expect(saved.status, saved.body).toBeLessThan(300);
+
+  // The contact confirms from the confirmation mail's link: nothing is sent before that.
+  const { handlers, transport } = await reportMailer();
+  expect(await handlers.reportConfirm(site!.id, 'walk-r1')).toBe('sent');
+  const confirm = tokenIn(transport.sent[0]!.text, '/s/confirm/', 43);
+  await sql(`select public.confirm_report_recipient($1, now())`, [sha256(confirm)]);
+
+  // The hourly run's report row for the latest check (schedules-run.ts writes it the same way), at
+  // last week's Monday 09:00 UTC slot.
+  const monday = new Date();
+  monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7) - 7);
+  monday.setUTCHours(9, 0, 0, 0);
+  const [written] = await sql<{ r: { report_id: string } }>(
+    `select public.write_client_report($1, $2, $3, now()) r`,
+    [site!.id, monday.toISOString(), latest!.id],
+  );
+  const reportId = written!.r.report_id;
+
+  expect(await handlers.clientReport(reportId)).toBe('sent');
+  // A retried run sends nothing twice: the same idempotency key is claimed once.
+  expect(await handlers.clientReport(reportId)).not.toBe('sent');
+  const mails = transport.sent.filter((m) => m.idempotencyKey === `client_report:${reportId}`);
+  expect(mails).toHaveLength(1);
+  const m = mails[0]!;
+  expect(m.to).toBe(qa('agencytrial'));
+
+  // The email: the summary, the fixes shipped and the trend, in order, then the report link, the
+  // attached file named, and the pause link.
+  const at = (s: string) => m.text.indexOf(s);
+  for (const s of [
+    'Summary',
+    'Fixes shipped since the last report',
+    'Grade trend',
+    'Open the report: ',
+    'The report is attached as a PDF: ',
+    'Pause these reports: ',
+  ]) {
+    expect(at(s), s).toBeGreaterThan(-1);
+  }
+  expect(at('Summary')).toBeLessThan(at('Fixes shipped since the last report'));
+  expect(at('Fixes shipped since the last report')).toBeLessThan(at('Grade trend'));
+  tokenIn(m.text, '/s/pause/', 43);
+
+  // The PDF attached: a PDF file, named in the text, of the same document the link serves.
+  expect(m.attachments).toHaveLength(1);
+  const file = m.attachments![0]!;
+  expect(file.filename).toMatch(/\.pdf$/);
+  expect(m.text).toContain(`attached as a PDF: ${file.filename}.`);
+  expect(Buffer.from(file.content).subarray(0, 5).toString('latin1')).toBe('%PDF-');
+  const pdf = await PDFDocument.load(file.content, { updateMetadata: false });
+  expect(pdf.getPageCount()).toBeGreaterThan(0);
+
+  // The link, opened signed out: the same report, its three sections first.
+  const share = tokenIn(m.text, '/s/', 22);
+  const visitor = await browser.newContext();
+  const reader = await visitor.newPage();
+  const opened = await reader.goto(`/s/${share}`);
+  expect(opened?.status()).toBe(200);
+  await expect(reader.getByRole('heading', { level: 1 })).toHaveText(pdf.getTitle() ?? '');
+  const h2 = await reader.getByRole('heading', { level: 2 }).allInnerTexts();
+  expect(h2.slice(0, 3).map((h) => h.trim())).toEqual([
+    'Summary',
+    'Fixes shipped since the last report',
+    'Grade trend',
+  ]);
+  // Each summary sentence the email gives is on the page.
+  const summary = m.text.split('\n\n').find((b) => b.startsWith('Summary\n'))!;
+  for (const line of summary.split('\n').slice(1)) {
+    await expect(reader.getByText(line, { exact: true }).first()).toBeVisible();
+  }
+  await shot(reader, J, 'client-report-signed-out');
+  await visitor.close();
+});
+
 test('the developer sees no card digits and cannot publish a report; the owner can (CC-37 D5)', async ({
   page,
   context,
@@ -253,6 +512,9 @@ test('the developer sees no card digits and cannot publish a report; the owner c
   await openAgency(page);
   // Not shown to the developer, and shown to the owner: the digits are on the page that reads them.
   await page.goto('/settings/plan');
+  // The settings loading screen shows first; wait for the plan page itself before reading it.
+  // Wait for the digits to be visible: the streamed segment holds them hidden before the swap.
+  await expect(page.getByText(DIGITS).first()).toBeVisible();
   await shot(page, J, 'owner-card');
   expect(await page.locator('body').innerText()).toContain(DIGITS);
   const minted = await mint(page);

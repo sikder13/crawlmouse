@@ -41,12 +41,13 @@ stop() {
   echo "ports after: $WEB_PORT $(ss -ltnH "sport = :$WEB_PORT" | wc -l) listening, $STANDIN_PORT $(ss -ltnH "sport = :$STANDIN_PORT" | wc -l) listening"
 }
 
-# The build's and the server's environment: CI's placeholders, then the stand-in and the four flags.
+# The build's and the server's environment: CI's placeholders, then the stand-in and the five flags.
+# V2_AGENCY_SALES opens /agency-trial, which journey 4 starts from (it redirects to /agencies without).
 set -a; . ./.env.ci; set +a
 part() { printf '%s' "$@"; }
 export NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:$STANDIN_PORT NEXT_PUBLIC_SUPABASE_ANON_KEY=standin-anon-key
 export SUPABASE_SERVICE_ROLE_KEY=standin-service-role-key NEXT_PUBLIC_BASE_URL=http://localhost:$WEB_PORT
-export V2_ACCOUNT_DOOR=1 V2_PIPELINE=1 V2_CHECKS_PUBLIC=1 V2_BILLING=1
+export V2_ACCOUNT_DOOR=1 V2_PIPELINE=1 V2_CHECKS_PUBLIC=1 V2_BILLING=1 V2_AGENCY_SALES=1
 # A Vercel preview: Turnstile's permissive path and a test-mode Stripe key are allowed there.
 export VERCEL_ENV=preview
 # Sample secrets, built from parts. The webhook secret is the repo's StripeFake's (lib/billing/stripe.fake.ts).
@@ -82,7 +83,9 @@ elif [ "$(cat .next/WALK_MODE 2>/dev/null || echo default)" != "$WALK_MODE" ]; t
 fi
 
 : > "$LOGS/serve.out"
-setsid pnpm exec tsx "$ROOT/tests/e2e/harness/serve.ts" > "$LOGS/serve.out" 2> "$LOGS/serve.err" < /dev/null &
+# The stand-in reaches app modules that import `server-only`, a package the app does not install; the
+# QA CLI's hook resolves it to a stub for this process, as `qa:seed` does (scripts/package.json).
+setsid pnpm exec tsx --import "$ROOT/scripts/qa/server-only-hook.mjs" "$ROOT/tests/e2e/harness/serve.ts" > "$LOGS/serve.out" 2> "$LOGS/serve.err" < /dev/null &
 GROUPS_STARTED+=($!)
 for i in $(seq 1 120); do [ -s "$LOGS/serve.out" ] && break; sleep 2; done
 [ -s "$LOGS/serve.out" ] || { echo "STAND-IN NOT READY"; tail -20 "$LOGS/serve.err"; stop; exit 1; }

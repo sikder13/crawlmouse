@@ -211,6 +211,7 @@ export function supabaseReportMailStore(deps: ReportMailStoreDeps): ReportMailSt
         footer: doc.footer.text,
         shareToken,
         pauseToken,
+        doc,
       };
     },
 

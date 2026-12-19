@@ -46,6 +46,16 @@ export function resendTransport(
             text: mail.text,
             html: mail.html,
             headers: mail.headers,
+            // Resend takes an attachment's content as base64. A message with none sends no field,
+            // so its payload is the one it was before attachments existed.
+            ...(mail.attachments?.length
+              ? {
+                  attachments: mail.attachments.map((a) => ({
+                    filename: a.filename,
+                    content: Buffer.from(a.content).toString('base64'),
+                  })),
+                }
+              : {}),
           }),
           signal: AbortSignal.timeout(timeoutMs),
         });

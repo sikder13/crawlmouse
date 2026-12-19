@@ -1,0 +1,75 @@
+page 2 of A4 595.28 x 841.89
+rule @ 48.00,786.89 width 499.28
+text regular 8 muted @ 48.00,798.79: Checked with Crawlmouse · 30 Oct 2026, 10:02 UTC
+link @ 48.00,790.89 459.28 x 11.00: https://crawlmouse.com/
+text mono 8 muted @ 542.48,798.79: 2
+rule @ 48.00,53.00 width 499.28
+text semibold 13 ink @ 48.00,70.90: What moved
+text regular 10 ink @ 48.00,94.25: Four changes found at the Fri 06:02 EDT check.
+text semibold 11 ink @ 48.00,117.55: Claude-SearchBot is now blocked on example-outfitter.com
+text semibold 9 muted @ 48.00,131.20: Before
+text semibold 9 muted @ 309.64,131.20: After
+text mono 8.5 muted @ 48.00,143.55: 29 Oct 2026, 12:42 UTC
+text mono 8.5 muted @ 309.64,143.55: 30 Oct 2026, 10:02 UTC
+text semibold 14 ink @ 48.00,160.70: —
+text semibold 14 ink @ 309.64,160.70: opened
+text regular 9 ink @ 309.64,174.95: First observed after robots.txt changed Thu 19:40: a group
+text regular 9 ink @ 309.64,187.45: for "User-agent: ClaudeBot" and "User-agent:
+text regular 9 ink @ 309.64,199.95: Claude-SearchBot" with "Disallow: /" was added.
+text regular 9 ink @ 309.64,212.45: User-agent: ClaudeBot
+text regular 9 ink @ 309.64,224.95: User-agent: Claude-SearchBot
+text regular 9 ink @ 309.64,237.45: Disallow: /
+text regular 9 muted @ 48.00,258.95: Where
+text regular 10 ink @ 249.73,259.25: robots.txt
+text regular 9 muted @ 48.00,273.45: Pages
+text regular 10 ink @ 249.73,273.75: 214 pages
+text regular 9 muted @ 48.00,287.95: Effect on the grades
+text regular 10 ink @ 249.73,288.25: none
+text semibold 11 ink @ 48.00,311.55: ClaudeBot is now blocked on example-outfitter.com
+text semibold 9 muted @ 48.00,325.20: Before
+text semibold 9 muted @ 309.64,325.20: After
+text mono 8.5 muted @ 48.00,337.55: 29 Oct 2026, 12:42 UTC
+text mono 8.5 muted @ 309.64,337.55: 30 Oct 2026, 10:02 UTC
+text semibold 14 ink @ 48.00,354.70: —
+text semibold 14 ink @ 309.64,354.70: opened
+text regular 9 ink @ 309.64,368.95: First observed after robots.txt changed Thu 19:40: a group
+text regular 9 ink @ 309.64,381.45: for "User-agent: ClaudeBot" and "User-agent:
+text regular 9 ink @ 309.64,393.95: Claude-SearchBot" with "Disallow: /" was added.
+text regular 9 ink @ 309.64,406.45: User-agent: ClaudeBot
+text regular 9 ink @ 309.64,418.95: User-agent: Claude-SearchBot
+text regular 9 ink @ 309.64,431.45: Disallow: /
+text regular 9 muted @ 48.00,452.95: Where
+text regular 10 ink @ 249.73,453.25: robots.txt
+text regular 9 muted @ 48.00,467.45: Pages
+text regular 10 ink @ 249.73,467.75: 214 pages
+text regular 9 muted @ 48.00,481.95: Effect on the grades
+text regular 10 ink @ 249.73,482.25: none
+text semibold 11 ink @ 48.00,505.55: AI readability moved from D to F
+text semibold 9 muted @ 48.00,519.20: Before
+text semibold 9 muted @ 309.64,519.20: After
+text mono 8.5 muted @ 48.00,531.55: 29 Oct 2026, 12:42 UTC
+text mono 8.5 muted @ 309.64,531.55: 30 Oct 2026, 10:02 UTC
+text semibold 14 ink @ 48.00,548.70: —
+text semibold 14 ink @ 309.64,548.70: changed
+text regular 9 ink @ 309.64,562.95: First observed at this check; we found no cause.
+text regular 9 muted @ 48.00,584.45: Where
+text regular 10 ink @ 249.73,584.75: all pages
+text regular 9 muted @ 48.00,598.95: Pages
+text regular 10 ink @ 249.73,599.25: 214 pages
+text regular 9 muted @ 48.00,613.45: Effect on the grades
+text regular 10 ink @ 249.73,613.75: AI readability 41 → 22
+text semibold 11 ink @ 48.00,637.05: 17 pages changed content
+text semibold 9 muted @ 48.00,650.70: Before
+text semibold 9 muted @ 309.64,650.70: After
+text mono 8.5 muted @ 48.00,663.05: 29 Oct 2026, 12:42 UTC
+text mono 8.5 muted @ 309.64,663.05: 30 Oct 2026, 10:02 UTC
+text semibold 14 ink @ 48.00,680.20: —
+text semibold 14 ink @ 309.64,680.20: changed
+text regular 9 ink @ 309.64,694.45: First observed at this check. What we found: price and
+text regular 9 ink @ 309.64,706.95: stock updates; grades unaffected.
+text regular 9 muted @ 48.00,728.45: Where
+text regular 10 ink @ 249.73,728.75: /products/*
+text regular 9 muted @ 48.00,742.95: Pages
+text regular 10 ink @ 249.73,743.25: 17 pages
+text regular 9 muted @ 48.00,757.45: Effect on the grades
+text regular 10 ink @ 249.73,757.75: none

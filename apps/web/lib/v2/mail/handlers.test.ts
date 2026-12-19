@@ -6,7 +6,15 @@ import { packetBodies, packetPrompt } from '../view/segment/fixes';
 import { withBodies } from '../view/test-support/multi-body';
 import { hashMailAddress } from './address-hash';
 import { guarded } from '../../../../../inngest/mail';
-import { mailHandlers, reportMailHandlers, REQUEST_ID_MAX, type CaptureEvent } from './handlers';
+import { clientReportSections } from '../reports/client-report-doc';
+import type { ReportDoc } from '../reports/generate';
+import {
+  ATTACHMENT_MAX_BYTES,
+  mailHandlers,
+  reportMailHandlers,
+  REQUEST_ID_MAX,
+  type CaptureEvent,
+} from './handlers';
 import { memoryLedger, memoryTransport } from './memory';
 import { MailRetry, type MailDeps } from './send';
 import type {
@@ -40,6 +48,19 @@ const SHARE = 'H'.repeat(22);
 const PAUSE = 'P'.repeat(43);
 
 const FIX: Fix = fixture('bad-site').fixes.find((f) => f.packet !== null)!;
+
+/** A stored client report document: R-1's sections over the bad-site fixture's last two checks. */
+const REPORT_DOC: ReportDoc = {
+  title: 'Before and after',
+  lines: ['client.example', 'Checked Fri 30 Oct'],
+  sections: clientReportSections(
+    fixture('bad-site'),
+    'c0000000-0000-4000-8000-000000000006',
+    'c0000000-0000-4000-8000-000000000005',
+  ),
+  notMeasured: [],
+  footer: { text: 'Checked with Crawlmouse · Fri 30 Oct', href: 'https://crawlmouse.com/' },
+};
 
 function store(over: Partial<MailStore> = {}): MailStore {
   return {
@@ -883,6 +904,7 @@ function reportStore(over: Partial<ReportMailStore> = {}): ReportMailStore {
         footer: 'Checked with Crawlmouse · Fri 30 Oct',
         shareToken: SHARE,
         pauseToken: PAUSE,
+        doc: REPORT_DOC,
       }),
     ),
     markClientReportSent: vi.fn(async () => ({ accountId: ACCOUNT, first: true })),
@@ -894,6 +916,7 @@ function reportSetup(
   s: ReportMailStore = reportStore(),
   suppressed: string[] = [],
   pauseLinks = true,
+  pdf?: (doc: ReportDoc) => Promise<Uint8Array>,
 ) {
   const ledger = memoryLedger(new Set(suppressed.map((a) => hashMailAddress(PEPPER, a))));
   const transport = memoryTransport();
@@ -901,7 +924,7 @@ function reportSetup(
   const capture = vi.fn(async () => undefined);
   const mail: MailDeps = { ledger, transport, pepper: PEPPER, now: () => NOW, log };
   return {
-    h: reportMailHandlers({ mail, store: s, capture, pauseLinks }),
+    h: reportMailHandlers({ mail, store: s, capture, pauseLinks, ...(pdf ? { pdf } : {}) }),
     ledger,
     transport,
     log,
@@ -1033,6 +1056,87 @@ describe('the confirmation’s daily bound, on the mail itself (security review 
     );
     await expect(h.reportConfirm(SITE, 'req-1')).rejects.toBeInstanceOf(MailRetry);
     expect(ledger.claims).toEqual([]);
+  });
+});
+
+describe('the client report’s PDF and sections (R-1)', () => {
+  const PDF = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d]);
+  const FILE = 'crawlmouse-client.example-2026-11-13-report.pdf';
+
+  it('attaches the PDF drawn from the issued document, and keeps the report link and the pause link', async () => {
+    const pdf = vi.fn(async () => PDF);
+    const { h, transport, ledger, log } = reportSetup(reportStore(), [], true, pdf);
+    expect(await h.clientReport(REPORT)).toBe('sent');
+    // The same document the share link serves: one snapshot.
+    expect(pdf).toHaveBeenCalledWith(REPORT_DOC);
+    const m = transport.sent[0]!;
+    expect(m.attachments).toEqual([{ filename: FILE, content: PDF }]);
+    expect(m.text).toContain(`Open the report: https://crawlmouse.com/s/${SHARE}`);
+    expect(m.text).toContain(`Pause these reports: https://crawlmouse.com/s/pause/${PAUSE}`);
+    expect(m.text).toContain(`The report is attached as a PDF: ${FILE}.`);
+    // The idempotency key is the one it was before attachments.
+    expect(ledger.claims[0]!.key).toBe(`client_report:${REPORT}`);
+    expect(m.idempotencyKey).toBe(`client_report:${REPORT}`);
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it('a retried event sends nothing twice and draws no second PDF', async () => {
+    const pdf = vi.fn(async () => PDF);
+    const { h, transport } = reportSetup(reportStore(), [], true, pdf);
+    expect(await h.clientReport(REPORT)).toBe('sent');
+    expect(await h.clientReport(REPORT)).toBe('done');
+    expect(transport.sent).toHaveLength(1);
+    expect(pdf).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the summary, fixes shipped and grade trend in the body', async () => {
+    const { h, transport } = reportSetup(reportStore(), [], true, async () => PDF);
+    await h.clientReport(REPORT);
+    const m = transport.sent[0]!;
+    for (const s of REPORT_DOC.sections.slice(0, 3)) {
+      expect(m.text).toContain(s.heading);
+      expect(m.html).toContain(s.heading);
+    }
+    expect(m.text).toContain('The Technical SEO grade is B (79 of 100), down from B+ (80 of 100)');
+  });
+
+  it('a PDF that cannot be made: the mail goes with the link only, and the log names the reason alone', async () => {
+    const { h, transport, log } = reportSetup(reportStore(), [], true, async () => {
+      throw new Error(`render of ${CONTACT} with ${SHARE}`);
+    });
+    expect(await h.clientReport(REPORT)).toBe('sent');
+    const m = transport.sent[0]!;
+    expect(m.attachments).toBeUndefined();
+    expect(m.text).toContain(`Open the report: https://crawlmouse.com/s/${SHARE}`);
+    expect(m.text).not.toContain('attached');
+    expect(log.mock.calls).toEqual([
+      ['mail.attachment_skipped', { kind: 'client_report', reason: 'pdf_failed' }],
+    ]);
+  });
+
+  it('a PDF over the 5 MB cap: the mail goes with the link only, and the log says so', async () => {
+    const big = new Uint8Array(ATTACHMENT_MAX_BYTES + 1);
+    const { h, transport, log } = reportSetup(reportStore(), [], true, async () => big);
+    expect(ATTACHMENT_MAX_BYTES).toBe(5 * 1024 * 1024);
+    expect(await h.clientReport(REPORT)).toBe('sent');
+    expect(transport.sent[0]!.attachments).toBeUndefined();
+    expect(log.mock.calls).toEqual([
+      [
+        'mail.attachment_skipped',
+        { kind: 'client_report', reason: 'over_cap', bytes: ATTACHMENT_MAX_BYTES + 1 },
+      ],
+    ]);
+    for (const [, fields] of log.mock.calls) {
+      const line = JSON.stringify(fields);
+      for (const secret of [CONTACT, SHARE, PAUSE]) expect(line).not.toContain(secret);
+    }
+  });
+
+  it('a PDF exactly at the cap is attached', async () => {
+    const atCap = new Uint8Array(ATTACHMENT_MAX_BYTES);
+    const { h, transport } = reportSetup(reportStore(), [], true, async () => atCap);
+    await h.clientReport(REPORT);
+    expect(transport.sent[0]!.attachments).toHaveLength(1);
   });
 });
 

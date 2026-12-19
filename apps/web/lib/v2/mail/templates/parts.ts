@@ -66,6 +66,38 @@ export const button = (url: string, label: string): string =>
   `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:20px 0 16px"><tr><td style="border-radius:6px;background:#f26a2e" bgcolor="#f26a2e"><a href="${html(url)}" style="display:inline-block;padding:13px 22px;font:600 16px/1.2 ${FONT};color:#111827;text-decoration:none;border-radius:6px">${html(label)}</a></td></tr></table>`;
 
 const TABLE = 'role="presentation" cellpadding="0" cellspacing="0" border="0"';
+
+/** A section heading inside a message's body (the title is the layout's `h1`). Plain text. */
+export const subheading = (text: string): string =>
+  `<h2 class="em-tx" style="margin:20px 0 8px;font:600 16px/1.35 ${FONT};color:${C.text}">${html(text)}</h2>`;
+
+/**
+ * A data table with a header row, so a screen reader reads each cell with its column. Each cell is
+ * plain text; a hairline under each row, no shading.
+ */
+export const dataTable = (
+  columns: readonly string[],
+  rows: readonly (readonly string[])[],
+): string => {
+  const th = columns
+    .map(
+      (c) =>
+        `<th scope="col" class="em-mut em-ln" style="text-align:left;padding:6px 8px 6px 0;border-bottom:1px solid ${C.line};font:600 12.5px/1.4 ${FONT};color:${C.muted}">${html(c)}</th>`,
+    )
+    .join('');
+  const tr = rows
+    .map(
+      (r) =>
+        `<tr>${r
+          .map(
+            (cell) =>
+              `<td class="em-tx em-ln" style="padding:6px 8px 6px 0;border-bottom:1px solid ${C.line};font:400 13.5px/1.45 ${FONT};color:${C.text};word-break:break-word">${html(cell)}</td>`,
+          )
+          .join('')}</tr>`,
+    )
+    .join('');
+  return `<table cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 12px;border-collapse:collapse"><thead><tr>${th}</tr></thead><tbody>${tr}</tbody></table>`;
+};
 /** D2's red for a problem's mark (al_problem.html); dark mode takes `em-bad` from layout.ts. */
 const BAD = '#b42318';
 

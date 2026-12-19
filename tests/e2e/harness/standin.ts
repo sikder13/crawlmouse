@@ -93,6 +93,7 @@ function filter(chain: Chain, column: string, expr: string): Chain {
     case 'eq':
     case 'neq':
     case 'gte':
+    case 'gt':
     case 'lt':
       return chain[op](column, value);
     case 'is':
@@ -108,7 +109,63 @@ function filter(chain: Chain, column: string, expr: string): Chain {
   }
 }
 
+/**
+ * A logic-tree list split at its depth-0 commas: `a.gt.1,and(a.eq.1,b.gt.2)` → `a.gt.1` and
+ * `and(a.eq.1,b.gt.2)`. A quoted value, an empty term or unbalanced parentheses are refused.
+ */
+export function logicTerms(list: string): string[] {
+  if (list.includes('"')) throw new Error(`standin: a quoted value in (${list}) is not modelled`);
+  const out: string[] = [];
+  let depth = 0;
+  let cur = '';
+  for (const ch of list) {
+    if (ch === '(') depth += 1;
+    if (ch === ')') depth -= 1;
+    if (depth < 0) throw new Error(`standin: unbalanced parentheses in (${list})`);
+    if (ch === ',' && depth === 0) {
+      out.push(cur);
+      cur = '';
+    } else cur += ch;
+  }
+  out.push(cur);
+  if (depth !== 0) throw new Error(`standin: unbalanced parentheses in (${list})`);
+  if (out.some((t) => t === '')) throw new Error(`standin: an empty term in (${list})`);
+  return out;
+}
+
+/** One term of a logic tree: a nested `and(…)` / `or(…)`, or `column.op.value` through filter(). */
+function logicTerm(chain: Chain, term: string): Chain {
+  const nested = /^(and|or)\((.*)\)$/s.exec(term);
+  if (nested) return logic(chain, nested[1] as 'and' | 'or', nested[2]!);
+  const m = /^([a-z_][a-z0-9_]*)\.(.+)$/s.exec(term);
+  if (!m) throw new Error(`standin: logic term ${term} is not modelled`);
+  return filter(chain, m[1]!, m[2]!);
+}
+
+function logic(chain: Chain, kind: 'and' | 'or', list: string): Chain {
+  const terms = logicTerms(list);
+  if (kind === 'and') return terms.reduce(logicTerm, chain);
+  return chain.anyOf(terms.map((t) => (f: Chain) => logicTerm(f, t)));
+}
+
 const RESERVED = new Set(['select', 'order', 'limit', 'offset', 'on_conflict', 'columns']);
+
+/**
+ * The request's filters on the chain. A top-level `or=(…)` is PostgREST's logic tree, its terms
+ * the same operators as a column filter; any other key not in RESERVED is a column filter.
+ */
+function applyFilters(chain: Chain, q: URLSearchParams): Chain {
+  let out = chain;
+  for (const [key, value] of q) {
+    if (RESERVED.has(key)) continue;
+    if (key === 'or') {
+      const m = /^\((.*)\)$/s.exec(value);
+      if (!m) throw new Error(`standin: filter or=${value} is not modelled`);
+      out = logic(out, 'or', m[1]!);
+    } else out = filter(out, key, value);
+  }
+  return out;
+}
 const dateColumns = new Map<string, Set<string>>();
 
 /** Rows as PostgREST sends them: a `date` column as its calendar day. */
@@ -122,7 +179,12 @@ function asPostgrest(table: string, data: unknown): unknown {
   return Array.isArray(data) ? data.map((r) => fix(r as Row)) : fix(data as Row);
 }
 
-async function rest(client: SupabaseClient, req: IncomingMessage, res: ServerResponse, url: URL) {
+export async function rest(
+  client: SupabaseClient,
+  req: IncomingMessage,
+  res: ServerResponse,
+  url: URL,
+) {
   const path = url.pathname.replace('/rest/v1/', '');
   const json = await jsonOf(req).catch(() => ({}));
   if (path.startsWith('rpc/')) {
@@ -152,7 +214,7 @@ async function rest(client: SupabaseClient, req: IncomingMessage, res: ServerRes
   } else {
     throw new Error(`standin: ${req.method} on ${path} is not modelled`);
   }
-  for (const [key, value] of q) if (!RESERVED.has(key)) chain = filter(chain, key, value);
+  chain = applyFilters(chain, q);
   // `Prefer: count=exact` (supabase-js's `{ count: 'exact' }`): the rows the filters match, before any
   // range, as PostgREST reports them in Content-Range. A HEAD request answers with the count alone.
   let total: number | null = null;
@@ -162,7 +224,7 @@ async function rest(client: SupabaseClient, req: IncomingMessage, res: ServerRes
     }
     // The request's own columns, as PostgREST counts them: a '*' would need every column's grant.
     let counted = client.from(path).select(q.get('select') ?? '*') as unknown as Chain;
-    for (const [key, value] of q) if (!RESERVED.has(key)) counted = filter(counted, key, value);
+    counted = applyFilters(counted, q);
     const all = (await (counted as unknown as PromiseLike<{
       data: unknown[] | null;
       error: unknown;

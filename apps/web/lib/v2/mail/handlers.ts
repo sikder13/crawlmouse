@@ -48,7 +48,10 @@ import { reportConfirm } from './templates/report-confirm';
 import { seatInvite } from './templates/seat-invite';
 import { trialReminder } from './templates/trial-reminder';
 import { trialReminderKey } from './trial-key';
-import type { RenderedMail } from './types';
+import type { MailAttachment, RenderedMail } from './types';
+import { clientSectionsOf } from '../reports/client-report-doc';
+import { reportFileName } from '../reports/file-name';
+import type { ReportDoc } from '../reports/generate';
 
 /**
  * Sends a product event with no request (no cookie header): `captureServerEvent(null, …)`, with the
@@ -303,6 +306,50 @@ export interface ReportMailHandlerDeps {
    * without its pause link: with this false, nothing is read, claimed or sent.
    */
   pauseLinks: boolean;
+  /**
+   * R-1: draws a report document as a PDF (`renderPdf`), for the client report's attachment. With
+   * none, the report is mailed with its link only, as before.
+   */
+  pdf?: (doc: ReportDoc) => Promise<Uint8Array>;
+}
+
+/** The largest PDF a client report attaches: 5 MB. A larger one is left out and the link stays. */
+export const ATTACHMENT_MAX_BYTES = 5 * 1024 * 1024;
+
+/**
+ * The report's PDF as an attachment, or null. A PDF that cannot be made or is over the cap is left
+ * out and the reason logged with the kind alone: the mail is sent with its link, never failed for it.
+ */
+async function reportAttachment(
+  d: ReportMailHandlerDeps,
+  doc: ReportDoc,
+  host: string,
+): Promise<MailAttachment | null> {
+  if (d.pdf === undefined) return null;
+  let bytes: Uint8Array;
+  try {
+    bytes = await d.pdf(doc);
+  } catch {
+    d.mail.log('mail.attachment_skipped', { kind: 'client_report', reason: 'pdf_failed' });
+    return null;
+  }
+  if (bytes.length > ATTACHMENT_MAX_BYTES) {
+    d.mail.log('mail.attachment_skipped', {
+      kind: 'client_report',
+      reason: 'over_cap',
+      bytes: bytes.length,
+    });
+    return null;
+  }
+  return {
+    filename: reportFileName({
+      host,
+      createdAt: d.mail.now().toISOString(),
+      kind: 'client_report',
+      format: 'pdf',
+    }),
+    content: bytes,
+  };
 }
 
 export function reportMailHandlers(d: ReportMailHandlerDeps): ReportMailHandlers {
@@ -397,6 +444,9 @@ export function reportMailHandlers(d: ReportMailHandlerDeps): ReportMailHandlers
             footer: issued.footer,
             shareToken: issued.shareToken,
             pauseToken: issued.pauseToken,
+            sections: clientSectionsOf(issued.doc),
+            // Drawn from the document the share link serves: one snapshot.
+            attachment: await reportAttachment(d, issued.doc, issued.host),
           });
         },
         headers: () => unsubscribe,

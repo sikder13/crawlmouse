@@ -24,6 +24,7 @@ import { siteUrl } from '../../site-url';
 import { agencyCaptureWithoutRequest } from '../agency/events';
 import { supabaseCheckReader } from '../pipeline/load';
 import { generateReport, supabaseReportBucket, supabaseReportStore } from '../reports/generate-run';
+import { renderPdf } from '../reports/pdf';
 import { supabaseShareFiles } from '../reports/share-store';
 import { mailPepper } from './address-hash';
 import { mailHandlers, reportMailHandlers } from './handlers';
@@ -92,6 +93,8 @@ export function productionReportMailHandlers(env: Env): ReportMailHandlers {
     }),
     capture: agencyCaptureWithoutRequest(),
     pauseLinks: secret !== null,
+    // R-1: the client report's PDF, drawn from the stored document the share link serves.
+    pdf: renderPdf,
   });
 }
 
