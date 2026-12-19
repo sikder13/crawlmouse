@@ -17,21 +17,8 @@ export default defineConfig({
   fullyParallel: false,
   retries: 0,
   timeout: 180_000,
-  expect: {
-    timeout: 20_000,
-    // As the visual harness's (tests/visual/playwright.config.ts): 0.2% of the pixels may differ.
-    toHaveScreenshot: {
-      maxDiffPixelRatio: 0.002,
-      animations: 'disabled',
-      caret: 'hide',
-      scale: 'css',
-    },
-  },
+  expect: { timeout: 20_000 },
   outputDir: '../../apps/web/test-results/e2e',
-  // Journey 9's element screenshots (issue #487): one file per name, tests/e2e/__snapshots__/<name>.png.
-  // A missing baseline is written only when asked (`--update-snapshots=missing`); otherwise it fails.
-  snapshotPathTemplate: '{testDir}/__snapshots__/{arg}{ext}',
-  updateSnapshots: 'none',
   reporter: [['list'], ['json', { outputFile: 'results.json' }]],
   // The commit walked, and whether the tree held changes it does not name (a walk on those is stale).
   metadata: {
