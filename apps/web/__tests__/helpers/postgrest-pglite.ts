@@ -7,7 +7,8 @@
  * `maybeSingle` as the one row, null for none, PGRST116 for more.
  *
  * Modelled: `from(table)` with `select`, `insert`, `upsert` (`onConflict` required,
- * `ignoreDuplicates`), `update` and `delete`; the filters `eq`, `neq`, `gte`, `lt`, `is`,
+ * `ignoreDuplicates`), `update` and `delete`; the filters `eq`, `neq`, `gte`, `gt`, `lt`, `is`,
+ * `anyOf(branches)` (a disjunction of filter-call branches, for PostgREST's `or=(…)`),
  * `not(column, 'is' | 'eq', value)`, `filter(column, 'is' | 'not.is', value)` and `in`; `select(columns)` after
  * `insert` or `update`, which returns the written rows as PostgREST's `return=representation` does; `order`, `limit`, `range` and `maybeSingle` after a
  * `select`, and `single` (one row, else PGRST116, as for none); and `rpc(fn, args)` for a function that returns one value, or, for a set-returning
@@ -119,7 +120,8 @@ export function postgrestOver(pg: PGlite, options: PostgrestOptions = {}): Supab
     const target = `public.${ident(name)}`;
     const calls: Call[] = [['from', name]];
     const params: unknown[] = [];
-    const where: string[] = [];
+    /** The conditions being built: the request's own, or one `anyOf` branch's while it runs. */
+    let where: string[] = [];
     const ordering: string[] = [];
     let limit: number | null = null;
     let offset = 0;
@@ -180,9 +182,38 @@ export function postgrestOver(pg: PGlite, options: PostgrestOptions = {}): Supab
         where.push(`${ident(column)} >= ${param(value)}`);
         return filters;
       },
+      gt(column: string, value: unknown) {
+        calls.push(['gt', column, value]);
+        where.push(`${ident(column)} > ${param(value)}`);
+        return filters;
+      },
       lt(column: string, value: unknown) {
         calls.push(['lt', column, value]);
         where.push(`${ident(column)} < ${param(value)}`);
+        return filters;
+      },
+      /**
+       * PostgREST's logic tree, `or=(…)`, built from filter calls: a row matches when it matches one
+       * branch, and a branch is the conjunction of the filters its function applies. A branch may
+       * call `anyOf` again, for `and(…, or(…))`. A branch that applies no filter is refused.
+       */
+      anyOf(branches: readonly ((f: never) => unknown)[]) {
+        calls.push(['anyOf', branches.length]);
+        if (branches.length === 0) throw new Error('anyOf takes at least one branch');
+        const outer = where;
+        const parts: string[] = [];
+        try {
+          for (const branch of branches) {
+            where = [];
+            // Each branch is handed this builder; its filter calls land in the branch's `where`.
+            branch(filters as never);
+            if (where.length === 0) throw new Error('an anyOf branch applied no filter');
+            parts.push(`(${where.join(' and ')})`);
+          }
+        } finally {
+          where = outer;
+        }
+        where.push(`(${parts.join(' or ')})`);
         return filters;
       },
       is(column: string, value: null | boolean) {
