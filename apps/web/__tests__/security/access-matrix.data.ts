@@ -1554,6 +1554,20 @@ const ENTRIES: readonly Spec[] = [
     calls: 5,
   },
   {
+    path: 'apps/web/app/sites/[id]/layout.tsx',
+    v2: true,
+    identity: 'signed-in seat covering the site',
+    gate: 'member_for_site',
+    detail:
+      'The site page’s refusal, above its loading boundary: `siteOfCaller` reads the site through the session, so a site outside the seat’s scope is a 404 before anything is streamed.',
+    check: at('app/sites/[id]/layout.tsx', 'siteOfCaller'),
+    proof: by(
+      'app/sites/[id]/layout.test.tsx',
+      'is a 404 for a site the caller’s seat does not cover, read as the caller',
+    ),
+    calls: 0,
+  },
+  {
     path: 'apps/web/app/agency/page.tsx',
     v2: true,
     identity: 'signed-in seat, in its viewer account',

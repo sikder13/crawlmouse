@@ -974,13 +974,6 @@
     },
     {
       "kind": "metadata",
-      "path": "app/sites/loading.tsx",
-      "ruling": "keep",
-      "reason": "loading state of a page under Sites (U-1): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data",
-      "evidence": "apps/web/app/sites/loading.tsx:5"
-    },
-    {
-      "kind": "metadata",
       "path": "app/sitemap.ts",
       "ruling": "keep",
       "reason": "sitemap; outside this step's allowed paths (§13)",

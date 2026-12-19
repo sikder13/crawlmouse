@@ -230,6 +230,7 @@ describe('the finders see what they claim to see', () => {
       'app/dashboard/v2/layout.tsx',
       'app/reports/layout.tsx',
       'app/seats/layout.tsx',
+      'app/sites/[id]/layout.tsx',
       'app/sites/layout.tsx',
       'app/api/account/delete/confirm/route.ts',
       'app/api/account/email/confirm/route.ts',

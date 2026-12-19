@@ -46,7 +46,6 @@ type Load = () => Promise<{ default: ComponentType }>;
 /** Segment, the skeleton's shape, what it says is loading, and the module. */
 const SEGMENTS: [string, string, string, Load][] = [
   ['dashboard/v2', 'list', 'the dashboard', () => import('../../app/dashboard/v2/loading')],
-  ['sites', 'detail', 'the site', () => import('../../app/sites/loading')],
   ['sites/[id]', 'detail', 'the site', () => import('../../app/sites/[id]/loading')],
   ['reports', 'list', 'reports', () => import('../../app/reports/loading')],
   ['reports/[id]', 'document', 'the report', () => import('../../app/reports/[id]/loading')],
