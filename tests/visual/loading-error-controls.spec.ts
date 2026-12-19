@@ -172,14 +172,49 @@ for (const width of WIDTHS) {
             await expect(rail.locator('button[type="submit"]', { hasText: 'Log out' })).toHaveCount(
               1,
             );
-            await expect(page.locator('button[aria-controls="account-rail"]')).toHaveCount(1);
+            // The phone menu control is a link to the rail (ShellMenu.tsx), so it works before and
+            // without script. It is in the page at every width and drawn only on a phone.
+            const menu = page.getByRole('link', { name: 'Open the menu', includeHidden: true });
+            await expect(menu).toHaveCount(1);
+            await expect(menu).toHaveAttribute('href', '#account-rail');
+            await expect(menu).toHaveAttribute('aria-controls', 'account-rail');
             if (width === 1280) {
               // The rail is open on a desktop: its brand link and Log out are visible.
               await expect(rail.getByRole('link', { name: 'Crawlmouse dashboard' })).toBeVisible();
               await expect(rail.getByRole('button', { name: 'Log out' })).toBeVisible();
             } else {
-              // On a phone the rail folds behind the top bar's menu button, which is visible.
-              await expect(page.getByRole('button', { name: 'Open the menu' })).toBeVisible();
+              // On a phone the rail folds behind the top bar's menu control, which is visible.
+              await expect(page.getByRole('link', { name: 'Open the menu' })).toBeVisible();
+
+              // The control is found by what it controls, because its name changes when it opens.
+              const control = page.locator('a[aria-controls="account-rail"]');
+              const brand = rail.locator('a[aria-label="Crawlmouse dashboard"]');
+              const logOut = rail.locator('button[type="submit"]', { hasText: 'Log out' });
+              const expectRailClosed = async () => {
+                await expect(brand).toBeHidden();
+                await expect(logOut).toBeHidden();
+                await expect(control).toHaveAttribute('aria-expanded', 'false');
+                await expect(control).toHaveAccessibleName('Open the menu');
+              };
+              const expectRailOpen = async () => {
+                await expect(brand).toBeVisible();
+                await expect(logOut).toBeVisible();
+                await expect(control).toHaveAttribute('aria-expanded', 'true');
+                await expect(control).toHaveAccessibleName('Close the menu');
+              };
+
+              // Folded before the click; open after it; Escape folds it again.
+              await expectRailClosed();
+              await control.click();
+              await expectRailOpen();
+              await page.keyboard.press('Escape');
+              await expectRailClosed();
+
+              // The same control opens it and closes it again.
+              await control.click();
+              await expectRailOpen();
+              await control.click();
+              await expectRailClosed();
             }
           }
 
