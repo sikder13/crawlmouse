@@ -165,7 +165,13 @@ for (const width of WIDTHS) {
           await openPreview(page, p.path);
           await expectWordmarkExclusionIsTheWordmarkOnly(page);
           const { violations, undecided } = await axePasses(page);
-          expect(violations).toEqual([]);
+          // A loading placeholder (U-1) has no heading of its own: the page that replaces it brings
+          // its h1, and the placeholder is announced by its live region ("Loading …") instead. Only
+          // that one best-practice rule is set aside, and only on the loading previews.
+          const loading = p.path.startsWith('/v2-preview/screens/loading/');
+          expect(violations.filter((v) => !(loading && v.id === 'page-has-heading-one'))).toEqual(
+            [],
+          );
           expect(undecided).toEqual([]);
         });
       }

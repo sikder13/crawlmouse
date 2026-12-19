@@ -20,3 +20,10 @@ export const PROOF_COPY = {
 
 /** The labels as a list, for the test that holds the page to its document. */
 export const PROOF_LABELS: readonly string[] = Object.values(PROOF_COPY);
+
+/**
+ * A signed-in member's way back from a report's page (`/reports/<id>`), passed to the proof page as
+ * its `back`. Its loading state draws the same link, so it is there before the report arrives. Not
+ * one of PROOF_LABELS: a client's share link shows no way back.
+ */
+export const REPORT_BACK = { href: '/reports', label: 'Back to Reports' } as const;

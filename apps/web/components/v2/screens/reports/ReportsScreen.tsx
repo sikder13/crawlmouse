@@ -4,7 +4,7 @@ import { Select } from '../../Select';
 import { Table } from '../../Table';
 import { VisuallyHidden } from '../../VisuallyHidden';
 import { REPORTS_COPY } from '../../../../lib/v2/copy/reports';
-import type { ReportsView } from '../../../../lib/v2/view/reports';
+import { MAKE_ANCHOR, type ReportsView } from '../../../../lib/v2/view/reports';
 import { AccountFrame } from '../account/AccountFrame';
 import { ActionControl } from '../account/ActionControl';
 import { CardHead } from '../account/parts';
@@ -43,7 +43,7 @@ export function ReportsScreen({
         </p>
       ) : null}
 
-      <Card as="section" className={shared.panel}>
+      <Card as="section" id={MAKE_ANCHOR} className={shared.panel}>
         <CardHead title={make.title} sub={make.sub}>
           {make.sites.length ? (
             <form method="get" action={make.pick.href} className={styles.pick}>
@@ -152,9 +152,19 @@ export function ReportsScreen({
               ],
             }))}
           />
-        ) : (
-          <p className={styles.empty}>{made.empty}</p>
-        )}
+        ) : made.empty ? (
+          <p className={styles.empty}>
+            {made.empty.text}
+            {made.empty.action ? (
+              <>
+                {' '}
+                <a href={made.empty.action.href} className={styles.inlineLink}>
+                  {made.empty.action.label}
+                </a>
+              </>
+            ) : null}
+          </p>
+        ) : null}
         <div className={shared.foot}>{made.foot}</div>
       </Card>
 

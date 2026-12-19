@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { domainToASCII } from 'node:url';
 import { checkHost } from './hostname';
 
 describe('checking the address typed on Home', () => {
@@ -80,7 +81,10 @@ describe('a label, as Safari before 16.4 can parse it', () => {
     label.length <= 63 &&
     /^[a-z0-9-]*$/.test(label) &&
     !label.startsWith('-') &&
-    !label.endsWith('-');
+    !label.endsWith('-') &&
+    // A label starting `xn--` is an IDNA A-label: its rest must be valid Punycode, or the URL
+    // parser refuses the address and no crawler could request it (`xn--0` is not).
+    (!label.startsWith('xn--') || domainToASCII(label) === label);
 
   it('takes 1 and 63 characters, and refuses 64', () => {
     expect(host('a')).toBe(true);
@@ -96,10 +100,16 @@ describe('a label, as Safari before 16.4 can parse it', () => {
     expect(host('a--b')).toBe(true);
   });
 
+  it('takes a Punycode label and refuses an `xn--` label that is not one', () => {
+    expect(host('xn--bcher-kva')).toBe(true);
+    expect(host('xn--0')).toBe(false);
+    expect(host('xn--')).toBe(false);
+  });
+
   it('accepts exactly the labels the rule describes, over generated labels', () => {
     fc.assert(
       fc.property(fc.stringMatching(/^[a-z0-9-]{1,70}$/), (label) => host(label) === spec(label)),
-      { numRuns: 2000 },
+      { numRuns: 2000, examples: [['xn--0'], ['xn--bcher-kva'], ['xn--ab-']] },
     );
   });
 

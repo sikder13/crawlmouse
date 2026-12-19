@@ -112,6 +112,30 @@ describe('the takedown form, v2 look', () => {
     expect(field('takedown-reason').value).toBe('This report is about my own site.');
     expect(button().hasAttribute('aria-busy')).toBe(false);
     expect(button().disabled).toBe(false);
+    // Issue #425: focus moves to the refusal, so it is where a keyboard user is.
+    expect(document.activeElement).toBe(alert);
+  });
+
+  it('validation: the fields carry the browser’s checks, each labelled', () => {
+    act(() => root.render(<TakedownFormV2 />));
+    expect(field('takedown-domain').required).toBe(true);
+    expect(field('takedown-email').type).toBe('email');
+    expect(field('takedown-email').required).toBe(true);
+    const reason = host.querySelector<HTMLTextAreaElement>('#takedown-reason')!;
+    expect(reason.required).toBe(true);
+    expect(reason.minLength).toBe(10);
+    for (const id of ['takedown-domain', 'takedown-email', 'takedown-reason'])
+      expect(host.querySelector(`label[for="${id}"]`), id).not.toBeNull();
+  });
+
+  it('failure with no known code: the general sentence, announced and focused', async () => {
+    const { settle } = pending();
+    act(() => root.render(<TakedownFormV2 />));
+    await fillAndSend();
+    await settle(answer(500, {}));
+    const alert = host.querySelector('[role="alert"]')!;
+    expect(words(alert).replace(/^!/, '')).toBe('Could not submit your request. Please try again.');
+    expect(document.activeElement).toBe(alert);
   });
 
   it('sent: the confirmation, announced, in place of the form', async () => {
@@ -123,5 +147,7 @@ describe('the takedown form, v2 look', () => {
     expect(words(host.querySelector('[role="status"]'))).toBe(
       'Thanks. We received your request and will review within 2 business days.',
     );
+    // Issue #425: focus moves to the confirmation, which replaced the form it was in.
+    expect(document.activeElement).toBe(host.querySelector('[role="status"]'));
   });
 });

@@ -3,7 +3,13 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { ONCE_SPECS, owner, parsePart, routesNamedIn } from '../../../../tests/visual/part';
+import {
+  ONCE_GROUPS,
+  ONCE_SPECS,
+  owner,
+  parsePart,
+  routesNamedIn,
+} from '../../../../tests/visual/part';
 
 // The visual harness splits its preview routes across CI jobs (tests/visual/part.ts, CC-31 Q51):
 // each job's `next dev` compiles only its share. These hold the split to "every path in exactly one
@@ -161,6 +167,23 @@ describe('the routes a spec names', () => {
     const first = owner(routes, { k: 1, n: 3 }, routes);
     const second = owner(routes, { k: 2, n: 3 }, routes);
     for (const r of routes) expect([first(r), second(r)]).toEqual([true, false]);
+  });
+
+  // loading-error-controls.spec.ts (U-1) opens the segment error preview and the four loading
+  // previews by name. It runs once, in the pages group, whose warm-up compiles the routes it names.
+  it('runs loading-error-controls.spec.ts once, in the pages group, with its five routes warmed', () => {
+    expect(ONCE_SPECS).toContain('loading-error-controls.spec.ts');
+    expect(ONCE_GROUPS.pages).toContain('loading-error-controls.spec.ts');
+    const routes = routesNamedIn(
+      readFileSync(join(VISUAL, 'loading-error-controls.spec.ts'), 'utf8'),
+    );
+    expect([...routes].sort()).toEqual([
+      '/v2-preview/screens/error/segment',
+      '/v2-preview/screens/loading/detail',
+      '/v2-preview/screens/loading/document',
+      '/v2-preview/screens/loading/list',
+      '/v2-preview/screens/loading/settings',
+    ]);
   });
 });
 

@@ -477,6 +477,7 @@ test fails when this list and `V1_READER_PLAN` in `apps/web/lib/entitlement-spec
 | `packages/types/src/audit.ts`                               | Deleted in 009, with `users.pro_until`.                                                               |
 | `packages/types/src/billing.ts`                             | Deleted in 009, with `users.pro_until`.                                                               |
 | `scripts/p5/reconcile-dryrun.ts`                            | CC-03 extends reconcile to `accounts.state` (ARCH-2 §3.3); the `pro_until` repair is deleted in 009.  |
+| `tests/journeys/lib/agency.ts`                              | Journey helper; it imports `tests/journeys/lib/pro.ts` and reads no v1 entitlement.                   |
 
 ## Runbook (owner-applied, OPERATING-RULES §7)
 

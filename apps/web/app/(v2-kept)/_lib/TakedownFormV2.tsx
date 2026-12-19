@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useRef } from 'react';
 import { Turnstile } from '@/components/ui/Turnstile';
 import lf from '@/components/v2/longform/longform.module.css';
 import { TAKEDOWN_COPY as COPY, useTakedownForm } from '@/app/takedown/useTakedownForm';
@@ -9,9 +10,19 @@ import { TAKEDOWN_COPY as COPY, useTakedownForm } from '@/app/takedown/useTakedo
  * Turnstile widget above the button, a refusal announced in a red panel with the fields kept as
  * typed, the button busy while sending, and the confirmation announced. Its state, its request and
  * its words are v1's (`useTakedownForm`), so the two looks cannot send or say different things.
+ * Focus moves to the refusal when one arrives and to the confirmation when the request is sent, so
+ * a keyboard or screen-reader user is where the answer is.
  */
 export function TakedownFormV2() {
   const f = useTakedownForm();
+  const sent = useRef<HTMLDivElement>(null);
+  const refused = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (f.submitted) sent.current?.focus();
+  }, [f.submitted]);
+  useEffect(() => {
+    if (f.error) refused.current?.focus();
+  }, [f.error]);
   return (
     <div className={`${lf.lf} ${lf.narrowPage}`} data-v2-longform="">
       <div className={lf.grid}>
@@ -21,7 +32,7 @@ export function TakedownFormV2() {
             <p className={lf.lead}>{COPY.intro}</p>
           </header>
           {f.submitted ? (
-            <div className={`${lf.box} ${lf.formBox}`} role="status">
+            <div className={`${lf.box} ${lf.formBox}`} role="status" tabIndex={-1} ref={sent}>
               <p>{COPY.sent}</p>
             </div>
           ) : (
@@ -65,7 +76,7 @@ export function TakedownFormV2() {
                 <Turnstile ref={f.widgetRef} onToken={f.setToken} />
               </div>
               {f.error ? (
-                <div className={lf.refused} role="alert">
+                <div className={lf.refused} role="alert" tabIndex={-1} ref={refused}>
                   <span className={lf.mark} aria-hidden="true">
                     !
                   </span>
