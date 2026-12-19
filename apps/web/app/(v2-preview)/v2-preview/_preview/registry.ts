@@ -216,6 +216,9 @@ export const PREVIEWS: PreviewEntry[] = [
   { path: '/v2-preview/screens/fix/locked', name: 'Fix, on Pro', kind: 'screen' },
   // A kept site's resolved fix: nothing on the page to act on.
   { path: '/v2-preview/screens/fix/resolved', name: 'Fix, resolved', kind: 'screen', orange: 0 },
+  // S-10 / S-14: a kept fix page's ticket card and Retest offer, on Pro (`?state=open`, the
+  // default). Its proof card states are opened by tests/visual/fix-cards.spec.ts.
+  { path: '/v2-preview/screens/fix-cards', name: 'Fix, kept, ticket and Retest', kind: 'screen' },
   { path: '/v2-preview/screens/dashboard/day0', name: 'Final-Dashboard-Day0', kind: 'screen' },
   { path: '/v2-preview/screens/dashboard', name: 'Final-Dashboard', kind: 'screen' },
   // The Pro dashboard (v2-dashboard-pro.html), S1: a week with changes, a quiet week, a payment due.
