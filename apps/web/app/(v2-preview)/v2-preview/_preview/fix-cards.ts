@@ -32,7 +32,7 @@ export interface FixCardsPreview {
 /**
  * The state a `?state=` value names; anything else is `resolved`, the page the registry lists and
  * the route shards check. `open` is asked for by name: its ticket card's `<code>` values still draw
- * in v1's Geist Mono, which the safety net's font check refuses on a listed page, and changing the
+ * in the legacy monospace face, which the safety net's font check refuses on a listed page, and changing the
  * card is outside this preview's scope.
  */
 export function fixCardState(value: string | string[] | undefined): FixCardState {
