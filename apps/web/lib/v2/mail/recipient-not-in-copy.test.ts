@@ -131,6 +131,13 @@ const reportStore: ReportMailStore = {
     footer: 'Checked with Crawlmouse · Fri 13 Nov',
     shareToken: 'S'.repeat(22),
     pauseToken: 'P'.repeat(43),
+    doc: {
+      title: 'Report for shop.example',
+      lines: ['shop.example', 'Checked Fri 13 Nov'],
+      sections: [],
+      notMeasured: [],
+      footer: { text: 'Checked with Crawlmouse · Fri 13 Nov', href: 'https://crawlmouse.com/' },
+    },
   }),
   markClientReportSent: async () => ({ accountId: ACCOUNT, first: false }),
 };

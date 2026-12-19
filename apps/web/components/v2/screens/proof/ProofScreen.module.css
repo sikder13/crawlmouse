@@ -278,6 +278,18 @@
     padding: 16px;
   }
 
+  /* On a phone a cell's text breaks only between words, and the table fits its card. A fixed cell
+     minimum pushed the last column of a three-column table past the card's edge, where the scroll
+     region cut it with no sign that it scrolls (CI run 50352771133: "Score" read "Sc"). Checked in
+     a browser at 390 and 1280, light and dark, by tests/visual/client-report-table-fit.spec.ts. */
+  .tableWrap table th,
+  .tableWrap table td {
+    padding-left: 8px;
+    padding-right: 8px;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+
   .sides {
     grid-template-columns: 1fr;
   }

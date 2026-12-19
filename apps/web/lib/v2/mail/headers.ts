@@ -72,6 +72,9 @@ export const EXTRA_HEADERS: ReadonlySet<string> = new Set([
   'List-Unsubscribe-Post',
 ]);
 
+/** An attachment's file name: letters, digits, dots and hyphens, as `reportFileName` writes it. */
+const ATTACHMENT_NAME = /^[A-Za-z0-9][A-Za-z0-9.-]{0,150}$/;
+
 export function buildOutgoing(input: {
   to: string;
   mail: RenderedMail;
@@ -84,6 +87,10 @@ export function buildOutgoing(input: {
     if (!EXTRA_HEADERS.has(name)) throw new HeaderRefused('header name');
     headers[name] = headerValue(name, value);
   }
+  const attachments = input.mail.attachments ?? [];
+  for (const a of attachments) {
+    if (!ATTACHMENT_NAME.test(a.filename)) throw new HeaderRefused('attachment name');
+  }
   return {
     from: MAIL_FROM,
     to: input.to,
@@ -93,5 +100,6 @@ export function buildOutgoing(input: {
     html: input.mail.html,
     headers,
     idempotencyKey: headerValue('idempotency key', input.idempotencyKey, 200),
+    ...(attachments.length > 0 ? { attachments } : {}),
   };
 }

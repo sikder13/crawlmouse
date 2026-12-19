@@ -10,6 +10,9 @@ import { textFrame } from '../layout';
 import { fixture } from '../../fixtures';
 import { dayDate } from '../../format';
 import { packetPrompt } from '../../view/segment/fixes';
+import { clientSectionsOf, withClientSections } from '../../reports/client-report-doc';
+import { reportFileName } from '../../reports/file-name';
+import type { ReportDoc } from '../../reports/generate';
 import type { MailKind, RenderedMail } from '../types';
 import { MAIL_PREVIEW_INDEX, type MailPreviewSlug } from './preview-index';
 import { accountDelete, emailChangeConfirm, emailChangeNotice } from './account-links';
@@ -93,15 +96,49 @@ const ACCOUNT_ID = (n: number) => `a0000000-0000-4000-8000-${String(n).padStart(
 /** What one alert lists: that check's changes. */
 const alertChanges = () => siteChanges().filter((c) => c.check_id === alertCheck().id);
 /**
- * Stand-ins for a report document's title, lines and closing line, over the fixture's site and its
- * check's day. They show the mail's layout; no report generator wrote them.
+ * A client report as R-1 makes it, over the fixture's first check that verified a fix and the check
+ * before it: the summary, the fixes shipped between them and the grade trend, built by
+ * client-report-doc.ts from the fixture's records. The title, lines and closing line are stand-ins
+ * over that site and day; no report generator wrote them. The PDF is a stand-in named as
+ * `reportFileName` names one, with no bytes: a preview shows the message, not the file.
  */
-const reportSample = () => {
-  const day = dayDate(alertCheck().finished_at ?? '2026-11-09T06:00:00.000Z', 'UTC');
+const clientReportSample = () => {
+  const d = bad();
+  const later = d.checks.find(
+    (c) =>
+      c.previous_check_id !== null &&
+      d.fix_events.some((e) => e.kind === 'verified' && e.check_id === c.id),
+  )!;
+  const earlier = d.checks.find((c) => c.id === later.previous_check_id)!;
+  const site = d.sites.find((s) => s.id === later.site_id)!;
+  const day = dayDate(later.finished_at!, 'UTC');
+  const doc: ReportDoc = withClientSections(
+    {
+      title: `Report for ${site.host}`,
+      lines: [site.host, `Checked ${day}`],
+      sections: [],
+      notMeasured: [],
+      footer: { text: `Checked with Crawlmouse · ${day}`, href: 'https://crawlmouse.com/' },
+    },
+    d,
+    later.id,
+    earlier.id,
+  );
   return {
-    headline: `Report for ${badHost()}`,
-    lines: [badHost(), `Checked ${day}`],
-    footer: `Checked with Crawlmouse · ${day}`,
+    host: site.host,
+    headline: doc.title,
+    lines: doc.lines,
+    footer: doc.footer.text,
+    sections: clientSectionsOf(doc),
+    attachment: {
+      filename: reportFileName({
+        host: site.host,
+        createdAt: later.finished_at!,
+        kind: 'client_report',
+        format: 'pdf',
+      }),
+      content: new Uint8Array(0),
+    },
   };
 };
 
@@ -165,8 +202,7 @@ const RENDERS: Record<MailPreviewSlug, (opts?: PreviewOptions) => RenderedMail> 
   'client-report': () =>
     clientReport({
       agencyName: AGENCY,
-      host: badHost(),
-      ...reportSample(),
+      ...clientReportSample(),
       shareToken: SHARE,
       pauseToken: PAUSE,
     }),

@@ -13,6 +13,7 @@ import {
 import { CC31_PROOF_ELEMENTS } from '../../../../__tests__/v2/_lib/screens';
 import { PROOF_COPY, PROOF_LABELS } from '../../../../lib/v2/copy/proof';
 import { fixture } from '../../../../lib/v2/fixtures';
+import { withClientSections } from '../../../../lib/v2/reports/client-report-doc';
 import { baselineDoc, compareDoc } from '../../../../lib/v2/reports/generate-doc';
 import {
   docStrings,
@@ -298,7 +299,7 @@ describe('the previews', () => {
   it('has an element and a page’s document for each preview the registry lists, each with no orange element', () => {
     expect(Object.keys(CC31_PROOF_ELEMENTS).sort()).toEqual(entries.map((p) => p.path).sort());
     expect(Object.keys(PROOF_PREVIEWS).sort()).toEqual(entries.map((p) => p.path).sort());
-    expect(entries).toHaveLength(3);
+    expect(entries).toHaveLength(5);
     for (const e of entries) {
       expect(e.orange).toBe(0);
       expect(renderToStaticMarkup(CC31_PROOF_ELEMENTS[e.path]!())).not.toContain('data-v2-primary');
@@ -352,6 +353,15 @@ describe('the previews', () => {
       ),
     );
     // A generated grade is the letter, with the score as the first line under it.
+    // R-1: the client report is that compare, with the three client sections first.
+    expect(PROOF_PREVIEWS['/v2-preview/screens/proof/client-report']).toEqual(
+      withClientSections(
+        PROOF_PREVIEWS['/v2-preview/screens/proof'],
+        bad,
+        'c0000000-0000-4000-8000-000000000006',
+        'c0000000-0000-4000-8000-000000000005',
+      ),
+    );
     const [seo] = PROOF_PREVIEWS['/v2-preview/screens/proof'].sections[0]!.blocks;
     if (seo?.type !== 'pair') throw new Error('expected the grades as pairs');
     expect([
@@ -360,6 +370,34 @@ describe('the previews', () => {
       seo.after.value,
       seo.after.evidence[0],
     ]).toEqual(['B+', '80', 'B', '79']);
+  });
+
+  it('the client report previews open with the summary, the fixes shipped and the trend, as the share page draws them', () => {
+    const headings = (path: ProofPreview) =>
+      Array.from(
+        new JSDOM(
+          renderToStaticMarkup(CC31_PROOF_ELEMENTS[path]!()),
+        ).window.document.querySelectorAll('h2'),
+      ).map((h) => h.textContent);
+    for (const path of [
+      '/v2-preview/screens/proof/client-report',
+      '/v2-preview/screens/proof/client-report/fixes',
+    ] as const) {
+      expect(headings(path).slice(0, 3), path).toEqual([
+        'Summary',
+        'Fixes shipped since the last report',
+        'Grade trend',
+      ]);
+    }
+    const none = renderToStaticMarkup(
+      CC31_PROOF_ELEMENTS['/v2-preview/screens/proof/client-report']!(),
+    );
+    expect(none).toContain('No fixes were verified since the last report.');
+    const fixes = renderToStaticMarkup(
+      CC31_PROOF_ELEMENTS['/v2-preview/screens/proof/client-report/fixes']!(),
+    );
+    expect(fixes).toContain('Link the 3 orphan pages from their sections');
+    expect(fixes).toContain('The last 2 checks, oldest first');
   });
 });
 
@@ -465,6 +503,29 @@ describe('D2’s shared report layout', () => {
     expect(css).toContain('.pact { display: flex; flex-wrap: wrap; gap: 4px; }');
     expect(css).toMatch(/@media \(max-width: 760px\) \{[^@]*\.pact \{ width: 100%; \}/);
     expect(css).not.toContain('.crumb > :last-child');
+  });
+
+  // R-1 re-audit: at 390 a 112px cell minimum pushed the last column of a three-column table past
+  // the card's edge, where the scroll region cut it ("Score" read "Sc", CI run 50352771133). On a
+  // phone a cell breaks only between words, sets no minimum width, and takes 8px side padding, so
+  // the share page's tables fit the card. The browser check is
+  // tests/visual/client-report-table-fit.spec.ts.
+  it('keeps every column of a table inside the card on a phone, breaking only between words', () => {
+    const css = readFileSync(join(__dirname, 'ProofScreen.module.css'), 'utf8').replace(
+      /\s+/g,
+      ' ',
+    );
+    const phone = css.slice(css.indexOf('@media (max-width: 760px)'));
+    expect(phone).toContain(
+      '.tableWrap table th, .tableWrap table td { padding-left: 8px; padding-right: 8px; overflow-wrap: normal; word-break: normal; }',
+    );
+    const phoneTableRules = phone.match(/\.tableWrap[^{]*\{[^}]*\}/g) ?? [];
+    for (const rule of phoneTableRules) expect(rule).not.toMatch(/min-width|box-sizing/);
+    // Outside the phone rule no cell may break inside a word either.
+    const desktop = css.slice(0, css.indexOf('@media (max-width: 760px)'));
+    const tableRules = desktop.match(/\.tableWrap[^{]*\{[^}]*\}/g) ?? [];
+    expect(tableRules.length).toBeGreaterThan(0);
+    for (const rule of tableRules) expect(rule).not.toMatch(/overflow-wrap: anywhere|break-all/);
   });
 
   it('draws the arrow from its attribute, so the span carries no text node', () => {

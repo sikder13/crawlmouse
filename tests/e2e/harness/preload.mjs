@@ -83,17 +83,21 @@ globalThis.fetch = function walkFetch(input, init) {
 /**
  * The walk's site names, `<name>.walk.crawlmouse.com`, exist only here: the SSRF guard
  * (packages/engine/src/ssrf-guard.ts) looks a host up with `dns.promises.lookup` before a site is
- * admitted, so each one is answered with crawlmouse.com's own addresses. The walk's checks are
- * finished from the recorded crawl; the guard below refuses any socket to an address answered here.
+ * admitted, so each one is answered with one fixed public address, without asking the machine's
+ * resolver. A resolver may map every public name into a reserved block (198.18.0.0/15 on some
+ * machines), which the guard refuses; a fixed answer outside every block in
+ * packages/engine/src/address-ranges.ts keeps the walk independent of that. The walk's checks are
+ * finished from the recorded crawl; the guard below refuses any socket to the address answered here.
  */
 const WALK = '.walk.crawlmouse.com';
-const answered = new Set();
+const WALK_ADDRESS = '93.184.215.14';
+const answered = new Set([WALK_ADDRESS]);
 const lookup = dns.promises.lookup.bind(dns.promises);
 dns.promises.lookup = async function walkLookup(hostname, options) {
   if (typeof hostname !== 'string' || !hostname.endsWith(WALK)) return lookup(hostname, options);
-  const result = await lookup('crawlmouse.com', options);
-  for (const r of Array.isArray(result) ? result : [result]) answered.add(r.address);
-  return result;
+  const record = { address: WALK_ADDRESS, family: 4 };
+  const all = typeof options === 'object' && options !== null && options.all === true;
+  return all ? [record] : record;
 };
 
 /** Every TCP connect this process makes: by address, and by name once its lookup answers. */

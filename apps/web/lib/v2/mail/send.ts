@@ -54,7 +54,9 @@ export type MailLogEvent =
   | 'mail.header_refused'
   | 'mail.failed'
   // CC-31: a kind's own daily bound was reached before anything was claimed (handlers.ts).
-  | 'mail.bounded';
+  | 'mail.bounded'
+  // R-1: a client report's PDF could not be made or was over the cap; the mail went with the link only.
+  | 'mail.attachment_skipped';
 
 export interface SendRequest {
   kind: MailKind;

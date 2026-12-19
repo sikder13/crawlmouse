@@ -82,12 +82,12 @@ show up through the items that use them (A-7, B-F8).
 | kind | keep | retire | delete | total |
 | --- | ---: | ---: | ---: | ---: |
 | page | 20 | 6 | 0 | 26 |
-| metadata | 44 | 0 | 0 | 44 |
+| metadata | 43 | 0 | 0 | 43 |
 | route | 30 | 9 | 0 | 39 |
 | inngest | 2 | 2 | 0 | 4 |
 | cron | 1 | 1 | 0 | 2 |
 | table | 11 | 7 | 0 | 18 |
-| **all** | 108 | 25 | 0 | 133 |
+| **all** | 107 | 25 | 0 | 132 |
 <!-- /v1-inventory:counts -->
 <!-- prettier-ignore-end -->
 
@@ -200,7 +200,6 @@ rows that matter here are reproduced below so this repository holds the basis of
 | metadata | `app/seats/error.tsx` | keep | error boundary of Seats (U-1): the v2 error screen with a retry, the support link and the Sentry event id | apps/web/app/seats/error.tsx:7 |
 | metadata | `app/seats/loading.tsx` | keep | loading state of Seats (U-1): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data | apps/web/app/seats/loading.tsx:5 |
 | metadata | `app/sites/[id]/loading.tsx` | keep | loading state of a site's page (U-1): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data | apps/web/app/sites/[id]/loading.tsx:5 |
-| metadata | `app/sites/loading.tsx` | keep | loading state of a page under Sites (U-1): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data | apps/web/app/sites/loading.tsx:5 |
 | metadata | `app/sitemap.ts` | keep | sitemap; outside this step's allowed paths (§13) | ARCH-2 §6.2 (owner cutover plan, ~/crawlmouse-plan/ARCH-2.md "6.2 URLs") |
 | route | `app/api/admin/takedown/process/route.ts` | keep | takedown processing; legal obligation | apps/web/lib/security/route-policy.ts:37 |
 | route | `app/api/audits/[id]/cancel/route.ts` | retire | v1 audit API, replaced by the checks API | ARCH-2 §6.2 (owner cutover plan, ~/crawlmouse-plan/ARCH-2.md "6.2 URLs") |

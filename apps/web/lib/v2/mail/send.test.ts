@@ -435,6 +435,23 @@ describe('resendTransport', () => {
     const body = JSON.parse(init.body as string);
     expect(body.to).toEqual(['a@b.com']);
     expect(body.headers).toEqual({ 'X-A': '1' });
+    // A message with no attachment sends no field: its payload is the one it was before R-1.
+    expect(Object.keys(body).sort()).toEqual(
+      ['from', 'headers', 'html', 'subject', 'text', 'to'].sort(),
+    );
+  });
+  it('sends an attachment as Resend takes it, base64, under the same Idempotency-Key', async () => {
+    const f = reply(200, { id: 'msg_10' });
+    const content = new Uint8Array([0x25, 0x50, 0x44, 0x46]);
+    await resendTransport('k', f as unknown as typeof fetch)!.send({
+      ...mail,
+      attachments: [{ filename: 'report.pdf', content }],
+    });
+    const [, init] = f.mock.calls[0]! as unknown as [string, RequestInit];
+    expect((init.headers as Record<string, string>)['Idempotency-Key']).toBe('key-1');
+    expect(JSON.parse(init.body as string).attachments).toEqual([
+      { filename: 'report.pdf', content: 'JVBERg==' },
+    ]);
   });
   it.each([
     [500, {}, { ok: false, code: 'provider_500', retryable: true }],

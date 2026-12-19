@@ -8,6 +8,7 @@ import type { Fix } from '@crawlmouse/types/v2';
 import { z } from 'zod';
 import { supabaseFixesStore } from '../account/fixes-store';
 import { INVITED_ROLES, type InvitedRole } from '../agency/seats';
+import type { ReportDoc } from '../reports/generate';
 import type { TrialSite } from './after-trial';
 import { competitorSiteId } from '../competitors/compare';
 
@@ -155,6 +156,11 @@ export interface IssuedClientReport {
   shareToken: string;
   /** The token of the schedule's pause link. */
   pauseToken: string;
+  /**
+   * The stored document itself, as the share link serves it: the attached PDF is drawn from it, so
+   * the attachment and the linked report are one snapshot.
+   */
+  doc: ReportDoc;
 }
 
 /**
