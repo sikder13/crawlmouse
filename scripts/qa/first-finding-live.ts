@@ -7,20 +7,22 @@
  * Each case applies the engine rule its CI case pins to what the site serves now, and prints one row:
  * PASS, FAIL, or SKIP when the case has no site or the site does not show the shape. The sites are in
  * `fixtures/qa-regression/live-sites.json`; `--caseN=<url>` overrides one. Exit status 1 when a row
- * is FAIL.
+ * is FAIL or SKIP; `--allow-skip` lets SKIP rows through (see `exitStatus`).
  *
  *   pnpm --filter @crawlmouse/scripts qa:live-cases
  *   pnpm --filter @crawlmouse/scripts qa:live-cases -- --case1=https://example.com/pricing
+ *   pnpm --filter @crawlmouse/scripts qa:live-cases -- --allow-skip
  *
  * Every request goes through `safeFetch`, the engine's SSRF-guarded fetch.
  */
+import { pathToFileURL } from 'node:url';
 import liveSites from '../../fixtures/qa-regression/live-sites.json' with { type: 'json' };
 import { extractPage, runAudit, safeFetch } from '@crawlmouse/engine';
 import { jsContentVerdict } from '../../packages/engine/src/analysis/js-content-verdict.js';
 import { isQueryVariant } from '../../packages/engine/src/v2/detectors/canonical-mismatch.js';
 import { isValidHreflang } from '../../packages/engine/src/v2/detectors/hreflang-gaps.js';
 
-type Outcome = 'PASS' | 'FAIL' | 'SKIP';
+export type Outcome = 'PASS' | 'FAIL' | 'SKIP';
 interface Row {
   n: number;
   name: string;
@@ -45,11 +47,15 @@ const MAX_FOLLOW = 6;
 const PAGE_CAP = 50;
 const AUDIT = { perHostConcurrency: 2, staggerMs: 250, pageTimeoutMs: 10_000 } as const;
 
+export const CASES = [1, 2, 3, 4, 5, 6, 7, 8] as const;
+/** Lets a run with SKIP rows exit 0. Without it, a skipped case fails the run. */
+export const ALLOW_SKIP = '--allow-skip';
+
 const SITES: { sites: Record<string, string | null> } = liveSites;
 
-function siteFor(n: number): string | null {
+export function siteFor(n: number, argv: readonly string[]): string | null {
   const flag = `--case${n}=`;
-  const given = process.argv.find((a) => a.startsWith(flag));
+  const given = argv.find((a) => a.startsWith(flag));
   return given ? given.slice(flag.length) : (SITES.sites[String(n)] ?? null);
 }
 
@@ -204,29 +210,64 @@ const PROBES: Record<number, (url: string) => Promise<[Outcome, string]>> = {
   8: partial,
 };
 
-const rows: Row[] = [];
-for (const n of [1, 2, 3, 4, 5, 6, 7, 8]) {
-  const url = siteFor(n);
-  const name = NAMES[n]!;
-  if (url === null) {
-    rows.push({ n, name, url, outcome: 'SKIP', detail: `no site; pass --case${n}=<url>` });
-    continue;
-  }
-  try {
-    const [outcome, detail] = await PROBES[n]!(url);
-    rows.push({ n, name, url, outcome, detail });
-  } catch (e) {
-    rows.push({ n, name, url, outcome: 'FAIL', detail: `error: ${(e as Error).message}` });
-  }
+/**
+ * The exit status of a run: 1 when a row is FAIL, or when a row is SKIP and `--allow-skip` was not
+ * passed; 0 otherwise. A run that did not check every case is incomplete, and fails by default.
+ */
+export function exitStatus(
+  outcomes: readonly Outcome[],
+  { allowSkip }: { allowSkip: boolean },
+): 0 | 1 {
+  if (outcomes.includes('FAIL')) return 1;
+  if (!allowSkip && outcomes.includes('SKIP')) return 1;
+  return 0;
 }
 
-const header = ['Case', 'Scenario', 'Site', 'Result', 'Detail'];
-const cells = rows.map((r) => [String(r.n), r.name, r.url ?? '-', r.outcome, r.detail]);
-const widths = header.map((h, i) => Math.max(h.length, ...cells.map((c) => c[i]!.length)));
-const line = (c: string[]) => c.map((x, i) => x.padEnd(widths[i]!)).join(' | ');
-console.log(line(header));
-console.log(widths.map((w) => '-'.repeat(w)).join('-|-'));
-for (const c of cells) console.log(line(c));
-const count = (o: Outcome) => rows.filter((r) => r.outcome === o).length;
-console.log(`\n${count('PASS')} pass, ${count('FAIL')} fail, ${count('SKIP')} skipped`);
-process.exit(count('FAIL') > 0 ? 1 : 0);
+async function main(argv: readonly string[]): Promise<number> {
+  const started = Date.now();
+  const rows: Row[] = [];
+  for (const n of CASES) {
+    const url = siteFor(n, argv);
+    const name = NAMES[n]!;
+    if (url === null) {
+      rows.push({ n, name, url, outcome: 'SKIP', detail: `no site; pass --case${n}=<url>` });
+      continue;
+    }
+    try {
+      const [outcome, detail] = await PROBES[n]!(url);
+      rows.push({ n, name, url, outcome, detail });
+    } catch (e) {
+      rows.push({ n, name, url, outcome: 'FAIL', detail: `error: ${(e as Error).message}` });
+    }
+  }
+
+  const header = ['Case', 'Scenario', 'Site', 'Result', 'Detail'];
+  const cells = rows.map((r) => [String(r.n), r.name, r.url ?? '-', r.outcome, r.detail]);
+  const widths = header.map((h, i) => Math.max(h.length, ...cells.map((c) => c[i]!.length)));
+  const line = (c: string[]) => c.map((x, i) => x.padEnd(widths[i]!)).join(' | ');
+  console.log(line(header));
+  console.log(widths.map((w) => '-'.repeat(w)).join('-|-'));
+  for (const c of cells) console.log(line(c));
+  const count = (o: Outcome) => rows.filter((r) => r.outcome === o).length;
+  console.log(`\n${count('PASS')} pass, ${count('FAIL')} fail, ${count('SKIP')} skipped`);
+  console.log(`run time ${((Date.now() - started) / 1000).toFixed(1)} s`);
+  const allowSkip = argv.includes(ALLOW_SKIP);
+  const status = exitStatus(
+    rows.map((r) => r.outcome),
+    { allowSkip },
+  );
+  if (status === 1 && count('FAIL') === 0) {
+    console.log(`incomplete: a skipped case fails the run unless ${ALLOW_SKIP} is passed`);
+  }
+  return status;
+}
+
+if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main(process.argv.slice(2)).then(
+    (code) => process.exit(code),
+    (e: unknown) => {
+      console.error(e);
+      process.exit(1);
+    },
+  );
+}
