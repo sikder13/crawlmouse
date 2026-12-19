@@ -1,13 +1,13 @@
 {
-  "about": "Public sites for the live check (scripts/qa/first-finding-live.ts). Not read by CI. A case with no URL is printed as SKIP; pass one with --caseN=<url>.",
+  "about": "Public sites for the live check (scripts/qa/first-finding-live.ts). Not read by CI. Each site was chosen by running its case's probe and reading the row (S-09, issue #485); none is a lab site. Case 1 is a pricing page whose plan selector links ?tab=business, canonical to the page. Case 3 is a product page whose colour swatches link ?color=<code>, canonical to the product. Sites change: when one stops showing its case's shape, find another the same way and replace it. A case with no URL is printed as SKIP and fails the run unless --allow-skip is passed; pass a site with --caseN=<url>.",
   "sites": {
-    "1": null,
-    "2": null,
-    "3": null,
-    "4": null,
-    "5": "https://healthy.lab.crawlmouse.com/",
-    "6": null,
-    "7": "https://app-shell.lab.crawlmouse.com/",
-    "8": "https://large.lab.crawlmouse.com/"
+    "1": "https://www.lastpass.com/pricing",
+    "2": "https://www.mozilla.org/en-US/",
+    "3": "https://www.columbia.com/p/mens-steens-mountain-2.0-full-zip-fleece-jacket-1476671.html",
+    "4": "https://overreacted.io/",
+    "5": "https://cron-job.org/en/",
+    "6": "https://neverssl.com/",
+    "7": "https://excalidraw.com/",
+    "8": "https://books.toscrape.com/"
   }
 }
