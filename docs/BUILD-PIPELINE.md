@@ -382,16 +382,37 @@ the prompt, so it is not a shell argument. The workflow passes that secret as
 gh label create build --description "Start a standard build from this issue"
 gh label create build-deep --description "Start a deep build from this issue"
 gh label create migration-approved --description "Owner approved a migration, billing, auth, RLS, or secrets change"
+gh label create ui --description "UI/UX work: the build runs at medium effort"
+gh label create backend --description "Engine, security, systems, architecture, or other backend work: the build runs at high effort"
 ```
 
 ## How a run starts
 
-Every run uses `--model claude-opus-5-5` and `--effort medium`, whatever started it. The model and
-effort are fixed in `.github/workflows/scripts/builder-gate.py`.
+Every run uses `--model claude-opus-5-6`. The effort depends on the kind of work: UI/UX work runs
+at `--effort medium`, and engine, security, systems, architecture, and other backend work runs at
+`--effort high`. The model and effort are chosen in `.github/workflows/scripts/builder-gate.py`.
 
 - Label an issue `build` or `build-deep`. Both labels start the same kind of run.
 - As the repository owner, comment on an issue or pull request with `@builder` as the first word.
   That matches a conversation comment, a review comment, or a submitted review body.
+
+The gate picks the effort in this order:
+
+1. An owner comment that names the kind right after the trigger: `@builder ui` runs at medium
+   effort, and `@builder backend` runs at high effort.
+2. The kind labels on the issue or pull request. `ui` without `backend` means medium effort.
+   `backend` means high effort, even when `ui` is also present.
+3. For a comment on a pull request with no kind label, the kind labels on the issue that the pull
+   request closes (`Closes #123`, `Fixes #123`, or `Resolves #123` in the pull request body).
+   Pull requests opened by a build do not carry the issue's labels, so this step keeps a follow-up
+   on a UI pull request at medium effort.
+4. With no signal, the run is treated as backend work and runs at high effort.
+
+So before adding `build` or `build-deep`, add `ui` to a UI/UX issue. A backend issue needs no kind
+label. For a mixed issue, add `backend`, or split it, so the whole run uses high effort.
+
+`claude-opus-5-6` needs Claude Code 2.1.354 or later. The pinned 2.1.330 reports it as an
+unrecognized model. The pin is in `.github/workflows/builder.yml`.
 
 Anyone who can add a label can start a labeled run. A comment starts a run only when the comment's
 author association is `OWNER`.
