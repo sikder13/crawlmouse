@@ -7,23 +7,34 @@
  * A built check at the page cap measured 5.00 MiB as one request, over the 2 MB bound the owner set
  * (Q11). Its page rows and link edges are written first, in pieces of at most PIECE_ROWS rows and
  * CHUNK_BYTES of JSON, each piece its own request and statement (F-330: one statement for all of them
- * passed production's 8 s `statement_timeout`). The access tests are staged in chunks
- * (stage_check_rows), and one call to persist_built_check (migration 008) then writes the rest of the
- * check and marks it finished, in one transaction. A persist step writes at most PIECES_PER_STEP
- * pieces (`persistStep`), so a dense site's rows take several steps, none near the route's time.
- * A piece skips a row already written, and once the check is written the pieces write nothing,
- * staging answers false and persist_built_check {written: false}: a retried step changes nothing.
+ * passed production's 8 s `statement_timeout`). A persist step writes at most PIECES_PER_STEP pieces
+ * (`persistStep`), so a dense site's rows take several steps, none near the route's time.
+ *
+ * The other fields are saved in pieces too (issue #492: a big site's fixes alone passed that timeout
+ * inside persist_built_check, the one call that wrote them all). `stagedPersist` cuts them: rows by
+ * stage_check_rows, a row too large for one piece by stage_check_row_slice, the check, its result
+ * columns and the small fields as text by stage_check_text. begin_staged_persist then holds what is
+ * staged to the numbers it is given, each piece is flushed by a statement of its own, the fixes before
+ * their events and changes, and finish_staged_check, which takes the check's id, marks it finished.
+ * The save is many statements and not one transaction; until the last the check is running, so the
+ * read-back refuses it. An attempt clears what an earlier one staged and stages again; a row already
+ * written is written the same, and once the check is finished staging answers false and
+ * finish_staged_check {written: false}: a retried step changes nothing.
  *
  * The watermark (CC-26b D5, migration 20261112000001): the build reads the site's fixes and their
- * events minutes before persist runs, and a member can mark a fix done in between. The payload's
- * `read` names, per fix the build read, the last event it read (`readOfFixes`), and
- * persist_built_check withholds every row of this check about a fix whose last event is now another.
- * The RPC answers the verifications it wrote, and each is captured as `fix_closed` (questions.md Q6).
+ * events minutes before persist runs, and a member can mark a fix done in between. The staged `read`
+ * names, per fix the build read, the last event it read (`readOfFixes`), and the flushes withhold
+ * every row of this check about a fix whose last event is now another. finish_staged_check answers
+ * the verifications the flushes wrote, and each is captured as `fix_closed` (questions.md Q6).
+ *
+ * `openReplay` puts a check that failed persist_failed back to running from its stored built file,
+ * unless the database refuses (begin_staged_persist with `replay`); the persist steps then save it as
+ * they save any check (steps/replay.ts).
  *
  * The one-writer guard in persist.test.ts fails when a non-test file under apps/web, inngest, scripts,
- * packages or infra, other than this one and migration 008, writes these tables or calls either
- * function, as the guard's header defines a write: read from the TypeScript AST, a `from(…)` of one of
- * the tables whose result is not at once `.select`ed, or an `rpc(…)` of either function, the name
+ * packages or infra, other than those it lists, writes these tables or calls one of the functions
+ * above, as the guard's header defines a write: read from the TypeScript AST, a `from(…)` of one of
+ * the tables whose result is not at once `.select`ed, or an `rpc(…)` of such a function, the name
  * worked out from literals, `const`s and relative imports; and in SQL, an INSERT, UPDATE or DELETE.
  * A name it cannot work out (a parameter, say) it does not see. The guard:
  * pnpm --filter @crawlmouse/web exec vitest run lib/v2/pipeline/persist.test.ts -t "one-writer|only code"
@@ -54,31 +65,73 @@ import {
   type ServerEvents,
 } from '../account/events';
 import { sendFixVerified, type ReadVerifiedFacts } from './fix-verified';
-import { PERSIST_RPC } from './columns';
 import { DiffInputsSchema, withCoverageAdded } from './rows';
 import type {
   FixRead,
+  FlushedCollection,
+  FlushedColumn,
   PageVantage,
   PersistDb,
   PersistInput,
   CheckIdentity,
   PersistOutcome,
+  ReplayRefusal,
+  ResultColumn,
+  SlicedCollection,
   StagedCollection,
+  StagedText,
 } from './types';
 
 /** The function that makes a month's partitions (migration 003), called before the edges (F-330). */
 export const PARTITIONS_RPC = 'v2_premake_month_partitions';
-/** The function that stages one chunk (migration 008). */
+/** The functions that save the rest of a check in pieces (issue #492). */
 export const STAGE_RPC = 'stage_check_rows';
-/** The most JSON one staged chunk carries: half the 2 MB request bound (Q11). */
-export const CHUNK_BYTES = 1024 * 1024;
+export const STAGE_TEXT_RPC = 'stage_check_text';
+export const STAGE_SLICE_RPC = 'stage_check_row_slice';
+export const CLEAR_STAGED_RPC = 'clear_staged_check';
+export const BEGIN_RPC = 'begin_staged_persist';
+export const FLUSH_CHUNK_RPC = 'flush_check_chunk';
+export const FLUSH_SLICE_RPC = 'flush_check_row_slice';
+export const FLUSH_COLUMN_RPC = 'flush_check_column';
+export const FINISH_RPC = 'finish_staged_check';
 /**
- * The collections staged for persist_built_check. Page rows and link edges are not (F-330): their
- * insert inside persist_built_check, one PostgREST statement, passed production's 8 s
- * `statement_timeout` for the edges, and took 3,460 ms of it for 2,000 page rows on production's
- * first 2,000-page save. They are written first, in pieces (`PIECE_ROWS`).
+ * The most JSON one piece carries: half the 2 MB request bound (Q11), and what the staging functions
+ * accept: a piece of rows by its jsonb text (`jsonbBytes`), a slice by its decoded bytes.
  */
-const STAGED: readonly StagedCollection[] = ['access_tests'];
+export const CHUNK_BYTES = 1024 * 1024;
+/** The most bytes of JSON text one slice carries: its base64 is then CHUNK_BYTES characters. */
+export const SLICE_BYTES = (CHUNK_BYTES / 4) * 3;
+/** The check's result columns, each staged as text of its own. */
+const RESULT_COLUMNS = [
+  'coverage',
+  'technical_seo',
+  'ai_readability',
+  'structure',
+  'without_js',
+  'content',
+  'signals',
+  'crawlers',
+  'stack',
+  'competitors',
+] as const satisfies readonly ResultColumn[];
+/** The columns a flush of its own writes; finish_staged_check writes the first three above. */
+const FLUSHED_COLUMNS = [
+  'diff_inputs',
+  'structure',
+  'without_js',
+  'content',
+  'signals',
+  'crawlers',
+  'stack',
+  'competitors',
+] as const satisfies readonly FlushedColumn[];
+/** The rows a flush writes, in the order they are flushed: the fixes before what names them. */
+const FLUSHED_ROWS = [
+  'access_tests',
+  'fixes',
+  'fix_events',
+  'changes',
+] as const satisfies readonly FlushedCollection[];
 /**
  * The most rows one piece writes (F-330), each piece its own request and statement under
  * PostgREST's 8 s timeout. A piece is also bounded by CHUNK_BYTES of JSON. Production's first
@@ -135,9 +188,19 @@ const VerifiedSchema = z.strictObject({
 const OutcomeSchema = z.strictObject({
   written: z.boolean(),
   counts: z.record(z.string(), z.int().min(0)),
-  // Migration 008's body, which the 026b revert restores, answers no `verified`.
   verified: z.array(VerifiedSchema).default([]),
 });
+
+/** begin_staged_persist's answer: not `ready` when the check is written already, or refused. */
+const BeganSchema = z.object({
+  ready: z.boolean(),
+  refused: z
+    .enum(['not_persist_failed', 'site_busy', 'newer_result'] satisfies ReplayRefusal[])
+    .optional(),
+});
+
+/** A flush's answer: not `flushed` when the check is written already. */
+const FlushedSchema = z.object({ flushed: z.boolean() });
 
 const ReadSchema = z.array(
   z.strictObject({ fix_id: z.uuid(), last_event_id: z.uuid().nullable() }),
@@ -170,19 +233,52 @@ export interface StageCall {
   rows: unknown[];
 }
 
+/** One request that stages a piece: whole rows, a slice of a field's JSON, or a slice of one row's. */
+export type StagedPiece =
+  | ({ kind: 'rows' } & StageCall)
+  | { kind: 'text'; collection: StagedText; chunk: number; parts: string[] }
+  | {
+      kind: 'slice';
+      collection: SlicedCollection;
+      rowIndex: number;
+      chunk: number;
+      parts: string[];
+    };
+
+/** One request that writes what is staged: a piece of rows, one sliced row, or one column. */
+export type Flush =
+  | { kind: 'rows'; collection: FlushedCollection; chunk: number }
+  | { kind: 'slice'; collection: FlushedCollection; rowIndex: number }
+  | { kind: 'column'; column: FlushedColumn };
+
+/** What begin_staged_persist holds the staged pieces to: how many of each, and their rows or bytes. */
+export interface StagedManifest {
+  pieces: Record<string, { chunks: number; rows: number } | { chunks: number; bytes: number }>;
+  row_slices: Record<string, { row_index: number; chunks: number; bytes: number }[]>;
+}
+
+/** The requests that save every field but the page rows and link edges, in order. */
+export interface StagedPersist {
+  pieces: StagedPiece[];
+  manifest: StagedManifest;
+  flushes: Flush[];
+}
+
 /** One request's rows: a piece of the page rows or of the link edges. */
 export type Piece =
   | { table: 'page_results'; rows: Record<string, unknown>[] }
   | { table: 'link_edges'; rows: LinkEdge[] };
 
 /**
- * The calls that persist a built check: its page rows and link edges, in pieces, written before
- * the finishing payload; its staged chunks, in order; then the finishing payload.
+ * The calls that persist a built check: its page rows and link edges, in pieces, written first; then
+ * the rest, staged in pieces and flushed (`staged`).
  */
 export interface PersistCalls {
   checkId: string;
   /** The cut the pieces were made by: the stored one, or this release's for a check built before. */
   cut: PieceCut;
+  staged: StagedPersist;
+  /** The access tests' pieces of whole rows, as `staged` holds them. */
   stages: StageCall[];
   /** The page rows, then the edges, each cut into pieces of at most PIECE_ROWS rows and CHUNK_BYTES. */
   pieces: Piece[];
@@ -194,8 +290,27 @@ export interface PersistCalls {
   identity: CheckIdentity;
   /** The built check's page rows and edges: what the check must store before it is finished. */
   counts: { page_results: number; link_edges: number };
-  payload: Record<string, unknown>;
+  /**
+   * Every field but the bulk rows, whole: what `staged` cuts. It is also what persist_built_check
+   * takes with `stages` staged, which the database tests compare the staged save with.
+   */
+  payload: PersistPayload;
 }
+
+/** The final payload's fields. */
+export type PersistPayload = Record<
+  | 'check'
+  | 'fixes'
+  | 'fix_events'
+  | 'changes'
+  | 'lineages'
+  | 'usage_event'
+  | 'diff_inputs'
+  | 'map_path'
+  | 'read'
+  | 'staged',
+  unknown
+>;
 
 const encoder = new TextEncoder();
 
@@ -240,6 +355,143 @@ export function rowPieces<T>(
 export const edgePieces = (edges: readonly LinkEdge[], maxRows = PIECE_ROWS): LinkEdge[][] =>
   rowPieces(edges, maxRows);
 
+const utf8Bytes = (value: unknown): number => encoder.encode(JSON.stringify(value)).length;
+
+/** The characters jsonb writes a number in: it has no exponent, so 1e21 is its 22 digits. */
+function numberBytes(n: number): number {
+  const text = JSON.stringify(n);
+  const e = /^(-?)\d(?:\.(\d+))?e([+-]\d+)$/.exec(text);
+  if (!e) return text.length;
+  const sign = e[1]!.length;
+  const decimals = e[2]?.length ?? 0;
+  const exponent = Number(e[3]);
+  // Below 1: "0.", the zeros, the digits. Above, JSON writes an exponent from 1e21 only, past every
+  // digit a double has, so the number is that many digits and one.
+  return exponent < 0 ? sign + 2 - exponent + decimals : sign + 1 + exponent;
+}
+
+/**
+ * The bytes of `value` as Postgres writes a jsonb as text, which is what stage_check_rows bounds a
+ * piece by: a space after each `:` and `,`, and numbers without an exponent.
+ */
+export function jsonbBytes(value: unknown): number {
+  if (typeof value === 'number' && Number.isFinite(value)) return numberBytes(value);
+  if (Array.isArray(value)) {
+    const items = value.reduce<number>((sum, v) => sum + jsonbBytes(v ?? null), 0);
+    return 2 + items + 2 * Math.max(0, value.length - 1);
+  }
+  if (typeof value === 'object' && value !== null) {
+    const fields = Object.entries(value).filter(([, v]) => v !== undefined);
+    const bytes = fields.reduce((sum, [k, v]) => sum + utf8Bytes(k) + 2 + jsonbBytes(v), 0);
+    return 2 + bytes + 2 * Math.max(0, fields.length - 1);
+  }
+  return utf8Bytes(value);
+}
+
+/** `value`'s JSON as slices of at most SLICE_BYTES, each in base64, and the bytes they hold. */
+export function textSlices(value: unknown): { slices: string[]; bytes: number } {
+  const text = Buffer.from(JSON.stringify(value ?? null), 'utf8');
+  const slices: string[] = [];
+  for (let at = 0; at < text.length; at += SLICE_BYTES)
+    slices.push(text.subarray(at, at + SLICE_BYTES).toString('base64'));
+  return { slices, bytes: text.length };
+}
+
+/**
+ * `rows` as pieces of at most PIECE_ROWS whole rows and CHUNK_BYTES of jsonb text, in order, and, of
+ * the rows too large for a piece, each with its index.
+ */
+function stagedRows(rows: readonly unknown[]): {
+  chunks: unknown[][];
+  large: { index: number; row: unknown }[];
+} {
+  const chunks: unknown[][] = [];
+  const large: { index: number; row: unknown }[] = [];
+  let current: unknown[] = [];
+  let bytes = 2; // the array's brackets
+  const end = () => {
+    if (current.length > 0) chunks.push(current);
+    current = [];
+    bytes = 2;
+  };
+  rows.forEach((row, index) => {
+    const size = jsonbBytes(row) + 2; // and its comma and space
+    if (size > CHUNK_BYTES) {
+      large.push({ index, row });
+      return;
+    }
+    if (bytes + size > CHUNK_BYTES || current.length === PIECE_ROWS) end();
+    current.push(row);
+    bytes += size;
+  });
+  end();
+  return { chunks, large };
+}
+
+type Rows = Record<SlicedCollection, readonly unknown[]>;
+
+/** `rows` and `payload`'s other fields as the requests that stage and flush them. */
+function stagedPersist(rows: Rows, payload: PersistPayload): StagedPersist {
+  const pieces: StagedPiece[] = [];
+  const manifest: StagedManifest = { pieces: {}, row_slices: {} };
+  const flushed: Record<string, Flush[]> = {};
+
+  const addRows = (collection: SlicedCollection) => {
+    const { chunks, large } = stagedRows(rows[collection]);
+    chunks.forEach((piece, chunk) => pieces.push({ kind: 'rows', collection, chunk, rows: piece }));
+    // begin_staged_persist reads the access tests' numbers from the staged `staged` field.
+    if (chunks.length > 0 && collection !== 'access_tests') {
+      manifest.pieces[collection] = {
+        chunks: chunks.length,
+        rows: rows[collection].length - large.length,
+      };
+    }
+    for (const { index, row } of large) {
+      const { slices, bytes } = textSlices(row);
+      slices.forEach((slice, chunk) =>
+        pieces.push({ kind: 'slice', collection, rowIndex: index, chunk, parts: [slice] }),
+      );
+      (manifest.row_slices[collection] ??= []).push({
+        row_index: index,
+        chunks: slices.length,
+        bytes,
+      });
+    }
+    if (collection === 'read') return;
+    flushed[collection] = [
+      ...chunks.map((_, chunk) => ({ kind: 'rows' as const, collection, chunk })),
+      ...large.map(({ index }) => ({ kind: 'slice' as const, collection, rowIndex: index })),
+    ];
+  };
+  const addText = (collection: StagedText, value: unknown) => {
+    const { slices, bytes } = textSlices(value);
+    slices.forEach((slice, chunk) =>
+      pieces.push({ kind: 'text', collection, chunk, parts: [slice] }),
+    );
+    manifest.pieces[collection] = { chunks: slices.length, bytes };
+  };
+
+  for (const collection of FLUSHED_ROWS) addRows(collection);
+  addRows('read');
+  const check = { ...(payload.check as Record<string, unknown>) };
+  for (const column of RESULT_COLUMNS) {
+    addText(`check.${column}`, check[column]);
+    delete check[column];
+  }
+  addText('check', check);
+  for (const field of ['lineages', 'usage_event', 'diff_inputs', 'map_path', 'staged'] as const)
+    addText(field, payload[field]);
+
+  return {
+    pieces,
+    manifest,
+    flushes: [
+      ...FLUSHED_ROWS.flatMap((collection) => flushed[collection]!),
+      ...FLUSHED_COLUMNS.map((column) => ({ kind: 'column' as const, column })),
+    ],
+  };
+}
+
 /**
  * The built check's rows, each parsed with its contract schema and every page with its vantage, as
  * the calls that persist it. Throws on a row the contract refuses and on a page with no vantage.
@@ -255,19 +507,18 @@ export function persistCalls(input: PersistInput): PersistCalls {
       return { ...page, ...VantageSchema.parse(vantage) };
     });
   const link_edges = z.array(LinkEdgeSchema).parse(built.link_edges);
-  const bulk: Record<StagedCollection, unknown[]> = {
-    page_results,
-    link_edges,
+  const rows = {
     access_tests: z.array(AccessTestSchema).parse(built.access_tests),
+    fixes: z.array(FixSchema).parse(built.fixes),
+    fix_events: z.array(FixEventSchema).parse(built.fix_events),
+    changes: z.array(ChangeSchema).parse(built.changes),
+    read: ReadSchema.parse(input.read),
   };
   // A check built before `coverage.stopped` was kept, and persisted after the deploy, has none.
   const check = CheckSchema.parse({
     ...built.check,
     coverage: withCoverageAdded(built.check.coverage),
   });
-  const stages = STAGED.flatMap((collection) =>
-    chunked(bulk[collection]).map((rows, chunk) => ({ collection, chunk, rows })),
-  );
   const fetching = MeasurementLineageSchema.parse(built.lineages.fetching);
   // The edges are written by row, before persist_built_check reads anything (F-330): one naming
   // another check is refused here, as persist_built_check refused a staged row naming another.
@@ -283,10 +534,39 @@ export function persistCalls(input: PersistInput): PersistCalls {
   }
   const cut = CutSchema.parse(input.cut ?? PIECE_CUT);
   const edges = rowPieces(link_edges, cut.rows, cut.bytes);
+  const payload: PersistPayload = {
+    check,
+    fixes: rows.fixes,
+    fix_events: rows.fix_events,
+    changes: rows.changes,
+    lineages: {
+      grading: MeasurementLineageSchema.parse(built.lineages.grading),
+      fetching,
+    },
+    usage_event: built.usage_event === null ? null : UsageEventSchema.parse(built.usage_event),
+    diff_inputs: DiffInputsSchema.parse(built.diff_inputs),
+    map_path: z.string().min(1).nullable().parse(input.map_path),
+    read: rows.read,
+    staged: {
+      access_tests: {
+        chunks: stagedRows(rows.access_tests).chunks.length,
+        rows: rows.access_tests.length,
+      },
+      // Page rows and link edges are written before these calls (F-330), so none is staged.
+      page_results: { chunks: 0, rows: 0 },
+      link_edges: { chunks: 0, rows: 0 },
+    },
+  };
+  const staged = stagedPersist(rows, payload);
   return {
     checkId: check.id,
     cut,
-    stages,
+    staged,
+    stages: staged.pieces.flatMap((p) =>
+      p.kind === 'rows' && p.collection === 'access_tests'
+        ? [{ collection: p.collection, chunk: p.chunk, rows: p.rows }]
+        : [],
+    ),
     pieces: [
       ...rowPieces(page_results, cut.rows, cut.bytes).map((rows) => ({
         table: 'page_results' as const,
@@ -304,34 +584,7 @@ export function persistCalls(input: PersistInput): PersistCalls {
       queued_at: check.queued_at,
       started_at: check.started_at,
     },
-    payload: {
-      check,
-      fixes: z.array(FixSchema).parse(built.fixes),
-      fix_events: z.array(FixEventSchema).parse(built.fix_events),
-      changes: z.array(ChangeSchema).parse(built.changes),
-      lineages: {
-        grading: MeasurementLineageSchema.parse(built.lineages.grading),
-        fetching,
-      },
-      usage_event: built.usage_event === null ? null : UsageEventSchema.parse(built.usage_event),
-      diff_inputs: DiffInputsSchema.parse(built.diff_inputs),
-      map_path: z.string().min(1).nullable().parse(input.map_path),
-      read: ReadSchema.parse(input.read),
-      // Page rows and link edges are written before this call (F-330), so none is staged for it.
-      staged: {
-        ...Object.fromEntries(
-          STAGED.map((collection) => [
-            collection,
-            {
-              chunks: stages.filter((s) => s.collection === collection).length,
-              rows: bulk[collection].length,
-            },
-          ]),
-        ),
-        page_results: { chunks: 0, rows: 0 },
-        link_edges: { chunks: 0, rows: 0 },
-      },
-    },
+    payload,
   };
 }
 
@@ -343,7 +596,7 @@ const FIX_CLOSED = 'fix_closed' satisfies (typeof SERVER_EVENTS)[number];
  * written: one that does not exist, or that the built check does not match, throws before any row;
  * one that is not running writes nothing (written already, or refused by the finishing call). Each
  * piece skips a row already written, so a retried step repeats its pieces safely. The check is
- * finished only by persist_built_check, after the last piece, and until then the read-back refuses
+ * finished only by finish_staged_check, after the last piece, and until then the read-back refuses
  * it (load.ts: finished or partial).
  */
 async function writePieces(db: PersistDb, calls: PersistCalls, from: number, to: number) {
@@ -389,11 +642,75 @@ const shortfallError = (checkId: string, { stored, built }: Shortfall) =>
   );
 
 /**
- * The staged chunks, then persist_built_check, then `fix_closed` for each verification the call
- * wrote, as `account:<id>` of the usage event's account (a site no account keeps has none, and
- * sends nothing), through the product's server sender. A repeated call answers no verifications, so
- * a retried step does not send them twice. No request reaches this step, so no consent cookie can be
- * read here.
+ * Stages every piece of `calls`, over nothing an earlier attempt staged. False when the check is
+ * written already, which stops the staging.
+ */
+async function stageAll(db: PersistDb, { checkId, staged }: PersistCalls): Promise<boolean> {
+  await db.clearStagedCheck(checkId);
+  for (const p of staged.pieces) {
+    const answered =
+      p.kind === 'rows'
+        ? await db.stageCheckRows(checkId, p.collection, p.chunk, p.rows)
+        : p.kind === 'text'
+          ? await db.stageCheckText(checkId, p.collection, p.chunk, p.parts)
+          : await db.stageCheckRowSlice(checkId, p.collection, p.rowIndex, p.chunk, p.parts);
+    if (!z.boolean().parse(answered)) return false;
+  }
+  return true;
+}
+
+/** begin_staged_persist over what `stageAll` staged. */
+async function begin(db: PersistDb, { checkId, staged }: PersistCalls, replay: boolean) {
+  return BeganSchema.parse(
+    await db.beginStagedPersist({
+      check_id: checkId,
+      ...(replay && { replay }),
+      ...staged.manifest,
+    }),
+  );
+}
+
+/** Stages the check, begins, flushes each piece in order and finishes; stops where it is written. */
+async function saveStaged(db: PersistDb, calls: PersistCalls): Promise<PersistOutcome> {
+  const { checkId, staged } = calls;
+  if ((await stageAll(db, calls)) && (await begin(db, calls, false)).ready) {
+    for (const f of staged.flushes) {
+      const answered =
+        f.kind === 'rows'
+          ? await db.flushCheckChunk(checkId, f.collection, f.chunk)
+          : f.kind === 'slice'
+            ? await db.flushCheckRowSlice(checkId, f.collection, f.rowIndex)
+            : await db.flushCheckColumn(checkId, f.column);
+      if (!FlushedSchema.parse(answered).flushed) break;
+    }
+  }
+  // Written already: the call says so and changes nothing.
+  return OutcomeSchema.parse(await db.finishStagedCheck({ check_id: checkId }));
+}
+
+/**
+ * Opens a check that failed persist_failed for its built check to be saved again: staged whole, then
+ * begin_staged_persist with `replay`, which in one statement refuses it or puts it back to running.
+ * A refusal clears what was staged and changes nothing else. The persist steps then save it.
+ */
+export async function openReplay(
+  db: PersistDb,
+  input: PersistInput,
+): Promise<{ opened: true } | { opened: false; refused: ReplayRefusal }> {
+  const calls = persistCalls(input);
+  // Not staged: the check has been finished since the caller read it.
+  if (!(await stageAll(db, calls))) return { opened: false, refused: 'not_persist_failed' };
+  const { ready, refused = 'not_persist_failed' } = await begin(db, calls, true);
+  if (ready) return { opened: true };
+  await db.clearStagedCheck(calls.checkId);
+  return { opened: false, refused };
+}
+
+/**
+ * The staged save, then `fix_closed` for each verification it wrote, as `account:<id>` of the usage
+ * event's account (a site no account keeps has none, and sends nothing), through the product's server
+ * sender. A repeated save answers no verifications, so a retried step does not send them twice. No
+ * request reaches this step, so no consent cookie can be read here.
  */
 async function finishCheck(
   db: PersistDb,
@@ -402,16 +719,9 @@ async function finishCheck(
   send: Sender,
   verifiedFacts?: ReadVerifiedFacts,
 ): Promise<PersistOutcome> {
-  for (const s of calls.stages) {
-    const staged = z
-      .boolean()
-      .parse(await db.stageCheckRows(calls.checkId, s.collection, s.chunk, s.rows));
-    // False: the check is written already, and persist_built_check will say so.
-    if (!staged) break;
-  }
-  const answered = OutcomeSchema.parse(await db.persistBuiltCheck(calls.payload));
-  // persist_built_check moved no page row or edge (none was staged): its counts are the rows
-  // stored, which shortfallOf held equal to the built check's before this call.
+  const answered = await saveStaged(db, calls);
+  // The staged save moved no page row or edge (none was staged): their counts are the rows stored,
+  // which shortfallOf held equal to the built check's before it.
   const outcome = answered.written
     ? { ...answered, counts: { ...answered.counts, ...calls.counts } }
     : answered;
@@ -514,6 +824,16 @@ export function pageVantage(pages: readonly CrawlPage[]): Map<string, PageVantag
   return vantage;
 }
 
+const ReplayStates = z
+  .array(
+    z.object({
+      status: z.string(),
+      failure_reason: z.string().nullable(),
+      persist_replay: z.boolean(),
+    }),
+  )
+  .max(1);
+
 /** An rpc's answer: its data, or a throw naming the function, the error's code and its message. */
 function answer(rpc: string, { data, error }: { data: unknown; error: PostgrestError | null }) {
   if (error) throw new Error(`${rpc}: ${error.code} ${error.message}`);
@@ -533,8 +853,68 @@ export function supabasePersistDb(sb: SupabaseClient): PersistDb {
           p_rows: rows,
         }),
       ),
-    persistBuiltCheck: async (payload) =>
-      answer(PERSIST_RPC, await sb.rpc(PERSIST_RPC, { p: payload })),
+    stageCheckText: async (checkId, collection, chunk, parts) =>
+      answer(
+        STAGE_TEXT_RPC,
+        await sb.rpc(STAGE_TEXT_RPC, {
+          p_check: checkId,
+          p_collection: collection,
+          p_chunk: chunk,
+          p_parts: parts,
+        }),
+      ),
+    stageCheckRowSlice: async (checkId, collection, rowIndex, chunk, parts) =>
+      answer(
+        STAGE_SLICE_RPC,
+        await sb.rpc(STAGE_SLICE_RPC, {
+          p_check: checkId,
+          p_collection: collection,
+          p_row_index: rowIndex,
+          p_chunk: chunk,
+          p_parts: parts,
+        }),
+      ),
+    clearStagedCheck: async (checkId) =>
+      answer(CLEAR_STAGED_RPC, await sb.rpc(CLEAR_STAGED_RPC, { p_check: checkId })),
+    beginStagedPersist: async (payload) =>
+      answer(BEGIN_RPC, await sb.rpc(BEGIN_RPC, { p: payload })),
+    flushCheckChunk: async (checkId, collection, chunk) =>
+      answer(
+        FLUSH_CHUNK_RPC,
+        await sb.rpc(FLUSH_CHUNK_RPC, {
+          p_check: checkId,
+          p_collection: collection,
+          p_chunk: chunk,
+        }),
+      ),
+    flushCheckRowSlice: async (checkId, collection, rowIndex) =>
+      answer(
+        FLUSH_SLICE_RPC,
+        await sb.rpc(FLUSH_SLICE_RPC, {
+          p_check: checkId,
+          p_collection: collection,
+          p_row_index: rowIndex,
+        }),
+      ),
+    flushCheckColumn: async (checkId, column) =>
+      answer(
+        FLUSH_COLUMN_RPC,
+        await sb.rpc(FLUSH_COLUMN_RPC, { p_check: checkId, p_column: column }),
+      ),
+    finishStagedCheck: async (payload) =>
+      answer(FINISH_RPC, await sb.rpc(FINISH_RPC, { p: payload })),
+    async replayState(checkId) {
+      const rows = ReplayStates.parse(
+        answer(
+          'checks',
+          await sb
+            .from('checks')
+            .select('status, failure_reason, persist_replay')
+            .eq('id', checkId),
+        ),
+      );
+      return rows[0] ?? null;
+    },
     async rowTarget(checkId, fetching, identity) {
       const l = MeasurementLineageSchema.parse(fetching);
       const found = z

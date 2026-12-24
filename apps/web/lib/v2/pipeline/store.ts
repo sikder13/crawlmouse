@@ -186,7 +186,8 @@ async function paged(
 }
 
 const CLAIM_OUTCOMES: readonly string[] = ['claimed', 'site_busy', 'gone'];
-const REAP_REASONS: readonly string[] = ['stalled', 'not_started'];
+/** `persist_failed`: a replay that stopped moving (issue #492), failed again as it was before. */
+const REAP_REASONS: readonly string[] = ['stalled', 'not_started', 'persist_failed'];
 
 export function supabasePipelineStore(sb: SupabaseClient): PipelineStore {
   return {

@@ -11,6 +11,7 @@ import {
 } from '../../../../../inngest/check';
 import { FAILURE_REASONS, type FailureReason } from '../../../../../inngest/check-events';
 import { CHECK_REAPER_FN_ID } from '../../../../../inngest/check-reaper';
+import { CHECK_REPLAY_FN_ID, REPLAY_FINISH_S } from '../../../../../inngest/check-replay';
 import {
   AUDIT_CONCURRENCY_DEFAULT,
   CHECK_CONCURRENCY_DEFAULT,
@@ -82,7 +83,8 @@ const REASONS: Readonly<Record<FailureReason, string>> = {
   nothing_read:
     'no page was read for another reason, such as a robots.txt that could not be used or disallows every page, a refused address, a failed request, a spent budget, or another origin of the site that stopped the batch; or pages answered and none with a 2xx, which the failed page reports by status from the batch summaries’ `statuses`',
   build_failed: '`buildCheck` threw',
-  persist_failed: 'persisting the built check threw',
+  persist_failed:
+    'persisting the built check threw; its `built.json.gz` stays, and an operator can have it saved from that file (`crawlmouse.check.replay`). A replay that fails, or that the reaper finds stopped, leaves the check with this reason again',
   internal: 'anything else',
 };
 
@@ -191,6 +193,11 @@ export function buildSpec20b(): string {
           'fails `canceled` the check the cancelled run’s event named, or else the check its run claimed; `onFailure` does not fire on a cancel or a timeout',
         ],
         [
+          code(CHECK_REPLAY_FN_ID),
+          '`check.replay.requested`, sent by the operator route `POST /api/internal/checks/[id]/replay`',
+          `saves a check that failed \`persist_failed\` from its stored \`built.json.gz\` (issue #492): \`open\` stages it and puts the check back to running, then the \`persist\`, \`emit\` and \`finalize\` steps below; nothing is crawled, rendered or built. Refused when the check did not fail so, its site has a check running, or a check of the site queued later has ended with a result. It runs at most ${REPLAY_FINISH_S / 60} minutes, and one that fails leaves the check \`persist_failed\``,
+        ],
+        [
           code(CHECK_REAPER_FN_ID),
           'cron `*/10 * * * *`',
           `fails a queued or running check whose heartbeat (or, unclaimed, its queue time) is older than ${REAP_AFTER_S / 60} minutes, and a deferred check whose resume time is more than ${RESUME_GRACE_S / 60} minutes past (\`not_resumed\`), and releases their posted batches`,
@@ -244,7 +251,7 @@ export function buildSpec20b(): string {
         [
           '`persist`, then `persist-{k}` while rows are left',
           '`built.json.gz`',
-          `page rows and link edges in pieces, at most \`PIECES_PER_STEP\` a step (F-330); the last step stages the access tests, then \`${PERSIST_RPC}\` in one transaction (Q11)`,
+          `page rows and link edges in pieces, at most \`PIECES_PER_STEP\` a step (F-330); the last step stages every other field in pieces of at most \`CHUNK_BYTES\`, \`begin_staged_persist\` holds them to their numbers, each is flushed by a statement of its own, the fixes before their events and changes, and \`finish_staged_check\` marks the check finished (issue #492)`,
         ],
         ['`emit`', '', '`check.finished`, under the id `check-finished:{check_id}`'],
         ['`finalize`', '', 'removes `built.json.gz`'],
@@ -356,7 +363,7 @@ export function buildSpec20b(): string {
     '- **The database serialises a site’s checks**, not the concurrency key (above).',
     '- **Cancel and timeout** are caught by a function of their own, since `onFailure` does not see them.',
     '- **Sitemaps are read by the app** (Q8); the worker reads robots.txt for itself and the sitemap’s status only.',
-    '- **Persistence is staged** (Q11): the page rows and link edges go in pieces, each its own request, and the access tests in chunks, while the check runs; one transaction then writes the rest and flips the status (F-330). Until it does, the read-back refuses the check.',
+    `- **Persistence is staged** (Q11): the page rows and link edges go in pieces, each its own request, while the check runs (F-330); then every other field is staged and flushed in pieces, each its own request, and \`finish_staged_check\` flips the status (issue #492). The save is many statements, not one transaction; until the last, the read-back refuses the check. A row already written is written the same by a retry.`,
     '- **No rendering in production yet:** it needs Browser Run credentials and the two caps, which are unset. The daily budget is durable (`render-budget.ts`), and the render step stops `RENDER_STEP_MS` after it began.',
     '',
     '## Differences from the brief',

@@ -70,7 +70,24 @@ describe('createCheckReaperFn (D13)', () => {
         },
       ],
     ]);
-    expect(out).toEqual({ stalled: 1, not_started: 1, not_resumed: 0 });
+    expect(out).toEqual({ stalled: 1, not_started: 1, not_resumed: 0, persist_failed: 0 });
+  });
+
+  // Issue #492: a replay whose run died; the reap gives the check its persist_failed back.
+  it('counts a replay it failed again apart, under the event id its first failure had', async () => {
+    const { sent, out } = await reapWith([
+      { checkId: 'c4', siteId: 's4', reason: 'persist_failed' },
+    ]);
+    expect(sent).toEqual([
+      [
+        {
+          id: 'check-failed:c4',
+          name: 'check.failed',
+          data: { checkId: 'c4', siteId: 's4', reason: 'persist_failed' },
+        },
+      ],
+    ]);
+    expect(out).toEqual({ stalled: 0, not_started: 0, not_resumed: 0, persist_failed: 1 });
   });
 
   // R1 gap 2b: a deferred check whose continuation never arrived, failed by the same step.
@@ -94,14 +111,14 @@ describe('createCheckReaperFn (D13)', () => {
         },
       ],
     ]);
-    expect(out).toEqual({ stalled: 1, not_started: 0, not_resumed: 1 });
+    expect(out).toEqual({ stalled: 1, not_started: 0, not_resumed: 1, persist_failed: 0 });
   });
 
   it('sends nothing when nothing was reaped', async () => {
     const { sent, ids, out } = await reapWith([]);
     expect(ids).toEqual(['reap']);
     expect(sent).toEqual([]);
-    expect(out).toEqual({ stalled: 0, not_started: 0, not_resumed: 0 });
+    expect(out).toEqual({ stalled: 0, not_started: 0, not_resumed: 0, persist_failed: 0 });
   });
 
   it('returns counts from the reap step, under the step output bound, however many it reaped (correctness 9)', async () => {
@@ -113,7 +130,9 @@ describe('createCheckReaperFn (D13)', () => {
     // The list itself is over the bound: the step must not return it.
     expect(Buffer.byteLength(JSON.stringify(reaped))).toBeGreaterThan(STEP_OUTPUT_BYTES);
     const { outputs, sent } = await reapWith(reaped);
-    expect(outputs).toEqual([{ stalled: 2500, not_started: 2500, not_resumed: 0 }]);
+    expect(outputs).toEqual([
+      { stalled: 2500, not_started: 2500, not_resumed: 0, persist_failed: 0 },
+    ]);
     expect(Buffer.byteLength(JSON.stringify(outputs[0]))).toBeLessThan(STEP_OUTPUT_BYTES);
     expect(sent.flat()).toHaveLength(5000);
   });
