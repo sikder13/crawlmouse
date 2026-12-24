@@ -50,15 +50,20 @@ describe.each(['home', 'clean', 'withheld'] as const)('Site, %s', (name) => {
 });
 
 describe('a credential in the site’s settings', () => {
-  it('is left out of session recordings: masked and not captured (Goal 1 row 20)', () => {
+  it('is masked on load, and left out of session recordings (Goal 1 row 20)', () => {
     const data = sitePreview('home');
     const row = {
       label: 'Deploy hook',
-      value: 'POST https://crawlmouse.com/api/hooks/deploy/x.y after each staging deploy',
+      value: 'POST https://crawlmouse.com/api/hooks/deploy/x.sig after each staging deploy',
       mono: true,
       muted: false,
       action: null,
-      secret: true as const,
+      secret: {
+        address: 'https://crawlmouse.com/api/hooks/deploy/x.sig',
+        masked: 'https://crawlmouse.com/api/hooks/deploy/x.••••',
+        what: 'the deploy hook address',
+        copy: true,
+      },
     };
     const html = renderToStaticMarkup(
       <SiteScreen
@@ -68,7 +73,11 @@ describe('a credential in the site’s settings', () => {
     );
     const doc = new JSDOM(html).window.document;
     const masked = [...doc.querySelectorAll('[data-ph-mask]')];
-    expect(masked.map((e) => e.textContent)).toEqual([row.value]);
+    expect(masked.map((e) => e.textContent)).toEqual([
+      'POST https://crawlmouse.com/api/hooks/deploy/x.•••• after each staging deploy',
+    ]);
+    // Nowhere else in the markup either: not in an attribute, not in a control.
+    expect(html).not.toContain('x.sig');
     expect(masked[0]!.classList.contains('ph-no-capture')).toBe(true);
   });
 });

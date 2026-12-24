@@ -272,12 +272,14 @@
   outline-offset: 2px;
 }
 
+/* The page grows with the window up to 1440px, its upper limit: past that, lines of text and the
+   distance between a table's columns are too long to read across. */
 .main {
   display: flex;
   flex-direction: column;
   gap: 24px;
   width: 100%;
-  max-width: 1136px;
+  max-width: 1440px;
   padding: 32px;
   box-sizing: border-box;
 }

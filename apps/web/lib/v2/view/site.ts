@@ -148,6 +148,17 @@ export interface SitePublicLink {
   mintCheckId: string | null;
 }
 
+/** The credential inside a setting's value, and how it is drawn until the reader shows it. */
+export interface SettingSecret {
+  /** The credential, as it stands in the value. */
+  address: string;
+  masked: string;
+  /** What Show and Hide act on, for a screen reader. */
+  what: string;
+  /** Whether the row offers Copy, which takes the address alone. */
+  copy: boolean;
+}
+
 export interface SiteFacts {
   /** "This check" on the day it ran; "Last check, Fri 30 Oct" after. */
   title: string;
@@ -221,8 +232,8 @@ export interface SiteView {
       mono: boolean;
       muted: boolean;
       action: ActionView | null;
-      /** A credential in the value: the screen leaves it out of session recordings. */
-      secret?: true;
+      /** A credential in the value: the screen masks it and keeps it out of session recordings. */
+      secret?: SettingSecret;
       /** The public link row's controls (F-123). */
       publicLink?: SitePublicLink;
     }[];
@@ -1044,7 +1055,12 @@ export function siteView(
                       mono: true,
                       muted: false,
                       action: null,
-                      secret: true as const,
+                      secret: {
+                        address: deployHookUrl,
+                        masked: SITE_COPY.deployHookMasked(deployHookUrl),
+                        what: SITE_COPY.secret.address,
+                        copy: true,
+                      },
                     },
                     // How a deploy calls it (note 030).
                     ...[SITE_COPY.deployFrom.vercel, SITE_COPY.deployFrom.netlify].map((p) => ({
@@ -1060,7 +1076,12 @@ export function siteView(
                       mono: true,
                       muted: false,
                       action: null,
-                      secret: true as const,
+                      secret: {
+                        address: deployHookUrl,
+                        masked: SITE_COPY.deployHookMasked(deployHookUrl),
+                        what: SITE_COPY.secret.command,
+                        copy: false,
+                      },
                     },
                   ]
                 : []),

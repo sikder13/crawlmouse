@@ -44,6 +44,15 @@ export const PRO_DASHBOARD_COPY = {
     noChange: 'No change',
     blocked: (ua: string) => `${ua} blocked`,
     proven: (fix: string) => `${fix} proven`,
+    /** A site row's actions. */
+    actions: {
+      audit: 'Open latest audit',
+      map: 'Link map',
+      fixes: 'Fixes',
+      report: 'Report',
+      runCheck: 'Run check',
+      monitoring: 'Monitoring',
+    },
   },
   changes: {
     title: 'Changes this week',

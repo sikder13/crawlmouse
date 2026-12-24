@@ -3,7 +3,7 @@
  * it goes somewhere that answers. A link is checked against the app's own route files, so a target
  * that names no page fails here rather than on production.
  */
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { JSDOM } from 'jsdom';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -112,6 +112,7 @@ describe('ProDashboardScreen', () => {
       'AI readability',
       'This week',
       'Next check',
+      'Actions',
     ]);
     expect(d.querySelector('[aria-label="Plan use"]')?.textContent).toContain('Full renders');
   });
@@ -181,6 +182,18 @@ describe('the add-site card', () => {
     expect(form?.querySelector('input[name="url"]')?.hasAttribute('required')).toBe(true);
   });
 
+  it('add-site card is visible without #add-site', () => {
+    const d = doc();
+    expect(d.getElementById('add-site')?.querySelector('input[name="url"]')).not.toBeNull();
+    const link = d.querySelector('a[href="#add-site"]');
+    expect(link?.textContent).toBe('Add a site');
+    // The stylesheet is not applied here, so the rule that hid the card is looked for in its text.
+    const css = readFileSync(join(__dirname, 'ProDashboardScreen.module.css'), 'utf8');
+    const rules = css.match(/\.addSite[^{]*\{[^}]*\}/g) ?? [];
+    expect(rules.length).toBeGreaterThan(0);
+    for (const r of rules) expect(r).not.toMatch(/display:\s*none|visibility:\s*hidden/);
+  });
+
   it('is not offered at the site limit', () => {
     const d = structuredClone(bad);
     d.sites.push({
@@ -189,6 +202,18 @@ describe('the add-site card', () => {
       host: 'outfitter-supply.com',
     });
     expect(doc(d).getElementById('add-site')).toBeNull();
+    expect(doc(d).querySelector('a[href="#add-site"]')).toBeNull();
+  });
+});
+
+describe('the headline and Getting started', () => {
+  it('Open Fix appears once', () => {
+    // The first result is in: both cards name Fix 01.
+    const d = doc(bad, BAD_ACCOUNT, '2026-10-25T02:45:00Z');
+    expect(d.querySelector('[data-v2-step="fix"]')?.textContent).toContain('Fix 01, ranked first');
+    const opens = [...d.querySelectorAll('a')].filter((a) => a.textContent === 'Open Fix 01');
+    expect(opens).toHaveLength(1);
+    expect(opens[0]!.closest('[data-v2-situation]')).not.toBeNull();
   });
 });
 

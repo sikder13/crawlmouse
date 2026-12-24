@@ -19,8 +19,7 @@ const SCREENS = [
   { path: '/v2-preview/screens/segment/structure', file: 'Final-Seg-Structure.dc.html' },
   { path: '/v2-preview/screens/segment/content', file: 'Final-Seg-Content.dc.html' },
   { path: '/v2-preview/screens/segment/signals', file: 'Final-Seg-Signals.dc.html' },
-  // d1/094 draws the example change log as cards, not the lock's table (Q1 note 200: yes). The
-  // cards are held to fit by layout.spec.
+  // The lock's example change log is not built: a first audit shows an empty state (issue #493).
   {
     path: '/v2-preview/screens/segment/changes',
     file: 'Final-Seg-Changes.dc.html',

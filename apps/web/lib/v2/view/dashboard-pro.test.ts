@@ -95,6 +95,31 @@ describe('Sites table', () => {
     ]);
   });
 
+  it('gives each row its actions, the audit ones on the site’s latest result', () => {
+    const [row] = home().sites.rows;
+    expect(row!.actions.map((a) => [a.label, a.method, a.href])).toEqual([
+      ['Open latest audit', 'get', '/audit/c0000000-0000-4000-8000-000000000006/overview'],
+      ['Link map', 'get', '/audit/c0000000-0000-4000-8000-000000000006/map'],
+      ['Fixes', 'get', '/sites/50000000-0000-4000-8000-000000000001?fixes=all#fixes'],
+      ['Report', 'get', '/reports?site=50000000-0000-4000-8000-000000000001'],
+      ['Run check', 'post', '/api/sites/50000000-0000-4000-8000-000000000001/checks'],
+      ['Monitoring', 'get', '/alerts'],
+    ]);
+    // The route takes no field but `full_render`.
+    expect(row!.actions.map((a) => a.fields)).toEqual(Array(6).fill({}));
+  });
+
+  it('offers no audit page for a site with no result yet', () => {
+    const d = structuredClone(bad);
+    d.sites.push({
+      ...d.sites[3]!,
+      id: '50000000-0000-4000-8000-0000000000e7',
+      host: 'new.example',
+    });
+    const row = at(d.as_of, d).sites.rows.find((r) => r.host === 'new.example')!;
+    expect(row.actions.map((a) => a.label)).toEqual(['Report', 'Run check', 'Monitoring']);
+  });
+
   it('heads the table with the last and next check days', () => {
     expect(home().sites.line).toBe('Checked Fri 30 Oct · next Fri 6 Nov');
   });
@@ -398,7 +423,8 @@ describe('Getting started', () => {
         true,
         null,
       ],
-      ['Open the first fix', `Fix 01, ranked first: ${top.title}`, false, 'Open Fix 01'],
+      // No link: the headline above it has "Open Fix 01".
+      ['Open the first fix', `Fix 01, ranked first: ${top.title}`, false, null],
       [
         'Choose your alerts',
         'Email is on. Add Slack, or choose which changes alert you',
@@ -407,6 +433,16 @@ describe('Getting started', () => {
       ],
     ]);
     expect(top.title).toBe('Let GPTBot and PerplexityBot through Cloudflare');
+  });
+
+  it('keeps the top fix’s link when the headline is about something else', () => {
+    // A failed payment takes the headline, whose one action is the billing portal.
+    const d = early();
+    d.accounts[0]!.state = 'past_due';
+    d.accounts[0]!.state_history.push({ state: 'past_due', since: '2026-10-25T02:40:00Z' });
+    const v = at('2026-10-25T02:45:00Z', d);
+    expect(v.headline.situation).toBe('payfail');
+    expect(v.gettingStarted!.steps[2]!.action?.label).toBe('Open Fix 01');
   });
 
   it('leaves once a site has had a second check', () => {
