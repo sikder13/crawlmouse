@@ -326,6 +326,23 @@ Levels run: 4, 8, 16. The largest result the load test measured is 8.36 MiB; 16 
 
 <!-- end of capacity section -->
 
+### Many audits at once
+
+The section above measures the worker alone. To measure whole audits requested at the same moment, run,
+from the repository root:
+
+```bash
+pnpm load:audits -- --audits=24 --pages=10 --out=evidence/audit-load
+```
+
+It starts that many checks together through the pipeline's own steps and the worker's HTTP service, each
+on a local test site of its own, and records queue wait, time to first result, completion, failures, how
+many finished, audits per day at that rate, and what limited the run. It has no option for a target and
+asks nothing outside the machine. `--step-slots` and `--worker-slots` default to production's limits, and
+change the test's own copies of them only. It keeps the pipeline's real waits, so it takes minutes; run
+it with nothing else busy on the machine. The report ends with what it does not measure. Code and tests:
+`apps/web/lib/v2/pipeline/load-test/`.
+
 ### The done signal (PR 5a)
 
 The worker can tell the app when a batch ends, so a check reads it at once instead of at its next poll.

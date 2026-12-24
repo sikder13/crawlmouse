@@ -17,6 +17,10 @@ rate-limit buckets, the global daily ceiling, and Turnstile verification — wit
 infrastructure or creating thousands of real crawl jobs. See [Expected results](#expected-results)
 for exactly what it does and does not exercise.
 
+To load the audits themselves (queue wait, first result, completion, failures) without a staging
+target or k6, use `pnpm load:audits`, which runs against local test sites only. See "Many audits at
+once" in `docs/ops/worker-runbook.md`.
+
 ---
 
 ## When the full run happens

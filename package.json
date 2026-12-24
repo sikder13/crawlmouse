@@ -25,6 +25,7 @@
     "research:snapshot": "tsx scripts/research/cf-panel/snapshot.ts",
     "research:diff": "tsx scripts/research/cf-panel/report.ts",
     "test:templates": "pnpm --filter @crawlmouse/web exec vitest run --config ../../infra/supabase/email-templates/vitest.config.ts",
+    "load:audits": "pnpm --filter @crawlmouse/web exec tsx --import ../../scripts/qa/server-only-hook.mjs lib/v2/pipeline/load-test/run.ts",
     "perf:strict": "bash packages/timing/scripts/run-strict.sh"
   },
   "devDependencies": {
