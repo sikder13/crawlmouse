@@ -321,7 +321,11 @@ describe('/audit/[id]: the states around a result', () => {
         jobs: null,
         // The elapsed time counts from the row's start (Q1's break 4d); a queued check has none.
         startedAt: null,
+        // Nobody keeps it, so an address left here gets the day-2 follow-up (issue #529).
+        followUp: true,
       });
+      const kept = CheckPage({ read: { ...read, kept: true } });
+      expect((kept as ReactElement<{ followUp: boolean }>).props.followUp).toBe(false);
     }
   });
 

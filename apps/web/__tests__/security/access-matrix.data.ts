@@ -780,7 +780,8 @@ const ROUTES: readonly Spec[] = [
     v2: true,
     identity: 'a mail recipient, by a signed link',
     gate: 'signature',
-    detail: 'Turns off the mail kind the HMAC-signed token names for its seat.',
+    detail:
+      'Turns off the mail kind the HMAC-signed token names for its seat, or suppresses the address whose hash it names.',
     check: at('app/api/unsubscribe/route.ts', 'verifyUnsubscribeRequest'),
     proof: by(
       'app/api/unsubscribe/route.test.ts',
