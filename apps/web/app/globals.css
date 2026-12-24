@@ -11,7 +11,10 @@
 html,
 body {
   @apply bg-cream text-ink;
-  font-family: var(--font-geist), -apple-system, sans-serif;
+  font-family:
+    var(--font-geist),
+    -apple-system,
+    sans-serif;
   font-feature-settings: 'cv11', 'ss01';
 }
 
