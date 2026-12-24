@@ -46,6 +46,7 @@ import { PILL_STATES } from '../../components/v2/pill-states';
 import { LiveActions } from '../../components/v2/screens/account/LiveActions';
 import { AGENCY_RAIL_COPY, CLIENT_COPY, MATRIX_COPY } from '../../lib/v2/copy/agency';
 import { CLIENT_REPORTS_COPY } from '../../lib/v2/copy/client-reports';
+import { FEEDBACK_COPY } from '../../lib/v2/copy/feedback';
 import { SEATS_COPY } from '../../lib/v2/copy/seats';
 import { CC31_ELEMENTS, CC31_SEAT_ELEMENTS } from './_lib/screens';
 
@@ -79,13 +80,15 @@ const SCREENS: [string, unknown, () => ReactElement][] = [
 /**
  * What the shared components these screens use write themselves: the word a status pill speaks
  * before its label (`StatusPill`), a grade that is withheld (`GradeHalf`,
- * components/v2/screens/site/SiteScreen.tsx), and the rail's sign-out (`AccountShell`, D-23).
+ * components/v2/screens/site/SiteScreen.tsx), and the rail's sign-out (`AccountShell`, D-23)
+ * and Feedback button (`FeedbackButton`, #499).
  */
 const SHARED = [
   ...Object.values(PILL_STATES).flatMap((s) => (s.spoken === null ? [] : [`${s.spoken}:`])),
   'withheld',
   '–',
   SIGN_OUT,
+  FEEDBACK_COPY.button,
 ];
 
 /** The text nodes under each of `roots`, trimmed, without the empty ones; a node is read once. */

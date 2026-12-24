@@ -161,6 +161,8 @@ export const ROUTE_POLICIES: readonly RoutePolicy[] = [
     origin: 'lenient',
     jsonBody: true,
   },
+  // Issue #499: the account shell's Feedback form.
+  { route: 'api/feedback', methods: ['POST'], class: 'user', origin: 'strict' },
   {
     route: 'og/[card]',
     methods: ['GET'],
