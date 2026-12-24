@@ -267,6 +267,19 @@ function competitorOf(
   };
 }
 
+/** One stored comparison of `check`, as Signals words it; `held` keeps the Pro figures back. */
+export const comparisonView = (
+  check: Check,
+  snapshot: Check['competitors'][number],
+  held: boolean,
+): CompetitorView =>
+  competitorOf(
+    check,
+    snapshot,
+    screenSignals(check).filter((s) => s.state === 'detected').length,
+    held,
+  );
+
 export function signalsView(
   d: ViewDataset,
   checkId: string,

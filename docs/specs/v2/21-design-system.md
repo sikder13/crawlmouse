@@ -670,6 +670,7 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Settings, delete (owner ruling 12)                  | `/v2-preview/screens/settings/delete`                    | screen    |                                       |
 | Final-TrialEnd                                      | `/v2-preview/screens/trial-end`                          | screen    |                                       |
 | Changes log                                         | `/v2-preview/screens/changes-log`                        | screen    | ``, `?kind=opened`                    |
+| Competitors                                         | `/v2-preview/screens/competitors`                        | screen    |                                       |
 | Final-Ag-Matrix                                     | `/v2-preview/screens/agency`                             | screen    |                                       |
 | Clients, none yet                                   | `/v2-preview/screens/agency/no-client`                   | screen    |                                       |
 | Clients, one not checked yet                        | `/v2-preview/screens/agency/not-checked`                 | screen    |                                       |

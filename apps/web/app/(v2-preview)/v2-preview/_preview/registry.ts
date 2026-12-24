@@ -388,6 +388,8 @@ export const PREVIEWS: PreviewEntry[] = [
       { name: 'opened', query: '?kind=opened', orange: 1 },
     ],
   },
+  // Issue #500. Its orange element adds a competitor to the first site that has none.
+  { path: '/v2-preview/screens/competitors', name: 'Competitors', kind: 'screen' },
   // CC-31, the agency's workspace. The matrix's orange element is setup's next step while there is
   // one, and "Add a client site" after it.
   { path: '/v2-preview/screens/agency', name: 'Final-Ag-Matrix', kind: 'screen' },

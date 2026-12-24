@@ -1528,11 +1528,11 @@ const ENTRIES: readonly Spec[] = [
     identity: 'signed-in seat, in its viewer account',
     gate: 'member_for_site',
     detail:
-      'Redirects to the Signals page of the first site the seat covers with a competitor named (row 18).',
+      'The sites the seat covers, the competitors named for each and the comparisons stored on their checks (issue #500). It starts no crawl.',
     check: at('lib/v2/account/dataset.ts', 'sitesInScope'),
     proof: by(
       'app/competitors/page.test.tsx',
-      'goes to the latest check’s Signals page of the site with a competitor named',
+      'renders the reader’s sites and their competitors, and redirects to no Signals page',
     ),
   },
   {
