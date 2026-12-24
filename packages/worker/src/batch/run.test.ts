@@ -185,10 +185,15 @@ describe('robots.txt unreachable: nothing else is fetched', () => {
 
   it('a robots.txt timeout is unreachable', async () => {
     const s = await serve({ robots: () => undefined });
-    const { result } = await run(
-      crawlReq(s.base, ['/'], { ...roomy, max_seconds: 1 }),
-      new InstantClock(),
-    );
+    const clock = new InstantClock();
+    const real = createFetcher(clock, { bypassSsrf: true });
+    const result = await runBatch(crawlReq(s.base, ['/']), {
+      clock,
+      sites: new Sites(clock),
+      // The request's own ceiling, cut so the test does not wait it out.
+      fetcher: (u, i, l) => real(u, i, { ...l, deadlineMs: 500 }),
+      robotsCache: new RobotsCache(clock),
+    });
     expect(pagesRequested(s)).toHaveLength(0);
     expect(result.findings).toContainEqual(
       expect.objectContaining({ kind: 'robots_unreachable', why: 'timeout' }),
@@ -382,6 +387,41 @@ describe('budgets and stops', () => {
     });
     if (result.kind !== 'crawl') throw new Error('crawl');
     expect(result.pages.filter((p) => p.outcome === 'not_requested')).toHaveLength(2);
+  });
+
+  // S-511: the request in flight when the time budget ends finishes and is kept; no other starts.
+  it('a spent time budget lets the page in flight finish, starts no other, and keeps what was read', async () => {
+    const clock = new InstantClock();
+    const answers = fakeFetcher(clock, (url) =>
+      new URL(url).pathname === '/robots.txt' ? { status: 404, body: '' } : {},
+    );
+    // /b starts inside the 10 s budget and takes 15 s. A fetcher ends a request at its deadline.
+    const fetcher: typeof answers = Object.assign(
+      async (...[url, identity, limits]: Parameters<typeof answers>) => {
+        const out = await answers(url, identity, limits);
+        if (new URL(url).pathname !== '/b') return out;
+        clock.advance(Math.min(15_000, limits.deadlineMs));
+        return limits.deadlineMs < 15_000
+          ? { ...out, status: null, finalUrl: null, body: '', error: 'timeout' as const }
+          : out;
+      },
+      { calls: answers.calls },
+    );
+    const result = await runBatch(
+      crawlReq('https://example.com', ['/a', '/b', '/c', '/d'], { ...roomy, max_seconds: 10 }),
+      { clock, sites: new Sites(clock), fetcher, robotsCache: new RobotsCache(clock) },
+    );
+    if (result.kind !== 'crawl') throw new Error('crawl');
+    expect(result.pages.map((p) => [new URL(p.url).pathname, p.outcome, p.status_code])).toEqual([
+      ['/a', 'fetched', 200],
+      ['/b', 'fetched', 200],
+      ['/c', 'not_requested', null],
+      ['/d', 'not_requested', null],
+    ]);
+    // Nothing starts after the budget ended: not a page, and not a declaration file.
+    expect(fetcher.calls.map((c) => new URL(c.url).pathname)).toEqual(['/robots.txt', '/a', '/b']);
+    expect(result.partial).toEqual({ reasons: ['budget_seconds'] });
+    expect(result.coverage).toEqual({ urls_requested: 4, urls_complete: 2 });
   });
 
   // What packages/engine/src/v2/build/plan.ts reads as "not asked for": stage 2 of the access sample
