@@ -29,15 +29,21 @@ const SCREENS = [
   { path: '/v2-preview/screens/map', file: 'Final-LinkMap.dc.html' },
   // Our first table on day 0 is the card of AI crawlers blocked on your sites (D-09), a registered
   // addition for dashboard-day0 in lib/v2/copy/dashboard.ts that the lock does not have. Ours, in
-  // page order: blocked crawlers, Watched sites, Top fixes, Set-up (read from the rendered day-0
-  // preview); the lock's three pair with the last three.
+  // page order: blocked crawlers, Watched sites, Monitoring (S-525, added too), Top fixes, Set-up
+  // (read from the rendered day-0 preview); the lock's three pair with the other three.
   {
     path: '/v2-preview/screens/dashboard/day0',
     file: 'Final-Dashboard-Day0.dc.html',
-    addedOmit: [0],
+    addedOmit: [0, 2],
   },
   // The locked competitor card's table (the sixth) is not built: competitor data is a later step.
-  { path: '/v2-preview/screens/dashboard', file: 'Final-Dashboard.dc.html', lockedOmit: [5] },
+  // Our Monitoring table (S-525), between Watched sites and Set-up, is not in the lock.
+  {
+    path: '/v2-preview/screens/dashboard',
+    file: 'Final-Dashboard.dc.html',
+    lockedOmit: [5],
+    addedOmit: [4],
+  },
   // The check history and what the check read (v2-site.html) are not in the lock: added, held to fit.
   { path: '/v2-preview/screens/site', file: 'Final-Site.dc.html', addedOmit: [2, 3] },
 ] as const;

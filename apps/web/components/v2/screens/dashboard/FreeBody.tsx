@@ -2,7 +2,9 @@ import { Card } from '../../Card';
 import { StatusPill } from '../../StatusPill';
 import { Table, type TableColumn } from '../../Table';
 import type { FreeView } from '../../../../lib/v2/view/dashboard-free';
+import type { MonitoringView } from '../../../../lib/v2/view/monitoring';
 import { ActionControl } from '../account/ActionControl';
+import { MonitoringTable } from '../account/Monitoring';
 import { CardHead, GradeText } from '../account/parts';
 import shared from '../account/AccountScreen.module.css';
 import styles from './FreeBody.module.css';
@@ -165,11 +167,18 @@ function Limits({ limits }: { limits: FreeView['limits'] }) {
 }
 
 /** The dashboard on Free (d1 v2-dashboard-free.html), in place of the paid body. */
-export function FreeBody({ free }: { free: FreeView }) {
+export function FreeBody({
+  free,
+  monitoring,
+}: {
+  free: FreeView;
+  monitoring: readonly MonitoringView[];
+}) {
   return (
     <div className={styles.free} data-v2-free="">
       <Head free={free} />
       <Sites free={free} />
+      <MonitoringTable sites={monitoring} />
       {free.fixes ? <Fixes fixes={free.fixes} /> : null}
       <Pro pro={free.pro} />
       <Limits limits={free.limits} />

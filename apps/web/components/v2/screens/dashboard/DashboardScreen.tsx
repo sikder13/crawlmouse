@@ -12,6 +12,7 @@ import { FIX_PLACE_HEADER, TAGGED_UA_LINE } from '../../../../lib/v2/copy/site';
 import type { DashboardView } from '../../../../lib/v2/view/dashboard';
 import { AccountFrame } from '../account/AccountFrame';
 import { ActionControl } from '../account/ActionControl';
+import { MonitoringTable } from '../account/Monitoring';
 import { Notice, type NoticeView } from '../account/Notice';
 import { CardHead, GradeText } from '../account/parts';
 import { FreeBody } from './FreeBody';
@@ -565,7 +566,7 @@ export function DashboardScreen({
       {data.free ? (
         <>
           <Notice notice={notice} />
-          <FreeBody free={data.free} />
+          <FreeBody free={data.free} monitoring={data.monitoring} />
         </>
       ) : (
         <PaidBody data={data} notice={notice} />
@@ -593,6 +594,7 @@ function PaidBody({ data, notice }: Props & { notice?: NoticeView | null }) {
         <>
           {data.blockedElsewhere.length ? <BlockedElsewhere data={data} /> : null}
           <Sites data={data} />
+          <MonitoringTable sites={data.monitoring} />
           {data.topFixes || data.setup ? (
             <section className={shared.two}>
               {data.topFixes ? <TopFixes top={data.topFixes} /> : null}
@@ -620,6 +622,7 @@ function PaidBody({ data, notice }: Props & { notice?: NoticeView | null }) {
           ) : null}
           {data.blockedElsewhere.length ? <BlockedElsewhere data={data} /> : null}
           <Sites data={data} />
+          <MonitoringTable sites={data.monitoring} />
           {data.setup ? (
             <section className={shared.two}>
               <Setup setup={data.setup} />

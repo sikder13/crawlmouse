@@ -537,6 +537,11 @@ SITE_CHANGES.push({
 export const SITE_ADDITIONS: Addition[] = [
   {
     screen: 'site',
+    what: 'The Monitoring card: the last successful check, the last attempt, the next scheduled check, the last alert and what each channel answered, and the pages in the last check; what no record holds reads "Not known"',
+    source: 'Issue #525 (UI-8)',
+  },
+  {
+    screen: 'site',
     what: 'A crawler row read aloud in full ("Googlebot: allowed by robots.txt at all six checks"), and each glyph cell’s verdict in words, for screen readers',
     source: 'CC-26 brief, scope 6 (accessibility); FACTS row 223',
   },

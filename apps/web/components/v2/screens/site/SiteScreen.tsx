@@ -11,6 +11,7 @@ import { ComingMark } from '../agencies/Capability';
 import { AccountFrame } from '../account/AccountFrame';
 import { ActionControl } from '../account/ActionControl';
 import { Facts } from '../account/Facts';
+import { MonitoringCard } from '../account/Monitoring';
 import { Notice, type NoticeView } from '../account/Notice';
 import { MarkDone } from './MarkDone';
 import { PublicLinkControl } from './PublicLink';
@@ -95,6 +96,7 @@ export function SiteScreen({
       </div>
       {fullRender ? <FullRenderControl data={fullRender} /> : null}
       <Notice notice={notice} />
+      <MonitoringCard site={data.monitoring} />
 
       <Card as="section" className={shared.panel}>
         <CardHead title={grades.title} sub={grades.sub}>

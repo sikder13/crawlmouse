@@ -44,7 +44,8 @@ const escape = () =>
 
 describe('a site row’s Actions menu', () => {
   it('is one closed button a row, named with its site, holding all six actions', () => {
-    expect(menus()).toHaveLength(host.querySelectorAll('tbody tr').length);
+    // The first table is Sites; the Monitoring table below it has no menus.
+    expect(menus()).toHaveLength(host.querySelector('table')!.querySelectorAll('tbody tr').length);
     const { button, panel } = parts(menus()[0]!);
     expect(button.textContent).toBe('Actions for example-outfitter.com');
     expect(button.getAttribute('aria-expanded')).toBe('false');

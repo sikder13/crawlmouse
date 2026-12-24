@@ -3,6 +3,7 @@ import type { FirstCheckView } from '../../../../lib/v2/view/site';
 import { AccountFrame } from '../account/AccountFrame';
 import { ActionControl } from '../account/ActionControl';
 import { Facts } from '../account/Facts';
+import { MonitoringCard } from '../account/Monitoring';
 import { Notice, type NoticeView } from '../account/Notice';
 import shared from '../account/AccountScreen.module.css';
 import styles from './SiteScreen.module.css';
@@ -38,6 +39,7 @@ export function FirstCheckScreen({
       <Card as="section" className={shared.panel}>
         <div className={shared.note}>{data.body}</div>
       </Card>
+      <MonitoringCard site={data.monitoring} />
     </AccountFrame>
   );
 }

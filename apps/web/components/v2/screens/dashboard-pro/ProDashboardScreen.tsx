@@ -9,6 +9,7 @@ import { hostSegments } from '../../../../lib/v2/host-breaks';
 import type { HeadlineAction, ProDashboardView } from '../../../../lib/v2/view/dashboard-pro';
 import { AccountFrame } from '../account/AccountFrame';
 import { ActionControl } from '../account/ActionControl';
+import { MonitoringTable } from '../account/Monitoring';
 import { CardHead, GradeText } from '../account/parts';
 import { Notice, type NoticeView } from '../account/Notice';
 import { PostForm } from '../account/PostForm';
@@ -299,6 +300,7 @@ export function ProDashboardScreen({
       <HeadlineCard h={data.headline} />
       {data.gettingStarted ? <GettingStarted g={data.gettingStarted} /> : null}
       <Sites data={data} />
+      <MonitoringTable sites={data.monitoring} />
       {data.changes ? <Changes changes={data.changes} /> : null}
       <PlanUse data={data} />
       {data.addSite ? <AddSite add={data.addSite} /> : null}
