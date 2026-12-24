@@ -206,6 +206,37 @@ describe('robots.txt unreachable: nothing else is fetched', () => {
   );
 });
 
+describe('links to other hosts (F-11)', () => {
+  it('records each once with the pages that carry it, and requests none of them', async () => {
+    const pages: Record<string, string> = {
+      '/': '<a href="https://partner.test/x">x</a><a href="/a">a</a>',
+      '/a': '<a href="https://partner.test/x#y">x</a><a href="https://other.test/">o</a>',
+      '/b': 'no links',
+    };
+    const { result, calls } = await runFake(
+      crawlReq('https://example.com', Object.keys(pages)),
+      (url) => {
+        const path = new URL(url).pathname;
+        if (!(path in pages)) return { status: 404, body: '' };
+        return { status: 200, headers: { 'content-type': 'text/html' }, body: pages[path]! };
+      },
+    );
+    if (result.kind !== 'crawl') throw new Error('crawl');
+    const { links, not_kept } = result.external_links!;
+    const byUrl = Object.fromEntries(links.map((l) => [l.url, [...l.pages].sort()]));
+    expect(byUrl).toEqual({ 'https://partner.test/x': [0, 1], 'https://other.test/': [1] });
+    expect(not_kept).toBe(0);
+    expect(result.pages.map((p) => new URL(p.url).pathname)).toEqual(['/', '/a', '/b']);
+    expect(calls.every((c) => new URL(c.url).hostname === 'example.com')).toBe(true);
+  });
+
+  it('records an empty list when the pages carry none', async () => {
+    const { result } = await runFake(crawlReq('https://example.com', ['/']), () => ({}));
+    if (result.kind !== 'crawl') throw new Error('crawl');
+    expect(result.external_links).toEqual({ links: [], not_kept: 0 });
+  });
+});
+
 describe('robots.txt rules', () => {
   it('a crawl batch never requests a path our groups disallow, under either token', async () => {
     for (const token of ['Crawlmouse', 'CrawlmouseBot', 'crawlmousebot']) {

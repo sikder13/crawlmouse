@@ -171,6 +171,7 @@ const FIELDS: Record<string, Field> = {
     anchor_text: 'anchorText',
   }),
   'discovered_urls[]': 'url',
+  'external_links.links[].url': 'url',
   ...row('access_tests[]', {
     ...EVIDENCE,
     id: 'id',
@@ -281,6 +282,7 @@ const PAGE = html(
     `<script type="application/ld+json">{"@type":"Product","description":"d"}</script></head><body>` +
     `<h1>A product</h1><script src="/_next/static/a.js"></script>` +
     `<a href="/to">${'anchor '.repeat(2000)}</a><a href="${LONG_URL_PATH}">long</a>` +
+    `<a href="https://partner.test/x">p</a><a href="https://partner.test${LONG_URL_PATH}">long</a>` +
     `<p>${'word '.repeat(100_000)}</p></body></html>`,
 );
 
@@ -410,6 +412,7 @@ describe('stored fields', () => {
       'pages[].content_simhash',
       'pages[].robots_search[].ua',
       'link_edges[].anchor_text',
+      'external_links.links[].url',
       'robots[].body_excerpt',
       'robots[].body',
       'pages[].content_features.opening[].tag',

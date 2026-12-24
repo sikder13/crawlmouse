@@ -1,5 +1,6 @@
 import {
   canonicalizeUrl,
+  externalTarget,
   extractPage,
   MainContentWalk,
   type ExtractedLink,
@@ -81,6 +82,11 @@ export interface PageLinks {
    * `bounded(text, CAPS.anchorText)`, it is what the engine's would give.
    */
   links: LinkRead[];
+  /**
+   * The distinct http(s) URLs on other hosts that the links read point to, in page order (the
+   * engine's externalTarget). They are no edges: extractPage keeps the site's own links alone.
+   */
+  external: string[];
   canonicalUrl: string | undefined;
   notRead: LinksNotRead;
   /** The first rel=canonical as the page wrote it, whatever host it names. */
@@ -301,6 +307,7 @@ export function readLinks($: cheerio.CheerioAPI, baseUrl: string): PageLinks {
     notRead,
     canonicalUrl: kept.canonicalUrl,
     links,
+    external: externalTargets(read, baseUrl),
     declaredCanonical: declaredCanonical(canonical, baseUrl),
     hreflang: hreflangOf(alternates, moreAlternates, baseUrl),
     mainTextStart: main.textPrefix(HASHED_TEXT_CHARS),
@@ -309,6 +316,16 @@ export function readLinks($: cheerio.CheerioAPI, baseUrl: string): PageLinks {
     mainTextChars: main.result().mainTextChars,
     metaNoindex,
   };
+}
+
+function externalTargets(read: readonly Anchor[], baseUrl: string): string[] {
+  const page = new URL(baseUrl);
+  const out = new Set<string>();
+  for (const { href } of read) {
+    const url = externalTarget(href, page);
+    if (url !== null) out.add(url);
+  }
+  return [...out];
 }
 
 /** The meta names v1's readMetaNoindex reads (packages/engine/src/extract.ts), compared trimmed and without case. */

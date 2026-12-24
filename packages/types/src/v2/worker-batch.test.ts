@@ -99,6 +99,18 @@ describe('BatchResultSchema', () => {
     expect(BatchResultSchema.safeParse(withExtra(at)).success).toBe(false);
   });
 
+  it('takes external links when the worker sends them, and a result without them', () => {
+    const parses = (external_links: unknown) =>
+      BatchResultSchema.safeParse({ ...crawl, external_links }).success;
+    expect(parses(undefined)).toBe(true);
+    expect(parses({ links: [], not_kept: 0 })).toBe(true);
+    expect(parses({ links: [{ url: 'https://b.test/', pages: [0] }], not_kept: 2 })).toBe(true);
+    // A link no page carries, a target that is not a web URL, and a field the contract does not name.
+    expect(parses({ links: [{ url: 'https://b.test/', pages: [] }], not_kept: 0 })).toBe(false);
+    expect(parses({ links: [{ url: 'mailto:a@b.test', pages: [0] }], not_kept: 0 })).toBe(false);
+    expect(parses({ links: [], not_kept: 0, more: 1 })).toBe(false);
+  });
+
   it('refuses a result of neither kind', () => {
     expect(BatchResultSchema.safeParse({ ...crawl, kind: 'render' }).success).toBe(false);
   });

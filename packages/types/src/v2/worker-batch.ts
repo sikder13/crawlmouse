@@ -389,6 +389,18 @@ export const AccessBatchResultSchema = z.strictObject({
   access_tests: z.array(AccessTestSchema),
 });
 
+/**
+ * The links the batch's pages carry to other hosts (F-11), one entry per URL. `pages` are the pages
+ * that link to it, as positions in the result's `pages`. `not_kept` counts the links left out because
+ * the batch's room for them was full. Optional so the app reads a worker that does not send it yet:
+ * absent means not recorded, and an empty list means none was found.
+ */
+export const ExternalLinksSchema = z.strictObject({
+  links: z.array(z.strictObject({ url: HttpUrlSchema, pages: z.array(CountSchema).min(1) })),
+  not_kept: CountSchema,
+});
+export type ExternalLinks = z.infer<typeof ExternalLinksSchema>;
+
 export const CrawlBatchResultSchema = z.strictObject({
   ...common,
   kind: z.literal('crawl'),
@@ -404,6 +416,7 @@ export const CrawlBatchResultSchema = z.strictObject({
    * build/edge-scope.ts); absent when none were. The worker never sends it.
    */
   link_edges_dropped: CountSchema.optional(),
+  external_links: ExternalLinksSchema.optional(),
 });
 
 export const BatchResultSchema = z.discriminatedUnion('kind', [

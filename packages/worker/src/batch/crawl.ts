@@ -1,6 +1,7 @@
 import { canonicalizeUrl } from '@crawlmouse/engine/worker';
 import {
   LinkEdgeSchema,
+  type ExternalLinks,
   type Hreflang,
   type LinkEdge,
   type SearchRobots,
@@ -34,6 +35,7 @@ import type { Findings } from './findings.js';
 import { isNotRead, type PageRead, type PageReader, type StackHeaders } from '../reader/read.js';
 import { politeFetch, type FetchContext, type NotRequested } from './polite-fetch.js';
 import { pathOf, type BatchRobots, type SiteBlock } from './site-rules.js';
+import { ExternalLinkRoom } from './external-links.js';
 import { jsonBytes } from './json-bytes.js';
 
 /**
@@ -75,6 +77,8 @@ export interface CrawlOutput {
   landed: string[];
   /** Each edge target (canonical) with its address as first linked, in page order (F-252). */
   linked: Map<string, string>;
+  /** The pages' links to other hosts, by their position in `pages` (F-11). */
+  external: ExternalLinks;
 }
 
 interface PageOutcome {
@@ -82,6 +86,8 @@ interface PageOutcome {
   edges: LinkEdge[];
   /** Each recorded edge's target with its address as the page linked it. */
   linked?: ReadonlyMap<string, string>;
+  /** The distinct URLs on other hosts the page links to; absent for a page not read. */
+  external?: readonly string[];
   complete: boolean;
   /** The URL the chain ended on, when it was requested; null when it stopped short or failed. */
   landed?: string | null;
@@ -110,6 +116,7 @@ export function livePageOf(page: CrawlPage, edges: readonly LinkEdge[]): LivePag
 
 export async function runCrawl(run: CrawlRun, urls: readonly string[]): Promise<CrawlOutput> {
   const room = { bytes: MAX_RESULT_TEXT_BYTES };
+  const external = new ExternalLinkRoom();
   const outcomes: PageOutcome[] = new Array(urls.length);
   let next = 0;
   // Once a page throws, the batch has failed: the other worker takes no more pages, and requests
@@ -119,7 +126,9 @@ export async function runCrawl(run: CrawlRun, urls: readonly string[]): Promise<
     while (!failed && next < urls.length) {
       const i = next++;
       try {
-        outcomes[i] = await crawlPage(run, urls[i]!, room, i === 0);
+        const { external: links, ...outcome } = await crawlPage(run, urls[i]!, room, i === 0);
+        external.add(i, links ?? []);
+        outcomes[i] = outcome;
       } catch (e) {
         failed = true;
         run.ctx.abort.abort();
@@ -141,6 +150,7 @@ export async function runCrawl(run: CrawlRun, urls: readonly string[]): Promise<
     complete: outcomes.filter((o) => o.complete).length,
     landed: outcomes.flatMap((o) => (o.landed ? [o.landed] : [])),
     linked: firstLinked(outcomes),
+    external: external.result(),
   };
 }
 
@@ -378,6 +388,7 @@ async function crawlPage(
     page,
     edges: recorded ? edges.kept : [],
     linked: recorded ? edges.linked : undefined,
+    external: extracted.external,
     complete: true,
     landed,
   };

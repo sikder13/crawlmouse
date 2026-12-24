@@ -86,6 +86,24 @@ export type { DailyBudget } from './render/budget.js';
 export type { JsTextState } from './render/state.js';
 export { checkMap } from './layout/check-map.js';
 export type { MapDrawing } from './layout/check-map.js';
+// F-11: a check's external links, and the probe that asks each whether it answers.
+export {
+  EXTERNAL_SAMPLE_PAGES,
+  MAX_EXTERNAL_PROBES,
+  planExternalLinks,
+} from './external-links/collect.js';
+export type {
+  ExternalLink,
+  ExternalLinkBatch,
+  ExternalLinkPlan,
+} from './external-links/collect.js';
+export {
+  EXTERNAL_RESULTS,
+  EXTERNAL_WHYS,
+  NOT_REACHED,
+  probeExternalLinks,
+} from './external-links/probe.js';
+export type { ExternalOutcome, ExternalResult, ExternalWhy } from './external-links/probe.js';
 export { safeFetch } from '../safe-fetch.js';
 export {
   discoverSitemaps,
