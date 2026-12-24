@@ -44,22 +44,25 @@ function Sentences({ items, coming }: { items: TaggedView[]; coming: string }) {
  * A plan's button, as `pricingView` decided it: a link, a form that posts to a billing route, the
  * plan the account is on, a plan not on sale yet (dimmed and disabled), or a sentence where a button
  * would be. `small` is the feature table's, which repeats the cards' buttons; its Pro button keeps
- * the accent, as pricing-hifi.html's last table row draws it (note 111).
+ * the accent, as pricing-hifi.html's last table row draws it (note 111). `outlined` is the direct
+ * purchase's, beside the trial: a control-coloured edge and no fill.
  */
 function PlanAct({
   action,
   small = false,
+  outlined = false,
   ctaId,
 }: {
   action: PlanAction;
   small?: boolean;
+  outlined?: boolean;
   /** What a link's `cta_clicked` names it: `plan_pro` (A-2), or `buy_pro` for the direct purchase. */
   ctaId: string;
 }) {
   if (action.kind === 'note') return <p className={c('pn')}>{action.note}</p>;
   const primary = (action.kind === 'link' || action.kind === 'form') && action.primary;
   const cls = c(
-    `btn ${small ? 'sm' : ''} ${primary ? 'acc' : ''} ${action.kind === 'waiting' ? 'off' : ''}`,
+    `btn ${small ? 'sm' : ''} ${primary ? 'acc' : ''} ${outlined ? 'outlined' : ''} ${action.kind === 'waiting' ? 'off' : ''}`,
   );
   const button =
     action.kind === 'link' ? (
@@ -134,7 +137,7 @@ function PlanCard({ plan, coming }: { plan: PlanView; coming: string }) {
       </div>
       <Capability as="p" className={c('pd')} item={plan.description} comingLabel={coming} />
       <PlanAct action={plan.action} ctaId={`plan_${plan.tier}`} />
-      {plan.buy ? <PlanAct action={plan.buy} ctaId={`buy_${plan.tier}`} /> : null}
+      {plan.buy ? <PlanAct action={plan.buy} outlined ctaId={`buy_${plan.tier}`} /> : null}
       <ul className={c('lim')}>
         {plan.rows.map((row) => (
           <li key={row.label} data-capability={row.capabilities.join(' ')}>
@@ -349,7 +352,7 @@ function PricingBody({ view, contact }: { view: PricingView; contact?: ContactSt
                       <PlanAct action={p.action} small ctaId={`plan_${p.tier}`} />
                       {p.buy ? (
                         <div className={c('buy')}>
-                          <PlanAct action={p.buy} small ctaId={`buy_${p.tier}`} />
+                          <PlanAct action={p.buy} small outlined ctaId={`buy_${p.tier}`} />
                         </div>
                       ) : null}
                     </td>
