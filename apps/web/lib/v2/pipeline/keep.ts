@@ -78,6 +78,7 @@ export function objectNames(batches: readonly number[]): EvidenceName[] {
     'render-full-progress',
     'built',
     'map',
+    'external-links',
     ...batches.map((n): EvidenceName => `batch-${n}`),
   ];
 }

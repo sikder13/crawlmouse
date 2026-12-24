@@ -159,8 +159,9 @@ const SEGMENTS: SegmentKey[] = [
 describe('verdict copy guard', () => {
   it('covers every segment page in the preview registry', () => {
     const paths = PREVIEWS.map((p) => p.path).filter((p) => p.includes('/screens/segment/'));
-    // Each segment in each variant, the two later Changes pages, and Links and pages on the built site.
-    expect(paths).toHaveLength(SEGMENTS.length * SEGMENT_VARIANTS.length + 3);
+    // Each segment in each variant, the two later Changes pages, and Links and pages on the built
+    // site, without and with the external links card (F-11).
+    expect(paths).toHaveLength(SEGMENTS.length * SEGMENT_VARIANTS.length + 4);
   });
 
   it.each(SEGMENTS.flatMap((s) => SEGMENT_VARIANTS.map((v) => [s, v] as const)))(

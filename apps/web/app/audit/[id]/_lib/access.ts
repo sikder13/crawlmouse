@@ -5,6 +5,10 @@
  */
 import 'server-only';
 import { cache } from 'react';
+import {
+  storedExternalLinks,
+  type ExternalLinksCheck,
+} from '../../../../lib/v2/pipeline/external-links';
 import { loadCheckFor } from '../../../../lib/v2/pipeline/load-for';
 import type { EdgeRead } from '../../../../lib/v2/pipeline/load';
 import { readableCheck, type CheckRead } from '../../../../lib/v2/pipeline/public';
@@ -38,6 +42,21 @@ export const siteCheckRows = cache(async (siteId: string) => {
   const { deps } = await requestAccess();
   return deps.read.rows('checks', 'site_id', [siteId]);
 });
+
+/**
+ * F-11: the stored external links check of an audit, or null when none is stored. The caller has
+ * already read the audit (`readAudit`), which decided who may see it, and checks the plan.
+ */
+export const externalLinksOf = cache(
+  async (
+    accountId: string,
+    siteId: string,
+    checkId: string,
+  ): Promise<ExternalLinksCheck | null> => {
+    const { deps } = await requestAccess();
+    return storedExternalLinks(deps.evidence, { accountId, siteId, checkId });
+  },
+);
 
 /**
  * S-14: the stored page rows of one earlier check of the same site, for the fix proof card's

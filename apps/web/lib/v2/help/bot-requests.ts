@@ -59,6 +59,13 @@ export const BOT_REQUESTS: readonly {
     obeysRobots: true,
   },
   {
+    what: 'Checking links to your site: when a site audited on a paid plan links to a page of yours, our audit service asks whether that page answers, plus up to three redirects it follows, one request at a time to a host in each audit.',
+    agent: '',
+    code: CRAWL_USER_AGENT,
+    from: false,
+    obeysRobots: false,
+  },
+  {
     what: 'When someone verifies ownership of a domain with a meta tag, a request for its homepage, plus any redirects it follows.',
     agent: 'CrawlmouseBot, our earlier name',
     code: null,

@@ -265,7 +265,9 @@ export type EvidenceName =
   | 'render-full'
   | 'render-full-progress'
   | 'built'
-  | 'map';
+  | 'map'
+  // F-11: what a Pro or Agency check's external links answered (steps/external-links.ts).
+  | 'external-links';
 
 /** `{account_id|anon}/{site_id}/{check_id}/{name}.json.gz`, inside EVIDENCE_BUCKET. */
 export const evidencePath = (owner: EvidenceOwner, name: EvidenceName): string =>

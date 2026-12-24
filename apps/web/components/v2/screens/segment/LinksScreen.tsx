@@ -12,6 +12,11 @@ import {
   type PageRef,
   type ShortList,
 } from '../../../../lib/v2/view/segment/links';
+import {
+  EXTERNAL_HEADING,
+  type ExternalLinksView,
+  type ExternalRowView,
+} from '../../../../lib/v2/view/segment/external-links';
 import { VerdictCard } from './SegmentParts';
 import { SegmentShell } from './SegmentShell';
 import layout from '../../layout.module.css';
@@ -189,15 +194,72 @@ function Basics({ col }: { col: BasicsColumnView }) {
   );
 }
 
+function ExternalTable({ label, rows }: { label: string; rows: ExternalRowView[] }) {
+  return (
+    <RecordTable
+      label={label}
+      columns={[{ header: 'Link' }, { header: 'Result' }, { header: 'Linked from' }]}
+      rows={rows.map((r) => ({
+        key: r.url,
+        cells: [
+          <span key="u" className={`${own.mono} ${own.breakAnywhere}`}>
+            {r.url}
+          </span>,
+          <StatusPill key="r" state={r.pill.state}>
+            {r.pill.label}
+          </StatusPill>,
+          <span key="f" className={`${own.mono} ${own.breakAnywhere}`}>
+            {r.linkedFrom}
+          </span>,
+        ],
+      }))}
+    />
+  );
+}
+
+/** The external links check of a paid account's audit (F-11). */
+function External({ data }: { data: ExternalLinksView }) {
+  const { shown, rest, more } = data.rows;
+  return (
+    <Check heading={EXTERNAL_HEADING} wide>
+      {data.lines.map((l) => (
+        <p key={l} className={own.line}>
+          {l}
+        </p>
+      ))}
+      {shown.length ? (
+        <div className={own.table}>
+          <ExternalTable label={EXTERNAL_HEADING} rows={shown} />
+        </div>
+      ) : null}
+      {more ? (
+        <details className={own.more}>
+          <summary>{more}</summary>
+          <div className={own.table}>
+            <ExternalTable label={`${EXTERNAL_HEADING}, ${more}`} rows={rest} />
+          </div>
+        </details>
+      ) : null}
+    </Check>
+  );
+}
+
 /**
  * Links and pages (row 5), drawn as the owner-approved file draws it (d2 research,
  * v2-audit-sections.html, `data-tab="links"`; CTO note 093): one panel with a card per check. The
  * missing pages a link in the record leads to and the pages of the
  * record that link to them, the missing pages the record links to from 0 pages, the pages that
  * answered another error, redirects, and the titles and meta descriptions that are missing or shared. Headings are not read yet, and
- * the page says so.
+ * the page says so. `external` is the external links card (F-11): the page passes it for a paid
+ * account's kept audit only, and without it no word of the check is drawn.
  */
-export function LinksScreen({ data }: { data: LinksView }) {
+export function LinksScreen({
+  data,
+  external = null,
+}: {
+  data: LinksView;
+  external?: ExternalLinksView | null;
+}) {
   const { frame } = data;
   return (
     <SegmentShell frame={frame} keep={data.keep} nextPrimary>
@@ -277,6 +339,7 @@ export function LinksScreen({ data }: { data: LinksView }) {
               />
             </Check>
           )}
+          {external ? <External data={external} /> : null}
           <Basics col={data.titles} />
           <Basics col={data.descriptions} />
           <Check heading="Headings">

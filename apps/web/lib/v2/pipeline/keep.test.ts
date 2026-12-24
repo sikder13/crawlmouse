@@ -153,6 +153,7 @@ describe('objectNames', () => {
       'render-full-progress',
       'built',
       'map',
+      'external-links',
       'batch-0',
       'batch-3',
     ]);

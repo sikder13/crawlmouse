@@ -14,10 +14,14 @@ import type {
   SegmentKey,
   SegmentOptions,
 } from '../../../../lib/v2/view/segment/frame';
+import type { ExternalLinksCheck } from '../../../../lib/v2/pipeline/external-links';
+import { externalLinksView } from '../../../../lib/v2/view/segment/external-links';
 import { linksView } from '../../../../lib/v2/view/segment/links';
 import { nojsView } from '../../../../lib/v2/view/segment/nojs';
 import { signalsView } from '../../../../lib/v2/view/segment/signals';
 import { structureView } from '../../../../lib/v2/view/segment/structure';
+
+type ExternalOutcome = NonNullable<ExternalLinksCheck['links'][number]['outcome']>;
 
 export type SegmentVariant = 'bad-site' | 'clean' | 'challenged';
 
@@ -69,9 +73,11 @@ export const HISTORY_SOURCES: Record<ChangesHistory, { fixture: FixtureName; che
 };
 
 /** Previews on a fixture of their own, not a variant's: the path's last part, and what it shows. */
-export const OWN_SOURCES: Record<'built', { fixture: FixtureName; check: string }> = {
+export const OWN_SOURCES: Record<'built' | 'external', { fixture: FixtureName; check: string }> = {
   /** The check builder's one check (CC-20a), read from the fixture rather than repeated here. */
   built: { fixture: 'built-site', check: fixture('built-site').checks[0]!.id },
+  /** The same check as a Pro account's Links page shows it, with EXTERNAL_SAMPLE (F-11). */
+  external: { fixture: 'built-site', check: fixture('built-site').checks[0]!.id },
 };
 
 export const segmentPath = (key: SegmentKey, suffix = '') =>
@@ -125,6 +131,58 @@ export const SEGMENT_PREVIEWS = {
 export function linksBuiltPreview() {
   const { fixture: name, check } = OWN_SOURCES.built;
   return linksView(fixture(name), check);
+}
+
+/**
+ * An external links check written for the preview (F-11): each result it can store, a list longer
+ * than the table shows at once, more links found than an audit asks, and links left out.
+ */
+export function externalSample(origin: string): ExternalLinksCheck {
+  const outcome = (
+    result: ExternalOutcome['result'],
+    rest: Partial<ExternalOutcome> = {},
+  ): ExternalOutcome => ({ result, status: null, redirects: 0, why: null, ...rest });
+  const link = (url: string, pages: number, o: ExternalOutcome) => ({
+    url,
+    source_pages: pages,
+    sample_pages: ['/', '/guide', '/pricing'].slice(0, pages).map((p) => `${origin}${p}`),
+    outcome: o,
+  });
+  const shown = [
+    link('https://partner.example/spring-offer', 41, outcome('broken_4xx', { status: 404 })),
+    link('https://status.vendor.example/', 38, outcome('broken_5xx', { status: 503 })),
+    link('https://old-forum.example/thread/1182', 12, outcome('unreachable', { why: 'dns' })),
+    link('https://slow.example/report.pdf', 9, outcome('unreachable', { why: 'timeout' })),
+    link('http://closed.example:8443/', 4, outcome('unreachable', { why: 'connection' })),
+    link(
+      'http://news.example/2019/a-very-long-article-address-that-has-to-break-inside-its-column-on-a-phone?ref=newsletter&utm_source=site',
+      3,
+      outcome('redirect_chain', { status: 200, redirects: 3 }),
+    ),
+    link('https://social.example/ourpage', 2, outcome('broken_4xx', { status: 403 })),
+    ...Array.from({ length: 5 }, (_, i) =>
+      link(`https://directory.example/listing/${i + 1}`, 1, outcome('broken_4xx', { status: 410 })),
+    ),
+    ...Array.from({ length: 2 }, (_, i) =>
+      link(`https://late.example/${i + 1}`, 1, outcome('not_checked', { why: 'not_reached' })),
+    ),
+    link('http://10.0.0.4/', 1, outcome('not_checked', { why: 'refused_address' })),
+  ];
+  const ok = Array.from({ length: 500 - shown.length }, (_, i) =>
+    link(`https://ok.example/${i + 1}`, 1, outcome('ok', { status: 200 })),
+  );
+  return { version: 1, state: 'done', found: 612, not_kept: 27, links: [...shown, ...ok] };
+}
+
+/** Links and pages on the check builder's site, with the external links card of a paid account. */
+export function linksExternalPreview() {
+  const { fixture: name, check } = OWN_SOURCES.external;
+  const d = fixture(name);
+  const site = d.sites.find((s) => s.id === d.checks.find((c) => c.id === check)!.site_id)!;
+  return {
+    data: linksView(d, check),
+    external: externalLinksView(externalSample(`https://${site.host}`), site.host),
+  };
 }
 
 /** Changes for a later check: its site's own pages are not previewed, so the links go to "#". */

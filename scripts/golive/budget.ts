@@ -245,6 +245,20 @@ const ROWS: readonly RowInput[] = [
     steps: 1,
     stepsHow: 'backfill',
   },
+  {
+    // F-11: a Pro or Agency check's run. A Free one, or one no account keeps, is `plan` alone. A run
+    // that throws adds its onFailure's one, finish-failed.
+    file: 'inngest/external-links.ts',
+    id: 'crawlmouse.check.external-links',
+    onFailure: true,
+    callSites: 5,
+    registration: 'V2_PIPELINE',
+    trigger: 'check.finished',
+    steps: 2,
+    stepsHow:
+      'plan, probe-0 on a Pro or Agency account; plan alone on Free. Then probe-{k} while URLs are left within 15 minutes, and finish when some still are',
+    stepAt: [42, 48],
+  },
   // ── V2_BILLING ──
   {
     file: 'inngest/trial-lifecycle.ts',
@@ -853,6 +867,7 @@ export const FINISHED_FAN_OUT = [
   'crawlmouse.events.check-finished',
   'crawlmouse.ledger.write',
   'crawlmouse.competitors.compare',
+  'crawlmouse.check.external-links',
 ] as const;
 /** The executions one finished check's fan-out costs: each function's run and its steps. */
 export const finishedFanOut = (): number =>

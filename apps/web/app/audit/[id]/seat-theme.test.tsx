@@ -67,6 +67,8 @@ const FIX = fix.id;
 vi.mock('./_lib/access', () => ({
   // The site's later checks, where the fix page finds a re-check after a mark (journey 6c): none here.
   siteCheckRows: async () => [],
+  // The external links check of the paid account's audit (F-11): none is stored here.
+  externalLinksOf: async () => null,
   readAudit: async () => ({
     state: 'ready',
     checkId: check.id,

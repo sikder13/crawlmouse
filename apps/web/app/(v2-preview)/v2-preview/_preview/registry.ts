@@ -161,6 +161,11 @@ export const PREVIEWS: PreviewEntry[] = [
     name: 'Links and pages, a broken link',
     kind: 'screen',
   },
+  {
+    path: '/v2-preview/screens/segment/links/external',
+    name: 'Links and pages, external links',
+    kind: 'screen',
+  },
   { path: '/v2-preview/screens/segment/content', name: 'Final-Seg-Content', kind: 'screen' },
   {
     path: '/v2-preview/screens/segment/content/clean',

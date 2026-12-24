@@ -1,8 +1,8 @@
 /**
  * The functions the Inngest serve route registers (D3): v1's four, in today's order; and checkFn, its
  * cancel handler, the replay of a failed save (issue #492), the reaper, the daily expiry (CC-22b D8)
- * and the research ledger's writer and six-hourly backfill (CC-41 D4) only when V2_PIPELINE=1 in the
- * environment the route module loads with. CC-03's two billing functions follow, only when
+ * the research ledger's writer and six-hourly backfill (CC-41 D4) and the external links check (F-11)
+ * only when V2_PIPELINE=1 in the environment the route module loads with. CC-03's two billing functions follow, only when
  * V2_BILLING=1, then CC-27b's three deletion functions, the mail functions (CC-28's four, CC-31's
  * three and CC-29's deletion of Agency Plus requests: lib/v2/mail/functions.ts) and CC-31's client
  * report schedules, only when V2_CHECKS_PUBLIC=1. CC-28's scheduler tick, alert and summary
@@ -42,6 +42,7 @@ import {
 import { createExpireAnonymousChecksFn } from '../../../../../inngest/check-expiry';
 import { createCheckReaperFn } from '../../../../../inngest/check-reaper';
 import { createCheckReplayFn } from '../../../../../inngest/check-replay';
+import { createExternalLinksFn } from '../../../../../inngest/external-links';
 import { createLedgerBackfillFn, createLedgerWriteFn } from '../../../../../inngest/ledger';
 import { checksPublicEnabled, pipelineEnabled } from '../../auth/flags';
 import {
@@ -71,6 +72,7 @@ import { supabaseKeepStore } from './keep-store';
 import { supabasePersistDb } from './persist';
 import {
   checkSteps,
+  externalLinkSteps,
   failCancelled,
   failCheck,
   failReplay,
@@ -201,6 +203,8 @@ export function inngestFunctions(
     // CC-41 D4: the research ledger's writer, after each check, and its six-hourly backfill.
     createLedgerWriteFn(() => ledgerWorkFromEnv(env)),
     createLedgerBackfillFn(() => ledgerWorkFromEnv(env)),
+    // F-11: a Pro or Agency check's external links, asked after it finishes.
+    createExternalLinksFn(() => externalLinkSteps(stepDeps(env, wiring.stores(env)))),
     ...billing,
     ...trialClock,
     ...heartbeat,

@@ -60,11 +60,11 @@ describe("golive:check's Inngest functions per step", () => {
 // competitor audits, all at step 4 (both flags they need are on from there), and row 17's full
 // render and its failure handler, from step 2 (V2_PIPELINE). S-04's billing job heartbeat joins at
 // step 4 (V2_CHECKS_PUBLIC, the first of its two flags). Issue #492's replay of a failed save and its
-// failure handler join from step 2 (V2_PIPELINE).
+// failure handler join from step 2 (V2_PIPELINE), and so do F-11's external links check and its own.
 describe('the function counts per step, as before CC-GL D2', () => {
   it('are unchanged but for the functions added since', () => {
     expect(functionCountsByStep()).toBe(
-      'after step 1: 5; after step 2: 16; after step 3: 16; after step 4: 43; after step 5: 45',
+      'after step 1: 5; after step 2: 18; after step 3: 18; after step 4: 45; after step 5: 47',
     );
   });
 });

@@ -44,10 +44,14 @@ import { changesView } from '../../../../lib/v2/view/segment/changes';
 import { contentView } from '../../../../lib/v2/view/segment/content';
 import type { SegmentKey } from '../../../../lib/v2/view/segment/frame';
 import { linksView } from '../../../../lib/v2/view/segment/links';
+import {
+  externalLinksView,
+  type ExternalLinksView,
+} from '../../../../lib/v2/view/segment/external-links';
 import { nojsView } from '../../../../lib/v2/view/segment/nojs';
 import { signalsView } from '../../../../lib/v2/view/segment/signals';
 import { structureView } from '../../../../lib/v2/view/segment/structure';
-import { checkPageRows, readAudit, siteCheckRows } from './access';
+import { checkPageRows, externalLinksOf, readAudit, siteCheckRows } from './access';
 import type { EdgeRead } from '../../../../lib/v2/pipeline/load';
 import {
   recheckAfterMark,
@@ -72,6 +76,7 @@ export function segmentScreen(
   read: ReadyCheck,
   segment: SegmentKey,
   fullRender: FullRenderControlView | null = null,
+  external: ExternalLinksView | null = null,
 ): ReactNode {
   const args = [read.dataset, read.checkId, viewOptions(read)] as const;
   switch (segment) {
@@ -82,7 +87,7 @@ export function segmentScreen(
     case 'structure':
       return <StructureScreen data={structureView(...args, read.map)} />;
     case 'links':
-      return <LinksScreen data={linksView(...args)} />;
+      return <LinksScreen data={linksView(...args)} external={external} />;
     case 'content':
       return <ContentScreen data={contentView(...args)} />;
     case 'signals':
@@ -101,15 +106,17 @@ export function SegmentBody({
   read,
   segment,
   fullRender = null,
+  external = null,
 }: {
   read: ReadyCheck;
   segment: SegmentKey;
   fullRender?: FullRenderControlView | null;
+  external?: ExternalLinksView | null;
 }) {
   return (
     <AuditPageProvider page={auditPage(read.checkId, 'segment')}>
       {/* A live page: its account actions (the CSV export of a kept audit) submit. */}
-      <LiveActions>{segmentScreen(read, segment, fullRender)}</LiveActions>
+      <LiveActions>{segmentScreen(read, segment, fullRender, external)}</LiveActions>
     </AuditPageProvider>
   );
 }
@@ -131,6 +138,22 @@ export async function nojsFullRender(read: ReadyCheck): Promise<FullRenderContro
   }
 }
 
+/**
+ * F-11: the external links card of a kept audit on Pro or Agency, whose reader `readableCheck` has
+ * found to be a member. Null, with nothing read, for an anonymous audit and for a Free account, also
+ * one that was paid when the audit ran.
+ */
+export async function externalLinks(read: ReadyCheck): Promise<ExternalLinksView | null> {
+  if (!read.kept || read.plan === 'free') return null;
+  const check = findCheck(read.dataset, read.checkId);
+  const site = read.dataset.sites.find((s) => s.id === check.site_id);
+  if (!site?.account_id) return null;
+  return externalLinksView(
+    await externalLinksOf(site.account_id, site.id, read.checkId),
+    site.host,
+  );
+}
+
 export async function SegmentPage({ id, segment }: { id: string; segment: SegmentKey }) {
   // The theme is read beside the audit, and never fails the page (session-theme.ts).
   // Every segment's tab row carries the links pill: the edges into error pages, and the stored count.
@@ -142,6 +165,7 @@ export async function SegmentPage({ id, segment }: { id: string; segment: Segmen
         read={read}
         segment={segment}
         fullRender={segment === 'nojs' ? await nojsFullRender(read) : null}
+        external={segment === 'links' ? await externalLinks(read) : null}
       />
     </>
   );
