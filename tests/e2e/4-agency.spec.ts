@@ -208,7 +208,7 @@ test('a client report, its share link, the proof page signed out, and the share 
   await page.goto('/reports');
   await shot(page, J, 'report-made');
 
-  await page.getByRole('button', { name: 'Link' }).first().click();
+  await page.getByRole('button', { name: 'Make share link' }).first().click();
   // The new link is shown once, for a short while, in the row.
   const shown = page.locator('code', { hasText: '/s/' }).first();
   await expect(shown).toBeVisible();
@@ -226,7 +226,7 @@ test('a client report, its share link, the proof page signed out, and the share 
 
   // Revoked: the link answers 410.
   await page
-    .getByRole('button', { name: /^Withdraw link/ })
+    .getByRole('button', { name: /^Withdraw share link/ })
     .first()
     .click();
   await page.waitForLoadState('networkidle');

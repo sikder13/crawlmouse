@@ -79,7 +79,7 @@ export interface MadeRowView {
   /** "Being made" or "Could not be made", for a report whose file is not stored. */
   state: string | null;
   actions: ActionView[];
-  /** A share link that works: "Link · until <date>", as text beside the row's actions. */
+  /** A share link that works: "Share link · until <date>", as text beside the row's actions. */
   linkUntil: string | null;
   /** The address of a share link just made for this report. */
   madeLink: { label: string; url: string } | null;

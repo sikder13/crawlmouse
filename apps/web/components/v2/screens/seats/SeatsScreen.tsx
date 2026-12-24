@@ -65,7 +65,7 @@ export function SeatsScreen({
           columns={[
             { header: C.person },
             { header: C.role },
-            { header: C.clients, muted: true },
+            { header: people.covers, muted: true },
             { header: C.alerts, muted: true },
             { header: <VisuallyHidden>{C.actions}</VisuallyHidden>, numeric: true },
           ]}
@@ -89,9 +89,11 @@ export function SeatsScreen({
           }))}
         />
         {people.foot ? <div className={shared.foot}>{people.foot}</div> : null}
-        <p className={styles.mailNote} data-v2-addition="">
-          {people.mailNote}
-        </p>
+        {people.mailNote ? (
+          <p className={styles.mailNote} data-v2-addition="">
+            {people.mailNote}
+          </p>
+        ) : null}
       </Card>
 
       <Card as="section" className={shared.panel}>

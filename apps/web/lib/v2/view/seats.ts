@@ -28,7 +28,7 @@ import { extrasOffered, MAX_EXTRA_SEATS } from '../agency/extras-bounds';
 import { gateMessage } from '../agency/gates';
 import { roleMay } from '../agency/guard';
 import { INVITE_LINK_DAYS } from '../agency/seats';
-import { INVITE_COPY, ROLE_ROWS, SEATS_COPY as COPY } from '../copy/seats';
+import { INVITE_COPY, ROLE_ROWS, SEAT_WORDS, SEATS_COPY as COPY } from '../copy/seats';
 import { capitalise, count, numberWord, plural } from '../words';
 import {
   PLAN_NAMES,
@@ -61,6 +61,8 @@ export interface ScopeBox {
 export interface SeatFields {
   roles: Option[];
   role: string;
+  /** "Clients" on Agency, "Sites" on Free and Pro. */
+  scopeLabel: string;
   scope: Option[];
   scopeValue: 'all' | 'some';
   sites: ScopeBox[];
@@ -107,6 +109,8 @@ export interface SeatsView {
   people: {
     title: string;
     sub: string;
+    /** The header over what each seat covers: "Clients" on Agency, "Sites" on Free and Pro. */
+    covers: string;
     rows: SeatRowView[];
     /**
      * "One seat free. Beyond five, $12 a seat a month." ($120 a seat a year on a yearly plan), with what the price waits for in an Agency
@@ -114,7 +118,8 @@ export interface SeatsView {
      * plan's gate message; null for a reader who is not shown every seat.
      */
     foot: string | null;
-    mailNote: string;
+    /** What an invitation is; null on Free, whose one seat is the owner's. */
+    mailNote: string | null;
   };
   roles: {
     title: string;
@@ -143,13 +148,21 @@ export const BUY_ANCHOR = 'buy';
 
 const siteField = (id: string) => `site_${id}`;
 
-function fields(sites: readonly Site[], role: string, scope: Seat['client_scope']): SeatFields {
+type Words = (typeof SEAT_WORDS)[keyof typeof SEAT_WORDS];
+
+function fields(
+  sites: readonly Site[],
+  role: string,
+  scope: Seat['client_scope'],
+  words: Words,
+): SeatFields {
   return {
     roles: INVITED_ROLES.map((r) => ({ value: r, label: COPY.roleName[r] })),
     role,
+    scopeLabel: words.column,
     scope: [
-      { value: 'all', label: COPY.form.everyClient },
-      { value: 'some', label: COPY.form.someClients },
+      { value: 'all', label: words.every },
+      { value: 'some', label: words.some },
     ],
     scopeValue: scope === 'all' ? 'all' : 'some',
     sites: sites.map((s) => ({
@@ -173,8 +186,9 @@ function clientsCell(
   scope: Seat['client_scope'],
   sites: readonly Site[],
   partial: boolean,
+  words: Words,
 ): string {
-  if (scope === 'all') return COPY.everyClientCell(partial ? null : sites.length);
+  if (scope === 'all') return partial ? words.all : `all ${count(sites.length)}`;
   const covered = sites.filter((s) => scope.includes(s.id)).map((s) => s.host);
   if (covered.length === 0) return COPY.noClients;
   const [first, second, ...more] = covered;
@@ -205,6 +219,13 @@ export function seatsView(
   { seatLimit, billing = true }: SeatsOptions = {},
 ): SeatsView {
   const v = viewAt(d, viewer);
+  const agency = v.tier === 'agency';
+  const words = agency ? SEAT_WORDS.agency : SEAT_WORDS.own;
+  const roleLine: Record<SeatRole, string> = {
+    owner: words.owner,
+    account_manager: COPY.roleName.account_manager,
+    developer: words.developer,
+  };
   const role = readerRole(v);
   const mine = readerSeat(v);
   const sites = [...primarySites(v)].sort((a, b) => a.host.localeCompare(b.host));
@@ -231,8 +252,8 @@ export function seatsView(
       key: s.id,
       person,
       email: person === s.email ? null : s.email,
-      role: COPY.roleLine[s.role],
-      clients: clientsCell(s.client_scope, sites, partial),
+      role: roleLine[s.role],
+      clients: clientsCell(s.client_scope, sites, partial, words),
       alerts: s.alert_channels.map((c) => COPY.channel[c]).join(', ') || COPY.noAlerts,
       invited,
       change:
@@ -240,7 +261,7 @@ export function seatsView(
           ? {
               change: {
                 action: `/api/seats/id/${s.id}`,
-                fields: fields(sites, s.role, s.client_scope),
+                fields: fields(sites, s.role, s.client_scope, words),
               },
               remove: { action: `/api/seats/id/${s.id}`, label: COPY.form.remove },
               resend: invited
@@ -313,7 +334,7 @@ export function seatsView(
               })),
             },
       line: partial
-        ? COPY.partialLine
+        ? words.partialLine
         : `${count(used)} of ${count(limit)} used · ${roleCounts(seats)}`,
       invite:
         mayInvite && v.tier !== 'free' && free > 0
@@ -322,22 +343,30 @@ export function seatsView(
     },
     people: {
       title: partial ? COPY.people : COPY.peopleOf(used, limit),
-      sub: COPY.peopleSub,
+      sub: words.peopleSub,
+      covers: words.column,
       rows,
       foot: partial ? null : foot,
-      mailNote: COPY.mailNote(numberWord(INVITE_LINK_DAYS)),
+      mailNote: v.tier === 'free' ? null : COPY.mailNote(numberWord(INVITE_LINK_DAYS)),
     },
     roles: {
       title: COPY.rolesTitle,
       columns: [COPY.columns.can, ...ROLES.map((r) => COPY.roleName[r])],
-      rows: ROLE_ROWS.map((r) => ({
-        can: r.can,
-        cells: ROLES.map((roleOf) => r.action === null || roleMay(roleOf, r.action)),
-      })),
+      rows: ROLE_ROWS.flatMap((r) => {
+        const can = agency ? r.can : r.own;
+        if (can === null) return [];
+        return [
+          { can, cells: ROLES.map((roleOf) => r.action === null || roleMay(roleOf, r.action)) },
+        ];
+      }),
     },
     invite:
       mayInvite && v.tier !== 'free' && free > 0
-        ? { id: INVITE_ANCHOR, action: '/api/seats', fields: fields(sites, 'developer', 'all') }
+        ? {
+            id: INVITE_ANCHOR,
+            action: '/api/seats',
+            fields: fields(sites, 'developer', 'all', words),
+          }
         : null,
     buy:
       mayBuy && billing && extrasOffered(v.account, v.gates.agencyBranding)

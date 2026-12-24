@@ -47,7 +47,9 @@ describe('the share link just made', () => {
         </LiveActions>,
       ),
     );
-    const button = [...host.querySelectorAll('button')].find((b) => b.textContent === 'Copy link')!;
+    const button = [...host.querySelectorAll('button')].find(
+      (b) => b.textContent === 'Copy share link',
+    )!;
     await act(async () => button.click());
     expect(writeText).toHaveBeenCalledWith(url);
   });

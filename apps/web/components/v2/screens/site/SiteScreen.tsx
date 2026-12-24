@@ -324,7 +324,11 @@ export function SiteScreen({
                 ),
                 r.publicLink ? (
                   <span key="a" className={styles.publicLink}>
-                    <PublicLinkControl link={r.publicLink} open={r.action} />
+                    <PublicLinkControl
+                      link={r.publicLink}
+                      open={r.action}
+                      timeZone={settings.timeZone}
+                    />
                   </span>
                 ) : r.action ? (
                   <ActionControl key="a" action={r.action} variant="quiet" />

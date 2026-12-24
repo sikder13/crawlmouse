@@ -10,6 +10,35 @@ import { count, plural } from '../words';
 import { agencyRailChanges } from './agency';
 import { formatExtraPrice } from './plan-price';
 
+/**
+ * What a seat covers, in the plan's words: an Agency account has clients, a brand and client
+ * reports; a Free or Pro account has sites (#527).
+ */
+export const SEAT_WORDS = {
+  agency: {
+    column: 'Clients',
+    peopleSub: 'Who sees which clients and who gets which alerts',
+    partialLine:
+      'Your seat and the owner’s. A seat that covers some clients is not shown the others.',
+    owner: 'Owner · billing, branding, seats',
+    developer: 'Developer · packets only, no client email',
+    all: 'all clients',
+    every: 'Every client',
+    some: 'Only the clients ticked',
+  },
+  own: {
+    column: 'Sites',
+    peopleSub: 'Who sees which sites and who gets which alerts',
+    partialLine:
+      'Your seat and the owner’s. A seat that covers some sites is not shown the others.',
+    owner: 'Owner · billing, seats',
+    developer: 'Developer · packets only',
+    all: 'all sites',
+    every: 'Every site',
+    some: 'Only the sites ticked',
+  },
+} as const;
+
 export const SEATS_COPY = {
   /** The headline (v2-seats.html). */
   head: {
@@ -32,26 +61,15 @@ export const SEATS_COPY = {
   /** The People card's title for a reader shown every seat: "People · 4 of 5 seats". */
   peopleOf: (used: number, limit: number) =>
     `People · ${count(used)} of ${count(limit)} ${plural(limit, 'seat', 'seats')}`,
-  peopleSub: 'Who sees which clients and who gets which alerts',
   tables: { seats: 'Seats', roles: 'Roles' },
   columns: {
     person: 'Person',
     role: 'Role',
-    clients: 'Clients',
     alerts: 'Alerts',
     actions: 'Actions',
     can: 'Can',
   },
-  /** For a reader whose seat covers some clients: row security shows them two seats, not the count. */
-  partialLine:
-    'Your seat and the owner’s. A seat that covers some clients is not shown the others.',
   you: 'You',
-  /** A seat's role as the People table writes it. */
-  roleLine: {
-    owner: 'Owner · billing, branding, seats',
-    account_manager: 'Account manager',
-    developer: 'Developer · packets only, no client email',
-  } satisfies Record<SeatRole, string>,
   roleName: {
     owner: 'Owner',
     account_manager: 'Account manager',
@@ -76,11 +94,6 @@ export const SEATS_COPY = {
    */
   mailNote: (days: string) =>
     `An invitation is one email with a link to accept it. The link works for ${days} days.`,
-  /**
-   * The Clients cell of a seat that covers every client: with their count for a reader whose
-   * records hold every client, without one for a reader whose seat covers some.
-   */
-  everyClientCell: (n: number | null) => (n === null ? 'all clients' : `all ${count(n)}`),
   /** The Clients cell of a seat that covers no live client. */
   noClients: 'none',
   /** Ends the foot's price in an Agency trial, where extras cannot be bought yet. */
@@ -92,9 +105,6 @@ export const SEATS_COPY = {
     email: 'Their email address',
     emailPlaceholder: 'name@company.com',
     role: 'Role',
-    scope: 'Clients',
-    everyClient: 'Every client',
-    someClients: 'Only the clients ticked',
     send: 'Send the invitation',
     save: 'Save',
     remove: 'Remove from the account',
@@ -112,13 +122,19 @@ export const SEATS_COPY = {
  * The rows of "What each role can do", as the locked screen words them, each with the Guard action
  * that answers it (`SEAT_GUARD`, lib/v2/agency/guard.ts). A row with no action is what a seat does
  * on the sites it covers, whatever its role: `is_member_for_site` alone decides it (spec 31 §3).
+ * `own` is the row on Free and Pro, which have no clients or branding: null where the plan has no
+ * such thing to do.
  */
-export const ROLE_ROWS: readonly { can: string; action: SeatAction | null }[] = [
-  { can: 'See audits and packets', action: null },
-  { can: 'Mark fixes done, run checks', action: null },
-  { can: 'Edit and send client reports', action: 'schedule_report' },
-  { can: 'Add or remove client sites', action: 'remove_site' },
-  { can: 'Branding, seats, billing', action: 'invite_seat' },
+export const ROLE_ROWS: readonly {
+  can: string;
+  own: string | null;
+  action: SeatAction | null;
+}[] = [
+  { can: 'See audits and packets', own: 'See audits and packets', action: null },
+  { can: 'Mark fixes done, run checks', own: 'Mark fixes done, run checks', action: null },
+  { can: 'Edit and send client reports', own: null, action: 'schedule_report' },
+  { can: 'Add or remove client sites', own: 'Add or remove sites', action: 'remove_site' },
+  { can: 'Branding, seats, billing', own: 'Seats, billing', action: 'invite_seat' },
 ];
 
 export const INVITE_COPY = {

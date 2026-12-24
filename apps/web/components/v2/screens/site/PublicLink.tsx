@@ -28,9 +28,12 @@ function refusal(code: unknown): string {
 export function PublicLinkControl({
   link,
   open,
+  timeZone,
 }: {
   link: SitePublicLink;
   open: ActionView | null;
+  /** The account's zone, which the link's expiry date is read in. */
+  timeZone: string;
 }) {
   const live = useLive();
   const [busy, setBusy] = useState(false);
@@ -92,7 +95,7 @@ export function PublicLinkControl({
         </Button>
       ) : null}
       {said ? <span role="status">{said}</span> : null}
-      {slug && live ? <ShareLinkControls slug={slug} /> : null}
+      {slug && live ? <ShareLinkControls slug={slug} timeZone={timeZone} /> : null}
     </>
   );
 }

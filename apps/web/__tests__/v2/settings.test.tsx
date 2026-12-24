@@ -5,10 +5,14 @@
  */
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { AccountFrame } from '../../components/v2/screens/account/AccountFrame';
+import { PlanScreen } from '../../components/v2/screens/settings/PlanScreen';
 import { SettingsScreen } from '../../components/v2/screens/settings/SettingsScreen';
 import { settingsPreview } from '../../app/(v2-preview)/v2-preview/_preview/screens';
 import { ACCOUNT_ACTIONS } from '../../lib/v2/view/account-actions';
-import { CC27B_ROUTES } from '../../lib/v2/view/settings';
+import { CC27B_ROUTES, settingsView } from '../../lib/v2/view/settings';
+import { fixture } from '../../lib/v2/fixtures';
+import { ACCOUNT_VIEWERS } from '../../app/(v2-preview)/v2-preview/_preview/accounts';
 import { expected, firstDifference, locked, renderedText, withoutShell } from './_lib/lock';
 
 const render = (name: 'home' | 'clean') =>
@@ -59,6 +63,37 @@ describe('Settings against Final-Settings', () => {
     expect(input).toContain('value="you@company.com"');
     expect(input).toContain('aria-describedby="account-email-hint"');
     expect(html).toContain('id="account-email-hint"');
+  });
+});
+
+describe('Settings shows one plan card (#527)', () => {
+  // The page's card and the rail's (TrialCard, which draws the trial and the Agency plan).
+  const cards = (html: string) => ({
+    page: html.match(/data-v2-plan-card=""/g)?.length ?? 0,
+    rail: html.match(/data-v2-trial-card=""/g)?.length ?? 0,
+  });
+  const VIEWS = {
+    'Pro trial': () => settingsPreview('home'),
+    Free: () => settingsPreview('clean'),
+    Agency: () => settingsView(fixture('challenged-site'), ACCOUNT_VIEWERS.withheld()),
+  };
+
+  it.each(Object.entries(VIEWS))('%s: the page’s card and none in the rail', (_, view) => {
+    const data = view();
+    expect(cards(renderToStaticMarkup(<SettingsScreen data={data} />))).toEqual({
+      page: 1,
+      rail: 0,
+    });
+    expect(cards(renderToStaticMarkup(<PlanScreen data={data} />))).toEqual({ page: 1, rail: 0 });
+  });
+
+  it('the rail draws its card on a page without one, so the count above can fail', () => {
+    for (const name of ['Pro trial', 'Agency'] as const) {
+      const html = renderToStaticMarkup(
+        <AccountFrame shell={VIEWS[name]().shell}>page</AccountFrame>,
+      );
+      expect(cards(html), name).toEqual({ page: 0, rail: 1 });
+    }
   });
 });
 

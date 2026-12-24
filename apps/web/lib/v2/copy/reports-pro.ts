@@ -27,8 +27,8 @@ export const PRO_REPORTS_COPY = {
     firstAudit: 'first audit',
     checkOf: (day: string) => `check of ${day}`,
     made: (day: string) => `made ${day}`,
-    copy: 'Copy the link',
-    open: 'Open the link',
+    copy: 'Copy public link',
+    open: 'Open public link',
   },
   headline: {
     pdfReady: (weekday: string) => `The PDF of ${weekday}’s check is ready.`,

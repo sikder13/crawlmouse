@@ -55,7 +55,7 @@ describe('The headline', () => {
     );
     const h = v.headline!;
     expect(h.situation).toBe('made');
-    expect(h.meta).toBe('Fri 30 Oct 2026 · 06:04');
+    expect(h.meta).toBe('Fri 30 Oct 2026 · 06:04 EDT');
     expect(h.title).toBe('The PDF of Friday’s check is ready.');
     expect(h.lead).toBe(
       'The weekly check made it for example-outfitter.com. Download it, or make a link that works for 30 days without an account.',

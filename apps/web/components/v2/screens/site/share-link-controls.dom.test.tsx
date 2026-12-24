@@ -97,6 +97,7 @@ async function draw(url: string | null = URL_, mintCheckId: string | null = CHEC
     <PublicLinkControl
       link={{ url, mintCheckId }}
       open={open && url ? action('publicReport', 'Open', { slug: 'a-link' }) : null}
+      timeZone="America/Indiana/Indianapolis"
     />
   );
   await act(async () => root.render(<LiveActions>{control}</LiveActions>));
@@ -162,6 +163,16 @@ describe('the first read of the link settings', () => {
     vi.stubGlobal('fetch', server({ expiresAt: inDays(-2), revokedAt: null }).fetcher);
     await draw();
     expect(shown()).toMatch(/^expired on /);
+  });
+
+  it('the expiry is the account’s date with its zone named, under a label that says which link', async () => {
+    // 04:30Z on 1 Jan is 23:30 on 31 Dec in Indiana.
+    const s = server({ expiresAt: '2099-01-01T04:30:00Z', revokedAt: null });
+    vi.stubGlobal('fetch', s.fetcher);
+    await draw();
+    expect(shown()).toBe('on Wed 31 Dec 2098 EST');
+    expect(select().getAttribute('aria-label')).toBe('Public link expires');
+    expect(select().closest('label')!.textContent).toMatch(/^Public link expires/);
   });
 
   it('a link already revoked loads as revoked: Restore, and the select disabled', async () => {

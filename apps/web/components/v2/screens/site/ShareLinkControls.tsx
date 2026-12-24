@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { dayDateYear, zoneName } from '../../../../lib/v2/format';
 import { Button } from '../../Button';
 import styles from './ShareLinkControls.module.css';
 
@@ -13,9 +14,6 @@ interface Control {
 
 type Loaded = { state: 'loading' } | { state: 'ready'; control: Control } | { state: 'failed' };
 
-const day = (iso: string) =>
-  new Date(iso).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' });
-
 /**
  * S-13: the owner's controls for a public share link: set when it expires, revoke it, and restore a
  * link they revoked. The server decides who may change it; this only asks.
@@ -23,7 +21,9 @@ const day = (iso: string) =>
  * Until the link's settings are read, nothing here can be changed: a revoked link must not look
  * active, and a change made before the read came back would be overwritten by it.
  */
-export function ShareLinkControls({ slug }: { slug: string }) {
+export function ShareLinkControls({ slug, timeZone }: { slug: string; timeZone: string }) {
+  // The account's zone, named, as the rest of the page reads: not the browser's.
+  const day = (iso: string) => `${dayDateYear(iso, timeZone)} ${zoneName(iso, timeZone)}`;
   const [loaded, setLoaded] = useState<Loaded>({ state: 'loading' });
   const [said, setSaid] = useState('');
   const [failed, setFailed] = useState(false);
@@ -116,10 +116,10 @@ export function ShareLinkControls({ slug }: { slug: string }) {
   return (
     <span className={styles.controls} data-v2-share-controls="">
       <label className={styles.expiry}>
-        Link expires
+        Public link expires
         <select
           className={styles.select}
-          aria-label="When the share link expires"
+          aria-label="Public link expires"
           disabled={locked || revoked}
           value=""
           onChange={(e) => {

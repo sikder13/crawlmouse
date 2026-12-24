@@ -18,7 +18,7 @@ export function PlanCard({
   columns: SettingsView['columns'];
 }) {
   return (
-    <Card as="section" className={shared.panel}>
+    <Card as="section" className={shared.panel} data-v2-plan-card="">
       <CardHead title={plan.title} />
       <div className={styles.plan}>
         <div className={styles.planHead}>
