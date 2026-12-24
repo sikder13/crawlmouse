@@ -22,6 +22,7 @@ import { ACCOUNT_NAV, AGENCY_NAV, type RailLabel } from './account-actions';
 import { accountShellView, type ShellView } from './account-shell';
 import { alertsView } from './alerts';
 import { changesLogView } from './changes-log';
+import { competitorsView } from './competitors';
 import { dashboardView } from './dashboard';
 import { proDashboardView } from './dashboard-pro';
 import { fixAccountPage } from './fix-account';
@@ -116,6 +117,7 @@ const PAGES: Record<string, (seat: 'developer' | null) => ShellView | null> = {
   'lib/v2/view/alerts.ts alertsView': () => alertsView(d, viewer('developer')).shell,
   'lib/v2/view/changes-log.ts changesLogView': () =>
     changesLogView(d, viewer('developer'), {}, '/changes').shell,
+  'lib/v2/view/competitors.ts competitorsView': () => competitorsView(d, viewer('developer')).shell,
   'lib/v2/view/dashboard.ts dashboardView': () => dashboardView(d, viewer('developer')).shell,
   'lib/v2/view/dashboard-pro.ts proDashboardView': (s) =>
     proDashboardView(d, viewer(s), undefined, 'developer').shell,
