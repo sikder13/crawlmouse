@@ -83,11 +83,11 @@ show up through the items that use them (A-7, B-F8).
 | --- | ---: | ---: | ---: | ---: |
 | page | 20 | 6 | 0 | 26 |
 | metadata | 43 | 0 | 0 | 43 |
-| route | 30 | 9 | 0 | 39 |
+| route | 31 | 9 | 0 | 40 |
 | inngest | 2 | 2 | 0 | 4 |
 | cron | 1 | 1 | 0 | 2 |
 | table | 11 | 7 | 0 | 18 |
-| **all** | 107 | 25 | 0 | 132 |
+| **all** | 108 | 25 | 0 | 133 |
 <!-- /v1-inventory:counts -->
 <!-- prettier-ignore-end -->
 
@@ -266,6 +266,7 @@ rows that matter here are reproduced below so this repository holds the basis of
 | metadata | `app/internal/layout.tsx` | keep | the support console's layout: v2 tokens, noindex, force-dynamic (CC-33 D2) | apps/web/app/internal/layout.tsx:1 |
 | route | `app/api/internal/search/route.ts` | keep | the support console's search (CC-33 D2): a POST so the query is in no URL | apps/web/lib/security/route-policy.ts:171 |
 | route | `app/api/internal/checks/[id]/rerun/route.ts` | keep | the support console's re-run of a failed check (CC-33 D2) | apps/web/lib/security/route-policy.ts:173 |
+| route | `app/api/internal/checks/[id]/replay/route.ts` | keep | the operator's replay of a check whose save failed, from its stored built file (issue #492) | apps/web/lib/security/route-policy.ts:191 |
 | route | `app/api/internal/accounts/[id]/sign-in-link/route.ts` | keep | the support console's re-send of a sign-in link (CC-33 D2) | apps/web/lib/security/route-policy.ts:179 |
 <!-- /v1-inventory:rulings -->
 <!-- prettier-ignore-end -->
@@ -360,6 +361,7 @@ is the verdict word; the full verdict with its evidence is the entry's `checks` 
 | `app/internal/layout.tsx` | keep | n/a | pass | pass | n/a | n/a | n/a | n/a |
 | `app/api/internal/search/route.ts` | keep | pass | pass | pass | pass | pass | n/a | pass |
 | `app/api/internal/checks/[id]/rerun/route.ts` | keep | pass | pass | pass | pass | pass | n/a | pass |
+| `app/api/internal/checks/[id]/replay/route.ts` | keep | pass | pass | pass | n/a | pass | n/a | pass |
 | `app/api/internal/accounts/[id]/sign-in-link/route.ts` | keep | pass | pass | pass | pass | pass | n/a | pass |
 <!-- /v1-inventory:checks -->
 <!-- prettier-ignore-end -->

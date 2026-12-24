@@ -175,8 +175,9 @@ describe('the expected Inngest function counts', () => {
     // CC-41 adds the ledger's writer and backfill with V2_PIPELINE: two; the trial clock is one
     // more with V2_CHECKS_PUBLIC; row 23's sentinel tick and watch two more, and row 18's
     // competitor audits one more, with both; row 17's full render and its failure handler two more
-    // with V2_PIPELINE; S-04's billing job heartbeat one more with V2_CHECKS_PUBLIC or V2_BILLING).
-    expect(STEPS.map(syncedFunctionCount)).toEqual([5, 14, 14, 41, 43]);
+    // with V2_PIPELINE; S-04's billing job heartbeat one more with V2_CHECKS_PUBLIC or V2_BILLING;
+    // issue #492's replay and its failure handler two more with V2_PIPELINE).
+    expect(STEPS.map(syncedFunctionCount)).toEqual([5, 16, 16, 43, 45]);
   });
 });
 
