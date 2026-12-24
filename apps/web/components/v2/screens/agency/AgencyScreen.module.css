@@ -1,6 +1,14 @@
 /* The client matrix's own pieces (Final-Ag-Matrix); the rest is the account screens' shared sheet
    and the dashboard's strip. */
 
+/* A fix's name on the before-and-after page: wide enough to read on a phone, where its table scrolls
+   sideways. A crawled URL in it still breaks anywhere. */
+.fixName {
+  display: inline-block;
+  min-width: 140px;
+  overflow-wrap: anywhere;
+}
+
 /* A client with no result yet: what its first check is doing, then its one action. */
 .first {
   display: inline-flex;

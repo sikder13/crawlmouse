@@ -1,0 +1,78 @@
+/**
+ * The words of a client's before-and-after page (issue #541). Every number, date and name is a
+ * parameter, filled by the view from the two checks (OPERATING-RULES §10).
+ */
+import { count, plural } from '../words';
+
+const JOB_NAMES = { crawl: 'crawl', crawler_tests: 'crawler tests' } as const;
+
+export const BEFORE_AFTER_COPY = {
+  /** The link to the page, on the client's own page. */
+  link: 'Before and after',
+  title: (name: string) => `${name}, before and after`,
+  back: 'Client page',
+  checks: (n: number) => `${count(n)} ${plural(n, 'check', 'checks')} with a result`,
+  /** One of the client's checks is under way: "check running". */
+  inFlight: (status: string) => `check ${status}`,
+
+  measures: {
+    title: 'What the checks measured',
+    titleOne: 'What the one check measured',
+    label: 'Measurements, before and after',
+    columns: { measure: 'Measure', change: 'Change' },
+    before: (when: string) => `Before, ${when}`,
+    after: (when: string) => `After, ${when}`,
+    only: (when: string) => `Check of ${when}`,
+    seo: 'Technical SEO',
+    ai: 'AI readability',
+    findings: 'Open findings',
+    pages: 'Pages read',
+    withheld: 'withheld',
+    notGraded: 'not graded',
+    notRecorded: 'not recorded',
+    notCompared: 'not compared',
+    noChange: 'no change',
+    fixed: (n: number) => `${count(n)} fixed`,
+    foundSince: (n: number) => `${count(n)} first found since`,
+  },
+  notes: {
+    grading:
+      'The two checks were graded under different versions of the grading, so their scores are not compared.',
+    unfinished: (when: string, jobs: readonly (keyof typeof JOB_NAMES)[]) =>
+      `The check of ${when} did not finish its ${jobs.map((j) => JOB_NAMES[j]).join(' or its ')}, so a grade that reads it is not compared.`,
+    withheld: (when: string, why: string) => `AI readability, ${when}: ${why}`,
+    pages:
+      'The two checks read different numbers of pages, so a finding first found since may have been on the site before.',
+  },
+
+  fixed: {
+    title: (n: number) => `Fixed, and verified by a check · ${count(n)}`,
+    label: 'Fixed findings',
+    columns: { fix: 'Fix', found: 'First found', verified: 'Verified', proof: 'Proof' },
+    proof: 'Proof',
+    proofOf: (n: number) => `for fix ${n}`,
+    empty: 'No check has verified a fix on this site since the first one.',
+  },
+  open: {
+    title: (n: number) => `Still open at the latest check · ${count(n)}`,
+    titleOne: (n: number) => `Open at this check · ${count(n)}`,
+    label: 'Open findings',
+    columns: { fix: 'Fix', found: 'First found', status: 'Status' },
+    empty: 'This check left no finding open.',
+    status: {
+      open: 'open',
+      reopened: 'open again',
+      marked_done: 'marked done, not verified',
+      unable_to_verify: 'could not verify',
+      verified_resolved: 'verified',
+    },
+  },
+  fixName: (n: number, title: string) => `Fix ${n} · ${title}`,
+
+  one: {
+    title: 'There is nothing to compare yet',
+    body: (when: string) =>
+      `This client has one check with a result, from ${when}. The comparison appears here when a second check has a result.`,
+    run: 'Run a check now',
+  },
+};

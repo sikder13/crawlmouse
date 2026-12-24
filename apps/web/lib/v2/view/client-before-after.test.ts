@@ -1,0 +1,273 @@
+/**
+ * A client's before-and-after page (issue #541) against challenged-site's granitepeak.example: two
+ * results, fix 1 not verifiable and fix 2 marked done. Each case that needs another record edits a
+ * copy of the fixture here, in the open.
+ */
+import type { Check, FixtureDataset } from '@crawlmouse/types/v2';
+import { describe, expect, it } from 'vitest';
+import { ACCOUNT_VIEWERS } from '../../../app/(v2-preview)/v2-preview/_preview/accounts';
+import {
+  GRANITEPEAK_SITE,
+  KESTREL_ACCOUNT_ID,
+} from '../../../app/(v2-preview)/v2-preview/_preview/agency';
+import { BEFORE_AFTER_COPY as COPY } from '../copy/client-before-after';
+import { fixture } from '../fixtures';
+import type { Viewer } from './account';
+import { agencyClientView } from './agency-client';
+import { clientBeforeAfterView, type BeforeAfterView } from './client-before-after';
+
+const d = fixture('challenged-site');
+const northwind: Viewer = ACCOUNT_VIEWERS.withheld();
+const PINECREST = '50000000-0000-4000-8000-0000000000cb';
+
+const RESULT = new Set<Check['status']>(['finished', 'partial']);
+const [first, last] = d.checks
+  .filter((c) => c.site_id === GRANITEPEAK_SITE && RESULT.has(c.status))
+  .sort((a, b) => Date.parse(a.finished_at!) - Date.parse(b.finished_at!)) as [Check, Check];
+const [fix1, fix2] = [1, 2].map(
+  (n) => d.fixes.find((f) => f.site_id === GRANITEPEAK_SITE && f.number === n)!,
+) as [FixtureDataset['fixes'][number], FixtureDataset['fixes'][number]];
+
+const view = (data: FixtureDataset, viewer = northwind): BeforeAfterView => {
+  const page = clientBeforeAfterView(data, viewer, GRANITEPEAK_SITE);
+  if (page === null || page.kind === 'first_check') throw new Error(`got ${page?.kind}`);
+  return page;
+};
+const row = (v: BeforeAfterView, key: string) => v.measures.rows.find((r) => r.key === key)!;
+const withChecks = (over: (c: Check) => Partial<Check>): FixtureDataset => ({
+  ...d,
+  checks: d.checks.map((c) => (c.id === first.id || c.id === last.id ? { ...c, ...over(c) } : c)),
+});
+/** Both checks finished whole, scored 60 then 72.5 for Technical SEO. */
+const finished = (over: (c: Check) => Partial<Check> = () => ({})): FixtureDataset =>
+  withChecks((c) => ({
+    status: 'finished',
+    technical_seo: { ...c.technical_seo!, score: c.id === first.id ? 60 : 72.5 },
+    ...over(c),
+  }));
+/** Fix 2 verified by the latest check. */
+const verified = (data: FixtureDataset): FixtureDataset => ({
+  ...data,
+  fixes: data.fixes.map((f) =>
+    f.id === fix2.id
+      ? {
+          ...f,
+          status: 'verified_resolved' as const,
+          last_state: 'not_detected' as const,
+          rank: null,
+          first_seen_check_id: first.id,
+        }
+      : f,
+  ),
+  fix_events: [
+    ...data.fix_events.filter((e) => e.fix_id !== fix2.id),
+    {
+      id: 'ee000000-0000-4000-8000-000000000541',
+      fix_id: fix2.id,
+      at: last.finished_at!,
+      kind: 'verified' as const,
+      check_id: last.id,
+    },
+  ],
+});
+
+it('the fixture holds what these cases stand on: two results and fixes 1 and 2', () => {
+  expect(
+    d.checks.filter((c) => c.site_id === GRANITEPEAK_SITE && RESULT.has(c.status)),
+  ).toHaveLength(2);
+  expect([fix1.status, fix2.status]).toEqual(['unable_to_verify', 'marked_done']);
+});
+
+describe('a client with two checks', () => {
+  it('compares the score, the findings and the fixed items of the two', () => {
+    const v = view(verified(finished()));
+    expect(v.kind).toBe('compared');
+    expect(v.one).toBeNull();
+    expect(v.header.title).toBe('Granite Peak Supply, before and after');
+    expect(v.measures.beforeLabel).toBe('Before, Sat 24 Oct');
+    expect(v.measures.afterLabel).toBe('After, Wed 28 Oct');
+    expect(row(v, 'seo')).toMatchObject({
+      before: `${first.technical_seo!.grade} 60`,
+      after: `${last.technical_seo!.grade} 72.5`,
+      change: '+12.5',
+    });
+    expect(row(v, 'findings')).toMatchObject({ before: '2', after: '1', change: '1 fixed' });
+    expect(v.fixed!.rows).toEqual([
+      expect.objectContaining({
+        key: fix2.id,
+        name: `Fix 2 · ${fix2.title}`,
+        found: 'Sat 24 Oct',
+        verified: 'Wed 28 Oct',
+      }),
+    ]);
+    expect(v.fixed!.rows[0]!.proof.href).toBe(`/audit/${last.id}/fix/${fix2.id}`);
+    expect(v.open.rows.map((r) => r.key)).toEqual([fix1.id]);
+  });
+
+  it('takes the first result and the latest, with one between them left out', () => {
+    const between: Check = {
+      ...first,
+      id: 'c0000000-0000-4000-8000-000000000541',
+      queued_at: new Date(Date.parse(first.finished_at!) + 60_000).toISOString(),
+      finished_at: new Date(Date.parse(first.finished_at!) + 120_000).toISOString(),
+    };
+    const v = view({ ...finished(), checks: [...finished().checks, between] });
+    expect(v.header.line).toContain('3 checks with a result');
+    expect(row(v, 'seo')).toMatchObject({ change: '+12.5' });
+  });
+
+  it('is linked from the client’s page', () => {
+    const page = agencyClientView(d, northwind, GRANITEPEAK_SITE);
+    if (page?.kind !== 'client') throw new Error(`got ${page?.kind}`);
+    expect(page.grades.compare).toMatchObject({
+      label: COPY.link,
+      href: `/agency/clients/${GRANITEPEAK_SITE}/before-after`,
+    });
+  });
+});
+
+describe('it does not invent a change the checks do not show', () => {
+  it('a fix marked done and not verified is open, not fixed', () => {
+    const v = view(finished());
+    expect(v.fixed).toMatchObject({ rows: [], empty: COPY.fixed.empty });
+    expect(v.open.rows.find((r) => r.key === fix2.id)!.status).toEqual({
+      state: 'unverified',
+      label: 'marked done, not verified',
+    });
+  });
+
+  it('a fix verified and then found again is open again, not fixed', () => {
+    const base = verified(finished());
+    const v = view({
+      ...base,
+      fixes: base.fixes.map((f) =>
+        f.id === fix2.id
+          ? { ...f, status: 'reopened' as const, last_state: 'detected' as const, rank: 2 }
+          : f,
+      ),
+      fix_events: [
+        ...base.fix_events.map((e) =>
+          e.fix_id === fix2.id
+            ? { ...e, at: new Date(Date.parse(last.finished_at!) - 60_000).toISOString() }
+            : e,
+        ),
+        {
+          id: 'ee000000-0000-4000-8000-000000000542',
+          fix_id: fix2.id,
+          at: last.finished_at!,
+          kind: 'reopened' as const,
+          check_id: last.id,
+        },
+      ],
+    });
+    expect(v.fixed!.rows).toEqual([]);
+    expect(v.open.rows.find((r) => r.key === fix2.id)!.status.label).toBe('open again');
+  });
+
+  it('two checks that measured the same say no change', () => {
+    const same = finished((c) => ({
+      technical_seo: { ...first.technical_seo! },
+      coverage: first.coverage && { ...first.coverage },
+      grade_version: c.grade_version,
+    }));
+    const v = view({
+      ...same,
+      fixes: same.fixes.map((f) =>
+        f.site_id === GRANITEPEAK_SITE ? { ...f, first_seen_check_id: first.id } : f,
+      ),
+    });
+    for (const key of ['seo', 'findings', 'pages']) {
+      expect(row(v, key).change, key).toBe('no change');
+      expect(row(v, key).after, key).toBe(row(v, key).before);
+    }
+  });
+
+  it('scores graded under different versions are not compared, and it says why', () => {
+    const v = view(finished((c) => ({ grade_version: c.id === first.id ? '1.9.9' : '2.0.0' })));
+    expect(row(v, 'seo').change).toBe('not compared');
+    expect(v.measures.notes).toContain(COPY.notes.grading);
+  });
+
+  it('a grade whose crawl did not finish on one of the checks is not compared, and it says why', () => {
+    const v = view(
+      finished((c) =>
+        c.id === last.id
+          ? {
+              status: 'partial',
+              coverage: { ...c.coverage!, jobs: { crawl: false, crawler_tests: true } },
+            }
+          : {},
+      ),
+    );
+    expect(row(v, 'seo').change).toBe('not compared');
+    expect(v.measures.notes).toContain(COPY.notes.unfinished('Wed 28 Oct', ['crawl']));
+  });
+
+  it('a withheld AI grade is not compared, and carries its reason', () => {
+    expect(last.ai_readability!.withheld).toBeTruthy();
+    const v = view(finished());
+    expect(row(v, 'ai')).toMatchObject({ after: 'withheld', change: 'not compared' });
+    expect(v.measures.notes.some((n) => n.startsWith('AI readability, Wed 28 Oct: '))).toBe(true);
+  });
+
+  it('a finding the first check did not hold is first found since, with a note where the pages read differ', () => {
+    const base = finished((c) => ({
+      coverage: { ...c.coverage!, pages_crawled: c.id === first.id ? 40 : 96 },
+    }));
+    const v = view({
+      ...base,
+      fixes: base.fixes.map((f) =>
+        f.site_id === GRANITEPEAK_SITE
+          ? { ...f, first_seen_check_id: f.id === fix1.id ? last.id : first.id }
+          : f,
+      ),
+    });
+    expect(row(v, 'findings')).toMatchObject({
+      before: '1',
+      after: '2',
+      change: '1 first found since',
+    });
+    expect(v.measures.notes).toContain(COPY.notes.pages);
+  });
+});
+
+describe('a client with only one check', () => {
+  const one = view({
+    ...d,
+    checks: d.checks.filter((c) => c.site_id !== GRANITEPEAK_SITE || c.id === first.id),
+  });
+
+  it('shows that check alone: no after, no change and no fixed list', () => {
+    expect(one.kind).toBe('one_check');
+    expect(one.measures).toMatchObject({
+      title: COPY.measures.titleOne,
+      beforeLabel: 'Check of Sat 24 Oct',
+      afterLabel: null,
+    });
+    expect(one.measures.rows.map((r) => [r.after, r.change])).toEqual(
+      one.measures.rows.map(() => [null, null]),
+    );
+    expect(one.fixed).toBeNull();
+  });
+
+  it('says there is nothing to compare yet, and offers the second check', () => {
+    expect(one.one).toMatchObject({
+      title: 'There is nothing to compare yet',
+      body: COPY.one.body('Sat 24 Oct'),
+      run: { href: `/api/sites/${GRANITEPEAK_SITE}/checks`, method: 'post', primary: true },
+    });
+  });
+
+  it('is so for a reader who opens it before the second check ran', () => {
+    const then = new Date(Date.parse(first.finished_at!) + 60_000).toISOString();
+    expect(view(d, { ...northwind, now: then }).kind).toBe('one_check');
+  });
+});
+
+describe('a client with no page of its own', () => {
+  it('no result yet reads as its first check; a site the reader does not hold has none', () => {
+    const kestrel: Viewer = { accountId: KESTREL_ACCOUNT_ID, now: d.as_of };
+    expect(clientBeforeAfterView(d, kestrel, PINECREST)).toMatchObject({ kind: 'first_check' });
+    expect(clientBeforeAfterView(d, northwind, PINECREST)).toBeNull();
+  });
+});
