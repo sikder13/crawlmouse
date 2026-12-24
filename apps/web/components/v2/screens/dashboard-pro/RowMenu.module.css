@@ -1,0 +1,84 @@
+/* A row's "Actions" button and its panel: hairlines, no shadow (rule 2), opened with no motion. */
+
+/* Over the link that covers the row. */
+.menu {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+}
+
+/* Over the next rows' buttons while it is open. */
+.open {
+  z-index: 10;
+}
+
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--v2-control-h-sm);
+  padding: 0 10px;
+  border: 1px solid var(--v2-ctl);
+  border-radius: var(--v2-radius-control);
+  background: var(--v2-s1);
+  color: var(--v2-fg);
+  font: 500 var(--v2-text-small) / 1.2 var(--v2-font-body);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.trigger:hover {
+  border-color: var(--v2-fg);
+}
+
+.trigger:focus-visible {
+  outline: 2px solid var(--v2-focus);
+  outline-offset: 2px;
+}
+
+.chevron {
+  display: block;
+  flex: none;
+  width: 10px;
+  height: 6px;
+}
+
+.trigger[aria-expanded='true'] .chevron {
+  transform: rotate(180deg);
+}
+
+.panel {
+  position: fixed;
+  min-width: 200px;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  background: var(--v2-s1);
+  border: 1px solid var(--v2-line);
+  border-radius: var(--v2-radius-surface);
+}
+
+.panel:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.panel li > * {
+  display: flex;
+}
+
+.panel a,
+.panel button {
+  width: 100%;
+  justify-content: flex-start;
+}
+
+/* A touch target of 44px on a phone. */
+@media (max-width: 760px) {
+  .trigger,
+  .panel a,
+  .panel button {
+    min-height: var(--v2-control-h);
+  }
+}

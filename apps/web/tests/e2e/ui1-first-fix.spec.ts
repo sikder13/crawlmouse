@@ -50,10 +50,19 @@ const siteRow = (page: Page) =>
     name: /^example-outfitter\.com/,
   });
 
+/** Opens the row's Actions menu. */
+async function openActions(page: Page) {
+  const button = siteRow(page).getByRole('button', { name: 'Actions for example-outfitter.com' });
+  await button.click();
+  await expect(button).toHaveAttribute('aria-expanded', 'true');
+}
+
 test('Changes tab shows no example', async ({ page }) => {
   await open(page, CHANGES);
   const main = page.getByRole('main');
-  await expect(main.getByText('Changes appear here after the next check of this site.')).toBeVisible();
+  await expect(
+    main.getByText('Changes appear here after the next check of this site.'),
+  ).toBeVisible();
   await expect(main.getByText(/another store/i)).toHaveCount(0);
   await expect(main.getByText('ClaudeBot blocked on all pages')).toHaveCount(0);
   await expect(main.getByRole('article')).toHaveCount(0);
@@ -140,6 +149,7 @@ for (const blocked of [false, true]) {
         ['Monitoring', '/alerts'],
       ] as const) {
         await open(page, DASHBOARD);
+        await openActions(page);
         await siteRow(page)
           .getByRole('link', { name: `${name} for example-outfitter.com` })
           .click();
@@ -154,6 +164,7 @@ for (const blocked of [false, true]) {
         return route.fulfill({ contentType: 'text/html', body: '<h1>Check queued</h1>' });
       });
       await open(page, `${DASHBOARD}?live=1`);
+      await openActions(page);
       await siteRow(page)
         .getByRole('button', { name: 'Run check for example-outfitter.com' })
         .click();
@@ -162,6 +173,43 @@ for (const blocked of [false, true]) {
     });
   });
 }
+
+test('site rows stay compact at 1280 px', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await open(page, DASHBOARD);
+  const rows = page.getByRole('table', { name: 'Watched sites' }).locator('tbody tr');
+  const heights = await rows.evaluateAll((all) => all.map((r) => r.getBoundingClientRect().height));
+  expect(heights).toHaveLength(5);
+  // The host over its schedule, one line each: 63px, as before the Actions column.
+  for (const h of heights) expect(h).toBeLessThanOrEqual(64);
+});
+
+test('row actions are reached at 390 px without sideways scrolling, by touch and keyboard', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, DASHBOARD);
+  const table = page.getByRole('table', { name: 'Watched sites' });
+  const buttons = table.getByRole('button', { name: /^Actions for / });
+  await expect(buttons).toHaveCount(5);
+  for (const button of await buttons.all()) {
+    await button.scrollIntoViewIfNeeded();
+    await button.focus();
+    await page.keyboard.press('Enter');
+    await expect(button).toHaveAttribute('aria-expanded', 'true');
+    const actions = table.getByRole('list').locator('a, button');
+    await expect(actions).toHaveCount(6);
+    for (const action of await actions.all()) {
+      await page.keyboard.press('Tab');
+      await expect(action).toBeFocused();
+      await expect(action).toBeInViewport({ ratio: 1 });
+    }
+    await page.keyboard.press('Escape');
+    await expect(button).toBeFocused();
+    await expect(button).toHaveAttribute('aria-expanded', 'false');
+  }
+  expect(await table.evaluate((t) => t.parentElement!.scrollLeft)).toBe(0);
+});
 
 test('the Fixes action’s address lands on the site page’s fixes', async ({ page }) => {
   await open(page, `${SITE}#fixes`);

@@ -12,6 +12,7 @@ import { ActionControl } from '../account/ActionControl';
 import { CardHead, GradeText } from '../account/parts';
 import { Notice, type NoticeView } from '../account/Notice';
 import { PostForm } from '../account/PostForm';
+import { RowMenu } from './RowMenu';
 import shared from '../account/AccountScreen.module.css';
 import styles from './ProDashboardScreen.module.css';
 
@@ -24,7 +25,7 @@ const SITE_COLUMNS: TableColumn[] = [
   { header: 'AI readability' },
   { header: 'This week' },
   { header: 'Next check', numeric: true, mono: true, muted: true },
-  { header: 'Actions' },
+  { header: COPY.sites.actionsLabel },
 ];
 
 /** A headline action: the primary one a button, the rest quiet links; the billing portal a form post. */
@@ -146,8 +147,8 @@ function GettingStarted({ g }: { g: NonNullable<ProDashboardView['gettingStarted
 
 /**
  * The watched sites. A click anywhere on a row opens its site: the host's link is stretched over the
- * row (`.siteLink`), so the row has one tab stop for it and needs no script. The row's own actions
- * sit above that link.
+ * row (`.siteLink`), so the row has one tab stop for it and needs no script. The row's own actions,
+ * in one menu, sit above that link.
  */
 function Sites({ data }: Props) {
   const { sites } = data;
@@ -182,14 +183,16 @@ function Sites({ data }: Props) {
             <StatusPill key="w" state={r.weekTone}>
               {r.week}
             </StatusPill>,
-            <span key="n" className={styles.nextCheck}>
-              {r.next ?? '—'}
-            </span>,
-            <div key="x" className={styles.rowActions} data-v2-row-actions="">
-              {r.actions.map((a) => (
-                <ActionControl key={a.label} action={a} variant="quiet" />
-              ))}
-            </div>,
+            <span key="n">{r.next ?? '—'}</span>,
+            <RowMenu
+              key="x"
+              label={COPY.sites.actionsLabel}
+              context={`for ${r.host}`}
+              items={r.actions.map((a) => ({
+                key: a.label,
+                control: <ActionControl action={a} variant="quiet" />,
+              }))}
+            />,
           ],
         }))}
       />
