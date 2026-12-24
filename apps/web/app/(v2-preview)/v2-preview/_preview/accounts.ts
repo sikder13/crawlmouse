@@ -115,6 +115,16 @@ export const siteRunningShell = () =>
 export const sitePreview = (name: keyof typeof SITE_OF) =>
   siteView(fixture(DATASET[name]), ACCOUNT_VIEWERS[name](), SITE_OF[name]);
 
+/** A deploy hook address of the right shape whose signature is made up: no route accepts it. */
+export const PREVIEW_DEPLOY_HOOK =
+  'https://crawlmouse.com/api/hooks/deploy/50000000-0000-4000-8000-000000000005.preview-only-not-a-real-signatur';
+
+/** The bad site's page with its staging site's deploy hook, which only a signing server draws. */
+export const siteHookPreview = () =>
+  siteView(fixture(DATASET.home), ACCOUNT_VIEWERS.home(), SITE_OF.home, undefined, {
+    deployHookUrl: PREVIEW_DEPLOY_HOOK,
+  });
+
 /** Each account-screen preview: the screen it renders and the viewer who reads it. */
 export const ACCOUNT_PREVIEWS = {
   '/v2-preview/screens/dashboard/day0': { screen: 'dashboard', viewer: 'day0' },

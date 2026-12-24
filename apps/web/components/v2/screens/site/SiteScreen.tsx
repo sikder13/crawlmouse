@@ -4,7 +4,7 @@ import { StatusPill } from '../../StatusPill';
 import { Table } from '../../Table';
 import { VisuallyHidden } from '../../VisuallyHidden';
 import type { ShellView } from '../../../../lib/v2/view/account-shell';
-import { SITE_SETTINGS_ANCHOR } from '../../../../lib/v2/view/account-actions';
+import { SITE_FIXES_ANCHOR, SITE_SETTINGS_ANCHOR } from '../../../../lib/v2/view/account-actions';
 import type { GradeCardView, SiteView } from '../../../../lib/v2/view/site';
 import { COMING_SOON } from '../../../../lib/v2/features';
 import { ComingMark } from '../agencies/Capability';
@@ -14,6 +14,7 @@ import { Facts } from '../account/Facts';
 import { Notice, type NoticeView } from '../account/Notice';
 import { MarkDone } from './MarkDone';
 import { PublicLinkControl } from './PublicLink';
+import { SecretValue } from './SecretValue';
 import { CardHead } from '../account/parts';
 import { verdictCell } from '../account/verdict-cells';
 import { CopyText } from '../segment/CopyText';
@@ -146,7 +147,8 @@ export function SiteScreen({
         </div>
       </Card>
 
-      <Card as="section" className={shared.panel}>
+      {/* The Pro dashboard's "Fixes" row action links here. */}
+      <Card as="section" className={`${shared.panel} ${styles.fixes}`} id={SITE_FIXES_ANCHOR}>
         <CardHead title={fixes.title} sub={fixes.rows.length ? fixes.sub : null}>
           {fixes.copyAll ? (
             <CopyText text={fixes.copyAll.text}>{fixes.copyAll.label}</CopyText>
@@ -301,24 +303,25 @@ export function SiteScreen({
               muted: r.muted,
               cells: [
                 r.label,
-                // A credential (the deploy hook) is left out of session recordings: `ph-no-capture` is
-                // the recorder's class for an element it leaves out of a recording and of autocapture;
-                // `data-ph-mask` is the selector this project's recorder masks (instrumentation-client.ts).
-                <span
-                  key="v"
-                  className={
-                    [
-                      r.mono ? shared.mono : '',
-                      r.publicLink ? styles.linkValue : '',
-                      r.secret ? 'ph-no-capture' : '',
-                    ]
-                      .filter(Boolean)
-                      .join(' ') || undefined
-                  }
-                  {...(r.secret ? { 'data-ph-mask': '' } : {})}
-                >
-                  {r.value}
-                </span>,
+                r.secret ? (
+                  <SecretValue
+                    key="v"
+                    value={r.value}
+                    secret={r.secret}
+                    className={shared.mono ?? ''}
+                  />
+                ) : (
+                  <span
+                    key="v"
+                    className={
+                      [r.mono ? shared.mono : '', r.publicLink ? styles.linkValue : '']
+                        .filter(Boolean)
+                        .join(' ') || undefined
+                    }
+                  >
+                    {r.value}
+                  </span>
+                ),
                 r.publicLink ? (
                   <span key="a" className={styles.publicLink}>
                     <PublicLinkControl link={r.publicLink} open={r.action} />

@@ -111,6 +111,19 @@ export const SITE_COPY = {
    * in it gets that check while it is queued, and a 409 or 429 once it has started (CTO 057).
    */
   deployHook: 'Deploy hook',
+  /**
+   * The hook's address is a credential, so it is masked until shown: its signature, the part after
+   * the last dot, is drawn as dots, and the site's id before it stays readable.
+   */
+  deployHookMasked: (url: string) => url.replace(/[^./]+$/, '••••••••'),
+  /** The controls beside a masked value; `what` names it to a screen reader. */
+  secret: {
+    show: 'Show',
+    hide: 'Hide',
+    copy: 'Copy',
+    address: 'the deploy hook address',
+    command: 'the deploy command',
+  },
   deployHookValue: (url: string) =>
     `POST ${url} after each staging deploy · deploys in the same ${DEPLOY_BUCKET_MINUTES}-minute window share one check`,
   /**

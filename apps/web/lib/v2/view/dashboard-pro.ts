@@ -32,7 +32,7 @@ import {
   type Viewer,
 } from './account';
 import { regressedFixes } from '../monitor/alert-rules';
-import { action } from './account-actions';
+import { action, SITE_FIXES_ANCHOR, type ActionView } from './account-actions';
 import { accountShellView, siteWindow, type ShellView } from './account-shell';
 import { auditHrefs } from './audit-hrefs';
 import { aiOf, seoOf, zoneOf, type GradeCell } from './checks';
@@ -68,6 +68,8 @@ export interface ProSiteRow {
   week: string;
   /** The cell's pill tone, as the design draws it: a blocked crawler bad, a proven fix ok. */
   weekTone: WeekTone;
+  /** What the reader can do with the site from its row; the audit's own pages only once it has one. */
+  actions: ActionView[];
 }
 
 export type WeekTone = 'bad' | 'ok' | 'neutral';
@@ -167,7 +169,7 @@ export interface ProDashboardView {
   shell: ShellView;
   /** Getting started: while no site has had a second check (see `gettingStarted`). */
   gettingStarted: GettingStartedView | null;
-  /** The add-site card, opened by an `#add-site` link; null at the site limit or for a reader who cannot add. */
+  /** The add-site card, which `#add-site` links go to; null at the site limit or for a reader who cannot add. */
   addSite: AddSiteView | null;
   headline: HeadlineView;
   planUse: PlanUseRow[];
@@ -1323,9 +1325,9 @@ function headlineView(v: AccountView, raw: AccountDataset, next?: NextChecks): H
  * the data: a site added, a first result. Nothing records a fix opened or alerts chosen, so steps 3
  * and 4 do not tick, and the card cannot leave "once all four are done". Until a record exists it
  * shows while no site has had a second check: the design's first-day frames have it, the
- * later-week frames do not.
+ * later-week frames do not. A fix the headline already opens is not offered again in step 3.
  */
-function gettingStarted(v: AccountView): GettingStartedView | null {
+function gettingStarted(v: AccountView, headline: HeadlineView): GettingStartedView | null {
   const COPY_GS = COPY.gettingStarted;
   const zone = zoneOf(v);
   const sites = [...primarySites(v)].sort((a, b) => instant(a.created_at) - instant(b.created_at));
@@ -1334,6 +1336,8 @@ function gettingStarted(v: AccountView): GettingStartedView | null {
   const result = first ? resultChecks(v, first.id)[0] : undefined;
   const fixes = result ? fixesAsOf(v.d, result) : [];
   const top = fixes.find((f) => f.status !== 'verified_resolved');
+  const openTop = top ? COPY.changes.openFix(fixName(top.number)) : null;
+  const inHeadline = headline.actions.some((a) => a.label === openTop);
   const steps: StartStep[] = [
     {
       key: 'site',
@@ -1358,11 +1362,8 @@ function gettingStarted(v: AccountView): GettingStartedView | null {
         top && result ? COPY_GS.rankedFirst(fixName(top.number), top.title) : COPY_GS.openFixLine,
       done: false,
       action:
-        top && result
-          ? {
-              label: COPY.changes.openFix(fixName(top.number)),
-              href: auditHrefs(result.id).fix(top.id),
-            }
+        top && result && openTop && !inHeadline
+          ? { label: openTop, href: auditHrefs(result.id).fix(top.id) }
           : null,
     },
     {
@@ -1403,6 +1404,48 @@ function weekOf(v: AccountView, s: Site): { text: string; tone: WeekTone } {
   return { text: COPY.sites.noChange, tone: 'neutral' };
 }
 
+/**
+ * A site row's actions, each named with its site for a screen reader. No page lists fixes under
+ * `/audit/[id]/fix`, which serves one fix at a time, so Fixes opens the site page's own table of
+ * them, every fix shown.
+ */
+function rowActions(s: Site, latest: Check | null): ActionView[] {
+  const L = COPY.sites.actions;
+  const context = `for ${s.host}`;
+  const audit = (label: string, href: string) => ({
+    ...action('openAudit', label, { checkId: latest!.id }, { context }),
+    href,
+  });
+  return [
+    ...(latest
+      ? [
+          audit(L.audit, auditHrefs(latest.id).overview),
+          audit(L.map, auditHrefs(latest.id).map.hubs),
+          action(
+            'sitePage',
+            L.fixes,
+            { id: s.id },
+            { context, query: `?fixes=all#${SITE_FIXES_ANCHOR}` },
+          ),
+        ]
+      : []),
+    // Links, not the actions' own requests: the pages where reports and alert rules are kept.
+    {
+      ...action('reports', L.report, {}, { context }),
+      href: `/reports?site=${encodeURIComponent(s.id)}`,
+      method: 'get',
+    },
+    action('runCheck', L.runCheck, { id: s.id }, { context }),
+    {
+      ...action('alertRules', L.monitoring, { id: s.id }, { context }),
+      route: '/alerts',
+      href: '/alerts',
+      method: 'get',
+      fields: {},
+    },
+  ];
+}
+
 export function proDashboardView(
   d: AccountDataset,
   viewer: Viewer,
@@ -1417,10 +1460,11 @@ export function proDashboardView(
   const sites = [...v.d.sites].sort(
     (a, b) => instant(a.created_at) - instant(b.created_at) || a.id.localeCompare(b.id),
   );
+  const headline = headlineView(v, d, next);
   return {
     shell: accountShellView(v, 'Sites', { role: role ?? readerRole(v) ?? 'developer' }),
-    headline: headlineView(v, d, next),
-    gettingStarted: gettingStarted(v),
+    headline,
+    gettingStarted: gettingStarted(v, headline),
     addSite:
       addsSites(v) && primarySites(v).length < v.account.limits.sites
         ? { ...COPY.addSite, action: action('addSite', COPY.addSite.submit).href }
@@ -1440,6 +1484,7 @@ export function proDashboardView(
           next: nextCell(v, s, next),
           week: weekCell(v, s),
           weekTone: weekOf(v, s).tone,
+          actions: rowActions(s, c),
         };
       }),
     },

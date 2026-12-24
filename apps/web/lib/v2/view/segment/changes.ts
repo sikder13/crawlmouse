@@ -1,7 +1,6 @@
 /**
  * Changes (Final-Seg-Changes) as data. A first audit has nothing to compare with: the page says so,
- * shows what a change looks like with a fixed example, and lists the audit. A later check lists
- * the changes it found. A change is reported as first observed at a check, after what we found
+ * when changes will appear, and lists the audit. A later check lists the changes it found. A change is reported as first observed at a check, after what we found
  * with it, never as caused by it: a check sees that something differs, not why.
  */
 import { jobsOf, unfinishedJobs } from '../jobs';
@@ -48,7 +47,7 @@ export interface ChangeRowView {
   kind: ChangeKind | 'checked';
   pill: DoorView['pill'];
   summary: string;
-  /** Null on the example rows, which the locked page writes without one. */
+  /** Null on a row that names none (a Changes log entry for a check with no change). */
   subject: string | null;
   where: string;
   pages: string | null;
@@ -57,7 +56,7 @@ export interface ChangeRowView {
   verdict: { verdict: Verdict; evidence: EvidenceClass } | null;
   cause: string;
   diff: { sign: '+' | '−'; line: string }[];
-  /** Who was told; null on the example rows. */
+  /** Who was told; null where the row does not say. */
   told: string | null;
 }
 
@@ -67,9 +66,10 @@ export interface ChangesView {
   headline: { title: string; pill: DoorView['pill'] };
   body: string;
   tiles: { label: string; value: string; note: string | null }[];
+  /** This site's own changes at this check; none on a first audit. */
   rows: ChangeRowView[];
-  /** What a change looks like, for a first audit: an example, not this site's data. */
-  example: ChangeRowView[] | null;
+  /** What stands in place of the rows on a first audit; null after a later check. */
+  empty: { title: string; body: string } | null;
   /** Each audit of the site so far; `href` is its result page, where the page has a route for it. */
   history: { key: string; when: string; label: string; href?: string }[];
   historyNote: string | null;
@@ -109,54 +109,11 @@ export const TRIGGERS: Record<CheckTrigger, string> = {
 
 const WEEKDAYS = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-/** What a change looks like: the locked page's example, from another store, names removed. */
-const EXAMPLE: ChangeRowView[] = [
-  {
-    key: 'example-opened',
-    when: 'Fri 06:00',
-    kind: 'opened',
-    pill: { state: 'bad', label: 'opened' },
-    summary: 'ClaudeBot blocked on all pages',
-    subject: null,
-    where: 'robots.txt',
-    pages: null,
-    effect: 'AI 63 → 44',
-    verdict: null,
-    cause: 'robots.txt changed Thu 19:40: "User-agent: ClaudeBot / Disallow: /" added',
-    diff: [],
-    told: null,
-  },
-  {
-    key: 'example-resolved',
-    when: 'Fri 06:00',
-    kind: 'resolved',
-    pill: { state: 'ok', label: 'resolved' },
-    summary: '4 orphan pages now linked',
-    subject: null,
-    where: '/collections/*',
-    pages: null,
-    effect: 'SEO +2',
-    verdict: null,
-    cause: 'linked from their collections, as the fix described',
-    diff: [],
-    told: null,
-  },
-  {
-    key: 'example-changed',
-    when: 'Thu 14:12',
-    kind: 'changed',
-    pill: { state: 'neutral', label: 'changed' },
-    summary: '23 pages changed content',
-    subject: null,
-    where: '/products/*',
-    pages: null,
-    effect: 'none',
-    verdict: null,
-    cause: 'price and stock updates; grades unaffected',
-    diff: [],
-    told: null,
-  },
-];
+/** A first audit's empty state, in place of the change rows. */
+export const NO_CHANGES_YET = {
+  title: 'No changes to show yet',
+  body: 'Changes appear here after the next check of this site.',
+};
 
 /** The account's clock, or UTC for an audit nobody has kept. */
 function clockOf(d: ViewDataset, check: Check) {
@@ -372,7 +329,7 @@ export function changesView(
           : { label: 'Kept until', value: frame.keptUntil!, note: null },
       ),
       rows: [],
-      example: EXAMPLE,
+      empty: NO_CHANGES_YET,
       history,
       historyNote: kept
         ? null
@@ -439,7 +396,7 @@ export function changesView(
     body: 'Each row says what changed, where, what it did to the grades, what we found with it, and who was told.',
     tiles: tiles({ label: 'Changes at this check', value: String(rows.length), note: null }),
     rows,
-    example: null,
+    empty: null,
     history,
     historyNote: null,
     coverage: {

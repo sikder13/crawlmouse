@@ -24,9 +24,8 @@ function causeOf(r: ChangeRowView) {
 }
 
 /**
- * Change rows, the site's own and the example's alike. The pages and who-was-told columns appear
- * only when the rows carry them (the example does not), and the site column only on rows that name
- * one (the account's Changes log; never on this page).
+ * Change rows. The pages and who-was-told columns appear only when the rows carry them, and the site
+ * column only on rows that name one (the account's Changes log; never on this page).
  */
 export function ChangeTable({ label, rows }: { label: string; rows: ChangeRowView[] }) {
   const site = rows.some((r) => r.site !== undefined);
@@ -144,8 +143,8 @@ function ChangeCards({ label, rows }: { label: string; rows: ChangeRowView[] }) 
 }
 
 /**
- * Changes, as the owner-approved file draws it (CTO note 093): on a first audit, why there is nothing yet and what a change will
- * look like; after a re-check, the changes it found. Then the site's audits.
+ * Changes, as the owner-approved file draws it (CTO note 093): on a first audit, why there is nothing yet and when
+ * changes will appear; after a re-check, the changes it found. Then the site's audits.
  */
 export function ChangesScreen({ data }: { data: ChangesView }) {
   const { frame } = data;
@@ -160,25 +159,12 @@ export function ChangesScreen({ data }: { data: ChangesView }) {
         tiles={data.tiles}
         coverage={data.coverage}
       />
-      {data.example ? (
-        <Card as="section" className={styles.panel}>
-          <div className={`${layout.row} ${styles.hd}`}>
-            <div>
-              <Heading level={2} size="s">
-                What a change looks like here
-              </Heading>
-              <div className={styles.sub}>
-                An example from another store, names removed, so you know what the email and this
-                list will say. Your own rows start with the second check.
-              </div>
-            </div>
-            <StatusPill state="neutral">example</StatusPill>
-          </div>
-          <ChangeCards label="Example change log" rows={data.example} />
-          <div className={own.foot}>
-            One email per check that finds a change, from alerts@crawlmouse.com, with the rows above
-            in it. Checks that find nothing send nothing.
-          </div>
+      {data.empty ? (
+        <Card as="section" className={own.history} data-v2-changes-empty="">
+          <Heading level={2} size="s">
+            {data.empty.title}
+          </Heading>
+          <div className={styles.sub}>{data.empty.body}</div>
         </Card>
       ) : (
         <Card as="section" className={styles.panel}>

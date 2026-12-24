@@ -147,6 +147,58 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* The whole row opens its site: the host's link covers the row, and the row's actions sit over it. */
+.sitesTable tbody tr {
+  position: relative;
+}
+
+.sitesTable tbody tr:hover {
+  background: var(--v2-s2);
+}
+
+.siteLink::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+/* Six columns: 8px each side between them, not the shell's 14px, so at 1280px the longest site and
+   its next check keep one line. The class is doubled to outrank the shell's `.main table td`. */
+.sitesTable.sitesTable :is(td, th):not(:last-child) {
+  padding-right: 8px;
+}
+
+.sitesTable.sitesTable :is(td, th):not(:first-child) {
+  padding-left: 8px;
+}
+
+/* On a phone the table scrolls sideways, so a row's actions sit under its site, at the row's start,
+   and the column they have on a wide screen is not drawn. */
+@media (max-width: 760px) {
+  .sitesTable.sitesTable tbody :is(td, th) {
+    padding-bottom: 64px;
+  }
+
+  .sitesTable.sitesTable tbody td:last-child {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    padding: 0 0 12px 14px;
+    border: 0;
+  }
+
+  .sitesTable.sitesTable thead th:last-child {
+    position: absolute;
+    left: 0;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
 .chg {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -303,9 +355,9 @@
   font: 600 var(--v2-text-micro) / 1 var(--v2-font-mono);
 }
 
-/* Opened by an #add-site link: the shell's "Add a site" and the day-one headline's. */
-.addSite:not(:target) {
-  display: none;
+/* Reached by the #add-site links: its head clears the sticky top bar. */
+.addSite {
+  scroll-margin-top: 72px;
 }
 
 .addHead {
@@ -342,6 +394,11 @@
   background: var(--v2-s1);
   color: var(--v2-fg);
   font: 400 var(--v2-text-ui) / 1 var(--v2-font-mono);
+}
+
+.inp:focus-visible {
+  outline: 2px solid var(--v2-focus);
+  outline-offset: 2px;
 }
 
 @media (max-width: 760px) {
