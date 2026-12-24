@@ -456,6 +456,7 @@ describe('cross-site refusal covers every state change a session or a visitor ca
       'api/billing/seats',
       'api/checks/[id]/cancel',
       'api/checks/[id]/claim',
+      'api/feedback',
       'api/fixes/[id]/done',
       'api/fixes/[id]/email-developer',
       'api/fixes/[id]/retest',
