@@ -20,12 +20,13 @@ export const CHECK_REAPER_FN_ID = 'crawlmouse.check.reaper';
 
 /**
  * A check the reaper failed: `stalled` when a run had claimed it, `not_started` when none had, and
- * `not_resumed` (R1) when it was deferred and its continuation did not resume it.
+ * `not_resumed` (R1) when it was deferred and its continuation did not resume it. `persist_failed`
+ * when a replay had put it back to running and stopped moving: it is failed as it was before.
  */
 export type ReapedCheck = {
   checkId: string;
   siteId: string;
-  reason: Extract<FailureReason, 'stalled' | 'not_started' | 'not_resumed'>;
+  reason: Extract<FailureReason, 'stalled' | 'not_started' | 'not_resumed' | 'persist_failed'>;
 };
 
 /** The `reap` step's output: how many checks it failed, by reason. */
@@ -58,6 +59,7 @@ export function createCheckReaperFn(
           stalled: count('stalled'),
           not_started: count('not_started'),
           not_resumed: count('not_resumed'),
+          persist_failed: count('persist_failed'),
         });
       }),
   );

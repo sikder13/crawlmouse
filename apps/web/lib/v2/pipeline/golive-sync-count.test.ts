@@ -59,11 +59,12 @@ describe("golive:check's Inngest functions per step", () => {
 // The functions added since are the trial clock, row 23's sentinel tick and watch, and row 18's
 // competitor audits, all at step 4 (both flags they need are on from there), and row 17's full
 // render and its failure handler, from step 2 (V2_PIPELINE). S-04's billing job heartbeat joins at
-// step 4 (V2_CHECKS_PUBLIC, the first of its two flags).
+// step 4 (V2_CHECKS_PUBLIC, the first of its two flags). Issue #492's replay of a failed save and its
+// failure handler join from step 2 (V2_PIPELINE).
 describe('the function counts per step, as before CC-GL D2', () => {
   it('are unchanged but for the functions added since', () => {
     expect(functionCountsByStep()).toBe(
-      'after step 1: 5; after step 2: 14; after step 3: 14; after step 4: 41; after step 5: 43',
+      'after step 1: 5; after step 2: 16; after step 3: 16; after step 4: 43; after step 5: 45',
     );
   });
 });

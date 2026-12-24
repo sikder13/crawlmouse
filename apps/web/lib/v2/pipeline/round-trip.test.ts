@@ -8,8 +8,14 @@ import { recordedBuild } from '../../../../../packages/engine/fixtures/v2/build/
 import { applyAllMigrations, freshDb } from '../../../__tests__/helpers/pglite-migrations';
 import { loadCheck } from './load';
 import { pageVantage, persistBuiltCheck, persistCalls } from './persist';
-import { pgliteCheckReader, pglitePersistDb, seedRunningCheck } from './test-support/pglite';
-import type { PageVantage, PersistInput } from './types';
+import {
+  pgliteCheckReader,
+  pglitePersistDb,
+  seedRunningCheck,
+  singleCall,
+  stageForSingleCall,
+} from './test-support/pglite';
+import type { PageVantage, PersistDb, PersistInput } from './types';
 
 /**
  * D12: the engine's build of the recorded site, computed here at run time, persisted into PGlite with
@@ -18,15 +24,16 @@ import type { PageVantage, PersistInput } from './types';
  * are the dataset's four metadata fields (Q2: provenance, as_of, description, engine_derived), and
  * timestamps, compared as instants (the database writes them in its own spelling).
  *
- * D5: a second persist of the same check writes nothing; a finishing call that fails part way leaves
- * nothing of the check in any table it writes; page_results holds each page's vantage from its crawl
+ * D5: a second persist of the same check writes nothing; a persist_built_check that fails part way
+ * leaves nothing of the check in any table it writes, and a staged save that does leaves the check
+ * running, so nothing of it is read back; page_results holds each page's vantage from its crawl
  * row, which the contract's PageResult does not carry; and the built check as the persist step reads it
  * (JSON.parse(serialiseBuilt(built)), from built.json.gz) writes the rows the build in memory writes.
  */
 
 const FIXTURE = resolve(__dirname, '../../fixtures/v2/built-site.json');
 const META = ['provenance', 'as_of', 'description', 'engine_derived'];
-/** The tables persist_built_check writes, with the column that names the check's rows. */
+/** The tables a check's rows are written to, with the column that names the check's rows. */
 const WRITTEN: [string, string][] = [
   ['page_results', 'check_id'],
   ['link_edges', 'check_id'],
@@ -120,16 +127,13 @@ describe('persisting is idempotent (D5)', () => {
   });
 });
 
-describe('persisting is atomic (D5)', () => {
+describe('persist_built_check is atomic (D5)', () => {
   it('a change the database refuses, after the staged rows are moved, leaves nothing of the check anywhere', async () => {
     const calls = persistCalls(input);
-    for (const st of calls.stages)
-      await pglitePersistDb(db).stageCheckRows(calls.checkId, st.collection, st.chunk, st.rows);
+    await stageForSingleCall(db, calls);
     const changes = calls.payload.changes as { severity: unknown }[];
     changes[changes.length - 1]!.severity = null; // changes_severity refuses it
-    await expect(pglitePersistDb(db).persistBuiltCheck(calls.payload)).rejects.toThrow(
-      /changes_severity/,
-    );
+    await expect(singleCall(db, calls.payload)).rejects.toThrow(/changes_severity/);
     expect(await counts()).toEqual(
       Object.fromEntries([...WRITTEN.map(([t]) => [t, 0]), ['measurement_lineages', 0]]),
     );
@@ -140,6 +144,35 @@ describe('persisting is atomic (D5)', () => {
     );
     // The check is still running, with its staging as it was: a retry starts from there.
     expect(rows[0]).toEqual({ status: 'running', staged: calls.stages.length });
+  });
+});
+
+describe('the staged save is not atomic, and shows nothing of the check until its last call (issue #492)', () => {
+  it('a flush the database refuses leaves the check running and unread, and fails the save', async () => {
+    const real = pglitePersistDb(db);
+    const refusing: PersistDb = {
+      ...real,
+      stageCheckRows: (id, collection, chunk, rows) =>
+        real.stageCheckRows(
+          id,
+          collection,
+          chunk,
+          collection === 'changes'
+            ? rows.map((r, i) => (i === 0 ? { ...(r as object), severity: null } : r))
+            : rows,
+        ),
+    };
+    await expect(persistBuiltCheck(refusing, input)).rejects.toThrow(/changes_severity/);
+    const after = await counts();
+    expect(after.changes).toBe(0);
+    expect(after.site_fixes).toBe(built.fixes.length); // flushed before the changes
+    const { rows } = await db.query(`select status from public.checks where id = $1`, [
+      built.check.id,
+    ]);
+    expect(rows).toEqual([{ status: 'running' }]);
+    await expect(loadCheck(pgliteCheckReader(db), built.check.id)).rejects.toThrow(
+      /only a finished or partial check is read back/,
+    );
   });
 });
 

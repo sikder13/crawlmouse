@@ -175,7 +175,20 @@ const ROWS: readonly RowInput[] = [
     trigger: 'inngest/function.cancelled (checkFn)',
     steps: 2,
     stepsHow: 'fail, emit-failed',
-    stepAt: [885, 887],
+    stepAt: [886, 888],
+  },
+  {
+    // Issue #492: one run per replay an operator asks for. A run that fails adds its onFailure's one.
+    file: 'inngest/check-replay.ts',
+    id: 'crawlmouse.check.replay',
+    onFailure: true,
+    callSites: 5,
+    registration: 'V2_PIPELINE',
+    trigger: 'check.replay.requested',
+    steps: 4,
+    stepsHow:
+      'open, persist, emit, finalize; then persist-{k} while page rows or link edges are left',
+    stepAt: [54, 58],
   },
   {
     // Row 17: one run per full render a Pro or Agency member asks for (10 or 30 a month), not per

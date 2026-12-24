@@ -461,6 +461,7 @@ describe('cross-site refusal covers every state change a session or a visitor ca
       'api/fixes/[id]/email-developer',
       'api/fixes/[id]/retest',
       'api/internal/accounts/[id]/sign-in-link',
+      'api/internal/checks/[id]/replay',
       'api/internal/checks/[id]/rerun',
       'api/internal/search',
       'api/me',

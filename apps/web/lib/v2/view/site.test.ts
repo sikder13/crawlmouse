@@ -180,7 +180,11 @@ describe('Site page, example-outfitter.com at as_of', () => {
     expect(hook(rows(bad))).toMatchObject({
       value: `POST ${url} after each staging deploy · deploys in the same 10-minute window share one check`,
       mono: true,
-      secret: true,
+      secret: {
+        address: url,
+        masked: 'https://crawlmouse.com/api/hooks/deploy/x.••••••••',
+        copy: true,
+      },
     });
     expect(hook(rows(bad, viewer, null))).toBeUndefined();
     const owner = bad.seats.find((x) => x.role === 'owner')!;
@@ -224,7 +228,7 @@ describe('Site page, example-outfitter.com at as_of', () => {
     expect(row('From anything else')).toMatchObject({
       value: `curl -X POST '${url}' as the last step of your staging deploy. Each call checks the staging address above, not a preview’s own address.`,
       mono: true,
-      secret: true,
+      secret: { address: url, masked: 'https://crawlmouse.com/api/hooks/deploy/x.••••••••' },
     });
     // Nothing is claimed that the providers' pages do not say: no plan for Netlify, no branch filter.
     const text = rows()

@@ -222,6 +222,27 @@
   overflow-wrap: anywhere;
 }
 
+/* Opened by a #fixes link: the card's head clears the sticky top bar. */
+.fixes {
+  scroll-margin-top: 72px;
+}
+
+/* A masked credential over its Show and Copy controls. */
+.secret {
+  display: grid;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+
+.secretActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  /* A quiet button's own padding, so its label lines up with the value above it. */
+  margin-left: -12px;
+}
+
 /* F-123: Copy, Open and Create, and what a refused Create says. */
 .publicLink {
   display: inline-flex;

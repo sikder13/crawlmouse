@@ -8,9 +8,11 @@ import { PRO_DASHBOARD_COPY as COPY } from '../../../../lib/v2/copy/dashboard-pr
 import { hostSegments } from '../../../../lib/v2/host-breaks';
 import type { HeadlineAction, ProDashboardView } from '../../../../lib/v2/view/dashboard-pro';
 import { AccountFrame } from '../account/AccountFrame';
+import { ActionControl } from '../account/ActionControl';
 import { CardHead, GradeText } from '../account/parts';
 import { Notice, type NoticeView } from '../account/Notice';
 import { PostForm } from '../account/PostForm';
+import { RowMenu } from './RowMenu';
 import shared from '../account/AccountScreen.module.css';
 import styles from './ProDashboardScreen.module.css';
 
@@ -23,6 +25,7 @@ const SITE_COLUMNS: TableColumn[] = [
   { header: 'AI readability' },
   { header: 'This week' },
   { header: 'Next check', numeric: true, mono: true, muted: true },
+  { header: COPY.sites.actionsLabel },
 ];
 
 /** A headline action: the primary one a button, the rest quiet links; the billing portal a form post. */
@@ -142,11 +145,23 @@ function GettingStarted({ g }: { g: NonNullable<ProDashboardView['gettingStarted
   );
 }
 
+/**
+ * The watched sites. A click anywhere on a row opens its site: the host's link is stretched over the
+ * row (`.siteLink`), so the row has one tab stop for it and needs no script. The row's own actions,
+ * in one menu, sit above that link.
+ */
 function Sites({ data }: Props) {
   const { sites } = data;
   return (
     <Card as="section" className={shared.panel}>
-      <CardHead title={COPY.plan.sites} sub={sites.line} />
+      <CardHead title={COPY.plan.sites} sub={sites.line}>
+        {/* With no site yet, the headline and Getting started both link to the card. */}
+        {data.addSite && sites.rows.length ? (
+          <Button href="#add-site" size="sm">
+            {COPY.addSite.title}
+          </Button>
+        ) : null}
+      </CardHead>
       <Table
         shade
         label="Watched sites"
@@ -158,7 +173,9 @@ function Sites({ data }: Props) {
           key: r.key,
           cells: [
             <span key="h" className={styles.siteCell}>
-              <a href={r.href}>{r.host}</a>
+              <a href={r.href} className={styles.siteLink}>
+                {r.host}
+              </a>
               <span className={styles.sched}>{r.schedule}</span>
             </span>,
             <GradeText key="s" grade={r.seo} />,
@@ -167,6 +184,15 @@ function Sites({ data }: Props) {
               {r.week}
             </StatusPill>,
             <span key="n">{r.next ?? '—'}</span>,
+            <RowMenu
+              key="x"
+              label={COPY.sites.actionsLabel}
+              context={`for ${r.host}`}
+              items={r.actions.map((a) => ({
+                key: a.label,
+                control: <ActionControl action={a} variant="quiet" />,
+              }))}
+            />,
           ],
         }))}
       />
@@ -219,7 +245,7 @@ function PlanUse({ data }: Props) {
   );
 }
 
-/** The add-site card: hidden until an `#add-site` link opens it (CSS :target, no script). */
+/** The add-site card, drawn whenever the reader may add a site; `#add-site` links go to it. */
 function AddSite({ add }: { add: NonNullable<ProDashboardView['addSite']> }) {
   return (
     <Card
@@ -249,8 +275,7 @@ function AddSite({ add }: { add: NonNullable<ProDashboardView['addSite']> }) {
         </label>
         <p className={styles.k}>{add.hint}</p>
         <div className={styles.do}>
-          {/* Quiet: the headline holds the page's one accent (rule 3), and it stays on screen
-              while this card is open. */}
+          {/* Quiet: the headline holds the page's one accent (rule 3). */}
           <Button type="submit" variant="quiet">
             {add.submit}
           </Button>

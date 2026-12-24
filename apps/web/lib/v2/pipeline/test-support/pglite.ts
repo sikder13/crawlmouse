@@ -6,27 +6,113 @@
 import type { PGlite, Transaction } from '@electric-sql/pglite';
 import type { BuildInput } from '@crawlmouse/engine/v2/pipeline';
 import type { Site } from '@crawlmouse/types/v2';
+import { applyStagedPersist } from '../../../../__tests__/helpers/staged-persist-fixture';
 import { PERSIST_RPC } from '../columns';
-import { STAGE_RPC } from '../persist';
-import type { CheckReader, PersistDb } from '../types';
+import {
+  BEGIN_RPC,
+  CLEAR_STAGED_RPC,
+  FINISH_RPC,
+  FLUSH_CHUNK_RPC,
+  FLUSH_COLUMN_RPC,
+  FLUSH_SLICE_RPC,
+  STAGE_RPC,
+  STAGE_SLICE_RPC,
+  STAGE_TEXT_RPC,
+  type PersistCalls,
+} from '../persist';
+import type { CheckReader, PersistDb, ReplayState } from '../types';
 
 type Db = PGlite | Transaction;
 
+/** One call of the function `rpc`, its arguments in order; a `::jsonb` parameter is given as JSON. */
+async function callRpc(db: Db, rpc: string, params: string, args: unknown[]): Promise<unknown> {
+  const { rows } = await db.query<{ answer: unknown }>(
+    `select public.${rpc}(${params}) as answer`,
+    args,
+  );
+  return rows[0]!.answer;
+}
+
+/**
+ * persist_built_check, the one call that wrote a check before issue #492, over `payload`. No code of
+ * the application calls it: the tests of the function and of the same rows either way do.
+ */
+export const singleCall = (db: Db, payload: unknown): Promise<unknown> =>
+  callRpc(db, PERSIST_RPC, '$1::jsonb', [JSON.stringify(payload)]);
+
+/** Stages the access tests of `calls` for `singleCall`, as the writer did before issue #492. */
+export async function stageForSingleCall(db: Db, calls: PersistCalls): Promise<void> {
+  for (const s of calls.stages)
+    await pglitePersistDb(db).stageCheckRows(calls.checkId, s.collection, s.chunk, s.rows);
+}
+
+/** The databases this port has seen to have the staged-persist functions, or is giving them to. */
+const staged = new WeakMap<Db, Promise<void>>();
+
+/**
+ * TEMPORARY, with the fixture (issue #492): a PGlite database with the repository's migrations alone
+ * lacks the staged-persist functions, so the port applies the approved SQL to it before its first
+ * call. One that has them, applied by its test or, later, by the migration, is left as it is.
+ */
+function withStagedPersist(db: Db): Promise<void> {
+  const seen = staged.get(db);
+  if (seen) return seen;
+  const applied = (async () => {
+    const { rows } = await db.query<{ has: boolean }>(
+      `select exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                       where n.nspname = 'public' and p.proname = $1) as has`,
+      [FINISH_RPC],
+    );
+    if (!rows[0]!.has) await applyStagedPersist(db);
+  })();
+  staged.set(db, applied);
+  return applied;
+}
+
 export function pglitePersistDb(db: Db): PersistDb {
+  const callStaged = async (rpc: string, params: string, args: unknown[]) => {
+    await withStagedPersist(db);
+    return callRpc(db, rpc, params, args);
+  };
   return {
-    async stageCheckRows(checkId, collection, chunk, rows) {
-      const { rows: answer } = await db.query<{ staged: unknown }>(
-        `select public.${STAGE_RPC}($1, $2, $3, $4::jsonb) as staged`,
-        [checkId, collection, chunk, JSON.stringify(rows)],
+    stageCheckRows: (checkId, collection, chunk, rows) =>
+      callStaged(STAGE_RPC, '$1, $2, $3, $4::jsonb', [
+        checkId,
+        collection,
+        chunk,
+        JSON.stringify(rows),
+      ]),
+    stageCheckText: (checkId, collection, chunk, parts) =>
+      callStaged(STAGE_TEXT_RPC, '$1, $2, $3, $4::jsonb', [
+        checkId,
+        collection,
+        chunk,
+        JSON.stringify(parts),
+      ]),
+    stageCheckRowSlice: (checkId, collection, rowIndex, chunk, parts) =>
+      callStaged(STAGE_SLICE_RPC, '$1, $2, $3, $4, $5::jsonb', [
+        checkId,
+        collection,
+        rowIndex,
+        chunk,
+        JSON.stringify(parts),
+      ]),
+    clearStagedCheck: (checkId) => callStaged(CLEAR_STAGED_RPC, '$1', [checkId]),
+    beginStagedPersist: (payload) => callStaged(BEGIN_RPC, '$1::jsonb', [JSON.stringify(payload)]),
+    flushCheckChunk: (checkId, collection, chunk) =>
+      callStaged(FLUSH_CHUNK_RPC, '$1, $2, $3', [checkId, collection, chunk]),
+    flushCheckRowSlice: (checkId, collection, rowIndex) =>
+      callStaged(FLUSH_SLICE_RPC, '$1, $2, $3', [checkId, collection, rowIndex]),
+    flushCheckColumn: (checkId, column) =>
+      callStaged(FLUSH_COLUMN_RPC, '$1, $2', [checkId, column]),
+    finishStagedCheck: (payload) => callStaged(FINISH_RPC, '$1::jsonb', [JSON.stringify(payload)]),
+    async replayState(checkId) {
+      await withStagedPersist(db);
+      const { rows } = await db.query<ReplayState>(
+        `select status, failure_reason, persist_replay from public.checks where id = $1`,
+        [checkId],
       );
-      return answer[0]!.staged;
-    },
-    async persistBuiltCheck(payload) {
-      const { rows } = await db.query<{ answer: unknown }>(
-        `select public.${PERSIST_RPC}($1::jsonb) as answer`,
-        [JSON.stringify(payload)],
-      );
-      return rows[0]!.answer;
+      return rows[0] ?? null;
     },
     // F-330, as the service role does it through PostgREST (persist.ts supabasePersistDb).
     async rowTarget(checkId, fetching, identity) {

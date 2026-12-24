@@ -189,6 +189,13 @@ export const ROUTE_POLICIES: readonly RoutePolicy[] = [
     class: 'operator',
     origin: 'strict',
   },
+  // Issue #492: the replay of a check whose save failed.
+  {
+    route: 'api/internal/checks/[id]/replay',
+    methods: ['POST'],
+    class: 'operator',
+    origin: 'strict',
+  },
   {
     route: 'api/internal/accounts/[id]/sign-in-link',
     methods: ['POST'],

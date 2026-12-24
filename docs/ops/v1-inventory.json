@@ -1857,6 +1857,22 @@
     },
     {
       "kind": "route",
+      "path": "app/api/internal/checks/[id]/replay/route.ts",
+      "ruling": "keep",
+      "reason": "the operator's replay of a check whose save failed, from its stored built file (issue #492)",
+      "evidence": "apps/web/lib/security/route-policy.ts:191",
+      "checks": {
+        "input": "pass — [id] a uuid (:25); no body is read",
+        "output": "pass — 404 for anyone but an operator before anything is read (:22-23); answers a fixed code, nothing of the check",
+        "cache": "pass — POST",
+        "redirect": "n/a — answers JSON",
+        "errors": "pass — 404 for an unknown check (:27); 409 with a fixed code for a refusal (:29); 503 with the pipeline off (:28)",
+        "escaping": "n/a — no HTML output (JSON, plain text or a redirect)",
+        "abuse": "pass — operators only; one run per check at a time, and begin_staged_persist refuses a check that is not failed persist_failed; nothing is crawled"
+      }
+    },
+    {
+      "kind": "route",
       "path": "app/api/internal/accounts/[id]/sign-in-link/route.ts",
       "ruling": "keep",
       "reason": "the support console's re-send of a sign-in link (CC-33 D2)",

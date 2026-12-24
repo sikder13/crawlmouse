@@ -11,29 +11,52 @@ import { recordedBuild } from '../../../../../packages/engine/fixtures/v2/build/
 import { applyAllMigrations, freshDb } from '../../../__tests__/helpers/pglite-migrations';
 import { personalAccount, signUp } from '../../../__tests__/helpers/v2-check-tables';
 import {
+  applyStagedPersist,
+  STAGED_PERSIST_FUNCTIONS,
+} from '../../../__tests__/helpers/staged-persist-fixture';
+import {
   CHUNK_BYTES,
   PIECES_PER_STEP,
   PIECE_CUT,
   chunked,
   edgePieces,
+  jsonbBytes,
   pageVantage,
   persistBuiltCheck,
   persistCalls,
   persistStep,
   rowPieces,
   supabasePersistDb,
+  type Flush,
+  type StagedPiece,
 } from './persist';
 import { loadCheck } from './load';
-import { pgliteCheckReader, pglitePersistDb, seedRunningCheck } from './test-support/pglite';
+import {
+  GROWN_SHAPES,
+  grownInput,
+  jsonBytes,
+  moreFixes,
+  payloadBytes,
+  text,
+} from './test-support/grown-built';
+import {
+  pgliteCheckReader,
+  pglitePersistDb,
+  seedRunningCheck,
+  singleCall,
+  stageForSingleCall,
+} from './test-support/pglite';
 import type { PageVantage, PersistDb, PersistInput, RowTarget } from './types';
 
 /**
- * The one writer (D5): persistBuiltCheck parses every row before any call, stages the bulk rows in
- * chunks (stage_check_rows), and persist_built_check (migration 008) writes the check whole or
- * refuses. The check is the engine's own build of the
- * recorded site (packages/engine/fixtures/v2/build), so the rows are what the pipeline will send.
- * Reading a persisted check back, idempotency and atomicity are round-trip.test.ts; a site's second
- * check, persisted over its first, is recheck.test.ts.
+ * The one writer (D5): persistBuiltCheck parses every row before any call, writes the page rows and
+ * link edges in pieces, and saves the rest staged in pieces and flushed, the check finished by the
+ * last call (issue #492). The check is the engine's own build of the recorded site
+ * (packages/engine/fixtures/v2/build), so the rows are what the pipeline will send. The tests of
+ * persist_built_check, the one call that wrote the rest before, are kept: the function stays.
+ * Reading a persisted check back and idempotency are round-trip.test.ts; a site's second check,
+ * persisted over its first, is recheck.test.ts; an 11 MB result on a real Postgres is
+ * scripts/db/persist-large-result.test.ts.
  */
 
 const crawlRows = (batches: readonly unknown[]): CrawlPage[] =>
@@ -48,6 +71,7 @@ beforeAll(async () => {
   vantage = pageVantage(crawlRows(input.batches));
   base = await freshDb();
   await applyAllMigrations(base);
+  await applyStagedPersist(base);
 }, 120_000);
 
 const inputOf = (b: BuiltCheck = built): PersistInput => ({
@@ -69,23 +93,60 @@ function recording(
   /** What `storedRows` answers, in turn; the built check's own counts, running, when left out. */
   storedAnswers: { status: string; page_results: number; link_edges: number }[] = [],
 ) {
+  /** What finish_staged_check was sent. */
   const sent: unknown[] = [];
-  const stages: [string, string, number, readonly unknown[]][] = [];
-  /** Every call, in order: `target`, `pages`, `edges`, `stage`, `persist`. */
+  /** What begin_staged_persist was sent. */
+  const begun: unknown[] = [];
+  /** Every piece staged, in order. */
+  const stages: StagedPiece[] = [];
+  const flushes: Flush[] = [];
+  /** The check each staged piece and flush named. */
+  const ids = new Set<string>();
+  /** Every call: `target`, `pages`, `edges`, `count`, `clear`, `stage`, `begin`, `flush`, `finish`. */
   const order: string[] = [];
   const pieces: (readonly Record<string, unknown>[])[] = [];
   const pagePieces: (readonly Record<string, unknown>[])[] = [];
   const identities: unknown[] = [];
+  const stage = (checkId: string, piece: StagedPiece) => {
+    order.push('stage');
+    ids.add(checkId);
+    stages.push(piece);
+    return staged;
+  };
+  const flush = (checkId: string, f: Flush) => {
+    order.push('flush');
+    ids.add(checkId);
+    flushes.push(f);
+    return { flushed: true };
+  };
   const db: PersistDb = {
-    async stageCheckRows(checkId, collection, chunk, rows) {
-      order.push('stage');
-      stages.push([checkId, collection, chunk, rows]);
-      return staged;
+    stageCheckRows: async (id, collection, chunk, rows) =>
+      stage(id, { kind: 'rows', collection, chunk, rows: [...rows] }),
+    stageCheckText: async (id, collection, chunk, parts) =>
+      stage(id, { kind: 'text', collection, chunk, parts: [...parts] }),
+    stageCheckRowSlice: async (id, collection, rowIndex, chunk, parts) =>
+      stage(id, { kind: 'slice', collection, rowIndex, chunk, parts: [...parts] }),
+    async clearStagedCheck() {
+      order.push('clear');
+      return 0;
     },
-    async persistBuiltCheck(payload) {
-      order.push('persist');
+    async beginStagedPersist(payload) {
+      order.push('begin');
+      begun.push(payload);
+      return { ready: true, written: false };
+    },
+    flushCheckChunk: async (id, collection, chunk) =>
+      flush(id, { kind: 'rows', collection, chunk }),
+    flushCheckRowSlice: async (id, collection, rowIndex) =>
+      flush(id, { kind: 'slice', collection, rowIndex }),
+    flushCheckColumn: async (id, column) => flush(id, { kind: 'column', column }),
+    async finishStagedCheck(payload) {
+      order.push('finish');
       sent.push(payload);
       return answer;
+    },
+    async replayState() {
+      return null;
     },
     async rowTarget(_checkId, _fetching, identity) {
       order.push('target');
@@ -111,15 +172,53 @@ function recording(
       );
     },
   };
-  return { db, sent, stages, order, pieces, pagePieces, identities };
+  return { db, sent, begun, stages, flushes, ids, order, pieces, pagePieces, identities };
 }
 
+/** `parts`, base64 slices of one JSON text, read back. */
+const parsed = (parts: readonly string[]): unknown =>
+  JSON.parse(Buffer.concat(parts.map((p) => Buffer.from(p, 'base64'))).toString('utf8'));
+
+/** The final payload's fields as the database puts them back together from `stages`. */
+function joined(stages: readonly StagedPiece[]): Record<string, unknown> {
+  const text: Record<string, string[]> = {};
+  const whole: Record<string, unknown[]> = {};
+  const sliced: Record<string, Map<number, string[]>> = {};
+  for (const s of stages) {
+    if (s.kind === 'rows') (whole[s.collection] ??= []).push(...s.rows);
+    else if (s.kind === 'text') (text[s.collection] ??= []).push(...s.parts);
+    else {
+      const rows = (sliced[s.collection] ??= new Map());
+      rows.set(s.rowIndex, [...(rows.get(s.rowIndex) ?? []), ...s.parts]);
+    }
+  }
+  const out: Record<string, unknown> = {};
+  for (const c of ['access_tests', 'fixes', 'fix_events', 'changes', 'read']) {
+    const rows = [...(whole[c] ?? [])];
+    for (const [index, parts] of [...(sliced[c] ?? [])].sort(([a], [b]) => a - b))
+      rows.splice(index, 0, parsed(parts));
+    out[c] = rows;
+  }
+  const check: Record<string, unknown> = {};
+  for (const [name, parts] of Object.entries(text)) {
+    if (name.startsWith('check.')) check[name.slice('check.'.length)] = parsed(parts);
+    else if (name === 'check') Object.assign(check, parsed(parts));
+    else out[name] = parsed(parts);
+  }
+  return { ...out, check };
+}
+
+/** The bytes of a staged piece as stage_check_rows and the two slice functions bound it. */
+const pieceBytes = (p: StagedPiece): number =>
+  p.kind === 'rows' ? jsonbBytes(p.rows) : Math.max(...p.parts.map((s) => s.length));
+
 describe('persistBuiltCheck: what it sends', () => {
-  it('every row the builder made: the bulk rows staged in order, each page with its crawl row’s vantage, the rest in the last call', async () => {
-    const { db, sent, stages, order, pieces, pagePieces, identities } = recording({
-      written: true,
-      counts: { page_results: 0, link_edges: 0 },
-    });
+  it('every row the builder made: the pages, each with its crawl row’s vantage, and edges in pieces, the rest staged, begun, flushed and finished', async () => {
+    const { db, sent, begun, stages, flushes, ids, order, pieces, pagePieces, identities } =
+      recording({
+        written: true,
+        counts: { page_results: 0, link_edges: 0 },
+      });
     const outcome = await persistBuiltCheck(db, inputOf());
     // The page and edge counts are the rows written before the call, which moved none (F-330).
     expect(outcome).toEqual({
@@ -137,13 +236,12 @@ describe('persistBuiltCheck: what it sends', () => {
         started_at: built.check.started_at,
       },
     ]);
-    const stagedRows = (collection: string) =>
-      stages.filter(([, c]) => c === collection).flatMap(([, , , rows]) => rows);
-    expect(stages.every(([id]) => id === built.check.id)).toBe(true);
+    expect([...ids]).toEqual([built.check.id]);
     // F-330: no page row or edge is staged; every one is written, in order, with the check's month
     // and its fetching lineage, each page with its crawl row's vantage, before anything is staged.
-    expect(stagedRows('page_results')).toEqual([]);
-    expect(stagedRows('link_edges')).toEqual([]);
+    expect(
+      stages.filter((s) => s.collection === 'page_results' || s.collection === 'link_edges'),
+    ).toEqual([]);
     expect(pagePieces.flat()).toEqual(
       built.page_results.map((page) => ({
         ...page,
@@ -160,18 +258,33 @@ describe('persistBuiltCheck: what it sends', () => {
       ...pagePieces.map(() => 'pages'),
       ...pieces.map(() => 'edges'),
       'count',
+      'clear',
       ...stages.map(() => 'stage'),
-      'persist',
+      'begin',
+      ...flushes.map(() => 'flush'),
+      'finish',
     ]);
-    expect(stagedRows('access_tests')).toEqual(built.access_tests);
-    for (const collection of ['access_tests'])
-      expect(stages.filter(([, c]) => c === collection).map(([, , n]) => n)).toEqual([
-        ...Array(stages.filter(([, c]) => c === collection).length).keys(),
-      ]);
-    expect(sent).toHaveLength(1);
-    const p = sent[0] as Record<string, unknown>;
+    const of = (collection: string) => stages.filter((s) => s.collection === collection);
+    const chunks = (collection: string) => of(collection).length;
+    // Each field's pieces are numbered from 0, in the order they are staged.
+    for (const collection of new Set(stages.map((s) => s.collection)))
+      expect(of(collection).map((s) => s.chunk)).toEqual([...Array(chunks(collection)).keys()]);
+    // The finishing call names the check, and begin_staged_persist how many pieces were staged.
+    expect(sent).toEqual([{ check_id: built.check.id }]);
+    const { pieces: stated, ...rest } = begun[0] as Record<string, Record<string, unknown>>;
+    expect(rest).toEqual({ check_id: built.check.id, row_slices: {} });
+    for (const [collection, { chunks: n }] of Object.entries(stated!) as [
+      string,
+      { chunks: number },
+    ][])
+      expect(n, collection).toBe(chunks(collection));
+    // Its access tests' numbers it reads from the staged `staged` field.
+    expect(Object.keys(stated!).sort()).toEqual(
+      [...new Set(stages.map((s) => s.collection))].filter((c) => c !== 'access_tests').sort(),
+    );
+    const { access_tests, ...p } = joined(stages);
+    expect(access_tests).toEqual(built.access_tests);
     expect(p.check).toEqual(built.check);
-    const chunks = (collection: string) => stages.filter(([, c]) => c === collection).length;
     expect(p.staged).toEqual({
       page_results: { chunks: 0, rows: 0 },
       link_edges: { chunks: 0, rows: 0 },
@@ -234,13 +347,13 @@ describe('persistBuiltCheck: what it sends', () => {
 
   // Inbox 084: a check built before coverage.stopped was kept, and persisted after the deploy.
   it('persists a check built before coverage.stopped, with stopped: null', async () => {
-    const { db, sent } = recording();
+    const { db, stages } = recording();
     const older = structuredClone(built);
     const { stopped: _stopped, ...coverage } = older.check.coverage!;
     void _stopped;
     (older.check as { coverage: unknown }).coverage = coverage;
     await persistBuiltCheck(db, inputOf(older));
-    expect(JSON.stringify(sent.at(-1))).toContain('"stopped":null');
+    expect((joined(stages).check as BuiltCheck['check']).coverage!.stopped).toBeNull();
   });
 
   it('refuses a page with no vantage, before any call', async () => {
@@ -326,6 +439,224 @@ describe('persistBuiltCheck: what it sends', () => {
       persistBuiltCheck(recording(undefined, { staged: 1 }).db, inputOf()),
     ).rejects.toThrow();
   });
+
+  it.each([
+    ['beginStagedPersist', { written: false }],
+    ['beginStagedPersist', { ready: false, refused: 'other' }],
+    ['flushCheckChunk', null],
+    ['flushCheckColumn', { written: 3 }],
+  ] as const)('refuses an answer of %s it does not know: %j', async (method, answer) => {
+    const { db, sent } = recording();
+    const odd = { ...db, [method]: async () => answer };
+    await expect(persistBuiltCheck(odd, inputOf())).rejects.toThrow();
+    expect(sent).toEqual([]);
+  });
+
+  it.each([
+    ['begin_staged_persist', { beginStagedPersist: { ready: false, written: false } }, 0],
+    ['the first flush', { flushCheckChunk: { flushed: false, already_finished: true } }, 1],
+  ])(
+    'stops at %s when it answers that the check is written, and still asks the last call',
+    async (_label, answers, flushed) => {
+      const { db, sent, order } = recording({ written: false, counts: {} });
+      const calls: string[] = [];
+      const over = Object.fromEntries(
+        Object.entries(answers).map(([method, answer]) => [
+          method,
+          async () => {
+            calls.push(method);
+            return answer;
+          },
+        ]),
+      );
+      expect((await persistBuiltCheck({ ...db, ...over }, inputOf())).written).toBe(false);
+      expect(calls).toHaveLength(1);
+      expect(order.filter((o) => o === 'flush').length + (flushed ? calls.length : 0)).toBe(
+        flushed,
+      );
+      expect(sent).toHaveLength(1);
+    },
+  );
+});
+
+// Issue #492: a big site's final payload, in pieces.
+describe('the staged save: the pieces', () => {
+  /** The fields of the final payload the contract lets grow, each grown past one piece. */
+  function grownEverywhere(): PersistInput {
+    const MORE = 1.2 * CHUNK_BYTES;
+    const fixes = [...built.fixes, ...moreFixes(built.fixes, 300, 4_096)];
+    const at = built.check.finished_at!;
+    const template = built.changes[0]!;
+    const many = <T>(row: (i: number) => T) =>
+      Array.from({ length: Math.ceil(MORE / jsonBytes(row(0))) }, (_, i) => row(i));
+    const check = built.check;
+    const key = (i: number) => `/${text(200, `key ${i}`).replaceAll('\n', '-')}`;
+    const input = grownInput(grownInput(inputOf(), 'diff_inputs', MORE), 'crawlers', MORE);
+    return {
+      ...input,
+      map_path: `anon/${text(MORE, 'map').replaceAll('\n', '-')}`,
+      read: many(() => ({ fix_id: randomUUID(), last_event_id: randomUUID() })),
+      built: {
+        ...input.built,
+        fixes,
+        fix_events: many(() => ({
+          id: randomUUID(),
+          fix_id: fixes[0]!.id,
+          at,
+          kind: 'reopened' as const,
+          check_id: check.id,
+        })),
+        changes: many(() => ({ ...template, id: randomUUID() })),
+        check: {
+          ...input.built.check,
+          coverage: {
+            ...check.coverage!,
+            templates: many((i) => ({ template_key: key(i), label: 'x', pages: 1 })),
+          },
+          without_js: {
+            ...check.without_js!,
+            readable: {
+              measured_pages: 1,
+              graded_pages: 1,
+              groups_measured: 1,
+              groups_total: 1,
+              covered_pages: 1,
+              below_floor: { coverage: false, renders: false, large_group: true },
+              large_groups: many((i) => ({ key: key(i), pages: 1, measured: 0 })),
+            },
+          },
+          content: {
+            ...check.content!,
+            checks: check.content!.checks.map((c, n) =>
+              n === 0
+                ? {
+                    ...c,
+                    by_template: many((i) => ({ template_key: key(i), passing: 1, total: 1 })),
+                  }
+                : c,
+            ),
+          },
+          signals: many((i) => ({ ...check.signals[0]!, evidence: text(300, `signal ${i}`) })),
+          stack: {
+            frontend: null,
+            backend: null,
+            edge: { vendor: text(MORE, 'vendor'), detected_from: 'x' },
+          },
+          competitors: many((i) => ({
+            host: `site-${i}.test`,
+            crawlers_with_access: 0,
+            crawlers_tested: 0,
+            text_share: null,
+            product_schema: null,
+            technical_seo: null,
+            ai_readability: null,
+            signals_present: null,
+          })),
+        },
+      },
+    };
+  }
+
+  it('every final payload field is written in bounded pieces', async () => {
+    const input = grownEverywhere();
+    const { payload, checkId } = persistCalls(input);
+    const { db, stages, begun, flushes, sent } = recording();
+    await persistBuiltCheck(db, input);
+    // Every field arrives whole: the check with each of its columns, and each other field.
+    const { access_tests, ...fields } = joined(stages);
+    expect(Object.keys(fields).sort()).toEqual(Object.keys(payload).sort());
+    for (const [name, value] of Object.entries(payload)) expect(fields[name], name).toEqual(value);
+    expect(access_tests).toEqual(built.access_tests);
+    // No piece is over the bound, nor any other request the save makes.
+    expect(Math.max(...stages.map(pieceBytes))).toBeLessThanOrEqual(CHUNK_BYTES);
+    for (const request of [begun[0], ...flushes, sent[0]])
+      expect(jsonBytes(request)).toBeLessThan(64 * 1024);
+    // Each field the contract bounds no length of takes several.
+    const count = (name: string) => stages.filter((s) => s.collection === name).length;
+    const several = [
+      ...['fixes', 'fix_events', 'changes', 'read', 'access_tests', 'diff_inputs', 'map_path'],
+      ...['coverage', 'without_js', 'content', 'signals', 'crawlers', 'stack', 'competitors'].map(
+        (c) => `check.${c}`,
+      ),
+    ];
+    for (const name of several) expect(count(name), name).toBeGreaterThan(1);
+    // The others are one small piece each.
+    const one = ['check', 'check.technical_seo', 'check.ai_readability', 'check.structure'].concat([
+      'lineages',
+      'usage_event',
+      'staged',
+    ]);
+    for (const name of one) expect(count(name), name).toBe(1);
+    expect(new Set(stages.map((s) => s.collection))).toEqual(new Set([...several, ...one]));
+    // The fixes are flushed before any event or change, which name them.
+    const flushed = flushes.map((f) => (f.kind === 'column' ? f.column : f.collection));
+    expect(flushed.lastIndexOf('fixes')).toBeLessThan(flushed.indexOf('fix_events'));
+    expect(flushed.lastIndexOf('fixes')).toBeLessThan(flushed.indexOf('changes'));
+    expect(sent).toEqual([{ check_id: checkId }]);
+  });
+
+  it('a single value larger than the bound is cut into slices', async () => {
+    const input = grownInput(inputOf(), 'one_fix', 2.5 * CHUNK_BYTES);
+    const at = input.built.fixes.findIndex((f) => jsonBytes(f) > CHUNK_BYTES);
+    expect(at, 'anti-vacuity: one fix is over the bound').toBeGreaterThanOrEqual(0);
+    const { db, stages, flushes, begun } = recording();
+    await persistBuiltCheck(db, input);
+    const slices = stages.filter((s) => s.kind === 'slice');
+    expect(slices.map((s) => [s.collection, s.rowIndex, s.chunk])).toEqual(
+      slices.map((_, chunk) => ['fixes', at, chunk]),
+    );
+    expect(slices.length).toBeGreaterThan(2);
+    expect(Math.max(...stages.map(pieceBytes))).toBeLessThanOrEqual(CHUNK_BYTES);
+    // The other fixes are whole rows; the sliced one goes back to its place among them.
+    expect(joined(stages).fixes).toEqual(input.built.fixes);
+    expect(flushes).toContainEqual({ kind: 'slice', collection: 'fixes', rowIndex: at });
+    expect(begun[0]).toMatchObject({
+      pieces: { fixes: { rows: input.built.fixes.length - 1 } },
+      row_slices: {
+        fixes: [{ row_index: at, chunks: slices.length, bytes: jsonBytes(input.built.fixes[at]) }],
+      },
+    });
+    // And one value of a field: diff_inputs' robots.txt text.
+    const long = recording();
+    await persistBuiltCheck(long.db, grownInput(inputOf(), 'diff_inputs', 2.5 * CHUNK_BYTES));
+    const parts = long.stages.filter((s) => s.collection === 'diff_inputs');
+    expect(parts.length).toBeGreaterThan(2);
+    expect(Math.max(...parts.map(pieceBytes))).toBeLessThanOrEqual(CHUNK_BYTES);
+  });
+
+  it.each(GROWN_SHAPES)(
+    'the finishing call stays small for an 11 MB result (in %s)',
+    async (shape) => {
+      const input = grownInput(inputOf(), shape, 11 * 1024 * 1024);
+      expect(payloadBytes(input), 'anti-vacuity').toBeGreaterThan(11 * 1024 * 1024);
+      const { db, sent, begun, stages } = recording();
+      await persistBuiltCheck(db, input);
+      // finish_staged_check takes the check's id; the counts go to begin_staged_persist.
+      expect(sent).toEqual([{ check_id: built.check.id }]);
+      expect(jsonBytes(begun[0])).toBeLessThan(8 * 1024);
+      expect(Math.max(...stages.map(pieceBytes))).toBeLessThanOrEqual(CHUNK_BYTES);
+    },
+  );
+
+  it('a piece is whole rows up to the bound of the database’s own text of them, and no further', () => {
+    // Rows whose jsonb text is longer than their JSON: a space after each comma and colon.
+    const input = inputOf({
+      ...built,
+      fix_events: Array.from({ length: 9_000 }, () => ({
+        id: randomUUID(),
+        fix_id: built.fixes[0]!.id,
+        at: built.check.finished_at!,
+        kind: 'reopened' as const,
+        check_id: built.check.id,
+      })),
+    });
+    const events = persistCalls(input).staged.pieces.filter((p) => p.collection === 'fix_events');
+    expect(events.length).toBeGreaterThan(2);
+    for (const p of events) expect(pieceBytes(p)).toBeLessThanOrEqual(CHUNK_BYTES);
+    expect(Math.max(...events.map((p) => (p.kind === 'rows' ? p.rows.length : 0)))).toBeLessThan(
+      PIECE_CUT.rows + 1,
+    );
+  });
 });
 
 // F-330: a persist step writes at most PIECES_PER_STEP pieces; the check's rows may take several.
@@ -358,7 +689,7 @@ describe('persistStep: the rows across steps', () => {
     seen.forEach((calls_, i) => {
       const rowCalls = calls_.filter((o) => o === 'pages' || o === 'edges');
       expect(rowCalls.map(tableOf)).toEqual([calls.pieces[i]!.table]);
-      expect(calls_.includes('persist')).toBe(i === seen.length - 1);
+      expect(calls_.includes('finish')).toBe(i === seen.length - 1);
       expect(calls_.includes('stage')).toBe(i === seen.length - 1);
     });
     expect(sent).toHaveLength(1);
@@ -396,7 +727,12 @@ describe('persistStep: the rows across steps', () => {
     const { db, order } = recording();
     const step = await persistStep(db, inputOf(), { from: calls.pieces.length });
     expect(step.next).toBeNull();
-    expect(order.filter((o) => o !== 'stage')).toEqual(['count', 'persist']);
+    expect(order.filter((o) => o !== 'stage' && o !== 'flush')).toEqual([
+      'count',
+      'clear',
+      'begin',
+      'finish',
+    ]);
   });
 
   // QA B3 on #219: the finishing call is made only when the stored rows are the built check's.
@@ -608,21 +944,58 @@ describe('supabasePersistDb', () => {
     ]);
   });
 
-  it('calls persist_built_check with the payload as p, and returns its answer', async () => {
-    const { sb, calls } = client({ data: { written: false, counts: {} }, error: null });
-    expect(await supabasePersistDb(sb).persistBuiltCheck({ a: 1 })).toEqual({
-      written: false,
-      counts: {},
-    });
-    expect(calls).toEqual([['persist_built_check', { p: { a: 1 } }]]);
-  });
+  // The argument names are the approved functions' own (scripts/db/fixtures/e2-staged-persist…sql).
+  it.each<[string, (db: PersistDb) => Promise<unknown>, Record<string, unknown>]>([
+    [
+      'stage_check_text',
+      (d) => d.stageCheckText('c', 'check.signals', 1, ['eA==']),
+      { p_check: 'c', p_collection: 'check.signals', p_chunk: 1, p_parts: ['eA=='] },
+    ],
+    [
+      'stage_check_row_slice',
+      (d) => d.stageCheckRowSlice('c', 'fixes', 7, 1, ['eA==']),
+      { p_check: 'c', p_collection: 'fixes', p_row_index: 7, p_chunk: 1, p_parts: ['eA=='] },
+    ],
+    ['clear_staged_check', (d) => d.clearStagedCheck('c'), { p_check: 'c' }],
+    ['begin_staged_persist', (d) => d.beginStagedPersist({ a: 1 }), { p: { a: 1 } }],
+    [
+      'flush_check_chunk',
+      (d) => d.flushCheckChunk('c', 'fixes', 2),
+      { p_check: 'c', p_collection: 'fixes', p_chunk: 2 },
+    ],
+    [
+      'flush_check_row_slice',
+      (d) => d.flushCheckRowSlice('c', 'fixes', 7),
+      { p_check: 'c', p_collection: 'fixes', p_row_index: 7 },
+    ],
+    [
+      'flush_check_column',
+      (d) => d.flushCheckColumn('c', 'diff_inputs'),
+      { p_check: 'c', p_column: 'diff_inputs' },
+    ],
+    ['finish_staged_check', (d) => d.finishStagedCheck({ a: 1 }), { p: { a: 1 } }],
+  ])(
+    'calls %s with its arguments, returns its answer and throws its error',
+    async (fn, call, args) => {
+      const { sb, calls } = client({ data: { any: 1 }, error: null });
+      expect(await call(supabasePersistDb(sb))).toEqual({ any: 1 });
+      expect(calls).toEqual([[fn, args]]);
+      const failing = client({
+        data: null,
+        error: { code: '55000', message: 'check x is queued, not running' },
+      });
+      await expect(call(supabasePersistDb(failing.sb))).rejects.toThrow(
+        new RegExp(`^${fn}: 55000 check x is queued, not running$`),
+      );
+    },
+  );
 
-  it('throws on an error, naming its code and message', async () => {
-    const { sb } = client({
-      data: null,
-      error: { code: '55000', message: 'persist_built_check: check x is queued, not running' },
-    });
-    await expect(supabasePersistDb(sb).persistBuiltCheck({})).rejects.toThrow(/55000.*not running/);
+  it('replayState reads the check’s status, its reason and whether it is being replayed; null for none', async () => {
+    const row = { status: 'failed', failure_reason: 'persist_failed', persist_replay: false };
+    const { sb, calls } = chained({ checks: [row] });
+    expect(await supabasePersistDb(sb).replayState('c')).toEqual(row);
+    expect(calls).toEqual(['from checks']);
+    expect(await supabasePersistDb(chained({ checks: [] }).sb).replayState('c')).toBeNull();
   });
 
   /**
@@ -801,7 +1174,7 @@ const count = async (table: string, column = 'check_id', value = built.check.id)
     )
   ).rows[0]!.n;
 
-describe('persist_built_check, through persistBuiltCheck', () => {
+describe('the check’s rows on the database, through persistBuiltCheck', () => {
   beforeEach(async () => {
     db = (await base.clone()) as PGlite;
   });
@@ -980,11 +1353,8 @@ describe('persist_built_check, through persistBuiltCheck', () => {
     expect(await count('page_results')).toBe(0);
   });
 
-  /** Stages every chunk of `calls` as persistBuiltCheck would, through `pdb`. */
-  async function stageAll(calls: ReturnType<typeof persistCalls>) {
-    for (const st of calls.stages)
-      await pglitePersistDb(db).stageCheckRows(calls.checkId, st.collection, st.chunk, st.rows);
-  }
+  /** Stages the access tests of `calls`, as the writer did for persist_built_check. */
+  const stageAll = (calls: ReturnType<typeof persistCalls>) => stageForSingleCall(db, calls);
   const staged = async () =>
     (
       await db.query<{ collection: string; chunk: number; n: number }>(
@@ -1000,9 +1370,16 @@ describe('persist_built_check, through persistBuiltCheck', () => {
     const tests = calls.stages.find((st) => st.collection === 'access_tests')!;
     (tests.rows[3] as { check_id: string }).check_id = randomUUID();
     await stageAll(calls);
-    await expect(pglitePersistDb(db).persistBuiltCheck(calls.payload)).rejects.toThrow(
-      /another check or site/,
+    await expect(singleCall(db, calls.payload)).rejects.toThrow(/another check or site/);
+    // And the staged save, in the flush of the piece that holds it.
+    const input = inputOf();
+    const access_tests = input.built.access_tests.map((t, i) =>
+      i === 3 ? { ...t, check_id: randomUUID() } : t,
     );
+    await expect(
+      persistBuiltCheck(pglitePersistDb(db), { ...input, built: { ...input.built, access_tests } }),
+    ).rejects.toThrow(/names another check/);
+    expect(await count('access_tests')).toBe(0);
   });
 
   // F-330: the edges are written by row before the RPC, so the app refuses one naming another check,
@@ -1073,8 +1450,145 @@ describe('persist_built_check, through persistBuiltCheck', () => {
 
   it('the finished write leaves no staging behind', async () => {
     await seedRunningCheck(db, site(), checkOf());
-    await persistBuiltCheck(pglitePersistDb(db), inputOf());
+    await persistBuiltCheck(pglitePersistDb(db), grownInput(inputOf(), 'one_fix', 2 * CHUNK_BYTES));
     expect(await staged()).toEqual([]);
+    expect(await count('persist_row_slices')).toBe(0);
+    expect(await count('persist_state')).toBe(0);
+  });
+
+  it('repeated pieces and a repeated finishing call change nothing', async () => {
+    await seedRunningCheck(db, site(), checkOf());
+    const pdb = pglitePersistDb(db);
+    // One fix over the bound, so a row slice is repeated too; and a fix event, which is appended.
+    const grown = grownInput(inputOf(), 'one_fix', 1.5 * CHUNK_BYTES);
+    const input: PersistInput = {
+      ...grown,
+      built: {
+        ...grown.built,
+        fix_events: [
+          {
+            id: randomUUID(),
+            fix_id: built.fixes[0]!.id,
+            at: built.check.finished_at!,
+            kind: 'reopened',
+            check_id: built.check.id,
+          },
+        ],
+      },
+    };
+    const calls = persistCalls(input);
+    /** Sends every request twice, and answers what the second did. */
+    const twice = new Proxy(pdb, {
+      get: (target, key: keyof PersistDb) => {
+        const f = target[key] as (...a: unknown[]) => Promise<unknown>;
+        return key === 'finishStagedCheck'
+          ? f
+          : async (...a: unknown[]) => (await f(...a), f(...a));
+      },
+    });
+    const first = await persistBuiltCheck(twice, input);
+    expect(first.written).toBe(true);
+    expect(first.counts).toMatchObject({
+      access_tests: built.access_tests.length,
+      fixes: built.fixes.length,
+      fix_events: 1,
+      changes: built.changes.length,
+    });
+    const rowsOf = async () => {
+      const out: Record<string, unknown> = {};
+      for (const [table, column, id] of [
+        ['checks', 'id', built.check.id],
+        ['page_results', 'check_id', built.check.id],
+        ['link_edges', 'check_id', built.check.id],
+        ['access_tests', 'check_id', built.check.id],
+        ['changes', 'check_id', built.check.id],
+        ['fix_events', 'check_id', built.check.id],
+        ['site_fixes', 'site_id', built.check.site_id],
+      ] as const)
+        out[table] = (
+          await db.query<{ row: unknown }>(
+            `select to_jsonb(t) as row from public.${table} t where ${column} = $1
+              order by to_jsonb(t)::text`,
+            [id],
+          )
+        ).rows;
+      return out;
+    };
+    const written = await rowsOf();
+    expect(await count('fix_events')).toBe(1);
+    expect(await count('site_fixes', 'site_id', built.check.site_id)).toBe(built.fixes.length);
+
+    // The whole save again, then each request alone: none stages, flushes or finishes anything more.
+    expect(await persistBuiltCheck(pdb, input)).toMatchObject({ written: false, verified: [] });
+    for (const p of calls.staged.pieces) {
+      const answered =
+        p.kind === 'rows'
+          ? pdb.stageCheckRows(calls.checkId, p.collection, p.chunk, p.rows)
+          : p.kind === 'text'
+            ? pdb.stageCheckText(calls.checkId, p.collection, p.chunk, p.parts)
+            : pdb.stageCheckRowSlice(calls.checkId, p.collection, p.rowIndex, p.chunk, p.parts);
+      expect(await answered).toBe(false);
+    }
+    for (const f of calls.staged.flushes) {
+      const answered =
+        f.kind === 'rows'
+          ? pdb.flushCheckChunk(calls.checkId, f.collection, f.chunk)
+          : f.kind === 'slice'
+            ? pdb.flushCheckRowSlice(calls.checkId, f.collection, f.rowIndex)
+            : pdb.flushCheckColumn(calls.checkId, f.column);
+      expect(await answered).toMatchObject({ flushed: false, already_finished: true });
+    }
+    expect(await pdb.finishStagedCheck({ check_id: calls.checkId })).toMatchObject({
+      written: false,
+    });
+    expect(await rowsOf()).toEqual(written);
+    expect(await staged()).toEqual([]);
+  });
+
+  it('a save cut off between its flushes is taken up by the next attempt, each row once', async () => {
+    await seedRunningCheck(db, site(), checkOf());
+    const pdb = pglitePersistDb(db);
+    const cutOff: PersistDb = {
+      ...pdb,
+      flushCheckColumn: async () => {
+        throw new Error('canceling statement due to statement timeout');
+      },
+    };
+    await expect(persistBuiltCheck(cutOff, inputOf())).rejects.toThrow(/statement timeout/);
+    expect(await count('site_fixes', 'site_id', built.check.site_id)).toBe(built.fixes.length);
+    await expect(loadCheck(pgliteCheckReader(db), built.check.id)).rejects.toThrow(
+      /only a finished or partial check is read back/,
+    );
+    const outcome = await persistBuiltCheck(pdb, inputOf());
+    expect(outcome.written).toBe(true);
+    expect(outcome.counts).toMatchObject({
+      access_tests: built.access_tests.length,
+      fixes: built.fixes.length,
+      changes: built.changes.length,
+    });
+    expect(await count('access_tests')).toBe(built.access_tests.length);
+    expect(await count('changes')).toBe(built.changes.length);
+    expect(await count('site_fixes', 'site_id', built.check.site_id)).toBe(built.fixes.length);
+  });
+
+  it('jsonbBytes is the length of the database’s text of the same JSON', async () => {
+    const values: unknown[] = [
+      built.fixes,
+      built.changes,
+      built.access_tests.slice(0, 20),
+      [],
+      {},
+      [[], {}, null, true, false, '', 'é–🐭"\\\n\u0001'],
+      [0, -0, 1, -1.5, 0.1, 1e20, 1e21, 1.5e21, -2.25e22, 1e-6, 1e-7, 1.25e-7, -3e-10, 1.7e308],
+      [Number.MAX_SAFE_INTEGER, Number.MIN_VALUE, 123456.789],
+    ];
+    for (const value of values) {
+      const { rows } = await db.query<{ n: number }>(
+        `select octet_length(($1::jsonb)::text) as n`,
+        [JSON.stringify(value)],
+      );
+      expect(jsonbBytes(value), JSON.stringify(value).slice(0, 80)).toBe(rows[0]!.n);
+    }
   });
 
   it('refuses when a staged chunk is missing, and writes nothing', async () => {
@@ -1097,13 +1611,11 @@ describe('persist_built_check, through persistBuiltCheck', () => {
     for (const st of others)
       await pglitePersistDb(db).stageCheckRows(calls.checkId, st.collection, st.chunk, st.rows);
     await pglitePersistDb(db).stageCheckRows(calls.checkId, 'page_results', 0, halves[0]!);
-    await expect(pglitePersistDb(db).persistBuiltCheck(payload)).rejects.toThrow(
+    await expect(singleCall(db, payload)).rejects.toThrow(
       /the staged page_results are not chunks 0 to 1/,
     );
     await pglitePersistDb(db).stageCheckRows(calls.checkId, 'page_results', 1, halves[1]!);
-    expect((await pglitePersistDb(db).persistBuiltCheck(payload)) as object).toMatchObject({
-      written: true,
-    });
+    expect((await singleCall(db, payload)) as object).toMatchObject({ written: true });
     expect(await count('page_results')).toBe(built.page_results.length);
   });
 
@@ -1113,10 +1625,36 @@ describe('persist_built_check, through persistBuiltCheck', () => {
     await stageAll(calls);
     // Link edges are stated as 0 chunks (F-330): any staged edge chunk is beyond it.
     await pglitePersistDb(db).stageCheckRows(calls.checkId, 'link_edges', 0, []);
-    await expect(pglitePersistDb(db).persistBuiltCheck(calls.payload)).rejects.toThrow(
+    await expect(singleCall(db, calls.payload)).rejects.toThrow(
       /the staged link_edges are not chunks 0 to -1/,
     );
     expect(await count('page_results')).toBe(0);
+  });
+
+  it('begin_staged_persist refuses what is staged when a piece of it did not arrive, or one too many did', async () => {
+    await seedRunningCheck(db, site(), checkOf());
+    const pdb = pglitePersistDb(db);
+    // One request is lost, though it answered true.
+    const lossy: PersistDb = {
+      ...pdb,
+      stageCheckText: async (id, collection, ...rest) =>
+        collection === 'diff_inputs' ? true : pdb.stageCheckText(id, collection, ...rest),
+    };
+    await expect(persistBuiltCheck(lossy, inputOf())).rejects.toThrow(
+      /the staged diff_inputs are not chunks 0 to 0/,
+    );
+    const extra: PersistDb = {
+      ...pdb,
+      beginStagedPersist: async (p) => {
+        await pdb.stageCheckRows(built.check.id, 'read', 0, [
+          { fix_id: randomUUID(), last_event_id: null },
+        ]);
+        return pdb.beginStagedPersist(p);
+      },
+    };
+    await expect(persistBuiltCheck(extra, inputOf())).rejects.toThrow(/is not named in pieces/);
+    expect(await count('access_tests')).toBe(0);
+    expect(await count('site_fixes', 'site_id', built.check.site_id)).toBe(0);
   });
 
   it('refuses when the staged rows are not the stated number, and writes nothing', async () => {
@@ -1132,7 +1670,7 @@ describe('persist_built_check, through persistBuiltCheck', () => {
         access_tests: { ...stated, rows: built.access_tests.length + 1 },
       },
     };
-    await expect(pglitePersistDb(db).persistBuiltCheck(payload)).rejects.toThrow(
+    await expect(singleCall(db, payload)).rejects.toThrow(
       new RegExp(
         `${built.access_tests.length} staged rows of access_tests, not ${built.access_tests.length + 1}`,
       ),
@@ -1150,7 +1688,7 @@ describe('persist_built_check, through persistBuiltCheck', () => {
         .map((st) => ({ collection: st.collection, chunk: st.chunk, n: st.rows.length }))
         .sort((a, b) => a.collection.localeCompare(b.collection) || a.chunk - b.chunk),
     );
-    await pglitePersistDb(db).persistBuiltCheck(calls.payload);
+    await singleCall(db, calls.payload);
     expect(await count('access_tests')).toBe(built.access_tests.length);
   });
 
@@ -1261,7 +1799,7 @@ describe('persist_built_check, through persistBuiltCheck', () => {
     const pdb = pglitePersistDb(db);
     const failing = {
       ...pdb,
-      persistBuiltCheck: async () => {
+      finishStagedCheck: async () => {
         throw new Error('canceling statement due to statement timeout');
       },
     };
@@ -1566,53 +2104,33 @@ describe('a built check at the page cap (Q11)', () => {
     const rest: Record<string, unknown> = { ...calls.payload };
     delete rest.staged;
     const single = size({ p: { ...rest, ...bulk } });
-    const stageBodies = calls.stages.map((st) =>
-      size({
-        p_check: calls.checkId,
-        p_collection: st.collection,
-        p_chunk: st.chunk,
-        p_rows: st.rows,
-      }),
+    const stageBodies = calls.staged.pieces.map(({ kind: _kind, collection, chunk, ...rest }) =>
+      size({ p_check: calls.checkId, p_collection: collection, p_chunk: chunk, ...rest }),
     );
     // F-330: each piece of page rows or edges is its own request, the rows as the body.
     const edgeBodies = calls.edges.map((piece) => size(piece));
     const pageBodies = calls.pieces
       .filter((pc) => pc.table === 'page_results')
       .map((pc) => size(pc.rows));
-    const finishing = size({ p: calls.payload });
+    const beginning = size({ p: { check_id: calls.checkId, ...calls.staged.manifest } });
 
     await seedRunningCheck(capDb, site(), checkOf());
-    const pdb = pglitePersistDb(capDb);
-    let stagingMs = 0;
-    let finishingMs = 0;
-    const timed: PersistDb = {
-      async stageCheckRows(...args) {
-        const t = performance.now();
-        const answer = await pdb.stageCheckRows(...args);
-        stagingMs += performance.now() - t;
-        return answer;
-      },
-      async persistBuiltCheck(payload) {
-        const t = performance.now();
-        const answer = await pdb.persistBuiltCheck(payload);
-        finishingMs = performance.now() - t;
-        return answer;
-      },
-      rowTarget: (checkId, fetching, identity) => pdb.rowTarget(checkId, fetching, identity),
-      storedRows: (checkId) => pdb.storedRows(checkId),
-      async insertPageResults(rows) {
-        const t = performance.now();
-        await pdb.insertPageResults(rows);
-        pagesMs += performance.now() - t;
-      },
-      async insertEdges(rows) {
-        const t = performance.now();
-        await pdb.insertEdges(rows);
-        edgesMs += performance.now() - t;
-      },
-    };
-    let edgesMs = 0;
-    let pagesMs = 0;
+    /** Each method of the port, with the time its calls took in all. */
+    const ms: Record<string, number> = {};
+    const timed = new Proxy(pglitePersistDb(capDb), {
+      get:
+        (target, key: keyof PersistDb) =>
+        async (...a: unknown[]) => {
+          const t = performance.now();
+          try {
+            return await (target[key] as (...a: unknown[]) => Promise<unknown>)(...a);
+          } finally {
+            ms[key] = (ms[key] ?? 0) + performance.now() - t;
+          }
+        },
+    });
+    const took = (...methods: string[]) =>
+      `${Math.round(methods.reduce((sum, m) => sum + (ms[m] ?? 0), 0))} ms in PGlite`;
     const outcome = await persistBuiltCheck(timed, input);
     expect(outcome.counts).toMatchObject({
       page_results: 500,
@@ -1625,17 +2143,17 @@ describe('a built check at the page cap (Q11)', () => {
         `Q11 at the cap, as one request: ${mib(single)}; by collection ${Object.entries(bulk)
           .map(([c, rows]) => `${c} ${size(rows)}`)
           .join(', ')}`,
-        `Q11 staged: ${calls.stages.length} chunks, the largest request ${mib(Math.max(...stageBodies))}, staging ${Math.round(stagingMs)} ms in PGlite`,
-        `Q11 finishing request ${mib(finishing)}, persist_built_check ${Math.round(finishingMs)} ms in PGlite`,
-        `F-330 edges: ${calls.edges.length} pieces, the largest request ${mib(Math.max(...edgeBodies))}, ${Math.round(edgesMs)} ms in PGlite`,
-        `F-330 page rows: ${pageBodies.length} pieces, the largest request ${mib(Math.max(...pageBodies))}, ${Math.round(pagesMs)} ms in PGlite`,
+        `Q11 staged: ${stageBodies.length} pieces, the largest request ${mib(Math.max(...stageBodies))}, staging ${took('stageCheckRows', 'stageCheckText', 'stageCheckRowSlice')}`,
+        `Q11 begin_staged_persist's request ${mib(beginning)}, ${took('beginStagedPersist')}; ${calls.staged.flushes.length} flushes, ${took('flushCheckChunk', 'flushCheckRowSlice', 'flushCheckColumn')}; finish_staged_check ${took('finishStagedCheck')}`,
+        `F-330 edges: ${calls.edges.length} pieces, the largest request ${mib(Math.max(...edgeBodies))}, ${took('insertEdges')}`,
+        `F-330 page rows: ${pageBodies.length} pieces, the largest request ${mib(Math.max(...pageBodies))}, ${took('insertPageResults')}`,
       ].join('\n') + '\n',
     );
     // The owner's bound (rulings.md Q11), on every request the writer makes.
     expect(single, 'anti-vacuity: one request would exceed the bound').toBeGreaterThan(
       2 * 1024 * 1024,
     );
-    for (const bytes of [...stageBodies, ...edgeBodies, ...pageBodies, finishing])
+    for (const bytes of [...stageBodies, ...edgeBodies, ...pageBodies, beginning])
       expect(bytes).toBeLessThan(2 * 1024 * 1024);
   }, 120_000);
 });
@@ -1643,10 +2161,11 @@ describe('a built check at the page cap (Q11)', () => {
 // ─── The one writer ───────────────────────────────────────────────────────────────────────────────
 
 /**
- * GUARD: a built check's rows are written by persist.ts, through migration 008's functions, and by
- * no other code the scan reads (D5), but for the fix lifecycle CC-26b adds (D5, plan revision R16):
- * a member's mark done, which fixes-store.ts sends to mark_fix_done, and migration 20261112000001,
- * which defines mark_fix_done and redefines persist_built_check, with its revert restoring 008's.
+ * GUARD: a built check's rows are written by persist.ts, through the staged-persist functions (issue
+ * #492) and its row pieces (F-330), and by no other code the scan reads (D5), but for the fix
+ * lifecycle CC-26b adds (D5, plan revision R16): a member's mark done, which fixes-store.ts sends to
+ * mark_fix_done, and migration 20261112000001, which defines mark_fix_done and redefines
+ * persist_built_check, with its revert restoring 008's.
  *
  * WHAT IT SCANS: the .ts, .tsx, .js, .mjs, .cjs and .sql files under apps/web, inngest, scripts,
  * packages and infra (`sources` below), leaving out files named `*.test.<ext>` or `*.spec.<ext>` and
@@ -1688,21 +2207,35 @@ const WRITTEN = new Set([
   'usage_events',
   'measurement_lineages',
   'persist_chunks',
+  'persist_row_slices',
+  'persist_state',
 ]);
-const PERSIST_FUNCTIONS = new Set(['persist_built_check', 'stage_check_rows', 'mark_fix_done']);
+const PERSIST_FUNCTIONS = new Set<string>([
+  'persist_built_check',
+  'mark_fix_done',
+  ...STAGED_PERSIST_FUNCTIONS,
+]);
 
 /** The persist body's tables: what 008 writes, and what 026b's redefinition and its revert write. */
-const PERSIST_BODY = [...WRITTEN];
+const PERSIST_BODY = [
+  'page_results',
+  'link_edges',
+  'access_tests',
+  'site_fixes',
+  'fix_events',
+  'changes',
+  'usage_events',
+  'measurement_lineages',
+  'persist_chunks',
+];
 /** Each file that may write, and the names it writes, in the order the scan finds them in code. */
 const WRITERS: Readonly<Record<string, readonly string[]>> = {
-  // F-330: the page rows and edges, in pieces before persist_built_check, with the lineage they name.
-  [WRITER]: [
-    'stage_check_rows',
-    'persist_built_check',
-    'measurement_lineages',
-    'page_results',
-    'link_edges',
-  ],
+  // The staged save's functions (issue #492); and F-330: the page rows and edges, in pieces before
+  // them, with the lineage they name.
+  [WRITER]: [...STAGED_PERSIST_FUNCTIONS, 'measurement_lineages', 'page_results', 'link_edges'],
+  // Issue #492: the approved SQL that defines those functions, which the tests apply until its
+  // migration file lands. Then this entry goes, and the migration and its rollback get one each.
+  'scripts/db/fixtures/e2-staged-persist.approved.sql': [...WRITTEN],
   [MIGRATION]: PERSIST_BODY,
   'apps/web/lib/v2/account/fixes-store.ts': ['mark_fix_done'],
   'infra/supabase/migrations/20261112000001_v2_026b_sites_fixes.sql': PERSIST_BODY,

@@ -42,7 +42,7 @@ import type { FullRenderReport } from './deps';
 import { failCheck } from './lifecycle';
 import { loadResults, loadResultsForBuild, loadResultsForPlanning, pathOf } from './stored';
 import type { WorkerClient } from '../../../worker-client/types';
-import type { RowTarget } from '../types';
+import { UNUSED_PERSIST_DB } from '../test-support/unused-persist-db';
 
 // persist.ts and checkMap are workstreams A's and D's: stand-ins here, so this test is about the
 // steps and the orchestration. The persist stand-in records what the persist step hands it.
@@ -73,30 +73,6 @@ vi.mock('@crawlmouse/engine/v2/pipeline', async (original) => ({
 }));
 
 const T0 = Date.parse('2026-11-05T02:30:00Z');
-/**
- * persist.ts is mocked above, so the database it would call is never reached: each of PersistDb's
- * methods (the finishing RPC, and the chunked staging A added for Q11) throws if it is.
- */
-const UNUSED_DB = {
-  persistBuiltCheck: async (): Promise<unknown> => {
-    throw new Error('persistDb is not called in this test');
-  },
-  stageCheckRows: async (): Promise<unknown> => {
-    throw new Error('persistDb is not called in this test');
-  },
-  rowTarget: async (): Promise<RowTarget> => {
-    throw new Error('persistDb is not called in this test');
-  },
-  insertPageResults: async (): Promise<void> => {
-    throw new Error('persistDb is not called in this test');
-  },
-  storedRows: async (): Promise<{ status: string; page_results: number; link_edges: number }> => {
-    throw new Error('persistDb is not called in this test');
-  },
-  insertEdges: async (): Promise<void> => {
-    throw new Error('persistDb is not called in this test');
-  },
-};
 const EVENT: CheckRequested = {
   checkId: CHECK,
   siteId: SITE_ID,
@@ -188,7 +164,7 @@ function recordedRig(over: RecordedOver = {}) {
   const deps: StepDeps = {
     store,
     evidence,
-    persistDb: UNUSED_DB,
+    persistDb: UNUSED_PERSIST_DB,
     worker: () => worker,
     now: () => clock.now,
     nonce: () => `nonce-${String(++nonces).padStart(16, '0')}`,
@@ -670,7 +646,7 @@ async function runWithFullRender(opts: {
   const deps: StepDeps = {
     store: memory.store,
     evidence,
-    persistDb: UNUSED_DB,
+    persistDb: UNUSED_PERSIST_DB,
     worker: () => worker,
     now: () => clock.now,
     nonce: () => `nonce-${String(++nonces).padStart(16, '0')}`,
@@ -1139,7 +1115,7 @@ async function runAcrossADeploy(honourFirstBatch = true) {
   const deps: StepDeps = {
     store,
     evidence,
-    persistDb: UNUSED_DB,
+    persistDb: UNUSED_PERSIST_DB,
     worker: () => worker,
     now: () => clock.now,
     nonce: () => `nonce-${String(++nonces).padStart(16, '0')}`,

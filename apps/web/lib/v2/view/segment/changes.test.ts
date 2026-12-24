@@ -33,8 +33,20 @@ describe('changesView: a first audit', () => {
         label: 'First audit · Technical SEO B · 79 · AI readability D · 41',
       },
     ]);
-    expect(v.rows).toEqual([]);
-    expect(v.example!.length).toBe(3);
+  });
+
+  it('a first audit has no example rows', () => {
+    for (const name of ['bad-site', 'clean-site', 'challenged-site'] as const) {
+      const v = first(name);
+      expect(v.state).toBe('first');
+      expect(v.rows).toEqual([]);
+      expect(v).not.toHaveProperty('example');
+      expect(v.empty!.body).toBe('Changes appear here after the next check of this site.');
+      // The removed example's own words, from another store.
+      expect(JSON.stringify(v)).not.toMatch(/another store|ClaudeBot blocked on all pages/);
+    }
+    // A later check has rows of its own, and no empty state.
+    expect(changesView(fixture('bad-site'), HISTORY).empty).toBeNull();
   });
 
   it('says an account keeps it, and when it is next checked, once one does', () => {

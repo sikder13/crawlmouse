@@ -16,6 +16,7 @@ import {
 import { CHECK_CANCELLED_FN_ID, CHECK_FN_ID, type RunSoFar } from '../../../../../inngest/check';
 import { CHECK_EXPIRY_FN_ID } from '../../../../../inngest/check-expiry';
 import { CHECK_REAPER_FN_ID } from '../../../../../inngest/check-reaper';
+import { CHECK_REPLAY_FN_ID } from '../../../../../inngest/check-replay';
 import { LEDGER_BACKFILL_FN_ID, LEDGER_WRITE_FN_ID } from '../../../../../inngest/ledger';
 import { inngest } from '../../../../../inngest/client';
 import type { CheckRequested } from '../../../../../inngest/check-events';
@@ -41,6 +42,7 @@ import { NO_DAILY_BUDGET } from './steps';
 import type { PipelineStore } from './store';
 import { memoryStore, queuedCheck } from './test-support/fakes';
 import { memoryEvidenceStore } from './test-support/memory-evidence';
+import { UNUSED_PERSIST_DB } from './test-support/unused-persist-db';
 
 // The billing functions (CC-03) load modules that import 'server-only', which throws outside Next.
 vi.mock('server-only', () => ({}));
@@ -269,6 +271,7 @@ describe('registration with V2_PIPELINE=1 (D3)', () => {
       `crawlmouse-${CHECK_FN_ID}`,
       `crawlmouse-${CHECK_CANCELLED_FN_ID}`,
       `crawlmouse-${FULL_RENDER_FN_ID}`,
+      `crawlmouse-${CHECK_REPLAY_FN_ID}`,
       `crawlmouse-${CHECK_REAPER_FN_ID}`,
       `crawlmouse-${CHECK_EXPIRY_FN_ID}`,
       `crawlmouse-${LEDGER_WRITE_FN_ID}`,
@@ -458,9 +461,9 @@ describe('no registered function can declare a concurrency limit above the plan 
               const configs = configsOf(fresh.inngestFunctions(process.env));
               expect(configs.length).toBe(
                 // v1's five; with V2_PIPELINE the check's four, checkFn's failure handler,
-                // CC-41's ledger writer and backfill, and row 17's full render and its failure
-                // handler.
-                (flag === '1' ? 14 : 5) +
+                // CC-41's ledger writer and backfill, row 17's full render and its failure
+                // handler, and issue #492's replay and its failure handler.
+                (flag === '1' ? 16 : 5) +
                   (billing === '1' ? 2 : 0) +
                   // CC-27b's three deletion functions, the mail functions, CC-31's schedules and
                   // the no-card trial's clock.
@@ -532,33 +535,11 @@ describe('no registered function can declare a concurrency limit above the plan 
   });
 });
 
-/** persistDb is not reached in these tests: each method throws if it is. */
-const UNUSED_DB: StepStores['persistDb'] = {
-  persistBuiltCheck: async () => {
-    throw new Error('persistDb is not called in this test');
-  },
-  stageCheckRows: async () => {
-    throw new Error('persistDb is not called in this test');
-  },
-  rowTarget: async () => {
-    throw new Error('persistDb is not called in this test');
-  },
-  insertPageResults: async () => {
-    throw new Error('persistDb is not called in this test');
-  },
-  storedRows: async () => {
-    throw new Error('persistDb is not called in this test');
-  },
-  insertEdges: async () => {
-    throw new Error('persistDb is not called in this test');
-  },
-};
-
 describe('stepDeps: the step bodies’ dependencies as production wires them (quality 3, security 3)', () => {
   const stores: StepStores = {
     store: {} as PipelineStore,
     evidence: memoryEvidenceStore(),
-    persistDb: UNUSED_DB,
+    persistDb: UNUSED_PERSIST_DB,
   };
 
   it('discovers through the engine’s safeFetch, the SSRF guard (§5), as our crawler', () => {
@@ -652,7 +633,7 @@ describe('production discovery sends a loopback site nothing (quality 2)', () =>
       () => new Date().toISOString(),
     );
     const evidence = memoryEvidenceStore();
-    const steps = checkStepsFromEnv({}, { store, evidence, persistDb: UNUSED_DB });
+    const steps = checkStepsFromEnv({}, { store, evidence, persistDb: UNUSED_PERSIST_DB });
     const event: CheckRequested = {
       checkId: CHECK_ID,
       siteId: SITE.id,
@@ -680,7 +661,7 @@ describe('production discovery sends a loopback site nothing (quality 2)', () =>
     const wiring: Wiring = {
       ...UNUSED_WIRING,
       store: () => memory.store,
-      stores: () => ({ store: memory.store, evidence, persistDb: UNUSED_DB }),
+      stores: () => ({ store: memory.store, evidence, persistDb: UNUSED_PERSIST_DB }),
     };
     const checkFn = inngestFunctions({ V2_PIPELINE: '1' }, wiring).find(
       (f) => configsOf([f])[0]!.id === `crawlmouse-${CHECK_FN_ID}`,
@@ -760,7 +741,7 @@ describe('a worker variable that makes no client (correctness 1)', () => {
     const wiring: Wiring = {
       ...UNUSED_WIRING,
       store: () => store,
-      stores: () => ({ store, evidence: memoryEvidenceStore(), persistDb: UNUSED_DB }),
+      stores: () => ({ store, evidence: memoryEvidenceStore(), persistDb: UNUSED_PERSIST_DB }),
     };
     const fns = inngestFunctions({ V2_PIPELINE: '1', ...env }, wiring);
     const byId = (id: string) =>

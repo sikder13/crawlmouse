@@ -82,7 +82,7 @@ describe('the function rows against the code', () => {
       expect(FUNCTIONS.filter((f) => f.file === file && f.onFailure).length, file).toBe(declared);
     }
     // Independent of the regex: inngest/audit.ts:411, inngest/check.ts:551, row 17's
-    // inngest/full-render.ts and CC-33's three in
+    // inngest/full-render.ts, issue #492's inngest/check-replay.ts:78 and CC-33's three in
     // inngest/founder.ts (66, 92, 105) declare it, nothing else.
     expect(
       FUNCTIONS.filter((f) => f.onFailure)
@@ -91,6 +91,7 @@ describe('the function rows against the code', () => {
     ).toEqual([
       'crawlmouse.audit',
       'crawlmouse.check.render-full',
+      'crawlmouse.check.replay',
       'crawlmouse.check.run',
       'crawlmouse.founder.digest',
       'crawlmouse.founder.entitlement',
@@ -150,9 +151,10 @@ describe('the function rows against the code', () => {
   const HAND: Record<string, number> = {
     'inngest/audit.ts': 5, // 357 361 376 378 386
     'inngest/billing.ts': 5, // 65 77 95 116 120
-    'inngest/check.ts': 20, // 366 370 395 457 501 510 577 632 650 682 804 806 818 828 829 830 831 832 885 887
+    'inngest/check.ts': 20, // 367 371 396 458 502 511 578 633 651 683 805 807 819 829 830 831 832 833 886 888
+    'inngest/check-replay.ts': 5, // 54 58 79 88 89 (issue #492)
     'inngest/full-render.ts': 11, // 74 91 95 96 125 126 129 160 161 173 174 (row 17)
-    'inngest/check-reaper.ts': 1, // 39
+    'inngest/check-reaper.ts': 1, // 45
     'inngest/check-expiry.ts': 3, // 51 54 58 (CC-GL D2)
     'inngest/trial-lifecycle.ts': 6, // 87 89 99 102 103 113
     'inngest/past-due-sweep.ts': 6, // 61 65 73 76 98 103 (S-04)

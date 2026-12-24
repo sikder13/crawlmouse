@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { SEGMENT_PREVIEWS } from '../../app/(v2-preview)/v2-preview/_preview/segments';
+import {
+  SEGMENT_PREVIEWS,
+  changesHistoryPreview,
+} from '../../app/(v2-preview)/v2-preview/_preview/segments';
 import { ChangesScreen } from '../../components/v2/screens/segment/ChangesScreen';
 import type { ChangesView } from '../../lib/v2/view/segment/changes';
 import { SEGMENT_VARIANTS } from './_lib/screens';
@@ -21,11 +24,26 @@ const text = (m: string) =>
     .replace(/[●▲■○]/g, ' ')
     .replace(/\s+/g, ' ');
 
-describe.each(SEGMENT_VARIANTS)('Changes body, %s', (variant) => {
+describe.each(SEGMENT_VARIANTS)('Changes body, %s: a first audit', (variant) => {
   const data = SEGMENT_PREVIEWS.changes(variant);
   const out = html(data);
+
+  it('draws no change card, and says when changes appear', () => {
+    expect(out).not.toContain('<article ');
+    expect(text(out)).toContain('Changes appear here after the next check of this site.');
+    expect(text(out)).not.toMatch(/another store|what a change looks like/i);
+  });
+
+  it('lists every audit of the site, its time beside it', () => {
+    for (const h of data.history) expect(text(out)).toContain(`${h.when} ${h.label}`);
+  });
+});
+
+describe.each(['history', 'challenged-history'] as const)('Changes body, %s', (name) => {
+  const data = changesHistoryPreview(name);
+  const out = html(data);
   const t = text(out);
-  const rows = data.example ?? data.rows;
+  const { rows } = data;
 
   it('draws one card per change, as an article, with no change table', () => {
     expect(out.match(/<article /g)?.length ?? 0).toBe(rows.length);
@@ -50,13 +68,10 @@ describe.each(SEGMENT_VARIANTS)('Changes body, %s', (variant) => {
 });
 
 describe('a change with a diff', () => {
-  const data = SEGMENT_PREVIEWS.changes('bad-site');
-  const rows = data.example ?? data.rows;
-  const withDiff = { ...rows[0]!, diff: [{ sign: '+' as const, line: 'Disallow: /' }] };
+  const data = changesHistoryPreview('history');
+  const withDiff = { ...data.rows[0]!, diff: [{ sign: '+' as const, line: 'Disallow: /' }] };
   it('shows the diff under the card’s facts, as code', () => {
-    const out = html(
-      data.example ? { ...data, example: [withDiff] } : { ...data, rows: [withDiff] },
-    );
+    const out = html({ ...data, rows: [withDiff] });
     expect(out).toMatch(/<pre[^>]*>\+ Disallow: \/<\/pre>/);
   });
 });

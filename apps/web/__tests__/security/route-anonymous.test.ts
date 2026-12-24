@@ -91,6 +91,7 @@ const ANONYMOUS: Record<
   'api/fixes/[id]/state': { status: 401, body: { code: 'auth_required' } },
   // CC-33: the support console's actions answer anyone but an operator as an unknown address.
   'api/internal/accounts/[id]/sign-in-link': { status: 404, body: { code: 'not_found' } },
+  'api/internal/checks/[id]/replay': { status: 404, body: { code: 'not_found' } },
   'api/internal/checks/[id]/rerun': { status: 404, body: { code: 'not_found' } },
   'api/internal/search': { status: 404, body: { code: 'not_found' } },
   'api/me': { status: 401, body: { code: 'auth_required' } },
