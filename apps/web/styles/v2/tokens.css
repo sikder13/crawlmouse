@@ -21,6 +21,8 @@
  */
 
 :root {
+  color-scheme: light; /* derived: the browser must draw native controls in the light scheme */
+
   /* Surfaces and lines */
   --v2-bg: #f2f5fa; /* pal1: --bg */
   --v2-s1: #ffffff; /* pal1: --s1 */
@@ -218,6 +220,7 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
+    color-scheme: dark; /* derived: the browser must draw native controls in the dark scheme */
     --v2-bg: #0b1322; /* pal1: --bg */
     --v2-s1: #111b2e; /* pal1: --s1 */
     --v2-s2: #17233a; /* pal1: --s2 */
@@ -302,6 +305,7 @@
 }
 
 :root[data-theme='dark'] {
+  color-scheme: dark; /* derived: the browser must draw native controls in the dark scheme */
   --v2-bg: #0b1322; /* pal1: --bg */
   --v2-s1: #111b2e; /* pal1: --s1 */
   --v2-s2: #17233a; /* pal1: --s2 */
