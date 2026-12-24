@@ -1102,6 +1102,10 @@
 .m2 .bill a.on .save {
   background: var(--v2-m2-s1);
 }
+/* Pro's direct purchase, under its trial in the feature table's last row. */
+.m2 .ptab .buy {
+  margin-top: 8px;
+}
 /* A plan whose action is a checkout form: its button spans the card like the link buttons do. */
 .m2 .pc > form > .btn {
   width: 100%;

@@ -49,12 +49,12 @@ function Sentences({ items, coming }: { items: TaggedView[]; coming: string }) {
 function PlanAct({
   action,
   small = false,
-  tier,
+  ctaId,
 }: {
   action: PlanAction;
   small?: boolean;
-  /** The plan's tier: a link's `cta_clicked` names it (`plan_pro`, A-2). */
-  tier: string;
+  /** What a link's `cta_clicked` names it: `plan_pro` (A-2), or `buy_pro` for the direct purchase. */
+  ctaId: string;
 }) {
   if (action.kind === 'note') return <p className={c('pn')}>{action.note}</p>;
   const primary = (action.kind === 'link' || action.kind === 'form') && action.primary;
@@ -67,7 +67,7 @@ function PlanAct({
         className={cls}
         href={action.href}
         data-v2-primary={primary ? '' : undefined}
-        ctaId={`plan_${tier}`}
+        ctaId={ctaId}
         location="pricing"
       >
         {action.label}
@@ -133,7 +133,8 @@ function PlanCard({ plan, coming }: { plan: PlanView; coming: string }) {
         <b className={c('tn')}>{plan.sites}</b>
       </div>
       <Capability as="p" className={c('pd')} item={plan.description} comingLabel={coming} />
-      <PlanAct action={plan.action} tier={plan.tier} />
+      <PlanAct action={plan.action} ctaId={`plan_${plan.tier}`} />
+      {plan.buy ? <PlanAct action={plan.buy} ctaId={`buy_${plan.tier}`} /> : null}
       <ul className={c('lim')}>
         {plan.rows.map((row) => (
           <li key={row.label} data-capability={row.capabilities.join(' ')}>
@@ -345,7 +346,12 @@ function PricingBody({ view, contact }: { view: PricingView; contact?: ContactSt
                   <td />
                   {view.plans.map((p) => (
                     <td key={p.tier} className={c(p.tier === 'pro' ? 'pro' : '')}>
-                      <PlanAct action={p.action} small tier={p.tier} />
+                      <PlanAct action={p.action} small ctaId={`plan_${p.tier}`} />
+                      {p.buy ? (
+                        <div className={c('buy')}>
+                          <PlanAct action={p.buy} small ctaId={`buy_${p.tier}`} />
+                        </div>
+                      ) : null}
                     </td>
                   ))}
                 </tr>
