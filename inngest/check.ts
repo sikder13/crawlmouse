@@ -33,6 +33,7 @@ import {
   type CheckFailed,
   type CheckBatchEnded,
   type CheckFinished,
+  type CheckOwner,
   type CheckRequested,
   type FailureReason,
 } from './check-events';
@@ -275,8 +276,8 @@ export interface CheckSteps {
    * Writes rows from piece `from` (0 on the first step); the last step also finishes the check.
    * `restarted`: the persist has started again from piece 0 once, after a shortfall.
    */
-  persist(event: CheckRequested, from?: number, restarted?: boolean): Promise<PersistOutput>;
-  finalize(event: CheckRequested): Promise<Empty>;
+  persist(event: CheckOwner, from?: number, restarted?: boolean): Promise<PersistOutput>;
+  finalize(event: CheckOwner): Promise<Empty>;
   /** Marks the check failed unless it has ended; `failed` says whether it is failed with `reason`. */
   fail(event: CheckRequested, reason: FailureReason): Promise<FailOutput>;
   /**
@@ -714,7 +715,7 @@ function failedEvent(
 export async function persistAll(
   run: <T>(id: string, fn: () => Promise<T>) => Promise<T>,
   steps: Pick<CheckSteps, 'persist'>,
-  data: CheckRequested,
+  data: CheckOwner,
 ): Promise<PersistOutput> {
   let persisted = await failingAs('persist_failed', () =>
     run('persist', () => steps.persist(data)),

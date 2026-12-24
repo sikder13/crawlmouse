@@ -1084,6 +1084,16 @@ const ROUTES: readonly Spec[] = [
     proof: by('app/api/internal/checks/[id]/rerun/route.test.ts', 'signed in'),
   },
   {
+    path: 'api/internal/checks/[id]/replay',
+    v2: true,
+    identity: OPERATOR,
+    gate: 'operator',
+    detail:
+      'Asks for a check that failed `persist_failed` to be saved from its stored built file (issue #492), a check of a site no account keeps included. Sends the request and logs who asked; writes nothing itself. `requireOperator` runs first; anyone else is a 404.',
+    check: at('app/api/internal/checks/[id]/replay/route.ts', 'requireOperator'),
+    proof: by('app/api/internal/checks/[id]/replay/route.test.ts', 'signed in'),
+  },
+  {
     path: 'api/internal/accounts/[id]/sign-in-link',
     v2: true,
     identity: OPERATOR,
@@ -1518,11 +1528,11 @@ const ENTRIES: readonly Spec[] = [
     identity: 'signed-in seat, in its viewer account',
     gate: 'member_for_site',
     detail:
-      'Redirects to the Signals page of the first site the seat covers with a competitor named (row 18).',
+      'The sites the seat covers, the competitors named for each and the comparisons stored on their checks (issue #500). It starts no crawl.',
     check: at('lib/v2/account/dataset.ts', 'sitesInScope'),
     proof: by(
       'app/competitors/page.test.tsx',
-      'goes to the latest check’s Signals page of the site with a competitor named',
+      'renders the reader’s sites and their competitors, and redirects to no Signals page',
     ),
   },
   {

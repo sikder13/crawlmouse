@@ -12,6 +12,7 @@ import { mapDrawing } from '../../../../lib/v2/view/map';
 import { resultStateView, resultView, type ResultPageView } from '../../../../lib/v2/view/result';
 import { alertsView } from '../../../../lib/v2/view/alerts';
 import { changesLogView } from '../../../../lib/v2/view/changes-log';
+import { competitorsView } from '../../../../lib/v2/view/competitors';
 import { reportsView } from '../../../../lib/v2/view/reports';
 import { deleteStepView, settingsView } from '../../../../lib/v2/view/settings';
 import { trialEndView, trialEndViewer, trialEndedView } from '../../../../lib/v2/view/trial-end';
@@ -116,6 +117,10 @@ export const alertsPreview = (name: 'home' | 'clean', slackFailure: SlackFailure
 /** Alerts when the last Slack alert did not arrive: its words and red state at every width (Q1 210). */
 export const alertsSlackFailedPreview = () =>
   alertsPreview('home', { code: 'slack_410', at: '2026-10-30T10:04:00.000Z' });
+
+/** Competitors on bad-site: one site compared, the others with no competitor named (issue #500). */
+export const competitorsPreview = () =>
+  competitorsView(fixture(DATASET.home), ACCOUNT_VIEWERS.home());
 
 /** Reports: its preview paths, which the site picker reloads. */
 export const REPORTS_PATHS = {

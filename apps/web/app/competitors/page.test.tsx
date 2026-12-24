@@ -1,7 +1,9 @@
 /**
- * /competitors (row 18, F-256): the rail's link goes to where competitors are compared, the latest
- * check's Signals page of the first site with a competitor named, and no longer answers 404.
+ * /competitors (issue #500): the rail's link opens a page of its own, with the reader's sites, the
+ * competitors named for each and the stored comparisons. It does not redirect to a check's Signals
+ * page, an audit or a site page.
  */
+import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
@@ -13,9 +15,9 @@ vi.mock('server-only', () => ({}));
 vi.mock('@/lib/v2/account/viewer', () => ({ loadViewer: async () => h.viewer }));
 vi.mock('@/lib/supabase/server', () => ({ supabaseServer: async () => ({}) }));
 vi.mock('@/lib/v2/account/pages', () => ({
-  readAccount: async (_s: unknown, accountId: string, seatId: string, now: Date) => ({
+  readAccount: async (_s: unknown, accountId: string, seatId: string) => ({
     d: h.dataset,
-    viewer: { accountId, seatId, now: now.toISOString() },
+    viewer: { accountId, seatId, now: '2026-10-30T12:00:00.000Z' },
   }),
 }));
 
@@ -26,9 +28,9 @@ const BAD = 'a0000000-0000-4000-8000-000000000001';
 const OWNER = 'e0000000-0000-4000-8000-000000000001';
 const signedIn = () => ({
   kind: 'viewer',
-  viewer: { account: { id: BAD }, seat: { id: OWNER }, accounts: [{ id: BAD }] },
+  viewer: { account: { id: BAD }, seat: { id: OWNER }, accounts: [] },
 });
-/** Where the page sends the reader: the URL of the redirect it throws. */
+/** The URL of the redirect the page throws, '404', or 'rendered' when it stays on /competitors. */
 const target = async () => {
   try {
     await CompetitorsPage();
@@ -40,6 +42,7 @@ const target = async () => {
   }
   return 'rendered';
 };
+const html = async () => renderToStaticMarkup(await CompetitorsPage());
 
 beforeEach(() => {
   vi.stubEnv('V2_CHECKS_PUBLIC', '1');
@@ -50,50 +53,29 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs());
 
 describe('/competitors', () => {
-  it('goes to the latest check’s Signals page of the site with a competitor named', async () => {
-    const d = fixture('bad-site');
-    // Worked from the fixture: the site of BAD that names a competitor, and its newest ended check.
-    const site = d.sites.find((s) => s.account_id === BAD && s.competitor_hosts.length > 0)!;
-    const latest = d.checks
-      .filter((c) => c.site_id === site.id && (c.status === 'finished' || c.status === 'partial'))
-      .sort((a, b) => Date.parse(a.finished_at!) - Date.parse(b.finished_at!))
-      .at(-1)!;
-    expect(await target()).toBe(`/audit/${latest.id}/signals`);
+  it('renders the reader’s sites and their competitors, and redirects to no Signals page', async () => {
+    expect(await target()).toBe('rendered');
+    const page = await html();
+    expect(page).toContain('data-v2-account-shell');
+    for (const host of ['example-outfitter.com', 'nahltech.com', 'summitgear.co'])
+      expect(page).toContain(host);
+    expect(page).not.toContain('/signals');
   });
 
-  it('prefers a later site with a competitor named over the first site without one', async () => {
+  it('with no competitor named, says so and links to each site’s settings', async () => {
     const d = fixture('bad-site');
-    const mine = d.sites
-      .filter((s) => s.account_id === BAD && s.staging_of_site_id === null)
-      .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
-    const [first, later] = [
-      mine[0]!,
-      mine.find(
-        (s, i) => i > 0 && d.checks.some((c) => c.site_id === s.id && c.status === 'finished'),
-      )!,
-    ];
-    h.dataset = {
-      ...d,
-      sites: d.sites.map((s) =>
-        s.id === first.id
-          ? { ...s, competitor_hosts: [] }
-          : s.id === later.id
-            ? { ...s, competitor_hosts: ['rival.example'] }
-            : { ...s, competitor_hosts: [] },
-      ),
-    };
-    const latest = d.checks
-      .filter((c) => c.site_id === later.id && (c.status === 'finished' || c.status === 'partial'))
-      .sort((a, b) => Date.parse(a.finished_at!) - Date.parse(b.finished_at!))
-      .at(-1)!;
-    expect(await target()).toBe(`/audit/${latest.id}/signals`);
+    h.dataset = { ...d, sites: d.sites.map((s) => ({ ...s, competitor_hosts: [] })) };
+    expect(await target()).toBe('rendered');
+    const page = await html();
+    expect(page).toContain('You have not named a competitor yet');
+    expect(page).toContain('href="/sites/50000000-0000-4000-8000-000000000001#settings"');
+    expect(page).not.toContain('summitgear.co');
   });
 
-  it('with no ended check of that site, goes to the site page, where competitors are named', async () => {
-    const d = fixture('bad-site');
-    const site = d.sites.find((s) => s.account_id === BAD && s.competitor_hosts.length > 0)!;
-    h.dataset = { ...d, checks: d.checks.filter((c) => c.site_id !== site.id) };
-    expect(await target()).toBe(`/sites/${site.id}`);
+  it('with no ended check, still renders', async () => {
+    h.dataset = { ...fixture('bad-site'), checks: [] };
+    expect(await target()).toBe('rendered');
+    expect(await html()).toContain('Not compared yet');
   });
 
   it('a reader with no site goes to the dashboard', async () => {

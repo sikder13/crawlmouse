@@ -35,7 +35,7 @@ import { CRAWL_CEILING_S, PACE, QUEUE_WAIT_MAX_S } from '../limits';
 import { fakeWorker, memoryStore, queuedCheck } from '../test-support/fakes';
 import { memoryEvidenceStore } from '../test-support/memory-evidence';
 import { NO_DAILY_BUDGET, checkSteps, type StepDeps } from './index';
-import type { RowTarget } from '../types';
+import { UNUSED_PERSIST_DB } from '../test-support/unused-persist-db';
 
 const persisted = vi.hoisted(() => [] as unknown[]);
 vi.mock('../persist', () => ({
@@ -59,26 +59,6 @@ vi.mock('@crawlmouse/engine/v2/pipeline', async (original) => ({
 
 const T0 = Date.parse('2026-11-05T02:30:00Z');
 const BUSY_POLLS = 20;
-const UNUSED_DB = {
-  persistBuiltCheck: async (): Promise<unknown> => {
-    throw new Error('persistDb is not called in this test');
-  },
-  stageCheckRows: async (): Promise<unknown> => {
-    throw new Error('persistDb is not called in this test');
-  },
-  rowTarget: async (): Promise<RowTarget> => {
-    throw new Error('persistDb is not called in this test');
-  },
-  insertPageResults: async (): Promise<void> => {
-    throw new Error('persistDb is not called in this test');
-  },
-  storedRows: async (): Promise<{ status: string; page_results: number; link_edges: number }> => {
-    throw new Error('persistDb is not called in this test');
-  },
-  insertEdges: async (): Promise<void> => {
-    throw new Error('persistDb is not called in this test');
-  },
-};
 const EVENT: CheckRequested = {
   checkId: CHECK,
   siteId: SITE_ID,
@@ -130,7 +110,7 @@ async function runOnce(busy: number) {
   const deps: StepDeps = {
     store,
     evidence,
-    persistDb: UNUSED_DB,
+    persistDb: UNUSED_PERSIST_DB,
     worker: () => worker,
     now: () => clock.now,
     nonce: () => `nonce-${String(++nonces).padStart(16, '0')}`,

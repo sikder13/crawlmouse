@@ -67,7 +67,7 @@ export interface FixRead {
   last_event_id: string | null;
 }
 
-/** A fix this persist verified, as persist_built_check answers it (CC-26b Q6). */
+/** A fix this persist verified, as finish_staged_check answers it (CC-26b Q6). */
 export interface VerifiedFix {
   fix_id: string;
   type: string;
@@ -82,12 +82,60 @@ export interface PersistOutcome {
   verified: readonly VerifiedFix[];
 }
 
-/** The bulk collections persistence stages in chunks before the final call (migration 008). */
-export type StagedCollection = 'page_results' | 'link_edges' | 'access_tests';
+/** The collections `stage_check_rows` takes, as pieces of whole rows. */
+export type StagedCollection =
+  | 'page_results'
+  | 'link_edges'
+  | 'access_tests'
+  | 'fixes'
+  | 'fix_events'
+  | 'changes'
+  | 'read';
+/** The collections one row of which may be staged in slices (`stage_check_row_slice`). */
+export type SlicedCollection = Exclude<StagedCollection, 'page_results' | 'link_edges'>;
+/** The collections whose staged rows are written by a flush: `read` is only read. */
+export type FlushedCollection = Exclude<SlicedCollection, 'read'>;
+/** The check's large result columns, each staged as text of its own (`check.<column>`). */
+export type ResultColumn =
+  | 'coverage'
+  | 'technical_seo'
+  | 'ai_readability'
+  | 'structure'
+  | 'without_js'
+  | 'content'
+  | 'signals'
+  | 'crawlers'
+  | 'stack'
+  | 'competitors';
+/** The fields `stage_check_text` takes, as slices of their JSON text. */
+export type StagedText =
+  | 'check'
+  | `check.${ResultColumn}`
+  | 'lineages'
+  | 'usage_event'
+  | 'diff_inputs'
+  | 'map_path'
+  | 'staged';
+/** The columns `flush_check_column` writes; finish_staged_check writes the other three. */
+export type FlushedColumn =
+  | 'diff_inputs'
+  | Exclude<ResultColumn, 'coverage' | 'technical_seo' | 'ai_readability'>;
+
+/** Why begin_staged_persist refuses a replay. */
+export type ReplayRefusal = 'not_persist_failed' | 'site_busy' | 'newer_result';
+
+/** What a replay reads of a check before it touches it. */
+export interface ReplayState {
+  status: string;
+  failure_reason: string | null;
+  /** True from the moment a replay opened the check until it is finished or failed again. */
+  persist_replay: boolean;
+}
 
 /**
- * The calls persistence makes (migration 008): `stage_check_rows` for each chunk of the bulk rows, then
- * `persist_built_check(p jsonb)`, which writes the check whole in one transaction.
+ * The calls persistence makes (issue #492): each field of the built check staged in pieces, then
+ * `begin_staged_persist`, a flush per piece, and `finish_staged_check`, whose payload is the check's
+ * id. Each is one request and one statement.
  */
 export interface PersistDb {
   stageCheckRows(
@@ -96,9 +144,36 @@ export interface PersistDb {
     chunk: number,
     rows: readonly unknown[],
   ): Promise<unknown>;
-  persistBuiltCheck(payload: unknown): Promise<unknown>;
+  /** `parts`: base64 of consecutive bytes of the field's JSON text. */
+  stageCheckText(
+    checkId: string,
+    collection: StagedText,
+    chunk: number,
+    parts: readonly string[],
+  ): Promise<unknown>;
+  /** `parts`: base64 of consecutive bytes of one row's JSON text. */
+  stageCheckRowSlice(
+    checkId: string,
+    collection: SlicedCollection,
+    rowIndex: number,
+    chunk: number,
+    parts: readonly string[],
+  ): Promise<unknown>;
+  /** Deletes what is staged for a check that is not written. */
+  clearStagedCheck(checkId: string): Promise<unknown>;
+  beginStagedPersist(payload: unknown): Promise<unknown>;
+  flushCheckChunk(checkId: string, collection: FlushedCollection, chunk: number): Promise<unknown>;
+  flushCheckRowSlice(
+    checkId: string,
+    collection: FlushedCollection,
+    rowIndex: number,
+  ): Promise<unknown>;
+  flushCheckColumn(checkId: string, column: FlushedColumn): Promise<unknown>;
+  finishStagedCheck(payload: unknown): Promise<unknown>;
+  /** Null when there is no such check. */
+  replayState(checkId: string): Promise<ReplayState | null>;
   /**
-   * F-330: what a page or edge row names before persist_built_check runs, and whether it may be
+   * F-330: what a page or edge row names before the staged save begins, and whether it may be
    * written. Throws when the check does not exist, or when the built check's site, trigger, grade
    * version, queue time or start time differs from its row (persist_built_check's own refusals,
    * asked before any row is written). A check that is not running answers its status and nothing

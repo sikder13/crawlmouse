@@ -39,6 +39,7 @@ import {
   alertsPreview,
   alertsSlackFailedPreview,
   changesLogPreview,
+  competitorsPreview,
   reportsPreview,
   deletePreview,
   integrationsPreview,
@@ -65,6 +66,7 @@ import { SettingsScreen } from '../../../components/v2/screens/settings/Settings
 import { DeleteScreen } from '../../../components/v2/screens/settings/DeleteScreen';
 import { TrialEndScreen } from '../../../components/v2/screens/trial-end/TrialEndScreen';
 import { ChangesLogScreen } from '../../../components/v2/screens/changes-log/ChangesLogScreen';
+import { CompetitorsScreen } from '../../../components/v2/screens/competitors/CompetitorsScreen';
 import { InviteScreen } from '../../../components/v2/screens/invite/InviteScreen';
 import { SeatsScreen } from '../../../components/v2/screens/seats/SeatsScreen';
 import { ProofScreen } from '../../../components/v2/screens/proof/ProofScreen';
@@ -191,6 +193,7 @@ export const ACCOUNT_ELEMENTS: Record<string, () => React.ReactElement> = {
  */
 export const CC27_ELEMENTS: Record<string, () => React.ReactElement> = {
   '/v2-preview/screens/changes-log': () => <ChangesLogScreen data={changesLogPreview()} />,
+  '/v2-preview/screens/competitors': () => <CompetitorsScreen data={competitorsPreview()} />,
   '/v2-preview/screens/alerts': () => <AlertsScreen data={alertsPreview('home')} />,
   '/v2-preview/screens/alerts/free': () => <AlertsScreen data={alertsPreview('clean')} />,
   '/v2-preview/screens/alerts/slack-failed': () => (

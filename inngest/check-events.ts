@@ -41,6 +41,12 @@ export type CheckRequested = {
   continuation?: { n: number; firstBatch: number };
 };
 
+/** A check, its site and the account that keeps it: what names the check's stored objects. */
+export type CheckOwner = Pick<CheckRequested, 'checkId' | 'siteId' | 'accountId'>;
+
+/** An operator asked for a check that failed persist_failed to be saved from its stored built file. */
+export type CheckReplayRequested = { checkId: string };
+
 /** The worker's note that a batch ended (PR 5a): a hint to read it now. The result is still read. */
 export type CheckBatchEnded = {
   checkId: string;

@@ -24,19 +24,22 @@ import {
   type Check,
   type CrawlBatchResult,
 } from '@crawlmouse/types/v2';
-import { CheckFailure, type CheckRequested } from '../../../../../../inngest/check-events';
+import {
+  CheckFailure,
+  type CheckOwner,
+  type CheckRequested,
+} from '../../../../../../inngest/check-events';
 import { getJson } from '../evidence';
 import { evidencePath, type EvidenceName, type EvidenceOwner } from '../types';
 import type { StepDeps } from './deps';
 
-export const ownerOf = (e: CheckRequested): EvidenceOwner => ({
+export const ownerOf = (e: CheckOwner): EvidenceOwner => ({
   accountId: e.accountId,
   siteId: e.siteId,
   checkId: e.checkId,
 });
 
-export const pathOf = (e: CheckRequested, name: EvidenceName): string =>
-  evidencePath(ownerOf(e), name);
+export const pathOf = (e: CheckOwner, name: EvidenceName): string => evidencePath(ownerOf(e), name);
 
 export const iso = (ms: number): string => new Date(ms).toISOString();
 

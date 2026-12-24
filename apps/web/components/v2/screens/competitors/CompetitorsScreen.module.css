@@ -1,0 +1,34 @@
+/* The Competitors page: one card per site, one table per competitor compared with it. */
+
+.against + .against {
+  border-top: 1px solid var(--v2-line);
+}
+
+.head {
+  padding: 14px 16px 8px;
+}
+
+.host {
+  font-size: var(--v2-text-ui);
+  overflow-wrap: anywhere;
+}
+
+.text {
+  margin: 4px 0 0;
+  max-width: 62ch;
+  color: var(--v2-fg2);
+  font-size: var(--v2-text-small);
+}
+
+.note {
+  margin: 4px 0 0;
+  color: var(--v2-mut);
+  font-size: var(--v2-text-micro);
+}
+
+.empty {
+  margin: 0;
+  padding: 14px 16px;
+  color: var(--v2-fg2);
+  font-size: var(--v2-text-small);
+}

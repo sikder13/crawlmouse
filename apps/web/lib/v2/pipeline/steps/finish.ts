@@ -37,12 +37,12 @@ import {
   type RenderOutcome,
 } from '@crawlmouse/engine/v2/pipeline';
 import type { CheckSteps } from '../../../../../../inngest/check';
-import { CheckFailure } from '../../../../../../inngest/check-events';
+import { CheckFailure, type CheckOwner } from '../../../../../../inngest/check-events';
 import { storeLedgerDraft } from '../../ledger/draft-step';
 import { checkGradeVersion } from '../../readable-point';
 import { getJson, putJson } from '../evidence';
 import { PIECE_CUT, pageVantage, persistStep, readOfFixes, type PieceCut } from '../persist';
-import type { FixRead, PageVantage } from '../types';
+import type { FixRead, PageVantage, PersistInput } from '../types';
 import type { StepDeps } from './deps';
 import { fullRenderGranted, storedFullRenderSummary } from './full-render';
 import { renderEndsAt } from './time';
@@ -57,7 +57,7 @@ import {
 } from './stored';
 
 /** What `build` stores and `persist` reads: the built check as serialiseBuilt writes it. */
-interface StoredBuilt {
+export interface StoredBuilt {
   /** `grades` holds Maps, which serialiseBuilt writes as objects; persistence does not read grades. */
   built: BuiltCheck;
   vantage: [string, PageVantage][];
@@ -68,6 +68,21 @@ interface StoredBuilt {
    * by; absent on a check built before it was stored.
    */
   cut?: PieceCut;
+}
+
+/** The stored built check of `check`, as the writer takes it. */
+export async function storedPersistInput(
+  evidence: StepDeps['evidence'],
+  check: CheckOwner,
+): Promise<PersistInput> {
+  const stored = (await getJson(evidence, pathOf(check, 'built'))) as StoredBuilt;
+  return {
+    built: stored.built,
+    vantage: new Map(stored.vantage),
+    map_path: pathOf(check, 'map'),
+    read: stored.read,
+    ...(stored.cut === undefined ? {} : { cut: stored.cut }),
+  };
 }
 
 const SHA = /^[0-9a-f]{40}$/;
@@ -279,16 +294,9 @@ export function finishSteps(
 
     // One step of rows from piece `from`; the last step finishes the check (F-330, persistStep).
     async persist(event, from = 0, restarted = false) {
-      const stored = (await getJson(deps.evidence, pathOf(event, 'built'))) as StoredBuilt;
       const step = await persistStep(
         deps.persistDb,
-        {
-          built: stored.built,
-          vantage: new Map(stored.vantage),
-          map_path: pathOf(event, 'map'),
-          read: stored.read,
-          ...(stored.cut === undefined ? {} : { cut: stored.cut }),
-        },
+        await storedPersistInput(deps.evidence, event),
         { from, restarted },
       );
       return step.next === null
