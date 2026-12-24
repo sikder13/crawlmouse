@@ -125,6 +125,18 @@ const INVENTORY: [entry: string, why: string][] = [
     'array slice \u2014 cannot split a surrogate pair',
   ],
   [
+    "apps/web/lib/v2/pipeline/persist.ts :: slices.push(text.subarray(at, at + SLICE_BYTES).toString('base64'));",
+    'BYTE cut of JSON text that can hold crawled text, with nothing dropped: `textSlices` cuts the UTF-8 ' +
+      'bytes at fixed offsets, SLICE_BYTES apart, and sends each slice as base64. A multi-byte character ' +
+      'can fall across a cut, so a slice is not decoded as text on its own: the database joins the ' +
+      'decoded bytes in order (`string_agg(decode(…))` by chunk, then by part) before `convert_from` ' +
+      'turns them back into text (issue #492).',
+  ],
+  [
+    "apps/web/lib/v2/pipeline/test-support/grown-built.ts :: fingerprint: createHash('sha256').update(`grown ${i}`).digest('hex').slice(0, 16),",
+    "STRING slice of a sha256 hex digest, for a test fix's fingerprint: `[0-9a-f]` only, never crawled text, and written only to a test database (issue #492).",
+  ],
+  [
     'apps/web/lib/v2/pipeline/steps/full-render.ts :: .slice(index * FULL_RENDER_CHUNK_PAGES, (index + 1) * FULL_RENDER_CHUNK_PAGES)',
     'array slice of the render plan into chunks \u2014 cannot split a surrogate pair',
   ],
