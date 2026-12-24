@@ -5,16 +5,28 @@ import type { Clock } from '../clock.js';
  * LAB_HOST_POLITENESS one lab host), shared by every batch in the process.
  *
  * - Request STARTS are at least `gapMs()` apart, measured start to start, never from a response.
- *   The floor is 500 ms, which is 2 requests per second.
- * - A Crawl-delay raises the gap. The gap is never lowered while the limiter lives, so two origins
- *   of one site that declare different delays get the larger one.
+ * - The gap adapts to the site (E-3). It starts at START_GAP_MS, 2 requests per second. Each
+ *   FAST_RUN `wentWell` calls in a row shorten it by GAP_STEP_MS, down to MIN_GAP_MS, 5 per second.
+ *   Each `struggled` call doubles it, up to MAX_BACKOFF_GAP_MS. `Sites.recordPace` makes the calls.
+ * - A Crawl-delay raises the gap and the least it may come down to (`raiseGapMs`). That least is not
+ *   lowered while the limiter lives, so two origins of one site that declare different delays get the
+ *   larger one, however well the site answers.
  * - One request in flight, except under the slow-host rule: when the median latency of the last 20
- *   responses exceeds 500 ms and the gap is at the floor, two may be in flight. Starts still obey the
- *   gap, so the rate stays at or below 2 per second.
+ *   responses exceeds 500 ms and the gap is at most START_GAP_MS, two may be in flight. A start made
+ *   while another request is in flight is at least START_GAP_MS after the last, so a slow host gets no
+ *   more than 2 per second.
  * - A queued task whose signal aborts before it starts is dropped without using a start.
  */
 
-export const FLOOR_GAP_MS = 500;
+/** The gap a site starts at. */
+export const START_GAP_MS = 500;
+/** The shortest gap a site that answers well comes down to. */
+export const MIN_GAP_MS = 200;
+export const GAP_STEP_MS = 50;
+/** Fast, successful responses in a row that shorten the gap by one step. */
+export const FAST_RUN = 5;
+/** The longest gap a struggling site is brought to; a longer Crawl-delay is kept. */
+export const MAX_BACKOFF_GAP_MS = 5_000;
 export const SLOW_MEDIAN_MS = 500;
 export const SLOW_WINDOW = 20;
 
@@ -35,7 +47,10 @@ interface Waiting {
 }
 
 export class SiteLimiter {
-  private gap = FLOOR_GAP_MS;
+  private gap = START_GAP_MS;
+  /** The least the gap may come down to: MIN_GAP_MS, or what `raiseGapMs` was last raised to. */
+  private leastGap = MIN_GAP_MS;
+  private fastRun = 0;
   private nextStartAt = 0;
   private lastStartAt: number | null = null;
   private inFlight = 0;
@@ -55,9 +70,38 @@ export class SiteLimiter {
     return this.gap;
   }
 
-  /** Raises the gap to `ms` if larger. A start already scheduled is pushed out from the last start. */
+  /**
+   * Holds the gap at `ms` or more from now on: a Crawl-delay, or a continuation's pace. Raises the gap
+   * if it is shorter, and `wentWell` does not bring it below `ms`. A smaller `ms` changes nothing.
+   */
   raiseGapMs(ms: number): void {
-    if (!(Number.isFinite(ms) && ms > this.gap)) return;
+    if (!Number.isFinite(ms)) return;
+    this.leastGap = Math.max(this.leastGap, ms);
+    this.widenTo(ms);
+  }
+
+  /** The site gave a fast, successful response. */
+  wentWell(): void {
+    if (++this.fastRun < FAST_RUN) return;
+    this.fastRun = 0;
+    // A start already scheduled keeps its time; the shorter gap holds from the start after it.
+    this.gap = Math.max(this.leastGap, this.gap - GAP_STEP_MS);
+  }
+
+  /** The site gave a response that is neither fast and successful nor a sign of struggling. */
+  endFastRun(): void {
+    this.fastRun = 0;
+  }
+
+  /** The site struggled, or asked us to slow down. */
+  struggled(): void {
+    this.fastRun = 0;
+    this.widenTo(Math.min(MAX_BACKOFF_GAP_MS, this.gap * 2));
+  }
+
+  /** Raises the gap to `ms` if larger. A start already scheduled is pushed out from the last start. */
+  private widenTo(ms: number): void {
+    if (ms <= this.gap) return;
     this.gap = ms;
     if (this.lastStartAt !== null) {
       this.nextStartAt = Math.max(this.nextStartAt, this.lastStartAt + this.gap);
@@ -144,7 +188,14 @@ export class SiteLimiter {
   }
 
   private maxConcurrent(): number {
-    return this.slow && this.gap <= FLOOR_GAP_MS ? 2 : 1;
+    return this.slow && this.gap <= START_GAP_MS ? 2 : 1;
+  }
+
+  /** When the next task may start: a start beside a request in flight keeps START_GAP_MS. */
+  private nextAt(): number {
+    return this.inFlight > 0 && this.lastStartAt !== null
+      ? Math.max(this.nextStartAt, this.lastStartAt + START_GAP_MS)
+      : this.nextStartAt;
   }
 
   private async run<T>(task: () => Promise<T>): Promise<T> {
@@ -173,7 +224,7 @@ export class SiteLimiter {
         const before = this.queue.length;
         this.dropLate();
         if (this.queue.length !== before) continue;
-        const wait = this.nextStartAt - this.clock.now();
+        const wait = this.nextAt() - this.clock.now();
         if (wait > 0) {
           await this.clock.sleep(wait);
           continue;

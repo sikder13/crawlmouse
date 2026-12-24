@@ -16,7 +16,9 @@ import {
   type Sites,
   type StopClass,
 } from '../politeness/sites.js';
+import { paceSignalOf } from '../politeness/pace.js';
 import type { Budget, BudgetKind } from './budget.js';
+import type { BatchPacing } from './pacing.js';
 
 /**
  * A request as the batch makes it: paced by the site's limiter, taken from the batch budget, refused
@@ -34,6 +36,8 @@ export interface FetchContext {
   budget: Budget;
   /** Each politeness key this batch requested, with its registrable domain (`batch/run.ts`). */
   asked?: Map<string, string>;
+  /** The pace each site was asked at, for the batch's result. */
+  pacing?: BatchPacing;
   /** Aborted once a budget is spent, so the batch's queued requests are dropped without a start. */
   abort: AbortController;
 }
@@ -68,9 +72,10 @@ export interface RequestPolicy {
   /** `false`: a redirect is returned as it answered and its Location is not requested. */
   follow?: boolean;
   /**
-   * `false`: a 429 to this request does not count towards stopping the site. For requests the batch
-   * makes beside its pages (the declaration files), so a path a site rate-limits on its own cannot
-   * stop the crawl of its pages.
+   * `false`: a 429 to this request does not count towards stopping the site, and its answer, whatever
+   * it is, does not change the site's pace. For requests the batch makes beside its pages (the
+   * declaration files), so a path a site rate-limits on its own cannot stop the crawl of its pages,
+   * and for requests under a crawler's name, whose answer is a verdict about that crawler.
    */
   countsTowardStop?: boolean;
   /**
@@ -99,7 +104,8 @@ async function oneRequest(
   const cls = stopClassOf(identity.role);
   const before = refusal(ctx, site, cls);
   if (before) return before;
-  const scheduled = await ctx.sites.limiter(site).schedule(
+  const limiter = ctx.sites.limiter(site);
+  const scheduled = await limiter.schedule(
     async () => {
       const atStart = refusal(ctx, site, cls);
       if (atStart) return atStart;
@@ -109,6 +115,7 @@ async function oneRequest(
         return { reason: 'budget', budget: spent } satisfies NotRequested;
       }
       ctx.asked?.set(site, siteKeyOf(url));
+      ctx.pacing?.started(site, limiter.gapMs());
       const limits = ctx.budget.requestLimits();
       const f = await ctx.fetcher(url, identity, {
         ...limits,
@@ -121,15 +128,23 @@ async function oneRequest(
         ctx.budget.cutByBytes();
         ctx.abort.abort();
       }
+      let slowed = false;
       if (countsTowardStop) {
+        const header = f.headers['retry-after'];
+        const after = Array.isArray(header) ? header[0] : header;
         if (f.status === 429) {
-          const after = f.headers['retry-after'];
-          ctx.sites.record429(site, cls, Array.isArray(after) ? after[0] : after);
-        } else if (f.status !== null && !REDIRECT_STATUSES.has(f.status)) {
+          ctx.sites.record429(site, cls, after);
+          slowed = true;
+        } else {
           // A redirect points on rather than answering, so the run of 429s goes on through it.
-          ctx.sites.recordAnswer(site, cls);
+          if (f.status !== null && !REDIRECT_STATUSES.has(f.status))
+            ctx.sites.recordAnswer(site, cls);
+          const signal = paceSignalOf(f, limits.deadlineMs);
+          ctx.sites.recordPace(site, signal, after);
+          slowed = signal === 'struggling';
         }
       }
+      ctx.pacing?.answered(site, limiter.gapMs(), slowed);
       return f;
     },
     ctx.abort.signal,
