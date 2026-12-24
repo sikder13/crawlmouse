@@ -137,3 +137,43 @@ reason = "Approved by the owner on 2026-12-09. Every selector cheerio parses is 
 id = "GHSA-9j36-46c5-8qff"
 ignoreUntil = 2027-01-10
 reason = "Approved by the owner on 2026-12-09. Every selector cheerio parses is a literal in our code, never crawled content or user input (E1 note 191, e1/191-css-what.md). 8.1.0 is outside the range css-select/cheerio-select declare (^6.1.0) and ESM-only; upgrade when cheerio supports it."
+
+# Added 2026-12-23, approved by the owner on 2026-12-23 (issue #490). Six advisories on domutils@3.2.2 and one
+# on parse5@7.3.0, reached through cheerio and crawlee in the engine. parse5 is fixed only in 8.1.1 and
+# domutils only in 4.x, which breaks cheerio. The http-cache-semantics advisory from the same scan
+# (GHSA-f27v-pv5m-c5g6) is not ignored: the 4.3.0 override in package.json fixes it.
+
+[[IgnoredVulns]]
+id = "GHSA-42h4-gpjh-8xhf"
+ignoreUntil = 2027-01-10
+reason = "Added 2026-12-23, approved by the owner (upgrade and ignore until Jan 10, 2027). No compatible fix: parse5 is fixed only in 8.x and domutils only in 4.x, which breaks cheerio. Remove when cheerio supports the fixed versions."
+
+[[IgnoredVulns]]
+id = "GHSA-5pwf-qwq7-cwxj"
+ignoreUntil = 2027-01-10
+reason = "Added 2026-12-23, approved by the owner (upgrade and ignore until Jan 10, 2027). No compatible fix: parse5 is fixed only in 8.x and domutils only in 4.x, which breaks cheerio. Remove when cheerio supports the fixed versions."
+
+[[IgnoredVulns]]
+id = "GHSA-67qx-9g9r-35qr"
+ignoreUntil = 2027-01-10
+reason = "Added 2026-12-23, approved by the owner (upgrade and ignore until Jan 10, 2027). No compatible fix: parse5 is fixed only in 8.x and domutils only in 4.x, which breaks cheerio. Remove when cheerio supports the fixed versions."
+
+[[IgnoredVulns]]
+id = "GHSA-f3vc-4w2g-4762"
+ignoreUntil = 2027-01-10
+reason = "Added 2026-12-23, approved by the owner (upgrade and ignore until Jan 10, 2027). No compatible fix: parse5 is fixed only in 8.x and domutils only in 4.x, which breaks cheerio. Remove when cheerio supports the fixed versions."
+
+[[IgnoredVulns]]
+id = "GHSA-pvqx-4ghw-x6gp"
+ignoreUntil = 2027-01-10
+reason = "Added 2026-12-23, approved by the owner (upgrade and ignore until Jan 10, 2027). No compatible fix: parse5 is fixed only in 8.x and domutils only in 4.x, which breaks cheerio. Remove when cheerio supports the fixed versions."
+
+[[IgnoredVulns]]
+id = "GHSA-qx47-vpjg-465w"
+ignoreUntil = 2027-01-10
+reason = "Added 2026-12-23, approved by the owner (upgrade and ignore until Jan 10, 2027). No compatible fix: parse5 is fixed only in 8.x and domutils only in 4.x, which breaks cheerio. Remove when cheerio supports the fixed versions."
+
+[[IgnoredVulns]]
+id = "GHSA-wp8c-jm64-5g84"
+ignoreUntil = 2027-01-10
+reason = "Added 2026-12-23, approved by the owner (upgrade and ignore until Jan 10, 2027). No compatible fix: parse5 is fixed only in 8.x and domutils only in 4.x, which breaks cheerio. Remove when cheerio supports the fixed versions."
