@@ -33,6 +33,8 @@ export interface ProofSectionView {
 }
 
 export interface ProofView {
+  /** The report's cover page (S-531); null for a document without one. */
+  cover: { title: string; rows: { label: string; value: string }[] } | null;
   title: string;
   lines: string[];
   sections: ProofSectionView[];
@@ -94,6 +96,7 @@ function httpsUrl(href: string): string | null {
 
 export function proofView(doc: ReportDoc): ProofView {
   return {
+    cover: doc.cover ?? null,
     title: doc.title,
     lines: doc.lines,
     sections: doc.sections.map((s) => section(s, doc.title)),

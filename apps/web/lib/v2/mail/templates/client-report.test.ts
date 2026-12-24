@@ -104,7 +104,7 @@ describe('client-report (CC-31 D8)', () => {
   });
 
   describe('R-1: the summary, fixes shipped, trend and attachment', () => {
-    const sections: ClientSections = {
+    const sections = {
       summaryHeading: 'Summary',
       summary: [
         'The Technical SEO grade is B+ (84 of 100), up from B (79 of 100) at the last report.',
@@ -129,7 +129,7 @@ describe('client-report (CC-31 D8)', () => {
           ['30 Oct 2026, 10:01 UTC', 'B+ (84 of 100)', 'A (93 of 100)'],
         ],
       },
-    };
+    } satisfies ClientSections;
     const attachment = {
       filename: 'crawlmouse-example.com-2026-11-13-report.pdf',
       content: new Uint8Array([1]),
@@ -162,6 +162,16 @@ describe('client-report (CC-31 D8)', () => {
       expect(m.text).toContain('And 2 more fixes, listed in the report.');
       expect(textUrls(m.text)).toEqual([REPORT, PAUSE_LINK]);
       expect(bodyTargets(m.html)).toEqual([REPORT, PAUSE_LINK]);
+    });
+
+    it('S-531: names no section the agency left out of the report', () => {
+      const left = { ...sections, summaryHeading: null, summary: [], fixes: null };
+      const m = clientReport(input({ sections: left }));
+      for (const part of [m.text, m.html]) {
+        expect(part).toContain('Grade trend');
+        expect(part).not.toContain('Summary');
+        expect(part).not.toContain('Fixes shipped');
+      }
     });
 
     it('says so in a section’s own sentence when it has no rows', () => {

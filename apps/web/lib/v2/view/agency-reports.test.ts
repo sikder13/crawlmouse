@@ -21,6 +21,7 @@ import {
 import { AGENCY_MONTHLY } from '../../billing/prices';
 import { ZONES } from '../account/profile';
 import { agencyGateMessage, gateMessage } from '../agency/gates';
+import { parseOptionsBody } from '../agency/report-options';
 import { parseScheduleBody } from '../agency/schedules';
 import { CLIENT_REPORTS_COPY } from '../copy/client-reports';
 import { fixture } from '../fixtures';
@@ -29,6 +30,7 @@ import {
   CLIENT_REPORT_ROUTES,
   SENT_SHOWN,
   agencyReportsView,
+  withReportForms,
   type ClientReportsSide,
   type ClientReportsView,
   type ScheduleSide,
@@ -467,6 +469,41 @@ describe('what a seat that may schedule reports is offered', () => {
     }
   });
 
+  it('S-531: adds the report’s options and the account’s templates to the open client’s card', () => {
+    const options = { hidden: ['trend' as const], introNote: 'Hello.', coverPage: true };
+    const open = reports(d, northwind, { client: GRANITEPEAK_SITE }, side);
+    const page = withReportForms(open, GRANITEPEAK_SITE, {
+      options,
+      templates: [{ id: PRIYA, name: 'Monthly' }],
+    });
+    if (page.kind !== 'reports') throw new Error('expected the reports page');
+    const { options: form, template } = page.change!.report!;
+    expect(form).toMatchObject({
+      action: api(GRANITEPEAK_SITE, '/options'),
+      method: 'PUT',
+      note: 'Hello.',
+      cover: true,
+    });
+    expect(form.sections.filter((s) => !s.shown).map((s) => s.name)).toEqual(['section_trend']);
+    expect(template).toEqual({
+      action: api(GRANITEPEAK_SITE, '/options'),
+      method: 'PATCH',
+      templates: [{ value: PRIYA, label: 'Monthly' }],
+    });
+    // The form posts what the route reads: the same options come back.
+    const fields = Object.fromEntries([
+      ...form.sections.filter((s) => s.shown).map((s) => [s.name, 'on']),
+      ['introNote', form.note],
+      ['coverPage', 'on'],
+    ]) as Record<string, string>;
+    expect(parseOptionsBody({ kind: 'form', fields })?.options).toEqual(options);
+    // With no template there is no form for one, and with no card open nothing is added.
+    const none = withReportForms(open, GRANITEPEAK_SITE, { options, templates: [] });
+    expect(none.kind === 'reports' && none.change!.report!.template).toBeNull();
+    const closed = reports(d, northwind, {}, side);
+    expect(withReportForms(closed, GRANITEPEAK_SITE, { options, templates: [] })).toBe(closed);
+  });
+
   it('opens the chosen client’s forms with what the client holds', () => {
     const view = reports(d, northwind, { client: GRANITEPEAK_SITE }, side);
     const { zones, ...schedule } = view.change!.schedule;
@@ -511,6 +548,8 @@ describe('what a seat that may schedule reports is offered', () => {
         unchanged: true,
         primary: true,
       },
+      // The page reads what the report shows and adds it (`withReportForms`, S-531).
+      report: null,
       stop: {
         label: 'Stop the schedule',
         route: '/api/report-files/schedules/site/[siteId]',

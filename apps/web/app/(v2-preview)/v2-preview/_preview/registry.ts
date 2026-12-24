@@ -444,6 +444,12 @@ export const PREVIEWS: PreviewEntry[] = [
     name: 'Client reports, one client’s forms open',
     kind: 'screen',
   },
+  // S-531: the same card with what the client's report shows, and the account's templates.
+  {
+    path: '/v2-preview/screens/agency/reports/options',
+    name: 'Client reports, one client’s report options',
+    kind: 'screen',
+  },
   {
     path: '/v2-preview/screens/agency/reports/developer',
     name: 'Client reports, a developer',
@@ -639,6 +645,13 @@ export const PREVIEWS: PreviewEntry[] = [
   {
     path: '/v2-preview/screens/proof/client-report/fixes',
     name: 'Proof, client report, a fix shipped',
+    kind: 'screen',
+    orange: 0,
+  },
+  // S-531: the client report behind its cover, opened by the agency's note, a section left out.
+  {
+    path: '/v2-preview/screens/proof/client-report/cover',
+    name: 'Proof, client report, a cover page and an intro note',
     kind: 'screen',
     orange: 0,
   },

@@ -265,6 +265,7 @@ describe('the finders see what they claim to see', () => {
       'app/api/report-files/pause/route.ts',
       'app/api/report-files/schedules/site/[siteId]/client/route.ts',
       'app/api/report-files/schedules/site/[siteId]/confirm/route.ts',
+      'app/api/report-files/schedules/site/[siteId]/options/route.ts',
       'app/api/report-files/schedules/site/[siteId]/resume/route.ts',
       'app/api/report-files/schedules/site/[siteId]/route.ts',
       'app/api/reports/[slug]/share-control/route.ts',

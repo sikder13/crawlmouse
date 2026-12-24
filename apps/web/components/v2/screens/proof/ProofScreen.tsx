@@ -51,6 +51,13 @@ export function ProofScreen({
             <StatusPill state="neutral">{COPY.readOnly}</StatusPill>
           </div>
         </nav>
+        {data.cover ? (
+          // S-531: the page's one h1 stays the report's title, so the cover's is a paragraph.
+          <section className={styles.cover} aria-label={COPY.cover} data-v2-proof-cover="">
+            <p className={styles.coverTitle}>{data.cover.title}</p>
+            <Facts rows={data.cover.rows} />
+          </section>
+        ) : null}
         <header className={styles.head}>
           {meta.length ? (
             <ul className={styles.meta}>
@@ -101,21 +108,25 @@ export function ProofScreen({
   );
 }
 
+function Facts({ rows }: { rows: { label: string; value: string }[] }) {
+  return (
+    <dl className={styles.facts}>
+      {rows.map((row, i) => (
+        <div key={i} className={styles.fact}>
+          <dt>{row.label}</dt>
+          <dd>{row.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 function Block({ block, pairLevel }: { block: ProofBlockView; pairLevel: 2 | 3 }) {
   switch (block.type) {
     case 'text':
       return <p className={styles.text}>{block.text}</p>;
     case 'facts':
-      return (
-        <dl className={styles.facts}>
-          {block.rows.map((row, i) => (
-            <div key={i} className={styles.fact}>
-              <dt>{row.label}</dt>
-              <dd>{row.value}</dd>
-            </div>
-          ))}
-        </dl>
-      );
+      return <Facts rows={block.rows} />;
     case 'table':
       return (
         <div className={styles.tableWrap}>

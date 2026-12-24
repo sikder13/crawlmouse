@@ -94,6 +94,29 @@ export const CLIENT_REPORTS_COPY = {
     unchanged: 'Send a report when nothing changed',
     saveSchedule: 'Save the schedule',
     stop: 'Stop the schedule',
+    /** S-531: what the client's report shows. The keys are SECTION_KEYS (client-report-options.ts). */
+    reportLegend: 'What the report shows',
+    sections: {
+      summary: 'Summary',
+      fixes: 'Fixes shipped since the last report',
+      trend: 'Grade trend',
+      grades: 'Grades',
+      changes: 'What moved since the last report',
+      access: 'Crawler access, in a first report',
+      nojs: 'Text without JavaScript, in a first report',
+    },
+    sectionsHint:
+      'Keep at least one of Summary, Fixes shipped, Grade trend and Grades. What a check did not measure is always listed.',
+    note: 'Intro note',
+    noteHint: 'Opens the report, in up to 1,000 characters. Leave it empty for no note.',
+    cover: 'Start with a cover page',
+    templateName: 'Also save as a template named',
+    templateNameHint: 'Leave it empty to save for this client only. A name in use is replaced.',
+    saveReport: 'Save the report options',
+    templateLegend: 'Use a template',
+    template: 'Template',
+    templateHint: 'Replaces this client’s sections, note and cover page with the template’s.',
+    applyTemplate: 'Use this template',
   },
 
   sentTitle: 'Sent',
@@ -276,6 +299,11 @@ export const CLIENT_REPORTS_ADDITIONS: Addition[] = [
     screen: 'agency-reports',
     what: 'The card a row’s “Change” opens: the client’s name, contact address and owning seat; the schedule (how often, weekday, time, time zone, whether to send when nothing changed); and “Stop the schedule”',
     source: 'CC-31 D8: “Client report schedules: stored and editable here”',
+  },
+  {
+    screen: 'agency-reports',
+    what: 'In that card, what the client’s report shows: a box a section, an intro note, a cover page and a name to keep them under as a template; and, once the account has a template, the form that uses one',
+    source: 'S-531 (issue #531), acceptance 1 to 4',
   },
   {
     screen: 'agency-reports',

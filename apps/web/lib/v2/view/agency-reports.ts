@@ -21,6 +21,8 @@ import { roleMay } from '../agency/guard';
 import { CLIENT_COPY } from '../copy/agency';
 import { CLIENT_REPORTS_COPY as COPY } from '../copy/client-reports';
 import { dayDate, hourMinute, hourMinuteZoned } from '../format';
+import { SECTION_KEYS, sectionField } from '../reports/client-report-options';
+import type { ReportSettings } from '../reports/client-report-options-store';
 import {
   primarySites,
   readerRole,
@@ -39,6 +41,8 @@ import type { FileState } from './reports';
 export const CLIENT_REPORT_ROUTES = {
   client: { verb: 'PATCH', route: '/api/report-files/schedules/site/[siteId]/client' },
   schedule: { verb: 'PUT', route: '/api/report-files/schedules/site/[siteId]' },
+  options: { verb: 'PUT', route: '/api/report-files/schedules/site/[siteId]/options' },
+  template: { verb: 'PATCH', route: '/api/report-files/schedules/site/[siteId]/options' },
   stop: { verb: 'DELETE', route: '/api/report-files/schedules/site/[siteId]' },
   confirm: { verb: 'POST', route: '/api/report-files/schedules/site/[siteId]/confirm' },
   resume: { verb: 'POST', route: '/api/report-files/schedules/site/[siteId]/resume' },
@@ -167,8 +171,24 @@ export interface ClientChangeView {
     /** Its submit is the page's one orange element. */
     primary: boolean;
   };
+  /** What the client's report shows (S-531); null where the page did not read it. */
+  report: ReportFormsView | null;
   /** Null for a client with no schedule. */
   stop: ActionView | null;
+}
+
+/** The form of a client's report options, and the one that uses a template of the account. */
+export interface ReportFormsView {
+  options: {
+    action: string;
+    method: 'PUT';
+    /** A box a section: ticked, the report shows it. */
+    sections: { name: string; label: string; shown: boolean }[];
+    note: string;
+    cover: boolean;
+  };
+  /** Null while the account has no template. */
+  template: { action: string; method: 'PATCH'; templates: Option[] } | null;
 }
 
 export interface SentRowView {
@@ -445,8 +465,39 @@ function changeOf(v: AccountView, s: Site): ClientChangeView {
       unchanged: r?.send_when_unchanged ?? false,
       primary: true,
     },
+    report: null,
     stop: r === null ? null : post('stop', F.stop, s),
   };
+}
+
+/** `page` with the report forms of the client whose card is open, `siteId`; else as it is. */
+export function withReportForms(
+  page: ClientReportsPageView,
+  siteId: string,
+  { options, templates }: ReportSettings,
+): ClientReportsPageView {
+  if (page.kind !== 'reports' || page.change === null) return page;
+  const report: ReportFormsView = {
+    options: {
+      action: pathOf('options', siteId),
+      method: CLIENT_REPORT_ROUTES.options.verb,
+      sections: SECTION_KEYS.map((key) => ({
+        name: sectionField(key),
+        label: COPY.form.sections[key],
+        shown: !options.hidden.includes(key),
+      })),
+      note: options.introNote ?? '',
+      cover: options.coverPage,
+    },
+    template: templates.length
+      ? {
+          action: pathOf('template', siteId),
+          method: CLIENT_REPORT_ROUTES.template.verb,
+          templates: templates.map((t) => ({ value: t.id, label: t.name })),
+        }
+      : null,
+  };
+  return { ...page, change: { ...page.change, report } };
 }
 
 function reportsView(

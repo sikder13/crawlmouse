@@ -8,8 +8,10 @@
 import type { FixtureDataset, Site } from '@crawlmouse/types/v2';
 import { fixture } from '../../../../lib/v2/fixtures';
 import type { Viewer } from '../../../../lib/v2/view/account';
+import type { ReportSettings } from '../../../../lib/v2/reports/client-report-options-store';
 import {
   agencyReportsView,
+  withReportForms,
   type ClientReportsSide,
   type ScheduleSide,
 } from '../../../../lib/v2/view/agency-reports';
@@ -136,6 +138,8 @@ interface Preview {
   side: ClientReportsSide;
   /** The client whose forms are open. */
   client?: string;
+  /** What that client's report shows, and the account's templates (S-531). */
+  settings?: ReportSettings;
 }
 
 /** Each state of `/agency/reports`: the records it reads, who reads them, and what the page adds. */
@@ -158,6 +162,27 @@ export const CLIENT_REPORTS_PREVIEWS = {
     viewer: northwind,
     side: side(EVERY_STATE_SIDE),
     client: GRANITEPEAK_SITE,
+  },
+  /**
+   * The same card once the page has read the client's report options (S-531). The options and the
+   * two templates are stand-ins: the contract's fixtures hold none.
+   */
+  '/v2-preview/screens/agency/reports/options': {
+    d: everyState,
+    viewer: northwind,
+    side: side(EVERY_STATE_SIDE),
+    client: GRANITEPEAK_SITE,
+    settings: {
+      options: {
+        hidden: ['trend', 'nojs'],
+        introNote: 'This is the report we go through on our Monday call.',
+        coverPage: true,
+      },
+      templates: [
+        { id: '7e000000-0000-4000-8000-000000000001', name: 'Monthly retainer' },
+        { id: '7e000000-0000-4000-8000-000000000002', name: 'One-page summary' },
+      ],
+    },
   },
   /** The same clients read by a developer: the rows, and no form. */
   '/v2-preview/screens/agency/reports/developer': {
@@ -184,5 +209,12 @@ export type ClientReportsPreview = keyof typeof CLIENT_REPORTS_PREVIEWS;
 /** The `/agency/reports` screen a preview renders; its links reload the preview's own page. */
 export function clientReportsPreview(path: ClientReportsPreview) {
   const p: Preview = CLIENT_REPORTS_PREVIEWS[path];
-  return agencyReportsView(p.d(), p.viewer(), p.client ? { client: p.client } : {}, path, p.side);
+  const page = agencyReportsView(
+    p.d(),
+    p.viewer(),
+    p.client ? { client: p.client } : {},
+    path,
+    p.side,
+  );
+  return p.client && p.settings ? withReportForms(page, p.client, p.settings) : page;
 }

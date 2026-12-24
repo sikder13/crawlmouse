@@ -66,6 +66,13 @@ const block: fc.Arbitrary<DocBlock> = fc.oneof(
   fc.record({ type: fc.constant('pair' as const), title: text, before: side, after: side }),
 );
 const docs: fc.Arbitrary<ReportDoc> = fc.record({
+  cover: fc.option(
+    fc.record({
+      title: text,
+      rows: fc.array(fc.record({ label: text, value: text }), { maxLength: 3 }),
+    }),
+    { nil: undefined },
+  ),
   title: text,
   lines: fc.array(text, { maxLength: 3 }),
   sections: fc.array(fc.record({ heading: text, blocks: fc.array(block, { maxLength: 4 }) }), {
@@ -299,7 +306,7 @@ describe('the previews', () => {
   it('has an element and a page’s document for each preview the registry lists, each with no orange element', () => {
     expect(Object.keys(CC31_PROOF_ELEMENTS).sort()).toEqual(entries.map((p) => p.path).sort());
     expect(Object.keys(PROOF_PREVIEWS).sort()).toEqual(entries.map((p) => p.path).sort());
-    expect(entries).toHaveLength(5);
+    expect(entries).toHaveLength(6);
     for (const e of entries) {
       expect(e.orange).toBe(0);
       expect(renderToStaticMarkup(CC31_PROOF_ELEMENTS[e.path]!())).not.toContain('data-v2-primary');
@@ -398,6 +405,39 @@ describe('the previews', () => {
     );
     expect(fixes).toContain('Link the 3 orphan pages from their sections');
     expect(fixes).toContain('The last 2 checks, oldest first');
+  });
+});
+
+describe('S-531: a client report’s cover and intro note on the shared page', () => {
+  const main = (path: ProofPreview) =>
+    new JSDOM(renderToStaticMarkup(CC31_PROOF_ELEMENTS[path]!())).window.document.querySelector(
+      'main',
+    )!;
+
+  it('shows the cover before the report’s title, and the note before its summary', () => {
+    const page = main('/v2-preview/screens/proof/client-report/cover');
+    const cover = page.querySelector('[data-v2-proof-cover]')!;
+    expect(cover.getAttribute('aria-label')).toBe('Cover page');
+    expect(cover.querySelector('p')!.textContent).toBe('Report for Example Outfitter');
+    expect(Array.from(cover.querySelectorAll('dt')).map((x) => x.textContent)).toEqual([
+      'Site',
+      'Prepared by',
+      'Checked',
+    ]);
+    const h1 = page.querySelector('h1')!;
+    expect(cover.compareDocumentPosition(h1) & 4 /* DOCUMENT_POSITION_FOLLOWING */).toBe(4);
+    const [note, summary] = Array.from(page.querySelectorAll('[data-v2-proof-card]'));
+    expect(note!.querySelector('h2')!.textContent).toBe('Introduction');
+    expect(note!.querySelectorAll('p')).toHaveLength(2);
+    expect(summary!.querySelector('h2')!.textContent).toBe('Summary');
+    // The section the agency left out.
+    expect(page.textContent).not.toContain('What moved');
+  });
+
+  it('shows no cover for a document without one', () => {
+    const page = main('/v2-preview/screens/proof/client-report');
+    expect(page.querySelector('[data-v2-proof-cover]')).toBeNull();
+    expect(page.textContent).toContain('What moved');
   });
 });
 

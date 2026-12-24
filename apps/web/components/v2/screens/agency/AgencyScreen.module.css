@@ -74,6 +74,11 @@
   padding: 16px;
 }
 
+/* S-531: the report's forms, under the client's and the schedule's. */
+.reportForms {
+  border-top: 1px solid var(--v2-line2);
+}
+
 .form {
   display: flex;
   flex-direction: column;
@@ -125,6 +130,29 @@
 }
 
 .time:focus-visible {
+  outline: 2px solid var(--v2-fg);
+  outline-offset: 2px;
+}
+
+/* S-531: the intro note, the Field primitive's look on a text of several lines. */
+.wide {
+  align-self: stretch;
+}
+
+.text {
+  width: 100%;
+  min-height: 120px;
+  padding: 10px 14px;
+  border: 1px solid var(--v2-ctl);
+  border-radius: var(--v2-radius-control);
+  font: 400 var(--v2-text-body) / 1.5 var(--v2-font-body);
+  background: var(--v2-s1);
+  color: var(--v2-fg);
+  box-sizing: border-box;
+  resize: vertical;
+}
+
+.text:focus-visible {
   outline: 2px solid var(--v2-fg);
   outline-offset: 2px;
 }

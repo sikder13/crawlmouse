@@ -472,6 +472,7 @@ describe('cross-site refusal covers every state change a session or a visitor ca
       'api/report-files/schedules/site/[siteId]',
       'api/report-files/schedules/site/[siteId]/client',
       'api/report-files/schedules/site/[siteId]/confirm',
+      'api/report-files/schedules/site/[siteId]/options',
       'api/report-files/schedules/site/[siteId]/resume',
       'api/reports',
       'api/reports/[slug]/claim',

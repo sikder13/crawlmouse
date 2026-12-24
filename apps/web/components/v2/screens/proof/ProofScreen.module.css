@@ -74,6 +74,36 @@
   overflow-wrap: anywhere;
 }
 
+/* S-531: a client report's cover. On paper it has a page of its own, as it has in the PDF. */
+.cover {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 24px;
+  min-width: 0;
+  min-height: 260px;
+  padding: 32px 24px 24px;
+  background: var(--v2-s1);
+  border: 1px solid var(--v2-card-line);
+  border-radius: var(--v2-radius-surface);
+  box-shadow: var(--v2-card-shadow);
+}
+
+.coverTitle {
+  margin: 0;
+  max-width: 24ch;
+  font: 600 var(--v2-text-l) / 1.2 var(--v2-font-display);
+  letter-spacing: -0.02em;
+  color: var(--v2-fg);
+  overflow-wrap: anywhere;
+}
+
+@media print {
+  .cover {
+    break-after: page;
+  }
+}
+
 .head {
   display: flex;
   flex-direction: column;
@@ -268,6 +298,15 @@
 
   .pact {
     width: 100%;
+  }
+
+  .cover {
+    min-height: 220px;
+    padding: 24px 16px 16px;
+  }
+
+  .coverTitle {
+    font-size: var(--v2-text-l-phone);
   }
 
   .head h1 {

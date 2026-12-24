@@ -501,6 +501,12 @@ export const ROUTE_POLICIES: readonly RoutePolicy[] = [
     origin: 'strict',
   },
   {
+    route: 'api/report-files/schedules/site/[siteId]/options',
+    methods: ['PATCH', 'POST', 'PUT'],
+    class: 'member',
+    origin: 'strict',
+  },
+  {
     route: 'api/report-files/schedules/site/[siteId]/resume',
     methods: ['POST'],
     class: 'member',
