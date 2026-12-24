@@ -7,6 +7,7 @@ import {
   contrast,
   isColour,
   lockedRoot,
+  parseDeclarations,
   parseTokens,
   tokenMap,
   type TokenDecl,
@@ -47,6 +48,8 @@ const norm = (s: string) =>
     .replace(/\s+/g, '')
     .replace(/(^|[^0-9])0\./g, '$1.');
 
+/** Custom and plain properties; `decls` is the custom ones. */
+const allDecls = parseDeclarations();
 const decls = parseTokens();
 const root = tokenMap(decls, 'root');
 const darkMedia = tokenMap(decls, 'dark-media');
@@ -108,15 +111,40 @@ describe('v2 tokens: structure', () => {
   });
 
   it('keeps the system-dark block and the explicit data-theme="dark" block identical', () => {
-    const flat = (m: Map<string, TokenDecl>) =>
-      [...m.values()].map((d) => `${d.name}=${d.value}`).sort();
-    expect(flat(darkMedia)).toEqual(flat(darkAttr));
+    const flat = (block: TokenDecl['block']) =>
+      allDecls
+        .filter((d) => d.block === block)
+        .map((d) => `${d.name}=${d.value} /* ${d.source} */`)
+        .sort();
+    expect(flat('dark-media')).toEqual(flat('dark-attr'));
   });
 
-  it('records where every token value came from', () => {
-    const missing = decls.filter((d) => !d.source).map((d) => `${d.name} (${d.block})`);
+  it('has the browser draw native controls in the scheme of each block (color-scheme)', () => {
+    const schemes = allDecls
+      .filter((d) => d.name === 'color-scheme')
+      .map((d) => [d.block, d.value]);
+    expect(schemes).toEqual([
+      ['root', 'light'],
+      ['dark-media', 'dark'],
+      ['dark-attr', 'dark'],
+    ]);
+  });
+
+  it('declares no box-shadow, and no other plain property than color-scheme', () => {
+    const plain = allDecls.filter((d) => !d.name.startsWith('--')).map((d) => d.name);
+    expect(plain).not.toContain('box-shadow');
+    expect([...new Set(plain)]).toEqual(['color-scheme']);
+    // The shadow tokens are the card's and palette 1's; a third would be a new shadow.
+    expect([...root.keys()].filter((n) => n.includes('shadow'))).toEqual([
+      '--v2-card-shadow',
+      '--v2-m2-shadow',
+    ]);
+  });
+
+  it('records where every declared value came from', () => {
+    const missing = allDecls.filter((d) => !d.source).map((d) => `${d.name} (${d.block})`);
     expect(missing).toEqual([]);
-    const badKind = decls
+    const badKind = allDecls
       .filter(
         (d) => d.source && !/^(pal1|base|base\.css|brand|screen|derived|font):/.test(d.source),
       )

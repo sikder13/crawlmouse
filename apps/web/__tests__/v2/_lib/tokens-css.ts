@@ -17,13 +17,17 @@ export interface TokenDecl {
   block: TokenBlock;
 }
 
+/** The custom properties of tokens.css: its declarations without plain ones like color-scheme. */
+export const parseTokens = (css?: string): TokenDecl[] =>
+  parseDeclarations(css).filter((d) => d.name.startsWith('--'));
+
 /**
- * Parse the custom-property declarations of tokens.css, recording the selector chain each one
- * sits under. It walks braces and semicolons, not lines, so a declaration the formatter wraps
- * over two lines is still one declaration. A comment is a declaration's source only when it
- * starts on the same line as that declaration's semicolon.
+ * Parse the declarations of tokens.css, custom and plain properties alike, recording the selector
+ * chain each one sits under. It walks braces and semicolons, not lines, so a declaration the
+ * formatter wraps over two lines is still one declaration. A comment is a declaration's source
+ * only when it starts on the same line as that declaration's semicolon.
  */
-export function parseTokens(css: string = readFileSync(TOKENS_PATH, 'utf8')): TokenDecl[] {
+export function parseDeclarations(css: string = readFileSync(TOKENS_PATH, 'utf8')): TokenDecl[] {
   const out: TokenDecl[] = [];
   const stack: string[] = [];
   let buf = '';
@@ -49,7 +53,7 @@ export function parseTokens(css: string = readFileSync(TOKENS_PATH, 'utf8')): To
       buf = '';
       open = null;
     } else if (ch === ';') {
-      const m = /^(--[\w-]+)\s*:\s*([\s\S]+)$/.exec(buf.trim());
+      const m = /^([\w-]+)\s*:\s*([\s\S]+)$/.exec(buf.trim());
       buf = '';
       open = null;
       if (m?.[1] && m[2]) {
