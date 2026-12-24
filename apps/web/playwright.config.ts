@@ -19,5 +19,13 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    // The fix page's path is checked in Firefox as well (#515).
+    {
+      name: 'firefox',
+      testMatch: 'ui3-fix-workspace.spec.ts',
+      use: { ...devices['Desktop Firefox'] },
+    },
+  ],
 });

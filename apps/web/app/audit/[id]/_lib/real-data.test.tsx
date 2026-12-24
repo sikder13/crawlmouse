@@ -853,7 +853,12 @@ describe('/audit/[id]/fix/[fixId]', () => {
       const field = markup.match(/<input[^>]*name="email"[^>]*>/)?.[0] ?? '';
       expect(field).toContain('type="email"');
       expect(field).toContain('required');
-      expect(markup).toContain('Email this fix to my developer');
+      // One form, in the Send to developer step (#515).
+      expect(markup.split(formOf(id))).toHaveLength(2);
+      expect(markup).toContain('Send by email');
+      // A kept audit's fix can be retested, so its ticket links there.
+      expect(markup).toContain(`/fix/${id}#retest"`);
+      expect(markup).not.toContain('not available yet');
     });
 
     it('names the packet’s own framework until the reader switches', () => {

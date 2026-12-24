@@ -283,7 +283,10 @@ export function fixProofCard(
     }
   }
 
-  const beforeCount = affected.length || fix.affected_pages;
+  // The page's "Pages affected" is the fix's stored count, so the card says the same one. A fix found
+  // again was counted anew by the re-check: its "before" is then the pages of the check that found it.
+  const beforeCount =
+    outcome === 'failed' ? affected.length || fix.affected_pages : fix.affected_pages;
   return {
     fixId,
     title: C.title,
@@ -307,7 +310,7 @@ export function fixProofCard(
             outcome === 'resolved'
               ? C.noneStill
               : outcome === 'failed'
-                ? C.stillAffected(counts.failed || fix.affected_pages)
+                ? C.stillAffected(fix.affected_pages)
                 : C.notRead,
         }
       : null,
@@ -315,6 +318,29 @@ export function fixProofCard(
     pages: listed,
     more: pages.length - listed.length,
     locked,
+  };
+}
+
+/** What the proof card will compare, shown on an open fix before any retest of it. */
+export interface FixProofPreviewView {
+  rule: string;
+  where: string;
+  before: { at: string; value: string };
+}
+
+/** The proof preview of `fixId` on `shown`'s fix page: the rule, where, and the count to beat. */
+export function fixProofPreview(
+  d: Pick<ProofInputs, 'fixes'>,
+  shown: Check,
+  fixId: string,
+): FixProofPreviewView | null {
+  const fix = d.fixes.find((f) => f.id === fixId);
+  if (!fix || shown.finished_at === null) return null;
+  const C = FIX_PROOF_CARD_COPY;
+  return {
+    rule: fix.title,
+    where: fix.template_key ? C.template(fix.template_key) : C.pagesOf(fix.affected_pages),
+    before: { at: dayTimeUtc(shown.finished_at), value: C.affected(fix.affected_pages) },
   };
 }
 
