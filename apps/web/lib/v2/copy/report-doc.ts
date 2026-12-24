@@ -62,9 +62,26 @@ export const REPORT_DOC_COPY = {
   /** A cell or a side with nothing to say. */
   none: '—',
 
+  /** The prospect one-pager (S-540): its title, its two sections, and what to do when no fix leads. */
+  onePagerTitle: 'Site summary',
+  findings: 'Main findings',
+  nextStep: 'Next step',
+  /** A prospect has not seen the audit's pages, so the effect says its unit. */
+  effectPoints: 'Estimated effect, in points',
+  nextClean: 'Nothing needs fixing today. Check the site again after its next change.',
+  nextNotServed:
+    'Make sure the site serves its pages to visitors and crawlers, then run the audit again.',
+  nextUnmeasured: 'Run the audit again to measure what this one could not.',
+
   /** The line every report ends with; the check's date follows it. */
   checkedWith: 'Checked with Crawlmouse',
 } as const;
+
+/** Over the one-pager's fixes: how many of the audit's fixes it lists, when it does not list each. */
+export const firstFixesLine = (shown: number, total: number): string =>
+  shown < total
+    ? `First ${shown} of ${total} open fixes, in the audit’s order`
+    : 'Open fixes, in the audit’s order';
 
 /** The footer's line: who checked, and when (the check's date as its Result page writes it). */
 export const footerLine = (checkedAt: string): string =>

@@ -13,7 +13,12 @@
  */
 import { instant } from '@crawlmouse/types/v2';
 import { VERDICTS } from '../../../components/v2/verdicts';
-import { footerLine, REPORT_DOC_COPY as COPY, SCREEN_ONLY } from '../copy/report-doc';
+import {
+  firstFixesLine,
+  footerLine,
+  REPORT_DOC_COPY as COPY,
+  SCREEN_ONLY,
+} from '../copy/report-doc';
 import { findCheck, type ViewDataset } from '../fixtures';
 import { fixView } from '../view/fix';
 import { partialNotice, resultView, type GradeView } from '../view/result';
@@ -308,6 +313,94 @@ export function baselineDoc(records: CheckRecords, options: DocOptions): ReportD
     title: COPY.baselineTitle,
     lines: linesOf(p),
     sections: [gradesSection(p), accessSection(p), headOf(p.nojs.frame.title, p.nojs.headline, [])],
+    notMeasured: notMeasuredOf(p),
+    footer: footerOf(p, options),
+  };
+}
+
+/** The most of the audit's fixes the one-pager lists; its caption says so when there are more. */
+export const ONE_PAGER_FIXES = 3;
+
+/**
+ * What the audit found: each section's own headline beside its name, then the first `most` fixes with
+ * their effects. A site that served no page has no section to head, so it says what happened instead.
+ */
+function findingsSection(p: Pages, most: number): DocSection {
+  const { first, fixes } = p.result;
+  if (first.kind === 'not-served') return { heading: COPY.findings, blocks: [text(first.title)] };
+  const headlines = [
+    { label: p.access.frame.title, value: p.access.headline.title },
+    { label: p.nojs.frame.title, value: p.nojs.headline.title },
+    { label: p.structure.frame.title, value: p.structure.headline.title },
+    { label: COPY.links, value: p.links.headline.title },
+    { label: p.content.frame.title, value: p.content.headline.title },
+  ];
+  const listed = fixes?.rows.slice(0, most) ?? [];
+  return {
+    heading: COPY.findings,
+    blocks: [
+      ...facts(headlines),
+      ...(fixes && listed.length
+        ? [
+            {
+              type: 'table',
+              caption: firstFixesLine(listed.length, fixes.total),
+              columns: [COPY.fix, COPY.pages, COPY.effectPoints],
+              rows: listed.map((r) => [r.title, r.scope ?? COPY.none, r.points]),
+            } satisfies DocBlock,
+          ]
+        : []),
+    ],
+  };
+}
+
+/**
+ * The one thing to do next: the fix the audit puts first, with its effort and estimated effect, or,
+ * when no fix leads, what to do about why none does.
+ */
+function nextStepSection(p: Pages): DocSection {
+  const { first, fixes, triage } = p.result;
+  const top = fixes?.rows.find((r) => r.key === triage.fixNow[0]);
+  const blocks = ((): DocBlock[] => {
+    if (top) {
+      return [
+        text(top.title),
+        ...facts([
+          { label: COPY.effort, value: top.effort ?? COPY.none },
+          { label: COPY.effectPoints, value: top.points || COPY.none },
+        ]),
+      ];
+    }
+    switch (first.kind) {
+      case 'fix':
+      case 'review':
+        return [text(first.title), text(first.body)];
+      case 'not-served':
+        return [text(COPY.nextNotServed)];
+      case 'unmeasured':
+        return [text(COPY.nextUnmeasured)];
+      case 'all-clear':
+        return [text(COPY.nextClean)];
+    }
+  })();
+  return { heading: COPY.nextStep, blocks };
+}
+
+/**
+ * The prospect one-pager (S-540): one finished audit on one page, for an agency to send. The site
+ * and when it was checked, both grades, the main findings, and the next step; then, as every report
+ * does, what the check did not measure. It lists at most `most` fixes.
+ */
+export function onePagerDoc(
+  records: CheckRecords,
+  options: DocOptions,
+  most: number = ONE_PAGER_FIXES,
+): ReportDoc {
+  const p = pagesOf(records);
+  return {
+    title: COPY.onePagerTitle,
+    lines: linesOf(p),
+    sections: [gradesSection(p), findingsSection(p, most), nextStepSection(p)],
     notMeasured: notMeasuredOf(p),
     footer: footerOf(p, options),
   };

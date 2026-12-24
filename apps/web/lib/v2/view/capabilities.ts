@@ -148,7 +148,7 @@ export const CAPABILITIES: Readonly<Record<CapabilityKey, Capability>> = {
   one_pagers: {
     status: 'coming',
     risk: 'agency_white_label',
-    what: 'The branded one-pager made from an audit: the report generator makes four kinds, and the one-pager is not one of them.',
+    what: 'The branded one-pager made from an audit: an audit’s one-pager (S-540) carries no agency name or logo, and the report generator, which makes four kinds, does not make it.',
     proof: {
       kind: 'holds',
       path: 'apps/web/lib/v2/reports/generate-run.ts',

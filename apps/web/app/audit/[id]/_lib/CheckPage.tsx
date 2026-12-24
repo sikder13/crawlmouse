@@ -22,6 +22,7 @@ import {
   answeredNotice,
   robotsMissCopy,
 } from './failure-copy';
+import { onePagerHref } from './hrefs';
 import { auditPage, viewOptions, type ReadyCheck } from './page-data';
 
 /** Where a reader of an audit that cannot be read any more starts another. */
@@ -232,8 +233,11 @@ export function CheckPage({
   theme = null,
   now = Date.now(),
   crumb,
+  onePager = false,
 }: {
   read: CheckRead;
+  /** Whether the reader is offered this audit's prospect one-pager (`sessionOnePager`, S-540). */
+  onePager?: boolean;
   /** The signed-in seat's theme (`sessionTheme`), applied in every state; null for none. */
   theme?: ReactNode;
   /** The running crawl's breadcrumb for this reader (`sessionCrawlCrumb`); "Free audit" when absent. */
@@ -241,7 +245,7 @@ export function CheckPage({
   /** Milliseconds since the epoch: whether a deferred check's resume time has passed. */
   now?: number;
 }) {
-  const body = checkBody(read, now, crumb);
+  const body = checkBody(read, now, onePager, crumb);
   return theme ? (
     <>
       {theme}
@@ -252,7 +256,7 @@ export function CheckPage({
   );
 }
 
-function checkBody(read: CheckRead, now: number, crumb?: CrawlCrumb) {
+function checkBody(read: CheckRead, now: number, onePager: boolean, crumb?: CrawlCrumb) {
   if (read.state === 'waiting' && read.status === 'deferred') {
     // What finished, labelled partial, with when the rest resumes, and the running page's Cancel
     // control; never the running crawl, whose clock and copy say it is still going. The page is asked
@@ -293,7 +297,11 @@ function checkBody(read: CheckRead, now: number, crumb?: CrawlCrumb) {
   return (
     <AuditPageProvider page={page}>
       <AuditEvent event="result_viewed" props={resultViewedProps(read, data, page.checkRef)} />
-      <ResultScreen data={data} notice={noticeOfReady(read)} />
+      <ResultScreen
+        data={data}
+        notice={noticeOfReady(read)}
+        onePagerHref={onePager ? onePagerHref(read.checkId) : null}
+      />
     </AuditPageProvider>
   );
 }

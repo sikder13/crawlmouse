@@ -8,6 +8,7 @@ describe('the name a report file downloads under (F-125)', () => {
     ['audit_pdf', 'pdf', 'crawlmouse-example.com-2026-11-23-audit.pdf'],
     ['compare', 'html', 'crawlmouse-example.com-2026-11-23-compare.doc.json'],
     ['client_report', 'pdf', 'crawlmouse-example.com-2026-11-23-report.pdf'],
+    ['prospect_one_pager', 'pdf', 'crawlmouse-example.com-2026-11-23-summary.pdf'],
     ['raw_export', 'csv', 'crawlmouse-example.com-2026-11-23-export.csv'],
     ['raw_export', 'json', 'crawlmouse-example.com-2026-11-23-export.json'],
     ['raw_export', 'edge_list', 'crawlmouse-example.com-2026-11-23-export.edges.csv'],

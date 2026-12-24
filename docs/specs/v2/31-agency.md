@@ -18,7 +18,7 @@ Migration: `infra/supabase/migrations/20261114000002_v2_031_agency.sql`, revert 
 | D3  | Seats and invitations: a single-use token, 7 days, stored as its hash; accepted only by the signed-in user whose email matches; the limit is checked in the statement that writes the seat.                                                                      |
 | D4  | Seats and sites beyond the plan are bought through CC-03's catalog and Stripe client; limits follow the subscription the webhook confirms.                                                                                                                       |
 | D5  | `/agency` is the client matrix; `/agency/clients/[siteId]` the client page.                                                                                                                                                                                      |
-| D6  | `POST /api/reports` makes `audit_pdf`, `compare` and `raw_export` (the prospect's one-pager is not built, §9), server-side from stored data, into the private `reports` bucket.                                                                                  |
+| D6  | `POST /api/reports` makes `audit_pdf`, `compare` and `raw_export` (the prospect's one-pager has its own route, §9), server-side from stored data, into the private `reports` bucket.                                                                             |
 | D6b | A `compare` report is a before-and-after page (`format: html`), with a baseline version for a site with nothing wrong.                                                                                                                                           |
 | D7  | Download is a 10-minute signed URL. A share link is a 22-character token stored as its sha256, good for 30 days, revocable, 410 once gone.                                                                                                                       |
 | D8  | Client report schedules are stored and edited here; an external recipient confirms their address before any report is sent to it.                                                                                                                                |
@@ -687,11 +687,26 @@ is made in the request (`maxDuration` 60) and no Inngest function makes one.
   was wrong (`head.lede` of the fix page).
 - An account's name, logo or domain: Branding is not in this step (D11).
 
-### Not built: the prospect's one-pager
+### The prospect's one-pager
 
-D6 names a fourth kind, a one-pager about a prospect's site that holds no site slot. It is not built
-(questions.md Q18). `POST /api/reports` does not take the request (400 `invalid`), `create_report`
-refuses the kind (22023), and no function writes a prospect's site.
+D6 names a fourth kind, a one-pager about a prospect's site that holds no site slot (questions.md
+Q18). S-540 builds it as a file made on request, not as a stored report:
+`GET /api/checks/[id]/one-pager` answers a finished audit as a PDF (`onePagerDoc`,
+`lib/v2/reports/generate-doc.ts`; `lib/v2/reports/one-pager.ts` lists fewer fixes when three would
+pass one page). It holds the site and when it was checked, both grades, the main findings (each
+section's headline and the first fixes) and the next step, each string one the audit's pages say or a
+word of `REPORT_DOC_COPY`.
+
+- **Who.** A seat of an Agency account that may `export_report`, for an audit it may read by the audit
+  pages' rule (`readableCheck`): one nobody keeps by its id, a kept one as a member of its account.
+  The audit's overview draws the link for a reader in an Agency account (`one-pager-offer.ts`). With
+  `agency_white_label` hidden or marked coming there is no link, and the route is a 404.
+- **What is not built.** Nothing is stored, so it is not listed on Reports and has no share link: a
+  `reports` row needs a site of the account's own, `create_report` refuses the kind (22023), and
+  `POST /api/reports` does not take the request (400 `invalid`). It carries no agency name or logo,
+  so `one_pagers` stays "coming" in the capability table.
+
+`pnpm --filter @crawlmouse/web exec vitest run 'app/api/checks/[id]/one-pager' lib/v2/reports/one-pager`
 
 ### The proof page
 
@@ -1267,7 +1282,7 @@ The callers on a tree: `grep -rnE "'(seat_invited|seat_accepted|report_generated
   their personal account is offered "Open <agency>", the switch.
 - **The capability table** (`CAPABILITIES`, `lib/v2/view/agencies.ts`) reads built for seats, client
   reports, the client matrix, exports and the agency workspace. The report page on the agency's
-  domain, the agency's own sender address and the one-pager stay "coming", each with a proof that
+  domain, the agency's own sender address and the branded one-pager stay "coming", each with a proof that
   holds beside this step's routes.
   `pnpm --filter @crawlmouse/web exec vitest run lib/v2/view/agencies.test.ts`
 - **The migrations' order.** This step's `20261114000002` is applied after CC-29's

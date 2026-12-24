@@ -621,6 +621,10 @@ const INVENTORY: [entry: string, why: string][] = [
     'NOT A CUT: the whole bytes of an attachment (a `Uint8Array`, the rendered PDF) encoded as base64 for the mail API. No length or offset is given, so nothing is dropped, and the output is base64 ASCII, not crawled text.',
   ],
   [
+    'apps/web/lib/v2/reports/generate-doc.ts :: const listed = fixes?.rows.slice(0, most) ?? [];',
+    "ARRAY slice over the audit's fix rows to the first ones the prospect one-pager lists (S-540): no string is indexed, so no surrogate pair can be split. Each listed fix's title is carried whole, and the table's caption says how many of how many are listed (`firstFixesLine`).",
+  ],
+  [
     'apps/web/lib/v2/reports/client-report-doc.ts :: .slice(-TREND_CHECKS)',
     "ARRAY slice over the site's graded check records, sorted oldest first, to the last TREND_CHECKS (six) the client report's grade trend shows: no string is indexed, so no surrogate pair can be split. Each kept check's date and grades are carried whole.",
   ],

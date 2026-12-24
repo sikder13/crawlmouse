@@ -2,8 +2,9 @@ import { buildCheck, type BuiltCheck } from '@crawlmouse/engine/v2/pipeline';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { recordedBuild } from '../../../../../packages/engine/fixtures/v2/build/recorded';
+import { crawlRow, oneBatchBuild } from '../../../../../packages/engine/fixtures/v2/build/rows';
 import { VERDICTS } from '../../../components/v2/verdicts';
-import { footerLine, REPORT_DOC_COPY } from '../copy/report-doc';
+import { firstFixesLine, footerLine, REPORT_DOC_COPY } from '../copy/report-doc';
 import { findCheck, fixture, type ViewDataset } from '../fixtures';
 import { secondInput } from '../pipeline/test-support/public-checks';
 import { fixView } from '../view/fix';
@@ -19,7 +20,15 @@ import { linksView } from '../view/segment/links';
 import { datasetOfBuilds } from '../view/test-support/built-dataset';
 import { inputOf, recheckInputOf, siteShape } from '../view/test-support/generated-check';
 import { docStrings, type DocBlock, type ReportDoc } from './generate';
-import { auditDoc, baselineDoc, compareDoc, fixProofDoc, printable } from './generate-doc';
+import {
+  auditDoc,
+  baselineDoc,
+  compareDoc,
+  fixProofDoc,
+  onePagerDoc,
+  ONE_PAGER_FIXES,
+  printable,
+} from './generate-doc';
 import { SCREEN_ONLY } from '../copy/report-doc';
 
 const HOME = 'https://crawlmouse.com/';
@@ -657,6 +666,131 @@ describe('fixProofDoc', () => {
       (f) => f.status !== 'verified_resolved' && f.first_seen_check_id === before.checkId,
     )!;
     expect(() => fixProofDoc(before, after, stillOpen.id, OPTIONS)).toThrow(/did not verify/);
+  });
+});
+
+describe('onePagerDoc: the prospect one-pager (S-540)', () => {
+  const sectionOf = (doc: ReportDoc, heading: string) => {
+    const s = doc.sections.find((x) => x.heading === heading);
+    if (!s) throw new Error(`no section headed ${heading}`);
+    return s;
+  };
+  const viewOf = (d: ViewDataset, id: string) => resultView(d, id, { map: null, plan: 'pro' });
+  /** Its strings, held to the pages'; the caption over its fixes is counted from the view. */
+  const expectSourced = (d: ViewDataset, id: string) => {
+    const doc = onePagerDoc({ dataset: d, checkId: id }, OPTIONS);
+    const v = viewOf(d, id);
+    const total = v.fixes?.total ?? 0;
+    const rows = Math.min(ONE_PAGER_FIXES, v.fixes?.rows.length ?? 0);
+    expectSaidByThePages(doc, [...pageStrings(d, id), firstFixesLine(rows, total)], v.crawledAt);
+    return doc;
+  };
+
+  it('names the site, its main findings and the next step, from a finished audit', () => {
+    const doc = expectSourced(BAD, BAD_FIRST);
+    const v = viewOf(BAD, BAD_FIRST);
+    expect(doc.title).toBe(REPORT_DOC_COPY.onePagerTitle);
+    expect(doc.lines.join(' ')).toContain(v.domain);
+    expect(doc.sections.map((s) => s.heading).slice(-2)).toEqual([
+      REPORT_DOC_COPY.findings,
+      REPORT_DOC_COPY.nextStep,
+    ]);
+
+    // The findings: each section page's own headline, then the audit's first fixes as it orders them.
+    const findings = sectionOf(doc, REPORT_DOC_COPY.findings);
+    const said = docStrings({ ...doc, sections: [findings] });
+    for (const page of [
+      accessView(BAD, BAD_FIRST, { plan: 'pro' }),
+      nojsView(BAD, BAD_FIRST, { plan: 'pro' }),
+      structureView(BAD, BAD_FIRST, { plan: 'pro' }, null),
+      linksView(BAD, BAD_FIRST, { plan: 'pro' }),
+      contentView(BAD, BAD_FIRST, { plan: 'pro' }),
+    ]) {
+      expect(said).toContain(page.headline.title);
+    }
+    const rows = v.fixes!.rows.slice(0, ONE_PAGER_FIXES);
+    expect(rows).toHaveLength(ONE_PAGER_FIXES);
+    expect(tableOf(doc, firstFixesLine(ONE_PAGER_FIXES, v.fixes!.total)).rows).toEqual(
+      rows.map((r) => [r.title, r.scope ?? REPORT_DOC_COPY.none, r.points]),
+    );
+
+    // The next step: the fix the audit says to do first.
+    const top = v.fixes!.rows.find((r) => r.key === v.triage.fixNow[0])!;
+    expect(sectionOf(doc, REPORT_DOC_COPY.nextStep).blocks[0]).toEqual({
+      type: 'text',
+      text: top.title,
+    });
+  });
+
+  it('a site with no fix to start with says what was found and what to do about it', () => {
+    const clean = expectSourced(CLEAN, CLEAN_CHECK);
+    // The grades' table is its only one: there is no fix to list.
+    expect(tables(clean).filter((t) => t.columns[0] === REPORT_DOC_COPY.fix)).toEqual([]);
+    const next = (doc: ReportDoc) => sectionOf(doc, REPORT_DOC_COPY.nextStep).blocks;
+    expect(viewOf(CLEAN, CLEAN_CHECK).first.kind).toBe('all-clear');
+    expect(next(clean)).toEqual([{ type: 'text', text: REPORT_DOC_COPY.nextClean }]);
+
+    // The same audit with its text without JavaScript not measured.
+    const partly = structuredClone(CLEAN);
+    findCheck(partly, CLEAN_CHECK).without_js = null;
+    expect(viewOf(partly, CLEAN_CHECK).first.kind).toBe('unmeasured');
+    expect(next(expectSourced(partly, CLEAN_CHECK))).toEqual([
+      { type: 'text', text: REPORT_DOC_COPY.nextUnmeasured },
+    ]);
+
+    // A site that answered each request with a refusal: no section to head, and nothing to grade.
+    const input = oneBatchBuild(
+      'https://example.test',
+      ['', '/a', '/b'].map((path) =>
+        crawlRow({
+          url: `https://example.test${path}`,
+          outcome: 'fetched',
+          status: 403,
+          response: 'refused',
+        }),
+      ),
+      [],
+    );
+    const built = buildCheck(input);
+    const refused = datasetOfBuilds(input.site, [built]);
+    const first = viewOf(refused, built.check.id).first;
+    expect(first.kind).toBe('not-served');
+    const doc = expectSourced(refused, built.check.id);
+    expect(next(doc)).toEqual([{ type: 'text', text: REPORT_DOC_COPY.nextNotServed }]);
+    expect(sectionOf(doc, REPORT_DOC_COPY.findings).blocks).toEqual([
+      { type: 'text', text: first.title },
+    ]);
+  });
+
+  it('a site whose edge challenged the crawler starts with the fix for that', () => {
+    const doc = expectSourced(CHALLENGED, CHALLENGED_RECHECK);
+    const v = viewOf(CHALLENGED, CHALLENGED_RECHECK);
+    const top = v.fixes!.rows.find((r) => r.key === v.triage.fixNow[0])!;
+    expect(sectionOf(doc, REPORT_DOC_COPY.nextStep).blocks[0]).toEqual({
+      type: 'text',
+      text: top.title,
+    });
+  });
+
+  it('property: a generated site’s holds each part, and no string or number its pages do not', () => {
+    fc.assert(
+      fc.property(siteShape, (shape) => {
+        const input = inputOf(shape);
+        const built = buildCheck(input);
+        const d = datasetOfBuilds(input.site, [built]);
+        const doc = expectSourced(d, built.check.id);
+        expect(doc.lines.join(' ')).toContain(viewOf(d, built.check.id).domain);
+        for (const heading of [REPORT_DOC_COPY.findings, REPORT_DOC_COPY.nextStep]) {
+          expect(sectionOf(doc, heading).blocks.length).toBeGreaterThan(0);
+        }
+      }),
+      { numRuns: 100 },
+    );
+  }, 240_000);
+
+  it('says how many fixes there are only when it does not list each', () => {
+    expect(firstFixesLine(3, 13)).toBe('First 3 of 13 open fixes, in the audit’s order');
+    expect(firstFixesLine(2, 2)).toBe('Open fixes, in the audit’s order');
   });
 });
 

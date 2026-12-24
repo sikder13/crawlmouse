@@ -6,13 +6,19 @@
  */
 import { REPORT_FILES, type ReportFormat } from './generate';
 
-export type ReportKindName = 'audit_pdf' | 'compare' | 'raw_export' | 'client_report';
+export type ReportKindName =
+  | 'audit_pdf'
+  | 'compare'
+  | 'raw_export'
+  | 'client_report'
+  | 'prospect_one_pager';
 
 const WHAT: Record<ReportKindName, string> = {
   audit_pdf: 'audit',
   compare: 'compare',
   raw_export: 'export',
   client_report: 'report',
+  prospect_one_pager: 'summary',
 };
 
 /** Whether a report kind has a file name of its own here; the others keep the stored object's. */
