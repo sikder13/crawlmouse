@@ -27,7 +27,7 @@
  * missing (read, and the page declares none, or text made of whitespace alone), and present. A page not read is
  * never counted missing; it is counted apart, and named where the counts are.
  */
-import type { Check, LinkEdge, PageResult } from '@crawlmouse/types/v2';
+import type { Check, Fix, LinkEdge, PageResult } from '@crawlmouse/types/v2';
 import { DESCRIPTION_BYTES, REDIRECT_STATUSES, TITLE_BYTES } from '@crawlmouse/types/v2';
 import { siteOf } from '../../dataset-lookups';
 import { PAGE_CELLS } from '../../reports/csv';
@@ -170,7 +170,25 @@ export interface LinksCounts {
   cutDescriptions: number;
 }
 
+/** The Headings card when the check read no heading and no live fix is about one. */
 export const HEADINGS_LINE = 'Headings are not checked yet.';
+
+/**
+ * What the Headings card says: the count of the content section's question-heading check when it
+ * read a page, a pointer to the live fix about headings when it did not, else HEADINGS_LINE.
+ */
+export function headingsLine(check: Check, liveFixes: readonly Pick<Fix, 'type'>[]): string {
+  const rows =
+    check.content?.checks.find((c) => c.check === 'question_headings')?.by_template ?? [];
+  const total = rows.reduce((n, r) => n + r.total, 0);
+  if (total > 0) {
+    const passing = rows.reduce((n, r) => n + r.passing, 0);
+    return `Checked for question phrasing only: ${count(passing)} of ${count(total)} ${plural(total, 'page', 'pages')} passed. The detail is under Content.`;
+  }
+  return liveFixes.some((f) => f.type === 'no_question_headings')
+    ? 'The fix for headings is under Content.'
+    : HEADINGS_LINE;
+}
 /** The empty state of each table when the record holds no page. */
 export const NOT_MEASURED_LINE = 'Not measured: this check recorded no page.';
 export const ERRORS_HEADING = 'Pages that answered an error';

@@ -1,4 +1,4 @@
-import type { FocusEvent, ReactNode } from 'react';
+import { Fragment, type FocusEvent, type ReactNode } from 'react';
 import { Button } from '../../Button';
 import { Card } from '../../Card';
 import { coverageText, type Coverage } from '../../CoverageLine';
@@ -330,6 +330,14 @@ export function FixThese({
             <span className={styles.fxRank}>{fixes.open.length + i + 1}</span>
             <span className={styles.fxTitle}>
               <FixText text={p.title} />
+              {p.recommendations
+                .filter((r) => r.cls === 'experimental')
+                .map((r) => (
+                  <Fragment key={r.cls}>
+                    {' '}
+                    <RecommendationTag r={r} count={p.count > 1 ? r.count : undefined} />
+                  </Fragment>
+                ))}
               {p.scope ? <span className={styles.fxScope}>{p.scope}</span> : null}
             </span>
             {/* A bare figure ("+2 SEO") in the data face; a sentence about the effect in the text face. */}
@@ -461,7 +469,8 @@ export function SeenNoEffect({
   heading = 'Seen, no effect on your grade',
 }: {
   summary: string;
-  rows: { name: string; text: string }[];
+  /** `tag` labels a row's class, where the row is not a confirmed finding. */
+  rows: { name: string; text: string; tag?: RecommendationView }[];
   heading?: string;
 }) {
   if (rows.length === 0) return null;
@@ -475,7 +484,15 @@ export function SeenNoEffect({
       {rows.map((r) => (
         <div key={r.name} className={styles.watchRow}>
           <b>{r.name}</b>
-          <span>{r.text}</span>
+          <span>
+            {r.text}
+            {r.tag ? (
+              <>
+                {' '}
+                <RecommendationTag r={r.tag} />
+              </>
+            ) : null}
+          </span>
         </div>
       ))}
     </details>

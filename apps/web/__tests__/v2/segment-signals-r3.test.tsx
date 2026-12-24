@@ -34,7 +34,8 @@ describe.each(SEGMENT_VARIANTS)('Signals body, %s', (variant) => {
   });
 
   // CTO note 095: the table holds only what is not in the Watching fold, so nothing is listed twice.
-  const tabled = data.rows.filter((r) => r.weight !== 'Carries no weight in the grade.');
+  // It is headed as the signals that count, so it holds those alone (#510).
+  const tabled = data.rows.filter((r) => r.weight === 'Counts towards AI readability.');
 
   it('heads the table with the signals that count, and beside it what was tested', () => {
     const head =
@@ -50,13 +51,19 @@ describe.each(SEGMENT_VARIANTS)('Signals body, %s', (variant) => {
     expect(table.match(/role="rowheader"/g)?.length ?? 0).toBe(tabled.length);
     for (const r of tabled) {
       expect(text(table)).toContain(`${r.name} ${r.where}`);
-      expect(text(table)).toContain(`Grade ${r.weight ?? 'Not checked in this audit.'}`);
+      expect(text(table)).toContain(`Grade ${r.weight}`);
     }
   });
 
-  it('no longer shows the recommendation class, which the file drops', () => {
-    expect(out).not.toContain('data-v2-recommendation=');
-    expect(out).not.toMatch(/experimental hypothesis|supported best practice/);
+  // The file drops the class; #510 labels the experimental signals, in the Watching fold only.
+  it('shows no recommendation class but the experimental label, outside the table', () => {
+    const table =
+      /<table[^>]*aria-label="Agent-readiness signals"[\s\S]*?<\/table>/.exec(out)?.[0] ?? '';
+    expect(table).not.toContain('data-v2-recommendation=');
+    expect(out).not.toContain('supported best practice');
+    expect(out.match(/data-v2-recommendation="experimental"/g)?.length ?? 0).toBe(
+      data.rows.filter((r) => r.recommendation.cls === 'experimental').length,
+    );
   });
 });
 
@@ -109,14 +116,14 @@ describe('the competitor on Signals', () => {
  * change nothing yet folded away; then the full table.
  */
 const SCORED = 'Counts towards AI readability.';
-const UNSCORED = 'Carries no weight in the grade.';
 
 describe.each(SEGMENT_VARIANTS)('Signals in the 092 pattern, %s', (variant) => {
   const data = SEGMENT_PREVIEWS.signals(variant);
   const out = html(data);
   const t = text(out);
   const toFix = data.rows.filter((r) => r.weight === SCORED && r.status.state === 'bad');
-  const watched = data.rows.filter((r) => r.weight === UNSCORED);
+  const watched = data.rows.filter((r) => r.weight !== SCORED);
+  const untested = data.rows.filter((r) => r.weight === SCORED && r.status.label === 'not tested');
 
   it('opens with "Fix these", listing only the missing signals that count, numbered', () => {
     const at = t.indexOf('Fix these');
@@ -127,7 +134,11 @@ describe.each(SEGMENT_VARIANTS)('Signals in the 092 pattern, %s', (variant) => {
     expect(list.match(/<li/g)?.length ?? 0).toBe(toFix.length);
     toFix.forEach((r, i) => expect(text(list)).toContain(`${i + 1} ${r.name}`));
     if (!toFix.length)
-      expect(text(list)).toContain('Every signal that counts towards the grade is present.');
+      expect(text(list)).toContain(
+        untested.length
+          ? 'Nothing to fix in what we could test.'
+          : 'Every signal that counts towards the grade is present.',
+      );
   });
 
   it('folds the signals that carry no weight, by name, closed', () => {

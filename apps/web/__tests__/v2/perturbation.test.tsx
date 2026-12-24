@@ -590,7 +590,7 @@ const PERTURB: Record<string, Record<string, Change[]>> = {
         },
         expect: {
           Result: [
-            'two-sentence answer, 158 pages AI after fixes 1 and 2 See with Pro 5 Replace the generic anchor text',
+            'two-sentence answer, 158 pages experimental hypothesis AI after fixes 1 and 2 See with Pro 5 Replace the generic anchor text',
           ],
         },
       },

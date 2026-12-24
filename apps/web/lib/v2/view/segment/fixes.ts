@@ -53,6 +53,12 @@ export interface RecommendationView {
   label: string;
 }
 
+/** The label that sets an experimental finding apart from a confirmed fix. */
+export const EXPERIMENTAL: RecommendationView = {
+  cls: 'experimental',
+  label: RECOMMENDATION_LABELS.experimental,
+};
+
 export interface OpenFixView {
   id: string;
   number: number;
