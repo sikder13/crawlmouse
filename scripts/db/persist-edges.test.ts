@@ -16,8 +16,18 @@ import {
   pglitePersistDb,
   seedRunning,
   seedSite,
+  singleCall,
 } from '../../apps/web/lib/v2/pipeline/test-support/pglite';
-import type { PersistDb } from '../../apps/web/lib/v2/pipeline/types';
+import {
+  TIMEOUT_MS,
+  asDb,
+  localDatabaseUrl,
+  migrated,
+  slowest,
+  timed,
+  underTimeout,
+  type Sql,
+} from './persist-test-db';
 
 /**
  * F-330: a 2,000-page check persisted on production as it was (25 Nov, check 37944f5e) and as it is
@@ -27,7 +37,8 @@ import type { PersistDb } from '../../apps/web/lib/v2/pipeline/types';
  * The edge count is what `large.lab` produced on staging, 37,540. Production's insert of those
  * edges in persist_built_check, one statement, passed 8 s three times and the check failed. Now
  * the page rows and the edges are written first, in pieces (persist.ts PIECE_ROWS), each its own
- * statement, and persist_built_check writes the rest.
+ * statement, and the rest is staged, flushed and finished (issue #492; a result of 11 MB is
+ * persist-large-result.test.ts).
  *
  * Run like render-budget-race.test.ts: against TRIAL_RACE_DB_URL (a Postgres on this machine),
  * required when TRIAL_RACE_REQUIRED=1, skipped otherwise. A Postgres on CI or a laptop is faster
@@ -35,13 +46,7 @@ import type { PersistDb } from '../../apps/web/lib/v2/pipeline/types';
  * 113), so the bound each piece is held to is a tenth of the timeout, not the timeout itself.
  */
 
-const URL_ENV = process.env.TRIAL_RACE_DB_URL;
-if (!URL_ENV && process.env.TRIAL_RACE_REQUIRED === '1') {
-  throw new Error('TRIAL_RACE_REQUIRED=1 but TRIAL_RACE_DB_URL is not set');
-}
-if (URL_ENV && !['localhost', '127.0.0.1', '[::1]'].includes(new URL(URL_ENV).hostname)) {
-  throw new Error('TRIAL_RACE_DB_URL must name a local Postgres (localhost, 127.0.0.1 or [::1])');
-}
+const URL_ENV = localDatabaseUrl();
 
 const PAGES = 2_000;
 const EDGES = 37_540;
@@ -56,16 +61,27 @@ const SHAPES = [
 ] as const;
 /** Production's `link_edges` on 25 Nov, ten times over. */
 const FILLER_EDGES = 568_590;
-const TIMEOUT_MS = 8_000;
 /**
- * What persist_built_check, now without the page rows or the edges, is held to on CI, so that
- * production stays under 4 s (inbox 114's margin, inbox 120). On production's first 2,000-page save
- * after #214 (fc947155, a2/evidence/prod-2000) the same call took 3,460 ms against 268 ms here on CI
- * for the same shape: 12.9×. 4,000 ms ÷ 12.9 = 310 ms, rounded down to 300. The ratio is one
- * reading: the same ratio for an edge piece was 49× (2,257 ms against 46 ms), so production's
- * figure is still read after deploy.
+ * What each call that saves the rest of the check is held to on CI, so that production stays under
+ * 4 s (inbox 114's margin, inbox 120): the bound persist_built_check was held to when it wrote the
+ * rest alone. On production's first 2,000-page save after #214 (fc947155, a2/evidence/prod-2000) that
+ * call took 3,460 ms against 268 ms here on CI for the same shape: 12.9×. 4,000 ms ÷ 12.9 = 310 ms,
+ * rounded down to 300. The ratio is one reading: the same ratio for an edge piece was 49× (2,257 ms
+ * against 46 ms), so production's figure is still read after deploy.
  */
 const FINISH_BOUND_MS = 300;
+/** The port's methods that save the rest of the check, after the page rows and edges. */
+const REST = [
+  'clearStagedCheck',
+  'stageCheckRows',
+  'stageCheckText',
+  'stageCheckRowSlice',
+  'beginStagedPersist',
+  'flushCheckChunk',
+  'flushCheckRowSlice',
+  'flushCheckColumn',
+  'finishStagedCheck',
+];
 /** What one edge piece is held to: a tenth of the timeout, for production's slower instance. */
 const PIECE_BOUND_MS = TIMEOUT_MS / 10;
 const HOOK_TIMEOUT_MS = 600_000;
@@ -78,46 +94,6 @@ const TEST_TIMEOUT_MS = 300_000;
  * where nine runs against the slowest piece of the `now` case had read 16× to 26×.
  */
 const ONE_STATEMENT_PIECES = 5;
-
-type Sql = postgres.Sql;
-
-function urlFor(base: string, database: string): string {
-  const u = new URL(base);
-  u.pathname = `/${database}`;
-  return u.toString();
-}
-
-/** A fresh database with the Supabase stand-ins and every migration. */
-async function migrated(admin: Sql, name: string): Promise<Sql> {
-  const { PLATFORM_SHIM, migrationFiles, readMigration } =
-    await import('../../apps/web/__tests__/helpers/pglite-migrations');
-  await admin.unsafe(`create database ${name}`);
-  const sql = postgres(urlFor(URL_ENV!, name), { max: 2, onnotice: () => {} });
-  const shim = PLATFORM_SHIM.replace(
-    /create role (\w+)([^;]*);/g,
-    (_m, role: string, opts: string) =>
-      `do $r$ begin if not exists (select 1 from pg_roles where rolname = '${role}') then create role ${role}${opts}; end if; end $r$;`,
-  );
-  await sql.unsafe(shim).simple();
-  for (const f of migrationFiles()) await sql.unsafe(readMigration(f)).simple();
-  return sql;
-}
-
-/**
- * The PGlite port's shape over postgres.js: `query(text, params)` answering `{ rows }`. The port
- * passes jsonb as a JSON string (`$n::jsonb`, which PGlite reads as text). postgres.js serializes a
- * parameter Postgres types as jsonb with JSON.stringify, so that string would arrive as a JSON
- * string, not the array or object it holds; the cast is moved past a text parameter instead.
- */
-const asDb = (sql: Sql) =>
-  ({
-    query: async (text: string, params: unknown[] = []) => ({
-      rows: await sql.unsafe(
-        text.replace(/\$(\d+)::jsonb\b/g, '($$$1::text)::jsonb'),
-        params as never[],
-      ),
-    }),
-  }) as never;
 
 /** The site, and ten times production's edges under another check of the same month. */
 async function seedWithFiller(sql: Sql) {
@@ -148,30 +124,6 @@ async function seedWithFiller(sql: Sql) {
   return { site, check };
 }
 
-/** Each call of `db`, timed, with its kind. */
-function timed(db: PersistDb) {
-  const calls: { kind: string; ms: number }[] = [];
-  const time =
-    <A extends unknown[], R>(kind: string, f: (...a: A) => Promise<R>) =>
-    async (...a: A) => {
-      const t = performance.now();
-      try {
-        return await f(...a);
-      } finally {
-        calls.push({ kind, ms: performance.now() - t });
-      }
-    };
-  const port: PersistDb = {
-    stageCheckRows: time('stage', db.stageCheckRows),
-    persistBuiltCheck: time('persist_built_check', db.persistBuiltCheck),
-    rowTarget: time('row_target', db.rowTarget),
-    insertPageResults: time('pages', db.insertPageResults),
-    insertEdges: time('edges', db.insertEdges),
-    storedRows: time('count', db.storedRows),
-  };
-  return { port, calls };
-}
-
 describe.skipIf(!URL_ENV)('a 2,000-page check persisted under an 8 s timeout (F-330)', () => {
   const stamp = `${process.pid}_${Date.now()}`;
   const names = {
@@ -186,7 +138,7 @@ describe.skipIf(!URL_ENV)('a 2,000-page check persisted under an 8 s timeout (F-
   beforeAll(async () => {
     admin = postgres(URL_ENV!, { max: 1, onnotice: () => {} });
     for (const key of Object.keys(names) as (keyof typeof names)[]) {
-      dbs[key] = await migrated(admin, names[key]);
+      dbs[key] = await migrated(admin, URL_ENV!, names[key]);
       await seedWithFiller(dbs[key]!);
     }
   }, HOOK_TIMEOUT_MS);
@@ -199,20 +151,12 @@ describe.skipIf(!URL_ENV)('a 2,000-page check persisted under an 8 s timeout (F-
     await admin?.end();
   }, HOOK_TIMEOUT_MS);
 
-  /** A connection whose every statement has PostgREST's 8 s, as `authenticator` has it. */
-  const underTimeout = (database: string) =>
-    postgres(urlFor(URL_ENV!, database), {
-      max: 1,
-      onnotice: () => {},
-      connection: { statement_timeout: TIMEOUT_MS },
-    });
-
   it.each(SHAPES)(
     '$name ($pages pages, $edges edges): every call well inside 8 s, every edge once, the check finished last',
     async ({ name, pages: PAGES, edges: EDGES }) => {
       const { check } = largeBuiltSeed();
       await seedRunning(asDb(dbs[name]!), check);
-      const sql = underTimeout(names[name]);
+      const sql = underTimeout(URL_ENV!, names[name]);
       try {
         const input = largeBuiltInput(PAGES, EDGES);
         expect(input.built.link_edges).toHaveLength(EDGES);
@@ -226,27 +170,24 @@ describe.skipIf(!URL_ENV)('a 2,000-page check persisted under an 8 s timeout (F-
         ];
         expect(n).toBe(EDGES);
         const kinds = calls.map((c) => c.kind);
-        expect(kinds.at(-1)).toBe('persist_built_check');
-        expect(kinds.lastIndexOf('edges')).toBeLessThan(kinds.indexOf('persist_built_check'));
-        expect(kinds.lastIndexOf('pages')).toBeLessThan(kinds.indexOf('edges'));
-        const pieces = calls.filter((c) => c.kind === 'edges');
-        const pagePieces = calls.filter((c) => c.kind === 'pages');
+        expect(kinds.at(-1)).toBe('finishStagedCheck');
+        expect(kinds.lastIndexOf('insertEdges')).toBeLessThan(kinds.indexOf('clearStagedCheck'));
+        expect(kinds.lastIndexOf('insertPageResults')).toBeLessThan(kinds.indexOf('insertEdges'));
+        const pieces = calls.filter((c) => c.kind === 'insertEdges');
+        const pagePieces = calls.filter((c) => c.kind === 'insertPageResults');
         expect(pagePieces.length, 'the page rows are written in pieces').toBeGreaterThan(0);
         for (const c of calls) expect(c.ms, c.kind).toBeLessThan(TIMEOUT_MS);
         for (const c of [...pieces, ...pagePieces])
           expect(c.ms, `a ${c.kind} piece`).toBeLessThan(PIECE_BOUND_MS);
-        const max = (k: string) =>
-          Math.round(Math.max(...calls.filter((c) => c.kind === k).map((c) => c.ms)));
+        const rest = calls.filter((c) => REST.includes(c.kind));
         process.stdout.write(
           `F-330 ${name} (${PAGES} pages, ${EDGES} edges): ${pagePieces.length} page pieces, the ` +
-            `slowest ${max('pages')} ms; ${pieces.length} edge pieces, the slowest ${max('edges')} ms; ` +
-            `persist_built_check ${max('persist_built_check')} ms; the slowest stage ` +
-            `${max('stage')} ms\n`,
+            `slowest ${slowest(pagePieces)} ms; ${pieces.length} edge pieces, the slowest ` +
+            `${slowest(pieces)} ms; the rest in ${rest.length} calls, the slowest ${slowest(rest)} ms, ` +
+            `finish_staged_check ${slowest(calls, 'finishStagedCheck')} ms\n`,
         );
-        // The rest of the check, still one statement: within FINISH_BOUND_MS (inbox 114, 120).
-        expect(max('persist_built_check'), 'persist_built_check without the edges').toBeLessThan(
-          FINISH_BOUND_MS,
-        );
+        // The rest of the check, each call a statement: within FINISH_BOUND_MS (inbox 114, 120).
+        for (const c of rest) expect(c.ms, c.kind).toBeLessThan(FINISH_BOUND_MS);
         // A retried persist step writes no edge twice.
         await persistBuiltCheck(pglitePersistDb(asDb(sql)), input);
         const [{ again }] = (await sql`
@@ -272,7 +213,7 @@ describe.skipIf(!URL_ENV)('a 2,000-page check persisted under an 8 s timeout (F-
       const PER_STEP = 10;
       const { check } = largeBuiltSeed();
       await seedRunning(asDb(dbs.steps!), check);
-      const sql = underTimeout(names.steps);
+      const sql = underTimeout(URL_ENV!, names.steps);
       try {
         const input = largeBuiltInput(PAGES, EDGES);
         const n = persistCalls(input).pieces.length;
@@ -292,10 +233,10 @@ describe.skipIf(!URL_ENV)('a 2,000-page check persisted under an 8 s timeout (F-
           stepMs.push(performance.now() - t);
           for (const c of calls) expect(c.ms, c.kind).toBeLessThan(TIMEOUT_MS);
           if (step.next === null) {
-            expect(calls.at(-1)!.kind).toBe('persist_built_check');
+            expect(calls.at(-1)!.kind).toBe('finishStagedCheck');
             from = null;
           } else {
-            expect(calls.map((c) => c.kind)).not.toContain('persist_built_check');
+            expect(calls.filter((c) => REST.includes(c.kind))).toEqual([]);
             expect(await status()).toBe('running');
             from = step.next;
           }
@@ -323,7 +264,7 @@ describe.skipIf(!URL_ENV)('a 2,000-page check persisted under an 8 s timeout (F-
     async () => {
       const { check } = largeBuiltSeed();
       await seedRunning(asDb(dbs.before!), check);
-      const sql = underTimeout(names.before);
+      const sql = underTimeout(URL_ENV!, names.before);
       try {
         const input = largeBuiltInput(PAGES, EDGES);
         const calls = persistCalls(input);
@@ -341,7 +282,7 @@ describe.skipIf(!URL_ENV)('a 2,000-page check persisted under an 8 s timeout (F-
         } finally {
           await sql.unsafe('rollback');
         }
-        const pieces = timings.filter((c) => c.kind === 'edges');
+        const pieces = timings.filter((c) => c.kind === 'insertEdges');
         expect(pieces.length, 'anti-vacuity: edge pieces were timed').toBeGreaterThan(
           ONE_STATEMENT_PIECES,
         );
@@ -371,7 +312,7 @@ describe.skipIf(!URL_ENV)('a 2,000-page check persisted under an 8 s timeout (F-
           },
         };
         const t = performance.now();
-        const answer = (await pdb.persistBuiltCheck(payload)) as { written: boolean };
+        const answer = (await singleCall(asDb(sql), payload)) as { written: boolean };
         const ms = Math.round(performance.now() - t);
         expect(answer.written).toBe(true);
         process.stdout.write(

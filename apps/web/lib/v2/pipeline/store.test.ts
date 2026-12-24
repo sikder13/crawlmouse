@@ -136,6 +136,7 @@ describe('supabasePipelineStore: the race-critical statements are 008’s functi
       ok([
         { check_id: C, site_id: S, reason: 'stalled' },
         { check_id: 'c2', site_id: S, reason: 'not_started' },
+        { check_id: 'c3', site_id: S, reason: 'persist_failed' },
       ]),
     );
     const reaped = await supabasePipelineStore(sb).reap('2026-11-08T11:30:00.000Z');
@@ -147,10 +148,11 @@ describe('supabasePipelineStore: the race-critical statements are 008’s functi
     expect(reaped).toEqual([
       { checkId: C, siteId: S, reason: 'stalled' },
       { checkId: 'c2', siteId: S, reason: 'not_started' },
+      { checkId: 'c3', siteId: S, reason: 'persist_failed' },
     ]);
   });
 
-  it('refuses a reap reason outside the two it knows', async () => {
+  it('refuses a reap reason outside the three it knows', async () => {
     const { sb } = recorder(ok([{ check_id: C, site_id: S, reason: 'boom' }]));
     await expect(supabasePipelineStore(sb).reap('x')).rejects.toThrow(/gave reason boom/);
   });

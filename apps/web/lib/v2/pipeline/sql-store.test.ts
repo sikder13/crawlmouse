@@ -10,6 +10,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { CheckRequested } from '../../../../../inngest/check-events';
 import { recordedBuild } from '../../../../../packages/engine/fixtures/v2/build/recorded';
 import { applyAllMigrations, asRole, freshDb } from '../../../__tests__/helpers/pglite-migrations';
+import { applyStagedPersist } from '../../../__tests__/helpers/staged-persist-fixture';
 import { putJson } from './evidence';
 import { REAP_AFTER_S, RESUME_GRACE_S } from './limits';
 import { pageVantage, persistBuiltCheck } from './persist';
@@ -208,6 +209,38 @@ describe('sqlPipelineStore on PGlite (migration 008)', () => {
     // A check that has ended is not requeued.
     expect(await store.fail(id, 'internal', null)).toBe(true);
     expect(await store.requeue(id, 'run-retry', at)).toBe(false);
+  });
+
+  // Issue #492: a replay whose run died leaves its check running with persist_replay set.
+  it('reaps a replay that stopped moving as persist_failed, so it can be replayed again, and deletes what it staged', async () => {
+    const { db, store } = await fresh();
+    await applyStagedPersist(db);
+    const replayed = await check(db, await site(db, 'a.test'), {
+      status: 'running',
+      heartbeat: ago(REAP_AFTER_S * 1000 + MIN),
+    });
+    const crashed = await check(db, await site(db, 'b.test'), {
+      status: 'running',
+      heartbeat: ago(REAP_AFTER_S * 1000 + MIN),
+      run: 'run-1',
+    });
+    await pglitePersistDb(db).stageCheckRows(replayed, 'changes', 0, []);
+    await db.query(`update public.checks set persist_replay = true where id = $1`, [replayed]);
+    const reaped = await reapStalled(store, () => NOW);
+    expect(new Map(reaped.map((r) => [r.checkId, r.reason]))).toEqual(
+      new Map([
+        [replayed, 'persist_failed'],
+        [crashed, 'stalled'],
+      ]),
+    );
+    expect(await statusOf(db, replayed)).toEqual({
+      status: 'failed',
+      failure_reason: 'persist_failed',
+    });
+    expect(await pglitePersistDb(db).replayState(replayed)).toMatchObject({
+      persist_replay: false,
+    });
+    expect((await db.query(`select 1 from public.persist_chunks`)).rows).toEqual([]);
   });
 
   // R1: a check that would end partial waits, keeping what it did, and later resumes by itself.

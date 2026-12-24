@@ -1084,6 +1084,16 @@ const ROUTES: readonly Spec[] = [
     proof: by('app/api/internal/checks/[id]/rerun/route.test.ts', 'signed in'),
   },
   {
+    path: 'api/internal/checks/[id]/replay',
+    v2: true,
+    identity: OPERATOR,
+    gate: 'operator',
+    detail:
+      'Asks for a check that failed `persist_failed` to be saved from its stored built file (issue #492), a check of a site no account keeps included. Sends the request and logs who asked; writes nothing itself. `requireOperator` runs first; anyone else is a 404.',
+    check: at('app/api/internal/checks/[id]/replay/route.ts', 'requireOperator'),
+    proof: by('app/api/internal/checks/[id]/replay/route.test.ts', 'signed in'),
+  },
+  {
     path: 'api/internal/accounts/[id]/sign-in-link',
     v2: true,
     identity: OPERATOR,

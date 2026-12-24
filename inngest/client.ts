@@ -4,6 +4,7 @@ import type {
   CheckBatchEnded,
   CheckCancelRequested,
   CheckNotifyRequested,
+  CheckReplayRequested,
   CheckFailed,
   CheckFinished,
   CheckRequested,
@@ -85,6 +86,9 @@ type Events = {
   // the full render says when it has merged, or rendered nothing. Names the check only.
   'check.render-full.requested': { data: CheckRequested };
   'check.render-full.done': { data: { checkId: string; merged: boolean } };
+  // An operator asked for a check that failed persist_failed to be saved from its stored built file
+  // (check-replay.ts). Names the check only.
+  'check.replay.requested': { data: CheckReplayRequested };
   // A visitor asked to be told when a check ends (CC-22b). CC-28's mailer handles it; the address
   // stays in checks.notify_email and is not in the event.
   'check.notify_requested': { data: CheckNotifyRequested };
