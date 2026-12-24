@@ -36,6 +36,7 @@ import {
   type AlertChange,
   type AlertFixEvent,
   type AlertRuleInput,
+  type EarlierAlerts,
   type FiredAlert,
 } from './alert-rules';
 import { ALERT_LABELS } from '../copy/site';
@@ -136,6 +137,11 @@ export interface AlertDeps {
   now(): Date;
   /** Whether a rule's feature is marked coming, so the rule is off whatever is stored. */
   ruleOff?(kind: AlertRuleInput['kind']): boolean;
+  /**
+   * What earlier checks found and alerted on, for the problems this check resolved. Given only with
+   * recovery notices on (`recoveryNoticesOn`, mail/flags.ts); without it none is sent.
+   */
+  earlier?(ctx: AlertContext, changes: readonly StoredChange[]): Promise<EarlierAlerts>;
 }
 
 export type PlanAnswer =
@@ -214,6 +220,7 @@ async function load(deps: AlertDeps, checkId: string): Promise<Loaded> {
     firstCheck: false,
     ...data,
     rules: data.rules.filter((r) => !deps.ruleOff?.(r.kind)),
+    earlier: await deps.earlier?.(kept, data.changes),
   });
   return { ctx: kept, data, fired };
 }
@@ -368,9 +375,12 @@ export async function deliverAlert(
   const ids = new Set(fired.flatMap((a) => a.changeIds));
   const changes = l.data.changes.filter((c) => ids.has(c.id));
   const line = confirmLine(confirmation, changes);
+  // A message whose every change is a recovery reads as a recovery notice (issue #537).
+  const back = new Set(fired.flatMap((a) => a.recovered ?? []));
+  const recovery = changes.length > 0 && changes.every((c) => back.has(c.id));
   return channel === 'email'
-    ? deliverEmail(deps, l.ctx, fired, changes, mailNotes(l.ctx, l.data, fired), line)
-    : deliverSlack(deps, l.ctx, fired, changes, line);
+    ? deliverEmail(deps, l.ctx, fired, changes, mailNotes(l.ctx, l.data, fired), line, recovery)
+    : deliverSlack(deps, l.ctx, fired, changes, line, recovery);
 }
 
 /**
@@ -393,7 +403,8 @@ async function deliverEmail(
   fired: FiredAlert[],
   changes: StoredChange[],
   notes: ReturnType<typeof mailNotes>,
-  line: ConfirmLine = null,
+  line: ConfirmLine,
+  recovery: boolean,
 ): Promise<ChannelAnswer> {
   const now = deps.now();
   const record = async (
@@ -445,6 +456,7 @@ async function deliverEmail(
           }),
           rules: notes.rules,
           confirmation: line,
+          recovery,
           unsubscribeUrl: links.page,
         }),
       headers: () => unsubscribeHeaders({ url: links.oneClick }),
@@ -481,7 +493,8 @@ async function deliverSlack(
   ctx: Kept,
   fired: FiredAlert[],
   changes: StoredChange[],
-  line: ConfirmLine = null,
+  line: ConfirmLine,
+  recovery: boolean,
 ): Promise<ChannelAnswer> {
   const now = deps.now();
   const record = async (d: Pick<Delivery, 'status' | 'reason' | 'destination_hash'>) => {
@@ -531,6 +544,7 @@ async function deliverSlack(
       zone: ctx.zone,
       changes,
       confirmation: line,
+      recovery,
     }),
   );
   if (result.ok) {

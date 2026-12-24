@@ -13,12 +13,13 @@ import { captureServerEvent } from '../../analytics-server';
 import { shownFeatures } from '../../feature-switch';
 import { ruleSoon } from '../features';
 import { mailPepper } from '../mail/address-hash';
+import { recoveryNoticesOn } from '../mail/flags';
 import { supabaseMailLedger } from '../mail/ledger';
 import type { MailDeps } from '../mail/send';
 import { resendTransport } from '../mail/transport';
 import { linkSecret } from '../mail/unsubscribe-token';
 import { deliverAlert, planAlert, type AlertDeps } from './alerts';
-import { supabaseAlertStore } from './alerts-store';
+import { supabaseAlertStore, supabaseEarlierAlerts } from './alerts-store';
 import { slackPoster } from './slack';
 import { randomBytes } from 'node:crypto';
 import { isCrawlPaused } from '../../crawl-pause';
@@ -68,6 +69,7 @@ export function alertDeps(env: Env): AlertDeps {
     log,
     now: () => new Date(),
     ruleOff: (kind) => ruleSoon(kind, shownFeatures(env)),
+    ...(recoveryNoticesOn(env) ? { earlier: supabaseEarlierAlerts(sb) } : {}),
   };
 }
 
