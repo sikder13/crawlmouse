@@ -1,36 +1,176 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import posthog from 'posthog-js';
-import { CONSENT_DENIED_EVENT, CONSENT_GRANTED_EVENT } from '../../lib/consent';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { flushSync } from 'react-dom';
+import {
+  FEEDBACK_COPY as COPY,
+  FEEDBACK_KINDS,
+  FEEDBACK_MESSAGE_MAX,
+} from '../../lib/v2/copy/feedback';
+import { Button } from './Button';
+import { Select } from './Select';
+import field from './Field.module.css';
+import styles from './FeedbackButton.module.css';
 
 /** The attribute PostHog's feedback survey opens on (scripts/ops/posthog, `[cm]` Feedback). */
 export const FEEDBACK_ATTRIBUTE = 'data-cm-feedback';
 
-const capturing = () => posthog.__loaded && !posthog.has_opted_out_capturing();
+/** Where the form posts its JSON. */
+export const FEEDBACK_ENDPOINT = '/api/feedback';
+
+/** The attribute posthog-js sets on the button once a survey listens for its click. */
+const SURVEY_LISTENING = 'PHWidgetSurveyClickListener';
+
+/** How long a listening survey has to draw itself before our own form opens instead. */
+export const SURVEY_WAIT_MS = 300;
+
+/** The survey containers that show a survey now: posthog-js draws `.ph-survey` in a shadow root. */
+const openSurveys = () =>
+  [...document.querySelectorAll('[class*="PostHogSurvey"]')].filter((el) =>
+    el.shadowRoot?.querySelector('.ph-survey'),
+  );
+
+type SendState = 'idle' | 'sending' | 'sent' | { error: keyof typeof COPY.errors };
 
 /**
- * The account shell's "Feedback" button (CC-41 D8a): PostHog's feedback survey opens on a click of
- * the element carrying FEEDBACK_ATTRIBUTE. It is rendered only while PostHog runs and capture is not
- * opted out (read after mount, and again on the consent banner's grant and decline), so a visitor for
- * whom no survey can open has no button.
+ * The account shell's "Feedback" button and its form (issue #499). The button is always drawn. A click
+ * opens our form at once, unless a PostHog survey listens on the button: then the form waits
+ * SURVEY_WAIT_MS and opens only if the click brought up no survey.
  */
 export function FeedbackButton({ className }: { className?: string }) {
-  const [shown, setShown] = useState(false);
+  const id = useId();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const wait = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const [state, setState] = useState<SendState>('idle');
+  /** The form is not in the page until it is first opened. */
+  const [drawn, setDrawn] = useState(false);
+
+  useEffect(() => () => clearTimeout(wait.current), []);
+
   useEffect(() => {
-    const read = () => setShown(capturing());
-    read();
-    window.addEventListener(CONSENT_GRANTED_EVENT, read);
-    window.addEventListener(CONSENT_DENIED_EVENT, read);
-    return () => {
-      window.removeEventListener(CONSENT_GRANTED_EVENT, read);
-      window.removeEventListener(CONSENT_DENIED_EVENT, read);
+    // Escape closes the form only: the phone menu, which listens on the document, stays open.
+    const el = dialog.current;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') e.stopPropagation();
     };
+    el?.addEventListener('keydown', onKey);
+    return () => el?.removeEventListener('keydown', onKey);
   }, []);
-  if (!shown) return null;
+
+  function open() {
+    // What was typed before a close is kept; a sent message starts a new form.
+    // Drawn before showModal, which moves focus to the form's first field.
+    flushSync(() => {
+      setDrawn(true);
+      setState((s) => (s === 'sending' ? s : 'idle'));
+    });
+    if (!dialog.current?.open) dialog.current?.showModal();
+  }
+
+  function onPress(button: HTMLButtonElement) {
+    clearTimeout(wait.current);
+    if (!button.hasAttribute(SURVEY_LISTENING)) return open();
+    const before = openSurveys();
+    wait.current = setTimeout(() => {
+      if (!openSurveys().some((s) => !before.includes(s))) open();
+    }, SURVEY_WAIT_MS);
+  }
+
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (state === 'sending') return;
+    const data = new FormData(e.currentTarget);
+    const message = String(data.get('message') ?? '').trim();
+    const kind = String(data.get('kind') ?? '');
+    if (!message) return setState({ error: 'empty' });
+    setState('sending');
+    try {
+      const res = await fetch(FEEDBACK_ENDPOINT, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ message, ...(kind ? { kind } : {}) }),
+      });
+      if (res.ok) return setState('sent');
+      setState({
+        error:
+          res.status === 401 ? 'auth_required' : res.status === 429 ? 'rate_limited' : 'failed',
+      });
+    } catch {
+      setState({ error: 'failed' });
+    }
+  }
+
+  const close = () => dialog.current?.close();
+  const error = typeof state === 'object' ? COPY.errors[state.error] : null;
+
   return (
-    <button type="button" className={className} {...{ [FEEDBACK_ATTRIBUTE]: '' }}>
-      Feedback
-    </button>
+    <>
+      {/* The capture phase: PostHog's own click listener stops the event before it bubbles. */}
+      <button
+        type="button"
+        className={className}
+        aria-haspopup="dialog"
+        data-v2-addition=""
+        onClickCapture={(e) => onPress(e.currentTarget)}
+        {...{ [FEEDBACK_ATTRIBUTE]: '' }}
+      >
+        {COPY.button}
+      </button>
+      <dialog ref={dialog} className={styles.dialog} aria-labelledby={`${id}-title`}>
+        {drawn ? (
+          <h2 id={`${id}-title`} className={styles.title}>
+            {COPY.title}
+          </h2>
+        ) : null}
+        {!drawn ? null : state === 'sent' ? (
+          <>
+            <div role="status" className={styles.thanks}>
+              <p>{COPY.thanks}</p>
+              <p className={styles.detail}>{COPY.thanksDetail}</p>
+            </div>
+            <div className={styles.actions}>
+              <Button onClick={close}>{COPY.close}</Button>
+            </div>
+          </>
+        ) : (
+          <form className={styles.form} onSubmit={submit} noValidate>
+            <div className={field.stack}>
+              <label htmlFor={`${id}-message`} className={field.label}>
+                {COPY.message}
+              </label>
+              <textarea
+                id={`${id}-message`}
+                name="message"
+                required
+                maxLength={FEEDBACK_MESSAGE_MAX}
+                aria-invalid={(error !== null && state !== 'sending') || undefined}
+                aria-describedby={`${id}-error`}
+                className={`${field.input} ${styles.message}`}
+              />
+            </div>
+            <Select
+              id={`${id}-kind`}
+              name="kind"
+              label={COPY.kind}
+              options={[
+                { value: '', label: COPY.noKind },
+                ...FEEDBACK_KINDS.map((k) => ({ value: k, label: k })),
+              ]}
+            />
+            <p id={`${id}-error`} role="alert" className={styles.error}>
+              {error}
+            </p>
+            <div className={styles.actions}>
+              <Button variant="quiet" onClick={close}>
+                {COPY.cancel}
+              </Button>
+              <Button type="submit" busy={state === 'sending'} disabled={state === 'sending'}>
+                {state === 'sending' ? COPY.sending : COPY.send}
+              </Button>
+            </div>
+          </form>
+        )}
+      </dialog>
+    </>
   );
 }

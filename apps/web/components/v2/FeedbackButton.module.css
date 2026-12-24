@@ -1,0 +1,72 @@
+/* The Feedback form (S-499): one surface with a 1px hairline and no shadow, over the page. */
+
+.dialog {
+  width: min(440px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 24px;
+  box-sizing: border-box;
+  overflow: auto;
+  border: 1px solid var(--v2-line);
+  border-radius: var(--v2-radius-surface);
+  background: var(--v2-s1);
+  color: var(--v2-fg);
+  font-family: var(--v2-font-body);
+  font-size: var(--v2-text-small);
+}
+
+.dialog::backdrop {
+  background: var(--v2-bg);
+  opacity: 0.8;
+}
+
+.title {
+  margin: 0 0 16px;
+  font: var(--v2-weight-display) var(--v2-text-s) / 1.25 var(--v2-font-display);
+  letter-spacing: var(--v2-tracking-display);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* A message is prose, not data, so it is set in the text face (rule 4). */
+.message {
+  height: 128px;
+  padding: 12px 14px;
+  resize: vertical;
+  font-family: inherit;
+  line-height: 1.5;
+}
+
+.error {
+  margin: 0;
+  color: var(--v2-bad);
+}
+
+.error:empty {
+  display: none;
+}
+
+.thanks p {
+  margin: 0;
+  font-size: var(--v2-text-body);
+}
+
+.thanks .detail {
+  margin-top: 8px;
+  font-size: var(--v2-text-small);
+  color: var(--v2-fg2);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.thanks + .actions {
+  margin-top: 24px;
+}

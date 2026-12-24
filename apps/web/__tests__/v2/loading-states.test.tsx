@@ -136,7 +136,10 @@ describe.each(SEGMENTS)('app/%s/loading.tsx', (segment, shape, label, load) => {
     expect(rail.querySelector('[aria-hidden="true"] [data-v2-skeleton-rail]')).not.toBeNull();
     expect(
       [...host.querySelectorAll('button')].map((b) => [b.getAttribute('type'), b.textContent]),
-    ).toEqual([['submit', SIGN_OUT]]);
+    ).toEqual([
+      ['button', 'Feedback'],
+      ['submit', SIGN_OUT],
+    ]);
     expect(host.querySelector('main')!.id).toBe('account-main');
   });
 });
