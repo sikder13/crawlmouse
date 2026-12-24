@@ -4,7 +4,13 @@ import { StatusPill } from '../../StatusPill';
 import { Table } from '../../Table';
 import { VisuallyHidden } from '../../VisuallyHidden';
 import type { ShellView } from '../../../../lib/v2/view/account-shell';
-import { SITE_FIXES_ANCHOR, SITE_SETTINGS_ANCHOR } from '../../../../lib/v2/view/account-actions';
+import {
+  SITE_FIXES_ANCHOR,
+  SITE_REMOVE_ANCHOR,
+  SITE_SETTINGS_ANCHOR,
+} from '../../../../lib/v2/view/account-actions';
+import type { NoticeCode } from '../../../../lib/v2/account/route';
+import { NOTICE_LINES } from '../../../../lib/v2/copy/notices';
 import type { GradeCardView, SiteView } from '../../../../lib/v2/view/site';
 import { COMING_SOON } from '../../../../lib/v2/features';
 import { ComingMark } from '../agencies/Capability';
@@ -14,7 +20,9 @@ import { Facts } from '../account/Facts';
 import { Notice, type NoticeView } from '../account/Notice';
 import { MarkDone } from './MarkDone';
 import { PublicLinkControl } from './PublicLink';
+import { RemoveSite } from './RemoveSite';
 import { SecretValue } from './SecretValue';
+import { SettingForm } from './SettingForm';
 import { CardHead } from '../account/parts';
 import { verdictCell } from '../account/verdict-cells';
 import { CopyText } from '../segment/CopyText';
@@ -24,6 +32,24 @@ import type { FullRenderControlView } from '../../../../lib/v2/account/full-rend
 import { FIX_PLACE_HEADER, SITE_COPY } from '../../../../lib/v2/copy/site';
 import shared from '../account/AccountScreen.module.css';
 import styles from './SiteScreen.module.css';
+
+/** What a refused Save says beside its field: the line the notice of the same code carries. */
+const SAVE_REFUSALS: Readonly<Record<string, string>> = {
+  ...Object.fromEntries(
+    (
+      [
+        'invalid_host',
+        'host_refused',
+        'staging_site',
+        'site_exists',
+        'upgrade_required',
+        'role_refused',
+        'invalid',
+      ] as const satisfies readonly NoticeCode[]
+    ).map((code) => [code, NOTICE_LINES[code](null)]),
+  ),
+  auth_required: SITE_COPY.save.signedOut,
+};
 
 /** One grade, as the locked page draws it: the letter, "79 · −1 since Thu", and its parts. */
 export function GradeHalf({ g }: { g: GradeCardView }) {
@@ -75,6 +101,11 @@ export function SiteScreen({
   fullRender?: FullRenderControlView | null;
 }) {
   const { header, grades, crawlers, fixes, history, read, settings, alerts } = data;
+  // Remove is kept apart from the settings, in the last card of the page (issue #518).
+  const rows = settings.rows.flatMap((r) =>
+    r.group === 'remove' ? [] : [{ ...r, group: r.group }],
+  );
+  const remove = settings.rows.find((r) => r.group === 'remove');
   return (
     <AccountFrame shell={shell} currentIs="location" title={header.host}>
       <div className={styles.head}>
@@ -298,9 +329,13 @@ export function SiteScreen({
               { header: 'Value' },
               { header: 'Change', numeric: true },
             ]}
-            rows={settings.rows.map((r) => ({
+            rows={rows.map((r) => ({
               key: r.label,
               muted: r.muted,
+              group: {
+                key: r.group,
+                label: <span data-v2-addition="">{SITE_COPY.settingGroups[r.group]}</span>,
+              },
               cells: [
                 r.label,
                 r.secret ? (
@@ -327,7 +362,7 @@ export function SiteScreen({
                     <PublicLinkControl link={r.publicLink} open={r.action} />
                   </span>
                 ) : r.action ? (
-                  <ActionControl key="a" action={r.action} variant="quiet" />
+                  <SettingForm key="a" action={r.action} name={r.label} refusals={SAVE_REFUSALS} />
                 ) : (
                   ''
                 ),
@@ -377,6 +412,16 @@ export function SiteScreen({
           {alerts.rows.length ? <div className={shared.foot}>{alerts.foot}</div> : null}
         </Card>
       </section>
+
+      {remove?.action ? (
+        <Card as="section" className={`${shared.panel} ${styles.remove}`} id={SITE_REMOVE_ANCHOR}>
+          <CardHead title={remove.label} />
+          <div className={styles.removeBody}>
+            <span className={shared.muted}>{remove.value}</span>
+            <RemoveSite host={header.host} action={remove.action} />
+          </div>
+        </Card>
+      ) : null}
     </AccountFrame>
   );
 }

@@ -15,10 +15,13 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { JSDOM } from 'jsdom';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { LiveActions } from '../../components/v2/screens/account/LiveActions';
 import { SiteScreen } from '../../components/v2/screens/site/SiteScreen';
 import { shellPreview, sitePreview } from '../../app/(v2-preview)/v2-preview/_preview/accounts';
+
+// A setting's Save reads the page again through the router, which a static render does not mount.
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: () => undefined }) }));
 
 const CSS = readFileSync(
   resolve(__dirname, '../../components/v2/screens/site/SiteScreen.module.css'),

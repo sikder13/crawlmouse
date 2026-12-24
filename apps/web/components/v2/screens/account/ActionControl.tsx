@@ -82,8 +82,18 @@ export function ActionControl({
   );
 }
 
-/** An action's fields on a live page. */
-function Inputs({ inputs, prefix }: { inputs: readonly ActionInput[]; prefix: string }) {
+/** An action's fields on a live page; `invalid` and `describedBy` mark the text ones as refused. */
+export function Inputs({
+  inputs,
+  prefix,
+  invalid,
+  describedBy,
+}: {
+  inputs: readonly ActionInput[];
+  prefix: string;
+  invalid?: boolean;
+  describedBy?: string;
+}) {
   return (
     <>
       {inputs.map((i) => {
@@ -101,6 +111,8 @@ function Inputs({ inputs, prefix }: { inputs: readonly ActionInput[]; prefix: st
               defaultValue={i.value}
               required={i.required}
               autoComplete={i.autoComplete}
+              invalid={invalid}
+              describedBy={describedBy}
             />
           );
         if (i.kind === 'select')

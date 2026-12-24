@@ -350,7 +350,11 @@ describe('PATCH /api/sites/[id]', () => {
     expect(await res.json()).toEqual({ stagingSiteId: expect.any(String) });
     expect(await stagingOf(s.id)).toEqual(['staging.shop.example']);
     const cleared = await send(POST, 'POST', s.id, { _method: 'PATCH', stagingUrl: '' }, true);
-    expect([cleared.status, cleared.headers.get('location')]).toEqual([303, `/sites/${s.id}`]);
+    // A form sent before script runs comes back to the page with the confirmation (issue #518).
+    expect([cleared.status, cleared.headers.get('location')]).toEqual([
+      303,
+      `/sites/${s.id}?notice=site_saved`,
+    ]);
     expect(await stagingOf(s.id)).toEqual([]);
   });
 

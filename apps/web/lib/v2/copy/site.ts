@@ -196,6 +196,24 @@ export const SITE_COPY = {
    */
   markedDoneNote: (day: string) =>
     `marked done ${day}; the next check confirms the fix or reopens it`,
+  /** The headings of the site's settings (issue #518). */
+  settingGroups: {
+    checks: 'Checks',
+    comparison: 'Comparison',
+    staging: 'Deploys',
+    sharing: 'Sharing',
+  },
+  /** A setting's Save on a live page, and what it says when the route answers. */
+  save: {
+    label: 'Save',
+    saved: 'Saved',
+    notSaved: 'Not saved',
+    signedOut: 'Your session has ended. Sign in again to save this.',
+    failed: 'This could not be saved. Try again.',
+  },
+  /** The second step of Remove, on a live page; `fields.removeConfirm` is its yes. */
+  removeAsk: (host: string) => `Remove ${host} from this account?`,
+  removeCancel: 'Cancel',
   /** The site settings' fields, on a live page. */
   fields: {
     cadence: 'How often',
@@ -534,7 +552,37 @@ SITE_CHANGES.push({
     'Owner ruling: the approved v2 app design (d1 v2-site.html, "What each crawler got back"; CTO notes 070 and 073) names each crawler’s group under it and the pages the latest check tested as it; the per-check glyphs stay until question 002 is answered (view: site.ts crawlers, result.ts crawlerGroup)',
 });
 
+const REMOVE_SOURCE =
+  'Owner ruling (issue #518): Remove is kept apart from the settings, in a card of its own at the end of the page, and asks before it removes';
+
+SITE_CHANGES.push(
+  {
+    screen: 'site',
+    kind: 'ruling',
+    locked: `Remove this site ${SITE_COPY.removeNote} Remove Alerts for this site`,
+    rendered: 'Alerts for this site',
+    source: REMOVE_SOURCE,
+  },
+  {
+    screen: 'site',
+    kind: 'ruling',
+    locked: 'once per check, only when something fires.',
+    rendered: `once per check, only when something fires. Remove this site ${SITE_COPY.removeNote} Remove`,
+    source: REMOVE_SOURCE,
+  },
+);
+
 export const SITE_ADDITIONS: Addition[] = [
+  {
+    screen: 'site',
+    what: 'A heading over each group of the site’s settings: checks, comparison, deploys, sharing',
+    source: 'Issue #518',
+  },
+  {
+    screen: 'site',
+    what: 'On a live page, Save on each setting with its outcome beside the field, and Remove’s question with its Cancel',
+    source: 'Issue #518',
+  },
   {
     screen: 'site',
     what: 'A crawler row read aloud in full ("Googlebot: allowed by robots.txt at all six checks"), and each glyph cell’s verdict in words, for screen readers',

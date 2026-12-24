@@ -19,6 +19,8 @@ export interface TableRow {
   cells: ReactNode[];
   /** Shown in the muted colour, e.g. a row that only Pro opens. */
   muted?: boolean;
+  /** The group the row belongs to: rows of one group, side by side, share a heading row. */
+  group?: { key: string; label: ReactNode };
 }
 
 export interface TableProps {
@@ -89,6 +91,14 @@ export function Table({
   const numeric = (c: Partial<TableColumn>) => (c.numeric ? { 'data-v2-numeric': '' } : {});
   const headerColumn = typeof rowHeader === 'number' ? rowHeader : rowHeader ? 0 : null;
   const role = (r: string) => (roles ? { role: r } : {});
+  // One <tbody> a group; a table with no groups keeps its single one.
+  const bodies: { group: TableRow['group']; rows: TableRow[] }[] = [];
+  for (const row of rows) {
+    const last = bodies.at(-1);
+    if (last && last.group?.key === row.group?.key) last.rows.push(row);
+    else bodies.push({ group: row.group, rows: [row] });
+  }
+  if (!bodies.length) bodies.push({ group: undefined, rows: [] });
 
   const region = (
     <ScrollRegion
@@ -117,32 +127,46 @@ export function Table({
             ))}
           </tr>
         </thead>
-        <tbody {...role('rowgroup')}>
-          {rows.map((row) => (
-            <tr
-              {...role('row')}
-              key={row.key}
-              className={row.muted ? styles.muted : undefined}
-              {...(row.muted ? { 'data-v2-muted': '' } : {})}
-            >
-              {row.cells.map((cell, i) => {
-                const col = columns[i] ?? {};
-                const Cell = i === headerColumn ? 'th' : 'td';
-                return (
-                  <Cell
-                    key={i}
-                    {...(Cell === 'th' ? { scope: 'row' } : {})}
-                    {...role(Cell === 'th' ? 'rowheader' : 'cell')}
-                    className={cellClass(col)}
-                    {...numeric(col)}
-                  >
-                    {cell}
-                  </Cell>
-                );
-              })}
-            </tr>
-          ))}
-        </tbody>
+        {bodies.map((body) => (
+          <tbody key={body.group?.key ?? ''} {...role('rowgroup')}>
+            {body.group ? (
+              <tr {...role('row')} data-v2-group={body.group.key}>
+                <th
+                  scope="rowgroup"
+                  colSpan={columns.length}
+                  className={styles.group}
+                  {...role('rowheader')}
+                >
+                  {body.group.label}
+                </th>
+              </tr>
+            ) : null}
+            {body.rows.map((row) => (
+              <tr
+                {...role('row')}
+                key={row.key}
+                className={row.muted ? styles.muted : undefined}
+                {...(row.muted ? { 'data-v2-muted': '' } : {})}
+              >
+                {row.cells.map((cell, i) => {
+                  const col = columns[i] ?? {};
+                  const Cell = i === headerColumn ? 'th' : 'td';
+                  return (
+                    <Cell
+                      key={i}
+                      {...(Cell === 'th' ? { scope: 'row' } : {})}
+                      {...role(Cell === 'th' ? 'rowheader' : 'cell')}
+                      className={cellClass(col)}
+                      {...numeric(col)}
+                    >
+                      {cell}
+                    </Cell>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        ))}
       </table>
     </ScrollRegion>
   );
