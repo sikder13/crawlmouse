@@ -137,7 +137,7 @@ describe.each(SEGMENTS)('app/%s/loading.tsx', (segment, shape, label, load) => {
     expect(
       [...host.querySelectorAll('button')].map((b) => [b.getAttribute('type'), b.textContent]),
     ).toEqual([
-      ['button', 'Feedback'],
+      ['submit', 'Feedback'],
       ['submit', SIGN_OUT],
     ]);
     expect(host.querySelector('main')!.id).toBe('account-main');

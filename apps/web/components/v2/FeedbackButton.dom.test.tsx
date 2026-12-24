@@ -69,6 +69,29 @@ describe('the Feedback button', () => {
     expect(openForm()).toBeNull();
   });
 
+  // The route's answer to this post, and the page it goes to, are in app/api/feedback/route.test.ts.
+  it('without script posts to the feedback route', () => {
+    const doc = new DOMParser().parseFromString(
+      renderToStaticMarkup(<FeedbackButton />),
+      'text/html',
+    );
+    const control = doc.querySelector<HTMLButtonElement>('[data-cm-feedback]')!;
+    expect(control.type).toBe('submit');
+    expect(control.form!.getAttribute('action')).toBe('/api/feedback');
+    expect(control.form!.getAttribute('method')).toBe('post');
+  });
+
+  it.each([false, true])('with script a click never leaves the page (survey: %s)', (survey) => {
+    render();
+    if (survey) surveyListens(() => {});
+    const submitted = vi.fn((e: Event) => e.preventDefault());
+    host.addEventListener('submit', submitted);
+    click();
+    act(() => void vi.advanceTimersByTime(SURVEY_WAIT_MS));
+    expect(submitted).not.toHaveBeenCalled();
+    expect(openForm()).not.toBeNull();
+  });
+
   it('opens the form at once when no survey listens', () => {
     render();
     click();

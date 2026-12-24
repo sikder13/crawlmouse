@@ -1,5 +1,12 @@
 /* The Feedback form (S-499): one surface with a 1px hairline and no shadow, over the page. */
 
+/* The button's form without script: a box that adds nothing to the button's look or place. */
+.opener {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
 .dialog {
   width: min(440px, calc(100vw - 32px));
   max-height: calc(100dvh - 32px);

@@ -1,10 +1,11 @@
 import { z } from 'zod';
 import { checksPublicEnabled } from '@/lib/auth/flags';
+import { seeOther } from '@/lib/billing/request-body';
 import { inngest } from '@/lib/inngest';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { supabaseServer } from '@/lib/supabase/server';
-import { notFound, refuse } from '@/lib/v2/account/route';
+import { isFormRequest, notFound, refuse } from '@/lib/v2/account/route';
 import { FEEDBACK_KINDS, FEEDBACK_MESSAGE_MAX } from '@/lib/v2/copy/feedback';
 
 export const runtime = 'nodejs';
@@ -24,8 +25,12 @@ const Body = z.strictObject({
  * contact_requests row, then `email.requested` naming the row, never the message or the address. The
  * address is the session's own, and `sites` stays null, as feedback has none. A 404 without
  * V2_CHECKS_PUBLIC, since the mailer that sends the row and the purge that deletes it register with it.
+ *
+ * The Feedback button pressed without script posts an empty form here. It is answered with the
+ * status page, which gives the support address; nothing is read or stored.
  */
 export async function POST(req: Request) {
+  if (isFormRequest(req)) return seeOther('/status');
   if (!checksPublicEnabled()) return notFound();
   const sb = await supabaseServer();
   const {

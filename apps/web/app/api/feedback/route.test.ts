@@ -1,5 +1,7 @@
 /** POST /api/feedback (issue #499): who may send, what is stored, and the event that mails it. */
+import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { StatusScreen } from '@/components/v2/screens/status/StatusScreen';
 import { FEEDBACK_MESSAGE_MAX } from '@/lib/v2/copy/feedback';
 
 const ID = 'd0000000-0000-4000-8000-000000000009';
@@ -124,6 +126,23 @@ describe('POST /api/feedback', () => {
     expect((await post({ message: 'Hi' })).status).toBe(404);
     expect(h.inserted).toEqual([]);
     expect(h.sent).toEqual([]);
+  });
+
+  it('sends the button’s own form (no script) to a page with the support address, storing nothing', async () => {
+    vi.stubEnv('V2_CHECKS_PUBLIC', '');
+    h.user = null;
+    const res = await POST(
+      new Request('https://crawlmouse.com/api/feedback', {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: '',
+      }),
+    );
+    expect([res.status, res.headers.get('location')]).toEqual([303, '/status']);
+    expect(h.inserted).toEqual([]);
+    expect(h.sent).toEqual([]);
+    const page = StatusScreen({ report: { ok: true, version: '0', commit: null } });
+    expect(renderToStaticMarkup(page)).toContain('href="mailto:support@crawlmouse.com"');
   });
 
   it('does not answer ok when the row or the event fails', async () => {

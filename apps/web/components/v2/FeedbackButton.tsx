@@ -15,7 +15,7 @@ import styles from './FeedbackButton.module.css';
 /** The attribute PostHog's feedback survey opens on (scripts/ops/posthog, `[cm]` Feedback). */
 export const FEEDBACK_ATTRIBUTE = 'data-cm-feedback';
 
-/** Where the form posts its JSON. */
+/** Where the form posts its JSON, and where the button itself posts when script does not run. */
 export const FEEDBACK_ENDPOINT = '/api/feedback';
 
 /** The attribute posthog-js sets on the button once a survey listens for its click. */
@@ -35,7 +35,8 @@ type SendState = 'idle' | 'sending' | 'sent' | { error: keyof typeof COPY.errors
 /**
  * The account shell's "Feedback" button and its form (issue #499). The button is always drawn. A click
  * opens our form at once, unless a PostHog survey listens on the button: then the form waits
- * SURVEY_WAIT_MS and opens only if the click brought up no survey.
+ * SURVEY_WAIT_MS and opens only if the click brought up no survey. Without script the button submits
+ * its own small form, which the route answers with the page that gives the support address.
  */
 export function FeedbackButton({ className }: { className?: string }) {
   const id = useId();
@@ -106,16 +107,21 @@ export function FeedbackButton({ className }: { className?: string }) {
   return (
     <>
       {/* The capture phase: PostHog's own click listener stops the event before it bubbles. */}
-      <button
-        type="button"
-        className={className}
-        aria-haspopup="dialog"
-        data-v2-addition=""
-        onClickCapture={(e) => onPress(e.currentTarget)}
-        {...{ [FEEDBACK_ATTRIBUTE]: '' }}
-      >
-        {COPY.button}
-      </button>
+      <form method="post" action={FEEDBACK_ENDPOINT} className={styles.opener}>
+        <button
+          type="submit"
+          className={className}
+          aria-haspopup="dialog"
+          data-v2-addition=""
+          onClickCapture={(e) => {
+            e.preventDefault();
+            onPress(e.currentTarget);
+          }}
+          {...{ [FEEDBACK_ATTRIBUTE]: '' }}
+        >
+          {COPY.button}
+        </button>
+      </form>
       <dialog ref={dialog} className={styles.dialog} aria-labelledby={`${id}-title`}>
         {drawn ? (
           <h2 id={`${id}-title`} className={styles.title}>
