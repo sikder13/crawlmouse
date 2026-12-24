@@ -19,5 +19,13 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    // Issue #517 asks for its check in Firefox too.
+    {
+      name: 'firefox',
+      testMatch: 'monitoring-group.spec.ts',
+      use: { ...devices['Desktop Firefox'] },
+    },
+  ],
 });

@@ -55,6 +55,22 @@
   gap: 4px;
 }
 
+/* A named group of links ("Monitoring"): its name in small muted text over them. */
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-block: 8px;
+}
+
+.groupLabel {
+  padding: 0 12px;
+  font-size: var(--v2-text-micro);
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--v2-mut);
+}
+
 .link,
 .plan {
   display: flex;

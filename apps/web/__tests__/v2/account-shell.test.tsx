@@ -17,6 +17,7 @@ import {
   freeBackViewer,
   shellPreview,
 } from '../../app/(v2-preview)/v2-preview/_preview/accounts';
+import { fixture } from '../../lib/v2/fixtures';
 import { viewAt } from '../../lib/v2/view/account';
 import { accountShellView } from '../../lib/v2/view/account-shell';
 import { ACCOUNT_NAV } from '../../lib/v2/view/account-actions';
@@ -357,6 +358,33 @@ describe('the rail’s order (v2-flows §1)', () => {
       'Settings',
       'Plan & billing',
     ]);
+  });
+});
+
+describe('the rail’s Monitoring group (issue #517)', () => {
+  const ch = fixture('challenged-site');
+  const kestrel = viewAt(ch, {
+    accountId: 'a0000000-0000-4000-8000-0000000000ca',
+    now: ch.as_of,
+  });
+  it.each([
+    ['account', shellPreview('home'), 'Sites'],
+    ['agency', accountShellView(kestrel, 'Clients', { role: 'owner' }), 'Clients'],
+  ])('holds Changes and Alerts, and nothing else, on the %s rail', (_n, shell, first) => {
+    const doc = new JSDOM(renderToStaticMarkup(<AccountFrame shell={shell}>page</AccountFrame>))
+      .window.document;
+    const nav = doc.querySelector('aside nav')!;
+    const groups = [...nav.querySelectorAll('[role="group"]')];
+    expect(groups).toHaveLength(1);
+    const name = doc.getElementById(groups[0]!.getAttribute('aria-labelledby')!)!;
+    expect(name.textContent).toBe('Monitoring');
+    expect([...groups[0]!.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual([
+      '/changes',
+      '/alerts',
+    ]);
+    // The group takes its links' place in the rail: after the first link, before Reports.
+    expect(groups[0]!.previousElementSibling!.firstElementChild!.textContent).toBe(first);
+    expect(groups[0]!.nextElementSibling!.getAttribute('href')).toBe('/reports');
   });
 });
 
