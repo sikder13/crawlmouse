@@ -219,7 +219,7 @@ describe('v2 stays out of live pages', () => {
     // CC-28: the Alerts page and the changes log.
     join(WEB_ROOT, 'app', 'alerts'),
     join(WEB_ROOT, 'app', 'changes'),
-    // Row 18 (F-256): the rail's Competitors, a redirect to where competitors are compared.
+    // Issue #500: the rail's Competitors, each site beside the competitors named for it.
     join(WEB_ROOT, 'app', 'competitors'),
     // CC-31 workstream B2: the proof page, signed in and through a share link.
     join(WEB_ROOT, 'app', 'reports'),
