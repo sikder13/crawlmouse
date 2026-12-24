@@ -217,6 +217,7 @@ describe('the finders see what they claim to see', () => {
       'app/s/view/[reportId]/page.tsx',
       'app/seats/page.tsx',
       'app/sites/[id]/page.tsx',
+      'app/sites/page.tsx',
       'app/unsubscribe/page.tsx',
       'app/v2-developers/page.tsx',
       'app/v2-home/page.tsx',

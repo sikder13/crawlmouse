@@ -15,6 +15,7 @@ export const APP_SURFACES: readonly string[] = [
   '/settings',
   '/trial-ended',
   '/dashboard',
+  '/sites',
   '/sites/00000000-0000-4000-8000-000000000000',
   '/alerts',
   '/changes',
