@@ -455,6 +455,13 @@ export const PREVIEWS: PreviewEntry[] = [
     name: 'Client reports, the Agency trial',
     kind: 'screen',
   },
+  // Its one action, "Add a client", is a link in the empty table's place.
+  {
+    path: '/v2-preview/screens/agency/reports/empty',
+    name: 'Client reports, no client yet',
+    kind: 'screen',
+    orange: 0,
+  },
   {
     path: '/v2-preview/screens/agency/reports/gate',
     name: 'Client reports, below Agency',

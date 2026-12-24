@@ -36,6 +36,14 @@ pnpm --filter @crawlmouse/web exec playwright test -c ../../tests/visual/playwri
 
 Add a file name (`layout.spec.ts`) or `-g "<test name>"` to run part of it.
 
+The agency screens' check (`agency-check.spec.ts`, issue #536) runs in Chromium with the rest. To run
+it in Firefox as well, and keep a screenshot of each state in `apps/web/test-results/agency-check`:
+
+```bash
+pnpm --filter @crawlmouse/web exec playwright install chromium firefox
+pnpm --filter @crawlmouse/web exec playwright test -c ../../tests/visual/agency-check.config.ts
+```
+
 ## Why the baselines come from CI
 
 Text rendering depends on the machine: the fonts installed for fallback, FreeType, and the

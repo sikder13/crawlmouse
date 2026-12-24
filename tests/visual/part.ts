@@ -120,6 +120,8 @@ export const ONCE_SPECS = [
   'fix-cards.spec.ts',
   // Opens the Pro dashboard preview by name and uses the rail's Feedback form (#499).
   'feedback-form.spec.ts',
+  // Opens the agency, loading and segment error previews by name (#536).
+  'agency-check.spec.ts',
 ] as const;
 
 /**
@@ -148,6 +150,7 @@ export const ONCE_GROUPS = {
     'loading-error-controls.spec.ts',
     'client-report-table-fit.spec.ts',
     'client-report-controls.spec.ts',
+    'agency-check.spec.ts',
   ],
   small: [
     'changes-log-fit.spec.ts',

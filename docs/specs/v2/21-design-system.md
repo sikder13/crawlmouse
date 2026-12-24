@@ -687,6 +687,7 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Client reports, one client’s forms open             | `/v2-preview/screens/agency/reports/change`              | screen    |                                       |
 | Client reports, a developer                         | `/v2-preview/screens/agency/reports/developer`           | screen    |                                       |
 | Client reports, the Agency trial                    | `/v2-preview/screens/agency/reports/trial`               | screen    |                                       |
+| Client reports, no client yet                       | `/v2-preview/screens/agency/reports/empty`               | screen    |                                       |
 | Client reports, below Agency                        | `/v2-preview/screens/agency/reports/gate`                | screen    |                                       |
 | Final-LinkMap                                       | `/v2-preview/screens/map`                                | screen    |                                       |
 | Link map, every page                                | `/v2-preview/screens/map/all`                            | screen    |                                       |

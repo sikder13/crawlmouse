@@ -14,7 +14,7 @@ import {
   type ScheduleSide,
 } from '../../../../lib/v2/view/agency-reports';
 import { ACCOUNT_VIEWERS } from './accounts';
-import { GRANITEPEAK_SITE, HARBORLIGHT_SITE, KESTREL_ACCOUNT_ID } from './agency';
+import { AGENCY_PREVIEWS, GRANITEPEAK_SITE, HARBORLIGHT_SITE, KESTREL_ACCOUNT_ID } from './agency';
 
 /** Lee, Northwind's developer: a seat that may not schedule reports. */
 const LEE_SEAT = 'e0000000-0000-4000-8000-0000000000cc';
@@ -169,6 +169,12 @@ export const CLIENT_REPORTS_PREVIEWS = {
   '/v2-preview/screens/agency/reports/trial': {
     d: challenged,
     viewer: (): Viewer => ({ accountId: KESTREL_ACCOUNT_ID, now: challenged().as_of }),
+    side: {},
+  },
+  /** Northwind with no client yet, as the matrix's "none yet" preview has it. */
+  '/v2-preview/screens/agency/reports/empty': {
+    d: AGENCY_PREVIEWS['/v2-preview/screens/agency/no-client'].d,
+    viewer: northwind,
     side: {},
   },
   /** An account below Agency: bad-site's, on its Pro trial. */
