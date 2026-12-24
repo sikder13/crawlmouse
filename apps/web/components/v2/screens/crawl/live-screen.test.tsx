@@ -107,6 +107,56 @@ describe('a page address the crawl brought back', () => {
   });
 });
 
+describe('the first finding over the map (S-513)', () => {
+  const band = (state: typeof INITIAL_STATE) => {
+    const markup = renderToStaticMarkup(
+      <LiveCrawlScreen
+        source={{ subscribe: () => () => undefined, getState: () => state }}
+        context={{ domain: 'site.test', crawlers: [] }}
+        resultHref="/audit/0b0e7a52-5f0b-4b53-9c0e-0d4a3a1f2c11"
+        live={live}
+      />,
+    );
+    const from = markup.indexOf('data-v2-early=""');
+    expect(from).toBeGreaterThan(-1);
+    // Up to the stage, which follows it.
+    return markup.slice(from, markup.indexOf('data-v2-replay', from));
+  };
+  const words = (html: string) =>
+    html
+      .slice(html.indexOf('>') + 1, html.lastIndexOf('<section'))
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  const finding = (title: string) =>
+    ({
+      type: 'finding',
+      at_ms: 5,
+      fingerprint: '0f1e000000000001',
+      title,
+      section: 'structure',
+      affected_pages: 1,
+    }) as const;
+
+  it('is there and empty before a page is read, so its arrival moves nothing', () => {
+    expect(words(band(INITIAL_STATE))).toBe('');
+  });
+
+  it('names the finding, in a region a screen reader is told of', () => {
+    const html = band(
+      reduce(INITIAL_STATE, finding('Correct the canonical of https://site.test/a')),
+    );
+    expect(words(html)).toBe('First fix found Correct the canonical of https://site.test/a');
+    expect(html).toContain('aria-live="polite"');
+  });
+
+  it('shows a crawled address as text, whatever it holds', () => {
+    const html = band(reduce(INITIAL_STATE, finding('Correct <img src=x onerror=alert(1)>')));
+    expect(html).not.toContain('<img');
+    expect(html).toContain('&lt;img');
+  });
+});
+
 describe('the running page’s breadcrumb (CTO note 105)', () => {
   const crumbOf = (context: Parameters<typeof LiveCrawlScreen>[0]['context']) => {
     const markup = renderToStaticMarkup(

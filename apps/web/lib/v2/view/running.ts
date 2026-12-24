@@ -182,6 +182,46 @@ export function runTick(state: CrawlState): { path: string; meta: string } | nul
   return null;
 }
 
+export interface EarlyWords {
+  /** What the text is: a fix, or what the first page read showed. */
+  label: string;
+  text: string;
+  /** "and 3 more so far"; null for a single fix, and for what a page showed. */
+  more: string | null;
+}
+
+/**
+ * The first real finding of a running check, from pages already read. A fix once a stored batch shows
+ * one: the first the stream sent, so it does not change as others land, which are counted beside it.
+ * Until then, what the first page read answered, so a site with nothing wrong shows its own data too.
+ * Null before any page is read, and once the check has ended: the result then takes over.
+ */
+export function runEarly(state: CrawlState): EarlyWords | null {
+  if (state.ended !== null) return null;
+  const first = state.findings[0];
+  if (first) {
+    const others = state.findings.length - 1;
+    return {
+      label: 'First fix found',
+      text: first.title,
+      more: others === 0 ? null : `and ${count(others)} more so far`,
+    };
+  }
+  const page = state.fetches.find((f) => f.purpose === 'crawl');
+  if (!page) return null;
+  const u = new URL(page.url);
+  const name = u.pathname === '/' && u.search === '' ? 'The homepage' : `${u.pathname}${u.search}`;
+  const links = page.links === 0 ? 'no' : count(page.links);
+  return {
+    label: 'Found so far',
+    text:
+      page.status >= 400
+        ? `${name} answered with an error (${page.status}).`
+        : `${name} has ${links} internal ${page.links === 1 ? 'link' : 'links'} in its HTML.`,
+    more: null,
+  };
+}
+
 export type KeyItem = 'read' | 'found' | 'linked' | 'javascript' | 'no_link' | 'error';
 
 export const KEY_WORDS: Record<KeyItem, string> = {
