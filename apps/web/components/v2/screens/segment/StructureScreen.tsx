@@ -1,7 +1,9 @@
 import { Button } from '../../Button';
 import { Card } from '../../Card';
 import { Heading } from '../../Heading';
+import { RecordTable } from '../../RecordTable';
 import { ScrollRegion } from '../../ScrollRegion';
+import { StatusPill } from '../../StatusPill';
 import { Table } from '../../Table';
 import { MapSvg } from '../../map/MapSvg';
 import { hasPacketToCopy } from '../../../../lib/v2/view/no-packet';
@@ -53,9 +55,50 @@ function LinkMap({ map }: { map: StructureMapView }) {
   );
 }
 
+/** What can keep a page out of search, each with the next step (issue #532): one card per row on a phone. */
+function Indexing({ data }: { data: StructureView['indexing'] }) {
+  return (
+    <Card as="section" className={styles.panel}>
+      <div className={own.indexingHead}>
+        <Heading level={2} size="s">
+          {data.heading}
+        </Heading>
+        <div className={styles.sub}>{data.sub}</div>
+      </div>
+      <div className={own.indexingBody}>
+        <RecordTable
+          label={data.heading}
+          columns={[
+            { header: 'Check' },
+            { header: 'Status' },
+            { header: 'What the audit read' },
+            { header: 'Next step' },
+          ]}
+          rows={data.rows.map((r) => ({
+            key: r.key,
+            cells: [
+              <b key="n" className={own.indexingName}>
+                {r.name}
+              </b>,
+              <StatusPill key="s" state={r.status.state}>
+                {r.status.label}
+              </StatusPill>,
+              <span key="f">
+                {r.found}
+                {r.pages ? <span className={own.indexingPages}>{r.pages}</span> : null}
+              </span>,
+              r.next,
+            ],
+          }))}
+        />
+      </div>
+    </Card>
+  );
+}
+
 /**
  * Site structure, to d1/092: the head, the section's fixes ranked, then the crawl's map and the
- * orphan pages with where each belongs, and the Pro line.
+ * orphan pages with where each belongs, what can keep a page out of search, and the Pro line.
  */
 export function StructureScreen({ data }: { data: StructureView }) {
   const { frame, headline, orphans } = data;
@@ -112,6 +155,7 @@ export function StructureScreen({ data }: { data: StructureView }) {
           </p>
         ))}
       </Card>
+      <Indexing data={data.indexing} />
       <ProLine
         lead="A new page often goes live with nothing linking to it."
         text="Pro re-runs the audit weekly and shows the pages added or lost since the last one."

@@ -7,6 +7,19 @@ const orphans = (d: FixtureDataset) =>
 const page = (d: FixtureDataset, path: string) =>
   d.page_results.find((p) => p.check_id === CHECKS.badFirstAudit && p.url.endsWith(path))!;
 const anchors = (d: FixtureDataset) => d.fixes.find((f) => f.type === 'generic_anchor_text')!;
+const BAD = 'https://example-outfitter.com';
+/** Indexing facts with nothing listed; the bad site's check was stored without any. */
+const indexing = {
+  sitemap_urls: 7,
+  sitemap_disallowed: { count: 0, urls: [] },
+  noindex_read: 8,
+  noindex_listed: { count: 0, urls: [] },
+};
+const moved = (d: FixtureDataset) => {
+  const p = orphans(d)[0]!;
+  p.final_url = `${BAD}/collections/tents`;
+  p.redirect = { hops: [{ from: p.url, status: 301, location: p.final_url }], loop: false };
+};
 
 export const STRUCTURE_PERTURB: PerturbTable = {
   'structure-verdict': {
@@ -131,6 +144,102 @@ export const STRUCTURE_PERTURB: PerturbTable = {
       {
         change: (_, d) => (orphans(d)[0]!.sitemap_lastmod = '2026-09-20'),
         expect: { structure: ['20 Sep 2026'] },
+      },
+    ],
+  },
+  'structure-indexing': {
+    'checks[].coverage.indexing.sitemap_urls': [
+      {
+        change: (c) => (c.coverage!.indexing = { ...indexing, sitemap_urls: 212 }),
+        expect: { structure: ['The sitemap gave this audit 212 addresses.'] },
+      },
+    ],
+    'checks[].coverage.indexing.sitemap_disallowed.count': [
+      {
+        change: (c) =>
+          (c.coverage!.indexing = {
+            ...indexing,
+            sitemap_disallowed: { count: 4, urls: [`${BAD}/private`] },
+          }),
+        expect: { structure: ['The sitemap lists 4 pages that robots.txt keeps'] },
+      },
+    ],
+    'checks[].coverage.indexing.sitemap_disallowed.urls': [
+      {
+        change: (c) =>
+          (c.coverage!.indexing = {
+            ...indexing,
+            sitemap_disallowed: { count: 1, urls: [`${BAD}/kept-out`] },
+          }),
+        expect: { structure: ['/kept-out'] },
+      },
+    ],
+    'checks[].coverage.indexing.noindex_read': [
+      {
+        change: (c) => (c.coverage!.indexing = { ...indexing, noindex_read: 9 }),
+        expect: { structure: ['No noindex on the 9 pages read'] },
+      },
+    ],
+    'checks[].coverage.indexing.noindex_listed.count': [
+      {
+        change: (c) =>
+          (c.coverage!.indexing = {
+            ...indexing,
+            noindex_listed: { count: 5, urls: [`${BAD}/hidden`] },
+          }),
+        expect: { structure: ['5 of 8 pages read', '/hidden and 4 more'] },
+      },
+    ],
+    'checks[].coverage.indexing.noindex_listed.urls': [
+      {
+        change: (c) =>
+          (c.coverage!.indexing = {
+            ...indexing,
+            noindex_listed: { count: 1, urls: [`${BAD}/asks-to-be-left-out`] },
+          }),
+        expect: { structure: ['/asks-to-be-left-out'] },
+      },
+    ],
+    'page_results[].robots_search': [
+      {
+        change: (_, d) =>
+          (page(d, '/collections/sleep').robots_search = [
+            { ua: 'Googlebot', verdict: 'disallowed_by_robots' },
+            { ua: 'Bingbot', verdict: 'allowed' },
+          ]),
+        expect: { structure: ['robots.txt keeps Googlebot from 1 page.'] },
+      },
+    ],
+    'page_results[].kind': [
+      {
+        change: (_, d) => (page(d, '/collections/sleep').kind = 'utility'),
+        expect: { structure: ['robots.txt allows Bingbot and Googlebot on 15 pages.'] },
+      },
+    ],
+    'page_results[].is_html': [
+      {
+        change: (_, d) => (page(d, '/collections/sleep').is_html = false),
+        expect: { structure: ['robots.txt allows Bingbot and Googlebot on 15 pages.'] },
+      },
+    ],
+    'page_results[].status_code': [
+      {
+        change: (_, d) => (orphans(d)[0]!.status_code = 404),
+        expect: { structure: ['Of 7 sitemap pages read, 1 is missing (404 or 410).'] },
+      },
+    ],
+    // Both are read together: a hop alone, or a final URL with no hop, is not a move.
+    'page_results[].final_url': [
+      { change: (_, d) => moved(d), expect: { structure: ['7 sitemap pages read, 1 redirects.'] } },
+    ],
+    'page_results[].redirect': [
+      { change: (_, d) => moved(d), expect: { structure: ['7 sitemap pages read, 1 redirects.'] } },
+    ],
+    'page_results[].canonical_declared': [
+      {
+        change: (_, d) =>
+          (orphans(d)[0]!.canonical_declared = { href: `${BAD}/ridge`, url: `${BAD}/ridge` }),
+        expect: { structure: ['1 of 7 sitemap pages read names another address as canonical'] },
       },
     ],
   },

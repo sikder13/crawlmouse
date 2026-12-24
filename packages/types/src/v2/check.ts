@@ -43,6 +43,14 @@ import {
 import { AiReadabilitySchema, TechnicalSeoSchema } from './grades.js';
 import { rules } from './rules.js';
 
+/** The most URLs a list of `coverage.indexing` keeps; its `count` is the whole list's. */
+export const MAX_INDEXING_URLS = 10;
+
+const IndexingUrlsSchema = z.strictObject({
+  count: CountSchema,
+  urls: z.array(HttpUrlSchema).max(MAX_INDEXING_URLS),
+});
+
 export const CoverageSchema = z
   .strictObject({
     pages_discovered: CountSchema,
@@ -97,6 +105,24 @@ export const CoverageSchema = z
      * stored before this was kept, whose screens count it from the edges.
      */
     links_not_all_held: CountSchema.nullable(),
+    /**
+     * What the crawl read about indexing that no PageResult keeps (issue #532). Each list is its count
+     * and the first MAX_INDEXING_URLS of its URLs, the homepage first, then by URL:
+     * - `sitemap_urls`: the sitemap URLs on the site's own host that the crawl was given;
+     * - `sitemap_disallowed`: of those, the ones robots.txt kept our crawler from, so they have no
+     *   PageResult, and disallows for a search engine;
+     * - `noindex_read`: of the homepage and the sitemap URLs that answered 200 at their own address,
+     *   how many had their noindex read; `noindex_listed`: those that ask not to be indexed.
+     * Absent on a check stored before this was recorded.
+     */
+    indexing: z
+      .strictObject({
+        sitemap_urls: CountSchema,
+        sitemap_disallowed: IndexingUrlsSchema,
+        noindex_read: CountSchema,
+        noindex_listed: IndexingUrlsSchema,
+      })
+      .optional(),
   })
   .check(
     rules((c, rule) => {

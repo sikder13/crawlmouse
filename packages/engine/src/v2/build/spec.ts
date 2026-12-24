@@ -151,7 +151,7 @@ const CHECK_FIELDS: Record<keyof Check, string> = {
   failure_reason: 'null',
   result_email: 'null (CC-20b sends it)',
   coverage:
-    'assembly: discovered and crawled counts, the sample, templates (label = template key), v1 `computeCoverageAccounting` over the pages answering 200, and `excludedByRobots`',
+    'assembly: discovered and crawled counts, the sample, templates (label = template key), v1 `computeCoverageAccounting` over the pages answering 200, `excludedByRobots`, and `indexing` (`indexing.ts`): the sitemap URLs given to the crawl, those robots.txt keeps a search engine from, and of the homepage and the sitemap URLs those that say noindex; no grade reads it',
   technical_seo: '`gradeCheck`',
   ai_readability: '`gradeCheck`',
   structure:

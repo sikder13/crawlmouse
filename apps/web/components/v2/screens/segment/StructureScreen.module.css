@@ -77,8 +77,38 @@
   border-top: 1px dashed var(--v2-mut);
 }
 
+/* The indexing table (S-532), spaced as the signals table: a head, then the framed records. */
+.indexingHead {
+  padding: 20px 24px 14px;
+}
+
+.indexingBody {
+  padding: 0 24px 24px;
+}
+
+.indexingName {
+  font-weight: 600;
+}
+
+.indexingPages {
+  display: block;
+  margin-top: 4px;
+  font-family: var(--v2-font-mono);
+  font-size: var(--v2-text-micro);
+  color: var(--v2-mut);
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 760px) {
   .canvas {
     min-width: 720px;
+  }
+
+  .indexingHead {
+    padding: 16px 16px 10px;
+  }
+
+  .indexingBody {
+    padding: 0 16px 16px;
   }
 }

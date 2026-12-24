@@ -150,7 +150,8 @@ describe('every required field is load-bearing', () => {
   // every stored check and minted snapshot fail to parse. `without_js.readable` is recorded only on a
   // check graded at the Readable-point grade version (CTO note 058), so every other check has none.
   // `without_js.full_render` is recorded only on a check that ran a full render (CTO note 103).
-  it("no field anywhere in the contract is optional, except a crawler row's pages_served, a check's reached_render_cap, readable and full_render (and a full render's failed mark), and an AI grade's total_from", () => {
+  // `coverage.indexing` is absent on a check stored before it was recorded (issue #532).
+  it("no field anywhere in the contract is optional, except a crawler row's pages_served, a check's coverage.indexing, reached_render_cap, readable and full_render (and a full render's failed mark), and an AI grade's total_from", () => {
     const optional = [FixtureDatasetSchema, ...ENTITIES.map((e) => e.schema)]
       .flatMap((s) => nodes(s))
       .filter((n) => schemaType(n.schema) === 'optional')
@@ -160,11 +161,13 @@ describe('every required field is load-bearing', () => {
       'ai_readability<1>.total_from',
       'checks[].ai_readability<0>.total_from',
       'checks[].ai_readability<1>.total_from',
+      'checks[].coverage.indexing',
       'checks[].crawlers[].pages_served',
       'checks[].without_js.full_render',
       'checks[].without_js.full_render.failed',
       'checks[].without_js.reached_render_cap',
       'checks[].without_js.readable',
+      'coverage.indexing',
       'crawlers[].pages_served',
       'without_js.full_render',
       'without_js.full_render.failed',
