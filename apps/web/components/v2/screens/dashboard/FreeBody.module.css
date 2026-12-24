@@ -100,8 +100,12 @@
   gap: 2px;
 }
 
-.site a {
+.site > a {
   font-weight: 600;
+}
+
+.siteMap {
+  margin-top: 6px;
 }
 
 .siteLine {

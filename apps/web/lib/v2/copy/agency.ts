@@ -339,7 +339,7 @@ export const CLIENT_CHANGES: CopyChange[] = [
     locked:
       'Example Outfitter example-outfitter.com · Fri 30 Oct · last check today 06:00 · report goes Mon 2 Nov 08:00 Run a check now',
     rendered:
-      'Granite Peak Supply granitepeak.example · Mon 2 Nov · last check Wed 15:13 · latest check failed · check deferred · next Fri 6 Nov around 06:00 · 96 pages, partial check · 2 fixes Open the latest audit Run a check now Open the OAI-SearchBot, ChatGPT-User, PerplexityBot and Claude-SearchBot packet · AI not yet estimated',
+      'Granite Peak Supply granitepeak.example · Mon 2 Nov · last check Wed 15:13 · latest check failed · check deferred · next Fri 6 Nov around 06:00 · 96 pages, partial check · 2 fixes Open the latest audit Open link map Run a check now Open the OAI-SearchBot, ChatGPT-User, PerplexityBot and Claude-SearchBot packet · AI not yet estimated',
     source: `${NORTHWIND}; the client is granitepeak.example. The line and the actions are the site page’s own (Final-Site), after the host; when the next report goes is on the report schedule, workstream B2’s. The fixture’s last finished check is partial, so the page count says so, as on the site page (QA’s dashboard walk, D-07)`,
   },
   {

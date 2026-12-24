@@ -1,4 +1,5 @@
 import { Card } from '../../Card';
+import { LINK_MAP_COPY } from '../../../../lib/v2/copy/link-map';
 import type { FirstCheckView } from '../../../../lib/v2/view/site';
 import { AccountFrame } from '../account/AccountFrame';
 import { ActionControl } from '../account/ActionControl';
@@ -36,7 +37,10 @@ export function FirstCheckScreen({
       </div>
       <Notice notice={notice} />
       <Card as="section" className={shared.panel}>
-        <div className={shared.note}>{data.body}</div>
+        <div className={shared.note}>
+          {data.body}
+          <span data-v2-addition=""> {LINK_MAP_COPY.noResult}.</span>
+        </div>
       </Card>
     </AccountFrame>
   );

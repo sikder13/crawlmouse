@@ -14,6 +14,7 @@ import { AccountFrame } from '../account/AccountFrame';
 import { ActionControl } from '../account/ActionControl';
 import { Notice, type NoticeView } from '../account/Notice';
 import { CardHead, GradeText } from '../account/parts';
+import { RowMap } from '../account/RowMap';
 import { FreeBody } from './FreeBody';
 import { spokenRun, verdictCell } from '../account/verdict-cells';
 import shared from '../account/AccountScreen.module.css';
@@ -391,9 +392,12 @@ function Sites({ data }: Props) {
           rows={sites.rows.map((r) => ({
             key: r.key,
             cells: [
-              <a key="h" href={r.href}>
-                <Breaks parts={hostParts(r.host)} />
-              </a>,
+              <span key="h" className={styles.siteCell}>
+                <a href={r.href}>
+                  <Breaks parts={hostParts(r.host)} />
+                </a>
+                <RowMap map={r.map} />
+              </span>,
               <Labelled key="s" column={1}>
                 <GradeText grade={r.seo} />
               </Labelled>,

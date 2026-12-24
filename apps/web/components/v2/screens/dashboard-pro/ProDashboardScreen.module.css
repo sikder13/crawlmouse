@@ -162,8 +162,40 @@
   inset: 0;
 }
 
-/* Six columns: 8px each side between them, not the shell's 14px, so at 1280px the longest site and
-   its next check keep one line. The class is doubled to outrank the shell's `.main table td`. */
+/* The row's "Open link map" beside its menu. */
+.rowControls {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* The widths the columns ask for, which fit together at 1280px: a 29-character host on one line, the
+   grades under two-line headers and the next check on two lines, so a row is no taller for its map
+   button. On a narrower table they give way and the text wraps. */
+@media (min-width: 761px) {
+  .sitesTable thead th:nth-child(1) {
+    width: 256px;
+  }
+
+  .sitesTable thead th:nth-child(2) {
+    width: 80px;
+  }
+
+  .sitesTable thead th:nth-child(3) {
+    width: 90px;
+  }
+
+  .sitesTable thead th:nth-child(5) {
+    width: 104px;
+  }
+
+  .rowControls > [data-v2-row-map] a {
+    padding-inline: 8px;
+  }
+}
+
+/* Six columns: 8px each side between them, not the shell's 14px. The class is doubled to outrank
+   the shell's `.main table td`. */
 .sitesTable.sitesTable :is(td, th):not(:last-child) {
   padding-right: 8px;
 }

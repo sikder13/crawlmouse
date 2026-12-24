@@ -64,6 +64,7 @@ import {
 } from './checks';
 import { action, type ActionInput, type ActionView } from './account-actions';
 import { accountShellView, type ShellView } from './account-shell';
+import { openMapAction } from './open-map';
 import { isFreeFix, placeOrder } from './free-fixes';
 import { crawlerGroup, points } from './result';
 import { CAUSE_SHORT } from './segment/access';
@@ -901,6 +902,7 @@ export function siteView(
       facts: running?.facts ?? siteFacts(v, site, result, prev, nextAt),
       actions: [
         openLatest(!target),
+        openMapAction(result.id),
         action('runCheck', 'Run a check now', { id: site.id }),
         ...(target && targetLabel
           ? [

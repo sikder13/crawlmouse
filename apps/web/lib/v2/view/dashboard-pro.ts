@@ -37,6 +37,7 @@ import { accountShellView, siteWindow, type ShellView } from './account-shell';
 import { auditHrefs } from './audit-hrefs';
 import { aiOf, seoOf, zoneOf, type GradeCell } from './checks';
 import { proofHref, standingProof } from './fix-proof-link';
+import { rowMap, type RowMapView } from './open-map';
 import type { NextChecks } from './site';
 
 /** An invitation link works for this long (the design's seat frame: "works for 7 days"). */
@@ -70,6 +71,8 @@ export interface ProSiteRow {
   weekTone: WeekTone;
   /** What the reader can do with the site from its row; the audit's own pages only once it has one. */
   actions: ActionView[];
+  /** The row's own "Open link map", outside the menu. */
+  map: RowMapView;
 }
 
 export type WeekTone = 'bad' | 'ok' | 'neutral';
@@ -1485,6 +1488,7 @@ export function proDashboardView(
           week: weekCell(v, s),
           weekTone: weekOf(v, s).tone,
           actions: rowActions(s, c),
+          map: rowMap(c, s.host),
         };
       }),
     },

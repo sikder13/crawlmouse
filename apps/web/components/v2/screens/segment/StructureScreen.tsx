@@ -4,6 +4,7 @@ import { Heading } from '../../Heading';
 import { ScrollRegion } from '../../ScrollRegion';
 import { Table } from '../../Table';
 import { MapSvg } from '../../map/MapSvg';
+import { LINK_MAP_COPY } from '../../../../lib/v2/copy/link-map';
 import { hasPacketToCopy } from '../../../../lib/v2/view/no-packet';
 import type { StructureMapView, StructureView } from '../../../../lib/v2/view/segment/structure';
 import { ExportCsv, FixThese, ProLine, VerdictCard } from './SegmentParts';
@@ -68,9 +69,22 @@ export function StructureScreen({ data }: { data: StructureView }) {
         body={headline.body}
         tiles={data.tiles}
         coverage={{ pages: data.coverage }}
+        action={
+          data.openMap ? <Button href={data.openMap.href}>{data.openMap.label}</Button> : undefined
+        }
       />
       <FixThese id="fixes" fixes={data.fixes} asks={frame} />
       {data.map ? <LinkMap map={data.map} /> : null}
+      {data.noMap ? (
+        <Card as="section" className={styles.panel} data-v2-no-map="">
+          <div className={`${layout.row} ${styles.hd}`}>
+            <Heading level={2} size="s">
+              {LINK_MAP_COPY.heading}
+            </Heading>
+          </div>
+          <p className={styles.footnote}>{data.noMap}</p>
+        </Card>
+      ) : null}
       <Card as="section" className={styles.panel}>
         <div className={`${layout.row} ${styles.hd}`}>
           <div>

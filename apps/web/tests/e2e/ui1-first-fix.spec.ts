@@ -151,7 +151,8 @@ for (const blocked of [false, true]) {
         await open(page, DASHBOARD);
         await openActions(page);
         await siteRow(page)
-          .getByRole('link', { name: `${name} for example-outfitter.com` })
+          // Exact: the row's own "Open link map for …" stands beside the menu's "Link map for …".
+          .getByRole('link', { name: `${name} for example-outfitter.com`, exact: true })
           .click();
         await reached(path);
       }

@@ -3,6 +3,8 @@
  * figures from the check, the crawl's own map drawing, and the orphan pages the record lists.
  * Every sentence is built from those figures (OPERATING-RULES §10).
  */
+import { LINK_MAP_COPY } from '../../copy/link-map';
+import { noPageServed } from '../no-fix-card';
 import { sectionMeasured } from '../section-measured';
 import type { Check, PageResult } from '@crawlmouse/types/v2';
 import { findCheck } from '../../fixtures';
@@ -44,6 +46,10 @@ export interface StructureView {
   coverage: CoverageView;
   /** Null when no drawing of this crawl exists. */
   map: StructureMapView | null;
+  /** Opens the visual link map; null when the audit has no page to draw. */
+  openMap: { label: string; href: string } | null;
+  /** Why the page draws no map; null when it draws one. */
+  noMap: string | null;
   orphans: {
     heading: string;
     sub: string | null;
@@ -235,6 +241,17 @@ function mapView(
   };
 }
 
+/** Why no map is drawn here, and whether the explorer can still lay one out (link-map.ts). */
+function noMapReason(
+  pages: readonly PageResult[],
+  drawing: MapDrawing | null,
+): { why: string; opens: boolean } | null {
+  if (noPageServed(pages.map((p) => p.status_code)))
+    return { why: LINK_MAP_COPY.noneServed, opens: false };
+  if (drawing === null) return { why: LINK_MAP_COPY.notStored, opens: true };
+  return drawing.nodes.length === 0 ? { why: LINK_MAP_COPY.nothingToDraw, opens: false } : null;
+}
+
 export function structureView(
   d: ViewDataset,
   checkId: string,
@@ -248,7 +265,9 @@ export function structureView(
     throw new Error(`Check ${check.id} has no structure; the segments show graded checks`);
   }
   const frame = segmentFrame(d, checkId, 'structure', options);
-  const rows = d.page_results.filter((p) => p.check_id === check.id && p.is_orphan);
+  const pages = d.page_results.filter((p) => p.check_id === check.id);
+  const rows = pages.filter((p) => p.is_orphan);
+  const noMap = noMapReason(pages, drawing);
   const score = check.technical_seo?.site_structure_score ?? null;
   const measured = sectionMeasured(check, 'structure');
   const known = (value: string) => (measured ? value : '—');
@@ -282,7 +301,12 @@ export function structureView(
       total: coverage.pages_discovered,
       groups: measured ? coverage.templates.length : 0,
     },
-    map: mapView(check, drawing, options.hrefs?.map?.all ?? '#'),
+    map: noMap ? null : mapView(check, drawing, options.hrefs?.map?.all ?? '#'),
+    openMap:
+      noMap && !noMap.opens
+        ? null
+        : { label: LINK_MAP_COPY.open, href: options.hrefs?.map?.hubs ?? '#' },
+    noMap: noMap?.why ?? null,
     orphans: { ...orphanTable(check, rows), explorerHref: options.hrefs?.map?.hubs ?? '#' },
     fixes: sectionFixes(d, check, 'structure', options.plan),
     keep: frame.keptUntil

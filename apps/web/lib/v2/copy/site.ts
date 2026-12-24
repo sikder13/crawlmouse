@@ -534,6 +534,15 @@ SITE_CHANGES.push({
     'Owner ruling: the approved v2 app design (d1 v2-site.html, "What each crawler got back"; CTO notes 070 and 073) names each crawler’s group under it and the pages the latest check tested as it; the per-check glyphs stay until question 002 is answered (view: site.ts crawlers, result.ts crawlerGroup)',
 });
 
+SITE_CHANGES.push({
+  screen: 'site',
+  kind: 'ruling',
+  locked: 'Open the latest audit Run a check now',
+  rendered: 'Open the latest audit Open link map Run a check now',
+  source:
+    'Owner ruling: issue #526 (UI-9), the site page opens the visual link map of its latest audit',
+});
+
 export const SITE_ADDITIONS: Addition[] = [
   {
     screen: 'site',

@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { LINK_MAP_COPY } from '../../../../lib/v2/copy/link-map';
 import { CANVAS_MARKER } from './canvas-marker';
 import type { StageProps } from './ExplorerSvg';
 import styles from './Explorer.module.css';
@@ -34,11 +35,17 @@ function coloursOf(el: Element): Colours {
 export default function ExplorerCanvas({ nodes, selected, highlight, view, onSelect }: StageProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const frame = useRef(0);
+  // The browser gave no drawing context: the stage says so rather than stay blank.
+  const [undrawn, setUndrawn] = useState(false);
 
   const draw = useCallback(() => {
     const el = canvas.current;
-    const ctx = el?.getContext('2d');
-    if (!el || !ctx) return;
+    if (!el) return;
+    const ctx = el.getContext('2d');
+    if (!ctx) {
+      setUndrawn(true);
+      return;
+    }
     const dpr = window.devicePixelRatio || 1;
     const w = el.clientWidth;
     const h = el.clientHeight;
@@ -149,6 +156,7 @@ export default function ExplorerCanvas({ nodes, selected, highlight, view, onSel
     if (best) onSelect(best.path);
   };
 
+  if (undrawn) return <p className={styles.stageNote}>{LINK_MAP_COPY.noCanvas}</p>;
   return (
     <canvas
       ref={canvas}

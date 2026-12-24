@@ -19,5 +19,13 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    // Issue #526 asks for its controls in Firefox too.
+    {
+      name: 'firefox',
+      testMatch: 'ui9-link-map.spec.ts',
+      use: { ...devices['Desktop Firefox'] },
+    },
+  ],
 });

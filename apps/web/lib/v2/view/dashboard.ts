@@ -64,6 +64,7 @@ import {
 import { points, type DoorView } from './result';
 import { auditHref } from './audit-hrefs';
 import { placeOrder } from './free-fixes';
+import { rowMap, type RowMapView } from './open-map';
 import { listedChanges } from './listed-changes';
 import { nextCheckLine, type NextChecks } from './site';
 import { titleAmong } from './fix-title';
@@ -215,6 +216,7 @@ export interface SiteRowView {
   sinceLabel: string | null;
   schedule: string;
   lastCheck: string;
+  map: RowMapView;
 }
 
 export interface SitesView {
@@ -1214,6 +1216,7 @@ export function dashboardView(
       sinceLabel: sinceLabel(v, s, cell),
       schedule: scheduleCell(s),
       lastCheck: lastCheck(v, s),
+      map: rowMap(c, s.host),
     };
   });
 

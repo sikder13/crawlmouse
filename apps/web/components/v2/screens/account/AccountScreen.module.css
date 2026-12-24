@@ -93,6 +93,21 @@
   color: var(--v2-mut);
 }
 
+/* A site row's "Open link map": over the link that covers a Pro row, its label on one line. */
+.rowMap {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  font-family: var(--v2-font-body);
+  white-space: nowrap;
+}
+
+.rowMapWhy {
+  color: var(--v2-mut);
+  font-size: var(--v2-text-micro);
+  font-weight: 400;
+}
+
 .bad {
   color: var(--v2-bad);
 }
