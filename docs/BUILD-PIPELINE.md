@@ -391,6 +391,8 @@ gh label create backend --description "Engine, security, systems, architecture, 
 Every run uses `--model claude-opus-5-6`. The effort depends on the kind of work: UI/UX work runs
 at `--effort medium`, and engine, security, systems, architecture, and other backend work runs at
 `--effort high`. The model and effort are chosen in `.github/workflows/scripts/builder-gate.py`.
+Background helpers and subagents are pinned to the same model in the Implement step, and the
+run fails if its usage record names any other model.
 
 - Label an issue `build` or `build-deep`. Both labels start the same kind of run.
 - As the repository owner, comment on an issue or pull request with `@builder` as the first word.
