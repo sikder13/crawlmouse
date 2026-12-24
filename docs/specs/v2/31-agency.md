@@ -30,15 +30,16 @@ How the tree changed the form of a decision is in §12.
 
 ## 2. Pages and routes
 
-| Path                               | Who                                                 | What                                                                                     |
-| ---------------------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `/agency`                          | Agency                                              | the client matrix (`Final-Ag-Matrix`)                                                    |
-| `/agency/clients/[siteId]`         | Agency, a seat that covers the site                 | the client page (`Final-Ag-Client`)                                                      |
-| `/agency/reports`                  | Agency                                              | client report schedules and what was sent (`Final-Ag-Reports`)                           |
-| `/reports`, `/reports/[id]`        | a signed-in member; making a report needs `exports` | `Final-Reports`; a proof page                                                            |
-| `/seats`                           | a signed-in member; Free sees the gate              | `Final-Ag-Seats`                                                                         |
-| `/invite/[token]`, `/invite`       | the invited address, signed in                      | the link lands its token in a cookie; the page shows the invitation; accepting is a POST |
-| `/s/[token]`, `/s/view/[reportId]` | anyone holding the link                             | a shared report: 410 once gone, a file as a redirect, a proof page rendered              |
+| Path                                    | Who                                                 | What                                                                                     |
+| --------------------------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `/agency`                               | Agency                                              | the client matrix (`Final-Ag-Matrix`)                                                    |
+| `/agency/clients/[siteId]`              | Agency, a seat that covers the site                 | the client page (`Final-Ag-Client`)                                                      |
+| `/agency/clients/[siteId]/before-after` | Agency, a seat that covers the site                 | the client's first check beside its latest one (issue #541)                              |
+| `/agency/reports`                       | Agency                                              | client report schedules and what was sent (`Final-Ag-Reports`)                           |
+| `/reports`, `/reports/[id]`             | a signed-in member; making a report needs `exports` | `Final-Reports`; a proof page                                                            |
+| `/seats`                                | a signed-in member; Free sees the gate              | `Final-Ag-Seats`                                                                         |
+| `/invite/[token]`, `/invite`            | the invited address, signed in                      | the link lands its token in a cookie; the page shows the invitation; accepting is a POST |
+| `/s/[token]`, `/s/view/[reportId]`      | anyone holding the link                             | a shared report: 410 once gone, a file as a redirect, a proof page rendered              |
 
 ## 3. The Guard column
 
@@ -509,6 +510,26 @@ it has one.
 Left out, each a `ruling` row: the "What to tell … this week" paragraph (no view renders its
 sentences from the data) with its two buttons, "Client portal", the line under the fixes about whose
 name a packet carries, the report row's sender, and the seat row's alert channels.
+
+### `/agency/clients/[siteId]/before-after`
+
+Issue #541. `app/agency/clients/[siteId]/before-after/page.tsx` renders `clientBeforeAfterView`
+(`lib/v2/view/client-before-after.ts`) in `BeforeAfterScreen`: the client's first check with a result
+beside its latest one. It opens as the client's page does, with the same 404s, gate and first-check
+screen, and the client's page links to it. It reads the stored checks, fixes and fix events, and
+needs no table or column of its own.
+
+- **Score.** Both grades at each check and the move between them. "Not compared", with the reason under
+  the table, where a grade is withheld, the two checks have different `grade_version`s, or a job the
+  grade reads did not finish on one of them (owner rule R3).
+- **Findings.** How many each check held (`fixesAsOf`), how many of the first check's were verified as
+  fixed, and how many were first found since.
+- **Fixed.** The fixes whose last `verified` or `reopened` event by the latest check is `verified`,
+  each linked to its proof card. A fix marked done and not verified is listed as open.
+
+A client with one result is shown that check alone, with no change and no fixed list, and a button that
+runs the second check.
+`pnpm --filter @crawlmouse/web exec vitest run lib/v2/view/client-before-after.test.ts`.
 
 ### Both pages
 
