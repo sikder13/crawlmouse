@@ -3,6 +3,7 @@
 > ## ⚠️ STAGING ONLY — NEVER run against production
 >
 > These scripts generate synthetic, high-concurrency traffic. Pointing them at the live site would:
+>
 > - **Exhaust rate-limit and global-ceiling buckets** that protect real users, locking them out.
 > - **Burn the Turnstile budget** and trip anti-abuse defenses.
 > - **Cost real money** (compute, crawl jobs, bandwidth) and pollute analytics + billing data.
@@ -125,12 +126,14 @@ k6 run \
 ## What the thresholds mean
 
 `smoke.js`:
+
 - `http_req_duration: ['p(95)<800']` — 95% of requests to the static pages must complete in under
   800 ms. A Vercel preview can cold-start, so this is looser than a warmed CDN baseline but still
   catches a genuinely broken/slow target.
 - `checks: ['rate>0.99']` — effectively every request must be 200; any non-200 fails the run.
 
 `audit-submit.js`:
+
 - `http_req_duration: ['p(95)<2000']` — 95% of `POST /api/audits/start` calls must complete in
   under 2 s, even at the 1000-VU peak.
 - `errors: ['rate<0.05']` — `errors` is a `Rate` that counts only **server errors (HTTP 5xx)**.
@@ -150,7 +153,7 @@ The `.test` TLD is **rejected by URL/SSRF validation** (`validateUrlOrThrow`) an
 global ceiling, then the per-domain/per-IP buckets, and Turnstile is only checked once a caller's
 per-IP daily limit is already exhausted). So under a synthetic `.test` run you should expect to see
 **mostly 400, with 429 once the global daily ceiling and any IP/domain buckets engage** — and very
-few or no 200s. **That is correct and intended:** this run stresses the *front gate* (parse →
+few or no 200s. **That is correct and intended:** this run stresses the _front gate_ (parse →
 ceiling → rate-limit → captcha), not the full crawl path. The README does not pretend otherwise.
 
 ### Optionally exercising real audit CREATION on staging
