@@ -447,6 +447,16 @@ refusal's notice. A form is sent back to a page `BACK` matches (`lib/v2/account/
 of alternatives of which `/dashboard`, `/sites/<id>`, `/agency` and `/agency/clients/<id>` are four;
 `grep -n "^const BACK" -A2 apps/web/lib/v2/account/route.ts` prints it.
 
+**Importing a list (issue #542).** Under the header, a seat that may add a site has "Import a list of
+client sites" while the account has a site unused. It takes a pasted list or a CSV file and posts
+JSON to `POST /api/agency/import`, which is for the Agency tier and asks what `POST /api/sites` asks of
+the seat. A CSV's header row names its address column (`ADDRESS_HEADERS`,
+`lib/v2/agency/import-list.ts`); without one, each filled cell is read as an address. A list of more
+than `IMPORT_MAX` (25) different entries is refused whole, with nothing written. Otherwise each address
+goes through `add_site`, as the add-site form's does, so the plan's sites, the day's first audits and
+the daily ceiling hold for each, and the answer has one result per entry: added, or why not.
+`pnpm --filter @crawlmouse/web exec vitest run app/api/agency/import/route.test.ts lib/v2/agency/import-list.test.ts`.
+
 **First run.** `next` is setup's next step: the first of these that is not done and that the caller's
 role may do. Its action is the page's orange element; with no step, "Add a client site" is.
 

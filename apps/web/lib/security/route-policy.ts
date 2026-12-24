@@ -87,6 +87,14 @@ export const ROUTE_POLICIES: readonly RoutePolicy[] = [
     origin: 'strict',
     bodyAfterMembership: true,
   },
+  // Issue #542: an Agency account's import of client sites, from a list or a CSV.
+  {
+    route: 'api/agency/import',
+    methods: ['POST'],
+    class: 'member',
+    origin: 'strict',
+    bodyAfterMembership: true,
+  },
   { route: 'api/alert-rules', methods: ['POST', 'PUT'], class: 'member', origin: 'strict' },
   {
     route: 'api/audits/[id]/cancel',
