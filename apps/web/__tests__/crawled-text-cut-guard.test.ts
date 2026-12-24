@@ -121,6 +121,10 @@ const INVENTORY: [entry: string, why: string][] = [
     "ARRAY slice of a fix's events in time order, up to the one that reopened it, to find the last marking done before it (F-254); no string is cut.",
   ],
   [
+    'apps/web/lib/v2/monitor/alert-rules.ts :: const open = new Set(rows.slice(since + 1).map((r) => r.id));',
+    'ARRAY slice of the earlier change rows of one problem in time order, to those after it was last resolved; only their ids are read, to match them with the alerts sent (S-537). No string is cut, and nothing from it is persisted or rendered.',
+  ],
+  [
     'apps/web/lib/v2/pipeline/persist.ts :: out.push(chunk.slice(i, i + maxRows) as T[]);',
     'array slice \u2014 cannot split a surrogate pair',
   ],
