@@ -703,6 +703,11 @@ export const DASHBOARD_ADDITIONS: Addition[] = [
   },
   {
     screen: 'dashboard',
+    what: 'Beside the trial on that card and on Free’s "What Pro adds" card, "Buy Pro" at its monthly price: the checkout with no trial, for the owner while paid plans are open',
+    source: 'Issue #498 (B-1)',
+  },
+  {
+    screen: 'dashboard',
     what: 'Day 0 with no site: the header asks for the site, the sites card says a first check starts when one is added',
     source: 'CC-26b brief, D8',
   },
