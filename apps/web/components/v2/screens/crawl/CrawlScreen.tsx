@@ -359,8 +359,9 @@ function CrawlBody({ state, playing, context, gradeSummaries, resultHref, live }
 
 /**
  * The first finding of a real check, over its map. The band holds its height with nothing in it, so
- * the finding arriving, and leaving at the end, moves nothing under it. The count beside the finding
- * is outside the live region: a screen reader hears each finding once, not every count.
+ * the finding arriving, and leaving at the end, moves nothing under it. On a phone an address longer
+ * than the room held makes the band taller. The count beside the finding is outside the live region:
+ * a screen reader hears each finding once, not every count.
  */
 function Early({ words }: { words: EarlyWords | null }) {
   return (

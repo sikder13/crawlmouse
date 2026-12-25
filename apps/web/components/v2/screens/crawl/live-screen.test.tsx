@@ -2,6 +2,9 @@
  * The crawl screen of a real check has no link that goes nowhere (CC-22b D4): "How the grade is worked
  * out" leads to the help article, or to the address the page gives.
  */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import postcss, { type AtRule } from 'postcss';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { INITIAL_STATE, reduce } from '../../../../lib/v2/progress';
@@ -154,6 +157,59 @@ describe('the first finding over the map (S-513)', () => {
     const html = band(reduce(INITIAL_STATE, finding('Correct <img src=x onerror=alert(1)>')));
     expect(html).not.toContain('<img');
     expect(html).toContain('&lt;img');
+  });
+});
+
+/**
+ * Reads the stylesheet, not a layout: what the band's rules come to at a width, in source order. Its
+ * selectors are single classes, so the last declaration that applies wins.
+ */
+describe('the first finding’s address on a phone (S-513)', () => {
+  const sheet = postcss.parse(readFileSync(join(__dirname, 'CrawlScreen.module.css'), 'utf8'));
+  const at = (width: number, selector: string) => {
+    const out: Record<string, string> = {};
+    sheet.walkRules((rule) => {
+      if (!rule.selectors.includes(selector)) return;
+      const parent = rule.parent;
+      if (parent?.type === 'atrule') {
+        const { params } = parent as AtRule;
+        const max = /max-width: (\d+)px/.exec(params);
+        const min = /min-width: (\d+)px/.exec(params);
+        if (!max && !min) return;
+        if (max && width > Number(max[1])) return;
+        if (min && width < Number(min[1])) return;
+      }
+      rule.walkDecls((d) => {
+        out[d.prop] = d.value;
+      });
+    });
+    return out;
+  };
+
+  it('wraps at 390px onto as many lines as it needs, with no ellipsis', () => {
+    const text = at(390, '.earlyText');
+    expect(text['white-space']).toBe('normal');
+    expect(text['overflow-wrap']).toBe('anywhere');
+    expect(text).not.toHaveProperty('-webkit-line-clamp');
+    expect(text).not.toHaveProperty('line-clamp');
+    expect(text.display ?? 'inline').not.toBe('-webkit-box');
+    expect(text.overflow).toBe('visible');
+  });
+
+  it('is in a band that grows with it at 390px, and clips nothing', () => {
+    for (const selector of ['.early', '.earlyLine']) {
+      const box = at(390, selector);
+      expect(box.height ?? 'auto', selector).toBe('auto');
+      expect(box, selector).not.toHaveProperty('max-height');
+      expect(box.overflow ?? 'visible', selector).toBe('visible');
+    }
+    // The room held for a short finding, or none.
+    expect(at(390, '.early')['min-height']).toBe('84px');
+  });
+
+  it('leaves the 1280px band as it was: one line, 44px tall', () => {
+    expect(at(1280, '.early').height).toBe('44px');
+    expect(at(1280, '.earlyText')['white-space']).toBe('nowrap');
   });
 });
 

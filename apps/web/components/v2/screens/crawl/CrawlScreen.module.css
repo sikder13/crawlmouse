@@ -137,7 +137,8 @@
 }
 
 /* The first finding of a real check, over the stage. One height whatever it holds, so nothing under it
-   moves as the finding lands or goes (a layout shift otherwise). */
+   moves as the finding lands or goes (a layout shift otherwise). On a phone it grows for a long
+   address (below). */
 .early {
   display: flex;
   align-items: center;
@@ -169,7 +170,7 @@
   font-weight: 600;
 }
 
-/* A crawled address can be any length: cut by the box here, whole in the text. */
+/* A crawled address can be any length: cut by the box here, whole in the text. A phone wraps it. */
 .earlyText {
   min-width: 0;
   overflow: hidden;
@@ -824,11 +825,13 @@
     height: clamp(600px, calc(100svh - 56px - 48px - 84px), 820px);
   }
 
-  /* The label and the count on the first line, the finding under them on two lines at most. */
+  /* The label and the count on the first line, the finding under them, whole. Room for two lines of
+     it is held; a longer address makes the band taller. */
   .early {
     position: relative;
     align-items: flex-start;
-    height: 84px;
+    height: auto;
+    min-height: 84px;
     padding: 10px 16px;
     font-size: 14px;
   }
@@ -840,9 +843,7 @@
   }
 
   .earlyText {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
+    overflow: visible;
     white-space: normal;
     overflow-wrap: anywhere;
   }
