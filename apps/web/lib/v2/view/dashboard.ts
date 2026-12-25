@@ -78,7 +78,7 @@ import {
   type ActionView,
 } from './account-actions';
 import { CAPABILITIES, type CapabilityKey } from './capabilities';
-import { freeView, type FreeView } from './dashboard-free';
+import { buyProAction, freeView, type FreeView } from './dashboard-free';
 import { roleMay } from '../agency/guard';
 import {
   FREE_SCHEDULE,
@@ -306,7 +306,8 @@ export interface DashboardView {
   topFixes: TopFixesView | null;
   setup: SetupView | null;
   threeKinds: { lead: string; body: string; settings: ActionView } | null;
-  startPro: { title: string; body: string; start: ActionView } | null;
+  /** `buy` is Pro bought directly, beside the trial (#498); null while paid plans are not open. */
+  startPro: { title: string; body: string; start: ActionView; buy: ActionView | null } | null;
   /** The viewer's own v1 audits, in the sites card; null when they have none (CC-36 D5). */
   earlier: EarlierAuditsView | null;
   /** The Free body (dashboard-free.ts), drawn in place of the rest; null on a paid plan or a trial. */
@@ -937,6 +938,7 @@ function startPro(v: AccountView, features: Features): DashboardView['startPro']
             fields: { accountId: v.account.id },
           },
         ),
+        buy: buyProAction(v),
       }
     : null;
 }

@@ -118,6 +118,8 @@ export const ONCE_SPECS = [
   'client-report-controls.spec.ts',
   // Opens the fix-cards preview by name and clicks its ticket and Retest cards (S-10, S-14).
   'fix-cards.spec.ts',
+  // Opens the Pro dashboard preview by name and uses the rail's Feedback form (#499).
+  'feedback-form.spec.ts',
 ] as const;
 
 /**
@@ -153,6 +155,7 @@ export const ONCE_GROUPS = {
     'reference.spec.ts',
     'app-shell.spec.ts',
     'fix-cards.spec.ts',
+    'feedback-form.spec.ts',
   ],
 } as const satisfies Record<string, readonly (typeof ONCE_SPECS)[number][]>;
 
