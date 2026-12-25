@@ -7,7 +7,7 @@ import { MONITORING_COPY as COPY } from '../../../../lib/v2/copy/monitoring';
 import { hostSegments } from '../../../../lib/v2/host-breaks';
 import type { MonitoringCell, MonitoringView } from '../../../../lib/v2/view/monitoring';
 import { DrawnName } from './DrawnName';
-import { CardHead } from './parts';
+import { CardHead, type CardTitleSize } from './parts';
 import shared from './AccountScreen.module.css';
 import styles from './Monitoring.module.css';
 
@@ -103,11 +103,18 @@ function Host({ host }: { host: string }) {
  * Every site's monitoring status, on the dashboard (issue #525). The host is named, not linked: the
  * Sites table links each site, and a second link would repeat its name.
  */
-export function MonitoringTable({ sites }: { sites: readonly MonitoringView[] }) {
+export function MonitoringTable({
+  sites,
+  titleSize,
+}: {
+  sites: readonly MonitoringView[];
+  /** The size of the other card titles on the page. */
+  titleSize?: CardTitleSize;
+}) {
   if (!sites.length) return null;
   return (
     <Card as="section" className={shared.panel} data-v2-addition="" data-v2-monitoring="">
-      <CardHead title={COPY.title} />
+      <CardHead title={COPY.title} size={titleSize} />
       <Table
         shade
         label={COPY.title}

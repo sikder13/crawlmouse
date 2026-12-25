@@ -20,20 +20,31 @@ export function GradeText({
   );
 }
 
-/** A card's head row: its heading (a problem the reader has, rule 11), a line under it, and actions. */
+/** A card title's size: `ui` 15px, or `s` 18px as Heading sets it. */
+export type CardTitleSize = 'ui' | 's';
+
+/**
+ * A card's head row: its heading (a problem the reader has, rule 11), a line under it, and actions.
+ *
+ * `.h2` and Heading's own size are equally specific, so with both on a title the stylesheet loaded
+ * last decides, and that order can move when a page imports another module. At `s` the title
+ * carries Heading's size alone.
+ */
 export function CardHead({
   title,
   sub,
+  size = 'ui',
   children,
 }: {
   title: string;
   sub?: string | null;
+  size?: CardTitleSize;
   children?: ReactNode;
 }) {
   return (
     <div className={styles.head}>
       <div>
-        <Heading level={2} size="s" className={styles.h2}>
+        <Heading level={2} size="s" className={size === 'ui' ? styles.h2 : undefined}>
           {title}
         </Heading>
         {sub ? <div className={styles.sub}>{sub}</div> : null}

@@ -10,10 +10,13 @@ import { describe, expect, it } from 'vitest';
 import type { FixtureDataset } from '@crawlmouse/types/v2';
 import {
   BAD_ACCOUNT_ID,
+  dashboardPreview,
   freeBackDataset,
   freeBackViewer,
   noSiteDataset,
 } from '../../app/(v2-preview)/v2-preview/_preview/accounts';
+import heading from '../../components/v2/Heading.module.css';
+import shared from '../../components/v2/screens/account/AccountScreen.module.css';
 import { DashboardScreen } from '../../components/v2/screens/dashboard/DashboardScreen';
 import { ProDashboardScreen } from '../../components/v2/screens/dashboard-pro/ProDashboardScreen';
 import { FirstCheckScreen } from '../../components/v2/screens/site/FirstCheckScreen';
@@ -239,6 +242,27 @@ describe('the dashboard', () => {
     const rows = onDashboard(<DashboardScreen data={dashboardView(d, freeBackViewer())} />);
     expect(Object.keys(rows)).toHaveLength(d.sites.length);
     expect(rows['nahltech.com']!.next).toBe('Paused');
+  });
+
+  it('sets card titles at one size, whatever order the stylesheets load in', () => {
+    // `.h2` (15px) and Heading's `.s` (18px) tie, so a title with both takes the one loaded last.
+    const titles = (el: ReactElement) =>
+      [...doc(el).querySelectorAll('h2')].filter((h) => h.classList.contains(heading.s!));
+    const free = dashboardView(freeBackDataset(), freeBackViewer());
+    const at18 = {
+      paid: DASHBOARDS['paid, not Pro’s'](bad),
+      'paid, no site': DASHBOARDS['paid, not Pro’s'](noSiteDataset()),
+      'paid, first run': <DashboardScreen data={dashboardPreview('day0')} />,
+      Free: <DashboardScreen data={free} />,
+    };
+    for (const [name, el] of Object.entries(at18)) {
+      const found = titles(el);
+      expect(found.length, name).toBeGreaterThan(0);
+      for (const h of found)
+        expect(h.classList.contains(shared.h2!), `${name}: ${h.textContent}`).toBe(false);
+    }
+    // Pro's titles keep the 15px class, as on the site page.
+    for (const h of titles(DASHBOARDS.Pro(bad))) expect(h.classList).toContain(shared.h2);
   });
 
   it('with no site has no monitoring card', () => {
