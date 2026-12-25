@@ -56,9 +56,9 @@ describe('safeFetch', () => {
   });
 
   it('aborts on a redirect loop past the cap', async () => {
-    await expect(safeFetch(`${baseUrl}/loop`, { bypassSsrf: true, maxRedirects: 3 })).rejects.toThrow(
-      /too many redirects/i,
-    );
+    await expect(
+      safeFetch(`${baseUrl}/loop`, { bypassSsrf: true, maxRedirects: 3 }),
+    ).rejects.toThrow(/too many redirects/i);
   });
 
   it('enforces the body size cap', async () => {
@@ -110,8 +110,8 @@ describe('safeFetch', () => {
   });
 
   it('rejects disallowed schemes', async () => {
-    await expect(safeFetch('file:///etc/passwd', { resolver: async () => ['8.8.8.8'] })).rejects.toThrow(
-      /scheme/i,
-    );
+    await expect(
+      safeFetch('file:///etc/passwd', { resolver: async () => ['8.8.8.8'] }),
+    ).rejects.toThrow(/scheme/i);
   });
 });
