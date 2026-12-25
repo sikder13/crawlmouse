@@ -13,8 +13,11 @@ import { Sites } from './sites.js';
 // limiter dispatched, so the assertions allow JITTER_MS for the reading. Arrival times at the site add
 // connection jitter on top and are reported, not asserted.
 const JITTER_MS = 25;
-/** The brief's limit, 2 requests per second, written here rather than read from the limiter it checks. */
-const REQUIRED_GAP_MS = 500;
+/**
+ * The least each gap may be on a host that answers fast (E-3), written here rather than read from the
+ * limiter it checks: 500 ms until five answers are in, then 50 ms less after each five more.
+ */
+const REQUIRED_GAPS_MS = [500, 500, 500, 500, 500, 450, 450, 450, 450, 450, 400];
 
 let server: FixtureServer;
 const arrivals: number[] = [];
@@ -30,7 +33,7 @@ const spacing = (ts: number[]) => ts.slice(1).map((t, i) => t - ts[i]!);
 const perSecond = (ts: number[]) => (ts.length - 1) / ((ts.at(-1)! - ts[0]!) / 1000);
 
 describe('the rate a site sees', () => {
-  it('two concurrent batches on one site together start at most 2 requests per second', async () => {
+  it('two concurrent batches on one site together keep to the one pace it has earned', async () => {
     const sites = new Sites(systemClock);
     const real = createFetcher(systemClock, { bypassSsrf: true });
     const starts: number[] = [];
@@ -57,10 +60,12 @@ describe('the rate a site sees', () => {
       `measured starts: ${perSecond(starts).toFixed(3)} req/s, gaps ${fmt(spacing(starts))}; ` +
         `at the site: ${perSecond(arrivals).toFixed(3)} req/s, gaps ${fmt(spacing(arrivals))}\n`,
     );
-    expect(Math.min(...spacing(starts))).toBeGreaterThanOrEqual(REQUIRED_GAP_MS - JITTER_MS);
-    // Over the whole run the jitter does not add up: eleven gaps span at least 11 x 500 ms.
+    spacing(starts).forEach((gap, i) =>
+      expect(gap, `gap ${i}`).toBeGreaterThanOrEqual(REQUIRED_GAPS_MS[i]! - JITTER_MS),
+    );
+    // Over the whole run the jitter does not add up: the span is at least the gaps' sum.
     expect(starts.at(-1)! - starts[0]!).toBeGreaterThanOrEqual(
-      (starts.length - 1) * REQUIRED_GAP_MS - JITTER_MS,
+      REQUIRED_GAPS_MS.reduce((a, b) => a + b, 0) - JITTER_MS,
     );
   }, 20_000);
 });

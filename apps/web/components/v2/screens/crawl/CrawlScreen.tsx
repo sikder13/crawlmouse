@@ -25,10 +25,12 @@ import {
   KEY_WORDS,
   count,
   runClock,
+  runEarly,
   runKey,
   runSteps,
   runTick,
   runWords,
+  type EarlyWords,
   type KeyItem,
 } from '../../../../lib/v2/view/running';
 import { CANCEL, CancelControl } from './CancelControl';
@@ -206,9 +208,11 @@ function CrawlBody({ state, playing, context, gradeSummaries, resultHref, live }
           </div>
         </div>
 
+        {live ? <Early words={runEarly(state)} /> : null}
+
         {/* Whether the replay is moving: tests wait on it, the reader sees nothing of it. */}
         <section
-          className={styles.stage}
+          className={live ? `${styles.stage} ${styles.stageLive}` : styles.stage}
           aria-labelledby={h1Id}
           data-v2-replay={playing ? 'playing' : 'still'}
         >
@@ -350,6 +354,28 @@ function CrawlBody({ state, playing, context, gradeSummaries, resultHref, live }
         </span>
       </main>
     </PageShell>
+  );
+}
+
+/**
+ * The first finding of a real check, over its map. The band holds its height with nothing in it, so
+ * the finding arriving, and leaving at the end, moves nothing under it. On a phone an address longer
+ * than the room held makes the band taller. The count beside the finding is outside the live region:
+ * a screen reader hears each finding once, not every count.
+ */
+function Early({ words }: { words: EarlyWords | null }) {
+  return (
+    <div className={words ? styles.early : `${styles.early} ${styles.earlyEmpty}`} data-v2-early="">
+      <p className={styles.earlyLine} aria-live="polite">
+        {words ? (
+          <>
+            <span className={styles.earlyLabel}>{words.label}</span>{' '}
+            <span className={styles.earlyText}>{words.text}</span>
+          </>
+        ) : null}
+      </p>
+      {words?.more ? <p className={styles.earlyMore}>{words.more}</p> : null}
+    </div>
   );
 }
 

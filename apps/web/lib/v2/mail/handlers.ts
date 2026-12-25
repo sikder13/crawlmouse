@@ -72,6 +72,8 @@ export interface MailHandlerDeps {
   capture: CaptureEvent;
   /** Whether paid plans are open; with them closed the trial reminder offers none. Open by default. */
   plansOpen?: () => boolean;
+  /** Whether the check-notify email says a score was withheld (`withheldEmailOn`). Off by default. */
+  saysWithheld?: () => boolean;
 }
 
 /** The link row each account template's `tokenId` names (CC-27b's emits). */
@@ -207,6 +209,7 @@ export function mailHandlers(d: MailHandlerDeps): MailHandlers {
       if (c === null) return 'not_found';
       if (c.notifyEmail === null) return 'no_address';
       if (!ENDED.has(c.status)) return 'waiting';
+      const withheld = c.scoreWithheld === true && d.saysWithheld?.() === true;
       return send(mail, {
         kind: 'check_notify',
         to: c.notifyEmail,
@@ -216,7 +219,7 @@ export function mailHandlers(d: MailHandlerDeps): MailHandlers {
           checkNotify({
             host: c.host,
             checkId,
-            outcome: c.status === 'failed' ? 'failed' : 'finished',
+            outcome: c.status === 'failed' ? 'failed' : withheld ? 'withheld' : 'finished',
           }),
       });
     },

@@ -54,11 +54,19 @@ import {
   SEARCH_ENGINES,
   type Identity,
 } from '../identities.js';
-import { FLOOR_GAP_MS, SLOW_MEDIAN_MS, SLOW_WINDOW } from '../politeness/limiter.js';
+import {
+  FAST_RUN,
+  GAP_STEP_MS,
+  MAX_BACKOFF_GAP_MS,
+  MIN_GAP_MS,
+  SLOW_MEDIAN_MS,
+  SLOW_WINDOW,
+  START_GAP_MS,
+} from '../politeness/limiter.js';
+import { FAST_TTFB_MS, SLOW_TTFB_MS } from '../politeness/pace.js';
 import { MAX_ROBOTS_BYTES, MAX_ROBOTS_RULES } from '../politeness/robots.js';
 import {
   BACKOFF_FIRST_MS,
-  MAX_BACKOFF_GAP_MS,
   MAX_WAIT_MS,
   RETRIES_ON_429,
   SITE_IDLE_FORGET_MS,
@@ -269,11 +277,13 @@ export function renderSpec(): string {
     `- With \`APP_SIGNAL_URL\` set to an https address, the worker's \`202\` says \`signals: true\`, and when a batch ends it posts \`{ check_id, batch, status }\` to that address, signed with its HMAC secret in a context of its own, and once more ${SIGNAL_REPEAT_MS / 1000} s later. Each request has a ${SIGNAL_REQUEST_MS / 1000} s deadline. A signal that fails is logged and changes nothing about the batch. Without the setting the worker sends none and runs poll as before (\`src/signal.test.ts\`).`,
     '',
     '## Politeness',
-    `- Request starts at least ${FLOOR_GAP_MS} ms apart per registrable domain (eTLD+1, Public Suffix List with its private section), shared by every batch in the process, measured start to start. On the staging app only, \`LAB_HOST_POLITENESS=1\` makes each host under \`lab.crawlmouse.com\` its own key for the limiter and the stops; off-site is still the registrable domain.`,
-    `- One request in flight per site; two when the median latency of the last ${SLOW_WINDOW} responses is over ${SLOW_MEDIAN_MS} ms and no Crawl-delay raised the gap.`,
+    `- Request starts are held a gap apart per registrable domain (eTLD+1, Public Suffix List with its private section), shared by every batch in the process, measured start to start. The gap starts at ${START_GAP_MS} ms. On the staging app only, \`LAB_HOST_POLITENESS=1\` makes each host under \`lab.crawlmouse.com\` its own key for the limiter and the stops; off-site is still the registrable domain.`,
+    `- The gap follows how the site answers (E-3). ${FAST_RUN} responses in a row that are 2xx with a first byte within ${FAST_TTFB_MS} ms take ${GAP_STEP_MS} ms off it, down to ${MIN_GAP_MS} ms, and never below a Crawl-delay or a continuation's pace. A 429, a 503, a connection that failed (a reset), a timeout, or a first byte later than ${seconds(SLOW_TTFB_MS)} doubles it, up to ${seconds(MAX_BACKOFF_GAP_MS)}; a Retry-After on a 503 is waited out, at most ${seconds(MAX_WAIT_MS)}. Any other answer but a redirect ends the run of fast ones and leaves the gap. Declaration reads, and requests under a crawler's name, do not change it (\`src/politeness/limiter.test.ts\`, \`src/politeness/pace.test.ts\`, \`src/batch/polite-fetch.test.ts\`).`,
+    `- A batch result's \`pacing\` holds, for each site the batch requested, the gap at its first request, at its least and most, and after its last answer, and how many of its answers slowed the site. The app keeps it on the batch's row, in \`crawl_batches.summary\`.`,
+    `- One request in flight per site; two when the median latency of the last ${SLOW_WINDOW} responses is over ${SLOW_MEDIAN_MS} ms and the gap is at most ${START_GAP_MS} ms. A start beside a request in flight is at least ${START_GAP_MS} ms after the last.`,
     `- Crawl-delay: the largest that applies to any identity the batch sends, honoured in full up to ${MAX_CRAWL_DELAY_S} s. From ${SLOW_CRAWL_DELAY_S} s the batch is partial (\`crawl_delay_10s_or_more\`) with its coverage; above ${MAX_CRAWL_DELAY_S} s nothing but robots.txt is requested (\`crawl_delay_over_limit\`).`,
-    `- A 429 is a request to slow down. The site's next request waits for its Retry-After, or without one for a back-off from ${seconds(BACKOFF_FIRST_MS)} that doubles with each 429 in a row, at most ${seconds(MAX_WAIT_MS)} either way; the gap between starts then doubles, up to ${seconds(MAX_BACKOFF_GAP_MS)}, and stays raised while the worker holds the site (it forgets a site idle for ${seconds(SITE_IDLE_FORGET_MS)}); and the page is asked for again, up to ${RETRIES_ON_429} more times. Declaration reads, and requests under a crawler's name, do none of this.`,
-    `- A continuation's batch (R1) carries \`pace: { min_gap_ms }\`, from ${FLOOR_GAP_MS} ms to ${seconds(MAX_BACKOFF_GAP_MS)}; a first run's carries none. Before the batch's first request, robots.txt included, the gap of each of its sites is raised to it. It only raises the gap: a larger Crawl-delay or 429 back-off is kept, a 429's wait still holds the next start, and a stop still stops (\`src/politeness/sites.test.ts\`, \`src/batch/run.test.ts\`).`,
+    `- A 429 is a request to slow down. The site's next request waits for its Retry-After, or without one for a back-off from ${seconds(BACKOFF_FIRST_MS)} that doubles with each 429 in a row, at most ${seconds(MAX_WAIT_MS)} either way; the gap between starts then doubles, up to ${seconds(MAX_BACKOFF_GAP_MS)}, and comes back down only as above while the worker holds the site (it forgets a site idle for ${seconds(SITE_IDLE_FORGET_MS)}); and the page is asked for again, up to ${RETRIES_ON_429} more times. Declaration reads, and requests under a crawler's name, do none of this.`,
+    `- A continuation's batch (R1) carries \`pace: { min_gap_ms }\`, from ${START_GAP_MS} ms to ${seconds(MAX_BACKOFF_GAP_MS)}; a first run's carries none. Before the batch's first request, robots.txt included, the gap of each of its sites is raised to it, and does not come below it after. It only raises the gap: a larger Crawl-delay or 429 back-off is kept, a 429's wait still holds the next start, and a stop still stops (\`src/politeness/sites.test.ts\`, \`src/batch/run.test.ts\`).`,
     `- A site is stopped for ${seconds(STOP_COOLDOWN_MS)} after ${STOP_AFTER_429S} responses of 429 in a row (any other answer to a request that counts toward the stop, but a redirect, ends the run; requests under a crawler's name and declaration reads do not count), or ${STOP_AFTER_CHALLENGED_PAGES} consecutive challenged pages (in a crawl batch, a challenged fetch; in an access batch, a challenged control). A batch records a stop it met or caused as a finding; it is partial with \`site_stopped\` only when the stop refused one of its requests.`,
     '- Redirects are followed one paced request at a time. A redirect to another registrable domain is recorded, not requested; robots.txt redirects are followed, as RFC 9309 asks.',
 
