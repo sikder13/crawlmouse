@@ -378,11 +378,19 @@ describe('LiveCrawl', () => {
     expect(FakeEventSource.made).toHaveLength(2);
   });
 
-  it('Cancel posts to the cancel route and asks the page again', async () => {
-    const cancel = [...host.querySelectorAll('button')].find((b) =>
-      b.textContent?.includes('Cancel this audit'),
-    )!;
-    act(() => cancel.click());
+  const press = (label: string) =>
+    act(() =>
+      [...host.querySelectorAll('button')].find((b) => b.textContent?.includes(label))!.click(),
+    );
+
+  it('Cancel asks first; confirmed, it posts to the cancel route and asks the page again', async () => {
+    press('Cancel this audit');
+    await settle();
+    expect(host.querySelector('[role="group"]')?.getAttribute('aria-label')).toBe(
+      'Cancel this audit?',
+    );
+    expect(fetched).toEqual([]);
+    press('Yes, cancel');
     await settle();
     expect(fetched).toEqual([{ url: `/api/checks/${CHECK}/cancel`, init: { method: 'POST' } }]);
     expect(refresh).toHaveBeenCalledTimes(1);
@@ -391,10 +399,8 @@ describe('LiveCrawl', () => {
 
   it('says when a cancel did not go through', async () => {
     answer = { status: 500 };
-    const cancel = [...host.querySelectorAll('button')].find((b) =>
-      b.textContent?.includes('Cancel this audit'),
-    )!;
-    act(() => cancel.click());
+    press('Cancel this audit');
+    press('Yes, cancel');
     await settle();
     await settle();
     expect(notices()).toEqual(['The audit could not be cancelled. Try again.']);

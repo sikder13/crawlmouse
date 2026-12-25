@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, type ReactNode } from 'react';
 import { track } from '../../../../lib/analytics';
+import type { FixPlan } from '../../../../lib/v2/view/free-fixes';
 import { Button, type ButtonProps } from '../../Button';
 import {
   upgradeClickProps,
@@ -33,6 +34,14 @@ export interface AuditPage {
   /** Which page this is, as `keep_clicked` reports it. */
   from: 'result' | 'segment' | 'fix' | 'map';
   links: AuditLinks;
+  /** A kept audit's overview: what its Share and Download PDF need. */
+  report?: KeptReport;
+}
+
+export interface KeptReport {
+  siteId: string;
+  /** The reader's plan: Free has no PDF. */
+  plan: FixPlan;
 }
 
 const AuditPageContext = createContext<AuditPage | null>(null);
@@ -100,15 +109,28 @@ export function UpgradePromptShown({
 export function UpgradeButton({
   trigger,
   surface,
+  onFollow,
   ...button
-}: { trigger: UpgradeTrigger; surface: UpgradeSurface } & Omit<ButtonProps, 'onClick'>) {
+}: {
+  trigger: UpgradeTrigger;
+  surface: UpgradeSurface;
+  /** Called on the click as well, in a preview too. */
+  onFollow?: () => void;
+} & Omit<ButtonProps, 'onClick'>) {
   const page = useAuditPage();
-  const onClick = page
-    ? () =>
-        track('upgrade_clicked', upgradeClickProps(trigger, surface, window.location.pathname), {
-          instant: true,
-        })
-    : undefined;
+  const onClick =
+    page || onFollow
+      ? () => {
+          if (page) {
+            track(
+              'upgrade_clicked',
+              upgradeClickProps(trigger, surface, window.location.pathname),
+              { instant: true },
+            );
+          }
+          onFollow?.();
+        }
+      : undefined;
   return <Button {...button} {...(onClick ? { onClick } : {})} />;
 }
 

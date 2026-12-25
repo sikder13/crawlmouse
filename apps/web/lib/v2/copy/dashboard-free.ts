@@ -94,6 +94,8 @@ export const FREE_COPY = {
   openTheFix: 'Open the fix',
   keepPro: (price: string) => `Keep Pro, ${price} a month`,
   startPro: (days: number) => `Start ${days} days of Pro`,
+  /** Pro bought directly, beside the trial (#498). */
+  buyPro: (price: string) => `Buy Pro, ${price} a month`,
   fixesOpen: (open: number, total: number) => `${open} of ${total} open`,
   otherWithPro: (n: number) => `The other ${n} with Pro`,
   monthlyOnFree: 'Monthly on Free',
