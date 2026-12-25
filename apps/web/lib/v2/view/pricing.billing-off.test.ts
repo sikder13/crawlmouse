@@ -80,7 +80,7 @@ describe('pricingView with billing off (RC-01)', () => {
     (_i, viewer) => {
       for (const interval of ['month', 'year'] as const) {
         const reached = pricingView(viewer, interval, NOW, OFF).plans.flatMap((p) =>
-          targets(p.action),
+          [p.action, ...(p.buy ? [p.buy] : [])].flatMap(targets),
         );
         expect(reached.filter((t) => /billing\/(checkout|portal)|agency-trial/.test(t))).toEqual(
           [],

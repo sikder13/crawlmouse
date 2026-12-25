@@ -108,6 +108,24 @@ describe('expireUnkept', () => {
     expect([...memory.objects.keys()]).toEqual([]);
   });
 
+  // Issue #504: a count of stored addresses taken after this run misses those left on unkept checks.
+  it('the address left on the waiting screen goes with an unkept check, and stays on a kept one', async () => {
+    const unkept = await storedCheck(db, memory, { host: host(), expiresAt: EXPIRED });
+    const kept = await storedCheck(db, memory, { host: host(), expiresAt: EXPIRED });
+    const who = await keeper();
+    await db.query(`update public.sites set account_id = $2 where id = $1`, [
+      kept.siteId,
+      who.accountId,
+    ]);
+    await db.query(`update public.checks set notify_email = 'visitor@example.com'`);
+    await expireUnkept(depsOf());
+    const { rows } = await db.query<{ id: string }>(
+      `select id from public.checks where notify_email is not null`,
+    );
+    expect(rows.map((r) => r.id)).toEqual([kept.checkId]);
+    expect(await exists('checks', unkept.checkId)).toBe(0);
+  });
+
   it('a check that failed after build leaves no object: built and map are named from the owner, not from a row', async () => {
     const check = await storedCheck(db, memory, {
       host: host(),
