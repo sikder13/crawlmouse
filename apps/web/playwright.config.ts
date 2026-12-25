@@ -21,10 +21,10 @@ export default defineConfig({
   },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-    // Issue #517 asks for its check in Firefox too.
+    // Issues #517 and #519 ask for their checks in both browsers.
     {
       name: 'firefox',
-      testMatch: 'monitoring-group.spec.ts',
+      testMatch: ['monitoring-group.spec.ts', 'ui7-cancel-confirm.spec.ts'],
       use: { ...devices['Desktop Firefox'] },
     },
   ],

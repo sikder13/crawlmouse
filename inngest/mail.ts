@@ -59,7 +59,9 @@ export type EmailRequestedData =
       tokenId: string;
     }
   // CC-29: names the contact_requests row, never the address (inngest/client.ts).
-  | { template: 'agency_plus_contact'; contactId: string };
+  | { template: 'agency_plus_contact'; contactId: string }
+  // Issue #499: a message from the Feedback form, by its contact_requests row.
+  | { template: 'feedback'; contactId: string };
 
 /** What each function does; every one answers a short outcome word for the run's output. */
 export interface MailHandlers {
