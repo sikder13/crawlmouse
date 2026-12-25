@@ -112,6 +112,38 @@ describe('nextEvents, against events written out by hand', () => {
     expect(fetched).toEqual([urlOf('/')]);
   });
 
+  it('a running check sends the fix a stored batch shows, after its pages and before the end', () => {
+    const wrong = row({ path: '/a', at: 900, canonical: 'https://other.test/a' });
+    const poll = (cursor: Cursor) =>
+      nextEvents(cursor, {
+        check: running(2, 2, 3, 9000),
+        startedAtMs: STARTED,
+        batches: [{ batch: 1, result: crawlResult([row({ path: '/', at: 500 }), wrong], []) }],
+      });
+    const out = poll(START);
+    expect(out.events.slice(0, 4).map((e) => e.type)).toEqual([
+      'page_fetched',
+      'page_fetched',
+      'finding',
+      'stage',
+    ]);
+    const finding = out.events[2]!;
+    expect(finding).toEqual({
+      type: 'finding',
+      at_ms: 900,
+      fingerprint: expect.stringMatching(/^[0-9a-f]{16}$/),
+      title: `Correct the canonical of ${urlOf('/a')}`,
+      section: 'structure',
+      affected_pages: 1,
+    });
+    expect(ProgressEventSchema.safeParse(finding).success).toBe(true);
+    const state = out.events.reduce(reduce, INITIAL_STATE);
+    expect(state.ended).toBeNull();
+    expect(state.findings).toHaveLength(1);
+    // The cursor has passed the batch, so a reconnect is not sent the fix again.
+    expect(poll(out.cursor).events).toEqual([]);
+  });
+
   it('a check already finished on the first poll: both batches before any stage, then the end', () => {
     const out = nextEvents(START, {
       check: {

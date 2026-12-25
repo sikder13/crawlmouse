@@ -364,6 +364,22 @@ export const BatchTimingSchema = z.strictObject({
 });
 export type BatchTiming = z.infer<typeof BatchTimingSchema>;
 
+/**
+ * The pace one site was asked at during the batch (E-3): the gap between request starts, in ms, at
+ * the batch's first request, at its least and most, and after its last answer; and how many of the
+ * batch's answers slowed the site. `site` is the key the worker's limiter holds it under.
+ */
+export const SitePacingSchema = z.strictObject({
+  site: crawledText(SITE_BYTES, 1),
+  requests: CountSchema,
+  gap_ms_first: CountSchema,
+  gap_ms_min: CountSchema,
+  gap_ms_max: CountSchema,
+  gap_ms_last: CountSchema,
+  slowdowns: CountSchema,
+});
+export type SitePacing = z.infer<typeof SitePacingSchema>;
+
 const common = {
   /** `<check_id>:<n>`, the batch number without leading zeros, so no two ids share a number. */
   batch_id: z.string().regex(/^[0-9a-f-]{36}:(?:0|[1-9]\d*)$/),
@@ -381,6 +397,8 @@ const common = {
   /** The declaration files a crawl batch requested, once each; none for access. */
   declarations: z.array(DeclarationFetchSchema),
   timing: BatchTimingSchema.optional(),
+  /** One entry per site the batch requested; optional so the app reads a worker that sends none yet. */
+  pacing: z.array(SitePacingSchema).optional(),
 };
 
 export const AccessBatchResultSchema = z.strictObject({

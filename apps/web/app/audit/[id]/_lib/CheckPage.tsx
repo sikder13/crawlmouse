@@ -293,7 +293,12 @@ function checkBody(read: CheckRead, now: number, onePager: boolean, crumb?: Craw
     return <StoppedCrawl view={stoppedOf(read, now)} />;
   }
   const data = resultOf(read);
-  const page = auditPage(read.checkId, 'result');
+  const siteId = read.dataset.checks.find((c) => c.id === read.checkId)?.site_id;
+  const page = {
+    ...auditPage(read.checkId, 'result'),
+    // A kept audit is read by a member of the account keeping it: it is theirs to share and export.
+    ...(read.kept && siteId ? { report: { siteId, plan: read.plan } } : {}),
+  };
   return (
     <AuditPageProvider page={page}>
       <AuditEvent event="result_viewed" props={resultViewedProps(read, data, page.checkRef)} />
