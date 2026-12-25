@@ -34,6 +34,7 @@
 
 .links {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .link {
@@ -50,9 +51,19 @@
   border-top: 0;
 }
 
+/* The address and its line: at most the row's width, so a long address is cut inside it. */
+.link > :first-child {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* One line, cut with an ellipsis where it is longer than the row; Copy takes all of it. */
 .url {
+  overflow: hidden;
   font-family: var(--v2-font-mono);
   font-size: var(--v2-text-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .linkActions {

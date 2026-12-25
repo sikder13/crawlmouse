@@ -11,8 +11,22 @@
 html,
 body {
   @apply bg-cream text-ink;
-  font-family: var(--font-geist), -apple-system, sans-serif;
+  font-family:
+    var(--font-geist),
+    -apple-system,
+    sans-serif;
   font-feature-settings: 'cv11', 'ss01';
+}
+
+/* A page in the v2 shell: the canvas behind it is v2's, in both themes, so the cream above does not
+   show past the shell's end, under the consent bar or on overscroll. Outranks the body's own v1
+   classes (app/layout.tsx). On screen only: a printed page keeps its light paper. */
+@media screen {
+  html:has([data-v2-shell]),
+  html:has([data-v2-shell]) body {
+    background-color: var(--v2-bg);
+    color: var(--v2-fg);
+  }
 }
 
 * {

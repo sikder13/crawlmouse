@@ -40,6 +40,15 @@
   outline-offset: 3px;
 }
 
+/* A touch target of 44px on a phone, round the track as drawn. */
+@media (max-width: 760px) {
+  .switch::after {
+    content: '';
+    position: absolute;
+    inset: -12px -4px;
+  }
+}
+
 /* Forced colours repaint backgrounds: the track keeps a border, and the knob and the on state their
    own system colours, so the state does not rest on a background that is gone. */
 @media (forced-colors: active) {

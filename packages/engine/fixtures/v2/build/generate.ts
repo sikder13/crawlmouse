@@ -154,13 +154,15 @@ export async function record(
   }
 }
 
-/** JSON with the loopback base renamed, as the access fixtures rename theirs. */
+/**
+ * JSON with the loopback base renamed, as the access fixtures rename theirs. The limiter's site key,
+ * which a batch's `pacing` names, is the address without its port.
+ */
 export function renamed<T>(value: T, base: string): T {
-  const loopback = base.replace(/^http:\/\//, '');
+  const { host, hostname } = new URL(base);
+  const name = new URL(HOST).host;
   return JSON.parse(
-    JSON.stringify(value)
-      .replaceAll(base, HOST)
-      .replaceAll(loopback, HOST.replace(/^https:\/\//, '')),
+    JSON.stringify(value).replaceAll(base, HOST).replaceAll(host, name).replaceAll(hostname, name),
   ) as T;
 }
 
