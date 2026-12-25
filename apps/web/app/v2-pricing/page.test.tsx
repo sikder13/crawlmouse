@@ -111,15 +111,38 @@ describe('/v2-pricing', () => {
   // Q24/Q31: the buttons follow the flags of the routes they reach, read per request. The header's
   // "Log in" is one /login link either way; with the door off Free is another, and Pro's carries `next`.
   // The feature table repeats each plan's button under its column (the approved design, note 057), so
-  // Free's and Pro's links appear twice.
+  // Free's and Pro's links appear twice, and so does Pro's direct purchase beside its trial (#498).
   it.each([
-    ['1', 4, 1],
+    ['1', 6, 1],
     ['', 0, 3],
   ])('V2_ACCOUNT_DOOR=%j: %i links to /signup, %i to /login', async (door, signup, login) => {
     vi.stubEnv('V2_ACCOUNT_DOOR', door);
     const html = renderToStaticMarkup(await render());
     expect(html.split('href="/signup"').length - 1).toBe(signup);
     expect(html.split('href="/login"').length - 1).toBe(login);
+  });
+
+  // #498: an account that can start the trial sees both starts, on the card and in the table.
+  it('shows the direct Pro purchase beside the trial, each a form to its own route', async () => {
+    h.viewer = {
+      kind: 'signed_in',
+      account: { id: 'acct-1', owner: true, tier: 'free', snapshot: FREE_START, customer: null },
+      agency: { held: false, used: null },
+    };
+    const html = renderToStaticMarkup(await render());
+    // The page also renders the other interval, hidden until the switch.
+    const card = html.slice(html.indexOf('id="plan-pro"'), html.indexOf('id="plan-agency"'));
+    expect(card).toContain('action="/api/billing/pro-trial/start"');
+    expect(card).toContain('Start with 14 days of Pro');
+    expect(card).toContain('action="/api/billing/checkout"');
+    expect(card).toContain('Buy Pro monthly');
+    expect(card).toContain('<input type="hidden" name="plan" value="pro"/>');
+    expect(card).toContain('<input type="hidden" name="interval" value="month"/>');
+    // The one orange button stays the trial's (rule 3).
+    expect(card.split('data-v2-primary').length - 1).toBe(1);
+    expect(html.split('Buy Pro monthly').length - 1).toBe(
+      html.split('Start with 14 days of Pro').length - 1,
+    );
   });
 
   it.each([

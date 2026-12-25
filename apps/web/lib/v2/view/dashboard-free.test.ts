@@ -170,6 +170,22 @@ describe('First check done, never trialled (screen 7)', () => {
     expect(f.pro.line).toBe('$19 a month, or $190 a year · 14 days free, no card');
   });
 
+  it('offers Pro bought directly beside the trial on the Pro card (#498)', () => {
+    const { action, buy } = first().free!.pro;
+    expect(action.label).toBe('Start 14 days of Pro');
+    expect(buy).toMatchObject({
+      label: 'Buy Pro, $19 a month',
+      href: '/api/billing/checkout',
+      method: 'post',
+      fields: { plan: 'pro', interval: 'month', accountId: freeFirstViewer().accountId },
+      primary: false,
+    });
+  });
+
+  it('offers no direct purchase once the trial is used: Keep Pro stands there', () => {
+    expect(back().free!.pro.buy).toBeNull();
+  });
+
   it('runs monthly on Free whatever the saved cadence, and says so in the next check', () => {
     const f = first().free!;
     expect(f.head.facts.find((x) => x.label === 'Next check')!.value).toBe(
