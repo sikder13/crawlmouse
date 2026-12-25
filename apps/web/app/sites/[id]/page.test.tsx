@@ -14,6 +14,7 @@ import { applyAllMigrations, freshDb } from '../../../__tests__/helpers/pglite-m
 import { postgrestOver } from '../../../__tests__/helpers/postgrest-pglite';
 import { personalAccount, signUp } from '../../../__tests__/helpers/v2-check-tables';
 import { pageVantage, persistBuiltCheck } from '../../../lib/v2/pipeline/persist';
+import type { CheckReader } from '../../../lib/v2/pipeline/types';
 import {
   pgliteCheckReader,
   pglitePersistDb,
@@ -26,6 +27,8 @@ const h = vi.hoisted(() => ({
   userId: null as string | null,
   /** The switcher cookie's value on this request, or null for none. */
   chosen: null as string | null,
+  /** How many reads of the fixes asked for their packets. */
+  packetReads: 0,
 }));
 
 vi.mock('server-only', () => ({}));
@@ -45,7 +48,16 @@ vi.mock('@/lib/supabase/server', () => ({
 }));
 vi.mock('@/lib/supabase/admin', () => ({ supabaseAdmin: () => postgrestOver(h.db as PGlite) }));
 vi.mock('@/lib/v2/pipeline/load', () => ({
-  supabaseCheckReader: () => pgliteCheckReader(h.db as PGlite),
+  supabaseCheckReader: (): CheckReader => {
+    const read = pgliteCheckReader(h.db as PGlite);
+    return {
+      rows(table, column, values, options) {
+        if (table === 'site_fixes' && (!options?.columns || options.columns.includes('packet')))
+          h.packetReads++;
+        return read.rows(table, column, values, options);
+      },
+    };
+  },
 }));
 
 import { FirstCheckScreen } from '@/components/v2/screens/site/FirstCheckScreen';
@@ -157,6 +169,55 @@ describe('/sites/[id] with V2_CHECKS_PUBLIC=1', () => {
     vi.stubEnv('V2_CHECKS_PUBLIC', '1');
     const page = children(await open(kept));
     expect(page.type).toBe(SiteScreen);
+  });
+
+  it('copies every packet still to do on a paid plan, and reads none on Free (issue #567)', async () => {
+    vi.stubEnv('V2_CHECKS_PUBLIC', '1');
+    const { rows: acct } = await db.query<{ id: string }>(
+      `select account_id as id from public.sites where id = $1`,
+      [kept],
+    );
+    const accountId = acct[0]!.id;
+    const COLUMNS =
+      'state, tier, site_limit, seat_limit, competitor_limit, current_subscription_id, state_history';
+    const { rows: before } = await db.query<Record<string, unknown>>(
+      `select ${COLUMNS} from public.accounts where id = $1`,
+      [accountId],
+    );
+    const copied = async () => {
+      h.packetReads = 0;
+      const page = children(await open(kept)) as ReactElement<{
+        data: { fixes: { copyAll: { text: string } | null } };
+      }>;
+      return page.props.data.fixes.copyAll?.text ?? null;
+    };
+    expect(await copied()).toBeNull();
+    expect(h.packetReads).toBe(0);
+    await makePaid(db, accountId, 'pro');
+    try {
+      const text = await copied();
+      expect(h.packetReads).toBe(1);
+      const packeted = buildCheck(recordedBuild()).fixes.filter((f) => f.packet !== null);
+      expect(packeted.length).toBeGreaterThan(0);
+      for (const f of packeted) expect(text).toContain(f.packet!.change[0]);
+    } finally {
+      const b = before[0]!;
+      await db.query(
+        `update public.accounts set state = $2, tier = $3, site_limit = $4, seat_limit = $5,
+           competitor_limit = $6, current_subscription_id = $7, state_history = $8::jsonb
+         where id = $1`,
+        [
+          accountId,
+          b.state,
+          b.tier,
+          b.site_limit,
+          b.seat_limit,
+          b.competitor_limit,
+          b.current_subscription_id,
+          JSON.stringify(b.state_history),
+        ],
+      );
+    }
   });
 
   it('shows a deploy hook the route accepts, signed over the staging row as the route reads it', async () => {

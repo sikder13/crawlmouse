@@ -648,7 +648,7 @@ export const wantsAllFixes = (query: Readonly<Record<string, string | string[] |
   query.fixes === 'all';
 
 /** A fix the reader still has to do: open, reopened, or one we could not verify. */
-const todo = (f: Fix) =>
+export const todo = (f: Fix) =>
   f.status === 'open' || f.status === 'reopened' || f.status === 'unable_to_verify';
 
 const WEEKDAY_NAMES = [
