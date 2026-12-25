@@ -31,6 +31,7 @@ import {
   runWords,
   type KeyItem,
 } from '../../../../lib/v2/view/running';
+import { CANCEL, CancelControl } from './CancelControl';
 import { EmailAsk, type SendEmail } from './EmailAsk';
 import { MotionGateProvider } from './motion-context';
 import { usePlayback } from './usePlayback';
@@ -124,8 +125,6 @@ const NO_SUMMARIES: [string, string] = ['', ''];
 /** The help page that says how the grade is worked out. */
 export const GRADE_HELP = '/help/how-grades-are-calculated';
 
-/** The Cancel control's words: the running page's and the deferred page's (R1). */
-export const CANCEL = 'Cancel this audit';
 const SEE_RESULT = 'See the result';
 
 /** "1 hour", "24 hours": takes a number, so the words follow the constant whatever it holds. */
@@ -193,9 +192,9 @@ function CrawlBody({ state, playing, context, gradeSummaries, resultHref, live }
               so the bar does not reflow when it changes.
             */}
             {live && frame.cancellable ? (
-              <Button variant="quiet" size="sm" onClick={live.onCancel} disabled={live.cancelling}>
+              <CancelControl onCancel={live.onCancel} cancelling={live.cancelling}>
                 <OneWidth shown={CANCEL} labels={[CANCEL, SEE_RESULT]} />
-              </Button>
+              </CancelControl>
             ) : (
               <Button variant="quiet" size="sm" href={frame.cancellable ? '#' : resultHref}>
                 <OneWidth

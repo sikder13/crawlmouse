@@ -168,7 +168,7 @@ export function ReportsProScreen({
 
       <Card as="section" id={MAKE_ANCHOR} className={shared.panel} aria-label={make.title}>
         <CardHead title={make.title} sub={make.sub}>
-          {make.sites.length ? (
+          {make.sites.length > 1 ? (
             <form method="get" action={make.pick.href} className={live.pick}>
               <Select
                 id="report-site"

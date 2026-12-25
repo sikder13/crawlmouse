@@ -19,5 +19,13 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    // Issue #519 asks for its change in both browsers.
+    {
+      name: 'firefox',
+      testMatch: 'ui7-cancel-confirm.spec.ts',
+      use: { ...devices['Desktop Firefox'] },
+    },
+  ],
 });

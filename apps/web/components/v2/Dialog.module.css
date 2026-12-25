@@ -1,0 +1,35 @@
+/* A modal: a hairline and a surface step over the dimmed canvas, no shadow (rule 2), no motion. */
+.dialog {
+  width: min(480px, calc(100vw - 32px));
+  max-width: none;
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--v2-line);
+  border-radius: var(--v2-radius-surface);
+  background: var(--v2-s1);
+  color: var(--v2-fg);
+  font-size: var(--v2-text-ui);
+  text-align: left;
+  white-space: normal;
+}
+
+.dialog::backdrop {
+  background: color-mix(in srgb, var(--v2-bg) 80%, transparent);
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 24px;
+}
+
+.panel p {
+  margin: 0;
+  color: var(--v2-fg2);
+}
+
+.close {
+  display: flex;
+  justify-content: flex-end;
+}
