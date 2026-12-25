@@ -1,8 +1,10 @@
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { Card } from '../../Card';
 import { StatusPill } from '../../StatusPill';
 import { Table, type TableColumn } from '../../Table';
+import { VisuallyHidden } from '../../VisuallyHidden';
 import { MONITORING_COPY as COPY } from '../../../../lib/v2/copy/monitoring';
+import { hostSegments } from '../../../../lib/v2/host-breaks';
 import type { MonitoringCell, MonitoringView } from '../../../../lib/v2/view/monitoring';
 import { CardHead } from './parts';
 import shared from './AccountScreen.module.css';
@@ -54,10 +56,43 @@ const READINGS: { key: string; label: string; of: (m: MonitoringView) => ReactNo
   { key: 'pages', label: COPY.pages, of: (m) => <Value cell={m.pages} /> },
 ];
 
+/**
+ * A column's name, drawn, or read where the stacked table draws no header row: the stylesheet shows
+ * one of the two at a time. The screen-reader mark is on the second alone, so the layout checks,
+ * which pass over marked text, still measure the header wherever it is drawn.
+ */
+function ColumnName({ children }: { children: string }) {
+  return (
+    <>
+      <span className={styles.drawnName}>{children}</span>
+      <span className={styles.readName}>
+        <VisuallyHidden>{children}</VisuallyHidden>
+      </span>
+    </>
+  );
+}
+
 const COLUMNS: TableColumn[] = [
-  { header: COPY.site, mono: true },
-  ...READINGS.map((r) => ({ header: r.label, numeric: r.key === 'pages' })),
+  { header: <ColumnName>{COPY.site}</ColumnName>, mono: true },
+  ...READINGS.map((r) => ({
+    header: <ColumnName>{r.label}</ColumnName>,
+    numeric: r.key === 'pages',
+  })),
 ];
+
+/** A site's name: it wraps after a dot or a hyphen, and inside a segment only when that is too wide. */
+function Host({ host }: { host: string }) {
+  return (
+    <span className={shared.breakAnywhere}>
+      {hostSegments(host).map((segment, i) => (
+        <Fragment key={i}>
+          {i > 0 ? <wbr /> : null}
+          {segment}
+        </Fragment>
+      ))}
+    </span>
+  );
+}
 
 /**
  * Every site's monitoring status, on the dashboard (issue #525). The host is named, not linked: the
@@ -79,9 +114,7 @@ export function MonitoringTable({ sites }: { sites: readonly MonitoringView[] })
         rows={sites.map((m) => ({
           key: m.key,
           cells: [
-            <span key="h" className={shared.breakAnywhere}>
-              {m.host}
-            </span>,
+            <Host key="h" host={m.host} />,
             ...READINGS.map((r) => (
               <span key={r.key} className={styles.reading} data-v2-reading={r.key}>
                 <span className={styles.cellName} aria-hidden="true">

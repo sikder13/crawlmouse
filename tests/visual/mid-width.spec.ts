@@ -252,6 +252,58 @@ for (const width of WIDTHS) {
   });
 }
 
+/**
+ * The Monitoring table's header is drawn from 1000px and only read below that. The checks above pass
+ * over text marked `data-v2-sr-only`, so this holds the mark to the widths where the header is not
+ * drawn: a drawn header that carried it would never be checked. It also reads the page either side
+ * of that width, where the six columns are at their narrowest: drawn from 941px, they left the site
+ * column 103px, and "redbirdaviation.com" broke inside its word.
+ */
+test.describe('the Monitoring table’s header', () => {
+  const NAMES = [
+    'Site',
+    'Last successful check',
+    'Last attempt',
+    'Next scheduled check',
+    'Last alert',
+    'Pages in last check',
+  ];
+  for (const [name, path] of PAGES.filter(([n]) => /dashboard/i.test(n))) {
+    test(`${name}: drawn and checked, or marked and read, at each width`, async ({ page }) => {
+      await openPreview(page, path);
+      const headers = page.locator('[data-v2-monitoring] thead th');
+      for (const width of [390, 768, 941, 999, 1000, 1024, 1280]) {
+        await page.setViewportSize({ width, height: 900 });
+        // Above the phone layout only, as the checks above: other tables hide a header on a phone.
+        if (width > 760) {
+          const r = await read(page);
+          expect(r.broken, `${name} at ${width}: words broken across lines`).toEqual([]);
+          expect(r.clipped, `${name} at ${width}: content clipped`).toEqual([]);
+        }
+        // The names a reader sees, and those left to a screen reader, among what is rendered.
+        const { drawn, spoken } = await headers.evaluateAll((ths) => {
+          const texts = ths.flatMap((th) => {
+            const walk = document.createTreeWalker(th, NodeFilter.SHOW_TEXT);
+            const found: Text[] = [];
+            while (walk.nextNode()) found.push(walk.currentNode as Text);
+            return found.filter((t) => t.parentElement!.checkVisibility());
+          });
+          const marked = (t: Text) => t.parentElement!.closest('[data-v2-sr-only]') !== null;
+          return {
+            drawn: texts.filter((t) => !marked(t)).map((t) => t.data),
+            spoken: texts.filter(marked).map((t) => t.data),
+          };
+        });
+        expect(drawn, `drawn at ${width}`).toEqual(width >= 1000 ? NAMES : []);
+        expect(spoken, `read, not drawn, at ${width}`).toEqual(width >= 1000 ? [] : NAMES);
+        // Either way each column has its name, once, in the accessibility tree.
+        for (const [i, column] of NAMES.entries())
+          await expect(headers.nth(i)).toHaveAccessibleName(column);
+      }
+    });
+  }
+});
+
 test.describe('headline-card facts, every width from 320 to 1600', () => {
   test.use({ viewport: { width: 1600, height: 900 } });
   for (const [name, path] of FACT_PAGES) {

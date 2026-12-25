@@ -112,6 +112,8 @@ describe('ProDashboardScreen', () => {
       'Changes this week',
       'Add a site',
     ]);
+    // As drawn: Monitoring's header holds each name a second time, for a screen reader.
+    d.querySelectorAll('thead [data-v2-sr-only]').forEach((e) => e.remove());
     expect([...d.querySelectorAll('table th[scope="col"]')].map((t) => t.textContent)).toEqual([
       'Site',
       'Technical SEO',

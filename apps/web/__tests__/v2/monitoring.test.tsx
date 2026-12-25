@@ -200,6 +200,40 @@ describe('the dashboard', () => {
     }
   });
 
+  it('names each column twice: drawn, and for a screen reader where the header is not drawn', () => {
+    // The stylesheet shows one of the two at a time. Only the second may carry the screen-reader
+    // mark: the layout checks pass over what is marked, and a drawn header must stay checked.
+    for (const el of Object.values(DASHBOARDS)) {
+      const head = doc(el(bad)).querySelector('[data-v2-monitoring] thead')!;
+      expect(head.closest('[data-v2-sr-only]')).toBeNull();
+      const names = [...head.querySelectorAll('th')].map((th) => {
+        expect(th.hasAttribute('data-v2-sr-only')).toBe(false);
+        const [drawn, read, ...rest] = [...th.children];
+        expect(rest).toEqual([]);
+        expect(drawn!.querySelector('[data-v2-sr-only]')).toBeNull();
+        expect(read!.querySelector('[data-v2-sr-only]')!.textContent).toBe(drawn!.textContent);
+        return drawn!.textContent;
+      });
+      expect(names).toEqual([
+        'Site',
+        'Last successful check',
+        'Last attempt',
+        'Next scheduled check',
+        'Last alert',
+        'Pages in last check',
+      ]);
+    }
+  });
+
+  it('lets a site name wrap after a dot or a hyphen, before it breaks inside a word', () => {
+    for (const el of Object.values(DASHBOARDS)) {
+      const hosts = [...doc(el(bad)).querySelectorAll('[data-v2-monitoring] tbody th > span')];
+      const parts = hosts.map((h) => h.innerHTML.split('<wbr>'));
+      expect(parts).toContainEqual(['redbirdaviation.', 'com']);
+      expect(parts).toContainEqual(['staging.', 'example-', 'outfitter.', 'dev']);
+    }
+  });
+
   it('on Free lists every site too, a paused one as paused', () => {
     const d = freeBackDataset();
     const rows = onDashboard(<DashboardScreen data={dashboardView(d, freeBackViewer())} />);

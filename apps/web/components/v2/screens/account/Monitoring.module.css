@@ -17,6 +17,11 @@
   justify-content: flex-end;
 }
 
+/* A header cell's name for a screen reader, in place only where the header row is not drawn (below). */
+.readName {
+  display: none;
+}
+
 /* The host may break anywhere, so without a share of its own the column shrinks to a few letters. */
 .table table thead th:first-child {
   width: 24%;
@@ -68,16 +73,27 @@
 }
 
 /* The table stacks sooner than the list: beside the account rail, six columns do not fit the card.
-   Each site is a block of named values, so nothing sits past the card's edge. The header row is
-   read, not drawn: the names are drawn in each cell instead (.cellName). */
-@media (max-width: 940px) {
+   Under 1000px the other five leave the site column too narrow for a name's longest part. Each site
+   is a block of named values, so nothing sits past the card's edge. The header row is read, not
+   drawn: the names are drawn in each cell instead (.cellName). It leaves the table's layout and
+   takes no room; it holds only the names for a screen reader, so it has nothing to clip. */
+@media (max-width: 999px) {
   .table table thead {
     position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
+  }
+
+  .table table thead th {
+    padding: 0;
+    border: 0;
+    line-height: 0;
+  }
+
+  .drawnName {
+    display: none;
+  }
+
+  .readName {
+    display: inline;
   }
 
   .table table tbody tr {
