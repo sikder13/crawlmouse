@@ -18,6 +18,7 @@ import { findCheck, siteOf } from '../fixtures';
 import { loadCheckWithHistory, supabaseCheckReader } from '../pipeline/load';
 import { buildPublicSnapshot } from './build-snapshot';
 import type { MintV2Deps } from './mint';
+import type { PublishableCheck } from './publishable';
 
 export function supabaseMintDeps(
   session: SupabaseClient,
@@ -32,11 +33,17 @@ export function supabaseMintDeps(
     async checkAsCaller(checkId) {
       const { data, error } = await session
         .from('checks')
-        .select('site_id, status')
+        .select('site_id, status, coverage')
         .eq('id', checkId)
         .maybeSingle();
       if (error) throw new Error(`mint: reading check ${checkId}: ${error.message}`);
-      return data ? { siteId: data.site_id as string, status: data.status as string } : null;
+      return data
+        ? {
+            siteId: data.site_id as string,
+            status: data.status as string,
+            coverage: (data.coverage ?? null) as PublishableCheck['coverage'],
+          }
+        : null;
     },
     async isMemberForSite(siteId) {
       const { data, error } = await session.rpc('is_member_for_site', { p_site: siteId });

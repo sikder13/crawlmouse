@@ -10,7 +10,9 @@ import {
   prepareMeasurement,
   signUp,
 } from '../../../__tests__/helpers/v2-check-tables';
-import { supabaseAlertStore } from './alerts-store';
+import { memoryLedger, memoryTransport } from '../mail/memory';
+import { deliverAlert, type AlertDeps } from './alerts';
+import { supabaseAlertStore, supabaseEarlierAlerts } from './alerts-store';
 import { sendSummary, type SummaryDeps } from './summary';
 import { supabaseSummaryStore } from './summary-store';
 
@@ -133,6 +135,79 @@ describe('supabaseAlertStore.context', () => {
     const unkept = await check(await site(null));
     expect(await store.context(unkept)).toMatchObject({ accountId: null, accountMarked: false });
     expect(await store.context(randomUUID())).toBeNull();
+  });
+});
+
+describe('a recovery notice over the migrated schema (issue #537)', () => {
+  const PEPPER = 'p'.repeat(40);
+
+  it('is sent and recorded for a block that was alerted, and not for one that was not', async () => {
+    const a = await paidAccount();
+    const transport = memoryTransport();
+    const deps = (): AlertDeps => ({
+      store: supabaseAlertStore(client()),
+      earlier: supabaseEarlierAlerts(client()),
+      mail: {
+        ledger: memoryLedger(new Set()),
+        transport,
+        pepper: PEPPER,
+        now: () => new Date(),
+        log: () => {},
+      },
+      linkSecret: 's'.repeat(40),
+      unsubscribeLinks: () => ({
+        page: 'https://crawlmouse.com/unsubscribe?t=x',
+        oneClick: 'https://crawlmouse.com/api/unsubscribe?t=x',
+      }),
+      postSlack: async () => ({ ok: true }),
+      capture: async () => {},
+      log: () => {},
+      now: () => new Date(),
+    });
+    const at = (n: number) => `2026-11-0${n}T10:00:00.000Z`;
+    const verdict = (v: string) => [{ ua: 'GPTBot', verdict: v }];
+    /** Check `n` of site `s`, finished on day `n`, with GPTBot's verdict and one row for it. */
+    const step = async (
+      s: string,
+      n: number,
+      previous: string,
+      v: string,
+      kind: 'opened' | 'resolved',
+    ) => {
+      const c = await check(s, previous);
+      await db.query(
+        `update public.checks set finished_at = $2, crawlers = $3::jsonb where id = $1`,
+        [c, at(n), JSON.stringify(verdict(v))],
+      );
+      const changeId = randomUUID();
+      await insertRow(db, 'changes', {
+        ...ROWS.changes(changeId, s, c),
+        detected_at: at(n),
+        kind,
+        severity: kind === 'resolved' ? 'info' : 'bad',
+      });
+      return { c, changeId };
+    };
+    for (const alerted of [true, false]) {
+      const s = await site(a.accountId);
+      const blocked = await step(s, 2, await check(s), 'disallowed_by_robots', 'opened');
+      if (alerted) {
+        expect(await deliverAlert(deps(), blocked.c, 'email')).toMatchObject({ status: 'sent' });
+      }
+      transport.sent.length = 0;
+      const back = await step(s, 3, blocked.c, 'allowed', 'resolved');
+      expect(await deliverAlert(deps(), back.c, 'email')).toEqual(
+        alerted ? { status: 'sent', reason: null } : { status: 'none' },
+      );
+      expect(transport.sent.map((m) => [m.to, m.subject])).toEqual(
+        alerted ? [[a.email, `${s.slice(0, 8)}.example: 1 problem resolved`]] : [],
+      );
+      const { rows } = await db.query<{ status: string; change_ids: string[] }>(
+        `select status, change_ids from public.alert_events where check_id = $1`,
+        [back.c],
+      );
+      expect(rows).toEqual(alerted ? [{ status: 'sent', change_ids: [back.changeId] }] : []);
+    }
   });
 });
 

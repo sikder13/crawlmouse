@@ -5,7 +5,8 @@ import { HEIGHT, openPreview } from './pages';
  * The signed-in shell in a real browser, against the d1 v2-* files' values (d1/research/handoff/
  * _shared.md): what jsdom cannot show (layout, computed colours, sticky, the 390 menu, :target).
  * The colours are literal palette 1 values from the hand-off, not the tokens read back, so a token
- * that drifted would fail here rather than agree with itself.
+ * that drifted would fail here rather than agree with itself. The dark line is issue #505's, lifted
+ * from palette 1's #223252.
  */
 const PAGE = '/v2-preview/account-shell';
 
@@ -18,7 +19,7 @@ const PAL = {
   },
   dark: {
     s1: 'rgb(17, 27, 46)',
-    line: 'rgb(34, 50, 82)',
+    line: 'rgb(48, 66, 106)',
     railOn: 'rgb(23, 35, 58)',
     sec: 'rgb(124, 200, 255)',
   },

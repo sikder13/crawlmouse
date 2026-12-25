@@ -357,6 +357,50 @@ describe('check notify (v1’s rules, D2)', () => {
     expect(none.ledger.claims).toEqual([]);
   });
 
+  describe('when the check’s score was withheld (issue #537)', () => {
+    const withheldSetup = (status: string, scoreWithheld: boolean, on: boolean) => {
+      const transport = memoryTransport();
+      const mail: MailDeps = {
+        ledger: memoryLedger(new Set()),
+        transport,
+        pepper: PEPPER,
+        now: () => NOW,
+        log: vi.fn(),
+      };
+      const s = store({
+        notifyCheck: vi.fn(async () => ({
+          status,
+          notifyEmail: 'visitor@example.com',
+          host: 'example.com',
+          accountId: null,
+          scoreWithheld,
+        })),
+      });
+      const h = mailHandlers({ mail, store: s, capture: vi.fn(), saysWithheld: () => on });
+      return { h, transport };
+    };
+
+    it.each(['finished', 'partial'])('sends the withheld-score email once: %s', async (status) => {
+      const { h, transport } = withheldSetup(status, true, true);
+      expect(await h.checkNotify(CHECK)).toBe('sent');
+      expect(await h.checkNotify(CHECK)).toBe('done');
+      expect(transport.sent).toHaveLength(1);
+      expect(transport.sent[0]!.to).toBe('visitor@example.com');
+      expect(transport.sent[0]!.subject).toContain('with a score withheld');
+      expect(transport.sent[0]!.text).toContain('We withheld a score');
+    });
+
+    it.each([
+      ['the switch is off', 'finished', true, false],
+      ['no score was withheld', 'finished', false, true],
+      ['the check failed', 'failed', true, true],
+    ] as const)('sends the usual email when %s', async (_, status, withheld, on) => {
+      const { h, transport } = withheldSetup(status, withheld, on);
+      expect(await h.checkNotify(CHECK)).toBe('sent');
+      expect(transport.sent[0]!.subject + transport.sent[0]!.text).not.toContain('withheld');
+    });
+  });
+
   it('a suppressed address is not mailed', async () => {
     const { h, transport } = setup(store(), ['Visitor@Example.com']);
     expect(await h.checkNotify(CHECK)).toBe('suppressed');
@@ -508,6 +552,27 @@ describe('the Agency Plus request (CC-29, rulings Q38)', () => {
     expect(m.text).toContain('> We would want SSO.');
     expect(m.idempotencyKey).toBe(`agency_plus_contact:${CONTACT}`);
     expect(ledger.claims[0]).toMatchObject({ kind: 'agency_plus_contact', accountId: null });
+  });
+
+  it('mails a Feedback message (issue #499) to the same inbox in its own words, once', async () => {
+    const note = 'Kind: Bug\n\nThe map is <b>blank</b>.';
+    const row = { email: 'reader@site.example', sites: null, note, sentAt: null };
+    const s = store({ contactRequest: vi.fn(async () => row) });
+    const { h, transport, ledger } = setup(s);
+    const event = { template: 'feedback', contactId: CONTACT } as const;
+    expect(await h.accountEmail(event)).toBe('sent');
+    expect(await h.accountEmail(event)).toBe('done');
+    expect(transport.sent).toHaveLength(1);
+    const m = transport.sent[0]!;
+    expect(m.to).toBe(AGENCY_PLUS_INBOX);
+    expect(m.subject).toBe('Feedback from a signed-in reader');
+    expect(m.text).toContain('Account email: reader@site.example');
+    expect(m.text).toContain('> Kind: Bug\n>\n> The map is <b>blank</b>.');
+    expect(m.text).not.toContain('Agency Plus');
+    expect(m.html).not.toContain('<b>blank');
+    // The ledger's kind check has no feedback kind; this is its kind for mail to our own inbox.
+    expect(ledger.claims[0]).toMatchObject({ kind: 'agency_plus_contact', accountId: null });
+    expect(s.markContactSent).toHaveBeenCalledWith(CONTACT, NOW);
   });
 
   it('sets sent_at after the send, and a replay of the event sends nothing more', async () => {

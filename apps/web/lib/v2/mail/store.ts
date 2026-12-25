@@ -39,6 +39,8 @@ export interface NotifyCheck {
   notifyEmail: string | null;
   host: string;
   accountId: string | null;
+  /** Technical SEO or AI readability was withheld at the check; absent reads as not. */
+  scoreWithheld?: boolean;
 }
 
 export interface FixEmailRequest {
@@ -227,6 +229,9 @@ const CheckRow = z.object({
   trigger: z.string(),
   notify_email: z.string().nullable(),
   site_id: z.string(),
+  // Generated columns (migration 20261102000001): null until the check has ended.
+  technical_seo_status: z.string().nullable(),
+  ai_readability_status: z.string().nullable(),
 });
 const SiteRow = z.object({ host: z.string(), account_id: z.string().nullable() });
 const ContactRow = z.object({
@@ -264,7 +269,7 @@ export function supabaseMailStore(sb: SupabaseClient): MailStore {
   const check = async (checkId: string) => {
     const r = await sb
       .from('checks')
-      .select('status, trigger, notify_email, site_id')
+      .select('status, trigger, notify_email, site_id, technical_seo_status, ai_readability_status')
       .eq('id', checkId)
       .maybeSingle();
     if (r.error) fail('checks', r.error);
@@ -369,6 +374,7 @@ export function supabaseMailStore(sb: SupabaseClient): MailStore {
         notifyEmail: c.notify_email,
         host: s.host,
         accountId: s.account_id,
+        scoreWithheld: [c.technical_seo_status, c.ai_readability_status].includes('withheld'),
       };
     },
 

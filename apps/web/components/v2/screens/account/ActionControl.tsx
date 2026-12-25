@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, type FocusEvent, type FormEvent } from 'react';
+import { useEffect, useId, useState, type FocusEvent, type FormEvent } from 'react';
 import { Button, type ButtonSize, type ButtonVariant } from '../../Button';
 import { Field } from '../../Field';
 import { Select } from '../../Select';
@@ -32,6 +32,15 @@ export function ActionControl({
 }) {
   const live = useLive();
   const inputId = useId();
+  const [working, setWorking] = useState(false);
+  useEffect(() => {
+    // Back to this page as the browser kept it: the press it remembers has been answered.
+    const back = (e: PageTransitionEvent) => {
+      if (e.persisted) setWorking(false);
+    };
+    window.addEventListener('pageshow', back);
+    return () => window.removeEventListener('pageshow', back);
+  }, []);
   if (liveOnly && !live) return null;
   const v: ButtonVariant = action.primary ? 'primary' : variant;
   // Keyboard focus only: a tap focuses on press, and scrolling then would move the control away
@@ -62,22 +71,31 @@ export function ActionControl({
       </span>
     );
   }
+  const { pending } = action;
+  const submit = (e: FormEvent) => {
+    // A preview posts nothing, and a press while the first is being answered posts no second.
+    if (!live || working) e.preventDefault();
+    else if (pending) setWorking(true);
+  };
   return (
     <form
       onFocus={reveal}
       method="post"
       action={action.href}
       className={styles.inlineForm}
-      onSubmit={live ? undefined : (e: FormEvent) => e.preventDefault()}
+      onSubmit={live && !pending ? undefined : submit}
     >
       {Object.entries(action.fields).map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}
       {live && action.inputs ? <Inputs inputs={action.inputs} prefix={inputId} /> : null}
-      <Button type="submit" variant={v} size={size}>
-        {action.label}
+      <Button type="submit" variant={v} size={size} busy={working}>
+        {working ? pending : action.label}
         {action.context ? <VisuallyHidden>{` ${action.context}`}</VisuallyHidden> : null}
       </Button>
+      {pending && live ? (
+        <span role="status">{working ? <VisuallyHidden>{pending}</VisuallyHidden> : null}</span>
+      ) : null}
     </form>
   );
 }

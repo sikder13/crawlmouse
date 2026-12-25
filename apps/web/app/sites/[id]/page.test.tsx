@@ -17,6 +17,7 @@ import { pageVantage, persistBuiltCheck } from '../../../lib/v2/pipeline/persist
 import {
   pgliteCheckReader,
   pglitePersistDb,
+  seedRunning,
   seedRunningCheck,
 } from '../../../lib/v2/pipeline/test-support/pglite';
 
@@ -56,6 +57,7 @@ import { makePaid } from '@/lib/v2/account/sites-test-support';
 import { agencyAccount } from '@/lib/v2/agency/test-support';
 import type { ShellView } from '@/lib/v2/view/account-shell';
 import { dayDate, hourMinute } from '@/lib/v2/format';
+import { CheckWatch } from './CheckWatch';
 import SitePage from './page';
 
 let db: PGlite;
@@ -122,8 +124,14 @@ const open = (id: string, userId: string | null = ownerId, search: Record<string
   return SitePage({ params: Promise.resolve({ id }), searchParams: Promise.resolve(search) });
 };
 const notFoundError = { digest: expect.stringMatching(/404/) };
-const children = (el: unknown) =>
-  (el as ReactElement<{ children: ReactElement<{ notice?: unknown }> }>).props.children;
+/** What the page wraps in LiveActions: the watch on a check under way, or null, then the screen. */
+const parts = (el: unknown) =>
+  (
+    el as ReactElement<{
+      children: [ReactElement<{ until: string | null }> | null, ReactElement<{ notice?: unknown }>];
+    }>
+  ).props.children;
+const children = (el: unknown) => parts(el)[1];
 /** The frame a rendered screen carries: the site screen's own prop, or the first-check view's. */
 const shellOf = (screen: ReactElement) => {
   const props = screen.props as { shell?: ShellView; data: { shell: ShellView } };
@@ -328,6 +336,61 @@ describe('/sites/[id] with V2_CHECKS_PUBLIC=1', () => {
     vi.stubEnv('V2_CHECKS_PUBLIC', '1');
     const page = children(await open(empty));
     expect(page.type).toBe(FirstCheckScreen);
+  });
+
+  // Issue #519, criterion 1: the page watches a check from the ask to its end, and not after.
+  it('watches a queued, running and deferred check, and stops once the result shows', async () => {
+    vi.stubEnv('V2_CHECKS_PUBLIC', '1');
+    const watch = async (site: string) => parts(await open(site))[0];
+    const title = async () =>
+      (
+        children(await open(kept)) as unknown as ReactElement<{
+          data: { header: { title: string } };
+        }>
+      ).props.data.header.title;
+    // Finished: the result shows, and nothing is watched. No check at all: the same.
+    expect(await watch(kept)).toBeNull();
+    expect(await watch(empty)).toBeNull();
+    const result = await title();
+
+    const check = randomUUID();
+    const first = randomUUID();
+    try {
+      for (const [id, site] of [
+        [check, kept],
+        [first, empty],
+      ] as const) {
+        await db.query(
+          `insert into public.checks (id, site_id, status, trigger, grade_version, queued_at, expires_at)
+           select $1, $2, 'queued', 'manual', max(grade_version), now() - interval '1 minute', null
+             from public.checks`,
+          [id, site],
+        );
+        expect(await watch(site)).toMatchObject({ type: CheckWatch, props: { until: null } });
+      }
+      expect(await title()).not.toBe(result);
+      await db.query(`delete from public.checks where id = $1`, [check]);
+      const ago = (s: number) => new Date(Date.now() - s * 1000).toISOString();
+      await seedRunning(db, {
+        ...recordedBuild().check,
+        id: check,
+        site_id: kept,
+        queued_at: ago(60),
+        started_at: ago(30),
+      });
+      expect(await watch(kept)).toMatchObject({ type: CheckWatch, props: { until: null } });
+      const resumes = new Date(Date.now() + 3_600_000).toISOString();
+      await db.query(
+        `update public.checks set status = 'deferred', deferred_until = $2 where id = $1`,
+        [check, resumes],
+      );
+      const deferred = await watch(kept);
+      expect(Date.parse(deferred!.props.until!)).toBe(Date.parse(resumes));
+    } finally {
+      await db.query(`delete from public.checks where id = any($1)`, [[check, first]]);
+    }
+    expect(await watch(kept)).toBeNull();
+    expect(await title()).toBe(result);
   });
 
   it('another account’s site, a removed site, a missing site and a malformed id are each a 404', async () => {

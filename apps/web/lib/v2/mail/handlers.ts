@@ -10,6 +10,7 @@
  *   fix to a dev    fix_to_developer:<requestId>
  *   seat invite     seat_invite:<seatId>:<seq>                (recipient: the seat's invited address)
  *   Agency Plus     agency_plus_contact:<contactId>           (recipient: the sales inbox, always)
+ *   Feedback        feedback:<contactId>                      (recipient: the same inbox, always)
  *
  * `reportMailHandlers` holds the two mails of a client report schedule, over their own port:
  *
@@ -43,6 +44,7 @@ import { accountDelete, emailChangeConfirm, emailChangeNotice } from './template
 import { AGENCY_PLUS_INBOX, agencyPlusContact } from './templates/agency-plus-contact';
 import { checkNotify } from './templates/check-notify';
 import { clientReport } from './templates/client-report';
+import { feedback } from './templates/feedback';
 import { fixToDeveloper } from './templates/fix-to-developer';
 import { reportConfirm } from './templates/report-confirm';
 import { seatInvite } from './templates/seat-invite';
@@ -70,6 +72,8 @@ export interface MailHandlerDeps {
   capture: CaptureEvent;
   /** Whether paid plans are open; with them closed the trial reminder offers none. Open by default. */
   plansOpen?: () => boolean;
+  /** Whether the check-notify email says a score was withheld (`withheldEmailOn`). Off by default. */
+  saysWithheld?: () => boolean;
 }
 
 /** The link row each account template's `tokenId` names (CC-27b's emits). */
@@ -161,9 +165,13 @@ export function mailHandlers(d: MailHandlerDeps): MailHandlers {
   /**
    * An Agency Plus request: to the sales inbox, never to the address the form was given, which is
    * data in the body. A row already marked sent, or none, sends nothing; `sent_at` is set after the
-   * send as the fix email's is.
+   * send as the fix email's is. A Feedback message (issue #499) is a row of the same table and goes
+   * the same way with its own words; its ledger kind is this one, the ledger's kind for our inbox.
    */
-  async function agencyPlus(contactId: string): Promise<string> {
+  async function ownInbox(
+    contactId: string,
+    template: 'agency_plus_contact' | 'feedback',
+  ): Promise<string> {
     if (!UUID.test(contactId)) return 'not_found';
     const r = await read(store.contactRequest(contactId));
     if (r === null) return 'not_found';
@@ -171,9 +179,12 @@ export function mailHandlers(d: MailHandlerDeps): MailHandlers {
     const outcome = await send(mail, {
       kind: 'agency_plus_contact',
       to: AGENCY_PLUS_INBOX,
-      idempotencyKey: `agency_plus_contact:${contactId}`,
+      idempotencyKey: `${template}:${contactId}`,
       accountId: null,
-      render: async () => agencyPlusContact({ email: r.email, sites: r.sites, note: r.note }),
+      render: async () =>
+        template === 'feedback'
+          ? feedback({ email: r.email, note: r.note })
+          : agencyPlusContact({ email: r.email, sites: r.sites, note: r.note }),
     });
     if (outcome === 'sent' || outcome === 'done') {
       try {
@@ -187,7 +198,9 @@ export function mailHandlers(d: MailHandlerDeps): MailHandlers {
 
   return {
     async accountEmail(data) {
-      if (data.template === 'agency_plus_contact') return agencyPlus(data.contactId);
+      if (data.template === 'agency_plus_contact' || data.template === 'feedback') {
+        return ownInbox(data.contactId, data.template);
+      }
       return data.template === 'trial_reminder' ? trial(data.accountId) : accountLink(data);
     },
 
@@ -196,6 +209,7 @@ export function mailHandlers(d: MailHandlerDeps): MailHandlers {
       if (c === null) return 'not_found';
       if (c.notifyEmail === null) return 'no_address';
       if (!ENDED.has(c.status)) return 'waiting';
+      const withheld = c.scoreWithheld === true && d.saysWithheld?.() === true;
       return send(mail, {
         kind: 'check_notify',
         to: c.notifyEmail,
@@ -205,7 +219,7 @@ export function mailHandlers(d: MailHandlerDeps): MailHandlers {
           checkNotify({
             host: c.host,
             checkId,
-            outcome: c.status === 'failed' ? 'failed' : 'finished',
+            outcome: c.status === 'failed' ? 'failed' : withheld ? 'withheld' : 'finished',
           }),
       });
     },
