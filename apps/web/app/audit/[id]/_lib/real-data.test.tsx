@@ -1401,11 +1401,23 @@ describe('a kept audit, read on each plan (note 138)', () => {
   );
 
   it.each(EXPORTS)(
-    'the %s page on Free offers the export, and the offer opens the plan page',
+    'the %s page on Free offers the export with a button, which opens the upgrade prompt',
     (key) => {
       const markup = page('free', key);
       expect(markup).not.toContain('action="/api/reports"');
-      expect(markup).toMatch(/<a[^>]*href="\/settings\/plan"[^>]*>[^<]*CSV with Pro<\/a>/);
+      expect(markup).toMatch(/<button[^>]*type="button"[^>]*>[^<]*CSV with Pro<\/button>/);
+    },
+  );
+
+  it.each(['free', 'pro', 'agency'] as const)(
+    'the overview on %s has Share and Download PDF in its header; an unkept one has neither',
+    (tier) => {
+      const header = (read: ReadyCheck) =>
+        /<header[\s\S]*?<\/header>/.exec(html(<CheckPage read={read} />))![0];
+      const kept = header(reads.get(tier)!);
+      expect(kept).toMatch(/<button[^>]*>Share<\/button>/);
+      expect(kept).toMatch(/<button[^>]*>Download PDF<\/button>/);
+      expect(header(one)).not.toMatch(/Share|Download PDF/);
     },
   );
 

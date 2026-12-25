@@ -2127,6 +2127,53 @@ describe('the batch result carries its request timing (F-247)', () => {
   });
 });
 
+describe('the batch result records the pace each site was asked at (E-3)', () => {
+  const paths = Array.from({ length: 12 }, (_, i) => `/p${i}`);
+  const site = (page: (url: string) => FakeResponse) => (url: string) =>
+    url.endsWith('/robots.txt') ? { status: 404, body: '' } : page(url);
+
+  it('shows a healthy site speeding up, with no slowdown', async () => {
+    const { result, calls } = await runFake(
+      crawlReq('https://example.com', paths),
+      site(() => ({ status: 200 })),
+    );
+    expect(result.pacing).toEqual([
+      {
+        site: 'example.com',
+        requests: calls.length,
+        gap_ms_first: 500,
+        gap_ms_min: 400,
+        gap_ms_max: 500,
+        gap_ms_last: 400,
+        slowdowns: 0,
+      },
+    ]);
+  });
+
+  it('shows a slowdown the site had come back from by the end of the batch', async () => {
+    const { result } = await runFake(
+      crawlReq('https://example.com', paths),
+      site((url) => (url.endsWith('/p2') ? { status: 503, body: '' } : { status: 200 })),
+    );
+    expect(result.pacing).toMatchObject([
+      { gap_ms_first: 500, gap_ms_max: 1_000, gap_ms_last: 950, slowdowns: 1 },
+    ]);
+  });
+
+  it('never comes below a Crawl-delay, however many pages answer fast', async () => {
+    const { result, calls } = await runFake(crawlReq('https://example.com', paths), (url) =>
+      url.endsWith('/robots.txt')
+        ? { status: 200, body: 'User-agent: *\nCrawl-delay: 0.4' }
+        : { status: 200 },
+    );
+    expect(result.robots[0]!.crawl_delay_s).toBe(0.4);
+    const starts = calls.map((c) => c.at);
+    const gaps = starts.slice(1).map((t, i) => t - starts[i]!);
+    expect(Math.min(...gaps)).toBe(400);
+    expect(result.pacing).toMatchObject([{ gap_ms_min: 400 }]);
+  });
+});
+
 describe('the access batch’s control request on a 429 (review of the back-off, B2)', () => {
   const served = { status: 200, headers: { 'content-type': 'text/html' }, body: '<p>served</p>' };
 

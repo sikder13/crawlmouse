@@ -5,7 +5,7 @@ import { PassThrough } from 'node:stream';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createFetcher, MAX_REQUEST_MS, type Fetcher } from '../fetch/fetcher.js';
 import { CRAWL } from '../identities.js';
-import { FLOOR_GAP_MS } from '../politeness/limiter.js';
+import { START_GAP_MS } from '../politeness/limiter.js';
 import {
   BACKOFF_FIRST_MS,
   MAX_WAIT_MS,
@@ -262,7 +262,7 @@ describe('politeFetch: a site that asks us to slow down (inbox 048)', () => {
     await politeFetch(ctx, 'https://example.com/b', CRAWL, { offSite: 'stop', retryOn429: true });
     const [first, again, next] = fetcher.calls.map((c) => c.at);
     expect(again! - first!).toBeGreaterThanOrEqual(BACKOFF_FIRST_MS);
-    expect(next! - again!).toBeGreaterThanOrEqual(2 * FLOOR_GAP_MS);
+    expect(next! - again!).toBeGreaterThanOrEqual(2 * START_GAP_MS);
   });
 
   it('waits no longer than MAX_WAIT_MS however long Retry-After asks', async () => {
@@ -424,7 +424,84 @@ describe('politeFetch: a 429 that could not be asked again (review of the back-o
       offSite: 'stop',
       countsTowardStop: false,
     });
-    expect(ctx.sites.limiter('example.com').gapMs()).toBe(FLOOR_GAP_MS);
+    expect(ctx.sites.limiter('example.com').gapMs()).toBe(START_GAP_MS);
+  });
+});
+
+describe('politeFetch: the pace adapts to the site (E-3)', () => {
+  const gapsOf = (calls: { at: number }[]) => calls.slice(1).map((c, i) => c.at - calls[i]!.at);
+  const ask = (ctx: FetchContext, host: string, i: number, counts = true) =>
+    politeFetch(ctx, `https://${host}/${i}`, CRAWL, {
+      offSite: 'stop',
+      countsTowardStop: counts,
+    });
+
+  it('speeds up on a site that answers fast, to 5 requests per second and no more', async () => {
+    const clock = new InstantClock();
+    const fetcher = fakeFetcher(clock, () => ({ status: 200 }));
+    const ctx = context(fetcher, clock);
+    for (let i = 0; i < 60; i++) await ask(ctx, 'example.com', i);
+    const gaps = gapsOf(fetcher.calls);
+    expect(gaps[0]).toBe(500);
+    expect(Math.min(...gaps)).toBe(200);
+    expect(gaps.at(-1)).toBe(200);
+  });
+
+  /** A fetcher whose 6th answer is `bad`, taking `ttfb` to its first byte; every other one is fast. */
+  const oneBad = (clock: InstantClock, bad: FakeResponse, ttfb = 5) => {
+    let n = 0;
+    const fake = fakeFetcher(clock, () => (++n === 6 ? bad : { status: 200 }));
+    const fetcher: Fetcher = async (url, identity, limits) => {
+      const f = await fake(url, identity, limits);
+      return n === 6 && f.status !== null
+        ? { ...f, timing: { ...f.timing, ttfb_ms: ttfb, total_ms: ttfb + 5 } }
+        : f;
+    };
+    return { fetcher, calls: fake.calls };
+  };
+
+  it.each([
+    ['a 429', { status: 429, headers: { 'retry-after': '7' }, body: '' }, 5, 7_000],
+    ['a 503', { status: 503, headers: { 'retry-after': '7' }, body: '' }, 5, 7_000],
+    ['a 503 with no Retry-After', { status: 503, body: '' }, 5, 900],
+    ['a connection reset', { error: 'network' as const }, 5, 900],
+    ['a timeout', { error: 'timeout' as const }, 5, 900],
+    ['a slow response', { status: 200 }, 4_000, 900],
+  ])('slows down after %s, and waits as long as it asks', async (_name, bad, ttfb, wait) => {
+    const clock = new InstantClock();
+    const { fetcher, calls } = oneBad(clock, bad, ttfb);
+    const ctx = context(fetcher, clock);
+    for (let i = 0; i < 9; i++) await ask(ctx, 'example.com', i);
+    // Five fast answers brought the gap to 450 ms; the sixth answer doubles it.
+    expect(gapsOf(calls)).toEqual([500, 500, 500, 500, 500, wait, 900, 900]);
+  });
+
+  it('keeps a struggling host’s wait and gap to that host', async () => {
+    const clock = new InstantClock();
+    const fetcher = fakeFetcher(clock, (url) =>
+      url.includes('bad.test')
+        ? { status: 503, headers: { 'retry-after': '1' }, body: '' }
+        : { status: 200 },
+    );
+    const ctx = context(fetcher, clock);
+    for (let i = 0; i < 5; i++) await ask(ctx, 'bad.test', i);
+    for (let i = 0; i < 40; i++) await ask(ctx, 'example.com', i);
+    expect(ctx.sites.limiter('bad.test').gapMs()).toBe(5_000);
+    expect(ctx.sites.limiter('example.com').gapMs()).toBe(200);
+    const good = fetcher.calls.filter((c) => c.url.includes('example.com'));
+    expect(Math.max(...gapsOf(good))).toBe(500);
+  });
+
+  it('leaves the pace alone for a request that does not count, whatever it answers', async () => {
+    for (const r of [{ status: 503, body: '' }, { error: 'timeout' as const }, { status: 200 }]) {
+      const clock = new InstantClock();
+      const ctx = context(
+        fakeFetcher(clock, () => r),
+        clock,
+      );
+      for (let i = 0; i < 6; i++) await ask(ctx, 'example.com', i, false);
+      expect(ctx.sites.limiter('example.com').gapMs()).toBe(START_GAP_MS);
+    }
   });
 });
 
