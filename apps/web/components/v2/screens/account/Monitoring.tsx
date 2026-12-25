@@ -72,7 +72,11 @@ function ColumnName({ children }: { children: string }) {
   );
 }
 
-const COLUMNS: TableColumn[] = [
+/**
+ * The table's columns, built when it renders. Elements built while the module loads would run on
+ * import, before a preview page can answer 404 in production.
+ */
+const columns = (): TableColumn[] => [
   { header: <ColumnName>{COPY.site}</ColumnName>, mono: true },
   ...READINGS.map((r) => ({
     header: <ColumnName>{r.label}</ColumnName>,
@@ -110,7 +114,7 @@ export function MonitoringTable({ sites }: { sites: readonly MonitoringView[] })
         // A phone lays each row out as a grid: the roles keep the column names read.
         roles
         className={styles.table}
-        columns={COLUMNS}
+        columns={columns()}
         rows={sites.map((m) => ({
           key: m.key,
           cells: [
