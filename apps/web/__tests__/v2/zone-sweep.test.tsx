@@ -19,12 +19,24 @@ import { fixture } from '../../lib/v2/fixtures';
 import { alertsView } from '../../lib/v2/view/alerts';
 import { ClientReportsScreen } from '../../components/v2/screens/agency/ReportsScreen';
 import { AlertsScreen } from '../../components/v2/screens/alerts/AlertsScreen';
+import { ReportsProScreen } from '../../components/v2/screens/reports-pro/ReportsProScreen';
+import { proReportsView } from '../../lib/v2/view/reports-pro';
 import { TrialEndScreen } from '../../components/v2/screens/trial-end/TrialEndScreen';
 
 const PAGES: Record<string, () => ReactElement> = {
   'Alerts (home)': () => <AlertsScreen data={alertsPreview('home')} />,
   'Alerts (clean)': () => <AlertsScreen data={alertsPreview('clean')} />,
   'Trial ending': () => <TrialEndScreen data={trialEndPreview()} />,
+  'Pro Reports, a PDF just made (#527)': () => (
+    <ReportsProScreen
+      data={proReportsView(
+        fixture('bad-site'),
+        { ...ACCOUNT_VIEWERS.home(), now: '2026-10-30T13:00:00Z' },
+        {},
+        '/reports',
+      )}
+    />
+  ),
   // On the trial's last day the rail's trial card shows a time ("ends today at", QA's B1 on #218):
   // bad-site's trial ends Sat 7 Nov 21:41 EST, read here at 10:00 EST that day.
   'Alerts (home), on the trial’s last day': () => (
@@ -79,6 +91,7 @@ describe('every time on these pages names its zone (D-17)', () => {
     );
     expect(counts['Alerts (home)']).toBeGreaterThan(0);
     expect(counts['Trial ending']).toBeGreaterThan(0);
+    expect(counts['Pro Reports, a PDF just made (#527)']).toBeGreaterThan(0);
     const lastDay = new JSDOM(
       renderToStaticMarkup(PAGES['Alerts (home), on the trial’s last day']!()),
     ).window.document.body.textContent;

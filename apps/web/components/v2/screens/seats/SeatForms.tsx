@@ -25,14 +25,16 @@ function RoleAndScope({ id, fields }: { id: string; fields: SeatFields }) {
       />
       <Select
         id={`${id}-scope`}
-        label={F.scope}
+        label={fields.scopeLabel}
         name="scope"
         options={fields.scope}
         defaultValue={fields.scopeValue}
       />
       {fields.sites.length ? (
         <fieldset className={styles.sites}>
-          <legend className={styles.legend}>{F.someClients}</legend>
+          <legend className={styles.legend}>
+            {fields.scope.find((o) => o.value === 'some')?.label}
+          </legend>
           {fields.sites.map((s) => (
             <label key={s.name} className={styles.site}>
               <input type="checkbox" name={s.name} defaultChecked={s.ticked} />

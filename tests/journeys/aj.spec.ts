@@ -186,7 +186,7 @@ step('AJ3', 'Branded report to client share', async ({ context, baseURL }, info)
     expect((await made).status(), 'the client report is made').toBeLessThan(400);
     await page.waitForLoadState('networkidle');
     await page.goto('/reports');
-    await page.getByRole('button', { name: 'Link' }).first().click();
+    await page.getByRole('button', { name: 'Make share link' }).first().click();
     const shown = page.locator('code', { hasText: '/s/' }).first();
     await expect(shown, 'the share link is shown').toBeVisible();
     const share = new URL((await shown.textContent())!.trim()).pathname;

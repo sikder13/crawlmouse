@@ -19,7 +19,7 @@ import { formatPlanPrice } from '../copy/plan-price';
 import { fixesAsOf } from '../dataset-lookups';
 import { aiWithheldSummary, isAllowed, isBlocked, isChallenged, keptOut } from '../sentences';
 import { PRO_DASHBOARD_COPY as COPY } from '../copy/dashboard-pro';
-import { calendarDays, dayDate, hourMinute, nextWeekly, weekdayLong } from '../format';
+import { calendarDays, dayDate, hourMinuteZoned, nextWeekly, weekdayLong } from '../format';
 import {
   addsSites,
   PLAN_NAMES,
@@ -253,7 +253,7 @@ function nextAt(v: AccountView, s: Site, next: NextChecks | undefined): string |
 function nextCell(v: AccountView, s: Site, next: NextChecks | undefined): string | null {
   if (s.schedule?.cadence === 'on_deploy' && !s.paused) return COPY.sites.nextDeploy;
   const at = nextAt(v, s, next);
-  return at ? COPY.sites.nextAt(dayDate(at, zoneOf(v)), hourMinute(at, zoneOf(v))) : null;
+  return at ? COPY.sites.nextAt(dayDate(at, zoneOf(v)), hourMinuteZoned(at, zoneOf(v))) : null;
 }
 
 /** "Checked Fri 30 Oct · next Fri 6 Nov", or "Next checks Fri 30 Oct" before the first weekly run. */
@@ -336,7 +336,7 @@ function scoreMoves(now: Check, before: Check, c: Change): ScoreMove[] {
 function changeRow(v: AccountView, window: readonly Change[], c: Change): ProChangeRow {
   const zone = zoneOf(v);
   const { now, before } = checksOf(v, c);
-  const found = `${dayDate(c.detected_at, zone)} ${hourMinute(c.detected_at, zone)}`;
+  const found = `${dayDate(c.detected_at, zone)} ${hourMinuteZoned(c.detected_at, zone)}`;
   const moves = before ? scoreMoves(now, before, c) : [];
   const crawled = now.coverage?.pages_crawled ?? null;
   const pages =
@@ -448,7 +448,7 @@ function checkMeta(v: AccountView, c: Check): string {
       : c.trigger === 'manual' || c.trigger === 'fix_recheck'
         ? COPY.headline.recheck
         : null;
-  return [longDate(c.finished_at!, zone), hourMinute(c.finished_at!, zone), kind]
+  return [longDate(c.finished_at!, zone), hourMinuteZoned(c.finished_at!, zone), kind]
     .filter(Boolean)
     .join(' · ');
 }
@@ -552,7 +552,7 @@ function blockedHeadline(v: AccountView, window: readonly Change[], c: Change): 
               c.cause?.changed_at && added.length
                 ? COPY.headline.addedTo(
                     c.where,
-                    `${dayDate(c.cause.changed_at, zone)} ${hourMinute(c.cause.changed_at, zone)}`,
+                    `${dayDate(c.cause.changed_at, zone)} ${hourMinuteZoned(c.cause.changed_at, zone)}`,
                     added,
                   )
                 : null,
@@ -870,7 +870,7 @@ function waitingHeadline(v: AccountView): HeadlineView | null {
   const name = fixName(fix.number);
   return {
     situation: 'waiting',
-    meta: `${longDate(e.at, zone)} · ${hourMinute(e.at, zone)}`,
+    meta: `${longDate(e.at, zone)} · ${hourMinuteZoned(e.at, zone)}`,
     title: COPY.headline.waiting(name),
     lead: [
       fix.type === 'client_rendered_template'
@@ -889,7 +889,7 @@ function waitingHeadline(v: AccountView): HeadlineView | null {
       title: `${name} · ${fix.title}`,
       rows: [],
       steps: [
-        { label: COPY.headline.youMarked, at: hourMinute(e.at, zone), state: 'done' },
+        { label: COPY.headline.youMarked, at: hourMinuteZoned(e.at, zone), state: 'done' },
         {
           label: COPY.headline.recheckOf(fix.affected_pages),
           at: COPY.headline.nowWord,
@@ -914,11 +914,11 @@ function seatHeadline(v: AccountView): HeadlineView | null {
   const shown = mine.filter((s) => s.accepted_at !== null || open(s));
   return {
     situation: 'seat',
-    meta: `${longDate(v.now, zone)} · ${hourMinute(v.now, zone)}`,
+    meta: `${longDate(v.now, zone)} · ${hourMinuteZoned(v.now, zone)}`,
     title: COPY.headline.invited(invite.email),
     lead: COPY.headline.inviteLink(
       INVITE_DAYS,
-      `${dayDate(until, zone)}, ${hourMinute(until, zone)}`,
+      `${dayDate(until, zone)}, ${hourMinuteZoned(until, zone)}`,
     ),
     actions: [{ label: COPY.headline.goSeats, href: '/seats', primary: true }],
     evidence: {
@@ -928,7 +928,9 @@ function seatHeadline(v: AccountView): HeadlineView | null {
         value: s.accepted_at ? SEATS_COPY.roleName[s.role] : COPY.headline.invitedWord,
         note: s.accepted_at
           ? COPY.headline.joined(dayDate(s.accepted_at, zone))
-          : COPY.headline.sent(`${dayDate(s.invited_at, zone)} ${hourMinute(s.invited_at, zone)}`),
+          : COPY.headline.sent(
+              `${dayDate(s.invited_at, zone)} ${hourMinuteZoned(s.invited_at, zone)}`,
+            ),
       })),
     },
   };
@@ -948,9 +950,9 @@ function siteLimitHeadline(v: AccountView): HeadlineView | null {
   const staging = v.d.sites.filter((s) => s.staging_of_site_id !== null);
   return {
     situation: 'sitelimit',
-    meta: `${longDate(v.now, zone)} · ${hourMinute(v.now, zone)}`,
+    meta: `${longDate(v.now, zone)} · ${hourMinuteZoned(v.now, zone)}`,
     title: COPY.headline.allSlots(primary.length, limit, PLAN_NAMES[v.tier]),
-    lead: COPY.headline.lastAdded(newest.host, hourMinute(newest.created_at, zone)),
+    lead: COPY.headline.lastAdded(newest.host, hourMinuteZoned(newest.created_at, zone)),
     actions: [],
     evidence: {
       title: COPY.headline.yourSlots(limit),
@@ -961,7 +963,7 @@ function siteLimitHeadline(v: AccountView): HeadlineView | null {
           note:
             s.id === newest.id
               ? COPY.headline.addedAt(
-                  hourMinute(s.created_at, zone),
+                  hourMinuteZoned(s.created_at, zone),
                   running.has(s.id) && resultChecks(v, s.id).length === 0,
                 )
               : null,
@@ -1061,7 +1063,7 @@ function runningHeadline(v: AccountView, raw: AccountDataset): HeadlineView | nu
       return steps.every((x) => x.state === 'done') ? 'done' : 'later';
     };
     const base: EvidenceStep[] = [
-      { label: COPY.headline.siteAdded, at: hourMinute(site.created_at, zone), state: 'done' },
+      { label: COPY.headline.siteAdded, at: hourMinuteZoned(site.created_at, zone), state: 'done' },
       {
         label: COPY.headline.readingPages,
         at: null,
@@ -1077,7 +1079,7 @@ function runningHeadline(v: AccountView, raw: AccountDataset): HeadlineView | nu
     const steps = base.map((x) => (x.state === 'now' ? { ...x, at: COPY.headline.nowWord } : x));
     return {
       situation: 'running',
-      meta: `${longDate(site.created_at, zone)} · ${hourMinute(site.created_at, zone)}`,
+      meta: `${longDate(site.created_at, zone)} · ${hourMinuteZoned(site.created_at, zone)}`,
       title: COPY.headline.firstRunning(site.host),
       lead: COPY.headline.runningLead,
       actions: [
@@ -1125,11 +1127,11 @@ function deferredHeadline(
   const weekly = nextAt(v, site, next);
   return {
     situation: 'deferred',
-    meta: `${longDate(check.queued_at, zone)} · ${hourMinute(check.queued_at, zone)}`,
+    meta: `${longDate(check.queued_at, zone)} · ${hourMinuteZoned(check.queued_at, zone)}`,
     title: COPY.headline.waitsTurn(site.host),
     lead: [
       asked >= limit ? COPY.headline.atLimit(asked) : null,
-      COPY.headline.startsOn(`${dayDate(until, zone)}, ${hourMinute(until, zone)}`),
+      COPY.headline.startsOn(`${dayDate(until, zone)}, ${hourMinuteZoned(until, zone)}`),
     ]
       .filter(Boolean)
       .join(' '),
@@ -1151,7 +1153,7 @@ function deferredHeadline(
         {
           label: COPY.headline.thisOne,
           value: COPY.headline.queued,
-          note: COPY.headline.askedAt(hourMinute(check.queued_at, zone)),
+          note: COPY.headline.askedAt(hourMinuteZoned(check.queued_at, zone)),
         },
         ...(weekly
           ? [
@@ -1159,7 +1161,7 @@ function deferredHeadline(
                 label: COPY.headline.scheduledCheck,
                 value: COPY.headline.notAffected,
                 note: COPY.headline.asUsual(
-                  `${dayDate(weekly, zone)}, ${hourMinute(weekly, zone)}`,
+                  `${dayDate(weekly, zone)}, ${hourMinuteZoned(weekly, zone)}`,
                 ),
               },
             ]

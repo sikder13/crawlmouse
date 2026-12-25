@@ -227,6 +227,8 @@ export interface SiteView {
     } | null;
   };
   settings: {
+    /** The account's zone, for a date the page reads in the browser (a public link's expiry). */
+    timeZone: string;
     rows: {
       label: string;
       value: string;
@@ -991,6 +993,7 @@ export function siteView(
         : null,
     },
     settings: {
+      timeZone: zone,
       rows: [
         {
           label: 'Schedule',

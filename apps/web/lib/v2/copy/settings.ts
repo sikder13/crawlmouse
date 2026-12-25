@@ -276,31 +276,24 @@ const DAYS =
   'FACTS D4 and Q4 (owner ruling): calendar days in the account’s zone, Fri 30 Oct to Sat 7 Nov';
 
 export const SETTINGS_CHANGES: CopyChange[] = [
-  // The rail's trial card: this page carries the plan, so the card leaves its terms and Keep here.
+  // The rail's trial card: this page carries the plan card, so the rail draws none.
   {
     screen: 'settings',
-    kind: 'facts',
-    locked: 'ends Sun 8 Nov',
-    rendered: 'ends Sat 7 Nov',
-    source: `${ZONE}: trial_ends_at 8 Nov 02:41Z is Sat 7 Nov 21:41 there`,
-  },
-  {
-    screen: 'settings',
-    kind: 'facts',
-    locked: '9 days left',
-    rendered: '8 days left',
-    source: DAYS,
+    kind: 'ruling',
+    locked: 'Pro, trial · ends Sun 8 Nov 9 days left',
+    rendered: '',
+    source: 'Owner ruling (issue #527, criterion 4): Settings shows one plan card, the page’s own',
   },
   {
     screen: 'settings',
     kind: 'ruling',
     locked:
       "Then Free: example-outfitter.com keeps monthly checks; the other four sites pause until you choose Pro or remove them. Nothing is deleted. We'll email you two days before.",
-    rendered: 'No card on file. Nothing is charged unless you choose Pro.',
-    // In the trial card's note, which the locked page and ours hide on a phone.
+    rendered: '',
+    // In the trial card's note, which the locked page hides on a phone.
     hiddenOnPhone: true,
     source:
-      'Owner ruling 10 (change a, as applied): a page that carries the plan’s terms and its Keep has the rail’s trial card leave them to it (`plan: page`); what Free keeps is on the plan card',
+      'Owner ruling (issue #527, criterion 4): Settings shows one plan card, the page’s own; what Free keeps is on it',
   },
   {
     screen: 'settings',

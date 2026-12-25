@@ -15,6 +15,7 @@ export function AccountFrame({
   currentIs,
   title,
   actions,
+  planOnPage = false,
   children,
 }: {
   shell: ShellView;
@@ -24,10 +25,12 @@ export function AccountFrame({
   actions?: ReactNode;
   /** `location` on a page under its rail entry (a site page, under Sites). */
   currentIs?: 'page' | 'location';
+  /** The page draws the plan card itself (Settings, Plan & billing): the rail leaves its own out. */
+  planOnPage?: boolean;
   children: ReactNode;
 }) {
-  const t = shell.trial;
-  const p = shell.plan;
+  const t = planOnPage ? null : shell.trial;
+  const p = planOnPage ? null : shell.plan;
   return (
     <AccountShell
       nav={shell.nav}

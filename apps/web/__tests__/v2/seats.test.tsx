@@ -377,6 +377,52 @@ describe('seatsView: the other readers', () => {
   });
 });
 
+describe('Seats, in the plan’s own words (#527)', () => {
+  const text = (path: typeof FREE | typeof PRO_FULL | typeof OWNER) =>
+    renderToStaticMarkup(
+      <LiveActions>
+        <SeatsScreen data={seatsPreview(path)} />
+      </LiveActions>,
+    )
+      .replace(/<nav[\s\S]*?<\/nav>/g, '')
+      .replace(/<[^>]+>/g, ' ');
+  const AGENCY_ONLY = /\bclients?\b|\bbranding\b/i;
+
+  it('Free: one seat, sites and not clients, and no invitation it cannot send', () => {
+    const v = seatsPreview(FREE);
+    expect(v.header.headline).toBe('On Free, this account has one seat: yours.');
+    expect(v.people.sub).toBe('Who sees which sites and who gets which alerts');
+    expect(v.people.covers).toBe('Sites');
+    expect(v.people.rows[0]!.role).toBe('Owner · billing, seats');
+    expect(v.people.mailNote).toBeNull();
+    expect(text(FREE)).not.toMatch(AGENCY_ONLY);
+    expect(text(FREE)).not.toContain('invitation');
+  });
+
+  it('Pro: two seats, sites and not clients, and what an invitation is', () => {
+    const v = seatsPreview(PRO_FULL);
+    expect(v.header.headline).toBe('Both of your 2 seats are in use.');
+    expect(v.people.covers).toBe('Sites');
+    expect(v.people.rows[1]!.change!.change.fields).toMatchObject({
+      scopeLabel: 'Sites',
+      scope: [{ label: 'Every site' }, { label: 'Only the sites ticked' }],
+    });
+    expect(v.people.mailNote).toContain('An invitation is one email');
+    expect(v.roles.rows.map((r) => r.can)).toEqual([
+      'See audits and packets',
+      'Mark fixes done, run checks',
+      'Add or remove sites',
+      'Seats, billing',
+    ]);
+    expect(text(PRO_FULL)).not.toMatch(AGENCY_ONLY);
+  });
+
+  it('Agency keeps its clients and branding', () => {
+    expect(seatsPreview(OWNER).people.covers).toBe('Clients');
+    expect(text(OWNER)).toMatch(AGENCY_ONLY);
+  });
+});
+
 describe('seatsView: a reader whose seat covers some clients', () => {
   it('is shown their own seat and the owner’s, and no count of seats they cannot read', () => {
     const p = SEATS_PREVIEWS[OWNER];

@@ -73,10 +73,10 @@ describe('Sites table', () => {
   it('names each site’s schedule and next check as the design does', () => {
     const rows = home().sites.rows;
     expect(rows.map((r) => [r.host, r.schedule, r.next])).toEqual([
-      ['example-outfitter.com', 'Weekly, Fridays at 06:00', 'Fri 6 Nov, 06:00'],
-      ['nahltech.com', 'Weekly, Fridays at 06:00', 'Fri 6 Nov, 06:00'],
-      ['redbirdaviation.com', 'Weekly, Fridays at 06:00', 'Fri 6 Nov, 06:00'],
-      ['drivepei.ca', 'Weekly, Fridays at 06:00', 'Fri 6 Nov, 06:00'],
+      ['example-outfitter.com', 'Weekly, Fridays at 06:00', 'Fri 6 Nov, 06:00 EST'],
+      ['nahltech.com', 'Weekly, Fridays at 06:00', 'Fri 6 Nov, 06:00 EST'],
+      ['redbirdaviation.com', 'Weekly, Fridays at 06:00', 'Fri 6 Nov, 06:00 EST'],
+      ['drivepei.ca', 'Weekly, Fridays at 06:00', 'Fri 6 Nov, 06:00 EST'],
       ['staging.example-outfitter.dev', 'On each deploy · staging', 'At the next deploy'],
     ]);
   });
@@ -168,8 +168,8 @@ describe('Changes this week', () => {
     // AI readability total 41 at check …05, 22 at …06; coverage.pages_crawled 214 = pages_affected;
     // detected 10:02Z = 06:02 EDT. nahltech.com technical_seo B 79 at …0b, B+ 84 at …0c.
     expect(c.rows.map((r) => r.line)).toEqual([
-      'robots.txt · all 214 pages · AI readability 41 → 22 · found Fri 30 Oct 06:02',
-      'Technical SEO B 79 → B+ 84 · proven Fri 30 Oct 06:01',
+      'robots.txt · all 214 pages · AI readability 41 → 22 · found Fri 30 Oct 06:02 EDT',
+      'Technical SEO B 79 → B+ 84 · proven Fri 30 Oct 06:01 EDT',
       'No grade moved',
       'Not scored: ClaudeBot trains models; it does not answer people · same robots.txt rule',
     ]);
@@ -203,7 +203,7 @@ describe('Headline', () => {
     const h = home().headline;
     expect(h.situation).toBe('change');
     // Check …06 finished 10:02Z = 06:02 EDT, scheduled. AI total 41 → 22; fix …00 effort 5 minutes.
-    expect(h.meta).toBe('Fri 30 Oct 2026 · 06:02 · weekly check');
+    expect(h.meta).toBe('Fri 30 Oct 2026 · 06:02 EDT · weekly check');
     expect(h.title).toBe('Claude-SearchBot is now blocked on example-outfitter.com.');
     expect(h.lead).toBe(
       'A new robots.txt rule blocks it on every page. AI readability fell from 41 to 22. Removing the rule takes about 5 minutes.',
@@ -220,7 +220,7 @@ describe('Headline', () => {
         {
           label: 'Claude-SearchBot',
           value: 'Allowed → Blocked',
-          note: 'Added to robots.txt Thu 29 Oct 19:40: User-agent: ClaudeBot · User-agent: Claude-SearchBot · Disallow: /',
+          note: 'Added to robots.txt Thu 29 Oct 19:40 EDT: User-agent: ClaudeBot · User-agent: Claude-SearchBot · Disallow: /',
         },
         { label: 'AI readability', value: 'D 41 → F 22', note: null },
         { label: 'Technical SEO', value: 'B+ 80 → B 79', note: null },
@@ -278,7 +278,7 @@ describe('Headline', () => {
     });
     const h = at('2026-11-06T12:00:00Z', d).headline;
     expect(h.situation).toBe('regressed');
-    expect(h.meta).toBe('Fri 6 Nov 2026 · 06:01 · weekly check');
+    expect(h.meta).toBe('Fri 6 Nov 2026 · 06:01 EST · weekly check');
     expect(h.title).toBe('A fix you marked done has regressed on nahltech.com.');
     expect(h.lead).toBe(
       '3 orphan pages on nahltech.com have no link in. Technical SEO fell from B+ 84 back to B 79.',
@@ -482,7 +482,7 @@ describe('The first-day headlines', () => {
     const top = fixes.find((f) => f.status !== 'verified_resolved')!;
     const h = v.headline;
     expect(h.situation).toBe('done');
-    expect(h.meta).toBe('Sat 24 Oct 2026 · 22:34');
+    expect(h.meta).toBe('Sat 24 Oct 2026 · 22:34 EDT');
     expect(h.title).toBe(
       `First check done. Technical SEO ${first.technical_seo!.grade}, AI readability ${first.ai_readability!.grade}.`,
     );
@@ -505,7 +505,7 @@ describe('A fix marked done, its re-check running', () => {
   it('the "waiting" frame: Fix 02 marked done 20:02Z, check …04 running 20:02:15Z-20:04:30Z', () => {
     const h = at('2026-10-28T20:03:00Z').headline;
     expect(h.situation).toBe('waiting');
-    expect(h.meta).toBe('Wed 28 Oct 2026 · 16:02');
+    expect(h.meta).toBe('Wed 28 Oct 2026 · 16:02 EDT');
     expect(h.title).toBe('Fix 02 is marked done. The re-check is running.');
     // Fix …002: client_rendered_template, 158 affected pages.
     expect(h.lead).toBe(
@@ -516,7 +516,7 @@ describe('A fix marked done, its re-check running', () => {
       title: 'Fix 02 · Server-render the product template',
       rows: [],
       steps: [
-        { label: 'You marked it done', at: '16:02', state: 'done' },
+        { label: 'You marked it done', at: '16:02 EDT', state: 'done' },
         { label: 'Re-check of 158 pages', at: 'now', state: 'now' },
         { label: 'Fixed, and proven — or still open', at: null, state: 'later' },
       ],
@@ -551,18 +551,18 @@ describe('Seats and slots', () => {
     });
     const h = at('2026-10-30T13:30:00Z', d).headline;
     expect(h.situation).toBe('seat');
-    expect(h.meta).toBe('Fri 30 Oct 2026 · 09:30');
+    expect(h.meta).toBe('Fri 30 Oct 2026 · 09:30 EDT');
     expect(h.title).toBe('You invited dev@example-outfitter.com. They have not joined yet.');
     // 13:00Z + 7 days = 6 Nov 13:00Z, 08:00 EST after the 1 Nov clock change (the design says 09:00).
     expect(h.lead).toBe(
-      'The invitation link works for 7 days, until Fri 6 Nov, 08:00. If it runs out, send a new one.',
+      'The invitation link works for 7 days, until Fri 6 Nov, 08:00 EST. If it runs out, send a new one.',
     );
     expect(h.actions).toEqual([{ label: 'Go to Seats', href: '/seats', primary: true }]);
     expect(h.evidence).toEqual({
       title: 'Seats · 2 of 2',
       rows: [
         { label: owner.email, value: 'Owner', note: 'Joined Sat 24 Oct' },
-        { label: 'dev@example-outfitter.com', value: 'Invited', note: 'Sent Fri 30 Oct 09:00' },
+        { label: 'dev@example-outfitter.com', value: 'Invited', note: 'Sent Fri 30 Oct 09:00 EDT' },
       ],
     });
     // Once the link runs out the seat is not counted, and the headline goes.
@@ -596,7 +596,7 @@ describe('Seats and slots', () => {
     expect(h.situation).toBe('sitelimit');
     expect(h.title).toBe('You are watching 5 of 5 sites, all Pro includes.');
     expect(h.lead).toBe(
-      'You added outfitter-supply.com at 09:18, so every slot is in use. To add another, remove one from its page.',
+      'You added outfitter-supply.com at 09:18 EDT, so every slot is in use. To add another, remove one from its page.',
     );
     expect(h.evidence!.title).toBe('Your 5 slots');
     expect(h.evidence!.rows.map((r) => [r.label, r.note])).toEqual([
@@ -604,7 +604,7 @@ describe('Seats and slots', () => {
       ['nahltech.com', null],
       ['redbirdaviation.com', null],
       ['drivepei.ca', null],
-      ['outfitter-supply.com', 'Added 09:18 · first check running'],
+      ['outfitter-supply.com', 'Added 09:18 EDT · first check running'],
       ['staging.example-outfitter.dev', 'A staging site, checked on each deploy'],
     ]);
     // A day after the slot was filled it is not news.
@@ -624,7 +624,7 @@ describe('A check that stopped early', () => {
     const v = proDashboardView(d, { accountId: acct.id, now: '2026-10-28T19:20:00Z' });
     const h = v.headline;
     expect(h.situation).toBe('partial');
-    expect(h.meta).toBe('Wed 28 Oct 2026 · 15:13 · re-check');
+    expect(h.meta).toBe('Wed 28 Oct 2026 · 15:13 EDT · re-check');
     expect(h.title).toBe('We could read 96 of the 140 pages on granitepeak.example.');
     expect(h.lead).toBe(
       'Its edge challenges automated requests, so the check stopped early. Technical SEO C+ 66 is from the 90 pages we could grade.',
@@ -649,7 +649,7 @@ describe('The first check, running', () => {
   it('the "running" frame: check …01 started 02:31:49Z and finishes 02:34Z', () => {
     const h = at('2026-10-25T02:33:00Z', early()).headline;
     expect(h.situation).toBe('running');
-    expect(h.meta).toBe('Sat 24 Oct 2026 · 22:31');
+    expect(h.meta).toBe('Sat 24 Oct 2026 · 22:31 EDT');
     expect(h.title).toBe('The first check of example-outfitter.com is running.');
     expect(h.actions).toEqual([
       {
@@ -660,7 +660,7 @@ describe('The first check, running', () => {
     ]);
     // No progress recorded on the fixture's check: reading pages is where it is.
     expect(h.evidence!.steps).toEqual([
-      { label: 'Site added', at: '22:31', state: 'done' },
+      { label: 'Site added', at: '22:31 EDT', state: 'done' },
       { label: 'Reading pages', at: 'now', state: 'now' },
       { label: 'Testing the crawlers', at: null, state: 'later' },
       { label: 'Grading', at: null, state: 'later' },
@@ -689,16 +689,18 @@ describe('A re-check waiting its turn', () => {
     const { d, id } = onPro();
     const h = proDashboardView(d, { accountId: id, now: NOW }).headline;
     expect(h.situation).toBe('deferred');
-    expect(h.meta).toBe('Fri 30 Oct 2026 · 13:56');
+    expect(h.meta).toBe('Fri 30 Oct 2026 · 13:56 EDT');
     expect(h.title).toBe('Your re-check of granitepeak.example is waiting its turn.');
-    expect(h.lead).toBe('It starts on its own on Mon 2 Nov, 09:00. You do not need to ask again.');
+    expect(h.lead).toBe(
+      'It starts on its own on Mon 2 Nov, 09:00 EST. You do not need to ask again.',
+    );
     expect(h.actions.map((a) => a.label)).toEqual(['Open the site']);
     expect(h.evidence!.rows.slice(0, 2)).toEqual([
       { label: 'In the last 24 hours', value: '1 of 10', note: 'Pro allows 10 a site a day' },
       {
         label: 'This one',
         value: 'Queued',
-        note: 'Asked for at 13:56; it runs without another click',
+        note: 'Asked for at 13:56 EDT; it runs without another click',
       },
     ]);
   });
@@ -721,7 +723,7 @@ describe('A re-check waiting its turn', () => {
     const h = proDashboardView(d, { accountId: id, now: NOW }).headline;
     expect(h.situation).toBe('deferred');
     expect(h.lead).toBe(
-      'You have asked for 10 re-checks of this site in the last 24 hours, the most your plan allows. It starts on its own on Mon 2 Nov, 09:00. You do not need to ask again.',
+      'You have asked for 10 re-checks of this site in the last 24 hours, the most your plan allows. It starts on its own on Mon 2 Nov, 09:00 EST. You do not need to ask again.',
     );
     expect(h.evidence!.rows[0]!.value).toBe('10 of 10');
   });

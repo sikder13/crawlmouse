@@ -245,11 +245,11 @@ describe('/reports', () => {
     expect(rowOf(html, ids.proof)!.text).toContain(`https://crawlmouse.com/s/${token}`);
     expect(html.split(token)).toHaveLength(2);
     // F-125: the link has a button beside it (what it copies: __tests__/v2/reports-copy-link.dom.test.tsx).
-    expect(html).toContain('Copy link');
+    expect(html).toContain('Copy share link');
     expect(html).toContain(
       'The link is made. It is shown on its report’s row for two minutes: copy it now.',
     );
-    expect(rowOf(html, ids.proof)!.text).toContain('The link, shown here for two minutes:');
+    expect(rowOf(html, ids.proof)!.text).toContain('The share link, shown here for two minutes:');
   });
 
   it('shows no link for a cookie that names a report the caller does not list, or is not one this product wrote', async () => {
@@ -278,8 +278,8 @@ describe('/reports', () => {
       [ids.csv],
     );
     const row = rowOf(await page(), ids.csv)!;
-    expect(row.text).toMatch(/Link · until \w{3} \d{1,2} \w{3}/);
-    expect(row.text).toContain('Withdraw link');
+    expect(row.text).toMatch(/Share link · until \w{3} \d{1,2} \w{3}/);
+    expect(row.text).toContain('Withdraw share link');
     // The expiry is text; the two buttons are the replacement and the withdrawal.
     const buttons = [...row.html.matchAll(/<button[^>]*>([\s\S]*?)<\/button>/g)].map((m) =>
       m[1]!
@@ -288,8 +288,8 @@ describe('/reports', () => {
         .trim(),
     );
     expect(buttons.filter((b) => b.includes('until'))).toEqual([]);
-    expect(buttons.some((b) => b.startsWith('New link'))).toBe(true);
-    expect(buttons.some((b) => b.startsWith('Withdraw link'))).toBe(true);
+    expect(buttons.some((b) => b.startsWith('Replace share link'))).toBe(true);
+    expect(buttons.some((b) => b.startsWith('Withdraw share link'))).toBe(true);
     expect(row.html).toMatch(
       /name="_method"[^>]* value="DELETE"|value="DELETE"[^>]* name="_method"/,
     );

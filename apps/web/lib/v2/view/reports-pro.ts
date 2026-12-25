@@ -6,7 +6,7 @@
 import { instant, type Check } from '@crawlmouse/types/v2';
 import { PRO_REPORTS_COPY as COPY } from '../copy/reports-pro';
 import { fixesAsOf } from '../dataset-lookups';
-import { hourMinute, weekdayLong } from '../format';
+import { hourMinuteZoned, weekdayLong } from '../format';
 import { longDate, provenHeadline, trialDay, type HeadlineView } from './dashboard-pro';
 import { PRO_DASHBOARD_COPY as DASH_COPY } from '../copy/dashboard-pro';
 import { TRIAL_DAYS } from '../copy/account';
@@ -164,7 +164,7 @@ function madeHeadline(v: AccountView, page: ReportsView): ReportsHeadlineView | 
   const open = fixesAsOf(v.d, check).filter((f) => f.status !== 'verified_resolved').length;
   return {
     situation: 'made',
-    meta: `${longDate(pdf.created_at, zone)} · ${hourMinute(pdf.created_at, zone)}`,
+    meta: `${longDate(pdf.created_at, zone)} · ${hourMinuteZoned(pdf.created_at, zone)}`,
     title: COPY.headline.pdfReady(weekdayLong(check.finished_at, zone)),
     lead: [
       pdf.made_by === 'scheduled_check' && cadence
