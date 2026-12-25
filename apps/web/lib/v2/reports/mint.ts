@@ -8,8 +8,10 @@
  * caller's own session and before any service-role read, the check as RLS shows it and
  * `is_member_for_site` for its site. A check of another account and a missing check are the same
  * 404. Then `seat_may(<the site's account>, 'mint_report')`, also through the session: a role that
- * may not publish the client (a developer) is 403 `role_refused` (CC-37 Q16). Only a `finished` check mints: a partial one is 409 `check_partial` (the snapshot has no place
- * for what was not measured), any other status 409 `check_not_finished`.
+ * may not publish the client (a developer) is 403 `role_refused` (CC-37 Q16). Only a `finished` check
+ * mints, or one partial for its page cap alone (`publishable`): any other partial one is 409
+ * `check_partial` (the snapshot has no place for what was not measured), any other status 409
+ * `check_not_finished`.
  *
  * Then, with the service role: a host with a taken-down report is 409 `host_taken_down`, whichever
  * account or check that report was of. The report already minted for the check is answered with its slug;
@@ -21,6 +23,7 @@
  */
 import { normalizeDomain } from '../../domain';
 import { isUndefinedColumnError } from '../../pg-errors';
+import { publishable, type PublishableCheck } from './publishable';
 import type { PublicSnapshotV2 } from './snapshot';
 
 const MAX_SLUG_ATTEMPTS = 3;
@@ -40,7 +43,7 @@ export interface MintV2Deps {
   /** The signed-in caller, from their session; null when signed out. */
   user(): Promise<{ id: string } | null>;
   /** The check as the caller's own session reads it (RLS), or null when it shows none. */
-  checkAsCaller(checkId: string): Promise<{ siteId: string; status: string } | null>;
+  checkAsCaller(checkId: string): Promise<({ siteId: string } & PublishableCheck) | null>;
   /** `is_member_for_site` through the caller's own session. */
   isMemberForSite(siteId: string): Promise<boolean>;
   /** `seat_may(<the site's account>, 'mint_report')` through the caller's own session. */
@@ -103,8 +106,9 @@ export async function mintV2(
   const check = await deps.checkAsCaller(checkId);
   if (!check || !(await deps.isMemberForSite(check.siteId))) return refuse(404, 'not_found');
   if (!(await deps.mayMint(check.siteId))) return refuse(403, 'role_refused');
-  if (check.status === 'partial') return refuse(409, 'check_partial');
-  if (check.status !== 'finished') return refuse(409, 'check_not_finished');
+  if (!publishable(check)) {
+    return refuse(409, check.status === 'partial' ? 'check_partial' : 'check_not_finished');
+  }
   // A takedown is about the host, so a later check of it may not publish it again.
   if (await deps.hostTakenDown(check.siteId)) return refuse(409, 'host_taken_down');
 

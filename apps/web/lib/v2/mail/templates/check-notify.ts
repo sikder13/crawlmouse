@@ -3,6 +3,9 @@
  * the check ends. v1's rules for mail to an address a stranger typed (`inngest/notify.ts`): neutral
  * content, the site's host and the link to the check's own page, no grade or score (the result lives
  * behind the link), and the "didn't request this" line. The address is the recipient only.
+ *
+ * `withheld` (issue #537) is a finished check with a score we did not give. The mail says that much, and
+ * leaves which score and why to the result.
  */
 import { layout } from '../layout';
 import { checkUrl } from '../links';
@@ -14,7 +17,7 @@ export interface CheckNotifyInput {
   host: string;
   checkId: string;
   /** `finished` covers a partial check too: it has a result to open. */
-  outcome: 'finished' | 'failed';
+  outcome: 'finished' | 'withheld' | 'failed';
 }
 
 const IGNORE =
@@ -23,12 +26,13 @@ const IGNORE =
 export const checkNotify: Template<CheckNotifyInput> = ({ host, checkId, outcome }) => {
   const site = hostText(host);
   const link = checkUrl(checkId);
-  const done = outcome === 'finished';
+  const done = outcome !== 'failed';
+  const withheld = outcome === 'withheld';
   const subject = done
-    ? `Your Crawlmouse check of ${site} is ready`
+    ? `Your Crawlmouse check of ${site} is ready${withheld ? ', with a score withheld' : ''}`
     : `Your Crawlmouse check of ${site} has ended`;
   const lead = done
-    ? `The check of ${site} you asked about has finished.`
+    ? `The check of ${site} you asked about has finished.${withheld ? ' We withheld a score, because we could not measure enough of the site to stand behind one. The result says which score and why, and shows what we did measure.' : ''}`
     : `The check of ${site} you asked about did not complete. Open it to see what happened and run it again.`;
   const label = done ? 'Open the result' : 'See what happened';
   return {

@@ -2,7 +2,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { MAX_BATCH_CONCURRENCY } from '../config.js';
 import type { Fetcher } from '../fetch/fetcher.js';
-import { FLOOR_GAP_MS } from '../politeness/limiter.js';
+import { MIN_GAP_MS, START_GAP_MS } from '../politeness/limiter.js';
 import { siteKeyOf } from '../politeness/site-key.js';
 import { Sites } from '../politeness/sites.js';
 import { outcome } from '../test-support/outcome.js';
@@ -17,7 +17,8 @@ import { RobotsCache } from './site-rules.js';
  * MAX_BATCH_CONCURRENCY), each site's pages and each request's latency, in virtual time.
  *
  * Two properties, each checked against what the fetcher itself saw, not against the worker's report:
- * - every request to a site starts at least FLOOR_GAP_MS after the previous request to that site;
+ * - every request to a site starts at least MIN_GAP_MS after the previous request to that site, and
+ *   the second at least START_GAP_MS after the first;
  * - each batch's result holds exactly its own URLs, under its own check id, and nothing of another's.
  */
 
@@ -130,9 +131,9 @@ describe('batches at once on distinct sites', () => {
           plans.forEach((plan, i) => {
             const ts = starts.get(siteKeyOf(`https://${hostOf(i)}/`))!;
             // The floor, and after robots.txt is read this site's own Crawl-delay, never another's.
-            const own = Math.max(FLOOR_GAP_MS, plan.crawlDelayS * 1000);
+            const own = Math.max(MIN_GAP_MS, plan.crawlDelayS * 1000);
             for (let k = 1; k < ts.length; k++) {
-              expect(ts[k]! - ts[k - 1]!).toBeGreaterThanOrEqual(k === 1 ? FLOOR_GAP_MS : own);
+              expect(ts[k]! - ts[k - 1]!).toBeGreaterThanOrEqual(k === 1 ? START_GAP_MS : own);
             }
           });
           // At the same time, not one after another: every site had made its first request before any made its last.
@@ -182,7 +183,7 @@ describe('batches at once on distinct sites', () => {
       return ts.slice(1).map((t, k) => t - ts[k]!);
     };
     for (let i = 1; i < plans.length; i++) {
-      for (const g of gaps(i)) expect(g).toBeLessThan(2 * FLOOR_GAP_MS);
+      for (const g of gaps(i)) expect(g).toBeLessThan(2 * START_GAP_MS);
     }
     // Site 0 waits its Crawl-delay once robots.txt is read: its own, and only its own.
     expect(

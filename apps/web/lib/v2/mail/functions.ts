@@ -29,6 +29,7 @@ import { generateReport, supabaseReportBucket, supabaseReportStore } from '../re
 import { renderPdf } from '../reports/pdf';
 import { supabaseShareFiles } from '../reports/share-store';
 import { mailPepper } from './address-hash';
+import { withheldEmailOn } from './flags';
 import { followUpHandlers } from './follow-up';
 import { supabaseFollowUpStore } from './follow-up-store';
 import { mailHandlers, reportMailHandlers } from './handlers';
@@ -64,6 +65,7 @@ export function productionMailHandlers(env: Env): MailHandlers {
     mail: mailDeps(env, sb),
     store: supabaseMailStore(sb),
     plansOpen: () => billingV2Enabled(env),
+    saysWithheld: () => withheldEmailOn(env),
     // A step has no request, so no cookie header: serverCaptureAllowed reads none (CC-26b's known gap).
     capture: (event, distinctId, properties, accountId) =>
       captureServerEvent(null, { event, distinctId, accountId, properties }),

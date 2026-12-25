@@ -50,6 +50,8 @@ export interface SlackAlertInput {
   changes: readonly MailChange[];
   /** Owner rule R4 (alert.ts `confirmationText`); absent or null when no change waited. */
   confirmation?: ConfirmationLine;
+  /** Every change is a problem an earlier alert named, now resolved (issue #537). */
+  recovery?: boolean;
 }
 
 export function slackAlertText(input: SlackAlertInput): string {
@@ -60,8 +62,11 @@ export function slackAlertText(input: SlackAlertInput): string {
   const rows = shown
     .map(rowText)
     .map((r) => `• ${r.label}: ${slackEscape(r.line)} (${slackEscape(r.detail)})`);
+  const what = input.recovery
+    ? `${plural(all.length, 'problem', 'problems')} resolved`
+    : plural(all.length, 'change', 'changes');
   return [
-    `Crawlmouse: ${count(all.length)} ${plural(all.length, 'change', 'changes')} on ${host} at the check that finished ${when}`,
+    `Crawlmouse: ${count(all.length)} ${what} on ${host} at the check that finished ${when}`,
     ...(confirmationText(input.confirmation) ? [confirmationText(input.confirmation)!] : []),
     ...rows,
     ...(more ? [`And ${count(more)} more.`] : []),

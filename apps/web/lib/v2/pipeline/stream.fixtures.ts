@@ -22,6 +22,8 @@ export interface RowSpec {
   outcome?: CrawlPage['outcome'];
   /** Characters of served text the row carries. */
   text?: number;
+  /** The canonical the page declares; none when not given, as the recorded row has none. */
+  canonical?: string;
 }
 
 /**
@@ -44,6 +46,10 @@ export function row(spec: RowSpec): CrawlPage {
     links_out: links,
     timing: ms === null ? null : { dns_ms: null, connect_ms: null, ttfb_ms: null, total_ms: ms },
     raw_text: spec.text === undefined ? ROW.raw_text : 'x'.repeat(spec.text),
+    canonical_declared:
+      spec.canonical === undefined
+        ? ROW.canonical_declared
+        : { href: spec.canonical, url: spec.canonical },
   };
 }
 

@@ -66,13 +66,18 @@ afterEach(() => {
 
 describe('supabaseMintDeps', () => {
   it('reads the user, the check and the membership through the caller’s session', async () => {
+    const coverage = { stopped: { at_cap: true }, jobs: { crawl: true, crawler_tests: true } };
     const session = client('session', {
-      data: { site_id: 'site-1', status: 'finished' },
+      data: { site_id: 'site-1', status: 'partial', coverage },
       error: null,
     });
     const deps = supabaseMintDeps(session, client('admin', { data: null, error: null }), null);
     expect(await deps.user()).toEqual({ id: 'u-1' });
-    expect(await deps.checkAsCaller(CHECK)).toEqual({ siteId: 'site-1', status: 'finished' });
+    expect(await deps.checkAsCaller(CHECK)).toEqual({
+      siteId: 'site-1',
+      status: 'partial',
+      coverage,
+    });
     await deps.isMemberForSite('site-1');
     expect(calls).toEqual([
       'session.from:checks',
