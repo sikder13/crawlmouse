@@ -287,7 +287,10 @@ export function assemble(
   const pages_discovered = rowUrls.size + unread.length;
   // A crawl the planner would go on with was not run to its end (CC-20b stopped it, or lost a batch).
   const crawlOpen = nextCrawlBatch(input.seeds, batches.crawl, input.check.page_cap) !== null;
-  const status = decideStatus(batches, crawlOpen ? ['crawl'] : []);
+  // One it would go on with but for the page cap stopped at the cap, with URLs left (S-511).
+  const capped =
+    !crawlOpen && nextCrawlBatch(input.seeds, batches.crawl, Number.POSITIVE_INFINITY) !== null;
+  const status = decideStatus(batches, crawlOpen ? ['crawl'] : [], capped);
   const sitemap = crawlable
     .filter((s) => s.source === 'sitemap')
     .map((s) => canonicalizeUrl(s.url));

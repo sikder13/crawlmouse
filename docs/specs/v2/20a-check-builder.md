@@ -56,7 +56,7 @@ The structure detectors' `client_rendered` input (SPEC 16; OPERATING-RULES §5) 
 
 ## Status
 
-A check is `partial` when a batch carries a reason marked partial below, when the crawl planner still has URLs to fetch (`nextCrawlBatch` is not null: the crawl was stopped, or a batch was lost), or when a page the sample planned has no crawler test. The structure detectors read `partial` as "the crawl was cut short" (`detectors/scope.ts` `isTruncated`), so they are told `partial` only for a reason marked as cutting the crawl on a crawl batch, or for a crawl the planner would go on with.
+A check is `partial` when a batch carries a reason marked partial below, when the crawl planner still has URLs to fetch (`nextCrawlBatch` is not null: the crawl was stopped, or a batch was lost), when the crawl stopped at its page cap with URLs left to ask (`coverage.stopped.at_cap`; both jobs finished, so it is not deferred and its changes are compared), or when a page the sample planned has no crawler test. The structure detectors read `partial` as "the crawl was cut short" (`detectors/scope.ts` `isTruncated`), so they are told `partial` only for a reason marked as cutting the crawl on a crawl batch, or for a crawl the planner would go on with.
 
 | Reason                    | Check    | Cuts the crawl | Why                                                                                      |
 | ------------------------- | -------- | -------------- | ---------------------------------------------------------------------------------------- |

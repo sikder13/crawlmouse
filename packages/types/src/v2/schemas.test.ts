@@ -783,7 +783,7 @@ const CASES: RuleCase[] = [
   },
   {
     rule: 'check_coverage_jobs',
-    breaks: 'a partial check whose every job finished',
+    breaks: 'a partial check below its page cap whose every job finished',
     schema: CheckSchema,
     input: () => ({
       ...partial(),
@@ -2566,6 +2566,37 @@ describe('CC-17 contract additions', () => {
     for (const entry of ['readable', '0F1E000000000001', '0f1e00000000001', '']) {
       expect(EffectSchema.safeParse(waiting([entry])).success, entry).toBe(false);
     }
+  });
+});
+
+describe('S-511: a check whose crawl stopped at its page cap', () => {
+  const atCap = (
+    c: ReturnType<typeof check>,
+    jobs: { crawl: boolean; crawler_tests: boolean },
+  ) => ({
+    ...c,
+    coverage: {
+      ...c.coverage!,
+      jobs,
+      stopped: { page_cap: 500, at_cap: true, time_ran_out: false, site_stopped: false },
+    },
+  });
+
+  it('parses partial with both jobs done, and with its crawler tests not done', () => {
+    for (const crawler_tests of [true, false]) {
+      const c = atCap(partial(), { crawl: true, crawler_tests });
+      expect(CheckSchema.safeParse(c).error?.issues).toBeUndefined();
+    }
+  });
+
+  it('parses finished, as a check of exactly its cap’s pages and one stored before this are', () => {
+    const c = atCap(finished(), { crawl: true, crawler_tests: true });
+    expect(CheckSchema.safeParse(c).error?.issues).toBeUndefined();
+  });
+
+  it('does not parse finished with a job not done', () => {
+    const c = atCap(finished(), { crawl: true, crawler_tests: false });
+    expect(CheckSchema.safeParse(c).success).toBe(false);
   });
 });
 

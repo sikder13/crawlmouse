@@ -43,6 +43,12 @@ afterEach(() => {
 
 const cancelButton = () =>
   [...host.querySelectorAll('button')].find((b) => b.textContent === 'Cancel this audit');
+const press = (label: string) =>
+  act(() => [...host.querySelectorAll('button')].find((b) => b.textContent === label)!.click());
+const cancelAndConfirm = () => {
+  press('Cancel this audit');
+  press('Yes, cancel');
+};
 const settle = () => act(async () => void (await Promise.resolve()));
 const respond = (status: number) => {
   answer = Promise.resolve(new Response('{}', { status }));
@@ -55,10 +61,21 @@ describe('DeferredCancel (R1)', () => {
     expect(host.textContent).not.toContain(CANCEL_FAILED);
   });
 
-  it('Cancel posts to the cancel route, is held while it goes, then asks the page again', async () => {
+  it('Cancel asks first, and "Keep the audit" cancels nothing', async () => {
+    press('Cancel this audit');
+    expect(host.querySelector('[role="group"]')?.textContent).toContain('Cancel this audit?');
+    expect(fetched).toEqual([]);
+    press('Keep the audit');
+    await settle();
+    expect(host.querySelector('[role="group"]')).toBeNull();
+    expect(cancelButton()!.disabled).toBe(false);
+    expect(fetched).toEqual([]);
+  });
+
+  it('confirmed, it posts to the cancel route, is held while it goes, then asks the page again', async () => {
     let release!: (r: Response) => void;
     answer = new Promise((r) => (release = r));
-    act(() => cancelButton()!.click());
+    cancelAndConfirm();
     expect(fetched).toEqual([{ url: `/api/checks/${CHECK}/cancel`, init: { method: 'POST' } }]);
     expect(cancelButton()!.disabled).toBe(true);
     await act(async () => release(new Response('{}', { status: 200 })));
@@ -70,7 +87,7 @@ describe('DeferredCancel (R1)', () => {
 
   it('a check that ended before the cancel arrived (409) asks the page again too', async () => {
     respond(409);
-    act(() => cancelButton()!.click());
+    cancelAndConfirm();
     await settle();
     await settle();
     expect(refresh).toHaveBeenCalledTimes(1);
@@ -79,7 +96,7 @@ describe('DeferredCancel (R1)', () => {
 
   it('says when a cancel did not go through, and asks nothing', async () => {
     respond(500);
-    act(() => cancelButton()!.click());
+    cancelAndConfirm();
     await settle();
     await settle();
     const status = host.querySelector('[role="status"]');
@@ -89,7 +106,7 @@ describe('DeferredCancel (R1)', () => {
 
   it('says so when the request itself fails', async () => {
     answer = Promise.reject(new Error('offline'));
-    act(() => cancelButton()!.click());
+    cancelAndConfirm();
     await settle();
     await settle();
     expect(host.querySelector('[role="status"]')?.textContent).toBe(CANCEL_FAILED);

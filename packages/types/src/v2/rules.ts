@@ -94,7 +94,7 @@ export const RULES = {
     'a job has a latest finish only while it runs, and its expected finish is not after it',
   ),
   check_coverage_jobs: two(
-    'coverage.jobs, when known, says both jobs finished exactly when the check is finished',
+    'coverage.jobs, when known, says both jobs finished exactly when the check is finished, or is partial at its page cap',
   ),
   check_both_grades: one('a finished check carries both grades'),
   check_grades_when_ended: one('only a finished or partial check carries grades'),

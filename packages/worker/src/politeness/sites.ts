@@ -1,5 +1,6 @@
 import type { Clock } from '../clock.js';
-import { SiteLimiter } from './limiter.js';
+import { MAX_BACKOFF_GAP_MS, SiteLimiter } from './limiter.js';
+import type { PaceSignal } from './pace.js';
 import { retryAfterMs } from '../fetch/retry-after.js';
 import { politenessKeyOf } from './site-key.js';
 
@@ -10,10 +11,13 @@ import { politenessKeyOf } from './site-key.js';
  *
  * A 429 is a request to slow down, not a refusal (inbox 048). The site's next request waits for its
  * Retry-After, or for a back-off that doubles with each 429 in a row when it sends none, at most
- * MAX_WAIT_MS either way. The gap between requests then doubles, up to MAX_BACKOFF_GAP_MS, and stays
- * raised for as long as the worker holds the site (it forgets a site idle for SITE_IDLE_FORGET_MS
- * that no running batch can have used; see `sweep`).
+ * MAX_WAIT_MS either way. The gap between requests then doubles, up to MAX_BACKOFF_GAP_MS.
  * Any other answer but a redirect ends the run of 429s; the gap does not come back down with it.
+ *
+ * The gap follows how the site answers (E-3, `recordPace`, pace.ts): other signs of struggling double
+ * it too, and it comes down a step at a time while the site answers fast and well. The worker keeps
+ * the gap for as long as it holds the site (it forgets a site idle for SITE_IDLE_FORGET_MS that no
+ * running batch can have used; see `sweep`).
  * A continuation's batch may raise the gap too, with its `pace` (`pace`); that also only raises it.
  *
  * What counts as a challenged page is decided by the caller: in a crawl batch it is a page whose
@@ -31,8 +35,6 @@ export const STOP_AFTER_429S = 6;
 export const BACKOFF_FIRST_MS = 2_000;
 /** The longest a 429 makes the site wait, whatever its Retry-After asks. */
 export const MAX_WAIT_MS = 60_000;
-/** The slowest pace a run of 429s brings a site to: one request start in this long. */
-export const MAX_BACKOFF_GAP_MS = 8_000;
 /** How many more times a page that answered 429 is asked for, after its wait. */
 export const RETRIES_ON_429 = 2;
 export const STOP_AFTER_CHALLENGED_PAGES = 4;
@@ -108,9 +110,10 @@ export class Sites {
 
   /**
    * R1, owner choice (a): a continuation's batch asks its site more gently than the check's first
-   * run did. Raises the site's gap to `minGapMs`, held at MAX_BACKOFF_GAP_MS. It only raises
-   * (`SiteLimiter.raiseGapMs`), so a larger Crawl-delay or 429 back-off is kept; it does not move a
-   * start a 429's wait holds, and it does not touch a stop.
+   * run did. Raises the site's gap to `minGapMs`, held at MAX_BACKOFF_GAP_MS, and keeps it from coming
+   * below that however well the site answers. It only raises (`SiteLimiter.raiseGapMs`), so a larger
+   * Crawl-delay or 429 back-off is kept; it does not move a start a 429's wait holds, and it does not
+   * touch a stop.
    */
   pace(key: string, minGapMs: number): void {
     this.site(key).limiter.raiseGapMs(Math.min(MAX_BACKOFF_GAP_MS, minGapMs));
@@ -139,8 +142,24 @@ export class Sites {
     const asked = retryAfterMs(retryAfter, this.clock.now());
     const wait = Math.min(MAX_WAIT_MS, Math.max(0, asked ?? backoff));
     s.limiter.pauseUntil(this.clock.now() + wait);
-    s.limiter.raiseGapMs(Math.min(MAX_BACKOFF_GAP_MS, s.limiter.gapMs() * 2));
+    s.limiter.struggled();
     if (r.responses429 >= STOP_AFTER_429S) this.stop(r, 'three_429_responses');
+  }
+
+  /**
+   * What an answer other than a 429 says about the site's pace (pace.ts). A struggling site is also
+   * waited out for its Retry-After when it sent one, at most MAX_WAIT_MS; without one, the doubled gap
+   * is the whole of the slowdown.
+   */
+  recordPace(key: string, signal: PaceSignal, retryAfter?: string): void {
+    const { limiter } = this.site(key);
+    if (signal === 'fast') limiter.wentWell();
+    else if (signal === 'other') limiter.endFastRun();
+    else if (signal === 'struggling') {
+      const asked = retryAfterMs(retryAfter, this.clock.now());
+      if (asked !== null) limiter.pauseUntil(this.clock.now() + Math.min(MAX_WAIT_MS, asked));
+      limiter.struggled();
+    }
   }
 
   /** Any answer but a 429 to a request of this class that counts ends the class's run of 429s. */

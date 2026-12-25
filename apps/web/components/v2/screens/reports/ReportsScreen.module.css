@@ -105,6 +105,16 @@
 
 /* DESIGN-LOCK §7.7: the three options stack on a phone. */
 @media (max-width: 760px) {
+  /* The new link's address is one line, cut with an ellipsis; selecting or copying takes it all. */
+  .madeLink code {
+    display: block;
+    max-width: 260px;
+    margin-left: auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .options {
     grid-template-columns: minmax(0, 1fr);
   }
