@@ -65,6 +65,10 @@ export const OPTIONAL_ENV: Why = {
     'unset grades each new check at GRADE_VERSION (2.0.0) as before; `1` creates it at 2.1.0, Readable as a point over Readable groups (CTO note 058, lib/v2/readable-point.ts); on on staging only until the owner signs the panel',
   V2_AI_LETTER_THREE_PARTS:
     'unset grades the AI letter from its four parts as before; `1` creates each new check at 2.2.0 (2.3.0 with V2_READABLE_POINT), the letter from Access, Readable and Signals × 100/80, content checks not yet in the score (CTO notes 058 and 061, lib/v2/ai-letter.ts); on on staging only until the owner signs the panel',
+  V2_RECOVERY_NOTICES:
+    'unset sends no recovery notice; `1` lets an alert rule also send when a problem it alerted on is resolved (issue #537, lib/v2/mail/flags.ts)',
+  V2_WITHHELD_EMAIL:
+    'unset sends the check-notify email as before; `1` has it say when a score was withheld (issue #537, lib/v2/mail/flags.ts)',
   ADMIN_SECRET: 'unset, the admin takedown route refuses every request (closed by default)',
   DEPLOY_HOOK_SECRET:
     'unset or under 32 characters, every deploy hook answers 503 not_configured (closed by default)',
