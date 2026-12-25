@@ -471,6 +471,27 @@ describe('the site’s public link (F-123)', () => {
     );
     expect(row(partial)!.publicLink!.mintCheckId).toBeNull();
   });
+
+  it('a latest check partial for its page cap alone is offered a link, as a finished one is (S-511)', () => {
+    const capped = {
+      ...noLinks,
+      checks: noLinks.checks.map((c) =>
+        c.id === latestCheck.id
+          ? {
+              ...c,
+              status: 'partial' as const,
+              coverage: {
+                ...c.coverage!,
+                stopped: { page_cap: 500, at_cap: true, time_ran_out: false, site_stopped: false },
+                jobs: { crawl: true, crawler_tests: true },
+              },
+            }
+          : c,
+      ),
+    };
+    expect(row(capped)!.value).toBe(SITE_COPY.publicLink.none);
+    expect(row(capped)!.publicLink!.mintCheckId).toBe(latestCheck.id);
+  });
 });
 
 describe('the head’s facts card (v2-site.html, "This check")', () => {

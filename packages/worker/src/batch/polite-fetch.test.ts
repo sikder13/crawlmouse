@@ -3,7 +3,7 @@ import net from 'node:net';
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createFetcher, type Fetcher } from '../fetch/fetcher.js';
+import { createFetcher, MAX_REQUEST_MS, type Fetcher } from '../fetch/fetcher.js';
 import { CRAWL } from '../identities.js';
 import { START_GAP_MS } from '../politeness/limiter.js';
 import {
@@ -170,6 +170,15 @@ describe('politeFetch: budgets and stops', () => {
     await politeFetch(ctx, 'https://example.com/a', CRAWL, { offSite: 'stop' });
     await politeFetch(ctx, 'https://example.com/b', CRAWL, { offSite: 'stop' });
     expect(fetcher.calls.map((c) => c.limits.maxBytes)).toEqual([1000, 300]);
+  });
+
+  it('gives a request started just inside the time budget its whole ceiling (S-511)', async () => {
+    const clock = new InstantClock();
+    const fetcher = fakeFetcher(clock, () => ({ status: 200 }));
+    const ctx = context(fetcher, clock, { ...roomy, max_seconds: 10 });
+    clock.advance(9_999);
+    await politeFetch(ctx, 'https://example.com/', CRAWL, { offSite: 'stop' });
+    expect(fetcher.calls.map((c) => c.limits.deadlineMs)).toEqual([MAX_REQUEST_MS]);
   });
 
   it('refuses the request once the time budget is spent', async () => {

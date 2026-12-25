@@ -121,6 +121,10 @@ const INVENTORY: [entry: string, why: string][] = [
     "ARRAY slice of a fix's events in time order, up to the one that reopened it, to find the last marking done before it (F-254); no string is cut.",
   ],
   [
+    'apps/web/lib/v2/monitor/alert-rules.ts :: const open = new Set(rows.slice(since + 1).map((r) => r.id));',
+    'ARRAY slice of the earlier change rows of one problem in time order, to those after it was last resolved; only their ids are read, to match them with the alerts sent (S-537). No string is cut, and nothing from it is persisted or rendered.',
+  ],
+  [
     'apps/web/lib/v2/pipeline/persist.ts :: out.push(chunk.slice(i, i + maxRows) as T[]);',
     'array slice \u2014 cannot split a surrogate pair',
   ],
@@ -203,6 +207,18 @@ const INVENTORY: [entry: string, why: string][] = [
   [
     'apps/web/lib/v2/pipeline/test-support/cdn-storage.ts :: .map((k) => ({ name: k.slice(prefix.length) }))',
     'STRING slice of an object key past its directory prefix, in the Storage double (note 103): keys are the evidence paths a test wrote, never crawled text, and nothing is persisted or rendered.',
+  ],
+  [
+    'apps/web/lib/v2/pipeline/test-support/load-test/local-sites.ts :: at === 0 ? paths.map((_, i) => link(i)).slice(1) : [link(0), link(at - 1), link(at + 1)];',
+    "ARRAY slice of the links a load test site's home page carries, every one but the link to itself: whole strings the test built, none is cut (issue #512).",
+  ],
+  [
+    "apps/web/lib/v2/pipeline/test-support/load-test/local-sites.ts :: return `<a href=\"${to}\">Read about ${to === '/' ? 'this site' : to.slice(1).replace('/', ' ')}</a>`;",
+    'STRING slice of a path the load test made (`pathsOf`: a fixed section name and a number, ASCII), to drop its leading `/` for a link text. Its own local site serves it; it is not text read from a crawl, and the cut is after an ASCII character (issue #512).',
+  ],
+  [
+    'apps/web/lib/v2/pipeline/test-support/load-test/run.ts :: const { options, out } = loadArgs(process.argv.slice(2));',
+    "ARRAY slice of the load test command's own arguments, past the node binary and the script path: no string is cut (issue #512).",
   ],
   [
     'apps/web/lib/v2/ledger/write.ts :: for (const checkId of ids.slice(0, limit)) {',

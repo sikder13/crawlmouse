@@ -31,6 +31,7 @@ import {
   weekdayLong,
   weekdayTimeZoned,
 } from '../format';
+import { publishable } from '../reports/publishable';
 import { aiWithheldSummary } from '../sentences';
 import { siteHeadline } from './site-headline';
 
@@ -858,13 +859,14 @@ export function siteView(
   const edit = (label: string, inputs: readonly ActionInput[]) =>
     manage ? action('editSite', label, { id: site.id }, { inputs }) : null;
   const canCompete = v.gates.competitorsPerSite > 0;
-  // Only a finished check mints, and `seat_may('mint_report')` holds for the roles that run sites.
+  // Only a `publishable` check mints, and `seat_may('mint_report')` holds for the roles that run sites.
+  const canPublish = publishable(result);
   const latestHidden = link.hiddenCheckIds.includes(result.id);
   const mintCheckId =
     manage &&
     link.gate === 'open' &&
     !latestHidden &&
-    result.status === 'finished' &&
+    canPublish &&
     !publicLinks.some((r) => r.covers_check_ids.includes(result.id))
       ? result.id
       : null;
@@ -1090,7 +1092,7 @@ export function siteView(
         ...(publicLink?.public_slug ||
         mintCheckId ||
         // A partial latest check cannot be published: the row says so rather than vanish (D-14).
-        (manage && (link.gate !== 'open' || latestHidden || result.status === 'partial'))
+        (manage && (link.gate !== 'open' || latestHidden || !canPublish))
           ? [
               {
                 label: 'Public link',
@@ -1100,7 +1102,7 @@ export function siteView(
                     ? SITE_COPY.publicLink[link.gate]
                     : latestHidden
                       ? SITE_COPY.publicLink.hiddenLatest
-                      : result.status === 'partial'
+                      : !canPublish
                         ? SITE_COPY.publicLink.partialLatest
                         : SITE_COPY.publicLink.none,
                 mono: Boolean(publicLink?.public_slug),

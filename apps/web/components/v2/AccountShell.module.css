@@ -10,6 +10,11 @@
    the build emits the two stylesheets in: at equal weight the production build once put `.shell`
    last, and the rail became a band across the top of every account screen. */
 .frame.frame {
+  /* The signed-in hairlines: in dark, strong enough to part card, table and rail from the canvas.
+     The card's line is set too: at :root it has already taken the root's line. */
+  --v2-line: var(--v2-app-line);
+  --v2-line2: var(--v2-app-line2);
+  --v2-card-line: var(--v2-app-line);
   display: grid;
   grid-template-columns: 240px minmax(0, 1fr);
   align-items: start;
@@ -298,6 +303,12 @@
   color: inherit;
   font-weight: 400;
   font-size: var(--v2-text-small);
+}
+
+/* Table drops the last row's rule under its cells; under its row header too, or the rule stops
+   partway across, against the card's edge. */
+.main table tbody tr:last-child th {
+  border-bottom: 0;
 }
 
 @media (max-width: 760px) {

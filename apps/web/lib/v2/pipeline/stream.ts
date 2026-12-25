@@ -2,11 +2,13 @@
  * The progress stream of a real check (CC-22b D5): the `ProgressEvent`s (lib/v2/progress.ts) that a
  * check's stored rows imply, and the cursor that says which of them a viewer has been sent.
  *
- * Sources. A crawl batch's stored result gives `page_fetched` and `page_linked`; the check's row
+ * Sources. A crawl batch's stored result gives `page_fetched` and `page_linked`, and a `finding` for
+ * each fix its pages already show (`earlyFindings`, the engine's build/early.ts); the check's row
  * gives `stage`, `counts` and `ended`. While a crawl batch runs, the worker's progress gives the same
  * `page_fetched` and `page_linked` early (`liveEvents`) and adds to `counts` (`withLiveCounts`). No
- * `pages_estimated`, `page_classified`, `crawler_verdict`,
- * `finding` or `graded` event is derived: nothing stored while a check runs holds them.
+ * `pages_estimated`, `page_classified`, `crawler_verdict` or `graded` event is derived: nothing
+ * stored while a check runs holds them. The findings are the crawl's early ones, not the fix list:
+ * most fixes need the whole crawl, the crawler tests or the render, and are in the result alone.
  *
  * Order within one poll: each new batch's events (`batchEvents`), then the row's (`checkEvents`),
  * so the map has its pages before a `grading` stage could close it (progress.ts, `reduce`).
@@ -17,6 +19,7 @@
  * not observe them start.
  */
 import { gunzipSync } from 'node:zlib';
+import { earlyFindings } from '@crawlmouse/engine/v2/pipeline';
 import {
   BatchResultSchema,
   type Check,
@@ -308,8 +311,9 @@ function fetchedEvent(page: Page, at_ms: number): ProgressEvent | null {
 /**
  * One stored crawl batch's events: a `page_fetched` for each fetched row that can fill one, in the
  * order the rows were fetched, each followed by a `page_linked` for the first link in this batch
- * to each page its links reach. A link from a page to itself is not sent. The cursor moves to the
- * batch whether or not it gave an event.
+ * to each page its links reach. A link from a page to itself is not sent. Then a `finding` for each
+ * fix the batch shows by itself, stamped with its last page. The cursor moves to the batch whether or
+ * not it gave an event.
  */
 export function batchEvents(
   cursor: Cursor,
@@ -347,6 +351,7 @@ export function batchEvents(
     }
     // Links found on a page with no fetched row of its own here (a redirect's landing page).
     linksFrom(null);
+    for (const f of earlyFindings(batch.result)) events.push({ type: 'finding', at_ms: at, ...f });
   }
   return { events, cursor: { ...cursor, batch: batch.batch, at } };
 }

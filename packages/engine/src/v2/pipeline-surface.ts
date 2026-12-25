@@ -32,6 +32,8 @@ export type {
   StatusDecision,
 } from './build/index.js';
 export { nothingReadReason } from './build/nothing-read.js';
+// The fixes one stored crawl batch already shows, for the waiting screen (apps/web stream.ts).
+export { earlyFindings, type EarlyFinding } from './build/early.js';
 export {
   boundedEdges,
   LARGE_CHECK_OTHER_EDGES_PER_PAGE,

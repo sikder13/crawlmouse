@@ -136,6 +136,54 @@
   visibility: hidden;
 }
 
+/* The first finding of a real check, over the stage. One height whatever it holds, so nothing under it
+   moves as the finding lands or goes (a layout shift otherwise). On a phone it grows for a long
+   address (below). */
+.early {
+  display: flex;
+  align-items: center;
+  gap: 4px 16px;
+  height: 44px;
+  padding: 0 clamp(16px, 3vw, 44px);
+  box-sizing: border-box;
+  border-top: 1px solid var(--v2-m2-line);
+  font-size: 14.5px;
+  line-height: 20px;
+  color: var(--v2-m2-fg);
+}
+
+/* Nothing in it: the room is held, and no empty box is drawn. */
+.earlyEmpty {
+  border-top-color: transparent;
+}
+
+.earlyLine {
+  display: flex;
+  gap: 12px;
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0;
+}
+
+.earlyLabel {
+  flex: none;
+  font-weight: 600;
+}
+
+/* A crawled address can be any length: cut by the box here, whole in the text. A phone wraps it. */
+.earlyText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.earlyMore {
+  flex: none;
+  margin: 0;
+  color: var(--v2-m2-fg2);
+}
+
 /* The stage: the map, full width, with the words over its top and the key under it. */
 .stage {
   position: relative;
@@ -145,6 +193,11 @@
   border-bottom: 1px solid var(--v2-m2-line);
   overflow: hidden;
   isolation: isolate;
+}
+
+/* A real check's stage gives the finding's band its 44px, so both fit the window as the stage did. */
+.stageLive {
+  height: clamp(560px, calc(100svh - 56px - 56px - 44px), 820px);
 }
 
 .map {
@@ -766,6 +819,39 @@
      to take a whole-page picture stops growing (a stage tied to the window would grow with it). */
   .stage {
     height: clamp(600px, calc(100svh - 56px - 48px), 820px);
+  }
+
+  .stageLive {
+    height: clamp(600px, calc(100svh - 56px - 48px - 84px), 820px);
+  }
+
+  /* The label and the count on the first line, the finding under them, whole. Room for two lines of
+     it is held; a longer address makes the band taller. */
+  .early {
+    position: relative;
+    align-items: flex-start;
+    height: auto;
+    min-height: 84px;
+    padding: 10px 16px;
+    font-size: 14px;
+  }
+
+  .earlyLine {
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .earlyText {
+    overflow: visible;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .earlyMore {
+    position: absolute;
+    top: 10px;
+    right: 16px;
   }
 
   /* The cancel question and its two buttons are wider than what the way back leaves: they take a
