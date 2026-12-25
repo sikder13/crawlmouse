@@ -137,6 +137,7 @@ function Pro({ pro }: { pro: FreeView['pro'] }) {
     <Card as="section" className={shared.panel} data-v2-free-pro="">
       <CardHead title={pro.title} sub={pro.line}>
         <ActionControl action={pro.action} size="md" />
+        {pro.buy ? <ActionControl action={pro.buy} size="md" /> : null}
       </CardHead>
       <dl className={styles.proRows}>
         {pro.rows.map((r) => (

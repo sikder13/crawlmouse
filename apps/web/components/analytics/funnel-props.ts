@@ -80,7 +80,8 @@ export type UpgradeTrigger =
   | 'more_fixes'
   | 'competitor'
   | 'hidden_findings'
-  | 'csv_export';
+  | 'csv_export'
+  | 'pdf_export';
 
 /** Which upsell it is (`surface`). */
 export type UpgradeSurface =
@@ -89,6 +90,8 @@ export type UpgradeSurface =
   | 'result_competitor'
   | 'fix_wall'
   | 'segment_fixes'
+  | 'segment_export'
+  | 'result_header'
   | 'audit_card';
 
 export type UpgradeClickProps = {
