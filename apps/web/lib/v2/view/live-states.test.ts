@@ -84,6 +84,12 @@ describe('dashboardView with no site: day 0', () => {
     expect(f.header.line).toBe('Fri 30 Oct · 0 sites');
     expect(f.sites.add!.label).toBe('Add a site · 0 of 1 on Free');
     expect(f.startPro?.start.route).toBe('/api/billing/pro-trial/start');
+    // Pro bought directly, beside it (#498).
+    expect(f.startPro?.buy).toMatchObject({
+      label: 'Buy Pro, $19 a month',
+      route: '/api/billing/checkout',
+      fields: { plan: 'pro', interval: 'month', accountId: ACCOUNT },
+    });
   });
 });
 
