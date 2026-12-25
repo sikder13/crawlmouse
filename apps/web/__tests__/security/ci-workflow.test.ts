@@ -952,7 +952,7 @@ describe('the visual set waits for the fast checks', () => {
       'MIGRATIONS',
     ] as const;
     const runFast = (over: Partial<Record<(typeof names)[number], string>>) => {
-      const env: Record<string, string> = {
+      const env: NodeJS.ProcessEnv = {
         NODE_ENV: 'test',
         PATH: process.env.PATH ?? '/usr/bin:/bin',
       };
