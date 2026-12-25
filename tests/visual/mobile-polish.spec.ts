@@ -92,7 +92,16 @@ async function recordCopies(page: Page) {
   });
 }
 
-for (const [name, path, address, copy, region] of [
+/**
+ * The base URL of this run, by the rule of siteOrigin() (apps/web/lib/site-url.ts). Written out
+ * here, not imported, so the test does not take its expected address from the code under test.
+ */
+const baseUrl = () =>
+  (process.env.NEXT_PUBLIC_BASE_URL?.trim() || 'https://crawlmouse.com').replace(/\/+$/, '');
+
+// The last entry is what Copy writes for the address shown: the site page links to this run's own
+// base URL, and Reports puts https:// before the address it shows.
+for (const [name, path, address, copy, region, copied] of [
   [
     'site settings',
     SITE,
@@ -103,6 +112,7 @@ for (const [name, path, address, copy, region] of [
         .first(),
     'Copy link',
     (page: Page) => page.getByRole('row', { name: /^Public link/ }),
+    (shown: string) => `${baseUrl()}${shown.slice(shown.indexOf('/r/'))}`,
   ],
   [
     'Pro reports',
@@ -110,6 +120,7 @@ for (const [name, path, address, copy, region] of [
     (page: Page) => page.getByText(/^crawlmouse\.com\/r\//).first(),
     'Copy the link',
     (page: Page) => page.getByRole('region', { name: 'Public links' }),
+    (shown: string) => `https://${shown}`,
   ],
 ] as const) {
   test(`a long address is one cut line at 390px and Copy takes all of it: ${name}`, async ({
@@ -119,8 +130,9 @@ for (const [name, path, address, copy, region] of [
     await recordCopies(page);
     await openPreview(page, path);
     const el = address(page);
-    const full = `https://${await el.textContent()}`;
-    expect(full).toMatch(/^https:\/\/crawlmouse\.com\/r\/.+/);
+    const shown = (await el.textContent())!;
+    expect(shown).toMatch(/^crawlmouse\.com\/r\/.+/);
+    const full = copied(shown);
     const handle = (await el.elementHandle())!;
 
     const drawn = await lengthen(el);
