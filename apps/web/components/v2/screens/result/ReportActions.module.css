@@ -1,0 +1,26 @@
+.said {
+  font-size: var(--v2-text-micro);
+  color: var(--v2-fg2);
+}
+
+/* Empty, it takes no room but stays in the accessibility tree, so a later message is read. */
+.said:empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.url {
+  font-family: var(--v2-font-mono);
+  font-size: var(--v2-text-micro);
+  overflow-wrap: anywhere;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}

@@ -95,6 +95,32 @@
   padding: 0 0 0 8px;
 }
 
+/* Cancel, and the question it opens in its place (CancelControl): the box draws nothing itself, and
+   its buttons take the bar's frame. */
+.crumbActions > .cancel {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  padding: 0;
+}
+
+.crumbActions > .cancel > button {
+  border: 1px solid var(--v2-m2-line);
+  padding: 0 14px;
+}
+
+.crumbActions > .cancel > button:hover {
+  border-color: var(--v2-m2-ctl);
+}
+
+.cancelAsk {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--v2-m2-fg);
+}
+
 .oneWidth {
   display: inline-grid;
   justify-items: center;
@@ -740,6 +766,20 @@
      to take a whole-page picture stops growing (a stage tied to the window would grow with it). */
   .stage {
     height: clamp(600px, calc(100svh - 56px - 48px), 820px);
+  }
+
+  /* The cancel question and its two buttons are wider than what the way back leaves: they take a
+     line of their own under it. */
+  .crumbBar:has([data-v2-cancel-ask]) {
+    flex-wrap: wrap;
+  }
+
+  .crumbActions:has([data-v2-cancel-ask]) {
+    flex: 0 1 auto;
+  }
+
+  .crumbActions > .cancel[data-v2-cancel-ask] > button {
+    padding: 0 10px;
   }
 
   .map {
