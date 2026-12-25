@@ -16,11 +16,15 @@ const AT: Record<ProReportsState, string> = {
   empty: '2026-10-25T02:31:00Z',
 };
 
-export function proReportsPreview(state: ProReportsState, base: string): ProReportsView {
+export function proReportsPreview(
+  state: ProReportsState,
+  base: string,
+  site?: string,
+): ProReportsView {
   const d = structuredClone(fixture('bad-site'));
   if (state === 'empty') {
     d.accounts[0]!.state_history[0]!.since = '2026-10-25T02:30:00Z';
     d.seats[0]!.accepted_at = '2026-10-25T02:30:00Z';
   }
-  return proReportsView(d, { accountId: BAD_ACCOUNT, now: AT[state] }, {}, base);
+  return proReportsView(d, { accountId: BAD_ACCOUNT, now: AT[state] }, { site }, base);
 }

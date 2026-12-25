@@ -111,6 +111,22 @@ describe('BatchResultSchema', () => {
     expect(parses({ links: [], not_kept: 0, more: 1 })).toBe(false);
   });
 
+  it('parses a result with the pace of each site, and one from a worker that sends none (E-3)', () => {
+    const pace = {
+      site: 'a.test',
+      requests: 2,
+      gap_ms_first: 500,
+      gap_ms_min: 450,
+      gap_ms_max: 1000,
+      gap_ms_last: 1000,
+      slowdowns: 1,
+    };
+    const parses = (pacing: unknown) => BatchResultSchema.safeParse({ ...crawl, pacing }).success;
+    expect([parses([pace]), parses([]), parses(undefined)]).toEqual([true, true, true]);
+    expect(parses([{ ...pace, not_in_the_contract: 1 }])).toBe(false);
+    expect(parses([{ ...pace, gap_ms_min: -1 }])).toBe(false);
+  });
+
   it('refuses a result of neither kind', () => {
     expect(BatchResultSchema.safeParse({ ...crawl, kind: 'render' }).success).toBe(false);
   });

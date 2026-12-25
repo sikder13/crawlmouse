@@ -345,7 +345,7 @@ const ROWS: readonly RowInput[] = [
     trigger: 'email.requested',
     steps: 1,
     stepsHow: 'send',
-    stepAt: [119],
+    stepAt: [121],
   },
   {
     file: 'inngest/mail.ts',
@@ -356,7 +356,7 @@ const ROWS: readonly RowInput[] = [
     trigger: 'check.notify_requested, check.finished, check.failed',
     steps: 1,
     stepsHow: 'send',
-    stepAt: [130],
+    stepAt: [132],
   },
   {
     file: 'inngest/mail.ts',
@@ -367,7 +367,7 @@ const ROWS: readonly RowInput[] = [
     trigger: 'fix.email_developer_requested',
     steps: 1,
     stepsHow: 'send',
-    stepAt: [141],
+    stepAt: [143],
   },
   {
     file: 'inngest/mail.ts',
@@ -378,7 +378,7 @@ const ROWS: readonly RowInput[] = [
     trigger: 'check.finished',
     steps: 1,
     stepsHow: 'capture',
-    stepAt: [159],
+    stepAt: [161],
   },
   {
     file: 'inngest/mail.ts',
@@ -399,7 +399,7 @@ const ROWS: readonly RowInput[] = [
     trigger: 'seat.invite.requested',
     steps: 1,
     stepsHow: 'send',
-    stepAt: [170],
+    stepAt: [172],
   },
   {
     file: 'inngest/mail.ts',
@@ -410,7 +410,7 @@ const ROWS: readonly RowInput[] = [
     trigger: 'report.confirmation.requested',
     steps: 1,
     stepsHow: 'send',
-    stepAt: [188],
+    stepAt: [190],
   },
   {
     file: 'inngest/mail.ts',
@@ -421,7 +421,7 @@ const ROWS: readonly RowInput[] = [
     trigger: 'report.send.requested',
     steps: 1,
     stepsHow: 'send',
-    stepAt: [201],
+    stepAt: [203],
   },
   {
     file: 'inngest/report-schedules.ts',

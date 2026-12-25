@@ -122,6 +122,7 @@ const FIELDS: Record<string, Field> = {
     origin: 'origin',
     why: 'enum',
   }),
+  'pacing[].site': 'site',
   ...row('robots[]', {
     origin: 'origin',
     identity_sent: 'identity',
@@ -424,6 +425,7 @@ describe('stored fields', () => {
       'pages[].headers[].value',
       'access_tests[].template_key',
       'findings[].site',
+      'pacing[].site',
     ]) {
       expect(seen, p).toContain(p);
     }

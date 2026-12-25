@@ -163,7 +163,7 @@ describe('the function rows against the code', () => {
     'inngest/trial-clock.ts': 6, // 70 74 83 86 103 108 (S-04)
     'inngest/billing-heartbeat.ts': 3, // 69 76 90 (S-04)
     'inngest/deletion.ts': 6, // 73 85 97 98 106 110
-    'inngest/mail.ts': 8, // 115 126 137 153 164 182 195 210
+    'inngest/mail.ts': 8, // 121 132 143 161 172 190 203 218
     'inngest/report-schedules.ts': 1, // 30
     'inngest/schedule.ts': 5, // 98 104 113 122 139
     'inngest/alerts.ts': 7, // 84 96 101 102 114 119 134 (owner rule R4)

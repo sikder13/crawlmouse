@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Fetcher } from '../fetch/fetcher.js';
 import { CRAWL, type Identity } from '../identities.js';
-import { FLOOR_GAP_MS } from '../politeness/limiter.js';
+import { MIN_GAP_MS, START_GAP_MS } from '../politeness/limiter.js';
 import { STOP_AFTER_429S, Sites } from '../politeness/sites.js';
 import { outcome } from '../test-support/outcome.js';
 import { VirtualClock } from '../test-support/virtual-clock.js';
@@ -134,7 +134,7 @@ describe('pace', () => {
       (host) => (host === A ? 'Crawl-delay: 3\n' : ''),
     );
     await h.run([request(A, 1, 4), request(B, 2, 4)]);
-    expect(Math.max(...gaps(h.seen.get(B)!))).toBe(FLOOR_GAP_MS);
+    expect(Math.max(...gaps(h.seen.get(B)!))).toBe(START_GAP_MS);
     expect(Math.min(...gaps(h.seen.get(A)!))).toBeGreaterThanOrEqual(3000);
   });
 
@@ -142,7 +142,7 @@ describe('pace', () => {
     const h = harness(false, () => 'ok');
     await h.run([request(A, 1, 4), request(B, 2, 4)]);
     const all = [...h.seen.get(A)!, ...h.seen.get(B)!].sort((x, y) => x - y);
-    expect(Math.min(...gaps(all))).toBeGreaterThanOrEqual(FLOOR_GAP_MS);
+    expect(Math.min(...gaps(all))).toBeGreaterThanOrEqual(MIN_GAP_MS);
   });
 });
 
