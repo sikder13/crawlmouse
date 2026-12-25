@@ -9,7 +9,13 @@ import type { Verdict } from '@crawlmouse/types/v2';
 import { z } from 'zod';
 import type { Claim } from '../mail/ledger';
 import type { AlertContext, AlertData, AlertStore, Delivery, StoredChange } from './alerts';
-import type { AlertFixEvent, AlertRuleInput } from './alert-rules';
+import {
+  problemKey,
+  type AlertFixEvent,
+  type AlertRuleInput,
+  type EarlierAlerts,
+  type EarlierRow,
+} from './alert-rules';
 import { inLists, pagedRows } from './paged';
 
 const fail = (what: string, error: { code?: string } | null) =>
@@ -36,6 +42,64 @@ const ClaimSchema = z.union([
 
 const CHANGE_COLUMNS =
   'id, site_id, check_id, kind, subject, severity, summary, where, pages_affected, ua, fix_id, grade_deltas';
+
+/**
+ * `AlertDeps.earlier` (issue #537): for the problems this check's `resolved` rows name, the site's rows
+ * at checks before it and the alerts recorded `sent` at those checks. Reads `changes` and
+ * `alert_events` as they are. A check's rows carry its finish time as `detected_at` (engine diff.ts),
+ * so a row is earlier when it was detected before this check finished.
+ */
+export function supabaseEarlierAlerts(sb: SupabaseClient) {
+  return async (ctx: AlertContext, changes: readonly StoredChange[]): Promise<EarlierAlerts> => {
+    const resolved = changes.filter((c) => c.kind === 'resolved' && problemKey(c) !== null);
+    if (resolved.length === 0 || ctx.finishedAt === null) return { rows: [], sent: [] };
+    const fixIds = [...new Set(resolved.flatMap((c) => (c.fix_id ? [c.fix_id] : [])))];
+    const uas = [...new Set(resolved.flatMap((c) => (!c.fix_id && c.ua ? [c.ua] : [])))];
+    const found: (EarlierRow & { check_id: string })[] = [];
+    for (const [column, values] of [
+      ['fix_id', fixIds],
+      ['ua', uas],
+    ] as const) {
+      for (const list of inLists(values)) {
+        found.push(
+          ...(await pagedRows<EarlierRow & { check_id: string }>('changes', (from, to) =>
+            sb
+              .from('changes')
+              .select('id, check_id, kind, subject, ua, fix_id, detected_at')
+              .eq('site_id', ctx.siteId)
+              .in(column, list)
+              .order('id')
+              .range(from, to),
+          )),
+        );
+      }
+    }
+    const before = Date.parse(ctx.finishedAt);
+    const rows = [
+      ...new Map(
+        found
+          .filter((r) => r.check_id !== ctx.checkId && Date.parse(r.detected_at) < before)
+          .map((r) => [r.id, r]),
+      ).values(),
+    ];
+    const sent: { rule_id: string; change_ids: string[] }[] = [];
+    for (const ids of inLists([...new Set(rows.map((r) => r.check_id))])) {
+      sent.push(
+        ...(await pagedRows<{ rule_id: string; change_ids: string[] }>('alert_events', (from, to) =>
+          sb
+            .from('alert_events')
+            .select('rule_id, change_ids')
+            .eq('site_id', ctx.siteId)
+            .eq('status', 'sent')
+            .in('check_id', ids)
+            .order('id')
+            .range(from, to),
+        )),
+      );
+    }
+    return { rows, sent };
+  };
+}
 
 export function supabaseAlertStore(sb: SupabaseClient): AlertStore {
   async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {

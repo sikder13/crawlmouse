@@ -776,6 +776,27 @@ describe('read (finding 3)', () => {
     expect(await s.steps.read(EVENT, CRAWL_1, SO)).toEqual(first);
   });
 
+  it('keeps the pace each site was asked at on the row, and answers a retry the same (E-3)', async () => {
+    const recorded = readRecorded('batches');
+    const pacing = [
+      {
+        site: 'example.com',
+        requests: 58,
+        gap_ms_first: 500,
+        gap_ms_min: 350,
+        gap_ms_max: 1400,
+        gap_ms_last: 1300,
+        slowdowns: 2,
+      },
+    ];
+    const s = await setup(new Map([[1, { ...renumbered(recorded[0]!, 1), pacing }]]));
+    await s.steps.post(EVENT, CRAWL_1, SO);
+    const first = await s.steps.read(EVENT, CRAWL_1, SO);
+    expect(s.batches.get(`${CHECK}:1`)).toMatchObject({ summary: { pacing } });
+    expect(first).not.toHaveProperty('pacing');
+    expect(await s.steps.read(EVENT, CRAWL_1, SO)).toEqual(first);
+  });
+
   it('gives not_found when the worker no longer holds the batch', async () => {
     const s = await setup();
     expect(await s.steps.read(EVENT, CRAWL_1, SO)).toEqual({ status: 'not_found' });

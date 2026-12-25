@@ -102,7 +102,11 @@ export function buildCheckWithStatus(
   const sampleDone = [...sampled].every((u) => tested.has(u));
   const status = sampleDone
     ? assembledOf.status
-    : decideStatus(batches, [...assembledOf.status.unfinished, 'sample']);
+    : decideStatus(
+        batches,
+        [...assembledOf.status.unfinished, 'sample'],
+        assembledOf.status.capped,
+      );
   const assembled = sampleDone
     ? assembledOf
     : { ...assembledOf, status, coverage: { ...assembledOf.coverage, jobs: status.jobs } };

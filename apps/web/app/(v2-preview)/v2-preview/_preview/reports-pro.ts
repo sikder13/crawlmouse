@@ -4,6 +4,7 @@
  * a day old ("proof", Sat 31 Oct 08:00 EDT), and before any site is added ("empty").
  */
 import { fixture } from '../../../../lib/v2/fixtures';
+import { REPORTS_COPY } from '../../../../lib/v2/copy/reports';
 import { proReportsView, type ProReportsView } from '../../../../lib/v2/view/reports-pro';
 
 const BAD_ACCOUNT = 'a0000000-0000-4000-8000-000000000001';
@@ -27,4 +28,16 @@ export function proReportsPreview(
     d.seats[0]!.accepted_at = '2026-10-25T02:30:00Z';
   }
   return proReportsView(d, { accountId: BAD_ACCOUNT, now: AT[state] }, { site }, base);
+}
+
+/** A share link as long as a real one. Its token is made up, and opens nothing. */
+const PREVIEW_SHARE_URL = 'https://crawlmouse.com/s/preview-only-not-a-real-share-token-0000000';
+
+/** The "made" state with a share link just made for the newest report, its address shown to copy. */
+export function proReportsSharePreview(base: string): ProReportsView {
+  const v = proReportsPreview('made', base);
+  const rows = v.made.rows.map((r, i) =>
+    i === 0 ? { ...r, madeLink: { label: REPORTS_COPY.madeLink, url: PREVIEW_SHARE_URL } } : r,
+  );
+  return { ...v, made: { ...v.made, rows } };
 }

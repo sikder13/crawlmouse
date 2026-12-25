@@ -113,15 +113,19 @@ Each access row names its identity: `identity_role` is `control`, `crawler` or `
 
 ## Politeness
 
-- Request starts at least 500 ms apart per registrable domain (eTLD+1, Public Suffix List with its private section), shared by every batch in the process, measured start to start. On the staging app only, `LAB_HOST_POLITENESS=1` makes each host under `lab.crawlmouse.com` its own key for the limiter and the stops; off-site is still the registrable domain.
+- Request starts are held a gap apart per registrable domain (eTLD+1, Public Suffix List with its private section), shared by every batch in the process, measured start to start. The gap starts at 500 ms. On the staging app only, `LAB_HOST_POLITENESS=1` makes each host under `lab.crawlmouse.com` its own key for the limiter and the stops; off-site is still the registrable domain.
 
-- One request in flight per site; two when the median latency of the last 20 responses is over 500 ms and no Crawl-delay raised the gap.
+- The gap follows how the site answers (E-3). 5 responses in a row that are 2xx with a first byte within 500 ms take 50 ms off it, down to 200 ms, and never below a Crawl-delay or a continuation's pace. A 429, a 503, a connection that failed (a reset), a timeout, or a first byte later than 3 s doubles it, up to 5 s; a Retry-After on a 503 is waited out, at most 1 min. Any other answer but a redirect ends the run of fast ones and leaves the gap. Declaration reads, and requests under a crawler's name, do not change it (`src/politeness/limiter.test.ts`, `src/politeness/pace.test.ts`, `src/batch/polite-fetch.test.ts`).
+
+- A batch result's `pacing` holds, for each site the batch requested, the gap at its first request, at its least and most, and after its last answer, and how many of its answers slowed the site. The app keeps it on the batch's row, in `crawl_batches.summary`.
+
+- One request in flight per site; two when the median latency of the last 20 responses is over 500 ms and the gap is at most 500 ms. A start beside a request in flight is at least 500 ms after the last.
 
 - Crawl-delay: the largest that applies to any identity the batch sends, honoured in full up to 30 s. From 10 s the batch is partial (`crawl_delay_10s_or_more`) with its coverage; above 30 s nothing but robots.txt is requested (`crawl_delay_over_limit`).
 
-- A 429 is a request to slow down. The site's next request waits for its Retry-After, or without one for a back-off from 2 s that doubles with each 429 in a row, at most 1 min either way; the gap between starts then doubles, up to 8 s, and stays raised while the worker holds the site (it forgets a site idle for 1 min); and the page is asked for again, up to 2 more times. Declaration reads, and requests under a crawler's name, do none of this.
+- A 429 is a request to slow down. The site's next request waits for its Retry-After, or without one for a back-off from 2 s that doubles with each 429 in a row, at most 1 min either way; the gap between starts then doubles, up to 5 s, and comes back down only as above while the worker holds the site (it forgets a site idle for 1 min); and the page is asked for again, up to 2 more times. Declaration reads, and requests under a crawler's name, do none of this.
 
-- A continuation's batch (R1) carries `pace: { min_gap_ms }`, from 500 ms to 8 s; a first run's carries none. Before the batch's first request, robots.txt included, the gap of each of its sites is raised to it. It only raises the gap: a larger Crawl-delay or 429 back-off is kept, a 429's wait still holds the next start, and a stop still stops (`src/politeness/sites.test.ts`, `src/batch/run.test.ts`).
+- A continuation's batch (R1) carries `pace: { min_gap_ms }`, from 500 ms to 5 s; a first run's carries none. Before the batch's first request, robots.txt included, the gap of each of its sites is raised to it, and does not come below it after. It only raises the gap: a larger Crawl-delay or 429 back-off is kept, a 429's wait still holds the next start, and a stop still stops (`src/politeness/sites.test.ts`, `src/batch/run.test.ts`).
 
 - A site is stopped for 10 min after 6 responses of 429 in a row (any other answer to a request that counts toward the stop, but a redirect, ends the run; requests under a crawler's name and declaration reads do not count), or 4 consecutive challenged pages (in a crawl batch, a challenged fetch; in an access batch, a challenged control). A batch records a stop it met or caused as a finding; it is partial with `site_stopped` only when the stop refused one of its requests.
 

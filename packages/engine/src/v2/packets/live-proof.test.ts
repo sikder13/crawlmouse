@@ -44,6 +44,23 @@ describe('the lab site, crawled over HTTP', () => {
     expect(json(render)).toBe(readFileSync(new URL('render.json', FIXTURE), 'utf8'));
   }, 60_000);
 
+  it('the recorded finish times are the adaptive pace, worked out by hand from its rules (E-3)', () => {
+    const batches = recorded('batches').map((f) => JSON.parse(f) as BatchResult);
+    const ms = (b: BatchResult) => Date.parse(b.finished_at) - Date.parse(b.started_at);
+    // 58 requests, so 57 gaps: five starts at each step from 500 ms to 250 ms, then 27 at 200 ms.
+    expect(batches[0]!.requests).toBe(58);
+    expect(ms(batches[0]!)).toBe(5 * (500 + 450 + 400 + 350 + 300 + 250) + 27 * 200);
+    // Each later batch waits a gap before its first request too, all of them at 200 ms.
+    expect(batches.slice(1).map((b) => [b.requests, ms(b)])).toEqual([
+      [12, 12 * 200],
+      [42, 42 * 200],
+      [308, 308 * 200],
+    ]);
+    expect(batches.flatMap((b) => b.pacing!.map((p) => [p.site, p.gap_ms_last]))).toEqual(
+      batches.map(() => ['built-site.test', 200]),
+    );
+  });
+
   it('with its guides’ sections left to JavaScript: the guides fix opens, and both packets fail their check', async () => {
     const proof = await liveProof();
     expect(proof).toMatch(/^## \d+\. Serve the text of guides without JavaScript$/m);
