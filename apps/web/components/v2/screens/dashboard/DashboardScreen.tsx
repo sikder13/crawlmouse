@@ -585,7 +585,10 @@ function PaidBody({ data, notice }: Props & { notice?: NoticeView | null }) {
           <CardHead title={data.startPro.title} />
           <div className={styles.startBody}>
             <p>{data.startPro.body}</p>
-            <ActionControl action={data.startPro.start} size="md" />
+            <div className={styles.startActions}>
+              <ActionControl action={data.startPro.start} size="md" />
+              {data.startPro.buy ? <ActionControl action={data.startPro.buy} size="md" /> : null}
+            </div>
           </div>
         </Card>
       ) : null}

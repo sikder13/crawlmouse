@@ -77,13 +77,15 @@ describe.each([
     expect(primaries(header)).toHaveLength(1);
   });
 
-  it('posts every form to a route CC-26b or CC-27b owns, or the rail’s sign-out, never with a GET', () => {
+  it('posts every form to a route CC-26b or CC-27b owns, or the rail’s sign-out or Feedback, never with a GET', () => {
     const routes = [
       ...Object.values(ACCOUNT_ACTIONS).map(
         (a) => new RegExp(`^${a.route.replace(/\[\w+\]/g, '[^/]+')}$`),
       ),
       // The rail's Sign out (D-23): the logout route the sign-in pages already post to.
       /^\/api\/auth\/logout$/,
+      // The rail's Feedback button without script (#499).
+      /^\/api\/feedback$/,
     ];
     const forms = [...html.matchAll(/<form [^>]*>/g)].map(([tag]) => [
       tag,
