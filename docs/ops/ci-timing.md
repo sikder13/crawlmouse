@@ -39,6 +39,7 @@ The jobs of `ci.yml` that report a check `main` does not require:
 <!-- not-required-jobs:start -->
 
 - `changes`: decides whether the visual set runs; `visual` reads its result.
+- `fast-checks`: passes only when every required check except `visual` passed; the visual set waits for it.
 - `test-web-shard`: the three shards behind `test (web)`.
 - `visual-shard`: the visual shards behind `visual`.
 - `visual-once`, `visual-production-build`, `visual-performance` and `visual-production-checks`: the checks

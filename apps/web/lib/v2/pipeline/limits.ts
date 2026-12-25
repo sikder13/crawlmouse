@@ -60,8 +60,9 @@ export const MAX_PAGE_CAP = 2000;
  * latency on top, the orchestration's simulation reads all 40 batches only from 1.7 s a page at 3 s a
  * step (1.5 does at 1 s a step; steps/time.test.ts). With the worker's done signal (PR 5a) a batch
  * is read when it ends, so a fast site finishes well inside this: it is a ceiling, not a duration.
- * The worker's limiter (packages/worker/src/politeness/limiter.ts) starts requests at least 500 ms
- * apart and lets two run at once on a slow site.
+ * The worker's limiter (packages/worker/src/politeness/limiter.ts) starts requests 500 ms apart, comes
+ * down to 200 ms on a site that answers fast and up to 5 s on one that struggles, and lets two run at
+ * once on a slow site. A site that struggles for long is not read to the cap.
  */
 export const LARGE_CRAWL_S_PER_PAGE = 1.7;
 /**
@@ -134,7 +135,7 @@ export const CRAWL_BATCH_BUDGET = {
 /**
  * R1, owner choice (a): the gap between request starts a continuation asks the worker to keep at the
  * site (`BatchPost.pace`), on every batch of either continuation. A first run sends none and starts
- * at the worker's floor, 500 ms. 850 is the largest step of 50 ms at which stage 1's crawler tests
+ * at the worker's starting gap, 500 ms. 850 is the largest step of 50 ms at which stage 1's crawler tests
  * (25 pages of the control, each testable crawler and the canary, and robots.txt on four origins:
  * 204 starts) still fit the access batch of a run whose crawl ran to its end, at a page cap of 500
  * and of 2,000, one of each poll cadence; the window is 210 s and 180 s (steps/batches.test.ts).

@@ -21,6 +21,7 @@ describe("a built check's status", () => {
       reasons: [],
       crawl_partial: false,
       unfinished: [],
+      capped: false,
       jobs: { crawl: true, crawler_tests: true },
     });
   });
@@ -33,6 +34,7 @@ describe("a built check's status", () => {
         reasons: [reason],
         crawl_partial: true,
         unfinished: [],
+        capped: false,
         jobs: { crawl: false, crawler_tests: true },
       });
     },
@@ -44,6 +46,7 @@ describe("a built check's status", () => {
       reasons: [],
       crawl_partial: false,
       unfinished: [],
+      capped: false,
       jobs: { crawl: true, crawler_tests: true },
     });
   });
@@ -55,6 +58,7 @@ describe("a built check's status", () => {
       reasons: ['budget_requests'],
       crawl_partial: false,
       unfinished: [],
+      capped: false,
       jobs: { crawl: true, crawler_tests: false },
     });
   });
@@ -76,6 +80,7 @@ describe("a built check's status", () => {
       reasons: [],
       crawl_partial: true,
       unfinished: ['crawl'],
+      capped: false,
       jobs: { crawl: false, crawler_tests: true },
     });
   });
@@ -86,18 +91,31 @@ describe("a built check's status", () => {
       reasons: [],
       crawl_partial: false,
       unfinished: ['sample'],
+      capped: false,
       jobs: { crawl: true, crawler_tests: false },
     });
   });
 
-  it('is partial exactly when a job did not finish, for any reasons on any batch and any unfinished list (owner rule R3)', () => {
+  it('is partial, with both jobs done, when the crawl stopped at its page cap with URLs left (S-511)', () => {
+    expect(decideStatus(crawlWith([]), [], true)).toEqual({
+      status: 'partial',
+      reasons: [],
+      crawl_partial: false,
+      unfinished: [],
+      capped: true,
+      jobs: { crawl: true, crawler_tests: true },
+    });
+  });
+
+  it('is partial exactly when a job did not finish or the crawl was capped, for any reasons on any batch and any unfinished list (owner rule R3)', () => {
     const reason = fc.constantFrom(...BatchPartialReasonSchema.options);
     fc.assert(
       fc.property(
         fc.array(reason, { maxLength: 3 }),
         fc.array(reason, { maxLength: 3 }),
         fc.subarray(['crawl', 'sample'] as const),
-        (onCrawl, onAccess, unfinished) => {
+        fc.boolean(),
+        (onCrawl, onAccess, unfinished, capped) => {
           const d = decideStatus(
             {
               crawl: [crawlBatch(0, [], [], [], onCrawl.length ? partial(onCrawl) : null)],
@@ -106,8 +124,9 @@ describe("a built check's status", () => {
               ],
             },
             [...unfinished],
+            capped,
           );
-          expect(d.status === 'finished').toBe(d.jobs.crawl && d.jobs.crawler_tests);
+          expect(d.status === 'finished').toBe(d.jobs.crawl && d.jobs.crawler_tests && !capped);
           expect(d.jobs.crawl).toBe(!d.crawl_partial);
           const counted = (rs: string[]) =>
             rs.some((r) => PARTIAL_RULE[r as BatchPartialReason].partial);

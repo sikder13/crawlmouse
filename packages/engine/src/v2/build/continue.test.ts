@@ -17,6 +17,7 @@ const partial = (reasons: BatchPartialReason[], unfinished: StatusDecision['unfi
     reasons,
     crawl_partial: true,
     unfinished,
+    capped: false,
     jobs: { crawl: false, crawler_tests: true },
   }) satisfies StatusDecision;
 const finished: StatusDecision = {
@@ -24,6 +25,7 @@ const finished: StatusDecision = {
   reasons: [],
   crawl_partial: false,
   unfinished: [],
+  capped: false,
   jobs: { crawl: true, crawler_tests: true },
 };
 
@@ -89,6 +91,15 @@ describe('decideContinue', () => {
       action: 'persist',
       why: 'not_continuable',
     });
+  });
+
+  it('persists a crawl that stopped at its page cap: a later run would stop at the same page (S-511)', () => {
+    const capped: StatusDecision = { ...finished, status: 'partial', capped: true };
+    expect(decideContinue(capped, 0, null)).toEqual({ action: 'persist', why: 'not_continuable' });
+    // Out of time as well, it continues for the time.
+    expect(decideContinue({ ...partial(['budget_seconds']), capped: true }, 0, null)).toMatchObject(
+      { action: 'defer' },
+    );
   });
 
   it('a refusal with an out-of-time reason is retried once, not twice', () => {
