@@ -80,14 +80,15 @@
   border-bottom: 0;
 }
 
-/* A table in groups: each group's heading row, and a line under every group but the last. */
+/* Table.tsx's groups: each group's heading row, and a line under every group but the last. The crawler
+   access matrix marks its own groups' <tbody> with data-v2-group and has no such line. */
 .table .group {
   padding-top: 16px;
   color: var(--v2-fg);
   font-weight: 600;
 }
 
-.table tbody:not(:last-child) tr:last-child td {
+.table tbody:not(:last-child):not([data-v2-group]) tr:last-child td {
   border-bottom: 1px solid var(--v2-line2);
 }
 
