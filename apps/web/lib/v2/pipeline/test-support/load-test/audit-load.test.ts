@@ -5,7 +5,7 @@
  * between requests at a site is not, so it takes some seconds.
  */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { POLL_MS } from '../../../../app/api/checks/[id]/stream/serve';
+import { POLL_MS } from '../../../../../app/api/checks/[id]/stream/serve';
 import { loadArgs } from './args';
 import {
   FIRST_RESULT_POLL_MS,

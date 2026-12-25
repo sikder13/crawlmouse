@@ -341,7 +341,7 @@ many finished, audits per day at that rate, and what limited the run. It has no 
 asks nothing outside the machine. `--step-slots` and `--worker-slots` default to production's limits, and
 change the test's own copies of them only. It keeps the pipeline's real waits, so it takes minutes; run
 it with nothing else busy on the machine. The report ends with what it does not measure. Code and tests:
-`apps/web/lib/v2/pipeline/load-test/`.
+`apps/web/lib/v2/pipeline/test-support/load-test/`.
 
 ### The done signal (PR 5a)
 

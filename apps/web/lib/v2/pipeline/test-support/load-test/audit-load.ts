@@ -26,25 +26,25 @@ import {
   runCheck,
   type CheckStepTools,
   type PostOutput,
-} from '../../../../../../inngest/check';
-import { failureReasonOf, type CheckRequested } from '../../../../../../inngest/check-events';
+} from '../../../../../../../inngest/check';
+import { failureReasonOf, type CheckRequested } from '../../../../../../../inngest/check-events';
 import {
   CHECK_CONCURRENCY_DEFAULT,
   WORKER_BATCH_SLOTS,
-} from '../../../../../../inngest/concurrency';
-import { systemClock } from '../../../../../../packages/worker/src/clock';
-import { loadConfig } from '../../../../../../packages/worker/src/config';
-import { FLOOR_GAP_MS } from '../../../../../../packages/worker/src/politeness/limiter';
-import { createWorker } from '../../../../../../packages/worker/src/server';
-import { applyAllMigrations, freshDb } from '../../../../__tests__/helpers/pglite-migrations';
-import { createWorkerClient } from '../../../worker-client/client';
-import { batchIdOf } from '../../../worker-client/types';
-import { CRAWL_USER_AGENT } from '../discover';
-import { requestCheck } from '../request';
-import { NO_DAILY_BUDGET, checkSteps, type StepDeps } from '../steps';
-import { memoryEvidenceStore } from '../test-support/memory-evidence';
-import { pglitePersistDb } from '../test-support/pglite';
-import { sqlPipelineStore } from '../test-support/sql-store';
+} from '../../../../../../../inngest/concurrency';
+import { systemClock } from '../../../../../../../packages/worker/src/clock';
+import { loadConfig } from '../../../../../../../packages/worker/src/config';
+import { FLOOR_GAP_MS } from '../../../../../../../packages/worker/src/politeness/limiter';
+import { createWorker } from '../../../../../../../packages/worker/src/server';
+import { applyAllMigrations, freshDb } from '../../../../../__tests__/helpers/pglite-migrations';
+import { createWorkerClient } from '../../../../worker-client/client';
+import { batchIdOf } from '../../../../worker-client/types';
+import { CRAWL_USER_AGENT } from '../../discover';
+import { requestCheck } from '../../request';
+import { NO_DAILY_BUDGET, checkSteps, type StepDeps } from '../../steps';
+import { memoryEvidenceStore } from '../memory-evidence';
+import { pglitePersistDb } from '../pglite';
+import { sqlPipelineStore } from '../sql-store';
 import { startLocalSites } from './local-sites';
 import type { AuditRecord, LoadReport } from './report';
 

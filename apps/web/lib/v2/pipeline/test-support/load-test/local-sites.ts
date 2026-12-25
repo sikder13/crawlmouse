@@ -6,12 +6,15 @@
  * site that is not one of these.
  */
 import { safeFetch } from '@crawlmouse/engine/v2/pipeline';
-import type { Clock } from '../../../../../../packages/worker/src/clock';
-import { createFetcher, type Fetcher } from '../../../../../../packages/worker/src/fetch/fetcher';
+import type { Clock } from '../../../../../../../packages/worker/src/clock';
+import {
+  createFetcher,
+  type Fetcher,
+} from '../../../../../../../packages/worker/src/fetch/fetcher';
 import {
   startServer,
   type FixtureServer,
-} from '../../../../../../packages/worker/src/test-support/http';
+} from '../../../../../../../packages/worker/src/test-support/http';
 
 export interface LocalSites {
   hosts: string[];

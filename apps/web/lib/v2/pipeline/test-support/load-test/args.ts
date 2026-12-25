@@ -1,7 +1,7 @@
 /** The load test's command line (run.ts). A value that is not usable throws, naming its option. */
 import { parseArgs } from 'node:util';
-import { PLAN_CONCURRENCY_CAP } from '../../../../../../inngest/concurrency';
-import { MAX_BATCH_CONCURRENCY } from '../../../../../../packages/worker/src/config';
+import { PLAN_CONCURRENCY_CAP } from '../../../../../../../inngest/concurrency';
+import { MAX_BATCH_CONCURRENCY } from '../../../../../../../packages/worker/src/config';
 import { LOAD_DEFAULTS, type LoadOptions } from './audit-load';
 
 function wholeNumber(

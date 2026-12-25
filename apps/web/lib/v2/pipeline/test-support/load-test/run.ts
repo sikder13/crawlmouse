@@ -15,7 +15,7 @@ import { loadArgs } from './args';
 import { runAuditLoad } from './audit-load';
 import { countsOf, renderReport } from './report';
 
-const ROOT = fileURLToPath(new URL('../../../../../../', import.meta.url));
+const ROOT = fileURLToPath(new URL('../../../../../../../', import.meta.url));
 
 async function main(): Promise<number> {
   const { options, out } = loadArgs(process.argv.slice(2));
