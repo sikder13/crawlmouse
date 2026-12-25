@@ -9056,5 +9056,9 @@
     "https://built-site.test/products/trail-backpacks-item-3",
     "https://built-site.test/products/trail-backpacks-item-4",
     "https://built-site.test/products/trail-backpacks-item-5"
-  ]
+  ],
+  "external_links": {
+    "links": [],
+    "not_kept": 0
+  }
 }
