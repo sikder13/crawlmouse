@@ -16,6 +16,7 @@ import { SITE_COPY } from '../copy/site';
 import { readerRole, primarySite, primarySites, type AccountView } from './account';
 import { aiOf, scheduleCell, seoOf, zoneOf, type GradeCell } from './checks';
 import { action, SITE_SETTINGS_ANCHOR, type ActionView } from './account-actions';
+import { checkoutOpen } from './account-shell';
 import { titleAmong } from './fix-title';
 import { effortText } from './segment/fixes';
 import { FREE_FIXES } from './free-fixes';
@@ -88,6 +89,8 @@ export interface FreeProView {
   title: string;
   line: string;
   action: ActionView;
+  /** Pro bought directly, beside a trial `action` (`buyProAction`); null otherwise. */
+  buy: ActionView | null;
   rows: { key: string; label: string; value: string }[];
 }
 
@@ -136,6 +139,21 @@ export function proAction(v: AccountView, context: string | null, primary = fals
     trialOpen(v) ? COPY.startPro(TRIAL_DAYS) : COPY.keepPro(formatPlanPrice('pro')),
     {},
     { context, primary },
+  );
+}
+
+/**
+ * Pro bought directly, beside a trial the account may still start (#498): a form that posts to the
+ * checkout, monthly and with no trial. Null for any seat but the owner's, which the checkout refuses,
+ * while paid plans are not open, and once the trial is used, when Keep Pro stands in its place.
+ */
+export function buyProAction(v: AccountView): ActionView | null {
+  if (!trialOpen(v) || readerRole(v) !== 'owner' || !checkoutOpen()) return null;
+  return action(
+    'keepPlan',
+    COPY.buyPro(formatPlanPrice('pro')),
+    {},
+    { fields: { plan: 'pro', interval: 'month', accountId: v.account.id } },
   );
 }
 
@@ -521,6 +539,7 @@ export function freeView(
         ? `${COPY.proPrice(formatPlanPrice('pro'), formatPlanPrice('pro', 'year'))} · ${COPY.trialFree(TRIAL_DAYS)}`
         : COPY.proPrice(formatPlanPrice('pro'), formatPlanPrice('pro', 'year')),
       action: proAction(v, COPY.inProCard),
+      buy: buyProAction(v),
       rows: COPY.proRows(GATES.pro.sites, GATES.pro.seats, GATES.pro.slack),
     },
     limits: [

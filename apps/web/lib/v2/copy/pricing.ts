@@ -568,6 +568,17 @@ export const PRICING_COPY = {
       note: (interval: Interval) =>
         `${usd(priceOf('pro', interval))} ${per(interval)}; the card is taken by Stripe`,
     },
+    /**
+     * Pro bought directly, beside the trial (#498). Monthly on either interval, so the label and the
+     * note say so. `note` is for an account the checkout opens for; signed out, the purchase goes
+     * through the sign-up or the sign-in first, and the note says what comes before paying.
+     */
+    proDirect: {
+      label: 'Buy Pro monthly',
+      note: `Skip the trial: ${usd(PRO_MONTHLY)} a month from today, by card`,
+      noteSignUp: `Sign up first, which starts the ${trialDays}; then pay ${usd(PRO_MONTHLY)} a month from Plan & billing`,
+      noteSignIn: `Sign in first; then ${usd(PRO_MONTHLY)} a month, by card`,
+    },
     agencyTrial: {
       label: `Start a ${TRIAL_DAYS}-day trial`,
       note: `Card required; nothing charged for ${trialDays}`,
