@@ -531,6 +531,11 @@ const BASE_ADDITIONS: Addition[] = [
     what: 'Once the audit has ended, the header says so: “Audited”, “The result is ready.”, and “See the result” where “Cancel this audit” was',
     source: 'Design review: the locked header describes an audit still running',
   },
+  {
+    screen: 'crawl',
+    what: 'Pressing “Cancel this audit” on a real audit asks “Cancel this audit?” in its place, with “Yes, cancel” and “Keep the audit”; the audit is cancelled by the first',
+    source: 'Issue #519 (UI-7)',
+  },
   { screen: 'crawl', what: 'An error under the email field', source: 'CC-22 brief, scope 5' },
   {
     screen: 'result',

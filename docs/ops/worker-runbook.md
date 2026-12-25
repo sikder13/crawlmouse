@@ -275,7 +275,7 @@ worker refuses a `BATCH_CONCURRENCY` above `MAX_BATCH_CONCURRENCY`.
 
 **What ships:** `BATCH_CONCURRENCY` 16 (the worker allows at most 16), on shared-cpu-2x with 2048mb and a 512 MB heap, in both fly tomls. The result store keeps 500 batches and 272 MiB of results.
 
-**Realistic pages, on Fly.** Measured 2026-11-18 on `crawlmouse-worker-staging`. One crawl batch in flight per site (cm42b-\*.fly.dev, each its own registrable domain), 50 URLs a batch at most, CRAWL_BATCH_BUDGET, for 240 s per level; heap 256 MB as shipped then. Levels ran one after another, each for 240 s, so a level drew on the CPU burst balance the levels before it left; "Balance min" is Fly's `fly_instance_cpu_balance` at its lowest in the level, as Fly reports it. Loop delay is `monitorEventLoopDelay` less its 20 ms sampling interval. A site's floor is 0.50 s a page.
+**Realistic pages, on Fly.** Measured 2026-11-18 on `crawlmouse-worker-staging`. One crawl batch in flight per site (cm42b-\*.fly.dev, each its own registrable domain), 50 URLs a batch at most, CRAWL_BATCH_BUDGET, for 240 s per level; heap 256 MB as shipped then. Levels ran one after another, each for 240 s, so a level drew on the CPU burst balance the levels before it left; "Balance min" is Fly's `fly_instance_cpu_balance` at its lowest in the level, as Fly reports it. Loop delay is `monitorEventLoopDelay` less its 20 ms sampling interval. These runs were made at a fixed 0.5 s a page per site. A site that answers fast is now asked as often as every 0.20 s (E-3), so a batch can use more CPU than the table shows; it has not been measured on Fly at that pace.
 
 | Machine             | Batches | vCPU mean / max | Throttle max | Balance min | Peak RSS MiB | Loop delay p50 / p99 / max ms | s a page p50 / p90 / max | Wire gap p1 ms | Wire gaps under 250 ms | Batches done | Partial, refused, timeouts |
 | ------------------- | ------- | --------------- | ------------ | ----------- | ------------ | ----------------------------- | ------------------------ | -------------- | ---------------------- | ------------ | -------------------------- |
@@ -383,6 +383,9 @@ names a staging check, which no production run waits on. To turn the signal off 
    - **400:** a note the parser refuses.
 4. **The worker's own log:** `signal_refused` with the status it got, or `signal_failed` when nothing answered within 3 s. An accepted signal is not logged.
 5. **Requests answered 204 and the run still polls:** read Inngest's status page (status.inngest.com) for delayed `waitForEvent` resumes, then the run's timeline. For each batch the step `crawl-<n>-done-<k>` either timed out or matched.
+6. **The pace the site was asked at** (E-3), one entry per site in the batch's summary:
+   `select batch, summary->'pacing' as pacing from crawl_batches where check_id = '<id>' order by batch;`
+   `slowdowns` above 0 means the site's own answers to that batch slowed it; `gap_ms_max` and `gap_ms_last` say how far, and whether it had come back.
 
 **Staging only.** The staging app is behind Vercel Deployment Protection, which answers the worker's
 POST with 401 before it reaches the route. Give the staging worker the automation bypass as its own
@@ -398,7 +401,7 @@ printf 'APP_SIGNAL_PROTECTION_BYPASS=%s\n' "$VERCEL_AUTOMATION_BYPASS_SECRET" | 
 ### Lab hosts on staging (F-018)
 
 The worker keys its limiter and its stop on the registrable domain, so every `*.lab.crawlmouse.com` host
-shares one 2 requests a second. A load test of many lab hosts would measure that one limiter. To give each
+shares one pace, from 2 requests a second up to 5 while they all answer fast. A load test of many lab hosts would measure that one limiter. To give each
 lab host its own, set this once on the staging worker:
 
 ```bash
