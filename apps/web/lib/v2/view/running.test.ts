@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { INITIAL_STATE, reduce, stateAt, type CrawlState } from '../progress';
 import { recording } from '../recordings';
 import { SITEMAP_URL_CAP } from '../sitemap-cap';
-import { KEY_WORDS, runClock, runKey, runSteps, runTick, runWords } from './running';
+import { KEY_WORDS, runClock, runEarly, runKey, runSteps, runTick, runWords } from './running';
 
 /**
  * The words of the running check, pinned to what the approved file (Running 3, note 031) shows.
@@ -17,6 +17,69 @@ const at = (t: number) => stateAt(bad, t);
 const events = (...es: Parameters<typeof reduce>[1][]) => es.reduce(reduce, INITIAL_STATE);
 const key = (s: CrawlState) => runKey(s).map((k) => KEY_WORDS[k]);
 const strip = (s: CrawlState) => runSteps(s).map((x) => `${x.state}:${x.label}`);
+
+describe('the first finding of a running check (S-513)', () => {
+  const read = (path: string, links: number, status = 200, at_ms = 1) =>
+    ({
+      type: 'page_fetched',
+      at_ms,
+      url: `https://shop.example${path}`,
+      identity: 'browser',
+      purpose: 'crawl',
+      status,
+      ms: 5,
+      links,
+    }) as const;
+  const fix = (n: number, title: string) =>
+    ({
+      type: 'finding',
+      at_ms: 10 + n,
+      fingerprint: `0f1e00000000000${n}`,
+      title,
+      section: 'structure',
+      affected_pages: 1,
+    }) as const;
+
+  it('is nothing before a page is read: no placeholder', () => {
+    expect(runEarly(INITIAL_STATE)).toBeNull();
+    expect(
+      runEarly(events({ type: 'stage', at_ms: 0, phase: 'robots_and_sitemap', state: 'now' })),
+    ).toBeNull();
+  });
+
+  it('is what the first page read answered, until a fix is found', () => {
+    const text = (...es: Parameters<typeof events>) => runEarly(events(...es))?.text;
+    expect(runEarly(events(read('', 1204), read('/a', 7)))).toEqual({
+      label: 'Found so far',
+      text: 'The homepage has 1,204 internal links in its HTML.',
+      more: null,
+    });
+    expect(text(read('', 1))).toBe('The homepage has 1 internal link in its HTML.');
+    expect(text(read('', 0))).toBe('The homepage has no internal links in its HTML.');
+    expect(text(read('/a?b=1', 2))).toBe('/a?b=1 has 2 internal links in its HTML.');
+    expect(text(read('', 3, 503))).toBe('The homepage answered with an error (503).');
+  });
+
+  it('is the first fix the stream sent, which later ones do not replace, with their count', () => {
+    const one = events(read('', 3), fix(1, 'Correct the canonical of A'));
+    expect(runEarly(one)).toEqual({
+      label: 'First fix found',
+      text: 'Correct the canonical of A',
+      more: null,
+    });
+    const three = [fix(2, 'B'), fix(3, 'C')].reduce(reduce, one);
+    expect(runEarly(three)).toMatchObject({
+      text: 'Correct the canonical of A',
+      more: 'and 2 more so far',
+    });
+  });
+
+  it('gives way to the result once the check has ended', () => {
+    const found = events(read('', 3), fix(1, 'A'));
+    expect(runEarly(reduce(found, { type: 'ended', at_ms: 20, status: 'failed' }))).toBeNull();
+    expect(runEarly(at(Number.MAX_SAFE_INTEGER))).toBeNull();
+  });
+});
 
 describe('the running check, as the file words each moment of the bad-site recording', () => {
   it('0:47, mid-crawl (the file’s "Crawling, mid")', () => {
