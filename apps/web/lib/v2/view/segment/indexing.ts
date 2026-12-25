@@ -10,9 +10,9 @@
  * page rows this record holds.
  */
 import type { Check, PageResult } from '@crawlmouse/types/v2';
-import type { PillState } from '../../../../components/v2/pill-states';
 import { listOf } from '../../format';
 import { count, plural } from '../../words';
+import type { PillState } from '../result';
 import { isMissing, isOtherError, redirected } from './broken';
 import { linkSpelling, shortList } from './links-facts';
 
