@@ -103,6 +103,7 @@ vi.mock('@/lib/billing/checkout-v2', async (importOriginal) => ({
 }));
 
 import { FREE_START } from '@/lib/billing/state-machine';
+import { pricingView } from '@/lib/v2/view/pricing';
 import { POST } from './route';
 
 const SITE = 'https://crawlmouse.com';
@@ -184,6 +185,33 @@ describe('POST /api/billing/checkout, V2_BILLING=1', () => {
       metadata,
       subscription_data: { metadata },
     });
+  });
+
+  // #498: the form Pricing renders beside the trial, posted as a browser sends it.
+  it('the direct Pro purchase opens Checkout in subscription mode, with no trial', async () => {
+    const plan = pricingView(
+      {
+        kind: 'signed_in',
+        account: { id: ACCOUNT, owner: true, tier: 'free', snapshot: FREE_START, customer: null },
+        agency: { held: false, used: null },
+      },
+      'month',
+      new Date('2026-12-24T12:00:00Z'),
+      { accountDoor: true, checksPublic: true, billing: true, agencySales: false },
+    ).plans.find((p) => p.tier === 'pro')!;
+    if (plan.buy?.kind !== 'form') throw new Error('no direct purchase form');
+    expect(plan.buy.action).toBe('/api/billing/checkout');
+    const res = await form(new URLSearchParams(plan.buy.fields).toString());
+    expect(res.status).toBe(303);
+    expect(h.sessionsCreate).toHaveBeenCalledTimes(1);
+    const params = h.sessionsCreate.mock.calls[0]![0];
+    expect(params).toMatchObject({
+      mode: 'subscription',
+      client_reference_id: ACCOUNT,
+      line_items: [{ price: 'price_pro_month', quantity: 1 }],
+    });
+    // Nothing in what Stripe is sent names a trial, at any depth, and no promo code is offered.
+    expect(JSON.stringify(params)).not.toMatch(/trial|promotion|discount/i);
   });
 
   describe('while paying is kept to one user (V2_BILLING_ONLY_USER)', () => {

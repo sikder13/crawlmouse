@@ -162,6 +162,50 @@ describe('applyEntitlementTransition on the real schema', () => {
     expect(r.state_history[1]!.since).toBe('2099-01-01T00:00:00.000Z');
   });
 
+  // #498: a paid start and a trial start are stored apart, and a trial that then pays keeps both.
+  it('stores a trial start and a direct Pro purchase as different states', async () => {
+    const trial: EntitlementEvent = { type: 'trial_started', at: at(0), variant: 'no_card' };
+    const stored = async (...events: EntitlementEvent[]) => {
+      const account = await signUp(db);
+      for (const e of events) await applyEntitlementTransition(store, account, e);
+      const r = await row(db, account);
+      return {
+        state: r.state,
+        tier: r.tier,
+        trialVariant: r.trial_variant,
+        trialUsed: r.trial_used_at !== null,
+        trialEnds: r.trial_ends_at !== null,
+        subscription: r.current_subscription_id,
+        history: r.state_history.map((h) => h.state),
+      };
+    };
+    expect(await stored(trial)).toEqual({
+      state: 'pro_trial',
+      tier: 'pro',
+      trialVariant: 'no_card',
+      trialUsed: true,
+      trialEnds: true,
+      subscription: null,
+      history: ['free', 'pro_trial'],
+    });
+    expect(await stored(checkout('pro', 'sub_direct', at(0)))).toEqual({
+      state: 'pro',
+      tier: 'pro',
+      trialVariant: null,
+      trialUsed: false,
+      trialEnds: false,
+      subscription: 'sub_direct',
+      history: ['free', 'pro'],
+    });
+    expect(await stored(trial, checkout('pro', 'sub_after', at(1)))).toMatchObject({
+      state: 'pro',
+      trialUsed: true,
+      trialEnds: false,
+      subscription: 'sub_after',
+      history: ['free', 'pro_trial', 'pro'],
+    });
+  });
+
   it('returns the site effects separately, for the caller to apply until migration 003', async () => {
     const account = await signUp(db);
     await applyEntitlementTransition(store, account, {
