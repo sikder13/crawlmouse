@@ -37,7 +37,10 @@ const lines = (t: Element) => {
 describe('the line between a table’s groups', () => {
   it('is under every group of the site settings but the last', () => {
     const drawn = lines(
-      table(<SiteScreen data={sitePreview('home')} shell={shellPreview('home')} />, 'Site settings'),
+      table(
+        <SiteScreen data={sitePreview('home')} shell={shellPreview('home')} />,
+        'Site settings',
+      ),
     );
     expect(drawn).toEqual([true, true, true, false]);
   });
