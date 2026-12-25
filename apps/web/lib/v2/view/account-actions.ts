@@ -247,11 +247,14 @@ export function action(
   };
 }
 
+/** The rail's group that holds Changes and Alerts, on either rail (issue #517). */
+export const MONITORING_GROUP = 'Monitoring';
+
 /** The rail's links, in v2-flows §1's order; the shell draws Plan & billing in the rail's foot. */
 export const ACCOUNT_NAV = [
   { label: 'Sites', href: '/dashboard' },
-  { label: 'Changes', href: '/changes' },
-  { label: 'Alerts', href: '/alerts' },
+  { label: 'Changes', href: '/changes', group: MONITORING_GROUP },
+  { label: 'Alerts', href: '/alerts', group: MONITORING_GROUP },
   { label: 'Reports', href: '/reports' },
   { label: 'Competitors', href: '/competitors' },
   // Not on v2-flows §1, which makes it a Settings section: it stays until Settings links it.
@@ -270,8 +273,8 @@ export const ACCOUNT_NAV = [
  */
 export const AGENCY_NAV = [
   { label: 'Clients', href: '/agency' },
-  { label: 'Changes', href: '/changes' },
-  { label: 'Alerts', href: '/alerts' },
+  { label: 'Changes', href: '/changes', group: MONITORING_GROUP },
+  { label: 'Alerts', href: '/alerts', group: MONITORING_GROUP },
   { label: 'Reports', href: '/reports' },
   { label: 'Seats', href: '/seats' },
   { label: 'Settings', href: '/settings' },

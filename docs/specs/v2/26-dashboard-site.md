@@ -144,14 +144,15 @@ From `apps/web/lib/v2/view`, read through the TypeScript compiler. The screens r
 
 #### `NavItemView`
 
-| Field     | Type             | Note                                                                                            |
-| --------- | ---------------- | ----------------------------------------------------------------------------------------------- |
-| `label`   | `string`         |                                                                                                 |
-| `href`    | `string`         |                                                                                                 |
-| `count`   | `string \| null` | "5", "3 new"; null when there is nothing to count.                                              |
-| `current` | `boolean`        |                                                                                                 |
-| `fresh`   | `boolean`        | The count names new changes.                                                                    |
-| `tag`     | `string \| null` | "Pro" on Free's Reports and Competitors (v2 files: `[data-tier=free] .nav3 a .tag`); else null. |
+| Field     | Type                  | Note                                                                                            |
+| --------- | --------------------- | ----------------------------------------------------------------------------------------------- |
+| `label`   | `string`              |                                                                                                 |
+| `href`    | `string`              |                                                                                                 |
+| `count`   | `string \| null`      | "5", "3 new"; null when there is nothing to count.                                              |
+| `current` | `boolean`             |                                                                                                 |
+| `fresh`   | `boolean`             | The count names new changes.                                                                    |
+| `tag`     | `string \| null`      | "Pro" on Free's Reports and Competitors (v2 files: `[data-tier=free] .nav3 a .tag`); else null. |
+| `group`   | `string \| undefined` | The rail group the link sits in ("Monitoring"); absent on a link of its own.                    |
 
 #### `TrialCardView`
 
