@@ -76,7 +76,7 @@
    Under 1000px the other five leave the site column too narrow for a name's longest part. Each site
    is a block of named values, so nothing sits past the card's edge. The header row is read, not
    drawn: the names are drawn in each cell instead (.cellName). It leaves the table's layout and
-   takes no room; it holds only the names for a screen reader, so it has nothing to clip. */
+   takes no room. The width here is DrawnName.tsx's too. */
 @media (max-width: 999px) {
   .table table thead {
     position: absolute;
@@ -88,8 +88,11 @@
     line-height: 0;
   }
 
+  /* Out of sight, still in the page: all of it is clipped away, with no box that cuts it short. */
   .drawnName {
-    display: none;
+    position: absolute;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   .readName {

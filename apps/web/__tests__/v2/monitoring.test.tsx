@@ -201,7 +201,7 @@ describe('the dashboard', () => {
   });
 
   it('names each column twice: drawn, and for a screen reader where the header is not drawn', () => {
-    // The stylesheet shows one of the two at a time. Only the second may carry the screen-reader
+    // One of the two is announced at a time (DrawnName). Only the second may carry the screen-reader
     // mark: the layout checks pass over what is marked, and a drawn header must stay checked.
     for (const el of Object.values(DASHBOARDS)) {
       const head = doc(el(bad)).querySelector('[data-v2-monitoring] thead')!;

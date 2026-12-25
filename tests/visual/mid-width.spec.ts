@@ -280,8 +280,9 @@ test.describe('the Monitoring table’s header', () => {
           expect(r.broken, `${name} at ${width}: words broken across lines`).toEqual([]);
           expect(r.clipped, `${name} at ${width}: content clipped`).toEqual([]);
         }
-        // The names a reader sees, and those left to a screen reader, among what is rendered.
-        const { drawn, spoken } = await headers.evaluateAll((ths) => {
+        // The names a reader sees, those clipped out of sight, which stay in the page, and those left
+        // to a screen reader, among what is rendered.
+        const { drawn, clipped, spoken } = await headers.evaluateAll((ths) => {
           const texts = ths.flatMap((th) => {
             const walk = document.createTreeWalker(th, NodeFilter.SHOW_TEXT);
             const found: Text[] = [];
@@ -289,12 +290,16 @@ test.describe('the Monitoring table’s header', () => {
             return found.filter((t) => t.parentElement!.checkVisibility());
           });
           const marked = (t: Text) => t.parentElement!.closest('[data-v2-sr-only]') !== null;
+          const away = (t: Text) => getComputedStyle(t.parentElement!).clipPath === 'inset(50%)';
+          const unmarked = texts.filter((t) => !marked(t));
           return {
-            drawn: texts.filter((t) => !marked(t)).map((t) => t.data),
+            drawn: unmarked.filter((t) => !away(t)).map((t) => t.data),
+            clipped: unmarked.filter(away).map((t) => t.data),
             spoken: texts.filter(marked).map((t) => t.data),
           };
         });
         expect(drawn, `drawn at ${width}`).toEqual(width >= 1000 ? NAMES : []);
+        expect(clipped, `clipped out of sight at ${width}`).toEqual(width >= 1000 ? [] : NAMES);
         expect(spoken, `read, not drawn, at ${width}`).toEqual(width >= 1000 ? [] : NAMES);
         // Either way each column has its name, once, in the accessibility tree.
         for (const [i, column] of NAMES.entries())

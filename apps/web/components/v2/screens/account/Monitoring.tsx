@@ -6,6 +6,7 @@ import { VisuallyHidden } from '../../VisuallyHidden';
 import { MONITORING_COPY as COPY } from '../../../../lib/v2/copy/monitoring';
 import { hostSegments } from '../../../../lib/v2/host-breaks';
 import type { MonitoringCell, MonitoringView } from '../../../../lib/v2/view/monitoring';
+import { DrawnName } from './DrawnName';
 import { CardHead } from './parts';
 import shared from './AccountScreen.module.css';
 import styles from './Monitoring.module.css';
@@ -57,14 +58,14 @@ const READINGS: { key: string; label: string; of: (m: MonitoringView) => ReactNo
 ];
 
 /**
- * A column's name, drawn, or read where the stacked table draws no header row: the stylesheet shows
- * one of the two at a time. The screen-reader mark is on the second alone, so the layout checks,
- * which pass over marked text, still measure the header wherever it is drawn.
+ * A column's name, drawn, or read where the stacked table draws no header row: one of the two is
+ * announced at a time. The screen-reader mark is on the second alone, so the layout checks, which
+ * pass over marked text, still measure the header wherever it is drawn.
  */
 function ColumnName({ children }: { children: string }) {
   return (
     <>
-      <span className={styles.drawnName}>{children}</span>
+      <DrawnName>{children}</DrawnName>
       <span className={styles.readName}>
         <VisuallyHidden>{children}</VisuallyHidden>
       </span>
