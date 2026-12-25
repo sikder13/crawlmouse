@@ -510,6 +510,27 @@ describe('the Agency Plus request (CC-29, rulings Q38)', () => {
     expect(ledger.claims[0]).toMatchObject({ kind: 'agency_plus_contact', accountId: null });
   });
 
+  it('mails a Feedback message (issue #499) to the same inbox in its own words, once', async () => {
+    const note = 'Kind: Bug\n\nThe map is <b>blank</b>.';
+    const row = { email: 'reader@site.example', sites: null, note, sentAt: null };
+    const s = store({ contactRequest: vi.fn(async () => row) });
+    const { h, transport, ledger } = setup(s);
+    const event = { template: 'feedback', contactId: CONTACT } as const;
+    expect(await h.accountEmail(event)).toBe('sent');
+    expect(await h.accountEmail(event)).toBe('done');
+    expect(transport.sent).toHaveLength(1);
+    const m = transport.sent[0]!;
+    expect(m.to).toBe(AGENCY_PLUS_INBOX);
+    expect(m.subject).toBe('Feedback from a signed-in reader');
+    expect(m.text).toContain('Account email: reader@site.example');
+    expect(m.text).toContain('> Kind: Bug\n>\n> The map is <b>blank</b>.');
+    expect(m.text).not.toContain('Agency Plus');
+    expect(m.html).not.toContain('<b>blank');
+    // The ledger's kind check has no feedback kind; this is its kind for mail to our own inbox.
+    expect(ledger.claims[0]).toMatchObject({ kind: 'agency_plus_contact', accountId: null });
+    expect(s.markContactSent).toHaveBeenCalledWith(CONTACT, NOW);
+  });
+
   it('sets sent_at after the send, and a replay of the event sends nothing more', async () => {
     const s = store();
     const { h, transport } = setup(s);

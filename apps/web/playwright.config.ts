@@ -21,10 +21,10 @@ export default defineConfig({
   },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-    // The fix page's path is checked in Firefox as well (#515).
+    // Issues #515 and #519 ask for their changes in both browsers.
     {
       name: 'firefox',
-      testMatch: 'ui3-fix-workspace.spec.ts',
+      testMatch: ['ui3-fix-workspace.spec.ts', 'ui7-cancel-confirm.spec.ts'],
       use: { ...devices['Desktop Firefox'] },
     },
   ],

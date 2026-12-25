@@ -217,7 +217,8 @@ export function backFrom(req: Request, fallback: string): string {
   }
 }
 
-const isFormRequest = (req: Request): boolean =>
+/** Whether a native form sent the request, by its content type. */
+export const isFormRequest = (req: Request): boolean =>
   req.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() ===
   'application/x-www-form-urlencoded';
 
