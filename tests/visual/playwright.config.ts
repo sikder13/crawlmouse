@@ -1,4 +1,4 @@
-import { totalmem } from 'node:os';
+import { totalmem, userInfo } from 'node:os';
 import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from './pw';
@@ -88,7 +88,23 @@ export default defineConfig({
     deviceScaleFactor: 1,
     trace: 'retain-on-failure',
   },
-  projects: [{ name: 'chromium', use: { browserName: 'chromium' } }],
+  // Firefox runs the signed-in surfaces only (#505): it reads computed styles. The baselines and the
+  // other specs' measurements are Chromium's.
+  projects: [
+    { name: 'chromium', use: { browserName: 'chromium' } },
+    {
+      name: 'firefox',
+      testMatch: /app-surfaces\.spec\.ts$/,
+      use: {
+        browserName: 'firefox',
+        // Firefox will not start when another user owns $HOME, as in a CI container run as root
+        // with the runner's $HOME: it gets the running user's own home directory.
+        launchOptions: {
+          env: { ...(process.env as Record<string, string>), HOME: userInfo().homedir },
+        },
+      },
+    },
+  ],
   webServer: {
     command: START
       ? `pnpm --filter @crawlmouse/web exec next start -p ${PORT}`

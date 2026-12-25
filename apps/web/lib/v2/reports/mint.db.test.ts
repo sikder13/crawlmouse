@@ -16,6 +16,7 @@ import { buildPublicSnapshot } from './build-snapshot';
 import { normalizeDomain } from '../../domain';
 import { hostTakenDown } from '../../host-takedown';
 import { mintV2, type MintV2Deps } from './mint';
+import type { PublishableCheck } from './publishable';
 
 // The claim route's own modules, for the claim below: the session is `claimant`, its service-role
 // client is the PostgREST stand-in over this database, and its caches are inert.
@@ -66,11 +67,13 @@ function deps(caller: string, w: World, edit: Partial<MintV2Deps> = {}): MintV2D
     user: async () => ({ id: caller }),
     checkAsCaller: (checkId) =>
       asRole(db, 'authenticated', caller, async (tx) => {
-        const { rows } = await tx.query<{ site_id: string; status: string }>(
-          'select site_id, status from public.checks where id = $1',
+        const { rows } = await tx.query<{ site_id: string } & PublishableCheck>(
+          'select site_id, status, coverage from public.checks where id = $1',
           [checkId],
         );
-        return rows[0] ? { siteId: rows[0].site_id, status: rows[0].status } : null;
+        return rows[0]
+          ? { siteId: rows[0].site_id, status: rows[0].status, coverage: rows[0].coverage }
+          : null;
       }),
     isMemberForSite: (siteId) =>
       asRole(db, 'authenticated', caller, async (tx) => {

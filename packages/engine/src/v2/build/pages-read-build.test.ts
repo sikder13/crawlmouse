@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import type { BatchPartialReason } from '@crawlmouse/types/v2';
 import { crawlBatch, crawlRow, edge } from '../../../fixtures/v2/build/rows.js';
 import { oneBatchBuild } from '../../../fixtures/v2/build/rows.js';
-import { buildCheck } from './build.js';
+import { buildCheck, buildCheckWithStatus } from './build.js';
 import { GRADE_VERSIONS } from './grade-versions.js';
 import type { BuildInput } from './types.js';
 
@@ -42,6 +42,37 @@ function input(posts: number, stop: Stop, version: string): BuildInput {
 }
 
 const VERSIONS = [...GRADE_VERSIONS];
+
+// S-511: a check says why its crawl stopped, is partial when URLs were left, and keeps what it read.
+describe('a crawl that stopped short, through the builder', () => {
+  const VERSION = VERSIONS[0]!;
+  const NONE = { at_cap: false, time_ran_out: false, site_stopped: false };
+
+  it.each([
+    ['cap', { at_cap: true }],
+    ['time', { time_ran_out: true }],
+    ['site', { site_stopped: true }],
+  ] as const)(
+    'stopped by %s: partial, every page read is kept, and only that reason',
+    (stop, why) => {
+      const { built, status } = buildCheckWithStatus(input(4, stop, VERSION));
+      const { check, page_results } = built;
+      expect(check.status).toBe('partial');
+      // With no crawler test the input is partial whatever stopped it, so the flag is what shows the
+      // cap was seen, and kept when build.ts decides the status again for the untested sample.
+      expect(status.capped).toBe(stop === 'cap');
+      expect(check.coverage?.stopped).toMatchObject({ ...NONE, ...why });
+      expect(page_results).toHaveLength(5);
+      expect(check.coverage).toMatchObject({ pages_crawled: 5, pages_discovered: 6 });
+    },
+  );
+
+  it('at the cap the crawl is not a job left undone: changes are compared as before', () => {
+    // No access batch: the crawler tests are what this input leaves unfinished.
+    expect(buildCheck(input(4, 'cap', VERSION)).check.coverage?.jobs?.crawl).toBe(true);
+    expect(buildCheck(input(4, 'time', VERSION)).check.coverage?.jobs?.crawl).toBe(false);
+  });
+});
 
 describe('too_few_pages_read through the builder', () => {
   it('covers every grade version the engine grades', () => {

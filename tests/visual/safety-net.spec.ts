@@ -211,8 +211,8 @@ test.describe('fonts and canvas, 1280px light', () => {
       else await openPreview(page, r.path);
       const seen = await fontsAndCanvas(page);
 
-      // The canvas: recorded on every route, a known v1 leftover where it is cream. Not a failure
-      // yet; a later phase turns it into one.
+      // The canvas: recorded on every route, a known v1 leftover where it is cream. A failure on a
+      // v2 page (below); a v1 page and an email preview are recorded only.
       const cream = [seen.html, seen.body].includes(V1_CREAM);
       test.info().annotations.push({
         type: cream ? 'v1 canvas (known leftover)' : 'canvas',
@@ -233,6 +233,7 @@ test.describe('fonts and canvas, 1280px light', () => {
         return;
       }
 
+      expect(cream, `${r.path}: no v1 cream behind a v2 page`).toBe(false);
       expect(seen.v1Elements, `${r.path}: no element in Fraunces or Geist`).toEqual([]);
       expect(seen.v1Loaded, `${r.path}: no Fraunces or Geist face loaded`).toEqual([]);
       // The h1 face: recorded, not prescribed. Phase 0 changes no page, and the approved v2 screens

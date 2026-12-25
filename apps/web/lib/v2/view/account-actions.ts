@@ -183,6 +183,8 @@ export interface ActionView {
    * opening the JSON.
    */
   copy?: true;
+  /** The button's words from the press until the answer, for an action that takes a while. */
+  pending?: string;
 }
 
 export type ActionInput =

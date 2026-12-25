@@ -24,6 +24,10 @@
  *   `verified` when the fix had been marked done before it was verified: we proved it fixed and it
  *   broke (note 055). A fix a check verified that nobody marked done is not one "you marked done".
  * - `any_change`: every row.
+ *
+ * A recovery notice (issue #537): a rule of a kind in `RECOVERING_KINDS` also fires on a `resolved` row
+ * when an alert of that kind was sent for the same problem since it was last resolved. It needs
+ * `earlier`; without it no rule fires on a recovery.
  */
 import type { AlertRule, Change, FixEvent, GradeLetter, Verdict } from '@crawlmouse/types/v2';
 
@@ -63,13 +67,62 @@ export interface AlertInput {
   textShare: { before: number | null; now: number | null };
   /** The events of the fixes the changes name. */
   fixEvents: readonly AlertFixEvent[];
+  /** What earlier checks found and alerted on; absent while recovery notices are off. */
+  earlier?: EarlierAlerts;
 }
+
+/** The site's rows at earlier checks for the problems this check resolved, and the alerts sent for them. */
+export interface EarlierAlerts {
+  rows: readonly EarlierRow[];
+  /** The `alert_events` rows recorded `sent` at those checks. */
+  sent: readonly { rule_id: string; change_ids: readonly string[] }[];
+}
+export type EarlierRow = Pick<AlertChange, 'id' | 'kind' | 'subject' | 'ua' | 'fix_id'> & {
+  detected_at: string;
+};
 
 export interface FiredAlert {
   ruleId: string;
   kind: AlertRule['kind'];
   channels: AlertRule['channels'];
   changeIds: string[];
+  /** Those of `changeIds` that are recoveries of a problem this kind of rule alerted on; absent for none. */
+  recovered?: string[];
+}
+
+/**
+ * The kinds that send a recovery notice. A letter that moves back already fires `grade_letter_moved`,
+ * and `any_change` fires on every row.
+ */
+export const RECOVERING_KINDS: ReadonlySet<AlertRule['kind']> = new Set([
+  'crawler_blocked',
+  'text_drop',
+  'new_orphans',
+  'fix_regressed',
+]);
+
+/** What names a problem from one check to the next: its fix, else the crawler; null for neither. */
+export function problemKey(c: Pick<AlertChange, 'subject' | 'ua' | 'fix_id'>): string | null {
+  if (c.fix_id !== null) return `fix:${c.fix_id}`;
+  return c.subject === 'crawler_access' && c.ua !== null ? `crawler:${c.ua}` : null;
+}
+
+/** The kinds of rule that sent an alert for the problem `c` resolves, since it was last resolved. */
+function alertedKinds(c: AlertChange, i: AlertInput): Set<AlertRule['kind']> {
+  const out = new Set<AlertRule['kind']>();
+  const key = problemKey(c);
+  if (c.kind !== 'resolved' || key === null || !i.earlier) return out;
+  const rows = i.earlier.rows
+    .filter((r) => problemKey(r) === key)
+    .sort((a, b) => Date.parse(a.detected_at) - Date.parse(b.detected_at));
+  const since = rows.map((r) => r.kind).lastIndexOf('resolved');
+  const open = new Set(rows.slice(since + 1).map((r) => r.id));
+  const kindOf = new Map(i.rules.map((r) => [r.id, r.kind]));
+  for (const s of i.earlier.sent) {
+    const kind = kindOf.get(s.rule_id);
+    if (kind !== undefined && s.change_ids.some((id) => open.has(id))) out.add(kind);
+  }
+  return out;
 }
 
 /** How far the share fell, in percentage points to four places; null without both shares. */
@@ -162,12 +215,24 @@ export function evaluateAlerts(i: AlertInput): FiredAlert[] {
   );
   if (changes.length === 0) return [];
   const match = matchers(i);
+  const alerted = new Map(changes.map((c) => [c.id, alertedKinds(c, i)]));
   const out: FiredAlert[] = [];
   for (const rule of applicableRules(i)) {
     if (!rule.enabled || rule.channels.length === 0) continue;
-    const ids = [...new Set(changes.filter((c) => match[rule.kind](c, rule)).map((c) => c.id))];
+    const recovers = (c: AlertChange) =>
+      RECOVERING_KINDS.has(rule.kind) && alerted.get(c.id)!.has(rule.kind);
+    const recovered = [...new Set(changes.filter(recovers).map((c) => c.id))];
+    const ids = [
+      ...new Set(changes.filter((c) => match[rule.kind](c, rule) || recovers(c)).map((c) => c.id)),
+    ];
     if (ids.length)
-      out.push({ ruleId: rule.id, kind: rule.kind, channels: [...rule.channels], changeIds: ids });
+      out.push({
+        ruleId: rule.id,
+        kind: rule.kind,
+        channels: [...rule.channels],
+        changeIds: ids,
+        ...(recovered.length ? { recovered } : {}),
+      });
   }
   return out;
 }

@@ -23,6 +23,16 @@ describe('check-notify (D2, v1’s neutral rules)', () => {
     expect(bodyTargets(m.html)).toEqual([`https://crawlmouse.com/audit/${CHECK}`]);
   });
 
+  it('says a score was withheld, without a grade or a number, and links the result (issue #537)', () => {
+    const m = checkNotify({ host: 'example.com', checkId: CHECK, outcome: 'withheld' });
+    expect(m.subject).toBe('Your Crawlmouse check of example.com is ready, with a score withheld');
+    for (const part of [m.text, m.html]) expect(part).toContain('We withheld a score');
+    expect(bodyTargets(m.html)).toEqual([`https://crawlmouse.com/audit/${CHECK}`]);
+    for (const part of [m.subject, m.text.replace(/https:\/\/\S+/g, '')]) {
+      expect(part).not.toMatch(/\d|\bgrades?\b/i);
+    }
+  });
+
   it('carries no grade, score or number from the check', () => {
     for (const outcome of ['finished', 'failed'] as const) {
       const m = checkNotify({ host: 'example.com', checkId: CHECK, outcome });

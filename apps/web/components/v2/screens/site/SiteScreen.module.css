@@ -112,6 +112,15 @@
   outline-offset: 3px;
 }
 
+/* A touch target of 44px on a phone, round the track as drawn (as in Switch.module.css). */
+@media (max-width: 760px) {
+  .switch::after {
+    content: '';
+    position: absolute;
+    inset: -12px -4px;
+  }
+}
+
 /*
  * The settings card beside the alerts card (CC-39 F10). At 1280px, side by side, it clipped its
  * controls (CC-38's walk), so the two cards stack up to 1300px, not only up to the shared 1100px
@@ -210,6 +219,16 @@
     flex: 1 1 10rem;
     width: auto;
     min-width: 0;
+  }
+
+  /* On a phone the public link's address is one line, cut with an ellipsis; Copy takes all of it. */
+  @media (max-width: 760px) {
+    .linkCut {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
   }
 
   /* A row's line is the row's own. The phone's baselines keep theirs until F-129. */
