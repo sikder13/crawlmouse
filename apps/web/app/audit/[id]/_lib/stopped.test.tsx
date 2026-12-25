@@ -170,6 +170,35 @@ describe('the page of a check that is not running and has no result', () => {
   });
 });
 
+describe('the header of a check that is running or stopped (issue #565)', () => {
+  const header = (read: CheckRead) => /<header[\s\S]*?<\/header>/.exec(html(read))![0];
+  const running = { ...deferred({ deferredUntil: null }), status: 'running' } as CheckRead;
+  const reads = [
+    ['running', running],
+    ['paused', deferred()],
+    ['failed', failed],
+  ] as const;
+
+  it.each(reads)('%s and kept: the reader is a member, so Dashboard and no Log in', (_, read) => {
+    const out = header({ ...read, kept: true } as CheckRead);
+    expect(out).toMatch(/<a [^>]*href="\/dashboard"[^>]*>Dashboard</);
+    expect(out).toContain('aria-label="Account"');
+    expect(out).not.toContain('Log in');
+    expect(out).not.toContain('href="/login"');
+    // The address is read in the browser, never written into the server's HTML.
+    expect(out).not.toContain('@');
+  });
+
+  it.each([...reads, ['expired', expired(null)] as const])(
+    '%s and kept by nobody: the server draws Log in and no link to the dashboard',
+    (_, read) => {
+      const out = header(read);
+      expect(out).toMatch(/<a [^>]*href="\/login"[^>]*>Log in</);
+      expect(out).not.toContain('/dashboard');
+    },
+  );
+});
+
 describe('no two landmarks on a stopped screen share a role and a name (axe landmark-unique)', () => {
   // A <section> is a region landmark only when it has an accessible name; <nav> always is one.
   const landmarks = (out: string) => {

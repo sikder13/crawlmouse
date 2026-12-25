@@ -120,6 +120,58 @@ describe('Sites table', () => {
     expect(row.actions.map((a) => a.label)).toEqual(['Report', 'Run check', 'Monitoring']);
   });
 
+  describe('a cancelled check (issue #565)', () => {
+    const ID = 'c0000000-0000-4000-8000-0000000000e9';
+    const OPEN = ['Open stopped check', 'get', `/audit/${ID}/overview`];
+    /** bad-site with a check of `siteId` that ended `finishedAt` as `reason`. */
+    const withFailed = (siteId: string, finishedAt: string, reason: string) => {
+      const d = structuredClone(bad);
+      d.checks.push({
+        ...structuredClone(d.checks.find((c) => c.status === 'finished')!),
+        id: ID,
+        site_id: siteId,
+        status: 'failed',
+        failure_reason: reason,
+        queued_at: finishedAt,
+        started_at: finishedAt,
+        finished_at: finishedAt,
+        tested_at: null,
+      });
+      return d;
+    };
+    const actionsOf = (d: typeof bad, siteId: string) =>
+      at(d.as_of, d)
+        .sites.rows.find((r) => r.key === siteId)!
+        .actions.map((a) => [a.label, a.method, a.href]);
+    const first = bad.sites[0]!.id;
+
+    it('is opened from the row of a site with no result', () => {
+      const site = '50000000-0000-4000-8000-0000000000e8';
+      const d = withFailed(site, bad.as_of, 'canceled');
+      d.sites.push({ ...d.sites[3]!, id: site, host: 'new.example' });
+      const actions = actionsOf(d, site);
+      expect(actions[0]).toEqual(OPEN);
+      expect(actions.map(([label]) => label)).toEqual([
+        'Open stopped check',
+        'Report',
+        'Run check',
+        'Monitoring',
+      ]);
+    });
+
+    it('is opened beside the latest result when it ended after it, and not when before', () => {
+      const labels = (finishedAt: string) =>
+        actionsOf(withFailed(first, finishedAt, 'canceled'), first).map(([label]) => label);
+      expect(labels(bad.as_of).slice(0, 2)).toEqual(['Open stopped check', 'Open latest audit']);
+      expect(labels('2026-10-26T10:00:00Z')).not.toContain('Open stopped check');
+    });
+
+    it('is the only failure the row links', () => {
+      const d = withFailed(first, bad.as_of, 'site_unreachable');
+      expect(actionsOf(d, first).map(([label]) => label)).not.toContain('Open stopped check');
+    });
+  });
+
   it('heads the table with the last and next check days', () => {
     expect(home().sites.line).toBe('Checked Fri 30 Oct · next Fri 6 Nov');
   });

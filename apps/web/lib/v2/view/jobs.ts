@@ -144,6 +144,23 @@ export function linesOfJobs(
   });
 }
 
+/**
+ * The stored jobs with the crawl's count as the running page draws it above ("Pages read"): the row is
+ * read again on an interval, so its own count lags the stream's. The total is never below the count.
+ * A crawl the row says is done keeps its final count, unless the page has already drawn a higher one.
+ */
+export function withPagesRead(
+  jobs: NonNullable<NonNullable<Check['progress']>['jobs']>,
+  pages: number,
+): typeof jobs {
+  const { state, total } = jobs.crawl;
+  const done = state === 'done' ? Math.max(jobs.crawl.done, pages) : pages;
+  return {
+    ...jobs,
+    crawl: { ...jobs.crawl, done, total: total === null ? null : Math.max(total, done) },
+  };
+}
+
 /** A job line as one sentence: "Crawl: running, 21 of 38 pages, expected by 15:42 UTC". */
 export const jobSentence = (l: JobLine): string =>
   [`${l.label}: ${l.state}`, l.count, l.finish].filter((x): x is string => x !== null).join(', ');
