@@ -104,6 +104,8 @@ export const ONCE_SPECS = [
   'switch.spec.ts',
   'finish.spec.ts',
   'app-shell.spec.ts',
+  // Opens the dashboard, Sites, Changes and Settings previews by name, in Chromium and Firefox (#505).
+  'app-surfaces.spec.ts',
   // Opens five fix previews by name; run in every share it compiled them cold past page.goto's
   // 120 s in a share that did not own them (#345).
   'fix-narrow.spec.ts',
@@ -142,6 +144,7 @@ export const ONCE_GROUPS = {
     'reach-product.spec.ts',
     'theme-choice.spec.ts',
     'thread-finish.spec.ts',
+    'app-surfaces.spec.ts',
     'shell.spec.ts',
     'switch.spec.ts',
     'finish.spec.ts',
