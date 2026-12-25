@@ -131,14 +131,10 @@ export function Table({
           <tbody key={body.group?.key ?? ''} {...role('rowgroup')}>
             {body.group ? (
               <tr {...role('row')} data-v2-group={body.group.key}>
-                <th
-                  scope="rowgroup"
-                  colSpan={columns.length}
-                  className={styles.group}
-                  {...role('rowheader')}
-                >
+                {/* A td, not a th: axe cannot tell which cells a rowgroup header heads (th-has-data-cells). */}
+                <td colSpan={columns.length} className={styles.group} {...role('cell')}>
                   {body.group.label}
-                </th>
+                </td>
               </tr>
             ) : null}
             {body.rows.map((row) => (

@@ -172,8 +172,15 @@
     overflow-wrap: anywhere;
   }
 
-  .settings tr[data-v2-group] th {
+  .settings tr[data-v2-group] td {
     grid-column: 1 / -1;
+  }
+
+  /* On a phone a group's heading keeps its line, as the rows' own headers do. */
+  @media (max-width: 760px) {
+    .settings tr[data-v2-group] td {
+      border-bottom: 1px solid var(--v2-line2) !important;
+    }
   }
 
   .settings td:nth-child(2) {

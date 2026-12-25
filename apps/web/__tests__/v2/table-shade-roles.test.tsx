@@ -96,7 +96,7 @@ describe('the app’s tables opt in', () => {
     expect(settings.getAttribute('role')).toBe('table');
     const heading = settings.querySelector('tbody tr[data-v2-group]')!;
     expect(heading.getAttribute('role')).toBe('row');
-    expect([...heading.children].map((c) => c.getAttribute('role'))).toEqual(['rowheader']);
+    expect([...heading.children].map((c) => c.getAttribute('role'))).toEqual(['cell']);
     const row = settings.querySelector('tbody tr:not([data-v2-group])')!;
     expect(row.getAttribute('role')).toBe('row');
     expect([...row.children].map((c) => c.getAttribute('role'))).toEqual([

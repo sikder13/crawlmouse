@@ -3,6 +3,7 @@
  * The site page's settings on a live page (issue #518): they are in groups, a save is confirmed and
  * a refusal said beside the field with no navigation, and Remove stands apart and asks first.
  */
+import axe from 'axe-core';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -74,7 +75,7 @@ afterEach(async () => {
 describe('the site’s settings (issue #518)', () => {
   it('are in groups, each under its own heading', () => {
     const groups = [...table().querySelectorAll('tbody')].map((b) => [
-      b.querySelector('th[scope="rowgroup"]')?.textContent,
+      b.querySelector('tr[data-v2-group]')?.textContent,
       [...b.querySelectorAll('th[scope="row"]')].map((th) => th.textContent),
     ]);
     expect(groups).toEqual([
@@ -83,6 +84,14 @@ describe('the site’s settings (issue #518)', () => {
       ['Deploys', ['Staging']],
       ['Sharing', ['Public link']],
     ]);
+  });
+
+  it('each header has cells it heads, as axe reads the grouped table', async () => {
+    const rule = 'th-has-data-cells';
+    const r = await axe.run(table(), { runOnly: { type: 'rule', values: [rule] } });
+    expect(r.passes.map((p) => p.id)).toEqual([rule]);
+    expect(r.incomplete).toEqual([]);
+    expect(r.violations).toEqual([]);
   });
 
   it('a save is confirmed beside its field, and the values are read again', async () => {
