@@ -70,7 +70,7 @@ async function local(
     const links = Array.from({ length: PAGES }, (_, i) => `<a href="/p/${i}">page ${i}</a>`);
     setTimeout(() => {
       res.setHeader('content-type', 'text/html');
-      res.end(`<!doctype html><title>${req.url}</title><p>page</p>${links.join('')}`);
+      res.end(`<!doctype html><title>answer ${n}</title><p>page</p>${links.join('')}`);
     }, 50);
   };
   return startServer(handler);
