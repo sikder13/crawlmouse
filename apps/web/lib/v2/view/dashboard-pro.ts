@@ -1404,36 +1404,19 @@ function weekOf(v: AccountView, s: Site): { text: string; tone: WeekTone } {
   return { text: COPY.sites.noChange, tone: 'neutral' };
 }
 
-/** The site's last cancelled check, if it ended after its latest result: it is no result itself. */
-function cancelledSince(v: AccountView, s: Site, latest: Check | null): Check | null {
-  const ended = (c: Check) => instant(c.finished_at!);
-  return (
-    v.d.checks
-      .filter(
-        (c) =>
-          c.site_id === s.id &&
-          c.failure_reason === 'canceled' &&
-          (latest === null || ended(c) > ended(latest)),
-      )
-      .sort((a, b) => ended(a) - ended(b))
-      .at(-1) ?? null
-  );
-}
-
 /**
  * A site row's actions, each named with its site for a screen reader. No page lists fixes under
  * `/audit/[id]/fix`, which serves one fix at a time, so Fixes opens the site page's own table of
  * them, every fix shown.
  */
-function rowActions(s: Site, latest: Check | null, cancelled: Check | null): ActionView[] {
+function rowActions(s: Site, latest: Check | null): ActionView[] {
   const L = COPY.sites.actions;
   const context = `for ${s.host}`;
-  const audit = (label: string, href: string, check = latest!) => ({
-    ...action('openAudit', label, { checkId: check.id }, { context }),
+  const audit = (label: string, href: string) => ({
+    ...action('openAudit', label, { checkId: latest!.id }, { context }),
     href,
   });
   return [
-    ...(cancelled ? [audit(L.stopped, auditHrefs(cancelled.id).overview, cancelled)] : []),
     ...(latest
       ? [
           audit(L.audit, auditHrefs(latest.id).overview),
@@ -1501,7 +1484,7 @@ export function proDashboardView(
           next: nextCell(v, s, next),
           week: weekCell(v, s),
           weekTone: weekOf(v, s).tone,
-          actions: rowActions(s, c, cancelledSince(v, s, c)),
+          actions: rowActions(s, c),
         };
       }),
     },

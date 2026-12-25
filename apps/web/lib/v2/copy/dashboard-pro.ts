@@ -47,8 +47,6 @@ export const PRO_DASHBOARD_COPY = {
     /** A site row's menu, its column's header, and the actions in it. */
     actionsLabel: 'Actions',
     actions: {
-      /** A check stored as `canceled`: cancelled, or past its time limit; its page is headed "Stopped". */
-      stopped: 'Open stopped check',
       audit: 'Open latest audit',
       map: 'Link map',
       fixes: 'Fixes',
