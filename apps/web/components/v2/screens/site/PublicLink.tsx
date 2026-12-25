@@ -13,7 +13,7 @@ import { ShareLinkControls } from './ShareLinkControls';
 const COPY = SITE_COPY.publicLink;
 
 /** What a refused mint says: the codes with a remedy of their own, and a general sentence. */
-function refusal(code: unknown): string {
+export function mintRefusal(code: unknown): string {
   if (code === 'auth_required') return COPY.signedOut;
   if (code === 'host_taken_down') return COPY.withdrawn;
   if (code === 'captcha_required' || code === 'captcha_failed') return COPY.capped;
@@ -50,7 +50,7 @@ export function PublicLinkControl({
         return;
       }
       const body = (await res.json().catch(() => null)) as { error?: unknown } | null;
-      setSaid(refusal(body?.error));
+      setSaid(mintRefusal(body?.error));
     } catch {
       setSaid(COPY.failed);
     } finally {

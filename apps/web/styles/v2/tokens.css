@@ -30,6 +30,9 @@
   --v2-s3: #e2e9f3; /* pal1: --s3 */
   --v2-line: #cfd8e5; /* pal1: --line */
   --v2-line2: #e1e7f0; /* pal1: --line2 */
+  /* The signed-in pages' hairlines, which AccountShell puts in place of the two above */
+  --v2-app-line: #cfd8e5; /* pal1: --line */
+  --v2-app-line2: #e1e7f0; /* pal1: --line2 */
   --v2-ctl: #6c7990; /* pal1: --ctl */
   --v2-railbg: #ffffff; /* pal1: --rail */
   --v2-rail-on: #e8f0fc; /* pal1: --rail-on */
@@ -227,6 +230,8 @@
     --v2-s3: #1e2c46; /* pal1: --s3 */
     --v2-line: #223252; /* pal1: --line */
     --v2-line2: #1b2842; /* pal1: --line2 */
+    --v2-app-line: #30426a; /* derived: palette 1's line, lifted to 1.6:1 or more on rail, canvas and card (issue 505) */
+    --v2-app-line2: #263653; /* derived: palette 1's line2, lifted to 1.35:1 or more on a card (issue 505) */
     --v2-ctl: #6c7892; /* pal1: --ctl */
     --v2-railbg: color-mix(in srgb, var(--v2-bg) 70%, #000 30%); /* pal1: --rail */
     --v2-rail-on: var(--v2-s2); /* pal1: --rail-on */
@@ -312,6 +317,8 @@
   --v2-s3: #1e2c46; /* pal1: --s3 */
   --v2-line: #223252; /* pal1: --line */
   --v2-line2: #1b2842; /* pal1: --line2 */
+  --v2-app-line: #30426a; /* derived: palette 1's line, lifted to 1.6:1 or more on rail, canvas and card (issue 505) */
+  --v2-app-line2: #263653; /* derived: palette 1's line2, lifted to 1.35:1 or more on a card (issue 505) */
   --v2-ctl: #6c7892; /* pal1: --ctl */
   --v2-railbg: color-mix(in srgb, var(--v2-bg) 70%, #000 30%); /* pal1: --rail */
   --v2-rail-on: var(--v2-s2); /* pal1: --rail-on */

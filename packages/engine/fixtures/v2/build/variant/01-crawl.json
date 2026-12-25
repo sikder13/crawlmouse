@@ -2,8 +2,8 @@
   "batch_id": "b0000000-0000-4000-8000-0000000000c1:1",
   "check_id": "b0000000-0000-4000-8000-0000000000c1",
   "site_id": "b0000000-0000-4000-8000-0000000000a1",
-  "started_at": "2026-11-05T02:30:28.500Z",
-  "finished_at": "2026-11-05T02:30:35.000Z",
+  "started_at": "2026-11-05T02:30:16.650Z",
+  "finished_at": "2026-11-05T02:30:19.250Z",
   "requests": 13,
   "bytes": 36275,
   "coverage": {
@@ -113,8 +113,19 @@
     "fetch_ms_p90": 0,
     "fetch_ms_max": 0,
     "fetch_ms_total": 0,
-    "idle_ms_total": 6000
+    "idle_ms_total": 2400
   },
+  "pacing": [
+    {
+      "site": "built-site.test",
+      "requests": 13,
+      "gap_ms_first": 200,
+      "gap_ms_min": 200,
+      "gap_ms_max": 200,
+      "gap_ms_last": 200,
+      "slowdowns": 0
+    }
+  ],
   "kind": "crawl",
   "pages": [
     {
@@ -126,7 +137,7 @@
       "identity_sent": "Mozilla/5.0 (compatible; Crawlmouse/2.0; +https://crawlmouse.com/bot)",
       "source_ip_class": "other_egress",
       "limitations": [],
-      "fetched_at": "2026-11-05T02:30:29.000Z",
+      "fetched_at": "2026-11-05T02:30:16.850Z",
       "request_headers": [
         {
           "name": "Host",
@@ -292,7 +303,7 @@
       "identity_sent": "Mozilla/5.0 (compatible; Crawlmouse/2.0; +https://crawlmouse.com/bot)",
       "source_ip_class": "other_egress",
       "limitations": [],
-      "fetched_at": "2026-11-05T02:30:29.500Z",
+      "fetched_at": "2026-11-05T02:30:17.050Z",
       "request_headers": [
         {
           "name": "Host",
@@ -454,7 +465,7 @@
       "identity_sent": "Mozilla/5.0 (compatible; Crawlmouse/2.0; +https://crawlmouse.com/bot)",
       "source_ip_class": "other_egress",
       "limitations": [],
-      "fetched_at": "2026-11-05T02:30:30.000Z",
+      "fetched_at": "2026-11-05T02:30:17.250Z",
       "request_headers": [
         {
           "name": "Host",
@@ -616,7 +627,7 @@
       "identity_sent": "Mozilla/5.0 (compatible; Crawlmouse/2.0; +https://crawlmouse.com/bot)",
       "source_ip_class": "other_egress",
       "limitations": [],
-      "fetched_at": "2026-11-05T02:30:30.500Z",
+      "fetched_at": "2026-11-05T02:30:17.450Z",
       "request_headers": [
         {
           "name": "Host",
@@ -778,7 +789,7 @@
       "identity_sent": "Mozilla/5.0 (compatible; Crawlmouse/2.0; +https://crawlmouse.com/bot)",
       "source_ip_class": "other_egress",
       "limitations": [],
-      "fetched_at": "2026-11-05T02:30:31.000Z",
+      "fetched_at": "2026-11-05T02:30:17.650Z",
       "request_headers": [
         {
           "name": "Host",
@@ -940,7 +951,7 @@
       "identity_sent": "Mozilla/5.0 (compatible; Crawlmouse/2.0; +https://crawlmouse.com/bot)",
       "source_ip_class": "other_egress",
       "limitations": [],
-      "fetched_at": "2026-11-05T02:30:31.500Z",
+      "fetched_at": "2026-11-05T02:30:17.850Z",
       "request_headers": [
         {
           "name": "Host",
@@ -1102,7 +1113,7 @@
       "identity_sent": "Mozilla/5.0 (compatible; Crawlmouse/2.0; +https://crawlmouse.com/bot)",
       "source_ip_class": "other_egress",
       "limitations": [],
-      "fetched_at": "2026-11-05T02:30:32.000Z",
+      "fetched_at": "2026-11-05T02:30:18.050Z",
       "request_headers": [
         {
           "name": "Host",
@@ -1264,7 +1275,7 @@
       "identity_sent": "Mozilla/5.0 (compatible; Crawlmouse/2.0; +https://crawlmouse.com/bot)",
       "source_ip_class": "other_egress",
       "limitations": [],
-      "fetched_at": "2026-11-05T02:30:32.500Z",
+      "fetched_at": "2026-11-05T02:30:18.250Z",
       "request_headers": [
         {
           "name": "Host",
@@ -1345,7 +1356,7 @@
       "identity_sent": "Mozilla/5.0 (compatible; Crawlmouse/2.0; +https://crawlmouse.com/bot)",
       "source_ip_class": "other_egress",
       "limitations": [],
-      "fetched_at": "2026-11-05T02:30:33.000Z",
+      "fetched_at": "2026-11-05T02:30:18.450Z",
       "request_headers": [
         {
           "name": "Host",
@@ -1503,7 +1514,7 @@
       "identity_sent": "Mozilla/5.0 (compatible; Crawlmouse/2.0; +https://crawlmouse.com/bot)",
       "source_ip_class": "other_egress",
       "limitations": [],
-      "fetched_at": "2026-11-05T02:30:35.000Z",
+      "fetched_at": "2026-11-05T02:30:19.250Z",
       "request_headers": [
         {
           "name": "Host",
@@ -1676,7 +1687,7 @@
       "identity_sent": "Mozilla/5.0 (compatible; Crawlmouse/2.0; +https://crawlmouse.com/bot)",
       "source_ip_class": "other_egress",
       "limitations": [],
-      "fetched_at": "2026-11-05T02:30:34.000Z",
+      "fetched_at": "2026-11-05T02:30:18.850Z",
       "request_headers": [
         {
           "name": "Host",
