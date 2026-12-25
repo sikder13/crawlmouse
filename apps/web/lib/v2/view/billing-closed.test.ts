@@ -3,10 +3,14 @@
  * checkout, which answers raw JSON with billing off, or says a plan can be chosen.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ACCOUNT_VIEWERS } from '../../../app/(v2-preview)/v2-preview/_preview/accounts';
+import {
+  ACCOUNT_VIEWERS,
+  freeFirstViewer,
+} from '../../../app/(v2-preview)/v2-preview/_preview/accounts';
 import { fixture } from '../fixtures';
 import { viewAt } from './account';
 import { accountShellView, checkoutOpen } from './account-shell';
+import { dashboardView } from './dashboard';
 import { trialEndView, trialEndViewer, trialPage } from './trial-end';
 
 const BAD = 'a0000000-0000-4000-8000-000000000001';
@@ -82,6 +86,22 @@ describe('the rail with paid plans closed', () => {
     expect(shell().trial!.keep).toBeNull();
     vi.stubEnv('V2_BILLING', '1');
     expect(shell().trial!.keep).not.toBeNull();
+  });
+});
+
+describe('the dashboard’s trial offer with paid plans closed (#498)', () => {
+  it.each([
+    ['', false],
+    ['1', true],
+  ])('V2_BILLING=%j: the trial stays, the direct purchase is offered: %s', (billing, offered) => {
+    vi.stubEnv('V2_CHECKS_PUBLIC', '1');
+    vi.stubEnv('V2_BILLING', billing);
+    const v = dashboardView(bad, freeFirstViewer());
+    expect(v.startPro!.start.href).toBe('/api/billing/pro-trial/start');
+    expect(v.startPro!.buy !== null).toBe(offered);
+    expect(v.free!.pro.action.label).toBe('Start 14 days of Pro');
+    expect(v.free!.pro.buy !== null).toBe(offered);
+    expect(JSON.stringify(v).includes(CHECKOUT)).toBe(offered);
   });
 });
 
