@@ -44,7 +44,7 @@ const opener = (within: Page | Locator) => within.getByRole('link', { name: /^Op
 
 test('the Structure tab opens the link map, and keeps its CSV control', async ({ page }) => {
   await open(page, STRUCTURE);
-  await expect(page.getByRole('link', { name: 'Export CSV with Pro' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Export CSV with Pro' })).toBeVisible();
   await opener(page).click();
   await expect(page).toHaveURL(new RegExp(`${MAP}$`));
   await mapIsOpen(page);

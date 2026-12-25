@@ -225,6 +225,75 @@ describe('signed in: the Pro button follows the state machine', () => {
   });
 });
 
+// #498 (B-1): Pro bought directly, beside the trial.
+describe('Pro bought directly, beside the trial', () => {
+  const pro = (
+    viewer: PricingViewer,
+    interval: 'month' | 'year' = 'month',
+    flags: PricingFlags = ON,
+  ) => pricingView(viewer, interval, NOW, flags).plans.find((p) => p.tier === 'pro')!;
+  const OUT: PricingViewer = { kind: 'signed_out' };
+
+  it.each(['month', 'year'] as const)(
+    'an account that can start the trial is offered both, the purchase monthly (%s page)',
+    (interval) => {
+      const plan = pro(signedIn(), interval);
+      expect(plan.action).toMatchObject({ kind: 'form', action: '/api/billing/pro-trial/start' });
+      expect(plan.buy).toEqual({
+        kind: 'form',
+        action: '/api/billing/checkout',
+        fields: { plan: 'pro', interval: 'month', accountId: ACCOUNT },
+        label: 'Buy Pro monthly',
+        note: 'Skip the trial: $19 a month from today, by card',
+        primary: false,
+      });
+    },
+  );
+
+  it('signed out, it goes through the same sign-up as the trial, and says the trial starts first', () => {
+    const plan = pro(OUT);
+    expect(plan.action).toMatchObject({ kind: 'link', href: '/signup' });
+    expect(plan.buy).toEqual({
+      kind: 'link',
+      href: '/signup',
+      label: 'Buy Pro monthly',
+      note: 'Sign up first, which starts the 14 days; then pay $19 a month from Plan & billing',
+      primary: false,
+    });
+  });
+
+  it('with V2_ACCOUNT_DOOR off, it signs in and comes back to this page, as the trial does', () => {
+    const plan = pro(OUT, 'year', { ...ON, accountDoor: false });
+    expect(plan.buy).toMatchObject({
+      kind: 'link',
+      href: '/login?next=%2Fpricing%3Finterval%3Dyear',
+      note: 'Sign in first; then $19 a month, by card',
+    });
+  });
+
+  it.each([
+    ['billing off', OUT, { ...ON, billing: false }],
+    ['billing off, signed in', signedIn(), { ...ON, billing: false }],
+    // Plan & billing, where a visitor who signs up then pays, is a 404 with it off.
+    ['V2_CHECKS_PUBLIC off', OUT, { ...ON, checksPublic: false }],
+    [
+      'the trial used: Pro’s one button is the checkout already',
+      signedIn({ snapshot: { ...FREE_START, trialUsedAt: NOW } }),
+      ON,
+    ],
+    ['on Pro', signedIn({ tier: 'pro' }), ON],
+    ['on Agency', signedIn({ tier: 'agency' }), ON],
+    ['not the owner', signedIn({ owner: false }), ON],
+  ] as [string, PricingViewer, PricingFlags][])('is not offered: %s', (_, viewer, flags) => {
+    expect(pro(viewer, 'month', flags).buy).toBeNull();
+  });
+
+  it('is Pro’s alone', () => {
+    const plans = pricingView(signedIn(), 'month', NOW, ON).plans;
+    expect(plans.filter((p) => p.buy !== null).map((p) => p.tier)).toEqual(['pro']);
+  });
+});
+
 describe('signed in: the Agency button reads the agency accounts', () => {
   it('no agency account: the trial', () => {
     expect(action(signedIn(), 'agency')).toMatchObject({ kind: 'link', href: '/agency-trial' });
@@ -347,11 +416,12 @@ describe('every offered route accepts the account it names', () => {
     const offered = new Map<string, number>();
     for (const { viewer, accounts } of viewers) {
       for (const plan of pricingView(viewer, 'month', NOW, flags).plans) {
-        const a = plan.action;
-        if (a.kind !== 'form') continue;
-        offered.set(a.action, (offered.get(a.action) ?? 0) + 1);
-        expect(refusalOf(a, accounts), `${plan.tier} ${JSON.stringify(viewer)}`).toBeNull();
-        if (a.action === '/api/billing/pro-trial/start') expect(flags.checksPublic).toBe(true);
+        for (const a of [plan.action, plan.buy]) {
+          if (a?.kind !== 'form') continue;
+          offered.set(a.action, (offered.get(a.action) ?? 0) + 1);
+          expect(refusalOf(a, accounts), `${plan.tier} ${JSON.stringify(viewer)}`).toBeNull();
+          if (a.action === '/api/billing/pro-trial/start') expect(flags.checksPublic).toBe(true);
+        }
       }
     }
     // Each route is offered somewhere in the sweep, so the assertion above is not vacuous.

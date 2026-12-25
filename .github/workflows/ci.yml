@@ -7,6 +7,9 @@ name: CI
 # `visual: true` still runs the visual set on any branch. On a pull request the `changes` job's path
 # filter decides whether the visual set (the six visual shards, security-browser and zap-baseline)
 # can be affected; when it cannot, the `visual` job takes another name and passes.
+# A draft pull request defers the visual set the same way, under the deferred name, until it is
+# marked ready for review. The visual set also waits for the `fast-checks` job and starts only
+# when every fast check passed.
 # docs/specs/v2/ci-cost.md has the rules and their costs.
 #
 # A pull request event runs every job, not only the visual set: a job skipped by a condition reports
@@ -82,6 +85,7 @@ jobs:
           REF: ${{ github.ref }}
           EVENT: ${{ github.event_name }}
           DISPATCH_VISUAL: ${{ inputs.visual }}
+          DRAFT: ${{ github.event.pull_request.draft }}
           BRANCH: ${{ github.ref_name }}
           SHA: ${{ github.sha }}
           OWNER: ${{ github.repository_owner }}
@@ -93,6 +97,16 @@ jobs:
             echo "main: everything runs"
             echo "gate=open" >> "$GITHUB_OUTPUT"
             echo "visual=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # A draft pull request cannot merge. Its visual set waits until it is marked ready for
+          # review, which starts a new pull_request run with draft false. The gate is deferred, so
+          # the summary job takes the deferred name and this run reports no check named `visual`:
+          # a skipped draft run cannot stand in for the required check once the pull request is ready.
+          if [ "$EVENT" = pull_request ] && [ "$DRAFT" = true ]; then
+            echo "draft pull request: the visual set waits until it is marked ready for review"
+            echo "gate=deferred" >> "$GITHUB_OUTPUT"
+            echo "visual=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           if [ "$EVENT" = pull_request ]; then
@@ -315,7 +329,7 @@ jobs:
   # the build above (docs/specs/v2/sec-baseline.md). Same runner image and checkout path as build, so
   # the downloaded .next starts as it was built.
   security-browser:
-    needs: [build, changes]
+    needs: [build, changes, fast-checks]
     if: needs.changes.outputs.visual == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -348,7 +362,7 @@ jobs:
   # triaged (docs/specs/v2/sec-baseline.md), within six minutes, its reports kept as an artifact.
   # /r/ci-fixture has no database behind it in CI, so ZAP sees the not-found page there.
   zap-baseline:
-    needs: [build, changes]
+    needs: [build, changes, fast-checks]
     if: needs.changes.outputs.visual == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 6
@@ -517,6 +531,46 @@ jobs:
           node .github/workflows/scripts/semgrep-gate.mjs "$RUNNER_TEMP/semgrep/semgrep.json" \
             .github/workflows/scripts/semgrep-baseline.json --repo-root . --scan-exit "${SCAN_EXIT:-missing}"
 
+  # The fast checks the visual set waits for: every required check except `visual` itself
+  # (lint, typecheck, build, test (web), the test matrix, gitleaks, osv-scanner and
+  # migrations-append-only). The visual set (the shards,
+  # visual-once, the production build, security-browser and zap-baseline) needs this job, so it
+  # starts only after all of them have finished and only when all of them passed. While they run,
+  # the visual jobs wait. When one fails, is cancelled or is skipped, this job fails and the visual
+  # jobs are skipped; the `visual` job then fails unless the path filter found nothing that can
+  # affect rendering. codeql is not listed: it is skipped on the nightly run and once the
+  # repository is private, and a skipped need would skip the visual set.
+  fast-checks:
+    needs: [lint, typecheck, build, test, test-web, gitleaks, osv-scanner, migrations-append-only]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Every fast check passed
+        env:
+          LINT: ${{ needs.lint.result }}
+          TYPECHECK: ${{ needs.typecheck.result }}
+          BUILD: ${{ needs.build.result }}
+          TEST: ${{ needs.test.result }}
+          TEST_WEB: ${{ needs.test-web.result }}
+          GITLEAKS: ${{ needs.gitleaks.result }}
+          OSV: ${{ needs.osv-scanner.result }}
+          MIGRATIONS: ${{ needs.migrations-append-only.result }}
+        run: |
+          set -euo pipefail
+          failed=0
+          for pair in "lint=$LINT" "typecheck=$TYPECHECK" "build=$BUILD" "test=$TEST" "test-web=$TEST_WEB" \
+            "gitleaks=$GITLEAKS" "osv-scanner=$OSV" "migrations-append-only=$MIGRATIONS"; do
+            echo "$pair"
+            if [ "${pair#*=}" != success ]; then failed=1; fi
+          done
+          if [ "$failed" -ne 0 ]; then
+            echo "::error::a fast check did not pass, so the visual set does not start"
+            exit 1
+          fi
+          echo "every fast check passed"
+
   # The v2 design-system harness (tests/visual): screenshots of the preview pages at 1280 and
   # 390 px, light and dark, failing on a diff above 0.2%, plus layout, axe, focus and motion checks.
   # It runs in the Playwright image pinned by digest, so the fonts and rasteriser that drew the
@@ -542,7 +596,7 @@ jobs:
   #
   # Skipped when the `changes` job finds nothing on the branch that can affect rendering.
   visual-shard:
-    needs: changes
+    needs: [changes, fast-checks]
     if: needs.changes.outputs.visual == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -623,7 +677,7 @@ jobs:
   # visual-shard (1, 1) after that shard's screenshots, so those checks started ~50 minutes into the
   # run. Built here from the start, beside the shards, in the same image and with the same command.
   visual-production-build:
-    needs: changes
+    needs: [changes, fast-checks]
     if: needs.changes.outputs.visual == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -768,7 +822,7 @@ jobs:
   # The motion group is split in two shards; the other groups are one job each.
   visual-once:
     name: visual-once (${{ matrix.group }}${{ matrix.shards > 1 && format(', {0}/{1}', matrix.shard, matrix.shards) || '' }})
-    needs: changes
+    needs: [changes, fast-checks]
     if: needs.changes.outputs.visual == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 90

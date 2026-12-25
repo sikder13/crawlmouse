@@ -1102,6 +1102,19 @@
 .m2 .bill a.on .save {
   background: var(--v2-m2-s1);
 }
+/* Pro's direct purchase: a 1px outline in the control colour, as the account screens' Button draws it.
+   The card hairline (--v2-m2-line) is too faint on the card to read as a button's edge. No fill: the
+   trial is the card's one filled button (rule 3). */
+.m2 .btn.outlined {
+  border: 1px solid var(--v2-m2-ctl);
+}
+.m2 .btn.outlined:hover {
+  border-color: var(--v2-m2-fg);
+}
+/* Pro's direct purchase, under its trial in the feature table's last row. */
+.m2 .ptab .buy {
+  margin-top: 8px;
+}
 /* A plan whose action is a checkout form: its button spans the card like the link buttons do. */
 .m2 .pc > form > .btn {
   width: 100%;

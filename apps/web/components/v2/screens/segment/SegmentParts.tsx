@@ -4,6 +4,7 @@ import { Card } from '../../Card';
 import { coverageText, type Coverage } from '../../CoverageLine';
 import { MetaLine } from '../result/PageHead';
 import { UpgradeButton, UpgradePromptShown } from '../result/AuditPage';
+import { LockedExport } from '../result/LockedExport';
 import { Heading } from '../../Heading';
 import { StatusPill, type PillState } from '../../StatusPill';
 import type {
@@ -207,15 +208,19 @@ export type FixAsks = Pick<SegmentFrame, 'offerHref' | 'recheckHrefs' | 'emailHr
 
 /**
  * A page's CSV control (note 138): the export itself for a kept audit read on a paid plan, the offer
- * `offer` names for anyone else (`SegmentFrame.offerHref`), and nothing where neither applies.
+ * `offer` names for anyone else, which opens the upgrade prompt (its link is
+ * `SegmentFrame.offerHref`), and nothing where neither applies.
  */
 export function ExportCsv({ frame, offer }: { frame: SegmentFrame; offer: string }) {
   if (frame.exportCsv) return <ActionControl action={frame.exportCsv} variant="quiet" />;
   if (frame.offerHref === null) return null;
   return (
-    <Button variant="quiet" size="sm" href={frame.offerHref}>
-      {offer}
-    </Button>
+    <LockedExport
+      label={offer}
+      href={frame.offerHref}
+      trigger="csv_export"
+      surface="segment_export"
+    />
   );
 }
 

@@ -21,10 +21,10 @@ export default defineConfig({
   },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-    // Issue #526 asks for its controls in Firefox too.
+    // Issues #519 and #526 ask for their changes in both browsers.
     {
       name: 'firefox',
-      testMatch: 'ui9-link-map.spec.ts',
+      testMatch: ['ui7-cancel-confirm.spec.ts', 'ui9-link-map.spec.ts'],
       use: { ...devices['Desktop Firefox'] },
     },
   ],

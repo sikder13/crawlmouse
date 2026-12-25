@@ -128,6 +128,13 @@
   color: var(--v2-fg2);
 }
 
+/* The trial and the direct purchase, side by side; they wrap on a phone. */
+.startActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .threeKinds {
   padding: 16px 18px;
   display: flex;
