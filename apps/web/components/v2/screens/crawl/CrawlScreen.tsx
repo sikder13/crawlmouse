@@ -25,12 +25,15 @@ import {
   KEY_WORDS,
   count,
   runClock,
+  runEarly,
   runKey,
   runSteps,
   runTick,
   runWords,
+  type EarlyWords,
   type KeyItem,
 } from '../../../../lib/v2/view/running';
+import { CANCEL, CancelControl } from './CancelControl';
 import { EmailAsk, type SendEmail } from './EmailAsk';
 import { MotionGateProvider } from './motion-context';
 import { usePlayback } from './usePlayback';
@@ -124,8 +127,6 @@ const NO_SUMMARIES: [string, string] = ['', ''];
 /** The help page that says how the grade is worked out. */
 export const GRADE_HELP = '/help/how-grades-are-calculated';
 
-/** The Cancel control's words: the running page's and the deferred page's (R1). */
-export const CANCEL = 'Cancel this audit';
 const SEE_RESULT = 'See the result';
 
 /** "1 hour", "24 hours": takes a number, so the words follow the constant whatever it holds. */
@@ -193,9 +194,9 @@ function CrawlBody({ state, playing, context, gradeSummaries, resultHref, live }
               so the bar does not reflow when it changes.
             */}
             {live && frame.cancellable ? (
-              <Button variant="quiet" size="sm" onClick={live.onCancel} disabled={live.cancelling}>
+              <CancelControl onCancel={live.onCancel} cancelling={live.cancelling}>
                 <OneWidth shown={CANCEL} labels={[CANCEL, SEE_RESULT]} />
-              </Button>
+              </CancelControl>
             ) : (
               <Button variant="quiet" size="sm" href={frame.cancellable ? '#' : resultHref}>
                 <OneWidth
@@ -207,9 +208,11 @@ function CrawlBody({ state, playing, context, gradeSummaries, resultHref, live }
           </div>
         </div>
 
+        {live ? <Early words={runEarly(state)} /> : null}
+
         {/* Whether the replay is moving: tests wait on it, the reader sees nothing of it. */}
         <section
-          className={styles.stage}
+          className={live ? `${styles.stage} ${styles.stageLive}` : styles.stage}
           aria-labelledby={h1Id}
           data-v2-replay={playing ? 'playing' : 'still'}
         >
@@ -351,6 +354,28 @@ function CrawlBody({ state, playing, context, gradeSummaries, resultHref, live }
         </span>
       </main>
     </PageShell>
+  );
+}
+
+/**
+ * The first finding of a real check, over its map. The band holds its height with nothing in it, so
+ * the finding arriving, and leaving at the end, moves nothing under it. On a phone an address longer
+ * than the room held makes the band taller. The count beside the finding is outside the live region:
+ * a screen reader hears each finding once, not every count.
+ */
+function Early({ words }: { words: EarlyWords | null }) {
+  return (
+    <div className={words ? styles.early : `${styles.early} ${styles.earlyEmpty}`} data-v2-early="">
+      <p className={styles.earlyLine} aria-live="polite">
+        {words ? (
+          <>
+            <span className={styles.earlyLabel}>{words.label}</span>{' '}
+            <span className={styles.earlyText}>{words.text}</span>
+          </>
+        ) : null}
+      </p>
+      {words?.more ? <p className={styles.earlyMore}>{words.more}</p> : null}
+    </div>
   );
 }
 

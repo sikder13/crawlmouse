@@ -45,7 +45,7 @@ export function ReportsScreen({
 
       <Card as="section" id={MAKE_ANCHOR} className={shared.panel}>
         <CardHead title={make.title} sub={make.sub}>
-          {make.sites.length ? (
+          {make.sites.length > 1 ? (
             <form method="get" action={make.pick.href} className={styles.pick}>
               <Select
                 id="report-site"

@@ -316,7 +316,12 @@ export function SiteScreen({
                   <span
                     key="v"
                     className={
-                      [r.mono ? shared.mono : '', r.publicLink ? styles.linkValue : '']
+                      [
+                        r.mono ? shared.mono : '',
+                        r.publicLink ? styles.linkValue : '',
+                        // Only an address is cut: a row with no link says why in a sentence.
+                        r.publicLink?.url ? styles.linkCut : '',
+                      ]
                         .filter(Boolean)
                         .join(' ') || undefined
                     }

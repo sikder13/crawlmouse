@@ -23,6 +23,7 @@ import { sitePage, wantsAllFixes } from '@/lib/v2/view/site';
 import { noticeLine } from '@/lib/v2/copy/notices';
 import { readFullRenderControl } from '@/lib/v2/account/full-render';
 import { loginPath } from '@/lib/auth/login-path';
+import { CheckWatch } from './CheckWatch';
 
 export const dynamic = 'force-dynamic';
 
@@ -106,8 +107,12 @@ export default async function SitePage({
       ? await readFullRenderControl(supabaseAdmin(), site.accountId, id, now.getTime())
       : null;
   const account = viewAt(d, viewer);
+  // The site's check under way, queued first; while there is one, the page keeps itself current.
+  const flight = account.inFlight.find((f) => f.siteId === id);
+  const underWay = flight ? d.checks.find((c) => c.id === flight.checkId) : undefined;
   return (
     <LiveActions>
+      {underWay ? <CheckWatch until={underWay.deferred_until} /> : null}
       {page.kind === 'site' ? (
         <SiteScreen
           data={page.site}

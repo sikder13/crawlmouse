@@ -140,6 +140,7 @@ From `apps/web/lib/v2/view`, read through the TypeScript compiler. The screens r
 | `themeAction.context` | `string \| null`                      | Read after the label by a screen reader only, where the same label recurs on a page: "Diff" for which change, "Packet" for which fix (WCAG 2.4.4).                                            |
 | `themeAction.inputs`  | `readonly ActionInput[] \| undefined` | The fields the person fills before posting (the add-site address, a site's schedule); a live page shows them, a preview does not.                                                             |
 | `themeAction.copy`    | `true \| undefined`                   | A read whose answer is a fix's packet and its prompt: a live page copies the prompt instead of opening the JSON.                                                                              |
+| `themeAction.pending` | `string \| undefined`                 | The button's words from the press until the answer, for an action that takes a while.                                                                                                         |
 
 #### `NavItemView`
 
@@ -177,6 +178,7 @@ From `apps/web/lib/v2/view`, read through the TypeScript compiler. The screens r
 | `context` | `string \| null`                      | Read after the label by a screen reader only, where the same label recurs on a page: "Diff" for which change, "Packet" for which fix (WCAG 2.4.4). |
 | `inputs`  | `readonly ActionInput[] \| undefined` | The fields the person fills before posting (the add-site address, a site's schedule); a live page shows them, a preview does not.                  |
 | `copy`    | `true \| undefined`                   | A read whose answer is a fix's packet and its prompt: a live page copies the prompt instead of opening the JSON.                                   |
+| `pending` | `string \| undefined`                 | The button's words from the press until the answer, for an action that takes a while.                                                              |
 
 #### `RouteSpec`
 
@@ -391,6 +393,7 @@ From `apps/web/lib/v2/view`, read through the TypeScript compiler. The screens r
 | `run.context` | `string \| null`                      | Read after the label by a screen reader only, where the same label recurs on a page: "Diff" for which change, "Packet" for which fix (WCAG 2.4.4). |
 | `run.inputs`  | `readonly ActionInput[] \| undefined` | The fields the person fills before posting (the add-site address, a site's schedule); a live page shows them, a preview does not.                  |
 | `run.copy`    | `true \| undefined`                   | A read whose answer is a fix's packet and its prompt: a live page copies the prompt instead of opening the JSON.                                   |
+| `run.pending` | `string \| undefined`                 | The button's words from the press until the answer, for an action that takes a while.                                                              |
 
 #### `TopFixRowView`
 
@@ -413,6 +416,7 @@ From `apps/web/lib/v2/view`, read through the TypeScript compiler. The screens r
 | `open.context` | `string \| null`                      | Read after the label by a screen reader only, where the same label recurs on a page: "Diff" for which change, "Packet" for which fix (WCAG 2.4.4). |
 | `open.inputs`  | `readonly ActionInput[] \| undefined` | The fields the person fills before posting (the add-site address, a site's schedule); a live page shows them, a preview does not.                  |
 | `open.copy`    | `true \| undefined`                   | A read whose answer is a fix's packet and its prompt: a live page copies the prompt instead of opening the JSON.                                   |
+| `open.pending` | `string \| undefined`                 | The button's words from the press until the answer, for an action that takes a while.                                                              |
 
 #### `SetupView`
 
