@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from './pw';
 import base from './playwright.config';
@@ -15,8 +16,11 @@ export default defineConfig({
   retries: 0,
   reporter: 'list',
   metadata: {
-    agencyShots: fileURLToPath(
-      new URL('../../apps/web/test-results/agency-check', import.meta.url),
+    // Joined, not named in the URL: ci-workflow.test.ts resolves each new URL(…, import.meta.url) as
+    // an import unless it is a directory on disk, and this output folder is absent until a run.
+    agencyShots: join(
+      fileURLToPath(new URL('../../apps/web/', import.meta.url)),
+      'test-results/agency-check',
     ),
   },
   projects: [
