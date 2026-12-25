@@ -122,6 +122,8 @@ export const ONCE_SPECS = [
   'fix-cards.spec.ts',
   // Opens the Pro dashboard preview by name and uses the rail's Feedback form (#499).
   'feedback-form.spec.ts',
+  // Opens the alerts, site and Pro reports previews by name at phone width (#534).
+  'mobile-polish.spec.ts',
 ] as const;
 
 /**
@@ -151,6 +153,7 @@ export const ONCE_GROUPS = {
     'loading-error-controls.spec.ts',
     'client-report-table-fit.spec.ts',
     'client-report-controls.spec.ts',
+    'mobile-polish.spec.ts',
   ],
   small: [
     'changes-log-fit.spec.ts',

@@ -932,6 +932,14 @@ The whole result (`worker-batch.ts`), parsed with `BatchResultSchema`: one of tw
 | `timing.fetch_ms_max`                                      | `integer`                 | no   |
 | `timing.fetch_ms_total`                                    | `integer`                 | no   |
 | `timing.idle_ms_total`                                     | `integer`                 | no   |
+| `pacing`                                                   | `object[]`                | no   |
+| `pacing[].site`                                            | `string`                  | no   |
+| `pacing[].requests`                                        | `integer`                 | no   |
+| `pacing[].gap_ms_first`                                    | `integer`                 | no   |
+| `pacing[].gap_ms_min`                                      | `integer`                 | no   |
+| `pacing[].gap_ms_max`                                      | `integer`                 | no   |
+| `pacing[].gap_ms_last`                                     | `integer`                 | no   |
+| `pacing[].slowdowns`                                       | `integer`                 | no   |
 | `kind`                                                     | `"crawl"`                 | no   |
 | `pages`                                                    | `object[]`                | no   |
 | `pages[].check_id`                                         | `uuid`                    | no   |
@@ -1120,6 +1128,14 @@ The rows are `AccessTest` (above).
 | `timing.fetch_ms_max`                    | `integer`                 | no   |
 | `timing.fetch_ms_total`                  | `integer`                 | no   |
 | `timing.idle_ms_total`                   | `integer`                 | no   |
+| `pacing`                                 | `object[]`                | no   |
+| `pacing[].site`                          | `string`                  | no   |
+| `pacing[].requests`                      | `integer`                 | no   |
+| `pacing[].gap_ms_first`                  | `integer`                 | no   |
+| `pacing[].gap_ms_min`                    | `integer`                 | no   |
+| `pacing[].gap_ms_max`                    | `integer`                 | no   |
+| `pacing[].gap_ms_last`                   | `integer`                 | no   |
+| `pacing[].slowdowns`                     | `integer`                 | no   |
 | `kind`                                   | `"access"`                | no   |
 | `access_tests`                           | `object[]`                | no   |
 | `access_tests[].id`                      | `uuid`                    | no   |
@@ -1563,7 +1579,7 @@ Every rule a schema enforces beyond shape, from `rules.ts`. A two-way rule ("X e
 | `job_progress_total`        | a job has done no more than its total, when the total is known                                                                                                                                      | one way   |
 | `job_progress_eta`          | a job has an expected finish exactly while it runs (state now)                                                                                                                                      | both ways |
 | `job_progress_latest`       | a job has a latest finish only while it runs, and its expected finish is not after it                                                                                                               | one way   |
-| `check_coverage_jobs`       | coverage.jobs, when known, says both jobs finished exactly when the check is finished                                                                                                               | both ways |
+| `check_coverage_jobs`       | coverage.jobs, when known, says both jobs finished exactly when the check is finished, or is partial at its page cap                                                                                | both ways |
 | `check_both_grades`         | a finished check carries both grades                                                                                                                                                                | one way   |
 | `check_grades_when_ended`   | only a finished or partial check carries grades                                                                                                                                                     | one way   |
 | `check_result_link`         | the result link expires after it is sent                                                                                                                                                            | one way   |
