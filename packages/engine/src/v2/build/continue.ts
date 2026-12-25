@@ -57,6 +57,7 @@ export function decideContinue(
   const kinds = new Set<ContinueKind>(decision.reasons.map((r) => CONTINUE_RULE[r]));
   // A crawl the planner did not finish, or sampled pages with no crawler test: out of time.
   if (decision.unfinished.length > 0) kinds.add('later');
+  // A crawl that stopped at its page cap adds no kind: a later run would stop at the same page.
   if (!kinds.has('later') && !kinds.has('refusal')) {
     return { action: 'persist', why: 'not_continuable' };
   }

@@ -1,14 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fc from 'fast-check';
 import { systemClock } from '../clock.js';
-import { FLOOR_GAP_MS } from './limiter.js';
-import {
-  MAX_BACKOFF_GAP_MS,
-  STOP_AFTER_429S,
-  STOP_COOLDOWN_MS,
-  Sites,
-  type StopClass,
-} from './sites.js';
+import { MAX_BACKOFF_GAP_MS, START_GAP_MS } from './limiter.js';
+import type { PaceSignal } from './pace.js';
+import { MAX_WAIT_MS, STOP_AFTER_429S, STOP_COOLDOWN_MS, Sites, type StopClass } from './sites.js';
 
 beforeEach(() => vi.useFakeTimers({ now: 5_000_000 }));
 afterEach(() => vi.useRealTimers());
@@ -37,7 +32,7 @@ describe('Sites: stop rules', () => {
       sites.record429('example.com', 'crawl');
       gaps.push(sites.limiter('example.com').gapMs());
     }
-    expect(gaps).toEqual([1_000, 2_000, 4_000, 8_000, 8_000].slice(0, STOP_AFTER_429S - 1));
+    expect(gaps).toEqual([1_000, 2_000, 4_000, 5_000, 5_000].slice(0, STOP_AFTER_429S - 1));
     expect(Math.max(...gaps)).toBe(MAX_BACKOFF_GAP_MS);
     sites.recordAnswer('example.com', 'crawl');
     expect(sites.limiter('example.com').gapMs()).toBe(MAX_BACKOFF_GAP_MS);
@@ -158,18 +153,80 @@ describe('Sites: a stop is kept per class (R3b, e1 note 031)', () => {
   });
 });
 
+/** Schedules `n` instant requests at a site, runs the clock out, and returns their start times. */
+async function startsAt(sites: Sites, key: string, n: number): Promise<number[]> {
+  const starts: number[] = [];
+  const done = Array.from({ length: n }, () =>
+    sites.limiter(key).schedule(async () => void starts.push(Date.now())),
+  );
+  await vi.runAllTimersAsync();
+  await Promise.all(done);
+  return starts;
+}
+const gaps = (starts: number[]) => starts.slice(1).map((t, i) => t - starts[i]!);
+
+describe('Sites: the pace follows how the site answers (E-3)', () => {
+  const record = (sites: Sites, key: string, signal: PaceSignal, n = 1) => {
+    for (let i = 0; i < n; i++) sites.recordPace(key, signal);
+  };
+
+  it('waits a struggling site out for its Retry-After, then goes on at twice the gap', async () => {
+    const sites = new Sites(systemClock);
+    const t0 = Date.now();
+    sites.recordPace('example.com', 'struggling', '30');
+    const [first, second] = await startsAt(sites, 'example.com', 2);
+    expect(first).toBe(t0 + 30_000);
+    expect(second! - first!).toBe(2 * START_GAP_MS);
+  });
+
+  it('waits no longer than MAX_WAIT_MS, and not at all without a Retry-After', async () => {
+    const long = new Sites(systemClock);
+    const t0 = Date.now();
+    long.recordPace('example.com', 'struggling', '3600');
+    expect((await startsAt(long, 'example.com', 1))[0]).toBe(t0 + MAX_WAIT_MS);
+    const none = new Sites(systemClock);
+    const t1 = Date.now();
+    none.recordPace('example.com', 'struggling');
+    expect((await startsAt(none, 'example.com', 1))[0]).toBe(t1);
+  });
+
+  it('a struggling site does not slow another', () => {
+    const sites = new Sites(systemClock);
+    record(sites, 'well.example', 'fast', 100);
+    record(sites, 'bad.example', 'struggling', 4);
+    sites.record429('bad.example', 'crawl', '30');
+    expect(sites.limiter('bad.example').gapMs()).toBe(MAX_BACKOFF_GAP_MS);
+    expect(sites.limiter('well.example').gapMs()).toBe(200);
+    expect(sites.limiter('new.example').gapMs()).toBe(START_GAP_MS);
+  });
+
+  it('a redirect neither counts towards the run of fast answers nor ends it; another answer ends it', () => {
+    const sites = new Sites(systemClock);
+    record(sites, 'example.com', 'fast', 4);
+    record(sites, 'example.com', 'none');
+    expect(sites.limiter('example.com').gapMs()).toBe(START_GAP_MS);
+    record(sites, 'example.com', 'fast');
+    expect(sites.limiter('example.com').gapMs()).toBe(450);
+    record(sites, 'example.com', 'fast', 4);
+    record(sites, 'example.com', 'other');
+    record(sites, 'example.com', 'fast');
+    expect(sites.limiter('example.com').gapMs()).toBe(450);
+  });
+
+  it('does not count towards a stop: a site that only struggles is slowed, not stopped', () => {
+    const sites = new Sites(systemClock);
+    record(sites, 'example.com', 'struggling', 3 * STOP_AFTER_429S);
+    expect(sites.stopOf('example.com', 'crawl')).toBeNull();
+  });
+});
+
 describe('Sites: a continuation’s pace (R1, owner choice (a))', () => {
-  /** Schedules `n` instant requests at a site, runs the clock out, and returns their start times. */
-  async function startsAt(sites: Sites, key: string, n: number): Promise<number[]> {
-    const starts: number[] = [];
-    const done = Array.from({ length: n }, () =>
-      sites.limiter(key).schedule(async () => void starts.push(Date.now())),
-    );
-    await vi.runAllTimersAsync();
-    await Promise.all(done);
-    return starts;
-  }
-  const gaps = (starts: number[]) => starts.slice(1).map((t, i) => t - starts[i]!);
+  it('holds however well the site answers', () => {
+    const sites = new Sites(systemClock);
+    sites.pace('example.com', 850);
+    for (let i = 0; i < 100; i++) sites.recordPace('example.com', 'fast');
+    expect(sites.limiter('example.com').gapMs()).toBe(850);
+  });
 
   it('starts a site posted with a pace at that gap between request starts', async () => {
     const sites = new Sites(systemClock);
@@ -180,16 +237,16 @@ describe('Sites: a continuation’s pace (R1, owner choice (a))', () => {
   it('a site posted without one starts at the floor, as before', async () => {
     const sites = new Sites(systemClock);
     expect(gaps(await startsAt(sites, 'example.com', 4))).toEqual([
-      FLOOR_GAP_MS,
-      FLOOR_GAP_MS,
-      FLOOR_GAP_MS,
+      START_GAP_MS,
+      START_GAP_MS,
+      START_GAP_MS,
     ]);
   });
 
   it('paces only the site it names', async () => {
     const sites = new Sites(systemClock);
     sites.pace('a.example', 2_000);
-    expect(sites.limiter('b.example').gapMs()).toBe(FLOOR_GAP_MS);
+    expect(sites.limiter('b.example').gapMs()).toBe(START_GAP_MS);
   });
 
   it('never lowers a larger gap: a Crawl-delay or a 429 back-off wins, before or after it', () => {
@@ -242,6 +299,7 @@ describe('Sites: a continuation’s pace (R1, owner choice (a))', () => {
     type Op =
       | { kind: '429'; cls: StopClass; retryAfter: string | undefined }
       | { kind: 'answer'; cls: StopClass }
+      | { kind: 'signal'; signal: PaceSignal; times: number }
       | { kind: 'delay'; ms: number };
     const op: fc.Arbitrary<Op> = fc.oneof(
       fc.record({
@@ -253,11 +311,18 @@ describe('Sites: a continuation’s pace (R1, owner choice (a))', () => {
         kind: fc.constant('answer' as const),
         cls: fc.constantFrom<StopClass>('crawl', 'tests'),
       }),
+      fc.record({
+        kind: fc.constant('signal' as const),
+        signal: fc.constantFrom<PaceSignal>('fast', 'struggling', 'none', 'other'),
+        times: fc.integer({ min: 1, max: 40 }),
+      }),
       fc.record({ kind: fc.constant('delay' as const), ms: fc.integer({ min: 0, max: 30_000 }) }),
     );
     const apply = (sites: Sites, o: Op) => {
       if (o.kind === '429') sites.record429('example.com', o.cls, o.retryAfter);
       else if (o.kind === 'answer') sites.recordAnswer('example.com', o.cls);
+      else if (o.kind === 'signal')
+        for (let i = 0; i < o.times; i++) sites.recordPace('example.com', o.signal);
       else sites.limiter('example.com').raiseGapMs(o.ms);
     };
     fc.assert(
