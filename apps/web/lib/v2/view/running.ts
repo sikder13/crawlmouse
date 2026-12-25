@@ -100,9 +100,11 @@ export function runWords(state: CrawlState, host: string, noun: RunNoun): RunWor
     };
   }
   if (state.ended === 'partial') {
+    // The stream does not say why it is partial (the page cap, the time or the site), so neither does
+    // this; the result names the reason from `coverage.stopped` (S-511).
     return {
       eyebrow: 'Finished, partly',
-      heading: `The ${noun} of ${host} finished, partly, in ${end}: the site stopped our crawl.`,
+      heading: `The ${noun} of ${host} finished, partly, in ${end}.`,
       line: 'The map shows every page we read.',
       slow: null,
     };

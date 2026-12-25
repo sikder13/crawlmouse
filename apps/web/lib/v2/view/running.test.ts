@@ -161,8 +161,8 @@ describe('the running check, on states the recordings do not reach', () => {
     const partly = stateAt(recording('challenged-site').events, Number.MAX_SAFE_INTEGER);
     expect(runWords(partly, 'granitepeak.example', 'audit')).toEqual({
       eyebrow: 'Finished, partly',
-      heading:
-        'The audit of granitepeak.example finished, partly, in 3:34: the site stopped our crawl.',
+      // No cause: the stream holds none, and a page cap or a spent time budget ends a check so too.
+      heading: 'The audit of granitepeak.example finished, partly, in 3:34.',
       line: 'The map shows every page we read.',
       slow: null,
     });
