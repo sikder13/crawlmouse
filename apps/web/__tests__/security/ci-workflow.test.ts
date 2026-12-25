@@ -245,8 +245,8 @@ describe('the changes job and the jobs it gates', () => {
   });
 
   it('security-browser and zap-baseline still need the build', () => {
-    expect(needs('security-browser')).toEqual(['build', 'changes']);
-    expect(needs('zap-baseline')).toEqual(['build', 'changes']);
+    expect(needs('security-browser')).toEqual(['build', 'changes', 'fast-checks']);
+    expect(needs('zap-baseline')).toEqual(['build', 'changes', 'fast-checks']);
   });
 
   it('the required visual check needs both, and always runs', () => {
@@ -565,6 +565,7 @@ describe("the changes job's decide step", () => {
       REF: '${{ github.ref }}',
       EVENT: '${{ github.event_name }}',
       DISPATCH_VISUAL: '${{ inputs.visual }}',
+      DRAFT: '${{ github.event.pull_request.draft }}',
       BRANCH: '${{ github.ref_name }}',
       SHA: '${{ github.sha }}',
       OWNER: '${{ github.repository_owner }}',
@@ -579,6 +580,8 @@ describe("the changes job's decide step", () => {
     diff?: string[];
     event?: string;
     dispatchVisual?: string;
+    /** github.event.pull_request.draft, as the expression renders it. */
+    draft?: string;
     /** What the stub `gh` prints for the open pull requests, or 'fail' to exit 1. */
     openPrs?: string;
     /** What it prints for this commit's pull_request runs, or 'fail' to exit 1. */
@@ -630,6 +633,7 @@ describe("the changes job's decide step", () => {
         REF: opts.ref,
         EVENT: opts.event ?? 'push',
         DISPATCH_VISUAL: opts.dispatchVisual ?? '',
+        DRAFT: opts.draft ?? '',
         BRANCH: opts.ref.replace(/^refs\/heads\//, ''),
         SHA: 'feedc0de',
         OWNER: 'owner',
@@ -849,6 +853,42 @@ describe("the changes job's decide step", () => {
       ],
     ]);
   });
+
+  describe('a draft pull request defers the visual set', () => {
+    it('defers, and diffs nothing, while the pull request is a draft', () => {
+      const { r, output, calls } = run({
+        ref: 'refs/pull/7/merge',
+        event: 'pull_request',
+        draft: 'true',
+        diff: ['apps/web/lib/x.ts'],
+      });
+      expect(r.status, r.stdout + r.stderr).toBe(0);
+      expect(output).toBe('gate=deferred\nvisual=false\n');
+      expect(calls).toEqual([]);
+    });
+
+    it('opens the gate once the pull request is ready, and the path filter decides', () => {
+      const ready = run({
+        ref: 'refs/pull/7/merge',
+        event: 'pull_request',
+        draft: 'false',
+        diff: ['apps/web/lib/x.ts'],
+      });
+      expect(ready.output).toBe('gate=open\nvisual=true\n');
+      const docs = run({
+        ref: 'refs/pull/7/merge',
+        event: 'pull_request',
+        draft: 'false',
+        diff: ['docs/a.md'],
+      });
+      expect(docs.output).toBe('gate=open\nvisual=false\n');
+    });
+
+    it('does not defer main, even if a draft flag were present', () => {
+      const { output } = run({ ref: 'refs/heads/main', event: 'push', draft: 'true' });
+      expect(output).toBe('gate=open\nvisual=true\n');
+    });
+  });
 });
 
 // Every file reached through static imports, dynamic imports, require(), new URL(file, import.meta.url)
@@ -859,6 +899,96 @@ describe("the changes job's decide step", () => {
 // than through new URL('<literal>', import.meta.url); a whole `import type` (erased, so it cannot
 // change what runs); and files Tailwind scans for class names by its `content` globs rather than by
 // import (apps/web/app and apps/web/components, which changes.mjs keeps whole instead).
+describe('the visual set waits for the fast checks', () => {
+  const gated = [
+    'visual-shard',
+    'visual-once',
+    'visual-production-build',
+    'security-browser',
+    'zap-baseline',
+  ];
+
+  it('fast-checks always runs and needs every required check except visual', () => {
+    expect(job('fast-checks').if).toBe('${{ always() }}');
+    expect(needs('fast-checks').slice().sort()).toEqual(
+      [
+        'build',
+        'gitleaks',
+        'lint',
+        'migrations-append-only',
+        'osv-scanner',
+        'test',
+        'test-web',
+        'typecheck',
+      ].sort(),
+    );
+  });
+
+  it.each(gated)('%s needs fast-checks and still runs only when visual is true', (name) => {
+    expect(needs(name)).toContain('fast-checks');
+    expect(needs(name)).toContain('changes');
+    expect(job(name).if).toBe("needs.changes.outputs.visual == 'true'");
+    expect(job(name).if).not.toContain('always()');
+  });
+
+  it.each(['visual-performance', 'visual-production-checks'])(
+    '%s still needs the production build, which waits for the fast checks',
+    (name) => {
+      expect(needs(name)).toContain('visual-production-build');
+      expect(job(name).if).toBe("needs.changes.outputs.visual == 'true'");
+    },
+  );
+
+  it('passes only when every fast check passed', () => {
+    const step = (job('fast-checks').steps ?? [])[0];
+    const names = [
+      'LINT',
+      'TYPECHECK',
+      'BUILD',
+      'TEST',
+      'TEST_WEB',
+      'GITLEAKS',
+      'OSV',
+      'MIGRATIONS',
+    ] as const;
+    const runFast = (over: Partial<Record<(typeof names)[number], string>>) => {
+      const env: Record<string, string> = {
+        NODE_ENV: 'test',
+        PATH: process.env.PATH ?? '/usr/bin:/bin',
+      };
+      for (const n of names) env[n] = over[n] ?? 'success';
+      return spawnSync('bash', ['-c', step?.run ?? 'exit 99'], { env, encoding: 'utf8' });
+    };
+    expect(runFast({}).status).toBe(0);
+    for (const n of names) {
+      for (const bad of ['failure', 'cancelled', 'skipped']) {
+        const r = runFast({ [n]: bad });
+        expect(r.status, `${n}=${bad}\n${r.stdout}${r.stderr}`).toBe(1);
+      }
+    }
+  });
+
+  it('fails visual when the visual jobs were skipped and rendering can have changed', () => {
+    const [step] = job('visual').steps ?? [];
+    const r = spawnSync('bash', ['-c', step?.run ?? 'exit 99'], {
+      env: {
+        NODE_ENV: 'test',
+        PATH: process.env.PATH ?? '/usr/bin:/bin',
+        SHARDS: 'skipped',
+        ONCE: 'skipped',
+        PROD_BUILD: 'skipped',
+        PERF: 'skipped',
+        PROD_CHECKS: 'skipped',
+        CHANGES: 'success',
+        VISUAL: 'true',
+        GATE: 'open',
+      },
+      encoding: 'utf8',
+    });
+    expect(r.status).toBe(1);
+  });
+});
+
 describe('the import closure of what the gated jobs render and serve', () => {
   const WEB = join(REPO, 'apps/web');
   const CODE = /\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs|css)$/;

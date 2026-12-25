@@ -20,7 +20,7 @@ merge…"). It is `open` when:
 - (b) the event is a push, or a dispatch without `visual: true`, and GitHub lists an open pull
   request whose head is the branch (`GET /repos/{repo}/pulls?state=open&head={owner}:{branch}`;
   the job has `pull-requests: read`). A draft is an open pull request, so pushes to a draft run the
-  visual set;
+  visual set (a draft's own `pull_request` runs defer it, D8);
 - (c) the event is `pull_request`, which `ci.yml` receives for `opened`, `reopened`,
   `ready_for_review` and `synchronize` (every later push to the pull request's branch);
 - (d) the event is a `workflow_dispatch` with the input `visual: true`.
@@ -98,6 +98,47 @@ Not covered:
 - A pull request reopened or marked ready later, on a head whose push run already ran the set,
   runs it again in its own run.
 - The cheap jobs still run in both runs.
+
+## D8 — drafts defer the visual set, and the visual set waits for the fast checks
+
+Added Dec 24, 2026, to spend fewer runner minutes on pull requests that cannot merge yet or
+already fail a required check. What must be green to merge is unchanged.
+
+**Drafts.** On a `pull_request` event whose pull request is a draft
+(`github.event.pull_request.draft`), the `changes` job sets `gate=deferred` and `visual=false`
+before the path filter. The visual set is skipped, and the summary job takes the deferred name
+`visual (deferred: not up for merge, or another run reports it)`, so a draft run reports no check
+named `visual`. A draft cannot merge. Marking it ready for review starts a `ready_for_review` run
+with `draft` false; that run opens the gate and runs the visual set when the path filter says so.
+The earlier draft run left no check named `visual` on the head commit, so it cannot stand in for
+the ready run's `visual`. A draft whose files are all on the path-filter skip list is deferred too;
+the ready run then passes `visual` through the path filter, as D2 describes.
+
+**Fast checks first.** The `fast-checks` job needs `lint`, `typecheck`, `build`, `test`,
+`test-web`, `gitleaks`, `osv-scanner` and `migrations-append-only`, and runs with `always()`. It
+passes only when every one of them passed. `visual-shard`, `visual-once`,
+`visual-production-build`, `security-browser` and `zap-baseline` need `fast-checks`, so they wait
+while those checks run and start only when `fast-checks` passed and the `changes` job set
+`visual=true`. `visual-performance` and `visual-production-checks` need `visual-production-build`,
+so they wait with it.
+
+When a fast check fails, is cancelled or is skipped, `fast-checks` fails and those visual jobs are
+skipped. The `visual` job keeps its rule: skipped visual jobs pass only when `changes` passed and
+set `visual=false`, the path filter or a deferred gate. Otherwise skipped visual jobs fail
+`visual`. A deferred gate still reports the summary under the deferred name, never as `visual`.
+
+`codeql` is not one of the fast checks: it is skipped on the nightly run and once the repository is
+private, and a skipped need skips the jobs that need it. `semgrep`, `test-templates`,
+`db-cli-files`, `prettier` and `actionlint` are not required to merge, so they do not hold the
+visual set back and their failure does not fail `visual`.
+
+The `test` matrix includes the `types`, `scripts` and `worker` legs, which are not required. A
+failure on one of those legs fails the `test` job, so it holds the visual set back and fails
+`visual` as well.
+
+On `main`, and on the nightly run, the gate stays open and the visual set still runs, after the
+fast checks pass. The screenshot shards are not combined, and light mode, dark mode, 1280 px and
+390 px are unchanged.
 
 ## D2 — the path filter still decides inside an open gate
 
