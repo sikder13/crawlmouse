@@ -2,7 +2,9 @@ import { Card } from '../../Card';
 import { StatusPill } from '../../StatusPill';
 import { Table, type TableColumn } from '../../Table';
 import type { FreeView } from '../../../../lib/v2/view/dashboard-free';
+import type { MonitoringView } from '../../../../lib/v2/view/monitoring';
 import { ActionControl } from '../account/ActionControl';
+import { MonitoringTable } from '../account/Monitoring';
 import { CardHead, GradeText } from '../account/parts';
 import shared from '../account/AccountScreen.module.css';
 import styles from './FreeBody.module.css';
@@ -56,7 +58,7 @@ function Head({ free }: { free: FreeView }) {
 function Sites({ free }: { free: FreeView }) {
   return (
     <Card as="section" className={shared.panel} data-v2-free-sites="">
-      <CardHead title="Sites">
+      <CardHead title="Sites" size="s">
         <span className={shared.sub}>{free.sitesNote}</span>
       </CardHead>
       <Table
@@ -106,7 +108,7 @@ function Sites({ free }: { free: FreeView }) {
 function Fixes({ fixes }: { fixes: NonNullable<FreeView['fixes']> }) {
   return (
     <Card as="section" className={shared.panel} data-v2-free-fixes="">
-      <CardHead title={fixes.title} sub={fixes.line} />
+      <CardHead title={fixes.title} sub={fixes.line} size="s" />
       <ul className={styles.fixes}>
         {fixes.rows.map((r) => (
           <li key={r.key} className={styles.fix} data-v2-free-fix="">
@@ -135,7 +137,7 @@ function Fixes({ fixes }: { fixes: NonNullable<FreeView['fixes']> }) {
 function Pro({ pro }: { pro: FreeView['pro'] }) {
   return (
     <Card as="section" className={shared.panel} data-v2-free-pro="">
-      <CardHead title={pro.title} sub={pro.line}>
+      <CardHead title={pro.title} sub={pro.line} size="s">
         <ActionControl action={pro.action} size="md" />
         {pro.buy ? <ActionControl action={pro.buy} size="md" /> : null}
       </CardHead>
@@ -166,11 +168,18 @@ function Limits({ limits }: { limits: FreeView['limits'] }) {
 }
 
 /** The dashboard on Free (d1 v2-dashboard-free.html), in place of the paid body. */
-export function FreeBody({ free }: { free: FreeView }) {
+export function FreeBody({
+  free,
+  monitoring,
+}: {
+  free: FreeView;
+  monitoring: readonly MonitoringView[];
+}) {
   return (
     <div className={styles.free} data-v2-free="">
       <Head free={free} />
       <Sites free={free} />
+      <MonitoringTable sites={monitoring} titleSize="s" />
       {free.fixes ? <Fixes fixes={free.fixes} /> : null}
       <Pro pro={free.pro} />
       <Limits limits={free.limits} />

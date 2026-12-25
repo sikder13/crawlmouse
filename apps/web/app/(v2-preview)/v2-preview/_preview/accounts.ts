@@ -5,6 +5,8 @@
  */
 import type { Account } from '@crawlmouse/types/v2';
 import { NO_EXTRAS, contractLimits } from '../../../../lib/entitlement-v2';
+import type { LastAlerts } from '../../../../lib/v2/account/last-alerts';
+import { ALL_SHOWN } from '../../../../lib/v2/features';
 import { fixture } from '../../../../lib/v2/fixtures';
 import { firstRunNow, viewAt, type Viewer } from '../../../../lib/v2/view/account';
 import {
@@ -86,9 +88,39 @@ export function shellPreview(name: keyof typeof ACCOUNT_VIEWERS) {
   });
 }
 
+/**
+ * bad-site's last alerts at its as_of, as `readLastAlerts` answers them (issue #525): a stand-in,
+ * not a fixture record, since the fixtures hold no `alert_events`. One site's alert went to both
+ * channels, one's failed on Slack, one has had none, and the others' are not known.
+ */
+export const PREVIEW_ALERTS: LastAlerts = new Map([
+  [
+    '50000000-0000-4000-8000-000000000001',
+    {
+      at: '2026-10-30T10:03:00.000Z',
+      channels: [
+        { channel: 'email', outcome: 'sent' },
+        { channel: 'slack', outcome: 'sent' },
+      ],
+    },
+  ],
+  [
+    '50000000-0000-4000-8000-000000000002',
+    { at: '2026-10-30T10:09:00.000Z', channels: [{ channel: 'slack', outcome: 'failed' }] },
+  ],
+  ['50000000-0000-4000-8000-000000000003', null],
+]);
+
 /** The dashboard each preview renders. */
 export const dashboardPreview = (name: keyof typeof ACCOUNT_VIEWERS) =>
-  dashboardView(fixture(DATASET[name]), ACCOUNT_VIEWERS[name]());
+  dashboardView(
+    fixture(DATASET[name]),
+    ACCOUNT_VIEWERS[name](),
+    undefined,
+    [],
+    ALL_SHOWN,
+    name === 'home' ? PREVIEW_ALERTS : undefined,
+  );
 
 /**
  * The site each site preview opens. On bad-site and clean-site it is the account's primary site
@@ -113,7 +145,13 @@ export const siteRunningShell = () =>
 
 /** The site page each preview renders. */
 export const sitePreview = (name: keyof typeof SITE_OF) =>
-  siteView(fixture(DATASET[name]), ACCOUNT_VIEWERS[name](), SITE_OF[name]);
+  siteView(
+    fixture(DATASET[name]),
+    ACCOUNT_VIEWERS[name](),
+    SITE_OF[name],
+    undefined,
+    name === 'home' ? { alerts: PREVIEW_ALERTS } : {},
+  );
 
 /** A deploy hook address of the right shape whose signature is made up: no route accepts it. */
 export const PREVIEW_DEPLOY_HOOK =

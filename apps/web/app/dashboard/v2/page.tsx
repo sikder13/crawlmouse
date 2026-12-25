@@ -10,6 +10,7 @@ import { ProDashboardScreen } from '@/components/v2/screens/dashboard-pro/ProDas
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { supabaseServer } from '@/lib/supabase/server';
 import { supabaseAlertRulePorts } from '@/lib/v2/account/alert-rules';
+import { readLastAlerts } from '@/lib/v2/account/last-alerts';
 import { readAccount } from '@/lib/v2/account/pages';
 import { readNextChecks } from '@/lib/v2/account/sites-store';
 import { loadViewer } from '@/lib/v2/account/viewer';
@@ -53,11 +54,17 @@ export default async function V2Dashboard({
   if (r.kind !== 'viewer') return <AccountStateScreen state={r.kind} />;
   const { account, seat, accounts, tier, userId } = r.viewer;
   const now = new Date();
-  const { d, viewer } = await readAccount(await supabaseServer(), account.id, seat.id, now);
-  const [next, earlier, slackLast4] = await Promise.all([
+  const session = await supabaseServer();
+  const { d, viewer } = await readAccount(session, account.id, seat.id, now);
+  const [next, alerts, earlier, slackLast4] = await Promise.all([
     // The scheduler's own column (CC-28 D8), for the sites the caller's session read.
     readNextChecks(
       supabaseAdmin(),
+      d.sites.map((s) => s.id),
+    ),
+    // Each site's last alert, through the caller's session (issue #525); a failed read is not known.
+    readLastAlerts(
+      session,
       d.sites.map((s) => s.id),
     ),
     // The signed-in viewer's own v1 audits (CC-36 D5): their id, not the account owner's, since a
@@ -82,7 +89,11 @@ export default async function V2Dashboard({
     return (
       <LiveActions>
         <ProDashboardScreen
-          data={withSwitcher(proDashboardView(d, viewer, next, seat.role), accounts, account.id)}
+          data={withSwitcher(
+            proDashboardView(d, viewer, next, seat.role, alerts),
+            accounts,
+            account.id,
+          )}
           notice={noticeLine(query, account.timezone, tier)}
         />
       </LiveActions>
@@ -99,6 +110,7 @@ export default async function V2Dashboard({
               next,
               earlier,
               shownFeatures(),
+              alerts,
             ),
             query,
           ),

@@ -37,7 +37,9 @@ import { accountShellView, siteWindow, type ShellView } from './account-shell';
 import { auditHrefs } from './audit-hrefs';
 import { aiOf, seoOf, zoneOf, type GradeCell } from './checks';
 import { proofHref, standingProof } from './fix-proof-link';
-import type { NextChecks } from './site';
+import type { LastAlerts } from '../account/last-alerts';
+import { monitoringOf, type MonitoringView } from './monitoring';
+import { nextCheckLine, type NextChecks } from './site';
 
 /** An invitation link works for this long (the design's seat frame: "works for 7 days"). */
 const INVITE_DAYS = 7;
@@ -174,6 +176,8 @@ export interface ProDashboardView {
   headline: HeadlineView;
   planUse: PlanUseRow[];
   sites: { line: string | null; rows: ProSiteRow[] };
+  /** Each site's monitoring status, in the sites' order (issue #525). */
+  monitoring: MonitoringView[];
   /** Null on a week with no change; the quiet card is drawn from `lastChange`. */
   changes: ProChangesView | null;
 }
@@ -1455,6 +1459,8 @@ export function proDashboardView(
    * is the viewer's seat (a preview reads as the owner), as on Reports (`ReportsSide.role`).
    */
   role?: SeatRole,
+  /** Each site's last alert (`readLastAlerts`); left out, no site's is known. */
+  alerts?: LastAlerts,
 ): ProDashboardView {
   const v = viewAt(d, viewer);
   const sites = [...v.d.sites].sort(
@@ -1488,6 +1494,14 @@ export function proDashboardView(
         };
       }),
     },
+    monitoring: sites.map((s) =>
+      monitoringOf(
+        v,
+        s,
+        nextCheckLine(s, v, next, (ts) => dayDate(ts, zoneOf(v))),
+        alerts,
+      ),
+    ),
     changes: changesView(v),
   };
 }

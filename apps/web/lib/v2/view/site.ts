@@ -82,6 +82,8 @@ import {
 import { findCheck } from '../dataset-lookups';
 import { aboutMinutes, recheckMinutes } from '../recheck';
 import { STEP_LABELS } from './crawl';
+import type { LastAlerts } from '../account/last-alerts';
+import { monitoringOf, type MonitoringView } from './monitoring';
 
 export interface GradeCardView {
   label: string;
@@ -179,6 +181,8 @@ export interface SiteView {
     /** The card beside the headline: the latest result's grades, crawlers in and next check. */
     facts: SiteFacts;
   };
+  /** The site's monitoring status (issue #525). */
+  monitoring: MonitoringView;
   grades: {
     title: string;
     sub: string;
@@ -753,6 +757,8 @@ export interface SiteOptions {
    * null when there is no staging site or no secret to sign it with.
    */
   deployHookUrl?: string | null;
+  /** The site's last alert (`readLastAlerts`); left out, it is not known. */
+  alerts?: LastAlerts;
 }
 
 export function siteView(
@@ -765,6 +771,7 @@ export function siteView(
     link = { gate: 'open', hiddenCheckIds: [] },
     deployHookUrl = null,
     features = ALL_SHOWN,
+    alerts,
   }: SiteOptions = {},
 ): SiteView {
   const v = viewAt(d, viewer);
@@ -916,6 +923,7 @@ export function siteView(
           : []),
       ],
     },
+    monitoring: monitoringOf(v, site, nextAt, alerts),
     history: gradesByCheck(shown, all.length, zone),
     read: whatTheCheckRead(result),
     grades: {
@@ -1202,6 +1210,8 @@ export interface FirstCheckView {
   actions: ActionView[];
   /** Beside the head: where the check is, or what happened to it; null before any check. */
   facts: SiteFacts | null;
+  /** The site's monitoring status (issue #525). */
+  monitoring: MonitoringView;
 }
 
 export type SitePageView =
@@ -1263,6 +1273,12 @@ export function sitePage(
         ? [action('runCheck', 'Run a check now', { id: site.id }, { primary: true })]
         : [action('openAudit', copy.watch, { checkId: latest!.id }, { primary: true })],
       facts: latest ? firstCheckFacts(v, site, latest, state, progress) : null,
+      monitoring: monitoringOf(
+        v,
+        site,
+        nextCheckLine(site, v, next, (ts) => dayDate(ts, zone)),
+        options.alerts,
+      ),
     },
   };
 }

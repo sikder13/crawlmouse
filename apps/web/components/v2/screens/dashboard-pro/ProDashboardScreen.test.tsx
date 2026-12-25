@@ -105,7 +105,15 @@ describe('ProDashboardScreen', () => {
       'change',
     );
     const heads = [...d.querySelectorAll('h2')].map((h) => h.textContent);
-    expect(heads).toEqual(['Thu 29 Oct → Fri 30 Oct', 'Sites', 'Changes this week', 'Add a site']);
+    expect(heads).toEqual([
+      'Thu 29 Oct → Fri 30 Oct',
+      'Sites',
+      'Monitoring',
+      'Changes this week',
+      'Add a site',
+    ]);
+    // As drawn: Monitoring's header holds each name a second time, for a screen reader.
+    d.querySelectorAll('thead [data-v2-sr-only]').forEach((e) => e.remove());
     expect([...d.querySelectorAll('table th[scope="col"]')].map((t) => t.textContent)).toEqual([
       'Site',
       'Technical SEO',
@@ -113,12 +121,20 @@ describe('ProDashboardScreen', () => {
       'This week',
       'Next check',
       'Actions',
+      // The Monitoring table, S-525.
+      'Site',
+      'Last successful check',
+      'Last attempt',
+      'Next scheduled check',
+      'Last alert',
+      'Pages in last check',
     ]);
     expect(d.querySelector('[aria-label="Plan use"]')?.textContent).toContain('Full renders');
   });
 
   it('draws the This week cells as pills in their tones', () => {
-    const pills = [...doc().querySelectorAll('table [data-v2-pill]')];
+    // The first table is Sites; the Monitoring table below it has pills of its own.
+    const pills = [...doc().querySelector('table')!.querySelectorAll('[data-v2-pill]')];
     expect(pills.map((p) => [p.getAttribute('data-v2-pill'), p.textContent])).toEqual([
       ['bad', 'Problem: Claude-SearchBot blocked'],
       ['ok', 'OK: Fix 01 proven'],

@@ -12,6 +12,7 @@ import { FIX_PLACE_HEADER, TAGGED_UA_LINE } from '../../../../lib/v2/copy/site';
 import type { DashboardView } from '../../../../lib/v2/view/dashboard';
 import { AccountFrame } from '../account/AccountFrame';
 import { ActionControl } from '../account/ActionControl';
+import { MonitoringTable } from '../account/Monitoring';
 import { Notice, type NoticeView } from '../account/Notice';
 import { CardHead, GradeText } from '../account/parts';
 import { FreeBody } from './FreeBody';
@@ -168,7 +169,7 @@ function Strip({ strip }: { strip: NonNullable<DashboardView['strip']> }) {
 function Changed({ data }: Props) {
   return (
     <Card as="section" className={shared.panel}>
-      <CardHead title="What changed, by site">
+      <CardHead title="What changed, by site" size="s">
         <a href="/changes" className={shared.sub}>
           Full change log
         </a>
@@ -217,7 +218,7 @@ function History({ data }: Props) {
   const rows = data.crawlersByCheck ?? [];
   return (
     <Card as="section" className={shared.panel}>
-      <CardHead title={h.title}>
+      <CardHead title={h.title} size="s">
         {/* A line no check gave a score for is not drawn, so the legend does not name it (D-25). */}
         {h.points.some((p) => p.seo !== null) ? (
           <span className={styles.legend}>
@@ -291,7 +292,7 @@ function History({ data }: Props) {
 function CrawlersNow({ data }: Props) {
   return (
     <Card as="section" className={shared.panel}>
-      <CardHead title="Crawler access now" />
+      <CardHead title="Crawler access now" size="s" />
       {data.crawlersSite ? (
         // Which site the two crawler panels read (D-09): the blocks on the others are listed apart.
         <div className={shared.note} data-v2-addition="" data-v2-crawlers-site="">
@@ -334,7 +335,7 @@ function BlockedElsewhere({ data }: Props) {
         // Every row is a blocking verdict, so the title's "blocked" is vouched for (FACTS I2).
         data-v2-verdicts={data.blockedElsewhere.map((b) => b.verdict).join(' ')}
       >
-        <CardHead title={data.blockedTitle} />
+        <CardHead title={data.blockedTitle} size="s" />
         <Table
           // Like the dashboard's other tables: a shade shows only if a narrow screen overflows it.
           shade
@@ -372,7 +373,7 @@ function Sites({ data }: Props) {
   const { sites } = data;
   return (
     <Card as="section" className={shared.panel}>
-      <CardHead title="Sites">
+      <CardHead title="Sites" size="s">
         <span className={shared.sub}>
           {sites.note}
           {sites.apart ? <span data-v2-addition="">{` · ${sites.apart}`}</span> : null}
@@ -461,7 +462,7 @@ function Earlier({ earlier }: { earlier: NonNullable<DashboardView['earlier']> }
 function TopFixes({ top }: { top: NonNullable<DashboardView['topFixes']> }) {
   return (
     <Card as="section" className={shared.panel}>
-      <CardHead title={top.title} />
+      <CardHead title={top.title} size="s" />
       <Table
         shade
         label="Top fixes"
@@ -512,7 +513,7 @@ function Setup({ setup }: { setup: NonNullable<DashboardView['setup']> }) {
   const items = setup.items;
   return (
     <Card as="section" className={shared.panel}>
-      <CardHead title={setup.title} />
+      <CardHead title={setup.title} size="s" />
       {items.length ? (
         <Table
           shade
@@ -565,7 +566,7 @@ export function DashboardScreen({
       {data.free ? (
         <>
           <Notice notice={notice} />
-          <FreeBody free={data.free} />
+          <FreeBody free={data.free} monitoring={data.monitoring} />
         </>
       ) : (
         <PaidBody data={data} notice={notice} />
@@ -582,7 +583,7 @@ function PaidBody({ data, notice }: Props & { notice?: NoticeView | null }) {
       <Notice notice={notice} />
       {data.startPro ? (
         <Card as="section" className={styles.startPro} data-v2-addition="">
-          <CardHead title={data.startPro.title} />
+          <CardHead title={data.startPro.title} size="s" />
           <div className={styles.startBody}>
             <p>{data.startPro.body}</p>
             <div className={styles.startActions}>
@@ -596,6 +597,7 @@ function PaidBody({ data, notice }: Props & { notice?: NoticeView | null }) {
         <>
           {data.blockedElsewhere.length ? <BlockedElsewhere data={data} /> : null}
           <Sites data={data} />
+          <MonitoringTable sites={data.monitoring} titleSize="s" />
           {data.topFixes || data.setup ? (
             <section className={shared.two}>
               {data.topFixes ? <TopFixes top={data.topFixes} /> : null}
@@ -623,6 +625,7 @@ function PaidBody({ data, notice }: Props & { notice?: NoticeView | null }) {
           ) : null}
           {data.blockedElsewhere.length ? <BlockedElsewhere data={data} /> : null}
           <Sites data={data} />
+          <MonitoringTable sites={data.monitoring} titleSize="s" />
           {data.setup ? (
             <section className={shared.two}>
               <Setup setup={data.setup} />

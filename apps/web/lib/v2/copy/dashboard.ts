@@ -688,6 +688,11 @@ export const DASHBOARD_CHANGES: CopyChange[] = [...DAY0, ...HOME];
 export const DASHBOARD_ADDITIONS: Addition[] = [
   {
     screen: 'dashboard',
+    what: 'After the sites, on day 0 too, the Monitoring table: each site’s last successful check, last attempt, next scheduled check, last alert and what each channel answered, and pages in the last check; what no record holds reads "Not known"',
+    source: 'Issue #525 (UI-8)',
+  },
+  {
+    screen: 'dashboard',
     what: 'Under the health mean, the sites it leaves out and why ("1 site excluded: AI readability withheld"), shown only when one is',
     source: 'CC-26 brief, D5',
   },

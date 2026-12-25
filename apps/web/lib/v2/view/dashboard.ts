@@ -65,6 +65,8 @@ import { points, type DoorView } from './result';
 import { auditHref } from './audit-hrefs';
 import { placeOrder } from './free-fixes';
 import { listedChanges } from './listed-changes';
+import type { LastAlerts } from '../account/last-alerts';
+import { monitoringOf, type MonitoringView } from './monitoring';
 import { nextCheckLine, type NextChecks } from './site';
 import { titleAmong } from './fix-title';
 import { GRADES, PILL, SUBJECTS, REOPENED, reopenedHere } from './segment/changes';
@@ -303,6 +305,8 @@ export interface DashboardView {
   /** That card's title: "on your other sites" beside the panels, "on your sites" without them. */
   blockedTitle: string;
   sites: SitesView;
+  /** Each site's monitoring status, in the sites' order (issue #525). */
+  monitoring: MonitoringView[];
   topFixes: TopFixesView | null;
   setup: SetupView | null;
   threeKinds: { lead: string; body: string; settings: ActionView } | null;
@@ -1046,6 +1050,7 @@ function noSiteView(
             )} ${COPY.noSiteNote}`
           : COPY.noSiteNote,
     },
+    monitoring: [],
     topFixes: null,
     setup: null,
     threeKinds: null,
@@ -1098,6 +1103,8 @@ export function dashboardView(
   earlier: readonly EarlierAudit[] = [],
   /** The Goal 1 switch's record, from the server entry (`shownFeatures()`); nothing hidden by default. */
   features: Features = ALL_SHOWN,
+  /** Each site's last alert (`readLastAlerts`); left out, no site's is known. */
+  alerts?: LastAlerts,
 ): DashboardView {
   const v = viewAt(d, viewer);
   const zone = zoneOf(v);
@@ -1310,6 +1317,14 @@ export function dashboardView(
           : COPY.firstRunAllPaused
         : null,
     },
+    monitoring: v.d.sites.map((s) =>
+      monitoringOf(
+        v,
+        s,
+        nextCheckLine(s, v, next, (ts) => dayDate(ts, zone)),
+        alerts,
+      ),
+    ),
     topFixes:
       firstRun && result && fixes.length
         ? {

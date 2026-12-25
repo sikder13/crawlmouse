@@ -1,0 +1,136 @@
+/* The monitoring status (S-525): a table of sites on the dashboard, a list on the site page. */
+
+.value {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.note {
+  color: var(--v2-mut);
+  font-size: var(--v2-text-micro);
+}
+
+.table td[data-v2-numeric] .value {
+  justify-content: flex-end;
+}
+
+/* A header cell's name for a screen reader, in place only where the header row is not drawn (below). */
+.readName {
+  display: none;
+}
+
+/* The host may break anywhere, so without a share of its own the column shrinks to a few letters. */
+.table table thead th:first-child {
+  width: 24%;
+}
+
+/* A block, so it holds the whole value: an inline box is shorter than the values inside it, and a
+   contrast check cannot then find the surface behind them. */
+.reading {
+  display: block;
+}
+
+/* A cell's column name, drawn only where a phone stacks the row (below). */
+.cellName {
+  display: none;
+}
+
+.list {
+  margin: 0;
+  padding: 0 16px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 220px) minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--v2-line2);
+  font-size: var(--v2-text-ui);
+}
+
+.row:last-child {
+  border-bottom: 0;
+}
+
+.row dt {
+  color: var(--v2-mut);
+  font-size: var(--v2-text-micro);
+}
+
+.row dd {
+  margin: 0;
+}
+
+@media (max-width: 760px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The table stacks sooner than the list: beside the account rail, six columns do not fit the card.
+   Under 1000px the other five leave the site column too narrow for a name's longest part. Each site
+   is a block of named values, so nothing sits past the card's edge. The header row is read, not
+   drawn: the names are drawn in each cell instead (.cellName). It leaves the table's layout and
+   takes no room. The width here is DrawnName.tsx's too. */
+@media (max-width: 999px) {
+  .table table thead {
+    position: absolute;
+  }
+
+  .table table thead th {
+    padding: 0;
+    border: 0;
+    line-height: 0;
+  }
+
+  /* Out of sight, still in the page: all of it is clipped away, with no box that cuts it short. */
+  .drawnName {
+    position: absolute;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .readName {
+    display: inline;
+  }
+
+  .table table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 12px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--v2-line2);
+  }
+
+  .table table tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .table table tbody th,
+  .table table tbody td,
+  .table table tbody td[data-v2-numeric] {
+    min-width: 0;
+    padding: 0;
+    border-bottom: 0;
+    text-align: left;
+  }
+
+  .table table tbody th {
+    grid-column: 1 / -1;
+  }
+
+  .table td[data-v2-numeric] .value {
+    justify-content: flex-start;
+  }
+
+  .table .cellName {
+    display: block;
+    color: var(--v2-mut);
+    font-size: var(--v2-text-micro);
+  }
+}

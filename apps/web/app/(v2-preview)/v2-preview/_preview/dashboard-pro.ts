@@ -7,6 +7,7 @@
 import { fixture } from '../../../../lib/v2/fixtures';
 import { proDashboardView, type ProDashboardView } from '../../../../lib/v2/view/dashboard-pro';
 import { resultChecks, viewAt } from '../../../../lib/v2/view/account';
+import { PREVIEW_ALERTS } from './accounts';
 
 const BAD_ACCOUNT = 'a0000000-0000-4000-8000-000000000001';
 
@@ -29,5 +30,6 @@ export function proDashboardPreview(state: ProDashboardState): ProDashboardView 
     d.accounts[0]!.state = 'past_due';
     d.accounts[0]!.state_history.push({ state: 'past_due', since: '2026-10-30T09:00:00Z' });
   }
-  return proDashboardView(d, viewer);
+  // The stand-in alerts are of the last check, so a state read before it has none to show.
+  return proDashboardView(d, viewer, undefined, undefined, AT[state] ? undefined : PREVIEW_ALERTS);
 }

@@ -16,6 +16,8 @@ const h = vi.hoisted(() => ({
   dataset: null as unknown,
   nextRead: [] as string[][],
   nextAt: null as string | null,
+  alertsRead: [] as string[][],
+  alerts: new Map<string, unknown>(),
   earlierRead: [] as { userId: string; now: Date }[],
   earlier: [] as unknown[],
   earlierFails: false,
@@ -38,6 +40,12 @@ vi.mock('@/lib/v2/account/sites-store', () => ({
   readNextChecks: async (_admin: unknown, ids: readonly string[]) => {
     h.nextRead.push([...ids]);
     return new Map(ids.map((id) => [id, h.nextAt]));
+  },
+}));
+vi.mock('@/lib/v2/account/last-alerts', () => ({
+  readLastAlerts: async (_session: unknown, ids: readonly string[]) => {
+    h.alertsRead.push([...ids]);
+    return h.alerts;
   },
 }));
 vi.mock('./earlier-audits', () => ({
@@ -108,6 +116,8 @@ beforeEach(() => {
   h.dataset = null;
   h.nextRead = [];
   h.nextAt = null;
+  h.alertsRead = [];
+  h.alerts = new Map();
   h.earlierRead = [];
   h.earlier = [];
 });
@@ -212,6 +222,37 @@ describe('/dashboard/v2', () => {
     expect(h.nextRead).toEqual([bad.sites.map((s) => s.id)]);
     expect(el.children.props.data.header.line).toContain('next check Fri 13 Nov around 06:37');
   });
+
+  it.each(['free', 'pro'])(
+    'on %s, passes each site’s last alert to its monitoring status (issue #525)',
+    async (tier) => {
+      vi.stubEnv('V2_CHECKS_PUBLIC', '1');
+      const bad = fixture('bad-site');
+      const v = viewerOn(BAD, bad.seats[0]!.id);
+      h.viewer = { ...v, viewer: { ...v.viewer, tier } };
+      h.dataset = bad;
+      const site = bad.sites[0]!.id;
+      h.alerts = new Map([
+        [
+          site,
+          { at: '2026-10-30T10:03:00.000Z', channels: [{ channel: 'slack', outcome: 'sent' }] },
+        ],
+      ]);
+      type Monitored = {
+        children: ReactElement<{
+          data: { monitoring: { key: string; alert: { value: string | null } }[] };
+        }>;
+      };
+      const el = (await render()).props as unknown as Monitored;
+      expect(h.alertsRead).toEqual([bad.sites.map((s) => s.id)]);
+      const rows = el.children.props.data.monitoring;
+      expect(rows).toHaveLength(bad.sites.length);
+      expect(rows.find((r) => r.key === site)!.alert.value).toMatch(/^Fri 30 Oct /);
+      expect(rows.filter((r) => r.key !== site).map((r) => r.alert.value)).toEqual(
+        rows.slice(1).map(() => null),
+      );
+    },
+  );
 
   it('reads the earlier audits of the signed-in viewer’s own user id, not the account owner’s (CC-36 D5)', async () => {
     vi.stubEnv('V2_CHECKS_PUBLIC', '1');

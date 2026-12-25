@@ -13,6 +13,7 @@ import { seedDefaultAlertRules } from '@/lib/v2/monitor/alert-defaults';
 import { supabaseServer } from '@/lib/supabase/server';
 import { isId } from '@/lib/v2/account/route';
 import { readAccount, siteOfCaller } from '@/lib/v2/account/pages';
+import { readLastAlerts } from '@/lib/v2/account/last-alerts';
 import { siteLinkGate } from '@/lib/v2/account/public-links';
 import { readNextChecks } from '@/lib/v2/account/sites-store';
 import { chosenFromRequest, readViewer } from '@/lib/v2/account/viewer';
@@ -97,6 +98,7 @@ export default async function SitePage({
       staging && secret
         ? `${siteOrigin()}${deployHookPath(staging.id, staging.created_at, secret)}`
         : null,
+    alerts: await readLastAlerts(session, [id]),
   });
   const notice = noticeLine(query, d.accounts[0]!.timezone);
   // Row 17: the full-render control (Pro, Agency) or the plan line (Free), for the site's account.
