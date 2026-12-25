@@ -371,9 +371,9 @@ function templatesBySize(pages: readonly PageResult[]): [string, PageResult[]][]
 
 /**
  * The rows a stage measured. When it left anything unasked, its last request is left out too if it
- * measured nothing: the batch asks one request at a time, and the one in flight when the time ends has
- * its own deadline cut to what was left, so it fails with timing. Every row that shows that request
- * carries its moment (a control's, shown on each crawler's row of the page).
+ * measured nothing: the batch asks one request at a time, and a worker release before S-511 cut the one
+ * in flight when the time ended to what was left, so it failed with timing. Every row that shows that
+ * request carries its moment (a control's, shown on each crawler's row of the page).
  */
 function measured(rows: readonly AccessTest[]): AccessTest[] {
   const asked = rows.filter((t) => !notAsked(t));

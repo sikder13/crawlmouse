@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FLOOR_GAP_MS } from '../politeness/limiter.js';
-import { MAX_BACKOFF_GAP_MS } from '../politeness/sites.js';
+import { MAX_BACKOFF_GAP_MS, START_GAP_MS } from '../politeness/limiter.js';
 import { BatchRequestSchema } from './request.js';
 
 /**
@@ -71,12 +70,12 @@ describe('BatchRequestSchema', () => {
       }
     });
 
-    it('takes a gap from the floor to the slowest pace a run of 429s reaches, and nothing outside', () => {
+    it('takes a gap from the starting one to the slowest a struggling site is brought to, and nothing outside', () => {
       const gap = (min_gap_ms: unknown) =>
         BatchRequestSchema.safeParse({ ...crawl, pace: { min_gap_ms } }).success;
-      expect(gap(FLOOR_GAP_MS)).toBe(true);
+      expect(gap(START_GAP_MS)).toBe(true);
       expect(gap(MAX_BACKOFF_GAP_MS)).toBe(true);
-      expect(gap(FLOOR_GAP_MS - 1)).toBe(false);
+      expect(gap(START_GAP_MS - 1)).toBe(false);
       expect(gap(MAX_BACKOFF_GAP_MS + 1)).toBe(false);
       expect(gap(850.5)).toBe(false);
       expect(gap('850')).toBe(false);

@@ -41,7 +41,17 @@ import { recordFullRenderFailure, storedFullRenderSummary } from './full-render'
 import type { FullRenderReport } from './deps';
 import { failCheck } from './lifecycle';
 import { loadResults, loadResultsForBuild, loadResultsForPlanning, pathOf } from './stored';
-import type { WorkerClient } from '../../../worker-client/types';
+import type { BatchPost, WorkerClient } from '../../../worker-client/types';
+import type { EntitlementClock } from '../../../entitlement-v2';
+import {
+  accessBatch,
+  accessRow,
+  crawlBatch,
+  crawlRow,
+  edge,
+} from '../../../../../../packages/engine/fixtures/v2/build/rows';
+import { CRAWLER_REGISTRY_V2 } from '../../../../../../packages/engine/src/v2/crawler-registry';
+import { pageCapFor } from '../page-cap';
 import { UNUSED_PERSIST_DB } from '../test-support/unused-persist-db';
 
 // persist.ts and checkMap are workstreams A's and D's: stand-ins here, so this test is about the
@@ -109,6 +119,9 @@ interface RecordedOver {
   /** The queued check's grade version, and the environment the steps read (the switch). */
   gradeVersion?: string;
   env?: Record<string, string>;
+  /** S-511: what the worker answers for a posted batch, in place of the recording, and the seeds. */
+  answer?: (post: BatchPost, clock: { now: number }) => BatchResult;
+  seeds?: ReturnType<typeof seedsOf>;
   /** Note 104: 'storage' runs on supabaseEvidenceStore over the Storage CDN double; memory when unset. */
   evidence?: 'memory' | 'storage';
 }
@@ -140,6 +153,17 @@ function recordedRig(over: RecordedOver = {}) {
     results.set(1, { ...results.get(1)!, partial: { reasons: ['budget_seconds'] } } as BatchResult);
   }
   const { worker: plain, posted } = fakeWorker(results);
+  if (over.answer) {
+    const { answer } = over;
+    const post = plain.postBatch;
+    results.clear();
+    plain.postBatch = async (batch) => {
+      const accepted = await post(batch);
+      results.set(batch.batch, answer(batch, clock));
+      return accepted;
+    };
+  }
+  const seeds = over.seeds ?? seedsOf(HOST);
   const worker: WorkerClient = over.measure ? { ...plain, measureRendered: over.measure } : plain;
   const { store, batches, rows } = memoryStore(
     recordedInput().site,
@@ -183,10 +207,10 @@ function recordedRig(over: RecordedOver = {}) {
   // The recorded crawl was planned from the recording's seeds, lastmod dates included (stage 2's
   // "newest" picks read them); they stand in for discovery here, so the planners meet the same seeds.
   steps.discover = async () => {
-    await putJson(evidence, `anon/${SITE_ID}/${CHECK}/seeds.json.gz`, seedsOf(HOST));
+    await putJson(evidence, `anon/${SITE_ID}/${CHECK}/seeds.json.gz`, seeds);
     return {
-      seeds: seedsOf(HOST).length,
-      sitemap_urls: seedsOf(HOST).length - 1,
+      seeds: seeds.length,
+      sitemap_urls: seeds.length - 1,
       robots_txt: 'found',
       at: clock.now,
     };
@@ -1487,6 +1511,147 @@ describe('R1: a partial check the build step defers', () => {
     expect(last.built.page_results).toEqual(oneRun.built.page_results);
     expect(last.built.link_edges).toEqual(oneRun.built.link_edges);
   });
+});
+
+// S-511: a crawl that meets its page cap, its time or the site's own stop ends cleanly: no batch asks
+// past it, every page read is saved, and the check says why it stopped. The site here has more pages
+// than any plan reads; the worker's answers are synthetic, the planners and the build are the code's.
+describe('S-511: a crawl that stops before the site ends', () => {
+  const PAGES = 2_300;
+  const home: ReturnType<typeof seedsOf> = [{ url: `${HOST}/`, source: 'homepage', lastmod: null }];
+  const page = (i: number) => (i === 0 ? HOST : `${HOST}/p/${i}`);
+  const indexOf = (url: string) => Number(/\/p\/(\d+)$/.exec(url)?.[1] ?? 0);
+  /** Each page links the next sixty the site has, so a batch of fifty finds more than fifty more. */
+  const linksOf = (i: number) =>
+    Array.from({ length: 60 }, (_, k) => i * 60 + 1 + k).filter((n) => n < PAGES);
+
+  type Cut = { batch: number; reads: number; reason: 'budget_seconds' | 'site_stopped' };
+  function siteWorker(cut?: Cut & { thenMs: number }) {
+    let id = 0;
+    return (post: BatchPost, clock: { now: number }): BatchResult => {
+      const own = { check_id: CHECK };
+      const batch = { check_id: CHECK, site_id: SITE_ID, batch_id: `${CHECK}:${post.batch}` };
+      if (post.kind === 'access') {
+        const rows = post.pages.flatMap((p) => [
+          accessRow(++id, p.url, null, 'allowed', 'control'),
+          ...CRAWLER_REGISTRY_V2.filter((c) => c.testable).map((c) =>
+            accessRow(++id, p.url, c.token, 'allowed'),
+          ),
+        ]);
+        return {
+          ...accessBatch(
+            1,
+            rows.map((r) => ({ ...r, ...own })),
+          ),
+          ...batch,
+        };
+      }
+      const cuts = cut?.batch === post.batch ? cut : null;
+      const reads = cuts ? cuts.reads : post.urls.length;
+      const read = post.urls.slice(0, reads).map((u) => indexOf(u));
+      const rows = post.urls.map((u, k) =>
+        k < reads
+          ? crawlRow({
+              url: page(indexOf(u)),
+              outcome: 'fetched',
+              status: 200,
+              links_out: linksOf(indexOf(u)).length,
+            })
+          : crawlRow({ url: page(indexOf(u)), outcome: 'not_requested' }),
+      );
+      const links = read.flatMap((i) => linksOf(i).map((n) => ({ from: page(i), to: page(n) })));
+      if (cuts) clock.now += cuts.thenMs;
+      return {
+        ...crawlBatch(
+          1,
+          rows.map((r) => ({ ...r, ...own })),
+          links.map((l) => ({ ...edge(l.from, l.to), ...own })),
+          links.map((l) => l.to),
+          cuts ? { reasons: [cuts.reason] } : null,
+        ),
+        ...batch,
+      };
+    };
+  }
+
+  type Saved = { built: { check: Check; page_results: PageResult[] } };
+  const askedOf = (posted: readonly BatchPost[]) =>
+    posted.flatMap((p) => (p.kind === 'crawl' ? p.urls : []));
+
+  const plan = (tier: 'free' | 'pro' | 'agency'): EntitlementClock => ({
+    state: tier,
+    tier,
+    pastDueTier: null,
+    pastDueSince: null,
+    trialVariant: null,
+    trialEndsAt: null,
+  });
+
+  it.each([
+    ['free', 500],
+    ['pro', 2_000],
+    ['agency', 2_000],
+  ] as const)(
+    'a %s audit asks for %i pages and no more, ends partial, and saves every one',
+    async (tier, cap) => {
+      const pageCap = pageCapFor(plan(tier), new Date(T0), {});
+      expect(pageCap).toBe(cap);
+      const { result, posted, ids, sent } = await runRecorded({
+        event: { ...EVENT, pageCap },
+        seeds: home,
+        answer: siteWorker(),
+        // Not a first audit, so only the reason it stopped for keeps it from being deferred.
+        trigger: 'scheduled',
+      });
+      const asked = askedOf(posted);
+      expect(asked).toHaveLength(cap);
+      expect(new Set(asked).size).toBe(cap);
+      // The last batch was cut to the room left and still answered in full before the crawl ended.
+      expect(ids).toContain('persist');
+      expect(result).toEqual({ status: 'partial' });
+      expect(ids).not.toContain('defer');
+      expect(sent).toMatchObject([{ name: 'check.finished', data: { status: 'partial' } }]);
+
+      expect(persisted).toHaveLength(1);
+      const { check, page_results } = (persisted[0] as Saved).built;
+      expect(check.status).toBe('partial');
+      expect(check.coverage?.stopped).toEqual({
+        page_cap: cap,
+        at_cap: true,
+        time_ran_out: false,
+        site_stopped: false,
+      });
+      expect(check.coverage?.jobs).toEqual({ crawl: true, crawler_tests: true });
+      expect(new Set(page_results.map((p) => p.url))).toEqual(
+        new Set(asked.map((u) => page(indexOf(u)))),
+      );
+      expect(check.coverage?.pages_discovered).toBeGreaterThan(cap);
+    },
+    60_000,
+  );
+
+  it.each([
+    ['time budget', 'budget_seconds', { time_ran_out: true, site_stopped: false }],
+    ['host throttling', 'site_stopped', { time_ran_out: false, site_stopped: true }],
+  ] as const)(
+    'stopped by %s: what was read is saved, partial, and no page is asked for after it',
+    async (_name, reason, why) => {
+      const { result, posted } = await runRecorded({
+        event: EVENT,
+        seeds: home,
+        // The third batch reads 20 of its 50 pages, and by its end the crawl's time is over.
+        answer: siteWorker({ batch: 3, reads: 20, reason, thenMs: 480_000 }),
+        trigger: 'first_audit',
+      });
+      expect(result).toEqual({ status: 'partial' });
+      expect(posted.filter((p) => p.kind === 'crawl').map((p) => p.batch)).toEqual([1, 2, 3]);
+      expect(persisted).toHaveLength(1);
+      const { check, page_results } = (persisted[0] as Saved).built;
+      expect(check.status).toBe('partial');
+      expect(check.coverage?.stopped).toEqual({ page_cap: PAGE_CAP, at_cap: false, ...why });
+      expect(page_results).toHaveLength(1 + 50 + 20);
+    },
+  );
 });
 
 // Q1's finding on R1 (staging 47ce5b59): a worker deploy during a check's pause failed the whole
