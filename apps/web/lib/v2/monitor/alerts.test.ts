@@ -891,6 +891,107 @@ describe('owner rule R4, increment 2: each rule is recorded with its standing', 
   });
 });
 
+describe('a recovery notice (issue #537)', () => {
+  const EARLIER = '90000000-0000-4000-8000-0000000000e1';
+  const back: StoredChange = {
+    ...block,
+    id: '90000000-0000-4000-8000-0000000000b1',
+    kind: 'resolved',
+    severity: 'info',
+    summary: 'GPTBot: disallowed by robots.txt → allowed',
+  };
+  const recovering = (changes: StoredChange[] = [back]) => {
+    const h = harness({
+      data: data({
+        changes,
+        rules: [data().rules[0]!],
+        verdicts: { now: { GPTBot: 'allowed' }, before: { GPTBot: 'disallowed_by_robots' } },
+      }),
+    });
+    const on: AlertDeps = {
+      ...h.deps,
+      earlier: async () => ({
+        rows: [
+          {
+            id: EARLIER,
+            kind: 'opened',
+            subject: 'crawler_access',
+            ua: 'GPTBot',
+            fix_id: null,
+            detected_at: '2026-11-06T11:00:00.000Z',
+          },
+        ],
+        sent: [{ rule_id: RULE_BLOCK, change_ids: [EARLIER] }],
+      }),
+    };
+    return { h, on };
+  };
+
+  it('emails each seat that the problem it was alerted to is resolved, once', async () => {
+    const { h, on } = recovering();
+    expect(await deliverAlert(on, CHECK, 'email')).toEqual({ status: 'sent', reason: null });
+    await deliverAlert(on, CHECK, 'email');
+    expect(h.sent.map((m) => m.to)).toEqual(ADDRESSES);
+    const m = h.sent[0]!;
+    expect(m.subject).toBe('shop.example: 1 problem resolved');
+    expect(m.text).toContain('found 1 problem resolved that an earlier alert told you about.');
+    expect(m.text).toContain('Resolved: GPTBot: disallowed by robots.txt → allowed');
+    expect(m.headers['List-Unsubscribe']).toBeDefined();
+    expect(h.records[0]!.rules).toMatchObject([{ rule_id: RULE_BLOCK, change_ids: [back.id] }]);
+  });
+
+  it('posts it to Slack as resolved', async () => {
+    const { h, on } = recovering();
+    await deliverAlert(on, CHECK, 'slack');
+    expect(h.posts[0]!.text).toContain('Crawlmouse: 1 problem resolved on shop.example');
+  });
+
+  it('waits for the second read, and is held when that read disagrees', async () => {
+    const { h, on } = recovering();
+    expect(await planAlert(on, CHECK)).toEqual({
+      fired: 1,
+      channels: ['email', 'slack'],
+      confirm: [back.id],
+    });
+    const reads = {
+      first: { [back.id]: 'disagree' as const },
+      firstAt: '2026-11-13T11:10:00.000Z',
+      second: null,
+      secondAt: null,
+    };
+    expect(await deliverAlert(on, CHECK, 'email', reads)).toEqual({
+      status: 'suppressed',
+      reason: 'unconfirmed',
+    });
+    expect(h.sent).toEqual([]);
+  });
+
+  it('keeps the alert’s own words when the check also found a problem', async () => {
+    const claude: StoredChange = {
+      ...block,
+      ua: 'ClaudeBot',
+      summary: 'ClaudeBot: allowed → disallowed by robots.txt',
+    };
+    const { h, on } = recovering([back, claude]);
+    on.store.data = async () =>
+      data({
+        changes: [back, claude],
+        rules: [data().rules[0]!],
+        verdicts: { now: { GPTBot: 'allowed', ClaudeBot: 'disallowed_by_robots' }, before: {} },
+      });
+    await deliverAlert(on, CHECK, 'email');
+    expect(h.sent[0]!.subject).toBe('shop.example: 2 changes, 1 problem');
+    expect(h.sent[0]!.text).toContain('Resolved: GPTBot');
+  });
+
+  it('sends nothing with recovery notices off', async () => {
+    const { h } = recovering();
+    expect(await planAlert(h.deps, CHECK)).toEqual({ skip: 'nothing_fired' });
+    await deliverAlert(h.deps, CHECK, 'email');
+    expect(h.sent).toEqual([]);
+  });
+});
+
 describe('owner rule R4, increment 2: Q1’s gate on #285 (note 048)', () => {
   const AT = '2026-12-05T15:10:42.000Z';
   const second: StoredChange = {

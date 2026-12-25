@@ -4,9 +4,11 @@ import { MAX_BODY_BYTES, MAX_REQUEST_MS, type FetchLimits } from '../fetch/fetch
 /**
  * A batch's request, byte and time budgets, all three required in the request body. A request is
  * taken from the budget before it is sent; once any budget is spent no further request starts, and
- * the batch says which one ran out. A request is given no more bytes or time than remain. Bytes are
- * the decoded body bytes received, counted as they arrive, so a response cut off at its limit is
- * charged for what it delivered, which can pass the limit by part of one chunk.
+ * the batch says which one ran out. A request is given no more bytes than remain. Bytes are the decoded
+ * body bytes received, counted as they arrive, so a response cut off at its limit is charged for what
+ * it delivered, which can pass the limit by part of one chunk. The time budget cuts no request: one in
+ * flight when it ends keeps its own ceiling (MAX_REQUEST_MS) and its answer is kept, which the caller's
+ * grace after `max_seconds` allows for (inngest/check.ts PACE.pollGraceS).
  */
 
 export interface BudgetLimits {
@@ -60,12 +62,11 @@ export class Budget {
     this.spent ??= 'bytes';
   }
 
-  /** What one request may use: the per-request ceilings, or what is left, whichever is smaller. */
+  /** What one request may use: the bytes left, up to the per-request ceiling, and its whole time. */
   requestLimits(): FetchLimits {
-    const msLeft = this.limits.max_seconds * 1000 - (this.clock.now() - this.startedAt);
     return {
       maxBytes: Math.max(1, Math.min(MAX_BODY_BYTES, this.limits.max_bytes - this.bytes)),
-      deadlineMs: Math.max(1, Math.min(MAX_REQUEST_MS, msLeft)),
+      deadlineMs: MAX_REQUEST_MS,
     };
   }
 

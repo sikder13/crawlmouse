@@ -53,6 +53,8 @@ export interface AlertMailInput {
    * absent or null when none did.
    */
   confirmation?: ConfirmationLine;
+  /** Every change is a problem an earlier alert named, now resolved: a recovery notice (issue #537). */
+  recovery?: boolean;
   unsubscribeUrl: string;
 }
 
@@ -237,6 +239,12 @@ export const ALERT_COPY = {
           : `${p} and ${o('other change', 'other changes')}`;
     return `The check on ${when} found ${found}.`;
   },
+  /** A recovery notice's subject, title and first line (issue #537). */
+  recoverySubject: (host: string, n: number) =>
+    `${host}: ${count(n)} ${plural(n, 'problem', 'problems')} resolved`,
+  recoveryTitle: (host: string) => `Resolved on ${host}`,
+  recoveryIntro: (when: string, n: number) =>
+    `The check on ${when} found ${count(n)} ${plural(n, 'problem', 'problems')} resolved that an earlier alert told you about.`,
   grades: (moves: ReturnType<typeof letterMoves>) =>
     moves.map((m) => `${GRADE_NAMES[m.grade]} ${m.from} → ${m.to}`).join(' · '),
   fix: 'Open the fix',
@@ -278,11 +286,14 @@ export const alertTemplate: Template<AlertMailInput> = (input): RenderedMail => 
   const check = pageUrl('/audit/', input.checkId);
   const rules = `${mailOrigin()}/alerts`;
   const problems = all.filter(isProblem).length;
-  const intro = ALERT_COPY.intro(when, problems, all.length - problems);
+  const intro = input.recovery
+    ? ALERT_COPY.recoveryIntro(when, all.length)
+    : ALERT_COPY.intro(when, problems, all.length - problems);
   const confirmed = confirmationText(input.confirmation);
   const moves = letterMoves(all);
   const grades = moves.length ? ALERT_COPY.grades(moves) : null;
-  const title = ALERT_COPY.title(host);
+  const title = input.recovery ? ALERT_COPY.recoveryTitle(host) : ALERT_COPY.title(host);
+  const subjectHost = oneLine(input.host, BOUNDS.subjectHost);
   const body = [
     `<p style="margin:0 0 16px">${html(intro)}</p>`,
     confirmed ? `<p style="margin:0 0 16px">${html(confirmed)}</p>` : '',
@@ -311,7 +322,9 @@ export const alertTemplate: Template<AlertMailInput> = (input): RenderedMail => 
     `Unsubscribe: ${input.unsubscribeUrl}`,
   ].join('\n');
   return {
-    subject: ALERT_COPY.subject(oneLine(input.host, BOUNDS.subjectHost), all.length, problems),
+    subject: input.recovery
+      ? ALERT_COPY.recoverySubject(subjectHost, all.length)
+      : ALERT_COPY.subject(subjectHost, all.length, problems),
     text,
     html: layout({ title, body, why: ALERT_COPY.why, unsubscribeUrl: input.unsubscribeUrl }),
   };

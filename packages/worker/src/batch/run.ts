@@ -15,6 +15,7 @@ import { runCrawl } from './crawl.js';
 import { DeclarationCache, fetchDeclarations } from './declarations.js';
 import { Findings } from './findings.js';
 import { inlineReader, type PageReader } from '../reader/read.js';
+import { BatchPacing } from './pacing.js';
 import type { FetchContext } from './polite-fetch.js';
 import { batchIdOf, urlsOf, type BatchRequest } from './request.js';
 import { BatchRobots, type OriginRules, type RobotsCache } from './site-rules.js';
@@ -84,11 +85,13 @@ export async function runBatch(
   const startedAt = deps.clock.now();
   const budget = new Budget(req.budget, deps.clock);
   const timing = new RequestTiming(deps.clock);
+  const pacing = new BatchPacing();
   const ctx: FetchContext = {
     sites: deps.sites,
     fetcher: timing.wrap(deps.fetcher),
     budget,
     asked: new Map(),
+    pacing,
     abort: new AbortController(),
   };
   const findings = new Findings();
@@ -177,6 +180,7 @@ export async function runBatch(
     robots: origins.map(robotsEvidence),
     declarations,
     timing: timing.summary(),
+    pacing: pacing.list(),
   };
   if ('rows' in done) return { ...common, kind: 'access', access_tests: done.rows };
   // Compared in the canonical spelling the edges use, so a page already crawled is not rediscovered.

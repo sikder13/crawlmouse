@@ -14,7 +14,7 @@ const snapshot = buildPublicSnapshot(fixture('bad-site'), CHECK, NOW.toISOString
 let calls: string[];
 let state: {
   user: { id: string } | null;
-  check: { siteId: string; status: string } | null;
+  check: Awaited<ReturnType<MintV2Deps['checkAsCaller']>>;
   member: boolean;
   mayMint: boolean;
   capAllowed: boolean;
@@ -72,7 +72,7 @@ beforeEach(() => {
   calls = [];
   state = {
     user: { id: 'u-1' },
-    check: { siteId: SITE, status: 'finished' },
+    check: { siteId: SITE, status: 'finished', coverage: null },
     member: true,
     mayMint: true,
     capAllowed: true,
@@ -151,13 +151,33 @@ describe('mintV2', () => {
   });
 
   it('a partial check is 409 check_partial; one not finished is 409 check_not_finished', async () => {
-    state.check = { siteId: SITE, status: 'partial' };
+    state.check = { siteId: SITE, status: 'partial', coverage: null };
     expect(await mint()).toEqual({ status: 409, body: { error: 'check_partial' } });
     for (const status of ['queued', 'running', 'failed', 'deferred']) {
-      state.check = { siteId: SITE, status };
+      state.check = { siteId: SITE, status, coverage: null };
       expect(await mint()).toEqual({ status: 409, body: { error: 'check_not_finished' } });
     }
     expect(inserted).toEqual([]);
+  });
+
+  it('a check partial for its page cap alone mints, as it did while it read as finished (S-511)', async () => {
+    const capped = (at_cap: boolean, crawl: boolean, crawler_tests: boolean) => ({
+      siteId: SITE,
+      status: 'partial',
+      coverage: { stopped: { at_cap }, jobs: { crawl, crawler_tests } },
+    });
+    for (const other of [
+      capped(false, true, true),
+      capped(true, false, true),
+      capped(true, true, false),
+    ]) {
+      state.check = other;
+      expect(await mint()).toEqual({ status: 409, body: { error: 'check_partial' } });
+    }
+    expect(inserted).toEqual([]);
+    state.check = capped(true, true, true);
+    expect(await mint()).toEqual({ status: 200, body: { slug: 'slug-a', alreadyPublic: false } });
+    expect(inserted).toHaveLength(1);
   });
 
   it('a host with a taken-down report is 409, before any read of a report, and writes nothing', async () => {

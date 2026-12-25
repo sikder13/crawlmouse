@@ -19,6 +19,7 @@ import { findingOfDoor } from '../../../analytics/funnel-props';
 import { AuditLink, AuditLinkWords, UpgradeButton, UpgradePromptShown } from './AuditPage';
 import { FindingFold } from './FindingFold';
 import { KeepBar } from './KeepBar';
+import { ReportActions } from './ReportActions';
 import { FixText } from '../segment/FixText';
 import { BARE_FIGURE } from '../segment/SegmentParts';
 import layout from '../../layout.module.css';
@@ -182,6 +183,7 @@ export function ResultScreen({
         kept ? null : <KeepBar domain={data.domain} expires={data.keptUntil!} checkId={checkId} />
       }
       share={{ keptUntil: data.keptUntil, label: 'Share with client' }}
+      actions={kept ? <ReportActions /> : null}
       signedIn={kept}
       rerun
     >

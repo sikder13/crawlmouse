@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { MAX_BATCH_CONCURRENCY } from '../config.js';
 import { MAX_RECORDS, MAX_RESULT_BYTES } from '../batch/store.js';
-import { FLOOR_GAP_MS } from '../politeness/limiter.js';
+import { MIN_GAP_MS } from '../politeness/limiter.js';
 
 /**
  * The runbook's capacity section, rendered from what was measured (capacity-measured.json) and from
@@ -172,7 +172,7 @@ export function renderCapacity(data: CapacityData = loadCapacity(), tomls?: stri
   const need = MAX_BATCH_CONCURRENCY * w.largest_result_bytes * 2;
   return [
     `**What ships:** \`BATCH_CONCURRENCY\` ${ship.batchConcurrency} (the worker allows at most ${MAX_BATCH_CONCURRENCY}), on ${ship.size} with ${ship.memory} and a ${ship.heapMb} MB heap, in both fly tomls. The result store keeps ${MAX_RECORDS} batches and ${mib(MAX_RESULT_BYTES)} of results.`,
-    `**Realistic pages, on Fly.** Measured ${data.measured} on \`${data.app}\`. ${data.method} Levels ran one after another, each for ${data.window_s} s, so a level drew on the CPU burst balance the levels before it left; "Balance min" is Fly's \`fly_instance_cpu_balance\` at its lowest in the level, as Fly reports it. Loop delay is \`monitorEventLoopDelay\` less its 20 ms sampling interval. A site's floor is ${seconds(FLOOR_GAP_MS)} a page.`,
+    `**Realistic pages, on Fly.** Measured ${data.measured} on \`${data.app}\`. ${data.method} Levels ran one after another, each for ${data.window_s} s, so a level drew on the CPU burst balance the levels before it left; "Balance min" is Fly's \`fly_instance_cpu_balance\` at its lowest in the level, as Fly reports it. Loop delay is \`monitorEventLoopDelay\` less its 20 ms sampling interval. These runs were made at a fixed 0.5 s a page per site. A site that answers fast is now asked as often as every ${seconds(MIN_GAP_MS)} (E-3), so a batch can use more CPU than the table shows; it has not been measured on Fly at that pace.`,
     table(
       [
         'Machine',
