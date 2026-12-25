@@ -1,8 +1,9 @@
 /**
  * Issue #512's acceptance: a set number of audits starts at once against local test sites, and the
  * run records queue wait, time to first result, completion, failures and how many finished. The
- * first block is a real run, small and with the pipeline's sleeps shortened; the worker's 500 ms
- * between requests at a site is not, so it takes some seconds.
+ * first block is a real run, small and with the pipeline's sleeps shortened; the worker's gap between
+ * requests at a site (500 ms at the start, down to 200 ms for a site that answers fast) is not, so it
+ * takes some seconds.
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { POLL_MS } from '../../../../../app/api/checks/[id]/stream/serve';
@@ -55,7 +56,8 @@ describe('three audits at once, two worker slots', () => {
 
   it('records the wait of the audit that found no slot, and none for the two that did', () => {
     const waits = report.audits.map((a) => a.queue_wait_ms).sort((a, b) => a - b);
-    // A slot is held for a crawl batch: two pages, robots.txt and the declaration files, 500 ms apart.
+    // A slot is held for a crawl batch: two pages, robots.txt and the declaration files, 500 ms apart
+    // at the start and down to 200 ms apart as the site answers fast.
     expect(waits[2]).toBeGreaterThan(1_000);
     expect(waits[1]).toBeLessThan(1_000);
     // Whatever else this machine is doing: how busy it was is not what is asked here.

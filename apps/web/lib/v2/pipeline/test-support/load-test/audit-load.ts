@@ -34,7 +34,7 @@ import {
 } from '../../../../../../../inngest/concurrency';
 import { systemClock } from '../../../../../../../packages/worker/src/clock';
 import { loadConfig } from '../../../../../../../packages/worker/src/config';
-import { FLOOR_GAP_MS } from '../../../../../../../packages/worker/src/politeness/limiter';
+import { MIN_GAP_MS } from '../../../../../../../packages/worker/src/politeness/limiter';
 import { createWorker } from '../../../../../../../packages/worker/src/server';
 import { applyAllMigrations, freshDb } from '../../../../../__tests__/helpers/pglite-migrations';
 import { createWorkerClient } from '../../../../worker-client/client';
@@ -301,7 +301,7 @@ export async function runAuditLoad(options: LoadOptions): Promise<LoadReport> {
       peak_batches: Math.max(0, ...running),
       mean_batches: running.reduce((a, b) => a + b, 0) / Math.max(1, running.length),
       loop_utilization: performance.eventLoopUtilization(loop).utilization,
-      site_gap_ms: FLOOR_GAP_MS,
+      site_gap_ms: MIN_GAP_MS,
       audits,
     };
   } finally {
