@@ -364,6 +364,10 @@ const INVENTORY: [entry: string, why: string][] = [
     'array slice \u2014 cannot split a surrogate pair',
   ],
   [
+    "apps/web/app/(v2-preview)/v2-preview/_preview/segments.ts :: sample_pages: ['/', '/guide', '/pricing'].slice(0, pages).map((p) => `${origin}${p}`),",
+    'ARRAY slice of three fixed paths written in the preview’s own sample check (F-11), so a sample link names no more pages than link to it; not crawled text, never persisted, and no string is cut.',
+  ],
+  [
     "apps/web/app/blog/[slug]/page.tsx :: const related = postsNewestFirst().filter((p) => p.slug !== meta.slug && !(p.tags ?? []).includes('research')).slice(0, 2);",
     'array slice \u2014 cannot split a surrogate pair',
   ],
@@ -947,6 +951,14 @@ const INVENTORY: [entry: string, why: string][] = [
   [
     'packages/engine/src/v2/detectors/js-only-navigation.ts :: js_only_targets: targets.slice(0, MAX_JS_ONLY_TARGETS),',
     'ARRAY slice of a page’s JS-only link targets (`string[]`), to bound how many a record keeps; `js_only_count` keeps the whole count. No string is cut (CC-32 D6).',
+  ],
+  [
+    'packages/engine/src/v2/external-links/collect.ts :: .slice(0, cap)',
+    'ARRAY slice of a check’s external links, most linked first, to the ones it probes (MAX_EXTERNAL_PROBES); each URL is carried whole. The plan’s `found` keeps the whole count, and the External links card says how many were found when some were left out (F-11).',
+  ],
+  [
+    'packages/engine/src/v2/external-links/collect.ts :: sample_pages: [...from].slice(0, EXTERNAL_SAMPLE_PAGES),',
+    'ARRAY slice of the page URLs that link to an external URL, to the ones the card names; each URL is carried whole. `source_pages` keeps the whole count, and the card counts the rest ("and N more") (F-11).',
   ],
   [
     'packages/engine/src/v2/packets/by-type/generic-anchor-text.ts :: const shown = links.slice(0, MAX_LINKS).map(({ to, text }): Line => {',
