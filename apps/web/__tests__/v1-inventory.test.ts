@@ -250,6 +250,7 @@ describe('the finders see what they claim to see', () => {
       'app/api/checks/[id]/stream/route.ts',
       'app/api/checks/route.ts',
       'app/api/contact/agency-plus/route.ts',
+      'app/api/feedback/route.ts',
       'app/api/fixes/[id]/done/route.ts',
       'app/api/fixes/[id]/email-developer/route.ts',
       'app/api/fixes/[id]/packet/route.ts',
