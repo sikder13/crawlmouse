@@ -224,8 +224,8 @@ describe('stage 2', () => {
     expect(sample(assembled(wide, rows)).stage2_needed).toBe(true);
   });
 
-  // The request in flight when the time budget ended: its own deadline is cut to what the batch had
-  // left (packages/worker/src/batch/budget.ts requestLimits), so it fails with timing and no status.
+  // The request in flight when the time budget ended, as a worker release before S-511 stored it: its
+  // deadline was cut to what the batch had left, so it failed with timing and no status.
   const AT_END = '2026-11-30T07:06:53.949Z';
   const late = (t: AccessTest): AccessTest => ({ ...t, tested_at: AT_END });
   const wideSite = [
@@ -694,6 +694,27 @@ describe('coverage.stopped: why the crawl ended', () => {
       const r = stopped(crawlBatch(0, [home()], [], [at('/b')], { reasons: [reason] }));
       expect(r, reason).toEqual({ page_cap: 500, ...none, time_ran_out: true });
     }
+  });
+
+  it('a site of exactly its cap’s pages is at the cap and finished; one page more makes it partial (S-511)', () => {
+    const rows = [home(), crawlRow({ url: at('/a'), outcome: 'fetched', status: 200 })];
+    const built = (more: string[]) =>
+      assemble(
+        {
+          check: { id: CHECK, site_id: SITE, page_cap: 2 } as never,
+          homepage_url: HOME,
+          seeds,
+          render: null,
+        },
+        readBatches([crawlBatch(0, rows, [], more)], { id: CHECK, site_id: SITE }, 'unreleased'),
+      );
+    // A link back to a page already read is not a page left.
+    const whole = built([at('/a')]);
+    expect(whole.coverage.stopped?.at_cap).toBe(true);
+    expect(whole.status).toMatchObject({ status: 'finished', capped: false });
+    const cut = built([at('/a'), at('/b')]);
+    expect(cut.status).toMatchObject({ status: 'partial', capped: true, crawl_partial: false });
+    expect(cut.coverage.jobs).toEqual({ crawl: true, crawler_tests: true });
   });
 
   it('at_cap counts the rows asked across every batch', () => {

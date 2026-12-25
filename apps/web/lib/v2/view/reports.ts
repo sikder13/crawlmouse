@@ -335,14 +335,15 @@ export function reportsView(
       gate: v.tier === 'agency' ? null : gateMessage('exports', v.tier),
       sites: sites.map((s) => ({ value: s.id, label: s.host })),
       selected: chosen?.id ?? '',
-      pick: { href: base, label: COPY.siteLabel, show: COPY.show },
+      // Back at the card, whose site has changed: on the Pro page it is below the first screen.
+      pick: { href: `${base}#${MAKE_ANCHOR}`, label: COPY.siteLabel, show: COPY.show },
       pdf: {
         title: COPY.pdfTitle,
         // The PDF carries no agency's name or domain (branding is not built), so the card says
         // what the file holds and promises neither.
         text: COPY.pdfBody,
         action: canMake
-          ? make('audit_pdf', COPY.makePdf, {}, true)
+          ? { ...make('audit_pdf', COPY.makePdf, {}, true), pending: COPY.makingPdf }
           : v.gates.exports
             ? null
             : pricing,

@@ -7,7 +7,12 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { frame } from '../../../api/checks/[id]/stream/serve';
-import { START, type Cursor } from '../../../../lib/v2/pipeline/stream';
+import {
+  START,
+  checkEvents,
+  type CheckFacts,
+  type Cursor,
+} from '../../../../lib/v2/pipeline/stream';
 import { PHASES, type ProgressEvent } from '../../../../lib/v2/progress';
 import { LIVE_EMAIL_DOES, LiveCrawl, retryDelayMs, SILENT_MS } from './LiveCrawl';
 import { RECONNECT_LINE_MS, RECONNECTING } from '../../../../lib/v2/view/crawl';
@@ -204,6 +209,51 @@ describe('LiveCrawl', () => {
     expect(open[0]!.getAttribute('href')).toBe(`/audit/${CHECK}`);
   });
 
+  // S-513: evidence from the pages already read, while the audit still runs, then the result.
+  it('shows a real finding while the check runs, and moves on to the result when it finishes', () => {
+    const early = () => host.querySelector('[data-v2-early]')!.textContent;
+    expect(early()).toBe('');
+    act(() => source().send(crawling.events, crawling.cursor));
+    expect(early()).toBe('Found so far The homepage has 4 internal links in its HTML.');
+    // As stream.test.ts and serve.test.ts show the server deriving it from a stored batch.
+    const title = 'Correct the canonical of https://shop.example/tents';
+    const found: Cursor = { ...crawling.cursor, batch: 2, at: 12_000 };
+    act(() =>
+      source().send(
+        [
+          {
+            type: 'finding',
+            at_ms: 12_000,
+            fingerprint: '0f1e000000000001',
+            title,
+            section: 'structure',
+            affected_pages: 1,
+          },
+        ],
+        found,
+      ),
+    );
+    expect(early()).toBe(`First fix found ${title}`);
+    expect(host.querySelector('[data-v2-ending]')).toBeNull();
+    expect(refresh).not.toHaveBeenCalled();
+
+    const done: CheckFacts = {
+      status: 'finished',
+      steps: null,
+      counts: { pages_crawled: 3, links_found: 12 },
+      elapsedMs: 20_000,
+      waitingSinceMs: null,
+      discovered: null,
+    };
+    const end = checkEvents(found, done);
+    act(() => source().send(end.events, end.cursor));
+    expect(early()).toBe('');
+    expect(host.querySelector('[data-v2-ending]')?.getAttribute('data-v2-ending')).toBe('finished');
+    expect(text()).toContain('The result is ready.');
+    // The page is read again: the server then draws the result in this screen's place.
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
   // CTO 050: the job lines come from the page, not the stream, so a stream that never falls silent
   // left them at what the page said when it opened ("Crawl: waiting" while the crawl ran).
   it('reads the page again for its job lines while the stream is live, and not when it has none', () => {
@@ -328,11 +378,19 @@ describe('LiveCrawl', () => {
     expect(FakeEventSource.made).toHaveLength(2);
   });
 
-  it('Cancel posts to the cancel route and asks the page again', async () => {
-    const cancel = [...host.querySelectorAll('button')].find((b) =>
-      b.textContent?.includes('Cancel this audit'),
-    )!;
-    act(() => cancel.click());
+  const press = (label: string) =>
+    act(() =>
+      [...host.querySelectorAll('button')].find((b) => b.textContent?.includes(label))!.click(),
+    );
+
+  it('Cancel asks first; confirmed, it posts to the cancel route and asks the page again', async () => {
+    press('Cancel this audit');
+    await settle();
+    expect(host.querySelector('[role="group"]')?.getAttribute('aria-label')).toBe(
+      'Cancel this audit?',
+    );
+    expect(fetched).toEqual([]);
+    press('Yes, cancel');
     await settle();
     expect(fetched).toEqual([{ url: `/api/checks/${CHECK}/cancel`, init: { method: 'POST' } }]);
     expect(refresh).toHaveBeenCalledTimes(1);
@@ -341,10 +399,8 @@ describe('LiveCrawl', () => {
 
   it('says when a cancel did not go through', async () => {
     answer = { status: 500 };
-    const cancel = [...host.querySelectorAll('button')].find((b) =>
-      b.textContent?.includes('Cancel this audit'),
-    )!;
-    act(() => cancel.click());
+    press('Cancel this audit');
+    press('Yes, cancel');
     await settle();
     await settle();
     expect(notices()).toEqual(['The audit could not be cancelled. Try again.']);

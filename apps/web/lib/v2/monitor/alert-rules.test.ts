@@ -19,6 +19,7 @@ import {
   type AlertChange,
   type AlertInput,
   type AlertRuleInput,
+  type EarlierRow,
 } from './alert-rules';
 
 const SITE = '50000000-0000-4000-8000-000000000001';
@@ -73,6 +74,79 @@ function input(o: Partial<AlertInput> = {}): AlertInput {
 
 const fired = (i: AlertInput) =>
   evaluateAlerts(i).map((a) => [a.kind, [...a.changeIds].sort()] as const);
+
+describe('a recovery notice: a problem an alert was sent for is resolved (issue #537)', () => {
+  const r = rule('crawler_blocked');
+  const back = change({ kind: 'resolved', subject: 'crawler_access', ua: 'GPTBot' });
+  const row = (kind: Change['kind'], day: number, o: Partial<EarlierRow> = {}): EarlierRow => ({
+    id: id('9'),
+    kind,
+    subject: 'crawler_access',
+    ua: 'GPTBot',
+    fix_id: null,
+    detected_at: `2026-11-${String(day).padStart(2, '0')}T10:00:00.000Z`,
+    ...o,
+  });
+  const sentFor = (rows: EarlierRow[], alerted: EarlierRow, rule_id = r.id) => ({
+    rows,
+    sent: [{ rule_id, change_ids: [alerted.id] }],
+  });
+  const run = (o: Partial<AlertInput>) =>
+    evaluateAlerts(input({ changes: [back], rules: [r], ...o }));
+
+  it('fires the rule that alerted, naming the resolved row as a recovery', () => {
+    const blocked = row('opened', 1);
+    expect(run({ earlier: sentFor([blocked], blocked) })).toEqual([
+      {
+        ruleId: r.id,
+        kind: 'crawler_blocked',
+        channels: ['email'],
+        changeIds: [back.id],
+        recovered: [back.id],
+      },
+    ]);
+  });
+
+  it('fires nothing with notices off, with no alert sent, or for another crawler or kind of rule', () => {
+    const blocked = row('opened', 1);
+    const other = row('opened', 1, { ua: 'ClaudeBot' });
+    const any = rule('any_change', { enabled: false });
+    expect(run({})).toEqual([]);
+    expect(run({ earlier: { rows: [blocked], sent: [] } })).toEqual([]);
+    expect(run({ earlier: sentFor([other], other) })).toEqual([]);
+    expect(run({ rules: [r, any], earlier: sentFor([blocked], blocked, any.id) })).toEqual([]);
+    expect(
+      run({ rules: [{ ...r, enabled: false }], earlier: sentFor([blocked], blocked) }),
+    ).toEqual([]);
+  });
+
+  it('counts only alerts since the problem was last resolved, whatever order the rows come in', () => {
+    const first = row('opened', 1);
+    const resolved = row('resolved', 2);
+    const again = row('opened', 3);
+    const worse = row('changed', 4);
+    const rows = [worse, again, resolved, first];
+    expect(run({ earlier: sentFor(rows, first) })).toEqual([]);
+    for (const alerted of [again, worse]) {
+      expect(run({ earlier: sentFor(rows, alerted) })).toHaveLength(1);
+    }
+  });
+
+  it('matches a fix’s problem by its fix, for each kind that recovers, and for no letter move', () => {
+    for (const [kind, subject, fires] of [
+      ['new_orphans', 'orphans', true],
+      ['text_drop', 'text_without_js', true],
+      ['fix_regressed', 'content', true],
+      ['grade_letter_moved', 'content', false],
+    ] as const) {
+      const k = rule(kind);
+      const opened = row('opened', 1, { subject, ua: null, fix_id: FIX });
+      const c = change({ kind: 'resolved', subject, fix_id: FIX });
+      const out = run({ changes: [c], rules: [k], earlier: sentFor([opened], opened, k.id) });
+      expect(out.map((a) => a.recovered)).toEqual(fires ? [[c.id]] : []);
+    }
+  });
+});
 
 describe('crawler_blocked: a crawler’s verdict at the check moved into a blocking one', () => {
   const r = rule('crawler_blocked');

@@ -3,7 +3,13 @@ import type { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { applyAllMigrations, freshDb } from '../../../__tests__/helpers/pglite-migrations';
 import { postgrestOver } from '../../../__tests__/helpers/postgrest-pglite';
-import { personalAccount, signUp } from '../../../__tests__/helpers/v2-check-tables';
+import {
+  insertRow,
+  personalAccount,
+  prepareMeasurement,
+  ROWS,
+  signUp,
+} from '../../../__tests__/helpers/v2-check-tables';
 import { addSeat, makePaid, person } from '../account/sites-test-support';
 import { hashToken } from '../account/tokens';
 import { competitorSiteId } from '../competitors/compare';
@@ -21,6 +27,7 @@ let db: PGlite;
 beforeAll(async () => {
   db = await freshDb();
   await applyAllMigrations(db);
+  await prepareMeasurement(db);
 }, 300_000);
 afterAll(async () => db.close());
 
@@ -159,6 +166,38 @@ describe('supabaseMailStore: a seat’s invitation', () => {
     const inv = await invited(null);
     const issued = await supabaseMailStore(client()).issueSeatInvite(inv.seatId, inv.seq, NOW);
     expect(issued?.accountName).toBeNull();
+  });
+});
+
+describe('supabaseMailStore.notifyCheck: a withheld score (issue #537)', () => {
+  const GIVEN = { score: 80, refusal: { refused: false } };
+  const REFUSED = { score: null, refusal: { refused: true } };
+
+  it.each([
+    ['both scores given', GIVEN, { withheld: false }, false],
+    ['Technical SEO withheld', REFUSED, { withheld: false }, true],
+    ['AI readability withheld', GIVEN, { withheld: true }, true],
+  ] as const)('%s', async (_, seo, ai, scoreWithheld) => {
+    const siteId = randomUUID();
+    const host = `${siteId.slice(0, 8)}.example`;
+    await insertRow(db, 'sites', ROWS.sites(siteId, null, host));
+    const checkId = randomUUID();
+    await insertRow(db, 'checks', {
+      ...ROWS.checks(checkId, siteId),
+      technical_seo: seo,
+      ai_readability: ai,
+    });
+    await db.query(`update public.checks set notify_email = $2 where id = $1`, [
+      checkId,
+      'visitor@example.com',
+    ]);
+    expect(await supabaseMailStore(client()).notifyCheck(checkId)).toEqual({
+      status: 'finished',
+      notifyEmail: 'visitor@example.com',
+      host,
+      accountId: null,
+      scoreWithheld,
+    });
   });
 });
 

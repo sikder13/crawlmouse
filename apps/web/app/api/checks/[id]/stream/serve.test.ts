@@ -320,6 +320,26 @@ describe('counts from the batch the worker is crawling', () => {
   });
 });
 
+describe('a fix a stored batch already shows (S-513)', () => {
+  it('is sent while the check is still running, before the end', async () => {
+    const h = harness(db);
+    const ids = await running(db, h, 'early-finding.example');
+    const wrong = row({ path: '/a', at: 900, canonical: 'https://other.test/a' });
+    await storeBatch(h, ids, 1, crawlResult([row({ path: '/', at: 400 }), wrong], []), {
+      pages: 2,
+      links: 2,
+    });
+    h.betweenPolls.push(cancelled(h, ids));
+    const { groups } = groupsOf(await (await open(h, ids)).text());
+    const events = groups.flatMap((g) => g.events);
+    const titles = events.flatMap((e) => (e.type === 'finding' ? [e.title] : []));
+    expect(titles).toEqual([`Correct the canonical of ${urlOf('/a')}`]);
+    const types = events.map((e) => e.type);
+    expect(types.indexOf('finding')).toBeLessThan(types.indexOf('counts'));
+    expect(types.at(-1)).toBe('ended');
+  });
+});
+
 describe('the stream of a check anyone with its id may read', () => {
   it('sends the stored batch, the stages and the counts, then the end when the check ends', async () => {
     const h = harness(db);

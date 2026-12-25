@@ -48,7 +48,7 @@ describe('Reports against Final-Reports', () => {
       tag.match(/ method="([^"]+)"/)?.[1],
       tag.match(/ action="([^"]+)"/)?.[1],
     ]);
-    expect(forms[0]).toEqual(['get', REPORTS_PATHS.home]);
+    expect(forms[0]).toEqual(['get', `${REPORTS_PATHS.home}#make-report`]);
     for (const [method, action] of forms.slice(1)) {
       expect(method).toBe('post');
       expect(

@@ -58,6 +58,7 @@ export const REPORTS_COPY = {
   pdfTitle: 'PDF audit report',
   pdfBody: 'Grades, crawler table, every open fix, the link map’s figures.',
   makePdf: 'Make the PDF',
+  makingPdf: 'Making the PDF…',
   compareTitle: 'Compare two checks',
   comparePair: (a: string, b: string) => `${a} vs ${b}.`,
   compareBody: 'What moved and why, with the evidence for each change.',

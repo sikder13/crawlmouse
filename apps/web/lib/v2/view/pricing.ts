@@ -12,6 +12,9 @@
  *   the trial's route. Otherwise a paid plan is decided by CC-03's `checkoutRefusal`: no refusal is
  *   the checkout; `subscription_open` is the billing portal for that account, when `portalRefusal`
  *   lets it open; any other refusal is no button.
+ * - Beside Pro's trial, `buy` is Pro bought directly, monthly on either interval (#498): the checkout
+ *   for an account that may start the trial, and the same sign-up or sign-in as the trial for a
+ *   visitor with no account, who pays from the account after it.
  * - Agency is "Your plan" when one of the viewer's agency accounts is on Agency; while Agency is not
  *   on sale, a note that it opens shortly; on the agency account whose trial was used (one trial a
  *   person), the paid plan as above; otherwise the trial.
@@ -105,6 +108,9 @@ export type PlanAction =
   /** Not a button and no label: a sentence where a button would be. */
   | { kind: 'note'; note: string };
 
+/** An action that is a button. */
+export type PlanButton = Extract<PlanAction, { kind: 'link' | 'form' }>;
+
 export interface PlanView {
   tier: Tier;
   name: string;
@@ -120,6 +126,8 @@ export interface PlanView {
   description: TaggedView;
   rows: (TaggedView & Pick<PlanRow, 'label'>)[];
   action: PlanAction;
+  /** Pro's direct monthly purchase, beside a trial `action`; null on the other plans and otherwise. */
+  buy: PlanButton | null;
 }
 
 /**
@@ -247,33 +255,64 @@ function freeAction(viewer: PricingViewer, flags: PricingFlags): Unranked {
 }
 
 /**
+ * Pro bought directly, beside its trial (#498): the checkout for `to` when it is an account
+ * `checkoutRefusal` lets buy, or a link to the sign-up or sign-in `to` names. Monthly whichever
+ * interval the page shows, and never the orange button, which stays the trial's (rule 3). Null
+ * while billing is off, and while V2_CHECKS_PUBLIC is: a visitor who signs up then pays from Plan &
+ * billing, which that flag serves.
+ */
+function directBuy(
+  flags: PricingFlags,
+  to: PricingAccount | string,
+  note: string,
+): PlanButton | null {
+  if (!flags.billing || !flags.checksPublic) return null;
+  const text = { label: COPY.buttons.proDirect.label, note, primary: false };
+  if (typeof to === 'string') return { kind: 'link', href: to, ...text };
+  if (checkoutRefusal(to.snapshot, 'pro') !== null) return null;
+  return {
+    kind: 'form',
+    action: CHECKOUT,
+    fields: { plan: 'pro', interval: 'month', accountId: to.id },
+    ...text,
+  };
+}
+
+/**
  * Pro's button, and whether the page offers Pro's no-card trial (`trial`), which Pro's tag, the
  * card question and the trial section follow (SEO R2-N1):
  * - the button starts the trial (Sign-up, or the trial route), or signs in to v1's sign-in while
  *   V2_CHECKS_PUBLIC serves the trial route this page then offers: offered;
  * - the button takes a card (Checkout, the portal) or signs in with no trial route: not offered;
  * - no button (the plan held, or not the owner): offered while either flag serves a way to start it.
+ *
+ * `buy` is the direct purchase beside a trial button (`directBuy`); null with any other button.
  */
 function proAction(
   viewer: PricingViewer,
   interval: Interval,
   now: Date,
   flags: PricingFlags,
-): { action: Unranked; trial: boolean } {
+): { action: Unranked; trial: boolean; buy: PlanButton | null } {
   const trial = flags.billing
     ? { label: COPY.buttons.proTrial.label, note: COPY.buttons.proTrial.note(interval) }
     : COPY.buttons.proTrialBillingOff;
   const account = viewer.kind === 'signed_in' ? viewer.account : null;
   if (account === null) {
-    if (flags.accountDoor) return { action: link(SIGNUP, trial), trial: true };
+    if (flags.accountDoor) {
+      return {
+        action: link(SIGNUP, trial),
+        trial: true,
+        buy: directBuy(flags, SIGNUP, COPY.buttons.proDirect.noteSignUp),
+      };
+    }
+    // Back to this page after the sign-in, where the trial and the purchase are then offered.
+    const back = `${LOGIN}?next=${encodeURIComponent(pricingHref(interval))}`;
     return flags.checksPublic
       ? {
-          // Back to this page after the sign-in, where the trial is then offered.
-          action: link(
-            `${LOGIN}?next=${encodeURIComponent(pricingHref(interval))}`,
-            COPY.buttons.proSignInTrial,
-          ),
+          action: link(back, COPY.buttons.proSignInTrial),
           trial: true,
+          buy: directBuy(flags, back, COPY.buttons.proDirect.noteSignIn),
         }
       : {
           action: link(LOGIN, {
@@ -281,22 +320,32 @@ function proAction(
             note: COPY.buttons.proSignIn.note(interval),
           }),
           trial: false,
+          buy: null,
         };
   }
   const offered = flags.accountDoor || flags.checksPublic;
   if (account.tier === 'pro') {
-    return { action: { kind: 'current', ...COPY.buttons.current }, trial: offered };
+    return { action: { kind: 'current', ...COPY.buttons.current }, trial: offered, buy: null };
   }
   if (account.tier === 'agency') {
-    return { action: { kind: 'current', ...COPY.buttons.included }, trial: offered };
+    return { action: { kind: 'current', ...COPY.buttons.included }, trial: offered, buy: null };
   }
   if (!account.owner) {
-    return { action: { kind: 'note', note: COPY.buttons.notOwner.note }, trial: offered };
+    return {
+      action: { kind: 'note', note: COPY.buttons.notOwner.note },
+      trial: offered,
+      buy: null,
+    };
   }
   if (flags.checksPublic && trialRefusal(account.snapshot, now) === null) {
-    return { action: form(PRO_TRIAL_START, { accountId: account.id }, trial), trial: true };
+    return {
+      action: form(PRO_TRIAL_START, { accountId: account.id }, trial),
+      trial: true,
+      buy: directBuy(flags, account, COPY.buttons.proDirect.note),
+    };
   }
   return {
+    buy: null,
     action: paidAction(
       account,
       'pro',
@@ -397,6 +446,7 @@ export function pricingView(
       price: usd(priceOf(tier, interval)),
       per: per(interval),
       action: actions[tier],
+      buy: tier === 'pro' ? pro.buy : null,
     })),
     crawlers: shown(COPY.crawlers(features.ai_letter).map(tagged)),
     annual: shown(COPY.annual(flags.billing, agency).map(tagged)),

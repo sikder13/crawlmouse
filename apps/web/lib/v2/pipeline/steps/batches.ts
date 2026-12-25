@@ -24,6 +24,7 @@ import {
 import {
   BatchResultSchema,
   BatchTimingSchema,
+  SitePacingSchema,
   SiteStopReasonSchema,
   type AccessBatchResult,
   type BatchResult,
@@ -70,6 +71,8 @@ const ReadSummarySchema = z.strictObject({
   release: z.string().nullable(),
   /** The worker's request timing (F-247); absent from a worker that does not send it yet. */
   timing: BatchTimingSchema.optional(),
+  /** The pace each site was asked at (E-3); absent from a worker that does not send it yet. */
+  pacing: z.array(SitePacingSchema).optional(),
   /** What stopped the batch at its site (`stoppedBy`); absent from a row read before it was kept. */
   stopped_by: SiteStopReasonSchema.nullable().optional(),
   /** The robots.txt the batch could not use (robots-miss.ts); absent from a row read before it was kept. */
@@ -398,7 +401,12 @@ export function batchSteps(
       await deps.store.endBatch(event.checkId, at.batch, {
         status: 'done',
         finished_at: iso(now),
-        summary: { ...counts, release, ...(result.timing && { timing: result.timing }) },
+        summary: {
+          ...counts,
+          release,
+          ...(result.timing && { timing: result.timing }),
+          ...(result.pacing && { pacing: result.pacing }),
+        },
         result_path: path,
       });
       await progress(
