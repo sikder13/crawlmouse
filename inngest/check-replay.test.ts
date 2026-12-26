@@ -7,6 +7,7 @@ import {
   type ReplayOpenOutput,
   type ReplaySteps,
 } from './check-replay';
+import { SAVE_WAITS_MAX } from './check';
 import { inngest } from './client';
 
 const CHECK = { checkId: 'c1', siteId: 's1', accountId: null };
@@ -25,6 +26,9 @@ function rig(open: ReplayOpenOutput, persisted: unknown[] = [PERSISTED]) {
     run: async <T>(id: string, fn: () => Promise<T>) => {
       ids.push(id);
       return fn();
+    },
+    sleep: async (id: string) => {
+      ids.push(id);
     },
     sendEvent: async (id: string, payload: unknown) => {
       ids.push(id);
@@ -68,6 +72,26 @@ describe('runReplay (issue #492)', () => {
       expect(steps.persist).not.toHaveBeenCalled();
     },
   );
+
+  // Issue #574: one big save is written at a time.
+  it('an `open` that finds another big save writing sleeps and is asked again, then saves', async () => {
+    const { ids, steps, run } = rig({ opened: true, check: CHECK, status: 'finished' });
+    vi.mocked(steps.open)
+      .mockResolvedValueOnce({ opened: false, refused: 'save_busy' })
+      .mockResolvedValueOnce({ opened: false, refused: 'save_busy' });
+    expect(await run()).toEqual({ status: 'finished' });
+    expect(ids).toEqual([
+      ...['open', 'open-wait-1', 'open-1', 'open-wait-2', 'open-2'],
+      ...['persist', 'emit', 'finalize'],
+    ]);
+  });
+
+  it('an `open` still refused save_busy after every wait ends the run, nothing saved', async () => {
+    const { ids, steps, run } = rig({ opened: false, refused: 'save_busy' });
+    expect(await run()).toEqual({ status: 'refused', reason: 'save_busy' });
+    expect(ids.filter((id) => id.startsWith('open-wait-'))).toHaveLength(SAVE_WAITS_MAX);
+    expect(steps.persist).not.toHaveBeenCalled();
+  });
 
   it('a save that throws ends the run before the event and the built file’s removal', async () => {
     const { ids, sent, steps, run } = rig({ opened: true, check: CHECK, status: 'finished' });

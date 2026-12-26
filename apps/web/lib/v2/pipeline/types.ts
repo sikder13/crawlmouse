@@ -121,8 +121,8 @@ export type FlushedColumn =
   | 'diff_inputs'
   | Exclude<ResultColumn, 'coverage' | 'technical_seo' | 'ai_readability'>;
 
-/** Why begin_staged_persist refuses a replay. */
-export type ReplayRefusal = 'not_persist_failed' | 'site_busy' | 'newer_result';
+/** Why a replay is refused: begin_staged_persist's reasons, and `save_busy`, another big save's turn. */
+export type ReplayRefusal = 'not_persist_failed' | 'site_busy' | 'newer_result' | 'save_busy';
 
 /** What a replay reads of a check before it touches it. */
 export interface ReplayState {
@@ -190,6 +190,13 @@ export interface PersistDb {
   storedRows(
     checkId: string,
   ): Promise<{ status: string; page_results: number; link_edges: number }>;
+  /**
+   * Issue #574: takes the save lease until `until` when nobody holds it at `now`, both in seconds;
+   * whether it did. Of two that ask at once, one is answered true.
+   */
+  takeSaveLease(now: number, until: number): Promise<boolean>;
+  /** Moves the save lease its holder has until `from` to `until`, 0 to give it back; false when lost. */
+  moveSaveLease(from: number, until: number): Promise<boolean>;
 }
 
 /** The columns persist_built_check holds a built check to, as its row has them. */

@@ -52,11 +52,20 @@ export const CHECK_CANCELLED_FN_ID = 'crawlmouse.check.cancelled';
  */
 export const QUEUE_WAIT_MAX_S = 900;
 /**
- * The most further persist steps a check takes (F-330). At 50 pieces a step of at most 2,000 rows,
- * 41 steps hold at most 4,100,000 rows, or half that when a shortfall restarts the persist from piece
- * 0 once; fewer where 1 MiB cuts a piece first. A run past it fails persist_failed rather than loop.
+ * The most further persist steps a check takes (F-330). At 50 pieces a step of at most 500 rows,
+ * 41 steps hold at most 1,025,000 rows, or half that when a shortfall restarts the persist from piece
+ * 0 once; fewer where 1 MiB cuts a piece first. A build with more than 250,000 link edges between
+ * its own pages fails before it is saved (the engine's edge-scope.ts), so both are past what a check
+ * writes. A run past it fails persist_failed rather than loop.
  */
 export const PERSIST_STEPS_MAX = 40;
+/**
+ * Issue #574: one big save is written at a time, and another sleeps this long and asks again, at most
+ * SAVE_WAITS_MAX times (15 minutes), then fails persist_failed, which a replay can save. Each wait is
+ * two steps, and steps/time.test.ts counts them in a run's worst case, under Inngest's 1,000.
+ */
+export const SAVE_WAIT_S = 90;
+export const SAVE_WAITS_MAX = 10;
 
 /** The orchestration's waits and bounds, in seconds unless named otherwise. */
 export const PACE = {
@@ -245,9 +254,17 @@ export type BuildOutput = {
 export type DeferOutput = { deferred: false } | { deferred: true; until: number };
 /**
  * `next`: the first piece of rows a further persist step writes (F-330), or null when the check is
- * persisted. An output stored by a release before it has none, and reads as null.
+ * persisted. An output stored by a release before it has none, and reads as null. `lease`: what a big
+ * save's next step holds the save lease by. `waiting`: another big save is writing, and this step
+ * wrote nothing (issue #574).
  */
-export type PersistOutput = { written: boolean; next?: number | null; restarted?: boolean };
+export type PersistOutput = {
+  written: boolean;
+  next?: number | null;
+  restarted?: boolean;
+  lease?: number;
+  waiting?: true;
+};
 /**
  * Whether the check is failed with the reason asked for (by this call, or by an earlier one with the
  * same reason that this call retries), and if so the site the database holds it under.
@@ -274,9 +291,15 @@ export interface CheckSteps {
   build(event: CheckRequested, so: RunSoFar): Promise<BuildOutput>;
   /**
    * Writes rows from piece `from` (0 on the first step); the last step also finishes the check.
-   * `restarted`: the persist has started again from piece 0 once, after a shortfall.
+   * `restarted`: the persist has started again from piece 0 once, after a shortfall. `lease`: the
+   * one the step before answered.
    */
-  persist(event: CheckOwner, from?: number, restarted?: boolean): Promise<PersistOutput>;
+  persist(
+    event: CheckOwner,
+    from?: number,
+    restarted?: boolean,
+    lease?: number,
+  ): Promise<PersistOutput>;
   finalize(event: CheckOwner): Promise<Empty>;
   /** Marks the check failed unless it has ended; `failed` says whether it is failed with `reason`. */
   fail(event: CheckRequested, reason: FailureReason): Promise<FailOutput>;
@@ -646,7 +669,7 @@ export async function runCheck(
     run('build', () => steps.build(data, soFar())),
   );
   if (built.defer !== undefined) return deferred(built.defer);
-  await persistAll(run, steps, data);
+  await persistAll({ run, sleep: (id, ms) => step.sleep(id, ms) }, steps, data);
   // Before finalize: a finalize that fails after the check is persisted cannot cost its event.
   await step.sendEvent('emit', {
     id: checkFinishedEventId(data.checkId),
@@ -710,26 +733,35 @@ function failedEvent(
  * pieces. The first step keeps its id. An output stored by a release before this has no `next` and
  * ends the steps. A persist that starts again from piece 0 after a shortfall says so (`restarted`),
  * and the steps after it carry that on. Past PERSIST_STEPS_MAX further steps the check fails
- * persist_failed.
+ * persist_failed. A step that answers `waiting` wrote nothing, another big save being written: the
+ * run sleeps (`persist-wait-{w}`), holding no concurrency slot, and asks again, SAVE_WAITS_MAX times
+ * at most (issue #574). Those steps are not counted against PERSIST_STEPS_MAX.
  */
 export async function persistAll(
-  run: <T>(id: string, fn: () => Promise<T>) => Promise<T>,
+  tools: Pick<CheckStepTools, 'run' | 'sleep'>,
   steps: Pick<CheckSteps, 'persist'>,
   data: CheckOwner,
 ): Promise<PersistOutput> {
+  const past = (what: string) => new CheckFailure('persist_failed', { cause: new Error(what) });
   let persisted = await failingAs('persist_failed', () =>
-    run('persist', () => steps.persist(data)),
+    tools.run('persist', () => steps.persist(data)),
   );
+  let waits = 0;
   for (let k = 1; (persisted.next ?? null) !== null; k++) {
-    if (k > PERSIST_STEPS_MAX) {
-      throw new CheckFailure('persist_failed', {
-        cause: new Error(`more than ${PERSIST_STEPS_MAX} persist steps`),
-      });
+    if (persisted.waiting === true) {
+      if (waits === SAVE_WAITS_MAX) {
+        throw past(`another big save was still writing after ${SAVE_WAITS_MAX} waits`);
+      }
+      waits += 1;
+      await tools.sleep(`persist-wait-${waits}`, SAVE_WAIT_S * 1000);
+    } else if (k - waits > PERSIST_STEPS_MAX) {
+      throw past(`more than ${PERSIST_STEPS_MAX} persist steps`);
     }
     const from = persisted.next!;
     const restarted = persisted.restarted === true;
+    const { lease } = persisted;
     persisted = await failingAs('persist_failed', () =>
-      run(`persist-${k}`, () => steps.persist(data, from, restarted)),
+      tools.run(`persist-${k}`, () => steps.persist(data, from, restarted, lease)),
     );
   }
   return persisted;

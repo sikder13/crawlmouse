@@ -1768,6 +1768,20 @@
       "evidence": "ARCH-2 §2 legacy-table table and §6.1 migration 009 (~/crawlmouse-plan/ARCH-2.md)"
     },
     {
+      "kind": "table",
+      "path": "public.persist_row_slices",
+      "ruling": "keep",
+      "reason": "kept; a v2 table, listed because its migration's file name has no _v2_: the slices of an oversized row while a check is saved",
+      "evidence": "infra/supabase/migrations/20261224123154_e2_staged_persist.sql:117"
+    },
+    {
+      "kind": "table",
+      "path": "public.persist_state",
+      "ruling": "keep",
+      "reason": "kept; a v2 table, listed because its migration's file name has no _v2_: a staged save's lineages and withheld fixes until it finishes",
+      "evidence": "infra/supabase/migrations/20261224123154_e2_staged_persist.sql:151"
+    },
+    {
       "kind": "page",
       "path": "app/internal/page.tsx",
       "url": "/internal",

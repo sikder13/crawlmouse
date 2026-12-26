@@ -7,6 +7,8 @@ import {
   CHECK_CANCELLED_FN_ID,
   CHECK_FN_ID,
   PACE,
+  SAVE_WAITS_MAX,
+  SAVE_WAIT_S,
   STEP_OUTPUT_BYTES,
 } from '../../../../../inngest/check';
 import { FAILURE_REASONS, type FailureReason } from '../../../../../inngest/check-events';
@@ -52,6 +54,7 @@ import {
   RESUME_GRACE_S,
   SITEMAP_URL_CAP,
 } from './limits';
+import { BIG_SAVE_PIECES, PIECE_ROWS, SLOW_WRITE_MS } from './save-limits';
 import { EVIDENCE_BUCKET, evidencePath } from './types';
 
 export const SPEC_20B_PATH = 'docs/specs/v2/20b-pipeline.md';
@@ -251,7 +254,7 @@ export function buildSpec20b(): string {
         [
           '`persist`, then `persist-{k}` while rows are left',
           '`built.json.gz`',
-          `page rows and link edges in pieces, at most \`PIECES_PER_STEP\` a step (F-330); the last step stages every other field in pieces of at most \`CHUNK_BYTES\`, the fixes in pieces of at most \`FIX_PIECE_ROWS\` rows and, for more than one row, \`FIX_PIECE_BYTES\` (issue #568), \`begin_staged_persist\` holds them to their numbers, each is flushed by a statement of its own, the fixes before their events and changes, and \`finish_staged_check\` marks the check finished (issue #492)`,
+          `page rows and link edges in statements of at most \`PIECE_ROWS\` rows (${PIECE_ROWS}, issue #574), at most \`PIECES_PER_STEP\` pieces a step (F-330); a save of more than \`BIG_SAVE_PIECES\` pieces (${BIG_SAVE_PIECES}) writes only while it holds the save lease, a row of \`rate_limits\`, and another sleeps \`persist-wait-{w}\`, ${SAVE_WAIT_S} s, and asks again, at most ${SAVE_WAITS_MAX} times; a write over ${SLOW_WRITE_MS / 1000} s is followed by a pause; the last step stages every other field in pieces of at most \`CHUNK_BYTES\`, the fixes in pieces of at most \`FIX_PIECE_ROWS\` rows and, for more than one row, \`FIX_PIECE_BYTES\` (issue #568), \`begin_staged_persist\` holds them to their numbers, each is flushed by a statement of its own, the fixes before their events and changes, and \`finish_staged_check\` marks the check finished (issue #492)`,
         ],
         ['`emit`', '', '`check.finished`, under the id `check-finished:{check_id}`'],
         ['`finalize`', '', 'removes `built.json.gz` and `crawl-plan.json.gz`'],

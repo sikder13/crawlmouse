@@ -15,6 +15,7 @@ import {
   FLUSH_CHUNK_RPC,
   FLUSH_COLUMN_RPC,
   FLUSH_SLICE_RPC,
+  LEASE_ROW,
   STAGE_RPC,
   STAGE_SLICE_RPC,
   STAGE_TEXT_RPC,
@@ -106,6 +107,30 @@ export function pglitePersistDb(db: Db): PersistDb {
     flushCheckColumn: (checkId, column) =>
       callStaged(FLUSH_COLUMN_RPC, '$1, $2', [checkId, column]),
     finishStagedCheck: (payload) => callStaged(FINISH_RPC, '$1::jsonb', [JSON.stringify(payload)]),
+    // The save lease (issue #574), by the statements persist.ts makes through PostgREST.
+    async takeSaveLease(now, until) {
+      const key = [LEASE_ROW.bucket_key, LEASE_ROW.window_start];
+      const { rows } = await db.query(
+        `update public.rate_limits set request_count = $3
+          where bucket_key = $1 and window_start = $2 and request_count < $4 returning 1`,
+        [...key, until, now],
+      );
+      if (rows.length === 1) return true;
+      const { rows: made } = await db.query(
+        `insert into public.rate_limits (bucket_key, window_start, request_count)
+         values ($1, $2, $3) on conflict (bucket_key, window_start) do nothing returning 1`,
+        [...key, until],
+      );
+      return made.length === 1;
+    },
+    async moveSaveLease(from, until) {
+      const { rows } = await db.query(
+        `update public.rate_limits set request_count = $3
+          where bucket_key = $1 and window_start = $2 and request_count = $4 returning 1`,
+        [LEASE_ROW.bucket_key, LEASE_ROW.window_start, until, from],
+      );
+      return rows.length === 1;
+    },
     async replayState(checkId) {
       await withStagedPersist(db);
       const { rows } = await db.query<ReplayState>(

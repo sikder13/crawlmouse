@@ -20,6 +20,8 @@ export const DERIVED_TABLES = [
   'check_ledger_links',
   'crawl_batches',
   'persist_chunks',
+  'persist_row_slices',
+  'persist_state',
   'evidence_blobs',
   'fix_events',
   'frontier',

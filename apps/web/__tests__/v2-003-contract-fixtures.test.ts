@@ -146,6 +146,8 @@ const DATABASE_ONLY: Record<string, string[]> = {
     // 022b: the notify address and the accounts a Keep copied for.
     'notify_email',
     'copied_for',
+    // 20261224123154: marks a replay of a failed save while it runs.
+    'persist_replay',
   ],
   page_results: [
     'url_hash',
