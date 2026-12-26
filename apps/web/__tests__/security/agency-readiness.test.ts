@@ -77,6 +77,8 @@ vi.mock('next/navigation', () => ({
   notFound: () => {
     throw Object.assign(new Error('not found'), { digest: 'NEXT_HTTP_ERROR_FALLBACK;404' });
   },
+  // The site page's watch on a check takes the router to load the page again once the check ends.
+  useRouter: () => ({ refresh: () => {} }),
 }));
 vi.mock('@/lib/supabase/server', () => ({
   supabaseServer: async () => sessionOver(h.db, h.user),
