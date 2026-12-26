@@ -21,8 +21,9 @@
  * agent and place, which can differ from it.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { FixtureDatasetSchema, instant, type Fix } from '@crawlmouse/types/v2';
+import { FixtureDatasetSchema, instant, type Check } from '@crawlmouse/types/v2';
 import { z } from 'zod';
+import { shownFixes, type FixRead, type ShownFixes } from './load-fixes';
 import {
   accessTestFromRow,
   changeFromRow,
@@ -50,9 +51,11 @@ const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
  *   check recorded any. The count it reads of the whole graph is stored on the check
  *   (`coverage.links_not_all_held`); a check stored before that was kept reads every edge instead.
  *   Its `link_edges` is then not the link graph.
+ * - `overview`: `into-errors`, and never the whole graph (issue #584): for a check stored before the
+ *   count was kept, the overview leaves the count out (`linksFacts` `uncounted`).
  * - `none`: no edge, for a screen that draws no link (the fix page).
  */
-export type EdgeRead = 'all' | 'into-errors' | 'none';
+export type EdgeRead = 'all' | 'into-errors' | 'overview' | 'none';
 
 /** The edges `need` asks for of a check with `pages`, whose coverage counted `held` (or did not). */
 async function edgeRows(
@@ -63,7 +66,7 @@ async function edgeRows(
   pages: Promise<Record<string, unknown>[]>,
 ): Promise<Record<string, unknown>[]> {
   if (need === 'none') return [];
-  if (need === 'all' || typeof held !== 'number')
+  if (need === 'all' || (need === 'into-errors' && typeof held !== 'number'))
     return read.rows('link_edges', 'check_id', [checkId]);
   // The worker stores a link's target in the engine's spelling, and errorLinkTargets lists both the
   // recorded and the spelled URL, so a filter on to_url finds every edge linksFacts lists.
@@ -77,11 +80,46 @@ async function edgeRows(
   return [...into, ...any.filter((r) => !seen.has(key(r)))];
 }
 
+/** Every fix of the site first seen by this check or one queued before it, whole, and their events. */
+async function everyFix(
+  read: CheckReader,
+  check: Check,
+  siteChecks: Promise<readonly Check[]>,
+): Promise<ShownFixes> {
+  const [rows, checks] = await Promise.all([
+    read.rows('site_fixes', 'site_id', [check.site_id]),
+    siteChecks,
+  ]);
+  const until = instant(check.queued_at);
+  const asOfThisCheck = new Set(
+    checks.filter((c) => instant(c.queued_at) <= until).map((c) => c.id),
+  );
+  const fixes = rows.map(fixFromRow).filter((f) => asOfThisCheck.has(f.first_seen_check_id));
+  const events = await read.rows(
+    'fix_events',
+    'fix_id',
+    fixes.map((f) => f.id),
+  );
+  return { fixes, events: events.map(fixEventFromRow) };
+}
+
+/** `edges` and `fixes`: what the page shows of each (EdgeRead; load-fixes.ts FixRead). */
 export async function loadCheck(
   read: CheckReader,
   checkId: string,
   edges: EdgeRead = 'all',
+  fixes: FixRead = 'all',
 ): Promise<CheckDataset> {
+  return (await loadCheckParts(read, checkId, edges, fixes)).dataset;
+}
+
+/** `loadCheck`, with which fixes have a packet when `fixes` leaves the packets unread. */
+export async function loadCheckParts(
+  read: CheckReader,
+  checkId: string,
+  edges: EdgeRead,
+  fixRead: FixRead,
+): Promise<{ dataset: CheckDataset; packeted?: ReadonlySet<string> }> {
   const [checkRow] = await read.rows('checks', 'id', [checkId]);
   if (!checkRow) throw new Error(`loadCheck: check ${checkId} not found`);
   // Refused on the stored status before the row is parsed: a check in flight is not read back.
@@ -92,11 +130,16 @@ export async function loadCheck(
   const check = checkFromRow(checkRow);
   const siteId = check.site_id;
   const pagesRead = read.rows('page_results', 'check_id', [checkId]);
-  const [siteRows, schedules, siteChecks, pages, edgeList, tests, fixRows, changeRows, usageRows] =
+  const siteChecks = read
+    .rows('checks', 'site_id', [siteId])
+    .then((rows) => rows.map(checkFromRow));
+  const changesRead = read
+    .rows('changes', 'check_id', [checkId])
+    .then((rows) => rows.map(changeFromRow));
+  const [siteRows, schedules, pages, edgeList, tests, shown, changes, usageRows] =
     await Promise.all([
       read.rows('sites', 'id', [siteId]),
       read.rows('report_schedules', 'site_id', [siteId]),
-      read.rows('checks', 'site_id', [siteId]),
       pagesRead,
       edgeRows(
         read,
@@ -106,25 +149,17 @@ export async function loadCheck(
         pagesRead,
       ),
       read.rows('access_tests', 'check_id', [checkId]),
-      read.rows('site_fixes', 'site_id', [siteId]),
-      read.rows('changes', 'check_id', [checkId]),
+      fixRead === 'all'
+        ? everyFix(read, check, siteChecks)
+        : shownFixes(read, fixRead, check, siteChecks, changesRead),
+      changesRead,
       read.rows('usage_events', 'check_id', [checkId]),
     ]);
   const [siteRow] = siteRows;
   if (!siteRow) throw new Error(`loadCheck: site ${siteId} of check ${checkId} not found`);
 
-  const until = instant(check.queued_at);
-  const asOfThisCheck = new Set(
-    siteChecks
-      .map(checkFromRow)
-      .filter((c) => instant(c.queued_at) <= until)
-      .map((c) => c.id),
-  );
-  const fixes = fixRows
-    .map(fixFromRow)
-    .filter((f) => asOfThisCheck.has(f.first_seen_check_id))
-    .sort((a, b) => a.number - b.number);
-  const numberOf = new Map(fixRows.map(fixFromRow).map((f: Fix) => [f.id, f.number]));
+  const fixes = [...shown.fixes].sort((a, b) => a.number - b.number);
+  const numberOf = new Map(fixes.map((f) => [f.id, f.number]));
   const number = (fixId: string | null) =>
     fixId === null ? -Infinity : (numberOf.get(fixId) ?? Infinity);
 
@@ -135,17 +170,10 @@ export async function loadCheck(
         .filter(Boolean) as string[],
     ),
   ];
-  const [eventRows, lineageRows] = await Promise.all([
-    read.rows(
-      'fix_events',
-      'fix_id',
-      fixes.map((f) => f.id),
-    ),
-    read.rows('measurement_lineages', 'id', lineageIds),
-  ]);
+  const lineageRows = await read.rows('measurement_lineages', 'id', lineageIds);
   const grading = checkRow.lineage_id;
 
-  return CheckDatasetSchema.parse({
+  const dataset = CheckDatasetSchema.parse({
     provenance: 'measured',
     as_of: check.finished_at,
     description: `${siteRow.host}: check ${check.id}, ${check.status} at ${check.finished_at}.`,
@@ -160,24 +188,18 @@ export async function loadCheck(
       .sort((a, b) => byText(a.from_url, b.from_url) || byText(a.to_url, b.to_url)),
     access_tests: tests.map(accessTestFromRow).sort((a, b) => byText(a.id, b.id)),
     fixes,
-    fix_events: eventRows
-      .map(fixEventFromRow)
-      .sort(
-        (a, b) =>
-          number(a.fix_id) - number(b.fix_id) ||
-          instant(a.at) - instant(b.at) ||
-          byText(a.id, b.id),
-      ),
-    changes: changeRows
-      .map(changeFromRow)
-      .sort(
-        (a, b) =>
-          number(a.fix_id) - number(b.fix_id) ||
-          byText(a.subject, b.subject) ||
-          byText(a.ua ?? '', b.ua ?? '') ||
-          byText(a.where, b.where) ||
-          byText(a.id, b.id),
-      ),
+    fix_events: [...shown.events].sort(
+      (a, b) =>
+        number(a.fix_id) - number(b.fix_id) || instant(a.at) - instant(b.at) || byText(a.id, b.id),
+    ),
+    changes: [...changes].sort(
+      (a, b) =>
+        number(a.fix_id) - number(b.fix_id) ||
+        byText(a.subject, b.subject) ||
+        byText(a.ua ?? '', b.ua ?? '') ||
+        byText(a.where, b.where) ||
+        byText(a.id, b.id),
+    ),
     alert_rules: [],
     reports: [],
     lineages: lineageRows
@@ -186,6 +208,7 @@ export async function loadCheck(
     usage_events: usageRows.map(usageEventFromRow).sort((a, b) => byText(a.id, b.id)),
     withheld: [],
   });
+  return { dataset, ...(shown.packeted && { packeted: shown.packeted }) };
 }
 
 /**
@@ -207,7 +230,9 @@ export function withSiteHistory(
     .map(checkFromRow)
     .filter((c) => instant(c.queued_at) <= until)
     .sort((a, b) => instant(a.queued_at) - instant(b.queued_at) || byText(a.id, b.id));
-  return CheckDatasetSchema.parse({ ...dataset, checks });
+  // Each row is parsed already: the dataset's by loadCheck, the checks above. A big check's edges and
+  // pages are not parsed a second time.
+  return { ...dataset, checks };
 }
 
 /**

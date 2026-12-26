@@ -47,17 +47,26 @@ export type EligibilityInput = Pick<
 /** The statuses a re-check can move: a fix in any other status has nothing left to retest. */
 const RETESTABLE = new Set<Fix['status']>(['open', 'reopened']);
 
-export function fixEligibility(f: EligibilityInput): Eligibility {
+/**
+ * `packeted` holds the ids of the fixes with a packet, for a reader that left the packets unread: a
+ * packet has a `change` line and a verify command (FixPacketSchema), so having one is what is asked.
+ */
+export function fixEligibility(
+  f: EligibilityInput & Partial<Pick<Fix, 'id'>>,
+  packeted?: ReadonlySet<string>,
+): Eligibility {
+  const unread = packeted !== undefined && f.id !== undefined && packeted.has(f.id);
   const reproducibleReasons: EligibilityReason[] = [];
   if (f.last_state !== 'detected') reproducibleReasons.push('not_detected');
   if (f.gone !== null) reproducibleReasons.push('page_gone');
   if (f.confidence === 'inconclusive') reproducibleReasons.push('inconclusive');
 
   const safeReasons: EligibilityReason[] = [];
-  if (f.packet === null || f.packet.change.length === 0) safeReasons.push('no_steps');
+  if (f.packet === null ? !unread : f.packet.change.length === 0) safeReasons.push('no_steps');
 
   const retestReasons: EligibilityReason[] = [];
-  if (f.packet === null || f.packet.verify.command.trim() === '') retestReasons.push('no_verify');
+  if (f.packet === null ? !unread : f.packet.verify.command.trim() === '')
+    retestReasons.push('no_verify');
   if (!RETESTABLE.has(f.status)) retestReasons.push('not_retestable');
 
   const reasons = [...reproducibleReasons, ...safeReasons, ...retestReasons];
@@ -146,6 +155,8 @@ export interface TriageOptions {
    * then kept in Fix now to be confirmed (`edgeConfirm`).
    */
   edgeWithheld?: boolean;
+  /** Ids of the fixes with a packet, where the packets were left unread (`fixEligibility`). */
+  packeted?: ReadonlySet<string>;
 }
 
 /** The reasons an edge fix may carry and still be confirmed and fixed: the edge hid the crawlers. */
@@ -161,21 +172,25 @@ const EDGE_STATUSES = new Set<Fix['status']>(['open', 'reopened', 'unable_to_ver
  * verifiable, last seen detected or indeterminate. Its `inconclusive` confidence, indeterminate
  * state and `unable_to_verify` status are what the challenge causes, so they do not hold it back.
  */
-export function edgeConfirm(f: Fix, edgeWithheld: boolean): boolean {
+export function edgeConfirm(
+  f: Fix,
+  edgeWithheld: boolean,
+  packeted?: ReadonlySet<string>,
+): boolean {
   if (!edgeWithheld || f.type !== 'edge_rule_blocks_crawler') return false;
   if (!EDGE_STATES.has(f.last_state) || !EDGE_STATUSES.has(f.status)) return false;
-  return fixEligibility(f).reasons.every((r) => EDGE_WAIVED.has(r));
+  return fixEligibility(f, packeted).reasons.every((r) => EDGE_WAIVED.has(r));
 }
 
 export function triageFixes<F extends Fix>(
   fixes: readonly F[],
-  { intentional = new Set(), edgeWithheld = false }: TriageOptions = {},
+  { intentional = new Set(), edgeWithheld = false, packeted }: TriageOptions = {},
 ): Triage<F> {
   const out: Triage<F> = { fixNow: [], needsReview: [], opportunities: [] };
   for (const fix of fixes) {
-    const eligibility = fixEligibility(fix);
+    const eligibility = fixEligibility(fix, packeted);
     const marked = intentional.has(fix.id);
-    const confirm = !marked && edgeConfirm(fix, edgeWithheld);
+    const confirm = !marked && edgeConfirm(fix, edgeWithheld, packeted);
     const row = { fix, eligibility, intentional: marked, confirm };
     if (confirm) {
       out.fixNow.push(row);

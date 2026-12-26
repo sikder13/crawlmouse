@@ -4,6 +4,7 @@ import { Heading } from '../../Heading';
 import { HeaderSlot } from '../../HeaderSlot';
 import { PageShell } from '../../PageShell';
 import { CLOSED_FOOTER_GATES } from '../../footer-links';
+import { FREE_AUDIT_CRUMB, type CrawlCrumb } from '../../../../lib/v2/view/crawl';
 import { count } from '../../../../lib/v2/view/running';
 import styles from './CrawlScreen.module.css';
 
@@ -41,11 +42,14 @@ export function StoppedCrawl({
   view,
   cancel = null,
   signedIn = false,
+  crumb = FREE_AUDIT_CRUMB,
 }: {
   view: StoppedView;
   cancel?: ReactNode;
   /** The server knows the reader is signed in; otherwise the header reads the session cookie. */
   signedIn?: boolean;
+  /** The breadcrumb's first link for this reader (`crawlCrumb`), as on the running page. */
+  crumb?: CrawlCrumb | undefined;
 }) {
   const h1Id = useId();
   const cardId = useId();
@@ -67,7 +71,7 @@ export function StoppedCrawl({
           <nav aria-label="Breadcrumb" className={styles.crumb}>
             <ol>
               <li>
-                <a href="/">Free audit</a>
+                <a href={crumb.href}>{crumb.label}</a>
               </li>
               <li>
                 <span aria-current="page" className={styles.crumbHost}>
