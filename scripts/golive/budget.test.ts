@@ -151,8 +151,8 @@ describe('the function rows against the code', () => {
   const HAND: Record<string, number> = {
     'inngest/audit.ts': 5, // 357 361 376 378 386
     'inngest/billing.ts': 5, // 65 77 95 116 120
-    'inngest/check.ts': 20, // 367 371 396 458 502 511 578 633 651 683 805 807 819 829 830 831 832 833 886 888
-    'inngest/check-replay.ts': 5, // 54 58 79 88 89 (issue #492)
+    'inngest/check.ts': 21, // 390 394 419 481 525 534 601 656 672 674 706 837 839 851 861 862 863 864 865 918 920
+    'inngest/check-replay.ts': 7, // 62 63 72 93 102 103 104 (issues #492 and #574)
     'inngest/full-render.ts': 11, // 74 91 95 96 125 126 129 160 161 173 174 (row 17)
     'inngest/check-reaper.ts': 1, // 45
     'inngest/check-expiry.ts': 3, // 51 54 58 (CC-GL D2)
