@@ -12,6 +12,7 @@ import { ActionControl } from '../account/ActionControl';
 import { CardHead, GradeText } from '../account/parts';
 import { Notice, type NoticeView } from '../account/Notice';
 import { PostForm } from '../account/PostForm';
+import { RowMap } from '../account/RowMap';
 import { RowMenu } from './RowMenu';
 import shared from '../account/AccountScreen.module.css';
 import styles from './ProDashboardScreen.module.css';
@@ -184,15 +185,17 @@ function Sites({ data }: Props) {
               {r.week}
             </StatusPill>,
             <span key="n">{r.next ?? '—'}</span>,
-            <RowMenu
-              key="x"
-              label={COPY.sites.actionsLabel}
-              context={`for ${r.host}`}
-              items={r.actions.map((a) => ({
-                key: a.label,
-                control: <ActionControl action={a} variant="quiet" />,
-              }))}
-            />,
+            <span key="x" className={styles.rowControls}>
+              <RowMap map={r.map} />
+              <RowMenu
+                label={COPY.sites.actionsLabel}
+                context={`for ${r.host}`}
+                items={r.actions.map((a) => ({
+                  key: a.label,
+                  control: <ActionControl action={a} variant="quiet" />,
+                }))}
+              />
+            </span>,
           ],
         }))}
       />

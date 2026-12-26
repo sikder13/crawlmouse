@@ -17,6 +17,7 @@ import { Heading } from '../../Heading';
 import { ScrollRegion } from '../../ScrollRegion';
 import { StatusPill } from '../../StatusPill';
 import { VerdictCell } from '../../VerdictCell';
+import { LINK_MAP_COPY } from '../../../../lib/v2/copy/link-map';
 import type { LinkMapView, PageDetails } from '../../../../lib/v2/view/link-map';
 import { KeepBar } from '../result/KeepBar';
 import { ExplorerSvg } from './ExplorerSvg';
@@ -33,7 +34,7 @@ import styles from './Explorer.module.css';
  */
 const ExplorerCanvas = dynamic(() => import('./ExplorerCanvas'), {
   ssr: false,
-  loading: () => <div className={styles.canvas} />,
+  loading: () => <p className={styles.stageNote}>{LINK_MAP_COPY.loading}</p>,
 });
 
 export type ExplorerData = LinkMapView;

@@ -4,6 +4,7 @@ import { Table, type TableColumn } from '../../Table';
 import type { FreeView } from '../../../../lib/v2/view/dashboard-free';
 import { ActionControl } from '../account/ActionControl';
 import { CardHead, GradeText } from '../account/parts';
+import { RowMap } from '../account/RowMap';
 import shared from '../account/AccountScreen.module.css';
 import styles from './FreeBody.module.css';
 
@@ -72,6 +73,9 @@ function Sites({ free }: { free: FreeView }) {
             <span key="h" className={styles.site}>
               <a href={r.href}>{r.host}</a>
               <span className={styles.siteLine}>{r.line}</span>
+              <span className={styles.siteMap}>
+                <RowMap map={r.map} />
+              </span>
             </span>,
             <GradeText key="s" grade={r.seo} />,
             <GradeText key="a" grade={r.ai} withheld={r.aiWithheld} />,

@@ -37,6 +37,7 @@ export function VerdictCard({
   body,
   tiles,
   coverage,
+  action,
 }: {
   frame: Pick<SegmentFrame, 'auditOf' | 'keptUntil'>;
   title: string;
@@ -44,6 +45,8 @@ export function VerdictCard({
   body: ReactNode;
   tiles: Tile[];
   coverage: { pages: Coverage } | { read: string };
+  /** A control under the figures: the Structure page's "Open link map". */
+  action?: ReactNode;
 }) {
   const read = 'pages' in coverage ? coverageText(coverage.pages) : coverage.read;
   // The page's head card (d1/092 access.html `.top`): what the audit read, the headline and its
@@ -89,6 +92,11 @@ export function VerdictCard({
             </div>
           ))}
         </dl>
+      ) : null}
+      {action ? (
+        <div className={layout.row} data-v2-addition="">
+          {action}
+        </div>
       ) : null}
     </Card>
   );

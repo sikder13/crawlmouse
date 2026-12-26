@@ -88,6 +88,13 @@
   height: 100%;
 }
 
+/* What the stage says while its canvas loads, or where the browser cannot draw one. */
+.stageNote {
+  margin: 0;
+  padding: 24px;
+  color: var(--v2-fg2);
+}
+
 .svg [data-v2-node] {
   cursor: pointer;
 }

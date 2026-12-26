@@ -212,6 +212,13 @@
   overflow-wrap: anywhere;
 }
 
+/* A site's name with its "Open link map" under it. */
+.siteCell {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}
+
 /* A sites-table cell's column name, drawn only where a phone stacks the row (below). */
 .cellName {
   display: none;

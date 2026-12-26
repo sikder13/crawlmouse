@@ -117,4 +117,9 @@ export const STRUCTURE_ADDITIONS: Addition[] = [
     what: 'The recommendation class beside each fix',
     source: 'CC-23 brief, scope 5',
   },
+  {
+    screen: 'segment-structure',
+    what: '"Open link map" under the figures, and why no map is drawn where there is none',
+    source: 'Issue #526 (UI-9)',
+  },
 ];

@@ -4,6 +4,20 @@
  */
 import type { Addition, CopyChange } from '../copy-registry';
 
+/** The control that opens the map, and what a page says where there is none to show (issue #526). */
+export const LINK_MAP_COPY = {
+  open: 'Open link map',
+  heading: 'Link map',
+  /** A site with no finished check. */
+  noResult: 'No link map until a check finishes',
+  noneServed: 'No page was served, so there is no link map.',
+  nothingToDraw:
+    'This audit holds no page a link path from the homepage reaches, and no orphan or JavaScript-only page, so there is no link map to draw.',
+  notStored: 'No drawing was stored with this audit. The link map is laid out when you open it.',
+  loading: 'Drawing the link map.',
+  noCanvas: 'This browser could not draw the link map. List view shows every page on it.',
+} as const;
+
 export const LINK_MAP_CHANGES: CopyChange[] = [
   {
     screen: 'link-map',
