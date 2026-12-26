@@ -107,32 +107,37 @@ export default async function SitePage({
       ? await readFullRenderControl(supabaseAdmin(), site.accountId, id, now.getTime())
       : null;
   const account = viewAt(d, viewer);
-  // The site's check under way, queued first; while there is one, the page keeps itself current.
+  // The site's check under way, queued first; while there is one, the page keeps its head current.
   const flight = account.inFlight.find((f) => f.siteId === id);
   const underWay = flight ? d.checks.find((c) => c.id === flight.checkId) : undefined;
   return (
     <LiveActions>
-      {underWay ? <CheckWatch until={underWay.deferred_until} /> : null}
-      {page.kind === 'site' ? (
-        <SiteScreen
-          data={page.site}
-          shell={accountShellView(account, 'Sites', {
-            role: readerRole(account) ?? 'developer',
-            ...reader,
-          })}
-          notice={notice}
-          fullRender={fullRender}
-        />
-      ) : (
-        <FirstCheckScreen
-          data={
-            reader
-              ? withSwitcher(page.first, reader.accounts, site.accountId, reader.actingIn)
-              : page.first
-          }
-          notice={notice}
-        />
-      )}
+      <CheckWatch
+        siteId={id}
+        check={underWay ? { id: underWay.id, until: underWay.deferred_until } : null}
+        readAt={now.toISOString()}
+      >
+        {page.kind === 'site' ? (
+          <SiteScreen
+            data={page.site}
+            shell={accountShellView(account, 'Sites', {
+              role: readerRole(account) ?? 'developer',
+              ...reader,
+            })}
+            notice={notice}
+            fullRender={fullRender}
+          />
+        ) : (
+          <FirstCheckScreen
+            data={
+              reader
+                ? withSwitcher(page.first, reader.accounts, site.accountId, reader.actingIn)
+                : page.first
+            }
+            notice={notice}
+          />
+        )}
+      </CheckWatch>
     </LiveActions>
   );
 }

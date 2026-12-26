@@ -13,6 +13,10 @@
  * `insert` or `update`, which returns the written rows as PostgREST's `return=representation` does; `order`, `limit`, `range` and `maybeSingle` after a
  * `select`, and `single` (one row, else PGRST116, as for none); and `rpc(fn, args)` for a function that returns one value, or, for a set-returning
  * function (`returns table` / `setof`), its rows as an array, as PostgREST answers one.
+ * A `select` may embed the rows of tables that point at this one by a named foreign key,
+ * `child!child_key_fkey(columns)`: an array under the child's name, as PostgREST answers one, read
+ * in the same statement, so row security and grants apply to it too. On it, `in('child.column', …)`
+ * filters, and `order` and `limit` with `referencedTable`, act on the embedded rows alone.
  * `maxRows` caps every read, a set-returning function's rows included, as PostgREST's `db-max-rows`
  * does. The builders carry no other method, so a call a port adds throws in its test
  * until it is modelled here.
@@ -61,6 +65,39 @@ const columnsOf = (list: string): string =>
         .split(',')
         .map((c) => `"${ident(c.trim())}"`)
         .join(', ');
+
+/** The child rows a `select` embeds, by the foreign key that points at the table read. */
+interface Embed {
+  table: string;
+  key: string;
+  columns: string;
+  where: string[];
+  ordering: string[];
+  limit: number | null;
+}
+
+const EMBED = /([a-z_][a-z0-9_]*)!([a-z_][a-z0-9_]*)\(([^()]*)\)/g;
+
+/** A select list split into the table's own columns and its embeds. */
+function readList(list: string): { own: string; embeds: Embed[] } {
+  const embeds: Embed[] = [];
+  const own = list
+    .replace(EMBED, (_all, table: string, key: string, columns: string) => {
+      embeds.push({
+        table,
+        key,
+        columns: columnsOf(columns),
+        where: [],
+        ordering: [],
+        limit: null,
+      });
+      return '';
+    })
+    .split(',')
+    .filter((c) => c.trim() !== '')
+    .join(',');
+  return { own: embeds.length > 0 ? own : list, embeds };
+}
 
 /** A value as PostgREST puts it on the wire. */
 function wire(v: unknown): unknown {
@@ -129,6 +166,33 @@ export function postgrestOver(pg: PGlite, options: PostgrestOptions = {}): Supab
     let exactlyOne = false;
     let reads = false;
     let statement = '';
+    let embeds: Embed[] = [];
+    const embedOf = (child: string): Embed => {
+      const found = embeds.find((e) => e.table === child);
+      if (!found) throw new Error(`the select embeds no ${child}`);
+      return found;
+    };
+    /** An embed as a column of the read: its rows as a JSON array, through its named key. */
+    async function embedded(e: Embed): Promise<string> {
+      const { rows } = await pg.query<{ child: string; parent: string }>(
+        `select c.attname as child, p.attname as parent
+           from pg_catalog.pg_constraint k
+           join pg_catalog.pg_attribute c on c.attrelid = k.conrelid and c.attnum = k.conkey[1]
+           join pg_catalog.pg_attribute p on p.attrelid = k.confrelid and p.attnum = k.confkey[1]
+          where k.contype = 'f' and k.conname = $1 and array_length(k.conkey, 1) = 1
+            and k.conrelid = $2::regclass and k.confrelid = $3::regclass`,
+        [e.key, `public.${e.table}`, target],
+      );
+      if (!rows[0]) throw new Error(`no foreign key ${e.key} from ${e.table} to ${name}`);
+      const on = [`${e.table}.${rows[0].child} = ${name}.${rows[0].parent}`, ...e.where];
+      return (
+        `(select coalesce(json_agg(x), '[]'::json) from (select ${e.columns} from public.${e.table}` +
+        ` where ${on.join(' and ')}` +
+        (e.ordering.length > 0 ? ` order by ${e.ordering.join(', ')}` : '') +
+        (e.limit === null ? '' : ` limit ${e.limit}`) +
+        `) x) as "${e.table}"`
+      );
+    }
     /** The columns a write returns (`select` after it), or null for a write that returns none. */
     let returning: string | null = null;
 
@@ -142,8 +206,10 @@ export function postgrestOver(pg: PGlite, options: PostgrestOptions = {}): Supab
     };
 
     async function answer(): Promise<Answer> {
+      const columns = [statement];
+      for (const e of embeds) columns.push(await embedded(e));
       const sql = reads
-        ? `select ${statement} from ${target}${whereSql()}` +
+        ? `select ${columns.join(', ')} from ${target}${whereSql()}` +
           (ordering.length > 0 ? ` order by ${ordering.join(', ')}` : '') +
           (capped(limit) === null ? '' : ` limit ${capped(limit)}`) +
           (offset === 0 ? '' : ` offset ${offset}`)
@@ -251,20 +317,24 @@ export function postgrestOver(pg: PGlite, options: PostgrestOptions = {}): Supab
       },
       in(column: string, values: readonly unknown[]) {
         calls.push(['in', column, values]);
-        where.push(`${ident(column)} = any(${param([...values])})`);
+        const [child, own] = column.includes('.') ? column.split('.', 2) : [null, column];
+        const into = child ? embedOf(child).where : where;
+        into.push(`${ident(own!)} = any(${param([...values])})`);
         return filters;
       },
-      order(column: string, opts: { ascending?: boolean } = {}) {
+      order(column: string, opts: { ascending?: boolean; referencedTable?: string } = {}) {
         calls.push(['order', column, opts]);
         readOnly('order');
-        ordering.push(`${ident(column)} ${opts.ascending === false ? 'desc' : 'asc'}`);
+        const into = opts.referencedTable ? embedOf(opts.referencedTable).ordering : ordering;
+        into.push(`${ident(column)} ${opts.ascending === false ? 'desc' : 'asc'}`);
         return filters;
       },
-      limit(n: number) {
-        calls.push(['limit', n]);
+      limit(n: number, opts: { referencedTable?: string } = {}) {
+        calls.push(opts.referencedTable ? ['limit', n, opts] : ['limit', n]);
         readOnly('limit');
         if (!Number.isInteger(n) || n < 0) throw new Error('limit takes a whole number');
-        limit = n;
+        if (opts.referencedTable) embedOf(opts.referencedTable).limit = n;
+        else limit = n;
         return filters;
       },
       range(from: number, to: number) {
@@ -309,7 +379,9 @@ export function postgrestOver(pg: PGlite, options: PostgrestOptions = {}): Supab
       select(list = '*') {
         calls.push(['select', list]);
         reads = true;
-        statement = columnsOf(list);
+        const read = readList(list);
+        statement = columnsOf(read.own);
+        embeds = read.embeds;
         return filters;
       },
       insert(row: unknown) {
