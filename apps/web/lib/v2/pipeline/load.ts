@@ -295,8 +295,12 @@ async function edgesByKeyset(sb: SupabaseClient, checkId: string) {
 export function supabaseCheckReader(sb: SupabaseClient): CheckReader {
   return {
     async rows(table, column, values, options: ReadOptions = {}) {
-      const { where = {}, limit } = options;
-      const plain = Object.keys(where).length === 0 && limit === undefined;
+      const { where = {}, limit, columns, notNull } = options;
+      const plain =
+        Object.keys(where).length === 0 &&
+        limit === undefined &&
+        columns === undefined &&
+        notNull === undefined;
       if (plain && table === 'link_edges' && column === 'check_id' && values.length === 1)
         return edgesByKeyset(sb, values[0]!);
       const out: Record<string, unknown>[] = [];
@@ -304,20 +308,24 @@ export function supabaseCheckReader(sb: SupabaseClient): CheckReader {
         if (limit !== undefined && out.length >= limit) break;
         const chunk = values.slice(i, i + VALUES_PER_REQUEST);
         for (let from = 0; ; ) {
-          let query = sb.from(table).select('*').in(column, chunk);
+          let query = sb
+            .from(table)
+            .select(columns?.join(', ') ?? '*')
+            .in(column, chunk);
           for (const [k, v] of Object.entries(where)) query = query.eq(k, v);
+          if (notNull !== undefined) query = query.not(notNull, 'is', null);
           for (const key of KEY[table]) query = query.order(key);
           if (limit !== undefined) {
             const { data, error } = await query.limit(limit - out.length);
             if (error)
               throw new Error(`loadCheck: reading ${table}: ${error.code} ${error.message}`);
-            out.push(...(data as Record<string, unknown>[]));
+            out.push(...(data as unknown as Record<string, unknown>[]));
             break;
           }
           const { data, error } = await query.range(from, from + PAGE - 1);
           if (error) throw new Error(`loadCheck: reading ${table}: ${error.code} ${error.message}`);
           if (data.length === 0) break;
-          out.push(...(data as Record<string, unknown>[]));
+          out.push(...(data as unknown as Record<string, unknown>[]));
           from += data.length;
         }
       }
