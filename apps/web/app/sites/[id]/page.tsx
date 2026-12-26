@@ -12,7 +12,7 @@ import { supabaseAdmin } from '@/lib/supabase/admin';
 import { seedDefaultAlertRules } from '@/lib/v2/monitor/alert-defaults';
 import { supabaseServer } from '@/lib/supabase/server';
 import { isId } from '@/lib/v2/account/route';
-import { readAccount, siteOfCaller } from '@/lib/v2/account/pages';
+import { readAccount, siteOfCaller, withSitePackets } from '@/lib/v2/account/pages';
 import { siteLinkGate } from '@/lib/v2/account/public-links';
 import { readNextChecks } from '@/lib/v2/account/sites-store';
 import { chosenFromRequest, readViewer } from '@/lib/v2/account/viewer';
@@ -65,7 +65,9 @@ export default async function SitePage({
   // The account's default rules exist before the page reads them (Q13), as on /alerts: a new
   // account's site lists its six rules before it ever opens /alerts or its first alert runs.
   await seedDefaultAlertRules(supabaseAdmin(), site.accountId);
-  const { d, viewer } = await readAccount(session, site.accountId, site.seatId, now);
+  const read = await readAccount(session, site.accountId, site.seatId, now);
+  const { viewer } = read;
+  const d = await withSitePackets(read, id);
   const found = await readViewer(
     { session, admin: supabaseAdmin(), now: () => now },
     { id: user.id, email: user.email ?? null },

@@ -118,7 +118,7 @@ export function SettingsScreen({
       <div className={styles.columns}>
         <div className={styles.column}>
           <Card as="section" className={shared.panel}>
-            <CardHead title={account.title} />
+            <CardHead large title={account.title} />
             <StoppedForm action={account.save.href} className={styles.form}>
               {Object.entries(account.save.fields).map(([name, value]) => (
                 <input key={name} type="hidden" name={name} value={value} />
@@ -139,7 +139,7 @@ export function SettingsScreen({
           </Card>
 
           <Card as="section" className={shared.panel}>
-            <CardHead title={email.title} />
+            <CardHead large title={email.title} />
             <Table
               shade
               label={email.tableLabel}
@@ -184,7 +184,7 @@ export function SettingsScreen({
           </Card>
 
           <Card as="section" className={shared.panel}>
-            <CardHead title={danger.title} />
+            <CardHead large title={danger.title} />
             <Table
               shade
               label={danger.tableLabel}

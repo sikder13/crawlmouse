@@ -234,13 +234,22 @@ export function pgliteCheckReader(db: Db): CheckReader {
   return {
     async rows(table, column, values, options = {}) {
       const where = Object.entries(options.where ?? {});
-      if (!NAME.test(table) || ![column, ...where.map(([k]) => k)].every((c) => NAME.test(c)))
+      const { columns, notNull } = options;
+      const names = [column, ...where.map(([k]) => k), ...(columns ?? []), notNull ?? column];
+      if (!NAME.test(table) || !names.every((c) => NAME.test(c)))
         throw new Error(`pgliteCheckReader: not a name: ${table}.${column}`);
-      const extra = where.map(([k], i) => ` and t.${k}::text = $${i + 2}`).join('');
+      const extra =
+        where.map(([k], i) => ` and t.${k}::text = $${i + 2}`).join('') +
+        (notNull === undefined ? '' : ` and t.${notNull} is not null`);
       const limit =
         options.limit === undefined ? '' : ` limit ${Math.max(0, Math.floor(options.limit))}`;
+      // With `columns`, a row holds those alone, as PostgREST's select answers.
+      const row =
+        columns === undefined
+          ? 'to_jsonb(t)'
+          : `(select to_jsonb(s) from (select ${columns.map((c) => `t."${c}"`).join(', ')}) s)`;
       const { rows } = await db.query<{ row: Record<string, unknown> }>(
-        `select to_jsonb(t) as row from public.${table} t where t.${column}::text = any($1::text[])${extra}${limit}`,
+        `select ${row} as row from public.${table} t where t.${column}::text = any($1::text[])${extra}${limit}`,
         [values, ...where.map(([, v]) => v)],
       );
       return rows.map((r) => r.row);

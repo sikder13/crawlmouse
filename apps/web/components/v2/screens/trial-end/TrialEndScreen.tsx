@@ -60,7 +60,7 @@ function DidCard({
 }) {
   return (
     <Card as="section" className={d2 ? `${shared.panel} ${styles.tePanel}` : shared.panel}>
-      <CardHead title={did.title} sub={did.sub} />
+      <CardHead large={d2} title={did.title} sub={did.sub} />
       <Table
         label={tables.did}
         headersHidden

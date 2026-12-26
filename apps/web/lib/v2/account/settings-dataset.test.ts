@@ -18,18 +18,27 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { recordedBuild } from '../../../../../packages/engine/fixtures/v2/build/recorded';
 import { applyAllMigrations, freshDb } from '../../../__tests__/helpers/pglite-migrations';
-import { postgrestOver } from '../../../__tests__/helpers/postgrest-pglite';
+import { postgrestOver, type Call } from '../../../__tests__/helpers/postgrest-pglite';
 import { personalAccount, signUp } from '../../../__tests__/helpers/v2-check-tables';
-import { ACCOUNT_VIEWERS, DATASET } from '../../../app/(v2-preview)/v2-preview/_preview/accounts';
+import {
+  ACCOUNT_VIEWERS,
+  DATASET,
+  freeBackDataset,
+  freeBackViewer,
+} from '../../../app/(v2-preview)/v2-preview/_preview/accounts';
 import { fixture } from '../fixtures';
+import { supabaseCheckReader } from '../pipeline/load';
 import { pageVantage, persistBuiltCheck } from '../pipeline/persist';
 import {
   pgliteCheckReader,
   pglitePersistDb,
   seedRunningCheck,
 } from '../pipeline/test-support/pglite';
+import { integrationsView } from '../view/integrations';
+import { reportsView } from '../view/reports';
+import { proReportsView } from '../view/reports-pro';
 import { deleteStepView, settingsView } from '../view/settings';
-import { trialEndView, trialEndViewer } from '../view/trial-end';
+import { trialEndedView, trialEndView, trialEndViewer } from '../view/trial-end';
 import { loadSettingsDataset, viewInput } from './settings-dataset';
 
 let db: PGlite;
@@ -102,6 +111,31 @@ describe('loadSettingsDataset as the owner', () => {
     const v = settingsView(viewInput(d), viewer);
     expect(v.plan.usage[0]).toEqual(['Sites', '1 of 1']);
     expect(deleteStepView(viewInput(d), viewer).field.expected).toBe(d.sites[0]!.host);
+  });
+
+  it('no request for the fixes names the packet, or every column (issue #567)', async () => {
+    const log: Call[][] = [];
+    const { d } = await loadSettingsDataset(
+      {
+        session: postgrestOver(db, { as: { userId: owner.userId }, log }),
+        admin: postgrestOver(db, { log }),
+        records: supabaseCheckReader(postgrestOver(db, { log })),
+      },
+      owner.accountId,
+      NOW,
+    );
+    const selects = log
+      .filter((r) => r[0]![1] === 'site_fixes')
+      .map((r) => String(r.find(([m]) => m === 'select')![1]).split(', '));
+    expect(selects.length).toBeGreaterThan(0);
+    for (const columns of selects) {
+      expect(columns).toContain('title');
+      expect(columns).not.toContain('packet');
+      expect(columns).not.toContain('*');
+    }
+    expect(built.fixes.some((f) => f.packet !== null)).toBe(true);
+    expect(d.fixes).toHaveLength(built.fixes.length);
+    expect(d.fixes.every((f) => f.packet === null)).toBe(true);
   });
 
   it('reads another account as nothing: row security hides it', async () => {
@@ -195,6 +229,43 @@ describe('what the screens read: measured on the fixtures', () => {
     const d = fixture('bad-site');
     const viewer = trialEndViewer(d, ACCOUNT_VIEWERS.home().accountId);
     expect(trialEndView(emptied(d), viewer)).toEqual(trialEndView(d, viewer));
+  });
+
+  describe('with no packet on any fix, as the loader returns them (issue #567)', () => {
+    const d = fixture('bad-site');
+    const bare = { ...d, fixes: d.fixes.map((f) => ({ ...f, packet: null })) };
+    const viewer = ACCOUNT_VIEWERS.home();
+
+    it('Settings, the delete step, Integrations and Reports give the same models', () => {
+      expect(settingsView(bare, viewer)).toEqual(settingsView(d, viewer));
+      expect(deleteStepView(bare, viewer)).toEqual(deleteStepView(d, viewer));
+      expect(integrationsView(bare, viewer, null, 'owner')).toEqual(
+        integrationsView(d, viewer, null, 'owner'),
+      );
+      expect(reportsView(bare, viewer, {}, '/reports')).toEqual(
+        reportsView(d, viewer, {}, '/reports'),
+      );
+      expect(proReportsView(bare, viewer, {}, '/reports')).toEqual(
+        proReportsView(d, viewer, {}, '/reports'),
+      );
+    });
+
+    it('Trial ending does too, given the ids of the fixes with a packet, and not without them', () => {
+      const ending = trialEndViewer(d, viewer.accountId);
+      const packeted = new Set(d.fixes.filter((f) => f.packet !== null).map((f) => f.id));
+      expect(trialEndView(bare, ending, { packeted })).toEqual(trialEndView(d, ending));
+      expect(trialEndView(bare, ending)).not.toEqual(trialEndView(d, ending));
+    });
+
+    it('Trial ended does too', () => {
+      const packeted = new Set(d.fixes.filter((f) => f.packet !== null).map((f) => f.id));
+      const back = freeBackDataset();
+      const backBare = { ...back, fixes: back.fixes.map((f) => ({ ...f, packet: null })) };
+      const after = trialEndedView(back, freeBackViewer());
+      expect(after).not.toBeNull();
+      expect(trialEndedView(backBare, freeBackViewer(), { packeted })).toEqual(after);
+      expect(trialEndedView(backBare, freeBackViewer())).not.toEqual(after);
+    });
   });
 
   it('the fixture holds rows in each emptied collection, so the comparison can fail', () => {
