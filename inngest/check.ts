@@ -9,7 +9,9 @@
  * the times it compares come out of steps, and it branches on step outputs (the replay test in
  * check.test.ts moves the system clock between invocations).
  *
- * Step order: claim (with `claim-wait-{i}` / `claim-{i}` while the site is busy) → discover → crawl
+ * Step order: claim (with `claim-wait-{i}` / `claim-{i}` while the site is busy, or while a check over
+ * LARGE_CHECK_ABOVE pages is in line for a place; a run that used its waits in line sends `line`, the
+ * request of the run that waits on, and ends) → discover → crawl
  * batches `crawl-{n}` → access batches `access-{stage}` → render → build → persist (and
  * `persist-{k}` while rows are left to write) → emit → finalize. R1: a continuation's run first
  * resumes its check (`resume`); a build that defers the check ends the run with `defer` and
@@ -28,6 +30,7 @@ import {
   checkFailedEventId,
   checkFinishedEventId,
   checkContinueEventId,
+  checkLineEventId,
   checkRetryEventId,
   failureReasonOf,
   type CheckFailed,
@@ -86,7 +89,10 @@ export const PACE = {
    * the waiting is time (QUEUE_WAIT_MAX_S, and each phase's end), not a count of these.
    */
   busyWaitS: 30,
-  /** The wait for the site's running check to end before claiming again, and how many times. */
+  /**
+   * The wait before claiming again, and how many times in one run: for the site's running check to
+   * end, or for a large check's place (`in_line`).
+   */
   claimWaitS: 60,
   claimWaits: 5,
   /** Discovery's bound on reading robots.txt and the sitemaps (DISCOVER_S in the app's limits). */
@@ -195,7 +201,8 @@ export type RobotsStatus = 'found' | 'not_found' | 'unreadable';
 export type ClaimedSite = Pick<CheckRequested, 'siteId' | 'accountId' | 'host' | 'homepageUrl'>;
 export type ClaimOutput =
   | { outcome: 'claimed'; at: number; site: ClaimedSite }
-  | { outcome: 'site_busy' | 'gone' | 'paused'; at: number };
+  /** `in_line`: a large check, still queued, because as many as may run at once already do. */
+  | { outcome: 'site_busy' | 'in_line' | 'gone' | 'paused'; at: number };
 export type DiscoverOutput = {
   seeds: number;
   sitemap_urls: number;
@@ -356,6 +363,8 @@ export type CheckRunResult =
   | { status: 'failed'; reason: FailureReason }
   /** The claim found the check gone: cancelled, already ended, or another run's. */
   | { status: 'gone' }
+  /** The check is queued, in line for a place, and the run that waits on is requested. */
+  | { status: 'in_line' }
   /** F-260: a worker deploy met this run; the check is queued again and its retry run requested. */
   | { status: 'retried' }
   /** R1: the check is deferred, and its continuation's run is scheduled. */
@@ -415,9 +424,25 @@ export async function runCheck(
   // ── claim ──
   let claim = await run('claim', () => steps.claim(event, { runId, startedAt: null }));
   const startedAt = claim.at;
-  for (let i = 1; claim.outcome === 'site_busy' && i <= PACE.claimWaits; i++) {
+  const waits = (c: ClaimOutput) => c.outcome === 'site_busy' || c.outcome === 'in_line';
+  let lined = claim.outcome === 'in_line';
+  for (let i = 1; waits(claim) && i <= PACE.claimWaits; i++) {
     await step.sleep(`claim-wait-${i}`, PACE.claimWaitS * 1000);
     claim = await run(`claim-${i}`, () => steps.claim(event, { runId, startedAt }));
+    lined ||= claim.outcome === 'in_line';
+  }
+  // A check that waited in line is not failed for it. The time plan and the finish timeout hold one
+  // run's claim waits (FIRST_ACCEPT_BY_S), so a fresh run waits on, with its own waits and its whole
+  // plan. A busy site met after waiting in line gets that run's waits too, and fails only when a run
+  // spends them all on it.
+  if (claim.outcome === 'in_line' || (lined && claim.outcome === 'site_busy')) {
+    const line = (event.line ?? 0) + 1;
+    await step.sendEvent('line', {
+      id: checkLineEventId(event.checkId, line),
+      name: 'check.requested',
+      data: { ...event, line },
+    });
+    return { status: 'in_line' };
   }
   if (claim.outcome !== 'claimed') {
     // `paused` and `site_busy` are the check's failure reasons as they are.

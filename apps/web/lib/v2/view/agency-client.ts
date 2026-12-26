@@ -17,6 +17,7 @@ import {
   readerRole,
   resultChecks,
   viewAt,
+  liveFixCount,
   type AccountDataset,
   type AccountView,
   type Viewer,
@@ -148,11 +149,14 @@ export function agencyClientView(
 
   const s = siteView(d, viewer, siteId);
   const result = resultChecks(v, site.id).at(-1)!;
-  const open = fixesAsOf(v.d, result).filter((f) => TO_RAISE.has(f.status));
+  const live = fixesAsOf(v.d, result);
+  const open = live.filter((f) => TO_RAISE.has(f.status));
+  // Every live fix but those marked done, which are all read whatever the site's size.
+  const openCount = liveFixCount(v, site.id, live) - (live.length - open.length);
   const openIds = new Set(open.map((f) => f.id));
   // Each row keeps the site table's place, the one place a fix has on every surface (F-276).
   const rows = s.fixes.rows.filter((r) => openIds.has(r.key));
-  const more = open.length - rows.length;
+  const more = openCount - rows.length;
   const sitePageOf = (label: string) => action('sitePage', label, { id: site.id });
   const name = site.client_name?.trim() || null;
   const mayReport = roleMay(role, 'schedule_report');
@@ -171,7 +175,7 @@ export function agencyClientView(
       site: sitePageOf(COPY.sitePage),
     },
     fixes: {
-      title: COPY.fixesTitle(open.length),
+      title: COPY.fixesTitle(openCount),
       rows,
       more: more > 0 ? sitePageOf(COPY.more(more)) : null,
       empty: open.length ? null : COPY.noFixes,

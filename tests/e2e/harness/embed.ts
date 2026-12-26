@@ -188,9 +188,11 @@ export function embeddingClient(db: PGlite, client: SupabaseClient): SupabaseCli
       get(target, prop) {
         const t = target as Record<string | symbol, unknown>;
         if (prop === 'select') {
-          return (list = '*', ...rest: unknown[]) => {
+          return (list = '*', opts: { narrowed?: boolean } = {}) => {
             const parsed = parseSelect(list);
-            const narrowed = (rest[0] as { narrowed?: boolean } | undefined)?.narrowed === true;
+            // `narrowed` is read here; any other option is the stand-in's own (its count).
+            const { narrowed = false, ...options } = opts;
+            const rest = Object.keys(options).length > 0 ? [options] : [];
             if (parsed.embeds.length === 0 || narrowed)
               return wrap((t.select as AnyFn)(list, ...rest), table, asked);
             return wrap((t.select as AnyFn)('*', ...rest), table, parsed);

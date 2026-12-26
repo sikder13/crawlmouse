@@ -82,6 +82,8 @@ export type CheckRead =
        */
       deferredUntil: string | null;
       kept: boolean;
+      /** A queued big audit's place in line, 1 for the next to start (big-line.ts). Absent otherwise. */
+      place?: number;
     }
   | {
       state: 'ready';

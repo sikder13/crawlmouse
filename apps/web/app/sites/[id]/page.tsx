@@ -19,6 +19,7 @@ import { chosenFromRequest, readViewer } from '@/lib/v2/account/viewer';
 import { readerRole, viewAt } from '@/lib/v2/view/account';
 import { accountShellView, withSwitcher } from '@/lib/v2/view/account-shell';
 import { sitePage, wantsAllFixes } from '@/lib/v2/view/site';
+import { fixPageOf } from '@/lib/v2/fix-page';
 import { noticeLine } from '@/lib/v2/copy/notices';
 import { readFullRenderControl } from '@/lib/v2/account/full-render';
 import { loginPath } from '@/lib/auth/login-path';
@@ -65,9 +66,12 @@ export default async function SitePage({
   // The account's default rules exist before the page reads them (Q13), as on /alerts: a new
   // account's site lists its six rules before it ever opens /alerts or its first alert runs.
   await seedDefaultAlertRules(supabaseAdmin(), site.accountId);
-  const read = await readAccount(session, site.accountId, site.seatId, now);
+  const query = await searchParams;
+  // The page of the site's fixes the table lists, read with the first one (issue #572).
+  const fixPage = wantsAllFixes(query) ? fixPageOf(query) : 1;
+  const read = await readAccount(session, site.accountId, site.seatId, now, { page: fixPage });
   const { viewer } = read;
-  const d = await withSitePackets(read, id);
+  const d = await withSitePackets(read, id, fixPage);
   const found = await readViewer(
     { session, admin: supabaseAdmin(), now: () => now },
     { id: user.id, email: user.email ?? null },
@@ -78,8 +82,6 @@ export default async function SitePage({
     found.kind === 'viewer'
       ? { accounts: found.viewer.accounts, actingIn: found.viewer.account.id }
       : null;
-  // The scheduler's own column (CC-28 D8), read once the caller's seat is established.
-  const query = await searchParams;
   // The staging site's deploy hook, signed here: the view never sees the secret (Goal 1 row 20).
   // Not signed while the RISK switch hides `staging_deploys` or marks it coming: `featureShown` alone
   // is true for a feature marked coming.
@@ -89,8 +91,10 @@ export default async function SitePage({
       : null;
   const staging = d.sites.find((s) => s.staging_of_site_id === id);
   const host = d.sites.find((s) => s.id === id)?.host;
+  // The scheduler's own column (CC-28 D8), read once the caller's seat is established.
   const page = sitePage(d, viewer, id, await readNextChecks(supabaseAdmin(), [id]), {
     allFixes: wantsAllFixes(query),
+    fixPage,
     features: shownFeatures(),
     link: host
       ? await siteLinkGate(supabaseAdmin(), site.accountId, { id, host })

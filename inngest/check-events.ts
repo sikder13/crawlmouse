@@ -39,6 +39,12 @@ export type CheckRequested = {
    * meets a deploy (check.ts `redeployed`), so reusing it would spend that retry on a continuation.
    */
   continuation?: { n: number; firstBatch: number };
+  /**
+   * How many runs of this check have ended still in line for a large check's place (check.ts,
+   * `in_line`), this event's run being the next. It numbers the event ids, so it is carried on by the
+   * check's retry and its continuations. Absent until a run ends so.
+   */
+  line?: number;
 };
 
 /** A check, its site and the account that keeps it: what names the check's stored objects. */
@@ -131,6 +137,9 @@ export const checkRetryEventId = (checkId: string): string => `check-retry:${che
 /** R1: a check's `n`th continuation. One id each, so a retried send schedules no second run. */
 export const checkContinueEventId = (checkId: string, n: number): string =>
   `check-continue:${checkId}:${n}`;
+/** The `n`th run a check waits on in, in line. One id each, so a retried send starts no second run. */
+export const checkLineEventId = (checkId: string, n: number): string =>
+  `check-line:${checkId}:${n}`;
 
 const FAILURE_PREFIX = 'check failed: ';
 const FAILURE_MESSAGE = /^check failed: ([a-z_]+)$/;

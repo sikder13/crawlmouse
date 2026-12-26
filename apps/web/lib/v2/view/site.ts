@@ -38,8 +38,10 @@ import { siteHeadline } from './site-headline';
 /** The verdicts "blocked" names (FACTS I2), the ones the crawler alert fires on. */
 const BLOCKING_VERDICTS: Verdict[] = ['disallowed_by_robots', 'blocked_by_ua_rule'];
 import { capitalise, count, numberWord, ordinalWord, plural } from '../words';
+import { FIXES_PER_PAGE, fixesBefore, onFixPage, pageShown } from '../fix-page';
 import {
   PLAN_NAMES,
+  liveFixCount,
   primarySite,
   readerRole,
   resultChecks,
@@ -64,7 +66,7 @@ import {
   zoneOf,
   type GradeCell,
 } from './checks';
-import { action, type ActionInput, type ActionView } from './account-actions';
+import { action, SITE_FIXES_ANCHOR, type ActionInput, type ActionView } from './account-actions';
 import { accountShellView, type ShellView } from './account-shell';
 import { isFreeFix, placeOrder } from './free-fixes';
 import { crawlerGroup, points } from './result';
@@ -217,6 +219,16 @@ export interface SiteView {
       effect: string;
       status: string;
       show: ActionView;
+    } | null;
+    /**
+     * Where the rows stand among a site's fixes when there is more than one page of them (issue
+     * #572); null on the folded table, and for a site whose fixes fit one page.
+     */
+    pages: {
+      numbers: string;
+      title: string;
+      previous: ActionView | null;
+      next: ActionView | null;
     } | null;
     /**
      * "Fixed, and proven" (note 012): the site's fixes that stand verified, at its latest check or
@@ -759,6 +771,8 @@ export function nextCheckLine(
 
 export interface SiteOptions {
   allFixes?: boolean;
+  /** With `allFixes`, the page of a site's fixes to list when they fill more than one (`fixPageOf`). */
+  fixPage?: number;
   /** The Goal 1 switch, read by the page; nothing hidden or coming by default. */
   features?: Features;
   /** Whether a new public link may be offered (`siteLinkGate`). */
@@ -777,6 +791,7 @@ export function siteView(
   next?: NextChecks,
   {
     allFixes = false,
+    fixPage = 1,
     link = { gate: 'open', hiddenCheckIds: [] },
     deployHookUrl = null,
     features = ALL_SHOWN,
@@ -797,6 +812,12 @@ export function siteView(
   const fresh = fixes.filter(
     (f) => f.first_seen_check_id === result.id && result.previous_check_id !== null,
   );
+  // A site with more than one page of fixes: the records hold the page shown, and the fixes a change
+  // or a proof names. Its count is the site's own, and how many are new is not said: they were not
+  // all read.
+  const live = v.fixesLeftOut[site.id]?.live ?? null;
+  const total = liveFixCount(v, site.id, fixes);
+  const page = live === null ? 1 : pageShown(fixPage, live);
   const before = fixes.length - fresh.length;
   const firstAudit = all.find((c) => c.trigger === 'first_audit');
   const fromAudit = fixes.every(
@@ -804,9 +825,9 @@ export function siteView(
   );
   const fixLine = !fixes.length
     ? 'no fixes'
-    : fresh.length && before
+    : live === null && fresh.length && before
       ? `${fixes.length} fixes: the ${before} ${fromAudit ? 'from the audit' : 'already open'} plus ${fresh.length} new at ${weekdayLong(result.finished_at!, zone)}'s check`
-      : `${fixes.length} ${plural(fixes.length, 'fix', 'fixes')}`;
+      : `${count(total)} ${plural(total, 'fix', 'fixes')}`;
   const ended = v.d.checks
     .filter((c) => c.site_id === site.id)
     .sort((a, b) => instant(a.finished_at!) - instant(b.finished_at!))
@@ -838,24 +859,53 @@ export function siteView(
     action('openAudit', 'Open the latest audit', { checkId: result.id }, { primary });
   // ── fixes table ──
   const byNumber = [...fixes].sort((a, b) => a.number - b.number);
-  const withPackets = byNumber.filter((f) => todo(f) && f.packet !== null);
+  const withPackets = byNumber.filter(
+    (f) => todo(f) && f.packet !== null && (live === null || onFixPage(f, page)),
+  );
   // The fixes this tier opens first, so open and locked rows do not alternate, and each in the
   // engine's order of impact, as the dashboard and the main button read them (F-099). A single fix
   // past the fold is shown, not folded into a row of one.
   const inTable = placeOrder(v.d, result, v.gates.fixesVisible === 'all' ? 'pro' : 'free');
+  // Among the fixes of a page, a fix's place is its rank: the ones before it were not all read.
+  const placeOf = (f: Fix) => (live === null ? inTable.indexOf(f) + 1 : f.rank!);
   // The button names the row it opens by its place, then the fix by its name (F-276, CTO 081), so
   // "fix 2" cannot read as the second row.
   const targetLabel = target
     ? target.section === 'crawler_access' && target.crawler_uas.length
       ? withPoints(`Open the ${listOf(target.crawler_uas)} packet`, points(target, fixes))
       : withPoints(
-          `Open the ${ordinalWord(inTable.indexOf(target) + 1)} fix · Fix ${target.number}`,
+          `Open the ${ordinalWord(placeOf(target))} fix · Fix ${target.number}`,
           points(target, fixes),
         )
     : null;
-  const shownFixes = allFixes || fixes.length <= SHOWN_FIXES + 1 ? fixes.length : SHOWN_FIXES;
-  const rows = inTable.slice(0, shownFixes).map((f, i) => fixRow(v, result, f, fixes, i + 1));
-  const rest = inTable.slice(shownFixes);
+  const listed = live === null ? inTable : inTable.filter((f) => onFixPage(f, page));
+  const shownFixes = allFixes || total <= SHOWN_FIXES + 1 ? listed.length : SHOWN_FIXES;
+  const rows = listed.slice(0, shownFixes).map((f) => fixRow(v, result, f, fixes, placeOf(f)));
+  const rest = listed.slice(shownFixes);
+  const restCount = live === null ? rest.length : live - shownFixes;
+  const pageLink = (label: string, p: number) =>
+    action(
+      'sitePage',
+      label,
+      { id: site.id },
+      { query: `?fixes=all&page=${p}#${SITE_FIXES_ANCHOR}`, context: 'fixes' },
+    );
+  const pages: SiteView['fixes']['pages'] =
+    live === null || !allFixes || !rows.length
+      ? null
+      : {
+          numbers: `${rows[0]!.place}–${rows.at(-1)!.place}`,
+          title: SITE_COPY.fixPages.of(live),
+          previous:
+            page > 1 ? pageLink(SITE_COPY.fixPages.previous(FIXES_PER_PAGE), page - 1) : null,
+          next:
+            fixesBefore(page + 1) < live
+              ? pageLink(
+                  SITE_COPY.fixPages.next(Math.min(FIXES_PER_PAGE, live - fixesBefore(page + 1))),
+                  page + 1,
+                )
+              : null,
+        };
   const sections = Object.entries(
     rest.reduce<Record<string, number>>((m, f) => {
       const k = SECTION_LABEL[f.section];
@@ -1002,27 +1052,40 @@ export function siteView(
       note: TAGGED_UA_LINE,
     },
     fixes: {
-      title: fresh.length
-        ? `Fixes · ${fixes.length}, counting the ${fresh.length} new`
-        : `Fixes · ${fixes.length}`,
+      title:
+        live === null && fresh.length
+          ? `Fixes · ${fixes.length}, counting the ${fresh.length} new`
+          : `Fixes · ${count(total)}`,
       sub: SITE_COPY.fixesSub(recheckMinutes(result)),
       copyAll:
         v.gates.packets === 'all' && withPackets.length
           ? {
-              label: SITE_COPY.copyAll,
+              label:
+                live === null ? SITE_COPY.copyAll : SITE_COPY.copySome(withPackets.length, live),
               text: withPackets.map((f) => packetPrompt(f, f.packet!)).join('\n\n---\n\n'),
             }
           : null,
       rows,
       proven: provenFixes(v, site.id, result.id),
+      pages,
       rest: rest.length
         ? {
-            numbers: numberRanges(rest.map((_, i) => shownFixes + i + 1)),
-            count: rest.length,
-            title: `${capitalise(numberWord(rest.length))} more: ${listOf(sections.map(([k, n]) => `${n} in ${k}`))}`,
-            effect: groupPoints(rest),
-            status: `open${allPro ? ' · Pro' : ''}`,
-            show: action('sitePage', 'Show all', { id: site.id }, { query: '?fixes=all' }),
+            numbers: numberRanges(Array.from({ length: restCount }, (_, i) => shownFixes + i + 1)),
+            count: restCount,
+            // The sections and the effect of fixes that were not read are not known, so not said.
+            title:
+              live === null
+                ? `${capitalise(numberWord(rest.length))} more: ${listOf(sections.map(([k, n]) => `${n} in ${k}`))}`
+                : SITE_COPY.fixPages.more(restCount),
+            effect: live === null ? groupPoints(rest) : '',
+            // The row sums up fixes not shown, so it has no fix's status: only the plan they need.
+            status: allPro ? 'Pro' : '',
+            show: action(
+              'sitePage',
+              live === null ? 'Show all' : SITE_COPY.fixPages.showFirst(FIXES_PER_PAGE),
+              { id: site.id },
+              { query: '?fixes=all' },
+            ),
           }
         : null,
     },
@@ -1314,12 +1377,22 @@ function provenFixes(
     )
     .sort((a, b) => Date.parse(b.proof.at) - Date.parse(a.proof.at) || a.f.number - b.f.number);
   if (!kept.length) return null;
+  // Which fix a limited plan's card is for is the first proven one, which a read that left proven
+  // fixes out may not hold: then no row says more than its link.
+  const { proven: unread } = v.fixesLeftOut[siteId] ?? { proven: false };
   return {
     title: PROOF_LINK,
-    bound: kept.length < standing.length ? SITE_COPY.provenBound(PROOF_DAYS) : null,
+    bound: unread
+      ? SITE_COPY.provenCap(FIXES_PER_PAGE)
+      : kept.length < standing.length
+        ? SITE_COPY.provenBound(PROOF_DAYS)
+        : null,
     rows: kept.map(({ f, proof }) => {
       const verified = { check_id: proof.checkId, at: proof.at };
-      const shown = proofShown(v.d, findCheck(v.d, proof.checkId), f.id, v.gates.fixProofs);
+      const allowed = v.gates.fixProofs;
+      const shown =
+        (allowed === 'all' || !unread) &&
+        proofShown(v.d, findCheck(v.d, proof.checkId), f.id, allowed);
       return {
         key: f.id,
         title: f.title,
