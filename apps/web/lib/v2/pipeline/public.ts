@@ -96,6 +96,16 @@ export type CheckRead =
       /** The drawing stored when the check was built; null when there is none to read. */
       map: MapDrawing | null;
       /**
+       * The ids of the site's fixes with a packet, on the overview's read, which reads one packet
+       * (load-fixes.ts). Absent where `dataset` holds the packets.
+       */
+      packeted?: ReadonlySet<string>;
+      /**
+       * The check stored no `links_not_all_held` and the overview's read, which never reads the whole
+       * link graph, could not count it (load.ts EdgeRead). Absent otherwise.
+       */
+      linksUncounted?: true;
+      /**
        * A partial check whose pause met a crawler update (another worker release): it ended with what
        * the earlier release read (`crawlerUpdated`, redeploy.ts). Absent otherwise.
        */

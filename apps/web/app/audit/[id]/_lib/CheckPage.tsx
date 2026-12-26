@@ -36,6 +36,8 @@ export function resultOf(read: ReadyCheck) {
     segmentHref: hrefs.segment,
     fixHref: hrefs.fix,
     mapHref: hrefs.map.hubs,
+    packeted: read.packeted,
+    linksUncounted: read.linksUncounted,
   });
 }
 
