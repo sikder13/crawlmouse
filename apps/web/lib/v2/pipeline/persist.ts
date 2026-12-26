@@ -71,6 +71,7 @@ import {
 } from '../account/events';
 import { sendFixVerified, type ReadVerifiedFacts } from './fix-verified';
 import { DiffInputsSchema, withCoverageAdded } from './rows';
+import { BIG_SAVE_PIECES, PIECE_ROWS, SLOW_WRITE_MS } from './save-limits';
 import type {
   FixRead,
   FlushedCollection,
@@ -86,6 +87,8 @@ import type {
   StagedCollection,
   StagedText,
 } from './types';
+
+export { BIG_SAVE_PIECES, PIECE_ROWS, SLOW_WRITE_MS };
 
 /** The function that makes a month's partitions (migration 003), called before the edges (F-330). */
 export const PARTITIONS_RPC = 'v2_premake_month_partitions';
@@ -137,24 +140,8 @@ const FLUSHED_ROWS = [
   'fix_events',
   'changes',
 ] as const satisfies readonly FlushedCollection[];
-/**
- * The most link edges or page rows one statement writes (F-330), each piece its own request under
- * PostgREST's 8 s timeout. A piece is also bounded by CHUNK_BYTES of JSON. It was 2,000 until issue
- * #574: production's first 2,000-page save wrote its edges in 21 pieces, the slowest 2,257 ms
- * (a2/evidence/prod-2000), and such writes were slow before the database stopped answering on 25
- * December. A built check stored with the earlier cut keeps its pieces' boundaries, and each of its
- * pieces is written in statements of at most this many rows (`writePieces`).
- * Measured on CI in scripts/db/persist-edges.test.ts against a real Postgres with an 8 s timeout.
- */
-export const PIECE_ROWS = 500;
 /** The most whole rows one staged piece carries; the fixes have their own, tighter cut below. */
 export const STAGED_PIECE_ROWS = 2_000;
-/**
- * A save of more pieces than this, its rows' and its staged ones together, is a big save (issue
- * #574): one is written at a time across every audit. 50 is about 15,000 link edges on a small
- * result, or a few hundred fixes with their packets.
- */
-export const BIG_SAVE_PIECES = 50;
 /**
  * How long the save lease is held without being renewed. A save renews it every LEASE_RENEW_S as it
  * writes and once more as a step ends, so this covers one statement (8 s at most), a pause and the
@@ -162,8 +149,7 @@ export const BIG_SAVE_PIECES = 50;
  */
 export const LEASE_S = 180;
 const LEASE_RENEW_S = 30;
-/** A write slower than this is followed by a pause of PAUSE_MS (issue #574). */
-export const SLOW_WRITE_MS = 2_000;
+/** The pause after a write slower than SLOW_WRITE_MS (issue #574). */
 export const PAUSE_MS = 2_000;
 /**
  * The most pauses one step takes: 120 s of them, so that a last step of several hundred slow writes

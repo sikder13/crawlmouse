@@ -54,7 +54,7 @@ import {
   RESUME_GRACE_S,
   SITEMAP_URL_CAP,
 } from './limits';
-import { BIG_SAVE_PIECES, PIECE_ROWS, SLOW_WRITE_MS } from './persist';
+import { BIG_SAVE_PIECES, PIECE_ROWS, SLOW_WRITE_MS } from './save-limits';
 import { EVIDENCE_BUCKET, evidencePath } from './types';
 
 export const SPEC_20B_PATH = 'docs/specs/v2/20b-pipeline.md';
