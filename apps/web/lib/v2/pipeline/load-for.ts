@@ -14,6 +14,7 @@ import type { MapDrawing } from '@crawlmouse/engine/v2/pipeline';
 import { z } from 'zod';
 import { effectiveTier, GATES, type EntitlementClock } from '../../entitlement-v2';
 import { placeInLine, readOpenChecks } from './big-line';
+import { timeLimitRuledOut } from './cancel-cause';
 import { gunzipJson } from './evidence';
 import { homepageOf } from './request';
 import { robotsMissOf } from './robots-miss';
@@ -195,6 +196,8 @@ export async function loadCheckFor(
       backoff: reason === 'nothing_read' && stoppedByBackoff(rows),
       robots: robotsMissOf(rows, new URL(homepageOf(host)).origin),
       answered: reason === 'nothing_read' ? answeredOf(rows) : [],
+      ...(reason === 'canceled' &&
+        timeLimitRuledOut(access.startedAt, access.finishedAt) && { cancelled: true as const }),
     };
   }
   const [dataset, map, tier] = await Promise.all([

@@ -15,6 +15,7 @@ import { DeferredCancel } from '../_crawl/DeferredCancel';
 import { LiveCrawl } from '../_crawl/LiveCrawl';
 import { ResumeWatch } from '../_crawl/ResumeWatch';
 import {
+  CANCELLED_COPY,
   FAILURE_COPY,
   FAILURE_NEXT,
   FAILURE_NEXT_BACKOFF,
@@ -65,7 +66,7 @@ export function noticeOf(read: Extract<CheckRead, { state: 'failed' | 'expired' 
     return {
       title: FAILURE_TITLE[read.reason] ?? 'This audit did not finish',
       lines: [
-        `What happened: ${FAILURE_COPY[read.reason]}.`,
+        `What happened: ${read.cancelled ? CANCELLED_COPY : FAILURE_COPY[read.reason]}.`,
         `It stopped on ${dateTimeUtc(read.failedAt)}.`,
         ...(read.backoff
           ? [FAILURE_NEXT_BACKOFF]
@@ -236,7 +237,10 @@ export function CheckPage({
   read: CheckRead;
   /** The signed-in seat's theme (`sessionTheme`), applied in every state; null for none. */
   theme?: ReactNode;
-  /** The running crawl's breadcrumb for this reader (`sessionCrawlCrumb`); "Free audit" when absent. */
+  /**
+   * The breadcrumb for this reader on the running and the stopped page (`sessionCrawlCrumb`);
+   * "Free audit" when absent.
+   */
   crumb?: CrawlCrumb;
   /** Milliseconds since the epoch: whether a deferred check's resume time has passed. */
   now?: number;
@@ -268,6 +272,7 @@ function checkBody(read: CheckRead, now: number, crumb?: CrawlCrumb) {
           view={stoppedOf(read, now)}
           cancel={<DeferredCancel checkId={read.checkId} />}
           signedIn={read.kept}
+          crumb={crumb}
         />
         <ResumeWatch until={read.deferredUntil} />
       </>
@@ -299,6 +304,7 @@ function checkBody(read: CheckRead, now: number, crumb?: CrawlCrumb) {
       <StoppedCrawl
         view={stoppedOf(read, now)}
         signedIn={read.state === 'failed' ? read.kept : false}
+        crumb={crumb}
       />
     );
   }
