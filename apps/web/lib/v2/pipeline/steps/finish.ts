@@ -18,7 +18,8 @@
  * draft (CC-41 D4, lib/v2/ledger/draft-step.ts), which never fails or changes the step. R1: a partial
  * check that decideContinue says continues later is deferred by the run instead, so build stores none
  * of these for it and returns the decision (`defer`).
- * finalize deletes the built check, which is scratch; the map drawing stays.
+ * finalize deletes the built check and the crawl's planning summary, which are scratch; the map
+ * drawing stays.
  */
 import { accessCounts } from './batches';
 import { phaseTimer, warnIfSlow } from './build-timing';
@@ -305,7 +306,7 @@ export function finishSteps(
     },
 
     async finalize(event) {
-      await deps.evidence.remove([pathOf(event, 'built')]);
+      await deps.evidence.remove([pathOf(event, 'built'), pathOf(event, 'crawl-plan')]);
       return {};
     },
   };
