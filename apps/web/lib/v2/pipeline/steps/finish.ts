@@ -18,7 +18,8 @@
  * draft (CC-41 D4, lib/v2/ledger/draft-step.ts), which never fails or changes the step. R1: a partial
  * check that decideContinue says continues later is deferred by the run instead, so build stores none
  * of these for it and returns the decision (`defer`).
- * finalize deletes the built check, which is scratch; the map drawing stays.
+ * finalize deletes the built check and the crawl's planning summary, which are scratch; the map
+ * drawing stays.
  */
 import { accessCounts } from './batches';
 import { phaseTimer, warnIfSlow } from './build-timing';
@@ -305,19 +306,20 @@ export function finishSteps(
     },
 
     // One step of rows from piece `from`; the last step finishes the check (F-330, persistStep).
-    async persist(event, from = 0, restarted = false) {
+    // A big save's step answers its lease for the next, or that it waits its turn (issue #574).
+    async persist(event, from = 0, restarted = false, lease) {
       const step = await persistStep(
         deps.persistDb,
         await storedPersistInput(deps.evidence, event),
-        { from, restarted },
+        { from, restarted, lease },
       );
       return step.next === null
         ? { written: step.outcome.written, next: null }
-        : { written: false, next: step.next, restarted: step.restarted };
+        : { written: false, ...step };
     },
 
     async finalize(event) {
-      await deps.evidence.remove([pathOf(event, 'built')]);
+      await deps.evidence.remove([pathOf(event, 'built'), pathOf(event, 'crawl-plan')]);
       return {};
     },
   };

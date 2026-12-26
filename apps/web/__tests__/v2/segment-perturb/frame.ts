@@ -95,8 +95,10 @@ export const FRAME_PERTURB: PerturbTable = {
   'segment-next-signals': {
     'checks[].signals[].state': [
       {
-        change: (c) => (c.signals.find((s) => s.signal === 'llms_txt')!.state = 'detected'),
-        expect: { content: ['Next: Agent-readiness signals · 3 of 7'] },
+        // The link gives the Signals pill, which counts the signals that count towards the grade (#510).
+        change: (c) =>
+          (c.signals.find((s) => s.signal === 'content_signals')!.state = 'not_detected'),
+        expect: { content: ['Next: Agent-readiness signals · 1 of 2 that count'] },
       },
     ],
   },

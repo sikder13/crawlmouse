@@ -4,8 +4,10 @@ import { Heading } from '../../Heading';
 import {
   FIX_PROOF_CARD_COPY as C,
   type FixProofCardView,
+  type FixProofPreviewView,
   type PageOutcome,
 } from '../../../../lib/v2/view/fix-proof-card';
+import { FIX_WORKSPACE_COPY as W } from '../../../../lib/v2/copy/fix-workspace';
 import { LiveActions } from '../account/LiveActions';
 import layout from '../../layout.module.css';
 import styles from './FixScreen.module.css';
@@ -17,6 +19,29 @@ const LIST_NAME: Record<PageOutcome, string> = {
   failed: C.failedList,
   unavailable: C.unavailableList,
 };
+
+/** The proof before any retest: what will be compared, and that nothing is proven yet. */
+export function FixProofPreview({ preview }: { preview: FixProofPreviewView }) {
+  const { before } = preview;
+  return (
+    <Card as="section" className={styles.card} data-v2-addition="" data-v2-fix-proof-preview="">
+      <Heading level={2} size="s">
+        {W.preview.title}
+      </Heading>
+      <p className={styles.body}>{W.preview.line}</p>
+      <dl className={`${styles.body} ${styles.facts}`}>
+        <dt>{C.rule}</dt>
+        <dd>{preview.rule}</dd>
+        <dt>{C.where}</dt>
+        <dd>{preview.where}</dd>
+        <dt>{C.before}</dt>
+        <dd>{`${before.at} · ${before.value}`}</dd>
+        <dt>{C.after}</dt>
+        <dd>{W.preview.after}</dd>
+      </dl>
+    </Card>
+  );
+}
 
 /**
  * S-14: the fix proof card, on a kept audit's fix page once the fix has been marked done or

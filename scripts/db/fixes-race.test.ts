@@ -1,5 +1,6 @@
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { runSqlFile } from './run-sql-file';
 
 /**
  * A member's mark done (`mark_fix_done`) and a check's persist (`persist_built_check`) racing on one
@@ -60,7 +61,7 @@ async function migrated(admin: Sql, name: string, edit: (sql: string) => string 
   await sql.unsafe(shim).simple();
   for (const f of migrationFiles()) {
     const text = readMigration(f);
-    await sql.unsafe(f === MIGRATION ? edit(text) : text).simple();
+    await runSqlFile(sql, f === MIGRATION ? edit(text) : text);
   }
   return sql;
 }

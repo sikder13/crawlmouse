@@ -18,11 +18,18 @@ import {
   CHUNK_BYTES,
   FIX_PIECE_BYTES,
   FIX_PIECE_ROWS,
+  LEASE_ROW,
+  LEASE_S,
+  PAUSES_PER_STEP,
+  PAUSE_MS,
   PIECES_PER_STEP,
   PIECE_CUT,
+  SLOW_WRITE_MS,
+  STAGED_PIECE_ROWS,
   chunked,
   edgePieces,
   jsonbBytes,
+  openReplay,
   pageVantage,
   persistBuiltCheck,
   persistCalls,
@@ -30,7 +37,9 @@ import {
   rowPieces,
   supabasePersistDb,
   type Flush,
+  type PersistStep,
   type StagedPiece,
+  type StepAt,
 } from './persist';
 import { loadCheck } from './load';
 import {
@@ -44,6 +53,7 @@ import {
   payloadBytes,
   text,
 } from './test-support/grown-built';
+import { largeBuiltInput } from './test-support/large-built';
 import {
   pgliteCheckReader,
   pglitePersistDb,
@@ -97,6 +107,8 @@ function recording(
   target: RowTarget = { running: true, lineageId: LINEAGE, checkMonth: '2026-11-01' },
   /** What `storedRows` answers, in turn; the built check's own counts, running, when left out. */
   storedAnswers: { status: string; page_results: number; link_edges: number }[] = [],
+  /** The save lease's row: the second it runs out, shared by the saves of one database. */
+  lease = { until: 0 },
 ) {
   /** What finish_staged_check was sent. */
   const sent: unknown[] = [];
@@ -149,6 +161,16 @@ function recording(
       order.push('finish');
       sent.push(payload);
       return answer;
+    },
+    async takeSaveLease(now, until) {
+      if (lease.until >= now) return false;
+      lease.until = until;
+      return true;
+    },
+    async moveSaveLease(from, until) {
+      if (lease.until !== from) return false;
+      lease.until = until;
+      return true;
     },
     async replayState() {
       return null;
@@ -658,9 +680,9 @@ describe('the staged save: the pieces', () => {
     const events = persistCalls(input).staged.pieces.filter((p) => p.collection === 'fix_events');
     expect(events.length).toBeGreaterThan(2);
     for (const p of events) expect(pieceBytes(p)).toBeLessThanOrEqual(CHUNK_BYTES);
-    expect(Math.max(...events.map((p) => (p.kind === 'rows' ? p.rows.length : 0)))).toBeLessThan(
-      PIECE_CUT.rows + 1,
-    );
+    expect(
+      Math.max(...events.map((p) => (p.kind === 'rows' ? p.rows.length : 0))),
+    ).toBeLessThanOrEqual(STAGED_PIECE_ROWS);
     // The fixes' tighter cut is theirs alone (issue #568).
     expect(Math.max(...events.map(pieceBytes))).toBeGreaterThan(FIX_PIECE_BYTES);
   });
@@ -723,8 +745,209 @@ describe('the staged save: the fixes’ own cut', () => {
     expect((FIX_PIECE_BYTES / CHUNK_BYTES) * 8_000).toBeLessThanOrEqual(1_000);
   });
 
-  it('page rows and link edges keep their cut', () => {
-    expect(PIECE_CUT).toEqual({ rows: 2_000, bytes: 1024 * 1024, perStep: 50 });
+  it('page rows and link edges have their own cut', () => {
+    expect(PIECE_CUT).toEqual({ rows: 500, bytes: 1024 * 1024, perStep: 50 });
+  });
+});
+
+// Issue #574: link rows in smaller statements, one big save at a time, and a pause after a slow write.
+describe('a big save', () => {
+  const T0 = Date.UTC(2026, 11, 26);
+  /** A clock that moves only when a write or a sleep moves it. */
+  const fakeClock = () => {
+    const slept: number[] = [];
+    const clock = {
+      t: T0,
+      slept,
+      now: () => clock.t,
+      sleep: async (ms: number) => {
+        slept.push(ms);
+        clock.t += ms;
+      },
+    };
+    return clock;
+  };
+  /** Big by its fixes' pieces; its rows are the recorded check's, so `recording` counts them stored. */
+  const big = () => bigSiteInput(inputOf());
+  const at = (step: PersistStep, perStep = 1): StepAt => {
+    if (step.next === null) throw new Error('the save has finished');
+    return { from: step.next, restarted: step.restarted, lease: step.lease, perStep };
+  };
+  const save = (db: PersistDb, input: PersistInput, from: StepAt, clock = fakeClock()) =>
+    persistStep(db, input, from, undefined, undefined, clock);
+
+  it('writes link edges in statements of at most 500 rows, those of an earlier release’s stored cut too', async () => {
+    const input = largeBuiltInput(500, 5_000);
+    const stored = { status: 'running', page_results: 500, link_edges: 5_000 };
+    const old = { rows: 2_000, bytes: 1024 * 1024, perStep: 50 };
+    for (const cut of [undefined, old]) {
+      const { db, pieces, pagePieces } = recording(undefined, true, undefined, [stored]);
+      await persistBuiltCheck(db, { ...input, cut });
+      expect(Math.max(...pieces.map((rows) => rows.length))).toBe(500);
+      expect(pieces.flat().map((e) => [e.from_url, e.to_url])).toEqual(
+        input.built.link_edges.map((e) => [e.from_url, e.to_url]),
+      );
+      expect(pagePieces.flat()).toHaveLength(500);
+    }
+    // The stored cut still says where a step starts: its pieces are not renumbered.
+    const edges = persistCalls({ ...input, cut: old }).pieces.filter(
+      (p) => p.table === 'link_edges',
+    );
+    expect(edges.slice(0, 2).map((p) => p.rows.length)).toEqual([2_000, 2_000]);
+  });
+
+  it('a second big save waits, writing nothing, while one is writing, and saves once it has finished', async () => {
+    const lease = { until: 0 };
+    const clock = fakeClock();
+    const first = recording(undefined, true, undefined, [], lease);
+    const second = recording(undefined, true, undefined, [], lease);
+    let step = await save(first.db, big(), { from: 0, perStep: 1 }, clock);
+    expect(step).toMatchObject({ next: 1, restarted: false, lease: lease.until });
+    expect(first.order).not.toEqual([]);
+    // Between the first save's steps, and after each of them, the second is told to wait.
+    while (step.next !== null) {
+      expect(await save(second.db, big(), { from: 0 }, clock)).toEqual({
+        next: 0,
+        restarted: false,
+        waiting: true,
+      });
+      step = await save(first.db, big(), at(step), clock);
+      expect(step).not.toHaveProperty('waiting');
+    }
+    expect(second.order).toEqual([]);
+    expect(first.sent).toHaveLength(1);
+    expect(lease.until).toBe(0);
+    expect((await save(second.db, big(), { from: 0 }, clock)).next).toBeNull();
+    expect(second.sent).toHaveLength(1);
+  });
+
+  it('a second big save waits while the first is inside a write', async () => {
+    const lease = { until: 0 };
+    const clock = fakeClock();
+    const first = recording(undefined, true, undefined, [], lease);
+    const second = recording(undefined, true, undefined, [], lease);
+    let during: PersistStep | null = null;
+    const insertEdges = async (rows: readonly Record<string, unknown>[]) => {
+      during ??= await save(second.db, big(), { from: 0 }, clock);
+      return first.db.insertEdges(rows);
+    };
+    await save({ ...first.db, insertEdges }, big(), { from: 0 }, clock);
+    expect(during).toMatchObject({ waiting: true });
+    expect(second.order).toEqual([]);
+  });
+
+  it('a small save does not wait, and takes no lease', async () => {
+    const lease = { until: T0 / 1000 + LEASE_S };
+    const { db, sent } = recording(undefined, true, undefined, [], lease);
+    expect((await save(db, inputOf(), { from: 0 })).next).toBeNull();
+    expect(sent).toHaveLength(1);
+    expect(lease.until).toBe(T0 / 1000 + LEASE_S);
+  });
+
+  it('a check with many link edges and few fixes is a big save too', async () => {
+    const lease = { until: T0 / 1000 + LEASE_S };
+    const { db, order } = recording(undefined, true, undefined, [], lease);
+    const input = largeBuiltInput(2_000, 37_540);
+    expect(await save(db, input, { from: 0 })).toMatchObject({ waiting: true });
+    expect(order).toEqual([]);
+  });
+
+  it('a save that died is waited out for LEASE_S and no longer', async () => {
+    const lease = { until: T0 / 1000 + LEASE_S };
+    const { db } = recording(undefined, true, undefined, [], lease);
+    const clock = fakeClock();
+    clock.t += LEASE_S * 1000;
+    expect(await save(db, big(), { from: 0 }, clock)).toMatchObject({ waiting: true });
+    clock.t += 1000;
+    expect((await save(db, big(), { from: 0 }, clock)).next).toBeNull();
+  });
+
+  it('renews its lease as it writes, and stops before a write once it has lost it', async () => {
+    const lease = { until: 0 };
+    const { db, stages } = recording(undefined, true, undefined, [], lease);
+    const clock = fakeClock();
+    const slow = async (...a: Parameters<PersistDb['stageCheckRows']>) => {
+      clock.t += 1_500;
+      expect(lease.until, 'held at every write').toBeGreaterThan(clock.t / 1000);
+      return db.stageCheckRows(...a);
+    };
+    await save({ ...db, stageCheckRows: slow }, big(), { from: 0 }, clock);
+    expect(clock.t - T0, 'anti-vacuity: longer than one lease').toBeGreaterThan(LEASE_S * 1000);
+
+    const taken = recording(undefined, true, undefined, [], lease);
+    stages.length = 0;
+    const stolen = async (...a: Parameters<PersistDb['stageCheckRows']>) => {
+      clock.t += LEASE_S * 1000 + 1000;
+      lease.until = 1;
+      return taken.db.stageCheckRows(...a);
+    };
+    await expect(
+      save({ ...taken.db, stageCheckRows: stolen }, big(), { from: 0 }, clock),
+    ).rejects.toThrow(/save lease ran out/);
+    expect(taken.stages).toHaveLength(1);
+    expect(taken.sent).toEqual([]);
+    expect(lease.until, 'the lease another holds is not given back').toBe(1);
+  });
+
+  it('a save that throws gives its lease back, so its retry does not wait on it', async () => {
+    const lease = { until: 0 };
+    const { db, sent } = recording(undefined, true, undefined, [], lease);
+    const beginStagedPersist = async () => {
+      throw new Error('canceling statement due to statement timeout');
+    };
+    await expect(save({ ...db, beginStagedPersist }, big(), { from: 0 })).rejects.toThrow(
+      /statement timeout/,
+    );
+    expect(lease.until).toBe(0);
+    expect((await save(db, big(), { from: 0 })).next).toBeNull();
+    expect(sent).toHaveLength(1);
+  });
+
+  it('a replay of a big save is refused save_busy, with nothing staged, while another is writing', async () => {
+    const lease = { until: T0 / 1000 + LEASE_S };
+    const { db, order } = recording(undefined, true, undefined, [], lease);
+    const clock = fakeClock();
+    expect(await openReplay(db, big(), clock)).toEqual({ opened: false, refused: 'save_busy' });
+    expect(order).toEqual([]);
+    lease.until = 0;
+    expect(await openReplay(db, big(), clock)).toEqual({ opened: true });
+    expect(lease.until).toBe(0);
+  });
+
+  it('persistBuiltCheck, which has no step to wait in, throws while another is writing', async () => {
+    const lease = { until: Math.floor(Date.now() / 1000) + LEASE_S };
+    const { db, order } = recording(undefined, true, undefined, [], lease);
+    await expect(persistBuiltCheck(db, big())).rejects.toThrow(/another big save is writing/);
+    expect(order).toEqual([]);
+  });
+
+  it.each([
+    [SLOW_WRITE_MS, 0],
+    [SLOW_WRITE_MS + 1, 1],
+  ])('a write of %i ms is followed by %i pause(s)', async (took, pauses) => {
+    const { db } = recording();
+    const clock = fakeClock();
+    let writes = 0;
+    const insertEdges = async (rows: readonly Record<string, unknown>[]) => {
+      writes += 1;
+      clock.t += took;
+      return db.insertEdges(rows);
+    };
+    await save({ ...db, insertEdges }, inputOf(), { from: 0 }, clock);
+    expect(writes).toBeGreaterThan(0);
+    expect(clock.slept).toEqual(Array(pauses * writes).fill(PAUSE_MS));
+  });
+
+  it('a step pauses at most PAUSES_PER_STEP times, after its staged writes too', async () => {
+    const { db, stages } = recording();
+    const clock = fakeClock();
+    const stageCheckRows = async (...a: Parameters<PersistDb['stageCheckRows']>) => {
+      clock.t += SLOW_WRITE_MS + 1;
+      return db.stageCheckRows(...a);
+    };
+    await save({ ...db, stageCheckRows }, big(), { from: 0 }, clock);
+    expect(stages.length).toBeGreaterThan(PAUSES_PER_STEP);
+    expect(clock.slept).toEqual(Array(PAUSES_PER_STEP).fill(PAUSE_MS));
   });
 });
 
@@ -1102,6 +1325,38 @@ describe('supabasePersistDb', () => {
     } as unknown as SupabaseClient;
     return { sb, calls };
   };
+
+  // Issue #574: the save lease, as PostgREST is asked for it.
+  it('takes the save lease by an update of a lease that has run out, or by the first row', async () => {
+    const asked = async (answers: (chain: string) => unknown, call: (d: PersistDb) => unknown) => {
+      const chains: string[] = [];
+      const { sb } = chained((chain) => {
+        chains.push(chain);
+        return answers(chain);
+      });
+      return { got: await call(supabasePersistDb(sb)), chains };
+    };
+    const row = [{ bucket_key: LEASE_ROW.bucket_key }];
+    const keyed =
+      `eq(["bucket_key","${LEASE_ROW.bucket_key}"]) ` +
+      `eq(["window_start","${LEASE_ROW.window_start}"])`;
+    const update = (until: number, op: string, than: number) =>
+      `rate_limits update([{"request_count":${until}}]) ${keyed} ` +
+      `filter(["request_count","${op}",${than}]) select(["bucket_key"])`;
+    const insert =
+      `rate_limits upsert([${JSON.stringify({ ...LEASE_ROW, request_count: 190 })},` +
+      `{"onConflict":"bucket_key,window_start","ignoreDuplicates":true}]) select(["bucket_key"])`;
+    const take = (d: PersistDb) => d.takeSaveLease(10, 190);
+    expect(await asked(() => row, take)).toEqual({ got: true, chains: [update(190, 'lt', 10)] });
+    expect(await asked((c) => (c === insert ? row : []), take)).toEqual({
+      got: true,
+      chains: [update(190, 'lt', 10), insert],
+    });
+    expect((await asked(() => [], take)).got).toBe(false);
+    const move = (d: PersistDb) => d.moveSaveLease(190, 0);
+    expect(await asked(() => row, move)).toEqual({ got: true, chains: [update(0, 'eq', 190)] });
+    expect((await asked(() => [], move)).got).toBe(false);
+  });
 
   // F-330: the production port's row calls.
   const identity = () => persistCalls(inputOf()).identity;
@@ -1761,6 +2016,22 @@ describe('the check’s rows on the database, through persistBuiltCheck', () => 
     expect(await count('access_tests')).toBe(built.access_tests.length);
   });
 
+  // Issue #574, on rate_limits as the migrations leave it: no schema change.
+  it('the save lease has one holder at a time, and outlives the prune of that table', async () => {
+    const pdb = pglitePersistDb(db);
+    const now = Math.floor(Date.now() / 1000);
+    const held = now + LEASE_S;
+    const both = await Promise.all([pdb.takeSaveLease(now, held), pdb.takeSaveLease(now, held)]);
+    expect(both.sort()).toEqual([false, true]);
+    await db.query(`select public.prune_rate_limits(1000)`);
+    expect(await pdb.takeSaveLease(held, held + LEASE_S), 'held to its last second').toBe(false);
+    expect(await pdb.moveSaveLease(held - 1, held + 5), 'not its holder').toBe(false);
+    expect(await pdb.moveSaveLease(held, held + 5)).toBe(true);
+    expect(await pdb.takeSaveLease(held + 6, held + 200), 'run out').toBe(true);
+    expect(await pdb.moveSaveLease(held + 200, 0)).toBe(true);
+    expect(await pdb.takeSaveLease(now, held), 'given back').toBe(true);
+  });
+
   // F-330: the page rows and edges, in pieces before the RPC.
   it('writes every edge once, in pieces before the check is finished, and again changes nothing', async () => {
     await seedRunningCheck(db, site(), checkOf());
@@ -2309,6 +2580,10 @@ const WRITERS: Readonly<Record<string, readonly string[]>> = {
   // Issue #492: the approved SQL that defines those functions, which the tests apply until its
   // migration file lands. Then this entry goes, and the migration and its rollback get one each.
   'scripts/db/fixtures/e2-staged-persist.approved.sql': [...WRITTEN],
+  // Those functions' migration; and its rollback, which deletes the rows staged for them and restores
+  // the earlier functions that stage and clear persist_chunks.
+  'infra/supabase/migrations/20261224123154_e2_staged_persist.sql': [...WRITTEN],
+  'infra/supabase/rollbacks/20261224123154_e2_staged_persist.revert.sql': ['persist_chunks'],
   [MIGRATION]: PERSIST_BODY,
   'apps/web/lib/v2/account/fixes-store.ts': ['mark_fix_done'],
   'infra/supabase/migrations/20261112000001_v2_026b_sites_fixes.sql': PERSIST_BODY,
