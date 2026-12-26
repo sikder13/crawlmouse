@@ -250,9 +250,9 @@ describe('an address the mailer no longer sends to (CC-28 D7)', () => {
     );
   });
 
-  it('a complaint: says mail to it was reported as spam, not that it could not be delivered', () => {
+  it('a complaint, which the day-2 stop link records too: says it was stopped or reported, not that it could not be delivered', () => {
     const line = at({ address: 'me@example.com', reason: 'complaint' })!;
-    expect(line).toMatch(/^Mail to me@example\.com was reported as spam, so /);
+    expect(line).toMatch(/^Mail to me@example\.com was stopped or reported as spam, so /);
     expect(line).not.toContain('could not deliver');
   });
 

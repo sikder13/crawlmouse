@@ -16,7 +16,7 @@ import { UnsubscribeScreen } from './UnsubscribeScreen';
 const doc = (view: UnsubscribeView) =>
   new JSDOM(renderToStaticMarkup(<UnsubscribeScreen view={view} />)).window.document;
 
-const ask = (kind: 'alerts' | 'summary'): UnsubscribeView => ({
+const ask = (kind: 'alerts' | 'summary' | 'address'): UnsubscribeView => ({
   state: 'ask',
   kind,
   text: UNSUBSCRIBE_COPY.ask[kind],
@@ -26,6 +26,8 @@ const ask = (kind: 'alerts' | 'summary'): UnsubscribeView => ({
 const STATES: [string, UnsubscribeView][] = [
   ['ask alerts', ask('alerts')],
   ['ask summary', ask('summary')],
+  ['ask address', ask('address')],
+  ['done address', { state: 'done', text: UNSUBSCRIBE_COPY.done.address }],
   ['done alerts', { state: 'done', text: UNSUBSCRIBE_COPY.done.alerts }],
   ['done summary', { state: 'done', text: UNSUBSCRIBE_COPY.done.summary }],
   ['expired', { state: 'refused', text: UNSUBSCRIBE_COPY.refused.expired }],
@@ -55,7 +57,7 @@ describe('the unsubscribe page in D2’s door card', () => {
     },
   );
 
-  it.each(['alerts', 'summary'] as const)(
+  it.each(['alerts', 'summary', 'address'] as const)(
     'ask %s: a POST to /api/unsubscribe with the token, the orange button, then D2’s note',
     (kind) => {
       const d = doc(ask(kind));

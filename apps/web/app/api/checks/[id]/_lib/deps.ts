@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { inngest } from '../../../../../../../inngest/client';
 import { getClientIp } from '@/lib/client-ip';
 import { supabaseAdmin } from '@/lib/supabase/admin';
+import { supabaseFollowUpStore } from '@/lib/v2/mail/follow-up-store';
 import { supabaseEvidenceStore } from '@/lib/v2/pipeline/evidence';
 import { supabaseCheckReader } from '@/lib/v2/pipeline/load';
 import type { Viewer } from '@/lib/v2/pipeline/public';
@@ -41,6 +42,7 @@ export function checkRouteDeps(
         accountId,
         userId: viewer.userId,
       }),
+    followUps: supabaseFollowUpStore(admin),
     send: (event) => inngest.send(event),
     liveProgress: async (batchId, after) => {
       try {
