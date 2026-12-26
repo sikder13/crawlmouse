@@ -3,24 +3,8 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CheckNowProvider } from '@/components/v2/screens/site/CheckNow';
+import { askStatus, CHECK_POLL_MS } from '@/components/v2/screens/site/site-status';
 import type { SiteCheckStatus } from '@/lib/v2/view/first-check';
-
-/** The least time between two questions about the site's check while it is under way. */
-export const CHECK_POLL_MS = 10_000;
-
-/** The status address's answer, or null when it did not give one. */
-async function askStatus(siteId: string, signal: AbortSignal): Promise<SiteCheckStatus | null> {
-  try {
-    const res = await fetch(`/api/sites/${siteId}/status`, { cache: 'no-store', signal });
-    if (!res.ok) return null;
-    const body = (await res.json()) as Partial<SiteCheckStatus> | null;
-    return typeof body?.now === 'string' && body.check !== undefined
-      ? { now: body.now, check: body.check }
-      : null;
-  } catch {
-    return null;
-  }
-}
 
 /**
  * Keeps the site's page current while a check of the site is under way (issues #519 and #582). It

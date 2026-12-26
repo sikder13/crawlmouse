@@ -9,6 +9,7 @@ import { hostSegments } from '../../../../lib/v2/host-breaks';
 import type { HeadlineAction, ProDashboardView } from '../../../../lib/v2/view/dashboard-pro';
 import { AccountFrame } from '../account/AccountFrame';
 import { ActionControl } from '../account/ActionControl';
+import { InLineMessage, InLineRow } from '../account/InLine';
 import { CardHead, GradeText } from '../account/parts';
 import { Notice, type NoticeView } from '../account/Notice';
 import { PostForm } from '../account/PostForm';
@@ -62,9 +63,11 @@ export function HeadlineCard({
         <div className={styles.hlL}>
           <p className={styles.eyebrow}>{h.meta}</p>
           <Heading level={1} size="m" className={styles.h1}>
-            {h.title}
+            {h.inLine ? <InLineMessage check={h.inLine} part="title" /> : h.title}
           </Heading>
-          <p className={styles.lead}>{h.lead}</p>
+          <p className={styles.lead}>
+            {h.inLine ? <InLineMessage check={h.inLine} part="lead" /> : h.lead}
+          </p>
           {h.actions.length ? (
             <div className={styles.do}>
               {h.actions.map((a) => (
@@ -177,6 +180,7 @@ function Sites({ data }: Props) {
                 {r.host}
               </a>
               <span className={styles.sched}>{r.schedule}</span>
+              {r.inLine ? <InLineRow check={r.inLine} className={styles.inLine} /> : null}
             </span>,
             <GradeText key="s" grade={r.seo} />,
             <GradeText key="a" grade={r.ai} />,

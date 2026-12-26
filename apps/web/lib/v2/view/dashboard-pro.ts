@@ -19,6 +19,7 @@ import { formatPlanPrice } from '../copy/plan-price';
 import { fixesAsOf } from '../dataset-lookups';
 import { aiWithheldSummary, isAllowed, isBlocked, isChallenged, keptOut } from '../sentences';
 import { PRO_DASHBOARD_COPY as COPY } from '../copy/dashboard-pro';
+import { IN_LINE_COPY } from '../copy/in-line';
 import { calendarDays, dayDate, hourMinute, nextWeekly, weekdayLong } from '../format';
 import {
   addsSites,
@@ -38,6 +39,7 @@ import { accountShellView, siteWindow, type ShellView } from './account-shell';
 import { auditHrefs } from './audit-hrefs';
 import { aiOf, seoOf, zoneOf, type GradeCell } from './checks';
 import { proofHref, standingProof } from './fix-proof-link';
+import { inLineChecks, type InLineCheck } from './in-line';
 import type { NextChecks } from './site';
 
 /** An invitation link works for this long (the design's seat frame: "works for 7 days"). */
@@ -69,6 +71,8 @@ export interface ProSiteRow {
   week: string;
   /** The cell's pill tone, as the design draws it: a blocked crawler bad, a proven fix ok. */
   weekTone: WeekTone;
+  /** The site's queued large audit, waiting in line; null for none. */
+  inLine: InLineCheck | null;
   /** What the reader can do with the site from its row; the audit's own pages only once it has one. */
   actions: ActionView[];
 }
@@ -124,6 +128,7 @@ export interface HeadlineView {
     | 'done'
     | 'waiting'
     | 'deferred'
+    | 'inline'
     | 'seat'
     | 'sitelimit'
     | 'change'
@@ -137,6 +142,8 @@ export interface HeadlineView {
   meta: string;
   title: string;
   lead: string;
+  /** The check in line that `title` and `lead` are of, so the browser can say its latest place. */
+  inLine?: InLineCheck;
   actions: HeadlineAction[];
   evidence: { title: string; rows: EvidenceRow[]; steps?: EvidenceStep[] } | null;
 }
@@ -173,6 +180,8 @@ export interface ProDashboardView {
   /** The add-site card, which `#add-site` links go to; null at the site limit or for a reader who cannot add. */
   addSite: AddSiteView | null;
   headline: HeadlineView;
+  /** The account's checks waiting in line, the next to start first. */
+  inLine: InLineCheck[];
   planUse: PlanUseRow[];
   sites: { line: string | null; rows: ProSiteRow[] };
   /** Null on a week with no change; the quiet card is drawn from `lastChange`. */
@@ -1089,6 +1098,29 @@ function runningHeadline(v: AccountView, raw: AccountDataset): HeadlineView | nu
 }
 
 /**
+ * A large audit waiting in line (issue #588): the account's next to start. The meta line names the
+ * site, which the sentence for the first place in line does not.
+ */
+function inLineHeadline(v: AccountView, check: InLineCheck): HeadlineView {
+  const zone = zoneOf(v);
+  const { queuedAt } = v.inFlight.find((f) => f.checkId === check.checkId)!;
+  return {
+    situation: 'inline',
+    meta: `${check.host} · ${longDate(queuedAt, zone)} · ${hourMinute(queuedAt, zone)}`,
+    ...IN_LINE_COPY.message(check.host, check.recheck, check.place),
+    inLine: check,
+    actions: [
+      {
+        label: COPY.headline.openSite,
+        href: action('sitePage', check.host, { id: check.siteId }).href,
+        primary: true,
+      },
+    ],
+    evidence: null,
+  };
+}
+
+/**
  * A re-check waiting its turn: the check records when it runs, not why, so the limit is named only
  * when this site's re-checks in the past 24 hours have reached it.
  */
@@ -1269,11 +1301,16 @@ function payfailHeadline(v: AccountView): HeadlineView {
 
 /**
  * The one situation the headline names. The design draws each alone; with several at once the
- * order is: money first (a failed payment, a trial in its last 3 days), then what a check found,
- * worst first (a proven fix regressed, a scored crawler newly blocked), then good news (a fix
- * proven), then the quiet week.
+ * order is: money first (a failed payment, a trial in its last 3 days), then a check waiting in line,
+ * then what a check found, worst first (a proven fix regressed, a scored crawler newly blocked), then
+ * good news (a fix proven), then the quiet week.
  */
-function headlineView(v: AccountView, raw: AccountDataset, next?: NextChecks): HeadlineView {
+function headlineView(
+  v: AccountView,
+  raw: AccountDataset,
+  next: NextChecks | undefined,
+  inLine: readonly InLineCheck[],
+): HeadlineView {
   if (v.account.state === 'past_due') return payfailHeadline(v);
   if (v.account.state === 'pro_trial' && v.account.trial_ends_at) {
     const left = calendarDays(v.now, v.account.trial_ends_at, zoneOf(v));
@@ -1281,6 +1318,7 @@ function headlineView(v: AccountView, raw: AccountDataset, next?: NextChecks): H
   }
   const primary = primarySites(v);
   if (primary.length === 0) return day1Headline(v);
+  if (inLine[0]) return inLineHeadline(v, inLine[0]);
   const waiting = waitingHeadline(v);
   if (waiting) return waiting;
   const deferred = deferredHeadline(v, raw, next);
@@ -1459,13 +1497,17 @@ export function proDashboardView(
    * is the viewer's seat (a preview reads as the owner), as on Reports (`ReportsSide.role`).
    */
   role?: SeatRole,
+  /** The places in line of the account's queued checks, by check id (`readPlaces`). */
+  places?: ReadonlyMap<string, number>,
 ): ProDashboardView {
   const v = viewAt(d, viewer);
+  const inLine = inLineChecks(v, places);
   const sites = [...v.d.sites].sort(
     (a, b) => instant(a.created_at) - instant(b.created_at) || a.id.localeCompare(b.id),
   );
-  const headline = headlineView(v, d, next);
+  const headline = headlineView(v, d, next, inLine);
   return {
+    inLine,
     shell: accountShellView(v, 'Sites', { role: role ?? readerRole(v) ?? 'developer' }),
     headline,
     gettingStarted: gettingStarted(v, headline),
@@ -1488,6 +1530,7 @@ export function proDashboardView(
           next: nextCell(v, s, next),
           week: weekCell(v, s),
           weekTone: weekOf(v, s).tone,
+          inLine: inLine.find((c) => c.siteId === s.id) ?? null,
           actions: rowActions(s, c),
         };
       }),

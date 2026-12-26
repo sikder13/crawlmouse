@@ -19,6 +19,8 @@ export type CheckStanding = Pick<
 export interface SiteCheckStatus {
   now: string;
   check: CheckStanding | null;
+  /** A queued big audit's place in line, 1 for the next to start (pipeline/big-line.ts). */
+  place?: number;
 }
 
 /** What the first check's text takes besides the check: the account's zone, and the site's age. */

@@ -114,12 +114,13 @@ const ROUTES: readonly Spec[] = [
     identity: 'signed-in seat covering the site, any role',
     gate: 'member_for_site',
     detail:
-      'Returns the site’s check under way. The check is `readSiteCheck` through the session, the route’s one database request: row security (`is_member_for_site`) hides the site and its checks from a seat outside it, and the route answers 404, as it does to a caller who is not signed in.',
+      'Returns the site’s check under way. The check is `readSiteCheck` through the session, in one database request: row security (`is_member_for_site`) hides the site and its checks from a seat outside it, and the route answers 404, as it does to a caller who is not signed in. After it, and only for a queued check, the open checks are read with the service role, and the answer has this check’s place in line and nothing of another account.',
     check: at('app/api/sites/[id]/status/route.ts', 'readSiteCheck'),
     proof: by(
       'app/api/sites/[id]/status/route.test.ts',
       'the same 404 for a site the caller has no seat on, one outside a scoped seat, a removed seat, a removed site, no such site and a malformed id',
     ),
+    calls: 1,
   },
   {
     path: 'api/sites/[id]/alert-rules',
@@ -1458,13 +1459,13 @@ const ENTRIES: readonly Spec[] = [
     identity: 'signed-in seat, in its viewer account',
     gate: 'member_for_site',
     detail:
-      'The account home: the sites the seat’s scope covers, read by `sitesInScope` through the session. Its three service-role clients read the next check time of those sites alone (`readNextChecks`), the signed-in viewer’s own completed v1 audits, keyed by their user id (`readEarlierAudits`), and whether the viewer account has a Slack destination (`account_slack_last4`, of which only set or not reaches the page).',
+      'The account home: the sites the seat’s scope covers, read by `sitesInScope` through the session. Its four service-role clients read the next check time of those sites alone (`readNextChecks`), the signed-in viewer’s own completed v1 audits, keyed by their user id (`readEarlierAudits`), whether the viewer account has a Slack destination (`account_slack_last4`, of which only set or not reaches the page), and the line of large audits (`readPlaces`, of which only the places of those sites’ own queued checks reach the page).',
     check: at('lib/v2/account/dataset.ts', 'sitesInScope'),
     proof: by(
       PAGES_TEST,
       '/dashboard/v2: a developer sees the client their seat covers alone, and a stranger neither',
     ),
-    calls: 3,
+    calls: 4,
   },
   {
     path: 'apps/web/app/internal/page.tsx',
@@ -1589,7 +1590,8 @@ const ENTRIES: readonly Spec[] = [
     ),
     // The fourth, `siteLinkGate`: whether a new public link may be offered, once the site is the caller's (F-123).
     // The fifth, `readFullRenderControl`: the site's account's full-render count, once the site is the caller's (row 17).
-    calls: 5,
+    // The sixth, `readPlaces`: the place in line of the site's own queued check, once the site is the caller's (issue #588).
+    calls: 6,
   },
   {
     path: 'apps/web/app/sites/[id]/layout.tsx',
@@ -2346,6 +2348,7 @@ const LIBS: readonly Spec[] = [
       'apps/web/app/api/sites/[id]/alert-rules/route.ts',
       'apps/web/app/api/sites/[id]/checks/route.ts',
       'apps/web/app/api/sites/[id]/route.ts',
+      'apps/web/app/api/sites/[id]/status/route.ts',
       'apps/web/app/api/sites/route.ts',
       'apps/web/app/api/takedown/route.ts',
       'apps/web/app/api/unsubscribe/route.ts',

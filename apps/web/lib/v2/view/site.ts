@@ -189,6 +189,8 @@ export interface SiteView {
       checkId: string;
       byStatus: Record<InFlight['status'], { line: string; facts: SiteFacts }>;
     } | null;
+    /** The check under way's place in line, when it is a big audit waiting in one. */
+    place?: number;
   };
   grades: {
     title: string;
@@ -782,7 +784,19 @@ export interface SiteOptions {
    * null when there is no staging site or no secret to sign it with.
    */
   deployHookUrl?: string | null;
+  /** The places in line of the site's queued checks, by check id (`readPlaces`). */
+  places?: ReadonlyMap<string, number>;
 }
+
+/** `{ place }` for a queued check that is in line, `{}` otherwise. */
+const linePlace = (
+  checkId: string | undefined,
+  queued: boolean,
+  places: SiteOptions['places'],
+): { place?: number } => {
+  const place = queued && checkId !== undefined ? places?.get(checkId) : undefined;
+  return place === undefined ? {} : { place };
+};
 
 export function siteView(
   d: AccountDataset,
@@ -795,6 +809,7 @@ export function siteView(
     link = { gate: 'open', hiddenCheckIds: [] },
     deployHookUrl = null,
     features = ALL_SHOWN,
+    places,
   }: SiteOptions = {},
 ): SiteView {
   const v = viewAt(d, viewer);
@@ -987,6 +1002,7 @@ export function siteView(
             },
           }
         : null,
+      ...linePlace(running?.flight.checkId, running?.flight.status === 'queued', places),
       actions: [
         openLatest(!target),
         action('runCheck', 'Run a check now', { id: site.id }),
@@ -1306,6 +1322,8 @@ export interface FirstCheckView {
    * the check is from a later answer about it; null with none under way.
    */
   live: ({ checkId: string } & FirstCheckBase) | null;
+  /** The check's place in line, when it is a big audit waiting in one. */
+  place?: number;
 }
 
 export type SitePageView =
@@ -1351,6 +1369,7 @@ export function sitePage(
         : [action('openAudit', copy.watch, { checkId: latest!.id }, { primary: true })],
       facts,
       live: latest && !again ? { checkId: latest.id, ...base } : null,
+      ...linePlace(latest?.id, state === 'queued', options.places),
     },
   };
 }

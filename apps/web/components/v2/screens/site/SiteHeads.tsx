@@ -1,7 +1,8 @@
 'use client';
 
+import { IN_LINE_COPY } from '../../../../lib/v2/copy/in-line';
 import type { InFlight } from '../../../../lib/v2/view/account';
-import { firstCheckText } from '../../../../lib/v2/view/first-check';
+import { firstCheckText, type SiteCheckStatus } from '../../../../lib/v2/view/first-check';
 import type { FirstCheckView, SiteView } from '../../../../lib/v2/view/site';
 import { ActionControl } from '../account/ActionControl';
 import { Facts } from '../account/Facts';
@@ -10,13 +11,26 @@ import { useCheckNow } from './CheckNow';
 import styles from './SiteScreen.module.css';
 
 /**
+ * The place in line of the page's check (issue #588): the latest answer's, else the one the page was
+ * built with. An answer with none says the check is in no line now.
+ */
+function InLine({ now, built }: { now: SiteCheckStatus | null; built: number | undefined }) {
+  const place = now ? now.place : built;
+  return place === undefined ? null : (
+    <p className={styles.inLine} data-v2-addition="" data-v2-in-line="site">
+      {IN_LINE_COPY.site(place)}
+    </p>
+  );
+}
+
+/**
  * The first check's head: as the page was built, then as the latest answer about the check has it
  * (`CheckNow`). The title and the actions are the page's own.
  */
 export function FirstCheckHead({
   data,
 }: {
-  data: Pick<FirstCheckView, 'title' | 'line' | 'state' | 'actions' | 'facts' | 'live'>;
+  data: Pick<FirstCheckView, 'title' | 'line' | 'state' | 'actions' | 'facts' | 'live' | 'place'>;
 }) {
   const now = useCheckNow(data.live?.checkId);
   const { state, line, facts } = now && data.live ? firstCheckText(data.live, now) : data;
@@ -26,6 +40,7 @@ export function FirstCheckHead({
         <div>
           <h1 className={shared.title}>{data.title}</h1>
           <div className={shared.line}>{line}</div>
+          <InLine now={now} built={data.place} />
         </div>
         <div className={shared.actions}>
           {data.actions.map((a) => (
@@ -54,6 +69,7 @@ export function SiteHead({ header }: { header: SiteView['header'] }) {
             {header.title}
           </h1>
           <div className={shared.line}>{line}</div>
+          <InLine now={now} built={header.place} />
         </div>
         <div className={shared.actions}>
           {header.actions.map((a) => (
