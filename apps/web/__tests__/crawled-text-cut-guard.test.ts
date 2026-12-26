@@ -297,6 +297,11 @@ const INVENTORY: [entry: string, why: string][] = [
       '(CC-20b); every chunk is read. No string is indexed.',
   ],
   [
+    'apps/web/lib/v2/account/fix-rows.ts :: chunks.push(ids.slice(i, i + IDS_PER_REQUEST));',
+    'ARRAY slice of the fix ids a read filters on, IDS_PER_REQUEST at a time (issue #567); every chunk ' +
+      'is read. No string is cut, and the ids are our own, not crawled text.',
+  ],
+  [
     'apps/web/lib/v2/pipeline/rows.ts :: : `${offset.slice(0, 3)}:${offset.slice(3)}`;',
     "Splits a UTC offset Postgres wrote (`+0530` → `+05:30`), matched first by DB_TIMESTAMP; the database's " +
       'own text, not crawled text, and nothing is dropped (CC-20b).',

@@ -19,7 +19,7 @@ export function PlanCard({
 }) {
   return (
     <Card as="section" className={shared.panel}>
-      <CardHead title={plan.title} />
+      <CardHead large title={plan.title} />
       <div className={styles.plan}>
         <div className={styles.planHead}>
           <span className={styles.planName}>{plan.name}</span>

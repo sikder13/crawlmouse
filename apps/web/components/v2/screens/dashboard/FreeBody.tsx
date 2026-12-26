@@ -56,7 +56,7 @@ function Head({ free }: { free: FreeView }) {
 function Sites({ free }: { free: FreeView }) {
   return (
     <Card as="section" className={shared.panel} data-v2-free-sites="">
-      <CardHead title="Sites">
+      <CardHead large title="Sites">
         <span className={shared.sub}>{free.sitesNote}</span>
       </CardHead>
       <Table
@@ -106,7 +106,7 @@ function Sites({ free }: { free: FreeView }) {
 function Fixes({ fixes }: { fixes: NonNullable<FreeView['fixes']> }) {
   return (
     <Card as="section" className={shared.panel} data-v2-free-fixes="">
-      <CardHead title={fixes.title} sub={fixes.line} />
+      <CardHead large title={fixes.title} sub={fixes.line} />
       <ul className={styles.fixes}>
         {fixes.rows.map((r) => (
           <li key={r.key} className={styles.fix} data-v2-free-fix="">
@@ -135,7 +135,7 @@ function Fixes({ fixes }: { fixes: NonNullable<FreeView['fixes']> }) {
 function Pro({ pro }: { pro: FreeView['pro'] }) {
   return (
     <Card as="section" className={shared.panel} data-v2-free-pro="">
-      <CardHead title={pro.title} sub={pro.line}>
+      <CardHead large title={pro.title} sub={pro.line}>
         <ActionControl action={pro.action} size="md" />
         {pro.buy ? <ActionControl action={pro.buy} size="md" /> : null}
       </CardHead>
