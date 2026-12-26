@@ -22,6 +22,10 @@
  * written is written the same, and once the check is finished staging answers false and
  * finish_staged_check {written: false}: a retried step changes nothing.
  *
+ * One big save at a time (issue #574): a save of more than BIG_SAVE_PIECES pieces writes only while it
+ * holds the save lease, one row of the database, and a second one is answered `waiting` until the
+ * first has finished (`takeLease`). A write that takes over SLOW_WRITE_MS is followed by a pause.
+ *
  * The watermark (CC-26b D5, migration 20261112000001): the build reads the site's fixes and their
  * events minutes before persist runs, and a member can mark a fix done in between. The staged `read`
  * names, per fix the build read, the last event it read (`readOfFixes`), and the flushes withhold
@@ -134,14 +138,52 @@ const FLUSHED_ROWS = [
   'changes',
 ] as const satisfies readonly FlushedCollection[];
 /**
- * The most rows one piece writes (F-330), each piece its own request and statement under
- * PostgREST's 8 s timeout. A piece is also bounded by CHUNK_BYTES of JSON. Production's first
- * 2,000-page save wrote its edges in 21 pieces, the slowest 2,257 ms (a2/evidence/prod-2000).
+ * The most link edges or page rows one statement writes (F-330), each piece its own request under
+ * PostgREST's 8 s timeout. A piece is also bounded by CHUNK_BYTES of JSON. It was 2,000 until issue
+ * #574: production's first 2,000-page save wrote its edges in 21 pieces, the slowest 2,257 ms
+ * (a2/evidence/prod-2000), and such writes were slow before the database stopped answering on 25
+ * December. A built check stored with the earlier cut keeps its pieces' boundaries, and each of its
+ * pieces is written in statements of at most this many rows (`writePieces`).
  * Measured on CI in scripts/db/persist-edges.test.ts against a real Postgres with an 8 s timeout.
  */
-export const PIECE_ROWS = 2_000;
+export const PIECE_ROWS = 500;
+/** The most whole rows one staged piece carries; the fixes have their own, tighter cut below. */
+export const STAGED_PIECE_ROWS = 2_000;
 /**
- * The most JSON and the most rows one piece of fixes carries, tighter than CHUNK_BYTES and PIECE_ROWS
+ * A save of more pieces than this, its rows' and its staged ones together, is a big save (issue
+ * #574): one is written at a time across every audit. 50 is about 15,000 link edges on a small
+ * result, or a few hundred fixes with their packets.
+ */
+export const BIG_SAVE_PIECES = 50;
+/**
+ * How long the save lease is held without being renewed. A save renews it every LEASE_RENEW_S as it
+ * writes and once more as a step ends, so this covers one statement (8 s at most), a pause and the
+ * gap between two steps, which reads the built check again. A save that died is waited out this long.
+ */
+export const LEASE_S = 180;
+const LEASE_RENEW_S = 30;
+/** A write slower than this is followed by a pause of PAUSE_MS (issue #574). */
+export const SLOW_WRITE_MS = 2_000;
+export const PAUSE_MS = 2_000;
+/**
+ * The most pauses one step takes: 120 s of them, so that a last step of several hundred slow writes
+ * is not carried past the Inngest route's 800 s by the pauses.
+ */
+export const PAUSES_PER_STEP = 60;
+/**
+ * The save lease's row in `rate_limits`, the table the service role already keeps counters in, so no
+ * schema change is needed. `request_count` holds the second (Unix time, an int4 until 2038) the lease
+ * runs out, which its holder renews it by: a holder whose number is no longer there has lost it. A
+ * lease given back is 0. The window is far ahead so prune_rate_limits, which deletes rows 25 hours
+ * after theirs, leaves it.
+ */
+export const LEASE_TABLE = 'rate_limits';
+export const LEASE_ROW = {
+  bucket_key: 'persist:big-save',
+  window_start: '9999-01-01T00:00:00Z',
+} as const;
+/**
+ * The most JSON and the most rows one piece of fixes carries, tighter than CHUNK_BYTES and STAGED_PIECE_ROWS
  * (issue #568): each fix row holds a packet of about 7 KB, and a site's 3,111 fixes in 1 MB pieces
  * ran past 8 s inside flush_check_chunk. An eighth of that piece's bytes is about 1 s at the rate of
  * 1 MB in 8 s. A fix larger than FIX_PIECE_BYTES alone is a piece of its own, and one larger than
@@ -414,7 +456,7 @@ export function textSlices(value: unknown): { slices: string[]; bytes: number } 
  */
 function stagedRows(
   rows: readonly unknown[],
-  maxRows = PIECE_ROWS,
+  maxRows = STAGED_PIECE_ROWS,
   maxBytes = CHUNK_BYTES,
 ): {
   chunks: unknown[][];
@@ -609,8 +651,126 @@ export function persistCalls(input: PersistInput): PersistCalls {
 /** The event a verification sends (owner rulings Q6, Q7), one of the catalogue's server events. */
 const FIX_CLOSED = 'fix_closed' satisfies (typeof SERVER_EVENTS)[number];
 
+/** The clock a save times its writes by and pauses on. */
+export interface SaveClock {
+  /** Milliseconds since the epoch. */
+  now(): number;
+  sleep(ms: number): Promise<void>;
+}
+const SYSTEM_CLOCK: SaveClock = {
+  now: Date.now,
+  sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+};
+
+/** The save lease, held: `until` is the second it runs out, which the next step holds it by. */
+interface Lease {
+  readonly until: number;
+  /** Extends it once LEASE_RENEW_S have passed since it last was, or now; throws when it is lost. */
+  renew(now?: boolean): Promise<void>;
+  release(): Promise<void>;
+}
+
+/** Whether `calls` is a big save, which holds the save lease while it writes (BIG_SAVE_PIECES). */
+const isBigSave = ({ counts, staged }: PersistCalls): boolean =>
+  Math.ceil((counts.page_results + counts.link_edges) / PIECE_ROWS) + staged.pieces.length >
+  BIG_SAVE_PIECES;
+
 /**
- * Writes pieces [from, to) of `calls`, a request each (F-330). Asks first whether the check may be
+ * The save lease: the one an earlier step of this save held until `held`, or else a free one. Null
+ * while another save holds it.
+ */
+async function takeLease(db: PersistDb, clock: SaveClock, held?: number): Promise<Lease | null> {
+  const seconds = () => Math.floor(clock.now() / 1000);
+  let at = seconds();
+  let until = at + LEASE_S;
+  const kept = held !== undefined && (await db.moveSaveLease(held, until));
+  if (!kept && !(await db.takeSaveLease(at, until))) return null;
+  return {
+    get until() {
+      return until;
+    },
+    async renew(now = false) {
+      const t = seconds();
+      if (!now && t - at < LEASE_RENEW_S) return;
+      if (!(await db.moveSaveLease(until, t + LEASE_S))) {
+        throw new Error('persist: the save lease ran out and another big save may hold it');
+      }
+      at = t;
+      until = t + LEASE_S;
+    },
+    async release() {
+      // One that cannot be given back runs out by itself, and the save's own outcome stands.
+      await db.moveSaveLease(until, 0).catch(() => false);
+    },
+  };
+}
+
+/**
+ * `db` with each write renewing `lease` first, and followed by a pause when it took over
+ * SLOW_WRITE_MS. finish_staged_check is left as it is: nothing is written after it.
+ */
+function pacedDb(db: PersistDb, clock: SaveClock, lease: Lease | null): PersistDb {
+  let pauses = 0;
+  const paced =
+    <A extends unknown[], R>(write: (...args: A) => Promise<R>) =>
+    async (...args: A): Promise<R> => {
+      await lease?.renew();
+      const from = clock.now();
+      const answered = await write(...args);
+      if (clock.now() - from > SLOW_WRITE_MS && pauses < PAUSES_PER_STEP) {
+        pauses += 1;
+        await clock.sleep(PAUSE_MS);
+      }
+      return answered;
+    };
+  return {
+    ...db,
+    insertPageResults: paced(db.insertPageResults),
+    insertEdges: paced(db.insertEdges),
+    clearStagedCheck: paced(db.clearStagedCheck),
+    stageCheckRows: paced(db.stageCheckRows),
+    stageCheckText: paced(db.stageCheckText),
+    stageCheckRowSlice: paced(db.stageCheckRowSlice),
+    beginStagedPersist: paced(db.beginStagedPersist),
+    flushCheckChunk: paced(db.flushCheckChunk),
+    flushCheckRowSlice: paced(db.flushCheckRowSlice),
+    flushCheckColumn: paced(db.flushCheckColumn),
+  };
+}
+
+/**
+ * `write` over the paced database, holding the save lease when `calls` is a big save; `'busy'`, with
+ * nothing written, while another big save holds it. A `write` that throws gives the lease back, and
+ * one that answers says by `goesOn` whether the save has further steps, which keep it (`lease`).
+ */
+async function inTurn<T>(
+  db: PersistDb,
+  calls: PersistCalls,
+  clock: SaveClock,
+  held: number | undefined,
+  write: (db: PersistDb) => Promise<T>,
+  goesOn: (answer: T) => boolean,
+): Promise<'busy' | { answer: T; lease?: number }> {
+  if (!isBigSave(calls)) return { answer: await write(pacedDb(db, clock, null)) };
+  const lease = await takeLease(db, clock, held);
+  if (lease === null) return 'busy';
+  try {
+    const answer = await write(pacedDb(db, clock, lease));
+    if (goesOn(answer)) {
+      await lease.renew(true);
+      return { answer, lease: lease.until };
+    }
+    await lease.release();
+    return { answer };
+  } catch (error) {
+    await lease.release();
+    throw error;
+  }
+}
+
+/**
+ * Writes pieces [from, to) of `calls`, a request each (F-330), or several of at most PIECE_ROWS rows
+ * for a piece of an earlier release's larger cut (issue #574). Asks first whether the check may be
  * written: one that does not exist, or that the built check does not match, throws before any row;
  * one that is not running writes nothing (written already, or refused by the finishing call). Each
  * piece skips a row already written, so a retried step repeats its pieces safely. The check is
@@ -624,9 +784,12 @@ async function writePieces(db: PersistDb, calls: PersistCalls, from: number, to:
   const named = { check_month: target.checkMonth, lineage_id: target.lineageId };
   for (let i = from; i < to; i++) {
     const piece = calls.pieces[i]!;
-    const rows = piece.rows.map((r) => ({ ...r, ...named }));
-    if (piece.table === 'page_results') await db.insertPageResults(rows);
-    else await db.insertEdges(rows);
+    const all = piece.rows.map((r) => ({ ...r, ...named }));
+    // By rows alone: the piece is within its cut's bytes already.
+    for (const rows of rowPieces(all, PIECE_ROWS, Number.MAX_SAFE_INTEGER)) {
+      if (piece.table === 'page_results') await db.insertPageResults(rows);
+      else await db.insertEdges(rows);
+    }
   }
 }
 
@@ -709,20 +872,28 @@ async function saveStaged(db: PersistDb, calls: PersistCalls): Promise<PersistOu
 /**
  * Opens a check that failed persist_failed for its built check to be saved again: staged whole, then
  * begin_staged_persist with `replay`, which in one statement refuses it or puts it back to running.
- * A refusal clears what was staged and changes nothing else. The persist steps then save it.
+ * A refusal clears what was staged and changes nothing else. The persist steps then save it. Staging a
+ * big save is part of it, so it is refused `save_busy`, with nothing staged, while another is writing.
  */
 export async function openReplay(
   db: PersistDb,
   input: PersistInput,
-): Promise<{ opened: true } | { opened: false; refused: ReplayRefusal }> {
+  clock: SaveClock = SYSTEM_CLOCK,
+): Promise<ReplayOpened> {
   const calls = persistCalls(input);
-  // Not staged: the check has been finished since the caller read it.
-  if (!(await stageAll(db, calls))) return { opened: false, refused: 'not_persist_failed' };
-  const { ready, refused = 'not_persist_failed' } = await begin(db, calls, true);
-  if (ready) return { opened: true };
-  await db.clearStagedCheck(calls.checkId);
-  return { opened: false, refused };
+  const open = async (paced: PersistDb): Promise<ReplayOpened> => {
+    // Not staged: the check has been finished since the caller read it.
+    if (!(await stageAll(paced, calls))) return { opened: false, refused: 'not_persist_failed' };
+    const { ready, refused = 'not_persist_failed' } = await begin(paced, calls, true);
+    if (ready) return { opened: true };
+    await paced.clearStagedCheck(calls.checkId);
+    return { opened: false, refused };
+  };
+  const turn = await inTurn(db, calls, clock, undefined, open, () => false);
+  return turn === 'busy' ? { opened: false, refused: 'save_busy' } : turn.answer;
 }
+
+type ReplayOpened = { opened: true } | { opened: false; refused: ReplayRefusal };
 
 /**
  * The staged save, then `fix_closed` for each verification it wrote, as `account:<id>` of the usage
@@ -761,35 +932,41 @@ async function finishCheck(
 /**
  * Persists the built check whole: every piece, then the finishing call (`finishCheck`). When the
  * stored rows fall short of the built check's, every piece is written once more; a second shortfall
- * fails, naming both counts.
+ * fails, naming both counts. It is persistStep with every piece in one step, and has no step to wait
+ * in: a big save throws while another is writing.
  */
 export async function persistBuiltCheck(
   db: PersistDb,
   input: PersistInput,
   send: Sender = sendWithoutRequest,
   verifiedFacts?: ReadVerifiedFacts,
+  clock: SaveClock = SYSTEM_CLOCK,
 ): Promise<PersistOutcome> {
-  const calls = persistCalls(input);
-  for (let attempt = 0; ; attempt++) {
-    await writePieces(db, calls, 0, calls.pieces.length);
-    const short = await shortfallOf(db, calls);
-    if (short === null) return finishCheck(db, calls, input, send, verifiedFacts);
-    if (attempt > 0) throw shortfallError(calls.checkId, short);
+  let at: StepAt = { from: 0 };
+  for (;;) {
+    const whole = { ...at, perStep: Number.MAX_SAFE_INTEGER };
+    const step = await persistStep(db, input, whole, send, verifiedFacts, clock);
+    if (step.next === null) return step.outcome;
+    if (step.waiting) throw new Error('persistBuiltCheck: another big save is writing');
+    at = { from: step.next, restarted: step.restarted, lease: step.lease };
   }
 }
 
 /**
  * What one persist step did: more pieces to write from `next` (from piece 0 again, `restarted`, when
- * the stored rows fell short), or the check's outcome.
+ * the stored rows fell short), or the check's outcome. A big save's step also answers the `lease` its
+ * next step holds the save lease by, or `waiting`: another big save is writing, and it wrote nothing.
  */
 export type PersistStep =
-  | { next: number; restarted: boolean }
+  | { next: number; restarted: boolean; lease?: number; waiting?: true }
   | { next: null; outcome: PersistOutcome };
 
 /** Where a persist step starts: its first piece, and whether the persist has restarted once. */
 export interface StepAt {
   from: number;
   restarted?: boolean;
+  /** The save lease the step before answered. */
+  lease?: number;
   /** Pieces a step; the stored cut's when left out. */
   perStep?: number;
 }
@@ -807,6 +984,7 @@ export async function persistStep(
   at: StepAt,
   send: Sender = sendWithoutRequest,
   verifiedFacts?: ReadVerifiedFacts,
+  clock: SaveClock = SYSTEM_CLOCK,
 ): Promise<PersistStep> {
   const calls = persistCalls(input);
   const { from, restarted = false, perStep = calls.cut.perStep } = at;
@@ -814,14 +992,20 @@ export async function persistStep(
     throw new Error(`persistStep: from ${from} and perStep ${perStep} are not a step`);
   }
   const to = Math.min(calls.pieces.length, from + perStep);
-  await writePieces(db, calls, from, to);
-  if (to < calls.pieces.length) return { next: to, restarted };
-  const short = await shortfallOf(db, calls);
-  if (short !== null) {
-    if (restarted) throw shortfallError(calls.checkId, short);
-    return { next: 0, restarted: true };
-  }
-  return { next: null, outcome: await finishCheck(db, calls, input, send, verifiedFacts) };
+  const write = async (paced: PersistDb): Promise<PersistStep> => {
+    await writePieces(paced, calls, from, to);
+    if (to < calls.pieces.length) return { next: to, restarted };
+    const short = await shortfallOf(paced, calls);
+    if (short !== null) {
+      if (restarted) throw shortfallError(calls.checkId, short);
+      return { next: 0, restarted: true };
+    }
+    return { next: null, outcome: await finishCheck(paced, calls, input, send, verifiedFacts) };
+  };
+  const turn = await inTurn(db, calls, clock, at.lease, write, (step) => step.next !== null);
+  if (turn === 'busy') return { next: from, restarted, waiting: true };
+  const { answer: step, lease } = turn;
+  return step.next === null || lease === undefined ? step : { ...step, lease };
 }
 
 /**
@@ -859,8 +1043,33 @@ function answer(rpc: string, { data, error }: { data: unknown; error: PostgrestE
 }
 
 export function supabasePersistDb(sb: SupabaseClient): PersistDb {
+  /** Sets the lease row's number to `until` where it is equal to, or less than, `than`; whether it did. */
+  const setLease = async (until: number, op: 'eq' | 'lt', than: number): Promise<boolean> => {
+    const set = sb
+      .from(LEASE_TABLE)
+      .update({ request_count: until })
+      .eq('bucket_key', LEASE_ROW.bucket_key)
+      .eq('window_start', LEASE_ROW.window_start)
+      .filter('request_count', op, than)
+      .select('bucket_key');
+    return z.array(z.unknown()).parse(answer(LEASE_TABLE, await set)).length === 1;
+  };
   // Each call names its function here, where the one-writer guard in persist.test.ts reads it.
   return {
+    // Two saves that ask at once: Postgres makes the second wait for the first's row, and then tests
+    // its number again (or, for the first lease ever, finds the row there), so one of them has it.
+    async takeSaveLease(now, until) {
+      if (await setLease(until, 'lt', now)) return true;
+      const made = await sb
+        .from(LEASE_TABLE)
+        .upsert(
+          { ...LEASE_ROW, request_count: until },
+          { onConflict: 'bucket_key,window_start', ignoreDuplicates: true },
+        )
+        .select('bucket_key');
+      return z.array(z.unknown()).parse(answer(LEASE_TABLE, made)).length === 1;
+    },
+    moveSaveLease: (from, until) => setLease(until, 'eq', from),
     stageCheckRows: async (checkId, collection, chunk, rows) =>
       answer(
         STAGE_RPC,

@@ -6,7 +6,8 @@
  * THE STEPS. `open` reads the built file, stages it and puts the check back to running, or answers
  * why it did not; the persist steps are the check function's own (`persistAll`); then `check.finished`
  * is sent, the same event under the same id, and `finalize` removes the built file. An `open` that
- * throws (no built file, say) leaves the check failed as it was.
+ * throws (no built file, say) leaves the check failed as it was. An `open` refused `save_busy`, another
+ * big save being written, is asked again after a sleep, as a persist step is (issue #574).
  *
  * One run per check at a time (`singleton`), and it ends well inside the reaper's bound, so a check
  * found running by a replay's retried `open` was opened by that same run. A run that fails gives the
@@ -14,7 +15,7 @@
  * sent again.
  */
 import { inngest } from './client';
-import { persistAll, sized, type CheckSteps } from './check';
+import { SAVE_WAITS_MAX, SAVE_WAIT_S, persistAll, sized, type CheckSteps } from './check';
 import { checkFinishedEventId, type CheckFinished, type CheckOwner } from './check-events';
 
 export const CHECK_REPLAY_FN_ID = 'crawlmouse.check.replay';
@@ -23,7 +24,12 @@ export const CHECK_REPLAY_FN_ID = 'crawlmouse.check.replay';
 export const REPLAY_FINISH_S = 3600;
 
 /** Why a check is not replayed: nothing of it was changed. */
-export type ReplayRefused = 'not_found' | 'not_persist_failed' | 'site_busy' | 'newer_result';
+export type ReplayRefused =
+  | 'not_found'
+  | 'not_persist_failed'
+  | 'site_busy'
+  | 'newer_result'
+  | 'save_busy';
 
 export type ReplayOpenOutput =
   | { opened: false; refused: ReplayRefused }
@@ -35,6 +41,8 @@ export interface ReplaySteps extends Pick<CheckSteps, 'persist' | 'finalize'> {
 
 export interface ReplayStepTools {
   run<T>(id: string, fn: () => Promise<T>): Promise<T>;
+  /** `ms` milliseconds. */
+  sleep(id: string, ms: number): Promise<void>;
   sendEvent(
     id: string,
     payload: { id: string; name: 'check.finished'; data: CheckFinished },
@@ -52,9 +60,15 @@ export async function runReplay(
   const { step } = ctx;
   const run = <T>(id: string, fn: () => Promise<T>): Promise<T> =>
     step.run(id, async () => sized(id, await fn()));
-  const out = await run('open', () => steps.open(ctx.event.data.checkId));
+  const sleep = (id: string, ms: number) => step.sleep(id, ms);
+  const open = () => steps.open(ctx.event.data.checkId);
+  let out = await run('open', open);
+  for (let k = 1; !out.opened && out.refused === 'save_busy' && k <= SAVE_WAITS_MAX; k++) {
+    await sleep(`open-wait-${k}`, SAVE_WAIT_S * 1000);
+    out = await run(`open-${k}`, open);
+  }
   if (!out.opened) return { status: 'refused', reason: out.refused };
-  await persistAll(run, steps, out.check);
+  await persistAll({ run, sleep }, steps, out.check);
   await step.sendEvent('emit', {
     id: checkFinishedEventId(out.check.checkId),
     name: 'check.finished',
@@ -86,6 +100,7 @@ export function createCheckReplayFn(
           event,
           step: {
             run: <T>(id: string, fn: () => Promise<T>) => step.run(id, fn) as Promise<T>,
+            sleep: (id, ms) => step.sleep(id, ms),
             sendEvent: (id, payload) => step.sendEvent(id, payload),
           },
         },

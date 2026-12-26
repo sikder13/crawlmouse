@@ -293,15 +293,16 @@ export function finishSteps(
     },
 
     // One step of rows from piece `from`; the last step finishes the check (F-330, persistStep).
-    async persist(event, from = 0, restarted = false) {
+    // A big save's step answers its lease for the next, or that it waits its turn (issue #574).
+    async persist(event, from = 0, restarted = false, lease) {
       const step = await persistStep(
         deps.persistDb,
         await storedPersistInput(deps.evidence, event),
-        { from, restarted },
+        { from, restarted, lease },
       );
       return step.next === null
         ? { written: step.outcome.written, next: null }
-        : { written: false, next: step.next, restarted: step.restarted };
+        : { written: false, ...step };
     },
 
     async finalize(event) {
