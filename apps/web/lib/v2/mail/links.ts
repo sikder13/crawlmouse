@@ -11,7 +11,7 @@ import { siteOrigin } from '../../site-url';
 import { auditHref } from '../view/audit-hrefs';
 import { LINK_FLOWS, type LinkFlow } from '../account/link-cookie';
 import { isToken } from '../account/tokens';
-import { signUnsubscribe } from './unsubscribe-token';
+import { signAddressStop, signUnsubscribe } from './unsubscribe-token';
 import type { UnsubscribeKind } from './types';
 
 /** Production's origin: where mail links point when the deployment names none, or names one oddly. */
@@ -119,6 +119,12 @@ export function unsubscribeLinks(
   now: Date,
 ): UnsubscribeLinks {
   const t = signUnsubscribe(secret, seatId, kind, now);
+  return { page: mailUrl(`/unsubscribe?t=${t}`), oneClick: mailUrl(`/api/unsubscribe?t=${t}`) };
+}
+
+/** The day-2 follow-up's stop links (issue #529), for an address by its hash: the same two pages. */
+export function addressStopLinks(secret: string, addressHash: string, now: Date): UnsubscribeLinks {
+  const t = signAddressStop(secret, addressHash, now);
   return { page: mailUrl(`/unsubscribe?t=${t}`), oneClick: mailUrl(`/api/unsubscribe?t=${t}`) };
 }
 

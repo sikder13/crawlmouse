@@ -146,7 +146,7 @@ export function BlogPostScreen({ meta, body, related, checksPublic, ld }: BlogPo
             <h2 className={styles.afterTitle}>Keep reading</h2>
             <ul className={styles.afterCards}>
               {related.map((p) => (
-                <li key={p.slug} className={styles.lift}>
+                <li key={p.slug} className={styles.linkCard}>
                   <Link
                     href={`/blog/${p.slug}` as Route}
                     className={`${styles.cover} ${styles.afterLink}`}
