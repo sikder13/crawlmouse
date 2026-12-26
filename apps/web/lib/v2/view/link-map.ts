@@ -24,7 +24,6 @@ import type { MapDrawing } from './map';
 import { openFixes, type FixPlan } from './free-fixes';
 import { keptUntilOf } from './result';
 import { missingLabel, missingUrls } from './segment/broken';
-import { sectionFixes } from './segment/fixes';
 import { NO_HREFS, SEGMENT_KEYS, SEGMENTS, segmentTab, type SegmentLink } from './segment/frame';
 import { drawingOf } from './segment/structure';
 import type { ViewDataset } from '../fixtures';
@@ -172,17 +171,29 @@ const TEXT_STATE: Record<NonNullable<PageResult['without_js']>['state'], PillVie
 /** The most links listed each way under a selected page (the approved file lists five). */
 const LIST_MAX = 5;
 
+type Links = readonly ViewDataset['link_edges'][number][];
+
+/** `links` by the page at one end, each page's in the order the record lists them. */
+function linksBy(links: Links, end: 'from_url' | 'to_url'): ReadonlyMap<string, Links> {
+  const by = new Map<string, ViewDataset['link_edges'][number][]>();
+  for (const l of links) {
+    const at = by.get(l[end]);
+    if (at) at.push(l);
+    else by.set(l[end], [l]);
+  }
+  return by;
+}
+
 function detailsOf(
   d: ViewDataset,
   check: Check,
   page: PageResult,
+  into: Links,
+  from: Links,
   fixLink: (p: PageResult) => SegmentLink | null,
 ): PageDetails {
   const ai = check.crawlers.filter((c) => c.group !== 'search_engine').length;
-  const edges = d.link_edges.filter((e) => e.check_id === check.id);
-  // In the order the record lists them.
-  const into = edges.filter((e) => e.to_url === page.url);
-  const out = [...new Set(edges.filter((e) => e.from_url === page.url).map((e) => e.to_url))];
+  const out = [...new Set(from.map((e) => e.to_url))];
   // A page's links are listed up to LIST_MAX each way (the approved file lists five, then "7 more"):
   // uncapped, a page with 498 links in pushed the map 12,000px down the page (Q1, r4).
   // "not in this record" is said only when the record holds no more than are listed.
@@ -420,8 +431,13 @@ export function linkMapView(
 
   const byUrl = new Map(records.map((p) => [p.url, p]));
   const live = fixesAsOf(d, check);
+  // The first live fix of each template, in the order of impact.
+  const fixByTemplate = new Map<string, (typeof live)[number]>();
+  for (const f of live)
+    if (f.template_key !== null && !fixByTemplate.has(f.template_key))
+      fixByTemplate.set(f.template_key, f);
   const fixOf = (p: PageResult) =>
-    live.find((x) => x.template_key !== null && x.template_key === p.template_key);
+    p.template_key === null ? undefined : fixByTemplate.get(p.template_key);
   const fixLink = (p: PageResult): SegmentLink | null => {
     const f = fixOf(p);
     return f ? { label: 'Open the fix for this template', href: hrefs.fix?.(f.id) ?? '#' } : null;
@@ -446,16 +462,30 @@ export function linkMapView(
     };
   });
   const details: Record<string, PageDetails> = {};
+  const linksInto = linksBy(links, 'to_url');
+  const linksFrom = linksBy(links, 'from_url');
+  // The first drawn page at each path.
+  const drawnAt = new Map<string, string>();
   for (const n of drawing.nodes) {
+    const path = pathOf(n.id);
+    if (!drawnAt.has(path)) drawnAt.set(path, n.id);
     const r = record(n.id);
-    if (r) details[pathOf(n.id)] = detailsOf(d, check, r, fixLink);
+    if (r)
+      details[path] = detailsOf(
+        d,
+        check,
+        r,
+        linksInto.get(r.url) ?? [],
+        linksFrom.get(r.url) ?? [],
+        fixLink,
+      );
   }
   const order = [...nodes].sort(ORDER).map((n) => n.path);
   // Open first on a page whose fix the reader can open now, so the fix link is worth following.
   const opened = new Set(openFixes(d, check, plan).map((f) => f.id));
   const freeFix = (path: string) => {
-    const r = drawing.nodes.find((n) => pathOf(n.id) === path);
-    const page = r ? record(r.id) : undefined;
+    const id = drawnAt.get(path);
+    const page = id === undefined ? undefined : record(id);
     const f = page ? fixOf(page) : undefined;
     return f !== undefined && opened.has(f.id);
   };
@@ -518,9 +548,10 @@ export function linkMapView(
 
   const keptUntil = keptUntilOf(d, check, asFirstSeen);
   const kept = keptUntil === null ? null : dayTimeUtc(keptUntil);
-  const structureFixes = sectionFixes(d, check, 'structure', plan);
-  const open = structureFixes.open.length;
-  const anyFix = structureFixes.open.length + structureFixes.proCount > 0;
+  // The Structure page's own counts (segment/fixes.ts `sectionFixes`): the map lists none of them.
+  const structureFixes = live.filter((f) => f.section === 'structure');
+  const open = structureFixes.filter((f) => opened.has(f.id)).length;
+  const anyFix = structureFixes.length > 0;
   // With no link read, the counts below are zeros that say nothing.
   const noLinkRead = !isGenerated && !sectionMeasured(check, 'structure');
   return {

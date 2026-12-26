@@ -19,7 +19,8 @@ import { robotsMissOf } from './robots-miss';
 import { answeredOf } from './statuses';
 import { crawlerUpdated } from './redeploy';
 import { ACCOUNT_CLOCK_COLUMNS, clockFromAccountRow } from './account-clock';
-import { loadCheck, withSiteHistory, type EdgeRead } from './load';
+import { loadCheckParts, withSiteHistory, type EdgeRead } from './load';
+import type { FixRead } from './load-fixes';
 import { linksNotAllHeld } from '../view/segment/links-facts';
 
 import {
@@ -91,13 +92,23 @@ async function readyDataset(
   deps: Pick<PublicCheckDeps, 'read' | 'keepHeld'>,
   access: CheckAccess,
   edges: EdgeRead,
-): Promise<CheckDataset> {
-  const [dataset, siteChecks] = await Promise.all([
-    loadCheck(deps.read, access.checkId, edges),
+  fixes: FixRead,
+): Promise<{
+  dataset: CheckDataset;
+  packeted?: ReadonlySet<string>;
+  linksUncounted: boolean;
+}> {
+  const [{ dataset, packeted }, siteChecks] = await Promise.all([
+    loadCheckParts(deps.read, access.checkId, edges, fixes),
     deps.read.rows('checks', 'site_id', [access.siteId]),
   ]);
   keepHeldOnce(deps, dataset, access.checkId, edges);
-  return withSiteHistory(dataset, access.checkId, siteChecks);
+  const own = dataset.checks.find((c) => c.id === access.checkId);
+  return {
+    dataset: withSiteHistory(dataset, access.checkId, siteChecks),
+    ...(packeted && { packeted }),
+    linksUncounted: edges === 'overview' && (own?.coverage?.links_not_all_held ?? null) === null,
+  };
 }
 
 /**
@@ -133,12 +144,16 @@ function stoppedByBackoff(rows: readonly Readonly<Record<string, unknown>>[]): b
   });
 }
 
-/** `edges`: which link edges the page draws (pipeline/load.ts EdgeRead); every edge unless it says. */
+/**
+ * `edges`: which link edges the page draws (pipeline/load.ts EdgeRead); every edge unless it says.
+ * `fixes`: which fixes it shows (pipeline/load-fixes.ts FixRead); every fix unless it says.
+ */
 export async function loadCheckFor(
   deps: PublicCheckDeps,
   id: string,
   viewer: Viewer,
   edges: EdgeRead = 'all',
+  fixes: FixRead = 'all',
 ): Promise<CheckRead | null> {
   const access = await readableCheck(deps, id, viewer);
   if (access === null) return null;
@@ -190,8 +205,8 @@ export async function loadCheckFor(
       answered: reason === 'nothing_read' ? answeredOf(rows) : [],
     };
   }
-  const [dataset, map, tier] = await Promise.all([
-    readyDataset(deps, access, edges),
+  const [{ dataset, packeted, linksUncounted }, map, tier] = await Promise.all([
+    readyDataset(deps, access, edges, fixes),
     storedDrawing(deps.evidence, access.mapPath),
     access.accountId === null ? ('free' as const) : deps.planOf(access.accountId),
   ]);
@@ -211,6 +226,8 @@ export async function loadCheckFor(
     competitors,
     dataset,
     map,
+    ...(packeted && { packeted }),
+    ...(linksUncounted && { linksUncounted: true as const }),
     ...(updated && { crawlerUpdated: true as const }),
   };
 }

@@ -17,7 +17,7 @@ type Params = Promise<{ id: string }>;
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { id } = await params;
-  return checkPageMetadata(id, auditHrefs(id).overview, 'into-errors');
+  return checkPageMetadata(id, auditHrefs(id).overview, 'overview', 'overview');
 }
 
 /**
@@ -30,7 +30,7 @@ export default async function AuditOverviewPage({ params }: { params: Params }) 
   // The theme is read beside the audit, and never fails the page (session-theme.ts). So is the
   // running crawl's breadcrumb, which names a paid reader's own rail (crawl-crumb.ts, note 105).
   const [read, theme, crumb] = await Promise.all([
-    readAudit((await params).id, 'into-errors'),
+    readAudit((await params).id, 'overview', 'overview'),
     sessionTheme(),
     sessionCrawlCrumb(),
   ]);

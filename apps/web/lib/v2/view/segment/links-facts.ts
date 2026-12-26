@@ -430,8 +430,16 @@ export function errorLinkTargets(pages: readonly PageResult[]): string[] {
   return [...new Set(errorRows(pages).flatMap(askedOf))].sort();
 }
 
-/** What the record of a check says about its links and page basics: the door's, screen's and PDF's. */
-export function linksFacts(d: ViewDataset, check: Check): LinksFacts {
+/**
+ * What the record of a check says about its links and page basics: the door's, screen's and PDF's.
+ * `uncounted`: the check stored no `links_not_all_held` and `d` holds only some of its edges, so how
+ * many pages' links the record does not hold in full is not known here, and is not said.
+ */
+export function linksFacts(
+  d: ViewDataset,
+  check: Check,
+  { uncounted = false }: { uncounted?: boolean } = {},
+): LinksFacts {
   const host = siteOf(d, check).host;
   const pages = d.page_results.filter((p) => p.check_id === check.id);
   const edges: LinkEdge[] = d.link_edges.filter((e) => e.check_id === check.id);
@@ -448,6 +456,9 @@ export function linksFacts(d: ViewDataset, check: Check): LinksFacts {
         ? 'unread'
         : 'unrecorded';
 
+  // Each edge's ends are spelled once, not once per error row.
+  const spelled = edges.map((e) => ({ e, from: spell(e.from_url), to: spell(e.to_url) }));
+
   // One row per URL where pages answered an error and status (segment/broken.ts `errorRows`): a page
   // reached by a redirect is shown at its final URL, a final URL the record also holds with the same
   // status is one row, and a second status at that URL is a row of its own.
@@ -456,9 +467,9 @@ export function linksFacts(d: ViewDataset, check: Check): LinksFacts {
     // (`/gone/` against a stored `/gone`): both sides are compared in that spelling.
     const asked = new Set(askedOf({ at, members }));
     const via = members.filter((p) => p.url !== at).map((p) => path(p.url));
-    const into = edges.filter(
-      (e) => asked.has(spell(e.to_url)) && !asked.has(spell(e.from_url)) && e.from_url !== e.to_url,
-    );
+    const into = spelled
+      .filter((s) => asked.has(s.to) && !asked.has(s.from) && s.e.from_url !== s.e.to_url)
+      .map((s) => s.e);
     // Two linking URLs that shorten to one path (`http://host/a`, `https://host/a`) are two pages
     // to the count: each is then shown whole, so the cell lists what the count counts.
     const fromUrls = [...new Set(into.map((e) => e.from_url))];
@@ -620,7 +631,8 @@ export function linksFacts(d: ViewDataset, check: Check): LinksFacts {
     (w) => w.check_id === check.id && w.collection === 'link_edges',
   );
   // Counted when the check was built (e1 note 031); a check stored before then is counted here.
-  const notAllHeld = check.coverage?.links_not_all_held ?? linksNotAllHeld(pages, edges).length;
+  const notAllHeld =
+    check.coverage?.links_not_all_held ?? (uncounted ? 0 : linksNotAllHeld(pages, edges).length);
   const partLinks = [
     heldLinks && linkGap === null
       ? `the record holds ${count(heldLinks.included)} of the ${count(heldLinks.total)} links found`
