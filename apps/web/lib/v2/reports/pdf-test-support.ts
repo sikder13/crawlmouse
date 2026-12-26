@@ -173,6 +173,13 @@ const block: fc.Arbitrary<DocBlock> = fc.oneof(
 
 /** Any `ReportDoc`, with a footer line short enough to leave a page its room. */
 export const anyDoc: fc.Arbitrary<ReportDoc> = fc.record({
+  cover: fc.option(
+    fc.record({
+      title: anyText,
+      rows: fc.array(fc.record({ label: anyText, value: anyText }), { maxLength: 3 }),
+    }),
+    { nil: undefined },
+  ),
   title: anyText,
   lines: fc.array(anyText, { maxLength: 4 }),
   sections: fc.array(fc.record({ heading: anyText, blocks: fc.array(block, { maxLength: 5 }) }), {

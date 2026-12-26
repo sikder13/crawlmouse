@@ -59,7 +59,15 @@ export interface DocSection {
   blocks: DocBlock[];
 }
 
+/** A page before the report: whose report it is, who prepared it and when the site was checked. */
+export interface DocCover {
+  title: string;
+  rows: { label: string; value: string }[];
+}
+
 export interface ReportDoc {
+  /** S-531: only a client report whose agency turned its cover page on has one. */
+  cover?: DocCover;
   title: string;
   /** Under the title: the site, and when it was checked. */
   lines: string[];
@@ -86,9 +94,14 @@ function blockStrings(b: DocBlock): string[] {
   }
 }
 
+/** The strings of a document's cover, in reading order; none for a document without one. */
+export const coverStrings = ({ cover }: Pick<ReportDoc, 'cover'>): string[] =>
+  cover === undefined ? [] : [cover.title, ...cover.rows.flatMap((r) => [r.label, r.value])];
+
 /** Every string a `ReportDoc` holds, in reading order. */
 export function docStrings(doc: ReportDoc): string[] {
   return [
+    ...coverStrings(doc),
     doc.title,
     ...doc.lines,
     ...doc.sections.flatMap((s) => [s.heading, ...s.blocks.flatMap(blockStrings)]),

@@ -306,16 +306,30 @@ describe('the client report document (R-1)', () => {
   it('reads back as the mail shows it; a document made before R-1 has none', () => {
     const s = clientSectionsOf(doc)!;
     expect(s.summary).toHaveLength(4);
-    expect(s.fixes.rows).toEqual([
+    expect(s.fixes!.rows).toEqual([
       [
         'Link the 3 orphan pages from their sections',
         'https://nahltech.com/',
         '30 Oct 2026, 10:01 UTC',
       ],
     ]);
-    expect(s.trend.rows).toHaveLength(2);
+    expect(s.trend!.rows).toHaveLength(2);
     const before: ReportDoc = { ...doc, sections: doc.sections.slice(3) };
     expect(clientSectionsOf(before)).toBeNull();
+  });
+
+  it('S-531: a section left out is in neither the document nor what the mail reads back', () => {
+    const made = withClientSections(base, BAD, S2B, S2A, ['summary', 'trend']);
+    expect(made.sections.map((s) => s.heading)).toEqual([
+      'Fixes shipped since the last report',
+      'Grades',
+    ]);
+    expect(clientSectionsOf(made)).toEqual({
+      summaryHeading: null,
+      summary: [],
+      fixes: clientSectionsOf(doc)!.fixes,
+      trend: null,
+    });
   });
 
   it('its PDF carries the summary, the fixes and the trend as text', async () => {

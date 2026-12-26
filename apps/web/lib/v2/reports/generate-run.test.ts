@@ -17,6 +17,12 @@ import {
 import { ownTestIds } from '../pipeline/test-support/second-check';
 import type { BatchResult } from '@crawlmouse/types/v2';
 import type { CheckReader } from '../pipeline/types';
+import { applyReportOptionsSql } from '../../../__tests__/helpers/report-options-sql';
+import { dateTimeUtc } from '../format';
+import { clientSectionsOf } from './client-report-doc';
+import { DEFAULT_OPTIONS } from './client-report-options';
+import { readReportSetup, saveReportOptions } from './client-report-options-store';
+import { parseStoredDoc } from './share-doc';
 import { REPORTS_BUCKET, reportPath, type ReportDoc, type ReportFile } from './generate';
 import { memoryReportBucket } from './generate-test-support';
 import {
@@ -266,6 +272,111 @@ describe('generateReport', () => {
     expect(shipped.type === 'table' && shipped.rows.map((r) => r[0]).sort()).toEqual(titles.sort());
     const trend = doc.sections[2]!.blocks[0]!;
     expect(trend.type === 'table' && trend.rows).toHaveLength(2);
+  });
+
+  describe('S-531: a client report as its agency set it up', () => {
+    const site = () => ({ siteId, accountId: owner.accountId });
+    /** A pending client report, made with the options stored for its site. */
+    async function clientReport(covers: string[], setup?: GenerateDeps['setup']) {
+      const id = crypto.randomUUID();
+      await db.query(
+        `insert into public.reports (id, account_id, site_id, kind, format, status, made_by, created_at,
+                                     covers_check_ids, scheduled_for, recipient_email, file_state,
+                                     storage_path)
+         values ($1, $2, $3, 'client_report', 'html', 'scheduled', 'report_schedule', now(),
+                 $4::uuid[], now(), 'contact@client.example', 'pending',
+                 public.report_file_path($2, $1, 'html'))`,
+        [id, owner.accountId, siteId, covers],
+      );
+      const memory = memoryReportBucket();
+      const made = await generateReport(
+        {
+          store,
+          bucket: memory.bucket,
+          read,
+          home: HOME,
+          setup: setup ?? ((s) => readReportSetup(adminOver(db), s)),
+        },
+        id,
+      );
+      const file = memory.objects.get(reportPath(owner.accountId, id, 'html'));
+      return { made, doc: file ? parseStoredDoc(file.bytes) : null };
+    }
+    const headings = (doc: ReportDoc | null) => doc?.sections.map((s) => s.heading);
+
+    beforeAll(async () => {
+      await applyReportOptionsSql(db);
+      await db.query(`update public.sites set client_name = 'Built Site Ltd' where id = $1`, [
+        siteId,
+      ]);
+      await db.query(`update public.accounts set name = 'Summit Digital' where id = $1`, [
+        owner.accountId,
+      ]);
+    });
+
+    it('leaves out the sections turned off, of a comparison and of a first report', async () => {
+      const whole = await clientReport([FIRST, SECOND]);
+      expect(headings(whole.doc)).toEqual([
+        'Summary',
+        'Fixes shipped since the last report',
+        'Grade trend',
+        'Grades',
+        'What moved',
+        ...headings(whole.doc)!.slice(5),
+      ]);
+      expect(whole.doc!.cover).toBeUndefined();
+
+      await saveReportOptions(adminOver(db), site(), {
+        ...DEFAULT_OPTIONS,
+        hidden: ['fixes', 'trend', 'changes', 'access', 'nojs'],
+      });
+      const { doc } = await clientReport([FIRST, SECOND]);
+      expect(headings(doc)).toEqual(['Summary', 'Grades', ...headings(whole.doc)!.slice(5)]);
+      // What was not measured is not one of the choices.
+      expect(doc!.notMeasured).toEqual(whole.doc!.notMeasured);
+      expect(headings((await clientReport([FIRST])).doc)).toEqual(['Summary', 'Grades']);
+    });
+
+    it('opens the report with the intro note, a paragraph a line', async () => {
+      await saveReportOptions(adminOver(db), site(), {
+        ...DEFAULT_OPTIONS,
+        introNote: 'Hello.\n\nThis month in short.',
+      });
+      const { doc } = await clientReport([FIRST, SECOND]);
+      expect(doc!.sections[0]).toEqual({
+        heading: 'Introduction',
+        blocks: [
+          { type: 'text', text: 'Hello.' },
+          { type: 'text', text: 'This month in short.' },
+        ],
+      });
+      expect(doc!.sections[1]!.heading).toBe('Summary');
+      // The mail still finds its sections behind the note, and does not repeat the note.
+      const mailed = clientSectionsOf(doc!)!;
+      expect(mailed.summaryHeading).toBe('Summary');
+      expect(JSON.stringify(mailed)).not.toContain('This month in short.');
+    });
+
+    it('puts the cover first, with the client, the agency and when the site was checked', async () => {
+      await saveReportOptions(adminOver(db), site(), { ...DEFAULT_OPTIONS, coverPage: true });
+      const { doc } = await clientReport([FIRST, SECOND]);
+      expect(doc!.cover).toEqual({
+        title: 'Report for Built Site Ltd',
+        rows: [
+          { label: 'Site', value: 'built-site.test' },
+          { label: 'Prepared by', value: 'Summit Digital' },
+          { label: 'Checked', value: dateTimeUtc(second.check.finished_at!) },
+        ],
+      });
+    });
+
+    it('fails the report when the options cannot be read, rather than show a section turned off', async () => {
+      const { made, doc } = await clientReport([FIRST, SECOND], async () => {
+        throw new Error('report options: options read: 57014');
+      });
+      expect(made).toEqual({ outcome: 'failed', reason: 'build_failed' });
+      expect(doc).toBeNull();
+    });
   });
 
   it('marks the row build_failed, with nothing of what was thrown, and stores no file', async () => {

@@ -15,7 +15,7 @@ import { Notice, type NoticeView } from '../account/Notice';
 import { CardHead } from '../account/parts';
 import shared from '../account/AccountScreen.module.css';
 import { MatrixScreen } from './MatrixScreen';
-import { ClientForm, ScheduleForm } from './ReportsForms';
+import { ClientForm, ReportOptionsForm, ReportTemplateForm, ScheduleForm } from './ReportsForms';
 import styles from './AgencyScreen.module.css';
 
 /** Where a contact stands, as a status: its colour and shape (DESIGN-LOCK rule 7). */
@@ -111,6 +111,14 @@ function Change({ change }: { change: NonNullable<ClientReportsView['change']> }
           <ClientForm client={change.client} />
           <ScheduleForm schedule={change.schedule} />
         </div>
+        {change.report ? (
+          <div className={`${shared.two} ${styles.forms} ${styles.reportForms}`}>
+            <ReportOptionsForm options={change.report.options} />
+            {change.report.template ? (
+              <ReportTemplateForm template={change.report.template} />
+            ) : null}
+          </div>
+        ) : null}
       </Card>
     </div>
   );

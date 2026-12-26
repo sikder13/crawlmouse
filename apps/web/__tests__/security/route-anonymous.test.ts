@@ -120,6 +120,10 @@ const ANONYMOUS: Record<
     status: 401,
     body: { code: 'auth_required' },
   },
+  'api/report-files/schedules/site/[siteId]/options': {
+    status: 401,
+    body: { code: 'auth_required' },
+  },
   'api/report-files/schedules/site/[siteId]/resume': {
     status: 401,
     body: { code: 'auth_required' },

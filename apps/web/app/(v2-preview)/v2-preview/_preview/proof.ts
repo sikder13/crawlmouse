@@ -11,7 +11,9 @@
  * facts under it; its sentences and values are a stand-in.
  */
 import { fixture } from '../../../../lib/v2/fixtures';
+import { dateTimeUtc } from '../../../../lib/v2/format';
 import { withClientSections } from '../../../../lib/v2/reports/client-report-doc';
+import { withSetup, type SectionKey } from '../../../../lib/v2/reports/client-report-options';
 import type { ReportDoc } from '../../../../lib/v2/reports/generate';
 import { baselineDoc, compareDoc } from '../../../../lib/v2/reports/generate-doc';
 import { proofView, type ProofView } from '../../../../lib/v2/view/proof';
@@ -109,6 +111,44 @@ const clientReportFixes = (): ReportDoc =>
     NAHLTECH_FIRST,
   );
 
+/**
+ * S-531: the same comparison as `generate-run.ts` stores it for an agency that left "What moved"
+ * out, wrote a note and turned the cover on. The client's and the agency's names and the note are
+ * stand-ins.
+ */
+const clientReportCover = (): ReportDoc => {
+  const dataset = fixture('bad-site');
+  const hidden: SectionKey[] = ['changes'];
+  const at = dataset.checks.find((c) => c.id === BAD_SIXTH)!.finished_at!;
+  return withSetup(
+    withClientSections(
+      compareDoc(
+        { dataset, checkId: BAD_FIFTH },
+        { dataset, checkId: BAD_SIXTH },
+        { home: HOME, hidden },
+      ),
+      dataset,
+      BAD_SIXTH,
+      BAD_FIFTH,
+      hidden,
+    ),
+    {
+      options: {
+        hidden,
+        introNote:
+          'This is the report we go through on our Monday call.\n\nThe robots.txt change is the one to decide first.',
+        coverPage: true,
+      },
+      cover: {
+        client: 'Example Outfitter',
+        host: 'example-outfitter.com',
+        preparedBy: 'Northwind Digital',
+      },
+    },
+    dateTimeUtc(at),
+  );
+};
+
 export const PROOF_PREVIEWS = {
   /** A compare of two checks: both grades moved, and what the later check found changed. */
   '/v2-preview/screens/proof': compare(),
@@ -120,6 +160,8 @@ export const PROOF_PREVIEWS = {
   '/v2-preview/screens/proof/client-report': clientReport(),
   /** R-1: a client report's sections with one fix shipped and a trend of two checks. */
   '/v2-preview/screens/proof/client-report/fixes': clientReportFixes(),
+  /** S-531: a client report with a cover page, an intro note and one section left out. */
+  '/v2-preview/screens/proof/client-report/cover': clientReportCover(),
 } as const satisfies Record<string, ReportDoc>;
 
 export type ProofPreview = keyof typeof PROOF_PREVIEWS;

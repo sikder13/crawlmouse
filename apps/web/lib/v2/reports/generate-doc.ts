@@ -25,6 +25,7 @@ import { linksView, type BasicsColumnView, type ErrorRowView } from '../view/seg
 import { nojsView } from '../view/segment/nojs';
 import { signalsView } from '../view/segment/signals';
 import { structureView } from '../view/segment/structure';
+import type { SectionKey } from './client-report-options';
 import type { DocBlock, DocSection, DocSide, ReportDoc } from './generate';
 import { fixProofCard, proofCardLines } from '../view/fix-proof-card';
 
@@ -37,7 +38,15 @@ export interface CheckRecords {
 export interface DocOptions {
   /** The home page's address, which the footer links. */
   home: string;
+  /** S-531: the sections a client report leaves out. What was not measured is not one of them. */
+  hidden?: readonly SectionKey[];
 }
+
+/** The sections of `keyed` that `options` does not hide, in order. */
+const shownOf = (
+  { hidden = [] }: DocOptions,
+  keyed: readonly (readonly [SectionKey, DocSection])[],
+): DocSection[] => keyed.filter(([key]) => !hidden.includes(key)).map(([, section]) => section);
 
 const PLAN = { plan: 'pro' } as const;
 
@@ -307,7 +316,11 @@ export function baselineDoc(records: CheckRecords, options: DocOptions): ReportD
   return {
     title: COPY.baselineTitle,
     lines: linesOf(p),
-    sections: [gradesSection(p), accessSection(p), headOf(p.nojs.frame.title, p.nojs.headline, [])],
+    sections: shownOf(options, [
+      ['grades', gradesSection(p)],
+      ['access', accessSection(p)],
+      ['nojs', headOf(p.nojs.frame.title, p.nojs.headline, [])],
+    ]),
     notMeasured: notMeasuredOf(p),
     footer: footerOf(p, options),
   };
@@ -410,18 +423,29 @@ export function compareDoc(
     title: COPY.compareTitle,
     lines: [is.result.domain, dateOf(earlier.id), dateOf(later.id)],
     sections: [
-      {
-        heading: COPY.grades,
-        blocks: gradePairs(was, is, { before: dateOf(earlier.id), after: dateOf(later.id) }),
-      },
-      {
-        heading: COPY.changes,
-        blocks: between.flatMap((c) => {
-          const page = changesView(after.dataset, c.id, { ...PLAN, rerun: false });
-          const dates = { before: dateOf(c.previous_check_id), after: dateOf(c.id) };
-          return [text(page.headline.title), ...page.rows.flatMap((r) => changeBlocks(r, dates))];
-        }),
-      },
+      ...shownOf(options, [
+        [
+          'grades',
+          {
+            heading: COPY.grades,
+            blocks: gradePairs(was, is, { before: dateOf(earlier.id), after: dateOf(later.id) }),
+          },
+        ],
+        [
+          'changes',
+          {
+            heading: COPY.changes,
+            blocks: between.flatMap((c) => {
+              const page = changesView(after.dataset, c.id, { ...PLAN, rerun: false });
+              const dates = { before: dateOf(c.previous_check_id), after: dateOf(c.id) };
+              return [
+                text(page.headline.title),
+                ...page.rows.flatMap((r) => changeBlocks(r, dates)),
+              ];
+            }),
+          },
+        ],
+      ]),
       ...earlierGaps(was),
     ],
     notMeasured: notMeasuredOf(is),

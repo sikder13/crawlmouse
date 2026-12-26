@@ -509,6 +509,21 @@ const ROUTES: readonly Spec[] = [
     calls: 1,
   },
   {
+    path: 'api/report-files/schedules/site/[siteId]/options',
+    v2: true,
+    identity: 'signed-in seat covering the site',
+    gate: 'seat_may',
+    action: 'schedule_report',
+    detail:
+      'Writes what the client’s report shows, and the account’s templates of it, after `is_member_for_site` and `seat_may(schedule_report)`; each statement names the site’s account.',
+    check: at('app/api/report-files/schedules/site/[siteId]/options/route.ts', 'seat_may'),
+    proof: by(
+      'app/api/report-files/schedules/site/[siteId]/options/route.test.ts',
+      'refuses a developer whose seat covers the site: 403 role_refused, nothing written',
+    ),
+    calls: 1,
+  },
+  {
     path: 'api/report-files/schedules/site/[siteId]/resume',
     v2: true,
     identity: 'signed-in seat covering the site',
@@ -2313,6 +2328,7 @@ const LIBS: readonly Spec[] = [
       'apps/web/app/api/report-files/pause/route.ts',
       'apps/web/app/api/report-files/schedules/site/[siteId]/client/route.ts',
       'apps/web/app/api/report-files/schedules/site/[siteId]/confirm/route.ts',
+      'apps/web/app/api/report-files/schedules/site/[siteId]/options/route.ts',
       'apps/web/app/api/report-files/schedules/site/[siteId]/resume/route.ts',
       'apps/web/app/api/report-files/schedules/site/[siteId]/route.ts',
       'apps/web/app/api/reports/[slug]/claim/route.ts',

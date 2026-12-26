@@ -4,7 +4,8 @@ import { Button } from '../../Button';
 import { Field } from '../../Field';
 import { Select } from '../../Select';
 import { CLIENT_REPORTS_COPY } from '../../../../lib/v2/copy/client-reports';
-import type { ClientChangeView } from '../../../../lib/v2/view/agency-reports';
+import { NOTE_MAX } from '../../../../lib/v2/reports/client-report-options';
+import type { ClientChangeView, ReportFormsView } from '../../../../lib/v2/view/agency-reports';
 import { PostForm } from '../account/PostForm';
 import styles from './AgencyScreen.module.css';
 
@@ -40,6 +41,88 @@ export function ClientForm({ client }: { client: ClientChangeView['client'] }) {
       ) : null}
       <div>
         <Button type="submit">{F.saveClient}</Button>
+      </div>
+    </PostForm>
+  );
+}
+
+/** S-531: the report's sections, its intro note, its cover page, and a name to keep them under. */
+export function ReportOptionsForm({ options }: { options: ReportFormsView['options'] }) {
+  return (
+    <PostForm action={options.action} method={options.method} className={styles.form}>
+      <h3 className={styles.legend}>{F.reportLegend}</h3>
+      <div
+        className={styles.stack}
+        role="group"
+        aria-label={F.reportLegend}
+        aria-describedby="report-sections-hint"
+      >
+        {options.sections.map((s) => (
+          <label key={s.name} className={styles.check}>
+            <input type="checkbox" name={s.name} defaultChecked={s.shown} />
+            <span>{s.label}</span>
+          </label>
+        ))}
+      </div>
+      <p id="report-sections-hint" className={styles.hint}>
+        {F.sectionsHint}
+      </p>
+      <label className={styles.check}>
+        <input type="checkbox" name="coverPage" defaultChecked={options.cover} />
+        <span>{F.cover}</span>
+      </label>
+      <div className={`${styles.stack} ${styles.wide}`}>
+        <label htmlFor="report-note" className={styles.label}>
+          {F.note}
+        </label>
+        <textarea
+          id="report-note"
+          name="introNote"
+          rows={5}
+          maxLength={NOTE_MAX}
+          className={styles.text}
+          defaultValue={options.note}
+          aria-describedby="report-note-hint"
+        />
+      </div>
+      <p id="report-note-hint" className={styles.hint}>
+        {F.noteHint}
+      </p>
+      <Field
+        id="report-template-name"
+        label={F.templateName}
+        name="templateName"
+        autoComplete="off"
+        describedBy="report-template-name-hint"
+      />
+      <p id="report-template-name-hint" className={styles.hint}>
+        {F.templateNameHint}
+      </p>
+      <div>
+        <Button type="submit">{F.saveReport}</Button>
+      </div>
+    </PostForm>
+  );
+}
+
+/** S-531: one of the account's templates, copied to this client. */
+export function ReportTemplateForm({
+  template,
+}: {
+  template: NonNullable<ReportFormsView['template']>;
+}) {
+  return (
+    <PostForm action={template.action} method={template.method} className={styles.form}>
+      <h3 className={styles.legend}>{F.templateLegend}</h3>
+      <Select
+        id="report-template"
+        label={F.template}
+        name="templateId"
+        options={template.templates}
+      />
+      <p className={styles.hint}>{F.templateHint}</p>
+      <div>
+        <Button type="submit">{F.applyTemplate}</Button>
       </div>
     </PostForm>
   );

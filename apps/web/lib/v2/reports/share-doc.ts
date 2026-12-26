@@ -29,6 +29,12 @@ const Block = z.discriminatedUnion('type', [
 ]);
 
 const Doc = z.strictObject({
+  cover: z
+    .strictObject({
+      title: z.string(),
+      rows: z.array(z.strictObject({ label: z.string(), value: z.string() })),
+    })
+    .optional(),
   title: z.string(),
   lines: z.array(z.string()),
   sections: z.array(z.strictObject({ heading: z.string(), blocks: z.array(Block) })),

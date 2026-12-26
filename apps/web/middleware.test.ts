@@ -361,6 +361,7 @@ describe('a state-changing API request from another site is refused before the r
       'api/report-files/schedules/site/[siteId]',
       'api/report-files/schedules/site/[siteId]/client',
       'api/report-files/schedules/site/[siteId]/confirm',
+      'api/report-files/schedules/site/[siteId]/options',
       'api/report-files/schedules/site/[siteId]/resume',
       'api/reports',
       'api/reports/[slug]/claim',

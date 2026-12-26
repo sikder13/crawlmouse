@@ -55,6 +55,22 @@ describe('the client report PDF pages (R-1)', () => {
     }
   });
 
+  it('S-531: the cover has the first page to itself, and the note opens the report on the second', async () => {
+    const doc = PROOF_PREVIEWS['/v2-preview/screens/proof/client-report/cover'];
+    const [cover, second] = await pagesOf(doc);
+    const has = (page: string | undefined, s: string) => page!.includes(`: ${s}\n`);
+    for (const s of ['Report for Example Outfitter', 'Prepared by', 'Northwind Digital']) {
+      expect([has(cover, s), has(second, s)], s).toEqual([true, false]);
+    }
+    for (const s of [doc.title, 'Introduction', C.summary]) {
+      expect([has(cover, s), has(second, s)], s).toEqual([false, true]);
+    }
+    expect(second!.indexOf(': Introduction\n')).toBeLessThan(second!.indexOf(`: ${C.summary}\n`));
+    // The cover adds its page and no other.
+    const bare = await pagesOf({ ...doc, cover: undefined });
+    expect(bare).toHaveLength((await pagesOf(doc)).length - 1);
+  });
+
   it.each(REPORTS)(
     '%s: the first page opens with the summary, the fixes shipped and the trend, inside the page',
     async (_, path) => {

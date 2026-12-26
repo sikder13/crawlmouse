@@ -40,7 +40,10 @@ import {
   type CheckRecords,
   type DocOptions,
 } from './generate-doc';
+import { findCheck } from '../dataset-lookups';
+import { dateTimeUtc } from '../format';
 import { withClientSections } from './client-report-doc';
+import { DEFAULT_OPTIONS, withSetup, type ReportSetup } from './client-report-options';
 import { renderPdf } from './pdf';
 
 /**
@@ -100,6 +103,12 @@ export interface GenerateDeps {
   read: CheckReader;
   /** The home page's address, for a document's footer. */
   home: string;
+  /**
+   * What the agency chose for the client a report is about (S-531); a client report is whole, with
+   * no note and no cover, when this is absent. A throw fails the report rather than showing a
+   * section the agency turned off.
+   */
+  setup?: (site: { siteId: string; accountId: string }) => Promise<ReportSetup>;
 }
 
 export type Generated =
@@ -159,7 +168,11 @@ async function compareDocOf(
 }
 
 /** The bytes of `row`'s file. */
-async function build(read: CheckReader, row: ReportRow, options: DocOptions): Promise<Uint8Array> {
+async function build(
+  { read, home, setup }: Pick<GenerateDeps, 'read' | 'home' | 'setup'>,
+  row: ReportRow,
+): Promise<Uint8Array> {
+  const options: DocOptions = { home };
   const [checkId] = row.covers_check_ids as [string, ...string[]];
   const made = `${row.kind} ${row.format}`;
   switch (made) {
@@ -171,8 +184,23 @@ async function build(read: CheckReader, row: ReportRow, options: DocOptions): Pr
     }
     case 'client_report html': {
       // R-1: the summary, the fixes verified since the last report and the grade trend, first.
-      const { doc, later, earlierId } = await compareDocOf(read, row, options);
-      return text(JSON.stringify(withClientSections(doc, later.dataset, later.checkId, earlierId)));
+      // S-531: without the sections the agency turned off, behind its note and its cover.
+      const chosen = (await setup?.({ siteId: row.site_id, accountId: row.account_id })) ?? {
+        options: DEFAULT_OPTIONS,
+        cover: null,
+      };
+      const { hidden } = chosen.options;
+      const { doc, later, earlierId } = await compareDocOf(read, row, { ...options, hidden });
+      const { finished_at } = findCheck(later.dataset, later.checkId);
+      return text(
+        JSON.stringify(
+          withSetup(
+            withClientSections(doc, later.dataset, later.checkId, earlierId, hidden),
+            chosen,
+            finished_at === null ? null : dateTimeUtc(finished_at),
+          ),
+        ),
+      );
     }
     case 'raw_export csv':
       return text(pagesCsv(await loadCheck(read, checkId), checkId));
@@ -216,7 +244,7 @@ export async function generateReport(deps: GenerateDeps, reportId: string): Prom
 
   let bytes: Uint8Array;
   try {
-    bytes = await build(deps.read, row, { home: deps.home });
+    bytes = await build(deps, row);
   } catch {
     return fail('build_failed');
   }

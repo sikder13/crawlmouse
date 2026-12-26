@@ -23,6 +23,7 @@ import { captureServerEvent } from '../../analytics-server';
 import { siteUrl } from '../../site-url';
 import { agencyCaptureWithoutRequest } from '../agency/events';
 import { supabaseCheckReader } from '../pipeline/load';
+import { readReportSetup } from '../reports/client-report-options-store';
 import { generateReport, supabaseReportBucket, supabaseReportStore } from '../reports/generate-run';
 import { renderPdf } from '../reports/pdf';
 import { supabaseShareFiles } from '../reports/share-store';
@@ -87,6 +88,7 @@ export function productionReportMailHandlers(env: Env): ReportMailHandlers {
             bucket: supabaseReportBucket(sb),
             read: supabaseCheckReader(sb),
             home: siteUrl('/'),
+            setup: (site) => readReportSetup(sb, site),
           },
           reportId,
         ),

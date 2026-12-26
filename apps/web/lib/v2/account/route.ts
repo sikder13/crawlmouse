@@ -181,6 +181,14 @@ export const NOTICE_CODES = [
   'report_confirmed',
   'report_paused',
   'report_link_gone',
+  // what a client's report shows, and the account's templates of it (S-531)
+  'report_options_saved',
+  'report_options_invalid',
+  'report_options_unavailable',
+  'report_template_saved',
+  'report_template_used',
+  'report_template_gone',
+  'report_templates_full',
   // any body the route could not read
   'invalid',
   // a form posted without the method it means (`meantMethod`)

@@ -18,6 +18,7 @@ import { fixesAsOf, findCheck, type ViewDataset } from '../dataset-lookups';
 import { dateTimeUtc } from '../format';
 import { coverageLine } from '../view/ticket';
 import { count, plural } from '../words';
+import type { SectionKey } from './client-report-options';
 import type { DocSection, ReportDoc } from './generate';
 
 /** The most checks the trend shows. */
@@ -214,22 +215,25 @@ export function gradeTrend(d: Pick<ViewDataset, 'checks'>, now: Check): TrendRow
     }));
 }
 
-/** The three sections, in the order the report shows them. */
+/** The three sections, in the order the report shows them, without those of `hidden` (S-531). */
 export function clientReportSections(
   d: Records,
   checkId: string,
   earlierCheckId: string | null,
+  hidden: readonly SectionKey[] = [],
 ): DocSection[] {
   const now = findCheck(d as ViewDataset, checkId);
   const earlier = earlierCheckId === null ? null : findCheck(d as ViewDataset, earlierCheckId);
   const shipped = earlier === null ? null : fixesVerifiedBetween(d, earlier, now);
   const trend = gradeTrend(d, now);
-  return [
+  const sections: (DocSection & { key: SectionKey })[] = [
     {
+      key: 'summary',
       heading: C.summary,
       blocks: summarySentences(d, now, earlier).map((text) => ({ type: 'text', text })),
     },
     {
+      key: 'fixes',
       heading: C.fixesShipped,
       blocks:
         shipped === null
@@ -246,6 +250,7 @@ export function clientReportSections(
               ],
     },
     {
+      key: 'trend',
       heading: C.trend,
       blocks:
         trend.length <= 1
@@ -260,6 +265,9 @@ export function clientReportSections(
             ],
     },
   ];
+  return sections
+    .filter(({ key }) => !hidden.includes(key))
+    .map(({ heading, blocks }) => ({ heading, blocks }));
 }
 
 /** `doc` with the client sections first, straight after its title and the lines under it. */
@@ -268,10 +276,11 @@ export function withClientSections(
   d: Records,
   checkId: string,
   earlierCheckId: string | null,
+  hidden: readonly SectionKey[] = [],
 ): ReportDoc {
   return {
     ...doc,
-    sections: [...clientReportSections(d, checkId, earlierCheckId), ...doc.sections],
+    sections: [...clientReportSections(d, checkId, earlierCheckId, hidden), ...doc.sections],
   };
 }
 
@@ -283,11 +292,12 @@ export interface ClientTable {
   rows: string[][];
 }
 
+/** The client sections a document holds; null for one its agency left out (S-531). */
 export interface ClientSections {
-  summaryHeading: string;
+  summaryHeading: string | null;
   summary: string[];
-  fixes: ClientTable;
-  trend: ClientTable;
+  fixes: ClientTable | null;
+  trend: ClientTable | null;
 }
 
 function tableOf(section: DocSection | undefined): ClientTable | null {
@@ -303,24 +313,21 @@ function tableOf(section: DocSection | undefined): ClientTable | null {
 }
 
 /**
- * The client sections of a stored document, for the mail; null for a document that has none (one
- * made before R-1), which the mail then shows as before.
+ * The client sections of a stored document, for the mail, each found by its heading; null for a
+ * document that has none (one made before R-1, or one with the three left out), which the mail then
+ * shows without them.
  */
 export function clientSectionsOf(doc: ReportDoc): ClientSections | null {
-  const [summary, fixes, trend] = doc.sections;
-  if (
-    summary?.heading !== C.summary ||
-    fixes?.heading !== C.fixesShipped ||
-    trend?.heading !== C.trend
-  ) {
-    return null;
-  }
+  const at = (heading: string) => doc.sections.find((s) => s.heading === heading);
+  const [summary, fixes, trend] = [at(C.summary), at(C.fixesShipped), at(C.trend)];
+  if (!summary && !fixes && !trend) return null;
   const f = tableOf(fixes);
   const t = tableOf(trend);
-  if (f === null || t === null) return null;
+  // A section that is there and holds neither a table nor a sentence is not one this file made.
+  if ((fixes && f === null) || (trend && t === null)) return null;
   return {
-    summaryHeading: summary.heading,
-    summary: summary.blocks.flatMap((b) => (b.type === 'text' ? [b.text] : [])),
+    summaryHeading: summary?.heading ?? null,
+    summary: (summary?.blocks ?? []).flatMap((b) => (b.type === 'text' ? [b.text] : [])),
     fixes: f,
     trend: t,
   };

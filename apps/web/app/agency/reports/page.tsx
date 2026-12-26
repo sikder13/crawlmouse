@@ -12,7 +12,8 @@ import { loadViewer } from '@/lib/v2/account/viewer';
 import { readClientReports } from '@/lib/v2/agency/client-reports-read';
 import { CLIENT_REPORTS_PAGE } from '@/lib/v2/agency/schedules';
 import { noticeLine } from '@/lib/v2/copy/notices';
-import { agencyReportsView } from '@/lib/v2/view/agency-reports';
+import { readReportSettings } from '@/lib/v2/reports/client-report-options-store';
+import { agencyReportsView, withReportForms } from '@/lib/v2/view/agency-reports';
 import { loginPath } from '@/lib/auth/login-path';
 
 // Read per request: a build with the flag off would otherwise prerender this page as its 404.
@@ -48,19 +49,28 @@ export default async function ClientReportsPage({
   const { account, seat, accounts } = r.viewer;
   const session = await supabaseServer();
   const read = await readAccount(session, account.id, seat.id, new Date());
-  const { d, side } = await readClientReports({ session, admin: supabaseAdmin() }, read.d);
+  const admin = supabaseAdmin();
+  const { d, side } = await readClientReports({ session, admin }, read.d);
   const query = await searchParams;
+  const client = typeof query.client === 'string' ? query.client : null;
+  const data = agencyReportsView(
+    d,
+    read.viewer,
+    client === null ? {} : { client },
+    CLIENT_REPORTS_PAGE,
+    side,
+    { accounts },
+  );
+  // S-531: read only for a client whose forms the view opened, one the caller's own session read
+  // and may schedule.
+  const settings =
+    client !== null && data.kind === 'reports' && data.change
+      ? await readReportSettings(admin, { siteId: client, accountId: account.id })
+      : null;
   return (
     <LiveActions>
       <ClientReportsScreen
-        data={agencyReportsView(
-          d,
-          read.viewer,
-          typeof query.client === 'string' ? { client: query.client } : {},
-          CLIENT_REPORTS_PAGE,
-          side,
-          { accounts },
-        )}
+        data={client !== null && settings ? withReportForms(data, client, settings) : data}
         notice={noticeLine(query, account.timezone)}
       />
     </LiveActions>

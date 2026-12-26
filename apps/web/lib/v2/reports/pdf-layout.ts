@@ -1,6 +1,6 @@
 /**
- * A `ReportDoc` laid out on A4 pages (CC-31 D6): the title and the lines under it, each section's
- * blocks, the not-measured list, and on each page the footer line and the page's number.
+ * A `ReportDoc` laid out on A4 pages (CC-31 D6): its cover on a page of its own when it has one
+ * (S-531), the title and the lines under it, each section's blocks, the not-measured list, and on each page the footer line and the page's number.
  *
  * `drawDoc` draws through a `PdfSink` and holds no PDF library, so a test can record what is drawn.
  * Each piece of text it draws names the string it comes from (`source`, the string's place in
@@ -18,7 +18,7 @@
  * when they do not, the heading is kept with the paragraph's first lines and the paragraph runs on,
  * so a paragraph that fits a page alone can still be split there.
  */
-import type { DocBlock, DocSide, ReportDoc } from './generate';
+import { coverStrings, type DocBlock, type DocSide, type ReportDoc } from './generate';
 
 export type Face = 'regular' | 'semibold' | 'mono';
 export type Tone = 'ink' | 'muted';
@@ -260,6 +260,11 @@ class Flow {
     });
   }
 
+  /** What follows starts a new page, whatever room is left on this one. */
+  endPage(): void {
+    this.newPage();
+  }
+
   /** Moves to a new page when `height` does not fit what is left of this one and would fit a whole one. */
   keep(height: number): void {
     if (height > this.room && height <= this.fullPage && this.y > MARGIN.top) this.newPage();
@@ -479,17 +484,27 @@ function block(flow: Flow, measure: Measure, sources: Sources, b: DocBlock, firs
 /** Lays `doc` out and draws it through `sink`. */
 export function drawDoc(doc: ReportDoc, measure: Measure, sink: PdfSink): void {
   const sources = new Sources();
-  const title = sources.take();
-  const lines = doc.lines.map(() => sources.take());
   // The footer is drawn on each page from the first, so its place is counted ahead: it follows
-  // each section's strings and the not-measured list.
+  // the cover's strings, each section's and the not-measured list.
   const footerSource =
+    coverStrings(doc).length +
     1 +
     doc.lines.length +
     doc.sections.reduce((n, s) => n + 1 + s.blocks.reduce((m, b) => m + stringsIn(b), 0), 0) +
     doc.notMeasured.length;
   const flow = new Flow(sink, measure, { ...doc.footer, source: footerSource });
 
+  // S-531: the cover has the first page to itself.
+  if (doc.cover) {
+    flow.paragraph(doc.cover.title, sources.take(), STYLE.title);
+    flow.space(GAP.section);
+    flow.rule();
+    block(flow, measure, sources, { type: 'facts', rows: doc.cover.rows });
+    flow.endPage();
+  }
+
+  const title = sources.take();
+  const lines = doc.lines.map(() => sources.take());
   flow.paragraph(doc.title, title, STYLE.title);
   flow.space(2);
   doc.lines.forEach((line, i) => flow.paragraph(line, lines[i]!, STYLE.line));

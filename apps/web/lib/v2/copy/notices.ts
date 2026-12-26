@@ -10,6 +10,8 @@ import { ALERTS_SENDER } from '../../auth/constants';
 import type { Addition } from '../copy-registry';
 import { dayDate, weekdayTimeZoned } from '../format';
 import { noticeOf, type NoticeCode } from '../account/route';
+import { NOTE_MAX, TEMPLATE_NAME_MAX, TEMPLATES_MAX } from '../reports/client-report-options';
+import { count } from '../words';
 import { SUPPORT_EMAIL } from './support';
 
 const NEXT_CHECK = 'the next check confirms the fix or reopens it.';
@@ -173,6 +175,18 @@ export const NOTICE_LINES: Record<NoticeCode, (at: string | null) => string> = {
   report_paused: () =>
     `Paused. No more reports are sent. They start again only if you are asked to confirm again and do; you are asked at most once in ${REASK_WINDOW_DAYS} days.`,
   report_link_gone: () => 'This link can no longer be used: it was replaced or has expired.',
+  report_options_saved: () => 'Saved. This client’s next report is made this way.',
+  report_options_invalid: () =>
+    `Nothing was changed. Keep at least one of Summary, Fixes shipped, Grade trend and Grades, the intro note within ${count(NOTE_MAX)} characters, and a template’s name within ${count(TEMPLATE_NAME_MAX)}.`,
+  report_options_unavailable: () =>
+    'Report options cannot be saved yet, so nothing was changed. Try again later.',
+  report_template_saved: () =>
+    'Saved for this client, and kept as a template for the account’s other clients.',
+  report_template_used: () =>
+    'The template was used for this client. Its next report is made this way.',
+  report_template_gone: () => 'That template is not there, so nothing was changed.',
+  report_templates_full: () =>
+    `Nothing was changed: the account has its ${count(TEMPLATES_MAX)} templates. Save under a name in use to replace that one.`,
   invalid: () => 'That request was not understood, so nothing was changed.',
   method_not_allowed: () => 'That form could not be sent that way. Reload the page and try again.',
 };

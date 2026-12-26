@@ -52,7 +52,7 @@ export interface ClientReportInput {
   footer: string;
   shareToken: string;
   pauseToken: string;
-  /** R-1's three sections of the document, or null for a document that has none. */
+  /** R-1's sections the document holds, or null for a document that has none. */
   sections?: ClientSections | null;
   /** The report as a PDF, or null when the mail goes with the link only. */
   attachment?: MailAttachment | null;
@@ -115,9 +115,12 @@ export const clientReport: Template<ClientReportInput> = (input) => {
   const footer = line(input.footer);
   const s = input.sections ?? null;
   const summary = s === null ? [] : s.summary.map(line);
-  const summaryHeading = s === null ? null : line(s.summaryHeading);
-  const tables =
-    s === null ? [] : [shown(s.fixes, MAIL_FIX_ROWS), shown(s.trend, s.trend.rows.length)];
+  const summaryHeading = s === null || s.summaryHeading === null ? null : line(s.summaryHeading);
+  // A section the agency left out of the report (S-531) is not in its mail.
+  const tables = [
+    ...(s?.fixes ? [shown(s.fixes, MAIL_FIX_ROWS)] : []),
+    ...(s?.trend ? [shown(s.trend, s.trend.rows.length)] : []),
+  ];
   const attachment = input.attachment ?? null;
   const attached = attachment === null ? null : attachedLine(attachment.filename);
   return {

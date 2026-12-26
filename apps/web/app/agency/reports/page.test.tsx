@@ -22,7 +22,12 @@ import {
   type Person,
   type ScopeWorld,
 } from '../../../lib/v2/account/sites-test-support';
+import { applyReportOptionsSql } from '../../../__tests__/helpers/report-options-sql';
 import { readClientReports } from '../../../lib/v2/agency/client-reports-read';
+import {
+  saveReportOptions,
+  saveReportTemplate,
+} from '../../../lib/v2/reports/client-report-options-store';
 import type { AccountDataset } from '../../../lib/v2/view/account';
 import type { ClientReportsPageView, ClientReportsView } from '../../../lib/v2/view/agency-reports';
 
@@ -322,6 +327,42 @@ describe('/agency/reports', () => {
       w.manager.id,
       w.manager.accountId,
     ]);
+  });
+});
+
+describe('S-531: what a client’s report shows', () => {
+  const asked = () =>
+    h.admin.filter((calls) =>
+      calls.some(
+        ([m, t]) => m === 'from' && (t === 'client_report_options' || t === 'report_templates'),
+      ),
+    );
+
+  it('has no report form while its tables do not exist', async () => {
+    const data = await reportsOf(w.owner, null, { client: w.site1.id });
+    expect(data.change).toMatchObject({ host: w.site1.host, report: null });
+  });
+
+  it('opens the client’s own options, for a seat that may change them and no other', async () => {
+    await applyReportOptionsSql(h.db);
+    const admin = adminOver(h.db);
+    const site = { siteId: w.site1.id, accountId: w.accountId };
+    const options = { hidden: ['trend' as const], introNote: 'Hello.', coverPage: true };
+    await saveReportOptions(admin, site, options);
+    await saveReportTemplate(admin, w.accountId, 'Monthly', options);
+
+    const { change } = await reportsOf(w.owner, null, { client: w.site1.id });
+    expect(change?.report?.options).toMatchObject({ note: 'Hello.', cover: true });
+    expect(change?.report?.template?.templates.map((t) => t.label)).toEqual(['Monthly']);
+    const other = await reportsOf(w.owner, null, { client: w.site2.id });
+    expect(other.change?.report?.options).toMatchObject({ note: '', cover: false });
+
+    // No card, a developer, a stranger: the tables are not asked.
+    h.admin.length = 0;
+    await reportsOf(w.owner);
+    await reportsOf(w.developer, w.accountId, { client: w.site1.id });
+    await open(w.stranger, w.accountId, { client: w.site1.id });
+    expect(asked()).toEqual([]);
   });
 });
 

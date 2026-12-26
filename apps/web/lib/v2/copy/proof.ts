@@ -8,6 +8,8 @@
 export const PROOF_COPY = {
   /** The heading of the document's not-measured list, which has none of its own. */
   notMeasured: 'Not measured',
+  /** Names the cover page for assistive technology (S-531). */
+  cover: 'Cover page',
   /** A side of a pair whose own label is empty. */
   before: 'Before',
   after: 'After',
