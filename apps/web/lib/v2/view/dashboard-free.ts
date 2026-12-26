@@ -15,7 +15,7 @@ import { calendarDays, dayDate, dayDateYear, hourMinuteZoned, listOf } from '../
 import { SITE_COPY } from '../copy/site';
 import { readerRole, primarySite, primarySites, type AccountView } from './account';
 import { aiOf, scheduleCell, seoOf, zoneOf, type GradeCell } from './checks';
-import { action, SITE_SETTINGS_ANCHOR, type ActionView } from './account-actions';
+import { action, SITE_REMOVE_ANCHOR, type ActionView } from './account-actions';
 import { checkoutOpen } from './account-shell';
 import { titleAmong } from './fix-title';
 import { effortText } from './segment/fixes';
@@ -459,7 +459,7 @@ export function freeView(
         'sitePage',
         COPY.removeThisSite,
         { id: primary.id },
-        { query: `#${SITE_SETTINGS_ANCHOR}` },
+        { query: `#${SITE_REMOVE_ANCHOR}` },
       ),
     ].filter((x): x is ActionView => x !== null);
     head.factsTitle = COPY.sitesFactsTitle;

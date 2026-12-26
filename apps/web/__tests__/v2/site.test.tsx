@@ -54,6 +54,7 @@ describe('a credential in the site’s settings', () => {
     const data = sitePreview('home');
     const row = {
       label: 'Deploy hook',
+      group: 'staging' as const,
       value: 'POST https://crawlmouse.com/api/hooks/deploy/x.sig after each staging deploy',
       mono: true,
       muted: false,

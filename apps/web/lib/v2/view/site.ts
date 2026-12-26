@@ -149,6 +149,9 @@ export interface SitePublicLink {
   mintCheckId: string | null;
 }
 
+/** The groups of a site's settings (issue #518), and `remove`, which is kept apart from them. */
+export type SettingGroup = keyof typeof SITE_COPY.settingGroups | 'remove';
+
 /** The credential inside a setting's value, and how it is drawn until the reader shows it. */
 export interface SettingSecret {
   /** The credential, as it stands in the value. */
@@ -229,6 +232,8 @@ export interface SiteView {
   settings: {
     rows: {
       label: string;
+      /** The heading the row stands under; `remove` is the page's last card, not a setting. */
+      group: SettingGroup;
       value: string;
       mono: boolean;
       muted: boolean;
@@ -994,6 +999,7 @@ export function siteView(
       rows: [
         {
           label: 'Schedule',
+          group: 'checks',
           value: scheduleValue(site, zone, next?.get(site.id) ?? null),
           mono: false,
           muted: false,
@@ -1001,6 +1007,7 @@ export function siteView(
         },
         {
           label: 'Page cap',
+          group: 'checks',
           value: `${count(v.account.limits.pages_per_audit)} on ${PLAN_NAMES[v.tier]}${
             result.coverage
               ? ` · ${count(result.coverage.pages_crawled)} crawled${result.status === 'partial' ? ', partial check' : ''}`
@@ -1014,6 +1021,7 @@ export function siteView(
           ? [
               {
                 label: 'Competitor',
+                group: 'comparison' as const,
                 value: site.competitor_hosts.length ? listOf(site.competitor_hosts) : 'none',
                 mono: site.competitor_hosts.length > 0,
                 muted: false,
@@ -1034,6 +1042,7 @@ export function siteView(
           ? [
               {
                 label: 'Staging',
+                group: 'staging' as const,
                 value: staging ? `${staging.host} · ${scheduleCell(staging)}` : 'none',
                 mono: Boolean(staging),
                 muted: false,
@@ -1053,6 +1062,7 @@ export function siteView(
                 ? [
                     {
                       label: SITE_COPY.deployHook,
+                      group: 'staging' as const,
                       value: SITE_COPY.deployHookValue(deployHookUrl),
                       mono: true,
                       muted: false,
@@ -1067,6 +1077,7 @@ export function siteView(
                     // How a deploy calls it (note 030).
                     ...[SITE_COPY.deployFrom.vercel, SITE_COPY.deployFrom.netlify].map((p) => ({
                       label: p.label,
+                      group: 'staging' as const,
                       value: p.value,
                       mono: false,
                       muted: false,
@@ -1074,6 +1085,7 @@ export function siteView(
                     })),
                     {
                       label: SITE_COPY.deployFrom.other.label,
+                      group: 'staging' as const,
                       value: SITE_COPY.deployFrom.other.value(deployHookUrl),
                       mono: true,
                       muted: false,
@@ -1096,6 +1108,7 @@ export function siteView(
           ? [
               {
                 label: 'Public link',
+                group: 'sharing' as const,
                 value: publicLink?.public_slug
                   ? `crawlmouse.com/r/${publicLink.public_slug}`
                   : link.gate !== 'open'
@@ -1121,6 +1134,7 @@ export function siteView(
           ? [
               {
                 label: 'Remove this site',
+                group: 'remove' as const,
                 value: SITE_COPY.removeNote,
                 mono: false,
                 muted: true,

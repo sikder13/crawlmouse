@@ -181,6 +181,17 @@
     overflow-wrap: anywhere;
   }
 
+  .settings tr[data-v2-group] td {
+    grid-column: 1 / -1;
+  }
+
+  /* On a phone a group's heading keeps its line, as the rows' own headers do. */
+  @media (max-width: 760px) {
+    .settings tr[data-v2-group] td {
+      border-bottom: 1px solid var(--v2-line2) !important;
+    }
+  }
+
   .settings td:nth-child(2) {
     grid-column: 1;
   }
@@ -233,6 +244,51 @@
     border-right: 0;
     border-bottom: 1px solid var(--v2-line2);
   }
+}
+
+/* A setting's fields, and what its last Save did under them (S-518). */
+.settingForm {
+  display: inline-flex;
+  column-gap: 6px;
+  margin: 0;
+}
+
+.outcome {
+  color: var(--v2-fg);
+  font-size: var(--v2-text-micro);
+  overflow-wrap: anywhere;
+}
+
+.outcome:not(:empty) {
+  margin-top: 6px;
+}
+
+/* Remove, in a card of its own at the end of the page. Opened by a #remove link, it clears the bar. */
+.remove {
+  scroll-margin-top: 72px;
+}
+
+.removeBody {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  font-size: var(--v2-text-ui);
+}
+
+.removeAsk p {
+  margin: 0 0 8px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.removeForm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
 }
 
 /* F-123: the link's address breaks inside its own cell, so at phone width it does not run under the

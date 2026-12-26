@@ -94,7 +94,10 @@ describe('the app’s tables opt in', () => {
     const d = doc(<SiteScreen data={sitePreview('home')} shell={shellPreview('home')} />);
     const settings = d.querySelector('table[aria-label="Site settings"]')!;
     expect(settings.getAttribute('role')).toBe('table');
-    const row = settings.querySelector('tbody tr')!;
+    const heading = settings.querySelector('tbody tr[data-v2-group]')!;
+    expect(heading.getAttribute('role')).toBe('row');
+    expect([...heading.children].map((c) => c.getAttribute('role'))).toEqual(['cell']);
+    const row = settings.querySelector('tbody tr:not([data-v2-group])')!;
     expect(row.getAttribute('role')).toBe('row');
     expect([...row.children].map((c) => c.getAttribute('role'))).toEqual([
       'rowheader',

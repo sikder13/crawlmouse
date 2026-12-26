@@ -88,6 +88,7 @@ export const NOTICE_CODES = [
   'recently_checked',
   'site_paused',
   // add, edit and remove a site
+  'site_saved',
   'adds_capped',
   'domain_capped',
   'site_exists',

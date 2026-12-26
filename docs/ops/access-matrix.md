@@ -27,8 +27,8 @@ when:
 Not read: anything outside those roots, `scripts/` included. The files there that name the
 service-role factory or key: `grep -rlE "supabaseAdmin|SUPABASE_SERVICE_ROLE_KEY" scripts`.
 
-Rows: 99 route handlers, 62 server entry files that read data, 129 files that
-open a service-role client. By gate: caller 26, capability 66, member 39, member_for_site 28, operator 8, own_rows 46, public 37, seat_may 28, signature 12. Open holes: none.
+Rows: 99 route handlers, 63 server entry files that read data, 129 files that
+open a service-role client. By gate: caller 26, capability 66, member 39, member_for_site 28, operator 8, own_rows 46, public 38, seat_may 28, signature 12. Open holes: none.
 
 What this cannot see: a signed-in seat calling PostgREST or an RPC directly with its own session,
 which row security and grants decide (`infra/supabase/migrations`, tested by the `v2-0*` suites);
@@ -175,6 +175,7 @@ Regenerate: `pnpm --filter @crawlmouse/web exec tsx __tests__/security/access-ma
 | `apps/web/app/changes/page.tsx` | signed-in seat, in its viewer account | member_for_site | `sitesInScope` in `apps/web/lib/v2/account/dataset.ts` | Changes on the sites the seat covers. | `apps/web/__tests__/security/access-proof-pages.test.ts` › /changes: a developer sees the client their seat covers alone, and a stranger neither |
 | `apps/web/app/competitors/page.tsx` | signed-in seat, in its viewer account | member_for_site | `sitesInScope` in `apps/web/lib/v2/account/dataset.ts` | The sites the seat covers, the competitors named for each and the comparisons stored on their checks (issue #500). It starts no crawl. | `apps/web/app/competitors/page.test.tsx` › renders the reader’s sites and their competitors, and redirects to no Signals page |
 | `apps/web/app/seats/page.tsx` | signed-in seat, in its viewer account | member_for_site | `sitesInScope` in `apps/web/lib/v2/account/dataset.ts` | The account’s people and the role table; the invite form by role. | `apps/web/__tests__/security/access-proof-pages.test.ts` › /seats: a developer sees the client their seat covers alone, and a stranger neither |
+| `apps/web/app/sites/page.tsx` | anyone | public | — | Reads only whether the caller is signed in, and draws nothing: a signed-in person is sent to the dashboard, anyone else to sign in (issue #518). | `apps/web/app/sites/page.test.tsx` › sends a signed-out caller to sign in, and then to the dashboard |
 | `apps/web/app/sites/[id]/page.tsx` | signed-in seat covering the site | member_for_site | `siteOfCaller` in `apps/web/app/sites/[id]/page.tsx` | The site page: `siteOfCaller` reads the site through the session, so a site outside the seat’s scope is a 404. | `apps/web/app/sites/[id]/page.test.tsx` › another account’s site, a removed site, a missing site and a malformed id are each a 404 |
 | `apps/web/app/sites/[id]/layout.tsx` | signed-in seat covering the site | member_for_site | `siteOfCaller` in `apps/web/app/sites/[id]/layout.tsx` | The site page’s refusal, above its loading boundary: `siteOfCaller` reads the site through the session, so a site outside the seat’s scope is a 404 before anything is streamed. | `apps/web/app/sites/[id]/layout.test.tsx` › is a 404 for a site the caller’s seat does not cover, read as the caller |
 | `apps/web/app/agency/page.tsx` | signed-in seat, in its viewer account | member_for_site | `sitesInScope` in `apps/web/lib/v2/account/dataset.ts` | The agency matrix of the clients the seat covers. | `apps/web/app/agency/page.test.tsx` › a developer whose seat covers one client sees that client alone, and no form to add one |

@@ -1562,6 +1562,18 @@ const ENTRIES: readonly Spec[] = [
     ),
   },
   {
+    path: 'apps/web/app/sites/page.tsx',
+    v2: true,
+    identity: 'anyone',
+    gate: 'public',
+    detail:
+      'Reads only whether the caller is signed in, and draws nothing: a signed-in person is sent to the dashboard, anyone else to sign in (issue #518).',
+    proof: by(
+      'app/sites/page.test.tsx',
+      'sends a signed-out caller to sign in, and then to the dashboard',
+    ),
+  },
+  {
     path: 'apps/web/app/sites/[id]/page.tsx',
     v2: true,
     identity: 'signed-in seat covering the site',

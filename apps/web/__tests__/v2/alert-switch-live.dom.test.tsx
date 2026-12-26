@@ -18,6 +18,12 @@ import { noticeLine } from '../../lib/v2/copy/notices';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
+// A setting's Save reads the page again through the router, which this mount does not have.
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh: () => undefined }),
+  usePathname: () => '/sites/x',
+}));
+
 let root: Root | null = null;
 afterEach(() => {
   act(() => root?.unmount());

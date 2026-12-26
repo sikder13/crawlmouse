@@ -50,6 +50,7 @@ export const NOTICE_LINES: Record<NoticeCode, (at: string | null) => string> = {
     // The bucket's check may have finished, failed or been deferred: the line names the request only.
     `A check of this site was asked for in the last few minutes, so no new one was started.${at ? ` Ask again from ${at}.` : ''}`,
   site_paused: () => 'Checks of this site are paused, so it was not checked.',
+  site_saved: () => 'Saved.',
   site_exists: () => 'That site is already on this account.',
   upgrade_required: () => 'That needs a paid plan.',
   invalid_host: () => 'That is not a site address. Enter a domain, such as example.com.',

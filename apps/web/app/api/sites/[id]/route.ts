@@ -7,6 +7,7 @@ import {
   isId,
   meantMethod,
   notFound,
+  noticeTo,
   readBody,
   refuse,
   refuseTo,
@@ -137,7 +138,7 @@ async function change(req: Request, { params }: Context, method: 'PATCH' | 'DELE
       // latest ended check (inngest/competitors.ts). The edit is saved whatever the send does.
       if (decision.patch.competitor_hosts !== undefined) await requestCompetitors(id);
       return body.kind === 'form'
-        ? respond('form', `/sites/${id}`)
+        ? noticeTo(back, 'site_saved')
         : Response.json({ stagingSiteId: edited.stagingSiteId });
     case 'removed':
       return notFound();
