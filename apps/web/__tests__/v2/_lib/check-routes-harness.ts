@@ -6,7 +6,9 @@
 import type { PGlite } from '@electric-sql/pglite';
 import type { CrawlBatchResult } from '@crawlmouse/types/v2';
 import { asRole } from '../../helpers/pglite-migrations';
+import { postgrestOver } from '../../helpers/postgrest-pglite';
 import { accountOf, anonymousCheck } from './door-pglite';
+import { supabaseFollowUpStore } from '../../../lib/v2/mail/follow-up-store';
 import { gzipJson } from '../../../lib/v2/pipeline/evidence';
 import { progressOf, type Phase } from '../../../lib/v2/pipeline/steps/progress';
 import { STARTED } from '../../../lib/v2/pipeline/stream.fixtures';
@@ -120,6 +122,7 @@ export function harness(db: PGlite) {
         },
       );
     },
+    followUps: supabaseFollowUpStore(postgrestOver(db, { maxRows: 1000 })),
     async send(event) {
       sent.push(event);
     },

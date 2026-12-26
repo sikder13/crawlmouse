@@ -76,8 +76,13 @@ const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
  */
 export function nextCrawlBatch(
   seeds: readonly Seed[],
-  crawl: readonly (Pick<CrawlBatchResult, 'pages' | 'discovered_urls'> &
-    Partial<Pick<CrawlBatchResult, 'batch_id'>>)[],
+  crawl: readonly (Pick<CrawlBatchResult, 'discovered_urls'> &
+    Partial<Pick<CrawlBatchResult, 'batch_id'>> & {
+      pages: readonly Pick<
+        CrawlBatchResult['pages'][number],
+        'url' | 'outcome' | 'status_code' | 'final_url'
+      >[];
+    })[],
   pageCap: number,
   runFrom?: number,
 ): string[] | null {

@@ -207,12 +207,7 @@ export function batchSteps(
       ]);
       // R1: a continuation asks again what an earlier run's batch did not request (its
       // `not_requested` rows), from the batch it starts at; a run never asks again its own.
-      const urls = nextCrawlBatch(
-        seeds,
-        results.filter(isCrawl),
-        event.pageCap,
-        event.continuation?.firstBatch,
-      );
+      const urls = nextCrawlBatch(seeds, results, event.pageCap, event.continuation?.firstBatch);
       return urls === null ? { none: 'done' } : { kind: 'crawl', urls };
     }
     const [seeds, results] = await Promise.all([

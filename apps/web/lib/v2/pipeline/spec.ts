@@ -224,8 +224,8 @@ export function buildSpec20b(): string {
         ],
         [
           '`crawl-{n}-post`',
-          'seeds and stored batches → `nextCrawlBatch`',
-          '`checks.heartbeat_at`, `progress`; `crawl_batches` (upsert, never over a done batch); the worker’s `POST /batch`',
+          'seeds, `crawl-plan.json.gz` and the stored batches it does not hold yet → `nextCrawlBatch`',
+          '`crawl-plan.json.gz` when a batch was added; `checks.heartbeat_at`, `progress`; `crawl_batches` (upsert, never over a done batch); the worker’s `POST /batch`',
         ],
         [
           '`crawl-{n}-wait-{i}`, `crawl-{n}-poll-{i}`',
@@ -254,7 +254,7 @@ export function buildSpec20b(): string {
           `page rows and link edges in pieces, at most \`PIECES_PER_STEP\` a step (F-330); the last step stages every other field in pieces of at most \`CHUNK_BYTES\`, the fixes in pieces of at most \`FIX_PIECE_ROWS\` rows and, for more than one row, \`FIX_PIECE_BYTES\` (issue #568), \`begin_staged_persist\` holds them to their numbers, each is flushed by a statement of its own, the fixes before their events and changes, and \`finish_staged_check\` marks the check finished (issue #492)`,
         ],
         ['`emit`', '', '`check.finished`, under the id `check-finished:{check_id}`'],
-        ['`finalize`', '', 'removes `built.json.gz`'],
+        ['`finalize`', '', 'removes `built.json.gz` and `crawl-plan.json.gz`'],
       ],
     ),
     '',
