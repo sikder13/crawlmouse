@@ -109,6 +109,19 @@ const ROUTES: readonly Spec[] = [
     calls: 1,
   },
   {
+    path: 'api/sites/[id]/status',
+    v2: true,
+    identity: 'signed-in seat covering the site, any role',
+    gate: 'member_for_site',
+    detail:
+      'Returns the site’s check under way. The check is `readSiteCheck` through the session, the route’s one database request: row security (`is_member_for_site`) hides the site and its checks from a seat outside it, and the route answers 404, as it does to a caller who is not signed in.',
+    check: at('app/api/sites/[id]/status/route.ts', 'readSiteCheck'),
+    proof: by(
+      'app/api/sites/[id]/status/route.test.ts',
+      'the same 404 for a site the caller has no seat on, one outside a scoped seat, a removed seat, a removed site, no such site and a malformed id',
+    ),
+  },
+  {
     path: 'api/sites/[id]/alert-rules',
     v2: true,
     identity: 'signed-in seat covering the site, any role',

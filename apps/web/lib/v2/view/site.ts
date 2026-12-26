@@ -49,6 +49,7 @@ import {
   viewAt,
   type AccountDataset,
   type AccountView,
+  type InFlight,
   type Viewer,
 } from './account';
 import {
@@ -83,7 +84,7 @@ import {
 } from './fix-proof-link';
 import { findCheck } from '../dataset-lookups';
 import { aboutMinutes, recheckMinutes } from '../recheck';
-import { STEP_LABELS } from './crawl';
+import { firstCheckText, type FirstCheckBase, type FirstCheckState } from './first-check';
 
 export interface GradeCardView {
   label: string;
@@ -180,6 +181,14 @@ export interface SiteView {
     actions: ActionView[];
     /** The card beside the headline: the latest result's grades, crawlers in and next check. */
     facts: SiteFacts;
+    /**
+     * The check under way, with the line and the card in each state it can be in, so the browser can
+     * say where it is from a later answer about it; null with none under way.
+     */
+    live: {
+      checkId: string;
+      byStatus: Record<InFlight['status'], { line: string; facts: SiteFacts }>;
+    } | null;
   };
   grades: {
     title: string;
@@ -436,14 +445,19 @@ function gradesByCheck(shown: readonly Check[], total: number, zone: string): Si
 
 /**
  * The head while one of the site's checks is queued or running (v2-site.html, "Re-checking"): what
- * is being checked and why, how long the last check took, and where this one is. Null when none is.
+ * is being checked and why, how long the last check took, and where this one is, in each state it
+ * can be in. Null when none is.
  */
 function runningHead(
   v: AccountView,
   site: Site,
   all: readonly Check[],
   result: Check,
-): { title: string; facts: SiteFacts } | null {
+): {
+  title: string;
+  flight: InFlight;
+  factsIn: (status: InFlight['status']) => SiteFacts;
+} | null {
   const flight = v.inFlight.find((f) => f.siteId === site.id);
   if (!flight) return null;
   const zone = zoneOf(v);
@@ -467,7 +481,8 @@ function runningHead(
       site.schedule?.cadence ?? null,
       minutes === null ? null : aboutMinutes(minutes),
     ),
-    facts: {
+    flight,
+    factsIn: (status) => ({
       title: R.whereItIs,
       rows: [
         {
@@ -476,14 +491,14 @@ function runningHead(
           value: hourMinuteZoned(flight.queuedAt, zone),
           note: null,
         },
-        { label: R.now, value: R.status[flight.status], note: null },
+        { label: R.now, value: R.status[status], note: null },
         {
           label: R.comparedWith,
           value: `${dayDate(result.finished_at!, zone)} ${hourMinuteZoned(result.finished_at!, zone)}`,
           note: null,
         },
       ],
-    },
+    }),
   };
 }
 
@@ -818,20 +833,23 @@ export function siteView(
     .sort((a, b) => instant(a.finished_at!) - instant(b.finished_at!))
     .at(-1);
   const nextAt = nextCheckLine(site, v, next, (ts) => dayDate(ts, zone));
-  const line = [
-    dayDate(v.now, zone),
-    `last check ${whenAgo(result.finished_at!, v)}`,
-    ended && ended !== result && ended.status === 'failed' ? 'latest check failed' : null,
-    ...v.inFlight.filter((f) => f.siteId === site.id).map((f) => `check ${f.status}`),
-    nextAt ? `next ${nextAt}` : null,
-    // A check that stopped short says so beside its page count (D-07); its cause is not named.
-    result.coverage
-      ? `${count(result.coverage.pages_crawled)} pages${result.status === 'partial' ? ', partial check' : ''}`
-      : null,
-    fixLine,
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  const flights = v.inFlight.filter((f) => f.siteId === site.id);
+  /** The head's line, with the site's checks under way in these states. */
+  const lineWith = (statuses: readonly InFlight['status'][]) =>
+    [
+      dayDate(v.now, zone),
+      `last check ${whenAgo(result.finished_at!, v)}`,
+      ended && ended !== result && ended.status === 'failed' ? 'latest check failed' : null,
+      ...statuses.map((s) => `check ${s}`),
+      nextAt ? `next ${nextAt}` : null,
+      // A check that stopped short says so beside its page count (D-07); its cause is not named.
+      result.coverage
+        ? `${count(result.coverage.pages_crawled)} pages${result.status === 'partial' ? ', partial check' : ''}`
+        : null,
+      fixLine,
+    ]
+      .filter(Boolean)
+      .join(' · ');
   // The reader's next action is a fix still to do.
   const byRank = (a: Fix, b: Fix) => (a.rank ?? Infinity) - (b.rank ?? Infinity);
   // And one the tier opens: the button must not lead to a packet the route refuses.
@@ -943,14 +961,32 @@ export function siteView(
   });
 
   const running = runningHead(v, site, all, result);
+  /** The line and the card with the check under way in this state. */
+  const headIn = (
+    { flight, factsIn }: NonNullable<typeof running>,
+    status: InFlight['status'],
+  ) => ({
+    line: lineWith(flights.map((f) => (f === flight ? status : f.status))),
+    facts: factsIn(status),
+  });
 
   return {
     header: {
       title: running?.title ?? headline.title,
       host: site.host,
       verdicts: running ? [] : headline.verdicts,
-      line,
-      facts: running?.facts ?? siteFacts(v, site, result, prev, nextAt),
+      line: lineWith(flights.map((f) => f.status)),
+      facts: running?.factsIn(running.flight.status) ?? siteFacts(v, site, result, prev, nextAt),
+      live: running
+        ? {
+            checkId: running.flight.checkId,
+            byStatus: {
+              queued: headIn(running, 'queued'),
+              running: headIn(running, 'running'),
+              deferred: headIn(running, 'deferred'),
+            },
+          }
+        : null,
       actions: [
         openLatest(!target),
         action('runCheck', 'Run a check now', { id: site.id }),
@@ -1259,12 +1295,17 @@ export interface FirstCheckView {
   title: string;
   /** "Tue 10 Nov · First check running · 42 pages read so far". */
   line: string;
-  state: 'queued' | 'running' | 'deferred' | 'failed' | 'none';
+  state: FirstCheckState;
   body: string;
   /** Watch the check while it has one under way; run one again when it failed or never ran. */
   actions: ActionView[];
   /** Beside the head: where the check is, or what happened to it; null before any check. */
   facts: SiteFacts | null;
+  /**
+   * The check under way, and what `firstCheckText` takes besides it, so the browser can say where
+   * the check is from a later answer about it; null with none under way.
+   */
+  live: ({ checkId: string } & FirstCheckBase) | null;
 }
 
 export type SitePageView =
@@ -1288,31 +1329,14 @@ export function sitePage(
   if (resultChecks(v, site.id).length)
     return { kind: 'site', site: siteView(d, viewer, siteId, next, options) };
 
-  const zone = zoneOf(v);
   const t = instant(viewer.now);
   const latest = d.checks
     .filter((c) => c.site_id === site.id && instant(c.queued_at) <= t)
     .sort((a, b) => instant(a.queued_at) - instant(b.queued_at))
     .at(-1);
-  const ended = latest?.finished_at != null && instant(latest.finished_at) <= t;
-  const state: FirstCheckView['state'] = !latest
-    ? 'none'
-    : ended
-      ? 'failed'
-      : latest.status === 'deferred'
-        ? 'deferred'
-        : latest.started_at && instant(latest.started_at) <= t
-          ? 'running'
-          : 'queued';
+  const base = { zone: zoneOf(v), siteAddedAt: site.created_at };
+  const { state, line, facts } = firstCheckText(base, { now: v.now, check: latest ?? null });
   const copy = SITE_COPY.firstCheck;
-  const progress = state === 'running' ? latest!.progress : null;
-  const line = [
-    dayDate(v.now, zone),
-    state === 'deferred' ? copy.deferred(dayDate(latest!.deferred_until!, zone)) : copy[state],
-    progress ? copy.pagesRead(progress.pages_crawled, count(progress.pages_crawled)) : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
   const again = state === 'failed' || state === 'none';
   return {
     kind: 'first_check',
@@ -1325,67 +1349,9 @@ export function sitePage(
       actions: again
         ? [action('runCheck', 'Run a check now', { id: site.id }, { primary: true })]
         : [action('openAudit', copy.watch, { checkId: latest!.id }, { primary: true })],
-      facts: latest ? firstCheckFacts(v, site, latest, state, progress) : null,
+      facts,
+      live: latest && !again ? { checkId: latest.id, ...base } : null,
     },
-  };
-}
-
-/** The first check's facts: where it is from its own record, or what happened when it ended. */
-function firstCheckFacts(
-  v: AccountView,
-  site: Site,
-  check: Check,
-  state: FirstCheckView['state'],
-  progress: Check['progress'],
-): SiteFacts {
-  const zone = zoneOf(v);
-  const F = SITE_COPY.firstCheck.facts;
-  // A time on the day it is read says only its hour; on another day it says the day too.
-  const when = (ts: string) =>
-    dayDate(ts, zone) === dayDate(v.now, zone)
-      ? hourMinuteZoned(ts, zone)
-      : `${dayDate(ts, zone)} ${hourMinuteZoned(ts, zone)}`;
-  const row = (label: string, value: string, note: string | null = null) => ({
-    label,
-    value,
-    note,
-  });
-  const added = row(F.siteAdded, when(site.created_at));
-  if (state === 'failed') {
-    const read = check.progress?.pages_crawled;
-    return {
-      title: F.whatHappened,
-      rows: [
-        added,
-        ...(read !== undefined ? [row(F.pagesRead, count(read))] : []),
-        row(F.ended, F.endedValue(when(check.finished_at!))),
-        row(F.grades, F.none, F.nothingGuessed),
-      ],
-    };
-  }
-  return {
-    title: SITE_COPY.running.whereItIs,
-    rows: [
-      added,
-      ...(progress
-        ? progress.steps.map((s) =>
-            row(
-              STEP_LABELS[s.phase][s.state === 'done' ? 'done' : 'ongoing'],
-              s.state === 'now' && s.phase === 'crawl'
-                ? F.soFar(count(progress.pages_crawled))
-                : F.step[s.state],
-            ),
-          )
-        : [
-            row(F.queued, when(check.queued_at)),
-            row(
-              SITE_COPY.running.now,
-              SITE_COPY.running.status[
-                state === 'deferred' ? 'deferred' : state === 'running' ? 'running' : 'queued'
-              ],
-            ),
-          ]),
-    ],
   };
 }
 

@@ -1,11 +1,9 @@
 import { Card } from '../../Card';
 import type { FirstCheckView } from '../../../../lib/v2/view/site';
 import { AccountFrame } from '../account/AccountFrame';
-import { ActionControl } from '../account/ActionControl';
-import { Facts } from '../account/Facts';
 import { Notice, type NoticeView } from '../account/Notice';
 import shared from '../account/AccountScreen.module.css';
-import styles from './SiteScreen.module.css';
+import { FirstCheckHead } from './SiteHeads';
 
 /** A site page before the site's first check ends with a result (an addition to Final-Site). */
 export function FirstCheckScreen({
@@ -16,24 +14,10 @@ export function FirstCheckScreen({
   /** A refused form's notice, on a live page. */
   notice?: NoticeView | null;
 }) {
+  const { title, line, state, actions, facts, live } = data;
   return (
     <AccountFrame shell={data.shell} currentIs="location">
-      <div className={styles.head}>
-        <header className={shared.header} data-v2-addition="" data-v2-first-check={data.state}>
-          <div>
-            <h1 className={shared.title}>{data.title}</h1>
-            <div className={shared.line}>{data.line}</div>
-          </div>
-          <div className={shared.actions}>
-            {data.actions.map((a) => (
-              <ActionControl key={a.label} action={a} size="md" />
-            ))}
-          </div>
-        </header>
-        {data.facts ? (
-          <Facts title={data.facts.title} rows={data.facts.rows} data-v2-site-facts="" />
-        ) : null}
-      </div>
+      <FirstCheckHead data={{ title, line, state, actions, facts, live }} />
       <Notice notice={notice} />
       <Card as="section" className={shared.panel}>
         <div className={shared.note}>{data.body}</div>

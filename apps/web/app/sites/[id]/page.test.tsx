@@ -8,7 +8,7 @@ import type { PGlite } from '@electric-sql/pglite';
 import { buildCheck } from '@crawlmouse/engine/v2/pipeline';
 import type { BatchResult, CrawlPage } from '@crawlmouse/types/v2';
 import { JSDOM } from 'jsdom';
-import type { ReactElement } from 'react';
+import type { ComponentProps, ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { recordedBuild } from '../../../../../packages/engine/fixtures/v2/build/recorded';
@@ -138,14 +138,18 @@ const open = (id: string, userId: string | null = ownerId, search: Record<string
   return SitePage({ params: Promise.resolve({ id }), searchParams: Promise.resolve(search) });
 };
 const notFoundError = { digest: expect.stringMatching(/404/) };
-/** What the page wraps in LiveActions: the watch on a check under way, or null, then the screen. */
-const parts = (el: unknown) =>
+/** What the page wraps in LiveActions: the watch on the site's check, around the screen. */
+const watchOf = (el: unknown) =>
   (
     el as ReactElement<{
-      children: [ReactElement<{ until: string | null }> | null, ReactElement<{ notice?: unknown }>];
+      children: ReactElement<
+        Omit<ComponentProps<typeof CheckWatch>, 'children'> & {
+          children: ReactElement<{ notice?: unknown }>;
+        }
+      >;
     }>
   ).props.children;
-const children = (el: unknown) => parts(el)[1];
+const children = (el: unknown) => watchOf(el).props.children;
 /** The frame a rendered screen carries: the site screen's own prop, or the first-check view's. */
 const shellOf = (screen: ReactElement) => {
   const props = screen.props as { shell?: ShellView; data: { shell: ShellView } };
@@ -461,7 +465,12 @@ describe('/sites/[id] with V2_CHECKS_PUBLIC=1', () => {
   // Issue #519, criterion 1: the page watches a check from the ask to its end, and not after.
   it('watches a queued, running and deferred check, and stops once the result shows', async () => {
     vi.stubEnv('V2_CHECKS_PUBLIC', '1');
-    const watch = async (site: string) => parts(await open(site))[0];
+    const watch = async (site: string) => {
+      const el = watchOf(await open(site));
+      expect(el.type).toBe(CheckWatch);
+      expect(el.props.siteId).toBe(site);
+      return el.props.check;
+    };
     const title = async () =>
       (
         children(await open(kept)) as unknown as ReactElement<{
@@ -486,7 +495,7 @@ describe('/sites/[id] with V2_CHECKS_PUBLIC=1', () => {
              from public.checks`,
           [id, site],
         );
-        expect(await watch(site)).toMatchObject({ type: CheckWatch, props: { until: null } });
+        expect(await watch(site)).toEqual({ id, until: null });
       }
       expect(await title()).not.toBe(result);
       await db.query(`delete from public.checks where id = $1`, [check]);
@@ -498,14 +507,15 @@ describe('/sites/[id] with V2_CHECKS_PUBLIC=1', () => {
         queued_at: ago(60),
         started_at: ago(30),
       });
-      expect(await watch(kept)).toMatchObject({ type: CheckWatch, props: { until: null } });
+      expect(await watch(kept)).toEqual({ id: check, until: null });
       const resumes = new Date(Date.now() + 3_600_000).toISOString();
       await db.query(
         `update public.checks set status = 'deferred', deferred_until = $2 where id = $1`,
         [check, resumes],
       );
       const deferred = await watch(kept);
-      expect(Date.parse(deferred!.props.until!)).toBe(Date.parse(resumes));
+      expect(deferred!.id).toBe(check);
+      expect(Date.parse(deferred!.until!)).toBe(Date.parse(resumes));
     } finally {
       await db.query(`delete from public.checks where id = any($1)`, [[check, first]]);
     }
