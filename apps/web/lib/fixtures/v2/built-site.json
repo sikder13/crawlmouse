@@ -110,7 +110,19 @@
           "crawl": true,
           "crawler_tests": true
         },
-        "links_not_all_held": 0
+        "links_not_all_held": 0,
+        "indexing": {
+          "sitemap_urls": 57,
+          "sitemap_disallowed": {
+            "count": 0,
+            "urls": []
+          },
+          "noindex_read": 57,
+          "noindex_listed": {
+            "count": 0,
+            "urls": []
+          }
+        }
       },
       "technical_seo": {
         "score": 81.77,

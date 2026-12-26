@@ -100,6 +100,19 @@ describe.each(SEGMENT_VARIANTS)('Site structure to d1/092 (r3), %s', (variant) =
     data.fixes.pro.forEach((f, i) => expect(text(pro[i])).toContain(f.title));
   });
 
+  it('draws the indexing checks in the view’s order, each with its status, reading and next step', () => {
+    const heading = [...doc.querySelectorAll('h2')].find((h) => text(h) === data.indexing.heading);
+    const card = heading?.closest('section');
+    expect(text(card)).toContain(data.indexing.sub);
+    const rows = [...(card?.querySelectorAll('tbody tr') ?? [])].map(text);
+    expect(rows).toHaveLength(data.indexing.rows.length);
+    data.indexing.rows.forEach((r, i) => {
+      for (const said of [r.name, r.status.label, r.found, r.pages ?? '', r.next]) {
+        expect(rows[i]).toContain(said);
+      }
+    });
+  });
+
   it('draws the Pro line only where the frame has an offer, after the table', () => {
     const line = doc.querySelector('[data-v2-pro-line]');
     expect(line !== null).toBe(data.frame.offerHref !== null);
