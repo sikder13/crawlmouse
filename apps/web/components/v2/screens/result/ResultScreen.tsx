@@ -168,8 +168,11 @@ export function ResultScreen({
   data,
   checkId,
   notice,
+  onePagerHref = null,
 }: {
   data: ResultView;
+  /** Where this audit's prospect one-pager is made (S-540); null for a reader not offered it. */
+  onePagerHref?: string | null;
   checkId?: string;
   /** What a partial audit did not measure (`partialNotice`), said under the heading. */
   notice?: string | null;
@@ -217,6 +220,16 @@ export function ResultScreen({
             <p role="note" className={`${layout.mut} ${styles.note}`}>
               {notice}
             </p>
+          ) : null}
+          {onePagerHref ? (
+            <div className={styles.controls} data-v2-addition="" data-v2-one-pager="">
+              <div className={`${layout.row} ${styles.actions}`}>
+                <Button size="sm" href={onePagerHref}>
+                  {ONE_PAGER.action}
+                </Button>
+              </div>
+              <p className={styles.decisionNote}>{ONE_PAGER.note}</p>
+            </div>
           ) : null}
         </div>
         <div className={styles.gaps}>
@@ -546,6 +559,12 @@ export function headline(data: Pick<ResultView, 'domain' | 'grades'>): string {
   const article = /^[AEF]/.test(ai.letter) ? 'an' : 'a';
   return `AI search reads ${data.domain} as ${article} ${ai.letter}.`;
 }
+
+/** The prospect one-pager's control (S-540): what it does, and what the file holds. */
+export const ONE_PAGER = {
+  action: 'Download a prospect summary',
+  note: 'A PDF to send to a prospect: this site’s grades, the main findings and the next step.',
+} as const;
 
 /** The words of the first screen's finding controls (S-12). */
 export const FINDING_CONTROLS = {

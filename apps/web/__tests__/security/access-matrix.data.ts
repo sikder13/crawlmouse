@@ -764,6 +764,20 @@ const ROUTES: readonly Spec[] = [
     ),
   },
   {
+    path: 'api/checks/[id]/one-pager',
+    v2: true,
+    identity: 'signed-in seat of an Agency account, in its viewer account',
+    gate: 'seat_may',
+    action: 'export_report',
+    detail:
+      'Makes a PDF of an audit `readableCheck` lets the caller read (the id for an unkept site, membership for a kept one), after `seat_may(export_report)` on the caller’s own account; stores nothing.',
+    check: at('app/api/checks/[id]/one-pager/route.ts', 'seat_may'),
+    proof: by(
+      'app/api/checks/[id]/one-pager/route.test.ts',
+      'is a 404 for another account’s kept audit, the same as for no audit at all',
+    ),
+  },
+  {
     path: 'api/checks/[id]/stream',
     v2: true,
     identity: 'holder of an unkept check’s id, or a member of the account that keeps it',
@@ -1974,6 +1988,7 @@ const LIBS: readonly Spec[] = [
       'The check readers over the service role; `readableCheck` in each caller decides what is read.',
     callers: [
       'apps/web/app/api/checks/[id]/_lib/deps.ts',
+      'apps/web/app/api/checks/[id]/one-pager/route.ts',
       'apps/web/app/audit/[id]/_lib/access.ts',
     ],
     proof: by(
@@ -2180,6 +2195,7 @@ const LIBS: readonly Spec[] = [
       'apps/web/app/api/audits/start/route.ts',
       'apps/web/app/api/auth/magic-link/route.ts',
       'apps/web/app/api/checks/[id]/_lib/limits.ts',
+      'apps/web/app/api/checks/[id]/one-pager/route.ts',
       'apps/web/app/api/checks/_lib/start-limits.ts',
       'apps/web/app/api/contact/agency-plus/route.ts',
       'apps/web/app/api/developers/route.ts',

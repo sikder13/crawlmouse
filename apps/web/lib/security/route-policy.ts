@@ -255,6 +255,8 @@ export const ROUTE_POLICIES: readonly RoutePolicy[] = [
     reason: 'liveness probe; reads nothing',
     origin: 'any',
   },
+  // S-540: an audit as a prospect one-pager, a PDF for a seat of an Agency account.
+  { route: 'api/checks/[id]/one-pager', methods: ['GET'], class: 'member', origin: 'any' },
   { route: 'api/report-files/[id]/download', methods: ['GET'], class: 'member', origin: 'any' },
   { route: 'api/reports', methods: ['POST'], class: 'member', origin: 'strict' },
   {

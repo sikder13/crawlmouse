@@ -307,7 +307,10 @@ export const EVENT_REGISTRY: Record<EventName, EventEntry> = {
   },
   seat_accepted: { senders: [server('lib/v2/agency/seats.ts', USER, 'request', ['role'])] },
   report_generated: {
-    senders: [server('app/api/reports/route.ts', USER, 'request', REPORT_PROPS)],
+    senders: [
+      server('app/api/reports/route.ts', USER, 'request', REPORT_PROPS),
+      server('app/api/checks/[id]/one-pager/route.ts', USER, 'request', REPORT_PROPS),
+    ],
   },
   report_downloaded: {
     senders: [server('app/api/report-files/[id]/download/route.ts', USER, 'request', REPORT_PROPS)],
