@@ -584,6 +584,43 @@ describe('LiveCrawl when the stream goes silent (note 019)', () => {
     expect(notices()).not.toContain(RECONNECTING);
   });
 
+  // Issue #575: a queued check's stream sends no frame, so the page's own readings move the line.
+  it('a big audit in line shows its place, follows it, and is never said to be reconnecting', () => {
+    const inLine = (place?: number) =>
+      act(() => root!.render(<LiveCrawl checkId={CHECK} host="shop.example" place={place} />));
+    inLine(2);
+    expect(eyebrow()).toBe('In line');
+    expect(text()).toContain('Number 2 in line.');
+    act(() => vi.advanceTimersByTime(SILENT_MS + 1000));
+    expect(refresh).toHaveBeenCalledTimes(1);
+    inLine(1);
+    expect(text()).toContain('Number 1 in line.');
+    act(() => vi.advanceTimersByTime(RECONNECT_LINE_MS + SILENT_MS));
+    expect(notices()).not.toContain(RECONNECTING);
+    // Its turn came: the first step the stream sends takes the line's words away.
+    act(() => source().send(crawling.events, crawling.cursor));
+    expect(eyebrow()).toBe('Step 3 of 6 · Every page');
+    expect(text()).not.toContain('in line');
+  });
+
+  it('an audit in line still says an address left there gets the day-2 follow-up (#529, #575)', () => {
+    act(() => root!.render(<LiveCrawl checkId={CHECK} host="shop.example" place={2} followUp />));
+    expect(text()).toContain('Number 2 in line.');
+    expect(text()).toContain(LIVE_EMAIL_DOES_FOLLOW_UP);
+    act(() => vi.advanceTimersByTime(RECONNECT_LINE_MS + SILENT_MS));
+    expect(notices()).not.toContain(RECONNECTING);
+  });
+
+  it('a signed-in reader’s audit in line shows its place under the signed-in header (#565, #575)', () => {
+    act(() => root!.unmount());
+    root = createRoot(host);
+    act(() => root!.render(<LiveCrawl checkId={CHECK} host="shop.example" place={2} signedIn />));
+    expect(text()).toContain('Number 2 in line. At most four large audits run at once');
+    const links = [...host.querySelectorAll('header a')].map((a) => a.textContent);
+    expect(links).toContain('Dashboard');
+    expect(links).not.toContain('Log in');
+  });
+
   it('never lowers the count: a stored count below the streamed one is not drawn', () => {
     act(() => source().send(crawling.events, crawling.cursor));
     rerender({ pages_crawled: 1, links_found: 1 });

@@ -287,6 +287,7 @@ function checkBody(read: CheckRead, now: number, crumb?: CrawlCrumb) {
         stored={stored}
         jobs={read.progress?.jobs ?? null}
         startedAt={read.startedAt}
+        {...(read.place !== undefined ? { place: read.place } : {})}
         signedIn={read.kept}
         followUp={!read.kept}
         {...(crumb ? { crumb } : {})}

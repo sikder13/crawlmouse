@@ -13,6 +13,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { MapDrawing } from '@crawlmouse/engine/v2/pipeline';
 import { z } from 'zod';
 import { effectiveTier, GATES, type EntitlementClock } from '../../entitlement-v2';
+import { placeInLine, readOpenChecks } from './big-line';
 import { gunzipJson } from './evidence';
 import { homepageOf } from './request';
 import { robotsMissOf } from './robots-miss';
@@ -158,6 +159,11 @@ export async function loadCheckFor(
   }
   const { status } = access;
   if (status === 'queued' || status === 'running' || status === 'deferred') {
+    // Only a kept site's check can be a big one (page-cap.ts), and only a queued one is in line.
+    const open = status === 'queued' && kept ? await readOpenChecks(deps.read) : [];
+    const place = open.some((c) => c.id === checkId && c.big)
+      ? placeInLine(open, checkId, deps.now())
+      : null;
     return {
       state: 'waiting',
       checkId,
@@ -168,6 +174,7 @@ export async function loadCheckFor(
       progress: access.progress,
       deferredUntil: access.deferredUntil,
       kept,
+      ...(place !== null && { place }),
     };
   }
   if (status === 'failed') {
