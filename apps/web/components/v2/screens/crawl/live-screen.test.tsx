@@ -66,7 +66,9 @@ describe('a real check waiting for a crawler, after discovery (CC-42A decisions 
       discovery: { robots_txt: 'not_found' as const, sitemap_urls: 1240 },
     };
     const t = text(withState(state));
-    expect(t).toContain('In line: shop.example starts in a moment.');
+    expect(t).toContain('In line');
+    expect(t).toContain('shop.example starts in a moment.');
+    expect(t).not.toContain('In line:');
     expect(t).toContain(
       'Waiting for a free crawler: 1:00 so far. No robots.txt, 1,240 URLs in the sitemap.',
     );

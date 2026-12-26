@@ -134,7 +134,7 @@ export function runWords(
     const found = state.discovery ? discoveryClause(state.discovery) : null;
     return {
       eyebrow: 'In line',
-      heading: `In line: ${host} starts in a moment.`,
+      heading: `${host} starts in a moment.`,
       line: `Waiting for a free crawler: ${runClock(state.elapsed_ms - state.waiting_since_ms)} so far.${found ? ` ${found}.` : ''}`,
       slow: null,
     };
@@ -143,8 +143,8 @@ export function runWords(
   if (step === null && place !== null) {
     return {
       eyebrow: 'In line',
-      heading: `In line: ${host} has not started yet.`,
-      line: `Number ${count(place)} in line. At most ${numberWord(BIG_AUDITS_AT_ONCE)} large ${noun}s run at once, and this one starts by itself when its turn comes.`,
+      heading: `${host} has not started yet.`,
+      line: `Number ${count(place)} in line. At most ${numberWord(BIG_AUDITS_AT_ONCE)} large ${noun}s run at once, and this one starts by itself when its turn comes. Large ${noun}s usually take 20 to 60 minutes each.`,
       slow: null,
     };
   }
