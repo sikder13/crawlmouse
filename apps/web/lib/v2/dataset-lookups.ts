@@ -15,7 +15,7 @@ export type ViewDataset = Omit<FixtureDataset, 'provenance'> & {
   provenance: 'fixture' | 'measured';
 };
 
-export function findCheck(d: ViewDataset, id: string): Check {
+export function findCheck(d: Pick<ViewDataset, 'checks'>, id: string): Check {
   const c = d.checks.find((x) => x.id === id);
   if (!c) throw new Error(`No check ${id} in the fixture`);
   return c;
@@ -34,7 +34,10 @@ export function siteOf(d: ViewDataset, check: Check) {
  * Ranks are stored once, at each fix's last measured check, so an earlier check reuses that order
  * with the later fixes left out.
  */
-export function fixesAsOf(d: ViewDataset, check: Check): Fix[] {
+export function fixesAsOf(
+  d: Pick<ViewDataset, 'checks' | 'fixes' | 'fix_events'>,
+  check: Check,
+): Fix[] {
   if (check.finished_at === null) throw new Error(`Check ${check.id} has not finished`);
   const end = instant(check.finished_at);
   const queued = (id: string) => instant(findCheck(d, id).queued_at);

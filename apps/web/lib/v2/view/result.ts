@@ -572,8 +572,8 @@ function structureDoor(
  * Broken links and page basics: the pages that answer an error, the redirects, and the titles and
  * meta descriptions that are missing or shared, as segment/links-facts.ts reads them from the record.
  */
-function linksDoor(d: ViewDataset, check: Check): DoorView {
-  const f = linksFacts(d, check);
+function linksDoor(d: ViewDataset, check: Check, linksUncounted: boolean): DoorView {
+  const f = linksFacts(d, check, { uncounted: linksUncounted });
   return {
     title: 'Broken links and page basics',
     pill: f.pill,
@@ -1428,7 +1428,26 @@ export interface ResultOptions {
    * fix and its evidence unchanged. Omitted, none.
    */
   intentional?: ReadonlySet<string>;
+  /** Ids of the fixes with a packet, where only the first fix's was read (pipeline/load-fixes.ts). */
+  packeted?: ReadonlySet<string>;
+  /** Neither the check nor `link_edges` can say how many pages' links are not all held. */
+  linksUncounted?: boolean;
 }
+
+/**
+ * The check's live fixes in the groups the overview puts them in; the first of `fixNow` is the one it
+ * recommends. AI readability withheld because the edge challenges automation: the edge fix is
+ * confirmed first.
+ */
+export const triageOf = (
+  check: Check,
+  live: readonly Fix[],
+  options: Pick<ResultOptions, 'intentional' | 'packeted'> = {},
+): Triage =>
+  triageFixes(live, {
+    ...options,
+    edgeWithheld: check.ai_readability!.withheld && meetsEdge(check),
+  });
 
 /** The doors' order, by the segment each opens. */
 const DOOR_SEGMENTS: readonly SegmentKey[] = [
@@ -1469,6 +1488,8 @@ export function resultView(
     fixHref = () => '#',
     mapHref = '#',
     intentional,
+    packeted,
+    linksUncounted = false,
   }: ResultOptions,
 ): ResultView {
   const check = findCheck(d, checkId);
@@ -1505,8 +1526,7 @@ export function resultView(
   const keptUntil = keptUntilOf(d, check, asFirstSeen);
   const kept = keptUntil === null;
   const cadence = site.schedule ? (CADENCE[site.schedule.cadence] ?? null) : null;
-  // AI readability withheld because the edge challenges automation: the edge fix is confirmed first.
-  const triage = triageFixes(fixes, { intentional, edgeWithheld: withheld && meetsEdge(check) });
+  const triage = triageOf(check, fixes, { intentional, packeted });
   // Only a fix that can be reproduced, safely acted on and retested is recommended first, or the
   // edge fix to confirm.
   const head = triage.fixNow[0];
@@ -1561,7 +1581,7 @@ export function resultView(
         kept && plan !== 'free',
       ),
       structureDoor(check, fixes, isOpen, notServed),
-      linksDoor(d, check),
+      linksDoor(d, check, linksUncounted),
       contentDoor(check, fixes, isOpen),
       signalsDoor(check, notServed),
       changesDoor(d, check, kept, cadence),

@@ -297,6 +297,12 @@ const INVENTORY: [entry: string, why: string][] = [
       '(CC-20b); every chunk is read. No string is indexed.',
   ],
   [
+    "apps/web/lib/v2/pipeline/load-fixes.ts :: const fixId = need.startsWith('fix:') ? need.slice('fix:'.length) : null;",
+    'STRING slice of a read key after its fixed ASCII `fix:` prefix, which the same line has just ' +
+      "checked (issue #584): the cut is at the prefix's end, so it cannot split a surrogate pair. The " +
+      'rest is the fix id in the page address, not crawled text, and it is only used to look a fix up.',
+  ],
+  [
     'apps/web/lib/v2/account/fix-rows.ts :: chunks.push(ids.slice(i, i + IDS_PER_REQUEST));',
     'ARRAY slice of the fix ids a read filters on, IDS_PER_REQUEST at a time (issue #567); every chunk ' +
       'is read. No string is cut, and the ids are our own, not crawled text.',
