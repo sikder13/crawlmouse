@@ -2580,6 +2580,10 @@ const WRITERS: Readonly<Record<string, readonly string[]>> = {
   // Issue #492: the approved SQL that defines those functions, which the tests apply until its
   // migration file lands. Then this entry goes, and the migration and its rollback get one each.
   'scripts/db/fixtures/e2-staged-persist.approved.sql': [...WRITTEN],
+  // Those functions' migration; and its rollback, which deletes the rows staged for them and restores
+  // the earlier functions that stage and clear persist_chunks.
+  'infra/supabase/migrations/20261224123154_e2_staged_persist.sql': [...WRITTEN],
+  'infra/supabase/rollbacks/20261224123154_e2_staged_persist.revert.sql': ['persist_chunks'],
   [MIGRATION]: PERSIST_BODY,
   'apps/web/lib/v2/account/fixes-store.ts': ['mark_fix_done'],
   'infra/supabase/migrations/20261112000001_v2_026b_sites_fixes.sql': PERSIST_BODY,
