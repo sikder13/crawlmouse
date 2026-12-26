@@ -367,6 +367,17 @@ const ROWS: readonly RowInput[] = [
     stepAt: [161],
   },
   {
+    file: 'inngest/follow-up.ts',
+    id: 'crawlmouse.mail.follow-up',
+    onFailure: false,
+    callSites: 3,
+    registration: 'V2_CHECKS_PUBLIC',
+    trigger: 'follow_up.requested',
+    steps: 3,
+    stepsHow: 'host, day-2 (a two-day sleep), send',
+    stepAt: [38, 40, 41],
+  },
+  {
     file: 'inngest/mail.ts',
     id: 'crawlmouse.mail.contact-purge',
     onFailure: false,

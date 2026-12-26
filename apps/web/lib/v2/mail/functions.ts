@@ -1,8 +1,9 @@
 /**
  * The mailer's Inngest functions as production wires them (inngest/mail.ts over handlers.ts), for
  * the serve route's list (lib/v2/pipeline/functions.ts), which registers them only with
- * V2_CHECKS_PUBLIC=1. The last is CC-29's daily deletion of Agency Plus requests. Everything is built when a function runs, not when the route loads: with no
- * RESEND_API_KEY or no pepper `send()` claims nothing and logs `mail.unconfigured`.
+ * V2_CHECKS_PUBLIC=1. The last is CC-29's daily deletion of Agency Plus requests, which also deletes
+ * the addresses of lost day-2 follow-ups. Everything is built when a function runs, not when the route
+ * loads: with no RESEND_API_KEY or no pepper `send()` claims nothing and logs `mail.unconfigured`.
  */
 import { billingV2Enabled } from '../../billing/flags';
 import { createClient } from '@supabase/supabase-js';
@@ -19,6 +20,7 @@ import {
   type MailHandlers,
   type ReportMailHandlers,
 } from '../../../../../inngest/mail';
+import { createFollowUpFn, type FollowUpHandlers } from '../../../../../inngest/follow-up';
 import { captureServerEvent } from '../../analytics-server';
 import { siteUrl } from '../../site-url';
 import { agencyCaptureWithoutRequest } from '../agency/events';
@@ -28,6 +30,8 @@ import { renderPdf } from '../reports/pdf';
 import { supabaseShareFiles } from '../reports/share-store';
 import { mailPepper } from './address-hash';
 import { withheldEmailOn } from './flags';
+import { followUpHandlers } from './follow-up';
+import { supabaseFollowUpStore } from './follow-up-store';
 import { mailHandlers, reportMailHandlers } from './handlers';
 import { supabaseMailLedger } from './ledger';
 import { supabaseReportMailStore } from './report-mail-store';
@@ -100,6 +104,16 @@ export function productionReportMailHandlers(env: Env): ReportMailHandlers {
   });
 }
 
+/** The day-2 follow-up (issue #529); with no `EMAIL_LINK_SECRET` its stop link cannot be made and none is sent. */
+export function productionFollowUpHandlers(env: Env): FollowUpHandlers {
+  const sb = serviceClient(env);
+  return followUpHandlers({
+    mail: mailDeps(env, sb),
+    store: supabaseFollowUpStore(sb),
+    linkSecret: linkSecret(env),
+  });
+}
+
 export function mailFunctions(env: Env = process.env): InngestFunction.Like[] {
   const handlers = () => productionMailHandlers(env);
   return [
@@ -110,14 +124,19 @@ export function mailFunctions(env: Env = process.env): InngestFunction.Like[] {
     createSeatInviteFn(handlers),
     createReportConfirmFn(() => productionReportMailHandlers(env)),
     createClientReportFn(() => productionReportMailHandlers(env)),
+    createFollowUpFn(() => productionFollowUpHandlers(env)),
     // CC-29: an Agency Plus request is deleted 30 days after it was sent, or after it was made when it
-    // was not.
-    createContactPurgeFn(() =>
-      supabaseMailStore(
-        createClient(env.NEXT_PUBLIC_SUPABASE_URL ?? '', env.SUPABASE_SERVICE_ROLE_KEY ?? '', {
-          auth: { persistSession: false },
-        }),
-      ).purgeContacts(new Date()),
-    ),
+    // was not. Issue #529: so is an address whose follow-up run was lost, FOLLOW_UP_KEEP_DAYS after it
+    // was left.
+    createContactPurgeFn(async () => {
+      const sb = createClient(
+        env.NEXT_PUBLIC_SUPABASE_URL ?? '',
+        env.SUPABASE_SERVICE_ROLE_KEY ?? '',
+        { auth: { persistSession: false } },
+      );
+      const now = new Date();
+      const contacts = await supabaseMailStore(sb).purgeContacts(now);
+      return contacts + (await supabaseFollowUpStore(sb).purge(now));
+    }),
   ];
 }

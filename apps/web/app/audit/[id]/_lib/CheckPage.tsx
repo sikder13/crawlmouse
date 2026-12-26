@@ -288,6 +288,7 @@ function checkBody(read: CheckRead, now: number, crumb?: CrawlCrumb) {
         jobs={read.progress?.jobs ?? null}
         startedAt={read.startedAt}
         signedIn={read.kept}
+        followUp={!read.kept}
         {...(crumb ? { crumb } : {})}
       />
     );

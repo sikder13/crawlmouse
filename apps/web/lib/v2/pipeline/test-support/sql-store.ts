@@ -14,6 +14,7 @@ import {
   batchDone,
   graded,
   knownReason,
+  packetOf,
   statesOf,
   type ClaimOutcome,
   type PipelineStore,
@@ -259,10 +260,20 @@ export function sqlPipelineStore(db: SqlDb): PipelineStore {
     async fixes(siteId) {
       return (
         await rows(
-          `select to_jsonb(f) as row from public.site_fixes f where f.site_id = $1 order by f.id`,
+          `select to_jsonb(f) - 'packet' as row from public.site_fixes f
+            where f.site_id = $1 order by f.id`,
           [siteId],
         )
-      ).map(fixFromRow);
+      ).map((r) => fixFromRow({ ...r, packet: null }));
+    },
+
+    async packets(fixIds) {
+      const read = await rows(
+        `select jsonb_build_object('id', id, 'packet', packet) as row
+           from public.site_fixes where id = any($1::uuid[])`,
+        [fixIds],
+      );
+      return new Map(read.map((r) => [String(r.id), packetOf(r)]));
     },
 
     async fixEvents(fixIds) {
