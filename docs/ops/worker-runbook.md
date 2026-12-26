@@ -411,6 +411,8 @@ flyctl secrets set LAB_HOST_POLITENESS=1 --app crawlmouse-worker-staging
 Only a host under `lab.crawlmouse.com` changes, and "off-site" does not. The production app ignores the
 setting. Verify: `pnpm --filter @crawlmouse/worker exec vitest run src/config.test.ts src/politeness/site-key.test.ts src/batch/lab-host-key.test.ts`.
 
+Lab hosts share one politeness limit on production, so multi-audit load tests belong on staging.
+
 ## Rotate the signing secret
 
 The worker holds one signing secret at a time, so a rotation has a short window in which requests
