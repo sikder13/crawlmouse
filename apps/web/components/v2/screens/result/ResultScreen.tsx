@@ -21,7 +21,8 @@ import { FindingFold } from './FindingFold';
 import { KeepBar } from './KeepBar';
 import { ReportActions } from './ReportActions';
 import { FixText } from '../segment/FixText';
-import { BARE_FIGURE } from '../segment/SegmentParts';
+import { BARE_FIGURE, RecommendationTag } from '../segment/SegmentParts';
+import { EXPERIMENTAL } from '../../../../lib/v2/view/segment/fixes';
 import layout from '../../layout.module.css';
 import styles from './ResultScreen.module.css';
 
@@ -235,9 +236,7 @@ export function ResultScreen({
                 {capitalise(numberWord(fixes.total))} {plural(fixes.total, 'fix', 'fixes')}, largest
                 effect first
               </Heading>
-              <span className={styles.secNote}>
-                {fixes.open} open free{fixes.pro ? ` · ${fixes.pro} with Pro` : ''}
-              </span>
+              <span className={styles.secNote}>{fixes.summary}</span>
             </div>
             <Table
               label={`${capitalise(numberWord(fixes.total))} ${plural(fixes.total, 'fix', 'fixes')}, largest effect first`}
@@ -262,6 +261,15 @@ export function ResultScreen({
                     {f.scope ? (
                       <>
                         , <span className={layout.mut}>{f.scope}</span>
+                      </>
+                    ) : null}
+                    {f.experimental ? (
+                      <>
+                        {' '}
+                        <RecommendationTag
+                          r={EXPERIMENTAL}
+                          count={f.count > 1 ? f.experimental : undefined}
+                        />
                       </>
                     ) : null}
                   </span>,

@@ -164,6 +164,8 @@ export interface FixRowView {
   effort: string | null;
   open: boolean;
   count: number;
+  /** How many of the fixes the row stands for are experimental: the row labels them. */
+  experimental: number;
   href: string;
 }
 
@@ -257,7 +259,14 @@ export interface ResultView {
     needsReview: { id: string; reasons: ReviewReason[] }[];
     opportunities: string[];
   };
-  fixes: { total: number; open: number; pro: number; rows: FixRowView[] } | null;
+  fixes: {
+    total: number;
+    open: number;
+    pro: number;
+    /** "3 open free · 5 with Pro" on the Free plan; "8 open" on a paid plan or a trial. */
+    summary: string;
+    rows: FixRowView[];
+  } | null;
   crawlers: CrawlerRowView[] | null;
   map: {
     /** False when pages answered and none was served: there is no link map to offer. */
@@ -1197,7 +1206,7 @@ export function effortWords(f: Pick<Fix, 'effort'>): string | null {
     : `${numberWord(f.effort.templates)} ${plural(f.effort.templates, 'template', 'templates')}, ${numberWord(f.effort.deploys)} ${plural(f.effort.deploys, 'deploy', 'deploys')}`;
 }
 
-function fixFirstBody(check: Check, f: Fix, siteFixes: readonly Fix[]): string {
+function fixFirstBody(check: Check, f: Fix, siteFixes: readonly Fix[], plan: FixPlan): string {
   const causes = [
     ...new Set(
       f.crawler_uas
@@ -1229,7 +1238,10 @@ function fixFirstBody(check: Check, f: Fix, siteFixes: readonly Fix[]): string {
                 ? 'Technical SEO is not graded for this audit, so no change to it is estimated.'
                 : `Technical SEO ${seo} → ${scoreAfter(seo, h.points)}, estimated.`;
   // The steps are named only where a packet was written; a fix with none ends at its effect.
-  const open = f.packet ? ' The steps and the evidence are open, free.' : '';
+  // Only the Free plan is told they are free: a paid plan or a trial opens every fix.
+  const open = f.packet
+    ? ` The steps and the evidence are open${plan === 'free' ? ', free' : ''}.`
+    : '';
   return `${what ? `${capitalise(what)}. ` : ''}${effect}${open}`.trim();
 }
 
@@ -1237,6 +1249,15 @@ function fixFirstBody(check: Check, f: Fix, siteFixes: readonly Fix[]): string {
 function statesCount(title: string, n: number): boolean {
   const numbers = title.match(/\d[\d,]*/g) ?? [];
   return numbers.some((x) => Number(x.replace(/,/g, '')) === n);
+}
+
+const experimentalIn = (fixes: readonly Fix[]): number =>
+  fixes.filter((f) => f.recommendation_class === 'experimental').length;
+
+/** The note beside the fixes heading. "Free" is said to a reader on the Free plan only. */
+function fixesSummary(open: number, pro: number, plan: FixPlan): string {
+  if (plan !== 'free') return `${open} open`;
+  return `${open} open free${pro ? ` · ${pro} with Pro` : ''}`;
 }
 
 function fixRows(
@@ -1263,6 +1284,7 @@ function fixRows(
     effort: effortWords(f),
     open: isOpen,
     count: 1,
+    experimental: experimentalIn([f]),
     href: isOpen ? fixHref(f.id) : proHref,
   });
   const rows = [...open.map((f) => row(f, true)), ...named.map((f) => row(f, false))];
@@ -1276,6 +1298,7 @@ function fixRows(
       effort: null,
       open: false,
       count: rest.length,
+      experimental: experimentalIn(rest),
       href: proHref,
     });
   }
@@ -1494,7 +1517,7 @@ export function resultView(
       : {
           kind: 'fix',
           title: top.title,
-          body: fixFirstBody(check, top, siteFixes),
+          body: fixFirstBody(check, top, siteFixes, plan),
           href: fixHref(top.id),
           ...stepsOf(openFix(top, siteFixes)),
           evidence: evidenceOf(top),
@@ -1556,6 +1579,11 @@ export function resultView(
           total: fixes.length,
           open: fixes.filter(isOpen).length,
           pro: fixes.filter((f) => !isOpen(f)).length,
+          summary: fixesSummary(
+            fixes.filter(isOpen).length,
+            fixes.filter((f) => !isOpen(f)).length,
+            plan,
+          ),
           rows: fixRows(
             fixes,
             siteFixes,

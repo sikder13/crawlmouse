@@ -4,11 +4,11 @@
  * check, so it cannot disagree with that section's headline.
  */
 import type { Check, FixSection } from '@crawlmouse/types/v2';
-import { SCREEN_SIGNALS, screenSignals } from '../screen-signals';
 import { findCheck, siteOf } from '../../dataset-lookups';
 import { dateTimeUtc, dayTimeUtc, percent } from '../../format';
 import { keptUntilOf } from '../result';
 import { linksFacts } from './links-facts';
+import { countingWords } from './signal-count';
 import type { ViewDataset } from '../../dataset-lookups';
 import { ACCOUNT_ACTIONS, action, type ActionView } from '../account-actions';
 import type { FixPlan } from '../free-fixes';
@@ -187,10 +187,9 @@ function figureOf(d: ViewDataset, check: Check, key: SegmentKey): string | null 
           ? 'not scored yet'
           : String(check.content.score)
         : 'not measured';
-    case 'signals': {
-      const present = screenSignals(check).filter((s) => s.state === 'detected').length;
-      return `${present} of ${SCREEN_SIGNALS.length}`;
-    }
+    case 'signals':
+      // The Signals page's own pill, so the link and the page it opens give one count.
+      return countingWords(check).pill;
     case 'access':
     case 'changes':
       return null;
