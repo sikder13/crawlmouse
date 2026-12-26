@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 import type { PGlite } from '@electric-sql/pglite';
 import { buildCheck } from '@crawlmouse/engine/v2/pipeline';
 import type { BatchResult, CrawlPage } from '@crawlmouse/types/v2';
+import { JSDOM } from 'jsdom';
 import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -250,9 +251,29 @@ describe('/sites/[id] with V2_CHECKS_PUBLIC=1', () => {
       const second = await places({ fixes: 'all', page: '2' });
       expect(second.rows).toEqual(run(51, 60));
       const html = renderToStaticMarkup(second.page);
-      expect(html).toContain('shown, of 60 fixes');
+      expect(html).toContain('51–60 shown, of 60 fixes');
       expect(html).toContain(`href="/sites/${kept}?fixes=all&amp;page=1#fixes"`);
       expect(html).not.toContain('page=3');
+      // The controls are under the table, which a phone scrolls sideways, and none is in it.
+      const drawn = async (search: Record<string, string>) => {
+        const { document } = new JSDOM(renderToStaticMarkup((await places(search)).page)).window;
+        const region = document.querySelector('table[aria-label="Fixes"]')!.parentElement!;
+        const paging = document.querySelector('#fixes [data-v2-fix-paging]')!;
+        expect(region.contains(paging)).toBe(false);
+        expect(region.querySelector('a[href*="fixes=all"]')).toBeNull();
+        const links = [...paging.querySelectorAll('a')].map((a) => a.textContent);
+        return { links, rows: [...region.querySelectorAll('tbody tr')] };
+      };
+      const folded = await drawn({});
+      expect(folded.links).toEqual(['Show the first 50']);
+      expect((await drawn({ fixes: 'all' })).links).toEqual(['Next 10 fixes']);
+      expect((await drawn({ fixes: 'all', page: '2' })).links).toEqual(['Previous 50 fixes']);
+      // The row of fixes not shown has no status; the fixes above it keep theirs.
+      const summary = folded.rows.pop()!;
+      expect(summary.textContent).toContain('55 more');
+      expect(summary.textContent).not.toMatch(/\bopen\b/);
+      expect(folded.rows).toHaveLength(5);
+      for (const r of folded.rows) expect(r.children[4]!.textContent).toMatch(/^open/);
     } finally {
       await db.query(`delete from public.site_fixes where site_id = $1 and number > 10000`, [kept]);
     }

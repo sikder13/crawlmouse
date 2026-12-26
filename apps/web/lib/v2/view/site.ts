@@ -1042,7 +1042,8 @@ export function siteView(
                 ? `${capitalise(numberWord(rest.length))} more: ${listOf(sections.map(([k, n]) => `${n} in ${k}`))}`
                 : SITE_COPY.fixPages.more(restCount),
             effect: live === null ? groupPoints(rest) : '',
-            status: `open${allPro ? ' · Pro' : ''}`,
+            // The row sums up fixes not shown, so it has no fix's status: only the plan they need.
+            status: allPro ? 'Pro' : '',
             show: action(
               'sitePage',
               live === null ? 'Show all' : SITE_COPY.fixPages.showFirst(FIXES_PER_PAGE),

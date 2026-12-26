@@ -546,6 +546,15 @@ SITE_CHANGES.push({
     'Owner ruling: the approved v2 app design (d1 v2-site.html, "What each crawler got back"; CTO notes 070 and 073) names each crawler’s group under it and the pages the latest check tested as it; the per-check glyphs stay until question 002 is answered (view: site.ts crawlers, result.ts crawlerGroup)',
 });
 
+SITE_CHANGES.push({
+  screen: 'site',
+  kind: 'ruling',
+  locked: 'AI effect not yet estimated for 5 open Show all',
+  rendered: 'AI effect not yet estimated for 5 Show all',
+  source:
+    'Owner ruling (review of #580, 2026-12-26): the folded row sums up fixes not shown and is not one fix, so it has no "open" status; its control sits in a row under the table, in sight on a phone',
+});
+
 export const SITE_ADDITIONS: Addition[] = [
   {
     screen: 'site',
