@@ -12,7 +12,13 @@ import {
   type FixProofMount,
   type FixTicketView,
 } from '../../../../components/v2/screens/fix/FixScreen';
-import { FIX_PROOF_CARD_COPY, fixProofCard } from '../../../../lib/v2/view/fix-proof-card';
+import {
+  FIX_PROOF_CARD_COPY,
+  fixProofCard,
+  fixProofPreview,
+} from '../../../../lib/v2/view/fix-proof-card';
+import { RETEST_ANCHOR } from '../../../../lib/v2/copy/fix-workspace';
+import { siteUrl } from '../../../../lib/site-url';
 import { pageResultFromRow } from '../../../../lib/v2/pipeline/rows';
 import type { PageResult } from '@crawlmouse/types/v2';
 import { AccessScreen } from '../../../../components/v2/screens/segment/AccessScreen';
@@ -177,10 +183,15 @@ function ticketOf(
   fixId: string,
   fixType: string,
   title: string,
+  isKept: boolean,
   canEmail: boolean,
   ticketsUsed: number | null,
 ): FixTicketView | null {
-  const data = fixTicket(read.dataset, read.checkId, fixId);
+  // Whole, since a copied ticket is read away from the page. Only a kept audit's fix is retested.
+  const retestHref = isKept
+    ? siteUrl(`${auditHrefs(read.checkId).fix(fixId)}#${RETEST_ANCHOR}`)
+    : null;
+  const data = fixTicket(read.dataset, read.checkId, fixId, retestHref);
   if (!data) return null;
   const cap = TICKETS_PER_ACCOUNT[read.plan];
   let send: ReturnType<typeof emailDeveloperAction> | null = null;
@@ -229,6 +240,7 @@ export function fixOf(
             fixId,
             fix.type,
             view.head.title,
+            isKept,
             isKept && view.packet !== null,
             ticketsUsed,
           )
@@ -385,7 +397,8 @@ async function proofMount(read: ReadyCheck, fixId: string): Promise<FixProofMoun
     if (card === null && retest === null) return null;
     // Retest is offered on a fix that is live or was re-checked; a locked fix is not.
     const locked = found(read, fixId);
-    return { card, retest: locked ? null : retest };
+    const preview = card === null && !locked ? fixProofPreview(read.dataset, shown, fixId) : null;
+    return { card, retest: locked ? null : retest, preview };
   } catch {
     return null;
   }

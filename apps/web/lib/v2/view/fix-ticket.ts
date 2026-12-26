@@ -6,6 +6,7 @@
 import type { Check, Fix, PageResult } from '@crawlmouse/types/v2';
 import { findCheck, siteOf, type ViewDataset } from '../fixtures';
 import { isAi } from '../sentences';
+import { NOT_FOUND_STATUSES } from './result';
 import { findingTicket, type FindingTicket, type TicketInput } from './ticket';
 
 /** Singular lowercase page kind from a template's label, or null when it would read awkwardly. */
@@ -130,12 +131,13 @@ function pickExampleAndPassing(
 
 /**
  * Derive `TicketInput` for a fix from the check's stored dataset. Returns null when the id names
- * no fix in the dataset.
+ * no fix in the dataset. `retestHref` is where the fix can be retested, or null where it cannot.
  */
 export function fixTicketInput(
   dataset: ViewDataset,
   checkId: string,
   fixId: string,
+  retestHref: string | null = null,
 ): TicketInput | null {
   const fix = dataset.fixes.find((f) => f.id === fixId);
   if (!fix) return null;
@@ -161,6 +163,9 @@ export function fixTicketInput(
 
   const evaluated = Math.max(fix.affected_pages, baseEvaluated);
   const { example, passing } = pickExampleAndPassing(fix, pages, site.host, aiCrawlerCount);
+  // An address that answered 404 or 410 is not a page: it comes off both counts, as on the
+  // overview's crawled line (result.ts).
+  const notFound = pages.filter((p) => NOT_FOUND_STATUSES.includes(p.status_code)).length;
 
   return {
     type: fix.type,
@@ -172,10 +177,10 @@ export function fixTicketInput(
     example,
     passing,
     coverage: {
-      crawled: cov?.pages_crawled ?? pages.length,
-      discovered: cov && cov.pages_discovered > 0 ? cov.pages_discovered : null,
+      crawled: (cov?.pages_crawled ?? pages.length) - notFound,
+      discovered: cov && cov.pages_discovered > 0 ? cov.pages_discovered - notFound : null,
     },
-    retestHref: null,
+    retestHref,
   };
 }
 
@@ -184,7 +189,8 @@ export function fixTicket(
   dataset: ViewDataset,
   checkId: string,
   fixId: string,
+  retestHref: string | null = null,
 ): FindingTicket | null {
-  const input = fixTicketInput(dataset, checkId, fixId);
+  const input = fixTicketInput(dataset, checkId, fixId, retestHref);
   return input ? findingTicket(input) : null;
 }
