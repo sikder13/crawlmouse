@@ -43,7 +43,10 @@ export function ClientScreen({
 
       <Card as="section" className={shared.panel}>
         <CardHead title={grades.title} sub={grades.sub}>
-          <ActionControl action={grades.site} variant="quiet" />
+          <div className={shared.headActions}>
+            <ActionControl action={grades.compare} variant="quiet" />
+            <ActionControl action={grades.site} variant="quiet" />
+          </div>
         </CardHead>
         <div className={`${shared.two} ${site.halves}`}>
           {grades.cards.map((g) => (

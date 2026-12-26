@@ -1618,6 +1618,20 @@ const ENTRIES: readonly Spec[] = [
     calls: 1,
   },
   {
+    path: 'apps/web/app/agency/clients/[siteId]/before-after/page.tsx',
+    v2: true,
+    identity: 'signed-in seat covering the client site',
+    gate: 'member_for_site',
+    detail:
+      'One client’s first and latest checks compared (issue #541): `siteOfCaller` reads the site through the session first; outside the scope it is a 404.',
+    check: at('app/agency/clients/[siteId]/before-after/page.tsx', 'siteOfCaller'),
+    proof: by(
+      'app/agency/clients/[siteId]/before-after/page.test.tsx',
+      'a client the caller’s seat does not cover is a 404, refused at the first read',
+    ),
+    calls: 1,
+  },
+  {
     path: 'apps/web/app/agency/reports/page.tsx',
     v2: true,
     identity: 'signed-in seat, in its viewer account',
@@ -2268,6 +2282,7 @@ const LIBS: readonly Spec[] = [
       'apps/web/app/(account)/settings/integrations/page.tsx',
       'apps/web/app/(account)/trial-ended/page.tsx',
       'apps/web/app/agency-trial/page.tsx',
+      'apps/web/app/agency/clients/[siteId]/before-after/page.tsx',
       'apps/web/app/agency/clients/[siteId]/page.tsx',
       'apps/web/app/agency/reports/page.tsx',
       'apps/web/app/alerts/page.tsx',

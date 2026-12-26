@@ -130,6 +130,7 @@ vi.mock('../../../../inngest/client', () => ({ inngest: { send: async () => ({ i
 
 import AgencyPage from '@/app/agency/page';
 import ClientPage from '@/app/agency/clients/[siteId]/page';
+import BeforeAfterPage from '@/app/agency/clients/[siteId]/before-after/page';
 import ClientReportsPage from '@/app/agency/reports/page';
 import { readAudit } from '@/app/audit/[id]/_lib/access';
 import DashboardPage from '@/app/dashboard/v2/page';
@@ -474,6 +475,18 @@ function resources(): Resource[] {
         ),
       },
       {
+        name: 'before and after /agency/clients/[siteId]/before-after of client ' + k,
+        group: 'sites',
+        of: k,
+        ok: [200],
+        run: detailPage(() =>
+          BeforeAfterPage({
+            params: Promise.resolve({ siteId: s.id }),
+            searchParams: Promise.resolve({}),
+          }),
+        ),
+      },
+      {
         name: 'edit site PATCH /api/sites/[id] of client ' + k,
         group: 'sites',
         of: k,
@@ -631,10 +644,10 @@ describe('S-15 matrix: every person against every resource of each client', () =
   beforeAll(() => {
     all = resources();
   });
-  const indices = Array.from({ length: 25 }, (_, i) => i);
+  const indices = Array.from({ length: 27 }, (_, i) => i);
 
-  it('covers 25 resources', () => {
-    expect(all).toHaveLength(25);
+  it('covers 27 resources', () => {
+    expect(all).toHaveLength(27);
   });
 
   describe.each(indices)('resource #%i', (i) => {

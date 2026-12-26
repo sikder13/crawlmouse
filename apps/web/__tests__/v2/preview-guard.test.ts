@@ -264,6 +264,7 @@ describe('v2 stays out of live pages', () => {
   it('each page in the signed-in v2 page folders is a 404 with its flag off', () => {
     const pages = sources.filter((f) => inV2PageDir(f) && PAGE.test(f));
     expect(pages.map((f) => relative(WEB_ROOT, f)).sort()).toEqual([
+      'app/agency/clients/[siteId]/before-after/page.tsx',
       'app/agency/clients/[siteId]/page.tsx',
       'app/agency/page.tsx',
       'app/agency/reports/page.tsx',

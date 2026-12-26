@@ -25,10 +25,13 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import {
   AGENCY_PREVIEWS,
+  BEFORE_AFTER_PREVIEWS,
   CLIENT_PREVIEWS,
   agencyPreview,
+  beforeAfterPreview,
   clientPreview,
   type AgencyPreview,
+  type BeforeAfterPreview,
   type ClientPreview,
 } from '../../app/(v2-preview)/v2-preview/_preview/agency';
 import {
@@ -45,6 +48,7 @@ import { SIGN_OUT } from '../../components/v2/AccountShell';
 import { PILL_STATES } from '../../components/v2/pill-states';
 import { LiveActions } from '../../components/v2/screens/account/LiveActions';
 import { AGENCY_RAIL_COPY, CLIENT_COPY, MATRIX_COPY } from '../../lib/v2/copy/agency';
+import { BEFORE_AFTER_COPY } from '../../lib/v2/copy/client-before-after';
 import { CLIENT_REPORTS_COPY } from '../../lib/v2/copy/client-reports';
 import { FEEDBACK_COPY } from '../../lib/v2/copy/feedback';
 import { SEATS_COPY } from '../../lib/v2/copy/seats';
@@ -59,7 +63,14 @@ function leaves(value: unknown): string[] {
   return [];
 }
 
-const COPY = leaves([AGENCY_RAIL_COPY, MATRIX_COPY, CLIENT_COPY, CLIENT_REPORTS_COPY, SEATS_COPY]);
+const COPY = leaves([
+  AGENCY_RAIL_COPY,
+  MATRIX_COPY,
+  CLIENT_COPY,
+  BEFORE_AFTER_COPY,
+  CLIENT_REPORTS_COPY,
+  SEATS_COPY,
+]);
 
 /** Each preview of the four screens: its path, its view and the element that draws it. */
 const SCREENS: [string, unknown, () => ReactElement][] = [
@@ -71,6 +82,9 @@ const SCREENS: [string, unknown, () => ReactElement][] = [
   ),
   ...(Object.keys(CLIENT_PREVIEWS) as ClientPreview[]).map(
     (p) => [p, clientPreview(p), CC31_ELEMENTS[p]!] as [string, unknown, () => ReactElement],
+  ),
+  ...(Object.keys(BEFORE_AFTER_PREVIEWS) as BeforeAfterPreview[]).map(
+    (p) => [p, beforeAfterPreview(p), CC31_ELEMENTS[p]!] as [string, unknown, () => ReactElement],
   ),
   ...(Object.keys(CLIENT_REPORTS_PREVIEWS) as ClientReportsPreview[]).map(
     (p) => [p, clientReportsPreview(p), CC31_ELEMENTS[p]!] as [string, unknown, () => ReactElement],

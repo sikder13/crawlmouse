@@ -87,6 +87,7 @@ import {
   type InvitePreview,
   type SeatsPreview,
 } from '../../../app/(v2-preview)/v2-preview/_preview/seats';
+import { BeforeAfterScreen } from '../../../components/v2/screens/agency/BeforeAfterScreen';
 import { ClientScreen } from '../../../components/v2/screens/agency/ClientScreen';
 import { MatrixScreen } from '../../../components/v2/screens/agency/MatrixScreen';
 import { ClientReportsScreen } from '../../../components/v2/screens/agency/ReportsScreen';
@@ -97,10 +98,13 @@ import {
 } from '../../../app/(v2-preview)/v2-preview/_preview/fix-account';
 import {
   AGENCY_PREVIEWS,
+  BEFORE_AFTER_PREVIEWS,
   CLIENT_PREVIEWS,
   agencyPreview,
+  beforeAfterPreview,
   clientPreview,
   type AgencyPreview,
+  type BeforeAfterPreview,
   type ClientPreview,
 } from '../../../app/(v2-preview)/v2-preview/_preview/agency';
 import {
@@ -262,6 +266,12 @@ export const CC31_ELEMENTS: Record<string, () => React.ReactElement> = {
         if (data?.kind !== 'client') throw new Error(`${path} has no client page to render`);
         return <ClientScreen data={data} />;
       },
+    ]),
+  ),
+  ...Object.fromEntries(
+    (Object.keys(BEFORE_AFTER_PREVIEWS) as BeforeAfterPreview[]).map((path) => [
+      path,
+      () => <BeforeAfterScreen data={beforeAfterPreview(path)} />,
     ]),
   ),
   ...Object.fromEntries(

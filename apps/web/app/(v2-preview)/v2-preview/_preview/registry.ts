@@ -425,6 +425,19 @@ export const PREVIEWS: PreviewEntry[] = [
     name: 'Client, nothing open',
     kind: 'screen',
   },
+  // Issue #541. The comparison asks nothing of the reader; with one check, the orange element runs
+  // the second.
+  {
+    path: '/v2-preview/screens/agency/client/before-after',
+    name: 'Client, before and after',
+    kind: 'screen',
+    orange: 0,
+  },
+  {
+    path: '/v2-preview/screens/agency/client/before-after/one-check',
+    name: 'Client, one check to compare',
+    kind: 'screen',
+  },
   // CC-31, the agency's client reports. With each client scheduled, and for a developer, the page
   // asks nothing of the reader; else its orange element is the header's "Schedule a report for …",
   // or the open form's "Save the schedule".

@@ -353,6 +353,14 @@ export const CLIENT_CHANGES: CopyChange[] = [
   },
   {
     screen: 'agency-client',
+    kind: 'ruling',
+    locked: 'Site page, all checks',
+    rendered: 'Before and after Site page, all checks',
+    source:
+      'Owner ruling, issue #541 (F-3): each client has a before-and-after page; the client page links to it, beside the link to its site page',
+  },
+  {
+    screen: 'agency-client',
     kind: 'fixture',
     locked: 'Technical SEO B 79 · −1 since Thu AI visibility F 22 · −19 since Thu',
     rendered:

@@ -162,6 +162,7 @@ const NOT_SWEPT: Record<string, string> = {
   'lib/v2/view/agency-client.ts': 'the agency rail',
   'lib/v2/view/agency-matrix.ts': 'the agency rail',
   'lib/v2/view/agency-reports.ts': 'the agency rail',
+  'lib/v2/view/client-before-after.ts': 'the agency rail',
 };
 
 function sources(dir: string): string[] {
