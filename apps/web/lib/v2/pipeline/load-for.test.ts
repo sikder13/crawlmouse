@@ -105,6 +105,33 @@ describe('loadCheckFor: the five states', () => {
     );
   });
 
+  // Issue #586: a cancel and the run's time limit are stored alike; the row's times can rule out the limit.
+  it.each([
+    ['canceled', '2026-11-06T12:00:00Z', true],
+    ['canceled', '2026-11-06T14:03:40Z', undefined],
+    ['stalled', '2026-11-06T12:00:00Z', undefined],
+  ] as const)(
+    'a check failed as %s, stopped at %s: cancelled %s',
+    async (reason, at, cancelled) => {
+      const { checkId } = await anonymousCheck(
+        db,
+        `cause-${reason}-${Date.parse(at)}.example`,
+        new Date(NOW + 60_000),
+      );
+      await db.query(
+        `update public.checks set status = 'failed', failure_reason = $2,
+              started_at = '2026-11-06T11:59:00Z', finished_at = $3
+        where id = $1`,
+        [checkId, reason, at],
+      );
+      const read = await loadCheckFor(deps, checkId, anonymous);
+      expect(read?.state === 'failed' && [read.reason, read.cancelled]).toEqual([
+        reason,
+        cancelled,
+      ]);
+    },
+  );
+
   // Q1's break R3b: a check that read nothing because our crawl backed off at the site's 429s.
   it.each([
     ['three_429_responses', 'crawl', true],
