@@ -17,6 +17,7 @@ import { CHECK_CANCELLED_FN_ID, CHECK_FN_ID, type RunSoFar } from '../../../../.
 import { CHECK_EXPIRY_FN_ID } from '../../../../../inngest/check-expiry';
 import { CHECK_REAPER_FN_ID } from '../../../../../inngest/check-reaper';
 import { CHECK_REPLAY_FN_ID } from '../../../../../inngest/check-replay';
+import { EXTERNAL_LINKS_FN_ID } from '../../../../../inngest/external-links';
 import { LEDGER_BACKFILL_FN_ID, LEDGER_WRITE_FN_ID } from '../../../../../inngest/ledger';
 import { inngest } from '../../../../../inngest/client';
 import type { CheckRequested } from '../../../../../inngest/check-events';
@@ -255,7 +256,7 @@ describe('registration with V2_PIPELINE unset (D3)', () => {
 });
 
 describe('registration with V2_PIPELINE=1 (D3)', () => {
-  it('adds checkFn, its cancel handler, the reaper, the expiry and the ledger’s two after v1’s four', () => {
+  it('adds checkFn, its cancel handler, the reaper, the expiry, the ledger’s two and the external links check after v1’s four', () => {
     const fns = inngestFunctions({ V2_PIPELINE: '1' });
     expect(fns.slice(0, 4)).toEqual([
       auditFn,
@@ -276,6 +277,7 @@ describe('registration with V2_PIPELINE=1 (D3)', () => {
       `crawlmouse-${CHECK_EXPIRY_FN_ID}`,
       `crawlmouse-${LEDGER_WRITE_FN_ID}`,
       `crawlmouse-${LEDGER_BACKFILL_FN_ID}`,
+      `crawlmouse-${EXTERNAL_LINKS_FN_ID}`,
     ]);
   });
 
@@ -462,8 +464,9 @@ describe('no registered function can declare a concurrency limit above the plan 
               expect(configs.length).toBe(
                 // v1's five; with V2_PIPELINE the check's four, checkFn's failure handler,
                 // CC-41's ledger writer and backfill, row 17's full render and its failure
-                // handler, and issue #492's replay and its failure handler.
-                (flag === '1' ? 16 : 5) +
+                // handler, issue #492's replay and its failure handler, and F-11's external links
+                // check and its failure handler.
+                (flag === '1' ? 18 : 5) +
                   (billing === '1' ? 2 : 0) +
                   // CC-27b's three deletion functions, the mail functions, CC-31's schedules and
                   // the no-card trial's clock.

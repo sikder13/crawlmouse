@@ -186,7 +186,7 @@ export const isBlank = (text: string | null): boolean =>
   text === null || /^[\s\p{Z}\u200b-\u200d\u2060\ufeff]*$/u.test(text);
 
 /** A path on the site's own host; any other host keeps its whole URL. */
-function shortUrl(url: string, host: string): string {
+export function shortUrl(url: string, host: string): string {
   const u = new URL(url);
   return u.host === host ? `${u.pathname}${u.search}` : url;
 }

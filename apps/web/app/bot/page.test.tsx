@@ -71,6 +71,7 @@ describe('/bot', () => {
     ['AI crawler tests', `From: ${FROM}`, 'Obeys robots.txt.'],
     ['A comparison request', 'No From header.', 'Obeys robots.txt.'],
     ['When a crawler test is refused', `From: ${FROM}`, 'Obeys robots.txt.'],
+    ['Checking links to your site', 'No From header.', 'Does not depend on robots.txt.'],
     ['When someone verifies ownership', 'No From header.', 'Does not depend on robots.txt.'],
   ])('%s: %s %s', (what, from, robots) => {
     const items = renderToStaticMarkup(<BotPage />)

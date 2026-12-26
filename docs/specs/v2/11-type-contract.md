@@ -1053,6 +1053,11 @@ The whole result (`worker-batch.ts`), parsed with `BatchResultSchema`: one of tw
 | `link_edges[].js_only`                                     | `boolean`                 | no   |
 | `discovered_urls`                                          | `url[]`                   | no   |
 | `link_edges_dropped`                                       | `integer`                 | no   |
+| `external_links`                                           | `object`                  | no   |
+| `external_links.links`                                     | `object[]`                | no   |
+| `external_links.links[].url`                               | `url`                     | no   |
+| `external_links.links[].pages`                             | `integer[]`               | no   |
+| `external_links.not_kept`                                  | `integer`                 | no   |
 
 ### Access batch result
 

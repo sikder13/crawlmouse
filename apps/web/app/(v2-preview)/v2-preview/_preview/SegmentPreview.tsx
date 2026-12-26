@@ -10,6 +10,7 @@ import {
   SEGMENT_PREVIEWS,
   changesHistoryPreview,
   linksBuiltPreview,
+  linksExternalPreview,
   type ChangesHistory,
   type SegmentVariant,
 } from './segments';
@@ -43,6 +44,11 @@ export function SegmentPreview({
 /** Links and pages on the built site. */
 export function LinksBuiltPreview() {
   return <LinksScreen data={linksBuiltPreview()} />;
+}
+
+/** Links and pages with a paid account's external links card (F-11). */
+export function LinksExternalPreview() {
+  return <LinksScreen {...linksExternalPreview()} />;
 }
 
 /** The Changes page of a later check. */

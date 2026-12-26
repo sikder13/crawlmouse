@@ -196,6 +196,7 @@ export async function runBatch(
     pages: done.pages,
     link_edges: done.link_edges,
     discovered_urls: discovered,
+    external_links: done.external,
   };
 }
 

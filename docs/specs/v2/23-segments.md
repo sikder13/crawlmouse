@@ -23,6 +23,7 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts` and `segments.t
 | `/v2-preview/screens/segment/links/clean`                | Links and pages, clean bill         | `clean-site`      | `c0000000-0000-4000-8000-000000000065` | 1               |
 | `/v2-preview/screens/segment/links/challenged`           | Links and pages, withheld           | `challenged-site` | `c0000000-0000-4000-8000-0000000000c9` | 1               |
 | `/v2-preview/screens/segment/links/built`                | Links and pages, a broken link      | `built-site`      | `b0000000-0000-4000-8000-0000000000c1` | 1               |
+| `/v2-preview/screens/segment/links/external`             | Links and pages, external links     | `built-site`      | `b0000000-0000-4000-8000-0000000000c1` | 1               |
 | `/v2-preview/screens/segment/content`                    | Final-Seg-Content                   | `bad-site`        | `c0000000-0000-4000-8000-000000000001` | 1               |
 | `/v2-preview/screens/segment/content/clean`              | Content, clean bill                 | `clean-site`      | `c0000000-0000-4000-8000-000000000065` | 1               |
 | `/v2-preview/screens/segment/content/challenged`         | Content, withheld                   | `challenged-site` | `c0000000-0000-4000-8000-0000000000c9` | 1               |
@@ -645,6 +646,29 @@ Every interface the segment view modules export, read through the TypeScript com
 | `descriptions.shared`           | `ShortList<SharedGroupView>`                                                          |                                                                                                                                                                                                                                                                                                    |
 | `headings`                      | `string`                                                                              |                                                                                                                                                                                                                                                                                                    |
 | `keep`                          | `{ title: string; sub: string; } \| null`                                             |                                                                                                                                                                                                                                                                                                    |
+
+### Links and pages: the external links card (`lib/v2/view/segment/external-links.ts`)
+
+#### `ExternalRowView`
+
+| Field        | Type              | Note                                                                            |
+| ------------ | ----------------- | ------------------------------------------------------------------------------- |
+| `url`        | `string`          |                                                                                 |
+| `pill`       | `object`          |                                                                                 |
+| `pill.state` | `"bad" \| "warn"` |                                                                                 |
+| `pill.label` | `string`          |                                                                                 |
+| `linkedFrom` | `string`          | "/a, /b, /c and 4 more": the sample pages, then how many more pages link to it. |
+
+#### `ExternalLinksView`
+
+| Field            | Type                | Note                                                                                     |
+| ---------------- | ------------------- | ---------------------------------------------------------------------------------------- |
+| `lines`          | `string[]`          | What was asked and what it answered, then what was left out and why.                     |
+| `rows`           | `object`            | The links that gave an error, no answer or a chain of redirects, most linked first.      |
+| `rows.shown`     | `ExternalRowView[]` |                                                                                          |
+| `rows.rest`      | `ExternalRowView[]` |                                                                                          |
+| `rows.more`      | `string \| null`    | "and 3 more"; null when nothing is held back.                                            |
+| `rows.moreInApp` | `string \| null`    | "and 3 more in the app", as the PDF ends a list it cuts; null when nothing is held back. |
 
 ### Content an answer engine can quote (`lib/v2/view/segment/content.ts`)
 

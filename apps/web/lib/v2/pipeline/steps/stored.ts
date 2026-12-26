@@ -16,6 +16,7 @@ import {
   readBatches,
   rowAddresses,
   type Assembled,
+  type ExternalLinkBatch,
   type Seed,
 } from '@crawlmouse/engine/v2/pipeline';
 import {
@@ -56,7 +57,7 @@ export async function loadSeeds(deps: StepDeps, event: CheckRequested): Promise<
 }
 
 /** The check's read batch rows, in batch order. */
-async function doneRows(deps: StepDeps, event: CheckRequested) {
+async function doneRows(deps: StepDeps, event: Pick<CheckOwner, 'checkId'>) {
   const rows = await deps.store.batches(event.checkId);
   return rows
     .filter((r) => r.status === 'done' && r.result_path !== null)
@@ -106,6 +107,27 @@ export async function loadResultsForPlanning(
     const b = BatchResultSchema.parse(await getJson(deps.evidence, r.result_path!));
     if (!kept(b)) continue;
     out.push(isCrawl(b) ? { ...b, link_edges: [] } : b);
+  }
+  return out;
+}
+
+/**
+ * What the check's crawl batches recorded of external links (F-11), with the address each page
+ * answered at and nothing else of the pages. The results are read one at a time and let go.
+ */
+export async function loadExternalLinks(
+  deps: StepDeps,
+  check: Pick<CheckOwner, 'checkId'>,
+): Promise<ExternalLinkBatch[]> {
+  const kept = ofTheCheckRelease();
+  const out: ExternalLinkBatch[] = [];
+  for (const r of await doneRows(deps, check)) {
+    const b = BatchResultSchema.parse(await getJson(deps.evidence, r.result_path!));
+    if (!kept(b) || !isCrawl(b)) continue;
+    out.push({
+      pages: b.pages.map(({ url, final_url }) => ({ url, final_url })),
+      external_links: b.external_links,
+    });
   }
   return out;
 }

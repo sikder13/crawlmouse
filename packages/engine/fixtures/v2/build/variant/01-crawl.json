@@ -2036,5 +2036,9 @@
     "https://built-site.test/products/camping-tents-item-3",
     "https://built-site.test/products/camping-tents-item-4",
     "https://built-site.test/products/camping-tents-item-5"
-  ]
+  ],
+  "external_links": {
+    "links": [],
+    "not_kept": 0
+  }
 }

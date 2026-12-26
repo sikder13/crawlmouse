@@ -37,6 +37,7 @@ const SEGMENT_FILES: [title: string, file: string][] = [
   ['Site structure', 'structure.ts'],
   ['Links and pages: the facts its door, page and PDF read', 'links-facts.ts'],
   ['Links and pages', 'links.ts'],
+  ['Links and pages: the external links card', 'external-links.ts'],
   ['Content an answer engine can quote', 'content.ts'],
   ['Agent-readiness signals', 'signals.ts'],
   ['Changes', 'changes.ts'],

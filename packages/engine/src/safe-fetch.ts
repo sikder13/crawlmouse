@@ -47,6 +47,11 @@ export interface SafeFetchOptions {
    * as far as `keepBytes` too. Omitted: the whole body, up to `maxBytes` (unchanged behaviour).
    */
   keepBytes?: number;
+  /**
+   * `HEAD` asks for the status and headers alone; the body returned is empty. Every URL and hop is
+   * validated and pinned exactly as for a GET. Omitted: GET (unchanged behaviour).
+   */
+  method?: 'GET' | 'HEAD';
   /** Test-only escape hatch: skip SSRF validation + IP pinning for loopback fixtures. */
   bypassSsrf?: boolean;
 }
@@ -125,6 +130,7 @@ export async function safeFetch(
       deadlineAt,
       onBodyBytes: opts.onBodyBytes,
       keepBytes: opts.keepBytes,
+      method: opts.method,
     });
 
     if (
@@ -158,6 +164,7 @@ interface RequestOnceOptions {
   deadlineAt?: number;
   onBodyBytes?: (bytes: number) => void;
   keepBytes?: number;
+  method?: 'GET' | 'HEAD';
 }
 
 function requestOnce(
@@ -171,6 +178,7 @@ function requestOnce(
     deadlineAt,
     onBodyBytes,
     keepBytes = Infinity,
+    method = 'GET',
   }: RequestOnceOptions,
 ): Promise<{
   status: number;
@@ -204,7 +212,7 @@ function requestOnce(
     const req = mod.request(
       target,
       {
-        method: 'GET',
+        method,
         lookup,
         timeout: timeoutMs,
         headers: {
@@ -214,7 +222,9 @@ function requestOnce(
         },
       },
       (res) => {
-        const encoding = String(res.headers['content-encoding'] ?? '').toLowerCase();
+        // A HEAD response names the encoding a GET would have and carries no body to decode.
+        const encoding =
+          method === 'HEAD' ? '' : String(res.headers['content-encoding'] ?? '').toLowerCase();
         let stream: Readable = res;
         if (encoding === 'gzip') stream = res.pipe(createGunzip());
         else if (encoding === 'deflate') stream = res.pipe(createInflate());

@@ -56,9 +56,9 @@ describe('safeFetch', () => {
   });
 
   it('aborts on a redirect loop past the cap', async () => {
-    await expect(safeFetch(`${baseUrl}/loop`, { bypassSsrf: true, maxRedirects: 3 })).rejects.toThrow(
-      /too many redirects/i,
-    );
+    await expect(
+      safeFetch(`${baseUrl}/loop`, { bypassSsrf: true, maxRedirects: 3 }),
+    ).rejects.toThrow(/too many redirects/i);
   });
 
   it('enforces the body size cap', async () => {
@@ -78,9 +78,40 @@ describe('safeFetch', () => {
     ).rejects.toThrow(/private|reserved/i);
   });
 
-  it('rejects disallowed schemes', async () => {
-    await expect(safeFetch('file:///etc/passwd', { resolver: async () => ['8.8.8.8'] })).rejects.toThrow(
-      /scheme/i,
+  it('sends GET unless asked for HEAD, and reads a HEAD response with an encoding and no body', async () => {
+    const seen: string[] = [];
+    const s = http.createServer((req, res) => {
+      seen.push(req.method ?? '');
+      res.setHeader('content-encoding', 'gzip');
+      res.end(req.method === 'HEAD' ? undefined : gzipSync(Buffer.from('hi')));
+    });
+    await new Promise<void>((r) => s.listen(0, '127.0.0.1', r));
+    const at = `http://127.0.0.1:${(s.address() as { port: number }).port}/`;
+    try {
+      const head = await safeFetch(at, { bypassSsrf: true, method: 'HEAD' });
+      const get = await safeFetch(at, { bypassSsrf: true });
+      expect([head.status, head.body, get.status, get.body]).toEqual([200, '', 200, 'hi']);
+      expect(seen).toEqual(['HEAD', 'GET']);
+    } finally {
+      await new Promise<void>((r) => s.close(() => r()));
+    }
+  });
+
+  it('holds a HEAD to the same SSRF guard: a private address and an IP literal are refused', async () => {
+    await expect(
+      safeFetch('http://internal.example/', {
+        method: 'HEAD',
+        resolver: async () => ['10.0.0.1'],
+      }),
+    ).rejects.toThrow(/private|reserved/i);
+    await expect(safeFetch('http://169.254.169.254/', { method: 'HEAD' })).rejects.toThrow(
+      /private|reserved/i,
     );
+  });
+
+  it('rejects disallowed schemes', async () => {
+    await expect(
+      safeFetch('file:///etc/passwd', { resolver: async () => ['8.8.8.8'] }),
+    ).rejects.toThrow(/scheme/i);
   });
 });

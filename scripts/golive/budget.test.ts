@@ -82,14 +82,16 @@ describe('the function rows against the code', () => {
       expect(FUNCTIONS.filter((f) => f.file === file && f.onFailure).length, file).toBe(declared);
     }
     // Independent of the regex: inngest/audit.ts:411, inngest/check.ts:551, row 17's
-    // inngest/full-render.ts, issue #492's inngest/check-replay.ts:78 and CC-33's three in
-    // inngest/founder.ts (66, 92, 105) declare it, nothing else.
+    // inngest/full-render.ts, issue #492's inngest/check-replay.ts:78, F-11's
+    // inngest/external-links.ts:66 and CC-33's three in inngest/founder.ts (66, 92, 105) declare it,
+    // nothing else.
     expect(
       FUNCTIONS.filter((f) => f.onFailure)
         .map((f) => f.id)
         .sort(),
     ).toEqual([
       'crawlmouse.audit',
+      'crawlmouse.check.external-links',
       'crawlmouse.check.render-full',
       'crawlmouse.check.replay',
       'crawlmouse.check.run',
@@ -169,6 +171,7 @@ describe('the function rows against the code', () => {
     'inngest/founder.ts': 4, // 71 95 109 110 (CC-33)
     'inngest/signin-canary.ts': 4, // 54 62 74 77 (CC-33)
     'inngest/ledger.ts': 2, // 39 49 (CC-41)
+    'inngest/external-links.ts': 5, // 42 48 50 67 75 (F-11)
     'inngest/competitors.ts': 6, // 77 86 92 104 106 112 (row 18)
     'inngest/sentinel.ts': 7, // 60 79 83 88 89 101 105 (row 23)
   };
@@ -409,13 +412,14 @@ describe('the month', () => {
     expect(canaryMonthly()).toBe(144 * (1 + 3) * 31);
   });
 
-  it('counts a finished check as starting five functions of two executions each', () => {
-    expect(finishedFanOut()).toBe(10);
+  it('counts a finished check as starting five functions of two executions each, and one of three', () => {
+    // The external links run (F-11) is a run, a plan and a probe.
+    expect(finishedFanOut()).toBe(5 * 2 + 3);
   });
 
   it('passes the Pro plan only while the floor plus 1,000 typical checks stays under the line', async () => {
     const { total, passes } = await planVerdict();
-    expect(total).toBe(monthlyFloor() + 1_000 * (22 + 10));
+    expect(total).toBe(monthlyFloor() + 1_000 * (22 + 13));
     expect(passes).toBe(total <= PLAN_HEADROOM_LINE);
     expect(passes).toBe(true);
   });

@@ -611,6 +611,7 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Links and pages, clean bill                         | `/v2-preview/screens/segment/links/clean`                | screen    |                                       |
 | Links and pages, withheld                           | `/v2-preview/screens/segment/links/challenged`           | screen    |                                       |
 | Links and pages, a broken link                      | `/v2-preview/screens/segment/links/built`                | screen    |                                       |
+| Links and pages, external links                     | `/v2-preview/screens/segment/links/external`             | screen    |                                       |
 | Final-Seg-Content                                   | `/v2-preview/screens/segment/content`                    | screen    |                                       |
 | Content, clean bill                                 | `/v2-preview/screens/segment/content/clean`              | screen    |                                       |
 | Content, withheld                                   | `/v2-preview/screens/segment/content/challenged`         | screen    |                                       |

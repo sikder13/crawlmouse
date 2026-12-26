@@ -91,6 +91,24 @@ describe('readLinks: pinned readings', () => {
     ]);
   });
 
+  it('lists the distinct links to other hosts apart from the site’s own (F-11)', () => {
+    const { links, external } = readLinks(
+      parseHtml(
+        '<body><a href="/own">O</a><a href="https://www.example.com/www">W</a>' +
+          '<a href="https://partner.test/a#top">P</a><a href="//partner.test/a">P again</a>' +
+          '<a href="https://blog.example.com/">Subdomain</a>' +
+          '<a href="mailto:a@partner.test">M</a><a href="tel:1">T</a><a href="javascript:void(0)">J</a>' +
+          '<a href="https://user:pw@partner.test/">Credentials</a><a href="https://">Broken</a></body>',
+      )!,
+      BASE,
+    );
+    expect(external).toEqual(['https://partner.test/a', 'https://blog.example.com/']);
+    expect(links.map((l) => l.toUrl)).toEqual([
+      'https://example.com/own',
+      'https://www.example.com/www',
+    ]);
+  });
+
   // Review of 02245b5f: the engine trims an href with String.prototype.trim, which strips Unicode
   // whitespace (a no-break space from an editor); the URL parser strips only ASCII. Resolved
   // untrimmed, `/about/&nbsp;` named another page than the one recorded.

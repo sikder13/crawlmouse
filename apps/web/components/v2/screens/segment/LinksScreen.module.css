@@ -82,6 +82,11 @@
   margin: 6px 0 0;
 }
 
+/* A table under the lines of its card. */
+.table {
+  margin-top: 10px;
+}
+
 .group {
   margin-top: 10px;
   font-size: var(--v2-text-small);
