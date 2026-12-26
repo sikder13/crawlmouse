@@ -27,6 +27,7 @@ import {
   readOfFixes,
 } from '../../../apps/web/lib/v2/pipeline/persist';
 import { supabasePipelineStore } from '../../../apps/web/lib/v2/pipeline/store';
+import { withCarriedPackets } from '../../../apps/web/lib/v2/pipeline/carried-packets';
 import { pglitePersistDb } from '../../../apps/web/lib/v2/pipeline/test-support/pglite';
 import { SECOND, secondCrawl } from '../../../apps/web/lib/v2/pipeline/test-support/second-check';
 import { evidencePath, type EvidenceStore } from '../../../apps/web/lib/v2/pipeline/types';
@@ -147,7 +148,8 @@ export async function finishCheck(db: PGlite, siteId: string): Promise<string> {
   await putJson(evidence, map_path, checkMap(built.page_results, built.link_edges));
   const pages = batches.flatMap((b) => (b.kind === 'crawl' ? b.pages : []));
   await persistBuiltCheck(pglitePersistDb(db), {
-    built,
+    // As the finish step does: the fixes were read without their packets.
+    built: { ...built, fixes: await withCarriedPackets(store, id, built.fixes) },
     vantage: pageVantage(pages),
     map_path,
     read: readOfFixes(fixes, events),

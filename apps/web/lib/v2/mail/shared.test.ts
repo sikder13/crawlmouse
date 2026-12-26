@@ -5,7 +5,12 @@ import { layout, OWNER_URL, textFrame } from './layout';
 import { checkUrl, mailOrigin, PRODUCTION_MAIL_ORIGIN } from './links';
 import { alertTemplate, pageUrl } from './templates/alert';
 import { htmlTargets } from './templates/inspect';
-import { linkSecret, signUnsubscribe, verifyUnsubscribe } from './unsubscribe-token';
+import {
+  linkSecret,
+  signAddressStop,
+  signUnsubscribe,
+  verifyUnsubscribe,
+} from './unsubscribe-token';
 
 const SECRET = 's'.repeat(40);
 const SEAT = '11111111-2222-4333-8444-555555555555';
@@ -131,6 +136,17 @@ describe('the unsubscribe token (D7)', () => {
   it('round-trips a seat and a kind', () => {
     const t = signUnsubscribe(SECRET, SEAT, 'alerts', NOW);
     expect(verifyUnsubscribe(SECRET, t, NOW)).toEqual({ ok: true, seatId: SEAT, kind: 'alerts' });
+  });
+  it('round-trips an address by its hash, and signs nothing but a hash (issue #529)', () => {
+    const hash = 'ab'.repeat(32);
+    expect(verifyUnsubscribe(SECRET, signAddressStop(SECRET, hash, NOW), NOW)).toEqual({
+      ok: true,
+      addressHash: hash,
+      kind: 'address',
+    });
+    for (const bad of ['dana@example.com', SEAT, hash.toUpperCase(), '']) {
+      expect(() => signAddressStop(SECRET, bad, NOW)).toThrow(RangeError);
+    }
   });
   it('expires after its days', () => {
     const t = signUnsubscribe(SECRET, SEAT, 'summary', NOW, 1);

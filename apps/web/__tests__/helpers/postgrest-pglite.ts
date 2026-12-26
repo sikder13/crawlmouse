@@ -8,7 +8,7 @@
  *
  * Modelled: `from(table)` with `select` (its options as `{ count: 'exact', head: true }` alone, which
  * answers `count` and no rows), `insert`, `upsert` (`onConflict` required,
- * `ignoreDuplicates`), `update` and `delete`; the filters `eq`, `neq`, `gte`, `gt`, `lt`, `is`,
+ * `ignoreDuplicates`), `update` and `delete`; the filters `eq`, `neq`, `gte`, `gt`, `lt`, `like`, `is`,
  * `anyOf(branches)` (a disjunction of filter-call branches, for PostgREST's `or=(…)`),
  * `not(column, 'is' | 'eq', value)`, `filter(column, 'is' | 'not.is', value)` and `in`; `select(columns)` after
  * `insert` or `update`, which returns the written rows as PostgREST's `return=representation` does; `order`, `limit`, `range` and `maybeSingle` after a
@@ -199,6 +199,11 @@ export function postgrestOver(pg: PGlite, options: PostgrestOptions = {}): Supab
       lt(column: string, value: unknown) {
         calls.push(['lt', column, value]);
         where.push(`${ident(column)} < ${param(value)}`);
+        return filters;
+      },
+      like(column: string, pattern: string) {
+        calls.push(['like', column, pattern]);
+        where.push(`${ident(column)} like ${param(pattern)}`);
         return filters;
       },
       /**

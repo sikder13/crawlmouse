@@ -14,7 +14,13 @@ import {
   type Cursor,
 } from '../../../../lib/v2/pipeline/stream';
 import { PHASES, type ProgressEvent } from '../../../../lib/v2/progress';
-import { LIVE_EMAIL_DOES, LiveCrawl, retryDelayMs, SILENT_MS } from './LiveCrawl';
+import {
+  LIVE_EMAIL_DOES,
+  LIVE_EMAIL_DOES_FOLLOW_UP,
+  LiveCrawl,
+  retryDelayMs,
+  SILENT_MS,
+} from './LiveCrawl';
 import { RECONNECT_LINE_MS, RECONNECTING } from '../../../../lib/v2/view/crawl';
 
 const refresh = vi.hoisted(() => vi.fn());
@@ -436,6 +442,29 @@ describe('LiveCrawl', () => {
         body: '{"email":"dana@example.com"}',
       },
     });
+  });
+
+  it('where the day-2 follow-up is sent, the ask says so and the post carries it (issue #529)', async () => {
+    expect(text()).not.toContain(LIVE_EMAIL_DOES_FOLLOW_UP);
+    act(() => root!.render(<LiveCrawl checkId={CHECK} host="shop.example" followUp />));
+    expect(text()).toContain(LIVE_EMAIL_DOES_FOLLOW_UP);
+    expect(text()).not.toContain(LIVE_EMAIL_DOES);
+    const bodies: unknown[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init: RequestInit) => {
+        bodies.push(JSON.parse(String(init.body)));
+        return Response.json({ ok: true });
+      }),
+    );
+    const input = host.querySelector<HTMLInputElement>('input[name="email"]')!;
+    input.value = 'dana@example.com';
+    await act(async () => {
+      input
+        .closest('form')!
+        .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+    expect(bodies).toEqual([{ email: 'dana@example.com', follow_up: true }]);
   });
 });
 
