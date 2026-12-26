@@ -12,8 +12,9 @@
  *
  * The other fields are saved in pieces too (issue #492: a big site's fixes alone passed that timeout
  * inside persist_built_check, the one call that wrote them all). `stagedPersist` cuts them: rows by
- * stage_check_rows, a row too large for one piece by stage_check_row_slice, the check, its result
- * columns and the small fields as text by stage_check_text. begin_staged_persist then holds what is
+ * stage_check_rows (the fixes in smaller pieces than the rest, FIX_PIECE_BYTES and FIX_PIECE_ROWS,
+ * issue #568), a row too large for one piece by stage_check_row_slice, the check, its result columns
+ * and the small fields as text by stage_check_text. begin_staged_persist then holds what is
  * staged to the numbers it is given, each piece is flushed by a statement of its own, the fixes before
  * their events and changes, and finish_staged_check, which takes the check's id, marks it finished.
  * The save is many statements and not one transaction; until the last the check is running, so the
@@ -139,6 +140,16 @@ const FLUSHED_ROWS = [
  * Measured on CI in scripts/db/persist-edges.test.ts against a real Postgres with an 8 s timeout.
  */
 export const PIECE_ROWS = 2_000;
+/**
+ * The most JSON and the most rows one piece of fixes carries, tighter than CHUNK_BYTES and PIECE_ROWS
+ * (issue #568): each fix row holds a packet of about 7 KB, and a site's 3,111 fixes in 1 MB pieces
+ * ran past 8 s inside flush_check_chunk. An eighth of that piece's bytes is about 1 s at the rate of
+ * 1 MB in 8 s. A fix larger than FIX_PIECE_BYTES alone is a piece of its own, and one larger than
+ * CHUNK_BYTES is sliced as any other row is. Each save cuts and stages its fixes afresh, so this cut
+ * is not stored with the built check as PIECE_CUT is.
+ */
+export const FIX_PIECE_BYTES = 128 * 1024;
+export const FIX_PIECE_ROWS = 100;
 /**
  * The most pieces one persist step writes. At production's slowest piece measured (2,257 ms), 50 are
  * 113 s of inserts, which leaves at least 180 s of 300 s for reading the built check from Storage
@@ -398,10 +409,14 @@ export function textSlices(value: unknown): { slices: string[]; bytes: number } 
 }
 
 /**
- * `rows` as pieces of at most PIECE_ROWS whole rows and CHUNK_BYTES of jsonb text, in order, and, of
- * the rows too large for a piece, each with its index.
+ * `rows` as pieces of at most `maxRows` whole rows and `maxBytes` of jsonb text, in order, a row over
+ * `maxBytes` a piece of its own; and the rows over CHUNK_BYTES, each with its index, to be sliced.
  */
-function stagedRows(rows: readonly unknown[]): {
+function stagedRows(
+  rows: readonly unknown[],
+  maxRows = PIECE_ROWS,
+  maxBytes = CHUNK_BYTES,
+): {
   chunks: unknown[][];
   large: { index: number; row: unknown }[];
 } {
@@ -420,7 +435,7 @@ function stagedRows(rows: readonly unknown[]): {
       large.push({ index, row });
       return;
     }
-    if (bytes + size > CHUNK_BYTES || current.length === PIECE_ROWS) end();
+    if (bytes + size > maxBytes || current.length === maxRows) end();
     current.push(row);
     bytes += size;
   });
@@ -437,7 +452,10 @@ function stagedPersist(rows: Rows, payload: PersistPayload): StagedPersist {
   const flushed: Record<string, Flush[]> = {};
 
   const addRows = (collection: SlicedCollection) => {
-    const { chunks, large } = stagedRows(rows[collection]);
+    const { chunks, large } =
+      collection === 'fixes'
+        ? stagedRows(rows.fixes, FIX_PIECE_ROWS, FIX_PIECE_BYTES)
+        : stagedRows(rows[collection]);
     chunks.forEach((piece, chunk) => pieces.push({ kind: 'rows', collection, chunk, rows: piece }));
     // begin_staged_persist reads the access tests' numbers from the staged `staged` field.
     if (chunks.length > 0 && collection !== 'access_tests') {

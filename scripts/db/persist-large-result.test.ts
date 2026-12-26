@@ -19,7 +19,9 @@ import {
 } from '../../apps/web/lib/v2/pipeline/persist';
 import { fixEventFromRow, fixFromRow } from '../../apps/web/lib/v2/pipeline/rows';
 import {
+  BIG_SITE_PACKET_BYTES,
   GROWN_SHAPES,
+  bigSiteInput,
   grownInput,
   payloadBytes,
 } from '../../apps/web/lib/v2/pipeline/test-support/grown-built';
@@ -338,15 +340,22 @@ describe('the staged save on the database (issue #492)', () => {
     TEST_TIMEOUT_MS,
   );
 
-  /** Saves an 11 MB result of `shape` and answers each request's time; checks it is stored whole. */
-  async function saveLarge(shape: (typeof GROWN_SHAPES)[number]) {
+  /** An 11 MB result with its bulk in `shape`, or the site of issue #568: 3,111 fixes, 23 MB of packets. */
+  type Large = (typeof GROWN_SHAPES)[number] | 'big_site';
+
+  /** Saves a large result and answers each request's time; checks it is stored whole. */
+  async function saveLarge(shape: Large) {
     return withDb(async (db) => {
       const { site, check } = largeBuiltSeed();
       await seedSite(db, site);
       await seedRunning(db, check);
-      const input = grownInput(largeBuiltInput(500, 5_000), shape, ELEVEN_MB);
+      const small = largeBuiltInput(500, 5_000);
+      const [input, least] =
+        shape === 'big_site'
+          ? [bigSiteInput(small), BIG_SITE_PACKET_BYTES]
+          : [grownInput(small, shape, ELEVEN_MB), ELEVEN_MB];
       const bytes = payloadBytes(input);
-      expect(bytes, 'the final payload').toBeGreaterThanOrEqual(ELEVEN_MB);
+      expect(bytes, 'the final payload').toBeGreaterThanOrEqual(least);
       const { port, calls } = timed(pglitePersistDb(db));
       const outcome = await persistBuiltCheck(port, input);
       expect(outcome.written).toBe(true);
@@ -392,6 +401,27 @@ describe('the staged save on the database (issue #492)', () => {
     'on PGlite, where no time is held to: an 11 MB result is stored whole (the bulk in %s)',
     async (shape) => {
       await saveLarge(shape);
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  // Issue #568. The finishing call reads every staged fix back in one statement, which that issue
+  // leaves as it is: it has the 8 s timeout here, and is not held to the tenth.
+  it.skipIf(!URL_ENV)(
+    'a site of 3,111 fixes and 23 MB of packets saves under the 8 s statement timeout',
+    async () => {
+      for (const c of await saveLarge('big_site')) {
+        const bound = c.kind === 'finishStagedCheck' ? TIMEOUT_MS : STATEMENT_BOUND_MS;
+        expect(c.ms, c.kind).toBeLessThan(bound);
+      }
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it.skipIf(!!URL_ENV)(
+    'on PGlite, where no time is held to: a site of 3,111 fixes and 23 MB of packets is stored whole',
+    async () => {
+      await saveLarge('big_site');
     },
     TEST_TIMEOUT_MS,
   );
