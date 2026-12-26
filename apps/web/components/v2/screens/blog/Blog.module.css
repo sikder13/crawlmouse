@@ -1,13 +1,14 @@
 /*
  * The blog, research, author and guides pages on v2 (issue 424, Phase 1a): native markup on the tokens, with
  * no v1 class, in the live v2 language. Lists of posts and guides are cards on a responsive grid (two
- * columns from 761px, one below): --v2-s1 on --v2-bg, a 1px hairline, the card shadow token; the newest
- * post on /blog, the study on /blog/research and an author's newest post lead as a card across the grid.
+ * columns from 761px, one below): --v2-s1 on --v2-bg and a 1px hairline, with no shadow (issue 535). The
+ * newest post on /blog, the study on /blog/research and an author's newest post are featured: a card
+ * across the grid, larger, one surface step on.
  * Type is IBM Plex at 400, 500 and 600 only; the page's one orange is the prompt's button.
  *
- * Hover answers as v2's buttons do: the hairline darkens to the text colour, and the card lifts 2px on a
- * slightly deeper hairline shadow, in 150ms. Under prefers-reduced-motion every transition and transform
- * here is removed (the block at the end of this file), and globals.css shortens any left to 0.01ms.
+ * Hover and focus answer by colour alone, so nothing moves: the hairline darkens to the text colour and
+ * the card takes the next surface step, in 150ms. Under prefers-reduced-motion every transition here is
+ * removed (the block at the end of this file), and globals.css shortens any left to 0.01ms.
  */
 
 /* No box of its own: it is here so print can reach the shell's header and footer. */
@@ -140,13 +141,13 @@
   color: var(--v2-mut);
 }
 
-/* ── A card that lifts: a post, a guide, a related post ───────────────────────────────────────── */
+/* ── A card that is a link: a post, a guide, a related post ───────────────────────────────────── */
 
 /*
  * The card is the list item; its link covers the card (an ::after over it), and its topics sit above
  * that cover so each stays its own link (an <a> inside an <a> is invalid HTML).
  */
-.lift {
+.linkCard {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -154,39 +155,20 @@
   border: 1px solid var(--v2-card-line);
   border-radius: var(--v2-radius-surface);
   background: var(--v2-s1);
-  box-shadow: var(--v2-card-shadow);
   transition:
-    transform 150ms ease,
-    box-shadow 150ms ease,
     border-color 150ms ease,
     background-color 150ms ease;
 }
 
-.lift:focus-within {
+.linkCard:focus-within {
   border-color: var(--v2-fg);
+  background: var(--v2-s2);
 }
 
-/*
- * Lifted: the card's hairline shadow a step deeper. Dark has no card shadow at rest (the token is
- * none there), so a lifted card gets only a soft drop, for the system's dark and the pinned one.
- */
 @media (hover: hover) {
-  .lift:hover {
+  .linkCard:hover {
     border-color: var(--v2-fg);
-    box-shadow:
-      0 1px 2px rgba(14, 26, 47, 0.06),
-      0 12px 28px -20px rgba(14, 26, 47, 0.24);
-    transform: translateY(-2px);
-  }
-
-  :global(:root[data-theme='dark']) .lift:hover {
-    box-shadow: 0 12px 28px -20px rgba(0, 0, 0, 0.6);
-  }
-}
-
-@media (hover: hover) and (prefers-color-scheme: dark) {
-  :global(:root:not([data-theme='light'])) .lift:hover {
-    box-shadow: 0 12px 28px -20px rgba(0, 0, 0, 0.6);
+    background: var(--v2-s2);
   }
 }
 
@@ -248,9 +230,9 @@
   text-wrap: balance;
 }
 
-.lift:hover .rowTitle,
-.lift:hover .guideTitle,
-.lift:hover .afterLink {
+.linkCard:hover .rowTitle,
+.linkCard:hover .guideTitle,
+.linkCard:hover .afterLink {
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
@@ -286,7 +268,7 @@
   text-underline-offset: 2px;
 }
 
-.lift:hover .more {
+.linkCard:hover .more {
   text-decoration-thickness: 2px;
 }
 
@@ -324,9 +306,23 @@
   text-decoration: underline;
 }
 
-/* The lead post: across the grid, on the tinted surface, at a larger size. */
+/* The featured post: across the grid, one surface step on from the other cards, at a larger size. */
 .featured > .row:first-child {
   grid-column: 1 / -1;
+  border-color: var(--v2-line);
+  background: var(--v2-s2);
+}
+
+.featured > .row:first-child:focus-within {
+  border-color: var(--v2-fg);
+  background: var(--v2-s3);
+}
+
+@media (hover: hover) {
+  .featured > .row:first-child:hover {
+    border-color: var(--v2-fg);
+    background: var(--v2-s3);
+  }
 }
 
 .featured > .row:first-child .rowLink {
@@ -392,7 +388,6 @@
   border: 1px solid var(--v2-card-line);
   border-radius: var(--v2-radius-surface);
   background: var(--v2-s1);
-  box-shadow: var(--v2-card-shadow);
 }
 
 .card > :last-child {
@@ -869,7 +864,7 @@
   margin-top: 24px;
 }
 
-/* After the article: Keep reading as lifting cards, Related guides as one card of links. */
+/* After the article: Keep reading as link cards, Related guides as one card of links. */
 .after {
   margin-top: 56px;
   font-size: var(--v2-text-body);
@@ -906,7 +901,7 @@
   color: var(--v2-fg);
 }
 
-.lift:hover .afterLink {
+.linkCard:hover .afterLink {
   color: var(--v2-sec);
 }
 
@@ -917,7 +912,6 @@
   border: 1px solid var(--v2-card-line);
   border-radius: var(--v2-radius-surface);
   background: var(--v2-s1);
-  box-shadow: var(--v2-card-shadow);
 }
 
 .afterList > li {
@@ -1106,20 +1100,14 @@
 }
 
 /*
- * Reduced motion: no transition and no transform anywhere on these pages. A hover still answers, by
- * colour and border alone. Each selector here is one that sets a transition or a transform above.
+ * Reduced motion: no transition anywhere on these pages. A hover still answers, at once. Each selector
+ * here is one that sets a transition above.
  */
 @media (prefers-reduced-motion: reduce) {
   .crumbs a,
-  .lift,
-  .lift:hover,
+  .linkCard,
   .tag,
   .prose .action {
     transition: none;
-  }
-
-  .lift,
-  .lift:hover {
-    transform: none;
   }
 }
