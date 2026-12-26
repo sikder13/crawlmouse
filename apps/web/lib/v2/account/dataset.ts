@@ -11,6 +11,9 @@
  * `changes.fix_id` is outside the client's column grant), and the owner's `users.email`, which the
  * Account record carries.
  *
+ * A fix's packet is not read (issue #567): each fix comes back with `packet: null`, and the site page,
+ * which shows its site's packets, adds them (`withSitePackets`, pages.ts).
+ *
  * What it leaves empty: page_results, link_edges, access_tests, lineages, usage_events, withheld
  * and engine_derived. The three views read none of them; `dataset.test.ts` runs them over a
  * fixture with those collections emptied and gets the same models. `reports` holds the sites'
@@ -20,15 +23,10 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AccountDataset } from '../view/account';
-import {
-  changeFromRow,
-  checkFromRow,
-  fixEventFromRow,
-  fixFromRow,
-  siteFromRow,
-} from '../pipeline/rows';
+import { changeFromRow, checkFromRow, siteFromRow } from '../pipeline/rows';
 import type { CheckReader } from '../pipeline/types';
 import { cardFor } from './card';
+import { eventsOfFixes, fixesWithoutPackets } from './fix-rows';
 import { mintedLinks } from './public-links';
 import { sitesInScope } from '../agency/guard';
 import { agencyTrialConsentAt } from './trial-consent';
@@ -151,12 +149,12 @@ export async function loadAccountDataset(
   const trialConsentAt = await agencyTrialConsentAt(admin, accountRow);
 
   const some = siteIds.length > 0;
-  const [siteRows, schedules, checkRows, fixRows, changeRows, siteRules, links, minted] = some
+  const [siteRows, schedules, checkRows, fixes, changeRows, siteRules, links, minted] = some
     ? await Promise.all([
         records.rows('sites', 'id', siteIds),
         records.rows('report_schedules', 'site_id', siteIds),
         records.rows('checks', 'site_id', siteIds),
-        records.rows('site_fixes', 'site_id', siteIds),
+        fixesWithoutPackets(records, siteIds),
         records.rows('changes', 'site_id', siteIds),
         rows(
           'alert_rules read',
@@ -173,13 +171,7 @@ export async function loadAccountDataset(
         mintedLinks(admin, accountId, siteIds),
       ])
     : [[], [], [], [], [], [], [], []];
-  const eventRows = fixRows.length
-    ? await records.rows(
-        'fix_events',
-        'fix_id',
-        fixRows.map((f) => f.id as string),
-      )
-    : [];
+  const fixEvents = await eventsOfFixes(records, fixes);
 
   const scheduleOf = new Map(schedules.map((r) => [r.site_id, r]));
   const asOf = now.toISOString();
@@ -208,8 +200,8 @@ export async function loadAccountDataset(
     page_results: [],
     link_edges: [],
     access_tests: [],
-    fixes: fixRows.map(fixFromRow),
-    fix_events: eventRows.map(fixEventFromRow),
+    fixes,
+    fix_events: fixEvents,
     changes: changeRows.map(changeFromRow),
     alert_rules: [...accountRules, ...siteRules].map(alertRuleFromRow),
     reports: [...links.map(reportFromRow), ...minted],

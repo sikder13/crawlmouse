@@ -6,8 +6,10 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabaseAdmin } from '../../supabase/admin';
 import { supabaseCheckReader } from '../pipeline/load';
-import type { AccountDataset, Viewer } from '../view/account';
+import { viewAt, type AccountDataset, type Viewer } from '../view/account';
+import { todo } from '../view/site';
 import { loadAccountDataset } from './dataset';
+import { withPackets } from './fix-rows';
 import { readEntitlement } from './viewer';
 
 export interface AccountRead {
@@ -29,6 +31,23 @@ export async function readAccount(
     now,
   );
   return { d, viewer: { accountId, seatId, now: now.toISOString() } };
+}
+
+/**
+ * The records with the packets the site page shows: `siteId`'s fixes still to do, which "Copy all as
+ * one prompt" holds, on a plan that opens every packet. On any other plan the page shows none, and
+ * none is read.
+ */
+export async function withSitePackets(
+  { d, viewer }: AccountRead,
+  siteId: string,
+): Promise<AccountDataset> {
+  if (viewAt(d, viewer).gates.packets !== 'all') return d;
+  return withPackets(
+    supabaseCheckReader(supabaseAdmin()),
+    d,
+    (f) => f.site_id === siteId && todo(f),
+  );
 }
 
 /**

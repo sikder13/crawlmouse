@@ -277,6 +277,8 @@ describe('loadCheck on the database', () => {
 
 interface Call {
   table: string;
+  select?: string;
+  not?: [string, string, unknown];
   in?: [string, readonly string[]];
   order: string[];
   range?: [number, number];
@@ -291,7 +293,14 @@ function fakeClient(pages: Record<string, unknown[][]>, error: unknown = null) {
       const call: Call = { table, order: [] };
       calls.push(call);
       const query = {
-        select: () => query,
+        select: (columns: string) => {
+          call.select = columns;
+          return query;
+        },
+        not: (column: string, operator: string, value: unknown) => {
+          call.not = [column, operator, value];
+          return query;
+        },
         in: (column: string, values: readonly string[]) => {
           call.in = [column, values];
           return query;
@@ -355,6 +364,25 @@ describe('supabaseCheckReader', () => {
     await expect(supabaseCheckReader(sb).rows('checks', 'id', ['c'])).rejects.toThrow(
       /checks.*42501.*permission denied/,
     );
+  });
+
+  it('asks for the named columns alone, and for the rows whose column is not null', async () => {
+    const { sb, calls } = fakeClient({ site_fixes: [rows(1), [], rows(1), []] });
+    const read = supabaseCheckReader(sb);
+    await read.rows('site_fixes', 'site_id', ['s'], { columns: ['id', 'title'] });
+    await read.rows('site_fixes', 'site_id', ['s'], { columns: ['id'], notNull: 'packet' });
+    expect(calls.map((c) => [c.select, c.not])).toEqual([
+      ['id, title', undefined],
+      ['id, title', undefined],
+      ['id', ['packet', 'is', null]],
+      ['id', ['packet', 'is', null]],
+    ]);
+  });
+
+  it('asks for every column where none is named', async () => {
+    const { sb, calls } = fakeClient({ checks: [[]] });
+    await supabaseCheckReader(sb).rows('checks', 'id', ['c']);
+    expect(calls.map((c) => c.select)).toEqual(['*']);
   });
 
   it('asks nothing for no values', async () => {
