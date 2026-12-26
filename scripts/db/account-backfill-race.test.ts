@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { runSqlFile } from './run-sql-file';
 
 /**
  * Migration 20261116000002 on a real Postgres: a sign-up and the backfill racing for one users row
@@ -84,7 +85,7 @@ async function migrated(admin: Sql, name: string, edit: (sql: string) => string 
     await sql.unsafe(shim).simple();
     for (const f of migrationFiles()) {
       const text = readMigration(f);
-      await sql.unsafe(f === MIGRATION ? edit(text) : text).simple();
+      await runSqlFile(sql, f === MIGRATION ? edit(text) : text);
     }
     return sql;
   } catch (e) {

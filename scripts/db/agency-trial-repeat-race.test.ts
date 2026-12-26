@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { runSqlFile } from './run-sql-file';
 
 /**
  * Two real transactions racing in `start_agency_trial_account` as migration 20261117000001 restates
@@ -68,7 +69,7 @@ async function migrated(admin: Sql, name: string, edit: (sql: string) => string 
   if (!files.includes(MIGRATION)) throw new Error(`${MIGRATION} is not among the migrations`);
   for (const f of files) {
     const text = readMigration(f);
-    await sql.unsafe(f === MIGRATION ? edit(text) : text).simple();
+    await runSqlFile(sql, f === MIGRATION ? edit(text) : text);
   }
   return sql;
 }
