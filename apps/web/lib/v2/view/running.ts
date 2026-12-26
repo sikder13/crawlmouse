@@ -80,9 +80,10 @@ function discoveryClause(d: NonNullable<CrawlState['discovery']>): string | null
   if (d.sitemap_urls !== null) {
     const n = d.sitemap_urls;
     // Discovery stops reading at the cap, so at the cap the count is what it read, not the sitemap's.
+    // The words name the sitemap: how many pages the crawl reads is a limit of its own, and lower.
     parts.push(
       n >= SITEMAP_URL_CAP
-        ? `${count(n)} URLs read from the sitemap, the most an audit reads`
+        ? `${count(n)} sitemap addresses read, as many as an audit reads from a sitemap`
         : `${count(n)} ${n === 1 ? 'URL' : 'URLs'} in the sitemap`,
     );
   }

@@ -1,8 +1,9 @@
 import { useId, type ReactNode } from 'react';
 import { Button } from '../../Button';
 import { Heading } from '../../Heading';
+import { HeaderSlot } from '../../HeaderSlot';
 import { PageShell } from '../../PageShell';
-import { CLOSED_FOOTER_GATES, LOG_IN } from '../../footer-links';
+import { CLOSED_FOOTER_GATES } from '../../footer-links';
 import { count } from '../../../../lib/v2/view/running';
 import styles from './CrawlScreen.module.css';
 
@@ -36,7 +37,16 @@ export interface StoppedView {
  * header, where nothing can cover it at any width. `cancel` is the paused check's control, drawn
  * where the running page has it.
  */
-export function StoppedCrawl({ view, cancel = null }: { view: StoppedView; cancel?: ReactNode }) {
+export function StoppedCrawl({
+  view,
+  cancel = null,
+  signedIn = false,
+}: {
+  view: StoppedView;
+  cancel?: ReactNode;
+  /** The server knows the reader is signed in; otherwise the header reads the session cookie. */
+  signedIn?: boolean;
+}) {
   const h1Id = useId();
   const cardId = useId();
   const Card = view.card.title ? 'section' : 'div';
@@ -44,11 +54,8 @@ export function StoppedCrawl({ view, cancel = null }: { view: StoppedView; cance
     <PageShell
       header="app"
       footerGates={CLOSED_FOOTER_GATES}
-      actions={
-        <Button variant="quiet" size="sm" href={LOG_IN.href}>
-          {LOG_IN.label}
-        </Button>
-      }
+      // Settings: the route that draws this answers 404 without the flag /settings needs (HeaderSlot).
+      actions={<HeaderSlot signedIn={signedIn} settings />}
     >
       <main
         className={styles.main}

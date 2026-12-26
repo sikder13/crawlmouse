@@ -252,6 +252,11 @@ export function CheckPage({
   );
 }
 
+/**
+ * A kept check is read only by a member of its account, so its reader is signed in and the server
+ * draws the signed-in header (as `ResultShell` does). For any other check the header looks for a
+ * session itself, in the browser (HeaderSlot).
+ */
 function checkBody(read: CheckRead, now: number, crumb?: CrawlCrumb) {
   if (read.state === 'waiting' && read.status === 'deferred') {
     // What finished, labelled partial, with when the rest resumes, and the running page's Cancel
@@ -262,6 +267,7 @@ function checkBody(read: CheckRead, now: number, crumb?: CrawlCrumb) {
         <StoppedCrawl
           view={stoppedOf(read, now)}
           cancel={<DeferredCancel checkId={read.checkId} />}
+          signedIn={read.kept}
         />
         <ResumeWatch until={read.deferredUntil} />
       </>
@@ -281,13 +287,19 @@ function checkBody(read: CheckRead, now: number, crumb?: CrawlCrumb) {
         stored={stored}
         jobs={read.progress?.jobs ?? null}
         startedAt={read.startedAt}
+        signedIn={read.kept}
         followUp={!read.kept}
         {...(crumb ? { crumb } : {})}
       />
     );
   }
   if (read.state !== 'ready') {
-    return <StoppedCrawl view={stoppedOf(read, now)} />;
+    return (
+      <StoppedCrawl
+        view={stoppedOf(read, now)}
+        signedIn={read.state === 'failed' ? read.kept : false}
+      />
+    );
   }
   const data = resultOf(read);
   const siteId = read.dataset.checks.find((c) => c.id === read.checkId)?.site_id;

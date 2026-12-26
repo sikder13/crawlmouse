@@ -120,6 +120,24 @@ describe('Sites table', () => {
     expect(row.actions.map((a) => a.label)).toEqual(['Report', 'Run check', 'Monitoring']);
   });
 
+  it('adds no action for a cancelled check (issue #565)', () => {
+    const d = structuredClone(bad);
+    const row = () => at(d.as_of, d).sites.rows[0]!;
+    const before = row().actions;
+    d.checks.push({
+      ...structuredClone(d.checks.find((c) => c.status === 'finished')!),
+      id: 'c0000000-0000-4000-8000-0000000000e9',
+      site_id: d.sites[0]!.id,
+      status: 'failed',
+      failure_reason: 'canceled',
+      queued_at: d.as_of,
+      started_at: d.as_of,
+      finished_at: d.as_of,
+      tested_at: null,
+    });
+    expect(row().actions).toEqual(before);
+  });
+
   it('heads the table with the last and next check days', () => {
     expect(home().sites.line).toBe('Checked Fri 30 Oct · next Fri 6 Nov');
   });

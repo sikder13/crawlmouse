@@ -184,9 +184,27 @@ describe('the running check, on states the recordings do not reach', () => {
       { type: 'stage', at_ms: 0, phase: 'robots_and_sitemap', state: 'now' },
       { type: 'discovered', at_ms: 3000, robots_txt: 'not_found', sitemap_urls: SITEMAP_URL_CAP },
     );
-    expect(runWords(capped, HOST, 'audit').line).toBe(
-      'No robots.txt, 5,000 URLs read from the sitemap, the most an audit reads.',
+    const { line } = runWords(capped, HOST, 'audit');
+    expect(line).toBe(
+      'No robots.txt, 5,000 sitemap addresses read, as many as an audit reads from a sitemap.',
     );
+    // Issue #565: the sitemap's limit is not the crawl's, and the line is in plain words.
+    const step2 = runWords(
+      reduce(
+        reduce(capped, {
+          type: 'stage',
+          at_ms: 4000,
+          phase: 'robots_and_sitemap',
+          state: 'done',
+        }),
+        { type: 'stage', at_ms: 4000, phase: 'homepage', state: 'now' },
+      ),
+      HOST,
+      'audit',
+    );
+    expect(step2.eyebrow).toBe('Step 2 of 6 · Homepage');
+    expect(step2.line).toBe(`Fetching the homepage as a browser. ${line}`);
+    expect(step2.line).not.toMatch(/obeyed|the most an audit reads/);
   });
 
   it('in line: how long it has waited, what discovery found, and no place in a line', () => {

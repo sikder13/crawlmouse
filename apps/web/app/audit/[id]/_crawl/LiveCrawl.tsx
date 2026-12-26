@@ -1,7 +1,7 @@
 'use client';
 
 import type { Check } from '@crawlmouse/types/v2';
-import { jobSentence, linesOfJobs } from '../../../../lib/v2/view/jobs';
+import { jobSentence, linesOfJobs, withPagesRead } from '../../../../lib/v2/view/jobs';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { LiveCrawlScreen } from '../../../../components/v2/screens/crawl/CrawlScreen';
@@ -39,12 +39,15 @@ export interface LiveCrawlProps {
   /** When the check started, from its row; null while it is queued. The elapsed time counts from it. */
   startedAt?: string | null;
   /**
-   * Each job of the check as the pipeline stored it (owner rule R2): read with the page, never from
-   * the stream, so the screen says what each job has done even when no stream arrives.
+   * Each job of the check as the pipeline stored it (owner rule R2): read with the page, so the screen
+   * says what each job has done even when no stream arrives. The crawl's page count is the exception:
+   * it is the "Pages read" count drawn above, so the two agree (`withPagesRead`).
    */
   jobs?: NonNullable<Check['progress']>['jobs'] | null;
   /** The breadcrumb's first link for this reader (`crawlCrumb`); "Free audit" when absent. */
   crumb?: CrawlCrumb;
+  /** The server knows the reader is signed in; otherwise the header reads the session cookie. */
+  signedIn?: boolean;
   /**
    * Whether an address left here gets the day-2 follow-up as well: the ask then says so, and the post
    * carries `follow_up`, which is what the route enrolls on.
@@ -79,6 +82,7 @@ export function LiveCrawl({
   jobs = null,
   startedAt = null,
   crumb,
+  signedIn = false,
   followUp = false,
 }: LiveCrawlProps) {
   const router = useRouter();
@@ -87,7 +91,12 @@ export function LiveCrawl({
   useEffect(() => {
     refresh.current = () => router.refresh();
   }, [router]);
-  const source = useMemo(() => createLiveSource({ now: () => performance.now() }), []);
+  // It starts from the row's stored counts, so the first frame, and the server's, says what is read.
+  const source = useMemo(() => {
+    const s = createLiveSource({ now: () => performance.now() });
+    if (stored) s.stored(stored.pages_crawled, stored.links_found);
+    return s;
+  }, []);
   // When the last frame came, and whether the stored count is what is drawn (note 019).
   const lastFrame = useRef(performance.now());
   // CTO 057.4: whether the stream has given no frame and no accepted connection for longer than
@@ -224,8 +233,11 @@ export function LiveCrawl({
         sendEmail,
         emailDoes: followUp ? LIVE_EMAIL_DOES_FOLLOW_UP : LIVE_EMAIL_DOES,
         notices: liveNotices(state, { reconnecting, cancelFailed }),
-        jobs: jobs ? linesOfJobs(jobs, utcClock).map(jobSentence) : [],
+        jobs: jobs
+          ? linesOfJobs(withPagesRead(jobs, state.pages_crawled), utcClock).map(jobSentence)
+          : [],
         startedAt,
+        signedIn,
       }}
     />
   );
