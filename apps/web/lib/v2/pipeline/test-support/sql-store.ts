@@ -5,6 +5,7 @@
  * strings), and go through the same converters.
  */
 import type { CheckSide } from '@crawlmouse/engine/v2/pipeline';
+import { readOpenChecks } from '../big-line';
 import { clockFromAccountRow } from '../load-for';
 import type { ReapedCheck } from '../../../../../../inngest/check-reaper';
 import { checkFromRow, fixEventFromRow, fixFromRow, siteFromRow } from '../rows';
@@ -20,6 +21,7 @@ import {
   type RequestSite,
 } from '../store';
 import type { CrawlBatchRow } from '../types';
+import { pgliteCheckReader } from './pglite';
 
 /** What the store needs of a connection: PGlite, or a transaction of one, satisfies it. */
 export interface SqlDb {
@@ -56,6 +58,17 @@ export function sqlPipelineStore(db: SqlDb): PipelineStore {
         [checkId, runId, JSON.stringify(progress)],
       );
       return r[0]!.outcome;
+    },
+
+    // The reader asks its database for `query` alone, which is what an SqlDb is.
+    openChecks: () => readOpenChecks(pgliteCheckReader(db as never)),
+
+    async stayQueued(checkId, at) {
+      await db.query(
+        `update public.checks set heartbeat_at = $2::timestamptz
+          where id = $1::uuid and status = 'queued' and inngest_run_id is null`,
+        [checkId, at],
+      );
     },
 
     async fail(checkId, reason, runId) {
