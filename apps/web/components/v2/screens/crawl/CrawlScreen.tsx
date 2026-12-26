@@ -13,8 +13,9 @@ import {
 import { Button } from '../../Button';
 import { Grade } from '../../Grade';
 import { Heading } from '../../Heading';
+import { HeaderSlot } from '../../HeaderSlot';
 import { PageShell } from '../../PageShell';
-import { CLOSED_FOOTER_GATES, LOG_IN } from '../../footer-links';
+import { CLOSED_FOOTER_GATES } from '../../footer-links';
 import { RunMap } from '../../map/RunMap';
 import type { Point } from '../../../../lib/v2/map-layout';
 import { ANONYMOUS_EXPIRY_HOURS } from '../../../../lib/v2/pipeline/anonymous-expiry';
@@ -86,7 +87,10 @@ export interface LiveControls {
   emailDoes: string;
   /** Sentences about the stream and the map (view/crawl.ts, `liveNotices`); none when all is well. */
   notices: readonly string[];
-  /** One sentence a job, from the check's stored progress (view/jobs.ts; owner rule R2); none when it has none. */
+  /**
+   * One sentence a job, from the check's stored progress, the crawl's count from the state drawn
+   * above (view/jobs.ts; owner rule R2); none when it has none.
+   */
   jobs?: readonly string[];
   /** Where "How the grade is worked out" leads; GRADE_HELP when not given. */
   gradeHref?: string;
@@ -94,6 +98,8 @@ export interface LiveControls {
   startedAt?: string | null;
   /** A queued big audit's place in line; null or absent when it is in none. */
   place?: number | null;
+  /** The server knows the reader is signed in; otherwise the header reads the session cookie. */
+  signedIn?: boolean;
 }
 
 export interface LiveCrawlScreenProps {
@@ -170,11 +176,8 @@ function CrawlBody({ state, playing, context, gradeSummaries, resultHref, live }
       // A client screen cannot read the server's flags: its footer shows each gated link as text,
       // the same on the server and in the browser.
       footerGates={CLOSED_FOOTER_GATES}
-      actions={
-        <Button variant="quiet" size="sm" href={LOG_IN.href}>
-          {LOG_IN.label}
-        </Button>
-      }
+      // Settings: the route that draws this answers 404 without the flag /settings needs (HeaderSlot).
+      actions={<HeaderSlot signedIn={live?.signedIn} settings />}
     >
       <main className={styles.main} data-v2-running="">
         <div className={styles.crumbBar}>
@@ -218,12 +221,11 @@ function CrawlBody({ state, playing, context, gradeSummaries, resultHref, live }
           aria-labelledby={h1Id}
           data-v2-replay={playing ? 'playing' : 'still'}
         >
-          <RunMap
-            state={state}
-            final={!playing || ended}
-            label={MAP_LABEL}
-            className={`${styles.map}${ended ? ` ${styles.dim}` : ''}`}
-          />
+          {/* The map's place is a box of its own, which RunMap fills: on RunMap's own element the two
+              stylesheets' positions would tie, and the one loaded last would win. */}
+          <div className={`${styles.map}${ended ? ` ${styles.dim}` : ''}`} data-v2-map-place="">
+            <RunMap state={state} final={!playing || ended} label={MAP_LABEL} />
+          </div>
           <header className={styles.cap}>
             <p className={styles.eye}>{words.eyebrow}</p>
             <Heading level={1} size="m" id={h1Id} className={styles.h1}>

@@ -468,6 +468,78 @@ describe('LiveCrawl', () => {
   });
 });
 
+describe('the crawl line under the map and "Pages read" (issue #565)', () => {
+  const next = { state: 'next' as const, done: 0, total: null, eta_at: null, latest_at: null };
+  const jobs = (state: 'now' | 'done', done: number, total: number) => ({
+    crawl: { state, done, total, eta_at: null, latest_at: null },
+    crawler_tests: next,
+    render: next,
+  });
+  const line = () => host.querySelector('[data-v2-jobs] li')?.textContent;
+  const show = (j: ReturnType<typeof jobs>) =>
+    act(() => root!.render(<LiveCrawl checkId={CHECK} host="shop.example" jobs={j} />));
+  const counted = (pages: number, at: number) =>
+    act(() =>
+      source().send([{ type: 'counts', at_ms: at, pages_crawled: pages, links_found: 12 }], {
+        ...crawling.cursor,
+        pages,
+        at,
+      }),
+    );
+
+  it('move together as the stream counts, with the page not read again', () => {
+    show(jobs('now', 1, 2000));
+    act(() => source().send(crawling.events, crawling.cursor));
+    expect(counts().pages).toBe('3');
+    expect(line()).toBe('Crawl: running, 3 of 2000 pages');
+    counted(41, 10_000);
+    expect(counts().pages).toBe('41');
+    expect(line()).toBe('Crawl: running, 41 of 2000 pages');
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it('never says more pages than its total, when the stored total is behind too', () => {
+    show(jobs('now', 1, 20));
+    act(() => source().send(crawling.events, crawling.cursor));
+    counted(41, 10_000);
+    expect(line()).toBe('Crawl: running, 41 of 41 pages');
+  });
+
+  it('a crawl the row says is done keeps its final count', () => {
+    show(jobs('done', 60, 60));
+    act(() => source().send(crawling.events, crawling.cursor));
+    expect(line()).toBe('Crawl: done, 60 of 60 pages');
+  });
+});
+
+describe('the running page’s header (issue #565)', () => {
+  const COOKIE = 'sb-127-auth-token';
+  const shown = () =>
+    [...host.querySelectorAll('header a')]
+      .filter((a) => !a.closest('[aria-hidden="true"]') && !a.closest('[class*="off"]'))
+      .map((a) => a.textContent);
+  const mountAgain = () => {
+    act(() => root!.unmount());
+    root = createRoot(host);
+    act(() => root!.render(<LiveCrawl checkId={CHECK} host="shop.example" />));
+  };
+  afterEach(() => {
+    document.cookie = `${COOKIE}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`;
+  });
+
+  it('shows Log in to a reader with no session', () => {
+    expect(shown()).toContain('Log in');
+    expect(shown()).not.toContain('Dashboard');
+  });
+
+  it('shows Dashboard, not Log in, to a reader with a session on a check nobody keeps', () => {
+    document.cookie = `${COOKIE}=base64-e30; path=/`;
+    mountAgain();
+    expect(shown()).toContain('Dashboard');
+    expect(shown()).not.toContain('Log in');
+  });
+});
+
 // Note 019: on staging a 23-minute check's page opened its stream once and then heard nothing, so it
 // read "6:08 elapsed, 0 pages so far" while the check's row held hundreds. When no frame has come
 // for SILENT_MS the page is asked again, and the row's stored count, passed in as `stored`, is drawn.
@@ -537,6 +609,16 @@ describe('LiveCrawl when the stream goes silent (note 019)', () => {
     expect(text()).toContain(LIVE_EMAIL_DOES_FOLLOW_UP);
     act(() => vi.advanceTimersByTime(RECONNECT_LINE_MS + SILENT_MS));
     expect(notices()).not.toContain(RECONNECTING);
+  });
+
+  it('a signed-in reader’s audit in line shows its place under the signed-in header (#565, #575)', () => {
+    act(() => root!.unmount());
+    root = createRoot(host);
+    act(() => root!.render(<LiveCrawl checkId={CHECK} host="shop.example" place={2} signedIn />));
+    expect(text()).toContain('Number 2 in line. At most four large audits run at once');
+    const links = [...host.querySelectorAll('header a')].map((a) => a.textContent);
+    expect(links).toContain('Dashboard');
+    expect(links).not.toContain('Log in');
   });
 
   it('never lowers the count: a stored count below the streamed one is not drawn', () => {

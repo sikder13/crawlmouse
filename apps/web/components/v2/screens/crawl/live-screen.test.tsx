@@ -4,6 +4,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { JSDOM } from 'jsdom';
 import postcss, { type AtRule } from 'postcss';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
@@ -210,6 +211,22 @@ describe('the first finding’s address on a phone (S-513)', () => {
   it('leaves the 1280px band as it was: one line, 44px tall', () => {
     expect(at(1280, '.early').height).toBe('44px');
     expect(at(1280, '.earlyText')['white-space']).toBe('nowrap');
+  });
+});
+
+/**
+ * Issue #565: RunMap's own class sets `position` and `height`, so the screen's placement goes on a
+ * box around it, never on the same element, where the stylesheet loaded last would win.
+ * tests/visual/layout.spec.ts measures the box in a browser.
+ */
+describe('the live map’s place', () => {
+  it('is a box around the map, and the map carries none of the screen’s classes', () => {
+    const doc = new JSDOM(render(live)).window.document;
+    const place = doc.querySelector('[data-v2-map-place]')!;
+    expect(place.classList).toHaveLength(1);
+    const map = doc.querySelector('[data-v2-run-map]')!;
+    expect(map.parentElement).toBe(place);
+    for (const name of place.classList) expect(map.classList.contains(name)).toBe(false);
   });
 });
 

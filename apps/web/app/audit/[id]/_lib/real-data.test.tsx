@@ -321,6 +321,8 @@ describe('/audit/[id]: the states around a result', () => {
         jobs: null,
         // The elapsed time counts from the row's start (Q1's break 4d); a queued check has none.
         startedAt: null,
+        // Nobody keeps it, so the server does not know its reader (issue #565).
+        signedIn: false,
         // Nobody keeps it, so an address left here gets the day-2 follow-up (issue #529).
         followUp: true,
       });
@@ -343,6 +345,8 @@ describe('/audit/[id]: the states around a result', () => {
     };
     const node = CheckPage({ read });
     expect((node as ReactElement<{ place?: number }>).props.place).toBe(2);
+    // An account keeps it, so its reader is signed in as well (issue #565).
+    expect((node as ReactElement<{ signedIn?: boolean }>).props.signedIn).toBe(true);
   });
 
   it('a running check hands the live crawl its row’s stored counts, for a silent stream (note 019)', () => {
