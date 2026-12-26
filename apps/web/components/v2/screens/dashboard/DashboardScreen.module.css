@@ -9,6 +9,23 @@
   background: var(--v2-line2);
 }
 
+/* A large audit's place in line: the top message under the head's line, and under a row's site. */
+.inLineMessage {
+  max-width: 60ch;
+  margin: 12px 0 0;
+  font-size: var(--v2-text-small);
+  color: var(--v2-fg);
+}
+
+.inLineRow {
+  display: block;
+  max-width: 28ch;
+  margin-top: 2px;
+  font: 500 var(--v2-text-micro) / 1.5 var(--v2-font-body);
+  color: var(--v2-fg);
+  white-space: normal;
+}
+
 .cell {
   flex: 1 1 140px;
   padding: 14px 16px;

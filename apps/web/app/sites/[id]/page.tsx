@@ -1,4 +1,5 @@
 import '../../../styles/v2/tokens.css';
+import * as Sentry from '@sentry/nextjs';
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { LiveActions } from '@/components/v2/screens/account/LiveActions';
@@ -11,6 +12,7 @@ import { featureComing, featureShown, shownFeatures } from '@/lib/feature-switch
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { seedDefaultAlertRules } from '@/lib/v2/monitor/alert-defaults';
 import { supabaseServer } from '@/lib/supabase/server';
+import { readPlaces } from '@/lib/v2/account/line-place';
 import { isId } from '@/lib/v2/account/route';
 import { readAccount, siteOfCaller, withSitePackets } from '@/lib/v2/account/pages';
 import { siteLinkGate } from '@/lib/v2/account/public-links';
@@ -91,11 +93,22 @@ export default async function SitePage({
       : null;
   const staging = d.sites.find((s) => s.staging_of_site_id === id);
   const host = d.sites.find((s) => s.id === id)?.host;
+  // The place in line of the site's queued check (issue #588), one the caller's session has read. A
+  // failed read is reported and no place is shown; the status address says it on the next answer.
+  const places = await readPlaces(
+    supabaseAdmin(),
+    d.checks.filter((c) => c.site_id === id && c.status === 'queued').map((c) => c.id),
+    now.getTime(),
+  ).catch((cause: unknown) => {
+    Sentry.captureException(cause);
+    return new Map<string, number>();
+  });
   // The scheduler's own column (CC-28 D8), read once the caller's seat is established.
   const page = sitePage(d, viewer, id, await readNextChecks(supabaseAdmin(), [id]), {
     allFixes: wantsAllFixes(query),
     fixPage,
     features: shownFeatures(),
+    places,
     link: host
       ? await siteLinkGate(supabaseAdmin(), site.accountId, { id, host })
       : { gate: 'unknown', hiddenCheckIds: [] },

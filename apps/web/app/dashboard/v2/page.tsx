@@ -10,6 +10,7 @@ import { ProDashboardScreen } from '@/components/v2/screens/dashboard-pro/ProDas
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { supabaseServer } from '@/lib/supabase/server';
 import { supabaseAlertRulePorts } from '@/lib/v2/account/alert-rules';
+import { readPlaces } from '@/lib/v2/account/line-place';
 import { readAccount } from '@/lib/v2/account/pages';
 import { readNextChecks } from '@/lib/v2/account/sites-store';
 import { loadViewer } from '@/lib/v2/account/viewer';
@@ -17,10 +18,12 @@ import { reachedByRewrite } from '@/lib/v2/rewrite-target';
 import { withSwitcher } from '@/lib/v2/view/account-shell';
 import { dashboardView, withoutTrialOffer } from '@/lib/v2/view/dashboard';
 import { proDashboardView } from '@/lib/v2/view/dashboard-pro';
+import type { InLineCheck } from '@/lib/v2/view/in-line';
 import { seesProPages } from '@/lib/v2/view/pro-pages';
 import { withSlackConnected } from '@/lib/v2/view/integrations';
 import { noticeLine } from '@/lib/v2/copy/notices';
 import { readEarlierAudits } from './earlier-audits';
+import { LineWatch } from './LineWatch';
 import { loginPath } from '@/lib/auth/login-path';
 
 // Read per request: a build with the flag off would otherwise prerender this page as its 404.
@@ -33,6 +36,10 @@ export const metadata = {
   robots: { index: false, follow: true },
   alternates: { canonical: '/dashboard' },
 };
+
+/** What the browser asks about: the checks in line, by site. */
+const watchedOf = (inLine: readonly InLineCheck[]) =>
+  inLine.map(({ siteId, checkId }) => ({ siteId, checkId }));
 
 /**
  * The v2 dashboard (CC-26b D8). With V2_CHECKS_PUBLIC on, the middleware rewrites `/dashboard` here;
@@ -54,7 +61,7 @@ export default async function V2Dashboard({
   const { account, seat, accounts, tier, userId } = r.viewer;
   const now = new Date();
   const { d, viewer } = await readAccount(await supabaseServer(), account.id, seat.id, now);
-  const [next, earlier, slackLast4] = await Promise.all([
+  const [next, earlier, slackLast4, places] = await Promise.all([
     // The scheduler's own column (CC-28 D8), for the sites the caller's session read.
     readNextChecks(
       supabaseAdmin(),
@@ -75,39 +82,51 @@ export default async function V2Dashboard({
         Sentry.captureException(cause);
         return null;
       }),
+    // The places in line of the queued checks the caller's session read (issue #588). A failed read
+    // is reported, and the dashboard shows no place.
+    readPlaces(
+      supabaseAdmin(),
+      d.checks.filter((c) => c.status === 'queued').map((c) => c.id),
+      now.getTime(),
+    ).catch((cause: unknown) => {
+      Sentry.captureException(cause);
+      return new Map<string, number>();
+    }),
   ]);
   const query = await searchParams;
+  const readAt = now.toISOString();
   // Pro and a running trial see the Pro design (v2-dashboard-pro.html); Free and Agency keep this one.
-  if (seesProPages({ tier, kind: account.kind }))
+  if (seesProPages({ tier, kind: account.kind })) {
+    const view = proDashboardView(d, viewer, next, seat.role, places);
     return (
       <LiveActions>
-        <ProDashboardScreen
-          data={withSwitcher(proDashboardView(d, viewer, next, seat.role), accounts, account.id)}
-          notice={noticeLine(query, account.timezone, tier)}
-        />
+        <LineWatch checks={watchedOf(view.inLine)} readAt={readAt}>
+          <ProDashboardScreen
+            data={withSwitcher(view, accounts, account.id)}
+            notice={noticeLine(query, account.timezone, tier)}
+          />
+        </LineWatch>
       </LiveActions>
     );
+  }
+  // The Goal 1 switch's record: the set-up card offers nothing it hides (D-16).
+  const view = dashboardView(
+    withSlackConnected(d, account.id, slackLast4 !== null),
+    viewer,
+    next,
+    earlier,
+    shownFeatures(),
+    places,
+  );
   return (
     <LiveActions>
-      <DashboardScreen
-        data={withSwitcher(
-          // The Goal 1 switch's record: the set-up card offers nothing it hides (D-16).
-          withoutTrialOffer(
-            dashboardView(
-              withSlackConnected(d, account.id, slackLast4 !== null),
-              viewer,
-              next,
-              earlier,
-              shownFeatures(),
-            ),
-            query,
-          ),
-          accounts,
-          account.id,
-        )}
-        // The form a plan's limit refuses here is the add-site form: its notice names the limit.
-        notice={noticeLine(query, account.timezone, tier)}
-      />
+      <LineWatch checks={watchedOf(view.inLine)} readAt={readAt}>
+        <DashboardScreen
+          data={withSwitcher(withoutTrialOffer(view, query), accounts, account.id)}
+          // The form a plan's limit refuses here is the add-site form: its notice names the limit.
+          notice={noticeLine(query, account.timezone, tier)}
+        />
+      </LineWatch>
     </LiveActions>
   );
 }

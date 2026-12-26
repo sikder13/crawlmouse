@@ -16,7 +16,8 @@ import { FirstCheckHead, SiteHead } from '@/components/v2/screens/site/SiteHeads
 import { fixture } from '@/lib/v2/fixtures';
 import type { CheckStanding } from '@/lib/v2/view/first-check';
 import { sitePage, type SitePageView } from '@/lib/v2/view/site';
-import { CHECK_POLL_MS, CheckWatch } from './CheckWatch';
+import { CHECK_POLL_MS } from '@/components/v2/screens/site/site-status';
+import { CheckWatch } from './CheckWatch';
 
 const router = vi.hoisted(() => ({ refresh: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
@@ -70,10 +71,11 @@ function standing(
 }
 
 /** The page's view as the server builds it at `now` from a check in this state. */
-function built(w: World, now: string, c: CheckStanding): SitePageView {
+function built(w: World, now: string, c: CheckStanding, at?: number): SitePageView {
   const row = { ...w.check, ...c, coverage: null, technical_seo: null, ai_readability: null };
   const checks = bad.checks.map((x) => (x.id === w.check.id ? (row as Check) : x));
-  return sitePage({ ...bad, checks }, { accountId: ACCOUNT, now }, w.site);
+  const places = new Map(at === undefined ? [] : [[w.check.id, at]]);
+  return sitePage({ ...bad, checks }, { accountId: ACCOUNT, now }, w.site, undefined, { places });
 }
 const head = (page: SitePageView): ReactNode =>
   page.kind === 'site' ? (
@@ -92,6 +94,8 @@ let host: HTMLElement;
 let visibility: DocumentVisibilityState;
 /** What the status address answers now: a check, none, or a failure. */
 let status: CheckStanding | null | 'error' | 'refused' | 'page' | 'hangs';
+/** The place in line it answers with that check; undefined for none. */
+let place: number | undefined;
 const asked: { url: string; at: number }[] = [];
 
 const iso = () => new Date(Date.now()).toISOString();
@@ -112,8 +116,9 @@ beforeEach(() => {
     if (status === 'error') return Promise.reject(new TypeError('Failed to fetch'));
     if (status === 'refused') return Promise.resolve(json({ code: 'not_found' }, 404));
     if (status === 'page') return Promise.resolve(new Response('<html></html>'));
-    return Promise.resolve(json({ now: iso(), check: status }));
+    return Promise.resolve(json({ now: iso(), check: status, place }));
   });
+  place = undefined;
   host = document.createElement('div');
   root = createRoot(host);
 });
@@ -125,11 +130,11 @@ afterEach(() => {
 });
 
 /** Draws the page as the server builds it now, from the check in this state (null: ended). */
-const draw = (w: World, c: CheckStanding | null) =>
+const draw = (w: World, c: CheckStanding | null, at?: number) =>
   act(() =>
     root.render(
       <CheckWatch siteId={w.site} check={c && { id: c.id, until: c.deferred_until }} readAt={iso()}>
-        {c ? head(built(w, iso(), c)) : <p>Technical SEO B 79</p>}
+        {c ? head(built(w, iso(), c, at)) : <p>Technical SEO B 79</p>}
       </CheckWatch>,
     ),
   );
@@ -312,6 +317,32 @@ describe('CheckWatch, what the head says after an answer', () => {
       expect(host.querySelector('h1')!.textContent, name).toBe(title);
       expect(host.textContent, name).toContain(`check ${record.status}`);
     }
+  });
+
+  // Issue #588: the place in line, on a first check's page and on a re-check's.
+  it.each([
+    ['a first check', FIRST],
+    ['a re-check', AGAIN],
+  ])('%s in line: its place moves with the answers, with no page load', async (_name, w) => {
+    vi.setSystemTime(Date.parse(w.check.queued_at) + 5_000);
+    const line = () => host.querySelector('[data-v2-in-line="site"]')?.textContent ?? null;
+    status = standing(w, 'queued');
+    await draw(w, standing(w, 'queued'), 3);
+    expect(line()).toBe(
+      'In line, number 3. At most four large audits run at once. This one starts by itself when its turn comes, and large audits usually take 20 to 60 minutes each.',
+    );
+    place = 2;
+    await pass(CHECK_POLL_MS);
+    expect(line()).toContain('In line, number 2.');
+    place = 1;
+    await pass(CHECK_POLL_MS);
+    expect(line()).toBe('Next in line. It starts as soon as a running audit finishes.');
+    expect(host.textContent).not.toMatch(/number 1\b/);
+    status = standing(w, 'running', 1);
+    place = undefined;
+    await pass(CHECK_POLL_MS);
+    expect(line()).toBeNull();
+    expect(router.refresh).not.toHaveBeenCalled();
   });
 
   it('a page built after the answer is shown as built', async () => {

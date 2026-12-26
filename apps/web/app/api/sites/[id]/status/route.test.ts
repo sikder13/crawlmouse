@@ -12,6 +12,8 @@ const h = vi.hoisted(() => ({
   user: null as { id: string; email: string } | null,
   log: [] as unknown[],
   sessions: 0,
+  admins: 0,
+  adminLog: [] as unknown[],
 }));
 
 vi.mock('server-only', () => ({}));
@@ -24,14 +26,24 @@ vi.mock('@/lib/supabase/server', async () => {
     },
   };
 });
-vi.mock('@/lib/supabase/admin', () => ({
-  supabaseAdmin: () => {
-    throw new Error('the status address takes no service-role client');
-  },
-}));
+vi.mock('@/lib/supabase/admin', async () => {
+  const { adminOver } = await import('@/lib/v2/account/sites-test-support');
+  return {
+    supabaseAdmin: () => {
+      h.admins++;
+      return adminOver(h.db as PGlite, h.adminLog as Call[][]);
+    },
+  };
+});
 
 import { applyAllMigrations, freshDb } from '@/__tests__/helpers/pglite-migrations';
-import { keptSite, person, scopeWorld, type ScopeWorld } from '@/lib/v2/account/sites-test-support';
+import {
+  keptSite,
+  makePaid,
+  person,
+  scopeWorld,
+  type ScopeWorld,
+} from '@/lib/v2/account/sites-test-support';
 import type { SiteCheckStatus } from '@/lib/v2/view/first-check';
 import { GET } from './route';
 
@@ -52,11 +64,10 @@ beforeEach(async () => {
   h.user = w.owner;
   h.log.length = 0;
   h.sessions = 0;
+  h.admins = 0;
+  h.adminLog.length = 0;
   // The world's own checks have ended, so these are the ones a test put under way.
-  await db.query(
-    `delete from public.checks where status in ('queued', 'running', 'deferred') and site_id = $1`,
-    [w.site1.id],
-  );
+  await db.query(`delete from public.checks where status in ('queued', 'running', 'deferred')`);
 });
 
 const get = (id: string) =>
@@ -83,8 +94,12 @@ const PROGRESS = {
   recent_fetches: [{ url: 'https://a.example/x', status: 200, links: 3 }],
 };
 
-/** A check of site1, queued this many seconds ago. */
-async function check(status: 'queued' | 'running' | 'deferred', ago = 60): Promise<string> {
+/** A check of site1, or of another site, queued this many seconds ago. */
+async function check(
+  status: 'queued' | 'running' | 'deferred',
+  ago = 60,
+  siteId = w.site1.id,
+): Promise<string> {
   const id = randomUUID();
   await db.query(
     `insert into public.checks (id, site_id, status, trigger, grade_version, queued_at, started_at,
@@ -94,11 +109,19 @@ async function check(status: 'queued' | 'running' | 'deferred', ago = 60): Promi
             case when $3::text = 'deferred' then '2027-01-01T00:00:00Z'::timestamptz end,
             case when $3::text = 'running' then $5::jsonb end,
             case when $3::text = 'running' then 'test-run' end,
-            case when $3::text = 'running' then now() end, null
+            case when $3::text <> 'deferred' then now() end, null
        from public.checks`,
-    [id, w.site1.id, status, ago, JSON.stringify(PROGRESS)],
+    [id, siteId, status, ago, JSON.stringify(PROGRESS)],
   );
   return id;
+}
+
+/** A large audit of another paid account's site; the ids and host the answer must not name. */
+async function another(status: 'queued' | 'running', ago: number): Promise<string[]> {
+  const p = await person(db, 'other');
+  await makePaid(db, p.accountId, 'pro');
+  const site = await keptSite(db, p.accountId);
+  return [await check(status, ago, site.id), site.id, site.host, p.accountId];
 }
 
 describe('GET /api/sites/[id]/status', () => {
@@ -130,6 +153,8 @@ describe('GET /api/sites/[id]/status', () => {
       const res = await get(site);
       expect([res.status, await res.json()], who).toEqual([404, { code: 'not_found' }]);
     }
+    // A refused caller costs no service-role client, though site1's check is queued.
+    expect(h.admins).toBe(0);
   });
 
   it('404 for a site of a deleted account, whose seat and site rows remain', async () => {
@@ -141,7 +166,62 @@ describe('GET /api/sites/[id]/status', () => {
     expect((await get(site.id)).status).toBe(404);
   });
 
-  it('makes one database request a call, of the site and its checks and nothing else', async () => {
+  it('a queued large audit: its own place in line, and nothing of the others in it (issue #588)', async () => {
+    const others: string[] = [];
+    const running: string[] = [];
+    for (let i = 0; i < 4; i++) {
+      const o = await another('running', 600 + i);
+      running.push(o[0]!);
+      others.push(...o);
+    }
+    others.push(...(await another('queued', 300)));
+    const own = await check('queued', 60);
+    others.push(...(await another('queued', 30)));
+
+    const text = async () => {
+      const res = await get(w.site1.id);
+      expect(res.status).toBe(200);
+      return res.text();
+    };
+    const body = await text();
+    const said = JSON.parse(body) as SiteCheckStatus;
+    expect(Object.keys(said).sort()).toEqual(['check', 'now', 'place']);
+    expect([said.check!.id, said.place]).toEqual([own, 2]);
+    for (const x of others) expect(body).not.toContain(x);
+
+    // The reads name no fixes: the session's one, then the open checks with the service role.
+    expect(h.log).toHaveLength(1);
+    expect(h.admins).toBe(1);
+    expect(JSON.stringify([h.log, h.adminLog])).not.toMatch(/fix/i);
+
+    // The one ahead goes: this one is next. A running audit ends: it is in no line.
+    await db.query(`delete from public.checks where id = $1`, [others[16]]);
+    expect((await answer(w.site1.id)).place).toBe(1);
+    await db.query(`delete from public.checks where id = $1`, [running[0]]);
+    expect(await answer(w.site1.id)).not.toHaveProperty('place');
+  });
+
+  it('a queued small audit has no place, with four large ones running', async () => {
+    for (let i = 0; i < 4; i++) await another('running', 600 + i);
+    const p = await person(db, 'free');
+    const site = await keptSite(db, p.accountId);
+    await check('queued', 60, site.id);
+    h.user = p;
+    const said = await answer(site.id);
+    expect(said.check?.status).toBe('queued');
+    expect(said).not.toHaveProperty('place');
+  });
+
+  it('reads nothing with the service role for a check that is running, deferred or ended', async () => {
+    for (const status of ['running', 'deferred', null] as const) {
+      const id = status && (await check(status));
+      expect(await answer(w.site1.id)).not.toHaveProperty('place');
+      await db.query(`delete from public.checks where id = $1`, [id]);
+    }
+    expect(h.admins).toBe(0);
+  });
+
+  it('makes one database request a call for a running check, of the site and its checks and nothing else', async () => {
     await check('running');
     for (const user of [w.owner, w.manager, w.developer]) {
       h.user = user;
