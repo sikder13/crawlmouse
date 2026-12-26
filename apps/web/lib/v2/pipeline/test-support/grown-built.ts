@@ -51,6 +51,31 @@ export function moreFixes(fixes: readonly Fix[], n: number, bytes: number): Fix[
   }));
 }
 
+/** The fix rows of the site whose save timed out (issue #568), and the least their packets hold. */
+export const BIG_SITE_FIXES = 3_111;
+export const BIG_SITE_PACKET_BYTES = 23 * 1024 * 1024;
+
+/** `input` with BIG_SITE_FIXES fixes, the added ones' packets sharing BIG_SITE_PACKET_BYTES evenly. */
+export function bigSiteInput(input: PersistInput): PersistInput {
+  const { fixes } = input.built;
+  const added = BIG_SITE_FIXES - fixes.length;
+  const each = Math.ceil(BIG_SITE_PACKET_BYTES / added);
+  const more = moreFixes(fixes, added, 1).map((fix, i) => {
+    // One framework's body, its bulk in `context`: a recorded packet whole is larger than `each`.
+    const bare = {
+      ...fix.packet!,
+      packets: [],
+      context: ['x'],
+      change: ['x'],
+      keep: [],
+      verify: { command: 'x', expect: 'x', ua: null, see: null },
+    };
+    const context = [text(each - jsonBytes(bare), `big site ${i}`)];
+    return { ...fix, packet: { ...bare, context } };
+  });
+  return { ...input, built: { ...input.built, fixes: [...fixes, ...more] } };
+}
+
 /** `input` with `bytes` more JSON in the part `shape` names. */
 export function grownInput(input: PersistInput, shape: GrownShape, bytes: number): PersistInput {
   const { built } = input;

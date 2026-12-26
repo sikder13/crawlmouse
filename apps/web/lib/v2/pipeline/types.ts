@@ -226,10 +226,15 @@ export type ReadTable =
  * Rows as PostgREST serialises them (JSON), where `column` is one of `values`. A list is read whole:
  * an implementation pages past PostgREST's row cap rather than return part of a table.
  */
-/** Further filters on a read: each `where` column equal to its value; at most `limit` rows. */
+/**
+ * Further filters on a read: each `where` column equal to its value; the `notNull` column not null;
+ * at most `limit` rows. `columns` names the columns a row comes back with; every column when absent.
+ */
 export interface ReadOptions {
   where?: Readonly<Record<string, string>>;
+  notNull?: string;
   limit?: number;
+  columns?: readonly string[];
 }
 
 export interface CheckReader {

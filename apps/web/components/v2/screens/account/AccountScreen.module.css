@@ -67,7 +67,8 @@
   border-bottom: 1px solid var(--v2-line);
 }
 
-.h2 {
+/* Two classes, so it outranks Heading's own size whichever stylesheet loads last. */
+.head .h2 {
   font-size: var(--v2-text-ui);
 }
 
