@@ -136,10 +136,22 @@ describe('PostList, featured', () => {
     ).toEqual(posts.map((p) => `/blog/${p.slug}`));
   });
 
+  it('marks the first post, and no other, as the featured post', () => {
+    const plain = docOf(<PostList posts={posts} />);
+    expect(plain.querySelectorAll('[data-v2-featured-post]')).toHaveLength(0);
+    const marked = docOf(<PostList posts={posts} featured />).querySelectorAll(
+      '[data-v2-featured-post]',
+    );
+    expect(marked).toHaveLength(1);
+    expect(marked[0]!.querySelector(':scope > a')!.getAttribute('href')).toBe(
+      `/blog/${posts[0]!.slug}`,
+    );
+  });
+
   it('draws each post as a card whose link covers it, with its topics outside that link', () => {
     const doc = docOf(<PostList posts={posts} featured />);
     for (const li of doc.querySelectorAll('li')) {
-      expect(li.getAttribute('class')).toMatch(/_lift_/);
+      expect(li.getAttribute('class')).toMatch(/_linkCard_/);
       expect(li.querySelector(':scope > a')!.getAttribute('class')).toMatch(/_cover_/);
     }
   });
@@ -231,6 +243,14 @@ describe('the five pages, as the kept targets draw them', () => {
     expect(primary).toHaveLength(1);
     expect(primary[0]!.getAttribute('href')).toBe('/');
     expect(words(primary[0]!)).toBe('Grade my site');
+  });
+
+  it('/blog marks its newest post, and only that one, as featured', () => {
+    const blog = contentOf(docOf(blogIndexPage()));
+    const marked = blog.querySelectorAll('[data-v2-featured-post]');
+    expect(marked).toHaveLength(1);
+    expect(marked[0]!.matches('ul[data-v2-featured] > li:first-child')).toBe(true);
+    expect(words(marked[0]!.querySelector('h2'))).toBe(postsNewestFirst()[0]!.title);
   });
 
   it('/blog and /blog/research list their posts, newest first, without the arrow', () => {
@@ -422,22 +442,42 @@ describe('Blog.module.css', () => {
     expect(css).not.toMatch(/gradient\(|backdrop-filter|uppercase|infinite|[→↗»]/);
   });
 
-  it('uses 8px surfaces and 4px pills from the tokens, and a hairline shadow: the card token, a step deeper on hover', () => {
+  it('uses 8px surfaces and 4px pills from the tokens, and no box shadow (issue 535)', () => {
     for (const m of css.matchAll(/border-radius:\s*([^;]+);/g))
       expect(m[1]!.trim()).toMatch(/^var\(--v2-radius-(control|surface|pill)\)$/);
-    const LIFT_LIGHT = '0 1px 2px rgba(14, 26, 47, 0.06), 0 12px 28px -20px rgba(14, 26, 47, 0.24)';
-    const LIFT_DARK = '0 12px 28px -20px rgba(0, 0, 0, 0.6)';
-    const shadows = [...css.matchAll(/(?<!-)box-shadow:\s*([^;]+);/g)].map((m) =>
-      m[1]!.trim().replace(/\s+/g, ' '),
-    );
-    for (const v of shadows) expect(['var(--v2-card-shadow)', LIFT_LIGHT, LIFT_DARK]).toContain(v);
-    // Lifted: one step for light, and one for each way dark is reached (the system, the pinned theme).
-    expect(shadows.filter((v) => v === LIFT_LIGHT)).toHaveLength(1);
-    expect(shadows.filter((v) => v === LIFT_DARK)).toHaveLength(2);
+    expect(css).not.toMatch(/shadow/);
   });
 
-  it('darkens a card’s hairline to the text colour on hover, as v2’s buttons do', () => {
-    expect(css).toMatch(/\.lift:hover\s*\{[^}]*border-color:\s*var\(--v2-fg\)/);
+  /** The body of the first rule whose selector list ends with `selector`. */
+  const bodyOf = (selector: string) => {
+    const at = css.indexOf(`${selector} {`);
+    expect(at, selector).toBeGreaterThan(-1);
+    return css.slice(css.indexOf('{', at) + 1, css.indexOf('}', at));
+  };
+
+  it('gives a card its depth by a 1px hairline and a surface step', () => {
+    for (const card of ['.linkCard', '.card']) {
+      expect(bodyOf(card)).toMatch(/border:\s*1px solid var\(--v2-card-line\)/);
+      expect(bodyOf(card)).toMatch(/background:\s*var\(--v2-s1\)/);
+    }
+    expect(bodyOf('.featured > .row:first-child')).toMatch(/background:\s*var\(--v2-s2\)/);
+  });
+
+  it('answers hover and focus on a card by its hairline and surface alone, so nothing moves', () => {
+    for (const [card, step] of [
+      ['.linkCard', 'var(--v2-s2)'],
+      ['.featured > .row:first-child', 'var(--v2-s3)'],
+    ] as const)
+      for (const state of [':hover', ':focus-within']) {
+        const declared = bodyOf(`${card}${state}`)
+          .split(';')
+          .map((d) => d.trim())
+          .filter(Boolean);
+        expect(declared, `${card}${state}`).toEqual([
+          'border-color: var(--v2-fg)',
+          `background: ${step}`,
+        ]);
+      }
   });
 
   it('scrolls a table inside its box', () => {
@@ -460,57 +500,34 @@ describe('Blog.module.css', () => {
   })();
   const main = css.slice(0, css.indexOf('@media (prefers-reduced-motion: reduce)'));
 
-  it('moves only by a short transition of transform, shadow, border or colour, never on a loop', () => {
+  it('changes only by a short transition of border or colour, never on a loop', () => {
     expect(css).not.toMatch(/@keyframes|animation/);
     for (const r of rules(main)) {
       const t = /(?:^|;)\s*transition:\s*([^;]+);/.exec(r.body);
       if (!t) continue;
       for (const part of t[1]!.split(/,(?![^(]*\))/)) {
         const [prop, duration] = part.trim().split(/\s+/);
-        expect([
-          'transform',
-          'box-shadow',
-          'border-color',
-          'background-color',
-          'color',
-          'text-decoration-color',
-        ]).toContain(prop);
+        expect(['border-color', 'background-color', 'color', 'text-decoration-color']).toContain(
+          prop,
+        );
         expect(duration).toBe('150ms');
       }
     }
   });
 
-  it('lifts a card by 2px at most, and draws no arrow on a link', () => {
-    for (const m of main.matchAll(/(?:^|[;{\s])transform:\s*([^;]+);/g))
-      expect(m[1]!.trim()).toMatch(/^translateY\(-[12]px\)$/);
-    expect(css).not.toMatch(/rotate\(/);
+  it('moves nothing: no transform is set', () => {
+    expect(css).not.toMatch(/(?:^|[;{\s])(?:transform|translate|scale|rotate):/);
   });
 
-  it('under reduced motion, removes every transition and every hover move it sets', () => {
-    const off = rules(reduced);
+  it('under reduced motion, removes every transition it sets', () => {
     const noTransition = new Set(
-      off.filter((r) => /transition:\s*none/.test(r.body)).flatMap((r) => r.selectors),
+      rules(reduced)
+        .filter((r) => /transition:\s*none/.test(r.body))
+        .flatMap((r) => r.selectors),
     );
-    const steady = new Map(
-      off
-        .filter((r) => /transform:/.test(r.body))
-        .flatMap((r) =>
-          r.selectors.map((sel): [string, string] => [
-            sel,
-            /transform:\s*([^;]+);/.exec(r.body)![1]!.trim(),
-          ]),
-        ),
-    );
-    for (const r of rules(main)) {
+    for (const r of rules(main))
       if (/(?:^|;)\s*transition:/.test(r.body))
         for (const sel of r.selectors)
           expect(noTransition.has(sel), `${sel}: transition`).toBe(true);
-      const t = /(?:^|[;\s])transform:\s*([^;]+);/.exec(r.body);
-      if (t && /translate/.test(t[1]!))
-        for (const sel of r.selectors) {
-          expect(steady.has(sel), `${sel}: transform`).toBe(true);
-          expect(steady.get(sel)).not.toMatch(/translate/);
-        }
-    }
   });
 });

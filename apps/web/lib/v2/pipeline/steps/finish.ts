@@ -41,6 +41,7 @@ import type { CheckSteps } from '../../../../../../inngest/check';
 import { CheckFailure, type CheckOwner } from '../../../../../../inngest/check-events';
 import { storeLedgerDraft } from '../../ledger/draft-step';
 import { checkGradeVersion } from '../../readable-point';
+import { withCarriedPackets } from '../carried-packets';
 import { getJson, putJson } from '../evidence';
 import { PIECE_CUT, pageVantage, persistStep, readOfFixes, type PieceCut } from '../persist';
 import type { FixRead, PageVantage, PersistInput } from '../types';
@@ -209,7 +210,7 @@ export function finishSteps(
       const now = iso(deps.now());
 
       timer.end('load');
-      const { built, status: decision } = buildCheckWithStatus(
+      const { built: unpacked, status: decision } = buildCheckWithStatus(
         {
           check: {
             id: check.id,
@@ -240,10 +241,14 @@ export function finishSteps(
         (phase) => timer.end(phase),
       );
       warnIfSlow(
-        { checkId: check.id, gradeVersion: check.grade_version, pages: built.page_results.length },
+        {
+          checkId: check.id,
+          gradeVersion: check.grade_version,
+          pages: unpacked.page_results.length,
+        },
         timer.report(),
       );
-      const status = built.check.status;
+      const status = unpacked.check.status;
       if (status !== 'finished' && status !== 'partial') throw new CheckFailure('build_failed');
       // R1: a partial check continues later, or is persisted now. `retryAfterMs` is null: the worker
       // does not report a site's Retry-After to the web yet, which comes with a worker release.
@@ -265,11 +270,18 @@ export function finishSteps(
         const { continuation, resumeInMs } = next;
         return {
           status,
-          pages: built.page_results.length,
-          fixes: built.fixes.length,
+          pages: unpacked.page_results.length,
+          fixes: unpacked.fixes.length,
           defer: { continuation, resumeInMs },
         };
       }
+
+      // `fixes` came without packets (issue #571): a fix carried over takes its stored one back here,
+      // or the save would write it as having none.
+      const built: BuiltCheck = {
+        ...unpacked,
+        fixes: await withCarriedPackets(deps.store, check.id, unpacked.fixes),
+      };
 
       const vantage = pageVantage(results.filter(isCrawl).flatMap((b) => b.pages));
       await putJson(
