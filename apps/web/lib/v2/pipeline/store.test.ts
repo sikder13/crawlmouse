@@ -13,6 +13,7 @@ vi.mock('./rows', async (original) => ({
   diffInputsFromRow: ((await original()) as typeof import('./rows')).diffInputsFromRow,
 }));
 
+import { ACCOUNT_CLOCK_COLUMNS } from './account-clock';
 import {
   FIX_PAGE_ROWS,
   IN_LIST,
@@ -180,6 +181,54 @@ describe('supabasePipelineStore: each method’s statements, whole (quality 2)',
         {
           root: ['rpc', 'claim_check', { p_check: C, p_run: 'run-1', p_progress: PROGRESS }],
           chain: [],
+        },
+      ],
+    },
+    openChecks: {
+      answers: [
+        ok([{ id: C, site_id: S, status: 'queued', queued_at: 'T', heartbeat_at: 'T' }]),
+        ok([]),
+        ok([{ id: S, account_id: 'a1' }]),
+        ok([]),
+        ok([{ id: 'a1', state: 'free', tier: 'free' }]),
+        ok([]),
+      ],
+      call: (s) => s.openChecks(),
+      calls: (
+        [
+          [
+            'checks',
+            'id, site_id, status, queued_at, heartbeat_at',
+            'status',
+            ['queued', 'running'],
+          ],
+          ['sites', 'id, account_id', 'id', [S]],
+          ['accounts', `id, ${ACCOUNT_CLOCK_COLUMNS}`, 'id', ['a1']],
+        ] as const
+      ).flatMap(([table, columns, column, values]) =>
+        [0, 1].map((from) => ({
+          root: ['from', table],
+          chain: [
+            ['select', [columns]],
+            ['in', [column, [...values]]],
+            ['order', ['id']],
+            page(from),
+          ] as [string, unknown[]][],
+        })),
+      ),
+    },
+    stayQueued: {
+      answers: [ok(null)],
+      call: (s) => s.stayQueued(C, 'T'),
+      calls: [
+        {
+          root: ['from', 'checks'],
+          chain: [
+            ['update', [{ heartbeat_at: 'T' }]],
+            ['eq', ['id', C]],
+            ['eq', ['status', 'queued']],
+            ['is', ['inngest_run_id', null]],
+          ],
         },
       ],
     },

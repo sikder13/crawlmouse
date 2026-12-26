@@ -81,6 +81,30 @@ describe('the first finding of a running check (S-513)', () => {
   });
 });
 
+describe('a big audit waiting in line (issue #575)', () => {
+  it('says its place, how many run at once, that it starts by itself, and how long each takes', () => {
+    expect(runWords(INITIAL_STATE, HOST, 'audit', 2)).toEqual({
+      eyebrow: 'In line',
+      heading: 'example-outfitter.com has not started yet.',
+      line: 'Number 2 in line. At most four large audits run at once, and this one starts by itself when its turn comes. Large audits usually take 20 to 60 minutes each.',
+      slow: null,
+    });
+  });
+
+  it('says nothing of a line without a place, once a step has started, or once it has ended', () => {
+    expect(runWords(INITIAL_STATE, HOST, 'audit').eyebrow).toBe('Starting');
+    const started = events({
+      type: 'stage',
+      at_ms: 0,
+      phase: 'robots_and_sitemap',
+      state: 'now',
+    });
+    expect(runWords(started, HOST, 'audit', 1)).toEqual(runWords(started, HOST, 'audit'));
+    const ended = events({ type: 'ended', at_ms: 5, status: 'failed' });
+    expect(runWords(ended, HOST, 'audit', 1)).toEqual(runWords(ended, HOST, 'audit'));
+  });
+});
+
 describe('the running check, as the file words each moment of the bad-site recording', () => {
   it('0:47, mid-crawl (the file’s "Crawling, mid")', () => {
     const s = at(47_000);
@@ -214,7 +238,7 @@ describe('the running check, on states the recordings do not reach', () => {
     };
     expect(runWords(s, HOST, 'audit')).toEqual({
       eyebrow: 'In line',
-      heading: 'In line: example-outfitter.com starts in a moment.',
+      heading: 'example-outfitter.com starts in a moment.',
       line: 'Waiting for a free crawler: 0:12 so far. robots.txt found, 214 URLs in the sitemap.',
       slow: null,
     });

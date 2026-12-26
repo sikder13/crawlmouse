@@ -22,6 +22,8 @@ import { checkFromRow, diffInputsFromRow, fixEventFromRow, fixFromRow, siteFromR
 import type { CrawlBatchRow, CrawlBatchStatus } from './types';
 import type { EntitlementClock } from '../../entitlement-v2';
 import { FIX_COLUMNS } from '../account/fix-rows';
+import { readOpenChecks, type OpenCheck } from './big-line';
+import { supabaseCheckReader } from './load';
 import { readAccountClock } from './load-for';
 
 export type ClaimOutcome = 'claimed' | 'site_busy' | 'gone';
@@ -62,6 +64,13 @@ export interface BatchEnd {
 export interface PipelineStore {
   /** `claim_check`: queued → running with `progress`, or again by the run that claimed it. */
   claim(checkId: string, runId: string, progress: Check['progress']): Promise<ClaimOutcome>;
+  /** The queued and running checks, as the line of big audits counts them (big-line.ts). */
+  openChecks(): Promise<OpenCheck[]>;
+  /**
+   * The heartbeat of a queued check no run has claimed, at `at`: a check in line keeps its place, and
+   * the reaper does not take it for one that never started. Nothing for any other check.
+   */
+  stayQueued(checkId: string, at: string): Promise<void>;
   /**
    * `fail_check`, by the check's id or by the run that claimed it: true when the check is failed with
    * `reason` after the call, whether this call moved it or an earlier one with the same reason did (a
@@ -218,6 +227,20 @@ export function supabasePipelineStore(sb: SupabaseClient): PipelineStore {
         throw new Error(`pipeline store: claim_check answered ${String(out)}`);
       }
       return out as ClaimOutcome;
+    },
+
+    openChecks: () => readOpenChecks(supabaseCheckReader(sb)),
+
+    async stayQueued(checkId, at) {
+      must(
+        'stay queued',
+        await sb
+          .from('checks')
+          .update({ heartbeat_at: at })
+          .eq('id', checkId)
+          .eq('status', 'queued')
+          .is('inngest_run_id', null),
+      );
     },
 
     async fail(checkId, reason, runId) {

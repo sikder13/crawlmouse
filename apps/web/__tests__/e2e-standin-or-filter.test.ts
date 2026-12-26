@@ -200,6 +200,43 @@ describe('the simple filters still work', () => {
   });
 });
 
+describe('an embed whose rows the request filters, orders and limits (readSiteCheck, issue #582)', () => {
+  const embed = (...params: [string, string][]) =>
+    call('GET', 'embed_parents', [
+      ['select', 'id,embed_children!embed_children_parent_fkey(id,state)'],
+      ...params,
+      ['order', 'id'],
+    ]);
+
+  it('narrows the embedded rows, and keeps a parent left with none', async () => {
+    await db.exec(`
+      create table public.embed_parents (id int primary key);
+      create table public.embed_children (
+        id int primary key, state text not null,
+        parent int constraint embed_children_parent_fkey references public.embed_parents (id)
+      );
+      insert into public.embed_parents values (1), (2);
+      insert into public.embed_children values (10, 'on', 1), (11, 'on', 1), (12, 'off', 1), (13, 'off', 2);
+      grant all on public.embed_parents, public.embed_children to service_role;
+    `);
+    const on: [string, string] = ['embed_children.state', 'in.(on)'];
+    expect(rows(await embed(on, ['embed_children.order', 'id.desc']))).toEqual([
+      {
+        id: 1,
+        embed_children: [
+          { id: 11, state: 'on' },
+          { id: 10, state: 'on' },
+        ],
+      },
+      { id: 2, embed_children: [] },
+    ]);
+    const first = rows(
+      await embed(on, ['embed_children.order', 'id.asc'], ['embed_children.limit', '1']),
+    );
+    expect(first[0]).toEqual({ id: 1, embed_children: [{ id: 10, state: 'on' }] });
+  });
+});
+
 describe('shapes that are not modelled still fail loudly', () => {
   it.each([
     ['an unmodelled operator in a term', ['or', '(id.like.1,id.eq.2)']],

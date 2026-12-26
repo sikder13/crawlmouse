@@ -47,7 +47,9 @@ describe('on Pro', () => {
   it('does not mark any row as Pro, and every row has its packet', () => {
     expect(t().rows.every((r) => !r.pro && !r.status.includes('Pro'))).toBe(true);
     expect(t().rows.every((r) => r.packet !== null)).toBe(true);
-    expect(t().rest!.status).toBe('open');
+    // The folded row is no one fix, so it has no status; each real row keeps its own.
+    expect(t().rest!.status).toBe('');
+    expect(t().rows.map((r) => r.status)).toEqual(Array(5).fill('open'));
   });
 
   it('names the places it folds (F-276: places, not the fixes’ numbers)', () => {
@@ -72,7 +74,7 @@ describe('on Free', () => {
     expect(view(onFree(sevenFirst(bad))).fixes.rest).toMatchObject({
       numbers: '6–16',
       count: 11,
-      status: 'open · Pro',
+      status: 'Pro',
     });
   });
 

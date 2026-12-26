@@ -10,11 +10,11 @@ import { COMING_SOON } from '../../../../lib/v2/features';
 import { ComingMark } from '../agencies/Capability';
 import { AccountFrame } from '../account/AccountFrame';
 import { ActionControl } from '../account/ActionControl';
-import { Facts } from '../account/Facts';
 import { Notice, type NoticeView } from '../account/Notice';
 import { MarkDone } from './MarkDone';
 import { PublicLinkControl } from './PublicLink';
 import { SecretValue } from './SecretValue';
+import { SiteHead } from './SiteHeads';
 import { CardHead } from '../account/parts';
 import { verdictCell } from '../account/verdict-cells';
 import { CopyText } from '../segment/CopyText';
@@ -77,22 +77,7 @@ export function SiteScreen({
   const { header, grades, crawlers, fixes, history, read, settings, alerts } = data;
   return (
     <AccountFrame shell={shell} currentIs="location" title={header.host}>
-      <div className={styles.head}>
-        <header className={shared.header}>
-          <div>
-            <h1 className={shared.title} data-v2-verdicts={header.verdicts.join(' ') || undefined}>
-              {header.title}
-            </h1>
-            <div className={shared.line}>{header.line}</div>
-          </div>
-          <div className={shared.actions}>
-            {header.actions.map((a) => (
-              <ActionControl key={a.label} action={a} size="md" />
-            ))}
-          </div>
-        </header>
-        <Facts title={header.facts.title} rows={header.facts.rows} data-v2-site-facts="" />
-      </div>
+      <SiteHead header={header} />
       {fullRender ? <FullRenderControl data={fullRender} /> : null}
       <Notice notice={notice} />
 
@@ -214,7 +199,7 @@ export function SiteScreen({
                         '—',
                         fixes.rest.effect,
                         fixes.rest.status,
-                        <ActionControl key="a" action={fixes.rest.show} variant="quiet" />,
+                        '',
                       ],
                     },
                   ]
@@ -224,6 +209,17 @@ export function SiteScreen({
         ) : (
           <div className={shared.note}>{SITE_COPY.noFixes}</div>
         )}
+        {/* Under the table, not in it: a phone scrolls the table sideways, and would hide them. */}
+        {fixes.rest || fixes.pages ? (
+          <div className={shared.foot} data-v2-fix-paging="">
+            {fixes.pages ? <span>{`${fixes.pages.numbers} ${fixes.pages.title}`}</span> : null}
+            <span className={shared.actions}>
+              {[fixes.rest?.show, fixes.pages?.previous, fixes.pages?.next].map((a) =>
+                a ? <ActionControl key={a.label} action={a} variant="quiet" /> : null,
+              )}
+            </span>
+          </div>
+        ) : null}
         {fixes.proven ? (
           // Note 012: the fixes that stand verified, each linked to its "Fixed, and proven" card.
           <section className={styles.proven} aria-labelledby="site-proven" data-v2-addition="">

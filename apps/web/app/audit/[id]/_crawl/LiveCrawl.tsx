@@ -44,6 +44,11 @@ export interface LiveCrawlProps {
    * it is the "Pages read" count drawn above, so the two agree (`withPagesRead`).
    */
   jobs?: NonNullable<Check['progress']>['jobs'] | null;
+  /**
+   * A queued big audit's place in line, as the page last read it. A queued check's stream sends no
+   * frame, so the page is read again every SILENT_MS and the place follows the line.
+   */
+  place?: number | null;
   /** The breadcrumb's first link for this reader (`crawlCrumb`); "Free audit" when absent. */
   crumb?: CrawlCrumb;
   /** The server knows the reader is signed in; otherwise the header reads the session cookie. */
@@ -81,6 +86,7 @@ export function LiveCrawl({
   stored = null,
   jobs = null,
   startedAt = null,
+  place = null,
   crumb,
   signedIn = false,
   followUp = false,
@@ -232,11 +238,16 @@ export function LiveCrawl({
         cancelling,
         sendEmail,
         emailDoes: followUp ? LIVE_EMAIL_DOES_FOLLOW_UP : LIVE_EMAIL_DOES,
-        notices: liveNotices(state, { reconnecting, cancelFailed }),
+        // In line the stream has nothing to send: its silence is not a lost connection.
+        notices: liveNotices(state, {
+          reconnecting: reconnecting && place === null,
+          cancelFailed,
+        }),
         jobs: jobs
           ? linesOfJobs(withPagesRead(jobs, state.pages_crawled), utcClock).map(jobSentence)
           : [],
         startedAt,
+        place,
         signedIn,
       }}
     />

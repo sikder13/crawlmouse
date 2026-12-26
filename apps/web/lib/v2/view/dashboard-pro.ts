@@ -27,6 +27,7 @@ import {
   readerRole,
   resultChecks,
   viewAt,
+  liveFixCount,
   type AccountDataset,
   type AccountView,
   type Viewer,
@@ -806,6 +807,7 @@ function doneHeadline(
   const seo = seoOf(check);
   const ai = aiOf(check);
   const fixes = fixesAsOf(v.d, check);
+  const total = liveFixCount(v, site.id, fixes);
   const top = fixes.find((f) => f.status !== 'verified_resolved');
   const minutes = top?.effort?.kind === 'minutes' ? top.effort.minutes : null;
   const nextCheck = nextCell(v, site, next);
@@ -818,10 +820,7 @@ function doneHeadline(
         ai ? `${GRADE_NAMES.ai_readability} ${ai.letter}` : null,
       ].filter((x): x is string => x !== null),
     ),
-    lead: [
-      COPY.headline.found(fixes.length),
-      top ? COPY.headline.rankedFirst(top.title, minutes) : null,
-    ]
+    lead: [COPY.headline.found(total), top ? COPY.headline.rankedFirst(top.title, minutes) : null]
       .filter(Boolean)
       .join(' '),
     actions: top
@@ -844,7 +843,7 @@ function doneHeadline(
           : []),
         {
           label: COPY.headline.fixesFound,
-          value: String(fixes.length),
+          value: String(total),
           note: COPY.headline.fixesNote,
         },
         ...(nextCheck ? [{ label: COPY.headline.nextCheck, value: nextCheck, note: null }] : []),
@@ -1313,8 +1312,9 @@ function headlineView(v: AccountView, raw: AccountDataset, next?: NextChecks): H
   if (withheld) return withheld;
   for (const { w } of windows) {
     for (const c of w.filter((x) => x.kind === 'resolved' && x.fix_id)) {
-      const fix = v.d.fixes.find((f) => f.id === c.fix_id)!;
-      if (standingProof(v.d, fix.id, v.now)) return provenHeadline(v, c, fix);
+      // Not found when the account's read left the fix out (`fixesLeftOut`).
+      const fix = v.d.fixes.find((f) => f.id === c.fix_id);
+      if (fix && standingProof(v.d, fix.id, v.now)) return provenHeadline(v, c, fix);
     }
   }
   return siteLimitHeadline(v) ?? seatHeadline(v) ?? quietHeadline(v);
@@ -1351,7 +1351,11 @@ function gettingStarted(v: AccountView, headline: HeadlineView): GettingStartedV
     {
       key: 'result',
       title: COPY_GS.readResult,
-      line: result ? COPY_GS.readDone(fixes.length) : first ? COPY_GS.readSoon : COPY_GS.readLater,
+      line: result
+        ? COPY_GS.readDone(liveFixCount(v, result.site_id, fixes))
+        : first
+          ? COPY_GS.readSoon
+          : COPY_GS.readLater,
       done: result !== undefined,
       action: null,
     },

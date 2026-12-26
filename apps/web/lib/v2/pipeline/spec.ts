@@ -19,6 +19,7 @@ import {
   CHECK_CONCURRENCY_DEFAULT,
   PLAN_CONCURRENCY_CAP,
 } from '../../../../../inngest/concurrency';
+import { BIG_AUDITS_AT_ONCE, LINE_FRESH_S } from './big-audits';
 import {
   CHECK_PIPELINE_COLUMNS,
   CRAWL_BATCH_COLUMNS,
@@ -210,6 +211,8 @@ export function buildSpec20b(): string {
     '',
     `Concurrency: one plan cap, ${code(`PLAN_CONCURRENCY_CAP = ${PLAN_CONCURRENCY_CAP}`)} (Inngest Pro, 100 concurrent steps, read 2026-11-23), which the registered functions’ limits are clamped to, v1’s audit function included (Q3; \`pnpm --filter @crawlmouse/web exec vitest run lib/v2/pipeline/functions.test.ts\` sweeps them). The check function’s account-wide limit is \`INNGEST_CHECK_CONCURRENCY\`, default ${CHECK_CONCURRENCY_DEFAULT}, the production worker’s batch slots: a batch past them is answered busy and the check waits. v1’s audits default to ${AUDIT_CONCURRENCY_DEFAULT}. Its per-site key does not keep two checks of a site apart, because Inngest counts executing steps and a sleeping run holds none; the database does (\`checks_one_running_per_site\`, Q13).`,
     '',
+    `Big audits: at most ${BIG_AUDITS_AT_ONCE} checks with a page cap over ${LARGE_CHECK_ABOVE} run at once (issue #575). The claim counts the running rows, so a check asleep between crawl batches counts and Inngest’s limit is not used. The others stay queued, oldest request first, for as long as it takes, and the running page shows each its place. A queued check whose heartbeat is over ${LINE_FRESH_S / 60} minutes old holds no place. No column stores a check’s page cap: it is worked out from its account’s plan at the time it was queued (\`lib/v2/pipeline/big-line.ts\`; \`pnpm --filter @crawlmouse/web exec vitest run lib/v2/pipeline/big-line.test.ts\`).`,
+    '',
     '## The steps of a check',
     '',
     table(
@@ -218,7 +221,12 @@ export function buildSpec20b(): string {
         [
           '`claim`, then `claim-wait-{i}` / `claim-{i}`',
           '`CRAWL_PAUSED`; `claim_check`; the claimed check’s site, host and account from the database (a site other than the event’s fails `internal`)',
-          `\`checks\` queued → running (${PACE.claimWaits} waits of ${PACE.claimWaitS} s while the site has a check running)`,
+          `\`checks\` queued → running (${PACE.claimWaits} waits of ${PACE.claimWaitS} s while the site has a check running, or while a check over ${LARGE_CHECK_ABOVE} pages is in line)`,
+        ],
+        [
+          '`line`, in place of the steps below',
+          'the claim’s answers: every wait used, at least one of them in line',
+          '`check.requested` for the run that waits on; the check stays queued',
         ],
         [
           '`discover`',

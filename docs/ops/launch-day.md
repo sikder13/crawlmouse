@@ -114,7 +114,7 @@ The reasons a check fails with, each with what the result page tells its visitor
 
 - `paused`, not counted: audits were paused on our side when this one was due to run; a pause is the owner setting `CRAWL_PAUSED`, a decision already taken, not a fault
 - `site_busy`, not counted: another audit of this site was still running; a second check of a site asked for while its first still ran, refused by design
-- `canceled`, counted: the audit was cancelled, or ran past its time limit
+- `canceled`, counted: the audit ended early, and what was recorded does not say whether it was cancelled or ran past its time limit
 - `stalled`, counted: the audit stopped responding part-way through and was ended
 - `not_started`, counted: the audit was queued and never began
 - `not_resumed`, counted: the audit stopped part-way through to resume later, and did not resume

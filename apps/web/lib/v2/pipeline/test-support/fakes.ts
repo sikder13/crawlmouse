@@ -105,6 +105,14 @@ export function memoryStore(site: Site, checks: Check[], now: () => string) {
       });
       return 'claimed';
     },
+    // One site, so one check of it runs at a time: no line forms here. big-line.test.ts runs it on PGlite.
+    async openChecks() {
+      return [];
+    },
+    async stayQueued(checkId, at) {
+      const r = rows.get(checkId);
+      if (r?.status === 'queued' && r.inngest_run_id === null) r.heartbeat_at = at;
+    },
     async fail(checkId, reason, runId) {
       const r = checkId
         ? rows.get(checkId)

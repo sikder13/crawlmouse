@@ -36,6 +36,7 @@ import { count, plural } from '../words';
 import {
   PLAN_NAMES,
   firstRunNow,
+  liveFixCount,
   primarySite,
   primarySites,
   addsSites,
@@ -431,8 +432,8 @@ function sinceLabel(v: AccountView, site: Site, cell: SinceCellView): string | n
   const results = resultChecks(v, site.id);
   if (!results.length) return 'no result yet';
   if (results.length === 1) {
-    const n = fixesAsOf(v.d, results[0]!).length;
-    return `first audit · ${n} ${plural(n, 'fix', 'fixes')}`;
+    const n = liveFixCount(v, site.id, fixesAsOf(v.d, results[0]!));
+    return `first audit · ${count(n)} ${plural(n, 'fix', 'fixes')}`;
   }
   return cell.other
     ? `${cell.other} other ${plural(cell.other, 'change', 'changes')}`
@@ -1136,6 +1137,7 @@ export function dashboardView(
   const fixes = result
     ? placeOrder(v.d, result, v.gates.fixesVisible === 'all' ? 'pro' : 'free')
     : [];
+  const fixTotal = liveFixCount(v, primary.id, fixes);
   const first = fixes[0];
   const nextAt = accountNextCheck(v, next, (ts) => dayDate(ts, zone));
   // The live column's time is the scheduler's, whatever the saved cadence (on Free the first site
@@ -1325,7 +1327,7 @@ export function dashboardView(
               open: action('packet', 'Open', { checkId: result.id, fixId: f.id }),
             })),
             foot: COPY.topFixesFoot(
-              Math.max(0, fixes.length - TOP_FIXES),
+              Math.max(0, fixTotal - TOP_FIXES),
               daysLeft !== null
                 ? `open for ${daysLeft} ${plural(daysLeft, 'day', 'days')}`
                 : v.tier === 'free'
@@ -1347,6 +1349,9 @@ export function dashboardView(
         : null,
     startPro: startPro(v, features),
     earlier: earlierLine,
-    free: v.tier === 'free' ? freeView(v, result, fixes, rows, firstRun, next, slotsNote) : null,
+    free:
+      v.tier === 'free'
+        ? freeView(v, result, fixes, fixTotal, rows, firstRun, next, slotsNote)
+        : null,
   };
 }

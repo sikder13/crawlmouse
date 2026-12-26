@@ -11,7 +11,9 @@ import type { Answer } from '../../../../lib/v2/pipeline/statuses';
 export const FAILURE_COPY: Record<FailureReason, string> = {
   paused: 'audits were paused on our side when this one was due to run',
   site_busy: 'another audit of this site was still running',
-  canceled: 'the audit was cancelled, or ran past its time limit',
+  // One stored word for two causes. A check known to be cancelled says CANCELLED_COPY instead.
+  canceled:
+    'the audit ended early, and what was recorded does not say whether it was cancelled or ran past its time limit',
   stalled: 'the audit stopped responding part-way through and was ended',
   not_started: 'the audit was queued and never began',
   not_resumed: 'the audit stopped part-way through to resume later, and did not resume',
@@ -27,6 +29,9 @@ export const FAILURE_COPY: Record<FailureReason, string> = {
   persist_failed: 'the audit was graded, and saving the result failed on our side',
   internal: 'something failed on our side',
 };
+
+/** A `canceled` check whose times rule out the time limit (pipeline/cancel-cause.ts). */
+export const CANCELLED_COPY = 'the audit was cancelled';
 
 /** The heading of a failed check, where the reason is about the site and not about the audit. */
 export const FAILURE_TITLE: Partial<Record<FailureReason, string>> = {

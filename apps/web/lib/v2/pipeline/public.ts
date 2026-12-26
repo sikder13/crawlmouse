@@ -82,6 +82,8 @@ export type CheckRead =
        */
       deferredUntil: string | null;
       kept: boolean;
+      /** A queued big audit's place in line, 1 for the next to start (big-line.ts). Absent otherwise. */
+      place?: number;
     }
   | {
       state: 'ready';
@@ -135,6 +137,12 @@ export type CheckRead =
        * other check, and for one with a crawl batch read before its answers were kept.
        */
       answered: Answer[];
+      /**
+       * A `canceled` check whose times rule out the run's time limit (`timeLimitRuledOut`,
+       * cancel-cause.ts), so it was cancelled. Absent otherwise: for a `canceled` check, the row does
+       * not say which of the two it was.
+       */
+      cancelled?: true;
     }
   | {
       state: 'expired';
