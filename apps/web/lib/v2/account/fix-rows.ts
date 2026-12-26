@@ -3,8 +3,13 @@
  * packets. A packet is most of a fix row's bytes (23 MB of 25 MB on an account with 3,113 fixes), and
  * the site page is the one page of these that shows any (`withPackets`). Trial ending counts the fixes
  * that have one, which needs their ids alone (`packetedFixIds`).
+ *
+ * The account pages read a page of each site's fixes and the ones they name (`accountFixes`, issue
+ * #572). Settings, Trial ending and Reports read every fix (settings-dataset.ts).
  */
-import { FixSchema, type Fix, type FixEvent } from '@crawlmouse/types/v2';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { FixSchema, type Change, type Check, type Fix, type FixEvent } from '@crawlmouse/types/v2';
+import { FIXES_PER_PAGE, onFixPage, ranksOfPage, type FixesLeftOut } from '../fix-page';
 import { fixEventFromRow, fixFromRow } from '../pipeline/rows';
 import type { CheckReader, ReadOptions, ReadTable } from '../pipeline/types';
 
@@ -43,6 +48,144 @@ async function rowsById(
   };
   await Promise.all(Array.from({ length: Math.min(LANES, chunks.length) }, lane));
   return answers.flat();
+}
+
+/** The most `verified` events one page view reads, to find the fixes its proof lines name. */
+const VERIFIED_READ = 1000;
+
+export interface AccountFixes {
+  fixes: Fix[];
+  events: FixEvent[];
+  /** By site id, what the read left out; a site read whole has no entry. */
+  leftOut: Record<string, FixesLeftOut>;
+}
+
+export interface FixesAsked {
+  /** The sites' checks and changes, already read: they name the fixes a page speaks of. */
+  checks: readonly Pick<Check, 'id' | 'site_id'>[];
+  changes: readonly Change[];
+  /** The page of live fixes read besides the first (`?page=` on the site page). */
+  page?: number;
+  /** Every fix a change names, for the change log and the alerts, which link each one. */
+  everyChange?: boolean;
+}
+
+/**
+ * The fixes an account page speaks of, and no others (issue #572). For each site:
+ *  - its first FIXES_PER_PAGE live fixes by rank, and page `page` of them;
+ *  - the fixes marked done, which the "waiting for a re-check" lines name;
+ *  - the fixes its later checks' changes and its verified events name, newest first, at most
+ *    FIXES_PER_PAGE of them besides those above.
+ * A fix's events are read only when its status is not `open`: status follows the events, and no
+ * event leaves a fix open, so an open fix has none. A site with more live fixes than one page has
+ * them counted, not read, so a page can still say how many there are.
+ */
+export async function accountFixes(
+  { records, admin }: { records: CheckReader; admin: SupabaseClient },
+  siteIds: readonly string[],
+  { checks, changes, page = 1, everyChange = false }: FixesAsked,
+): Promise<AccountFixes> {
+  const read = async (column: string, ids: readonly string[], options: ReadOptions) =>
+    (await rowsById(records, 'site_fixes', column, ids, { columns: FIX_COLUMNS, ...options })).map(
+      (r) => fixFromRow({ ...r, packet: null }),
+    );
+  // One rank past the first page says whether the site has more.
+  const past = FIXES_PER_PAGE + 1;
+  const ranks = [...new Set([...ranksOfPage(1), past, ...ranksOfPage(page)])].map(String);
+  const [ranked, marked, verified] = await Promise.all([
+    read('site_id', siteIds, { whereIn: { rank: ranks } }),
+    read('site_id', siteIds, { where: { status: 'marked_done' } }),
+    records.rows(
+      'fix_events',
+      'check_id',
+      checks.map((c) => c.id),
+      {
+        where: { kind: 'verified' },
+        columns: ['fix_id', 'check_id', 'at'],
+        limit: VERIFIED_READ,
+      },
+    ),
+  ]);
+  const held = new Map(
+    [...ranked.filter((f) => onFixPage(f, 1) || onFixPage(f, page)), ...marked].map((f) => [
+      f.id,
+      f,
+    ]),
+  );
+
+  const siteOf = new Map(checks.map((c) => [c.id, c.site_id]));
+  const named = [
+    // A first audit's rows open every fix at once and are drawn as one entry, so they name none,
+    // unless a notification was sent for the row.
+    ...changes
+      .filter((c) => c.previous_check_id !== null || c.notified !== null)
+      .flatMap((c) =>
+        c.fix_id === null
+          ? []
+          : [
+              {
+                id: c.fix_id,
+                site: c.site_id,
+                at: Date.parse(c.detected_at),
+                first: c.subject === 'crawler_access',
+                keep: everyChange,
+              },
+            ],
+      ),
+    ...verified.map((e) => ({
+      id: e.fix_id as string,
+      site: siteOf.get(e.check_id as string)!,
+      at: Date.parse(e.at as string),
+      first: false,
+      keep: false,
+    })),
+  ].sort((a, b) => b.at - a.at || +b.first - +a.first);
+  const asked = new Set<string>();
+  const taken = new Map<string, number>();
+  for (const n of named) {
+    if (held.has(n.id) || asked.has(n.id)) continue;
+    const before = taken.get(n.site) ?? 0;
+    if (before >= FIXES_PER_PAGE && !n.keep) continue;
+    asked.add(n.id);
+    taken.set(n.site, before + 1);
+  }
+  // At most one row an id, so a request's own length is its limit.
+  for (const f of await read('id', [...asked], { limit: IDS_PER_REQUEST })) held.set(f.id, f);
+
+  const unread = new Set(
+    verified
+      .filter((e) => !held.has(e.fix_id as string))
+      .map((e) => siteOf.get(e.check_id as string)),
+  );
+  const leftOut: Record<string, FixesLeftOut> = {};
+  await Promise.all(
+    siteIds.map(async (id) => {
+      const top = ranked.filter((f) => f.site_id === id && f.rank! <= past);
+      const more = top.length >= past || top.some((f) => f.rank === past);
+      const live = more ? await countLive(admin, id) : null;
+      const proven = unread.has(id) || verified.length >= VERIFIED_READ;
+      if (live !== null || proven) leftOut[id] = { live, proven };
+    }),
+  );
+
+  const fixes = [...held.values()];
+  const events = await eventsOfFixes(
+    records,
+    fixes.filter((f) => f.status !== 'open'),
+  );
+  return { fixes, events, leftOut };
+}
+
+/** How many live fixes a site has: a fix has a rank exactly while it is not resolved. */
+async function countLive(admin: SupabaseClient, siteId: string): Promise<number> {
+  const { count, error } = await admin
+    .from('site_fixes')
+    .select('id', { count: 'exact', head: true })
+    .eq('site_id', siteId)
+    .not('rank', 'is', null);
+  if (error || count === null)
+    throw new Error(`accountFixes: counting site_fixes failed: ${error?.message ?? 'no count'}`);
+  return count;
 }
 
 /** Every fix of `siteIds`, each with `packet: null` whether or not one is stored. */

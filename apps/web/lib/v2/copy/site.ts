@@ -154,12 +154,24 @@ export const SITE_COPY = {
   fixesSub: (minutes: number | null) =>
     `Mark one done and it is re-checked${minutes === null ? '' : ` in ${aboutMinutes(minutes)}, like its last check`}; it closes only when the next crawl agrees.`,
   copyAll: 'Copy all as one prompt',
+  /** A site with more fixes than one page has the page's packets copied, and says how many. */
+  copySome: (n: number, of: number) => `Copy ${count(n)} of ${count(of)} as one prompt`,
+  /** The fixes table of such a site, a page at a time (issue #572). */
+  fixPages: {
+    more: (n: number) => `${count(n)} more`,
+    showFirst: (n: number) => `Show the first ${n}`,
+    of: (total: number) => `shown, of ${count(total)} fixes`,
+    previous: (n: number) => `Previous ${n}`,
+    next: (n: number) => `Next ${n}`,
+  },
   /** The expiry's purge step deletes a removed site's checks after RESTORE_DAYS (CC-GL D2). */
   removeNote: `Its history is deleted ${RESTORE_DAYS} ${plural(RESTORE_DAYS, 'day', 'days')} after you remove it`,
   noFixes: 'No fixes are open at the latest check.',
   /** Said under "Fixed, and proven" only when the bound left a proven fix out (note 013). */
   provenBound: (days: number) =>
     `Fixes verified at the latest check or in the last ${days} ${plural(days, 'day', 'days')}.`,
+  /** Said there instead when the page did not read every proven fix (issue #572). */
+  provenCap: (n: number) => `Up to ${n} verified fixes are listed here, the latest first.`,
   noAlerts: 'No alert rules yet.',
   searchEngineCause: 'allowed by robots.txt; verified bot, not fetched',
   alertsFoot: (to: string) => `Sent to ${to}, once per check, only when something fires.`,
@@ -532,6 +544,15 @@ SITE_CHANGES.push({
     'Cause now Pages tested Googlebot Search engine allowed by robots.txt; verified bot, not fetched 214 Bingbot Search engine allowed by robots.txt; verified bot, not fetched 214 OAI-SearchBot AI search, scored client-rendered template, 31% 50 ChatGPT-User AI search, scored client-rendered template, 31% 50 PerplexityBot AI search, scored Bot Fight Mode challenge 50 Claude-SearchBot AI search, scored robots.txt changed Thu 19:40: Claude-SearchBot disallowed 214 GPTBot AI training, not scored Cloudflare firewall rule (error 1020) 50 ClaudeBot AI training, not scored robots.txt changed Thu 19:40: ClaudeBot disallowed 214',
   source:
     'Owner ruling: the approved v2 app design (d1 v2-site.html, "What each crawler got back"; CTO notes 070 and 073) names each crawler’s group under it and the pages the latest check tested as it; the per-check glyphs stay until question 002 is answered (view: site.ts crawlers, result.ts crawlerGroup)',
+});
+
+SITE_CHANGES.push({
+  screen: 'site',
+  kind: 'ruling',
+  locked: 'AI effect not yet estimated for 5 open Show all',
+  rendered: 'AI effect not yet estimated for 5 Show all',
+  source:
+    'Owner ruling (review of #580, 2026-12-26): the folded row sums up fixes not shown and is not one fix, so it has no "open" status; its control sits in a row under the table, in sight on a phone',
 });
 
 export const SITE_ADDITIONS: Addition[] = [

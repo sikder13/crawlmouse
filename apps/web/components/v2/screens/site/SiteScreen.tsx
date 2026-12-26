@@ -214,7 +214,7 @@ export function SiteScreen({
                         '—',
                         fixes.rest.effect,
                         fixes.rest.status,
-                        <ActionControl key="a" action={fixes.rest.show} variant="quiet" />,
+                        '',
                       ],
                     },
                   ]
@@ -224,6 +224,17 @@ export function SiteScreen({
         ) : (
           <div className={shared.note}>{SITE_COPY.noFixes}</div>
         )}
+        {/* Under the table, not in it: a phone scrolls the table sideways, and would hide them. */}
+        {fixes.rest || fixes.pages ? (
+          <div className={shared.foot} data-v2-fix-paging="">
+            {fixes.pages ? <span>{`${fixes.pages.numbers} ${fixes.pages.title}`}</span> : null}
+            <span className={shared.actions}>
+              {[fixes.rest?.show, fixes.pages?.previous, fixes.pages?.next].map((a) =>
+                a ? <ActionControl key={a.label} action={a} variant="quiet" /> : null,
+              )}
+            </span>
+          </div>
+        ) : null}
         {fixes.proven ? (
           // Note 012: the fixes that stand verified, each linked to its "Fixed, and proven" card.
           <section className={styles.proven} aria-labelledby="site-proven" data-v2-addition="">

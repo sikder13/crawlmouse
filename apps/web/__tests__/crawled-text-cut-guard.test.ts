@@ -618,12 +618,12 @@ const INVENTORY: [entry: string, why: string][] = [
     'ARRAY slice over fix records in the CC-26 account previews (development-only, never persisted): no string is indexed, so no surrogate pair can be split. The three fixes the first-run dashboard starts with; the line under them states how many more there are.',
   ],
   [
-    'apps/web/lib/v2/view/site.ts :: const rest = inTable.slice(shownFixes);',
-    'ARRAY slice over fix records in the CC-26 account previews (development-only, never persisted): no string is indexed, so no surrogate pair can be split. Every fix after the five the site page lists, shown as one row that states their count, sections and summed effect.',
+    'apps/web/lib/v2/view/site.ts :: const rest = listed.slice(shownFixes);',
+    'ARRAY slice over fix records on the site page (never persisted): no string is indexed, so no surrogate pair can be split. The fixes after the five the site page lists, shown as one row that states their count, and their sections and summed effect when every fix was read (issue #572).',
   ],
   [
-    'apps/web/lib/v2/view/site.ts :: const rows = inTable.slice(0, shownFixes).map((f, i) => fixRow(v, result, f, fixes, i + 1));',
-    'ARRAY slice over fix records in the CC-26 account previews (development-only, never persisted): no string is indexed, so no surrogate pair can be split. The five fixes the site page lists, in place order; the rest are the row above.',
+    'apps/web/lib/v2/view/site.ts :: const rows = listed.slice(0, shownFixes).map((f) => fixRow(v, result, f, fixes, placeOf(f)));',
+    'ARRAY slice over fix records on the site page (never persisted): no string is indexed, so no surrogate pair can be split. The fixes the site page lists, five or a page of them (issue #572), in place order; the rest are the row above.',
   ],
   [
     'apps/web/lib/v2/view/site.ts :: const shown = all.slice(-SHOWN_CHECKS);',

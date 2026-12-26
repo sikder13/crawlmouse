@@ -6,7 +6,8 @@
  * strings and bigints as numbers; a database error as `{ code, message, details, hint }`;
  * `maybeSingle` as the one row, null for none, PGRST116 for more.
  *
- * Modelled: `from(table)` with `select`, `insert`, `upsert` (`onConflict` required,
+ * Modelled: `from(table)` with `select` (its options as `{ count: 'exact', head: true }` alone, which
+ * answers `count` and no rows), `insert`, `upsert` (`onConflict` required,
  * `ignoreDuplicates`), `update` and `delete`; the filters `eq`, `neq`, `gte`, `gt`, `lt`, `like`, `is`,
  * `anyOf(branches)` (a disjunction of filter-call branches, for PostgREST's `or=(…)`),
  * `not(column, 'is' | 'eq', value)`, `filter(column, 'is' | 'not.is', value)` and `in`; `select(columns)` after
@@ -128,6 +129,8 @@ export function postgrestOver(pg: PGlite, options: PostgrestOptions = {}): Supab
     let single = false;
     let exactlyOne = false;
     let reads = false;
+    /** `select(…, { count: 'exact', head: true })`: the number of rows, and none of them. */
+    let counts = false;
     let statement = '';
     /** The columns a write returns (`select` after it), or null for a write that returns none. */
     let returning: string | null = null;
@@ -141,7 +144,13 @@ export function postgrestOver(pg: PGlite, options: PostgrestOptions = {}): Supab
       if (!reads) throw new Error(`the stand-in models ${method} after a select only`);
     };
 
-    async function answer(): Promise<Answer> {
+    async function answer(): Promise<Answer & { count?: number | null }> {
+      if (counts) {
+        const r = await send(calls, `select count(*) as n from ${target}${whereSql()}`, params);
+        return 'error' in r
+          ? { data: null, error: r.error, count: null }
+          : { data: null, error: null, count: Number(r.rows[0]!.n) };
+      }
       const sql = reads
         ? `select ${statement} from ${target}${whereSql()}` +
           (ordering.length > 0 ? ` order by ${ordering.join(', ')}` : '') +
@@ -306,8 +315,11 @@ export function postgrestOver(pg: PGlite, options: PostgrestOptions = {}): Supab
     };
 
     return {
-      select(list = '*') {
-        calls.push(['select', list]);
+      select(list = '*', opts?: { count?: string; head?: boolean }) {
+        calls.push(opts === undefined ? ['select', list] : ['select', list, opts]);
+        if (opts !== undefined && !(opts.count === 'exact' && opts.head === true))
+          throw new Error("the stand-in models select's options as { count: 'exact', head: true }");
+        counts = opts !== undefined;
         reads = true;
         statement = columnsOf(list);
         return filters;
