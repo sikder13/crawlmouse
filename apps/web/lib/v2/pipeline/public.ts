@@ -127,6 +127,12 @@ export type CheckRead =
        * other check, and for one with a crawl batch read before its answers were kept.
        */
       answered: Answer[];
+      /**
+       * A `canceled` check whose times rule out the run's time limit (`timeLimitRuledOut`,
+       * cancel-cause.ts), so it was cancelled. Absent otherwise: for a `canceled` check, the row does
+       * not say which of the two it was.
+       */
+      cancelled?: true;
     }
   | {
       state: 'expired';
