@@ -160,7 +160,7 @@ const ROWS: readonly RowInput[] = [
     file: 'inngest/check.ts',
     id: 'crawlmouse.check.run',
     onFailure: true,
-    callSites: 18,
+    callSites: 19,
     registration: 'V2_PIPELINE',
     trigger: 'check.requested',
     steps: 0,
@@ -175,7 +175,7 @@ const ROWS: readonly RowInput[] = [
     trigger: 'inngest/function.cancelled (checkFn)',
     steps: 2,
     stepsHow: 'fail, emit-failed',
-    stepAt: [886, 888],
+    stepAt: [911, 913],
   },
   {
     // Issue #492: one run per replay an operator asks for. A run that fails adds its onFailure's one.
