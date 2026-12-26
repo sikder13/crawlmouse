@@ -325,6 +325,22 @@ describe('/audit/[id]: the states around a result', () => {
     }
   });
 
+  it('a big audit in line renders its place (issue #575)', () => {
+    const read: CheckRead = {
+      ...base,
+      state: 'waiting',
+      status: 'queued',
+      queuedAt: '2026-11-06T10:00:00Z',
+      startedAt: null,
+      progress: null,
+      deferredUntil: null,
+      kept: true,
+      place: 2,
+    };
+    const node = CheckPage({ read });
+    expect((node as ReactElement<{ place?: number }>).props.place).toBe(2);
+  });
+
   it('a running check hands the live crawl its row’s stored counts, for a silent stream (note 019)', () => {
     const read = {
       ...base,

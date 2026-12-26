@@ -483,6 +483,25 @@ describe('LiveCrawl when the stream goes silent (note 019)', () => {
     expect(notices()).not.toContain(RECONNECTING);
   });
 
+  // Issue #575: a queued check's stream sends no frame, so the page's own readings move the line.
+  it('a big audit in line shows its place, follows it, and is never said to be reconnecting', () => {
+    const inLine = (place?: number) =>
+      act(() => root!.render(<LiveCrawl checkId={CHECK} host="shop.example" place={place} />));
+    inLine(2);
+    expect(eyebrow()).toBe('In line');
+    expect(text()).toContain('Number 2 in line.');
+    act(() => vi.advanceTimersByTime(SILENT_MS + 1000));
+    expect(refresh).toHaveBeenCalledTimes(1);
+    inLine(1);
+    expect(text()).toContain('Number 1 in line.');
+    act(() => vi.advanceTimersByTime(RECONNECT_LINE_MS + SILENT_MS));
+    expect(notices()).not.toContain(RECONNECTING);
+    // Its turn came: the first step the stream sends takes the line's words away.
+    act(() => source().send(crawling.events, crawling.cursor));
+    expect(eyebrow()).toBe('Step 3 of 6 · Every page');
+    expect(text()).not.toContain('in line');
+  });
+
   it('never lowers the count: a stored count below the streamed one is not drawn', () => {
     act(() => source().send(crawling.events, crawling.cursor));
     rerender({ pages_crawled: 1, links_found: 1 });

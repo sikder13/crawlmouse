@@ -92,6 +92,8 @@ export interface LiveControls {
   gradeHref?: string;
   /** When the check started, from its row: the credit line under the map names it. */
   startedAt?: string | null;
+  /** A queued big audit's place in line; null or absent when it is in none. */
+  place?: number | null;
 }
 
 export interface LiveCrawlScreenProps {
@@ -151,7 +153,7 @@ function CrawlBody({ state, playing, context, gradeSummaries, resultHref, live }
   const host = context.domain;
   const crumb = context.crumb ?? FREE_AUDIT_CRUMB;
   const frame = crawlFrame(state, context);
-  const words = runWords(state, host, 'audit');
+  const words = runWords(state, host, 'audit', live?.place ?? null);
   const steps = runSteps(state);
   const tick = runTick(state);
   const key = runKey(state);

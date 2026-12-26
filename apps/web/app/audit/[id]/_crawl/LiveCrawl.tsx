@@ -43,6 +43,11 @@ export interface LiveCrawlProps {
    * the stream, so the screen says what each job has done even when no stream arrives.
    */
   jobs?: NonNullable<Check['progress']>['jobs'] | null;
+  /**
+   * A queued big audit's place in line, as the page last read it. A queued check's stream sends no
+   * frame, so the page is read again every SILENT_MS and the place follows the line.
+   */
+  place?: number | null;
   /** The breadcrumb's first link for this reader (`crawlCrumb`); "Free audit" when absent. */
   crumb?: CrawlCrumb;
 }
@@ -69,6 +74,7 @@ export function LiveCrawl({
   stored = null,
   jobs = null,
   startedAt = null,
+  place = null,
   crumb,
 }: LiveCrawlProps) {
   const router = useRouter();
@@ -213,9 +219,14 @@ export function LiveCrawl({
         cancelling,
         sendEmail,
         emailDoes: LIVE_EMAIL_DOES,
-        notices: liveNotices(state, { reconnecting, cancelFailed }),
+        // In line the stream has nothing to send: its silence is not a lost connection.
+        notices: liveNotices(state, {
+          reconnecting: reconnecting && place === null,
+          cancelFailed,
+        }),
         jobs: jobs ? linesOfJobs(jobs, utcClock).map(jobSentence) : [],
         startedAt,
+        place,
       }}
     />
   );
