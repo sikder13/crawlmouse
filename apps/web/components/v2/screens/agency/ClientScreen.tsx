@@ -10,6 +10,7 @@ import { CardHead } from '../account/parts';
 import { GradeHalf } from '../site/SiteScreen';
 import shared from '../account/AccountScreen.module.css';
 import site from '../site/SiteScreen.module.css';
+import styles from './AgencyScreen.module.css';
 
 /**
  * One client (Final-Ag-Client), from the site page's pieces: the header, the two grades with their
@@ -33,7 +34,7 @@ export function ClientScreen({
           <h1 className={shared.title}>{header.title}</h1>
           <div className={shared.line}>{header.line}</div>
         </div>
-        <div className={shared.actions}>
+        <div className={`${shared.actions} ${styles.clientActions}`}>
           {header.actions.map((a) => (
             <ActionControl key={a.label} action={a} size={a.primary ? 'md' : 'sm'} />
           ))}
