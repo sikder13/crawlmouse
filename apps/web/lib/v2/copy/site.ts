@@ -154,12 +154,24 @@ export const SITE_COPY = {
   fixesSub: (minutes: number | null) =>
     `Mark one done and it is re-checked${minutes === null ? '' : ` in ${aboutMinutes(minutes)}, like its last check`}; it closes only when the next crawl agrees.`,
   copyAll: 'Copy all as one prompt',
+  /** A site with more fixes than one page has the page's packets copied, and says how many. */
+  copySome: (n: number, of: number) => `Copy ${count(n)} of ${count(of)} as one prompt`,
+  /** The fixes table of such a site, a page at a time (issue #572). */
+  fixPages: {
+    more: (n: number) => `${count(n)} more`,
+    showFirst: (n: number) => `Show the first ${n}`,
+    of: (total: number) => `shown, of ${count(total)} fixes`,
+    previous: (n: number) => `Previous ${n}`,
+    next: (n: number) => `Next ${n}`,
+  },
   /** The expiry's purge step deletes a removed site's checks after RESTORE_DAYS (CC-GL D2). */
   removeNote: `Its history is deleted ${RESTORE_DAYS} ${plural(RESTORE_DAYS, 'day', 'days')} after you remove it`,
   noFixes: 'No fixes are open at the latest check.',
   /** Said under "Fixed, and proven" only when the bound left a proven fix out (note 013). */
   provenBound: (days: number) =>
     `Fixes verified at the latest check or in the last ${days} ${plural(days, 'day', 'days')}.`,
+  /** Said there instead when the page did not read every proven fix (issue #572). */
+  provenCap: (n: number) => `Up to ${n} verified fixes are listed here, the latest first.`,
   noAlerts: 'No alert rules yet.',
   searchEngineCause: 'allowed by robots.txt; verified bot, not fetched',
   alertsFoot: (to: string) => `Sent to ${to}, once per check, only when something fires.`,

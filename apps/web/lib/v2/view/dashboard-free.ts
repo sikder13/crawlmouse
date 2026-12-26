@@ -198,6 +198,8 @@ export function freeView(
   v: AccountView,
   result: Check | null,
   fixes: readonly Fix[],
+  /** How many live fixes the site has; `fixes` holds the first of them (`liveFixCount`). */
+  total: number,
   rows: readonly SiteRowView[],
   firstRun: boolean,
   next: NextChecks | undefined,
@@ -271,7 +273,7 @@ export function freeView(
       fixes.length === 0
         ? COPY.nothingToFix(screen === 'first', primary.host)
         : screen === 'first'
-          ? COPY.firstTitle(fixes.length, open.length)
+          ? COPY.firstTitle(total, open.length)
           : COPY.backTitle(open.length, primary.host, first?.number ?? null, effort),
     body:
       screen === 'first'
@@ -301,8 +303,8 @@ export function freeView(
       {
         key: 'fixes',
         label: 'Fixes',
-        sub: fixes.length > open.length ? COPY.otherWithPro(fixes.length - open.length) : null,
-        value: fixes.length ? COPY.fixesOpen(open.length, fixes.length) : COPY.noneFound,
+        sub: total > open.length ? COPY.otherWithPro(total - open.length) : null,
+        value: fixes.length ? COPY.fixesOpen(open.length, total) : COPY.noneFound,
         grade: null,
       },
       {
@@ -486,7 +488,7 @@ export function freeView(
   const fixesView: FreeFixesView | null = fixes.length
     ? {
         title: 'Fixes',
-        line: COPY.fixesLine(open.length, fixes.length, dayDate(result.finished_at!, zone)),
+        line: COPY.fixesLine(open.length, total, dayDate(result.finished_at!, zone)),
         rows: listed.map((f, i) => {
           const isOpen = i < open.length;
           return {
@@ -506,8 +508,8 @@ export function freeView(
             start: firstRun && i === 0,
           };
         }),
-        foot: fixes.length > listed.length ? COPY.moreWithPro(fixes.length - listed.length) : null,
-        total: fixes.length,
+        foot: total > listed.length ? COPY.moreWithPro(total - listed.length) : null,
+        total,
       }
     : null;
 

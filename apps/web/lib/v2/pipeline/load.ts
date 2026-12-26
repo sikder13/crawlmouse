@@ -295,9 +295,10 @@ async function edgesByKeyset(sb: SupabaseClient, checkId: string) {
 export function supabaseCheckReader(sb: SupabaseClient): CheckReader {
   return {
     async rows(table, column, values, options: ReadOptions = {}) {
-      const { where = {}, limit, columns, notNull } = options;
+      const { where = {}, whereIn = {}, limit, columns, notNull } = options;
       const plain =
         Object.keys(where).length === 0 &&
+        Object.keys(whereIn).length === 0 &&
         limit === undefined &&
         columns === undefined &&
         notNull === undefined;
@@ -313,6 +314,7 @@ export function supabaseCheckReader(sb: SupabaseClient): CheckReader {
             .select(columns?.join(', ') ?? '*')
             .in(column, chunk);
           for (const [k, v] of Object.entries(where)) query = query.eq(k, v);
+          for (const [k, v] of Object.entries(whereIn)) query = query.in(k, [...v]);
           if (notNull !== undefined) query = query.not(notNull, 'is', null);
           for (const key of KEY[table]) query = query.order(key);
           if (limit !== undefined) {

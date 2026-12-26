@@ -4,6 +4,7 @@
  * screen viewed on day 0 cannot show a check, change or fix that did not exist yet (D1, D2).
  */
 import type { CardsOnFile } from '../account/card';
+import type { FixesLeftOut } from '../fix-page';
 import {
   instant,
   type Account,
@@ -28,6 +29,8 @@ import { TRIAL_DAYS } from '../copy/account';
  */
 export type AccountDataset = Omit<FixtureDataset, 'provenance'> & {
   provenance: 'fixture' | 'measured';
+  /** By site id, what the read left out of the site's fixes (issue #572). A fixture leaves out none. */
+  fixesLeftOut?: Readonly<Record<string, FixesLeftOut>>;
 } & CardsOnFile;
 
 export interface Viewer {
@@ -104,7 +107,16 @@ export interface AccountView {
    * where the dataset's `cardsOnFile` names the account for a reader the digits are withheld from.
    */
   cardOnFile: boolean;
+  /** By site id, what the dataset's read left out of the site's fixes; see `liveFixCount`. */
+  fixesLeftOut: Readonly<Record<string, FixesLeftOut>>;
 }
+
+/**
+ * How many live fixes a site has at its latest result, `read` being those the records hold
+ * (`fixesAsOf`): the site's own count where the read left some out.
+ */
+export const liveFixCount = (v: AccountView, siteId: string, read: readonly Fix[]): number =>
+  v.fixesLeftOut[siteId]?.live ?? read.length;
 
 export const PLAN_NAMES: Record<Tier, string> = { free: 'Free', pro: 'Pro', agency: 'Agency' };
 
@@ -323,6 +335,7 @@ export function viewAt(d: AccountDataset, viewer: Viewer): AccountView {
     gates: GATES[tier],
     inFlight,
     cardOnFile,
+    fixesLeftOut: d.fixesLeftOut ?? {},
   };
 }
 

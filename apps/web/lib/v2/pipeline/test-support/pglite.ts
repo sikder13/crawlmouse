@@ -234,12 +234,21 @@ export function pgliteCheckReader(db: Db): CheckReader {
   return {
     async rows(table, column, values, options = {}) {
       const where = Object.entries(options.where ?? {});
+      const whereIn = Object.entries(options.whereIn ?? {});
       const { columns, notNull } = options;
-      const names = [column, ...where.map(([k]) => k), ...(columns ?? []), notNull ?? column];
+      const names = [
+        column,
+        ...[...where, ...whereIn].map(([k]) => k),
+        ...(columns ?? []),
+        notNull ?? column,
+      ];
       if (!NAME.test(table) || !names.every((c) => NAME.test(c)))
         throw new Error(`pgliteCheckReader: not a name: ${table}.${column}`);
       const extra =
         where.map(([k], i) => ` and t.${k}::text = $${i + 2}`).join('') +
+        whereIn
+          .map(([k], i) => ` and t.${k}::text = any($${i + 2 + where.length}::text[])`)
+          .join('') +
         (notNull === undefined ? '' : ` and t.${notNull} is not null`);
       const limit =
         options.limit === undefined ? '' : ` limit ${Math.max(0, Math.floor(options.limit))}`;
@@ -250,7 +259,7 @@ export function pgliteCheckReader(db: Db): CheckReader {
           : `(select to_jsonb(s) from (select ${columns.map((c) => `t."${c}"`).join(', ')}) s)`;
       const { rows } = await db.query<{ row: Record<string, unknown> }>(
         `select ${row} as row from public.${table} t where t.${column}::text = any($1::text[])${extra}${limit}`,
-        [values, ...where.map(([, v]) => v)],
+        [values, ...where.map(([, v]) => v), ...whereIn.map(([, v]) => v)],
       );
       return rows.map((r) => r.row);
     },

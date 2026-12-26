@@ -4,12 +4,14 @@
  */
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Fix } from '@crawlmouse/types/v2';
 import { supabaseAdmin } from '../../supabase/admin';
+import { onFixPage, pageShown } from '../fix-page';
 import { supabaseCheckReader } from '../pipeline/load';
 import { viewAt, type AccountDataset, type Viewer } from '../view/account';
 import { todo } from '../view/site';
 import { loadAccountDataset } from './dataset';
-import { withPackets } from './fix-rows';
+import { withPackets, type FixesAsked } from './fix-rows';
 import { readEntitlement } from './viewer';
 
 export interface AccountRead {
@@ -17,36 +19,46 @@ export interface AccountRead {
   viewer: Viewer;
 }
 
-/** `accountId`'s records, read at `now` for the caller sitting on it as `seatId`. */
+/**
+ * `accountId`'s records, read at `now` for the caller sitting on it as `seatId`. Of each site's fixes
+ * it reads the first page and those the page names (`accountFixes`): `asked` adds a further page, or
+ * every fix a change names.
+ */
 export async function readAccount(
   session: SupabaseClient,
   accountId: string,
   seatId: string,
   now: Date,
+  asked: Pick<FixesAsked, 'page' | 'everyChange'> = {},
 ): Promise<AccountRead> {
   const admin = supabaseAdmin();
   const d = await loadAccountDataset(
     { session, admin, records: supabaseCheckReader(admin) },
     accountId,
     now,
+    asked,
   );
   return { d, viewer: { accountId, seatId, now: now.toISOString() } };
 }
 
 /**
  * The records with the packets the site page shows: `siteId`'s fixes still to do, which "Copy all as
- * one prompt" holds, on a plan that opens every packet. On any other plan the page shows none, and
- * none is read.
+ * one prompt" holds, on a plan that opens every packet. A site with more than one page of fixes has
+ * the packets of page `page` alone (issue #572). On any other plan the page shows none, and none is
+ * read.
  */
 export async function withSitePackets(
   { d, viewer }: AccountRead,
   siteId: string,
+  page = 1,
 ): Promise<AccountDataset> {
   if (viewAt(d, viewer).gates.packets !== 'all') return d;
+  const live = d.fixesLeftOut?.[siteId]?.live ?? null;
+  const shown = (f: Fix) => live === null || onFixPage(f, pageShown(page, live));
   return withPackets(
     supabaseCheckReader(supabaseAdmin()),
     d,
-    (f) => f.site_id === siteId && todo(f),
+    (f) => f.site_id === siteId && todo(f) && shown(f),
   );
 }
 

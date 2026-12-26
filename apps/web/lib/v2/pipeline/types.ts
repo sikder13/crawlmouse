@@ -227,11 +227,13 @@ export type ReadTable =
  * an implementation pages past PostgREST's row cap rather than return part of a table.
  */
 /**
- * Further filters on a read: each `where` column equal to its value; the `notNull` column not null;
- * at most `limit` rows. `columns` names the columns a row comes back with; every column when absent.
+ * Further filters on a read: each `where` column equal to its value; each `whereIn` column one of its
+ * values, a short list, since it travels in the URL; the `notNull` column not null; at most `limit`
+ * rows. `columns` names the columns a row comes back with; every column when absent.
  */
 export interface ReadOptions {
   where?: Readonly<Record<string, string>>;
+  whereIn?: Readonly<Record<string, readonly string[]>>;
   notNull?: string;
   limit?: number;
   columns?: readonly string[];

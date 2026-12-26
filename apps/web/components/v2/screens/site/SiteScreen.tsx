@@ -219,6 +219,26 @@ export function SiteScreen({
                     },
                   ]
                 : []),
+              ...(fixes.pages
+                ? [
+                    {
+                      key: 'pages',
+                      muted: true,
+                      cells: [
+                        fixes.pages.numbers,
+                        fixes.pages.title,
+                        '—',
+                        '',
+                        '',
+                        <span key="p">
+                          {[fixes.pages.previous, fixes.pages.next].map((a) =>
+                            a ? <ActionControl key={a.label} action={a} variant="quiet" /> : null,
+                          )}
+                        </span>,
+                      ],
+                    },
+                  ]
+                : []),
             ]}
           />
         ) : (
