@@ -1,3 +1,5 @@
+import type { Route } from 'next';
+import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { SignOutForm } from '../auth/SignOutForm';
 import { BrandLink } from './BrandLink';
@@ -113,9 +115,11 @@ export function AccountShell({
         {account ? <div className={styles.account}>{account}</div> : null}
         <nav className={styles.nav} aria-label="Main">
           {links.map((l) => (
-            <a
+            // A client-side navigation: the next page's loading screen shows at once, and the
+            // document is not reloaded (issue #567).
+            <Link
               key={l.label}
-              href={l.href}
+              href={l.href as Route}
               className={l.current ? `${styles.link} ${styles.current}` : styles.link}
               aria-current={l.current ? currentIs : undefined}
             >
@@ -130,21 +134,21 @@ export function AccountShell({
                   {l.count}
                 </span>
               ) : null}
-            </a>
+            </Link>
           ))}
         </nav>
         {card ? <div className={styles.card}>{card}</div> : null}
         <div className={styles.foot} data-v2-rail-foot="">
           {plan ? (
-            <a
-              href={plan.href}
+            <Link
+              href={plan.href as Route}
               data-v2-rail-plan=""
               className={plan.current ? `${styles.plan} ${styles.current}` : styles.plan}
               aria-current={plan.current ? currentIs : undefined}
             >
               <span>{plan.label}</span>
               {planLine ? <span className={styles.planLine}>{planLine}</span> : null}
-            </a>
+            </Link>
           ) : null}
           {theme ? <div className={styles.theme}>{theme}</div> : null}
           <FeedbackButton className={styles.footButton} />
