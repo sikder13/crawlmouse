@@ -14,7 +14,13 @@ import {
   type Cursor,
 } from '../../../../lib/v2/pipeline/stream';
 import { PHASES, type ProgressEvent } from '../../../../lib/v2/progress';
-import { LIVE_EMAIL_DOES, LiveCrawl, retryDelayMs, SILENT_MS } from './LiveCrawl';
+import {
+  LIVE_EMAIL_DOES,
+  LIVE_EMAIL_DOES_FOLLOW_UP,
+  LiveCrawl,
+  retryDelayMs,
+  SILENT_MS,
+} from './LiveCrawl';
 import { RECONNECT_LINE_MS, RECONNECTING } from '../../../../lib/v2/view/crawl';
 
 const refresh = vi.hoisted(() => vi.fn());
@@ -437,6 +443,29 @@ describe('LiveCrawl', () => {
       },
     });
   });
+
+  it('where the day-2 follow-up is sent, the ask says so and the post carries it (issue #529)', async () => {
+    expect(text()).not.toContain(LIVE_EMAIL_DOES_FOLLOW_UP);
+    act(() => root!.render(<LiveCrawl checkId={CHECK} host="shop.example" followUp />));
+    expect(text()).toContain(LIVE_EMAIL_DOES_FOLLOW_UP);
+    expect(text()).not.toContain(LIVE_EMAIL_DOES);
+    const bodies: unknown[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init: RequestInit) => {
+        bodies.push(JSON.parse(String(init.body)));
+        return Response.json({ ok: true });
+      }),
+    );
+    const input = host.querySelector<HTMLInputElement>('input[name="email"]')!;
+    input.value = 'dana@example.com';
+    await act(async () => {
+      input
+        .closest('form')!
+        .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+    expect(bodies).toEqual([{ email: 'dana@example.com', follow_up: true }]);
+  });
 });
 
 // Note 019: on staging a 23-minute check's page opened its stream once and then heard nothing, so it
@@ -500,6 +529,14 @@ describe('LiveCrawl when the stream goes silent (note 019)', () => {
     act(() => source().send(crawling.events, crawling.cursor));
     expect(eyebrow()).toBe('Step 3 of 6 · Every page');
     expect(text()).not.toContain('in line');
+  });
+
+  it('an audit in line still says an address left there gets the day-2 follow-up (#529, #575)', () => {
+    act(() => root!.render(<LiveCrawl checkId={CHECK} host="shop.example" place={2} followUp />));
+    expect(text()).toContain('Number 2 in line.');
+    expect(text()).toContain(LIVE_EMAIL_DOES_FOLLOW_UP);
+    act(() => vi.advanceTimersByTime(RECONNECT_LINE_MS + SILENT_MS));
+    expect(notices()).not.toContain(RECONNECTING);
   });
 
   it('never lowers the count: a stored count below the streamed one is not drawn', () => {

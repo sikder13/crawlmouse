@@ -241,7 +241,10 @@ export function memoryStore(site: Site, checks: Check[], now: () => string) {
       return { crawl: null, crawler_tests: null, complete: null };
     },
     async fixes() {
-      return fixes;
+      return fixes.map((f) => ({ ...f, packet: null }));
+    },
+    async packets(ids) {
+      return new Map(fixes.filter((f) => ids.includes(f.id)).map((f) => [f.id, f.packet]));
     },
     async fixEvents() {
       return events;

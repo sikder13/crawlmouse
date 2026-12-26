@@ -9,6 +9,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Baselines, CheckSide, JsTextState } from '@crawlmouse/engine/v2/pipeline';
 import {
+  FixSchema,
   JsTextStateSchema,
   type Check,
   type Fix,
@@ -20,6 +21,7 @@ import type { ReapedCheck } from '../../../../../inngest/check-reaper';
 import { checkFromRow, diffInputsFromRow, fixEventFromRow, fixFromRow, siteFromRow } from './rows';
 import type { CrawlBatchRow, CrawlBatchStatus } from './types';
 import type { EntitlementClock } from '../../entitlement-v2';
+import { FIX_COLUMNS } from '../account/fix-rows';
 import { readOpenChecks, type OpenCheck } from './big-line';
 import { supabaseCheckReader } from './load';
 import { readAccountClock } from './load-for';
@@ -140,7 +142,13 @@ export interface PipelineStore {
    * checks, newest first, the latest whose job finished (`baselinesOf`), within BASELINE_LOOKBACK.
    */
   baselines(siteId: string, checkId: string): Promise<Baselines>;
+  /**
+   * The site's fixes without their packets (issue #571): each has `packet: null`, stored or not. A
+   * caller that saves one of them again puts its packet back first (carried-packets.ts).
+   */
   fixes(siteId: string): Promise<Fix[]>;
+  /** The stored packet of each of `fixIds` that has a row, by fix id; null where none was written. */
+  packets(fixIds: readonly string[]): Promise<Map<string, Fix['packet']>>;
   fixEvents(fixIds: readonly string[]): Promise<FixEvent[]>;
   /** Each page's `without_js` state in a check, where it was measured. */
   pageStates(checkId: string): Promise<Map<string, JsTextState>>;
@@ -169,6 +177,15 @@ export interface PipelineStore {
 export const PAGE_ROWS = 1000;
 /** Ids per `in` filter, so the request URL stays short. */
 export const IN_LIST = 100;
+/**
+ * Fixes asked for per page, without their packets, and packets asked for per request (issue #571),
+ * sized to keep an answer under 1 MB: fixes-read.test.ts measures both on a site of 3,111 fixes. A
+ * packet of one body is measured to 64,000 characters (the engine's PACKET_BOUNDS), so ten are 640 KB.
+ */
+export const FIX_PAGE_ROWS = 500;
+export const PACKETS_PER_READ = 10;
+/** How many packet reads run at once. */
+const PACKET_LANES = 8;
 
 type Row = Record<string, unknown>;
 type Result<T> = { data: T | null; error: { message: string; code?: string } | null };
@@ -180,15 +197,16 @@ function must<T>(what: string, { data, error }: Result<T>): T {
 
 /**
  * Every row of a query: each page starts where the rows so far end, and an empty page ends the list,
- * so a server cap below PAGE_ROWS shortens the pages and never the list.
+ * so a server cap below `size` shortens the pages and never the list.
  */
 async function paged(
   what: string,
   page: (from: number, to: number) => PromiseLike<Result<Row[]>>,
+  size = PAGE_ROWS,
 ): Promise<Row[]> {
   const rows: Row[] = [];
   for (;;) {
-    const got = must(what, await page(rows.length, rows.length + PAGE_ROWS - 1)) ?? [];
+    const got = must(what, await page(rows.length, rows.length + size - 1)) ?? [];
     if (got.length === 0) return rows;
     rows.push(...got);
   }
@@ -470,10 +488,36 @@ export function supabasePipelineStore(sb: SupabaseClient): PipelineStore {
     },
 
     async fixes(siteId) {
-      const rows = await paged('fixes', (from, to) =>
-        sb.from('site_fixes').select('*').eq('site_id', siteId).order('id').range(from, to),
+      const rows = await paged(
+        'fixes',
+        (from, to) =>
+          sb
+            .from('site_fixes')
+            .select(FIX_COLUMNS.join(', '))
+            .eq('site_id', siteId)
+            .order('id')
+            .range(from, to) as unknown as PromiseLike<Result<Row[]>>,
+        FIX_PAGE_ROWS,
       );
-      return rows.map(fixFromRow);
+      return rows.map((r) => fixFromRow({ ...r, packet: null }));
+    },
+
+    async packets(fixIds) {
+      const lists = inLists(fixIds, PACKETS_PER_READ);
+      const out = new Map<string, Fix['packet']>();
+      let next = 0;
+      const lane = async () => {
+        while (next < lists.length) {
+          const ids = lists[next++]!;
+          const rows = must<Row[]>(
+            'fix packets',
+            await sb.from('site_fixes').select('id, packet').in('id', ids),
+          );
+          for (const r of rows ?? []) out.set(String(r.id), packetOf(r));
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(PACKET_LANES, lists.length) }, lane));
+      return out;
     },
 
     async fixEvents(fixIds) {
@@ -583,11 +627,14 @@ export function supabasePipelineStore(sb: SupabaseClient): PipelineStore {
 export const batchDone = (checkId: string, batch: number): Error =>
   new Error(`pipeline store: batch ${batch} of check ${checkId} is done; it is not posted again`);
 
-/** `ids` in lists of at most IN_LIST, in order. */
-export function inLists(ids: readonly string[]): string[][] {
+/** A fix row's stored packet, as the contract has it. */
+export const packetOf = (row: Row): Fix['packet'] => FixSchema.shape.packet.parse(row.packet);
+
+/** `ids` in lists of at most `size`, in order. */
+export function inLists(ids: readonly string[], size = IN_LIST): string[][] {
   const lists: string[][] = [];
   ids.forEach((id, i) => {
-    if (i % IN_LIST === 0) lists.push([]);
+    if (i % size === 0) lists.push([]);
     lists[lists.length - 1]!.push(id);
   });
   return lists;

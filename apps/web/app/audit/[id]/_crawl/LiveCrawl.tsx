@@ -50,6 +50,11 @@ export interface LiveCrawlProps {
   place?: number | null;
   /** The breadcrumb's first link for this reader (`crawlCrumb`); "Free audit" when absent. */
   crumb?: CrawlCrumb;
+  /**
+   * Whether an address left here gets the day-2 follow-up as well: the ask then says so, and the post
+   * carries `follow_up`, which is what the route enrolls on.
+   */
+  followUp?: boolean;
 }
 
 /** An instant as the job lines give it: the same on the server and in the browser. */
@@ -60,6 +65,10 @@ export const SILENT_MS = 15_000;
 
 /** What the email ask says of the address on a real check: where it goes in this step. */
 export const LIVE_EMAIL_DOES = 'We use that address to send you this result, and for nothing else.';
+
+/** The same where the day-2 follow-up is sent too (issue #529): on an audit no account keeps. */
+export const LIVE_EMAIL_DOES_FOLLOW_UP =
+  'We use that address to send you this result and one follow-up two days later, and for nothing else.';
 
 /** How long after the server refuses a connection the next is tried: doubling, to a minute. */
 export const retryDelayMs = (refusals: number): number =>
@@ -76,6 +85,7 @@ export function LiveCrawl({
   startedAt = null,
   place = null,
   crumb,
+  followUp = false,
 }: LiveCrawlProps) {
   const router = useRouter();
   // The page is asked again through the latest router, without the stream reopening when it changes.
@@ -186,14 +196,14 @@ export function LiveCrawl({
       const res = await fetch(`/api/checks/${checkId}/notify`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify(followUp ? { email, follow_up: true } : { email }),
       });
       if (res.ok) return 'stored';
       if (res.status === 409) return 'ended';
       if (res.status === 429) return 'limited';
       return 'failed';
     },
-    [checkId],
+    [checkId, followUp],
   );
 
   // A refresh hands a new crumb object with the same words: the context changes only when they do.
@@ -218,7 +228,7 @@ export function LiveCrawl({
         onCancel,
         cancelling,
         sendEmail,
-        emailDoes: LIVE_EMAIL_DOES,
+        emailDoes: followUp ? LIVE_EMAIL_DOES_FOLLOW_UP : LIVE_EMAIL_DOES,
         // In line the stream has nothing to send: its silence is not a lost connection.
         notices: liveNotices(state, {
           reconnecting: reconnecting && place === null,
