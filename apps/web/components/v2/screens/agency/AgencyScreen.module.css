@@ -135,3 +135,79 @@
   gap: 8px;
   font-size: var(--v2-text-small);
 }
+
+/* The import of a list of client sites: a fold under the header, its form, then one row an address. */
+.importSummary {
+  min-height: 44px;
+  padding: 12px 16px;
+  box-sizing: border-box;
+  cursor: pointer;
+  font-size: var(--v2-text-ui);
+  font-weight: 500;
+}
+
+/* Inset, so the card cannot cut the ring off. */
+.importSummary:focus-visible {
+  outline: 2px solid var(--v2-fg);
+  outline-offset: -2px;
+}
+
+.importForm {
+  padding: 4px 16px 16px;
+}
+
+.importHint,
+.importError,
+.importDone {
+  margin: 0;
+  font-size: var(--v2-text-small);
+}
+
+.importHint {
+  max-width: 640px;
+  color: var(--v2-fg2);
+}
+
+.importError {
+  max-width: 640px;
+  color: var(--v2-bad);
+  overflow-wrap: anywhere;
+}
+
+.importField {
+  width: 100%;
+  max-width: 640px;
+}
+
+.importList {
+  width: 100%;
+  height: auto;
+  padding: 12px 14px;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.importFile {
+  color: var(--v2-fg2);
+  font-family: inherit;
+  font-size: var(--v2-text-small);
+}
+
+.importFile:focus-visible {
+  outline: 2px solid var(--v2-fg);
+  outline-offset: 2px;
+}
+
+.importDone {
+  padding: 12px 16px;
+  border-top: 1px solid var(--v2-line2);
+}
+
+.importError:empty,
+.importDone:empty {
+  display: none;
+}
+
+.importResults {
+  border-top: 1px solid var(--v2-line2);
+}

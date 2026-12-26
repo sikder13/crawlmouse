@@ -22,7 +22,7 @@
 import { JSDOM } from 'jsdom';
 import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   AGENCY_PREVIEWS,
   CLIENT_PREVIEWS,
@@ -49,6 +49,12 @@ import { CLIENT_REPORTS_COPY } from '../../lib/v2/copy/client-reports';
 import { FEEDBACK_COPY } from '../../lib/v2/copy/feedback';
 import { SEATS_COPY } from '../../lib/v2/copy/seats';
 import { CC31_ELEMENTS, CC31_SEAT_ELEMENTS } from './_lib/screens';
+
+// The live matrix's import form reads the page again after an import (issue #542).
+vi.mock('next/navigation', async (original) => ({
+  ...(await original<typeof import('next/navigation')>()),
+  useRouter: () => ({ refresh: () => undefined }),
+}));
 
 /** Every string in a value, and every number as its digits. */
 function leaves(value: unknown): string[] {

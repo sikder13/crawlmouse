@@ -77,6 +77,8 @@ vi.mock('next/navigation', () => ({
   notFound: () => {
     throw Object.assign(new Error('not found'), { digest: 'NEXT_HTTP_ERROR_FALLBACK;404' });
   },
+  // The client matrix's import form reads the page again after an import.
+  useRouter: () => ({ refresh: () => undefined }),
 }));
 vi.mock('@/lib/supabase/server', () => ({
   supabaseServer: async () => sessionOver(h.db, h.user),

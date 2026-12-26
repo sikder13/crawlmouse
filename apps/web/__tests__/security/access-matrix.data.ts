@@ -307,6 +307,21 @@ const ROUTES: readonly Spec[] = [
     ),
     calls: 1,
   },
+  {
+    path: 'api/agency/import',
+    v2: true,
+    identity: 'signed-in seat, in the account its switcher names',
+    gate: 'seat_may',
+    action: 'add_site',
+    detail:
+      'Adds up to 25 client sites to an Agency account, each through `add_site` with the service role, after `seat_may(add_site)`, an unscoped seat and the Agency tier; a listed site the account keeps has its queued check re-sent as a repeat add does.',
+    check: at('app/api/agency/import/route.ts', 'seat_may'),
+    proof: by(
+      'app/api/agency/import/route.test.ts',
+      'a developer seat, and a seat that covers some clients, may not import (403), and nothing is written',
+    ),
+    calls: 1,
+  },
   // v2: account
   {
     path: 'api/account',
@@ -2280,6 +2295,7 @@ const LIBS: readonly Spec[] = [
       'apps/web/app/api/admin/takedown/process/route.ts',
       'apps/web/app/api/agency-trial/route.ts',
       'apps/web/app/api/agency/brand/route.ts',
+      'apps/web/app/api/agency/import/route.ts',
       'apps/web/app/api/alert-rules/route.ts',
       'apps/web/app/api/audits/[id]/cancel/route.ts',
       'apps/web/app/api/audits/[id]/export/route.ts',

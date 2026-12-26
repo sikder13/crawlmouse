@@ -4,6 +4,7 @@
  * (OPERATING-RULES §10). The lock corrections for the agency artboards follow.
  */
 import type { Addition, CopyChange, LockedScreen } from '../copy-registry';
+import { IMPORT_MAX } from '../agency/import-list';
 import { count, plural } from '../words';
 import { formatPlanPrice } from './plan-price';
 import { FIX_PLACE_HEADER } from './site';
@@ -43,6 +44,34 @@ export const MATRIX_COPY = {
   full: (kept: number, limit: number) =>
     `This plan holds ${count(limit)} client ${plural(limit, 'site', 'sites')}, and ${count(kept)} ${kept === 1 ? 'is' : 'are'} kept. To add a client, remove ${kept - limit + 1 === 1 ? 'one' : count(kept - limit + 1)} first.`,
   addField: { label: 'Client site address', placeholder: 'example.com' },
+  /** The import of a list or a CSV of client sites (issue #542). */
+  import: {
+    summary: 'Import a list of client sites',
+    hint: `Up to ${IMPORT_MAX} domains at once, one a line, or a CSV with a column named Domain, Website or URL. The first check of each starts at once.`,
+    list: 'Client site addresses',
+    placeholder: 'example.com\nexample.org',
+    file: 'Or fill the list from a CSV file',
+    submit: 'Import these sites',
+    sending: 'Importing',
+    resultsLabel: 'Import results',
+    columns: { address: 'Address', result: 'Result', why: 'Details' },
+    added: 'Added',
+    notAdded: 'Not added',
+    done: (added: number, of: number) =>
+      `${count(added)} of ${count(of)} ${plural(of, 'address', 'addresses')} added.`,
+    lines: {
+      added: 'Its first check is queued.',
+      repeated: 'It is in this list more than once, and was read the first time.',
+      failed: 'This one could not be finished. Import it again to complete it.',
+    },
+    empty: 'The list has no address in it. Enter one domain a line, such as example.com.',
+    tooMany: (n: number, limit: number, over: string) =>
+      `One import takes up to ${count(limit)} domains and this list has ${count(n)}, so nothing was added. Number ${count(limit + 1)} is ${over}. Remove ${count(n - limit)} and import the rest after.`,
+    tooLong: 'That list is too long to read. Keep only the domains, then try again.',
+    notText: 'That file is not a CSV or a text file. Save the sheet as CSV, then choose it again.',
+    signedOut: 'You are signed out. Sign in again, then import the list.',
+    failed: 'The import did not finish. Check the client list, then import the list again.',
+  },
   strip: {
     label: 'Since each client’s last check',
     calls: 'Clients needing a call',
@@ -299,6 +328,11 @@ export const MATRIX_ADDITIONS: Addition[] = [
     screen: 'agency-matrix',
     what: 'A client with no result yet: "Not checked yet" or what its first check is doing, with one button to start or watch it',
     source: 'CC-31 D5',
+  },
+  {
+    screen: 'agency-matrix',
+    what: 'On a live page, "Import a list of client sites": a list or a CSV of up to 25 domains, and what became of each',
+    source: 'Issue #542 (F-4)',
   },
   {
     screen: 'agency-matrix',

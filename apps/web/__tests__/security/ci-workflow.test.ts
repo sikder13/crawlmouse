@@ -1091,7 +1091,9 @@ describe('the import closure of what the gated jobs render and serve', () => {
   const PATTERNS = [
     // import x from '...', import { a, type B } from '...'; a whole `import type` is erased.
     /\bimport\s+(?!type\s)[^'"`;]*?\bfrom\s*['"]([^'"]+)['"]/g,
-    /\bimport\s*['"]([^'"]+)['"]/g,
+    // import '...'. A path that ends in the word, 'api/agency/import', is not one: the quote after it
+    // closes a string. A slash that ends a comment may still come before a real import.
+    /(?<![^*]\/)\bimport\s*['"]([^'"]+)['"]/g,
     /\bexport\s+(?!type\s)(?:\*|\{)[^'"`;]*?\bfrom\s*['"]([^'"]+)['"]/g,
     /\bimport\(\s*['"]([^'"]+)['"]\s*\)/g,
     /\brequire\(\s*['"]([^'"]+)['"]\s*\)/g,
@@ -1140,6 +1142,19 @@ describe('the import closure of what the gated jobs render and serve', () => {
   const inRepo = [...reached]
     .filter((f) => !f.split(sep).includes('node_modules'))
     .map((f) => relative(REPO, f).split(sep).join('/'));
+
+  it.each([
+    ["route: 'api/agency/import',\n    methods: ['POST'],", []],
+    ["const E = '/api/agency/import';\nconst H = ['domain'];", []],
+    ['const E = "/api/sites/[id]/import";\nconst H = ["domain"];', []],
+    ["import './a.css';", ['./a.css']],
+    ["const a = 1;import'./a';", ['./a']],
+    ["/* a comment */import './a';", ['./a']],
+    ["import { a } from './a';\nconst E = '/api/import';", ['./a']],
+  ])('reads %j as importing %j', (text, want) => {
+    const found = PATTERNS.flatMap((p) => [...text.matchAll(p)].map((m) => m[1]));
+    expect(found).toEqual(want);
+  });
 
   it('resolves every relative, aliased and workspace import it finds', () => {
     expect(unresolved).toEqual([]);

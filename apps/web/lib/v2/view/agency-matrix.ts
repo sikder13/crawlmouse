@@ -116,6 +116,11 @@ export interface MatrixView {
      */
     full: string | null;
   };
+  /**
+   * The import of a list of client sites (issue #542), for a seat that may add one; null for any
+   * other. `left` is the plan's unused sites; `open`, with no client yet, shows the form unfolded.
+   */
+  importer: { left: number; open: boolean } | null;
   /** Null until a client has two results to compare. */
   strip: MatrixStripView | null;
   next: NextStepView | null;
@@ -419,6 +424,7 @@ function matrixView(
             : [],
       full: adds && n >= limit && !buys ? COPY.full(n, limit) : null,
     },
+    importer: adds ? { left: Math.max(0, limit - n), open: n === 0 } : null,
     strip,
     next,
     clients: {
