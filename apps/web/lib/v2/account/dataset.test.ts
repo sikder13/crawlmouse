@@ -23,18 +23,31 @@ import {
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { recordedBuild } from '../../../../../packages/engine/fixtures/v2/build/recorded';
 import { applyAllMigrations, freshDb } from '../../../__tests__/helpers/pglite-migrations';
-import { postgrestOver } from '../../../__tests__/helpers/postgrest-pglite';
+import { postgrestOver, type Call } from '../../../__tests__/helpers/postgrest-pglite';
 import { personalAccount, signUp } from '../../../__tests__/helpers/v2-check-tables';
+import { ACCOUNT_VIEWERS } from '../../../app/(v2-preview)/v2-preview/_preview/accounts';
 import { fixture } from '../fixtures';
+import { supabaseCheckReader } from '../pipeline/load';
 import { pageVantage, persistBuiltCheck } from '../pipeline/persist';
 import {
   pgliteCheckReader,
   pglitePersistDb,
   seedRunningCheck,
 } from '../pipeline/test-support/pglite';
+import type { CheckReader } from '../pipeline/types';
+import type { Viewer } from '../view/account';
+import { agencyClientView } from '../view/agency-client';
+import { agencyHomeView } from '../view/agency-matrix';
+import { agencyReportsView } from '../view/agency-reports';
+import { alertsView } from '../view/alerts';
+import { changesLogView } from '../view/changes-log';
+import { competitorsView } from '../view/competitors';
 import { dashboardView } from '../view/dashboard';
+import { proDashboardView } from '../view/dashboard-pro';
+import { seatsView } from '../view/seats';
 import { sitePage, siteView } from '../view/site';
 import { loadAccountDataset } from './dataset';
+import { eventsOfFixes, packetedFixIds, withPackets } from './fix-rows';
 import { siteLinkGate } from './public-links';
 
 let db: PGlite;
@@ -175,6 +188,98 @@ describe('loadAccountDataset as the owner', () => {
     // The second site has no check: its page is the first-check state, with nothing to watch.
     const second = sitePage(d, viewer, OTHER_SITE);
     expect(second.kind === 'first_check' && second.first.state).toBe('none');
+  });
+});
+
+describe('fix packets (issue #567)', () => {
+  /** The load through the production reader, with every request it sent. */
+  const logged = async () => {
+    const log: Call[][] = [];
+    const d = await loadAccountDataset(
+      {
+        session: postgrestOver(db, { as: { userId: owner.userId }, log }),
+        admin: postgrestOver(db, { log }),
+        records: supabaseCheckReader(postgrestOver(db, { log })),
+      },
+      owner.accountId,
+      NOW,
+    );
+    return { d, log };
+  };
+
+  it('no request for the fixes names the packet, or every column', async () => {
+    const { d, log } = await logged();
+    const selects = log
+      .filter((r) => r[0]![1] === 'site_fixes')
+      .map((r) => String(r.find(([m]) => m === 'select')![1]).split(', '));
+    expect(selects.length).toBeGreaterThan(0);
+    for (const columns of selects) {
+      expect(columns).toContain('title');
+      expect(columns).not.toContain('packet');
+      expect(columns).not.toContain('*');
+    }
+    expect(d.fixes).toHaveLength(built.fixes.length);
+    expect(d.fix_events).toHaveLength(built.fix_events.length);
+  });
+
+  it('every other field of a fix is as stored', async () => {
+    const byId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : 1);
+    const bare = (await load(owner.userId)).fixes.sort(byId);
+    const stored = built.fixes.map((f) => ({ ...f, packet: null })).sort(byId);
+    expect(bare).toEqual(stored);
+  });
+
+  it('withPackets adds the stored packet to the fixes asked for, and to no other', async () => {
+    const packeted = built.fixes.filter((f) => f.packet !== null);
+    expect(packeted.length).toBeGreaterThan(1);
+    const [one] = packeted;
+    const d = await withPackets(
+      pgliteCheckReader(db),
+      await load(owner.userId),
+      (f) => f.id === one!.id,
+    );
+    expect(d.fixes.filter((f) => f.packet !== null).map((f) => f.id)).toEqual([one!.id]);
+    expect(d.fixes.find((f) => f.id === one!.id)!.packet).toEqual(one!.packet);
+  });
+
+  it('packetedFixIds names the fixes with a packet, reading ids alone', async () => {
+    const log: Call[][] = [];
+    const ids = await packetedFixIds(supabaseCheckReader(postgrestOver(db, { log })), [
+      built.check.site_id,
+    ]);
+    expect([...ids].sort()).toEqual(
+      built.fixes
+        .filter((f) => f.packet !== null)
+        .map((f) => f.id)
+        .sort(),
+    );
+    for (const r of log) expect(r.find(([m]) => m === 'select')![1]).toBe('id');
+  });
+
+  it('asks for a long list of fixes’ events 100 at a time, keeping every row', async () => {
+    const asked: number[] = [];
+    let running = 0;
+    let most = 0;
+    const records: CheckReader = {
+      async rows(_table, _column, values) {
+        asked.push(values.length);
+        most = Math.max(most, ++running);
+        await new Promise((r) => setTimeout(r, 1));
+        running--;
+        return values.map((id) => ({
+          id,
+          fix_id: id,
+          at: '2026-11-06T00:00:00Z',
+          kind: 'verified',
+          check_id: built.check.id,
+        }));
+      },
+    };
+    const fixes = Array.from({ length: 1_230 }, () => ({ id: randomUUID() }));
+    const events = await eventsOfFixes(records, fixes);
+    expect(events.map((e) => e.fix_id)).toEqual(fixes.map((f) => f.id));
+    expect(asked).toEqual([...Array.from({ length: 12 }, () => 100), 30]);
+    expect(most).toBe(8);
   });
 });
 
@@ -450,6 +555,43 @@ describe('what the screens read: measured on a fixture', () => {
     expect(siteView(emptied, viewer, bad.sites[0]!.id)).toEqual(
       siteView(bad, viewer, bad.sites[0]!.id),
     );
+  });
+
+  describe('with no packet on any fix, as the loader returns them (issue #567)', () => {
+    const withoutPackets = (d: FixtureDataset): FixtureDataset => ({
+      ...d,
+      fixes: d.fixes.map((f) => ({ ...f, packet: null })),
+    });
+    /** The model of every page that reads the account's records, the site page aside. */
+    const models = (d: FixtureDataset, v: Viewer) => ({
+      dashboard: dashboardView(d, v),
+      pro: proDashboardView(d, v),
+      alerts: alertsView(d, v),
+      changes: changesLogView(d, v, {}, '/changes'),
+      competitors: competitorsView(d, v),
+      seats: seatsView(d, v),
+      agency: agencyHomeView(d, v),
+      agencyReports: agencyReportsView(d, v, {}, '/agency/reports'),
+      clients: d.sites
+        .filter((s) => s.account_id === v.accountId)
+        .map((s) => agencyClientView(d, v, s.id)),
+    });
+
+    it('every page but the site page gives the same model', () => {
+      const agency = fixture('challenged-site');
+      for (const [d, v] of [
+        [bad, viewer],
+        [agency, ACCOUNT_VIEWERS.withheld()],
+      ] as const) {
+        expect(d.fixes.some((f) => f.packet !== null)).toBe(true);
+        expect(models(withoutPackets(d), v)).toEqual(models(d, v));
+      }
+    });
+
+    it('the site page does not: it shows its packets, which its page adds', () => {
+      const id = bad.sites[0]!.id;
+      expect(sitePage(withoutPackets(bad), viewer, id)).not.toEqual(sitePage(bad, viewer, id));
+    });
   });
 
   it('the fixture holds rows in each emptied collection, so the comparison can fail', () => {

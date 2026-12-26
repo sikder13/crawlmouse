@@ -20,20 +20,25 @@ export function GradeText({
   );
 }
 
-/** A card's head row: its heading (a problem the reader has, rule 11), a line under it, and actions. */
+/**
+ * A card's head row: its heading (a problem the reader has, rule 11), a line under it, and actions.
+ * The heading is 15px. `large` leaves it at Heading's own 18px, as on the dashboard and Settings.
+ */
 export function CardHead({
   title,
   sub,
+  large = false,
   children,
 }: {
   title: string;
   sub?: string | null;
+  large?: boolean;
   children?: ReactNode;
 }) {
   return (
     <div className={styles.head}>
       <div>
-        <Heading level={2} size="s" className={styles.h2}>
+        <Heading level={2} size="s" className={large ? undefined : styles.h2}>
           {title}
         </Heading>
         {sub ? <div className={styles.sub}>{sub}</div> : null}

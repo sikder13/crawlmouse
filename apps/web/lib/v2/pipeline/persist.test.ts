@@ -16,6 +16,8 @@ import {
 } from '../../../__tests__/helpers/staged-persist-fixture';
 import {
   CHUNK_BYTES,
+  FIX_PIECE_BYTES,
+  FIX_PIECE_ROWS,
   PIECES_PER_STEP,
   PIECE_CUT,
   chunked,
@@ -32,7 +34,10 @@ import {
 } from './persist';
 import { loadCheck } from './load';
 import {
+  BIG_SITE_FIXES,
+  BIG_SITE_PACKET_BYTES,
   GROWN_SHAPES,
+  bigSiteInput,
   grownInput,
   jsonBytes,
   moreFixes,
@@ -656,6 +661,70 @@ describe('the staged save: the pieces', () => {
     expect(Math.max(...events.map((p) => (p.kind === 'rows' ? p.rows.length : 0)))).toBeLessThan(
       PIECE_CUT.rows + 1,
     );
+    // The fixes' tighter cut is theirs alone (issue #568).
+    expect(Math.max(...events.map(pieceBytes))).toBeGreaterThan(FIX_PIECE_BYTES);
+  });
+});
+
+// Issue #568: a site's 3,111 fixes, 23 MB of packets, timed out in 1 MB pieces.
+describe('the staged save: the fixes’ own cut', () => {
+  const fixPieces = (stages: readonly StagedPiece[]) =>
+    stages.filter((s) => s.collection === 'fixes');
+  const rowCount = (p: StagedPiece) => (p.kind === 'rows' ? p.rows.length : 0);
+
+  it('a big site’s fixes are saved in pieces under the fixes’ bound, each flushed on its own', async () => {
+    const input = bigSiteInput(inputOf());
+    const { fixes } = input.built;
+    expect(fixes).toHaveLength(BIG_SITE_FIXES);
+    const packets = fixes.reduce((sum, f) => sum + jsonBytes(f.packet), 0);
+    expect(packets, 'the packets are as large as that site’s').toBeGreaterThanOrEqual(
+      BIG_SITE_PACKET_BYTES,
+    );
+    expect(packets).toBeLessThan(1.1 * BIG_SITE_PACKET_BYTES);
+    const { db, stages, flushes, begun } = recording();
+    await persistBuiltCheck(db, input);
+    const pieces = fixPieces(stages);
+    expect(pieces.every((p) => p.kind === 'rows')).toBe(true);
+    expect(Math.max(...pieces.map(pieceBytes))).toBeLessThanOrEqual(FIX_PIECE_BYTES);
+    expect(Math.max(...pieces.map(rowCount))).toBeLessThanOrEqual(FIX_PIECE_ROWS);
+    // Every fix arrives, in order, and each piece is one flush.
+    expect(joined(stages).fixes).toEqual(fixes);
+    expect(flushes.filter((f) => f.kind !== 'column' && f.collection === 'fixes')).toEqual(
+      pieces.map((_, chunk) => ({ kind: 'rows', collection: 'fixes', chunk })),
+    );
+    expect(begun[0]).toMatchObject({
+      pieces: { fixes: { chunks: pieces.length, rows: BIG_SITE_FIXES } },
+    });
+  });
+
+  it('fixes with no packet are cut by the row count', () => {
+    const light = moreFixes(built.fixes, 1_000, 1).map((f) => ({ ...f, packet: null }));
+    const pieces = fixPieces(persistCalls(inputOf({ ...built, fixes: light })).staged.pieces);
+    expect(pieces.map(rowCount)).toEqual(Array(1_000 / FIX_PIECE_ROWS).fill(FIX_PIECE_ROWS));
+  });
+
+  it('a fix over the fixes’ bound and under the request bound is a whole row, alone in its piece', () => {
+    const input = grownInput(inputOf(), 'one_fix', 2 * FIX_PIECE_BYTES);
+    const at = input.built.fixes.findIndex((f) => jsonBytes(f) > FIX_PIECE_BYTES);
+    expect(at, 'anti-vacuity: one fix is over the bound').toBeGreaterThanOrEqual(0);
+    const pieces = fixPieces(persistCalls(input).staged.pieces);
+    expect(pieces.every((p) => p.kind === 'rows')).toBe(true);
+    expect(pieces.flatMap((p) => (p.kind === 'rows' ? p.rows : []))).toEqual(input.built.fixes);
+    expect(pieces.filter((p) => pieceBytes(p) > FIX_PIECE_BYTES)).toEqual([
+      expect.objectContaining({ rows: [input.built.fixes[at]] }),
+    ]);
+  });
+
+  /**
+   * A 1 MB piece ran past 8 s in production. This is that rate scaled by bytes, not a measurement of
+   * a piece this size: scripts/db/persist-large-result.test.ts times those on a Postgres.
+   */
+  it('a piece of fixes is at most an eighth of the piece that timed out, by bytes', () => {
+    expect((FIX_PIECE_BYTES / CHUNK_BYTES) * 8_000).toBeLessThanOrEqual(1_000);
+  });
+
+  it('page rows and link edges keep their cut', () => {
+    expect(PIECE_CUT).toEqual({ rows: 2_000, bytes: 1024 * 1024, perStep: 50 });
   });
 });
 
@@ -1910,8 +1979,12 @@ describe('the check’s rows on the database, through persistBuiltCheck', () => 
       ],
     );
     await seedRunningCheck(db, site(), checkOf());
+    // Each piece of fixes is counted by its own flush; `theirs` is in the first.
+    const first = persistCalls(inputOf()).staged.pieces.find((p) => p.collection === 'fixes')!;
+    const n = first.kind === 'rows' ? first.rows.length : 0;
+    expect(n).toBeGreaterThan(1);
     await expect(persistBuiltCheck(pglitePersistDb(db), inputOf())).rejects.toThrow(
-      new RegExp(`wrote ${built.fixes.length - 1} and withheld 0 of ${built.fixes.length} fixes`),
+      new RegExp(`wrote ${n - 1} and withheld 0 of ${n} fixes`),
     );
     // The rows were written before the finishing call (F-330), which refused: the check stays
     // running, so the read-back refuses it and nothing of it is shown.

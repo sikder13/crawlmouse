@@ -251,7 +251,7 @@ export function buildSpec20b(): string {
         [
           '`persist`, then `persist-{k}` while rows are left',
           '`built.json.gz`',
-          `page rows and link edges in pieces, at most \`PIECES_PER_STEP\` a step (F-330); the last step stages every other field in pieces of at most \`CHUNK_BYTES\`, \`begin_staged_persist\` holds them to their numbers, each is flushed by a statement of its own, the fixes before their events and changes, and \`finish_staged_check\` marks the check finished (issue #492)`,
+          `page rows and link edges in pieces, at most \`PIECES_PER_STEP\` a step (F-330); the last step stages every other field in pieces of at most \`CHUNK_BYTES\`, the fixes in pieces of at most \`FIX_PIECE_ROWS\` rows and, for more than one row, \`FIX_PIECE_BYTES\` (issue #568), \`begin_staged_persist\` holds them to their numbers, each is flushed by a statement of its own, the fixes before their events and changes, and \`finish_staged_check\` marks the check finished (issue #492)`,
         ],
         ['`emit`', '', '`check.finished`, under the id `check-finished:{check_id}`'],
         ['`finalize`', '', 'removes `built.json.gz`'],

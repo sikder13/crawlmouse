@@ -1,3 +1,5 @@
+import type { Route } from 'next';
+import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { AccountBlock, AccountShell } from '../../AccountShell';
 import { AccountSwitcher } from '../../AccountSwitcher';
@@ -50,14 +52,14 @@ export function AccountFrame({
             title={p.title}
             left={p.counts}
             note={p.note}
-            aside={p.billing ? <a href={p.billing.href}>{p.billing.label}</a> : null}
+            aside={p.billing ? <Link href={p.billing.href as Route}>{p.billing.label}</Link> : null}
           />
         ) : t ? (
           <TrialCard
             title={t.title}
             left={t.left}
             note={t.note}
-            aside={t.billing ? <a href={t.billing.href}>{t.billing.label}</a> : null}
+            aside={t.billing ? <Link href={t.billing.href as Route}>{t.billing.label}</Link> : null}
           >
             {t.keep ? <ActionControl action={t.keep} size="md" /> : null}
           </TrialCard>

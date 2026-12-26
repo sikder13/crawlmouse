@@ -1352,8 +1352,9 @@ const ENTRIES: readonly Spec[] = [
       SETTINGS_TEST,
       'offers the owner the checkout, and the manager neither it nor a link to Settings › Plan',
     ),
-    // `mintedLinks`, once the seat is established: the reader's own sites' live public reports (F-123).
-    calls: 1,
+    // `mintedLinks`, once the seat is established: the reader's own sites' live public reports (F-123);
+    // and `packetedFixIds`, which of those sites' fixes have a packet, by id (#567).
+    calls: 2,
   },
   {
     path: 'apps/web/app/(account)/account/delete/page.tsx',
@@ -1930,7 +1931,8 @@ const LIBS: readonly Spec[] = [
       '__tests__/v2-031-scope.test.ts',
       'the developer’s dataset holds no string of site2 at any depth, and names site1',
     ),
-    calls: 1,
+    // The dataset, and `withSitePackets`: the packets of fixes that dataset already holds (#567).
+    calls: 2,
   },
   {
     path: 'apps/web/lib/v2/account/settings-pages.ts',
