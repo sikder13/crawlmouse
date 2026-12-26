@@ -65,10 +65,10 @@ export function lifecycleSteps(
 
     /**
      * F-260: the check queued again for its one retry, by the run that claimed it; then the first
-     * run's stored batch results removed, named from its batch rows as expiry and the purge name a
-     * check's objects (keep.ts `objectNames`), and only then the rows deleted. Nothing is removed for a
-     * check that is another run's or has ended. A retried step finds the check queued with no run and
-     * the rows that are left, and removes again.
+     * run's stored batch results and the planning summary of them removed, named from its batch rows
+     * as expiry and the purge name a check's objects (keep.ts `objectNames`), and only then the rows
+     * deleted. Nothing is removed for a check that is another run's or has ended. A retried step finds
+     * the check queued with no run and the rows that are left, and removes again.
      */
     async requeue(event, runId) {
       if (!(await deps.store.requeue(event.checkId, runId, iso(deps.now())))) {
@@ -76,7 +76,10 @@ export function lifecycleSteps(
       }
       const rows = await deps.store.batches(event.checkId);
       if (rows.length > 0) {
-        await deps.evidence.remove(rows.map((r) => pathOf(event, `batch-${r.batch}`)));
+        await deps.evidence.remove([
+          ...rows.map((r) => pathOf(event, `batch-${r.batch}`)),
+          pathOf(event, 'crawl-plan'),
+        ]);
       }
       await deps.store.deleteBatches(event.checkId);
       return { requeued: true };

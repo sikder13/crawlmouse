@@ -265,6 +265,8 @@ export interface EvidenceOwner {
 export type EvidenceName =
   | `batch-${number}`
   | 'seeds'
+  // What crawl batches are planned from, kept while the check runs (steps/stored.ts).
+  | 'crawl-plan'
   | 'render'
   // Row 17: a full render's outcome, and its work while it runs (steps/full-render.ts).
   | 'render-full'
