@@ -41,10 +41,10 @@ test('one path: packet, send to developer, mark done, retest, proof', async ({
   const path = page.getByRole('list', { name: 'Fix steps' });
   await expect(path.getByRole('heading', { level: 2 })).toHaveText(STEPS);
 
-  // The packet: its technical detail opens, and its two buttons answer.
+  // The packet: its check opens, and its two buttons answer.
   const packet = step(page, 'packet');
   await expect(packet.locator('pre').first()).toBeHidden();
-  await packet.getByText('Technical detail', { exact: true }).click();
+  await packet.getByText('Show the check', { exact: true }).click();
   await expect(packet.locator('pre').first()).toBeVisible();
   await packet.getByRole('button', { name: /^Copy/ }).first().click();
   await expect(packet.getByText(/^Copied/).first()).toBeVisible();

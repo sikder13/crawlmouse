@@ -79,10 +79,16 @@ describe.each(VARIANTS)('the overview to d1/092, %s', (name) => {
 
 describe('the overview headline (§10: names only what the data holds)', () => {
   const base = RESULT_PREVIEWS['bad-site']() as ResultView;
-  const ai = (letter: string | null, withheld = false) =>
+  const ai = (
+    letter: string | null,
+    withheld = false,
+    over: { estimated?: true } = {},
+    emptyPage = false,
+  ) =>
     headline({
       domain: 'a.com',
-      grades: [base.grades[0], { ...base.grades[1], letter, withheld }],
+      grades: [base.grades[0], { ...base.grades[1], letter, withheld, ...over }],
+      emptyPage,
     });
 
   it('uses "an" before a letter read with a vowel sound, "a" otherwise', () => {
@@ -97,6 +103,17 @@ describe('the overview headline (§10: names only what the data holds)', () => {
 
   it('says the audit finished when AI readability is withheld', () => {
     expect(ai(null, true)).toBe('The audit of a.com finished.');
+  });
+
+  it('says "about" before an estimated letter (issue #594, A1)', () => {
+    expect(ai('B', false, { estimated: true })).toBe('AI search reads a.com as about a B.');
+    expect(ai('A-', false, { estimated: true })).toBe('AI search reads a.com as about an A-.');
+  });
+
+  it('says what an empty page is, before any grade (issue #594, A7)', () => {
+    expect(ai(null, true, {}, true)).toBe(
+      'AI crawlers see an empty page on a.com. The content only appears after JavaScript runs.',
+    );
   });
 });
 
