@@ -27,6 +27,7 @@ import {
 } from '../../sentences';
 import { capitalise, count, numberWord, plural } from '../../words';
 import { accessPill, sampledCoverage, type CoverageView, type DoorView } from '../result';
+import { hasTextShare, NO_TEXT_SHARE, textWithoutJsLine } from '../text-share';
 import { sectionFixes, type SectionFixesView } from './fixes';
 import { segmentFrame, type SegmentFrame, type SegmentOptions } from './frame';
 import type { ViewDataset } from '../../dataset-lookups';
@@ -85,6 +86,10 @@ export interface AccessView {
   method: string;
   columns: { key: string; label: string }[];
   groups: MatrixGroup[];
+  /** Whether any crawler holds a text share; the column is not drawn when none does. */
+  showText: boolean;
+  /** The site's own share, under a table without that column; null when it was not measured. */
+  textLine: string | null;
   footnote: string | null;
   evidence: EvidenceView[];
   /** The cell open when the page loads. */
@@ -313,7 +318,7 @@ function rowOf(
     verdict: c.verdict,
     cells,
     text:
-      c.text_share === null ? 'not measured' : `${percent(c.text_share)}%${footnoted ? '*' : ''}`,
+      c.text_share === null ? NO_TEXT_SHARE : `${percent(c.text_share)}%${footnoted ? '*' : ''}`,
     cause: footnoted
       ? SEARCH_ENGINE_CAUSE
       : challengedAsCrawler(c)
@@ -352,6 +357,7 @@ export function accessView(
       .filter((c) => c.group === g.group)
       .map((c) => rowOf(c, columns, sectionName, testFor)),
   })).filter((g) => g.rows.length > 0);
+  const showText = hasTextShare(groups.flatMap((g) => g.rows));
   const cells = groups.flatMap((g) => g.rows.flatMap((r) => r.cells));
   const shown = new Set(cells.map((c) => c.evidenceId).filter(Boolean));
   const evidence = tests
@@ -401,6 +407,8 @@ export function accessView(
     method: methodSentence(tests),
     columns,
     groups,
+    showText,
+    textLine: showText ? null : textWithoutJsLine(check.without_js?.site_text_share),
     footnote: groups.some((g) => g.rows.some((r) => r.text.endsWith('*'))) ? FOOTNOTE : null,
     evidence,
     initial,

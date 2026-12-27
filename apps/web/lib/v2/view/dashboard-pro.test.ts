@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { fixture } from '../fixtures';
 import { fixesAsOf } from '../dataset-lookups';
+import { estimateRecord, PARTS } from './ai-estimate-records';
 import { proDashboardView } from './dashboard-pro';
 import { PRO_DASHBOARD_COPY } from '../copy/dashboard-pro';
 
@@ -774,6 +775,14 @@ describe('No AI readability letter', () => {
         },
       ],
     });
+    // With a grade to estimate there is a letter to show, so the card is not this one (issue #594).
+    const shown = structuredClone(d);
+    const estimated = shown.checks.find((x) => x.id === c.id)!;
+    Object.assign(estimated, estimateRecord(PARTS.ANGULAR));
+    expect(
+      proDashboardView(shown, { accountId: acct.id, now: '2026-10-28T19:20:00Z' }).headline
+        .situation,
+    ).not.toBe('aiwithheld');
     // A week later it is not this week's news.
     expect(
       proDashboardView(d, { accountId: acct.id, now: '2026-11-04T19:14:00Z' }).headline.situation,

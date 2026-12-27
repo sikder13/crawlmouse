@@ -10,7 +10,12 @@ import { dateTimeUtc, hourMinuteZoned } from '../../../../lib/v2/format';
 import type { CheckRead } from '../../../../lib/v2/pipeline/public';
 import { jobSentence, linesOfJobs } from '../../../../lib/v2/view/jobs';
 import type { CrawlCrumb } from '../../../../lib/v2/view/crawl';
-import { ANONYMOUS_VISIBLE_MS, partialNotice, resultView } from '../../../../lib/v2/view/result';
+import {
+  ANONYMOUS_VISIBLE_MS,
+  drawsMap,
+  partialNotice,
+  resultView,
+} from '../../../../lib/v2/view/result';
 import { DeferredCancel } from '../_crawl/DeferredCancel';
 import { LiveCrawl } from '../_crawl/LiveCrawl';
 import { ResumeWatch } from '../_crawl/ResumeWatch';
@@ -36,7 +41,8 @@ export function resultOf(read: ReadyCheck) {
     plan,
     segmentHref: hrefs.segment,
     fixHref: hrefs.fix,
-    mapHref: hrefs.map.hubs,
+    // A stored drawing of a single dot is what the hubs page would draw too: open the whole map.
+    mapHref: read.map && !drawsMap(read.map) ? hrefs.map.all : hrefs.map.hubs,
     packeted: read.packeted,
     linksUncounted: read.linksUncounted,
   });

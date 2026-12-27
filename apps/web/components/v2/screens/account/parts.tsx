@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Heading } from '../../Heading';
 import type { GradeCell } from '../../../../lib/v2/view/checks';
+import { ESTIMATED } from '../../../../lib/v2/view/ai-estimate';
 import styles from './AccountScreen.module.css';
 
 /** "B 79" in a table cell: the letter, in the bad tone for D and F, and the score in the data face. */
@@ -16,6 +17,7 @@ export function GradeText({
     <>
       <span className={grade.tone === 'bad' ? styles.bad : undefined}>{grade.letter}</span>{' '}
       <span className={styles.score}>{grade.score}</span>
+      {grade.estimated ? <span className={styles.muted}> {ESTIMATED}</span> : null}
     </>
   );
 }

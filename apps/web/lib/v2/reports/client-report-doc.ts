@@ -16,6 +16,8 @@ import { instant, type Check, type Fix } from '@crawlmouse/types/v2';
 import { TICKET_COPY, TICKET_TEMPLATES } from '../copy/ticket';
 import { fixesAsOf, findCheck, type ViewDataset } from '../dataset-lookups';
 import { dateTimeUtc } from '../format';
+import { ESTIMATED } from '../view/ai-estimate';
+import { aiOf } from '../view/checks';
 import { coverageLine } from '../view/ticket';
 import { count, plural } from '../words';
 import type { DocSection, ReportDoc } from './generate';
@@ -75,10 +77,12 @@ const techGrade = (c: Check): string | null =>
     ? C.grade(c.technical_seo.grade, c.technical_seo.score)
     : null;
 
-const aiGrade = (c: Check): string | null =>
-  c.ai_readability && !c.ai_readability.withheld
-    ? C.grade(c.ai_readability.grade, Math.round(c.ai_readability.total))
-    : null;
+const aiGrade = (c: Check): string | null => {
+  const g = aiOf(c);
+  if (g === null) return null;
+  const grade = C.grade(g.letter, Math.round(g.score));
+  return g.estimated ? `${grade}, ${ESTIMATED}` : grade;
+};
 
 /** The top open problem's name, in the words of its S-10 ticket where it has one. */
 function problemName(fix: Fix): string {
