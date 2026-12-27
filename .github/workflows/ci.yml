@@ -595,6 +595,10 @@ jobs:
   # shard 1, part 1, over every route.
   #
   # Skipped when the `changes` job finds nothing on the branch that can affect rendering.
+  # Each route shard is split into nine parts (`part`, VISUAL_PART=k/9), so each job's `next dev`
+  # compiles about a ninth of the preview routes. Six parts left visual-shard (3, 1) at a
+  # next-server peak of 12.40 GB with 0.20 GB available, and the preview server died (#601).
+  # Nine parts keeps every screenshot and assertion; it only gives each server fewer routes.
   visual-shard:
     needs: [changes, fast-checks]
     if: needs.changes.outputs.visual == 'true'
@@ -606,7 +610,7 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2, 3]
-        part: [1, 2, 3, 4, 5, 6]
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9]
     container:
       image: mcr.microsoft.com/playwright:v1.60.0-noble@sha256:9bd26ad900bb5e0f4dee75839e957a89ae89c2b7ab1e76050e559790e946b948
     # Steps in a container job default to sh, which has no `set -o pipefail`.
@@ -621,7 +625,7 @@ jobs:
       - name: Visual, layout and accessibility checks
         working-directory: apps/web
         env:
-          VISUAL_PART: ${{ matrix.part }}/6
+          VISUAL_PART: ${{ matrix.part }}/9
           VISUAL_ROUTES_ONLY: '1'
         run: |
           set -euo pipefail
@@ -644,7 +648,7 @@ jobs:
         if: failure()
         working-directory: apps/web
         env:
-          VISUAL_PART: ${{ matrix.part }}/6
+          VISUAL_PART: ${{ matrix.part }}/9
           VISUAL_ROUTES_ONLY: '1'
         run: |
           set -uo pipefail
