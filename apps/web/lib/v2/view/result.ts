@@ -10,7 +10,6 @@ import { endedJobSentence, jobLinesOf, jobsOf, unfinishedJobs } from './jobs';
 import { CHANGES_LOG_COPY } from '../copy/changes-log';
 import {
   instant,
-  scoredCrawlersMeasured,
   type Change,
   type Check,
   type CrawlerResult,
@@ -55,7 +54,6 @@ import {
   EDGE_SENTENCE,
   aiLetterBasis,
   aiSummary,
-  aiWithheldSummary,
   NOT_YET_IN_THE_SCORE,
   partsNotInScore,
   isAi,
@@ -339,11 +337,10 @@ function grade(
   isOpen: (f: Fix) => boolean,
   notServed: boolean,
   paid: boolean,
-  estimates: boolean,
 ): [GradeView, GradeView] {
   const t = check.technical_seo!;
   const ai = check.ai_readability!;
-  const estimate = estimates ? aiEstimate(check) : null;
+  const estimate = aiEstimate(check);
   const note = estimate ? aiEstimateSentence(estimate, paid) : '';
   return [
     {
@@ -380,9 +377,7 @@ function grade(
             score: null,
             tone: 'default',
             withheld: true,
-            summary: estimates
-              ? aiWithheldLine(check)
-              : aiWithheldSummary(check, scoredCrawlersMeasured(check.crawlers)),
+            summary: aiWithheldLine(check),
             basis: aiLetterBasis(ai),
           }
         : {
@@ -1496,11 +1491,6 @@ export interface ResultOptions {
   packeted?: ReadonlySet<string>;
   /** Neither the check nor `link_edges` can say how many pages' links are not all held. */
   linksUncounted?: boolean;
-  /**
-   * False gives a withheld AI readability grade as the check stored it, with no estimate and the
-   * withheld grade's own reasons: a shared report's snapshot (reports/build-snapshot.ts). Omitted, true.
-   */
-  estimates?: boolean;
 }
 
 /**
@@ -1511,15 +1501,11 @@ export interface ResultOptions {
 export const triageOf = (
   check: Check,
   live: readonly Fix[],
-  {
-    estimates = true,
-    ...options
-  }: Pick<ResultOptions, 'intentional' | 'packeted' | 'estimates'> = {},
+  options: Pick<ResultOptions, 'intentional' | 'packeted'> = {},
 ): Triage =>
   triageFixes(live, {
     ...options,
-    edgeWithheld:
-      check.ai_readability!.withheld && !(estimates && aiEstimate(check)) && meetsEdge(check),
+    edgeWithheld: check.ai_readability!.withheld && !aiEstimate(check) && meetsEdge(check),
   });
 
 /** The doors' order, by the segment each opens. */
@@ -1563,7 +1549,6 @@ export function resultView(
     intentional,
     packeted,
     linksUncounted = false,
-    estimates = true,
   }: ResultOptions,
 ): ResultView {
   const check = findCheck(d, checkId);
@@ -1592,7 +1577,7 @@ export function resultView(
     everySectionMeasured: everySectionMeasured(check),
   });
   const notServed = noFix === 'not-served';
-  const grades = grade(check, fixes, isOpen, notServed, plan !== 'free', estimates);
+  const grades = grade(check, fixes, isOpen, notServed, plan !== 'free');
   const coverage = check.coverage!;
   const sampled = sampledCoverage(d, check);
   // The grade as shown: an estimated one is not withheld, though the stored check is.
@@ -1603,7 +1588,7 @@ export function resultView(
   const keptUntil = keptUntilOf(d, check, asFirstSeen);
   const kept = keptUntil === null;
   const cadence = site.schedule ? (CADENCE[site.schedule.cadence] ?? null) : null;
-  const triage = triageOf(check, fixes, { intentional, packeted, estimates });
+  const triage = triageOf(check, fixes, { intentional, packeted });
   // The one page of the crawl, when its HTML holds no text before JavaScript runs.
   const shell =
     coverage.pages_crawled === 1 &&

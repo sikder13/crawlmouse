@@ -20,7 +20,8 @@ import { isLetter, toneOf } from '../letters';
 import { isV2Snapshot, type PublicSnapshotV2 } from '../reports/snapshot';
 import { count, numberWord, plural } from '../words';
 import { isAllowed, isBlocked, isChallenged } from '../sentences';
-import { hasTextShare, NO_TEXT_SHARE } from './text-share';
+import { ESTIMATED } from './ai-estimate';
+import { hasTextShare, NO_TEXT_SHARE, textWithoutJsLine } from './text-share';
 import { MIN_GRADEABLE_PAGES } from '@crawlmouse/types';
 
 export interface PublicGradeView {
@@ -31,6 +32,8 @@ export interface PublicGradeView {
   withheld: boolean;
   summary: string;
   tone: 'default' | 'bad';
+  /** The letter is an estimate, which the card tags. */
+  estimated?: true;
 }
 
 export interface PublicCrawlerView {
@@ -91,6 +94,8 @@ export interface PublicReportView {
   crawlers: PublicCrawlerView[];
   /** Whether any crawler holds a text share; the column is not drawn when none does. */
   showText: boolean;
+  /** The site's own share, under a table without that column; null when the snapshot keeps none. */
+  textLine: string | null;
   /**
    * The note under the crawler table for the crawlers read from robots.txt and never fetched, naming
    * them; null when the table holds none.
@@ -193,6 +198,7 @@ export function publicReportView(
   { index = false, whiteLabel = false }: { index?: boolean; whiteLabel?: boolean } = {},
 ): PublicReportView {
   const facts = s.share && s.share.findings.length === s.topFixes.length ? s.share : undefined;
+  const showText = hasTextShare(s.crawlers);
   return {
     decision: decisionView(s),
     madeWith: !whiteLabel,
@@ -206,7 +212,8 @@ export function publicReportView(
     headline: s.headline,
     grades: s.grades.map(gradeView),
     crawlers: s.crawlers.map(crawlerView),
-    showText: hasTextShare(s.crawlers),
+    showText,
+    textLine: showText ? null : textWithoutJsLine(s.textShare),
     crawlerNote: crawlerNote(s),
     fixes: fixesView(s, facts?.findings ?? null),
     ownQuestion: `Is your own site readable by these ${numberWord(s.crawlers.length)}?`,
@@ -270,13 +277,16 @@ export function publicReportCard(s: PublicSnapshotV2): PublicReportCard {
   return {
     host: s.host,
     headline: s.headline,
-    grades: s.grades
-      .map(gradeView)
-      .map((g) =>
-        g.withheld
-          ? { label: g.label, mark: 'withheld', score: null, tone: g.tone }
-          : { label: g.label, mark: g.letter!, score: `${g.score} / 100`, tone: g.tone },
-      ),
+    grades: s.grades.map(gradeView).map((g) =>
+      g.withheld
+        ? { label: g.label, mark: 'withheld', score: null, tone: g.tone }
+        : {
+            label: g.label,
+            mark: g.letter!,
+            score: `${g.score} / 100${g.estimated ? `, ${ESTIMATED}` : ''}`,
+            tone: g.tone,
+          },
+    ),
   };
 }
 

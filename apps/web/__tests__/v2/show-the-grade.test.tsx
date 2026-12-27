@@ -6,14 +6,14 @@ import { JSDOM } from 'jsdom';
 import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { scoredCrawlersMeasured, type Check, type FixtureDataset } from '@crawlmouse/types/v2';
+import type { Check, FixtureDataset } from '@crawlmouse/types/v2';
 import { auditPage } from '../../app/audit/[id]/_lib/page-data';
 import { PublicReportScreen } from '../../components/v2/screens/public-report/PublicReportScreen';
 import { AuditPageProvider } from '../../components/v2/screens/result/AuditPage';
 import { ResultScreen } from '../../components/v2/screens/result/ResultScreen';
 import { AccessMatrix } from '../../components/v2/screens/segment/AccessMatrix';
 import { buildPublicSnapshot } from '../../lib/v2/reports/build-snapshot';
-import { aiWithheldSummary } from '../../lib/v2/sentences';
+import { PublicSnapshotV2Schema, type PublicSnapshotV2 } from '../../lib/v2/reports/snapshot';
 import { editedWithEstimate, PARTS } from '../../lib/v2/view/ai-estimate-records';
 import { aiGivenOf, aiOf, gradeText } from '../../lib/v2/view/checks';
 import { endedJobSentence, type JobLine } from '../../lib/v2/view/jobs';
@@ -41,6 +41,15 @@ function result(d: FixtureDataset, id: string, options: Partial<ResultOptions> =
 }
 const heads = (doc: Document) => [...doc.querySelectorAll('th[scope="col"]')].map(text);
 const noShares = (c: Check) => c.crawlers.forEach((x) => (x.text_share = null));
+const TOO_WIDE =
+  'On the 14 pages measured, 15% of the text is readable without JavaScript. Too few pages were measured to grade the whole site.';
+const report = (s: PublicSnapshotV2) => {
+  const view = publicReportView(s);
+  const offer = clientOffer({ billingOpen: true, agencyOpen: false });
+  return { view, doc: docOf(<PublicReportScreen view={view} offer={offer} />) };
+};
+const reportGrade = (s: PublicSnapshotV2) =>
+  report(s).doc.querySelector('section[aria-label="AI readability"]')!;
 
 describe('A1: the estimated grade', () => {
   const { d, id, check } = editedWithEstimate('bad-site', PARTS.ANGULAR, noShares);
@@ -78,24 +87,30 @@ describe('A1: the estimated grade', () => {
     expect(said).not.toContain('AI readability withheld');
   });
 
-  it('is not in a shared report, which says what it said before estimates', () => {
+  it('is kept by a newly minted shared report, tagged on the page and the card', () => {
     const s = buildPublicSnapshot(d, id, MINTED);
+    expect(s.grades[1]).toMatchObject({ letter: 'B+', withheld: false, estimated: true });
+    const card = reportGrade(s);
+    expect(text(card)).toContain('estimated');
+    expect(text(card)).not.toContain('withheld');
+    expect(card.querySelector('[data-v2-grade-letter="B+"]')).not.toBeNull();
+    expect(publicReportCard(s).grades[1]!.score).toBe('83.99 / 100, estimated');
+  });
+
+  it('gives a shared report no letter where the range is too wide (www.visitdenmark.com)', () => {
+    const wide = editedWithEstimate('bad-site', PARTS.VISIT_DENMARK, noShares);
+    const s = buildPublicSnapshot(wide.d, wide.id, MINTED);
     expect(s.grades[1]).toEqual({
       label: 'AI readability',
       letter: null,
       score: null,
       withheld: true,
-      summary: aiWithheldSummary(check, scoredCrawlersMeasured(check.crawlers)),
+      summary: TOO_WIDE,
     });
-    const doc = docOf(
-      <PublicReportScreen
-        view={publicReportView(s)}
-        offer={clientOffer({ billingOpen: true, agencyOpen: false })}
-      />,
-    );
-    const card = text(doc.querySelector('section[aria-label="AI readability"]'));
-    expect(card).toContain('withheld');
-    expect(card).not.toContain('estimated');
+    const card = reportGrade(s);
+    expect(card.querySelector('[data-v2-grade-letter]')).toBeNull();
+    expect(text(card)).toContain(TOO_WIDE);
+    expect(text(card)).not.toContain('estimated');
     expect(publicReportCard(s).grades[1]).toMatchObject({ mark: 'withheld', score: null });
   });
 
@@ -105,10 +120,16 @@ describe('A1: the estimated grade', () => {
     expect(view.variant).toBe('withheld');
     expect(view.grades[1]).toMatchObject({ withheld: true, letter: null, score: null });
     expect(view.grades[1].estimated).toBeUndefined();
-    expect(text(doc.body)).toContain(
-      'On the 14 pages measured, 15% of the text is readable without JavaScript. Too few pages were measured to grade the whole site.',
-    );
+    expect(view.grades[1].summary).toBe(TOO_WIDE);
+    expect(text(doc.body)).toContain(TOO_WIDE);
     expect(view.crawlers).not.toBeNull();
+    // The whole card: a dash where the letter goes, then the measured fact.
+    expect(text(doc.querySelector('[data-v2-grade-withheld]'))).toBe(
+      `AI readability–Grade withheld${TOO_WIDE}`,
+    );
+    expect(doc.querySelector('[data-v2-grade-estimated]')).toBeNull();
+    expect(text(doc.querySelector('h1'))).toBe(`The audit of ${view.domain} finished.`);
+    expect(aiOf(wide.check)).toBeNull();
   });
 
   it('leaves a check withheld for another reason as it was', () => {
@@ -149,22 +170,22 @@ describe('A3: the text column', () => {
     expect(Number(span)).toBe(heads(doc).length);
   });
 
-  const report = (s: Parameters<typeof publicReportView>[0]) => {
-    const view = publicReportView(s);
-    const offer = clientOffer({ billingOpen: true, agencyOpen: false });
-    return { view, doc: docOf(<PublicReportScreen view={view} offer={offer} />) };
-  };
-
-  it('is not drawn on a shared report, whose snapshot is as before', () => {
-    // A new snapshot has the fields of one already shared, so this is both kinds of link.
-    const { view, doc } = report(buildPublicSnapshot(none.d, none.id, MINTED));
-    expect(heads(doc)).not.toContain(TEXT_COLUMN);
-    expect(doc.querySelector('[data-v2-text-line]')).toBeNull();
+  it('is not drawn on a shared report, new or already shared; only a new one has the line', () => {
+    const minted = buildPublicSnapshot(none.d, none.id, MINTED);
+    const now = report(minted);
+    expect(heads(now.doc)).not.toContain(TEXT_COLUMN);
+    expect(text(now.doc.querySelector('[data-v2-text-line]'))).toBe(LINE);
+    // A snapshot minted before this change holds no share of the site's text.
+    const { textShare: _, ...old } = minted;
+    expect(PublicSnapshotV2Schema.safeParse(old).success).toBe(true);
+    const before = report(old);
+    expect(heads(before.doc)).not.toContain(TEXT_COLUMN);
+    expect(before.doc.querySelector('[data-v2-text-line]')).toBeNull();
     // With no share in the table, the note under it explains none and stars nothing.
-    expect(view.crawlerNote).toBe(
+    expect(before.view.crawlerNote).toBe(
       'Googlebot and Bingbot are allowed by robots.txt; we do not send requests in their name.',
     );
-    expect(view.crawlers.some((c) => c.text.includes('*'))).toBe(false);
+    expect(before.view.crawlers.some((c) => c.text.includes('*'))).toBe(false);
   });
 });
 

@@ -57,9 +57,9 @@ describe('aiEstimate on the stored records', () => {
     expect(aiEstimateSentence(aiEstimate({ ...mdn, signals: [robots] })!)).toBe(
       'Between A- and A. robots.txt could not be read.',
     );
-    // With nothing recorded of what was not read, the pages measured.
+    // With nothing recorded of what was not read, still not the pages measured: that is Readable's sample.
     expect(aiEstimateSentence(aiEstimate({ ...mdn, signals: [] })!)).toBe(
-      'Between A- and A. Measured on 25 of 480 pages; Pro measures every page.',
+      'Between A- and A. Some of the signals for AI could not be read.',
     );
   });
 

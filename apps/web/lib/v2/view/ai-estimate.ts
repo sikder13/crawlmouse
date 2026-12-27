@@ -35,7 +35,7 @@ export interface AiEstimate {
   /** Pages measured for text without JavaScript, of the graded pages. */
   measured: number;
   graded: number;
-  /** What was not read, when Signals alone is undecided and the check recorded it; else null. */
+  /** What was not read, when Signals alone is undecided; else null. */
   notRead: string | null;
 }
 
@@ -45,8 +45,12 @@ const toScore = (n: number): number => Math.round(Number((n * 100).toPrecision(1
 /** The engine's evidence for an undecided schema.org (packages/engine/src/v2/grade/declarations.ts). */
 const SCHEMA_UNREAD = /(\d+) graded pages read; (\d+) not read\.$/;
 
-/** "schema.org could not be read on 11 of 484 pages.", from the undecided signals that count. */
-function notReadSentence(signals: Check['signals']): string | null {
+/**
+ * "schema.org could not be read on 11 of 484 pages.", from the undecided signals that count. A check
+ * that recorded none of them gets a sentence with no count: the pages measured for text without
+ * JavaScript are another sample and say nothing of Signals.
+ */
+function notReadSentence(signals: Check['signals']): string {
   const said = signals
     .filter((s) => s.counts_toward_grade && s.state === 'indeterminate')
     .flatMap((s) => {
@@ -59,7 +63,7 @@ function notReadSentence(signals: Check['signals']): string | null {
         `schema.org could not be read on ${count(unread)} of ${count(of)} ${plural(of, 'page', 'pages')}.`,
       ];
     });
-  return said.length ? said.join(' ') : null;
+  return said.length ? said.join(' ') : 'Some of the signals for AI could not be read.';
 }
 
 /** The lowest, highest and estimated totals of a withheld check that has them, however far apart. */
