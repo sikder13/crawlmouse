@@ -68,7 +68,7 @@ export function ChosenPacket({
   download,
   ask,
   primary = true,
-  technical = [],
+  technical = null,
 }: {
   bodies: PacketBodyView[];
   download: string;
@@ -77,10 +77,10 @@ export function ChosenPacket({
   /** Copy is the page's one primary action, unless the page's head already has one. */
   primary?: boolean;
   /**
-   * The live fix page's: what the packet says is wrong, folded above the block under "Show the
-   * check", which is closed until the reader opens it.
+   * The live fix page's: what the packet says is wrong, folded with the block under "Technical
+   * detail". Null shows the block open, with no such lines.
    */
-  technical?: readonly string[];
+  technical?: string[] | null;
 }) {
   const chosen = useContext(ChoiceContext)?.chosen ?? null;
   const body = bodies.find((b) => b.key === chosen) ?? bodies[0]!;
@@ -92,15 +92,19 @@ export function ChosenPacket({
         </Heading>
         <div className={styles.hdSub}>{body.stack}</div>
       </div>
-      <details className={`${styles.fold} ${styles.packetFold}`} data-v2-technical="">
-        <summary data-v2-addition="">{FIX_WORKSPACE_COPY.check}</summary>
-        {technical.map((l) => (
-          <p key={l} className={styles.foldLine}>
-            <CodeSpans line={l} className={styles.ledeCode} />
-          </p>
-        ))}
+      {technical === null ? (
         <PacketBlock body={body} />
-      </details>
+      ) : (
+        <details className={`${styles.fold} ${styles.packetFold}`} data-v2-technical="">
+          <summary>{FIX_WORKSPACE_COPY.technical}</summary>
+          {technical.map((l) => (
+            <p key={l} className={styles.foldLine}>
+              <CodeSpans line={l} className={styles.ledeCode} />
+            </p>
+          ))}
+          <PacketBlock body={body} />
+        </details>
+      )}
       <PacketActions
         prompt={body.prompt}
         primary={primary}
