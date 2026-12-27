@@ -40,7 +40,10 @@ export const BEFORE_AFTER_COPY = {
       'The two checks were graded under different versions of the grading, so their scores are not compared.',
     unfinished: (when: string, jobs: readonly (keyof typeof JOB_NAMES)[]) =>
       `The check of ${when} did not finish its ${jobs.map((j) => JOB_NAMES[j]).join(' or its ')}, so a grade that reads it is not compared.`,
-    withheld: (when: string, why: string) => `AI readability, ${when}: ${why}`,
+    /** Why a check's AI readability is withheld, or what its estimate rests on. */
+    ai: (when: string, line: string) => `AI readability, ${when}: ${line}`,
+    estimate:
+      'AI readability is compared only between two measured grades, and at least one of these was worked out from part of the site.',
     pages:
       'The two checks read different numbers of pages, so a finding first found since may have been on the site before.',
   },

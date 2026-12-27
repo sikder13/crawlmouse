@@ -6,7 +6,9 @@
  *
  * - A grade's move is given when both checks graded it under one `grade_version` and the jobs that
  *   grade reads finished on both (owner rule R3, engine diff/diff.ts); otherwise "not compared", with
- *   the reason under the table.
+ *   the reason under the table. A withheld AI readability grade is shown as every screen shows it, with
+ *   its estimate where it has one (`aiOf`, issue #594), and an estimate is never compared
+ *   (`aiGivenOf`).
  * - A finding is fixed when its last `verified` or `reopened` event by the latest check is
  *   `verified` (`provenAt`). Marking a fix done is the owner's word, not a measurement: it stays open.
  * - A finding the first check did not hold is "first found since": when a check found it, which is
@@ -15,17 +17,17 @@
  * With one result there is no after: the page shows that check alone, with no change and no fixed
  * list. With none, the client reads as its site page does (`FirstCheckView`).
  */
-import { scoredCrawlersMeasured, type Check, type Fix } from '@crawlmouse/types/v2';
+import type { Check, Fix } from '@crawlmouse/types/v2';
 import { BEFORE_AFTER_COPY as COPY } from '../copy/client-before-after';
 import { fixesAsOf } from '../dataset-lookups';
 import { calendarDays, dayDate, dayDateYear, hourMinuteZoned } from '../format';
-import { aiWithheldSummary } from '../sentences';
 import { count } from '../words';
 import { readerRole, resultChecks, viewAt, type AccountDataset, type Viewer } from './account';
 import { action, type ActionView } from './account-actions';
 import { accountShellView, type ShellView } from './account-shell';
 import type { ClientReader } from './agency-client';
-import { aiOf, move, seoOf, zoneOf, type GradeCell } from './checks';
+import { aiEstimate, aiEstimateSentence, aiWithheldLine } from './ai-estimate';
+import { aiGivenOf, aiOf, gradeText, move, seoOf, zoneOf, type GradeCell } from './checks';
 import { proofHref, provenAt, standingProof } from './fix-proof-link';
 import { titleAmong } from './fix-title';
 import { jobsOf, unfinishedJobs } from './jobs';
@@ -111,8 +113,6 @@ function dater(first: Check, last: Check, zone: string): (ts: string) => string 
   return (ts) => (days >= 180 ? dayDateYear(ts, zone) : dayDate(ts, zone));
 }
 
-const gradeText = (g: GradeCell | null, none: string) => (g ? `${g.letter} ${g.score}` : none);
-
 const pagesOf = (c: Check) => c.coverage?.pages_crawled ?? null;
 
 const pagesText = (n: number | null) => (n === null ? COPY.measures.notRecorded : count(n));
@@ -168,17 +168,23 @@ export function clientBeforeAfterView(
   const grade = (
     key: 'seo' | 'ai',
     label: string,
-    of: (c: Check) => GradeCell | null,
+    /** The grade a screen shows, and the one the check gave, which is what is compared. */
+    shown: (c: Check) => GradeCell | null,
+    given: (c: Check) => GradeCell | null,
     none: string,
     measured: boolean,
   ): MeasureRowView => {
-    const [was, is] = [of(before), of(latest)];
+    const text = (c: Check) => {
+      const g = shown(c);
+      return g ? gradeText(g) : none;
+    };
+    const [was, is] = [given(before), given(latest)];
     const comparable = was !== null && is !== null && sameGrading && measured;
     return {
       key,
       label,
-      before: gradeText(was, none),
-      after: after ? gradeText(is, none) : null,
+      before: text(before),
+      after: after ? text(latest) : null,
       change: after ? (comparable ? move(was.score, is.score) : M.notCompared) : null,
     };
   };
@@ -191,22 +197,28 @@ export function clientBeforeAfterView(
       .join(', ') || M.noChange;
   const [pagesWas, pagesIs] = [pagesOf(before), pagesOf(latest)];
 
-  const withheldNote = (c: Check) =>
-    c.ai_readability?.withheld
-      ? COPY.notes.withheld(
-          when(c.finished_at!),
-          aiWithheldSummary(c, scoredCrawlersMeasured(c.crawlers)),
-        )
-      : null;
+  const aiNote = (c: Check) => {
+    if (!c.ai_readability?.withheld) return null;
+    const e = aiEstimate(c);
+    return COPY.notes.ai(
+      when(c.finished_at!),
+      e ? aiEstimateSentence(e, v.tier !== 'free') : aiWithheldLine(c),
+    );
+  };
+  // Two grades are shown and one of them is not the check's own: say why there is no move.
+  const estimateBetween =
+    [before, latest].every((c) => aiOf(c) !== null) &&
+    [before, latest].some((c) => aiGivenOf(c) === null);
   const unfinishedNote = (c: Check, j: (typeof jobs)['before']) => {
     const names = unfinishedJobs(j);
     return names.length ? COPY.notes.unfinished(when(c.finished_at!), names) : null;
   };
   const notes = [
-    withheldNote(before),
+    aiNote(before),
     ...(after
       ? [
-          withheldNote(after),
+          aiNote(after),
+          estimateBetween ? COPY.notes.estimate : null,
           sameGrading ? null : COPY.notes.grading,
           unfinishedNote(before, jobs.before),
           unfinishedNote(after, jobs.latest),
@@ -239,8 +251,8 @@ export function clientBeforeAfterView(
       beforeLabel: (after ? M.before : M.only)(when(before.finished_at!)),
       afterLabel: after ? M.after(when(after.finished_at!)) : null,
       rows: [
-        grade('seo', M.seo, seoOf, M.notGraded, crawled),
-        grade('ai', M.ai, aiOf, M.withheld, crawled && tested),
+        grade('seo', M.seo, seoOf, seoOf, M.notGraded, crawled),
+        grade('ai', M.ai, aiOf, aiGivenOf, M.withheld, crawled && tested),
         {
           key: 'findings',
           label: M.findings,

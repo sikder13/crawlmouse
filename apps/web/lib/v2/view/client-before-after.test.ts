@@ -14,6 +14,7 @@ import { BEFORE_AFTER_COPY as COPY } from '../copy/client-before-after';
 import { fixture } from '../fixtures';
 import type { Viewer } from './account';
 import { agencyClientView } from './agency-client';
+import { estimateRecord, PARTS } from './ai-estimate-records';
 import { clientBeforeAfterView, type BeforeAfterView } from './client-before-after';
 
 const d = fixture('challenged-site');
@@ -208,6 +209,51 @@ describe('it does not invent a change the checks do not show', () => {
     const v = view(finished());
     expect(row(v, 'ai')).toMatchObject({ after: 'withheld', change: 'not compared' });
     expect(v.measures.notes.some((n) => n.startsWith('AI readability, Wed 28 Oct: '))).toBe(true);
+  });
+
+  describe('an AI readability grade shown as an estimate (issue #594)', () => {
+    const estimate = estimateRecord(PARTS.ANGULAR);
+    const given = (total: number): Partial<Check> => ({
+      ai_readability: {
+        ...estimate.ai_readability!,
+        withheld: false,
+        withheld_reasons: [],
+        grade: 'B',
+        total,
+      },
+    });
+    const estimated = (c: Check): Partial<Check> => ({
+      ...estimate,
+      without_js: { ...c.without_js!, ...estimate.without_js! },
+    });
+    const aiCase = (was: (c: Check) => Partial<Check>, is: (c: Check) => Partial<Check>) =>
+      view(finished((c) => (c.id === first.id ? was(c) : is(c))));
+
+    it.each([
+      ['given, then estimated', () => given(60), estimated],
+      ['estimated, then given', estimated, () => given(60)],
+      ['estimated twice', estimated, estimated],
+    ])('%s: tagged, not compared, and it says why', (_, was, is) => {
+      const v = aiCase(was, is);
+      const ai = row(v, 'ai');
+      expect(ai.change).toBe('not compared');
+      expect([ai.before, ai.after].filter((s) => s!.endsWith(' estimated'))).toHaveLength(
+        [was, is].filter((f) => f === estimated).length,
+      );
+      expect(v.measures.notes).toContain(COPY.notes.estimate);
+      expect(v.measures.notes.some((n) => /^AI readability, .+: Between .+ and /.test(n))).toBe(
+        true,
+      );
+    });
+
+    it('two grades the checks gave are compared', () => {
+      const v = aiCase(
+        () => given(60),
+        () => given(64),
+      );
+      expect(row(v, 'ai')).toMatchObject({ before: 'B 60', after: 'B 64', change: '+4' });
+      expect(v.measures.notes).not.toContain(COPY.notes.estimate);
+    });
   });
 
   it('a finding the first check did not hold is first found since, with a note where the pages read differ', () => {
