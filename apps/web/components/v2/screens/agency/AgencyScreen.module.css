@@ -59,6 +59,12 @@
   gap: 6px;
 }
 
+/* A row's action reads on one line: two lines fill the small button to its edges. */
+.first :is(a, button),
+.rowActions :is(a, button) {
+  white-space: nowrap;
+}
+
 .nowrap {
   white-space: nowrap;
 }
@@ -86,6 +92,16 @@
 /* A field is no wider than its column, so the forms fit a phone without scrolling sideways. */
 .form :is(input, select) {
   max-width: 100%;
+}
+
+/* Wide enough to show a contact's whole address; the browser's default width cut it off. */
+.form :is(input[name='clientName'], input[name='contactEmail']) {
+  width: 320px;
+}
+
+/* A client's first action names its fix and wraps on a phone: room above and below its lines. */
+.clientActions :is(a, button) {
+  padding-block: 6px;
 }
 
 .legend {

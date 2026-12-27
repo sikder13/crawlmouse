@@ -48,6 +48,7 @@ function Clients({ clients }: { clients: ClientReportsView['clients'] }) {
       <CardHead title={clients.title} sub={clients.sub} />
       {clients.rows.length ? (
         <Table
+          shade
           label={COPY.clientsLabel}
           rowHeader
           className={shared.rowHeaded}
@@ -124,6 +125,7 @@ function Sent({ sent }: { sent: ClientReportsView['sent'] }) {
       <CardHead title={sent.title} sub={sent.sub || null} />
       {sent.rows.length ? (
         <Table
+          shade
           label={COPY.sentLabel}
           rowHeader
           className={shared.rowHeaded}

@@ -108,6 +108,7 @@ function Clients({ clients }: { clients: MatrixView['clients'] }) {
       <CardHead title={clients.title} sub={clients.sub || null} />
       {clients.rows.length ? (
         <Table
+          shade
           label={COPY.tableLabel}
           rowHeader
           className={shared.rowHeaded}

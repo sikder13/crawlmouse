@@ -75,10 +75,12 @@
   height: 32px;
 }
 
+/* Card has no padding of its own: without this the bars touch its edges. */
 .card {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  padding: 16px;
 }
 
 .cardTitle {
