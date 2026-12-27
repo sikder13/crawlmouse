@@ -1,6 +1,6 @@
 /**
  * The large lab site: about 2,500 pages of an invented garden-supply business, rendered from the request
- * path by this one function rather than committed as files. `vercel.json` rewrites five hosts here, and
+ * path by this one function rather than committed as files. `vercel.json` rewrites six hosts here, and
  * they serve the same pages, differing only in how they answer:
  *
  *   large.lab.crawlmouse.com                at once
@@ -9,6 +9,11 @@
  *   large-throttle-bare.lab.crawlmouse.com  429 without Retry-After above the same rule
  *   large-crawl-slow.lab.crawlmouse.com     each HTML page after CRAWL_SLOW_DELAY_MS, so a check runs out
  *                                           of time before it reads the site (owner rule R1, note 046)
+ *   large-share.lab.crawlmouse.com          429 with Retry-After: 5 on about 40% of requests, at any pace
+ *
+ * THE SHARE RULE. Each request to the share host is refused on a random draw of its own, with probability
+ * SHARE_REFUSED. The draw reads no rate, address, time or path, so slowing down does not lower the share
+ * and a retry of the same URL can succeed. robots.txt, the sitemap and unknown paths are drawn for too.
  *
  * THE THROTTLE RULE. Requests are counted per client address and per host, in fixed windows of
  * THROTTLE_WINDOW_MS that start at whole multiples of ten seconds of Unix time. A request whose count in
@@ -32,6 +37,7 @@ export const HOSTS = {
   throttle: 'large-throttle.lab.crawlmouse.com',
   throttleBare: 'large-throttle-bare.lab.crawlmouse.com',
   crawlSlow: 'large-crawl-slow.lab.crawlmouse.com',
+  share: 'large-share.lab.crawlmouse.com',
 };
 const VARIANT = Object.fromEntries(Object.entries(HOSTS).map(([k, h]) => [h, k]));
 
@@ -41,6 +47,9 @@ export const CRAWL_SLOW_DELAY_MS = 4000;
 /** 18 in 10 s is 1.8 a second: a client at a steady 2 a second gets 429 on 2 requests in every 20. */
 export const THROTTLE_LIMIT = 18;
 export const THROTTLE_WINDOW_MS = 10_000;
+/** The share host's chance of refusing a request, and the seconds its Retry-After asks for. */
+export const SHARE_REFUSED = 0.4;
+export const SHARE_RETRY_AFTER_S = 5;
 
 const NAME = 'Brackenmoor Garden Supply';
 const TOWN = 'Fennick Vale';
@@ -735,12 +744,13 @@ export const hashClient = (address) =>
   createHash('sha256').update(String(address)).digest('hex').slice(0, 16);
 
 /**
- * A lab with its own throttle counts. `now`, `wait` and `log` are parameters so the rule can be tested;
- * the handler uses one lab per function instance.
+ * A lab with its own throttle counts. `now`, `wait`, `random` and `log` are parameters so the rules can be
+ * tested; the handler uses one lab per function instance.
  */
 export function createLab({
   now = Date.now,
   wait = sleep,
+  random = Math.random,
   log = (line) => console.log(line),
   instance = randomUUID(),
 } = {}) {
@@ -776,6 +786,13 @@ export function createLab({
         retryAfter = Math.max(1, Math.ceil((window + THROTTLE_WINDOW_MS - t) / 1000));
         out.headers['retry-after'] = String(retryAfter);
       }
+    } else if (variant === 'share' && random() < SHARE_REFUSED) {
+      retryAfter = SHARE_RETRY_AFTER_S;
+      out = {
+        status: 429,
+        headers: { 'content-type': HTML, 'retry-after': String(retryAfter) },
+        body: TOO_MANY,
+      };
     } else {
       const found = resolve(path, host);
       // A page asked for without its trailing slash is redirected to it, as most servers do (308, so the
