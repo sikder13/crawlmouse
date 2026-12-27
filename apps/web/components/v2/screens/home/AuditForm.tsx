@@ -1,16 +1,13 @@
 'use client';
 
-import { useCallback, useId, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useId, useRef, type FormEvent } from 'react';
 import { Turnstile } from '@/components/ui/Turnstile';
-import { turnstileEnabled, TURNSTILE_SITE_KEY } from '@/lib/turnstile-client';
 import { checkHost } from '../../../../lib/v2/hostname';
-import { auditHref } from '../../../../lib/v2/view/audit-hrefs';
 import { Button } from '../../Button';
 import { Field } from '../../Field';
-import { START_COPY, startCheck, urlOf, type StartRequest } from './start-check';
+import { urlOf } from './start-check';
+import { useStartCheck } from './use-start-check';
 import styles from './HomeScreen.module.css';
-
-type Message = { kind: 'error' | 'ok'; text: string };
 
 /**
  * "Start the audit": checks the address and says what to fix under the field. Keyboard-complete:
@@ -50,50 +47,8 @@ export function AuditForm({
 }) {
   const messageId = useId();
   const input = useRef<HTMLInputElement | null>(null);
-  const [message, setMessage] = useState<Message | null>(null);
-  const [busy, setBusy] = useState(false);
-  /** The request waiting for the person check's token. */
-  const [waiting, setWaiting] = useState<StartRequest | null>(null);
-
-  const refuse = useCallback((text: string) => {
-    setBusy(false);
-    setWaiting(null);
-    setMessage({ kind: 'error', text });
-    input.current?.focus();
-  }, []);
-
-  const send = useCallback(
-    async (request: StartRequest) => {
-      const outcome = await startCheck(request);
-      if (outcome.ok) {
-        window.location.assign(auditHref(outcome.checkId));
-        return;
-      }
-      // Asked once per submit: a second ask, or no widget to answer with, is a failed check.
-      if (outcome.code === 'captcha_required') {
-        if (request.turnstileToken === undefined && turnstileEnabled(TURNSTILE_SITE_KEY)) {
-          setMessage({ kind: 'ok', text: START_COPY.captcha_required });
-          setWaiting(request);
-          return;
-        }
-        refuse(START_COPY.captcha_failed);
-        return;
-      }
-      refuse(outcome.sentence ?? START_COPY[outcome.code]);
-    },
-    [refuse],
-  );
-
-  const onToken = useCallback(
-    (token: string | null) => {
-      if (!waiting) return;
-      const request = waiting;
-      setWaiting(null);
-      if (token === null) refuse(START_COPY.captcha_failed);
-      else void send({ ...request, turnstileToken: token });
-    },
-    [waiting, refuse, send],
-  );
+  const focusField = useCallback(() => input.current?.focus(), []);
+  const { message, setMessage, busy, begin, onToken } = useStartCheck(focusField);
 
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -112,10 +67,7 @@ export function AuditForm({
       });
       return;
     }
-    if (busy) return;
-    setBusy(true);
-    setMessage({ kind: 'ok', text: `Starting the audit of ${r.host}…` });
-    void send({ url: urlOf(field.value), requestId: crypto.randomUUID() });
+    begin(urlOf(field.value), `Starting the audit of ${r.host}…`);
   }
 
   const error = message?.kind === 'error';
@@ -140,7 +92,7 @@ export function AuditForm({
         <p id={`${messageId}-ok`} className={styles.formNote} role="status" data-v2-addition="">
           {message?.kind === 'ok' ? message.text : null}
         </p>
-        {waiting ? <Turnstile onToken={onToken} /> : null}
+        {onToken ? <Turnstile onToken={onToken} /> : null}
       </div>
       <Button
         type="submit"

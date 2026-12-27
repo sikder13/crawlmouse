@@ -15,6 +15,7 @@ import type {
   Check,
   CrawlBatchResult,
   PageResult,
+  SiteStopReason,
 } from '@crawlmouse/types/v2';
 import { runCheck, type CheckStepTools } from '../../../../../../inngest/check';
 import type { CheckRequested } from '../../../../../../inngest/check-events';
@@ -49,6 +50,7 @@ import {
   crawlBatch,
   crawlRow,
   edge,
+  siteStop,
 } from '../../../../../../packages/engine/fixtures/v2/build/rows';
 import { CRAWLER_REGISTRY_V2 } from '../../../../../../packages/engine/src/v2/crawler-registry';
 import { pageCapFor } from '../page-cap';
@@ -1539,7 +1541,13 @@ describe('S-511: a crawl that stops before the site ends', () => {
   const linksOf = (i: number) =>
     Array.from({ length: 60 }, (_, k) => i * 60 + 1 + k).filter((n) => n < PAGES);
 
-  type Cut = { batch: number; reads: number; reason: 'budget_seconds' | 'site_stopped' };
+  type Cut = {
+    batch: number;
+    reads: number;
+    reason: 'budget_seconds' | 'site_stopped';
+    /** The stop the batch records as its finding (S-610); none when absent. */
+    stop?: SiteStopReason;
+  };
   function siteWorker(cut?: Cut & { thenMs: number }) {
     let id = 0;
     return (post: BatchPost, clock: { now: number }): BatchResult => {
@@ -1584,6 +1592,7 @@ describe('S-511: a crawl that stops before the site ends', () => {
           cuts ? { reasons: [cuts.reason] } : null,
         ),
         ...batch,
+        findings: cuts?.stop ? [siteStop(cuts.stop)] : [],
       };
     };
   }
@@ -1666,6 +1675,60 @@ describe('S-511: a crawl that stops before the site ends', () => {
       expect(page_results).toHaveLength(1 + 50 + 20);
     },
   );
+
+  // S-610: six 429s in a row end the audit at the batch that recorded them, with time and pages left.
+  // Under a cap of 50 the second batch's rows, most of them not requested, fill the cap.
+  it.each([
+    ['six_consecutive_429_responses', 50],
+    ['six_consecutive_429_responses', PAGE_CAP],
+    ['three_429_responses', PAGE_CAP],
+  ] as const)(
+    'refused (%s, cap %i): no batch of either kind is posted after it, and what it read is saved, not deferred',
+    async (stop, pageCap) => {
+      const { result, posted, ids } = await runRecorded({
+        event: { ...EVENT, pageCap },
+        seeds: home,
+        answer: siteWorker({ batch: 2, reads: 4, reason: 'site_stopped', stop, thenMs: 0 }),
+        // Not a first audit, which is never deferred whatever stopped it.
+        trigger: 'scheduled',
+      });
+      expect(posted.map((p) => [p.kind, p.batch])).toEqual([
+        ['crawl', 1],
+        ['crawl', 2],
+      ]);
+      expect(result).toEqual({ status: 'partial' });
+      expect(ids).toContain('persist');
+      expect(ids).not.toContain('defer');
+      const { check, page_results } = (persisted[0] as Saved).built;
+      expect(check.coverage?.stopped).toEqual({
+        page_cap: pageCap,
+        at_cap: false,
+        time_ran_out: false,
+        site_stopped: true,
+        refused: true,
+      });
+      expect(check.coverage?.pages_crawled).toBe(5);
+      expect(page_results.map((p) => p.url)).toContain(HOST);
+    },
+  );
+
+  it('a stop for challenged pages ends nothing: the crawl goes on to its next batch, as before (S-610)', async () => {
+    const { posted } = await runRecorded({
+      event: { ...EVENT, pageCap: 120 },
+      seeds: home,
+      answer: siteWorker({
+        batch: 2,
+        reads: 4,
+        reason: 'site_stopped',
+        stop: 'four_consecutive_challenged_pages',
+        thenMs: 0,
+      }),
+      trigger: 'first_audit',
+    });
+    const kinds = posted.map((p) => p.kind);
+    expect(kinds.filter((k) => k === 'crawl').length).toBeGreaterThan(2);
+    expect(kinds).toContain('access');
+  });
 });
 
 // Q1's finding on R1 (staging 47ce5b59): a worker deploy during a check's pause failed the whole

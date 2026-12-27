@@ -134,6 +134,7 @@ describe('loadCheckFor: the five states', () => {
 
   // Q1's break R3b: a check that read nothing because our crawl backed off at the site's 429s.
   it.each([
+    ['six_consecutive_429_responses', 'crawl', true],
     ['three_429_responses', 'crawl', true],
     ['four_consecutive_challenged_pages', 'crawl', false],
     ['three_429_responses', 'access', false],
@@ -473,6 +474,68 @@ describe('loadCheckFor: a finished check built by the engine and persisted', () 
       await batchRow(FIRST, 101, 'aaaaaaaaaaaa');
       await batchRow(FIRST, 102, 'bbbbbbbbbbbb');
       expect(await loadCheckFor(deps, FIRST, anonymous)).not.toHaveProperty('crawlerUpdated');
+    });
+  });
+
+  // S-610: a partial check stored before `coverage.stopped.refused` was kept reads it from its last
+  // crawl batch's row, under the stop's name or its old one.
+  describe('a check the site refused, stored before its coverage said so', () => {
+    let stored: unknown;
+    const stopped = { page_cap: 500, at_cap: true, time_ran_out: false, site_stopped: true };
+    const stop = (batch: number, stopped_by: string | null, kind = 'crawl') =>
+      db.query(
+        `insert into public.crawl_batches (check_id, batch, kind, nonce, status, posted_at,
+                                           finished_at, summary)
+         values ($1, $2, $3, $4, 'done', now(), now(), $5::jsonb)`,
+        [
+          SECOND,
+          batch,
+          kind,
+          `nonce-refused-${batch}`.padEnd(22, '0'),
+          JSON.stringify({ pages: 1, links: 0, partial: true, release: null, stopped_by }),
+        ],
+      );
+    const readStopped = async () => {
+      const read = await loadCheckFor(deps, SECOND, anonymous);
+      if (read?.state !== 'ready') throw new Error(`expected ready, got ${read?.state}`);
+      return read.dataset.checks.find((c) => c.id === SECOND)!.coverage!.stopped;
+    };
+    beforeEach(async () => {
+      stored = (
+        await db.query<{ v: unknown }>(
+          `select coverage -> 'stopped' as v from public.checks where id = $1`,
+          [SECOND],
+        )
+      ).rows[0]!.v;
+      await db.query(
+        `update public.checks set coverage = jsonb_set(coverage, '{stopped}', $2::jsonb) where id = $1`,
+        [SECOND, JSON.stringify(stopped)],
+      );
+    });
+    afterEach(async () => {
+      await db.query(`delete from public.crawl_batches where nonce like 'nonce-refused-%'`);
+      await db.query(
+        `update public.checks set coverage = jsonb_set(coverage, '{stopped}', $2::jsonb) where id = $1`,
+        [SECOND, JSON.stringify(stored)],
+      );
+    });
+
+    it.each(['three_429_responses', 'six_consecutive_429_responses'])(
+      'is read as refused for %s',
+      async (reason) => {
+        await stop(201, null);
+        await stop(202, reason);
+        await stop(203, null, 'access');
+        expect(await readStopped()).toEqual({ ...stopped, refused: true });
+      },
+    );
+
+    it('is not for challenged pages, nor for a stop a later crawl batch went on from', async () => {
+      await stop(201, 'three_429_responses');
+      await stop(202, 'four_consecutive_challenged_pages');
+      expect(await readStopped()).toEqual(stopped);
+      await stop(203, null);
+      expect(await readStopped()).toEqual(stopped);
     });
   });
 

@@ -22,6 +22,7 @@ import { AuditLink, AuditLinkWords, UpgradeButton, UpgradePromptShown } from './
 import { FindingFold } from './FindingFold';
 import { KeepBar } from './KeepBar';
 import { ReportActions } from './ReportActions';
+import { RetryAudit } from './RetryAudit';
 import { FixText } from '../segment/FixText';
 import { BARE_FIGURE, RecommendationTag } from '../segment/SegmentParts';
 import { EXPERIMENTAL } from '../../../../lib/v2/view/segment/fixes';
@@ -215,6 +216,12 @@ export function ResultScreen({
             {headline(data)}
           </Heading>
           <Decision d={data.decision} />
+          {data.refusal ? (
+            <div className={styles.refusal} data-v2-addition="" data-v2-refusal="">
+              <p className={styles.verdict}>{data.refusal}</p>
+              <RetryAudit host={data.domain} />
+            </div>
+          ) : null}
           {data.jobs?.length ? (
             <ul className={`${layout.mut} ${styles.note}`} data-v2-jobs="">
               {data.jobs.map((line) => (

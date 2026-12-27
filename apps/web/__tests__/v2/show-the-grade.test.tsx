@@ -199,7 +199,7 @@ describe('A5: a crawl that stopped at its page cap', () => {
       finish: null,
     }) as JobLine;
   const at = (page_cap: number, at_cap = true) =>
-    ({ at_cap, page_cap }) as NonNullable<Check['coverage']>['stopped'];
+    ({ stopped: { at_cap, page_cap } }) as Parameters<typeof endedJobSentence>[1];
 
   it('says so whatever the stored job flag, with the stored cap and no plan name', () => {
     expect(endedJobSentence(line('not finished', '12901'), at(500))).toBe(
@@ -233,6 +233,90 @@ describe('A5: a crawl that stopped at its page cap', () => {
     expect(endedJobSentence(line('done', '3772'), at(500, false))).toBe(
       'Crawl: done, 500 of 3772 pages',
     );
+  });
+
+  it('says so of a crawl that met the cap with fewer pages fetched (S-610)', () => {
+    const met = {
+      ...at(500, false),
+      pages_discovered: 3772,
+      jobs: { crawl: true, crawler_tests: true },
+    };
+    expect(endedJobSentence({ ...line('done', '3772'), count: '493 of 3772 pages' }, met)).toBe(
+      'Crawl: stopped at the 500-page limit, 493 of 3,772 pages',
+    );
+  });
+});
+
+describe('S-610: an audit the site refused', () => {
+  /** The site's audit ended after `pages` pages, by a record that also holds every other cause. */
+  const refused = (pages: number) =>
+    edited('bad-site', (c) => {
+      c.status = 'partial';
+      c.coverage = {
+        ...c.coverage!,
+        pages_crawled: pages,
+        pages_discovered: 900,
+        gradeable: Math.min(pages, 4),
+        excluded: [],
+        stopped: {
+          page_cap: 500,
+          at_cap: true,
+          time_ran_out: true,
+          site_stopped: true,
+          refused: true,
+        },
+        jobs: { crawl: false, crawler_tests: false },
+      };
+      c.ai_readability = {
+        ...c.ai_readability!,
+        withheld: true,
+        withheld_reasons: ['too_few_pages_read'],
+        total: null,
+        grade: null,
+      } as Check['ai_readability'];
+    });
+
+  it('gives the one reason, once, with the pages fetched, and names no other', () => {
+    const { d, id } = refused(5);
+    const { view, doc } = result(d, id);
+    expect(view.refusal).toBe('This site refused our requests after 5 pages.');
+    const said = text(doc.body);
+    expect(said.split('This site refused our requests')).toHaveLength(2);
+    expect(text(doc.querySelector('[data-v2-refusal] p'))).toBe(view.refusal);
+    expect(said).not.toMatch(/page cap|-page limit|time ran out|the site stopped it|cut short/);
+    expect(view.jobs![0]).toMatch(/^Crawl: not finished, 5 of /);
+  });
+
+  it('counts one page as one page', () => {
+    const { d, id } = refused(1);
+    expect(resultView(d, id, { map: null }).refusal).toBe(
+      'This site refused our requests after 1 page.',
+    );
+  });
+
+  it('keeps the findings of the pages it read, the first one on the card', () => {
+    const { d, id } = refused(5);
+    const whole = edited('bad-site');
+    const before = resultView(whole.d, whole.id, { map: null });
+    const { view, doc } = result(d, id);
+    expect(view.first.kind).toBe('fix');
+    expect(view.first.title).toBe(before.first.title);
+    expect(view.fixes!.total).toBe(before.fixes!.total);
+    expect(text(doc.querySelector('#fix1 h2'))).toBe(before.first.title.replace(/`/g, ''));
+  });
+
+  it('has a retry button that is not the screen’s primary action', () => {
+    const { d, id } = refused(5);
+    const buttons = [...result(d, id).doc.querySelectorAll('[data-v2-refusal] button')];
+    expect(buttons.map(text)).toEqual(['Retry the audit']);
+    expect(buttons[0]!.outerHTML).not.toMatch(/primary/);
+  });
+
+  it('is said of no other check', () => {
+    const { d, id } = edited('bad-site');
+    const { view, doc } = result(d, id);
+    expect(view.refusal).toBeNull();
+    expect(doc.querySelector('[data-v2-refusal]')).toBeNull();
   });
 });
 

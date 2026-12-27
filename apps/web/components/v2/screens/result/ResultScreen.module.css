@@ -598,6 +598,33 @@
   overflow-wrap: anywhere;
 }
 
+/* S-610: why a refused audit ended, with its retry button. An empty message takes no room. */
+.refusal {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.retryError,
+.retryNote {
+  margin: 8px 0 0;
+  max-width: 70ch;
+  font-size: var(--v2-text-small);
+}
+
+.retryError:empty,
+.retryNote:empty {
+  margin: 0;
+}
+
+.retryError {
+  color: var(--v2-bad);
+}
+
+.retryNote {
+  color: var(--v2-fg2);
+}
+
 .decisionMeta {
   display: flex;
   flex-wrap: wrap;

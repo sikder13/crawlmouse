@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CrawlBatchRow } from '../types';
 import { NonRetriableError } from 'inngest';
 import { GRADE_VERSION } from '@crawlmouse/engine/v2/pipeline';
-import type { BatchResult } from '@crawlmouse/types/v2';
+import type { BatchResult, SiteStopReason } from '@crawlmouse/types/v2';
 import type { BatchAt, RunSoFar } from '../../../../../../inngest/check';
 import type { CheckRequested } from '../../../../../../inngest/check-events';
 import {
@@ -885,7 +885,7 @@ describe('accessCounts: the crawler tests’ pages, done of total (owner rule R2
 });
 
 describe('stoppedBy: what stopped a batch at its site (Q1’s break R3b)', () => {
-  const finding = (reason: 'three_429_responses' | 'four_consecutive_challenged_pages') => ({
+  const finding = (reason: SiteStopReason) => ({
     kind: 'site_stopped' as const,
     site: 'example.com',
     reason,
@@ -896,7 +896,9 @@ describe('stoppedBy: what stopped a batch at its site (Q1’s break R3b)', () =>
   it('the reason of the batch’s site-stop finding, and null with none', () => {
     const result = (findings: unknown[]) =>
       ({ findings }) as unknown as Parameters<typeof stoppedBy>[0];
-    expect(stoppedBy(result([finding('three_429_responses')]))).toBe('three_429_responses');
+    // S-610: a worker of before the rename sends the old name; the row is written with the new one.
+    for (const sent of ['six_consecutive_429_responses', 'three_429_responses'] as const)
+      expect(stoppedBy(result([finding(sent)])), sent).toBe('six_consecutive_429_responses');
     expect(stoppedBy(result([finding('four_consecutive_challenged_pages')]))).toBe(
       'four_consecutive_challenged_pages',
     );
@@ -907,10 +909,10 @@ describe('stoppedBy: what stopped a batch at its site (Q1’s break R3b)', () =>
     const access = {
       kind: 'access',
       access_tests: [],
-      findings: [finding('three_429_responses')],
+      findings: [finding('six_consecutive_429_responses')],
       partial: { reasons: ['site_stopped'] },
     } as unknown as Parameters<typeof countsOf>[0];
-    expect(countsOf(access).stopped_by).toBe('three_429_responses');
+    expect(countsOf(access).stopped_by).toBe('six_consecutive_429_responses');
   });
 });
 

@@ -63,6 +63,7 @@ import {
   isChallenged,
   keptOutClauses,
   meetsEdge,
+  refusalSentence,
   seoSummary,
   clientRenderedTemplates,
   crawledAll,
@@ -218,6 +219,12 @@ export interface ResultView {
    * read.
    */
   jobs: string[] | null;
+  /**
+   * S-610: why the audit ended, when six 429s in a row ended its crawl: "This site refused our requests
+   * after 5 pages." (`refusalSentence`). The screen says it with a retry button. Null for any other
+   * check.
+   */
+  refusal: string | null;
   /**
    * The crawl read one page and its HTML holds no text before JavaScript runs (issue #594, A7): the
    * headline says so and the decision's verdict gives the page's words. False for any other check.
@@ -1676,9 +1683,10 @@ export function resultView(
     jobs:
       check.status === 'partial'
         ? (jobLinesOf(d, check, (iso) => iso, notFound) ?? []).map((l) =>
-            endedJobSentence(l, coverage.stopped),
+            endedJobSentence(l, coverage),
           )
         : null,
+    refusal: refusalSentence(check),
     emptyPage: shell !== null,
     competitorPrompt: check.crawlers.filter(isAi).some((c) => c.verdict !== 'not_measured'),
     crawledAt: dateTimeUtc(check.finished_at!),

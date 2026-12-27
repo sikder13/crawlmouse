@@ -427,11 +427,22 @@ export function aiLetterBasis(ai: AiReadability): string | null {
 export const I4_MEASURED_CRAWLERS = 2;
 
 /**
+ * S-610: the one reason a check gives when six 429s in a row ended its crawl, with the pages the crawl
+ * fetched. Null for any other check.
+ */
+export function refusalSentence(check: Pick<Check, 'coverage'>): string | null {
+  const c = check.coverage;
+  if (!c?.stopped?.refused) return null;
+  return `This site refused our requests after ${count(c.pages_crawled)} ${plural(c.pages_crawled, 'page', 'pages')}.`;
+}
+
+/**
  * Why the AI letter is withheld as `too_few_pages_read`, from the check's coverage: how many pages it
  * could grade, and what the record says stopped the crawl (the site, the time budget, the page cap),
  * each cause named only when the record holds it. "The crawl was cut short (the site stopped it) after
  * four pages we can grade. The AI readability letter needs at least five, so none is given." With no
- * cause recorded it says only that the crawl did not finish; with no coverage, no count.
+ * cause recorded it says only that the crawl did not finish; with no coverage, no count. A crawl the
+ * site refused (S-610) is given no cause here: `refusalSentence` is the one reason its result names.
  */
 export function pagesReadSentence(check: Pick<Check, 'coverage'>): string {
   const floor = numberWord(MIN_GRADEABLE_PAGES);
@@ -440,6 +451,10 @@ export function pagesReadSentence(check: Pick<Check, 'coverage'>): string {
     return `The crawl did not finish before it read ${floor} pages we can grade, so the AI readability letter is not given.`;
   }
   const s = c.stopped;
+  if (s?.refused) {
+    const pages = c.gradeable === 0 ? 'no' : numberWord(c.gradeable);
+    return `This audit read ${pages} ${plural(c.gradeable, 'page', 'pages')} we can grade. The AI readability letter needs at least ${floor}, so none is given.`;
+  }
   const causes = s
     ? [
         s.site_stopped ? 'the site stopped it' : null,
