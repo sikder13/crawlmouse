@@ -84,6 +84,7 @@ h1,h2,h3{font-weight:600;letter-spacing:-0.02em;margin:0}
 .tab:hover{text-decoration:none;background:var(--s2)}
 .code{font-family:"IBM Plex Mono",monospace;background:var(--s1);border:1px solid var(--line);border-radius:5px;padding:12px 14px;line-height:1.7;font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere}
 .pkt{font-family:"IBM Plex Mono",monospace;padding:14px 16px;border-radius:5px;background:var(--s2);white-space:pre-wrap;font-size:13px;line-height:1.65;overflow-wrap:anywhere}
+.fold summary{cursor:pointer;padding:14px 24px;font-size:14px;font-weight:500}.fold summary::after{content:attr(aria-label)}
 .bar{height:6px;background:var(--line2);border-radius:3px;overflow:hidden;min-width:80px}.bar i{display:block;height:100%;background:var(--fg)}
 @media (max-width:900px){.stage{height:auto !important}.stage .ov{position:static !important;width:auto !important;max-width:none !important;margin:12px 16px}.stage svg{position:static !important;height:auto !important;aspect-ratio:1160/560;display:block}}
 
@@ -114,7 +115,8 @@ h1,h2,h3{font-weight:600;letter-spacing:-0.02em;margin:0}
 <section class="g2" style="display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:20px;align-items:start">
   <div class="s1" style="padding:0;overflow:hidden">
     <div class="hd"><h2 class="h-s">The packet</h2><div class="mut" style="font-size:14px;margin-top:2px">Written for your stack as detected: Next.js 14, pages router, Shopify as the product backend. Copy it as a prompt or hand it to a developer.</div></div>
-    <div class="pkt" style="border-radius:0;background:var(--s2)">Context
+    <!-- folded until the reader opens it; the label is drawn by the stylesheet, as the copy comparison leaves it out of the rebuilt page as an addition -->
+    <details class="fold"><summary aria-label="Show the check"></summary><div class="pkt" style="border-radius:0;background:var(--s2)">Context
   Site: example-outfitter.com · audit 25 Oct 2026, 02:34 UTC
   Problem: /products/[handle] renders an empty &lt;div id="__next"&gt;
   and fetches product data in the browser. Crawlers that do not run
@@ -139,7 +141,7 @@ Verify
   curl -sA "ClaudeBot/1.0" https://example-outfitter.com/products/ridge-2p \
     | grep -c "three-season"      → expect ≥ 1 (today: 0)
   ClaudeBot gets 200 today; GPTBot is 403 until fix 1.
-  We run this on all 158 pages when you mark the fix done.</div>
+  We run this on all 158 pages when you mark the fix done.</div></details>
     <div class="row pk" style="gap:10px;flex-wrap:wrap;padding:18px 24px"><a href="#" class="btn btn-p">Copy as a prompt for your coding tool</a><a href="#" class="btn btn-q btn-sm">Email this fix to my developer</a><a href="#" class="btn btn-q btn-sm">Download as .md</a></div>
   </div>
   <div style="display:flex;flex-direction:column;gap:20px">
