@@ -10,11 +10,17 @@ import { dateTimeUtc, hourMinuteZoned } from '../../../../lib/v2/format';
 import type { CheckRead } from '../../../../lib/v2/pipeline/public';
 import { jobSentence, linesOfJobs } from '../../../../lib/v2/view/jobs';
 import type { CrawlCrumb } from '../../../../lib/v2/view/crawl';
-import { ANONYMOUS_VISIBLE_MS, partialNotice, resultView } from '../../../../lib/v2/view/result';
+import {
+  ANONYMOUS_VISIBLE_MS,
+  drawsMap,
+  partialNotice,
+  resultView,
+} from '../../../../lib/v2/view/result';
 import { DeferredCancel } from '../_crawl/DeferredCancel';
 import { LiveCrawl } from '../_crawl/LiveCrawl';
 import { ResumeWatch } from '../_crawl/ResumeWatch';
 import {
+  CANCELLED_COPY,
   FAILURE_COPY,
   FAILURE_NEXT,
   FAILURE_NEXT_BACKOFF,
@@ -35,7 +41,10 @@ export function resultOf(read: ReadyCheck) {
     plan,
     segmentHref: hrefs.segment,
     fixHref: hrefs.fix,
-    mapHref: hrefs.map.hubs,
+    // A stored drawing of a single dot is what the hubs page would draw too: open the whole map.
+    mapHref: read.map && !drawsMap(read.map) ? hrefs.map.all : hrefs.map.hubs,
+    packeted: read.packeted,
+    linksUncounted: read.linksUncounted,
   });
 }
 
@@ -65,7 +74,7 @@ export function noticeOf(read: Extract<CheckRead, { state: 'failed' | 'expired' 
     return {
       title: FAILURE_TITLE[read.reason] ?? 'This audit did not finish',
       lines: [
-        `What happened: ${FAILURE_COPY[read.reason]}.`,
+        `What happened: ${read.cancelled ? CANCELLED_COPY : FAILURE_COPY[read.reason]}.`,
         `It stopped on ${dateTimeUtc(read.failedAt)}.`,
         ...(read.backoff
           ? [FAILURE_NEXT_BACKOFF]
@@ -236,7 +245,10 @@ export function CheckPage({
   read: CheckRead;
   /** The signed-in seat's theme (`sessionTheme`), applied in every state; null for none. */
   theme?: ReactNode;
-  /** The running crawl's breadcrumb for this reader (`sessionCrawlCrumb`); "Free audit" when absent. */
+  /**
+   * The breadcrumb for this reader on the running and the stopped page (`sessionCrawlCrumb`);
+   * "Free audit" when absent.
+   */
   crumb?: CrawlCrumb;
   /** Milliseconds since the epoch: whether a deferred check's resume time has passed. */
   now?: number;
@@ -252,6 +264,11 @@ export function CheckPage({
   );
 }
 
+/**
+ * A kept check is read only by a member of its account, so its reader is signed in and the server
+ * draws the signed-in header (as `ResultShell` does). For any other check the header looks for a
+ * session itself, in the browser (HeaderSlot).
+ */
 function checkBody(read: CheckRead, now: number, crumb?: CrawlCrumb) {
   if (read.state === 'waiting' && read.status === 'deferred') {
     // What finished, labelled partial, with when the rest resumes, and the running page's Cancel
@@ -262,6 +279,8 @@ function checkBody(read: CheckRead, now: number, crumb?: CrawlCrumb) {
         <StoppedCrawl
           view={stoppedOf(read, now)}
           cancel={<DeferredCancel checkId={read.checkId} />}
+          signedIn={read.kept}
+          crumb={crumb}
         />
         <ResumeWatch until={read.deferredUntil} />
       </>
@@ -281,12 +300,21 @@ function checkBody(read: CheckRead, now: number, crumb?: CrawlCrumb) {
         stored={stored}
         jobs={read.progress?.jobs ?? null}
         startedAt={read.startedAt}
+        {...(read.place !== undefined ? { place: read.place } : {})}
+        signedIn={read.kept}
+        followUp={!read.kept}
         {...(crumb ? { crumb } : {})}
       />
     );
   }
   if (read.state !== 'ready') {
-    return <StoppedCrawl view={stoppedOf(read, now)} />;
+    return (
+      <StoppedCrawl
+        view={stoppedOf(read, now)}
+        signedIn={read.state === 'failed' ? read.kept : false}
+        crumb={crumb}
+      />
+    );
   }
   const data = resultOf(read);
   const siteId = read.dataset.checks.find((c) => c.id === read.checkId)?.site_id;

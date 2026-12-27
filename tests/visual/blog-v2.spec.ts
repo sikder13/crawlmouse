@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { test, expect, type Page } from './pw';
-import { KEPT_PAGES, SCHEMES, fitViewportToPage, openPreview } from './pages';
+import { KEPT_PAGES, SCHEMES, fitViewportToPage, openPreview, settleAnimations } from './pages';
 
 /**
  * Issue #424 (Phase 1a): the blog, research, post, guides and author pages, drawn natively on v2.
@@ -13,6 +13,8 @@ import { KEPT_PAGES, SCHEMES, fitViewportToPage, openPreview } from './pages';
  * - Layout at all six widths: no horizontal page scroll, and a table wider than its column scrolls
  *   inside its own box.
  * - Reduced motion: nothing runs longer than 0.01 ms.
+ * - Cards (issue #535): no box shadow; hover and focus each change the hairline and the surface, and
+ *   move nothing. One featured post on /blog, across the grid.
  * - axe in both themes: no violation. Focus: a link in the content shows a visible outline.
  *
  * Fonts and weights are fonts.spec.ts's.
@@ -108,6 +110,82 @@ test.describe('blog v2: reduced motion', () => {
       expect(long).toEqual([]);
     });
   }
+});
+
+/** Each card's box and paint, and the page's height. */
+const cardsOf = (page: Page) =>
+  page.evaluate(() => ({
+    height: document.documentElement.scrollHeight,
+    cards: Array.from(document.querySelectorAll('[data-v2-blog-content] main ul > li'))
+      .filter((li) => li.querySelector(':scope > a'))
+      .map((li) => {
+        const b = li.getBoundingClientRect();
+        const s = getComputedStyle(li);
+        return {
+          box: [b.left + scrollX, b.top + scrollY, b.width, b.height].map((n) => Math.round(n)),
+          shadow: s.boxShadow,
+          line: s.borderTopColor,
+          lineWidth: s.borderTopWidth,
+          surface: s.backgroundColor,
+        };
+      }),
+  }));
+
+for (const colorScheme of SCHEMES) {
+  for (const width of [390, 1280] as const) {
+    test.describe(`blog v2 cards ${width}px ${colorScheme}`, () => {
+      test.use({ viewport: { width, height: HEIGHT }, colorScheme });
+      for (const p of BLOG_PAGES.filter((k) =>
+        ['blog', 'blog-research', 'guides'].includes(k.slug),
+      )) {
+        test(`${p.name}: no shadow; hover and focus show on a card and move nothing`, async ({
+          page,
+        }) => {
+          await openPreview(page, p.v2);
+          const rest = await cardsOf(page);
+          expect(rest.cards.length).toBeGreaterThan(0);
+          const links = page.locator('[data-v2-blog-content] main ul > li > a');
+          // The first card (the featured one on a list of posts) and the last, an ordinary one.
+          for (const at of new Set([0, rest.cards.length - 1])) {
+            const link = links.nth(at);
+            const states = {
+              hover: () => link.hover(),
+              focus: () => link.focus(),
+            };
+            for (const [state, enter] of Object.entries(states)) {
+              await enter();
+              await settleAnimations(page);
+              const now = await cardsOf(page);
+              expect(now.cards[at]!.line, `${state}: hairline`).not.toBe(rest.cards[at]!.line);
+              expect(now.cards[at]!.surface, `${state}: surface`).not.toBe(rest.cards[at]!.surface);
+              expect(now.height, `${state}: page height`).toBe(rest.height);
+              expect(now.cards.map((c) => c.box)).toEqual(rest.cards.map((c) => c.box));
+              for (const c of [...rest.cards, ...now.cards]) {
+                expect(c.shadow).toBe('none');
+                expect(c.lineWidth).toBe('1px');
+              }
+              await page.mouse.move(0, 0);
+              await link.blur();
+              await settleAnimations(page);
+            }
+          }
+        });
+      }
+    });
+  }
+}
+
+test('blog v2: /blog has one featured post, wider than the rest and on its own surface', async ({
+  page,
+}) => {
+  const blog = BLOG_PAGES.find((p) => p.slug === 'blog');
+  test.skip(!blog, 'the blog is in another part');
+  await page.setViewportSize({ width: 1280, height: HEIGHT });
+  await openPreview(page, blog!.v2);
+  await expect(page.locator('[data-v2-featured-post]')).toHaveCount(1);
+  const [featured, next] = (await cardsOf(page)).cards;
+  expect(featured!.box[2]).toBeGreaterThan(next!.box[2]! * 1.9);
+  expect(featured!.surface).not.toBe(next!.surface);
 });
 
 const AXE = createRequire(

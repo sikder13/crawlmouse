@@ -235,6 +235,11 @@ describe('requestCheck (D13)', () => {
     expect(await at({})).toBe(GRADE_VERSION);
     expect(await at({ V2_AI_LETTER_THREE_PARTS: '1' })).toBe('2.2.0');
     expect(await at({ V2_AI_LETTER_THREE_PARTS: '1', V2_READABLE_POINT: '1' })).toBe('2.3.0');
+    // V2_FAIR_RULES=1 counts only with both of the others (issue #595)
+    expect(await at({ V2_FAIR_RULES: '1', V2_READABLE_POINT: '1' })).toBe('2.1.0');
+    expect(
+      await at({ V2_FAIR_RULES: '1', V2_AI_LETTER_THREE_PARTS: '1', V2_READABLE_POINT: '1' }),
+    ).toBe('2.4.0');
   });
 
   it('writes the queued row and the event the run reads', async () => {

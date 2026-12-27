@@ -42,6 +42,8 @@ export interface GradeInput {
   /** robots.txt as read: '' when the site has none, null when it could not be read. */
   robots_txt: string | null;
   refusal: TechnicalSeoInput['refusal'];
+  /** Set at the fair-rules grade version (build/grade-versions.ts); left out, graded as before. */
+  fair_rules?: true;
 }
 
 /** The inputs each AI readability component is computed from. */
@@ -100,6 +102,7 @@ export function gradeCheck(input: GradeInput): Grades {
     detections: input.structure,
     refusal: input.refusal,
     added_links: [],
+    ...(input.fair_rules && { fair_rules: true as const }),
   };
   const content = aggregateContent(
     graded.map((p) => ({
@@ -112,6 +115,7 @@ export function gradeCheck(input: GradeInput): Grades {
     schemaOrg(
       graded.flatMap((p) => input.content.get(p.url) ?? []),
       graded.filter((p) => !input.content.has(p.url)).length,
+      input.fair_rules,
     ),
     contentSignals(input.robots_txt),
   ];

@@ -34,6 +34,9 @@ export function countingWords(check: Check): {
   const present = counting.filter((k) =>
     check.signals.some((s) => s.signal === k && s.state === 'detected'),
   ).length;
+  const untested = counting.some((k) =>
+    check.signals.some((s) => s.signal === k && s.state === 'indeterminate'),
+  );
   const title =
     present === n
       ? n === 1
@@ -42,7 +45,7 @@ export function countingWords(check: Check): {
           ? 'Both signals that count are present.'
           : `All ${numberWord(n)} signals that count are present.`
       : n === 1
-        ? 'The one signal that counts is missing.'
+        ? `The one signal that counts ${untested ? 'was not tested' : 'is missing'}.`
         : `${capitalise(numberWord(present))} of the ${numberWord(n)} signals that count ${plural(present, 'is', 'are')} present.`;
   return {
     title,

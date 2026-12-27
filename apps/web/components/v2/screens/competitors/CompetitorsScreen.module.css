@@ -8,7 +8,8 @@
   padding: 14px 16px 8px;
 }
 
-.host {
+/* Two classes, so it outranks Heading's own size whichever stylesheet loads last. */
+.head .host {
   font-size: var(--v2-text-ui);
   overflow-wrap: anywhere;
 }

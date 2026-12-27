@@ -6,11 +6,10 @@
  */
 import { AI_READABILITY_LABEL, ANONYMOUS_VISIBLE_MS } from './result-constants';
 import { openFix, type OpenFixView } from './segment/fixes';
-import { jobLinesOf, jobSentence, jobsOf, unfinishedJobs } from './jobs';
+import { endedJobSentence, jobLinesOf, jobsOf, unfinishedJobs } from './jobs';
 import { CHANGES_LOG_COPY } from '../copy/changes-log';
 import {
   instant,
-  scoredCrawlersMeasured,
   type Change,
   type Check,
   type CrawlerResult,
@@ -30,6 +29,7 @@ import {
   NO_EFFECT_SHORT,
   pagesReadable,
 } from './effect-headline';
+import { groupByType, groupTitle } from './fix-groups';
 import { openFixes, type FixPlan } from './free-fixes';
 import { listedChanges } from './listed-changes';
 import { noFixKind, noPageServed, servedWord } from './no-fix-card';
@@ -48,12 +48,13 @@ import type { LayoutNode, Point } from '../map-layout';
 import type { SegmentKey } from './segment/frame';
 import { linksFacts } from './segment/links-facts';
 import { countingWords } from './segment/signal-count';
+import { aiEstimate, aiEstimateSentence, aiWithheldLine } from './ai-estimate';
+import { hasTextShare, NO_TEXT_SHARE, textWithoutJsLine } from './text-share';
 import {
   EDGE_PILL,
   EDGE_SENTENCE,
   aiLetterBasis,
   aiSummary,
-  aiWithheldSummary,
   NOT_YET_IN_THE_SCORE,
   partsNotInScore,
   isAi,
@@ -89,6 +90,15 @@ export interface GradeView {
    * `total_from`); null otherwise, and for Technical SEO.
    */
   basis: string | null;
+  /**
+   * The letter is an estimate between two others (`aiEstimate`), which the screens tag; absent for a
+   * grade the check gave, or one its lowest and highest totals agree on.
+   */
+  estimated?: true;
+  /** An estimate's lowest and highest letters, and the line that names them, which is its `summary`. */
+  low?: string;
+  high?: string;
+  note?: string;
 }
 
 export interface CoverageView {
@@ -156,14 +166,23 @@ export interface DoorView {
 }
 
 export interface FixRowView {
+  /** The id of the row's first fix, or `rest` for the last grouped row. */
   key: string;
+  /**
+   * The row's place in the list, by fix: "4", or "4–9" for a row that stands for the fixes at those
+   * places. A row whose fixes are not next to each other gives the place of its first.
+   */
+  place: string;
   title: string;
   scope: string | null;
   points: string;
   /** The fix's effort as stored (`effortWords`); null for a grouped row or a fix with none. */
   effort: string | null;
   open: boolean;
+  /** How many fixes the row stands for: more than 1 for the findings of one type (fix-groups.ts). */
   count: number;
+  /** How many of the fixes the row stands for are experimental: the row labels them. */
+  experimental: number;
   href: string;
 }
 
@@ -188,15 +207,22 @@ export interface CrawlerRowView {
 
 export interface ResultView {
   state: 'result';
-  variant: 'issues' | 'clean' | 'withheld';
+  /** `estimated`: the check withheld its AI readability letter and the view shows an estimate. */
+  variant: 'issues' | 'clean' | 'withheld' | 'estimated';
   domain: string;
   crawledLine: string;
   /**
    * A partial check's jobs, one sentence each (owner rule R2): "Crawl: done, 96 of 140 pages",
-   * "Crawler tests: not finished, 12 of 40 pages tested". Null for a finished check, whose crawled
-   * line already says every page was read.
+   * "Crawler tests: not finished, 12 of 40 pages tested"; a crawl that met its page cap names the cap
+   * (`endedJobSentence`). Null for a finished check, whose crawled line already says every page was
+   * read.
    */
   jobs: string[] | null;
+  /**
+   * The crawl read one page and its HTML holds no text before JavaScript runs (issue #594, A7): the
+   * headline says so and the decision's verdict gives the page's words. False for any other check.
+   */
+  emptyPage: boolean;
   crawledAt: string;
   /** When an unkept result expires, as a timestamp; null once kept. */
   keptUntil: string | null;
@@ -257,8 +283,20 @@ export interface ResultView {
     needsReview: { id: string; reasons: ReviewReason[] }[];
     opportunities: string[];
   };
-  fixes: { total: number; open: number; pro: number; rows: FixRowView[] } | null;
+  fixes: {
+    total: number;
+    open: number;
+    pro: number;
+    /** "3 open free · 5 with Pro" on the Free plan; "8 open" on a paid plan or a trial. */
+    summary: string;
+    rows: FixRowView[];
+  } | null;
   crawlers: CrawlerRowView[] | null;
+  /**
+   * Under the crawler table when no row holds a text share, whose column is then not drawn
+   * (`hasTextShare`): the site's own share; null when a row holds one or the site's was not measured.
+   */
+  textLine: string | null;
   map: {
     /** False when pages answered and none was served: there is no link map to offer. */
     served: boolean;
@@ -268,9 +306,11 @@ export interface ResultView {
     orphans: number | null;
     /** Where the map door opens: the link-map explorer. */
     href: string;
+    /** A drawing was stored and it shows a single dot, so the door leaves it out (`drawsMap`). */
+    dot?: true;
   } & (
     | { nodes: LayoutNode[]; positions: Record<string, Point> }
-    /** No drawing was stored for the check, so the door has no thumbnail. */
+    /** No drawing was stored for the check, or one that shows a single dot: no thumbnail. */
     | { nodes: null; positions: null }
   );
 }
@@ -304,9 +344,12 @@ function grade(
   fixes: readonly Fix[],
   isOpen: (f: Fix) => boolean,
   notServed: boolean,
+  paid: boolean,
 ): [GradeView, GradeView] {
   const t = check.technical_seo!;
   const ai = check.ai_readability!;
+  const estimate = aiEstimate(check);
+  const note = estimate ? aiEstimateSentence(estimate, paid) : '';
   return [
     {
       label: 'Technical SEO',
@@ -319,25 +362,41 @@ function grade(
         : seoSummary(check, fixes, isOpen),
       basis: null,
     },
-    ai.withheld
+    estimate
       ? {
           label: AI_READABILITY_LABEL,
-          letter: null,
-          score: null,
-          tone: 'default',
-          withheld: true,
-          summary: aiWithheldSummary(check, scoredCrawlersMeasured(check.crawlers)),
-          basis: aiLetterBasis(ai),
-        }
-      : {
-          label: AI_READABILITY_LABEL,
-          letter: ai.grade,
-          score: ai.total,
-          tone: toneOf(ai.grade),
+          letter: estimate.letter,
+          score: estimate.score,
+          tone: toneOf(estimate.letter),
           withheld: false,
-          summary: aiSummary(check),
+          summary: note,
           basis: aiLetterBasis(ai),
-        },
+          ...(estimate.estimated && {
+            estimated: true as const,
+            low: estimate.low.letter,
+            high: estimate.high.letter,
+            note,
+          }),
+        }
+      : ai.withheld
+        ? {
+            label: AI_READABILITY_LABEL,
+            letter: null,
+            score: null,
+            tone: 'default',
+            withheld: true,
+            summary: aiWithheldLine(check),
+            basis: aiLetterBasis(ai),
+          }
+        : {
+            label: AI_READABILITY_LABEL,
+            letter: ai.grade,
+            score: ai.total,
+            tone: toneOf(ai.grade),
+            withheld: false,
+            summary: aiSummary(check),
+            basis: aiLetterBasis(ai),
+          },
   ];
 }
 
@@ -563,8 +622,8 @@ function structureDoor(
  * Broken links and page basics: the pages that answer an error, the redirects, and the titles and
  * meta descriptions that are missing or shared, as segment/links-facts.ts reads them from the record.
  */
-function linksDoor(d: ViewDataset, check: Check): DoorView {
-  const f = linksFacts(d, check);
+function linksDoor(d: ViewDataset, check: Check, linksUncounted: boolean): DoorView {
+  const f = linksFacts(d, check, { uncounted: linksUncounted });
   return {
     title: 'Broken links and page basics',
     pill: f.pill,
@@ -1197,7 +1256,7 @@ export function effortWords(f: Pick<Fix, 'effort'>): string | null {
     : `${numberWord(f.effort.templates)} ${plural(f.effort.templates, 'template', 'templates')}, ${numberWord(f.effort.deploys)} ${plural(f.effort.deploys, 'deploy', 'deploys')}`;
 }
 
-function fixFirstBody(check: Check, f: Fix, siteFixes: readonly Fix[]): string {
+function fixFirstBody(check: Check, f: Fix, siteFixes: readonly Fix[], plan: FixPlan): string {
   const causes = [
     ...new Set(
       f.crawler_uas
@@ -1211,12 +1270,15 @@ function fixFirstBody(check: Check, f: Fix, siteFixes: readonly Fix[]): string {
   const ai = check.ai_readability!;
   const seo = check.technical_seo!.score;
   const h = effectHeadline(f, siteFixes);
+  const estimate = aiEstimate(check);
   const withheldBy = ai.withheld_reasons[0];
   const effect =
     h.kind === 'ai'
-      ? ai.withheld
-        ? `${withheldBy ? AI_WAITING[withheldBy] : 'AI readability is not graded yet'}.`
-        : `AI readability ${ai.total} → ${scoreAfter(ai.total, h.points)}, estimated.`
+      ? estimate
+        ? `AI readability about ${estimate.score} → ${scoreAfter(estimate.score, h.points)}, estimated.`
+        : ai.withheld
+          ? `${withheldBy ? AI_WAITING[withheldBy] : 'AI readability is not graded yet'}.`
+          : `AI readability ${ai.total} → ${scoreAfter(ai.total, h.points)}, estimated.`
       : h.kind === 'waiting'
         ? `${h.sentence}.`
         : h.kind === 'no_effect'
@@ -1229,7 +1291,10 @@ function fixFirstBody(check: Check, f: Fix, siteFixes: readonly Fix[]): string {
                 ? 'Technical SEO is not graded for this audit, so no change to it is estimated.'
                 : `Technical SEO ${seo} → ${scoreAfter(seo, h.points)}, estimated.`;
   // The steps are named only where a packet was written; a fix with none ends at its effect.
-  const open = f.packet ? ' The steps and the evidence are open, free.' : '';
+  // Only the Free plan is told they are free: a paid plan or a trial opens every fix.
+  const open = f.packet
+    ? ` The steps and the evidence are open${plan === 'free' ? ', free' : ''}.`
+    : '';
   return `${what ? `${capitalise(what)}. ` : ''}${effect}${open}`.trim();
 }
 
@@ -1239,6 +1304,22 @@ function statesCount(title: string, n: number): boolean {
   return numbers.some((x) => Number(x.replace(/,/g, '')) === n);
 }
 
+const experimentalIn = (fixes: readonly Fix[]): number =>
+  fixes.filter((f) => f.recommendation_class === 'experimental').length;
+
+/** The note beside the fixes heading. "Free" is said to a reader on the Free plan only. */
+function fixesSummary(open: number, pro: number, plan: FixPlan): string {
+  if (plan !== 'free') return `${open} open`;
+  return `${open} open free${pro ? ` · ${pro} with Pro` : ''}`;
+}
+
+/** The places of `fixes` in `listed`, as a row gives them (`FixRowView.place`). */
+function placeOf(fixes: readonly Fix[], listed: ReadonlyMap<string, number>): string {
+  const first = listed.get(fixes[0]!.id)!;
+  const last = listed.get(fixes.at(-1)!.id)!;
+  return fixes.length > 1 && last - first === fixes.length - 1 ? `${first}–${last}` : `${first}`;
+}
+
 function fixRows(
   fixes: readonly Fix[],
   siteFixes: readonly Fix[],
@@ -1246,13 +1327,15 @@ function fixRows(
   fixHref: (fixId: string) => string,
   /** Where a locked row's "See with Pro" goes: the Pro card of an unkept audit, else the plan page. */
   proHref: string,
+  /** The section page that lists the fixes of a grouped open row; its first fix when there is none. */
+  structureHref: string | null,
 ): FixRowView[] {
   const open = fixes.filter(isOpen);
   const locked = fixes.filter((f) => !isOpen(f));
-  const named = locked.slice(0, 2);
-  const rest = locked.slice(2);
+  const listed = new Map([...open, ...locked].map((f, i) => [f.id, i + 1]));
   const row = (f: Fix, isOpen: boolean): FixRowView => ({
     key: f.id,
+    place: placeOf([f], listed),
     title: f.title,
     // A fix to a whole template says how many pages it affects, unless its title already counts them.
     scope:
@@ -1263,21 +1346,50 @@ function fixRows(
     effort: effortWords(f),
     open: isOpen,
     count: 1,
+    experimental: experimentalIn([f]),
     href: isOpen ? fixHref(f.id) : proHref,
   });
-  const rows = [...open.map((f) => row(f, true)), ...named.map((f) => row(f, false))];
-  if (rest.length === 1) rows.push(row(rest[0]!, false));
-  if (rest.length > 1) {
-    rows.push({
-      key: 'rest',
-      title: `${capitalise(numberWord(rest.length))} more, grouped by type`,
-      scope: null,
-      points: restPoints(rest),
-      effort: null,
-      open: false,
-      count: rest.length,
-      href: proHref,
+  const groupRow = (
+    group: readonly Fix[],
+    own: Pick<FixRowView, 'key' | 'title' | 'open' | 'href'>,
+  ): FixRowView => ({
+    ...own,
+    place: placeOf(group, listed),
+    scope: null,
+    points: restPoints(group),
+    effort: null,
+    count: group.length,
+    experimental: experimentalIn(group),
+  });
+  /** The row of one entry of `groupByType`: a fix alone, or the findings of one type. */
+  const rowOf = (group: readonly Fix[], isOpen: boolean): FixRowView => {
+    const first = group[0]!;
+    if (group.length === 1) return row(first, isOpen);
+    return groupRow(group, {
+      key: first.id,
+      title: groupTitle(group),
+      open: isOpen,
+      href: isOpen ? (structureHref ?? fixHref(first.id)) : proHref,
     });
+  };
+  const lockedGroups = groupByType(locked);
+  const rest = lockedGroups.slice(2);
+  const rows = [
+    ...groupByType(open).map((g) => rowOf(g, true)),
+    ...lockedGroups.slice(0, 2).map((g) => rowOf(g, false)),
+  ];
+  if (rest.length === 1) rows.push(rowOf(rest[0]!, false));
+  if (rest.length > 1) {
+    const others = new Set(rest.flat());
+    const inOrder = locked.filter((f) => others.has(f));
+    rows.push(
+      groupRow(inOrder, {
+        key: 'rest',
+        title: `${capitalise(numberWord(inOrder.length))} more, grouped by type`,
+        open: false,
+        href: proHref,
+      }),
+    );
   }
   return rows;
 }
@@ -1343,8 +1455,22 @@ function crawlerRows(check: Check): CrawlerRowView[] {
           : c.evidence_class === 'declared'
             ? 'robots.txt'
             : 'no standard status',
-    text: c.text_share === null ? 'not measured' : `${percent(c.text_share)}%`,
+    text: c.text_share === null ? NO_TEXT_SHARE : `${percent(c.text_share)}%`,
   }));
+}
+
+/**
+ * Whether a stored drawing shows more than one dot: two pages at two places. docs.github.com's
+ * overview drew a single dot for 500 pages.
+ */
+export function drawsMap(map: Pick<NonNullable<ResultOptions['map']>, 'nodes' | 'positions'>) {
+  const places = new Set(
+    map.nodes.map((n) => {
+      const at = map.positions[n.id];
+      return at ? `${Math.round(at.x)},${Math.round(at.y)}` : 'unplaced';
+    }),
+  );
+  return places.size > 1;
 }
 
 /**
@@ -1405,7 +1531,26 @@ export interface ResultOptions {
    * fix and its evidence unchanged. Omitted, none.
    */
   intentional?: ReadonlySet<string>;
+  /** Ids of the fixes with a packet, where only the first fix's was read (pipeline/load-fixes.ts). */
+  packeted?: ReadonlySet<string>;
+  /** Neither the check nor `link_edges` can say how many pages' links are not all held. */
+  linksUncounted?: boolean;
 }
+
+/**
+ * The check's live fixes in the groups the overview puts them in; the first of `fixNow` is the one it
+ * recommends. AI readability withheld because the edge challenges automation: the edge fix is
+ * confirmed first.
+ */
+export const triageOf = (
+  check: Check,
+  live: readonly Fix[],
+  options: Pick<ResultOptions, 'intentional' | 'packeted'> = {},
+): Triage =>
+  triageFixes(live, {
+    ...options,
+    edgeWithheld: check.ai_readability!.withheld && !aiEstimate(check) && meetsEdge(check),
+  });
 
 /** The doors' order, by the segment each opens. */
 const DOOR_SEGMENTS: readonly SegmentKey[] = [
@@ -1446,6 +1591,8 @@ export function resultView(
     fixHref = () => '#',
     mapHref = '#',
     intentional,
+    packeted,
+    linksUncounted = false,
   }: ResultOptions,
 ): ResultView {
   const check = findCheck(d, checkId);
@@ -1474,16 +1621,25 @@ export function resultView(
     everySectionMeasured: everySectionMeasured(check),
   });
   const notServed = noFix === 'not-served';
-  const grades = grade(check, fixes, isOpen, notServed);
+  const grades = grade(check, fixes, isOpen, notServed, plan !== 'free');
   const coverage = check.coverage!;
   const sampled = sampledCoverage(d, check);
-  const withheld = check.ai_readability!.withheld;
+  // The grade as shown: an estimated one is not withheld, though the stored check is.
+  const withheld = grades[1].withheld;
   const clean = !withheld && fixes.length === 0;
+  // The crawler table stays for a check the engine withheld, estimated or not.
+  const crawlers = clean || check.ai_readability!.withheld ? crawlerRows(check) : null;
   const keptUntil = keptUntilOf(d, check, asFirstSeen);
   const kept = keptUntil === null;
   const cadence = site.schedule ? (CADENCE[site.schedule.cadence] ?? null) : null;
-  // AI readability withheld because the edge challenges automation: the edge fix is confirmed first.
-  const triage = triageFixes(fixes, { intentional, edgeWithheld: withheld && meetsEdge(check) });
+  const triage = triageOf(check, fixes, { intentional, packeted });
+  // The one page of the crawl, when its HTML holds no text before JavaScript runs.
+  const shell =
+    coverage.pages_crawled === 1 &&
+    pageRows.length === 1 &&
+    pageRows[0]!.without_js?.state === 'empty_shell'
+      ? pageRows[0]!.without_js
+      : null;
   // Only a fix that can be reproduced, safely acted on and retested is recommended first, or the
   // edge fix to confirm.
   const head = triage.fixNow[0];
@@ -1494,7 +1650,7 @@ export function resultView(
       : {
           kind: 'fix',
           title: top.title,
-          body: fixFirstBody(check, top, siteFixes),
+          body: fixFirstBody(check, top, siteFixes, plan),
           href: fixHref(top.id),
           ...stepsOf(openFix(top, siteFixes)),
           evidence: evidenceOf(top),
@@ -1510,7 +1666,7 @@ export function resultView(
 
   return {
     state: 'result',
-    variant: withheld ? 'withheld' : clean ? 'clean' : 'issues',
+    variant: withheld ? 'withheld' : grades[1].estimated ? 'estimated' : clean ? 'clean' : 'issues',
     domain: site.host,
     crawledLine: crawledLine(
       check,
@@ -1519,13 +1675,21 @@ export function resultView(
     ),
     jobs:
       check.status === 'partial'
-        ? (jobLinesOf(d, check, (iso) => iso, notFound) ?? []).map(jobSentence)
+        ? (jobLinesOf(d, check, (iso) => iso, notFound) ?? []).map((l) =>
+            endedJobSentence(l, coverage.stopped),
+          )
         : null,
+    emptyPage: shell !== null,
     competitorPrompt: check.crawlers.filter(isAi).some((c) => c.verdict !== 'not_measured'),
     crawledAt: dateTimeUtc(check.finished_at!),
     keptUntil: keptUntil ? dayTimeUtc(keptUntil) : null,
     grades,
-    decision: decisionOf(check, first, top ?? null, sampled),
+    decision: {
+      ...decisionOf(check, first, top ?? null, sampled),
+      ...(shell && {
+        verdict: `${count(shell.raw_words)} of ${count(shell.rendered_words)} ${plural(shell.rendered_words, 'word', 'words')} ${plural(shell.raw_words, 'is', 'are')} in the HTML. The content appears only after JavaScript runs.`,
+      }),
+    },
     first,
     doors: [
       accessDoor(check, fixes, isOpen, sampled),
@@ -1538,7 +1702,7 @@ export function resultView(
         kept && plan !== 'free',
       ),
       structureDoor(check, fixes, isOpen, notServed),
-      linksDoor(d, check),
+      linksDoor(d, check, linksUncounted),
       contentDoor(check, fixes, isOpen),
       signalsDoor(check, notServed),
       changesDoor(d, check, kept, cadence),
@@ -1556,16 +1720,26 @@ export function resultView(
           total: fixes.length,
           open: fixes.filter(isOpen).length,
           pro: fixes.filter((f) => !isOpen(f)).length,
+          summary: fixesSummary(
+            fixes.filter(isOpen).length,
+            fixes.filter((f) => !isOpen(f)).length,
+            plan,
+          ),
           rows: fixRows(
             fixes,
             siteFixes,
             isOpen,
             fixHref,
             kept ? ACCOUNT_ACTIONS.plan.route : '#pro',
+            segmentHref?.('structure') ?? null,
           ),
         }
       : null,
-    crawlers: clean || withheld ? crawlerRows(check) : null,
+    crawlers,
+    textLine:
+      crawlers && !hasTextShare(crawlers)
+        ? textWithoutJsLine(check.without_js?.site_text_share)
+        : null,
     map: {
       served: !noPageServed(statuses),
       pages: coverage.pages_crawled,
@@ -1573,7 +1747,9 @@ export function resultView(
       // With no link read, a zero would read as none found.
       orphans: sectionMeasured(check, 'structure') ? check.structure!.orphan_pages : null,
       href: mapHref,
-      ...(map ? { nodes: map.nodes, positions: map.positions } : { nodes: null, positions: null }),
+      ...(map && drawsMap(map)
+        ? { nodes: map.nodes, positions: map.positions }
+        : { nodes: null, positions: null, ...(map && { dot: true as const }) }),
     },
   };
 }

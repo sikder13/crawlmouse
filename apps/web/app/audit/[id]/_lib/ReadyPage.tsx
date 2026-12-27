@@ -12,7 +12,13 @@ import {
   type FixProofMount,
   type FixTicketView,
 } from '../../../../components/v2/screens/fix/FixScreen';
-import { FIX_PROOF_CARD_COPY, fixProofCard } from '../../../../lib/v2/view/fix-proof-card';
+import {
+  FIX_PROOF_CARD_COPY,
+  fixProofCard,
+  fixProofPreview,
+} from '../../../../lib/v2/view/fix-proof-card';
+import { RETEST_ANCHOR } from '../../../../lib/v2/copy/fix-workspace';
+import { siteUrl } from '../../../../lib/site-url';
 import { pageResultFromRow } from '../../../../lib/v2/pipeline/rows';
 import type { PageResult } from '@crawlmouse/types/v2';
 import { AccessScreen } from '../../../../components/v2/screens/segment/AccessScreen';
@@ -49,6 +55,7 @@ import { signalsView } from '../../../../lib/v2/view/segment/signals';
 import { structureView } from '../../../../lib/v2/view/segment/structure';
 import { checkPageRows, readAudit, siteCheckRows } from './access';
 import type { EdgeRead } from '../../../../lib/v2/pipeline/load';
+import { fixReadOf, type FixRead } from '../../../../lib/v2/pipeline/load-fixes';
 import {
   recheckAfterMark,
   type RecheckAfterMark,
@@ -60,8 +67,12 @@ import { auditPage, viewOptions, type ReadyCheck } from './page-data';
  * The ready check a sub-page of an audit shows. An id that names no readable check is a 404; a
  * check that is not graded (waiting, failed, expired) has one page, the overview, which says so.
  */
-export async function readyAudit(id: string, edges: EdgeRead): Promise<ReadyCheck> {
-  const read = await readAudit(id, edges);
+export async function readyAudit(
+  id: string,
+  edges: EdgeRead,
+  fixes: FixRead = 'all',
+): Promise<ReadyCheck> {
+  const read = await readAudit(id, edges, fixes);
   if (read === null) notFound();
   if (read.state !== 'ready') redirect(auditHrefs(read.checkId).overview as Route);
   return read;
@@ -177,10 +188,15 @@ function ticketOf(
   fixId: string,
   fixType: string,
   title: string,
+  isKept: boolean,
   canEmail: boolean,
   ticketsUsed: number | null,
 ): FixTicketView | null {
-  const data = fixTicket(read.dataset, read.checkId, fixId);
+  // Whole, since a copied ticket is read away from the page. Only a kept audit's fix is retested.
+  const retestHref = isKept
+    ? siteUrl(`${auditHrefs(read.checkId).fix(fixId)}#${RETEST_ANCHOR}`)
+    : null;
+  const data = fixTicket(read.dataset, read.checkId, fixId, retestHref);
   if (!data) return null;
   const cap = TICKETS_PER_ACCOUNT[read.plan];
   let send: ReturnType<typeof emailDeveloperAction> | null = null;
@@ -229,6 +245,7 @@ export function fixOf(
             fixId,
             fix.type,
             view.head.title,
+            isKept,
             isKept && view.packet !== null,
             ticketsUsed,
           )
@@ -288,8 +305,12 @@ export async function FixPage({
   fixId: string;
   notice?: NoticeView | null;
 }) {
-  // The fix page draws no link: it reads no edge.
-  const [read, theme] = await Promise.all([readyAudit(id, 'none'), sessionTheme()]);
+  // The fix page draws no link: it reads no edge. Of the site's fixes it reads its own and those it
+  // names (load-fixes.ts).
+  const [read, theme] = await Promise.all([
+    readyAudit(id, 'none', fixReadOf(fixId)),
+    sessionTheme(),
+  ]);
   // What happened after a mark is read from the site's re-check, which the check's own dataset ends
   // before (journey 6c). Only a kept audit's fix can be marked, so only it is read.
   const own = findCheck(read.dataset, read.checkId);
@@ -349,8 +370,8 @@ export function MapBody({ read, scope }: { read: ReadyCheck; scope: 'hubs' | 'al
 }
 
 export async function MapPage({ id, scope }: { id: string; scope: 'hubs' | 'all' }) {
-  // The link map draws the graph: it reads every edge.
-  const [read, theme] = await Promise.all([readyAudit(id, 'all'), sessionTheme()]);
+  // The link map draws the graph: it reads every edge. It counts and links to fixes, and shows none.
+  const [read, theme] = await Promise.all([readyAudit(id, 'all', 'map'), sessionTheme()]);
   return (
     <>
       {theme ? <SeatTheme theme={theme} /> : null}
@@ -385,7 +406,8 @@ async function proofMount(read: ReadyCheck, fixId: string): Promise<FixProofMoun
     if (card === null && retest === null) return null;
     // Retest is offered on a fix that is live or was re-checked; a locked fix is not.
     const locked = found(read, fixId);
-    return { card, retest: locked ? null : retest };
+    const preview = card === null && !locked ? fixProofPreview(read.dataset, shown, fixId) : null;
+    return { card, retest: locked ? null : retest, preview };
   } catch {
     return null;
   }

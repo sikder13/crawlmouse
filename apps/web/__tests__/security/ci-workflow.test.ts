@@ -167,7 +167,7 @@ describe('the changes job and the jobs it gates', () => {
   // warming, so each shard runs once per share of the routes, on its own runner (tests/visual/part.ts).
   // Two shares were enough until part 1 of shard 2 crossed the same line mid-run (CC-45 question 009:
   // run 44960197647, "approaching the used memory threshold, restarting"), so there are three.
-  describe('the visual shards split the preview routes in six', () => {
+  describe('the visual shards split the preview routes in nine', () => {
     const shard = job('visual-shard') as Job & { strategy?: { matrix?: Record<string, unknown> } };
     const step = (name: string) => {
       const found = (shard.steps ?? []).find((s) => s.name === name);
@@ -177,13 +177,13 @@ describe('the changes job and the jobs it gates', () => {
 
     it('has a part axis of six beside the three shards', () => {
       expect(shard.strategy?.matrix?.shard).toEqual([1, 2, 3]);
-      expect(shard.strategy?.matrix?.part).toEqual([1, 2, 3, 4, 5, 6]);
+      expect(shard.strategy?.matrix?.part).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
     });
 
     it.each(['Visual, layout and accessibility checks', 'Propose baselines from this run'])(
       '"%s" checks the job\'s share, so it proposes for the tests it ran',
       (name) => {
-        expect(step(name).env?.VISUAL_PART).toBe('${{ matrix.part }}/6');
+        expect(step(name).env?.VISUAL_PART).toBe('${{ matrix.part }}/9');
       },
     );
 

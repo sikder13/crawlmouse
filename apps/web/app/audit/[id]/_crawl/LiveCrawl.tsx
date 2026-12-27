@@ -1,7 +1,7 @@
 'use client';
 
 import type { Check } from '@crawlmouse/types/v2';
-import { jobSentence, linesOfJobs } from '../../../../lib/v2/view/jobs';
+import { jobSentence, linesOfJobs, withPagesRead } from '../../../../lib/v2/view/jobs';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { LiveCrawlScreen } from '../../../../components/v2/screens/crawl/CrawlScreen';
@@ -39,12 +39,25 @@ export interface LiveCrawlProps {
   /** When the check started, from its row; null while it is queued. The elapsed time counts from it. */
   startedAt?: string | null;
   /**
-   * Each job of the check as the pipeline stored it (owner rule R2): read with the page, never from
-   * the stream, so the screen says what each job has done even when no stream arrives.
+   * Each job of the check as the pipeline stored it (owner rule R2): read with the page, so the screen
+   * says what each job has done even when no stream arrives. The crawl's page count is the exception:
+   * it is the "Pages read" count drawn above, so the two agree (`withPagesRead`).
    */
   jobs?: NonNullable<Check['progress']>['jobs'] | null;
+  /**
+   * A queued big audit's place in line, as the page last read it. A queued check's stream sends no
+   * frame, so the page is read again every SILENT_MS and the place follows the line.
+   */
+  place?: number | null;
   /** The breadcrumb's first link for this reader (`crawlCrumb`); "Free audit" when absent. */
   crumb?: CrawlCrumb;
+  /** The server knows the reader is signed in; otherwise the header reads the session cookie. */
+  signedIn?: boolean;
+  /**
+   * Whether an address left here gets the day-2 follow-up as well: the ask then says so, and the post
+   * carries `follow_up`, which is what the route enrolls on.
+   */
+  followUp?: boolean;
 }
 
 /** An instant as the job lines give it: the same on the server and in the browser. */
@@ -55,6 +68,10 @@ export const SILENT_MS = 15_000;
 
 /** What the email ask says of the address on a real check: where it goes in this step. */
 export const LIVE_EMAIL_DOES = 'We use that address to send you this result, and for nothing else.';
+
+/** The same where the day-2 follow-up is sent too (issue #529): on an audit no account keeps. */
+export const LIVE_EMAIL_DOES_FOLLOW_UP =
+  'We use that address to send you this result and one follow-up two days later, and for nothing else.';
 
 /** How long after the server refuses a connection the next is tried: doubling, to a minute. */
 export const retryDelayMs = (refusals: number): number =>
@@ -69,7 +86,10 @@ export function LiveCrawl({
   stored = null,
   jobs = null,
   startedAt = null,
+  place = null,
   crumb,
+  signedIn = false,
+  followUp = false,
 }: LiveCrawlProps) {
   const router = useRouter();
   // The page is asked again through the latest router, without the stream reopening when it changes.
@@ -77,7 +97,12 @@ export function LiveCrawl({
   useEffect(() => {
     refresh.current = () => router.refresh();
   }, [router]);
-  const source = useMemo(() => createLiveSource({ now: () => performance.now() }), []);
+  // It starts from the row's stored counts, so the first frame, and the server's, says what is read.
+  const source = useMemo(() => {
+    const s = createLiveSource({ now: () => performance.now() });
+    if (stored) s.stored(stored.pages_crawled, stored.links_found);
+    return s;
+  }, []);
   // When the last frame came, and whether the stored count is what is drawn (note 019).
   const lastFrame = useRef(performance.now());
   // CTO 057.4: whether the stream has given no frame and no accepted connection for longer than
@@ -180,14 +205,14 @@ export function LiveCrawl({
       const res = await fetch(`/api/checks/${checkId}/notify`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify(followUp ? { email, follow_up: true } : { email }),
       });
       if (res.ok) return 'stored';
       if (res.status === 409) return 'ended';
       if (res.status === 429) return 'limited';
       return 'failed';
     },
-    [checkId],
+    [checkId, followUp],
   );
 
   // A refresh hands a new crumb object with the same words: the context changes only when they do.
@@ -212,10 +237,18 @@ export function LiveCrawl({
         onCancel,
         cancelling,
         sendEmail,
-        emailDoes: LIVE_EMAIL_DOES,
-        notices: liveNotices(state, { reconnecting, cancelFailed }),
-        jobs: jobs ? linesOfJobs(jobs, utcClock).map(jobSentence) : [],
+        emailDoes: followUp ? LIVE_EMAIL_DOES_FOLLOW_UP : LIVE_EMAIL_DOES,
+        // In line the stream has nothing to send: its silence is not a lost connection.
+        notices: liveNotices(state, {
+          reconnecting: reconnecting && place === null,
+          cancelFailed,
+        }),
+        jobs: jobs
+          ? linesOfJobs(withPagesRead(jobs, state.pages_crawled), utcClock).map(jobSentence)
+          : [],
         startedAt,
+        place,
+        signedIn,
       }}
     />
   );

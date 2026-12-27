@@ -4,7 +4,7 @@
  * The live page builds the same props in `app/audit/[id]/_lib/ReadyPage.tsx` from a database read;
  * here they come from the fixture through the same view builders.
  *
- * - `open`: the Final-Fix preview's fix on Pro, with its ticket card and the Retest offer.
+ * - `open`: the Final-Fix preview's fix on Pro, as the one path from packet to proof preview (#515).
  * - `resolved`: nahltech.com's orphan fix at the scheduled check that verified it, on Pro.
  * - `reopened`: example-outfitter.com's template fix at the re-check that found it again.
  * - `locked`: the resolved fix on Free, on a site with a second proven fix verified before it, so
@@ -16,7 +16,12 @@ import { findCheck, fixture } from '../../../../lib/v2/fixtures';
 import { TICKET_COPY } from '../../../../lib/v2/copy/ticket';
 import { emailDeveloperAction } from '../../../../lib/v2/view/account-actions';
 import { fixView, type FixPlan, type FixView } from '../../../../lib/v2/view/fix';
-import { FIX_PROOF_CARD_COPY, fixProofCard } from '../../../../lib/v2/view/fix-proof-card';
+import { RETEST_ANCHOR } from '../../../../lib/v2/copy/fix-workspace';
+import {
+  FIX_PROOF_CARD_COPY,
+  fixProofCard,
+  fixProofPreview,
+} from '../../../../lib/v2/view/fix-proof-card';
 import { fixTicket } from '../../../../lib/v2/view/fix-ticket';
 import { FIX_SOURCES, fixIdOf } from './fixes';
 
@@ -99,26 +104,40 @@ function view(d: FixtureDataset, checkId: string, fixId: string, plan: FixPlan) 
   return fixView(d, checkId, fixId, { plan });
 }
 
+/** The Send to developer step on Pro, its Retest link opening this page's own Retest step. */
+function ticketCard(
+  d: FixtureDataset,
+  checkId: string,
+  fixId: string,
+  title: string,
+): FixTicketView {
+  const fix = d.fixes.find((f) => f.id === fixId);
+  const data = fixTicket(d, checkId, fixId, `#${RETEST_ANCHOR}`);
+  if (!fix || !data) throw new Error(`${fixId} has no ticket`);
+  return {
+    data,
+    event: { finding_type: fix.type, surface: 'result', plan: 'pro' },
+    send: emailDeveloperAction(fixId, TICKET_COPY.actions.send, `about: ${title}`),
+    href: null,
+    remaining: null,
+  };
+}
+
 export function fixCardsPreview(state: FixCardState): FixCardsPreview {
   const d = fixture('bad-site');
   switch (state) {
     case 'open': {
       const checkId = FIX_SOURCES['bad-site'].check;
       const fixId = fixIdOf('bad-site');
-      const fix = d.fixes.find((f) => f.id === fixId)!;
       const data = view(d, checkId, fixId, 'pro');
-      const ticket = fixTicket(d, checkId, fixId);
-      if (!ticket) throw new Error(`${fixId} has no ticket`);
       return {
         data,
-        ticket: {
-          data: ticket,
-          event: { finding_type: fix.type, surface: 'result', plan: 'pro' },
-          send: emailDeveloperAction(fixId, TICKET_COPY.actions.send, `about: ${data.head.title}`),
-          href: null,
-          remaining: null,
+        ticket: ticketCard(d, checkId, fixId, data.head.title),
+        proof: {
+          card: null,
+          retest: retestOffer(fixId, false),
+          preview: fixProofPreview(d, findCheck(d, checkId), fixId),
         },
-        proof: { card: null, retest: retestOffer(fixId, false) },
       };
     }
     case 'resolved':
@@ -130,15 +149,17 @@ export function fixCardsPreview(state: FixCardState): FixCardsPreview {
           retest: retestOffer(RESOLVED.fix, true),
         },
       };
-    case 'reopened':
+    case 'reopened': {
+      const data = view(d, REOPENED.check, REOPENED.fix, 'pro');
       return {
-        data: view(d, REOPENED.check, REOPENED.fix, 'pro'),
-        ticket: null,
+        data,
+        ticket: ticketCard(d, REOPENED.check, REOPENED.fix, data.head.title),
         proof: {
           card: proofCard(d, REOPENED.check, REOPENED.fix, 'pro'),
           retest: retestOffer(REOPENED.fix, true),
         },
       };
+    }
     case 'locked': {
       const two = withSecondProof(d);
       return {

@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { runSqlFile } from './run-sql-file';
 
 /**
  * What a report's recipient refused, on a real Postgres with the product's own writers of a client's
@@ -70,7 +71,7 @@ async function migrated(admin: Sql, name: string, edit: (sql: string) => string 
     await sql.unsafe(shim).simple();
     for (const f of migrationFiles()) {
       const text = readMigration(f);
-      await sql.unsafe(f === MIGRATION ? edit(text) : text).simple();
+      await runSqlFile(sql, f === MIGRATION ? edit(text) : text);
     }
     return sql;
   } catch (e) {

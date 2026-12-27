@@ -12,6 +12,9 @@
  * lineages, usage_events, withheld and engine_derived are left empty; the account's API keys and
  * brand are passed to `accountFromRow` as none, since no view here reads them.
  *
+ * A fix's packet is not read (issue #567): each fix comes back with `packet: null`. Trial ending counts
+ * the fixes that have one, and its page reads which do (`packetedFixIds`, fix-rows.ts).
+ *
  * Which client reads what, as CC-26b's loader does. The caller's own client reads the account, its
  * seats and site scopes, its subscription, its alert rules and reports, and the ids of its live
  * sites; row security decides each. The service role then reads, for those site ids only, the site
@@ -26,16 +29,10 @@ import {
   type Report,
 } from '@crawlmouse/types/v2';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import {
-  changeFromRow,
-  checkFromRow,
-  fixEventFromRow,
-  fixFromRow,
-  instantFromDb,
-  siteFromRow,
-} from '../pipeline/rows';
+import { changeFromRow, checkFromRow, instantFromDb, siteFromRow } from '../pipeline/rows';
 import type { CheckReader } from '../pipeline/types';
 import { cardFor, type CardsOnFile } from './card';
+import { eventsOfFixes, fixesWithoutPackets } from './fix-rows';
 import { sitesInScope } from '../agency/guard';
 import { agencyTrialConsentAt } from './trial-consent';
 import { accountFromRow, seatsFromRows } from './rows';
@@ -188,13 +185,13 @@ export async function loadSettingsDataset(
   if (ownerUser === null) throw new Error(`loadSettingsDataset: no user for ${accountId}'s owner`);
   const trialConsentAt = await agencyTrialConsentAt(admin, accountRow);
 
-  const [siteRows, schedules, checkRows, fixRows, changeRows, siteRules, reportRows] =
+  const [siteRows, schedules, checkRows, fixes, changeRows, siteRules, reportRows] =
     siteIds.length > 0
       ? await Promise.all([
           records.rows('sites', 'id', siteIds),
           records.rows('report_schedules', 'site_id', siteIds),
           records.rows('checks', 'site_id', siteIds),
-          records.rows('site_fixes', 'site_id', siteIds),
+          fixesWithoutPackets(records, siteIds),
           records.rows('changes', 'site_id', siteIds),
           rows(
             'alert_rules read',
@@ -206,13 +203,7 @@ export async function loadSettingsDataset(
           ),
         ])
       : [[], [], [], [], [], [], []];
-  const eventRows = fixRows.length
-    ? await records.rows(
-        'fix_events',
-        'fix_id',
-        fixRows.map((f) => f.id as string),
-      )
-    : [];
+  const fixEvents = await eventsOfFixes(records, fixes);
 
   const scheduleOf = new Map(schedules.map((r) => [r.site_id, r]));
   const asOf = now.toISOString();
@@ -241,8 +232,8 @@ export async function loadSettingsDataset(
     page_results: [],
     link_edges: [],
     access_tests: [],
-    fixes: fixRows.map(fixFromRow),
-    fix_events: eventRows.map(fixEventFromRow),
+    fixes,
+    fix_events: fixEvents,
     changes: changeRows.map(changeFromRow),
     alert_rules: [...accountRules, ...siteRules].map(alertRuleFromRow),
     reports: reportRows.map(reportFromRow),

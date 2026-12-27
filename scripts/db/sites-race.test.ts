@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { runSqlFile } from './run-sql-file';
 
 /**
  * Two real transactions racing in migration 20261112000001's section A, on a real Postgres:
@@ -74,7 +75,7 @@ async function migrated(admin: Sql, name: string, edit?: Edit) {
     throw new Error(`the lock to remove is not in ${MIGRATION} or a later migration`);
   for (const f of files) {
     const text = readMigration(f);
-    await sql.unsafe(f === target ? text.replace(edit!.lock, edit!.replacement) : text).simple();
+    await runSqlFile(sql, f === target ? text.replace(edit!.lock, edit!.replacement) : text);
   }
   return sql;
 }

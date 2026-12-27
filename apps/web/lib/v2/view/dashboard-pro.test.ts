@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { fixture } from '../fixtures';
 import { fixesAsOf } from '../dataset-lookups';
+import { estimateRecord, PARTS } from './ai-estimate-records';
 import { proDashboardView } from './dashboard-pro';
 import { PRO_DASHBOARD_COPY } from '../copy/dashboard-pro';
 
@@ -118,6 +119,24 @@ describe('Sites table', () => {
     });
     const row = at(d.as_of, d).sites.rows.find((r) => r.host === 'new.example')!;
     expect(row.actions.map((a) => a.label)).toEqual(['Report', 'Run check', 'Monitoring']);
+  });
+
+  it('adds no action for a cancelled check (issue #565)', () => {
+    const d = structuredClone(bad);
+    const row = () => at(d.as_of, d).sites.rows[0]!;
+    const before = row().actions;
+    d.checks.push({
+      ...structuredClone(d.checks.find((c) => c.status === 'finished')!),
+      id: 'c0000000-0000-4000-8000-0000000000e9',
+      site_id: d.sites[0]!.id,
+      status: 'failed',
+      failure_reason: 'canceled',
+      queued_at: d.as_of,
+      started_at: d.as_of,
+      finished_at: d.as_of,
+      tested_at: null,
+    });
+    expect(row().actions).toEqual(before);
   });
 
   it('heads the table with the last and next check days', () => {
@@ -756,6 +775,14 @@ describe('No AI readability letter', () => {
         },
       ],
     });
+    // With a grade to estimate there is a letter to show, so the card is not this one (issue #594).
+    const shown = structuredClone(d);
+    const estimated = shown.checks.find((x) => x.id === c.id)!;
+    Object.assign(estimated, estimateRecord(PARTS.ANGULAR));
+    expect(
+      proDashboardView(shown, { accountId: acct.id, now: '2026-10-28T19:20:00Z' }).headline
+        .situation,
+    ).not.toBe('aiwithheld');
     // A week later it is not this week's news.
     expect(
       proDashboardView(d, { accountId: acct.id, now: '2026-11-04T19:14:00Z' }).headline.situation,

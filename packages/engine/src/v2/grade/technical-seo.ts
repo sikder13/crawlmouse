@@ -22,6 +22,11 @@
  * score by 40/45. A record that could not decide marks no URL, so its URLs count clean (this module's
  * reading; the old mean dropped such a measure).
  *
+ * Under the fair rules (`fair_rules`, issue #595) an hreflang record marks its URLs only when at least
+ * one of its cluster's conditions is error tier (hreflang-gaps.ts HREFLANG_TIER): a cluster that only
+ * misses self-references or an `x-default` is reported and costs nothing. Every other defect above is
+ * error tier and counts as before.
+ *
  * The 5.1a refusal is v1's `decideRefusal`, on the same evidence: a refused grade has no score.
  */
 import type { LinkEdge, PageResult, TechnicalSeo } from '@crawlmouse/types/v2';
@@ -30,6 +35,7 @@ import { deriveGradeInputs, gradeInputsFrom } from '../../grade-inputs.js';
 import { buildGraph } from '../../graph.js';
 import { decideRefusal, type RefusalEvidence } from '../../refusal.js';
 import { subjectOfKey } from '../detectors/fingerprint.js';
+import { hasHreflangError } from '../detectors/hreflang-gaps.js';
 import type { Detection } from '../detectors/types.js';
 import { round } from './numbers.js';
 import { SEO_WEIGHTS } from './weights.js';
@@ -49,10 +55,13 @@ export interface TechnicalSeoInput {
   /** The homepage is served for JavaScript to fill in: v1's orphan suppression applies. */
   homepage_client_rendered: boolean;
   /** CC-16's records for this check. */
-  detections: readonly Pick<
+  detections: readonly (Pick<
     Detection,
     'type' | 'state' | 'fingerprint' | 'key' | 'affected_urls'
-  >[];
+  > &
+    Partial<Pick<Detection, 'conditions'>>)[];
+  /** Set at the fair-rules grade version: an hreflang cluster with no error-tier condition marks no URL. */
+  fair_rules?: true;
   /** What `decideRefusal` reads that the records do not carry. */
   refusal: Pick<RefusalEvidence, 'excludedPageCount' | 'estimateSource' | 'crawlTruncated'>;
   /**
@@ -71,14 +80,23 @@ export const isGraded = (p: Pick<PageResult, 'kind' | 'status_code' | 'is_html'>
  * canonical are the record's subject (its key); a pagination or hreflang record's subject is a
  * template or a cluster, so the URLs are its affected pages: the repeated pages, and the URLs the
  * hreflang detector marks (hreflang-gaps.ts says which URL carries each defect).
+ *
+ * With `fairRules`, an hreflang record is read by cluster: it gives every marked URL when any of its
+ * conditions is error tier, and none when none is. The record holds its cluster's conditions as a
+ * union, with no page-to-condition map.
  */
-export function defectUrls(d: Pick<Detection, 'type' | 'key' | 'affected_urls'>): string[] {
+export function defectUrls(
+  d: Pick<Detection, 'type' | 'key' | 'affected_urls'> & Partial<Pick<Detection, 'conditions'>>,
+  fairRules = false,
+): string[] {
   switch (d.type) {
     case 'redirect_chain':
     case 'canonical_mismatch':
       return [subjectOfKey(d.key)];
-    case 'duplicate_pagination':
     case 'hreflang_gap':
+      if (fairRules && d.conditions !== undefined && !hasHreflangError(d.conditions)) return [];
+      return [...d.affected_urls];
+    case 'duplicate_pagination':
       return [...d.affected_urls];
     default:
       return [];
@@ -101,7 +119,7 @@ export function defectivePages(input: TechnicalSeoInput): string[] {
   const marked = new Set(input.pages.filter(lacksTitle).map((p) => p.url));
   for (const d of input.detections) {
     if (d.state === 'detected' && types.includes(d.type))
-      for (const u of defectUrls(d)) marked.add(u);
+      for (const u of defectUrls(d, input.fair_rules)) marked.add(u);
   }
   return input.pages.flatMap((p) => (marked.has(p.url) ? [p.url] : [])).sort();
 }

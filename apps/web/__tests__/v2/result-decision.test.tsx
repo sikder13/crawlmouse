@@ -68,7 +68,7 @@ describe('top finding', () => {
     }
   });
 
-  it('the finding card carries its evidence snippet and the three controls', () => {
+  it('the finding card carries its evidence snippet and the ticket control', () => {
     if (v.first.kind !== 'fix') throw new Error('expected a fix');
     const card = doc.getElementById('fix1')!;
     const snippet = card.querySelector('[data-v2-evidence-snippet]');
@@ -82,9 +82,28 @@ describe('top finding', () => {
       (a) => a.textContent === FINDING_CONTROLS.ticket,
     )!;
     expect(ticket.getAttribute('href')).toBe(v.first.href);
-    const disabled = [...controls.querySelectorAll('button[disabled]')].map((b) => b.textContent);
-    expect(disabled).toEqual([FINDING_CONTROLS.intentional, FINDING_CONTROLS.retest]);
-    expect(text(controls)).toContain(FINDING_CONTROLS.waiting);
+  });
+
+  it('draws no control that does nothing (issue #594, A4)', () => {
+    const card = doc.getElementById('fix1')!;
+    expect(card.querySelectorAll('button[disabled]')).toHaveLength(0);
+    expect(text(card)).not.toMatch(/Mark as intentional|Retest|not available yet/);
+  });
+
+  it('says the fix first and folds the command, closed (issue #594, A2)', () => {
+    if (v.first.kind !== 'fix') throw new Error('expected a fix');
+    const card = doc.getElementById('fix1')!;
+    const fold = card.querySelector('details[data-v2-check-fold]')!;
+    expect(fold.hasAttribute('open')).toBe(false);
+    expect(text(fold.querySelector('summary'))).toBe('Show the check');
+    // Every command, step and exact check of the card is inside the fold.
+    for (const raw of card.querySelectorAll('pre, samp, [data-v2-evidence-snippet]')) {
+      expect(fold.contains(raw)).toBe(true);
+    }
+    const outside = card.cloneNode(true) as Element;
+    outside.querySelector('details[data-v2-check-fold]')!.remove();
+    expect(text(outside)).toContain(v.first.title.replace(/`/g, ''));
+    expect(text(outside)).not.toMatch(/Exact check|curl /);
   });
 
   it('adds no second orange element (rule 3)', () => {

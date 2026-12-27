@@ -475,7 +475,7 @@ export function renderGradeSpec(): string {
       ]),
     ),
     '',
-    'Content Signals: a `Content-Signal:` line in robots.txt naming `search`, `ai-input` or `ai-train` (as a key of its own: at the start of the value or after a space, comma or semicolon) with `yes` or `no`, as a directive or in the comment form Cloudflare writes; robots.txt not read is undecided. schema.org: a graded page carries a typed JSON-LD node; with none marked, it is undecided while a graded page was not fetched, or when there is no graded page. An undecided declaration makes Signals a range.',
+    'Content Signals: a `Content-Signal:` line in robots.txt naming `search`, `ai-input` or `ai-train` (as a key of its own: at the start of the value or after a space, comma or semicolon) with `yes` or `no`, as a directive or in the comment form Cloudflare writes; robots.txt not read is undecided. schema.org: a graded page carries a typed JSON-LD node; with none marked, it is undecided while a graded page was not fetched, or when there is no graded page. At the fair-rules grade version (SPEC 20a) it is absent, not undecided, once `MIN_READ_SHARE` (95 %) or more of the graded pages were read. An undecided declaration makes Signals a range.',
     '',
     '### The grade and withholding',
     '',
@@ -508,6 +508,8 @@ ${table(
 )}
 
 The worker stores a requested URL with its final response's status. A chain the crawl stopped is a 3xx row, outside the numerator already, so its record costs nothing extra; a chain followed to a page answering 200 is a 200 row, and its record takes that URL out of the numerator. In both, one site-wide link to a redirect costs at most one URL (formula rows in technical-seo.test.ts, one per shape). The redirect fix's counterfactual is the fix: links to the redirecting URL point at the final URL, and the redirecting row goes (a stopped chain's row goes and its links stay, since they are not graph edges; a final URL that was not crawled takes the row's place). No fix type clears a linked 404 or a single-hop 301 yet (CC-16b). A page whose title was not read (\`null\`) carries no defect of that kind. ${titleAndDescription()} A record that could not decide marks no URL, so its URLs count as clean; that is this branch's reading (the old formula dropped a measure with nothing decided).
+
+At the fair-rules grade version (SPEC 20a) an \`hreflang_gap\` record marks its URLs only when at least one of its cluster's conditions is error tier (SPEC 16): a cluster that only misses self-references or an \`x-default\` keeps its fix and costs nothing. Every other defect in the table is error tier and counts as it does here.
 
 ${siteWideRedirect()} The refusal is v1's \`decideRefusal\` (SPEC 5.1a), with ${MIN_GRADEABLE_PAGES} graded pages as its floor: a refused grade has no score.`,
     '',

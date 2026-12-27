@@ -1090,15 +1090,29 @@ describe('the Readable-point switch through the steps (CTO note 058)', () => {
     expect(rows.get(CHECK)!.progress!.jobs!.render.total).toBe(graded());
   });
 
-  it('a check at 2.2.0 fails build_failed when the AI-letter switch is off at its build', async () => {
-    await expect(runRecorded({ gradeVersion: '2.2.0' })).rejects.toThrow(
-      'check failed: build_failed',
-    );
-    expect(persisted).toHaveLength(0);
+  const ALL_ON = { V2_READABLE_POINT: '1', V2_AI_LETTER_THREE_PARTS: '1', V2_FAIR_RULES: '1' };
+
+  it('fair rules on with both: a check at 2.4.0 renders from every graded page and builds at 2.4.0', async () => {
+    const { rows } = await runRecorded({ gradeVersion: '2.4.0', env: ALL_ON });
+    expect(built().grade_version).toBe('2.4.0');
+    expect(built().ai_readability!.total_from).toEqual({ access: 40, readable: 30, signals: 10 });
+    expect(rows.get(CHECK)!.progress!.jobs!.render.total).toBe(graded());
   });
 
-  it('a check at 2.1.0 fails build_failed when the switch is off at its build, as a version bump did', async () => {
-    await expect(runRecorded({ gradeVersion: '2.1.0' })).rejects.toThrow(
+  // Issue #595: a check queued on one side of a switch and built on the other keeps its own version.
+  it.each([
+    ['2.3.0', 'the fair rules were turned on', ALL_ON],
+    ['2.4.0', 'every switch was turned off', {}],
+    ['2.2.0', 'the AI-letter switch was turned off', {}],
+    ['2.1.0', 'the Readable-point switch was turned off', {}],
+    [GRADE_VERSION, 'every switch was turned on', ALL_ON],
+  ])('a check at %s builds at it after %s', async (gradeVersion, _change, env) => {
+    await runRecorded({ gradeVersion, env });
+    expect(built().grade_version).toBe(gradeVersion);
+  });
+
+  it('a check at a version this engine does not build fails build_failed', async () => {
+    await expect(runRecorded({ gradeVersion: '1.9.0' })).rejects.toThrow(
       'check failed: build_failed',
     );
     expect(persisted).toHaveLength(0);

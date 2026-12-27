@@ -3,6 +3,7 @@ import { DeferredCancel } from '../../../audit/[id]/_crawl/DeferredCancel';
 import { stoppedOf } from '../../../audit/[id]/_lib/CheckPage';
 import { StoppedCrawl } from '../../../../components/v2/screens/crawl/StoppedCrawl';
 import type { CheckRead } from '../../../../lib/v2/pipeline/public';
+import { crawlCrumb } from '../../../../lib/v2/view/crawl';
 
 /**
  * A check that is not running and has no result, drawn as /audit/[id] draws it (CheckPage's
@@ -53,9 +54,18 @@ const expired = {
   kept: false,
 } as unknown as Extract<CheckRead, { state: 'expired' }>;
 
-export type StoppedPreviewKind = 'paused' | 'failed' | 'expired';
+export type StoppedPreviewKind = 'paused' | 'failed' | 'cancelled-pro' | 'expired';
 
 export function StoppedPreview({ kind }: { kind: StoppedPreviewKind }): ReactElement {
+  if (kind === 'cancelled-pro') {
+    return (
+      <StoppedCrawl
+        view={stoppedOf({ ...failed, reason: 'canceled', cancelled: true, kept: true }, NOW)}
+        signedIn
+        crumb={crawlCrumb('pro')}
+      />
+    );
+  }
   const read = kind === 'paused' ? paused : kind === 'failed' ? failed : expired;
   return (
     <StoppedCrawl

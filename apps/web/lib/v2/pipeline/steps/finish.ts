@@ -18,7 +18,8 @@
  * draft (CC-41 D4, lib/v2/ledger/draft-step.ts), which never fails or changes the step. R1: a partial
  * check that decideContinue says continues later is deferred by the run instead, so build stores none
  * of these for it and returns the decision (`defer`).
- * finalize deletes the built check, which is scratch; the map drawing stays.
+ * finalize deletes the built check and the crawl's planning summary, which are scratch; the map
+ * drawing stays.
  */
 import { accessCounts } from './batches';
 import { phaseTimer, warnIfSlow } from './build-timing';
@@ -27,6 +28,8 @@ import {
   buildCheckWithStatus,
   checkMap,
   decideContinue,
+  GRADE_VERSIONS,
+  isFairRules,
   isReadablePoint,
   nothingReadReason,
   renderCandidates,
@@ -39,7 +42,7 @@ import {
 import type { CheckSteps } from '../../../../../../inngest/check';
 import { CheckFailure, type CheckOwner } from '../../../../../../inngest/check-events';
 import { storeLedgerDraft } from '../../ledger/draft-step';
-import { checkGradeVersion } from '../../readable-point';
+import { withCarriedPackets } from '../carried-packets';
 import { getJson, putJson } from '../evidence';
 import { PIECE_CUT, pageVantage, persistStep, readOfFixes, type PieceCut } from '../persist';
 import type { FixRead, PageVantage, PersistInput } from '../types';
@@ -118,13 +121,18 @@ export function finishSteps(
       }
       const { dailyFor, ...render } = deps.render;
       // A check created at the Readable-point grade version (V2_READABLE_POINT, readable-point.ts)
-      // renders from every graded page, one per Readable group first; any other, from the sample.
+      // renders from every graded page, one per Readable group first; any other, from the sample. At the
+      // fair-rules one (V2_FAIR_RULES, fair-rules.ts) the groups come before the open fixes, and failed
+      // renders are replaced.
       const candidates = renderCandidates(
         assembled,
         [...sampled.stage1, ...sampled.stage2],
         fixes,
         states,
-        { readablePoint: isReadablePoint(check.grade_version) },
+        {
+          readablePoint: isReadablePoint(check.grade_version),
+          fairRules: isFairRules(check.grade_version),
+        },
       );
       // R2: the render runs, with the pages it may render as its total; the crawler tests are done.
       const tests = accessCounts(await deps.store.batches(event.checkId));
@@ -173,9 +181,10 @@ export function finishSteps(
       const sha = deps.env.VERCEL_GIT_COMMIT_SHA?.trim() ?? '';
       if (!SHA.test(sha)) throw new CheckFailure('build_failed');
       const check = await deps.store.check(event.checkId);
-      // The version the switches give now: GRADE_VERSION, or that of the grading switches that are on
-      // (readable-point.ts `checkGradeVersion`).
-      if (check.grade_version !== checkGradeVersion(deps.env) || check.started_at === null) {
+      // A check is graded at the version it was created at (readable-point.ts `checkGradeVersion`), as
+      // its render was, whatever the grading switches say by now (issue #595). A version this engine
+      // does not build fails.
+      if (!GRADE_VERSIONS.includes(check.grade_version) || check.started_at === null) {
         throw new CheckFailure('build_failed');
       }
       const [site, seeds, results] = await Promise.all([
@@ -208,7 +217,7 @@ export function finishSteps(
       const now = iso(deps.now());
 
       timer.end('load');
-      const { built, status: decision } = buildCheckWithStatus(
+      const { built: unpacked, status: decision } = buildCheckWithStatus(
         {
           check: {
             id: check.id,
@@ -239,10 +248,14 @@ export function finishSteps(
         (phase) => timer.end(phase),
       );
       warnIfSlow(
-        { checkId: check.id, gradeVersion: check.grade_version, pages: built.page_results.length },
+        {
+          checkId: check.id,
+          gradeVersion: check.grade_version,
+          pages: unpacked.page_results.length,
+        },
         timer.report(),
       );
-      const status = built.check.status;
+      const status = unpacked.check.status;
       if (status !== 'finished' && status !== 'partial') throw new CheckFailure('build_failed');
       // R1: a partial check continues later, or is persisted now. `retryAfterMs` is null: the worker
       // does not report a site's Retry-After to the web yet, which comes with a worker release.
@@ -264,11 +277,18 @@ export function finishSteps(
         const { continuation, resumeInMs } = next;
         return {
           status,
-          pages: built.page_results.length,
-          fixes: built.fixes.length,
+          pages: unpacked.page_results.length,
+          fixes: unpacked.fixes.length,
           defer: { continuation, resumeInMs },
         };
       }
+
+      // `fixes` came without packets (issue #571): a fix carried over takes its stored one back here,
+      // or the save would write it as having none.
+      const built: BuiltCheck = {
+        ...unpacked,
+        fixes: await withCarriedPackets(deps.store, check.id, unpacked.fixes),
+      };
 
       const vantage = pageVantage(results.filter(isCrawl).flatMap((b) => b.pages));
       await putJson(
@@ -293,19 +313,20 @@ export function finishSteps(
     },
 
     // One step of rows from piece `from`; the last step finishes the check (F-330, persistStep).
-    async persist(event, from = 0, restarted = false) {
+    // A big save's step answers its lease for the next, or that it waits its turn (issue #574).
+    async persist(event, from = 0, restarted = false, lease) {
       const step = await persistStep(
         deps.persistDb,
         await storedPersistInput(deps.evidence, event),
-        { from, restarted },
+        { from, restarted, lease },
       );
       return step.next === null
         ? { written: step.outcome.written, next: null }
-        : { written: false, next: step.next, restarted: step.restarted };
+        : { written: false, ...step };
     },
 
     async finalize(event) {
-      await deps.evidence.remove([pathOf(event, 'built')]);
+      await deps.evidence.remove([pathOf(event, 'built'), pathOf(event, 'crawl-plan')]);
       return {};
     },
   };

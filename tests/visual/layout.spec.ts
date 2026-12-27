@@ -280,6 +280,50 @@ test.describe('"Just read" holds one line', () => {
   }
 });
 
+/**
+ * Issue #565: the running map's box is the open area of the stage, under the words and above "Just
+ * read" and the key, and the home page is drawn near its middle. The painter fits every page inside
+ * the box, so a box clear of the stage's edge and the key keeps the whole graph clear of them.
+ */
+test.describe('the running map keeps to the open area of the stage', () => {
+  for (const width of [1280, 1024, 390]) {
+    test(`at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await openPreview(page, '/v2-preview/screens/crawl?at=47000');
+      await expect(page.locator('[data-v2-run-map]')).toHaveAttribute('data-v2-layout', 'settled');
+      const at = await page.evaluate(() => {
+        const box = (sel: string) => document.querySelector(sel)!.getBoundingClientRect();
+        const map = box('[data-v2-run-map]');
+        const [hx, hy] = document
+          .querySelector<HTMLElement>('[data-v2-run-map] [data-v2-at]')!
+          .dataset.v2At!.split(',')
+          .map(Number);
+        return {
+          top: map.top - box('[data-v2-replay] header').bottom,
+          bottom: box('[data-v2-tick]').top - map.bottom,
+          stage: box('[data-v2-replay]').bottom - map.bottom,
+          height: map.height,
+          hx: hx!,
+          hy: hy!,
+        };
+      });
+      expect(at.top, 'the map starts under the words').toBeGreaterThanOrEqual(0);
+      expect(at.bottom, 'the map ends above "Just read"').toBeGreaterThanOrEqual(-1);
+      expect(at.stage, 'the map ends inside the stage').toBeGreaterThan(0);
+      expect(at.height).toBeGreaterThan(240);
+      for (const [axis, share] of [
+        ['across', at.hx],
+        ['down', at.hy],
+      ] as const) {
+        // This check has pages no link reaches, drawn in a band over the graph, which sets the home
+        // page a little under the middle (63% down at 1280px).
+        expect(share, `the home page, % ${axis}`).toBeGreaterThan(35);
+        expect(share, `the home page, % ${axis}`).toBeLessThan(65);
+      }
+    });
+  }
+});
+
 for (const width of LAYOUT_WIDTHS) {
   test.describe(`layout at ${width}px`, () => {
     test.use({ viewport: { width, height: HEIGHT[width] } });

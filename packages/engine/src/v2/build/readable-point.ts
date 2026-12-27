@@ -33,12 +33,12 @@ import { siteEstimate, type SiteEstimate } from '../render/estimate.js';
 import { readableGroups } from '../render/readable-groups.js';
 import { gradeVersionOf } from './grade-versions.js';
 
-// The versions, one per setting of this switch and the AI-letter one, are in grade-versions.ts.
+// The versions, one per setting of this switch and the two others, are in grade-versions.ts.
 export { GRADE_VERSIONS, isReadablePoint, READABLE_POINT_GRADE_VERSION } from './grade-versions.js';
 
-/** The version a new check is created at, with this switch on or off and the AI-letter one off. */
+/** The version a new check is created at, with this switch on or off and the others off. */
 export const gradeVersionFor = (readablePointOn: boolean): string =>
-  gradeVersionOf({ readablePoint: readablePointOn, aiLetter: false });
+  gradeVersionOf({ readablePoint: readablePointOn, aiLetter: false, fairRules: false });
 
 /**
  * The floors: §2.4's two, and CTO note 059's large group (a group holding `large_group_share` or more
@@ -103,6 +103,47 @@ export interface ReadablePoint {
   estimate: SiteEstimate;
 }
 
+/** A Readable group's graded pages, and how many of them have a measured share. */
+export interface GroupCount {
+  pages: number;
+  measured: number;
+}
+
+/**
+ * The floors over the groups, and the groups the large-group floor names, largest first (ties by key).
+ * One reading for the grade and for the replacement renders (render/group-sample.ts
+ * `selectReplacements`), which stop when no floor holds.
+ */
+export function floorsOf(groups: ReadonlyMap<string, GroupCount>): {
+  below_floor: ReadableFloors;
+  short: ShortGroup[];
+} {
+  let n = 0;
+  let measured = 0;
+  let covered = 0;
+  for (const g of groups.values()) {
+    n += g.pages;
+    measured += g.measured;
+    if (g.measured > 0) covered += g.pages;
+  }
+  const short = [...groups]
+    .filter(
+      ([, g]) =>
+        g.pages >= READABLE_FLOOR.large_group_share * n &&
+        g.measured < Math.min(READABLE_FLOOR.large_group_min_measured, g.pages),
+    )
+    .map(([key, g]) => ({ key, pages: g.pages, measured: g.measured }))
+    .sort((a, b) => b.pages - a.pages || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+  return {
+    below_floor: {
+      coverage: n === 0 || covered / n < READABLE_FLOOR.min_covered_share,
+      renders: measured < READABLE_FLOOR.min_measured_pages && n - covered > 0,
+      large_group: short.length > 0,
+    },
+    short,
+  };
+}
+
 const median = (xs: readonly number[]): number => {
   const s = [...xs].sort((a, b) => a - b);
   const mid = s.length >> 1;
@@ -129,20 +170,9 @@ export function readablePoint(pages: readonly ReadablePointPage[]): ReadablePoin
     .filter((g) => g.shares.length > 0)
     .reduce((n, g) => n + g.pages, 0);
   const n = pages.length;
-  const uncovered = n - covered;
-  const short = [...byGroup]
-    .filter(
-      ([, g]) =>
-        g.pages >= READABLE_FLOOR.large_group_share * n &&
-        g.shares.length < Math.min(READABLE_FLOOR.large_group_min_measured, g.pages),
-    )
-    .map(([key, g]) => ({ key, pages: g.pages, measured: g.shares.length }))
-    .sort((a, b) => b.pages - a.pages || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
-  const below_floor: ReadableFloors = {
-    coverage: n === 0 || covered / n < READABLE_FLOOR.min_covered_share,
-    renders: estimate.measured_pages < READABLE_FLOOR.min_measured_pages && uncovered > 0,
-    large_group: short.length > 0,
-  };
+  const { below_floor, short } = floorsOf(
+    new Map([...byGroup].map(([k, g]) => [k, { pages: g.pages, measured: g.shares.length }])),
+  );
   const share = estimate.site_text_share;
   const point = !below_floor.coverage && !below_floor.renders && !below_floor.large_group;
   const fill = point && share !== null ? share : null;

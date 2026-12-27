@@ -5,6 +5,7 @@
  * strings), and go through the same converters.
  */
 import type { CheckSide } from '@crawlmouse/engine/v2/pipeline';
+import { readOpenChecks } from '../big-line';
 import { clockFromAccountRow } from '../load-for';
 import type { ReapedCheck } from '../../../../../../inngest/check-reaper';
 import { checkFromRow, fixEventFromRow, fixFromRow, siteFromRow } from '../rows';
@@ -14,12 +15,14 @@ import {
   batchDone,
   graded,
   knownReason,
+  packetOf,
   statesOf,
   type ClaimOutcome,
   type PipelineStore,
   type RequestSite,
 } from '../store';
 import type { CrawlBatchRow } from '../types';
+import { pgliteCheckReader } from './pglite';
 
 /** What the store needs of a connection: PGlite, or a transaction of one, satisfies it. */
 export interface SqlDb {
@@ -56,6 +59,17 @@ export function sqlPipelineStore(db: SqlDb): PipelineStore {
         [checkId, runId, JSON.stringify(progress)],
       );
       return r[0]!.outcome;
+    },
+
+    // The reader asks its database for `query` alone, which is what an SqlDb is.
+    openChecks: () => readOpenChecks(pgliteCheckReader(db as never)),
+
+    async stayQueued(checkId, at) {
+      await db.query(
+        `update public.checks set heartbeat_at = $2::timestamptz
+          where id = $1::uuid and status = 'queued' and inngest_run_id is null`,
+        [checkId, at],
+      );
     },
 
     async fail(checkId, reason, runId) {
@@ -259,10 +273,20 @@ export function sqlPipelineStore(db: SqlDb): PipelineStore {
     async fixes(siteId) {
       return (
         await rows(
-          `select to_jsonb(f) as row from public.site_fixes f where f.site_id = $1 order by f.id`,
+          `select to_jsonb(f) - 'packet' as row from public.site_fixes f
+            where f.site_id = $1 order by f.id`,
           [siteId],
         )
-      ).map(fixFromRow);
+      ).map((r) => fixFromRow({ ...r, packet: null }));
+    },
+
+    async packets(fixIds) {
+      const read = await rows(
+        `select jsonb_build_object('id', id, 'packet', packet) as row
+           from public.site_fixes where id = any($1::uuid[])`,
+        [fixIds],
+      );
+      return new Map(read.map((r) => [String(r.id), packetOf(r)]));
     },
 
     async fixEvents(fixIds) {

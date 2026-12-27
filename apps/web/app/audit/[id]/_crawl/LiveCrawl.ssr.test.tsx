@@ -61,6 +61,24 @@ describe('LiveCrawl on the server', () => {
     expect(html).toContain('<li>Rendering: waiting</li>');
   });
 
+  it('starts both page counts from the row’s stored one (issue #565)', () => {
+    const next = { state: 'next' as const, done: 0, total: null, eta_at: null, latest_at: null };
+    const html = renderToStaticMarkup(
+      <LiveCrawl
+        checkId="0b0e7a52-5f0b-4b53-9c0e-0d4a3a1f2c11"
+        host="shop.example"
+        stored={{ pages_crawled: 450, links_found: 900 }}
+        jobs={{
+          crawl: { state: 'now', done: 450, total: 2000, eta_at: null, latest_at: null },
+          crawler_tests: next,
+          render: next,
+        }}
+      />,
+    );
+    expect(html).toContain('<dd data-v2-count="pages">450</dd>');
+    expect(html).toContain('<li>Crawl: running, 450 of 2000 pages</li>');
+  });
+
   it('draws no job list for a check stored before its jobs were kept', () => {
     const html = renderToStaticMarkup(
       <LiveCrawl checkId="0b0e7a52-5f0b-4b53-9c0e-0d4a3a1f2c11" host="shop.example" jobs={null} />,

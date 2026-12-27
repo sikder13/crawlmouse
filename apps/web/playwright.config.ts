@@ -21,10 +21,10 @@ export default defineConfig({
   },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-    // Issue #519 asks for its change in both browsers.
+    // Issues #515 and #519 ask for their changes in both browsers.
     {
       name: 'firefox',
-      testMatch: 'ui7-cancel-confirm.spec.ts',
+      testMatch: ['ui3-fix-workspace.spec.ts', 'ui7-cancel-confirm.spec.ts'],
       use: { ...devices['Desktop Firefox'] },
     },
   ],

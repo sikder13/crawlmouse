@@ -149,6 +149,8 @@ function logic(chain: Chain, kind: 'and' | 'or', list: string): Chain {
 }
 
 const RESERVED = new Set(['select', 'order', 'limit', 'offset', 'on_conflict', 'columns']);
+/** `checks.order` and `checks.limit`: the order and the limit of an embed's rows. */
+const EMBEDDED = /^([a-z_][a-z0-9_]*)\.(order|limit)$/;
 
 /**
  * The request's filters on the chain. A top-level `or=(…)` is PostgREST's logic tree, its terms
@@ -157,7 +159,7 @@ const RESERVED = new Set(['select', 'order', 'limit', 'offset', 'on_conflict', '
 function applyFilters(chain: Chain, q: URLSearchParams): Chain {
   let out = chain;
   for (const [key, value] of q) {
-    if (RESERVED.has(key)) continue;
+    if (RESERVED.has(key) || EMBEDDED.test(key)) continue;
     if (key === 'or') {
       const m = /^\((.*)\)$/s.exec(value);
       if (!m) throw new Error(`standin: filter or=${value} is not modelled`);
@@ -196,7 +198,17 @@ export async function rest(
   const q = url.searchParams;
   let chain = client.from(path) as unknown as Chain;
   if (req.method === 'GET' || req.method === 'HEAD') {
-    chain = chain.select(q.get('select') ?? '*');
+    chain = chain.select(q.get('select') ?? '*', {
+      narrowed: [...q.keys()].some((k) => k.includes('.')),
+    });
+    for (const [key, value] of q) {
+      const [, referencedTable, what] = EMBEDDED.exec(key) ?? [];
+      if (what === 'limit') chain = chain.limit(Number(value), { referencedTable });
+      for (const term of what === 'order' ? value.split(',') : []) {
+        const [column, direction] = term.split('.');
+        chain = chain.order(column!, { ascending: direction !== 'desc', referencedTable });
+      }
+    }
   } else if (req.method === 'POST') {
     const row = (Array.isArray(json) ? json[0] : json) as Row;
     chain = (

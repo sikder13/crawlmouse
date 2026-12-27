@@ -31,6 +31,8 @@ export interface PacketFacts {
   access_tests: readonly AccessTest[];
   /** The crawl's links, as recorded. */
   edges: readonly LinkEdge[];
+  /** Set at the fair-rules grade version (build/grade-versions.ts), for canonical_mismatch's template remedy. */
+  fair_rules?: true;
 }
 
 /** The record a fix type's detector reports. */

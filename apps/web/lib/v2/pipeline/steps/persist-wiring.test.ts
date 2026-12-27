@@ -6,7 +6,7 @@ import { applyAllMigrations, freshDb } from '../../../../__tests__/helpers/pglit
 import { applyStagedPersist } from '../../../../__tests__/helpers/staged-persist-fixture';
 import { putJson } from '../evidence';
 import { loadCheck } from '../load';
-import { PIECE_CUT, persistCalls } from '../persist';
+import { LEASE_ROW, LEASE_S, PIECE_CUT, persistCalls } from '../persist';
 import { failSave, replay, replayDeps, storeBuilt } from '../test-support/failed-save';
 import { largeBuiltInput, largeBuiltSeed } from '../test-support/large-built';
 import { memoryEvidenceStore } from '../test-support/memory-evidence';
@@ -52,7 +52,7 @@ afterEach(async () => {
 });
 
 describe('the persist steps, through persistAll and finish.ts', () => {
-  it('a check of more than PIECES_PER_STEP pieces takes persist, then persist-1 from where it stopped, and stores every row', async () => {
+  it('a check of more than PIECES_PER_STEP pieces waits its turn, takes a step from where each stopped, and stores every row', async () => {
     const { site, check } = largeBuiltSeed();
     await seedRunningCheck(db, site, check);
     const input = largeBuiltInput(PAGES, EDGES);
@@ -80,13 +80,31 @@ describe('the persist steps, through persistAll and finish.ts', () => {
       ids.push(id);
       return fn();
     };
-    const out = await persistAll(run, finishSteps(deps), event);
+    // Issue #574: another audit's big save is writing when this one starts, and ends as it sleeps.
+    const until = Math.floor(Date.now() / 1000) + LEASE_S;
+    expect(await deps.persistDb.takeSaveLease(until - LEASE_S, until)).toBe(true);
+    const stored = async () =>
+      (await db.query<{ n: number }>(`select count(*)::int as n from public.link_edges`)).rows[0]!
+        .n;
+    const sleep = async (id: string) => {
+      ids.push(id);
+      expect(await stored(), 'nothing is written while it waits').toBe(0);
+      expect(await deps.persistDb.moveSaveLease(until, 0)).toBe(true);
+    };
+    const out = await persistAll({ run, sleep }, finishSteps(deps), event);
     expect(out.written).toBe(true);
     const steps = Math.ceil(pieces / PIECE_CUT.perStep);
     expect(ids).toEqual([
       'persist',
-      ...Array.from({ length: steps - 1 }, (_, k) => `persist-${k + 1}`),
+      'persist-wait-1',
+      ...Array.from({ length: steps }, (_, k) => `persist-${k + 1}`),
     ]);
+    // The save held its lease from step to step, and gave it back at its end.
+    const { rows: lease } = await db.query<{ request_count: number }>(
+      `select request_count from public.rate_limits where bucket_key = $1`,
+      [LEASE_ROW.bucket_key],
+    );
+    expect(lease).toEqual([{ request_count: 0 }]);
     const { rows } = await db.query<{ status: string; pages: number; edges: number }>(
       `select c.status,
               (select count(*)::int from public.page_results p where p.check_id = c.id) as pages,

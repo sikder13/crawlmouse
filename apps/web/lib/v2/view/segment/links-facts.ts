@@ -27,7 +27,7 @@
  * missing (read, and the page declares none, or text made of whitespace alone), and present. A page not read is
  * never counted missing; it is counted apart, and named where the counts are.
  */
-import type { Check, LinkEdge, PageResult } from '@crawlmouse/types/v2';
+import type { Check, Fix, LinkEdge, PageResult } from '@crawlmouse/types/v2';
 import { DESCRIPTION_BYTES, REDIRECT_STATUSES, TITLE_BYTES } from '@crawlmouse/types/v2';
 import { siteOf } from '../../dataset-lookups';
 import { PAGE_CELLS } from '../../reports/csv';
@@ -170,7 +170,25 @@ export interface LinksCounts {
   cutDescriptions: number;
 }
 
+/** The Headings card when the check read no heading and no live fix is about one. */
 export const HEADINGS_LINE = 'Headings are not checked yet.';
+
+/**
+ * What the Headings card says: the count of the content section's question-heading check when it
+ * read a page, a pointer to the live fix about headings when it did not, else HEADINGS_LINE.
+ */
+export function headingsLine(check: Check, liveFixes: readonly Pick<Fix, 'type'>[]): string {
+  const rows =
+    check.content?.checks.find((c) => c.check === 'question_headings')?.by_template ?? [];
+  const total = rows.reduce((n, r) => n + r.total, 0);
+  if (total > 0) {
+    const passing = rows.reduce((n, r) => n + r.passing, 0);
+    return `Checked for question phrasing only: ${count(passing)} of ${count(total)} ${plural(total, 'page', 'pages')} passed. The detail is under Content.`;
+  }
+  return liveFixes.some((f) => f.type === 'no_question_headings')
+    ? 'The fix for headings is under Content.'
+    : HEADINGS_LINE;
+}
 /** The empty state of each table when the record holds no page. */
 export const NOT_MEASURED_LINE = 'Not measured: this check recorded no page.';
 export const ERRORS_HEADING = 'Pages that answered an error';
@@ -412,8 +430,16 @@ export function errorLinkTargets(pages: readonly PageResult[]): string[] {
   return [...new Set(errorRows(pages).flatMap(askedOf))].sort();
 }
 
-/** What the record of a check says about its links and page basics: the door's, screen's and PDF's. */
-export function linksFacts(d: ViewDataset, check: Check): LinksFacts {
+/**
+ * What the record of a check says about its links and page basics: the door's, screen's and PDF's.
+ * `uncounted`: the check stored no `links_not_all_held` and `d` holds only some of its edges, so how
+ * many pages' links the record does not hold in full is not known here, and is not said.
+ */
+export function linksFacts(
+  d: ViewDataset,
+  check: Check,
+  { uncounted = false }: { uncounted?: boolean } = {},
+): LinksFacts {
   const host = siteOf(d, check).host;
   const pages = d.page_results.filter((p) => p.check_id === check.id);
   const edges: LinkEdge[] = d.link_edges.filter((e) => e.check_id === check.id);
@@ -430,6 +456,9 @@ export function linksFacts(d: ViewDataset, check: Check): LinksFacts {
         ? 'unread'
         : 'unrecorded';
 
+  // Each edge's ends are spelled once, not once per error row.
+  const spelled = edges.map((e) => ({ e, from: spell(e.from_url), to: spell(e.to_url) }));
+
   // One row per URL where pages answered an error and status (segment/broken.ts `errorRows`): a page
   // reached by a redirect is shown at its final URL, a final URL the record also holds with the same
   // status is one row, and a second status at that URL is a row of its own.
@@ -438,9 +467,9 @@ export function linksFacts(d: ViewDataset, check: Check): LinksFacts {
     // (`/gone/` against a stored `/gone`): both sides are compared in that spelling.
     const asked = new Set(askedOf({ at, members }));
     const via = members.filter((p) => p.url !== at).map((p) => path(p.url));
-    const into = edges.filter(
-      (e) => asked.has(spell(e.to_url)) && !asked.has(spell(e.from_url)) && e.from_url !== e.to_url,
-    );
+    const into = spelled
+      .filter((s) => asked.has(s.to) && !asked.has(s.from) && s.e.from_url !== s.e.to_url)
+      .map((s) => s.e);
     // Two linking URLs that shorten to one path (`http://host/a`, `https://host/a`) are two pages
     // to the count: each is then shown whole, so the cell lists what the count counts.
     const fromUrls = [...new Set(into.map((e) => e.from_url))];
@@ -602,7 +631,8 @@ export function linksFacts(d: ViewDataset, check: Check): LinksFacts {
     (w) => w.check_id === check.id && w.collection === 'link_edges',
   );
   // Counted when the check was built (e1 note 031); a check stored before then is counted here.
-  const notAllHeld = check.coverage?.links_not_all_held ?? linksNotAllHeld(pages, edges).length;
+  const notAllHeld =
+    check.coverage?.links_not_all_held ?? (uncounted ? 0 : linksNotAllHeld(pages, edges).length);
   const partLinks = [
     heldLinks && linkGap === null
       ? `the record holds ${count(heldLinks.included)} of the ${count(heldLinks.total)} links found`

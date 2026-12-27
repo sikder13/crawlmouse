@@ -5,14 +5,14 @@
  * over the groups, withheld as a range below the floor. Unset, or any other value, a check is created
  * at GRADE_VERSION (2.0.0) and graded exactly as before.
  *
- * Read when a check is requested (request.ts) and when it is built (steps/finish.ts, which refuses a
- * check whose version is not the one the switch gives now, as it refused a version bump before). The
- * render step reads the check's own version, so the check is rendered and graded at the version it was
- * created at. On for the value `1` only, whitespace ignored, like CRAWL_PAUSED. Vercel applies a
+ * Read when a check is requested (request.ts). The render and build steps read the check's own version
+ * (steps/finish.ts), so a check is rendered and graded at the version it was created at, whatever the
+ * switch says by then; a version the engine does not build is refused. On for the value `1` only, whitespace ignored, like CRAWL_PAUSED. Vercel applies a
  * change on the next deployment. Not a NEXT_PUBLIC_ variable.
  */
 import { gradeVersionOf } from '@crawlmouse/engine/v2/pipeline';
 import { aiLetterEnabled } from './ai-letter';
+import { fairRulesEnabled } from './fair-rules';
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -22,7 +22,12 @@ export function readablePointEnabled(env: Env = process.env): boolean {
 
 /**
  * The grade version a check created now is graded at: what `GRADE_VERSION` reads under this switch and
- * the AI-letter one (ai-letter.ts), one version per setting of the two.
+ * the AI-letter and fair-rules ones (ai-letter.ts, fair-rules.ts), one version per valid setting of the
+ * three.
  */
 export const checkGradeVersion = (env: Env = process.env): string =>
-  gradeVersionOf({ readablePoint: readablePointEnabled(env), aiLetter: aiLetterEnabled(env) });
+  gradeVersionOf({
+    readablePoint: readablePointEnabled(env),
+    aiLetter: aiLetterEnabled(env),
+    fairRules: fairRulesEnabled(env),
+  });

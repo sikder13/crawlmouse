@@ -6,8 +6,16 @@
  * the field `t`) or by a mail client's RFC 8058 one-click (the token in the URL, the body
  * `List-Unsubscribe=One-Click`), and it is `unsubscribe_seat`: `alerts` takes email out of the seat's
  * alert channels, `summary` turns its weekly summary off.
+ *
+ * The day-2 follow-up's link (issue #529) names an address by its hash, not a seat: its change is a
+ * suppression of the address (`record_email_suppression`), which stops the mail that is not account mail.
  */
-import { linkSecret, verifyUnsubscribe, type Verified } from './unsubscribe-token';
+import {
+  linkSecret,
+  verifyUnsubscribe,
+  type UnsubscribeTarget,
+  type Verified,
+} from './unsubscribe-token';
 import type { UnsubscribeKind } from './types';
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -20,6 +28,7 @@ export const UNSUBSCRIBE_COPY = {
   ask: {
     alerts: 'Stop alert emails to this address?',
     summary: 'Stop the weekly summary email to this address?',
+    address: 'Stop audit email to this address?',
   },
   button: 'Unsubscribe',
   /** D2's note under the button: what the press stops and what still comes. Account mail and the
@@ -29,10 +38,13 @@ export const UNSUBSCRIBE_COPY = {
       'This stops alert emails only. The weekly summary has its own link. Sign-in links, emails about your account and billing notices still come: they have no unsubscribe link.',
     summary:
       'This stops the weekly summary only. Alert emails have their own link. Sign-in links, emails about your account and billing notices still come: they have no unsubscribe link.',
+    address:
+      'This stops audit results, follow-ups, fixes, alerts, summaries and client reports to this address, including a result you ask for later. Sign-in links, emails about your account and billing notices still come: they have no unsubscribe link.',
   },
   done: {
     alerts: 'Done. Alerts are no longer emailed to this address.',
     summary: 'Done. The weekly summary is no longer emailed to this address.',
+    address: 'Done. Audit email is no longer sent to this address.',
   },
   refused: {
     expired: 'This unsubscribe link has expired. Sign in and change your email settings instead.',
@@ -45,7 +57,7 @@ export const UNSUBSCRIBE_COPY = {
 type Refusal = keyof typeof UNSUBSCRIBE_COPY.refused;
 
 export type UnsubscribePageView =
-  | { state: 'ask'; kind: UnsubscribeKind; text: string; token: string }
+  | { state: 'ask'; kind: UnsubscribeTarget['kind']; text: string; token: string }
   | { state: 'done'; text: string }
   | { state: 'refused'; text: string };
 
@@ -64,8 +76,9 @@ const refusalOf = (v: Extract<Verified, { ok: false }>): Refusal =>
  */
 export const UNSUBSCRIBE_DONE_COOKIE = 'cm_unsubscribed';
 
-/** The done cookie's value for one seat and one kind. */
-export const doneValue = (kind: UnsubscribeKind, seatId: string): string => `${kind}.${seatId}`;
+/** The done cookie's value for one seat and one kind, or for one address by its hash. */
+export const doneValue = (t: UnsubscribeTarget): string =>
+  `${t.kind}.${t.kind === 'address' ? t.addressHash : t.seatId}`;
 
 /** What the page shows, from its query and the done cookie. Reads the token; changes nothing. */
 export function unsubscribePageView(
@@ -80,7 +93,7 @@ export function unsubscribePageView(
   if (secret === null) return { state: 'refused', text: UNSUBSCRIBE_COPY.refused.unconfigured };
   const v = verifyUnsubscribe(secret, query.t ?? '', now);
   if (!v.ok) return { state: 'refused', text: UNSUBSCRIBE_COPY.refused[refusalOf(v)] };
-  if (doneCookie === doneValue(v.kind, v.seatId)) {
+  if (doneCookie === doneValue(v)) {
     return { state: 'done', text: UNSUBSCRIBE_COPY.done[v.kind] };
   }
   return { state: 'ask', kind: v.kind, text: UNSUBSCRIBE_COPY.ask[v.kind], token: query.t! };
@@ -108,7 +121,7 @@ export async function readBounded(req: Request, max = BODY_MAX): Promise<string 
 }
 
 export type UnsubscribeRequest =
-  | { ok: true; seatId: string; kind: UnsubscribeKind; oneClick: boolean; token: string }
+  | ({ ok: true; oneClick: boolean; token: string } & UnsubscribeTarget)
   | { ok: false; status: 400 | 413 | 503; code: Refusal | 'too_large'; oneClick: boolean };
 
 /**
@@ -132,7 +145,7 @@ export async function verifyUnsubscribeRequest(
   const token = inUrl ?? form.get('t') ?? '';
   const v = verifyUnsubscribe(secret, token, now);
   if (!v.ok) return { ok: false, status: 400, code: refusalOf(v), oneClick };
-  return { ok: true, seatId: v.seatId, kind: v.kind, oneClick, token };
+  return { ...v, oneClick, token };
 }
 
 /**
@@ -153,7 +166,7 @@ export function unsubscribeAnswer(r: UnsubscribeRequest, origin: string): Respon
       headers: {
         ...headers,
         Location: `${origin}/unsubscribe?t=${encodeURIComponent(r.token)}`,
-        'Set-Cookie': `${UNSUBSCRIBE_DONE_COOKIE}=${doneValue(r.kind, r.seatId)}; Path=/unsubscribe; Max-Age=120; HttpOnly; Secure; SameSite=Lax`,
+        'Set-Cookie': `${UNSUBSCRIBE_DONE_COOKIE}=${doneValue(r)}; Path=/unsubscribe; Max-Age=120; HttpOnly; Secure; SameSite=Lax`,
       },
     });
   }
@@ -169,6 +182,8 @@ export interface UnsubscribeDeps {
   unsubscribe(seatId: string, kind: UnsubscribeKind): Promise<boolean>;
   /** The `unsubscribed` product event: the kind only, keyed by the seat, no address. */
   captured(seatId: string, kind: UnsubscribeKind): Promise<void>;
+  /** `record_email_suppression` for an address, by its hash. No product event: it names no seat. */
+  stopAddress(addressHash: string): Promise<void>;
 }
 
 /**
@@ -180,6 +195,9 @@ export async function applyUnsubscribe(
   deps: UnsubscribeDeps,
   origin: string,
 ): Promise<Response> {
-  if (r.ok && (await deps.unsubscribe(r.seatId, r.kind))) await deps.captured(r.seatId, r.kind);
+  if (r.ok && r.kind === 'address') await deps.stopAddress(r.addressHash);
+  else if (r.ok && (await deps.unsubscribe(r.seatId, r.kind))) {
+    await deps.captured(r.seatId, r.kind);
+  }
   return unsubscribeAnswer(r, origin);
 }

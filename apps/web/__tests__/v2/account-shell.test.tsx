@@ -4,6 +4,8 @@
  * ThemeControl, rendered and, for the theme row, pressed.
  */
 import { JSDOM } from 'jsdom';
+import { RouterContext } from 'next/dist/shared/lib/router-context.shared-runtime';
+import type { NextRouter } from 'next/router';
 import { afterEach, describe, expect, it } from 'vitest';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -202,6 +204,66 @@ describe('AccountShell', () => {
     expect(b.getAttribute('aria-expanded')).toBe('false');
     expect(host.querySelector('[data-v2-account-shell]')!.getAttribute('data-menu')).toBeNull();
     expect(document.activeElement).toBe(b);
+  });
+
+  describe('its links change page without a full document reload (issue #567)', () => {
+    /** The shell under a router that records where it is sent, and what a click on `link` did. */
+    const mountRouted = (el: React.ReactElement) => {
+      const pushed: string[] = [];
+      const router = {
+        push: async (href: string) => void pushed.push(href),
+        prefetch: async () => undefined,
+      } as unknown as NextRouter;
+      const host = mount(<RouterContext.Provider value={router}>{el}</RouterContext.Provider>);
+      const click = (link: HTMLAnchorElement) => {
+        const e = new MouseEvent('click', { bubbles: true, cancelable: true });
+        act(() => void link.dispatchEvent(e));
+        // A click the browser is left to follow is a document load.
+        return { handled: e.defaultPrevented, to: pushed.at(-1) };
+      };
+      return { host, click };
+    };
+
+    it('every link of the rail, Plan & billing and the logo among them', () => {
+      const { host, click } = mountRouted(
+        <AccountShell nav={NAV}>
+          <p>page</p>
+        </AccountShell>,
+      );
+      const links = [...rail(host).querySelectorAll('a')];
+      expect(links.map((a) => a.getAttribute('href'))).toEqual([
+        '/dashboard',
+        ...NAV.map((n) => n.href),
+      ]);
+      for (const link of links)
+        expect(click(link), link.textContent!).toEqual({
+          handled: true,
+          to: link.getAttribute('href'),
+        });
+    });
+
+    it('the Billing link of the rail’s card', () => {
+      const { host, click } = mountRouted(
+        <AccountFrame shell={shellPreview('day0')}>page</AccountFrame>,
+      );
+      const billing = [...rail(host).querySelectorAll('a')].find(
+        (a) => a.textContent === 'Billing',
+      )!;
+      expect(click(billing)).toEqual({ handled: true, to: '/settings/plan' });
+    });
+
+    it('closes the phone menu, which no reload does any more', () => {
+      const { host, click } = mountRouted(
+        <AccountShell nav={NAV}>
+          <p>page</p>
+        </AccountShell>,
+      );
+      const b = menuButton(host);
+      act(() => b.click());
+      expect(b.getAttribute('aria-expanded')).toBe('true');
+      click(rail(host).querySelector<HTMLAnchorElement>('a[aria-current]')!);
+      expect(b.getAttribute('aria-expanded')).toBe('false');
+    });
   });
 
   it('closes the open menu from the button too, focus staying on it', () => {

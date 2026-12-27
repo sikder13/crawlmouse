@@ -9,7 +9,7 @@ import {
   fullRenderSummary,
   mergeFullRender,
 } from './full.js';
-import { selectGroupRenders } from './group-sample.js';
+import { OPEN_FIX_MAX_RENDERS, selectGroupRenders } from './group-sample.js';
 import { RESERVE_PER_RENDER_MS, type RenderedPage, type RenderOutcome } from './run.js';
 import type { RenderCandidate } from './sample.js';
 import type { WithoutJs } from './page.js';
@@ -94,6 +94,23 @@ describe('fullRenderPlan', () => {
     const plan = fullRenderPlan(pages, groups, [], outcome(sampled));
     expect(plan.some((p) => p.url === extra)).toBe(false);
     expect(sampled.length + plan.length).toBe(500);
+  });
+
+  it('after a sample picked in the fair-rules order, renders no page twice and 500 in all', () => {
+    const { pages, groups } = site(400, 300);
+    const openFixes = ['/docs/{slug}'];
+    const picks = selectGroupRenders(pages, groups, openFixes, 25, OPEN_FIX_MAX_RENDERS);
+    // the order is not the plan's own, so the sample is not the plan's first 25
+    expect(selectGroupRenders(pages, groups, openFixes, 500).slice(0, 25)).not.toEqual(picks);
+    // a replacement from far down the group, past the 500-pick
+    const replacement = 'https://site.example/blog/p-399';
+    const sampled = [
+      ...picks.map((p) => rendered(p.url, 1)),
+      rendered(replacement, 1, 'replacement'),
+    ];
+    const plan = fullRenderPlan(pages, groups, openFixes, outcome(sampled));
+    expect(sampled.length + plan.length).toBe(500);
+    expect(new Set([...sampled, ...plan].map((p) => p.url)).size).toBe(500);
   });
 
   it('leaves out a page it may not render', () => {

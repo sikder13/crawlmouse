@@ -101,12 +101,17 @@ export interface TrialReading {
   role?: SeatRole;
   /** Whether the plan's checkout can be offered (F-108); read from the deployment unless given. */
   billingOpen?: boolean;
+  /**
+   * The ids of the fixes that have a packet, for a page whose dataset leaves packets out (issue
+   * #567). Read from the fixes themselves unless given.
+   */
+  packeted?: ReadonlySet<string>;
 }
 
 export function trialEndView(
   d: FixtureDataset,
   viewer: Viewer,
-  { billingEnd = null, role = 'owner', billingOpen = checkoutOpen() }: TrialReading = {},
+  { billingEnd = null, role = 'owner', billingOpen = checkoutOpen(), packeted }: TrialReading = {},
 ): TrialEndView {
   const v = viewAt(d, viewer);
   const a = v.account;
@@ -171,7 +176,9 @@ export function trialEndView(
           : ACCOUNT_COPY.cardManagedByOwner;
   const dashboard = ACCOUNT_NAV[0];
 
-  const { site, others, staging, free, freeThree, stays, pauses } = staysAndPauses(v, plan);
+  const { site, others, staging, free, freeThree, stays, pauses } = staysAndPauses(v, plan, {
+    packeted,
+  });
 
   return {
     // Reached from the dashboard's banner: it sits under Sites, as Final-TrialEnd marks it.
@@ -215,7 +222,7 @@ export function trialEndView(
     stays,
     pausesTitle: COPY.pausesTitle(plan),
     pauses,
-    did: didBlock(v, { plan, start, until: v.now, zone }),
+    did: didBlock(v, { plan, start, until: v.now, zone, packeted }),
     keepTitle: nothingToChoose
       ? COPY.plansTitle
       : !onFile
@@ -298,7 +305,11 @@ const TRIAL_TIER = { pro_trial: 'pro', agency_trial: 'agency' } as const;
 export function trialEndedView(
   d: FixtureDataset,
   viewer: Viewer,
-  { role = 'owner', billingOpen = checkoutOpen() }: Pick<TrialReading, 'role' | 'billingOpen'> = {},
+  {
+    role = 'owner',
+    billingOpen = checkoutOpen(),
+    packeted,
+  }: Pick<TrialReading, 'role' | 'billingOpen' | 'packeted'> = {},
 ): TrialEndedView | null {
   const v = viewAt(d, viewer);
   const a = v.account;
@@ -308,13 +319,14 @@ export function trialEndedView(
   const tier = TRIAL_TIER[before];
   const plan = PLAN_NAMES[tier];
   const zone = a.timezone;
-  const { stays, pauses } = staysAndPauses(v, plan, true);
+  const { stays, pauses } = staysAndPauses(v, plan, { ended: true, packeted });
   // The trial's own window: from the state it started in to the move back to Free.
   const did = didBlock(v, {
     plan,
     start: a.state_history.at(-2)!.since,
     until: a.state_history.at(-1)!.since,
     zone,
+    packeted,
   });
   return {
     shell: accountShellView(v, 'Sites', { plan: 'page', role, billingOpen }),
@@ -361,6 +373,7 @@ export function trialPage(
     return { kind: 'before', view: trialEndView(d, viewer, reading) };
   const view = trialEndedView(d, viewer, {
     role: reading.role,
+    packeted: reading.packeted,
     ...(reading.billingOpen === undefined ? {} : { billingOpen: reading.billingOpen }),
   });
   return view === null ? null : { kind: 'after', view };
@@ -372,7 +385,11 @@ export function trialPage(
  * copies, the fixes beyond the three and the paid features the account uses pause. Trial ending reads
  * it before the end, and Trial ended after it.
  */
-function staysAndPauses(v: AccountView, plan: string, ended = false) {
+function staysAndPauses(
+  v: AccountView,
+  plan: string,
+  { ended = false, packeted }: { ended?: boolean; packeted?: ReadonlySet<string> } = {},
+) {
   const site = primarySite(v);
   const others = primarySites(v).filter((s) => s.id !== site.id);
   const staging = v.d.sites.filter((s) => s.staging_of_site_id !== null);
@@ -386,7 +403,7 @@ function staysAndPauses(v: AccountView, plan: string, ended = false) {
     .filter((f) => !freeIds.has(f.id))
     .map((f) => f.number)
     .sort((x, y) => x - y);
-  const withPacket = open.filter((f) => f.packet !== null);
+  const withPacket = open.filter((f) => (packeted ? packeted.has(f.id) : f.packet !== null));
   const freeWithPacket = withPacket.filter((f) => freeIds.has(f.id));
   const closedPackets = withPacket.length - freeWithPacket.length;
 
@@ -495,10 +512,22 @@ function staysAndPauses(v: AccountView, plan: string, ended = false) {
  */
 function didBlock(
   v: AccountView,
-  { plan, start, until, zone }: { plan: string; start: string; until: string; zone: string },
+  {
+    plan,
+    start,
+    until,
+    zone,
+    packeted,
+  }: {
+    plan: string;
+    start: string;
+    until: string;
+    zone: string;
+    packeted?: ReadonlySet<string>;
+  },
 ): TrialEndView['did'] {
   const at = (ts: string) => instant(ts);
-  const { site, staging, open, withPacket, freeWithPacket } = staysAndPauses(v, plan);
+  const { site, staging, open, withPacket, freeWithPacket } = staysAndPauses(v, plan, { packeted });
   const hostOf = new Map(v.d.sites.map((s) => [s.id, s.host]));
   const checkSite = new Map(v.d.checks.map((c) => [c.id, c.site_id]));
   const inWindow = (ts: string) => at(ts) >= at(start) && at(ts) <= at(until);

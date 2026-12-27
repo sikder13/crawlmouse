@@ -3,6 +3,7 @@ import { totalmem } from 'node:os';
 import { describe, expect, it, vi } from 'vitest';
 import {
   assemble,
+  nextCrawlBatch,
   readBatches,
   renderCandidates,
   sample,
@@ -14,7 +15,14 @@ import {
   readRecorded,
   recordedInput,
 } from '../../../../../../packages/engine/fixtures/v2/build/recorded';
-import { putJson } from '../evidence';
+import {
+  CHECK,
+  SITE,
+  crawlBatch,
+  crawlRow,
+} from '../../../../../../packages/engine/fixtures/v2/build/rows';
+import { PACE } from '../../../../../../inngest/check';
+import { getJson, putJson } from '../evidence';
 import { memoryEvidenceStore } from '../test-support/memory-evidence';
 import { batchSteps } from './batches';
 import type { StepDeps } from './deps';
@@ -53,7 +61,12 @@ async function setup(extraPerPage: number, storedTwice = false) {
   // A retried batch: the first crawl result stored a second time, at the end.
   const results = storedTwice ? [...read, read.find(isCrawl)!] : read;
   const evidence = memoryEvidenceStore();
-  const rows = results.map((_, i) => ({ status: 'done', result_path: `e/batch-${i + 1}.json.gz` }));
+  const rows = results.map((_, i) => ({
+    batch: i + 1,
+    nonce: `nonce-${i + 1}`,
+    status: 'done',
+    result_path: `e/batch-${i + 1}.json.gz`,
+  }));
   for (const [i, r] of results.entries()) await putJson(evidence, rows[i]!.result_path, r);
   let reads = 0;
   const counted = { ...evidence, get: (p: string) => (reads++, evidence.get(p)) };
@@ -211,12 +224,109 @@ describe('loadResultsForBuild (F-248)', () => {
 // QA's gate on #182, F2: crawl planning reads only pages and discovered URLs, so its loader keeps no
 // edge. Each result's edges are let go as it is read, so a post holds none of the check's edges.
 describe('loadResultsForPlanning (F2)', () => {
-  it('answers what loadResults does with every crawl result’s edges dropped', async () => {
+  it('answers the pages and discovered URLs loadResults does, first read and from the summary', async () => {
     const s = await setup(40);
-    const planned = await loadResultsForPlanning(s.deps, EVENT);
-    const full = await loadResults(s.deps, EVENT);
-    expect(planned.filter(isCrawl).every((b) => b.link_edges.length === 0)).toBe(true);
-    expect(planned).toEqual(full.map((b) => (isCrawl(b) ? { ...b, link_edges: [] } : b)));
+    const full = (await loadResults(s.deps, EVENT)).filter(isCrawl).map((b) => ({
+      batch_id: b.batch_id,
+      pages: b.pages.map(({ url, outcome, status_code, final_url }) => ({
+        url,
+        outcome,
+        status_code,
+        final_url,
+      })),
+      discovered_urls: b.discovered_urls,
+    }));
+    expect(full.length).toBeGreaterThan(0);
+    expect(await loadResultsForPlanning(s.deps, EVENT)).toEqual(full);
+    expect(await loadResultsForPlanning(s.deps, EVENT)).toEqual(full);
+  });
+});
+
+// Issue #573: planning a crawl batch read every earlier batch's file again, 946 reads over 44 batches.
+describe('crawl planning reads each batch file once (#573)', () => {
+  const HOME = 'https://large.test';
+  const event = {
+    checkId: CHECK,
+    siteId: SITE,
+    accountId: null,
+    host: 'large.test',
+    homepageUrl: HOME,
+    trigger: 'manual',
+    pageCap: 2_000,
+  } as const;
+  const seeds = [{ url: `${HOME}/`, source: 'homepage' as const, lastmod: null }];
+  const PER_BATCH = 45;
+
+  /** A check's stored batches; `store` adds one with its row done, `batchReads` counts each file's gets. */
+  function crawl() {
+    const evidence = memoryEvidenceStore();
+    const rows: Record<string, unknown>[] = [];
+    const read = new Map<string, number>();
+    const get = (p: string) => {
+      read.set(p, (read.get(p) ?? 0) + 1);
+      return evidence.get(p);
+    };
+    const deps = {
+      store: { batches: async () => [...rows] },
+      evidence: { ...evidence, get },
+    } as unknown as StepDeps;
+    const store = async (batch: number, result: BatchResult, nonce = `nonce-${batch}`) => {
+      const result_path = pathOf(event, `batch-${batch}`);
+      await putJson(evidence, result_path, result);
+      rows.push({ batch, nonce, status: 'done', result_path });
+    };
+    const batchReads = () => [...read].filter(([p]) => /\/batch-\d+\.json\.gz$/.test(p));
+    return { deps, evidence, rows, store, batchReads };
+  }
+
+  /** Batch `n`: the URLs it was asked, and the links to the next batch's pages it found. */
+  const answer = (n: number, urls: readonly string[]) =>
+    crawlBatch(
+      n,
+      urls.map((url) => crawlRow({ url: url.replace(/\/$/, ''), outcome: 'fetched', status: 200 })),
+      [],
+      Array.from({ length: PER_BATCH }, (_, i) => `${HOME}/p/${n}/${i}/`),
+    );
+
+  it('over 44 batches, planning each from the pages and URLs every stored batch gives', async () => {
+    const s = crawl();
+    for (let n = 1; n <= PACE.maxCrawlBatches; n++) {
+      const next = nextCrawlBatch(seeds, await loadResultsForPlanning(s.deps, event), 2_000);
+      // The plan as it was made before the summary: from every stored result, read whole.
+      const whole = await Promise.all(
+        s.rows.map(async (r) =>
+          BatchResultSchema.parse(await getJson(s.evidence, r.result_path as string)),
+        ),
+      );
+      expect(next, `batch ${n}`).toEqual(nextCrawlBatch(seeds, whole.filter(isCrawl), 2_000));
+      expect(next, `batch ${n}`).toHaveLength(n === 1 ? 1 : PER_BATCH);
+      await s.store(n, answer(n, next!));
+    }
+    await loadResultsForPlanning(s.deps, event);
+    expect(s.batchReads()).toHaveLength(44);
+    expect(s.batchReads().filter(([, times]) => times !== 1)).toEqual([]);
+  }, 60_000);
+
+  it('reads the batches again when the summary cannot be read', async () => {
+    const s = crawl();
+    await s.store(1, answer(1, [`${HOME}/`]));
+    await s.store(2, answer(2, [`${HOME}/p/1/0/`]));
+    const planned = await loadResultsForPlanning(s.deps, event);
+    await putJson(s.evidence, pathOf(event, 'crawl-plan'), [{ batch: 1 }]);
+    expect(await loadResultsForPlanning(s.deps, event)).toEqual(planned);
+    s.evidence.objects.delete(pathOf(event, 'crawl-plan'));
+    expect(await loadResultsForPlanning(s.deps, event)).toEqual(planned);
+  });
+
+  it('leaves out what the summary holds of a batch whose row is gone or was posted again', async () => {
+    const s = crawl();
+    await s.store(1, answer(1, [`${HOME}/`]));
+    await s.store(2, answer(2, [`${HOME}/p/1/0/`]));
+    await loadResultsForPlanning(s.deps, event);
+    s.rows.length = 0;
+    await s.store(2, answer(2, [`${HOME}/again/`]), 'nonce-again');
+    const planned = await loadResultsForPlanning(s.deps, event);
+    expect(planned.map((b) => b.pages.map((p) => p.url))).toEqual([[`${HOME}/again`]]);
   });
 });
 
