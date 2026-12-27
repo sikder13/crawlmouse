@@ -436,6 +436,26 @@ export function refusalSentence(check: Pick<Check, 'coverage'>): string | null {
   return `This site refused our requests after ${count(c.pages_crawled)} ${plural(c.pages_crawled, 'page', 'pages')}.`;
 }
 
+/** What a site's owner can do about a refused audit (S-610). It names no cause: the audit records none. */
+export const ALLOW_CRAWLER_LINE =
+  'If this is your site, you can allow Crawlmouse in your firewall or traffic filter, and stop answering our crawler with HTTP 429.';
+
+/** Why a crawl ended, where all we can say is that the site stopped it. */
+export const SITE_STOPPED = 'the site stopped it';
+
+/**
+ * S-610: whether the site refused the audit before it read enough pages to grade: fewer than
+ * MIN_GRADEABLE_PAGES we can grade. Its result then gives neither grade.
+ */
+export const refusedTooSoon = (check: Pick<Check, 'coverage'>): boolean =>
+  !!check.coverage?.stopped?.refused && check.coverage.gradeable < MIN_GRADEABLE_PAGES;
+
+/** Why `grade` is not given for a check that read too few pages, from its count of pages we can grade. */
+export function tooFewReadSentence(gradeable: number, grade: string): string {
+  const pages = gradeable === 0 ? 'no' : numberWord(gradeable);
+  return `This audit read ${pages} ${plural(gradeable, 'page', 'pages')} we can grade. The ${grade} needs at least ${numberWord(MIN_GRADEABLE_PAGES)}, so none is given.`;
+}
+
 /**
  * Why the AI letter is withheld as `too_few_pages_read`, from the check's coverage: how many pages it
  * could grade, and what the record says stopped the crawl (the site, the time budget, the page cap),
@@ -451,13 +471,10 @@ export function pagesReadSentence(check: Pick<Check, 'coverage'>): string {
     return `The crawl did not finish before it read ${floor} pages we can grade, so the AI readability letter is not given.`;
   }
   const s = c.stopped;
-  if (s?.refused) {
-    const pages = c.gradeable === 0 ? 'no' : numberWord(c.gradeable);
-    return `This audit read ${pages} ${plural(c.gradeable, 'page', 'pages')} we can grade. The AI readability letter needs at least ${floor}, so none is given.`;
-  }
+  if (s?.refused) return tooFewReadSentence(c.gradeable, 'AI readability letter');
   const causes = s
     ? [
-        s.site_stopped ? 'the site stopped it' : null,
+        s.site_stopped ? SITE_STOPPED : null,
         s.time_ran_out ? 'its time ran out' : null,
         s.at_cap ? `it reached its page cap of ${count(s.page_cap)}` : null,
       ].filter((x): x is string => x !== null)

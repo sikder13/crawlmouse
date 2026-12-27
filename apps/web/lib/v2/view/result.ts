@@ -17,7 +17,7 @@ import {
   type FixSection,
   type PageResult,
 } from '@crawlmouse/types/v2';
-import { findCheck, fixesAsOf, siteOf } from '../dataset-lookups';
+import { findCheck, fixesShownAt, siteOf } from '../dataset-lookups';
 import {
   AI_WAITING,
   aiUnmeasured,
@@ -64,7 +64,9 @@ import {
   keptOutClauses,
   meetsEdge,
   refusalSentence,
+  refusedTooSoon,
   seoSummary,
+  tooFewReadSentence,
   clientRenderedTemplates,
   crawledAll,
   verbFor,
@@ -221,8 +223,8 @@ export interface ResultView {
   jobs: string[] | null;
   /**
    * S-610: why the audit ended, when six 429s in a row ended its crawl: "This site refused our requests
-   * after 5 pages." (`refusalSentence`). The screen says it with a retry button. Null for any other
-   * check.
+   * after 5 pages." (`refusalSentence`). It is the screen's headline, over what the site's owner can do
+   * and a retry button. Null for any other check.
    */
   refusal: string | null;
   /**
@@ -346,6 +348,26 @@ const SIGNAL_NAMES: Record<ScreenSignal, string> = {
   agent_skills_index: 'agent skills index',
 };
 
+/** `check` with neither grade given, for a crawl refused before it read enough to grade (S-610). */
+function withoutGrades(check: Check): Check {
+  return {
+    ...check,
+    technical_seo: {
+      ...check.technical_seo!,
+      grade: null,
+      score: null,
+      site_structure_score: null,
+    },
+    ai_readability: {
+      ...check.ai_readability!,
+      withheld: true,
+      withheld_reasons: ['too_few_pages_read'],
+      total: null,
+      grade: null,
+    },
+  };
+}
+
 function grade(
   check: Check,
   fixes: readonly Fix[],
@@ -357,6 +379,21 @@ function grade(
   const ai = check.ai_readability!;
   const estimate = aiEstimate(check);
   const note = estimate ? aiEstimateSentence(estimate, paid) : '';
+  if (refusedTooSoon(check)) {
+    const none = (label: string, noun: string): GradeView => ({
+      label,
+      letter: null,
+      score: null,
+      tone: 'default',
+      withheld: true,
+      summary: tooFewReadSentence(check.coverage!.gradeable, noun),
+      basis: null,
+    });
+    return [
+      none('Technical SEO', 'Technical SEO grade'),
+      none(AI_READABILITY_LABEL, 'AI readability letter'),
+    ];
+  }
   return [
     {
       label: 'Technical SEO',
@@ -1602,14 +1639,16 @@ export function resultView(
     linksUncounted = false,
   }: ResultOptions,
 ): ResultView {
-  const check = findCheck(d, checkId);
-  if (check.status !== 'finished' && check.status !== 'partial') {
+  const stored = findCheck(d, checkId);
+  if (stored.status !== 'finished' && stored.status !== 'partial') {
     throw new Error(
-      `Check ${check.id} is ${check.status}; the Result screen shows finished checks`,
+      `Check ${stored.id} is ${stored.status}; the Result screen shows finished checks`,
     );
   }
+  const check = refusedTooSoon(stored) ? withoutGrades(stored) : stored;
+  const refusal = refusalSentence(check);
   const site = siteOf(d, check);
-  const fixes = fixesAsOf(d, check);
+  const fixes = fixesShownAt(d, check);
   // a pending AI effect names fixes of this site by fingerprint, resolved or not
   const siteFixes = d.fixes.filter((x) => x.site_id === check.site_id);
   const opened = new Set(openFixes(d, check, plan).map((f) => f.id));
@@ -1625,7 +1664,8 @@ export function resultView(
     pagesServed: statuses.filter((status) => status === 200).length,
     graded: check.technical_seo!.grade !== null,
     aiUnmeasured: check.crawlers.filter(isAi).filter((c) => c.verdict === 'not_measured').length,
-    everySectionMeasured: everySectionMeasured(check),
+    // A crawl the site refused left pages unread, so no fix is not a clean bill (S-610).
+    everySectionMeasured: refusal === null && everySectionMeasured(check),
   });
   const notServed = noFix === 'not-served';
   const grades = grade(check, fixes, isOpen, notServed, plan !== 'free');
@@ -1633,7 +1673,7 @@ export function resultView(
   const sampled = sampledCoverage(d, check);
   // The grade as shown: an estimated one is not withheld, though the stored check is.
   const withheld = grades[1].withheld;
-  const clean = !withheld && fixes.length === 0;
+  const clean = !withheld && fixes.length === 0 && refusal === null;
   // The crawler table stays for a check the engine withheld, estimated or not.
   const crawlers = clean || check.ai_readability!.withheld ? crawlerRows(check) : null;
   const keptUntil = keptUntilOf(d, check, asFirstSeen);
@@ -1686,7 +1726,7 @@ export function resultView(
             endedJobSentence(l, coverage),
           )
         : null,
-    refusal: refusalSentence(check),
+    refusal,
     emptyPage: shell !== null,
     competitorPrompt: check.crawlers.filter(isAi).some((c) => c.verdict !== 'not_measured'),
     crawledAt: dateTimeUtc(check.finished_at!),

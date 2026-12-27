@@ -16,6 +16,7 @@ import type { DoorView, GradeView, ResultView } from '../../../../lib/v2/view/re
 import { hasTextShare } from '../../../../lib/v2/view/text-share';
 import type { DecisionView, EvidenceView } from '../../../../lib/v2/view/decision';
 import { ESTIMATED } from '../../../../lib/v2/view/ai-estimate';
+import { ALLOW_CRAWLER_LINE } from '../../../../lib/v2/sentences';
 import { capitalise, count, numberWord, plural } from '../../../../lib/v2/words';
 import { findingOfDoor } from '../../../analytics/funnel-props';
 import { AuditLink, AuditLinkWords, UpgradeButton, UpgradePromptShown } from './AuditPage';
@@ -218,7 +219,7 @@ export function ResultScreen({
           <Decision d={data.decision} />
           {data.refusal ? (
             <div className={styles.refusal} data-v2-addition="" data-v2-refusal="">
-              <p className={styles.verdict}>{data.refusal}</p>
+              <p className={styles.decisionNote}>{ALLOW_CRAWLER_LINE}</p>
               <RetryAudit host={data.domain} />
             </div>
           ) : null}
@@ -565,9 +566,13 @@ export function ResultScreen({
  * The overview's headline (d1/092): how AI search reads the site, from the AI readability letter.
  * An estimated letter is said to be "about" that letter. When the grade is withheld it says the
  * audit finished instead; it names nothing the data does not hold (§10). A site whose one page read
- * is empty until JavaScript runs is told that, whatever its grade.
+ * is empty until JavaScript runs is told that, whatever its grade. An audit the site refused leads with
+ * that before anything else, so no letter from the pages it did read stands as the site's answer (S-610).
  */
-export function headline(data: Pick<ResultView, 'domain' | 'grades' | 'emptyPage'>): string {
+export function headline(
+  data: Pick<ResultView, 'domain' | 'grades' | 'emptyPage' | 'refusal'>,
+): string {
+  if (data.refusal !== null) return data.refusal;
   if (data.emptyPage) {
     return `AI crawlers see an empty page on ${data.domain}.`;
   }

@@ -15,7 +15,7 @@
 import { noPageServed } from './no-fix-card';
 import { noFixWords, sectionMeasured } from './section-measured';
 import type { Check, CrawlerResult, FixtureDataset, PageResult } from '@crawlmouse/types/v2';
-import { findCheck, fixesAsOf, siteOf } from '../fixtures';
+import { findCheck, fixesShownAt, siteOf } from '../fixtures';
 import { dayTimeUtc, percent } from '../format';
 import { hubsAndNeighbours, layoutMap, nodeRadius, type LayoutNode } from '../map-layout';
 import { count, plural } from '../words';
@@ -430,7 +430,7 @@ export function linkMapView(
   }
 
   const byUrl = new Map(records.map((p) => [p.url, p]));
-  const live = fixesAsOf(d, check);
+  const live = fixesShownAt(d, check);
   // The first live fix of each template, in the order of impact.
   const fixByTemplate = new Map<string, (typeof live)[number]>();
   for (const f of live)

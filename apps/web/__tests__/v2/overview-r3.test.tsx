@@ -89,6 +89,7 @@ describe('the overview headline (§10: names only what the data holds)', () => {
       domain: 'a.com',
       grades: [base.grades[0], { ...base.grades[1], letter, withheld, ...over }],
       emptyPage,
+      refusal: null,
     });
 
   it('uses "an" before a letter read with a vowel sound, "a" otherwise', () => {

@@ -26,7 +26,7 @@ import {
   type FixEvent,
 } from '@crawlmouse/types/v2';
 import { eventsOfFixes, FIX_COLUMNS, packetedFixIds } from '../account/fix-rows';
-import { fixesAsOf } from '../dataset-lookups';
+import { fixesAsOf, supportedFixes } from '../dataset-lookups';
 import { triageOf } from '../view/result';
 import { fixEventFromRow, fixFromRow } from './rows';
 import type { CheckReader } from './types';
@@ -51,6 +51,10 @@ export const INDEX_COLUMNS = [
   'template_key',
   'crawler_uas',
   'first_seen_check_id',
+  // What tells whether a refused audit's pages support the fix (dataset-lookups.ts `supportedFixes`).
+  'last_measured_check_id',
+  'last_state',
+  'affected_pages',
 ] as const satisfies readonly (keyof Fix)[];
 
 /** What an indexed fix holds in the columns that were not read. No page shows these. */
@@ -59,9 +63,7 @@ const NOT_READ = {
   title: '(not read)',
   detail: null,
   recommendation_class: 'best_practice',
-  last_state: 'indeterminate',
   confidence: 'inconclusive',
-  affected_pages: 0,
   effect: {
     technical_seo: 0,
     technical_seo_pending_on: [],
@@ -74,10 +76,9 @@ const NOT_READ = {
   before_after: [],
   packet: null,
   gone: null,
-} satisfies Omit<Fix, (typeof INDEX_COLUMNS)[number] | 'last_measured_check_id'>;
+} satisfies Omit<Fix, (typeof INDEX_COLUMNS)[number]>;
 
-const indexed = (row: Row): Fix =>
-  fixFromRow({ ...NOT_READ, last_measured_check_id: row.first_seen_check_id, ...row });
+const indexed = (row: Row): Fix => fixFromRow({ ...NOT_READ, ...row });
 const unpacked = (row: Row): Fix => fixFromRow({ ...row, packet: null });
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -195,6 +196,12 @@ export async function shownFixes(
     { checks: history, fixes: [...fixes.values()], fix_events: [...events.values()] },
     check,
   );
+  // A refused audit lists only the fixes its pages support (S-610). An older record is known to be
+  // refused only from its batches, which load-for.ts reads after this, so where the site stopped the
+  // crawl both lists are read for.
+  const lists = check.coverage?.stopped?.site_stopped
+    ? [asOf, supportedFixes(check, asOf)]
+    : [asOf];
   const done = (): ShownFixes => ({
     fixes: [...fixes.values()],
     events: [...events.values()].filter((e) => fixes.has(e.fix_id)),
@@ -202,16 +209,23 @@ export async function shownFixes(
   });
 
   if (overview) {
-    const lead = triageOf(check, asOf, { packeted }).fixNow[0]?.fix;
+    const leads = new Map(
+      lists
+        .flatMap((l) => triageOf(check, l, { packeted }).fixNow.slice(0, 1))
+        .map(({ fix }) => [fix.id, fix]),
+    );
     const resolvedHere = (await changes).flatMap((c) =>
       c.kind === 'resolved' && c.fix_id !== null && !fixes.has(c.fix_id) ? [c.fix_id] : [],
     );
-    const [packet, resolved, waitedOn] = await Promise.all([
-      byId(lead ? [lead.id] : [], ['id', 'packet']),
+    const [packets, resolved, waitedOn] = await Promise.all([
+      byId([...leads.keys()], ['id', 'packet']),
       byId(resolvedHere, FIX_COLUMNS),
       byFingerprint(awaited(asOf, fixes)),
     ]);
-    if (lead && packet[0]) fixes.set(lead.id, fixFromRow({ ...lead, packet: packet[0].packet }));
+    for (const { id, packet } of packets) {
+      const lead = leads.get(String(id));
+      if (lead) fixes.set(lead.id, fixFromRow({ ...lead, packet }));
+    }
     await holdNamed([...resolved, ...waitedOn].map(unpacked));
     return done();
   }
@@ -219,9 +233,17 @@ export async function shownFixes(
   const own = fixId === null ? undefined : fixes.get(fixId);
   if (!own) return done();
   const at = asOf.findIndex((f) => f.id === own.id);
-  const next = at < 0 ? undefined : asOf[at + 1];
+  const nextIds = [
+    ...new Set(
+      lists.flatMap((l) => {
+        const i = l.findIndex((f) => f.id === own.id);
+        const following = i < 0 ? undefined : l[i + 1];
+        return following ? [following.id] : [];
+      }),
+    ),
+  ];
   const [nextRows, sameTitle, proven] = await Promise.all([
-    byId(next ? [next.id] : [], FIX_COLUMNS),
+    byId(nextIds, FIX_COLUMNS),
     // Only a template's fix is told apart from another of its title (fix-title.ts).
     own.template_key === null
       ? []
@@ -248,7 +270,7 @@ export async function shownFixes(
   for (const f of whole) fixes.delete(f.id);
   hold(whole);
   for (const e of proven.flat().map(fixEventFromRow)) events.set(e.id, e);
-  const shown = [own, ...(next ? [fixes.get(next.id)!] : [])];
+  const shown = [own, ...nextIds.map((id) => fixes.get(id)!)];
   const [provenRows, waitedOn] = await Promise.all([
     byId(
       [...new Set(proven.flat().map((e) => String(e.fix_id)))].filter((id) => !fixes.has(id)),

@@ -6,6 +6,7 @@
 import { stoppedAtPageCap, type Check } from '@crawlmouse/types/v2';
 import type { ViewDataset } from '../dataset-lookups';
 import { jobsOfRow } from '../pipeline/rows';
+import { SITE_STOPPED } from '../sentences';
 import { count } from '../words';
 
 export type Jobs = { crawl: boolean; crawler_tests: boolean };
@@ -166,7 +167,8 @@ export function withPagesRead(
  * An ended check's job as one sentence. A crawl that stopped at its page cap did what the plan allows,
  * so it is neither "done" nor "not finished", whatever `coverage.jobs` recorded: "Crawl: stopped at
  * the 500-page limit, 500 of 12,901 pages", with the cap the check stored. A crawl the site refused
- * (S-610) names no limit, whatever its record says of the cap. Every other line reads as `jobSentence`.
+ * (S-610) names no limit, whatever its record says of the cap. One that ended at a stop we have no name
+ * for says that the site stopped it, and no more. Every other line reads as `jobSentence`.
  */
 export function endedJobSentence(
   l: JobLine,
@@ -174,6 +176,9 @@ export function endedJobSentence(
     Partial<Pick<NonNullable<Check['coverage']>, 'jobs' | 'pages_discovered'>>,
 ): string {
   const { stopped } = coverage;
+  if (l.job === 'crawl' && l.state === 'not finished' && stopped?.unknown_stop) {
+    return `${jobSentence(l)}, ${SITE_STOPPED}`;
+  }
   if (l.job !== 'crawl' || !stopped || stopped.refused || !stoppedAtPageCap(coverage)) {
     return jobSentence(l);
   }
