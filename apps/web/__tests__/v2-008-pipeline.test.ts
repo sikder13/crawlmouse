@@ -221,15 +221,19 @@ describe('access', () => {
       auth: false,
       sr: true,
     };
-    // The persist RPC alone is a definer, with the narrower path D6 names (owner ruling Q13 for the rest).
+    // 20261225191753 gives the staged save's functions their own limits; two of them are 008's.
+    const limited = {
+      ...invoker,
+      config: [...invoker.config, 'statement_timeout=60s', 'lock_timeout=15s'],
+    };
+    const settings: Partial<Record<(typeof PIPELINE_FUNCTIONS)[number], typeof invoker>> = {
+      fail_check: limited,
+      stage_check_rows: limited,
+      // The persist RPC alone is a definer, with the narrower path D6 names (owner ruling Q13 for the rest).
+      [PERSIST_RPC]: { ...invoker, definer: true, config: ['search_path=pg_catalog, pg_temp'] },
+    };
     expect(rows).toEqual(
-      [...PIPELINE_FUNCTIONS]
-        .sort()
-        .map((name) =>
-          name === PERSIST_RPC
-            ? { name, ...invoker, definer: true, config: ['search_path=pg_catalog, pg_temp'] }
-            : { name, ...invoker },
-        ),
+      [...PIPELINE_FUNCTIONS].sort().map((name) => ({ name, ...(settings[name] ?? invoker) })),
     );
   });
 

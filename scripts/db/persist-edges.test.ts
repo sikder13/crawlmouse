@@ -82,6 +82,8 @@ const REST = [
   'flushCheckColumn',
   'finishStagedCheck',
 ];
+/** The port's methods that hold the save lease, around a big save's writes (issue #574). */
+const LEASE = ['takeSaveLease', 'moveSaveLease'];
 /** What one edge piece is held to: a tenth of the timeout, for production's slower instance. */
 const PIECE_BOUND_MS = TIMEOUT_MS / 10;
 const HOOK_TIMEOUT_MS = 600_000;
@@ -169,7 +171,7 @@ describe.skipIf(!URL_ENV)('a 2,000-page check persisted under an 8 s timeout (F-
           { n: number },
         ];
         expect(n).toBe(EDGES);
-        const kinds = calls.map((c) => c.kind);
+        const kinds = calls.map((c) => c.kind).filter((k) => !LEASE.includes(k));
         expect(kinds.at(-1)).toBe('finishStagedCheck');
         expect(kinds.lastIndexOf('insertEdges')).toBeLessThan(kinds.indexOf('clearStagedCheck'));
         expect(kinds.lastIndexOf('insertPageResults')).toBeLessThan(kinds.indexOf('insertEdges'));
@@ -226,16 +228,21 @@ describe.skipIf(!URL_ENV)('a 2,000-page check persisted under an 8 s timeout (F-
           )[0].status;
         const stepMs: number[] = [];
         let from: number | null = 0;
+        let lease: number | undefined;
         while (from !== null) {
           const { port, calls } = timed(pglitePersistDb(asDb(sql)));
           const t = performance.now();
-          const step = await persistStep(port, input, { from, perStep: PER_STEP });
+          const step = await persistStep(port, input, { from, perStep: PER_STEP, lease });
           stepMs.push(performance.now() - t);
           for (const c of calls) expect(c.ms, c.kind).toBeLessThan(TIMEOUT_MS);
           if (step.next === null) {
-            expect(calls.at(-1)!.kind).toBe('finishStagedCheck');
+            expect(calls.filter((c) => !LEASE.includes(c.kind)).at(-1)!.kind).toBe(
+              'finishStagedCheck',
+            );
             from = null;
           } else {
+            expect(step.waiting, 'the save holds its lease from step to step').toBeUndefined();
+            lease = step.lease;
             expect(calls.filter((c) => REST.includes(c.kind))).toEqual([]);
             expect(await status()).toBe('running');
             from = step.next;

@@ -157,3 +157,89 @@ describe('POST /api/checks/[id]/notify', () => {
     expect((await checkRow(db, ids.checkId)).notify_email).toBeNull();
   });
 });
+
+describe('who is enrolled for the day-2 follow-up (issue #529)', () => {
+  const enrolled = async (ids: Ids): Promise<string[]> => {
+    const { rows } = await db.query<{ email: string }>(
+      `select email from public.waitlist where source = $1`,
+      [`day2:${ids.checkId}`],
+    );
+    return rows.map((r) => r.email);
+  };
+  const asked = (h: Harness) => h.sent.filter((e) => e.name === 'follow_up.requested');
+  const told = { email: ADDRESS, follow_up: true };
+
+  it('an address left on an audit nobody keeps, by a visitor or by a signed-in reader', async () => {
+    for (const [i, viewer] of [anonymous, { userId: stranger }].entries()) {
+      const h = harness(db);
+      const ids = await queued(db, `day2-${i}.example`);
+      expect((await post(h, ids, told, viewer)).status).toBe(200);
+      expect(await enrolled(ids)).toEqual([STORED]);
+      // The event names the check, not the address.
+      expect(asked(h)).toEqual([
+        {
+          id: `follow-up:${ids.checkId}`,
+          name: 'follow_up.requested',
+          data: { checkId: ids.checkId },
+        },
+      ]);
+      // The result's own email is asked for as before.
+      expect(h.sent[0]!.name).toBe('check.notify_requested');
+    }
+  });
+
+  it('not one whose form did not tell of it', async () => {
+    const h = harness(db);
+    const ids = await queued(db, 'day2-untold.example');
+    for (const body of [
+      { email: ADDRESS },
+      { email: ADDRESS, follow_up: false },
+      { email: ADDRESS, follow_up: 'true' },
+    ]) {
+      expect((await post(h, ids, body)).status).toBe(200);
+    }
+    expect(await enrolled(ids)).toEqual([]);
+    expect(asked(h)).toEqual([]);
+  });
+
+  it('not a member’s, on an audit their account keeps', async () => {
+    const h = harness(db);
+    const ids = await queued(db, 'day2-kept.example');
+    await keep(db, ids, owner);
+    expect((await post(h, ids, told, { userId: owner })).status).toBe(200);
+    expect(await enrolled(ids)).toEqual([]);
+    expect(asked(h)).toEqual([]);
+  });
+
+  it('not one the route refuses: over a limit, or on an audit that has ended', async () => {
+    const h = harness(db);
+    const ids = await running(db, h, 'day2-refused.example');
+    h.denied.add('notify:email:');
+    expect((await post(h, ids, told)).status).toBe(429);
+    h.denied.clear();
+    await h.pipeline.fail(ids.checkId, 'canceled', null);
+    expect((await post(h, ids, told)).status).toBe(409);
+    expect(await enrolled(ids)).toEqual([]);
+    expect(h.sent).toEqual([]);
+  });
+
+  it('once per audit: a second submit replaces the address and repeats the event’s id', async () => {
+    const h = harness(db);
+    const ids = await queued(db, 'day2-corrected.example');
+    await post(h, ids, { email: 'dnaa@example.com', follow_up: true });
+    await post(h, ids, told);
+    expect(await enrolled(ids)).toEqual([STORED]);
+    expect(new Set(asked(h).map((e) => e.id))).toEqual(new Set([`follow-up:${ids.checkId}`]));
+  });
+
+  it('a failed enrolment is logged without the address, and the result’s email still stands', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const h = harness(db);
+    const ids = await queued(db, 'day2-down.example');
+    h.deps.followUps = { enroll: async (_, email) => Promise.reject(new Error(email)) };
+    expect((await post(h, ids, told)).status).toBe(200);
+    expect((await checkRow(db, ids.checkId)).notify_email).toBe(STORED);
+    expect(h.sent.map((e) => e.name)).toEqual(['check.notify_requested']);
+    expect(warn.mock.calls).toEqual([[JSON.stringify({ event: 'follow_up.not_enrolled' })]]);
+  });
+});

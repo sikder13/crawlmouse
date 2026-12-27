@@ -24,6 +24,8 @@ vi.mock('@/lib/analytics', () => ({
 
 const ID = CHECKS.badFirstAudit;
 const page = { checkId: ID, checkRef: 'ref-1', from: 'result' as const, links: {} };
+/** The findings' folds: "Show the check" inside a finding opens its command, not another finding. */
+const FINDINGS = 'details:not([data-v2-check-fold])';
 let root: Root | null = null;
 
 function mount() {
@@ -65,7 +67,7 @@ afterEach(() => {
 describe('finding_expanded on the first screen', () => {
   it('is sent once each time a finding is opened', () => {
     const host = mount();
-    const folds = [...host.querySelectorAll('details')];
+    const folds = [...host.querySelectorAll<HTMLDetailsElement>(FINDINGS)];
     expect(folds.length).toBeGreaterThan(1);
     open(folds[0]!);
     open(folds[1]!);
@@ -75,7 +77,7 @@ describe('finding_expanded on the first screen', () => {
   });
 
   it('sends only properties its registry row documents', () => {
-    open(mount().querySelector('details')!);
+    open(mount().querySelector<HTMLDetailsElement>(FINDINGS)!);
     expect(sent.events.length).toBeGreaterThan(0);
     for (const { event, props } of sent.events) {
       const allowed = new Set(

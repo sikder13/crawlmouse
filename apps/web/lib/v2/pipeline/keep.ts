@@ -73,6 +73,7 @@ export interface KeptCheck {
 export function objectNames(batches: readonly number[]): EvidenceName[] {
   return [
     'seeds',
+    'crawl-plan',
     'render',
     'render-full',
     'render-full-progress',

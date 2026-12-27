@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { CrawlmouseMark } from '../icons/CrawlmouseMark';
 import styles from './PageShell.module.css';
 
@@ -18,17 +19,28 @@ export function BrandLink({
    */
   repeat?: boolean;
 } = {}) {
-  return (
-    <a
-      href={app ? '/dashboard' : '/'}
-      className={styles.brand}
-      aria-label={app ? 'Crawlmouse dashboard' : 'Crawlmouse home'}
-      {...(repeat ? { 'aria-hidden': true, tabIndex: -1 } : {})}
-    >
+  const props = {
+    className: styles.brand,
+    'aria-label': app ? 'Crawlmouse dashboard' : 'Crawlmouse home',
+    ...(repeat ? { 'aria-hidden': true, tabIndex: -1 } : {}),
+  };
+  const mark = (
+    <>
       <CrawlmouseMark size={24} className={styles.mark} />
       <span className={styles.wordmark} data-v2-wordmark="">
         crawl<span className={styles.wordmarkMouse}>mouse</span>
       </span>
+    </>
+  );
+  // In the signed-in shell it is one of the sidebar's links, so it changes page as they do, without
+  // reloading the document.
+  return app ? (
+    <Link href="/dashboard" {...props}>
+      {mark}
+    </Link>
+  ) : (
+    <a href="/" {...props}>
+      {mark}
     </a>
   );
 }

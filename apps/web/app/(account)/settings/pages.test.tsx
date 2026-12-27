@@ -11,7 +11,13 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { applyAllMigrations, freshDb } from '../../../__tests__/helpers/pglite-migrations';
 import { postgrestOver } from '../../../__tests__/helpers/postgrest-pglite';
-import { personalAccount, signUp } from '../../../__tests__/helpers/v2-check-tables';
+import {
+  insertRow,
+  personalAccount,
+  prepareMeasurement,
+  ROWS,
+  signUp,
+} from '../../../__tests__/helpers/v2-check-tables';
 import { pgliteCheckReader } from '../../../lib/v2/pipeline/test-support/pglite';
 
 const h = vi.hoisted(() => ({
@@ -58,7 +64,10 @@ import DeletePage from './delete/page';
 import IntegrationsPage from './integrations/page';
 import SettingsPage from './page';
 import PlanPage from './plan/page';
+import { TRIAL_END_COPY } from '@/lib/v2/copy/trial-end';
+import { fixture } from '@/lib/v2/fixtures';
 import type { SettingsView } from '@/lib/v2/view/settings';
+import type { TrialEndView } from '@/lib/v2/view/trial-end';
 import TrialEndedPage from '../trial-ended/page';
 
 interface Person {
@@ -522,6 +531,54 @@ describe('/trial-ended', () => {
     await db.query(`delete from public.public_reports where slug = 'trial-page-link'`);
     await db.query(`delete from public.checks where id = $1`, [rows[0]!.id]);
     expect(after).toContain('Public audit link');
+  });
+
+  it('counts the open fixes with a packet, though no packet is read (issue #567)', async () => {
+    const db = h.db as PGlite;
+    as(trialing);
+    const bad = fixture('bad-site');
+    const measured = bad.checks.find((c) => c.status === 'finished')!;
+    const packeted = bad.fixes.find((f) => f.packet !== null)!;
+    const { rows } = await db.query<{ id: string }>(
+      `select id from public.sites where account_id = $1`,
+      [trialing.accountId],
+    );
+    const siteId = rows[0]!.id;
+    const checkId = randomUUID();
+    await prepareMeasurement(db);
+    await insertRow(db, 'checks', {
+      ...ROWS.checks(checkId, siteId),
+      grade_version: measured.grade_version,
+      tested_at: measured.tested_at,
+      coverage: measured.coverage,
+      technical_seo: measured.technical_seo,
+      ai_readability: measured.ai_readability,
+      structure: measured.structure,
+      without_js: measured.without_js,
+      content: measured.content,
+      signals: measured.signals,
+      crawlers: measured.crawlers,
+      stack: measured.stack,
+      competitors: measured.competitors,
+    });
+    for (const [n, packet] of [
+      [1, packeted.packet],
+      [2, null],
+    ] as const)
+      await insertRow(db, 'site_fixes', {
+        ...ROWS.site_fixes(randomUUID(), siteId, checkId, n),
+        rank: n,
+        effect: packeted.effect,
+        packet,
+      });
+    try {
+      const page = screen(await TrialEndedPage()) as ReactElement<{ data: TrialEndView }>;
+      const row = page.props.data.did.rows.find((r) => r.label === TRIAL_END_COPY.openWithPackets)!;
+      expect([row.value, row.detail]).toEqual(['1', TRIAL_END_COPY.openDetail(1, 0, 1)]);
+    } finally {
+      await db.query(`delete from public.site_fixes where site_id = $1`, [siteId]);
+      await db.query(`delete from public.checks where id = $1`, [checkId]);
+    }
   });
 
   it('after the trial: back on Free', async () => {

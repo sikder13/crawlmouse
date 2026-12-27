@@ -76,7 +76,7 @@ describe('a crawl that stopped short, through the builder', () => {
 
 describe('too_few_pages_read through the builder', () => {
   it('covers every grade version the engine grades', () => {
-    expect(VERSIONS).toEqual(['2.0.0', '2.1.0', '2.2.0', '2.3.0']);
+    expect(VERSIONS).toEqual(['2.0.0', '2.1.0', '2.2.0', '2.3.0', '2.4.0']);
   });
 
   for (const [stop, flag] of [

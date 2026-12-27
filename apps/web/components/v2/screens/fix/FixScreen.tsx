@@ -21,15 +21,17 @@ import { FixStateLive } from './FixStateLive';
 import { CodeSpans } from './CodeSpans';
 import { TicketCard, type TicketCopied } from './TicketCard';
 import type { FindingTicket } from '../../../../lib/v2/view/ticket';
-import type { FixProofCardView } from '../../../../lib/v2/view/fix-proof-card';
-import { FixProofCard } from './FixProofCard';
-import { LiveActions as LiveRetest } from '../account/LiveActions';
+import type { FixProofCardView, FixProofPreviewView } from '../../../../lib/v2/view/fix-proof-card';
+import { FIX_WORKSPACE_COPY, RETEST_ANCHOR } from '../../../../lib/v2/copy/fix-workspace';
+import { FixProofCard, FixProofPreview } from './FixProofCard';
 import { RetestButton, type RetestOffer } from './RetestButton';
 
 /** S-14: the live fix page's proof card and its Retest offer. */
 export interface FixProofMount {
   card: FixProofCardView | null;
   retest: RetestOffer | null;
+  /** What the proof will compare, shown in the card's place until there is one. */
+  preview?: FixProofPreviewView | null;
 }
 
 /** S-10: the live fix page's client summary and developer ticket card. */
@@ -49,8 +51,11 @@ export function PacketCard({
   data,
   developer,
   primary = true,
+  workspace = false,
 }: {
   data: Extract<FixView, { kind: 'open' }>;
+  /** The live fix page: the technical detail folded, and the framework switch in this card. */
+  workspace?: boolean;
   developer?: ActionView | null;
   /** False where the page's head holds the one primary action (the signed-in fix page). */
   primary?: boolean;
@@ -64,6 +69,7 @@ export function PacketCard({
           download={p.download}
           ask={data.frame.keptUntil === null ? null : data.frame.keepHref}
           primary={primary}
+          technical={workspace ? data.head.lede : null}
         />
       ) : (
         <div className={styles.hd}>
@@ -78,7 +84,122 @@ export function PacketCard({
           <ChosenDeveloperForm action={developer} bodies={p.bodies} />
         </div>
       ) : null}
+      {workspace && data.switcher ? (
+        <div className={styles.developer}>
+          <Heading level={3} size="s">
+            {data.switcher.heading}
+          </Heading>
+          <p className={styles.body}>{data.switcher.detected}</p>
+          <FrameworkSwitch options={data.switcher.options} />
+        </div>
+      ) : null}
     </Card>
+  );
+}
+
+type OpenFix = Extract<FixView, { kind: 'open' }>;
+
+/** Mark done: what happens once the fix ships, and the control or the ask that starts it. */
+function ShippedCard({
+  shipped,
+  heading,
+}: {
+  shipped: NonNullable<OpenFix['shipped']>;
+  heading: string;
+}) {
+  return (
+    <Card as="section" className={styles.card}>
+      <Heading level={2} size="s">
+        {heading}
+      </Heading>
+      <p className={styles.body}>{shipped.body}</p>
+      {shipped.live ? (
+        // What happened after Mark done and the button itself (journey 6c, note 023):
+        // drawn from the data, answered at once on a press, and read again while a
+        // re-check runs. The view gives it only on a kept audit, which a member reads.
+        <LiveActions>
+          <FixStateLive
+            initial={shipped.state}
+            markable={shipped.markDone !== null}
+            live={shipped.live}
+            lineClassName={styles.body}
+            actionClassName={styles.cardAction}
+          />
+        </LiveActions>
+      ) : shipped.action ? (
+        <Button href={shipped.action.href} className={styles.cardAction}>
+          {shipped.action.label}
+        </Button>
+      ) : null}
+    </Card>
+  );
+}
+
+/**
+ * The live fix page's one path (issue #515): the packet, send to developer, mark done, retest and
+ * proof, in that order. Mark done is left out where the view has none, and Retest and proof where
+ * the page passes no `proof` (an audit nobody keeps, whose keep bar is the ask).
+ */
+function FixPath({
+  data,
+  ticket,
+  proof,
+}: {
+  data: OpenFix;
+  ticket: FixTicketView;
+  proof: FixProofMount | null;
+}) {
+  const copy = FIX_WORKSPACE_COPY;
+  return (
+    <ol className={styles.path} aria-label={copy.path} data-v2-addition="" data-v2-fix-path="">
+      <li data-v2-fix-step="packet">
+        <PacketCard data={data} workspace />
+      </li>
+      <li data-v2-fix-step="send" data-v2-fix-ticket="">
+        <LiveActions>
+          <TicketCard
+            data={ticket.data}
+            event={ticket.event}
+            send={ticket.send}
+            href={ticket.href}
+            remaining={ticket.remaining ?? null}
+            bodies={data.packet?.bodies ?? null}
+          />
+        </LiveActions>
+      </li>
+      {data.shipped ? (
+        <li data-v2-fix-step="done">
+          <ShippedCard shipped={data.shipped} heading={copy.markDone} />
+        </li>
+      ) : null}
+      {proof ? (
+        <li id={RETEST_ANCHOR} data-v2-fix-step="retest">
+          <Card as="section" className={styles.card} data-v2-fix-retest="">
+            <Heading level={2} size="s">
+              {copy.retest}
+            </Heading>
+            {proof.retest ? (
+              <div className={`${styles.body} ${styles.stepActions}`}>
+                <LiveActions>
+                  <RetestButton offer={proof.retest} />
+                </LiveActions>
+              </div>
+            ) : (
+              <p className={styles.body}>{copy.retestWaits}</p>
+            )}
+          </Card>
+        </li>
+      ) : null}
+      {proof?.card ? (
+        <li data-v2-fix-step="proof">
+          <FixProofCard card={proof.card} retest={null} />
+        </li>
+      ) : proof?.preview ? (
+        <li data-v2-fix-step="proof">
+          <FixProofPreview preview={proof.preview} />
+        </li>
+      ) : null}
+    </ol>
   );
 }
 
@@ -119,7 +240,9 @@ function WallCard({
  * The fix page (Final-Fix): the fix's verdict and estimated effect, then, as the plan allows, its
  * packet or the ask that opens it, the before and after, and the keep bar. `support` is the live
  * page's support link (CC-33 D5), `developer` its form that emails the fix and `notice` what that
- * form did; a preview passes none and shows none.
+ * form did; a preview passes none and shows none. With a `ticket`, as the live page passes for every
+ * open fix, the page leads with the ticket's plain summary and lays its cards out as one path
+ * (`FixPath`); without one it is the locked screen's layout.
  */
 export function FixScreen({
   data,
@@ -137,6 +260,8 @@ export function FixScreen({
   proof?: FixProofMount | null;
 }) {
   const { frame, head } = data;
+  const path = data.kind === 'open' && ticket ? { data, ticket } : null;
+  const lede = path ? [path.ticket.data.summary.text] : head.lede;
   const copies = data.kind === 'open' && data.packet !== null;
   const keepPrimary = Boolean(data.keep?.primary);
   const nextPrimary = !copies && !keepPrimary && data.kind === 'open' && frame.next !== null;
@@ -175,7 +300,7 @@ export function FixScreen({
             {data.resolved}
           </p>
         ) : null}
-        {head.lede.map((l) => (
+        {lede.map((l) => (
           <p key={l} className={styles.lede}>
             <CodeSpans line={l} className={styles.ledeCode} />
           </p>
@@ -220,13 +345,15 @@ export function FixScreen({
         // the packet card takes the whole width.
         <section
           className={
-            data.beforeAfter || (data.kind === 'open' && (data.shipped || data.switcher))
+            data.beforeAfter || (!path && data.kind === 'open' && (data.shipped || data.switcher))
               ? styles.grid
               : `${styles.grid} ${styles.single}`
           }
         >
           <PacketChoice>
-            {data.kind === 'open' ? (
+            {path ? (
+              <FixPath data={path.data} ticket={path.ticket} proof={proof ?? null} />
+            ) : data.kind === 'open' ? (
               <PacketCard data={data} developer={developer} />
             ) : (
               <WallCard data={data} primary={!keepPrimary} />
@@ -264,33 +391,10 @@ export function FixScreen({
                   ) : null}
                 </Card>
               ) : null}
-              {data.kind === 'open' && data.shipped ? (
-                <Card as="section" className={styles.card}>
-                  <Heading level={2} size="s">
-                    {data.shipped.heading}
-                  </Heading>
-                  <p className={styles.body}>{data.shipped.body}</p>
-                  {data.shipped.live ? (
-                    // What happened after Mark done and the button itself (journey 6c, note 023):
-                    // drawn from the data, answered at once on a press, and read again while a
-                    // re-check runs. The view gives it only on a kept audit, which a member reads.
-                    <LiveActions>
-                      <FixStateLive
-                        initial={data.shipped.state}
-                        markable={data.shipped.markDone !== null}
-                        live={data.shipped.live}
-                        lineClassName={styles.body}
-                        actionClassName={styles.cardAction}
-                      />
-                    </LiveActions>
-                  ) : data.shipped.action ? (
-                    <Button href={data.shipped.action.href} className={styles.cardAction}>
-                      {data.shipped.action.label}
-                    </Button>
-                  ) : null}
-                </Card>
+              {!path && data.kind === 'open' && data.shipped ? (
+                <ShippedCard shipped={data.shipped} heading={data.shipped.heading} />
               ) : null}
-              {data.kind === 'open' && data.switcher ? (
+              {!path && data.kind === 'open' && data.switcher ? (
                 <Card as="section" className={styles.card}>
                   <Heading level={2} size="s">
                     {data.switcher.heading}
@@ -304,30 +408,16 @@ export function FixScreen({
         </section>
       )}
 
-      {data.kind === 'open' && ticket ? (
-        <div data-v2-addition="" data-v2-fix-ticket="">
-          <LiveActions>
-            <TicketCard
-              data={ticket.data}
-              event={ticket.event}
-              send={ticket.send}
-              href={ticket.href}
-              remaining={ticket.remaining ?? null}
-            />
-          </LiveActions>
-        </div>
-      ) : null}
-
-      {proof?.card ? (
+      {path ? null : proof?.card ? (
         <FixProofCard
           card={proof.card}
           retest={proof.card.outcome === 'pending' ? null : proof.retest}
         />
       ) : proof?.retest ? (
         <Card as="section" className={styles.card} data-v2-addition="" data-v2-fix-retest="">
-          <LiveRetest>
+          <LiveActions>
             <RetestButton offer={proof.retest} />
-          </LiveRetest>
+          </LiveActions>
         </Card>
       ) : null}
 

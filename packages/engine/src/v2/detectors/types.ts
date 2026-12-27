@@ -82,6 +82,12 @@ export interface DetectorInput {
    * (build/assemble.ts).
    */
   client_rendered: { homepage: boolean; templates: readonly string[] };
+  /**
+   * Set at the fair-rules grade version only (build/grade-versions.ts), and then the canonical detector
+   * skips files. `files`: the URLs the crawl's declaration requests asked for (`/llms.txt`,
+   * `/.well-known/mcp`, …), in canonical spelling.
+   */
+  fair_rules?: { files: readonly string[] };
 }
 
 /** Why a detector could not decide. */

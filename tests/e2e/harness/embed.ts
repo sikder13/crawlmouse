@@ -10,6 +10,8 @@
  * row security applies to them as it does to the table's. What it does not model: filters on an
  * embedded resource's columns (`rel.col=eq.x`), embedding through a join table, computed relations,
  * and `!inner` with a `limit` (the rows are dropped after the limit, where PostgREST drops them before).
+ * A select given `{ narrowed: true }`, one whose request filters, orders or limits the embedded rows,
+ * goes to the stand-in beneath, which models that for a named key from the embedded table.
  */
 import type { PGlite } from '@electric-sql/pglite';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -186,9 +188,12 @@ export function embeddingClient(db: PGlite, client: SupabaseClient): SupabaseCli
       get(target, prop) {
         const t = target as Record<string | symbol, unknown>;
         if (prop === 'select') {
-          return (list = '*', ...rest: unknown[]) => {
+          return (list = '*', opts: { narrowed?: boolean } = {}) => {
             const parsed = parseSelect(list);
-            if (parsed.embeds.length === 0)
+            // `narrowed` is read here; any other option is the stand-in's own (its count).
+            const { narrowed = false, ...options } = opts;
+            const rest = Object.keys(options).length > 0 ? [options] : [];
+            if (parsed.embeds.length === 0 || narrowed)
               return wrap((t.select as AnyFn)(list, ...rest), table, asked);
             return wrap((t.select as AnyFn)('*', ...rest), table, parsed);
           };

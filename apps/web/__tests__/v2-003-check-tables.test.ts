@@ -192,6 +192,12 @@ async function freshRow(table: NewTable): Promise<Record<string, unknown>> {
     case 'persist_chunks':
       await needCheck();
       return ROWS.persist_chunks(check, 0);
+    case 'persist_row_slices':
+      await needCheck();
+      return ROWS.persist_row_slices(check, 0);
+    case 'persist_state':
+      await needCheck();
+      return ROWS.persist_state(check);
     case 'fix_email_requests': {
       await needCheck();
       const fix = randomUUID();
@@ -313,8 +319,9 @@ const HIDDEN: Record<NewTable, string[] | null> = {
   // 031's report_refusals (what the site's recipients refused) is granted to no client.
   sites: [...SITE_SCHEDULE_COLUMNS, 'report_refusals'],
   // 022b's notify_email is a visitor's address and copied_for holds other accounts' ids: neither
-  // is granted to a client role.
-  checks: [...CHECK_PIPELINE_COLUMNS, 'notify_email', 'copied_for'],
+  // is granted to a client role. persist_replay (20261224123154) marks a replay of a failed save for
+  // the reaper: the pipeline reads it as the service role, and the migration grants it to no client.
+  checks: [...CHECK_PIPELINE_COLUMNS, 'notify_email', 'copied_for', 'persist_replay'],
   page_results: [],
   link_edges: [],
   access_tests: [],
@@ -341,6 +348,9 @@ const HIDDEN: Record<NewTable, string[] | null> = {
   usage_events: null,
   crawl_batches: null,
   persist_chunks: null,
+  // The staged save's slices and state: service only.
+  persist_row_slices: null,
+  persist_state: null,
   fix_email_requests: null,
   account_tokens: null,
   account_events: null,
@@ -415,11 +425,14 @@ async function postureViolations(d: Db, table: NewTable): Promise<string[]> {
   };
   if (table === 'alert_rules') expectedTable.authenticated = 'd';
   if (table === 'page_results') expectedTable.crawl_worker = 'a';
-  // 008 grants service_role the four statements the pipeline runs, and 026b, 029 and 033 the same on theirs.
+  // 008 grants service_role the four statements the pipeline runs, and 026b, 029, 033 and the staged
+  // save's migration the same on theirs.
   if (
     [
       'crawl_batches',
       'persist_chunks',
+      'persist_row_slices',
+      'persist_state',
       'fix_email_requests',
       'contact_requests',
       'founder_notices',

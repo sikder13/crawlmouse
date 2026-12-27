@@ -86,8 +86,8 @@ show up through the items that use them (A-7, B-F8).
 | route | 31 | 9 | 0 | 40 |
 | inngest | 2 | 2 | 0 | 4 |
 | cron | 1 | 1 | 0 | 2 |
-| table | 11 | 7 | 0 | 18 |
-| **all** | 108 | 25 | 0 | 133 |
+| table | 13 | 7 | 0 | 20 |
+| **all** | 110 | 25 | 0 | 135 |
 <!-- /v1-inventory:counts -->
 <!-- prettier-ignore-end -->
 
@@ -261,6 +261,8 @@ rows that matter here are reproduced below so this repository holds the basis of
 | table | `public.waitlist` | keep | kept unchanged | ARCH-2 §2 legacy-table table and §6.1 migration 009 (~/crawlmouse-plan/ARCH-2.md) |
 | table | `public.frontier` | keep | kept; audit_id becomes check_id | ARCH-2 §2 legacy-table table and §6.1 migration 009 (~/crawlmouse-plan/ARCH-2.md) |
 | table | `public.frontier_politeness` | keep | kept; audit_id becomes check_id | ARCH-2 §2 legacy-table table and §6.1 migration 009 (~/crawlmouse-plan/ARCH-2.md) |
+| table | `public.persist_row_slices` | keep | kept; a v2 table, listed because its migration's file name has no _v2_: the slices of an oversized row while a check is saved | infra/supabase/migrations/20261224123154_e2_staged_persist.sql:117 |
+| table | `public.persist_state` | keep | kept; a v2 table, listed because its migration's file name has no _v2_: a staged save's lineages and withheld fixes until it finishes | infra/supabase/migrations/20261224123154_e2_staged_persist.sql:151 |
 | page | `/internal` (`app/internal/page.tsx`) | keep | the support console's search (CC-33 D2); flag-free, staff only | docs/specs/v2/33-operations.md (CC-33 D2: the support console, staff only) |
 | page | `/internal/accounts/[id]` (`app/internal/accounts/[id]/page.tsx`) | keep | one account in the support console (CC-33 D2); flag-free, staff only | docs/specs/v2/33-operations.md (CC-33 D2: the support console, staff only) |
 | metadata | `app/internal/layout.tsx` | keep | the support console's layout: v2 tokens, noindex, force-dynamic (CC-33 D2) | apps/web/app/internal/layout.tsx:1 |

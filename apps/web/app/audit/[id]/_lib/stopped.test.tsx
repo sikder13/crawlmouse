@@ -10,6 +10,7 @@ import { JSDOM } from 'jsdom';
 import { describe, expect, it, vi } from 'vitest';
 import type { CheckRead } from '../../../../lib/v2/pipeline/public';
 import { dateTimeUtc } from '../../../../lib/v2/format';
+import { crawlCrumb } from '../../../../lib/v2/view/crawl';
 import { CheckPage, deferredNoticeOf, noticeOf, stoppedOf } from './CheckPage';
 
 vi.mock('next/navigation', async (actual) => ({
@@ -168,6 +169,83 @@ describe('the page of a check that is not running and has no result', () => {
       expect(out).toMatch(/<a[^>]*href="\/"[^>]*>[^<]*Start a new audit/);
     }
   });
+});
+
+describe('why a cancelled or timed-out check stopped (issue #586)', () => {
+  const canceled = { ...failed, reason: 'canceled' as const };
+  const LIMIT = /time limit|timed out|ran past/i;
+
+  it('cancelled: says so, and mentions no time limit', () => {
+    const text = words(html({ ...canceled, cancelled: true }));
+    expect(text).toContain('What happened: the audit was cancelled.');
+    expect(text).not.toMatch(LIMIT);
+  });
+
+  it('may have run past its time limit: does not say it was cancelled, nor that it timed out', () => {
+    const text = words(html(canceled));
+    expect(text).not.toContain('the audit was cancelled');
+    expect(text).toContain(
+      'what was recorded does not say whether it was cancelled or ran past its time limit.',
+    );
+  });
+});
+
+describe('the breadcrumb of a stopped check (issue #586)', () => {
+  const crumbOf = (read: CheckRead, tier?: Parameters<typeof crawlCrumb>[0]) => {
+    const node = CheckPage({
+      read,
+      now: NOW,
+      ...(tier === undefined ? {} : { crumb: crawlCrumb(tier) }),
+    });
+    const doc = new JSDOM(renderToStaticMarkup(node as ReactElement)).window.document;
+    const a = doc.querySelector('nav[aria-label="Breadcrumb"] a')!;
+    return [a.textContent, a.getAttribute('href')];
+  };
+  const stopped = [
+    ['paused', deferred({ kept: true })],
+    ['failed', { ...failed, kept: true }],
+    ['expired', expired(null)],
+  ] as const;
+
+  it.each(stopped)('%s: the running page’s crumb for a paid reader', (_, read) => {
+    expect(crumbOf(read, 'pro')).toEqual(['Sites', '/dashboard']);
+    expect(crumbOf(read, 'agency')).toEqual(['Clients', '/agency']);
+  });
+
+  it.each(stopped)('%s: "Free audit" for a reader signed out or on Free', (_, read) => {
+    for (const tier of [null, 'free', undefined] as const) {
+      expect(crumbOf(read, tier)).toEqual(['Free audit', '/']);
+    }
+  });
+});
+
+describe('the header of a check that is running or stopped (issue #565)', () => {
+  const header = (read: CheckRead) => /<header[\s\S]*?<\/header>/.exec(html(read))![0];
+  const running = { ...deferred({ deferredUntil: null }), status: 'running' } as CheckRead;
+  const reads = [
+    ['running', running],
+    ['paused', deferred()],
+    ['failed', failed],
+  ] as const;
+
+  it.each(reads)('%s and kept: the reader is a member, so Dashboard and no Log in', (_, read) => {
+    const out = header({ ...read, kept: true } as CheckRead);
+    expect(out).toMatch(/<a [^>]*href="\/dashboard"[^>]*>Dashboard</);
+    expect(out).toContain('aria-label="Account"');
+    expect(out).not.toContain('Log in');
+    expect(out).not.toContain('href="/login"');
+    // The address is read in the browser, never written into the server's HTML.
+    expect(out).not.toContain('@');
+  });
+
+  it.each([...reads, ['expired', expired(null)] as const])(
+    '%s and kept by nobody: the server draws Log in and no link to the dashboard',
+    (_, read) => {
+      const out = header(read);
+      expect(out).toMatch(/<a [^>]*href="\/login"[^>]*>Log in</);
+      expect(out).not.toContain('/dashboard');
+    },
+  );
 });
 
 describe('no two landmarks on a stopped screen share a role and a name (axe landmark-unique)', () => {

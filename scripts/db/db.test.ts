@@ -9,6 +9,7 @@ import {
   type Db,
   type Row,
 } from './db';
+import { runSqlFile } from './run-sql-file';
 
 /** A fetch stand-in that records the request and answers with the given status and body. */
 function fakeFetch(status: number, body: string) {
@@ -61,11 +62,11 @@ const READY = message('Z', Buffer.from('I'));
  * authentication, then ready), and then does `onQuery` with the first query it is sent. No database
  * is involved: it is the shape of postgres.js's own errors that is under test.
  */
-async function wireServer(onQuery: (socket: net.Socket) => void) {
+async function wireServer(onQuery: (socket: net.Socket, data: Buffer) => void) {
   const server = net.createServer((socket) => {
     let started = false;
-    socket.on('data', () => {
-      if (started) return onQuery(socket);
+    socket.on('data', (data: Buffer) => {
+      if (started) return onQuery(socket, data);
       started = true;
       socket.write(Buffer.concat([message('R', Buffer.from([0, 0, 0, 0])), READY]));
     });
@@ -161,6 +162,51 @@ describe('connectionLevelFailure, on the errors postgres.js raises', () => {
     ['a string naming a code', 'CONNECTION_CLOSED', false],
   ])('%s: %s', (_label, err, expected) => {
     expect(connectionLevelFailure(err)).toBe(expected);
+  });
+});
+
+describe('runSqlFile, on a pool of several connections (the race tests)', () => {
+  const FILE = 'begin; select 1; commit;';
+  /** Answers a simple query as Postgres does FILE or `select 1`: a command tag a statement, then ready. */
+  const answerFile = (s: net.Socket, data: Buffer) => {
+    if (data[0] !== 'Q'.charCodeAt(0)) return; // the goodbye when the pool ends
+    const tags = data.includes('begin') ? ['BEGIN', 'SELECT 1', 'COMMIT'] : ['SELECT 1'];
+    s.write(Buffer.concat([...tags.map((tag) => message('C', Buffer.from(`${tag}\0`))), READY]));
+  };
+
+  async function onPool<T>(run: (sql: postgres.Sql) => Promise<T>): Promise<T> {
+    const server = await wireServer(answerFile);
+    const sql = postgres(`postgres://u:p@127.0.0.1:${server.port}/d`, {
+      max: 2,
+      connect_timeout: 2,
+      fetch_types: false,
+      onnotice: () => {},
+    });
+    try {
+      // The race tests run the platform stand-ins on the pool first, so a connection is open. (With
+      // fetch_types off, postgres.js never answers a reserve that has to open the first one.)
+      await sql.unsafe('select 1').simple();
+      return await run(sql);
+    } finally {
+      await sql.end({ timeout: 1 });
+      await server.close();
+    }
+  }
+
+  it('postgres.js refuses a file with its own begin and commit when it is sent to the pool', async () => {
+    const err = await onPool((sql) =>
+      sql
+        .unsafe(FILE)
+        .simple()
+        .catch((e: unknown) => e),
+    );
+    expect((err as { code?: string }).code).toBe('UNSAFE_TRANSACTION');
+  });
+
+  it('runs that file, and gives the connection back: more files than the pool has connections', async () => {
+    await onPool(async (sql) => {
+      for (let i = 0; i < 5; i++) await runSqlFile(sql, FILE);
+    });
   });
 });
 

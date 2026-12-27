@@ -242,6 +242,14 @@
   white-space: nowrap;
 }
 
+/* The site's own text share, under a crawler table whose rows hold none. */
+.tableLine {
+  margin: 0;
+  padding: 12px 20px 16px;
+  font-size: var(--v2-text-small);
+  color: var(--v2-fg2);
+}
+
 .competitor {
   padding: 28px 30px;
   display: flex;

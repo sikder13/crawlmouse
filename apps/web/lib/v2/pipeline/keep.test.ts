@@ -148,6 +148,7 @@ describe('objectNames', () => {
   it('names a check’s objects from its batch numbers, whatever its rows store', () => {
     expect(objectNames([0, 3])).toEqual([
       'seeds',
+      'crawl-plan',
       'render',
       'render-full',
       'render-full-progress',

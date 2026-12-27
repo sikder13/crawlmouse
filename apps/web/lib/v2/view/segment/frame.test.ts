@@ -54,7 +54,7 @@ describe('segmentFrame', () => {
     ]);
     expect(links('content')).toEqual([
       'Back: Links and pages',
-      'Next: Agent-readiness signals · 2 of 7',
+      'Next: Agent-readiness signals · 2 of 2 that count',
     ]);
     expect(links('signals')).toEqual(['Back: Content', 'Next: Changes']);
     expect(links('changes')).toEqual(['Back: Signals', 'Back to overview']);

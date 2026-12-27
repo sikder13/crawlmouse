@@ -15,6 +15,8 @@ import {
   PERSIST_STEPS_MAX,
   QUEUE_WAIT_MAX_S,
   REPORTED_FAILURES,
+  SAVE_WAITS_MAX,
+  SAVE_WAIT_S,
   type DiscoverOutput,
   type RunSoFar,
   STEP_OUTPUT_BYTES,
@@ -29,6 +31,7 @@ import {
   type CheckStepTools,
   type CheckSteps,
   type FailOutput,
+  type PersistOutput,
   type PollOutput,
   type PostOutput,
   type ReadOutput,
@@ -84,7 +87,7 @@ function fakeStep(clock: { now: number }) {
 interface Script {
   crawlBatches?: number;
   stage2?: boolean;
-  claims?: ('claimed' | 'site_busy' | 'gone' | 'paused')[];
+  claims?: ('claimed' | 'site_busy' | 'in_line' | 'gone' | 'paused')[];
   /** The site the claim reads from the database; the event's when unset. */
   site?: ClaimedSite;
   poll?: (at: BatchAt, n: number) => PollOutput['status'] | PollOutput;
@@ -301,6 +304,72 @@ describe('runCheck: claim', () => {
       id: `check-failed:${EVENT.checkId}`,
       name: 'check.failed',
       data: { checkId: EVENT.checkId, siteId: EVENT.siteId, reason: 'site_busy' },
+    });
+  });
+
+  // Issue #575: a big audit waits its turn, and is never failed for having waited.
+  describe('in line for a large check’s place', () => {
+    const BIG: CheckRequested = { ...EVENT, pageCap: 2000 };
+    const ALL_WAITS = [
+      'claim',
+      ...[1, 2, 3, 4, 5].flatMap((i) => [`claim-wait-${i}`, `claim-${i}`]),
+    ];
+    const next = (event: CheckRequested, line: number) => [
+      {
+        id: 'line',
+        payload: {
+          id: `check-line:${EVENT.checkId}:${line}`,
+          name: 'check.requested',
+          data: { ...event, line },
+        },
+      },
+    ];
+
+    it('waits 60 s and claims again, then goes on when a place is free', async () => {
+      const { ids, sleeps, result } = await drive(
+        { claims: ['in_line', 'in_line', 'claimed'] },
+        T0,
+        BIG,
+      );
+      expect(ids.slice(0, 6)).toEqual([...ALL_WAITS.slice(0, 5), 'discover']);
+      expect(sleeps.slice(0, 2)).toEqual([
+        ['claim-wait-1', 60_000],
+        ['claim-wait-2', 60_000],
+      ]);
+      expect(result).toEqual({ status: 'finished' });
+    });
+
+    it('after five waits hands over to a fresh run and fails nothing', async () => {
+      const { ids, result, events } = await drive({ claims: Array(6).fill('in_line') }, T0, BIG);
+      expect(ids).toEqual([...ALL_WAITS, 'line']);
+      expect(result).toEqual({ status: 'in_line' });
+      expect(events).toEqual(next(BIG, 1));
+    });
+
+    it('numbers each hand-over, and carries on what the event says of the check', async () => {
+      const event: CheckRequested = {
+        ...BIG,
+        line: 7,
+        continuation: { n: 1, firstBatch: 5 },
+      };
+      const { events } = await drive({ claims: Array(6).fill('in_line') }, T0, event);
+      expect(events).toEqual(next(event, 8));
+    });
+
+    it('is not failed site_busy when the site was busy for only some of the waits', async () => {
+      const busyLast = [...Array(5).fill('in_line'), 'site_busy'];
+      const busyFirst = [...Array(5).fill('site_busy'), 'in_line'];
+      for (const claims of [busyLast, busyFirst]) {
+        const { ids, events } = await drive({ claims }, T0, BIG);
+        expect(ids).toEqual([...ALL_WAITS, 'line']);
+        expect(events).toEqual(next(BIG, 1));
+      }
+    });
+
+    it('ends when the check is cancelled while it waits', async () => {
+      const { ids, result } = await drive({ claims: ['in_line', 'gone'] }, T0, BIG);
+      expect(ids).toEqual(ALL_WAITS.slice(0, 3));
+      expect(result).toEqual({ status: 'gone' });
     });
   });
 
@@ -1048,6 +1117,66 @@ describe('runCheck: failures in build and persist', () => {
       runCheck({ event: { data: EVENT }, step: step.tools, runId: 'r' }, fake.steps),
     ).rejects.toThrow('check failed: persist_failed');
     expect(step.ids.filter((id) => id.startsWith('persist'))).toHaveLength(1 + PERSIST_STEPS_MAX);
+  });
+
+  // Issue #574: a second big save waits while one is writing.
+  it('a persist that waits its turn sleeps and asks again from the same piece, and carries its lease on', async () => {
+    const clock = { now: T0 };
+    const step = fakeStep(clock);
+    const fake = fakeSteps(clock);
+    const calls: unknown[][] = [];
+    const answers: PersistOutput[] = [
+      { written: false, next: 0, restarted: false, waiting: true },
+      { written: false, next: 0, restarted: false, waiting: true },
+      { written: false, next: 50, restarted: false, lease: 1_234 },
+      { written: true, next: null },
+    ];
+    fake.steps.persist = async (_e, ...rest) => {
+      calls.push([clock.now, ...rest]);
+      return answers.shift()!;
+    };
+    await runCheck({ event: { data: EVENT }, step: step.tools, runId: 'r' }, fake.steps);
+    const at = step.ids.indexOf('persist');
+    expect(step.ids.slice(at, at + 7)).toEqual([
+      ...['persist', 'persist-wait-1', 'persist-1', 'persist-wait-2', 'persist-2'],
+      ...['persist-3', 'emit'],
+    ]);
+    expect(calls.map(([, ...rest]) => rest)).toEqual([
+      [],
+      [0, false, undefined],
+      [0, false, undefined],
+      [50, false, 1_234],
+    ]);
+    const [first, second] = calls.map(([now]) => now as number);
+    expect(second! - first!).toBeGreaterThanOrEqual(SAVE_WAIT_S * 1000);
+  });
+
+  it('a persist still waiting after SAVE_WAITS_MAX sleeps is persist_failed', async () => {
+    const clock = { now: T0 };
+    const step = fakeStep(clock);
+    const fake = fakeSteps(clock);
+    fake.steps.persist = async () => ({ written: false, next: 0, waiting: true });
+    await expect(
+      runCheck({ event: { data: EVENT }, step: step.tools, runId: 'r' }, fake.steps),
+    ).rejects.toThrow('check failed: persist_failed');
+    expect(step.ids.filter((id) => id.startsWith('persist-wait-'))).toHaveLength(SAVE_WAITS_MAX);
+  });
+
+  it('the waits are not counted against PERSIST_STEPS_MAX', async () => {
+    const clock = { now: T0 };
+    const step = fakeStep(clock);
+    const fake = fakeSteps(clock);
+    let n = 0;
+    fake.steps.persist = async (_e, from = 0) => {
+      n += 1;
+      if (n <= SAVE_WAITS_MAX) return { written: false, next: from, waiting: true };
+      return from < PERSIST_STEPS_MAX
+        ? { written: false, next: from + 1 }
+        : { written: true, next: null };
+    };
+    await runCheck({ event: { data: EVENT }, step: step.tools, runId: 'r' }, fake.steps);
+    expect(n).toBe(SAVE_WAITS_MAX + PERSIST_STEPS_MAX + 1);
+    expect(step.ids).toContain('emit');
   });
 
   it('a CheckFailure keeps its own reason', async () => {

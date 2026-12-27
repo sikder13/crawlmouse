@@ -123,14 +123,15 @@ export const SETTINGS_COPY = {
   emailFoot: (kinds: number, plansOpen = true) =>
     `Those are the ${numberWord(kinds)} kinds from us.${plansOpen ? ' If you pay, Stripe sends the receipts.' : ''} There is no newsletter and no product-update mail to unsubscribe from.`,
   /**
-   * The member's own address, once a hard bounce or a spam report suppressed it (CC-28 D7): every kind
+   * The member's own address, once a hard bounce, a spam report or the day-2 email's stop link (issue
+   * #529, recorded as a complaint) suppressed it (CC-28 D7): every kind
    * of mail but account mail stops (`email_kind_suppressible`), so what still goes is named.
    */
   undeliverable: (address: string, reason: 'hard_bounce' | 'complaint') =>
     `${
       reason === 'hard_bounce'
         ? `We could not deliver to ${address}`
-        : `Mail to ${address} was reported as spam`
+        : `Mail to ${address} was stopped or reported as spam`
     }, so only sign-in links and mail about the account are sent to it now.`,
   dangerTitle: 'Danger',
   deleteLabel: 'Delete this account',

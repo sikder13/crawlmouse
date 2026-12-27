@@ -15,6 +15,7 @@ import {
   FLUSH_CHUNK_RPC,
   FLUSH_COLUMN_RPC,
   FLUSH_SLICE_RPC,
+  LEASE_ROW,
   STAGE_RPC,
   STAGE_SLICE_RPC,
   STAGE_TEXT_RPC,
@@ -106,6 +107,30 @@ export function pglitePersistDb(db: Db): PersistDb {
     flushCheckColumn: (checkId, column) =>
       callStaged(FLUSH_COLUMN_RPC, '$1, $2', [checkId, column]),
     finishStagedCheck: (payload) => callStaged(FINISH_RPC, '$1::jsonb', [JSON.stringify(payload)]),
+    // The save lease (issue #574), by the statements persist.ts makes through PostgREST.
+    async takeSaveLease(now, until) {
+      const key = [LEASE_ROW.bucket_key, LEASE_ROW.window_start];
+      const { rows } = await db.query(
+        `update public.rate_limits set request_count = $3
+          where bucket_key = $1 and window_start = $2 and request_count < $4 returning 1`,
+        [...key, until, now],
+      );
+      if (rows.length === 1) return true;
+      const { rows: made } = await db.query(
+        `insert into public.rate_limits (bucket_key, window_start, request_count)
+         values ($1, $2, $3) on conflict (bucket_key, window_start) do nothing returning 1`,
+        [...key, until],
+      );
+      return made.length === 1;
+    },
+    async moveSaveLease(from, until) {
+      const { rows } = await db.query(
+        `update public.rate_limits set request_count = $3
+          where bucket_key = $1 and window_start = $2 and request_count = $4 returning 1`,
+        [LEASE_ROW.bucket_key, LEASE_ROW.window_start, until, from],
+      );
+      return rows.length === 1;
+    },
     async replayState(checkId) {
       await withStagedPersist(db);
       const { rows } = await db.query<ReplayState>(
@@ -234,14 +259,32 @@ export function pgliteCheckReader(db: Db): CheckReader {
   return {
     async rows(table, column, values, options = {}) {
       const where = Object.entries(options.where ?? {});
-      if (!NAME.test(table) || ![column, ...where.map(([k]) => k)].every((c) => NAME.test(c)))
+      const whereIn = Object.entries(options.whereIn ?? {});
+      const { columns, notNull } = options;
+      const names = [
+        column,
+        ...[...where, ...whereIn].map(([k]) => k),
+        ...(columns ?? []),
+        notNull ?? column,
+      ];
+      if (!NAME.test(table) || !names.every((c) => NAME.test(c)))
         throw new Error(`pgliteCheckReader: not a name: ${table}.${column}`);
-      const extra = where.map(([k], i) => ` and t.${k}::text = $${i + 2}`).join('');
+      const extra =
+        where.map(([k], i) => ` and t.${k}::text = $${i + 2}`).join('') +
+        whereIn
+          .map(([k], i) => ` and t.${k}::text = any($${i + 2 + where.length}::text[])`)
+          .join('') +
+        (notNull === undefined ? '' : ` and t.${notNull} is not null`);
       const limit =
         options.limit === undefined ? '' : ` limit ${Math.max(0, Math.floor(options.limit))}`;
+      // With `columns`, a row holds those alone, as PostgREST's select answers.
+      const row =
+        columns === undefined
+          ? 'to_jsonb(t)'
+          : `(select to_jsonb(s) from (select ${columns.map((c) => `t."${c}"`).join(', ')}) s)`;
       const { rows } = await db.query<{ row: Record<string, unknown> }>(
-        `select to_jsonb(t) as row from public.${table} t where t.${column}::text = any($1::text[])${extra}${limit}`,
-        [values, ...where.map(([, v]) => v)],
+        `select ${row} as row from public.${table} t where t.${column}::text = any($1::text[])${extra}${limit}`,
+        [values, ...where.map(([, v]) => v), ...whereIn.map(([, v]) => v)],
       );
       return rows.map((r) => r.row);
     },

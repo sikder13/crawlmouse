@@ -178,6 +178,50 @@ test('a share link just made is one cut line at 390px and Copy takes all of it',
   ]);
 });
 
+// The fixes table's paging controls (issue #572): under the table, in sight with nothing scrolled.
+for (const width of WIDTHS) {
+  for (const scheme of SCHEMES) {
+    test(`fix paging is in sight under the table at ${width}px, ${scheme}`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width, height: HEIGHT[width] });
+      await page.emulateMedia({ colorScheme: scheme });
+      for (const [show, names] of [
+        ['folded', ['Show the first 50']],
+        ['page', ['Previous 50 fixes', 'Next 50 fixes']],
+      ] as const) {
+        await openPreview(page, `${SITE}?fixes=${show}`);
+        const table = page.getByRole('table', { name: 'Fixes', exact: true });
+        const row = page.locator('[data-v2-fix-paging]');
+        await expect(row.getByRole('link')).toHaveCount(names.length);
+        await expect(table.getByRole('link', { name: /50/ })).toHaveCount(0);
+        const card = (await page.locator('#fixes').boundingBox())!;
+        const box = (await row.boundingBox())!;
+        // Full width, but for the card's own 1px edges.
+        expect(box.width).toBeGreaterThanOrEqual(card.width - 2);
+        for (const name of names) {
+          const link = row.getByRole('link', { name, exact: true });
+          const hit = await link.evaluate((el) => {
+            el.scrollIntoView({ block: 'center', inline: 'nearest' });
+            const r = el.getBoundingClientRect();
+            const at = (x: number) => el.contains(document.elementFromPoint(x, r.y + r.height / 2));
+            return { left: at(r.left + 2), right: at(r.right - 2), pageX: window.scrollX };
+          });
+          expect(hit, name).toEqual({ left: true, right: true, pageX: 0 });
+        }
+        if (show === 'folded') {
+          const summary = table.getByRole('row', { name: /3,107 more/ });
+          await expect(summary).toHaveCount(1);
+          await expect(summary).not.toContainText('open');
+        }
+        await page.screenshot({
+          path: testInfo.outputPath(`fix-paging-${show}-${width}-${scheme}.png`),
+        });
+      }
+    });
+  }
+}
+
 for (const width of WIDTHS) {
   for (const scheme of SCHEMES) {
     test(`pictures at ${width}px, ${scheme}`, async ({ page }, testInfo) => {

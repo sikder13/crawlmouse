@@ -160,7 +160,7 @@ const ROWS: readonly RowInput[] = [
     file: 'inngest/check.ts',
     id: 'crawlmouse.check.run',
     onFailure: true,
-    callSites: 18,
+    callSites: 20,
     registration: 'V2_PIPELINE',
     trigger: 'check.requested',
     steps: 0,
@@ -175,20 +175,20 @@ const ROWS: readonly RowInput[] = [
     trigger: 'inngest/function.cancelled (checkFn)',
     steps: 2,
     stepsHow: 'fail, emit-failed',
-    stepAt: [886, 888],
+    stepAt: [943, 945],
   },
   {
     // Issue #492: one run per replay an operator asks for. A run that fails adds its onFailure's one.
     file: 'inngest/check-replay.ts',
     id: 'crawlmouse.check.replay',
     onFailure: true,
-    callSites: 5,
+    callSites: 7,
     registration: 'V2_PIPELINE',
     trigger: 'check.replay.requested',
     steps: 4,
     stepsHow:
-      'open, persist, emit, finalize; then persist-{k} while page rows or link edges are left',
-    stepAt: [54, 58],
+      'open, persist, emit, finalize; then persist-{k} while page rows or link edges are left; while another big save is writing, open-wait-{k} and open-{k}, or persist-wait-{w} and persist-{k}',
+    stepAt: [62, 72],
   },
   {
     // Row 17: one run per full render a Pro or Agency member asks for (10 or 30 a month), not per
@@ -365,6 +365,17 @@ const ROWS: readonly RowInput[] = [
     steps: 1,
     stepsHow: 'capture',
     stepAt: [161],
+  },
+  {
+    file: 'inngest/follow-up.ts',
+    id: 'crawlmouse.mail.follow-up',
+    onFailure: false,
+    callSites: 3,
+    registration: 'V2_CHECKS_PUBLIC',
+    trigger: 'follow_up.requested',
+    steps: 3,
+    stepsHow: 'host, day-2 (a two-day sleep), send',
+    stepAt: [38, 40, 41],
   },
   {
     file: 'inngest/mail.ts',

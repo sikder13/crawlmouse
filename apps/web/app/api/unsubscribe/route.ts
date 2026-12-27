@@ -48,6 +48,16 @@ export async function POST(req: Request) {
           properties: { kind },
         });
       },
+      async stopAddress(addressHash) {
+        // SQL takes two reasons, `hard_bounce` and `complaint`. The recipient asked for no more mail,
+        // which is the second; Settings words it for both (`undeliverable`, lib/v2/copy/settings.ts).
+        const { error } = await sb.rpc('record_email_suppression', {
+          p_hash: addressHash,
+          p_reason: 'complaint',
+          p_now: new Date().toISOString(),
+        });
+        if (error) throw new Error(`record_email_suppression: ${error.code ?? 'error'}`);
+      },
     },
     new URL(req.url).origin,
   );

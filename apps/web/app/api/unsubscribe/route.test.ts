@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { signUnsubscribe } from '@/lib/v2/mail/unsubscribe-token';
+import { signAddressStop, signUnsubscribe } from '@/lib/v2/mail/unsubscribe-token';
 
 vi.mock('server-only', () => ({}));
 const rpc = vi.fn(async () => ({ data: true, error: null }));
@@ -104,6 +104,19 @@ describe('POST /api/unsubscribe (D7)', () => {
       `cm_unsubscribed=summary.${SEAT}; Path=/unsubscribe; Max-Age=120; HttpOnly; Secure; SameSite=Lax`,
     );
     expect(rpc).toHaveBeenCalledWith('unsubscribe_seat', { p_seat: SEAT, p_kind: 'summary' });
+  });
+
+  it('the day-2 follow-up’s link stops the address it names by hash, from one click or the form (issue #529)', async () => {
+    const hash = 'ab'.repeat(32);
+    const t = signAddressStop(SECRET, hash, new Date());
+    const stopped = ['record_email_suppression', expect.objectContaining({ p_hash: hash })];
+    expect((await post(oneClick(t))).status).toBe(200);
+    expect(rpc.mock.calls).toEqual([stopped]);
+    const res = await post(form(t));
+    expect(res.status).toBe(303);
+    expect(res.headers.get('set-cookie')).toContain(`cm_unsubscribed=address.${hash};`);
+    expect(rpc.mock.calls).toEqual([stopped, stopped]);
+    expect(capture).not.toHaveBeenCalled();
   });
 
   it.each([

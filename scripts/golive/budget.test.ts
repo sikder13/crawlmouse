@@ -151,8 +151,8 @@ describe('the function rows against the code', () => {
   const HAND: Record<string, number> = {
     'inngest/audit.ts': 5, // 357 361 376 378 386
     'inngest/billing.ts': 5, // 65 77 95 116 120
-    'inngest/check.ts': 20, // 367 371 396 458 502 511 578 633 651 683 805 807 819 829 830 831 832 833 886 888
-    'inngest/check-replay.ts': 5, // 54 58 79 88 89 (issue #492)
+    'inngest/check.ts': 22, // 399 403 430 440 506 550 559 626 681 697 699 731 862 864 876 886 887 888 889 890 943 945
+    'inngest/check-replay.ts': 7, // 62 63 72 93 102 103 104 (issues #492 and #574)
     'inngest/full-render.ts': 11, // 74 91 95 96 125 126 129 160 161 173 174 (row 17)
     'inngest/check-reaper.ts': 1, // 45
     'inngest/check-expiry.ts': 3, // 51 54 58 (CC-GL D2)
@@ -161,6 +161,7 @@ describe('the function rows against the code', () => {
     'inngest/trial-clock.ts': 6, // 70 74 83 86 103 108 (S-04)
     'inngest/billing-heartbeat.ts': 3, // 69 76 90 (S-04)
     'inngest/deletion.ts': 6, // 73 85 97 98 106 110
+    'inngest/follow-up.ts': 3, // 38 40 41 (issue #529)
     'inngest/mail.ts': 8, // 121 132 143 161 172 190 203 218
     'inngest/report-schedules.ts': 1, // 30
     'inngest/schedule.ts': 5, // 98 104 113 122 139

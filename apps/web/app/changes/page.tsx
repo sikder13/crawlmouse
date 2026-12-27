@@ -40,7 +40,10 @@ export default async function ChangesPage({
   if (r.kind === 'signed_out') redirect(loginPath('/changes'));
   if (r.kind !== 'viewer') return <AccountStateScreen state={r.kind} />;
   const { account, seat, accounts } = r.viewer;
-  const { d, viewer } = await readAccount(await supabaseServer(), account.id, seat.id, new Date());
+  // The log links each change to its fix, so every fix a change names is read.
+  const { d, viewer } = await readAccount(await supabaseServer(), account.id, seat.id, new Date(), {
+    everyChange: true,
+  });
   const q = await searchParams;
   return (
     <LiveActions>

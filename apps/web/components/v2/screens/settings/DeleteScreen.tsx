@@ -40,7 +40,7 @@ export function DeleteScreen({
       </div>
       <NoticeLine notice={notice} />
       <Card as="section" className={shared.panel}>
-        <CardHead title={data.cardTitle} sub={data.text} />
+        <CardHead large title={data.cardTitle} sub={data.text} />
         {submit === null ? (
           <div className={styles.form}>
             {data.blocked ? <p className={styles.hint}>{data.blocked}</p> : null}

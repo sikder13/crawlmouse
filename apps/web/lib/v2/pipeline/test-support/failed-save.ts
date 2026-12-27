@@ -99,6 +99,9 @@ export async function replay(deps: StepDeps, checkId: string) {
       ids.push(id);
       return fn();
     },
+    sleep: async (id) => {
+      ids.push(id);
+    },
     sendEvent: async (id, payload) => {
       ids.push(id);
       sent.push(payload);

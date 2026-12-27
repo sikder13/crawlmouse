@@ -7,6 +7,7 @@ import 'server-only';
 import { cache } from 'react';
 import { loadCheckFor } from '../../../../lib/v2/pipeline/load-for';
 import type { EdgeRead } from '../../../../lib/v2/pipeline/load';
+import type { FixRead } from '../../../../lib/v2/pipeline/load-fixes';
 import { readableCheck, type CheckRead } from '../../../../lib/v2/pipeline/public';
 import { requestAccess } from '../../../../lib/v2/pipeline/public-deps';
 
@@ -22,12 +23,16 @@ export async function isReadableAudit(id: string): Promise<boolean> {
 
 /**
  * `edges` is what the page reads of the link graph (pipeline/load.ts EdgeRead): the fix page none,
- * the overview and the segment pages the edges into error pages, the link map every edge.
+ * the overview and the segment pages the edges into error pages, the link map every edge. `fixes` is
+ * what it reads of the site's fixes (pipeline/load-fixes.ts FixRead): the overview, the map and the
+ * fix page what each shows, the segment pages every fix.
  */
-export const readAudit = cache(async (id: string, edges: EdgeRead): Promise<CheckRead | null> => {
-  const { deps, viewer } = await requestAccess();
-  return loadCheckFor(deps, id, viewer, edges);
-});
+export const readAudit = cache(
+  async (id: string, edges: EdgeRead, fixes: FixRead = 'all'): Promise<CheckRead | null> => {
+    const { deps, viewer } = await requestAccess();
+    return loadCheckFor(deps, id, viewer, edges, fixes);
+  },
+);
 
 /**
  * The site's stored check rows, for a page that has already read the check (`readAudit`): the fix
