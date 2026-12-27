@@ -20,14 +20,14 @@
 import {
   BatchResultSchema,
   isRefusalStop,
-  writtenStopReason,
+  readStopReason,
   type AccessBatchResult,
   type AccessTest,
   type BatchPartialReason,
   type BatchResult,
   type CrawlBatchResult,
   type CrawlPage,
-  type WrittenStopReason,
+  type ReadStopReason,
 } from '@crawlmouse/types/v2';
 import { canonicalizeUrl } from '../../url-canonical.js';
 
@@ -72,11 +72,14 @@ export interface Batches {
 export const batchNumber = (b: Pick<BatchResult, 'batch_id'>): number =>
   Number(b.batch_id.split(':')[1]);
 
-/** The stop a batch recorded at its site, under its written name; the six-429 stop where it met both. */
-export function stopRecorded(b: { findings?: BatchResult['findings'] }): WrittenStopReason | null {
+/**
+ * The stop a batch recorded at its site, under its written name; the six-429 stop where it met both,
+ * and `unknown` for a name this build does not know.
+ */
+export function stopRecorded(b: { findings?: BatchResult['findings'] }): ReadStopReason | null {
   const reasons = (b.findings ?? []).flatMap((f) => (f.kind === 'site_stopped' ? [f.reason] : []));
   const reason = reasons.find(isRefusalStop) ?? reasons[0];
-  return reason === undefined ? null : writtenStopReason(reason);
+  return reason === undefined ? null : readStopReason(reason);
 }
 
 /** Whether a batch recorded the six-429 stop (S-610): the run it is of asks the site nothing more. */

@@ -277,10 +277,18 @@ export const SiteStopReasonSchema = z.enum([
 export type SiteStopReason = z.infer<typeof SiteStopReasonSchema>;
 /** The stop reasons a new record is written with. */
 export type WrittenStopReason = Exclude<SiteStopReason, 'three_429_responses'>;
+/** A stop reason as this build reads it: `unknown` for a name it does not know. */
+export type ReadStopReason = WrittenStopReason | 'unknown';
 
-/** A stop reason under the name it is written with today. */
-export const writtenStopReason = (reason: SiteStopReason): WrittenStopReason =>
-  reason === 'three_429_responses' ? 'six_consecutive_429_responses' : reason;
+/**
+ * A recorded stop reason under the name it is written with today. A worker of another release may send
+ * a name this build does not know: that is `unknown`, never an error, so it fails no audit (S-610).
+ */
+export const readStopReason = (reason: string): ReadStopReason => {
+  const known = SiteStopReasonSchema.safeParse(reason);
+  if (!known.success) return 'unknown';
+  return known.data === 'three_429_responses' ? 'six_consecutive_429_responses' : known.data;
+};
 
 /** Whether a recorded reason is the six-429 stop, under its name or its old one. */
 export const isRefusalStop = (reason: unknown): boolean =>
@@ -329,7 +337,8 @@ export const FindingSchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('site_stopped'),
     site: crawledText(SITE_BYTES, 1),
-    reason: SiteStopReasonSchema,
+    /** A `SiteStopReason`, or a name another worker release sends (`readStopReason`). */
+    reason: z.union([SiteStopReasonSchema, z.string()]),
     at: TimestampSchema,
     until: TimestampSchema,
     /** False when the stop came with the batch's last request, so it refused none of them. */

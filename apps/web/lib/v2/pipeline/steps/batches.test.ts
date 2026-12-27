@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CrawlBatchRow } from '../types';
 import { NonRetriableError } from 'inngest';
 import { GRADE_VERSION } from '@crawlmouse/engine/v2/pipeline';
-import type { BatchResult, SiteStopReason } from '@crawlmouse/types/v2';
+import type { BatchResult } from '@crawlmouse/types/v2';
 import type { BatchAt, RunSoFar } from '../../../../../../inngest/check';
 import type { CheckRequested } from '../../../../../../inngest/check-events';
 import {
@@ -885,7 +885,7 @@ describe('accessCounts: the crawler tests’ pages, done of total (owner rule R2
 });
 
 describe('stoppedBy: what stopped a batch at its site (Q1’s break R3b)', () => {
-  const finding = (reason: SiteStopReason) => ({
+  const finding = (reason: string) => ({
     kind: 'site_stopped' as const,
     site: 'example.com',
     reason,
@@ -902,7 +902,29 @@ describe('stoppedBy: what stopped a batch at its site (Q1’s break R3b)', () =>
     expect(stoppedBy(result([finding('four_consecutive_challenged_pages')]))).toBe(
       'four_consecutive_challenged_pages',
     );
+    // A name this build does not know is kept as `unknown`, never as sent.
+    expect(stoppedBy(result([finding('connection_resets')]))).toBe('unknown');
     expect(stoppedBy(result([]))).toBeNull();
+  });
+
+  it('any name in a stored summary leaves the row’s counts readable (S-610)', () => {
+    const row = (stopped_by: string | null) =>
+      ({
+        kind: 'access',
+        status: 'done',
+        posted_at: '2026-11-08T12:00:00Z',
+        summary: {
+          pages: 0,
+          links: 0,
+          access_tests: 9,
+          access_pages: 3,
+          partial: true,
+          release: null,
+          stopped_by,
+        },
+      }) as unknown as Parameters<typeof accessCounts>[0][number];
+    for (const by of [null, 'three_429_responses', 'unknown', 'connection_resets'])
+      expect(accessCounts([row(by)]).done, String(by)).toBe(3);
   });
 
   it('is kept in the batch’s read summary, which the failed page reads', () => {

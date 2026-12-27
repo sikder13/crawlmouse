@@ -727,7 +727,7 @@ describe('coverage.stopped: why the crawl ended', () => {
   /** Six 429s in a row in batch 1, which left `unasked` of its URLs not requested. */
   const refusedCrawl = (
     unasked: string[],
-    reason: SiteStopReason = 'six_consecutive_429_responses',
+    reason: SiteStopReason | 'connection_resets' = 'six_consecutive_429_responses',
   ) => [
     crawlBatch(0, [home()], [], [at('/a'), at('/b'), ...unasked]),
     {
@@ -801,9 +801,9 @@ describe('coverage.stopped: why the crawl ended', () => {
       );
     expect(left(refusedCrawl([at('/u')]))).toBeNull();
     expect(left(refusedCrawl([at('/u')], 'three_429_responses'))).toBeNull();
-    expect(left(refusedCrawl([at('/u')], 'four_consecutive_challenged_pages'))).toEqual([
-      at('/later'),
-    ]);
+    // A stop this build has no name for is not the six-429 one, so it ends nothing either.
+    for (const other of ['four_consecutive_challenged_pages', 'connection_resets'] as const)
+      expect(left(refusedCrawl([at('/u')], other)), other).toEqual([at('/later')]);
   });
 
   it('nextCrawlBatch reads only its own run’s stop: a continuation crawls on (S-610)', () => {

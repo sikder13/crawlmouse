@@ -39,7 +39,7 @@ import { excludedByRobots } from '../detectors/scope.js';
 import type { DetectorInput } from '../detectors/types.js';
 import { isGraded, type TechnicalSeoInput } from '../grade/technical-seo.js';
 import type { RenderOutcome } from '../render/run.js';
-import { batchNumber, type Batches } from './batches.js';
+import { batchNumber, lastBatch, stopRecorded, type Batches } from './batches.js';
 import { fileEdges, landingsOf } from './filing.js';
 import { crawlableDiscovered, crawlableSeeds, landedOn, unaskedUrls } from './plan.js';
 import { linksNotAllHeldCount } from './links-held.js';
@@ -452,7 +452,8 @@ function renderedPages(
  * the six-429 stop ended names no time: the waits of those 429s spend a batch's time. A batch reason
  * that does not end the crawl (a result past its size, a budget of one batch) leaves the time plan to
  * end it, so it is no cause here. A batch lost before its result was read also leaves URLs unasked,
- * and reads as time: the batches the build reads do not include it.
+ * and reads as time: the batches the build reads do not include it. A crawl whose last batch recorded a
+ * stop this build has no name for, with URLs left, was stopped by the site (`unknown_stop`).
  */
 function crawlStopped(batches: Batches, crawlOpen: boolean, pageCap: number): Coverage['stopped'] {
   const reasons = new Set<BatchPartialReason>(
@@ -462,12 +463,15 @@ function crawlStopped(batches: Batches, crawlOpen: boolean, pageCap: number): Co
     .flatMap((b) => b.pages)
     .filter((p) => p.outcome === 'fetched').length;
   const refused = crawlRefused(batches);
-  const siteStopped = refused || reasons.has('site_stopped');
+  const last = lastBatch(batches.crawl);
+  const unknownStop = crawlOpen && last !== undefined && stopRecorded(last) === 'unknown';
+  const siteStopped = refused || unknownStop || reasons.has('site_stopped');
   return {
     page_cap: pageCap,
     at_cap: fetched >= pageCap,
     time_ran_out: !refused && (reasons.has('budget_seconds') || (crawlOpen && !siteStopped)),
     site_stopped: siteStopped,
     ...(refused && { refused: true as const }),
+    ...(unknownStop && { unknown_stop: true as const }),
   };
 }

@@ -74,7 +74,9 @@ export const CoverageSchema = z
      *   ran out;
      * - `site_stopped`: the site stopped the crawl (429s or challenges);
      * - `refused`: it was six 429s in a row that ended the crawl (`six_consecutive_429_responses`), and
-     *   then `time_ran_out` is false. Absent on any other check, and on one stored before S-610.
+     *   then `time_ran_out` is false. Absent on any other check, and on one stored before S-610;
+     * - `unknown_stop`: the crawl ended with URLs left at a stop whose reason this build does not know
+     *   (`readStopReason`), so a screen says only that the site stopped it. Absent on any other check.
      * All false: the crawl read everything it found, or another limit ended it. Null where nothing is
      * known: a check stored before this was kept is read with `stopped: null`, and no reason is shown.
      */
@@ -85,6 +87,7 @@ export const CoverageSchema = z
         time_ran_out: z.boolean(),
         site_stopped: z.boolean(),
         refused: z.literal(true).optional(),
+        unknown_stop: z.literal(true).optional(),
       })
       .nullable(),
     /**

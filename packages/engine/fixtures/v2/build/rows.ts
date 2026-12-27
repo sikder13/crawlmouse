@@ -14,7 +14,6 @@ import {
   type CrawlPage,
   type Finding,
   type LinkEdge,
-  type SiteStopReason,
 } from '@crawlmouse/types/v2';
 import { templateKeyFor } from '../../../src/analysis/template-key.js';
 import type { BuildInput } from '../../../src/v2/build/types.js';
@@ -122,8 +121,8 @@ export function crawlBatch(
   });
 }
 
-/** The finding a batch records when the site stopped it, for `reason`. */
-export const siteStop = (reason: SiteStopReason, requests_refused = true): Finding => ({
+/** The finding a batch records when the site stopped it, for `reason`: a known one, or any other name. */
+export const siteStop = (reason: string, requests_refused = true): Finding => ({
   kind: 'site_stopped',
   site: 'stopped.test',
   reason,

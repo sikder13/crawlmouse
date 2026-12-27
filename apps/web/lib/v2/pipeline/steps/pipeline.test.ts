@@ -15,7 +15,6 @@ import type {
   Check,
   CrawlBatchResult,
   PageResult,
-  SiteStopReason,
 } from '@crawlmouse/types/v2';
 import { runCheck, type CheckStepTools } from '../../../../../../inngest/check';
 import type { CheckRequested } from '../../../../../../inngest/check-events';
@@ -1546,7 +1545,7 @@ describe('S-511: a crawl that stops before the site ends', () => {
     reads: number;
     reason: 'budget_seconds' | 'site_stopped';
     /** The stop the batch records as its finding (S-610); none when absent. */
-    stop?: SiteStopReason;
+    stop?: string;
   };
   function siteWorker(cut?: Cut & { thenMs: number }) {
     let id = 0;
@@ -1711,6 +1710,32 @@ describe('S-511: a crawl that stops before the site ends', () => {
       expect(page_results.map((p) => p.url)).toContain(HOST);
     },
   );
+
+  it('a stop reason we do not know fails nothing: the audit is saved, as one the site stopped (S-610)', async () => {
+    const { result } = await runRecorded({
+      event: EVENT,
+      seeds: home,
+      answer: siteWorker({
+        batch: 3,
+        reads: 20,
+        reason: 'site_stopped',
+        stop: 'connection_resets',
+        thenMs: 480_000,
+      }),
+      trigger: 'first_audit',
+    });
+    expect(result).toEqual({ status: 'partial' });
+    expect(persisted).toHaveLength(1);
+    const { check, page_results } = (persisted[0] as Saved).built;
+    expect(check.coverage?.stopped).toEqual({
+      page_cap: PAGE_CAP,
+      at_cap: false,
+      time_ran_out: false,
+      site_stopped: true,
+      unknown_stop: true,
+    });
+    expect(page_results).toHaveLength(1 + 50 + 20);
+  });
 
   it('a stop for challenged pages ends nothing: the crawl goes on to its next batch, as before (S-610)', async () => {
     const { posted } = await runRecorded({

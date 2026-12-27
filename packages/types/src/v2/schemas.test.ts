@@ -54,7 +54,7 @@ import {
   UNMEASURED_VERDICTS,
   isRefusalStop,
   rules,
-  writtenStopReason,
+  readStopReason,
   type FixtureDataset,
   type RuleId,
 } from './index.js';
@@ -2626,18 +2626,26 @@ describe('S-610: the six-429 stop, and the name it had before', () => {
     requests_refused: true,
   });
 
-  it('reads a finding under either name as the same stop, and no other name', () => {
+  it('reads a finding under either name as the same stop', () => {
     for (const reason of ['six_consecutive_429_responses', 'three_429_responses'] as const) {
       expect(FindingSchema.safeParse(finding(reason)).success, reason).toBe(true);
       expect(isRefusalStop(reason), reason).toBe(true);
-      expect(writtenStopReason(reason), reason).toBe('six_consecutive_429_responses');
+      expect(readStopReason(reason), reason).toBe('six_consecutive_429_responses');
     }
-    expect(FindingSchema.safeParse(finding('six_429_responses')).success).toBe(false);
+  });
+
+  it('accepts a name it does not know, as an unknown stop and not the six-429 one', () => {
+    for (const reason of ['six_429_responses', 'connection_resets', 'toString', '']) {
+      expect(FindingSchema.safeParse(finding(reason)).success, reason).toBe(true);
+      expect(isRefusalStop(reason), reason).toBe(false);
+      expect(readStopReason(reason), reason).toBe('unknown');
+    }
+    expect(FindingSchema.safeParse({ ...finding(''), reason: null }).success).toBe(false);
   });
 
   it('a stop for challenged pages is not that stop', () => {
     expect(isRefusalStop('four_consecutive_challenged_pages')).toBe(false);
-    expect(writtenStopReason('four_consecutive_challenged_pages')).toBe(
+    expect(readStopReason('four_consecutive_challenged_pages')).toBe(
       'four_consecutive_challenged_pages',
     );
   });

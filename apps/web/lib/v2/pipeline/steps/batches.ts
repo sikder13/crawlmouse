@@ -28,10 +28,9 @@ import {
   BatchResultSchema,
   BatchTimingSchema,
   SitePacingSchema,
-  SiteStopReasonSchema,
   type AccessBatchResult,
   type BatchResult,
-  type WrittenStopReason,
+  type ReadStopReason,
 } from '@crawlmouse/types/v2';
 import { z } from 'zod';
 import type { BatchAt, CheckSteps, PostOutput, RunSoFar } from '../../../../../../inngest/check';
@@ -77,8 +76,11 @@ const ReadSummarySchema = z.strictObject({
   timing: BatchTimingSchema.optional(),
   /** The pace each site was asked at (E-3); absent from a worker that does not send it yet. */
   pacing: z.array(SitePacingSchema).optional(),
-  /** What stopped the batch at its site (`stoppedBy`); absent from a row read before it was kept. */
-  stopped_by: SiteStopReasonSchema.nullable().optional(),
+  /**
+   * What stopped the batch at its site (`stoppedBy`); absent from a row read before it was kept. Any
+   * name is read, so a row another release wrote keeps its counts (S-610).
+   */
+  stopped_by: z.string().nullable().optional(),
   /** The robots.txt the batch could not use (robots-miss.ts); absent from a row read before it was kept. */
   robots_unreachable: RobotsMissesSchema.optional(),
   /**
@@ -142,9 +144,10 @@ export function countsOf(result: BatchResult) {
  * What stopped the batch at its site, from the worker's finding: a run of 429s (our own back-off,
  * at the site's request) or of challenged pages; null when no stop was met. Kept so a check that read
  * nothing can say which it was, rather than blame robots.txt or a firewall (Q1's break R3b). The run
- * of 429s is kept under its written name, whichever name the worker sent (S-610).
+ * of 429s is kept under its written name, whichever name the worker sent, and a name this build does
+ * not know as `unknown` (S-610).
  */
-export const stoppedBy = (result: BatchResult): WrittenStopReason | null => stopRecorded(result);
+export const stoppedBy = (result: BatchResult): ReadStopReason | null => stopRecorded(result);
 
 /**
  * The crawler tests' pages, done of total (owner rule R2), from the check's batch rows: an access batch
