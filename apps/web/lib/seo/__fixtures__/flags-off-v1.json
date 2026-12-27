@@ -6,7 +6,7 @@
       "default": "Crawlmouse — Grade your site's internal linking",
       "template": "%s · Crawlmouse"
     },
-    "description": "Free, no-install internal-linking grader for any website. Find orphan pages, weak hubs, and pages buried too deep — and get a clear A–F grade in seconds.",
+    "description": "Free, no-install internal-linking grader for any website. Find orphan pages, weak hubs, and pages buried too deep — and get a clear A–F grade.",
     "applicationName": "Crawlmouse",
     "keywords": [
       "internal linking",
@@ -30,14 +30,14 @@
       "type": "website",
       "siteName": "Crawlmouse",
       "title": "Crawlmouse — Grade your site's internal linking",
-      "description": "Free, no-install internal-linking grader for any website. Find orphan pages, weak hubs, and pages buried too deep — and get a clear A–F grade in seconds.",
+      "description": "Free, no-install internal-linking grader for any website. Find orphan pages, weak hubs, and pages buried too deep — and get a clear A–F grade.",
       "url": "https://crawlmouse.com",
       "locale": "en_US"
     },
     "twitter": {
       "card": "summary_large_image",
       "title": "Crawlmouse — Grade your site's internal linking",
-      "description": "Free, no-install internal-linking grader for any website. Find orphan pages, weak hubs, and pages buried too deep — and get a clear A–F grade in seconds."
+      "description": "Free, no-install internal-linking grader for any website. Find orphan pages, weak hubs, and pages buried too deep — and get a clear A–F grade."
     },
     "robots": {
       "index": true,
