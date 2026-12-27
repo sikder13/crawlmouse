@@ -2,7 +2,9 @@ import { expect, type Page } from './pw';
 import { PREVIEWS as REGISTRY } from '../../apps/web/app/(v2-preview)/v2-preview/_preview/registry';
 import { MAIL_PREVIEW_INDEX as MAIL_REGISTRY } from '../../apps/web/lib/v2/mail/templates/preview-index';
 import { KEPT_PREVIEW_INDEX as KEPT_REGISTRY } from '../../apps/web/app/(v2-preview)/kept-preview/_lib/kept-index';
+import { THEME_STORE } from '../../apps/web/lib/theme-boot';
 import { owner, parsePart } from './part';
+import { CANVAS } from './theme-pin';
 
 /** '/v2-preview/screens/home' -> 'screen-home'; '/v2-preview/button' -> 'button'. */
 export const slugOf = (path: string) =>
@@ -95,6 +97,23 @@ export async function openPreview(page: Page, path: string) {
       )
       .toBe(1);
   }
+}
+
+/** Store `scheme` as the browser's theme choice before the page's own scripts run (theme-pin.ts). */
+export async function pinTheme(page: Page, scheme: keyof typeof CANVAS) {
+  await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [
+    THEME_STORE,
+    scheme,
+  ] as const);
+}
+
+/** Fail unless the page wears `scheme`, so a capture is not saved under the other theme's name. */
+export async function expectTheme(page: Page, scheme: keyof typeof CANVAS) {
+  await expect(page.locator('html')).toHaveAttribute('data-theme', scheme);
+  const canvas = await page.evaluate(() =>
+    getComputedStyle(document.documentElement).getPropertyValue('--v2-bg').trim(),
+  );
+  expect(canvas, `the canvas is the ${scheme} theme's`).toBe(CANVAS[scheme]);
 }
 
 /**
