@@ -5,7 +5,6 @@
  */
 import type { Check } from '@crawlmouse/types/v2';
 import type { ViewDataset } from '../dataset-lookups';
-import { GATES } from '../../entitlement-v2';
 import { jobsOfRow } from '../pipeline/rows';
 import { count } from '../words';
 
@@ -163,14 +162,11 @@ export function withPagesRead(
   };
 }
 
-/** The plan whose page cap is `cap`, as the sentence names it; empty for a cap no plan has now. */
-const planOfCap = (cap: number): string =>
-  cap === GATES.free.pagesPerCheck ? ' Free' : cap === GATES.pro.pagesPerCheck ? ' Pro' : '';
-
 /**
  * An ended check's job as one sentence. A crawl that stopped at its page cap did what the plan allows,
  * so it is neither "done" nor "not finished", whatever `coverage.jobs` recorded: "Crawl: stopped at
- * the 500-page Free limit, 500 of 12,901 pages". Every other line reads as `jobSentence`.
+ * the 500-page limit, 500 of 12,901 pages", with the cap the check stored. Every other line reads as
+ * `jobSentence`.
  */
 export function endedJobSentence(
   l: JobLine,
@@ -179,9 +175,7 @@ export function endedJobSentence(
   if (l.job !== 'crawl' || !stopped?.at_cap) return jobSentence(l);
   const { page_cap: cap } = stopped;
   const pages = l.count?.replace(/\d+/g, (n) => count(Number(n)));
-  return [`${l.label}: stopped at the ${count(cap)}-page${planOfCap(cap)} limit`, pages]
-    .filter(Boolean)
-    .join(', ');
+  return [`${l.label}: stopped at the ${count(cap)}-page limit`, pages].filter(Boolean).join(', ');
 }
 
 /** A job line as one sentence: "Crawl: running, 21 of 38 pages, expected by 15:42 UTC". */

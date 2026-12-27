@@ -2,14 +2,14 @@
 import { describe, expect, it } from 'vitest';
 import { AiReadabilitySchema, type WithheldReason } from '@crawlmouse/types/v2';
 import { fixture } from '../fixtures';
-import { aiEstimate, aiEstimateSentence } from './ai-estimate';
+import { schemaOrg } from '../../../../../packages/engine/src/v2/grade/declarations';
+import { aiEstimate, aiEstimateSentence, aiWithheldLine } from './ai-estimate';
 import { estimateRecord, PARTS } from './ai-estimate-records';
 
 describe('aiEstimate on the stored records', () => {
   it.each([
     ['developer.mozilla.org', PARTS.MDN, ['A-', 87.5], ['A-', 87.5], ['A', 93.75]],
     ['angular.dev', PARTS.ANGULAR, ['B+', 83.99], ['B-', 70.45], ['A-', 86.05]],
-    ['www.visitdenmark.com', PARTS.VISIT_DENMARK, ['C', 61.76], ['C-', 56.43], ['A', 92.73]],
   ] as const)('%s', (_, parts, shown, low, high) => {
     const record = estimateRecord(parts);
     // The record is one the engine could have stored.
@@ -21,24 +21,65 @@ describe('aiEstimate on the stored records', () => {
     expect(e.estimated).toBe(true);
   });
 
-  it('words the range, the pages and what an unscored Readable rests on', () => {
-    expect(aiEstimateSentence(aiEstimate(estimateRecord(PARTS.MDN))!)).toBe(
+  it('www.visitdenmark.com: 56.43 to 92.73 is too wide, so the measured fact leads and no letter', () => {
+    const r = estimateRecord(PARTS.VISIT_DENMARK);
+    expect(aiEstimate(r)).toBeNull();
+    const line = aiWithheldLine({ ...fixture('bad-site').checks[0]!, ...r });
+    expect(line).toBe(
+      'On the 14 pages measured, 15% of the text is readable without JavaScript. Too few pages were measured to grade the whole site.',
+    );
+  });
+
+  it('is shown at 20 points of width and not above', () => {
+    // A part's point is worth 100 / 80 = 1.25 of the total: 16 points are 20.
+    const at = (max: number) =>
+      aiEstimate(estimateRecord({ ...PARTS.ANGULAR, readable: { min: 10, max } }));
+    expect(at(26)!.high.score - at(26)!.low.score).toBe(20);
+    expect(at(26.01)).toBeNull();
+  });
+
+  it('words the range and the pages measured', () => {
+    expect(aiEstimateSentence(aiEstimate(estimateRecord(PARTS.ANGULAR))!)).toBe(
+      'Between B- and A-. Measured on 23 of 480 pages; Pro measures every page.',
+    );
+  });
+
+  it('says what was not read when Signals alone is undecided', () => {
+    const mdn = estimateRecord(PARTS.MDN);
+    expect(aiEstimateSentence(aiEstimate(mdn)!)).toBe(
+      'Between A- and A. schema.org could not be read on 11 of 484 pages.',
+    );
+    const robots = {
+      ...mdn.signals[0]!,
+      signal: 'content_signals' as const,
+      evidence: 'robots.txt could not be read.',
+    };
+    expect(aiEstimateSentence(aiEstimate({ ...mdn, signals: [robots] })!)).toBe(
+      'Between A- and A. robots.txt could not be read.',
+    );
+    // With nothing recorded of what was not read, the pages measured.
+    expect(aiEstimateSentence(aiEstimate({ ...mdn, signals: [] })!)).toBe(
       'Between A- and A. Measured on 25 of 480 pages; Pro measures every page.',
     );
-    expect(aiEstimateSentence(aiEstimate(estimateRecord(PARTS.VISIT_DENMARK))!)).toBe(
-      'Between C- and A. Measured on 14 of 480 pages; Pro measures every page. About 15% of the text is readable without JavaScript.',
-    );
+  });
+
+  it('reads the evidence the engine writes', () => {
+    expect(schemaOrg([{ json_ld: [] } as never, { json_ld: [] } as never], 3)).toMatchObject({
+      state: 'indeterminate',
+      evidence: 'No JSON-LD on the 2 graded pages read; 3 not read.',
+    });
   });
 
   it('offers no Pro to a paid plan', () => {
-    const e = aiEstimate(estimateRecord(PARTS.MDN))!;
-    expect(aiEstimateSentence(e, true)).toBe('Between A- and A. Measured on 25 of 480 pages.');
+    const e = aiEstimate(estimateRecord(PARTS.ANGULAR))!;
+    expect(aiEstimateSentence(e, true)).toBe('Between B- and A-. Measured on 23 of 480 pages.');
   });
 
   it('is a normal grade when the lowest and the highest total give one letter', () => {
-    const e = aiEstimate(estimateRecord({ ...PARTS.MDN, signals: { min: 0, max: 0.5 } }))!;
-    expect(e).toMatchObject({ letter: 'A-', score: 87.5, estimated: false });
-    expect(aiEstimateSentence(e)).toBe('Measured on 25 of 480 pages.');
+    const parts = { ...PARTS.ANGULAR, readable: { min: 26, max: 27 }, share: 0.88 };
+    const e = aiEstimate(estimateRecord(parts))!;
+    expect(e).toMatchObject({ letter: 'B+', estimated: false });
+    expect(aiEstimateSentence(e)).toBe('Measured on 23 of 480 pages.');
   });
 });
 

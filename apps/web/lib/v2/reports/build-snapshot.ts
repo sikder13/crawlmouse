@@ -67,7 +67,8 @@ export function buildPublicSnapshot(
   mintedAt: string,
 ): PublicSnapshotV2 {
   const check = findCheck(d, checkId);
-  const view = resultView(d, checkId, { map: null });
+  // The snapshot has no field that marks an estimate, so a withheld grade is minted as withheld.
+  const view = resultView(d, checkId, { map: null, estimates: false });
   const rows = openFixRows(d, check, view);
   return PublicSnapshotV2Schema.parse({
     share: shareFacts(d, checkId, view, rows),
@@ -76,13 +77,12 @@ export function buildPublicSnapshot(
     checkedAt: check.finished_at,
     mintedAt,
     headline: headline(check, view.domain),
-    grades: view.grades.map(({ label, letter, score, withheld, summary, estimated }) => ({
+    grades: view.grades.map(({ label, letter, score, withheld, summary }) => ({
       label,
       letter,
       score,
       withheld,
       summary,
-      ...(estimated && { estimated }),
     })),
     pagesCrawled: check.coverage!.pages_crawled,
     fixCount: view.fixes?.total ?? 0,
@@ -91,7 +91,6 @@ export function buildPublicSnapshot(
       const { ua, group, verdict, status, text } = row;
       return { ua, group, scored, verdict, status, text, cause: cause && CAUSE_SHORT[cause] };
     }),
-    ...(check.without_js && { textShare: check.without_js.site_text_share }),
     topFixes: rows.map(({ title, scope, points, effort }) => ({ title, scope, points, effort })),
   });
 }

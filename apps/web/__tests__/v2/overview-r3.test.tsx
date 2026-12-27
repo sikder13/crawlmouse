@@ -111,9 +111,7 @@ describe('the overview headline (§10: names only what the data holds)', () => {
   });
 
   it('says what an empty page is, before any grade (issue #594, A7)', () => {
-    expect(ai(null, true, {}, true)).toBe(
-      'AI crawlers see an empty page on a.com. The content only appears after JavaScript runs.',
-    );
+    expect(ai(null, true, {}, true)).toBe('AI crawlers see an empty page on a.com.');
   });
 });
 

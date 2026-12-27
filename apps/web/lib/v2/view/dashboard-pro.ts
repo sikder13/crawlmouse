@@ -5,7 +5,6 @@
  */
 import {
   instant,
-  scoredCrawlersMeasured,
   type Change,
   type Check,
   type Fix,
@@ -17,7 +16,7 @@ import { TRIAL_DAYS } from '../copy/account';
 import { SEATS_COPY } from '../copy/seats';
 import { formatPlanPrice } from '../copy/plan-price';
 import { fixesAsOf } from '../dataset-lookups';
-import { aiWithheldSummary, isAllowed, isBlocked, isChallenged, keptOut } from '../sentences';
+import { isAllowed, isBlocked, isChallenged, keptOut } from '../sentences';
 import { PRO_DASHBOARD_COPY as COPY } from '../copy/dashboard-pro';
 import { calendarDays, dayDate, hourMinute, nextWeekly, weekdayLong } from '../format';
 import {
@@ -35,6 +34,7 @@ import {
 import { regressedFixes } from '../monitor/alert-rules';
 import { action, SITE_FIXES_ANCHOR, type ActionView } from './account-actions';
 import { accountShellView, siteWindow, type ShellView } from './account-shell';
+import { aiWithheldLine } from './ai-estimate';
 import { auditHrefs } from './audit-hrefs';
 import { aiGivenOf, aiOf, gradeText, seoOf, zoneOf, type GradeCell } from './checks';
 import { proofHref, standingProof } from './fix-proof-link';
@@ -1194,7 +1194,7 @@ function aiWithheldHeadline(v: AccountView): HeadlineView | null {
     meta: checkMeta(v, check),
     title: COPY.headline.noAiLetter(site.host),
     lead: [
-      aiWithheldSummary(check, scoredCrawlersMeasured(check.crawlers)),
+      aiWithheldLine(check),
       seo ? COPY.headline.seoIs(GRADE_NAMES.technical_seo, `${seo.letter} ${seo.score}`) : null,
     ]
       .filter(Boolean)

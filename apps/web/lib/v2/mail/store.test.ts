@@ -13,7 +13,6 @@ import {
 import { addSeat, makePaid, person } from '../account/sites-test-support';
 import { hashToken } from '../account/tokens';
 import { competitorSiteId } from '../competitors/compare';
-import { editedWithEstimate, PARTS } from '../view/ai-estimate-records';
 import { supabaseMailStore } from './store';
 
 /**
@@ -177,7 +176,8 @@ describe('supabaseMailStore.notifyCheck: a withheld score (issue #537)', () => {
   it.each([
     ['both scores given', GIVEN, { withheld: false }, false],
     ['Technical SEO withheld', REFUSED, { withheld: false }, true],
-    ['AI readability withheld', GIVEN, { withheld: true }, true],
+    // Its mail is the usual one, which names no grade: the result may show an estimate (issue #594).
+    ['AI readability withheld', GIVEN, { withheld: true }, false],
   ] as const)('%s', async (_, seo, ai, scoreWithheld) => {
     const siteId = randomUUID();
     const host = `${siteId.slice(0, 8)}.example`;
@@ -199,28 +199,6 @@ describe('supabaseMailStore.notifyCheck: a withheld score (issue #537)', () => {
       accountId: null,
       scoreWithheld,
     });
-  });
-
-  it.each([
-    ['is not withheld to the reader when the result page shows an estimate', 23, false],
-    ['is withheld when too few pages were measured for one', 4, true],
-  ] as const)('AI readability %s (issue #594)', async (_, measured, scoreWithheld) => {
-    const siteId = randomUUID();
-    await insertRow(db, 'sites', ROWS.sites(siteId, null, `${siteId.slice(0, 8)}.example`));
-    const checkId = randomUUID();
-    const { check } = editedWithEstimate('bad-site', { ...PARTS.ANGULAR, measured });
-    await insertRow(db, 'checks', {
-      ...ROWS.checks(checkId, siteId),
-      technical_seo: GIVEN,
-      ai_readability: check.ai_readability,
-      without_js: check.without_js,
-    });
-    const { rows } = await db.query<{ s: string }>(
-      `select ai_readability_status as s from public.checks where id = $1`,
-      [checkId],
-    );
-    expect(rows[0]!.s).toBe('withheld');
-    expect(await supabaseMailStore(client()).notifyCheck(checkId)).toMatchObject({ scoreWithheld });
   });
 });
 

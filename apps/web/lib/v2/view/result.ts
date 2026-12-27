@@ -48,7 +48,7 @@ import type { LayoutNode, Point } from '../map-layout';
 import type { SegmentKey } from './segment/frame';
 import { linksFacts } from './segment/links-facts';
 import { countingWords } from './segment/signal-count';
-import { aiEstimate, aiEstimateSentence } from './ai-estimate';
+import { aiEstimate, aiEstimateSentence, aiWithheldLine } from './ai-estimate';
 import { hasTextShare, NO_TEXT_SHARE, textWithoutJsLine } from './text-share';
 import {
   EDGE_PILL,
@@ -96,6 +96,10 @@ export interface GradeView {
    * grade the check gave, or one its lowest and highest totals agree on.
    */
   estimated?: true;
+  /** An estimate's lowest and highest letters, and the line that names them, which is its `summary`. */
+  low?: string;
+  high?: string;
+  note?: string;
 }
 
 export interface CoverageView {
@@ -197,7 +201,8 @@ export interface CrawlerRowView {
 
 export interface ResultView {
   state: 'result';
-  variant: 'issues' | 'clean' | 'withheld';
+  /** `estimated`: the check withheld its AI readability letter and the view shows an estimate. */
+  variant: 'issues' | 'clean' | 'withheld' | 'estimated';
   domain: string;
   crawledLine: string;
   /**
@@ -207,7 +212,10 @@ export interface ResultView {
    * read.
    */
   jobs: string[] | null;
-  /** The crawl read one page and its HTML holds no text before JavaScript runs (issue #594, A7). */
+  /**
+   * The crawl read one page and its HTML holds no text before JavaScript runs (issue #594, A7): the
+   * headline says so and the decision's verdict gives the page's words. False for any other check.
+   */
   emptyPage: boolean;
   crawledAt: string;
   /** When an unkept result expires, as a timestamp; null once kept. */
@@ -331,10 +339,12 @@ function grade(
   isOpen: (f: Fix) => boolean,
   notServed: boolean,
   paid: boolean,
+  estimates: boolean,
 ): [GradeView, GradeView] {
   const t = check.technical_seo!;
   const ai = check.ai_readability!;
-  const estimate = aiEstimate(check);
+  const estimate = estimates ? aiEstimate(check) : null;
+  const note = estimate ? aiEstimateSentence(estimate, paid) : '';
   return [
     {
       label: 'Technical SEO',
@@ -354,9 +364,14 @@ function grade(
           score: estimate.score,
           tone: toneOf(estimate.letter),
           withheld: false,
-          summary: aiEstimateSentence(estimate, paid),
+          summary: note,
           basis: aiLetterBasis(ai),
-          ...(estimate.estimated && { estimated: true as const }),
+          ...(estimate.estimated && {
+            estimated: true as const,
+            low: estimate.low.letter,
+            high: estimate.high.letter,
+            note,
+          }),
         }
       : ai.withheld
         ? {
@@ -365,7 +380,9 @@ function grade(
             score: null,
             tone: 'default',
             withheld: true,
-            summary: aiWithheldSummary(check, scoredCrawlersMeasured(check.crawlers)),
+            summary: estimates
+              ? aiWithheldLine(check)
+              : aiWithheldSummary(check, scoredCrawlersMeasured(check.crawlers)),
             basis: aiLetterBasis(ai),
           }
         : {
@@ -1479,6 +1496,11 @@ export interface ResultOptions {
   packeted?: ReadonlySet<string>;
   /** Neither the check nor `link_edges` can say how many pages' links are not all held. */
   linksUncounted?: boolean;
+  /**
+   * False gives a withheld AI readability grade as the check stored it, with no estimate and the
+   * withheld grade's own reasons: a shared report's snapshot (reports/build-snapshot.ts). Omitted, true.
+   */
+  estimates?: boolean;
 }
 
 /**
@@ -1489,11 +1511,15 @@ export interface ResultOptions {
 export const triageOf = (
   check: Check,
   live: readonly Fix[],
-  options: Pick<ResultOptions, 'intentional' | 'packeted'> = {},
+  {
+    estimates = true,
+    ...options
+  }: Pick<ResultOptions, 'intentional' | 'packeted' | 'estimates'> = {},
 ): Triage =>
   triageFixes(live, {
     ...options,
-    edgeWithheld: check.ai_readability!.withheld && !aiEstimate(check) && meetsEdge(check),
+    edgeWithheld:
+      check.ai_readability!.withheld && !(estimates && aiEstimate(check)) && meetsEdge(check),
   });
 
 /** The doors' order, by the segment each opens. */
@@ -1537,6 +1563,7 @@ export function resultView(
     intentional,
     packeted,
     linksUncounted = false,
+    estimates = true,
   }: ResultOptions,
 ): ResultView {
   const check = findCheck(d, checkId);
@@ -1565,7 +1592,7 @@ export function resultView(
     everySectionMeasured: everySectionMeasured(check),
   });
   const notServed = noFix === 'not-served';
-  const grades = grade(check, fixes, isOpen, notServed, plan !== 'free');
+  const grades = grade(check, fixes, isOpen, notServed, plan !== 'free', estimates);
   const coverage = check.coverage!;
   const sampled = sampledCoverage(d, check);
   // The grade as shown: an estimated one is not withheld, though the stored check is.
@@ -1576,7 +1603,14 @@ export function resultView(
   const keptUntil = keptUntilOf(d, check, asFirstSeen);
   const kept = keptUntil === null;
   const cadence = site.schedule ? (CADENCE[site.schedule.cadence] ?? null) : null;
-  const triage = triageOf(check, fixes, { intentional, packeted });
+  const triage = triageOf(check, fixes, { intentional, packeted, estimates });
+  // The one page of the crawl, when its HTML holds no text before JavaScript runs.
+  const shell =
+    coverage.pages_crawled === 1 &&
+    pageRows.length === 1 &&
+    pageRows[0]!.without_js?.state === 'empty_shell'
+      ? pageRows[0]!.without_js
+      : null;
   // Only a fix that can be reproduced, safely acted on and retested is recommended first, or the
   // edge fix to confirm.
   const head = triage.fixNow[0];
@@ -1603,7 +1637,7 @@ export function resultView(
 
   return {
     state: 'result',
-    variant: withheld ? 'withheld' : clean ? 'clean' : 'issues',
+    variant: withheld ? 'withheld' : grades[1].estimated ? 'estimated' : clean ? 'clean' : 'issues',
     domain: site.host,
     crawledLine: crawledLine(
       check,
@@ -1616,15 +1650,17 @@ export function resultView(
             endedJobSentence(l, coverage.stopped),
           )
         : null,
-    emptyPage:
-      coverage.pages_crawled === 1 &&
-      pageRows.length === 1 &&
-      pageRows[0]!.without_js?.state === 'empty_shell',
+    emptyPage: shell !== null,
     competitorPrompt: check.crawlers.filter(isAi).some((c) => c.verdict !== 'not_measured'),
     crawledAt: dateTimeUtc(check.finished_at!),
     keptUntil: keptUntil ? dayTimeUtc(keptUntil) : null,
     grades,
-    decision: decisionOf(check, first, top ?? null, sampled),
+    decision: {
+      ...decisionOf(check, first, top ?? null, sampled),
+      ...(shell && {
+        verdict: `${count(shell.raw_words)} of ${count(shell.rendered_words)} ${plural(shell.rendered_words, 'word', 'words')} ${plural(shell.raw_words, 'is', 'are')} in the HTML. The content appears only after JavaScript runs.`,
+      }),
+    },
     first,
     doors: [
       accessDoor(check, fixes, isOpen, sampled),

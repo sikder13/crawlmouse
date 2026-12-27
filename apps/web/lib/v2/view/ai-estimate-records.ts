@@ -1,7 +1,8 @@
 /**
  * Test records for the AI readability estimate (issue #594): the grade parts, ranges, reasons, text
  * shares and measured-page counts three stored checks hold. `graded_pages` is not from those
- * records: it is a round figure, here only to give the "N of M" sentence an M.
+ * records: it is a round figure, here only to give the "N of M" sentence an M. An undecided Signals
+ * carries the engine's evidence for schema.org, with the owner's example counts: 11 of 484 pages.
  */
 import type { Check, FixtureDataset, WithheldReason } from '@crawlmouse/types/v2';
 import type { FixtureName } from '../fixtures';
@@ -9,7 +10,17 @@ import { edited } from './segment/test-helpers';
 
 type Ai = NonNullable<Check['ai_readability']>;
 type WithoutJs = NonNullable<Check['without_js']>;
-export type EstimateRecord = Pick<Check, 'ai_readability' | 'without_js'>;
+export type EstimateRecord = Pick<Check, 'ai_readability' | 'without_js' | 'signals'>;
+
+const schemaOrg = (decided: boolean): Check['signals'][number] => ({
+  signal: 'schema_org',
+  state: decided ? 'not_detected' : 'indeterminate',
+  counts_toward_grade: true,
+  recommendation_class: 'best_practice',
+  evidence: decided
+    ? 'No JSON-LD on any of the 484 graded pages.'
+    : 'No JSON-LD on the 473 graded pages read; 11 not read.',
+});
 
 export const GRADED_PAGES = 480;
 
@@ -56,6 +67,7 @@ export function estimateRecord(p: Parts): EstimateRecord {
         large_groups: [],
       },
     } as unknown as WithoutJs,
+    signals: [schemaOrg(typeof p.signals === 'number')],
   };
 }
 
@@ -92,6 +104,7 @@ export function editedWithEstimate(
   return edited(name, (c, d) => {
     c.ai_readability = r.ai_readability;
     c.without_js = { ...c.without_js!, ...r.without_js! };
+    c.signals = [...c.signals.filter((s) => s.signal !== 'schema_org'), ...r.signals];
     edit(c, d);
   });
 }

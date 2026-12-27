@@ -6,15 +6,14 @@ import { JSDOM } from 'jsdom';
 import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import type { Check, FixtureDataset } from '@crawlmouse/types/v2';
+import { scoredCrawlersMeasured, type Check, type FixtureDataset } from '@crawlmouse/types/v2';
 import { auditPage } from '../../app/audit/[id]/_lib/page-data';
 import { PublicReportScreen } from '../../components/v2/screens/public-report/PublicReportScreen';
 import { AuditPageProvider } from '../../components/v2/screens/result/AuditPage';
-import { headline, ResultScreen } from '../../components/v2/screens/result/ResultScreen';
+import { ResultScreen } from '../../components/v2/screens/result/ResultScreen';
 import { AccessMatrix } from '../../components/v2/screens/segment/AccessMatrix';
-import { GATES } from '../../lib/entitlement-v2';
 import { buildPublicSnapshot } from '../../lib/v2/reports/build-snapshot';
-import { PublicSnapshotV2Schema } from '../../lib/v2/reports/snapshot';
+import { aiWithheldSummary } from '../../lib/v2/sentences';
 import { editedWithEstimate, PARTS } from '../../lib/v2/view/ai-estimate-records';
 import { aiGivenOf, aiOf, gradeText } from '../../lib/v2/view/checks';
 import { endedJobSentence, type JobLine } from '../../lib/v2/view/jobs';
@@ -53,7 +52,11 @@ describe('A1: the estimated grade', () => {
       score: 83.99,
       withheld: false,
       estimated: true,
+      low: 'B-',
+      high: 'A-',
+      note: 'Between B- and A-. Measured on 23 of 480 pages; Pro measures every page.',
     });
+    expect(view.variant).toBe('estimated');
     expect(text(doc.querySelector('h1'))).toBe(`AI search reads ${view.domain} as about a B+.`);
     expect(text(doc.querySelector('[data-v2-grade-estimated]'))).toBe('estimated');
     expect(text(doc.body)).toContain('Between B- and A-. Measured on 23 of 480 pages; Pro');
@@ -75,9 +78,15 @@ describe('A1: the estimated grade', () => {
     expect(said).not.toContain('AI readability withheld');
   });
 
-  it('is kept by a newly minted shared report, tagged on the page and the card', () => {
+  it('is not in a shared report, which says what it said before estimates', () => {
     const s = buildPublicSnapshot(d, id, MINTED);
-    expect(s.grades[1]).toMatchObject({ letter: 'B+', withheld: false, estimated: true });
+    expect(s.grades[1]).toEqual({
+      label: 'AI readability',
+      letter: null,
+      score: null,
+      withheld: true,
+      summary: aiWithheldSummary(check, scoredCrawlersMeasured(check.crawlers)),
+    });
     const doc = docOf(
       <PublicReportScreen
         view={publicReportView(s)}
@@ -85,9 +94,21 @@ describe('A1: the estimated grade', () => {
       />,
     );
     const card = text(doc.querySelector('section[aria-label="AI readability"]'));
-    expect(card).toContain('estimated');
-    expect(card).not.toContain('withheld');
-    expect(publicReportCard(s).grades[1]!.score).toBe('83.99 / 100, estimated');
+    expect(card).toContain('withheld');
+    expect(card).not.toContain('estimated');
+    expect(publicReportCard(s).grades[1]).toMatchObject({ mark: 'withheld', score: null });
+  });
+
+  it('gives no letter where the range is too wide, and leads the card with what was measured', () => {
+    const wide = editedWithEstimate('bad-site', PARTS.VISIT_DENMARK, noShares);
+    const { view, doc } = result(wide.d, wide.id);
+    expect(view.variant).toBe('withheld');
+    expect(view.grades[1]).toMatchObject({ withheld: true, letter: null, score: null });
+    expect(view.grades[1].estimated).toBeUndefined();
+    expect(text(doc.body)).toContain(
+      'On the 14 pages measured, 15% of the text is readable without JavaScript. Too few pages were measured to grade the whole site.',
+    );
+    expect(view.crawlers).not.toBeNull();
   });
 
   it('leaves a check withheld for another reason as it was', () => {
@@ -134,22 +155,16 @@ describe('A3: the text column', () => {
     return { view, doc: docOf(<PublicReportScreen view={view} offer={offer} />) };
   };
 
-  it('is not drawn on a shared report, new or already shared; only a new one has the line', () => {
-    const minted = buildPublicSnapshot(none.d, none.id, MINTED);
-    const now = report(minted);
-    expect(heads(now.doc)).not.toContain(TEXT_COLUMN);
-    expect(text(now.doc.querySelector('[data-v2-text-line]'))).toBe(LINE);
-    // A snapshot minted before this change holds no share of the site's text.
-    const { textShare: _, ...old } = minted;
-    expect(PublicSnapshotV2Schema.safeParse(old).success).toBe(true);
-    const before = report(old);
-    expect(heads(before.doc)).not.toContain(TEXT_COLUMN);
-    expect(before.doc.querySelector('[data-v2-text-line]')).toBeNull();
+  it('is not drawn on a shared report, whose snapshot is as before', () => {
+    // A new snapshot has the fields of one already shared, so this is both kinds of link.
+    const { view, doc } = report(buildPublicSnapshot(none.d, none.id, MINTED));
+    expect(heads(doc)).not.toContain(TEXT_COLUMN);
+    expect(doc.querySelector('[data-v2-text-line]')).toBeNull();
     // With no share in the table, the note under it explains none and stars nothing.
-    expect(before.view.crawlerNote).toBe(
+    expect(view.crawlerNote).toBe(
       'Googlebot and Bingbot are allowed by robots.txt; we do not send requests in their name.',
     );
-    expect(before.view.crawlers.some((c) => c.text.includes('*'))).toBe(false);
+    expect(view.crawlers.some((c) => c.text.includes('*'))).toBe(false);
   });
 });
 
@@ -165,21 +180,32 @@ describe('A5: a crawl that stopped at its page cap', () => {
   const at = (page_cap: number, at_cap = true) =>
     ({ at_cap, page_cap }) as NonNullable<Check['coverage']>['stopped'];
 
-  it('says so whatever the stored job flag, and names the plan from the stored cap', () => {
-    const free = GATES.free.pagesPerCheck;
-    expect(free).toBe(500);
-    expect(endedJobSentence(line('not finished', '12901'), at(free))).toBe(
-      'Crawl: stopped at the 500-page Free limit, 500 of 12,901 pages',
+  it('says so whatever the stored job flag, with the stored cap and no plan name', () => {
+    expect(endedJobSentence(line('not finished', '12901'), at(500))).toBe(
+      'Crawl: stopped at the 500-page limit, 500 of 12,901 pages',
     );
-    expect(endedJobSentence(line('done', '3772'), at(free))).toBe(
-      'Crawl: stopped at the 500-page Free limit, 500 of 3,772 pages',
+    expect(endedJobSentence(line('done', '3772'), at(500))).toBe(
+      'Crawl: stopped at the 500-page limit, 500 of 3,772 pages',
     );
-    expect(endedJobSentence(line('done', '3772'), at(GATES.pro.pagesPerCheck))).toMatch(
-      /^Crawl: stopped at the 2,000-page Pro limit/,
+    expect(endedJobSentence(line('done', '3772'), at(2000))).toMatch(
+      /^Crawl: stopped at the 2,000-page limit, /,
     );
-    expect(endedJobSentence(line('done', '3772'), at(750))).toMatch(
-      /^Crawl: stopped at the 750-page limit/,
-    );
+  });
+
+  it.each([true, false])('is on the overview of a capped check, jobs.crawl %s', (crawl) => {
+    const { d, id } = edited('bad-site', (c) => {
+      c.status = 'partial';
+      c.coverage = {
+        ...c.coverage!,
+        pages_crawled: 500,
+        pages_discovered: 12901,
+        stopped: { ...c.coverage!.stopped!, at_cap: true, page_cap: 500 },
+        jobs: { crawl, crawler_tests: true },
+      };
+    });
+    const said = result(d, id).view.jobs!;
+    expect(said[0]).toBe('Crawl: stopped at the 500-page limit, 500 of 12,901 pages');
+    expect(said.join(' ')).not.toMatch(/Crawl: (done|not finished)/);
   });
 
   it('reads as before when the crawl did not reach the cap', () => {
@@ -212,19 +238,26 @@ describe('A6: the map thumbnail', () => {
 describe('A7: a site that is empty until JavaScript runs', () => {
   const onePage = (state: 'empty_shell' | 'readable') =>
     edited('bad-site', (c, d) => {
-      c.coverage = { ...c.coverage!, pages_crawled: 1 };
       const rows = d.page_results.filter((p) => p.check_id === c.id);
       const home = rows.find((p) => p.without_js)!;
-      home.without_js = { ...home.without_js!, state } as typeof home.without_js;
+      c.coverage = {
+        ...c.coverage!,
+        pages_crawled: 1,
+        templates: c.coverage!.templates.filter((t) => t.template_key === home.template_key),
+      };
+      // The fixture's content rows name the templates left out above.
+      c.content = null;
+      home.without_js = { ...home.without_js!, raw_words: 0, rendered_words: 28, state };
       d.page_results = [...d.page_results.filter((p) => p.check_id !== c.id), home];
       d.link_edges = d.link_edges.filter((e) => e.check_id !== c.id);
     });
 
-  it('is told so in the headline', () => {
+  it('is told so in the headline and the first line', () => {
     const { d, id } = onePage('empty_shell');
-    const view = resultView(d, id, { map: null });
-    expect(headline(view)).toBe(
-      `AI crawlers see an empty page on ${view.domain}. The content only appears after JavaScript runs.`,
+    const { view, doc } = result(d, id);
+    expect(text(doc.querySelector('h1'))).toBe(`AI crawlers see an empty page on ${view.domain}.`);
+    expect(text(doc.querySelector('[data-v2-verdict]'))).toBe(
+      '0 of 28 words are in the HTML. The content appears only after JavaScript runs.',
     );
   });
 

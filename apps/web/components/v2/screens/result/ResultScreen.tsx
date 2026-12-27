@@ -562,7 +562,7 @@ export function ResultScreen({
  */
 export function headline(data: Pick<ResultView, 'domain' | 'grades' | 'emptyPage'>): string {
   if (data.emptyPage) {
-    return `AI crawlers see an empty page on ${data.domain}. The content only appears after JavaScript runs.`;
+    return `AI crawlers see an empty page on ${data.domain}.`;
   }
   const ai = data.grades[1];
   if (ai.withheld || ai.letter === null) return `The audit of ${data.domain} finished.`;

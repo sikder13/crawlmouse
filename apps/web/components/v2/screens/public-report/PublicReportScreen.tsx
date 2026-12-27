@@ -10,7 +10,6 @@ import type {
   PublicGradeView,
   PublicReportView,
 } from '../../../../lib/v2/view/public-report';
-import { ESTIMATED } from '../../../../lib/v2/view/ai-estimate';
 import { AuditForm } from '../home/AuditForm';
 import styles from './PublicReportScreen.module.css';
 
@@ -20,7 +19,6 @@ function GradeCard({ g }: { g: PublicGradeView }) {
       <div className={styles.gradeLabel}>
         <span>{g.label}</span>
         {g.withheld ? <StatusPill state="neutral">withheld</StatusPill> : null}
-        {g.estimated ? <StatusPill state="neutral">{ESTIMATED}</StatusPill> : null}
       </div>
       {g.withheld ? (
         <div className={styles.noLetter}>
@@ -179,11 +177,6 @@ export function PublicReportScreen({
               </tbody>
             </table>
           </div>
-          {view.textLine ? (
-            <p className={styles.tableNote} data-v2-text-line="">
-              {view.textLine}
-            </p>
-          ) : null}
           {view.crawlerNote ? (
             <p className={`${styles.mut} ${styles.tableNote}`}>{view.crawlerNote}</p>
           ) : null}

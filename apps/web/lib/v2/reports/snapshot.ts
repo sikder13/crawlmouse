@@ -18,11 +18,6 @@ const GradeSnapshotSchema = z.strictObject({
   score: z.number().min(0).max(100).nullable(),
   withheld: z.boolean(),
   summary: Text,
-  /**
-   * The letter is an estimate, which the page tags. Absent for a grade the check gave, and from
-   * every snapshot minted before estimates were shown (issue #594): the field only widens the rule.
-   */
-  estimated: z.literal(true).optional(),
 });
 
 const CrawlerSnapshotSchema = z.strictObject({
@@ -95,12 +90,6 @@ export const PublicSnapshotV2Schema = z.strictObject({
   /** Every live fix the check found. */
   fixCount: z.number().int().min(0),
   crawlers: z.array(CrawlerSnapshotSchema),
-  /**
-   * The share of the site's text readable without JavaScript, 0 to 1, for the line under a crawler
-   * table whose rows hold no share. Absent when it was not measured, and from a snapshot minted
-   * before it was kept (issue #594), whose page leaves the line out.
-   */
-  textShare: z.number().min(0).max(1).optional(),
   /** The fixes Free opens, largest effect first: titles and effects only. */
   topFixes: z.array(FixSnapshotSchema).max(3),
   /**

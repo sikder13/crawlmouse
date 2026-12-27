@@ -7,7 +7,6 @@ import { ALL_SHOWN, ruleSoon, type Features } from '../features';
 import { siteUrl } from '../../site-url';
 import {
   instant,
-  scoredCrawlersMeasured,
   UNMEASURED_VERDICTS,
   type Check,
   type CrawlerResult,
@@ -32,7 +31,6 @@ import {
   weekdayTimeZoned,
 } from '../format';
 import { publishable } from '../reports/publishable';
-import { aiWithheldSummary } from '../sentences';
 import { siteHeadline } from './site-headline';
 
 /** The verdicts "blocked" names (FACTS I2), the ones the crawler alert fires on. */
@@ -52,7 +50,7 @@ import {
   type InFlight,
   type Viewer,
 } from './account';
-import { aiEstimate, aiEstimateSentence } from './ai-estimate';
+import { aiEstimate, aiEstimateSentence, aiWithheldLine } from './ai-estimate';
 import {
   aiGivenOf,
   aiOf,
@@ -392,10 +390,7 @@ function aiCard(
     // A move compares two given grades, never an estimate with one.
     move: cardMove(aiGivenOf(c), prev ? aiGivenOf(prev) : null, c, prev, zone, now),
     parts: parts.join(' · '),
-    withheld:
-      c.ai_readability?.withheld && !estimate
-        ? aiWithheldSummary(c, scoredCrawlersMeasured(c.crawlers))
-        : null,
+    withheld: c.ai_readability?.withheld && !estimate ? aiWithheldLine(c) : null,
     ...(estimate && {
       estimate: { tagged: estimate.estimated, line: aiEstimateSentence(estimate, paid) },
     }),
