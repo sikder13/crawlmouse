@@ -220,7 +220,7 @@ describe('it does not invent a change the checks do not show', () => {
         withheld_reasons: [],
         grade: 'B',
         total,
-      },
+      } as Check['ai_readability'],
     });
     const estimated = (c: Check): Partial<Check> => ({
       ...estimate,
