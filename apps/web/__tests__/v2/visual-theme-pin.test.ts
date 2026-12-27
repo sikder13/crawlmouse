@@ -2,23 +2,32 @@ import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { CLIENT_PREVIEWS } from '../../app/(v2-preview)/v2-preview/_preview/agency';
+import {
+  BEFORE_AFTER_PREVIEWS,
+  CLIENT_PREVIEWS,
+} from '../../app/(v2-preview)/v2-preview/_preview/agency';
 import { PREVIEWS } from '../../app/(v2-preview)/v2-preview/_preview/registry';
 import { CANVAS, isThemePinned } from '../../../../tests/visual/theme-pin';
 
-// The client previews' seat has saved Dark, so their "light" screenshots drew the dark page.
-// visual.spec.ts stores the theme under test for them, and for no other preview (#541).
+// The seat reading the client and before-and-after previews has saved Dark, so their "light"
+// screenshots drew the dark page. visual.spec.ts stores the theme under test for them, and for no
+// other preview (#541).
 
 const REPO = resolve(fileURLToPath(new URL('.', import.meta.url)), '../../../..');
 
-describe('the theme pin of the client-page screenshots', () => {
-  it('covers the two client-page previews and no other', () => {
+describe('the theme pin of the client screenshots', () => {
+  it('covers the client-page and before-and-after previews and no other', () => {
     const pinned = PREVIEWS.filter((p) => isThemePinned(p.path)).map((p) => p.path);
     expect(pinned).toEqual([
       '/v2-preview/screens/agency/client',
       '/v2-preview/screens/agency/client/clean',
+      '/v2-preview/screens/agency/client/before-after',
+      '/v2-preview/screens/agency/client/before-after/one-check',
     ]);
-    expect(pinned).toEqual(Object.keys(CLIENT_PREVIEWS));
+    expect(pinned).toEqual([
+      ...Object.keys(CLIENT_PREVIEWS),
+      ...Object.keys(BEFORE_AFTER_PREVIEWS),
+    ]);
   });
 
   it('stores the theme before the page opens, and checks it before the screenshot', () => {
