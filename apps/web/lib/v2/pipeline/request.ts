@@ -20,8 +20,8 @@ export interface RequestDeps {
   /** A fresh check id, for a request that is not bucketed. */
   newId(): string;
   /**
-   * Where V2_READABLE_POINT and V2_AI_LETTER_THREE_PARTS are read (readable-point.ts, ai-letter.ts);
-   * the process environment when left out.
+   * Where V2_READABLE_POINT, V2_AI_LETTER_THREE_PARTS and V2_FAIR_RULES are read (readable-point.ts,
+   * ai-letter.ts, fair-rules.ts); the process environment when left out.
    */
   env?: Readonly<Record<string, string | undefined>>;
 }
