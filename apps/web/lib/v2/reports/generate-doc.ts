@@ -246,12 +246,13 @@ function fixesSection(p: Pages): DocSection | null {
         caption: COPY.fixesCaption,
         columns: [COPY.fix, COPY.pages, COPY.effect, COPY.effort, COPY.kind],
         rows: p.result.fixes.rows.map((r) => {
+          // A row for several findings of one type is keyed by the first, whose effort is not theirs.
           const fix = open.get(r.key);
           return [
             r.title,
             r.scope ?? COPY.none,
             r.points,
-            fix?.effort ?? COPY.none,
+            (r.count > 1 ? null : fix?.effort) ?? COPY.none,
             fix?.recommendation.label ?? COPY.none,
           ];
         }),

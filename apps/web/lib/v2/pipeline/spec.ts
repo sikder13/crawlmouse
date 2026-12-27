@@ -86,7 +86,8 @@ const REASONS: Readonly<Record<FailureReason, string>> = {
     'no page was read, robots.txt on the homepage’s origin got no answer (a network failure or a timeout), and no robots.txt read got a status',
   nothing_read:
     'no page was read for another reason, such as a robots.txt that could not be used or disallows every page, a refused address, a failed request, a spent budget, or another origin of the site that stopped the batch; or pages answered and none with a 2xx, which the failed page reports by status from the batch summaries’ `statuses`',
-  build_failed: '`buildCheck` threw',
+  build_failed:
+    '`buildCheck` threw, or the check names a grade version the engine does not build; a check is built at the version it was created at, whatever the grading switches say by then',
   persist_failed:
     'persisting the built check threw; its `built.json.gz` stays, and an operator can have it saved from that file (`crawlmouse.check.replay`). A replay that fails, or that the reaper finds stopped, leaves the check with this reason again',
   internal: 'anything else',

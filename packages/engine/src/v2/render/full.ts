@@ -11,9 +11,11 @@
  * browser time; this module plans them and merges the chunks with the sample.
  *
  * WHAT IT RENDERS. selectGroupRenders over the graded candidates at FULL_RENDER_MAX_PAGES, less what
- * the sample holds. The pick's order does not depend on its cap, so the sample's graded picks are its
- * first picks and the plan is the rest of the same pick. The pages rendered in all, the sample's
- * included, are at most FULL_RENDER_MAX_PAGES.
+ * the sample holds. The pick's order does not depend on its cap, so at the Readable-point versions
+ * before the fair rules the sample's graded picks are its first picks and the plan is the rest of the
+ * same pick. At the fair-rules version the sample is picked in another order and can hold replacements
+ * (group-sample.ts), so the plan is the pick less those pages, wherever they stand in it. The pages
+ * rendered in all, the sample's included, are at most FULL_RENDER_MAX_PAGES.
  *
  * WHAT IT COSTS, AT MOST. FULL_RENDER_MAX_BROWSER_MS of browser time, whatever a request costs: each
  * chunk's allowance is what the budget has left, and rendering stops for the rest when it cannot take

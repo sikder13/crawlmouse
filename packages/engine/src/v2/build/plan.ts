@@ -29,6 +29,7 @@ import {
   type EmptyRootCandidate,
 } from '../render/empty-root.js';
 import { readAddress } from '../packets/served-at.js';
+import { OPEN_FIX_MAX_RENDERS, REPLACEMENT_MAX_RENDERS } from '../render/group-sample.js';
 import { readableGroups } from '../render/readable-groups.js';
 import { FREE_MAX_RENDERS, type RenderCandidate } from '../render/sample.js';
 import type { RenderCheckInput } from '../render/run.js';
@@ -429,7 +430,13 @@ function differs(
 /** CC-14's RenderCheckInput, less what only the network step holds: client, caps, budget, pacing. */
 export type RenderPlan = Pick<
   RenderCheckInput,
-  'candidates' | 'openFixTemplates' | 'maxRenders' | 'previousStates' | 'groups'
+  | 'candidates'
+  | 'openFixTemplates'
+  | 'maxRenders'
+  | 'previousStates'
+  | 'groups'
+  | 'maxOpenFixRenders'
+  | 'maxReplacementRenders'
 > &
   Required<Pick<RenderCheckInput, 'emptyRootCandidates' | 'maxEmptyRootRenders'>>;
 
@@ -518,13 +525,18 @@ export const awaitingShellTemplates = (
  * graded-phase candidates are every graded page of the finished crawl instead of the sampled ones, and
  * `groups` gives each its Readable group, so the graded phase picks one page per group, largest first
  * (render/group-sample.ts). Without it the plan is today's, and carries no `groups`.
+ *
+ * With `fairRules` as well (a check at the fair-rules grade version, issue #595), the groups come before
+ * the open-fix templates, which take at most OPEN_FIX_MAX_RENDERS, and up to REPLACEMENT_MAX_RENDERS
+ * more graded pages are rendered while a Readable floor is unmet. That version has `readablePoint` on
+ * too: without the groups `fairRules` changes nothing here.
  */
 export function renderCandidates(
   assembled: Pick<Assembled, 'pages' | 'content'>,
   sampled: readonly SampledPage[],
   fixes: readonly Pick<Fix, 'type' | 'status' | 'template_key'>[],
   previousStates: ReadonlyMap<string, JsTextState>,
-  options: { readablePoint?: boolean } = {},
+  options: { readablePoint?: boolean; fairRules?: boolean } = {},
 ): RenderPlan {
   const inSample = new Set(sampled.map((s) => s.url));
   const graded = assembled.pages.filter(isGraded);
@@ -548,6 +560,12 @@ export function renderCandidates(
     maxRenders: FREE_MAX_RENDERS,
     previousStates,
     ...(options.readablePoint === true ? { groups: readableGroups(graded) } : {}),
+    ...(options.readablePoint === true && options.fairRules === true
+      ? {
+          maxOpenFixRenders: OPEN_FIX_MAX_RENDERS,
+          maxReplacementRenders: REPLACEMENT_MAX_RENDERS,
+        }
+      : {}),
     emptyRootCandidates: emptyRootPool(assembled),
     maxEmptyRootRenders: EMPTY_ROOT_MAX_RENDERS,
   };
