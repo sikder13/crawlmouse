@@ -30,7 +30,7 @@ import {
 import { dashboardView } from '../view/dashboard';
 import { fixView } from '../view/fix';
 import { siteView } from '../view/site';
-import { readAccount, withSitePackets } from './pages';
+import { readAccount, withEveryFix, withSitePackets } from './pages';
 import { makePaid } from './sites-test-support';
 
 const TOTAL = 3_112;
@@ -139,6 +139,39 @@ describe('a site of 3,112 fixes', () => {
       expect(packets.length).toBeGreaterThan(0);
       expect(packets.every((f) => f.rank! >= from && f.rank! < from + 50)).toBe(true);
       expect(fixes.copyAll!.label).toBe(`Copy ${packets.length} of 3,112 as one prompt`);
+    }
+  });
+
+  it('the before-and-after page reads every fix of its client, with the history of those acted on', async () => {
+    const { d } = await read();
+    expect(d.fixes).toHaveLength(50);
+    const { rows } = await db.query<{ id: string }>(
+      `select id from public.site_fixes where site_id = $1 and rank = 3000`,
+      [siteId],
+    );
+    const fixId = rows[0]!.id;
+    await db.query(
+      `insert into public.fix_events (fix_id, at, kind, by_seat_id, check_id)
+       values ($1, now(), 'unable_to_verify', null, $2)`,
+      [fixId, checkId],
+    );
+    await db.query(`update public.site_fixes set status = 'unable_to_verify' where id = $1`, [
+      fixId,
+    ]);
+    try {
+      const whole = await withEveryFix(d, siteId);
+      expect(new Set(whole.fixes.map((f) => f.id)).size).toBe(TOTAL);
+      expect(whole.fixes).toHaveLength(TOTAL);
+      expect(whole.fix_events.map((e) => e.fix_id)).toEqual([fixId]);
+      expect(whole.fixesLeftOut).toEqual({});
+      // Read whole already, or not a site these records hold: nothing more is asked for.
+      h.log.length = 0;
+      expect(await withEveryFix(whole, siteId)).toBe(whole);
+      expect(await withEveryFix(d, randomUUID())).toBe(d);
+      expect(h.log).toHaveLength(0);
+    } finally {
+      await db.query(`delete from public.fix_events where fix_id = $1`, [fixId]);
+      await db.query(`update public.site_fixes set status = 'open' where id = $1`, [fixId]);
     }
   });
 

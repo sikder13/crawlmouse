@@ -11,7 +11,7 @@ import { supabaseCheckReader } from '../pipeline/load';
 import { viewAt, type AccountDataset, type Viewer } from '../view/account';
 import { todo } from '../view/site';
 import { loadAccountDataset } from './dataset';
-import { withPackets, type FixesAsked } from './fix-rows';
+import { eventsOfFixes, fixesWithoutPackets, withPackets, type FixesAsked } from './fix-rows';
 import { readEntitlement } from './viewer';
 
 export interface AccountRead {
@@ -60,6 +60,30 @@ export async function withSitePackets(
     d,
     (f) => f.site_id === siteId && todo(f) && shown(f),
   );
+}
+
+/**
+ * The records with every fix of `siteId` and its history, for the before-and-after page (issue #541):
+ * it counts what two checks held, so a fix the account's read left out would read as a change. A site
+ * that was read whole is returned as it is. `siteId` is one the records hold; another reads nothing.
+ */
+export async function withEveryFix(d: AccountDataset, siteId: string): Promise<AccountDataset> {
+  const { [siteId]: left, ...fixesLeftOut } = d.fixesLeftOut ?? {};
+  if (!left || !d.sites.some((s) => s.id === siteId)) return d;
+  const records = supabaseCheckReader(supabaseAdmin());
+  const fixes = await fixesWithoutPackets(records, [siteId]);
+  // An open fix has no event (`accountFixes`).
+  const events = await eventsOfFixes(
+    records,
+    fixes.filter((f) => f.status !== 'open'),
+  );
+  const own = new Set([...d.fixes.filter((f) => f.site_id === siteId), ...fixes].map((f) => f.id));
+  return {
+    ...d,
+    fixes: [...d.fixes.filter((f) => !own.has(f.id)), ...fixes],
+    fix_events: [...d.fix_events.filter((e) => !own.has(e.fix_id)), ...events],
+    fixesLeftOut,
+  };
 }
 
 /**

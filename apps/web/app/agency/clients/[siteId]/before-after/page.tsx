@@ -9,7 +9,7 @@ import { checksPublicEnabled } from '@/lib/auth/flags';
 import { loginPath } from '@/lib/auth/login-path';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { supabaseServer } from '@/lib/supabase/server';
-import { readAccount, siteOfCaller } from '@/lib/v2/account/pages';
+import { readAccount, siteOfCaller, withEveryFix } from '@/lib/v2/account/pages';
 import { isId } from '@/lib/v2/account/route';
 import { chosenFromRequest, readViewer } from '@/lib/v2/account/viewer';
 import { noticeLine } from '@/lib/v2/copy/notices';
@@ -67,7 +67,7 @@ export default async function ClientBeforeAfterPage({
       </LiveActions>
     );
   }
-  const page = clientBeforeAfterView(d, viewer, siteId, reader);
+  const page = clientBeforeAfterView(await withEveryFix(d, siteId), viewer, siteId, reader);
   if (page === null) notFound();
   const notice = noticeLine(await searchParams, d.accounts[0]!.timezone);
   return (

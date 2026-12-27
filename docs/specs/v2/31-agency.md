@@ -517,11 +517,13 @@ Issue #541. `app/agency/clients/[siteId]/before-after/page.tsx` renders `clientB
 (`lib/v2/view/client-before-after.ts`) in `BeforeAfterScreen`: the client's first check with a result
 beside its latest one. It opens as the client's page does, with the same 404s, gate and first-check
 screen, and the client's page links to it. It reads the stored checks, fixes and fix events, and
-needs no table or column of its own.
+needs no table or column of its own. The account's read holds a page of each site's fixes (issue
+#572); this page reads the rest of the client's (`withEveryFix`), since it counts them at two checks.
 
 - **Score.** Both grades at each check and the move between them. "Not compared", with the reason under
   the table, where a grade is withheld, the two checks have different `grade_version`s, or a job the
-  grade reads did not finish on one of them (owner rule R3).
+  grade reads did not finish on one of them (owner rule R3). A withheld AI readability grade that has
+  an estimate (issue #594) is shown as one, with its line under the table, and is not compared.
 - **Findings.** How many each check held (`fixesAsOf`), how many of the first check's were verified as
   fixed, and how many were first found since.
 - **Fixed.** The fixes whose last `verified` or `reopened` event by the latest check is `verified`,
