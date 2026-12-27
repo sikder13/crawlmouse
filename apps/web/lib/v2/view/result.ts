@@ -30,6 +30,7 @@ import {
   NO_EFFECT_SHORT,
   pagesReadable,
 } from './effect-headline';
+import { groupByType, groupTitle } from './fix-groups';
 import { openFixes, type FixPlan } from './free-fixes';
 import { listedChanges } from './listed-changes';
 import { noFixKind, noPageServed, servedWord } from './no-fix-card';
@@ -156,13 +157,20 @@ export interface DoorView {
 }
 
 export interface FixRowView {
+  /** The id of the row's first fix, or `rest` for the last grouped row. */
   key: string;
+  /**
+   * The row's place in the list, by fix: "4", or "4–9" for a row that stands for the fixes at those
+   * places. A row whose fixes are not next to each other gives the place of its first.
+   */
+  place: string;
   title: string;
   scope: string | null;
   points: string;
   /** The fix's effort as stored (`effortWords`); null for a grouped row or a fix with none. */
   effort: string | null;
   open: boolean;
+  /** How many fixes the row stands for: more than 1 for the findings of one type (fix-groups.ts). */
   count: number;
   /** How many of the fixes the row stands for are experimental: the row labels them. */
   experimental: number;
@@ -1260,6 +1268,13 @@ function fixesSummary(open: number, pro: number, plan: FixPlan): string {
   return `${open} open free${pro ? ` · ${pro} with Pro` : ''}`;
 }
 
+/** The places of `fixes` in `listed`, as a row gives them (`FixRowView.place`). */
+function placeOf(fixes: readonly Fix[], listed: ReadonlyMap<string, number>): string {
+  const first = listed.get(fixes[0]!.id)!;
+  const last = listed.get(fixes.at(-1)!.id)!;
+  return fixes.length > 1 && last - first === fixes.length - 1 ? `${first}–${last}` : `${first}`;
+}
+
 function fixRows(
   fixes: readonly Fix[],
   siteFixes: readonly Fix[],
@@ -1267,13 +1282,15 @@ function fixRows(
   fixHref: (fixId: string) => string,
   /** Where a locked row's "See with Pro" goes: the Pro card of an unkept audit, else the plan page. */
   proHref: string,
+  /** The section page that lists the fixes of a grouped open row; its first fix when there is none. */
+  structureHref: string | null,
 ): FixRowView[] {
   const open = fixes.filter(isOpen);
   const locked = fixes.filter((f) => !isOpen(f));
-  const named = locked.slice(0, 2);
-  const rest = locked.slice(2);
+  const listed = new Map([...open, ...locked].map((f, i) => [f.id, i + 1]));
   const row = (f: Fix, isOpen: boolean): FixRowView => ({
     key: f.id,
+    place: placeOf([f], listed),
     title: f.title,
     // A fix to a whole template says how many pages it affects, unless its title already counts them.
     scope:
@@ -1287,20 +1304,47 @@ function fixRows(
     experimental: experimentalIn([f]),
     href: isOpen ? fixHref(f.id) : proHref,
   });
-  const rows = [...open.map((f) => row(f, true)), ...named.map((f) => row(f, false))];
-  if (rest.length === 1) rows.push(row(rest[0]!, false));
-  if (rest.length > 1) {
-    rows.push({
-      key: 'rest',
-      title: `${capitalise(numberWord(rest.length))} more, grouped by type`,
-      scope: null,
-      points: restPoints(rest),
-      effort: null,
-      open: false,
-      count: rest.length,
-      experimental: experimentalIn(rest),
-      href: proHref,
+  const groupRow = (
+    group: readonly Fix[],
+    own: Pick<FixRowView, 'key' | 'title' | 'open' | 'href'>,
+  ): FixRowView => ({
+    ...own,
+    place: placeOf(group, listed),
+    scope: null,
+    points: restPoints(group),
+    effort: null,
+    count: group.length,
+    experimental: experimentalIn(group),
+  });
+  /** The row of one entry of `groupByType`: a fix alone, or the findings of one type. */
+  const rowOf = (group: readonly Fix[], isOpen: boolean): FixRowView => {
+    const first = group[0]!;
+    if (group.length === 1) return row(first, isOpen);
+    return groupRow(group, {
+      key: first.id,
+      title: groupTitle(group),
+      open: isOpen,
+      href: isOpen ? (structureHref ?? fixHref(first.id)) : proHref,
     });
+  };
+  const lockedGroups = groupByType(locked);
+  const rest = lockedGroups.slice(2);
+  const rows = [
+    ...groupByType(open).map((g) => rowOf(g, true)),
+    ...lockedGroups.slice(0, 2).map((g) => rowOf(g, false)),
+  ];
+  if (rest.length === 1) rows.push(rowOf(rest[0]!, false));
+  if (rest.length > 1) {
+    const others = new Set(rest.flat());
+    const inOrder = locked.filter((f) => others.has(f));
+    rows.push(
+      groupRow(inOrder, {
+        key: 'rest',
+        title: `${capitalise(numberWord(inOrder.length))} more, grouped by type`,
+        open: false,
+        href: proHref,
+      }),
+    );
   }
   return rows;
 }
@@ -1610,6 +1654,7 @@ export function resultView(
             isOpen,
             fixHref,
             kept ? ACCOUNT_ACTIONS.plan.route : '#pro',
+            segmentHref?.('structure') ?? null,
           ),
         }
       : null,
