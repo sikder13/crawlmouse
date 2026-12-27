@@ -84,14 +84,14 @@ describe('robots.txt lets search engines in', () => {
 
   it('passes a page robots.txt allows to both engines', () => {
     expect(rowsOf()('robots').found).toBe(
-      'robots.txt allows Bingbot and Googlebot on 1 of 1 content and sitemap page read.',
+      'robots.txt allows Bingbot and Googlebot on 1 of 1 page read.',
     );
   });
 
   it('fails a page robots.txt keeps one engine from, and names the engine and the page', () => {
     const r = rowsOf({ robots_search: says('disallowed_by_robots', 'allowed') })('robots');
     expect(r.status.state).toBe('bad');
-    expect(r.found).toBe('robots.txt keeps Googlebot from 1 of 1 content and sitemap page read.');
+    expect(r.found).toBe('robots.txt keeps Googlebot from 1 of 1 page read.');
     expect(r.pages).toBe('/collections/tents');
     expect(r.next).toContain('Remove the Disallow rule');
   });
@@ -123,7 +123,7 @@ describe('robots.txt lets search engines in', () => {
     const row = viewOf([SOUND, SOUND, partly]).rows.find((r) => r.key === 'robots')!;
     expect(row.status.state).toBe('ok');
     expect(row.found).toBe(
-      'robots.txt allows Bingbot and Googlebot on 2 of 3 content and sitemap pages read. Its answer for the other 1 was not read in full.',
+      'robots.txt allows Bingbot and Googlebot on 2 of 3 pages read. Its answer for the other 1 was not read in full.',
     );
   });
 
@@ -188,23 +188,27 @@ describe('a sitemap lists your pages', () => {
     expect(above.found).toBe('81 of 100 crawled pages are in the sitemap.');
     expect(above.leftOut).toBeNull();
     const at = sitemap(80, 100);
-    expect(at.status.state).toBe('warn');
+    expect(at.status).toEqual({ state: 'warn', label: 'worth checking' });
+    expect(sitemap(0, 100).status).toEqual(at.status);
     expect(at.found).toBe(
       '80 of 100 crawled pages are in the sitemap. This check passes above 80%.',
     );
     expect(at.next).toContain('Add the pages you want found to the sitemap.');
   });
 
-  it('lists the pages left out: ten, then the rest behind the disclosure', () => {
+  it('links the pages left out: ten, then the rest behind the disclosure', () => {
     expect(sitemap(1, 3).leftOut).toEqual({
-      shown: ['/left-0', '/left-1'],
+      shown: [
+        { path: '/left-0', href: `${HOST}/left-0` },
+        { path: '/left-1', href: `${HOST}/left-1` },
+      ],
       rest: [],
       more: null,
       unlisted: null,
     });
     const many = sitemap(0, 14).leftOut!;
     expect(many.shown).toHaveLength(10);
-    expect(many.rest).toEqual(['/left-10', '/left-11', '/left-12', '/left-13']);
+    expect(many.rest.map((l) => l.path)).toEqual(['/left-10', '/left-11', '/left-12', '/left-13']);
     expect(many.more).toBe('and 4 more');
     expect(many.unlisted).toBeNull();
   });
@@ -228,11 +232,8 @@ describe('a sitemap lists your pages', () => {
       page('/cart', { kind: 'utility' }),
       page('/guide', {}),
     ]);
-    expect(view.rows.find((r) => r.key === 'sitemap')!.leftOut!.shown).toEqual([
-      '/guide',
-      '/gone',
-      '/cart',
-    ]);
+    const { shown } = view.rows.find((r) => r.key === 'sitemap')!.leftOut!;
+    expect(shown.map((l) => l.path)).toEqual(['/guide', '/gone', '/cart']);
   });
 
   it('asks for a sitemap when it gave none', () => {
@@ -321,11 +322,7 @@ describe('what the rows claim', () => {
   it('reads the bad site’s whole record: its counts are out of the 214 pages crawled', () => {
     const view = fixtureView('bad-site');
     expect(view.rows.map((r) => [r.key, r.status.label, r.found])).toEqual([
-      [
-        'robots',
-        'Passes',
-        'robots.txt allows Bingbot and Googlebot on 214 of 214 content and sitemap pages read.',
-      ],
+      ['robots', 'Passes', 'robots.txt allows Bingbot and Googlebot on 214 of 214 pages read.'],
       ['noindex', 'Not measured', 'This audit did not record noindex.'],
       ['sitemap', 'Passes', '201 of 214 crawled pages are in the sitemap.'],
       ['answers', 'Passes', '0 of 201 sitemap pages read are missing or redirected.'],

@@ -38,11 +38,17 @@ const LEFT_OUT_MAX = 100;
 
 export type IndexingCheckKey = 'sitemap' | 'robots' | 'noindex' | 'answers' | 'canonical';
 
-/** The crawled pages the sitemap leaves out, as paths. */
+/** A crawled page the row links to: its path is the link's text. */
+export interface PageLink {
+  path: string;
+  href: string;
+}
+
+/** The crawled pages the sitemap leaves out. */
 export interface LeftOutPages {
-  shown: string[];
+  shown: PageLink[];
   /** Behind the disclosure. */
-  rest: string[];
+  rest: PageLink[];
   /** "and 142 more", the disclosure's words; null when `shown` is all of them. */
   more: string | null;
   /** "The first 100 of 4,990 are listed."; null when all are. */
@@ -74,6 +80,8 @@ export interface IndexingView {
 const PASS = { state: 'ok', label: 'Passes' } as const;
 const FIX = { state: 'bad', label: 'Fix this' } as const;
 const REVIEW = { state: 'warn', label: 'Check this' } as const;
+/** The sitemap row at or under SITEMAP_SHARE: a site may leave pages out on purpose. */
+const WORTH_CHECKING = { state: 'warn', label: 'worth checking' } as const;
 const NOT_READ = { state: 'unverified', label: 'Not measured' } as const;
 
 const PUBLISH =
@@ -106,18 +114,19 @@ const served = (p: PageResult): boolean => p.status_code === 200 && p.is_html &&
 /** `left` as the row lists it: the content pages that open first, as those belong in a sitemap. */
 function leftOutPages(left: readonly PageResult[]): LeftOutPages {
   const belongs = (p: PageResult) => served(p) && p.kind === 'content';
-  const paths = [...left.filter(belongs), ...left.filter((p) => !belongs(p))].map((p) =>
-    pathOf(p.url),
-  );
-  const listed = shortList(paths, LEFT_OUT_MAX).shown;
+  const links = [...left.filter(belongs), ...left.filter((p) => !belongs(p))].map((p) => ({
+    path: pathOf(p.url),
+    href: p.url,
+  }));
+  const listed = shortList(links, LEFT_OUT_MAX).shown;
   const { shown, rest } = shortList(listed, LIST_MAX);
   return {
     shown,
     rest,
-    more: rest.length ? `and ${count(paths.length - shown.length)} more` : null,
+    more: rest.length ? `and ${count(links.length - shown.length)} more` : null,
     unlisted:
-      paths.length > listed.length
-        ? `The first ${count(listed.length)} of ${count(paths.length)} are listed.`
+      links.length > listed.length
+        ? `The first ${count(listed.length)} of ${count(links.length)} are listed.`
         : null,
   };
 }
@@ -145,7 +154,7 @@ function sitemapRow(check: Check, pages: readonly PageResult[]): IndexingRow {
   const none = check.coverage?.indexing?.sitemap_urls === 0;
   return {
     ...row,
-    status: REVIEW,
+    status: WORTH_CHECKING,
     found: [
       said,
       ...(none ? ['The audit read no address on this host from a sitemap.'] : []),
@@ -166,7 +175,7 @@ function sitemapRow(check: Check, pages: readonly PageResult[]): IndexingRow {
 function robotsRow(check: Check, pages: readonly PageResult[]): IndexingRow {
   const row = { key: 'robots', name: 'robots.txt lets search engines in', leftOut: null } as const;
   const asked = pages.filter((p) => served(p) && (p.kind === 'content' || inSitemap(p)));
-  const ofAsked = `${count(asked.length)} content and sitemap ${pagesWord(asked.length)} read`;
+  const ofAsked = `${count(asked.length)} ${pagesWord(asked.length)} read`;
   const allowed = asked.filter(
     (p) => p.robots_search.length > 0 && p.robots_search.every((r) => r.verdict === 'allowed'),
   );

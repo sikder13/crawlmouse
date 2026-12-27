@@ -98,8 +98,13 @@
   list-style: none;
 }
 
-.leftOut li + li {
-  margin-top: 2px;
+/* Padded, so each link in the stack is at least 24px tall to tap. */
+.leftOut a {
+  display: inline-block;
+  padding: 4px 0;
+  color: var(--v2-sec);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .leftOutLabel {
@@ -169,5 +174,10 @@
     display: block;
     font-size: var(--v2-text-micro);
     color: var(--v2-mut);
+  }
+
+  /* A row with no next step draws nothing for it: no label, no dash. */
+  .indexing .noNext {
+    display: none;
   }
 }

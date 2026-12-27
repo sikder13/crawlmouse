@@ -220,20 +220,24 @@ export const STRUCTURE_PERTURB: PerturbTable = {
             { ua: 'Bingbot', verdict: 'allowed' },
           ]),
         expect: {
-          structure: ['robots.txt keeps Googlebot from 1 of 214 content and sitemap pages read.'],
+          structure: ['robots.txt keeps Googlebot from 1 of 214 pages read.'],
         },
       },
     ],
     'page_results[].kind': [
       {
         change: (_, d) => (page(d, '/collections/sleep').kind = 'utility'),
-        expect: { structure: ['robots.txt allows Bingbot and Googlebot on 213 of 213 content'] },
+        expect: {
+          structure: ['robots.txt allows Bingbot and Googlebot on 213 of 213 pages read.'],
+        },
       },
     ],
     'page_results[].is_html': [
       {
         change: (_, d) => (page(d, '/collections/sleep').is_html = false),
-        expect: { structure: ['robots.txt allows Bingbot and Googlebot on 213 of 213 content'] },
+        expect: {
+          structure: ['robots.txt allows Bingbot and Googlebot on 213 of 213 pages read.'],
+        },
       },
     ],
     'page_results[].status_code': [

@@ -54,13 +54,17 @@ function LinkMap({ map }: { map: StructureMapView }) {
   );
 }
 
-/** What a row read, then the pages it names; those the sitemap leaves out are listed, one a line. */
+/** What a row read, then the pages it names; those the sitemap leaves out are links, one a line. */
 function IndexingFound({ row }: { row: StructureView['indexing']['rows'][number] }) {
   const { found, pages, leftOut } = row;
-  const list = (paths: string[]) => (
+  const list = (links: NonNullable<typeof leftOut>['shown']) => (
     <ul className={own.leftOut}>
-      {paths.map((p, i) => (
-        <li key={`${i} ${p}`}>{p}</li>
+      {links.map((l, i) => (
+        <li key={`${i} ${l.href}`}>
+          <a href={l.href} target="_blank" rel="noreferrer">
+            {l.path}
+          </a>
+        </li>
       ))}
     </ul>
   );
@@ -126,12 +130,18 @@ function Indexing({ data }: { data: StructureView['indexing'] }) {
             <IndexingFound key="f" row={r} />,
             ...(steps
               ? [
-                  <div key="n">
-                    <span className={own.cellName} aria-hidden="true">
-                      Next step
+                  r.next === null ? (
+                    <span key="n" className={own.noNext}>
+                      —
                     </span>
-                    {r.next ?? '—'}
-                  </div>,
+                  ) : (
+                    <div key="n">
+                      <span className={own.cellName} aria-hidden="true">
+                        Next step
+                      </span>
+                      {r.next}
+                    </div>
+                  ),
                 ]
               : []),
           ],
