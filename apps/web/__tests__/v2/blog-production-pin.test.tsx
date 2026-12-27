@@ -30,6 +30,9 @@
  * (production serves `/opengraph-image?e3658e0e44112359`; Next's `interpolateName` over the source
  * here gives `6204389804abf8fd`, so the build hashes something other than the bare source). For a
  * file image the test requires the same path and a 16-hex query, and nothing more.
+ *
+ * Edited by hand since the capture: issue #613 took " in seconds" out of the default description, so
+ * the share tags that inherit it hold the new wording.
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
