@@ -90,3 +90,11 @@ export function placeInLine(
   ).length;
   return othersRunning(open, checkId) + ahead >= BIG_AUDITS_AT_ONCE ? ahead + 1 : null;
 }
+
+/** The place in line a page shows for `checkId`: `placeInLine`'s for a big check, null for another. */
+export const bigPlace = (
+  open: readonly OpenCheck[],
+  checkId: string,
+  now: number,
+): number | null =>
+  open.some((c) => c.id === checkId && c.big) ? placeInLine(open, checkId, now) : null;

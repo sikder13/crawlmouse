@@ -523,6 +523,68 @@ describe('/sites/[id] with V2_CHECKS_PUBLIC=1', () => {
     expect(await title()).toBe(result);
   });
 
+  it('says a queued large audit’s place in line, on a site with a result and before the first (issue #588)', async () => {
+    vi.stubEnv('V2_CHECKS_PUBLIC', '1');
+    const userId = await signUp(db, `line-${randomUUID().slice(0, 8)}@example.com`);
+    const { accountId } = await personalAccount(db, userId);
+    await makePaid(db, accountId, 'pro');
+    const { rows: was } = await db.query<{ account_id: string }>(
+      `select account_id from public.sites where id = $1`,
+      [kept],
+    );
+    const fresh = randomUUID();
+    const others = Array.from({ length: 4 }, () => randomUUID());
+    const progress = {
+      steps: [{ phase: 'crawl', state: 'now' }],
+      pages_crawled: 3,
+      pages_estimated: 2000,
+      links_found: 9,
+      elapsed_ms: 5,
+      recent_fetches: [],
+    };
+    const add = (site: string, status: 'queued' | 'running', ago: number) =>
+      db.query(
+        `insert into public.checks (id, site_id, status, trigger, grade_version, queued_at, started_at,
+                                    heartbeat_at, inngest_run_id, progress, expires_at)
+         select gen_random_uuid(), $1, $2::text, 'manual', max(grade_version),
+                now() - make_interval(secs => $3), case when $2::text = 'running' then now() end,
+                now(), case when $2::text = 'running' then 'test-run' end,
+                case when $2::text = 'running' then $4::jsonb end, null
+           from public.checks`,
+        [site, status, ago, JSON.stringify(progress)],
+      );
+    const line = async (site: string) => {
+      const { document } = new JSDOM(renderToStaticMarkup(children(await open(site, userId))))
+        .window;
+      return document.querySelector('[data-v2-in-line="site"]')?.textContent ?? null;
+    };
+    try {
+      // The site with a result is this Pro account's for the test, so its audits are large.
+      await db.query(`update public.sites set account_id = $2 where id = $1`, [kept, accountId]);
+      for (const id of [fresh, ...others])
+        await db.query(`insert into public.sites (id, account_id, host) values ($1, $2, $3)`, [
+          id,
+          accountId,
+          `${id.slice(0, 8)}.example`,
+        ]);
+      for (const id of others) await add(id, 'running', 300);
+      await add(kept, 'queued', 120);
+      await add(fresh, 'queued', 60);
+      expect(await line(kept)).toBe('Next in line. It starts as soon as a running audit finishes.');
+      expect(await line(fresh)).toBe(
+        'In line, number 2. At most four large audits run at once. This one starts by itself when its turn comes, and large audits usually take 20 to 60 minutes each.',
+      );
+    } finally {
+      await db.query(`delete from public.checks where status in ('queued', 'running')`);
+      await db.query(`update public.sites set account_id = $2 where id = $1`, [
+        kept,
+        was[0]!.account_id,
+      ]);
+      await db.query(`delete from public.sites where id = any($1)`, [[fresh, ...others]]);
+    }
+    expect(await line(kept).catch(() => 'not theirs')).toBe('not theirs');
+  });
+
   it('another account’s site, a removed site, a missing site and a malformed id are each a 404', async () => {
     vi.stubEnv('V2_CHECKS_PUBLIC', '1');
     await expect(open(theirs)).rejects.toMatchObject(notFoundError);

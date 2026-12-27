@@ -12,6 +12,7 @@ import { FIX_PLACE_HEADER, TAGGED_UA_LINE } from '../../../../lib/v2/copy/site';
 import type { DashboardView } from '../../../../lib/v2/view/dashboard';
 import { AccountFrame } from '../account/AccountFrame';
 import { ActionControl } from '../account/ActionControl';
+import { InLineMessage, InLineRow } from '../account/InLine';
 import { Notice, type NoticeView } from '../account/Notice';
 import { CardHead, GradeText } from '../account/parts';
 import { FreeBody } from './FreeBody';
@@ -87,6 +88,11 @@ function Header({ data }: Props) {
       <div>
         <h1 className={shared.title}>{header.title}</h1>
         <div className={shared.line}>{header.line}</div>
+        {data.inLine[0] ? (
+          <p className={styles.inLineMessage} data-v2-addition="" data-v2-in-line="message">
+            <InLineMessage check={data.inLine[0]} />
+          </p>
+        ) : null}
       </div>
       <div className={shared.actions}>
         {header.actions.map((a) => (
@@ -391,9 +397,12 @@ function Sites({ data }: Props) {
           rows={sites.rows.map((r) => ({
             key: r.key,
             cells: [
-              <a key="h" href={r.href}>
-                <Breaks parts={hostParts(r.host)} />
-              </a>,
+              <Fragment key="h">
+                <a href={r.href}>
+                  <Breaks parts={hostParts(r.host)} />
+                </a>
+                {r.inLine ? <InLineRow check={r.inLine} className={styles.inLineRow} /> : null}
+              </Fragment>,
               <Labelled key="s" column={1}>
                 <GradeText grade={r.seo} />
               </Labelled>,

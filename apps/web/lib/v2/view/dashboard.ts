@@ -66,6 +66,7 @@ import {
 import { points, type DoorView } from './result';
 import { auditHref } from './audit-hrefs';
 import { placeOrder } from './free-fixes';
+import { inLineChecks, type InLineCheck } from './in-line';
 import { listedChanges } from './listed-changes';
 import { nextCheckLine, type NextChecks } from './site';
 import { titleAmong } from './fix-title';
@@ -217,6 +218,8 @@ export interface SiteRowView {
   sinceLabel: string | null;
   schedule: string;
   lastCheck: string;
+  /** The site's queued large audit, waiting in line; null for none. */
+  inLine: InLineCheck | null;
 }
 
 export interface SitesView {
@@ -288,6 +291,8 @@ export interface DashboardView {
   /** One result per site and nothing to compare: the day-0 layout. */
   firstRun: boolean;
   header: HeaderView;
+  /** The account's checks waiting in line, the next to start first: the top message names that one. */
+  inLine: InLineCheck[];
   strip: StripView | null;
   changed: ChangeRowView[];
   history: HistoryView | null;
@@ -1014,6 +1019,7 @@ function noSiteView(
       // The action sits in the sites card, beside the sentence that says what adding a site starts.
       actions: [],
     },
+    inLine: [],
     strip: null,
     changed: [],
     history: null,
@@ -1101,8 +1107,11 @@ export function dashboardView(
   earlier: readonly EarlierAudit[] = [],
   /** The Goal 1 switch's record, from the server entry (`shownFeatures()`); nothing hidden by default. */
   features: Features = ALL_SHOWN,
+  /** The places in line of the account's queued checks, by check id (`readPlaces`). */
+  places?: ReadonlyMap<string, number>,
 ): DashboardView {
   const v = viewAt(d, viewer);
+  const inLine = inLineChecks(v, places);
   const zone = zoneOf(v);
   const earlierLine = earlierView(earlier, zone);
   if (primarySites(v).length === 0) return noSiteView(v, earlierLine, features);
@@ -1220,6 +1229,7 @@ export function dashboardView(
       sinceLabel: sinceLabel(v, s, cell),
       schedule: scheduleCell(s),
       lastCheck: lastCheck(v, s),
+      inLine: inLine.find((x) => x.siteId === s.id) ?? null,
     };
   });
 
@@ -1269,6 +1279,7 @@ export function dashboardView(
     shell: accountShellView(v, 'Sites', { role: readerRole(v) ?? 'developer' }),
     firstRun,
     header,
+    inLine,
     strip,
     changed,
     history: historyView,

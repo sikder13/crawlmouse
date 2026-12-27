@@ -6,6 +6,14 @@
   align-items: start;
 }
 
+/* A queued check's place in line, under the head's line. */
+.inLine {
+  max-width: 60ch;
+  margin: 12px 0 0;
+  font-size: var(--v2-text-small);
+  color: var(--v2-fg);
+}
+
 /* A crawler's name with its group under it. */
 .crawler {
   display: grid;

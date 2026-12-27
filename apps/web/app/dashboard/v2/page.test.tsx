@@ -21,6 +21,9 @@ const h = vi.hoisted(() => ({
   earlierFails: false,
   slackLast4: null as string | null,
   slackFails: false,
+  placesRead: [] as string[][],
+  places: new Map() as ReadonlyMap<string, number>,
+  placesFail: false,
   reported: [] as unknown[],
 }));
 
@@ -38,6 +41,13 @@ vi.mock('@/lib/v2/account/sites-store', () => ({
   readNextChecks: async (_admin: unknown, ids: readonly string[]) => {
     h.nextRead.push([...ids]);
     return new Map(ids.map((id) => [id, h.nextAt]));
+  },
+}));
+vi.mock('@/lib/v2/account/line-place', () => ({
+  readPlaces: async (_admin: unknown, ids: readonly string[]) => {
+    h.placesRead.push([...ids]);
+    if (h.placesFail) throw new Error('open checks: read failed: down');
+    return h.places;
   },
 }));
 vi.mock('./earlier-audits', () => ({
@@ -67,15 +77,29 @@ vi.mock('@/lib/v2/account/pages', () => ({
 
 import type { ReactElement } from 'react';
 import { AccountStateScreen } from '@/components/v2/screens/account/AccountStateScreen';
+import { LiveActions } from '@/components/v2/screens/account/LiveActions';
 import { DashboardScreen } from '@/components/v2/screens/dashboard/DashboardScreen';
+import { ProDashboardScreen } from '@/components/v2/screens/dashboard-pro/ProDashboardScreen';
 import { gateMessage } from '@/lib/v2/agency/gates';
 import { fixture } from '@/lib/v2/fixtures';
+import {
+  AGAIN,
+  FIRST,
+  LINE_ACCOUNT,
+  LINE_NOW,
+  lineDataset,
+  placesOf,
+} from '@/lib/v2/view/in-line-test-support';
+import { LineWatch } from './LineWatch';
 import { noSiteDataset } from '../../(v2-preview)/v2-preview/_preview/accounts';
 import V2Dashboard from './page';
 
 type El = ReactElement<{ state?: string; data?: { firstRun: boolean; header: { title: string } } }>;
-const render = (search: Record<string, string> = {}) =>
-  V2Dashboard({ searchParams: Promise.resolve(search) }) as Promise<El>;
+/** The page; of a dashboard, the watch on its places in line, whose child is the screen. */
+const render = async (search: Record<string, string> = {}) => {
+  const el = (await V2Dashboard({ searchParams: Promise.resolve(search) })) as El;
+  return el.type === LiveActions ? (el.props as unknown as { children: El }).children : el;
+};
 const BAD = 'a0000000-0000-4000-8000-000000000001';
 const SUMMIT = { id: 'a0000000-0000-4000-8000-0000000000aa', kind: 'agency', name: 'Summit' };
 const viewerOn = (
@@ -102,6 +126,9 @@ beforeEach(() => {
   h.earlierFails = false;
   h.slackLast4 = null;
   h.slackFails = false;
+  h.placesRead = [];
+  h.places = new Map();
+  h.placesFail = false;
   h.reported = [];
   h.rewritten = true;
   h.viewer = { kind: 'signed_out' };
@@ -274,6 +301,39 @@ describe('/dashboard/v2', () => {
     expect(await slackDone()).toBe(false);
     expect(h.reported).toHaveLength(1);
   });
+
+  it.each([
+    ['Pro', 'pro', 'personal', ProDashboardScreen],
+    ['Agency', 'agency', 'agency', DashboardScreen],
+  ] as const)(
+    'on %s, reads the places of the account’s own queued checks and watches them (issue #588)',
+    async (_name, tier, kind, screen) => {
+      vi.stubEnv('V2_CHECKS_PUBLIC', '1');
+      const v = viewerOn(LINE_ACCOUNT, fixture('bad-site').seats[0]!.id);
+      h.viewer = { ...v, viewer: { ...v.viewer, tier, account: { ...v.viewer.account, kind } } };
+      h.dataset = lineDataset();
+      h.places = placesOf(3);
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(LINE_NOW));
+      onTestFinished(() => void vi.useRealTimers());
+      const watch = async () =>
+        (await render()) as unknown as ReactElement<{
+          checks: unknown;
+          children: ReactElement<{ data: { inLine: { place: number }[] } }>;
+        }>;
+      const el = await watch();
+      expect(h.placesRead).toEqual([[AGAIN.checkId, FIRST.checkId]]);
+      expect(el.type).toBe(LineWatch);
+      expect(el.props.checks).toEqual([{ siteId: AGAIN.id, checkId: AGAIN.checkId }]);
+      expect(el.props.children.type).toBe(screen);
+      expect(el.props.children.props.data.inLine).toMatchObject([{ place: 3 }]);
+
+      h.placesFail = true;
+      const failed = await watch();
+      expect(failed.props.children.props.data.inLine).toEqual([]);
+      expect(h.reported).toHaveLength(1);
+    },
+  );
 
   it.each(['no_account', 'ambiguous'])('a %s viewer reads no earlier audits', async (kind) => {
     vi.stubEnv('V2_CHECKS_PUBLIC', '1');

@@ -14,10 +14,12 @@ export function FirstCheckScreen({
   /** A refused form's notice, on a live page. */
   notice?: NoticeView | null;
 }) {
-  const { title, line, state, actions, facts, live } = data;
+  const { title, line, state, actions, facts, live, place } = data;
   return (
     <AccountFrame shell={data.shell} currentIs="location">
-      <FirstCheckHead data={{ title, line, state, actions, facts, live }} />
+      <FirstCheckHead
+        data={{ title, line, state, actions, facts, live, ...(place !== undefined && { place }) }}
+      />
       <Notice notice={notice} />
       <Card as="section" className={shared.panel}>
         <div className={shared.note}>{data.body}</div>
