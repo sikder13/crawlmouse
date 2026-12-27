@@ -15,6 +15,7 @@ import { instant } from '@crawlmouse/types/v2';
 import { VERDICTS } from '../../../components/v2/verdicts';
 import { footerLine, REPORT_DOC_COPY as COPY, SCREEN_ONLY } from '../copy/report-doc';
 import { findCheck, type ViewDataset } from '../fixtures';
+import { ESTIMATED } from '../view/ai-estimate';
 import { fixView } from '../view/fix';
 import { partialNotice, resultView, type GradeView } from '../view/result';
 import { screenSignals } from '../view/screen-signals';
@@ -83,6 +84,10 @@ const footerOf = (p: Pages, { home }: DocOptions): ReportDoc['footer'] => ({
 /** Under the title: the site, when it was checked, and how much of it was crawled. */
 const linesOf = (p: Pages): string[] => [p.result.domain, p.result.crawledAt, p.result.crawledLine];
 
+/** "B", "B+ (estimated)", or "withheld". */
+const letterOf = (g: GradeView): string =>
+  g.letter === null ? COPY.withheld : g.estimated ? `${g.letter} (${ESTIMATED})` : g.letter;
+
 function gradesSection(p: Pages): DocSection {
   return {
     heading: COPY.grades,
@@ -93,7 +98,7 @@ function gradesSection(p: Pages): DocSection {
         columns: [COPY.grade, COPY.letter, COPY.score, COPY.summary],
         rows: p.result.grades.map((g) => [
           g.label,
-          g.letter ?? COPY.withheld,
+          letterOf(g),
           g.score === null ? COPY.withheld : String(g.score),
           g.summary,
         ]),
@@ -323,7 +328,7 @@ function datesOf(after: CheckRecords): (checkId: string | null) => string {
 const gradeSide = (label: string, date: string, g: GradeView): DocSide => ({
   label,
   date,
-  value: g.letter ?? COPY.withheld,
+  value: letterOf(g),
   evidence: [...(g.score === null ? [] : [String(g.score)]), g.summary],
 });
 

@@ -54,7 +54,7 @@ export function PacketCard({
   workspace = false,
 }: {
   data: Extract<FixView, { kind: 'open' }>;
-  /** The live fix page: the technical detail folded, and the framework switch in this card. */
+  /** The live fix page: what is wrong folded with the packet, and the framework switch in this card. */
   workspace?: boolean;
   developer?: ActionView | null;
   /** False where the page's head holds the one primary action (the signed-in fix page). */
@@ -69,7 +69,7 @@ export function PacketCard({
           download={p.download}
           ask={data.frame.keptUntil === null ? null : data.frame.keepHref}
           primary={primary}
-          technical={workspace ? data.head.lede : null}
+          technical={workspace ? data.head.lede : undefined}
         />
       ) : (
         <div className={styles.hd}>

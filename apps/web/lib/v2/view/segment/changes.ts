@@ -5,6 +5,7 @@
  */
 import { jobsOf, unfinishedJobs } from '../jobs';
 import { CHANGES_LOG_COPY } from '../../copy/changes-log';
+import { aiOf, gradeDots } from '../checks';
 import { everySectionMeasured } from '../section-measured';
 import { listedChanges } from '../listed-changes';
 import type {
@@ -252,11 +253,11 @@ export function rowOf(
 /** "First audit · Technical SEO B · 79 · AI readability D · 41". */
 function historyLabel(c: Check): string {
   const seo = c.technical_seo;
-  const ai = c.ai_readability;
+  const ai = aiOf(c);
   return [
     TRIGGERS[c.trigger],
     seo?.grade ? `Technical SEO ${seo.grade} · ${seo.score}` : 'Technical SEO not graded',
-    !ai || ai.withheld ? 'AI readability withheld' : `AI readability ${ai.grade} · ${ai.total}`,
+    ai ? `AI readability ${gradeDots(ai)}` : 'AI readability withheld',
   ].join(' · ');
 }
 

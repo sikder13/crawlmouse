@@ -49,6 +49,7 @@ import {
   type Viewer,
 } from './account';
 import {
+  aiGivenOf,
   aiOf,
   bothGrades,
   checkLabels,
@@ -467,7 +468,7 @@ function healthAt(v: AccountView) {
   for (const s of primarySites(v)) {
     const c = latest(v, s.id);
     if (!c) leave('no finished check yet');
-    else if (c.ai_readability?.withheld) leave('AI readability withheld');
+    else if (c.ai_readability?.withheld && !aiOf(c)) leave('AI readability withheld');
     else if (!bothGrades(c)) leave('Technical SEO not graded');
     else values.set(s.id, [seoOf(c)!.score, aiOf(c)!.score]);
   }
@@ -678,7 +679,8 @@ function history(v: AccountView, site: Site): HistoryView | null {
       ? `${dayDate(c.finished_at!, zone)} ${labels[i]!.time}`
       : dayDate(c.finished_at!, zone),
     seo: seoOf(c)?.score ?? null,
-    ai: aiOf(c)?.score ?? null,
+    // The scores the checks gave: an estimate among them would read as a move of the site.
+    ai: aiGivenOf(c)?.score ?? null,
   }));
   const byYou = all.filter((c) => RUN_BY_YOU.has(c.trigger)).length;
   const say = (xs: (number | null)[]) =>
@@ -1213,7 +1215,7 @@ export function dashboardView(
       href: action('sitePage', s.host, { id: s.id }).href,
       seo: c ? seoOf(c) : null,
       ai: c ? aiOf(c) : null,
-      aiWithheld: c?.ai_readability?.withheld ?? false,
+      aiWithheld: c?.ai_readability?.withheld === true && aiOf(c) === null,
       since: cell,
       sinceLabel: sinceLabel(v, s, cell),
       schedule: scheduleCell(s),

@@ -7,7 +7,6 @@ import { ALL_SHOWN, ruleSoon, type Features } from '../features';
 import { siteUrl } from '../../site-url';
 import {
   instant,
-  scoredCrawlersMeasured,
   UNMEASURED_VERDICTS,
   type Check,
   type CrawlerResult,
@@ -32,7 +31,6 @@ import {
   weekdayTimeZoned,
 } from '../format';
 import { publishable } from '../reports/publishable';
-import { aiWithheldSummary } from '../sentences';
 import { siteHeadline } from './site-headline';
 
 /** The verdicts "blocked" names (FACTS I2), the ones the crawler alert fires on. */
@@ -52,11 +50,14 @@ import {
   type InFlight,
   type Viewer,
 } from './account';
+import { aiEstimate, aiEstimateSentence, aiWithheldLine } from './ai-estimate';
 import {
+  aiGivenOf,
   aiOf,
   axisLabels,
   blockedOf,
   crawlerOrder,
+  gradeText,
   move,
   nextCheck,
   scheduleCell,
@@ -98,6 +99,8 @@ export interface GradeCardView {
   parts: string | null;
   /** Why the grade is withheld (I4), or null. */
   withheld: string | null;
+  /** A withheld grade shown from its measured parts (`aiEstimate`): whether tagged, and its line. */
+  estimate?: { tagged: boolean; line: string };
   /** The blocking verdicts the parts count ("Crawlers blocked 3 of 6"), for the copy guard. */
   verdicts: Verdict[];
 }
@@ -363,9 +366,15 @@ function seoCard(c: Check, prev: Check | null, zone: string, now: string): Grade
   };
 }
 
-function aiCard(c: Check, prev: Check | null, zone: string, now: string): GradeCardView {
+function aiCard(
+  c: Check,
+  prev: Check | null,
+  zone: string,
+  now: string,
+  paid: boolean,
+): GradeCardView {
   const g = aiOf(c);
-  const was = prev ? aiOf(prev) : null;
+  const estimate = aiEstimate(c);
   const { blocked, of, verdicts } = blockedOf(c);
   const parts = [
     // FACTS I2: "blocked" names a blocking verdict, so with none the part is left out.
@@ -378,11 +387,13 @@ function aiCard(c: Check, prev: Check | null, zone: string, now: string): GradeC
     letter: g?.letter ?? null,
     score: g?.score ?? null,
     tone: g?.tone ?? 'default',
-    move: cardMove(g, was, c, prev, zone, now),
+    // A move compares two given grades, never an estimate with one.
+    move: cardMove(aiGivenOf(c), prev ? aiGivenOf(prev) : null, c, prev, zone, now),
     parts: parts.join(' · '),
-    withheld: c.ai_readability?.withheld
-      ? aiWithheldSummary(c, scoredCrawlersMeasured(c.crawlers))
-      : null,
+    withheld: c.ai_readability?.withheld && !estimate ? aiWithheldLine(c) : null,
+    ...(estimate && {
+      estimate: { tagged: estimate.estimated, line: aiEstimateSentence(estimate, paid) },
+    }),
     verdicts,
   };
 }
@@ -424,7 +435,7 @@ function whatTheCheckRead(c: Check): SiteView['read'] {
 }
 
 function gradesByCheck(shown: readonly Check[], total: number, zone: string): SiteView['history'] {
-  const cell = (g: GradeCell | null) => (g ? `${g.letter} ${g.score}` : SITE_COPY.facts.withheld);
+  const cell = (g: GradeCell | null) => (g ? gradeText(g) : SITE_COPY.facts.withheld);
   const first = shown[0]!;
   return {
     title: SITE_COPY.history.title,
@@ -512,7 +523,7 @@ function siteFacts(
   nextAt: string | null,
 ): SiteFacts {
   const zone = zoneOf(v);
-  const cell = (g: GradeCell | null) => (g ? `${g.letter} ${g.score}` : SITE_COPY.facts.withheld);
+  const cell = (g: GradeCell | null) => (g ? gradeText(g) : SITE_COPY.facts.withheld);
   // The grade before, beside each, only when both checks were graded under one version (note 079).
   const before = (of: (c: Check) => GradeCell | null) => {
     const was = prev && prev.grade_version === result.grade_version ? of(prev) : null;
@@ -1007,7 +1018,10 @@ export function siteView(
     grades: {
       title: `Grades, ${numberWord(shown.length)} ${plural(shown.length, 'check', 'checks')}`,
       sub: checksLine(shown, site, zone),
-      cards: [seoCard(result, prev, zone, v.now), aiCard(result, prev, zone, v.now)],
+      cards: [
+        seoCard(result, prev, zone, v.now),
+        aiCard(result, prev, zone, v.now, v.tier !== 'free'),
+      ],
       actions: v.gates.exports
         ? [
             // A link, not a request: the Reports page's compare card names the two checks, and says

@@ -25,12 +25,23 @@ import { toneOf } from '../letters';
 import { isAi, isBlocked } from '../sentences';
 import { numberWord } from '../words';
 import type { AccountView } from './account';
+import { aiEstimate, ESTIMATED } from './ai-estimate';
 
 export interface GradeCell {
   letter: string;
   score: number;
   tone: 'default' | 'bad';
+  /** An estimate for a check whose letter was withheld (`aiEstimate`); absent for a given grade. */
+  estimated?: true;
 }
+
+/** "B 79", or "B+ 83.99 estimated". */
+export const gradeText = (g: GradeCell): string =>
+  [g.letter, g.score, g.estimated ? ESTIMATED : null].filter((x) => x !== null).join(' ');
+
+/** The same as a segment writes it: "B · 79", or "B+ · 83.99 · estimated". */
+export const gradeDots = (g: GradeCell): string =>
+  [g.letter, g.score, g.estimated ? ESTIMATED : null].filter((x) => x !== null).join(' · ');
 
 const WEEKDAYS = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -44,7 +55,23 @@ export const seoOf = (c: Check): GradeCell | null => {
     : null;
 };
 
+/** The AI readability grade a screen shows: the check's own, or the estimate of a withheld one. */
 export const aiOf = (c: Check): GradeCell | null => {
+  const e = aiEstimate(c);
+  if (!e) return aiGivenOf(c);
+  return {
+    letter: e.letter,
+    score: e.score,
+    tone: toneOf(e.letter),
+    ...(e.estimated && { estimated: true as const }),
+  };
+};
+
+/**
+ * The AI readability grade the check gave, never an estimate: what two checks are compared by, since
+ * an estimate beside a measured score would read as a move of the site.
+ */
+export const aiGivenOf = (c: Check): GradeCell | null => {
   const a = c.ai_readability;
   return a && !a.withheld && a.grade && a.total !== null
     ? { letter: a.grade, score: a.total, tone: toneOf(a.grade) }

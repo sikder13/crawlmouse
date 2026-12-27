@@ -25,7 +25,7 @@ import {
   type AccountView,
   type Viewer,
 } from './account';
-import { aiOf, seoOf, zoneOf } from './checks';
+import { aiOf, gradeText, seoOf, zoneOf } from './checks';
 import { action } from './account-actions';
 import { proofHref, standingProof } from './fix-proof-link';
 
@@ -179,7 +179,7 @@ function madeHeadline(v: AccountView, page: ReportsView): ReportsHeadlineView | 
         ...(seo
           ? [{ label: 'Technical SEO', value: `${seo.letter} ${seo.score}`, note: null }]
           : []),
-        ...(ai ? [{ label: 'AI readability', value: `${ai.letter} ${ai.score}`, note: null }] : []),
+        ...(ai ? [{ label: 'AI readability', value: gradeText(ai), note: null }] : []),
         { label: COPY.headline.openFixes, value: String(open), note: COPY.headline.eachWithSteps },
         ...(pdf.byte_count !== null
           ? [{ label: COPY.headline.size, value: fileSize(pdf.byte_count), note: null }]
