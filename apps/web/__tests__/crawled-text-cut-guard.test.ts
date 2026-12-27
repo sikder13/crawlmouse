@@ -660,12 +660,12 @@ const INVENTORY: [entry: string, why: string][] = [
     'ARRAY slice over fix ids, never persisted: no string is indexed, so no surrogate pair can be split. The proven fixes Free sees a "Fixed, and proven" card for (GATES.free.fixProofs, one); moved here from view/fix.ts so the site page reads the same gate.',
   ],
   [
-    'apps/web/lib/v2/view/result.ts :: const named = locked.slice(0, 2);',
-    'ARRAY slice over fix records in the CC-22 preview screens (development-only, never persisted): no string is indexed, so no surrogate pair can be split. The two Pro fixes named in the table; the rest are one row that states their count.',
+    'apps/web/lib/v2/view/result.ts :: ...lockedGroups.slice(0, 2).map((g) => rowOf(g, false)),',
+    'ARRAY slice over groups of fix records (`groupByType`): no string is indexed, so no surrogate pair can be split. The first two locked groups, each a row of the fix table; the groups after them are the entry below.',
   ],
   [
-    'apps/web/lib/v2/view/result.ts :: const rest = locked.slice(2);',
-    'ARRAY slice over fix records in the CC-22 preview screens (development-only, never persisted): no string is indexed, so no surrogate pair can be split. Every fix after the named ones, shown as one row stating their count and summed points.',
+    'apps/web/lib/v2/view/result.ts :: const rest = lockedGroups.slice(2);',
+    'ARRAY slice over groups of fix records (`groupByType`): no string is indexed, so no surrogate pair can be split. The locked groups after the first two: one alone keeps its own row, and more are one row stating how many fixes they hold and their summed points.',
   ],
   [
     "apps/web/lib/v2/view/segment/access.ts :: : `${clauses.slice(0, -1).join(', ')}, and ${clauses.at(-1)}.`;",
