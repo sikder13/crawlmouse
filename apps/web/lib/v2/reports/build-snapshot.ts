@@ -38,22 +38,31 @@ export function headline(check: Check, host: string, withThin = true): string {
 
 /**
  * The fix rows a snapshot lists: the overview's rows, in its order, of the fixes Free opens, each with
- * the id of its fix (`key`), which the snapshot itself does not keep.
+ * the id of its fix (`key`), which the snapshot itself does not keep. A row for several findings of one
+ * type (view/fix-groups.ts) is `grouped`: its key is the first one's, and it has no effort.
  */
 export function openFixRows(
   d: ViewDataset,
   check: Check,
   view: ResultView = resultView(d, check.id, { map: null }),
-): { key: string; title: string; scope: string | null; points: string; effort: string | null }[] {
+): {
+  key: string;
+  title: string;
+  scope: string | null;
+  points: string;
+  effort: string | null;
+  grouped: boolean;
+}[] {
   const opened = new Map(freeFixes(d, check).map((f) => [f.id, f]));
   return (view.fixes?.rows ?? [])
     .filter((r) => opened.has(r.key))
-    .map(({ key, title, scope, points }) => ({
+    .map(({ key, title, scope, points, count }) => ({
       key,
       title,
       scope,
       points,
-      effort: effortText(opened.get(key)!),
+      effort: count > 1 ? null : effortText(opened.get(key)!),
+      grouped: count > 1,
     }));
 }
 
@@ -137,11 +146,12 @@ function shareFacts(
     verdict: decision.verdict,
     confidence: confidence ?? 'inconclusive',
     coverage,
-    findings: rows.map(({ key, title }) => {
+    findings: rows.map(({ key, title, grouped }) => {
       const fix = opened.get(key);
       let summary = title;
       try {
-        summary = fixTicket(d, checkId, key)?.summary.text ?? title;
+        // A fix's ticket names its own page; a grouped row is about every page of its title.
+        if (!grouped) summary = fixTicket(d, checkId, key)?.summary.text ?? title;
       } catch {
         summary = title;
       }

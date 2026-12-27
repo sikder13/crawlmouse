@@ -13,6 +13,11 @@
  * variant of its canonical (`isQueryVariant`: a pricing selector's annual URL). Any proven condition decides;
  * otherwise an unread fact leaves the record indeterminate, and "nothing links here" needs
  * `absenceUnproven` (scope.ts) to find nothing the crawl missed.
+ *
+ * At the fair-rules grade version (issue #595) a file gets no record: a URL whose path ends in one of
+ * NON_PAGE_EXTENSIONS, or one the crawl's declaration requests asked for. A site that answers unknown
+ * paths with its app shell serves `/llms.txt` as HTML with the shell's canonical, and that is no page
+ * whose canonical is wrong.
  */
 import { sameHostIgnoringWww } from '../../extract.js';
 import {
@@ -37,6 +42,25 @@ const parse = (url: string): URL | null => {
     return null;
   }
 };
+
+/**
+ * The path endings that name a file, not a page: data and text files, documents, images, media, fonts
+ * and archives. `js` is not one of them: pages are named for libraries (`/wiki/Node.js`).
+ */
+export const NON_PAGE_EXTENSIONS: ReadonlySet<string> = new Set(
+  (
+    'txt xml json jsonld rss atom rdf csv tsv yaml yml webmanifest map css mjs ' +
+    'pdf doc docx xls xlsx ppt pptx odt ods odp rtf epub ics ' +
+    'jpg jpeg png gif svg webp avif ico bmp tif tiff mp3 m4a wav ogg flac mp4 webm mov avi mkv ' +
+    'woff woff2 ttf otf eot zip gz tar rar 7z dmg exe pkg apk'
+  ).split(' '),
+);
+
+/** Whether the URL's path ends in one of NON_PAGE_EXTENSIONS, whatever its case. */
+export function hasNonPageExtension(url: string): boolean {
+  const ending = /[^/]\.([a-z0-9]+)\/?$/i.exec(parse(url)?.pathname ?? '');
+  return ending !== null && NON_PAGE_EXTENSIONS.has(ending[1]!.toLowerCase());
+}
 
 /**
  * The page is a query-string variant of its canonical: the same host and path, differing only in the
@@ -135,8 +159,11 @@ function judge(url: string, s: Scope): Detection | null {
 
 export function detectCanonicalMismatch(input: DetectorInput): Detection[] {
   const s = scopeOf(input);
+  const files = input.fair_rules && new Set(input.fair_rules.files);
+  const isFile = (url: string) =>
+    files !== undefined && (files.has(url) || hasNonPageExtension(url));
   return [
-    ...s.ok.flatMap((url) => judge(url, s) ?? []),
+    ...s.ok.flatMap((url) => (isFile(url) ? [] : (judge(url, s) ?? []))),
     ...goneRecords('canonical_mismatch', s),
     ...uncrawledRecords('canonical_mismatch', s),
   ];

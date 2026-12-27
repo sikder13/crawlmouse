@@ -256,12 +256,12 @@ export function ResultScreen({
                 { header: 'Effort', muted: true },
                 { header: 'Open', numeric: true },
               ]}
-              rows={fixes.rows.map((f, i) => ({
+              rows={fixes.rows.map((f) => ({
                 key: f.key,
                 muted: !f.open,
                 cells: [
                   <span key="n" className={styles.rank}>
-                    {f.count > 1 ? `${i + 1}–${i + f.count}` : i + 1}
+                    {f.place}
                   </span>,
                   <span key="t">
                     <FixText text={f.title} />

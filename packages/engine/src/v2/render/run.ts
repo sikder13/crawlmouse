@@ -16,6 +16,14 @@
  * and the estimate drawn from them alone, are what they would be with no empty-root phase; the
  * empty-root phase adds its wall time after them, and its browser time to `browser_ms`.
  *
+ * REPLACEMENTS (issue #595). With `maxReplacementRenders` and `groups` (a check at the
+ * fair-rules grade version), pages are rendered after both phases while a Readable floor is unmet
+ * (group-sample.ts `selectReplacements`): each round renders what would meet the floors, and the next
+ * round looks again at what was measured. The rounds end when no floor holds, no page can help, the
+ * check has made its most, or a page could not be asked for (time, the check's cap, today's budget).
+ * They come after the empty-root phase, so they take none of its allowance, and today's budget is
+ * asked once per round. A page that could not be asked for is not recorded and not counted.
+ *
  * COST. Today's budget is asked once per phase, before any of its pages, to reserve the phase's
  * allowance. When it refuses or throws, no page of the phase renders and each carries the reason.
  * When it grants, the pages reserve their two renders from that allowance, here and not from the
@@ -34,7 +42,9 @@
  * page is dropped and counted. Only the pages left are rendered, so today's budget is asked for those
  * alone, and the check's cap is what the earlier runs' `browser_ms` leaves. `browser_ms` is the
  * check's total over its runs. A continuation whose earlier outcome could not be read renders as a
- * first run, and its outcome says so (`resumed.earlier_unreadable`).
+ * first run, and its outcome says so (`resumed.earlier_unreadable`). The replacements of every run
+ * count toward the check's most (`replacement_renders`); one that failed in an earlier run is carried
+ * on and not asked for again.
  *
  * RATE LIMITS. At most `inFlight` requests are open at once (RENDER_MAX_IN_FLIGHT in the environment,
  * read by inFlightFromEnv). A 429 is retried no sooner than its Retry-After asks, in seconds or as a
@@ -54,7 +64,7 @@ import { siteEstimate, type SiteEstimate } from './estimate.js';
 import type { RenderLinks } from './links.js';
 import { measureReading, readRendered, type RenderedReading, type WithoutJs } from './page.js';
 import { selectEmptyRoots, type EmptyRootCandidate } from './empty-root.js';
-import { selectGroupRenders, type GroupPickedFor } from './group-sample.js';
+import { selectGroupRenders, selectReplacements, type GroupPickedFor } from './group-sample.js';
 import { oncePerUrl, selectRenders, type PickedFor, type RenderCandidate } from './sample.js';
 import type { JsTextState } from './state.js';
 
@@ -113,10 +123,20 @@ export const NOT_RENDERED = {
   out_of_time:
     "The render step's deadline left too little time for this page's renders, so it was not started or not finished.",
   phase_threw:
-    "A page of the empty-root phase threw out of the render; each page of that phase is left unrendered, and the graded phase's pages stand.",
+    "A page of the empty-root phase, or of a replacement round, threw out of the render; each page of that phase or round is left unrendered, and the graded phase's pages stand.",
 } as const;
 
 export type NotRenderedReason = keyof typeof NOT_RENDERED;
+
+/** The reasons that stop a phase rather than say what a page answered: the page was not asked for. */
+const NOT_ASKED: ReadonlySet<NotRenderedReason> = new Set([
+  'not_configured',
+  'caps_not_configured',
+  'check_cap',
+  'daily_cap',
+  'daily_budget_unavailable',
+  'out_of_time',
+]);
 
 interface Picked {
   url: string;
@@ -163,7 +183,10 @@ export function readReachedRenderCap(page: unknown): boolean {
 }
 
 export interface RenderOutcome {
-  /** The graded phase's pages, then the empty-root phase's, each in the order they were picked. */
+  /**
+   * The graded phase's pages, the replacements, then the empty-root phase's, each in the order they
+   * were picked.
+   */
   pages: RenderedPage[];
   /**
    * Browser time counted against this check's caps, both sides of each rendered page of both phases:
@@ -177,6 +200,11 @@ export interface RenderOutcome {
    * its reservation; CC-20 decides how the store is corrected.
    */
   settle_failed: boolean;
+  /**
+   * How many replacement pages the check has asked for over its runs, rendered or not. Absent when the
+   * check makes none (`maxReplacementRenders` or `groups` left out).
+   */
+  replacement_renders?: number;
   /**
    * Row 17: a full render (full.ts), the sample and every page after it up to 500. Absent on a
    * sampled render.
@@ -205,6 +233,16 @@ export interface RenderCheckInput {
    * is taken over the groups. Left out, it picks one page per template, as before.
    */
   groups?: ReadonlyMap<string, string>;
+  /**
+   * The fair-rules pick order, with at most this many open-fix picks (group-sample.ts); left out, or
+   * without `groups`, open-fix templates are picked first, as before.
+   */
+  maxOpenFixRenders?: number;
+  /**
+   * The most pages rendered in place of failed picks while a Readable floor is unmet, over all the
+   * check's runs (group-sample.ts `selectReplacements`); none when left out, or without `groups`.
+   */
+  maxReplacementRenders?: number;
   /** Every crawled page, for the empty-root phase (empty-root.ts); none when left out. */
   emptyRootCandidates?: readonly EmptyRootCandidate[];
   /** The most pages the empty-root phase renders; 0 when left out. */
@@ -263,6 +301,7 @@ export async function renderCheck(input: RenderCheckInput): Promise<RenderOutcom
           input.groups,
           input.openFixTemplates,
           input.maxRenders,
+          input.maxOpenFixRenders,
         );
   const inSample = new Set(sample.map((p) => p.url));
   // A URL the graded sample took is not rendered again.
@@ -326,7 +365,23 @@ export async function renderCheck(input: RenderCheckInput): Promise<RenderOutcom
   const keptEmptyRoot = unpicked.filter(
     (p) => p.picked_for === 'empty_root' && emptyRootUrls.has(p.url),
   );
-  const gradedResults = [...merged(sample, gradedPhase.results), ...keptGraded];
+  const gradedPicked = [...merged(sample, gradedPhase.results), ...keptGraded];
+  const replacements = await renderReplacements(
+    run,
+    gradedPicked,
+    picked,
+    (n, usedMs) =>
+      Math.min(
+        input.caps.perCheckMs -
+          earlierMs -
+          gradedPhase.browserMs -
+          emptyRootPhase.browserMs -
+          usedMs,
+        n * PAGE_RESERVE_MS,
+      ),
+    gradedPhase.stoppedAtBudget ?? emptyRootPhase.stoppedAtBudget,
+  );
+  const gradedResults = [...gradedPicked, ...replacements.pages];
   const emptyRootResults = [...merged(emptyRoots, emptyRootFresh), ...keptEmptyRoot];
   const keptCount = kept.size - unpicked.length + keptGraded.length + keptEmptyRoot.length;
 
@@ -343,9 +398,12 @@ export async function renderCheck(input: RenderCheckInput): Promise<RenderOutcom
   );
   return {
     pages: [...gradedResults, ...emptyRootResults],
-    browser_ms: earlierMs + gradedPhase.browserMs + emptyRootPhase.browserMs,
+    browser_ms:
+      earlierMs + gradedPhase.browserMs + emptyRootPhase.browserMs + replacements.browserMs,
     estimate,
-    settle_failed: gradedPhase.settleFailed || emptyRootPhase.settleFailed,
+    settle_failed:
+      gradedPhase.settleFailed || emptyRootPhase.settleFailed || replacements.settleFailed,
+    ...(replacements.asked !== null && { replacement_renders: replacements.asked }),
     ...(input.earlier !== undefined && {
       resumed: {
         kept: keptCount,
@@ -354,6 +412,78 @@ export async function renderCheck(input: RenderCheckInput): Promise<RenderOutcom
       },
     }),
   };
+}
+
+/** `renderCheck`'s input with its defaults filled in, as `renderPhase` takes it. */
+type Run = RenderCheckInput & {
+  admit: Admit;
+  sleep: (ms: number) => Promise<void>;
+  read: RenderedReader;
+  addressOf: (url: string) => string;
+};
+
+/**
+ * The replacement rounds (see the header). `results` is the graded phase's pages, with those kept from
+ * earlier runs; `picked` the URLs either phase picked. Each round is a phase of its own: its
+ * reservation, its allowance (`allowanceFor`, given what the earlier rounds used) and its settle.
+ */
+async function renderReplacements(
+  input: Run,
+  results: readonly RenderedPage[],
+  picked: ReadonlySet<string>,
+  allowanceFor: (pages: number, usedMs: number) => number,
+  stoppedBefore: NotRenderedReason | null,
+): Promise<{
+  /** The replacements recorded: this run's, after those of earlier runs that failed. */
+  pages: RenderedPage[];
+  /** `RenderOutcome.replacement_renders`; null when the check makes none. */
+  asked: number | null;
+  browserMs: number;
+  settleFailed: boolean;
+}> {
+  const most = input.maxReplacementRenders ?? 0;
+  const groups = input.groups;
+  if (most === 0 || groups === undefined)
+    return { pages: [], asked: null, browserMs: 0, settleFailed: false };
+  const earlier = input.earlier === 'unreadable' ? undefined : input.earlier;
+  const candidateUrls = new Set(input.candidates.filter(graded).map((c) => c.url));
+  const pages: RenderedPage[] = (earlier?.pages ?? []).filter(
+    (p) =>
+      !p.rendered &&
+      p.picked_for === 'replacement' &&
+      !picked.has(p.url) &&
+      candidateUrls.has(p.url),
+  );
+  let asked = earlier?.replacement_renders ?? 0;
+  let browserMs = 0;
+  let settleFailed = false;
+  const measured = new Set(results.flatMap((p) => (p.rendered ? [p.url] : [])));
+  const tried = new Set([...picked, ...pages.map((p) => p.url)]);
+  let stopped = stoppedBefore !== null;
+  while (!stopped && asked < most) {
+    const picks = selectReplacements(input.candidates, groups, measured, tried, most - asked);
+    if (picks.length === 0) break;
+    const used = browserMs;
+    const round = await renderPhase(input, picks, (n) => allowanceFor(n, used));
+    browserMs += round.browserMs;
+    settleFailed ||= round.settleFailed;
+    // A throw ends the rounds, as one ends the empty-root phase: the graded phase's pages stand.
+    const ended = round.thrown
+      ? picks.map((p): RenderedPage => ({ ...p, rendered: false, reason: 'phase_threw' }))
+      : round.results;
+    stopped = round.thrown !== undefined;
+    for (const p of ended) {
+      if (!p.rendered && NOT_ASKED.has(p.reason)) {
+        stopped = true;
+        continue;
+      }
+      asked += 1;
+      tried.add(p.url);
+      if (p.rendered) measured.add(p.url);
+      pages.push(p);
+    }
+  }
+  return { pages, asked, browserMs, settleFailed };
 }
 
 interface PhaseResult {
@@ -372,12 +502,7 @@ interface PhaseResult {
  * stop, and its own settle. Nothing a phase does reaches the pages of another.
  */
 async function renderPhase(
-  input: RenderCheckInput & {
-    admit: Admit;
-    sleep: (ms: number) => Promise<void>;
-    read: RenderedReader;
-    addressOf: (url: string) => string;
-  },
+  input: Run,
   sample: readonly Picked[],
   allowanceFor: (pages: number) => number,
   /** A reason the phase renders nothing, decided before it: today's budget is then not asked. */

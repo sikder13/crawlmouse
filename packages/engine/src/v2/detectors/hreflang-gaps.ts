@@ -13,6 +13,11 @@
  * answered a status that kept its content from us (`isUnread`) is unknown, and its annotations are
  * not counted as missing. A cluster with no defect is clear only when `absenceUnproven` (scope.ts)
  * finds nothing the crawl missed: an unfetched page could annotate into it.
+ *
+ * Each condition has a tier (HREFLANG_TIER, issue #595), which the record does not carry: its
+ * `conditions` name them. At the fair-rules grade version a cluster's marked URLs cost Technical SEO
+ * only when at least one of its conditions is error tier (grade/technical-seo.ts). A cluster with only
+ * warnings and notices is still detected, so its fix is still listed.
  */
 import { LANGUAGE_CODES, REGION_CODES } from './hreflang-codes.js';
 import {
@@ -27,6 +32,28 @@ import {
 import type { Condition, Detection, DetectorInput, HreflangLink } from './types.js';
 
 export { LANGUAGE_CODES, REGION_CODES };
+
+export type HreflangCondition = Extract<Condition, `hreflang_${string}`>;
+/** `error` costs Technical SEO; `warning` and `notice` are reported and cost nothing. */
+export type Tier = 'error' | 'warning' | 'notice';
+
+/**
+ * How serious each condition is. An error breaks an annotation the site wrote: the alternate does not
+ * confirm it, cannot be reached, or the code means nothing. A page that leaves itself out of its own
+ * list is a warning; an `x-default` is optional, so having none is a notice.
+ */
+export const HREFLANG_TIER: Readonly<Record<HreflangCondition, Tier>> = {
+  hreflang_missing_return: 'error',
+  hreflang_alternate_redirects: 'error',
+  hreflang_alternate_gone: 'error',
+  hreflang_invalid_code: 'error',
+  hreflang_missing_self: 'warning',
+  hreflang_missing_x_default: 'notice',
+};
+
+/** Whether any of `conditions` is error tier. */
+export const hasHreflangError = (conditions: Iterable<Condition>): boolean =>
+  [...conditions].some((c) => (HREFLANG_TIER as Partial<Record<Condition, Tier>>)[c] === 'error');
 
 const isXDefault = (lang: string) => lang.toLowerCase() === 'x-default';
 

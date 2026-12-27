@@ -28,6 +28,8 @@ import {
   buildCheckWithStatus,
   checkMap,
   decideContinue,
+  GRADE_VERSIONS,
+  isFairRules,
   isReadablePoint,
   nothingReadReason,
   renderCandidates,
@@ -40,7 +42,6 @@ import {
 import type { CheckSteps } from '../../../../../../inngest/check';
 import { CheckFailure, type CheckOwner } from '../../../../../../inngest/check-events';
 import { storeLedgerDraft } from '../../ledger/draft-step';
-import { checkGradeVersion } from '../../readable-point';
 import { withCarriedPackets } from '../carried-packets';
 import { getJson, putJson } from '../evidence';
 import { PIECE_CUT, pageVantage, persistStep, readOfFixes, type PieceCut } from '../persist';
@@ -120,13 +121,18 @@ export function finishSteps(
       }
       const { dailyFor, ...render } = deps.render;
       // A check created at the Readable-point grade version (V2_READABLE_POINT, readable-point.ts)
-      // renders from every graded page, one per Readable group first; any other, from the sample.
+      // renders from every graded page, one per Readable group first; any other, from the sample. At the
+      // fair-rules one (V2_FAIR_RULES, fair-rules.ts) the groups come before the open fixes, and failed
+      // renders are replaced.
       const candidates = renderCandidates(
         assembled,
         [...sampled.stage1, ...sampled.stage2],
         fixes,
         states,
-        { readablePoint: isReadablePoint(check.grade_version) },
+        {
+          readablePoint: isReadablePoint(check.grade_version),
+          fairRules: isFairRules(check.grade_version),
+        },
       );
       // R2: the render runs, with the pages it may render as its total; the crawler tests are done.
       const tests = accessCounts(await deps.store.batches(event.checkId));
@@ -175,9 +181,10 @@ export function finishSteps(
       const sha = deps.env.VERCEL_GIT_COMMIT_SHA?.trim() ?? '';
       if (!SHA.test(sha)) throw new CheckFailure('build_failed');
       const check = await deps.store.check(event.checkId);
-      // The version the switches give now: GRADE_VERSION, or that of the grading switches that are on
-      // (readable-point.ts `checkGradeVersion`).
-      if (check.grade_version !== checkGradeVersion(deps.env) || check.started_at === null) {
+      // A check is graded at the version it was created at (readable-point.ts `checkGradeVersion`), as
+      // its render was, whatever the grading switches say by now (issue #595). A version this engine
+      // does not build fails.
+      if (!GRADE_VERSIONS.includes(check.grade_version) || check.started_at === null) {
         throw new CheckFailure('build_failed');
       }
       const [site, seeds, results] = await Promise.all([

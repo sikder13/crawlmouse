@@ -16,6 +16,10 @@
  *     checked by hand.
  * Links to the page move too whenever the expected canonical is another URL than the page.
  *
+ * At the fair-rules grade version (issue #595), when SHARED_HOME_PAGES or more crawled pages declare the
+ * home page as their canonical (`declaringHome`), the cause is taken to be the template: the packet
+ * asks for each page's own URL in the template, whatever the target answers, and moves no link.
+ *
  * The page is named at the address it is served at, and requested at the address its content was
  * read at (served-at.ts). Verify reads the `<link rel="canonical">` in the page's head for the expected
  * URL, and, when links move, a linking page for a link to the canonical and none to the page
@@ -28,6 +32,7 @@
  * are, it compares the links' hrefs so (`linksSpelled`).
  */
 import type { PageResult } from '@crawlmouse/types/v2';
+import { isQueryVariant } from '../../detectors/canonical-mismatch.js';
 import { SEARCH_ENGINES } from '../../detectors/scope.js';
 import type { Condition } from '../../detectors/types.js';
 import {
@@ -92,6 +97,47 @@ const answersAt = (row: PageResult, url: string): boolean =>
   spelled(row.final_url) === url &&
   declaresItself(row, url);
 
+/** How many crawled pages that declare the home page as their canonical make it the template's doing. */
+export const SHARED_HOME_PAGES = 3;
+
+const homeDeclarers = new WeakMap<PacketFacts['pages'], string[]>();
+
+/**
+ * The crawled pages that declare the home page as their canonical, sorted: HTML answered 200 at the
+ * page's own URL. The home page and its query-string variants are left out, whose canonical it is. A
+ * page is counted whether or not it has a fix of its own: a file the site answered with its app shell
+ * (`/llms.txt`) gets none, and carries the same template's canonical. Read once per check, since a
+ * site can have a canonical fix on every page.
+ */
+export function declaringHome(facts: Pick<PacketFacts, 'pages' | 'homepage_url'>): string[] {
+  const known = homeDeclarers.get(facts.pages);
+  if (known !== undefined) return known;
+  const home = spelled(facts.homepage_url);
+  const found = [...facts.pages.values()]
+    .filter((p) => {
+      if (p.status_code !== 200 || !p.is_html || p.final_url === null) return false;
+      const declared = declaredBy(p);
+      return (
+        declared !== null &&
+        spelled(declared) === home &&
+        p.url !== home &&
+        spelled(p.final_url) === p.url &&
+        !isQueryVariant(p.url, home)
+      );
+    })
+    .map((p) => p.url)
+    .sort();
+  homeDeclarers.set(facts.pages, found);
+  return found;
+}
+
+/** The pages that share the home page as canonical with `page`, when they make it the template's doing. */
+function sharedHome(page: string, facts: PacketFacts): string[] | null {
+  if (facts.fair_rules !== true) return null;
+  const pages = declaringHome(facts);
+  return pages.length >= SHARED_HOME_PAGES && pages.includes(page) ? pages : null;
+}
+
 interface Reading {
   /** The page, in the record's spelling. */
   page: string;
@@ -113,6 +159,8 @@ interface Reading {
   stands: boolean;
   /** Where the links to the page should go; null when they stay. */
   linksTo: string | null;
+  /** The pages that all declare the home page, when the template is the cause (`sharedHome`). */
+  shared: string[] | null;
 }
 
 /** What the canonical should be when the record proves `fault` of its target. */
@@ -139,8 +187,17 @@ function read(fix: Fix, facts: PacketFacts): Reading {
   const other = fix.evidence.pages.find((p) => p !== page);
   const at = other === undefined ? null : (facts.pages.get(other) ?? null);
   const fault = fix.conditions.find((c) => c !== LINKED) ?? null;
-  const stands = fault === null && target !== null && at !== null && answersAt(at, target);
-  const expected = fault === null ? (stands ? target : page) : expectedOf(page, at, fault, facts);
+  const shared = sharedHome(page, facts);
+  const stands =
+    shared === null && fault === null && target !== null && at !== null && answersAt(at, target);
+  const expected =
+    shared !== null
+      ? page
+      : fault === null
+        ? stands
+          ? target
+          : page
+        : expectedOf(page, at, fault, facts);
   const linking = fix.conditions.includes(LINKED)
     ? [...new Set(fix.evidence.edges.map((e) => e.from_url))]
     : [];
@@ -155,12 +212,21 @@ function read(fix: Fix, facts: PacketFacts): Reading {
     expected,
     stands,
     linksTo: linking.length > 0 && expected !== page ? expected : null,
+    shared,
   };
 }
 
+/** That the pages share the home page as canonical, when they do (`sharedHome`). */
+const sharedLine = (r: Reading): Line[] =>
+  r.shared === null
+    ? []
+    : [
+        line`${count(r.shared.length)} crawled pages declare the home page as their canonical, which asks search engines to index the home page in place of each: ${pagesShown(r.shared)}.`,
+      ];
+
 /** Why a canonical no fault was proven of is still not taken to stand, from the rows the record names. */
 function unconfirmed(r: Reading): Line[] {
-  if (r.fault !== null || r.stands) return [];
+  if (r.fault !== null || r.stands || r.shared !== null) return [];
   const target = code(r.declared);
   if (r.target === null) return [line`${target} is not an http or https URL, so it names no page.`];
   if (r.row === null) {
@@ -253,6 +319,12 @@ const OTHER_URL = line`If another live URL of this site is the one meant to be i
 /** The step that sets the canonical, with why that URL; none when the canonical stands. */
 function canonicalStep(r: Reading, facts: PacketFacts): Line[] {
   if (r.stands) return [];
+  if (r.shared !== null) {
+    return [
+      line`Set each page's canonical to its own URL in the template.`,
+      line`For this page, that is ${code(r.own)}. The command below checks this page.`,
+    ];
+  }
   if (r.fault === null) {
     return [
       line`Set the rel="canonical" of ${code(r.own)} to its own URL, or check ${code(r.declared)} by hand: if it is a live page that is meant to be indexed for this content, the canonical can stay, and the links to ${code(r.own)} belong on that URL. The command below checks for the page's own URL.`,
@@ -311,6 +383,7 @@ export const canonicalMismatch: PacketEntry<'canonical_mismatch'> = fitting({
     const r = read(fix, facts);
     return [
       line`${code(r.own)} declares ${code(r.declared)} as its canonical.`,
+      ...sharedLine(r),
       ...fix.conditions.flatMap((c) => sentence(c, r)),
       ...unconfirmed(r),
     ];
