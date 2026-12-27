@@ -197,31 +197,39 @@ export function clientBeforeAfterView(
       .join(', ') || M.noChange;
   const [pagesWas, pagesIs] = [pagesOf(before), pagesOf(latest)];
 
-  const aiNote = (c: Check) => {
+  const aiLine = (c: Check) => {
     if (!c.ai_readability?.withheld) return null;
     const e = aiEstimate(c);
-    return COPY.notes.ai(
-      when(c.finished_at!),
-      e ? aiEstimateSentence(e, v.tier !== 'free') : aiWithheldLine(c),
-    );
+    return e ? aiEstimateSentence(e, v.tier !== 'free') : aiWithheldLine(c);
+  };
+  // What is the same of the two checks is said once, of both.
+  const aiNotes = (): string[] => {
+    const [was, is] = [aiLine(before), after ? aiLine(after) : null];
+    if (was !== null && was === is) return [COPY.notes.aiBoth(was)];
+    return [
+      was === null ? null : COPY.notes.ai(when(before.finished_at!), was),
+      is === null ? null : COPY.notes.ai(when(latest.finished_at!), is),
+    ].filter((n) => n !== null);
   };
   // Two grades are shown and one of them is not the check's own: say why there is no move.
   const estimateBetween =
     [before, latest].every((c) => aiOf(c) !== null) &&
     [before, latest].some((c) => aiGivenOf(c) === null);
-  const unfinishedNote = (c: Check, j: (typeof jobs)['before']) => {
-    const names = unfinishedJobs(j);
-    return names.length ? COPY.notes.unfinished(when(c.finished_at!), names) : null;
+  const unfinishedNotes = (): string[] => {
+    const [was, is] = [unfinishedJobs(jobs.before), unfinishedJobs(jobs.latest)];
+    if (was.length && was.join() === is.join()) return [COPY.notes.unfinishedBoth(was)];
+    return [
+      was.length ? COPY.notes.unfinished(when(before.finished_at!), was) : null,
+      is.length ? COPY.notes.unfinished(when(latest.finished_at!), is) : null,
+    ].filter((n) => n !== null);
   };
   const notes = [
-    aiNote(before),
+    ...aiNotes(),
     ...(after
       ? [
-          aiNote(after),
           estimateBetween ? COPY.notes.estimate : null,
           sameGrading ? null : COPY.notes.grading,
-          unfinishedNote(before, jobs.before),
-          unfinishedNote(after, jobs.latest),
+          ...unfinishedNotes(),
           foundSince && pagesWas !== pagesIs ? COPY.notes.pages : null,
         ]
       : []),
@@ -234,7 +242,7 @@ export function clientBeforeAfterView(
     shell,
     header: {
       title: COPY.title(name),
-      line: [site.host, COPY.checks(results.length), flight ? COPY.inFlight(flight.status) : null]
+      line: [site.host, COPY.checks(results.length), flight ? COPY.inFlight[flight.status] : null]
         .filter(Boolean)
         .join(' · '),
       back: clientLink(CLIENT_ROUTE, site.id, COPY.back),

@@ -12,8 +12,12 @@ export const BEFORE_AFTER_COPY = {
   title: (name: string) => `${name}, before and after`,
   back: 'Client page',
   checks: (n: number) => `${count(n)} ${plural(n, 'check', 'checks')} with a result`,
-  /** One of the client's checks is under way: "check running". */
-  inFlight: (status: string) => `check ${status}`,
+  /** One of the client's checks has not ended. */
+  inFlight: {
+    queued: 'another check is waiting its turn',
+    running: 'another check is running',
+    deferred: 'another check is waiting to run',
+  },
 
   measures: {
     title: 'What the checks measured',
@@ -40,8 +44,13 @@ export const BEFORE_AFTER_COPY = {
       'The two checks were graded under different versions of the grading, so their scores are not compared.',
     unfinished: (when: string, jobs: readonly (keyof typeof JOB_NAMES)[]) =>
       `The check of ${when} did not finish its ${jobs.map((j) => JOB_NAMES[j]).join(' or its ')}, so a grade that reads it is not compared.`,
+    /** `unfinished`, where it is the same of the two checks. */
+    unfinishedBoth: (jobs: readonly (keyof typeof JOB_NAMES)[]) =>
+      `On both checks, the ${jobs.map((j) => JOB_NAMES[j]).join(' and the ')} did not finish, so a grade that reads ${jobs.length > 1 ? 'either' : 'it'} is not compared.`,
     /** Why a check's AI readability is withheld, or what its estimate rests on. */
     ai: (when: string, line: string) => `AI readability, ${when}: ${line}`,
+    /** `ai`, where the line is the same of the two checks. */
+    aiBoth: (line: string) => `On both checks, AI readability: ${line}`,
     estimate:
       'AI readability is compared only between two measured grades, and at least one of these was worked out from part of the site.',
     pages:

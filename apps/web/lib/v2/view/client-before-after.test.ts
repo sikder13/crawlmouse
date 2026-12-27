@@ -14,6 +14,7 @@ import { BEFORE_AFTER_COPY as COPY } from '../copy/client-before-after';
 import { fixture } from '../fixtures';
 import type { Viewer } from './account';
 import { agencyClientView } from './agency-client';
+import { aiWithheldLine } from './ai-estimate';
 import { estimateRecord, PARTS } from './ai-estimate-records';
 import { clientBeforeAfterView, type BeforeAfterView } from './client-before-after';
 
@@ -117,6 +118,25 @@ describe('a client with two checks', () => {
     expect(row(v, 'seo')).toMatchObject({ change: '+12.5' });
   });
 
+  it.each([
+    ['deferred', 'another check is waiting to run'],
+    ['queued', 'another check is waiting its turn'],
+    ['running', 'another check is running'],
+  ] as const)('a check that is %s is said in plain words in the header', (status, words) => {
+    const pending = d.checks.find(
+      (c) => c.site_id === GRANITEPEAK_SITE && c.status === 'deferred',
+    )!;
+    const v = view({
+      ...d,
+      checks: d.checks.map((c) =>
+        c.id === pending.id
+          ? { ...c, status, started_at: status === 'running' ? c.queued_at : null }
+          : c,
+      ),
+    });
+    expect(v.header.line).toBe(`granitepeak.example · 2 checks with a result · ${words}`);
+  });
+
   it('is linked from the client’s page', () => {
     const page = agencyClientView(d, northwind, GRANITEPEAK_SITE);
     if (page?.kind !== 'client') throw new Error(`got ${page?.kind}`);
@@ -208,7 +228,56 @@ describe('it does not invent a change the checks do not show', () => {
     expect(last.ai_readability!.withheld).toBeTruthy();
     const v = view(finished());
     expect(row(v, 'ai')).toMatchObject({ after: 'withheld', change: 'not compared' });
-    expect(v.measures.notes.some((n) => n.startsWith('AI readability, Wed 28 Oct: '))).toBe(true);
+    expect(v.measures.notes).toContain(COPY.notes.aiBoth(aiWithheldLine(last)));
+  });
+
+  describe('a note that is the same of both checks is said once', () => {
+    const aiNotes = (v: BeforeAfterView) =>
+      v.measures.notes.filter((n) => n.includes('AI readability') && n !== COPY.notes.estimate);
+    const jobs = (over: (c: Check) => { crawl: boolean; crawler_tests: boolean }) =>
+      view(
+        finished((c) => ({
+          status: 'partial',
+          coverage: { ...c.coverage!, jobs: over(c) },
+        })),
+      ).measures.notes.filter((n) => n.includes('did not finish'));
+
+    it('one reason for a withheld AI grade: "On both checks, ..."', () => {
+      expect(aiWithheldLine(first)).toBe(aiWithheldLine(last));
+      const notes = aiNotes(view(finished()));
+      expect(notes).toEqual([`On both checks, AI readability: ${aiWithheldLine(last)}`]);
+    });
+
+    it('two reasons: one note for each check, by its date', () => {
+      const estimate = estimateRecord(PARTS.ANGULAR);
+      const notes = aiNotes(
+        view(
+          finished((c) =>
+            c.id === first.id
+              ? { ...estimate, without_js: { ...c.without_js!, ...estimate.without_js! } }
+              : {},
+          ),
+        ),
+      );
+      expect(notes).toHaveLength(2);
+      expect(notes[0]).toMatch(/^AI readability, Sat 24 Oct: /);
+      expect(notes[1]).toMatch(/^AI readability, Wed 28 Oct: /);
+    });
+
+    it('the same unfinished jobs are said once; different ones, of each check', () => {
+      expect(jobs(() => ({ crawl: false, crawler_tests: true }))).toEqual([
+        'On both checks, the crawl did not finish, so a grade that reads it is not compared.',
+      ]);
+      expect(jobs(() => ({ crawl: false, crawler_tests: false }))).toEqual([
+        'On both checks, the crawl and the crawler tests did not finish, so a grade that reads either is not compared.',
+      ]);
+      expect(jobs((c) => ({ crawl: c.id !== first.id, crawler_tests: c.id === first.id }))).toEqual(
+        [
+          COPY.notes.unfinished('Sat 24 Oct', ['crawl']),
+          COPY.notes.unfinished('Wed 28 Oct', ['crawler_tests']),
+        ],
+      );
+    });
   });
 
   describe('an AI readability grade shown as an estimate (issue #594)', () => {
@@ -241,9 +310,8 @@ describe('it does not invent a change the checks do not show', () => {
         [was, is].filter((f) => f === estimated).length,
       );
       expect(v.measures.notes).toContain(COPY.notes.estimate);
-      expect(v.measures.notes.some((n) => /^AI readability, .+: Between .+ and /.test(n))).toBe(
-        true,
-      );
+      const line = /^(AI readability, .+|On both checks, AI readability): Between .+ and /;
+      expect(v.measures.notes.some((n) => line.test(n))).toBe(true);
     });
 
     it('two grades the checks gave are compared', () => {
