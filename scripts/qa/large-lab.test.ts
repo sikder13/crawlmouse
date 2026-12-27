@@ -1,5 +1,5 @@
 /**
- * The large lab site (fixtures/qa-lab/api/large.mjs): about 2,500 pages rendered by one function, on four
+ * The large lab site (fixtures/qa-lab/api/large.mjs): about 2,500 pages rendered by one function, on six
  * hosts that differ only in how they answer. The walk below reads the HTML the function serves, not its
  * page list, so the page list is checked against what a crawler following links would find.
  */
@@ -11,6 +11,8 @@ import handler, {
   paths,
   SLOW_DELAY_MS,
   CRAWL_SLOW_DELAY_MS,
+  SHARE_REFUSED,
+  SHARE_RETRY_AFTER_S,
   THROTTLE_LIMIT,
   THROTTLE_WINDOW_MS,
   // @ts-expect-error a plain .mjs served by Vercel as it is, with no declaration file
@@ -29,12 +31,15 @@ const ALL_HOSTS: string[] = [
   HOSTS.throttle,
   HOSTS.throttleBare,
   HOSTS.crawlSlow,
+  HOSTS.share,
 ];
 /** A whole window boundary, so offsets below read as "n ms into a window". */
 const T0 = 1_700_000_000_000;
+/** A draw the share host does not refuse, so a test about its pages gets the page. */
+const SERVED = () => 0.999;
 
-/** A lab with no real waiting, a clock the test moves, and its log lines kept. */
-function lab(start = T0) {
+/** A lab with no real waiting, a clock the test moves, chosen draws for the share host, and its log lines kept. */
+function lab(start = T0, random: () => number = SERVED) {
   let now = start;
   const waits: number[] = [];
   const lines: string[] = [];
@@ -43,6 +48,7 @@ function lab(start = T0) {
     wait: async (ms: number) => {
       waits.push(ms);
     },
+    random,
     log: (line: string) => lines.push(line),
   }) as Lab;
   return {
@@ -376,6 +382,95 @@ describe('the large lab site: how each host answers', () => {
     const answered = (host: string) => sent.filter((s) => s[0] === host).map((s) => s[3]);
     expect(answered(HOSTS.throttle).filter((s) => s === 429)).toHaveLength(2);
     expect(answered(HOSTS.fast).filter((s) => s === 429)).toHaveLength(0);
+  });
+});
+
+describe('the large lab site: the share host refuses about 40% of requests, however it is crawled', () => {
+  /** `n` requests to the share host on the lab's own draws, `everyMs` apart: which were refused. */
+  async function refusals(n: number, everyMs: number, client: (i: number) => string) {
+    const l = lab(T0, Math.random);
+    const refused: boolean[] = [];
+    for (let i = 0; i < n; i++) {
+      l.at(T0 + i * everyMs);
+      const out = await l.answer({ host: HOSTS.share, path: '/about/', client: client(i) });
+      expect([200, 429]).toContain(out.status);
+      // Every refusal says Retry-After: 5, and no page does.
+      expect(out.headers['retry-after']).toBe(out.status === 429 ? '5' : undefined);
+      refused.push(out.status === 429);
+    }
+    return refused;
+  }
+  const share = (refused: boolean[]) => refused.filter(Boolean).length / refused.length;
+
+  // 5,000 fair draws at 0.4 have a standard deviation of 0.007, so 0.36 to 0.44 is over five either side.
+  it('answers 429 with Retry-After: 5 on a share near 40% of many requests, sent fast', async () => {
+    const got = share(await refusals(5000, 1, () => '198.51.100.7'));
+    expect(got).toBeGreaterThan(0.36);
+    expect(got).toBeLessThan(0.44);
+  });
+
+  it('still refuses the same share of a slow sequence, one request a minute, each alone in its window', async () => {
+    expect(60_000).toBeGreaterThan(THROTTLE_WINDOW_MS);
+    const got = share(await refusals(5000, 60_000, () => '198.51.100.7'));
+    expect(got).toBeGreaterThan(0.36);
+    expect(got).toBeLessThan(0.44);
+  });
+
+  it('refuses the same share when every request comes from a new address', async () => {
+    const got = share(await refusals(5000, 1, (i) => `client ${i}`));
+    expect(got).toBeGreaterThan(0.36);
+    expect(got).toBeLessThan(0.44);
+  });
+
+  it('decides on one draw a request and nothing else, so a retry of the same URL can succeed', async () => {
+    expect([SHARE_REFUSED, SHARE_RETRY_AFTER_S]).toEqual([0.4, 5]);
+    const draws = [0, 0.399, 0.4, 0.9, 0.1, 0.5];
+    // The same path, client and instant every time: only the draw differs.
+    for (const path of ['/about/', '/robots.txt', '/sitemap.xml', '/style.css']) {
+      let i = 0;
+      const l = lab(T0, () => draws[i++]!);
+      const statuses: number[] = [];
+      for (let n = 0; n < draws.length; n++) {
+        statuses.push((await l.answer({ host: HOSTS.share, path, client: 'c' })).status);
+      }
+      expect(statuses, path).toEqual([429, 429, 200, 200, 429, 200]);
+      expect(i, path).toBe(draws.length);
+    }
+  });
+
+  it('answers the requests it does not refuse exactly as the fast host does', async () => {
+    for (const path of ['/', '/about/', '/about', '/no-such-page/', '/sitemap.xml']) {
+      const [fast, served] = await Promise.all(
+        [HOSTS.fast, HOSTS.share].map((host) => lab().answer({ host, path, client: 'c' })),
+      );
+      expect({ ...served!, body: served!.body.replaceAll(HOSTS.share, 'HOST') }, path).toEqual({
+        ...fast!,
+        body: fast!.body.replaceAll(HOSTS.fast, 'HOST'),
+      });
+    }
+  });
+
+  it('leaves the other hosts alone: a draw that refuses on the share host changes none of them', async () => {
+    for (const host of ALL_HOSTS) {
+      const out = await lab(T0, () => 0).answer({ host, path: '/about/', client: 'c' });
+      expect(out.status, host).toBe(host === HOSTS.share ? 429 : 200);
+    }
+  });
+
+  it('logs a refusal with its Retry-After, and no count, limit or window', async () => {
+    const l = lab(T0, () => 0);
+    await l.answer({ host: HOSTS.share, path: '/about/', client: 'c' });
+    expect(l.lines.map((line) => JSON.parse(line) as unknown)).toMatchObject([
+      {
+        host: HOSTS.share,
+        variant: 'share',
+        status: 429,
+        retryAfter: 5,
+        count: null,
+        limit: null,
+        window: null,
+      },
+    ]);
   });
 });
 
