@@ -198,6 +198,7 @@ Fixture collection: `checks`.
 | `coverage.stopped.at_cap`                      | `boolean`              | no   |                    |                     |
 | `coverage.stopped.time_ran_out`                | `boolean`              | no   |                    |                     |
 | `coverage.stopped.site_stopped`                | `boolean`              | no   |                    |                     |
+| `coverage.stopped.refused`                     | `true`                 | no   |                    |                     |
 | `coverage.jobs`                                | `object`               | yes  |                    | PR #245             |
 | `coverage.jobs.crawl`                          | `boolean`              | no   |                    |                     |
 | `coverage.jobs.crawler_tests`                  | `boolean`              | no   |                    |                     |
@@ -1344,9 +1345,11 @@ What limited a batch, once each; `kind` names the variant.
 | CrawlResponse  | `served`, `refused`, `gone`, `challenged`, `rate_limited`, `payment`, `redirected_away`, `error`                                        |
 | RobotsState    | `rules`, `none`, `unreachable`, `too_large`, `refused`                                                                                  |
 | RobotsWhy      | `client_error`, `html_soft_404`, `server_error`, `timeout`, `network`, `challenged`, `byte_budget`, `redirect_status`, `bytes`, `rules` |
-| SiteStopReason | `three_429_responses`, `four_consecutive_challenged_pages`                                                                              |
+| SiteStopReason | `six_consecutive_429_responses`, `four_consecutive_challenged_pages`, `three_429_responses`                                             |
 | BudgetKind     | `requests`, `bytes`, `seconds`                                                                                                          |
 | NotReadReason  | `parse_depth_exceeded`, `reader_thread_crashed`, `reader_deadline`, `reader_error`                                                      |
+
+`SiteStopReason`: `six_consecutive_429_responses` was recorded as `three_429_responses` before S-610. New records use the new name; the old name is still read, as the same stop.
 
 ## Fields added beyond the brief
 

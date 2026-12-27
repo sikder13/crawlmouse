@@ -265,10 +265,27 @@ export const RobotsWhySchema = z.enum([
   'bytes',
   'rules',
 ]);
+/**
+ * Why the worker stopped asking a site. `three_429_responses` is the name `six_consecutive_429_responses`
+ * had before S-610: it is still read, as the same stop, and no longer written.
+ */
 export const SiteStopReasonSchema = z.enum([
-  'three_429_responses',
+  'six_consecutive_429_responses',
   'four_consecutive_challenged_pages',
+  'three_429_responses',
 ]);
+export type SiteStopReason = z.infer<typeof SiteStopReasonSchema>;
+/** The stop reasons a new record is written with. */
+export type WrittenStopReason = Exclude<SiteStopReason, 'three_429_responses'>;
+
+/** A stop reason under the name it is written with today. */
+export const writtenStopReason = (reason: SiteStopReason): WrittenStopReason =>
+  reason === 'three_429_responses' ? 'six_consecutive_429_responses' : reason;
+
+/** Whether a recorded reason is the six-429 stop, under its name or its old one. */
+export const isRefusalStop = (reason: unknown): boolean =>
+  reason === 'six_consecutive_429_responses' || reason === 'three_429_responses';
+
 export const BudgetKindSchema = z.enum(['requests', 'bytes', 'seconds']);
 export const NotReadReasonSchema = z.enum([
   'parse_depth_exceeded',
