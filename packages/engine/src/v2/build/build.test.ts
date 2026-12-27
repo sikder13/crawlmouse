@@ -612,6 +612,7 @@ describe('a check the pipeline did not finish', () => {
       crawl_partial: true,
       unfinished: ['crawl'],
       capped: false,
+      refused: false,
       jobs: { crawl: false, crawler_tests: true },
     });
     const whole = readBatches(crawlOf(input), input.check, input.lineage.worker_release);

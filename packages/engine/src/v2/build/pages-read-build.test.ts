@@ -7,9 +7,10 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { BatchPartialReason } from '@crawlmouse/types/v2';
-import { crawlBatch, crawlRow, edge } from '../../../fixtures/v2/build/rows.js';
+import { crawlBatch, crawlRow, edge, siteStop } from '../../../fixtures/v2/build/rows.js';
 import { oneBatchBuild } from '../../../fixtures/v2/build/rows.js';
 import { buildCheck, buildCheckWithStatus } from './build.js';
+import { decideContinue } from './continue.js';
 import { GRADE_VERSIONS } from './grade-versions.js';
 import type { BuildInput } from './types.js';
 
@@ -66,6 +67,29 @@ describe('a crawl that stopped short, through the builder', () => {
       expect(check.coverage).toMatchObject({ pages_crawled: 5, pages_discovered: 6 });
     },
   );
+
+  it('refused by six 429s in a row: partial and not deferred, its pages and their fixes kept (S-610)', () => {
+    const stopped = input(4, 'site', VERSION);
+    const refused = {
+      ...stopped,
+      batches: stopped.batches.map((b) => ({
+        ...(b as object),
+        findings: [siteStop('six_consecutive_429_responses')],
+      })),
+    };
+    const before = buildCheckWithStatus(stopped);
+    const { built, status } = buildCheckWithStatus(refused);
+    expect(built.check.coverage?.stopped).toEqual({
+      ...before.built.check.coverage!.stopped,
+      refused: true,
+    });
+    expect(built.check.status).toBe('partial');
+    expect(built.page_results).toEqual(before.built.page_results);
+    expect(built.fixes).toEqual(before.built.fixes);
+    expect(decideContinue(status, 0, null)).toEqual({ action: 'persist', why: 'not_continuable' });
+    // The same crawl stopped by the site for another reason is finished later, as before.
+    expect(decideContinue(before.status, 0, null)).toMatchObject({ action: 'defer' });
+  });
 
   it('at the cap the crawl is not a job left undone: changes are compared as before', () => {
     // No access batch: the crawler tests are what this input leaves unfinished.

@@ -12,7 +12,9 @@ import {
   type AccessTest,
   type CrawlBatchResult,
   type CrawlPage,
+  type Finding,
   type LinkEdge,
+  type SiteStopReason,
 } from '@crawlmouse/types/v2';
 import { templateKeyFor } from '../../../src/analysis/template-key.js';
 import type { BuildInput } from '../../../src/v2/build/types.js';
@@ -119,6 +121,16 @@ export function crawlBatch(
     discovered_urls,
   });
 }
+
+/** The finding a batch records when the site stopped it, for `reason`. */
+export const siteStop = (reason: SiteStopReason, requests_refused = true): Finding => ({
+  kind: 'site_stopped',
+  site: 'stopped.test',
+  reason,
+  at: AT,
+  until: '2026-11-05T03:10:00.000Z',
+  requests_refused,
+});
 
 export function accessRow(
   id: number,
