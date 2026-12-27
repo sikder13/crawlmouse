@@ -6,7 +6,7 @@
  */
 import { AI_READABILITY_LABEL, ANONYMOUS_VISIBLE_MS } from './result-constants';
 import { openFix, type OpenFixView } from './segment/fixes';
-import { jobLinesOf, jobSentence, jobsOf, unfinishedJobs } from './jobs';
+import { endedJobSentence, jobLinesOf, jobsOf, unfinishedJobs } from './jobs';
 import { CHANGES_LOG_COPY } from '../copy/changes-log';
 import {
   instant,
@@ -48,6 +48,8 @@ import type { LayoutNode, Point } from '../map-layout';
 import type { SegmentKey } from './segment/frame';
 import { linksFacts } from './segment/links-facts';
 import { countingWords } from './segment/signal-count';
+import { aiEstimate, aiEstimateSentence } from './ai-estimate';
+import { hasTextShare, NO_TEXT_SHARE, textWithoutJsLine } from './text-share';
 import {
   EDGE_PILL,
   EDGE_SENTENCE,
@@ -89,6 +91,11 @@ export interface GradeView {
    * `total_from`); null otherwise, and for Technical SEO.
    */
   basis: string | null;
+  /**
+   * The letter is an estimate between two others (`aiEstimate`), which the screens tag; absent for a
+   * grade the check gave, or one its lowest and highest totals agree on.
+   */
+  estimated?: true;
 }
 
 export interface CoverageView {
@@ -195,10 +202,13 @@ export interface ResultView {
   crawledLine: string;
   /**
    * A partial check's jobs, one sentence each (owner rule R2): "Crawl: done, 96 of 140 pages",
-   * "Crawler tests: not finished, 12 of 40 pages tested". Null for a finished check, whose crawled
-   * line already says every page was read.
+   * "Crawler tests: not finished, 12 of 40 pages tested"; a crawl that met its page cap names the cap
+   * (`endedJobSentence`). Null for a finished check, whose crawled line already says every page was
+   * read.
    */
   jobs: string[] | null;
+  /** The crawl read one page and its HTML holds no text before JavaScript runs (issue #594, A7). */
+  emptyPage: boolean;
   crawledAt: string;
   /** When an unkept result expires, as a timestamp; null once kept. */
   keptUntil: string | null;
@@ -268,6 +278,11 @@ export interface ResultView {
     rows: FixRowView[];
   } | null;
   crawlers: CrawlerRowView[] | null;
+  /**
+   * Under the crawler table when no row holds a text share, whose column is then not drawn
+   * (`hasTextShare`): the site's own share; null when a row holds one or the site's was not measured.
+   */
+  textLine: string | null;
   map: {
     /** False when pages answered and none was served: there is no link map to offer. */
     served: boolean;
@@ -277,9 +292,11 @@ export interface ResultView {
     orphans: number | null;
     /** Where the map door opens: the link-map explorer. */
     href: string;
+    /** A drawing was stored and it shows a single dot, so the door leaves it out (`drawsMap`). */
+    dot?: true;
   } & (
     | { nodes: LayoutNode[]; positions: Record<string, Point> }
-    /** No drawing was stored for the check, so the door has no thumbnail. */
+    /** No drawing was stored for the check, or one that shows a single dot: no thumbnail. */
     | { nodes: null; positions: null }
   );
 }
@@ -313,9 +330,11 @@ function grade(
   fixes: readonly Fix[],
   isOpen: (f: Fix) => boolean,
   notServed: boolean,
+  paid: boolean,
 ): [GradeView, GradeView] {
   const t = check.technical_seo!;
   const ai = check.ai_readability!;
+  const estimate = aiEstimate(check);
   return [
     {
       label: 'Technical SEO',
@@ -328,25 +347,36 @@ function grade(
         : seoSummary(check, fixes, isOpen),
       basis: null,
     },
-    ai.withheld
+    estimate
       ? {
           label: AI_READABILITY_LABEL,
-          letter: null,
-          score: null,
-          tone: 'default',
-          withheld: true,
-          summary: aiWithheldSummary(check, scoredCrawlersMeasured(check.crawlers)),
-          basis: aiLetterBasis(ai),
-        }
-      : {
-          label: AI_READABILITY_LABEL,
-          letter: ai.grade,
-          score: ai.total,
-          tone: toneOf(ai.grade),
+          letter: estimate.letter,
+          score: estimate.score,
+          tone: toneOf(estimate.letter),
           withheld: false,
-          summary: aiSummary(check),
+          summary: aiEstimateSentence(estimate, paid),
           basis: aiLetterBasis(ai),
-        },
+          ...(estimate.estimated && { estimated: true as const }),
+        }
+      : ai.withheld
+        ? {
+            label: AI_READABILITY_LABEL,
+            letter: null,
+            score: null,
+            tone: 'default',
+            withheld: true,
+            summary: aiWithheldSummary(check, scoredCrawlersMeasured(check.crawlers)),
+            basis: aiLetterBasis(ai),
+          }
+        : {
+            label: AI_READABILITY_LABEL,
+            letter: ai.grade,
+            score: ai.total,
+            tone: toneOf(ai.grade),
+            withheld: false,
+            summary: aiSummary(check),
+            basis: aiLetterBasis(ai),
+          },
   ];
 }
 
@@ -1220,12 +1250,15 @@ function fixFirstBody(check: Check, f: Fix, siteFixes: readonly Fix[], plan: Fix
   const ai = check.ai_readability!;
   const seo = check.technical_seo!.score;
   const h = effectHeadline(f, siteFixes);
+  const estimate = aiEstimate(check);
   const withheldBy = ai.withheld_reasons[0];
   const effect =
     h.kind === 'ai'
-      ? ai.withheld
-        ? `${withheldBy ? AI_WAITING[withheldBy] : 'AI readability is not graded yet'}.`
-        : `AI readability ${ai.total} → ${scoreAfter(ai.total, h.points)}, estimated.`
+      ? estimate
+        ? `AI readability about ${estimate.score} → ${scoreAfter(estimate.score, h.points)}, estimated.`
+        : ai.withheld
+          ? `${withheldBy ? AI_WAITING[withheldBy] : 'AI readability is not graded yet'}.`
+          : `AI readability ${ai.total} → ${scoreAfter(ai.total, h.points)}, estimated.`
       : h.kind === 'waiting'
         ? `${h.sentence}.`
         : h.kind === 'no_effect'
@@ -1366,8 +1399,22 @@ function crawlerRows(check: Check): CrawlerRowView[] {
           : c.evidence_class === 'declared'
             ? 'robots.txt'
             : 'no standard status',
-    text: c.text_share === null ? 'not measured' : `${percent(c.text_share)}%`,
+    text: c.text_share === null ? NO_TEXT_SHARE : `${percent(c.text_share)}%`,
   }));
+}
+
+/**
+ * Whether a stored drawing shows more than one dot: two pages at two places. docs.github.com's
+ * overview drew a single dot for 500 pages.
+ */
+export function drawsMap(map: Pick<NonNullable<ResultOptions['map']>, 'nodes' | 'positions'>) {
+  const places = new Set(
+    map.nodes.map((n) => {
+      const at = map.positions[n.id];
+      return at ? `${Math.round(at.x)},${Math.round(at.y)}` : 'unplaced';
+    }),
+  );
+  return places.size > 1;
 }
 
 /**
@@ -1446,7 +1493,7 @@ export const triageOf = (
 ): Triage =>
   triageFixes(live, {
     ...options,
-    edgeWithheld: check.ai_readability!.withheld && meetsEdge(check),
+    edgeWithheld: check.ai_readability!.withheld && !aiEstimate(check) && meetsEdge(check),
   });
 
 /** The doors' order, by the segment each opens. */
@@ -1518,11 +1565,14 @@ export function resultView(
     everySectionMeasured: everySectionMeasured(check),
   });
   const notServed = noFix === 'not-served';
-  const grades = grade(check, fixes, isOpen, notServed);
+  const grades = grade(check, fixes, isOpen, notServed, plan !== 'free');
   const coverage = check.coverage!;
   const sampled = sampledCoverage(d, check);
-  const withheld = check.ai_readability!.withheld;
+  // The grade as shown: an estimated one is not withheld, though the stored check is.
+  const withheld = grades[1].withheld;
   const clean = !withheld && fixes.length === 0;
+  // The crawler table stays for a check the engine withheld, estimated or not.
+  const crawlers = clean || check.ai_readability!.withheld ? crawlerRows(check) : null;
   const keptUntil = keptUntilOf(d, check, asFirstSeen);
   const kept = keptUntil === null;
   const cadence = site.schedule ? (CADENCE[site.schedule.cadence] ?? null) : null;
@@ -1562,8 +1612,14 @@ export function resultView(
     ),
     jobs:
       check.status === 'partial'
-        ? (jobLinesOf(d, check, (iso) => iso, notFound) ?? []).map(jobSentence)
+        ? (jobLinesOf(d, check, (iso) => iso, notFound) ?? []).map((l) =>
+            endedJobSentence(l, coverage.stopped),
+          )
         : null,
+    emptyPage:
+      coverage.pages_crawled === 1 &&
+      pageRows.length === 1 &&
+      pageRows[0]!.without_js?.state === 'empty_shell',
     competitorPrompt: check.crawlers.filter(isAi).some((c) => c.verdict !== 'not_measured'),
     crawledAt: dateTimeUtc(check.finished_at!),
     keptUntil: keptUntil ? dayTimeUtc(keptUntil) : null,
@@ -1613,7 +1669,11 @@ export function resultView(
           ),
         }
       : null,
-    crawlers: clean || withheld ? crawlerRows(check) : null,
+    crawlers,
+    textLine:
+      crawlers && !hasTextShare(crawlers)
+        ? textWithoutJsLine(check.without_js?.site_text_share)
+        : null,
     map: {
       served: !noPageServed(statuses),
       pages: coverage.pages_crawled,
@@ -1621,7 +1681,9 @@ export function resultView(
       // With no link read, a zero would read as none found.
       orphans: sectionMeasured(check, 'structure') ? check.structure!.orphan_pages : null,
       href: mapHref,
-      ...(map ? { nodes: map.nodes, positions: map.positions } : { nodes: null, positions: null }),
+      ...(map && drawsMap(map)
+        ? { nodes: map.nodes, positions: map.positions }
+        : { nodes: null, positions: null, ...(map && { dot: true as const }) }),
     },
   };
 }

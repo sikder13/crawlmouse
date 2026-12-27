@@ -4,6 +4,7 @@ import { fixture } from '../fixtures';
 import { parseReportRequest } from '../reports/generate-request';
 import { siteUrl } from '../../site-url';
 import { SITE_COPY } from '../copy/site';
+import { estimateRecord, PARTS } from './ai-estimate-records';
 import { axisLabels, move } from './checks';
 import type { Viewer } from './account';
 import { siteView } from './site';
@@ -302,6 +303,20 @@ describe('Site, withheld: granitepeak.example as Northwind Digital', () => {
     expect(seo).toMatchObject({ letter: 'C+', score: 66 });
     expect(ai!.letter).toBeNull();
     expect(ai!.withheld).toMatch(/scored crawlers could be measured/);
+  });
+
+  it('shows the estimate, tagged and without a move, when the parts give one (issue #594)', () => {
+    const d = structuredClone(c);
+    const r = estimateRecord(PARTS.ANGULAR);
+    for (const x of d.checks.filter((k) => k.ai_readability?.withheld)) {
+      x.ai_readability = r.ai_readability;
+      x.without_js = r.without_js;
+    }
+    const e = siteView(d, { accountId: C9, now: c.as_of }, GRANITEPEAK);
+    expect(e.grades.cards[1]).toMatchObject({ letter: 'B+', score: 83.99, withheld: null });
+    expect(e.grades.cards[1]!.estimate).toMatchObject({ tagged: true });
+    expect(e.grades.cards[1]!.estimate!.line).toMatch(/^Between B- and A-\. Measured on 23 of 480/);
+    expect(e.grades.cards[1]!.move).toEqual(v.grades.cards[1]!.move);
   });
 
   it('draws only the checks that have a result, and names the ones that did not', () => {

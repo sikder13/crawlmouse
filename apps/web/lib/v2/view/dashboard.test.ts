@@ -7,6 +7,7 @@ import { DASHBOARD_COPY } from '../copy/dashboard';
 import { fixture } from '../fixtures';
 import { firstRunNow } from './account';
 import { CAPABILITIES } from './agencies';
+import { estimateRecord, PARTS } from './ai-estimate-records';
 import {
   ACCOUNT_ACTIONS,
   dashboardView,
@@ -593,6 +594,19 @@ describe('Dashboard, withheld: challenged-site as Northwind Digital (past_due, A
     expect(v.shell.trial).toBeNull();
     expect(v.sites.note).toBe('2 of 25 on Agency');
     reconciles(v);
+  });
+
+  it('leaves no site out for a grade it can estimate (issue #594)', () => {
+    const d = structuredClone(c);
+    const r = estimateRecord(PARTS.ANGULAR);
+    for (const x of d.checks.filter((k) => k.ai_readability?.withheld)) {
+      x.ai_readability = r.ai_readability;
+      x.without_js = r.without_js;
+    }
+    const e = dashboardView(d, { accountId: C9, now: c.as_of });
+    expect(e.strip!.health.excluded ?? '').not.toContain('AI readability withheld');
+    expect(e.sites.rows.some((s) => s.aiWithheld)).toBe(false);
+    expect(e.sites.rows.map((s) => s.ai?.estimated ?? false)).toContain(true);
   });
 });
 

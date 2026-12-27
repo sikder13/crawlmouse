@@ -8,7 +8,7 @@ export const FIX_WORKSPACE_COPY = {
   send: 'Send to developer',
   markDone: 'Mark done',
   retest: 'Retest',
-  technical: 'Technical detail',
+  check: 'Show the check',
   ticketDetail: 'What the ticket says',
   retestWaits: 'This fix is marked done. Retest is offered again once a re-check answers.',
   preview: {

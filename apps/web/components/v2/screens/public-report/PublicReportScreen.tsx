@@ -10,6 +10,7 @@ import type {
   PublicGradeView,
   PublicReportView,
 } from '../../../../lib/v2/view/public-report';
+import { ESTIMATED } from '../../../../lib/v2/view/ai-estimate';
 import { AuditForm } from '../home/AuditForm';
 import styles from './PublicReportScreen.module.css';
 
@@ -19,6 +20,7 @@ function GradeCard({ g }: { g: PublicGradeView }) {
       <div className={styles.gradeLabel}>
         <span>{g.label}</span>
         {g.withheld ? <StatusPill state="neutral">withheld</StatusPill> : null}
+        {g.estimated ? <StatusPill state="neutral">{ESTIMATED}</StatusPill> : null}
       </div>
       {g.withheld ? (
         <div className={styles.noLetter}>
@@ -144,9 +146,11 @@ export function PublicReportScreen({
                 <tr>
                   <th scope="col">Crawler</th>
                   <th scope="col">Result</th>
-                  <th scope="col" className={styles.num}>
-                    Text it can read
-                  </th>
+                  {view.showText ? (
+                    <th scope="col" className={styles.num}>
+                      Text it can read
+                    </th>
+                  ) : null}
                   <th scope="col">Cause</th>
                 </tr>
               </thead>
@@ -161,9 +165,11 @@ export function PublicReportScreen({
                           {c.qualifier ? `${v.label} ${c.qualifier}` : v.label}
                         </StatusPill>
                       </td>
-                      <td data-label="Text it can read" className={styles.num}>
-                        {c.text}
-                      </td>
+                      {view.showText ? (
+                        <td data-label="Text it can read" className={styles.num}>
+                          {c.text}
+                        </td>
+                      ) : null}
                       <td data-label="Cause" className={styles.mut}>
                         {c.cause}
                       </td>
@@ -173,6 +179,11 @@ export function PublicReportScreen({
               </tbody>
             </table>
           </div>
+          {view.textLine ? (
+            <p className={styles.tableNote} data-v2-text-line="">
+              {view.textLine}
+            </p>
+          ) : null}
           {view.crawlerNote ? (
             <p className={`${styles.mut} ${styles.tableNote}`}>{view.crawlerNote}</p>
           ) : null}

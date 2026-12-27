@@ -4,13 +4,14 @@
  * else: no method logs one, and an error names the call and Postgres's code only.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { Fix } from '@crawlmouse/types/v2';
+import { CheckSchema, type Fix } from '@crawlmouse/types/v2';
 import { z } from 'zod';
 import { supabaseFixesStore } from '../account/fixes-store';
 import { INVITED_ROLES, type InvitedRole } from '../agency/seats';
 import type { ReportDoc } from '../reports/generate';
 import type { TrialSite } from './after-trial';
 import { competitorSiteId } from '../competitors/compare';
+import { aiEstimate } from '../view/ai-estimate';
 
 export interface AccountLinkRow {
   kind: string;
@@ -232,7 +233,20 @@ const CheckRow = z.object({
   // Generated columns (migration 20261102000001): null until the check has ended.
   technical_seo_status: z.string().nullable(),
   ai_readability_status: z.string().nullable(),
+  // The records the result page estimates a withheld grade from; read only by `showsEstimate`.
+  ai_readability: z.unknown(),
+  without_js: z.unknown(),
 });
+const EstimateRow = z.object({
+  ai_readability: CheckSchema.shape.ai_readability,
+  without_js: CheckSchema.shape.without_js,
+});
+
+/** Whether the result page shows an estimate for the withheld AI readability; a bad record shows none. */
+const showsEstimate = (row: unknown): boolean => {
+  const read = EstimateRow.safeParse(row);
+  return read.success && aiEstimate(read.data) !== null;
+};
 const SiteRow = z.object({ host: z.string(), account_id: z.string().nullable() });
 const ContactRow = z.object({
   email: z.string(),
@@ -269,7 +283,9 @@ export function supabaseMailStore(sb: SupabaseClient): MailStore {
   const check = async (checkId: string) => {
     const r = await sb
       .from('checks')
-      .select('status, trigger, notify_email, site_id, technical_seo_status, ai_readability_status')
+      .select(
+        'status, trigger, notify_email, site_id, technical_seo_status, ai_readability_status, ai_readability, without_js',
+      )
       .eq('id', checkId)
       .maybeSingle();
     if (r.error) fail('checks', r.error);
@@ -374,7 +390,9 @@ export function supabaseMailStore(sb: SupabaseClient): MailStore {
         notifyEmail: c.notify_email,
         host: s.host,
         accountId: s.account_id,
-        scoreWithheld: [c.technical_seo_status, c.ai_readability_status].includes('withheld'),
+        scoreWithheld:
+          c.technical_seo_status === 'withheld' ||
+          (c.ai_readability_status === 'withheld' && !showsEstimate(c)),
       };
     },
 

@@ -69,6 +69,8 @@ export function AccessScreen({ data }: { data: AccessView }) {
         <AccessMatrix
           columns={data.columns}
           groups={data.groups}
+          showText={data.showText}
+          textLine={data.textLine}
           evidence={data.evidence}
           initial={data.initial}
           noEvidence={data.noEvidence}

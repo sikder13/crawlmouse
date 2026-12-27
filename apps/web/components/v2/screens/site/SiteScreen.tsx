@@ -6,6 +6,7 @@ import { VisuallyHidden } from '../../VisuallyHidden';
 import type { ShellView } from '../../../../lib/v2/view/account-shell';
 import { SITE_FIXES_ANCHOR, SITE_SETTINGS_ANCHOR } from '../../../../lib/v2/view/account-actions';
 import type { GradeCardView, SiteView } from '../../../../lib/v2/view/site';
+import { ESTIMATED } from '../../../../lib/v2/view/ai-estimate';
 import { COMING_SOON } from '../../../../lib/v2/features';
 import { ComingMark } from '../agencies/Capability';
 import { AccountFrame } from '../account/AccountFrame';
@@ -37,6 +38,7 @@ export function GradeHalf({ g }: { g: GradeCardView }) {
           </span>
           <span className={shared.score}>
             {g.move ? `${g.score} · ${g.move}` : String(g.score)}
+            {g.estimate?.tagged ? ` · ${ESTIMATED}` : null}
           </span>
         </div>
       ) : (
@@ -48,6 +50,7 @@ export function GradeHalf({ g }: { g: GradeCardView }) {
         </div>
       )}
       {g.withheld ? <div className={styles.parts}>{g.withheld}</div> : null}
+      {g.estimate ? <div className={styles.parts}>{g.estimate.line}</div> : null}
       {g.parts ? (
         <div className={styles.parts} data-v2-verdicts={g.verdicts.join(' ')}>
           {g.parts}

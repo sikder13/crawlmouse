@@ -481,16 +481,17 @@ From `apps/web/lib/v2/view`, read through the TypeScript compiler. The screens r
 
 #### `GradeCardView`
 
-| Field      | Type                                                                                                                                                                                                                                      | Note                                                                                   |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `label`    | `string`                                                                                                                                                                                                                                  |                                                                                        |
-| `letter`   | `string \| null`                                                                                                                                                                                                                          | Null when withheld.                                                                    |
-| `score`    | `number \| null`                                                                                                                                                                                                                          |                                                                                        |
-| `tone`     | `"default" \| "bad"`                                                                                                                                                                                                                      |                                                                                        |
-| `move`     | `string \| null`                                                                                                                                                                                                                          | "−1 since Thu"; null with no earlier result to compare.                                |
-| `parts`    | `string \| null`                                                                                                                                                                                                                          | "Structure 74 · Orphans 7 · Depth 2.4".                                                |
-| `withheld` | `string \| null`                                                                                                                                                                                                                          | Why the grade is withheld (I4), or null.                                               |
-| `verdicts` | `("allowed" \| "allowed_thin" \| "disallowed_by_robots" \| "blocked_by_ua_rule" \| "challenged_ua" \| "refused_unverified" \| "rate_limited" \| "payment_required" \| "edge_blocks_automation" \| "redirected_away" \| "not_measured")[]` | The blocking verdicts the parts count ("Crawlers blocked 3 of 6"), for the copy guard. |
+| Field      | Type                                                                                                                                                                                                                                      | Note                                                                                         |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `label`    | `string`                                                                                                                                                                                                                                  |                                                                                              |
+| `letter`   | `string \| null`                                                                                                                                                                                                                          | Null when withheld.                                                                          |
+| `score`    | `number \| null`                                                                                                                                                                                                                          |                                                                                              |
+| `tone`     | `"default" \| "bad"`                                                                                                                                                                                                                      |                                                                                              |
+| `move`     | `string \| null`                                                                                                                                                                                                                          | "−1 since Thu"; null with no earlier result to compare.                                      |
+| `parts`    | `string \| null`                                                                                                                                                                                                                          | "Structure 74 · Orphans 7 · Depth 2.4".                                                      |
+| `withheld` | `string \| null`                                                                                                                                                                                                                          | Why the grade is withheld (I4), or null.                                                     |
+| `estimate` | `{ tagged: boolean; line: string; } \| undefined`                                                                                                                                                                                         | A withheld grade shown from its measured parts (`aiEstimate`): whether tagged, and its line. |
+| `verdicts` | `("allowed" \| "allowed_thin" \| "disallowed_by_robots" \| "blocked_by_ua_rule" \| "challenged_ua" \| "refused_unverified" \| "rate_limited" \| "payment_required" \| "edge_blocks_automation" \| "redirected_away" \| "not_measured")[]` | The blocking verdicts the parts count ("Crawlers blocked 3 of 6"), for the copy guard.       |
 
 #### `CrawlerGridRowView`
 
@@ -529,11 +530,12 @@ From `apps/web/lib/v2/view`, read through the TypeScript compiler. The screens r
 
 #### `GradeCell`
 
-| Field    | Type                 | Note |
-| -------- | -------------------- | ---- |
-| `letter` | `string`             |      |
-| `score`  | `number`             |      |
-| `tone`   | `"default" \| "bad"` |      |
+| Field       | Type                 | Note                                                                                        |
+| ----------- | -------------------- | ------------------------------------------------------------------------------------------- |
+| `letter`    | `string`             |                                                                                             |
+| `score`     | `number`             |                                                                                             |
+| `tone`      | `"default" \| "bad"` |                                                                                             |
+| `estimated` | `true \| undefined`  | An estimate for a check whose letter was withheld (`aiEstimate`); absent for a given grade. |
 
 ## How the views read the data
 
