@@ -14,7 +14,9 @@ describe('Sites: stop rules', () => {
     for (let i = 1; i < STOP_AFTER_429S; i++) sites.record429('example.com', 'crawl');
     expect(sites.stopOf('example.com', 'crawl')).toBeNull();
     sites.record429('example.com', 'crawl');
-    expect(sites.stopOf('example.com', 'crawl')).toMatchObject({ reason: 'three_429_responses' });
+    expect(sites.stopOf('example.com', 'crawl')).toMatchObject({
+      reason: 'six_consecutive_429_responses',
+    });
   });
 
   it('ends the run of 429s on any other answer', () => {
@@ -127,7 +129,9 @@ describe('Sites: a stop is kept per class (R3b, e1 note 031)', () => {
   it('the crawler tests’ stop does not stop our crawl, nor the crawl’s the tests', () => {
     const sites = new Sites(systemClock);
     for (let i = 0; i < STOP_AFTER_429S; i++) sites.record429('example.com', 'tests', '0');
-    expect(sites.stopOf('example.com', 'tests')).toMatchObject({ reason: 'three_429_responses' });
+    expect(sites.stopOf('example.com', 'tests')).toMatchObject({
+      reason: 'six_consecutive_429_responses',
+    });
     expect(sites.stopOf('example.com', 'crawl')).toBeNull();
     const other = new Sites(systemClock);
     for (let i = 0; i < STOP_AFTER_429S; i++) other.record429('example.com', 'crawl', '0');
@@ -286,7 +290,9 @@ describe('Sites: a continuation’s pace (R1, owner choice (a))', () => {
     const sites = new Sites(systemClock);
     for (let i = 0; i < STOP_AFTER_429S; i++) sites.record429('example.com', 'crawl', '0');
     sites.pace('example.com', 1_000);
-    expect(sites.stopOf('example.com', 'crawl')).toMatchObject({ reason: 'three_429_responses' });
+    expect(sites.stopOf('example.com', 'crawl')).toMatchObject({
+      reason: 'six_consecutive_429_responses',
+    });
   });
 
   it('is held at the slowest pace a run of 429s reaches, MAX_BACKOFF_GAP_MS', () => {

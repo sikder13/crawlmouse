@@ -1,3 +1,4 @@
+import type { WrittenStopReason } from '@crawlmouse/types/v2';
 import type { Clock } from '../clock.js';
 import { MAX_BACKOFF_GAP_MS, SiteLimiter } from './limiter.js';
 import type { PaceSignal } from './pace.js';
@@ -45,8 +46,8 @@ export const STOP_COOLDOWN_MS = 10 * 60_000;
  */
 export const SITE_IDLE_FORGET_MS = 60_000;
 
-/** `three_429_responses` is the contract's name from when three were enough; it is STOP_AFTER_429S now. */
-export type StopReason = 'three_429_responses' | 'four_consecutive_challenged_pages';
+/** The contract's names for the two stops: STOP_AFTER_429S and STOP_AFTER_CHALLENGED_PAGES in a row. */
+export type StopReason = WrittenStopReason;
 
 /** Who a stop applies to: our crawl (its pages and robots.txt), or the crawler tests. */
 export type StopClass = 'crawl' | 'tests';
@@ -143,7 +144,7 @@ export class Sites {
     const wait = Math.min(MAX_WAIT_MS, Math.max(0, asked ?? backoff));
     s.limiter.pauseUntil(this.clock.now() + wait);
     s.limiter.struggled();
-    if (r.responses429 >= STOP_AFTER_429S) this.stop(r, 'three_429_responses');
+    if (r.responses429 >= STOP_AFTER_429S) this.stop(r, 'six_consecutive_429_responses');
   }
 
   /**
