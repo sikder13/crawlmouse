@@ -77,26 +77,58 @@
   border-top: 1px dashed var(--v2-mut);
 }
 
-/* The indexing table (S-532), spaced as the signals table: a head, then the framed records. */
-.indexingHead {
-  padding: 20px 24px 14px;
+/* The indexing table (S-532): the orphan table's head and rows, with sentences in its cells. */
+.indexingSummary {
+  margin: 8px 0 0;
+  font-size: var(--v2-text-ui);
+  color: var(--v2-fg);
 }
 
-.indexingBody {
-  padding: 0 24px 24px;
-}
-
-.indexingName {
-  font-weight: 600;
-}
-
-.indexingPages {
-  display: block;
-  margin-top: 4px;
+.indexingPages,
+.leftOut {
+  margin: 4px 0 0;
   font-family: var(--v2-font-mono);
   font-size: var(--v2-text-micro);
   color: var(--v2-mut);
   overflow-wrap: anywhere;
+}
+
+.leftOut {
+  padding: 0;
+  list-style: none;
+}
+
+.leftOut li + li {
+  margin-top: 2px;
+}
+
+.leftOutLabel {
+  margin-top: 6px;
+  font-size: var(--v2-text-micro);
+  color: var(--v2-mut);
+}
+
+.leftOutMore summary {
+  cursor: pointer;
+  margin-top: 4px;
+  font-size: var(--v2-text-small);
+  color: var(--v2-mut);
+}
+
+/* Inset, so the table's scroll edge cannot cut it off. */
+.leftOutMore summary:focus-visible {
+  outline: 2px solid var(--v2-fg);
+  outline-offset: -2px;
+}
+
+/* Out of layout while closed, as the segment folds are (SegmentScreen.module.css). */
+.leftOutMore:not([open]) > :not(summary) {
+  display: none;
+}
+
+/* A column's name inside its cell: drawn on a phone, where the header row is not. */
+.cellName {
+  display: none;
 }
 
 @media (max-width: 760px) {
@@ -104,11 +136,38 @@
     min-width: 720px;
   }
 
-  .indexingHead {
-    padding: 16px 16px 10px;
+  /* Each check is a block, its cells one under another: sentences do not scroll sideways. The header
+     row is read, not drawn, as the dashboard's sites table has it. */
+  .indexing table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
-  .indexingBody {
-    padding: 0 16px 16px;
+  .indexing table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 6px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--v2-line2);
+  }
+
+  .indexing table tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .indexing table tbody td {
+    min-width: 0;
+    padding: 0;
+    border-bottom: 0;
+  }
+
+  .indexing .cellName {
+    display: block;
+    font-size: var(--v2-text-micro);
+    color: var(--v2-mut);
   }
 }

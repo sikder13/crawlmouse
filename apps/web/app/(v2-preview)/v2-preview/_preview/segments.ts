@@ -18,6 +18,7 @@ import { linksView } from '../../../../lib/v2/view/segment/links';
 import { nojsView } from '../../../../lib/v2/view/segment/nojs';
 import { signalsView } from '../../../../lib/v2/view/segment/signals';
 import { structureView } from '../../../../lib/v2/view/segment/structure';
+import { wholeRecord } from '../../../../lib/v2/whole-record';
 
 export type SegmentVariant = 'bad-site' | 'clean' | 'challenged';
 
@@ -110,7 +111,11 @@ const source = (variant: SegmentVariant) => {
 export const SEGMENT_PREVIEWS = {
   access: (v: SegmentVariant) => accessView(...source(v), options(v)),
   nojs: (v: SegmentVariant) => nojsView(...source(v), options(v)),
-  structure: (v: SegmentVariant) => structureView(...source(v), options(v)),
+  // Its indexing checks count over the page rows, so it gets a row for each page crawled.
+  structure: (v: SegmentVariant) => {
+    const [d, check] = source(v);
+    return structureView(wholeRecord(d, check), check, options(v));
+  },
   links: (v: SegmentVariant) => linksView(...source(v), options(v)),
   content: (v: SegmentVariant) => contentView(...source(v), options(v)),
   signals: (v: SegmentVariant) => signalsView(...source(v), options(v)),

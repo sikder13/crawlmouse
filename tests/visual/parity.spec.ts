@@ -16,7 +16,13 @@ const SCREENS = [
   { path: '/v2-preview/screens/result', file: 'Final-Result.dc.html' },
   { path: '/v2-preview/screens/segment/access', file: 'Final-Segment.dc.html' },
   { path: '/v2-preview/screens/segment/nojs', file: 'Final-Seg-JS.dc.html' },
-  { path: '/v2-preview/screens/segment/structure', file: 'Final-Seg-Structure.dc.html' },
+  // Our second table, "What could keep your pages out of search" (issue #532), is a registered
+  // addition in lib/v2/copy/segment-structure.ts that the lock does not have: added, held to fit.
+  {
+    path: '/v2-preview/screens/segment/structure',
+    file: 'Final-Seg-Structure.dc.html',
+    addedOmit: [1],
+  },
   { path: '/v2-preview/screens/segment/content', file: 'Final-Seg-Content.dc.html' },
   { path: '/v2-preview/screens/segment/signals', file: 'Final-Seg-Signals.dc.html' },
   // The lock's example change log is not built: a first audit shows an empty state (issue #493).

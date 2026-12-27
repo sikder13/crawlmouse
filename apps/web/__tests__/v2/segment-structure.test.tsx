@@ -107,10 +107,21 @@ describe.each(SEGMENT_VARIANTS)('Site structure to d1/092 (r3), %s', (variant) =
     const rows = [...(card?.querySelectorAll('tbody tr') ?? [])].map(text);
     expect(rows).toHaveLength(data.indexing.rows.length);
     data.indexing.rows.forEach((r, i) => {
-      for (const said of [r.name, r.status.label, r.found, r.pages ?? '', r.next]) {
+      for (const said of [r.name, r.status.label, r.found, r.pages ?? '', r.next ?? '']) {
         expect(rows[i]).toContain(said);
       }
     });
+  });
+
+  it('says "Nothing to do." once when each check passes, with no next step column, and else never', () => {
+    const { heading, summary } = data.indexing;
+    const card = [...doc.querySelectorAll('h2')].find((h) => text(h) === heading)!;
+    const said = text(card.closest('section')).split('Nothing to do.').length - 1;
+    const headers = [...card.closest('section')!.querySelectorAll('thead th')].map(text);
+    expect(said).toBe(summary === null ? 0 : 1);
+    expect(headers.includes('Next step')).toBe(summary === null);
+    // The clean site is the preview in which each check passes.
+    expect(summary !== null).toBe(variant === 'clean');
   });
 
   it('draws the Pro line only where the frame has an offer, after the table', () => {

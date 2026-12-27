@@ -6,40 +6,68 @@
  * indexed a page: the audit has no search engine's data, and `INDEXING_SUB` says so on the screen.
  *
  * Each row passes, asks for something, or says what was not read. A page our crawler was refused
- * (403, 429, 5xx) is not counted as broken: a search engine may be served it. The counts are over the
- * page rows this record holds.
+ * (403, 429, 5xx) is not counted as broken: a search engine may be served it. A count is said with
+ * what it is out of. The counts are over the page rows this record holds: a stored check holds one
+ * for each page crawled.
  */
 import type { Check, PageResult } from '@crawlmouse/types/v2';
 import { listOf } from '../../format';
 import { count, plural } from '../../words';
 import type { PillState } from '../result';
 import { isMissing, isOtherError, redirected } from './broken';
-import { linkSpelling, shortList } from './links-facts';
+import { linkSpelling, LIST_MAX, shortList } from './links-facts';
 
 export const INDEXING_HEADING = 'What could keep your pages out of search';
+/** The heading when each check passes. */
+export const INDEXING_CLEAR = 'Nothing found that could keep your pages out of search';
 export const INDEXING_SUB =
   'Read from robots.txt, the sitemap and the pages this audit crawled. It does not show whether a search engine has indexed a page.';
+/** Said once, above the table, when each check passes. */
 export const NOTHING_TO_DO = 'Nothing to do.';
+
+/**
+ * The share of the crawled pages the sitemap must list for its check to pass: more than this. Under
+ * 1, since a site has pages it does not want found (a cart, tag pages), which a sitemap leaves out.
+ */
+export const SITEMAP_SHARE = 0.8;
 
 /** The most addresses a row names; it says how many more there are. */
 const EXAMPLES = 3;
+/** The most pages left out of the sitemap that the row lists; it says when there are more. */
+const LEFT_OUT_MAX = 100;
 
 export type IndexingCheckKey = 'sitemap' | 'robots' | 'noindex' | 'answers' | 'canonical';
+
+/** The crawled pages the sitemap leaves out, as paths. */
+export interface LeftOutPages {
+  shown: string[];
+  /** Behind the disclosure. */
+  rest: string[];
+  /** "and 142 more", the disclosure's words; null when `shown` is all of them. */
+  more: string | null;
+  /** "The first 100 of 4,990 are listed."; null when all are. */
+  unlisted: string | null;
+}
 
 export interface IndexingRow {
   key: IndexingCheckKey;
   name: string;
   status: { state: Extract<PillState, 'ok' | 'warn' | 'bad' | 'unverified'>; label: string };
-  /** What the audit read, with its counts. */
+  /** What the audit read: each count with what it is out of. */
   found: string;
   /** "/a, /b, /c and 4 more"; null when the row names no page. */
   pages: string | null;
-  next: string;
+  /** The sitemap row's pages when it asks for something; null on any other. */
+  leftOut: LeftOutPages | null;
+  /** Null on a row that passes. */
+  next: string | null;
 }
 
 export interface IndexingView {
   heading: string;
   sub: string;
+  /** NOTHING_TO_DO when each check passes; else null. */
+  summary: string | null;
   rows: IndexingRow[];
 }
 
@@ -48,10 +76,11 @@ const FIX = { state: 'bad', label: 'Fix this' } as const;
 const REVIEW = { state: 'warn', label: 'Check this' } as const;
 const NOT_READ = { state: 'unverified', label: 'Not measured' } as const;
 
-const RERUN = 'Run a new audit to measure it.';
+const PUBLISH =
+  'Publish a sitemap at /sitemap.xml that lists the pages you want found, and name it in robots.txt with a Sitemap line.';
 
-const pagesWord = (n: number) => `${count(n)} ${plural(n, 'page', 'pages')}`;
-const sitemapPages = (n: number) => `${count(n)} sitemap ${plural(n, 'page', 'pages')}`;
+const pagesWord = (n: number) => plural(n, 'page', 'pages');
+const sitemapPages = (n: number) => `${count(n)} sitemap ${pagesWord(n)} read`;
 
 function pathOf(url: string): string {
   const u = new URL(url);
@@ -74,35 +103,59 @@ const movedAway = (p: PageResult): boolean =>
 const inSitemap = (p: PageResult): boolean => p.found_via === 'sitemap';
 const served = (p: PageResult): boolean => p.status_code === 200 && p.is_html && !movedAway(p);
 
+/** `left` as the row lists it: the content pages that open first, as those belong in a sitemap. */
+function leftOutPages(left: readonly PageResult[]): LeftOutPages {
+  const belongs = (p: PageResult) => served(p) && p.kind === 'content';
+  const paths = [...left.filter(belongs), ...left.filter((p) => !belongs(p))].map((p) =>
+    pathOf(p.url),
+  );
+  const listed = shortList(paths, LEFT_OUT_MAX).shown;
+  const { shown, rest } = shortList(listed, LIST_MAX);
+  return {
+    shown,
+    rest,
+    more: rest.length ? `and ${count(paths.length - shown.length)} more` : null,
+    unlisted:
+      paths.length > listed.length
+        ? `The first ${count(listed.length)} of ${count(paths.length)} are listed.`
+        : null,
+  };
+}
+
+/** The crawled pages against the sitemap: how many of them it lists, and those it leaves out. */
 function sitemapRow(check: Check, pages: readonly PageResult[]): IndexingRow {
-  const row = { key: 'sitemap', name: 'A sitemap lists your pages', pages: null } as const;
-  const listed = check.coverage?.indexing?.sitemap_urls;
-  const crawled = pages.filter(inSitemap).length;
-  if (listed === undefined && crawled === 0) {
+  const row = {
+    key: 'sitemap',
+    name: 'A sitemap lists your pages',
+    pages: null,
+    leftOut: null,
+  } as const;
+  if (pages.length === 0) {
     return {
       ...row,
       status: NOT_READ,
-      found: 'This audit did not record what the sitemap lists.',
-      next: RERUN,
+      found: 'This audit holds no crawled page to compare with the sitemap.',
+      next: 'Check that the site opens in a browser, then run a new audit.',
     };
   }
-  if (listed === 0) {
-    return {
-      ...row,
-      status: REVIEW,
-      found: 'The audit read no address on this host from a sitemap.',
-      next: 'Publish a sitemap at /sitemap.xml that lists the pages you want found, and name it in robots.txt with a Sitemap line.',
-    };
-  }
+  const left = pages.filter((p) => !inSitemap(p));
+  const n = pages.length - left.length;
+  const said = `${count(n)} of ${count(pages.length)} crawled ${plural(pages.length, 'page is', 'pages are')} in the sitemap.`;
+  if (n / pages.length > SITEMAP_SHARE) return { ...row, status: PASS, found: said, next: null };
+  const none = check.coverage?.indexing?.sitemap_urls === 0;
   return {
     ...row,
-    status: PASS,
-    // A check stored before `coverage.indexing` knows only the sitemap pages it holds a row for.
-    found:
-      listed === undefined
-        ? `The audit read ${pagesWord(crawled)} that the sitemap lists.`
-        : `The sitemap gave this audit ${count(listed)} ${plural(listed, 'address', 'addresses')}.`,
-    next: NOTHING_TO_DO,
+    status: REVIEW,
+    found: [
+      said,
+      ...(none ? ['The audit read no address on this host from a sitemap.'] : []),
+      `This check passes above ${Math.round(SITEMAP_SHARE * 100)}%.`,
+    ].join(' '),
+    leftOut: leftOutPages(left),
+    next:
+      n === 0
+        ? PUBLISH
+        : 'Add the pages you want found to the sitemap. A page you do not want found can stay out.',
   };
 }
 
@@ -111,8 +164,9 @@ function sitemapRow(check: Check, pages: readonly PageResult[]): IndexingRow {
  * it is a content page or the sitemap lists it, and the sitemap URLs our crawler was kept from too.
  */
 function robotsRow(check: Check, pages: readonly PageResult[]): IndexingRow {
-  const row = { key: 'robots', name: 'robots.txt lets search engines in' } as const;
+  const row = { key: 'robots', name: 'robots.txt lets search engines in', leftOut: null } as const;
   const asked = pages.filter((p) => served(p) && (p.kind === 'content' || inSitemap(p)));
+  const ofAsked = `${count(asked.length)} content and sitemap ${pagesWord(asked.length)} read`;
   const allowed = asked.filter(
     (p) => p.robots_search.length > 0 && p.robots_search.every((r) => r.verdict === 'allowed'),
   );
@@ -122,15 +176,19 @@ function robotsRow(check: Check, pages: readonly PageResult[]): IndexingRow {
     by.forEach((r) => engines.add(r.ua));
     return by.length > 0;
   });
-  const unread = check.coverage?.indexing?.sitemap_disallowed ?? { count: 0, urls: [] };
+  const facts = check.coverage?.indexing;
+  const unread = facts?.sitemap_disallowed ?? { count: 0, urls: [] };
   if (blocked.length + unread.count > 0) {
+    const listed = facts?.sitemap_urls ?? 0;
     const parts = [
       ...(blocked.length
-        ? [`robots.txt keeps ${listOf([...engines].sort())} from ${pagesWord(blocked.length)}.`]
+        ? [
+            `robots.txt keeps ${listOf([...engines].sort())} from ${count(blocked.length)} of ${ofAsked}.`,
+          ]
         : []),
       ...(unread.count
         ? [
-            `The sitemap lists ${pagesWord(unread.count)} that robots.txt keeps a search engine from.`,
+            `Of ${count(listed)} sitemap ${plural(listed, 'address', 'addresses')}, robots.txt keeps ${count(unread.count)} from a search engine and from this audit.`,
           ]
         : []),
     ];
@@ -152,51 +210,54 @@ function robotsRow(check: Check, pages: readonly PageResult[]): IndexingRow {
     };
   }
   const tested = new Set(allowed.flatMap((p) => p.robots_search.map((r) => r.ua)));
+  const unknown = asked.length - allowed.length;
   return {
     ...row,
     status: PASS,
-    found: `robots.txt allows ${listOf([...tested].sort())} on ${pagesWord(allowed.length)}.`,
+    found: `robots.txt allows ${listOf([...tested].sort())} on ${count(allowed.length)} of ${ofAsked}.${
+      unknown ? ` Its answer for the other ${count(unknown)} was not read in full.` : ''
+    }`,
     pages: null,
-    next: NOTHING_TO_DO,
+    next: null,
   };
 }
 
 function noindexRow(check: Check): IndexingRow {
-  const row = { key: 'noindex', name: 'Pages you list allow indexing' } as const;
+  const row = { key: 'noindex', name: 'Pages you list allow indexing', leftOut: null } as const;
   const facts = check.coverage?.indexing;
-  if (!facts || facts.noindex_read === 0) {
+  // Neither step promises that another audit will measure it.
+  if (!facts) {
     return {
       ...row,
       status: NOT_READ,
-      found: facts
-        ? 'The audit could not read the homepage or a sitemap page in full.'
-        : 'This audit did not record noindex.',
+      found: 'This audit did not record noindex.',
       pages: null,
-      next: RERUN,
+      next: 'On the pages you want found, look for noindex in the robots meta tag and in the X-Robots-Tag header.',
+    };
+  }
+  if (facts.noindex_read === 0) {
+    return {
+      ...row,
+      status: NOT_READ,
+      found: 'The audit could not read the homepage or a sitemap page in full.',
+      pages: null,
+      next: 'Check that the homepage and the sitemap pages open in a browser.',
     };
   }
   const { count: n, urls } = facts.noindex_listed;
-  const read = pagesWord(facts.noindex_read);
-  if (n === 0) {
-    return {
-      ...row,
-      status: PASS,
-      found: `No noindex on the ${read} read from the homepage and the sitemap.`,
-      pages: null,
-      next: NOTHING_TO_DO,
-    };
-  }
+  const of = `${count(n)} of ${count(facts.noindex_read)} homepage and sitemap ${pagesWord(facts.noindex_read)} read ${plural(n, 'says', 'say')} noindex`;
+  if (n === 0) return { ...row, status: PASS, found: `${of}.`, pages: null, next: null };
   return {
     ...row,
     status: FIX,
-    found: `${count(n)} of ${read} read from the homepage and the sitemap ${plural(n, 'says', 'say')} noindex, which asks search engines to leave ${plural(n, 'it', 'them')} out.`,
+    found: `${of}, which asks search engines to leave ${plural(n, 'it', 'them')} out.`,
     pages: named(urls, n),
     next: 'Remove noindex from the robots meta tag or the X-Robots-Tag header. If it is deliberate, take the page out of the sitemap.',
   };
 }
 
 function answersRow(pages: readonly PageResult[]): IndexingRow {
-  const row = { key: 'answers', name: 'Sitemap addresses open a page' } as const;
+  const row = { key: 'answers', name: 'Sitemap addresses open a page', leftOut: null } as const;
   const judged = pages.filter((p) => inSitemap(p) && (!isOtherError(p) || movedAway(p)));
   if (judged.length === 0) {
     return {
@@ -214,9 +275,9 @@ function answersRow(pages: readonly PageResult[]): IndexingRow {
     return {
       ...row,
       status: PASS,
-      found: `${sitemapPages(judged.length)} read, none missing or redirected.`,
+      found: `0 of ${sitemapPages(judged.length)} are missing or redirected.`,
       pages: null,
-      next: NOTHING_TO_DO,
+      next: null,
     };
   }
   const parts = [
@@ -230,14 +291,18 @@ function answersRow(pages: readonly PageResult[]): IndexingRow {
   return {
     ...row,
     status: missing.length ? FIX : REVIEW,
-    found: `Of ${sitemapPages(judged.length)} read, ${parts.join(' and ')}.`,
+    found: `Of ${sitemapPages(judged.length)}, ${parts.join(' and ')}.`,
     pages: named(wrong.map((p) => p.url)),
     next: 'List only addresses that open a page: remove the missing ones, and replace a redirected one with the address it ends at.',
   };
 }
 
 function canonicalRow(pages: readonly PageResult[]): IndexingRow {
-  const row = { key: 'canonical', name: 'Sitemap pages are their own canonical' } as const;
+  const row = {
+    key: 'canonical',
+    name: 'Sitemap pages are their own canonical',
+    leftOut: null,
+  } as const;
   // Read, and either no canonical or one that resolves to an address.
   const judged = pages.filter(
     (p) =>
@@ -259,20 +324,13 @@ function canonicalRow(pages: readonly PageResult[]): IndexingRow {
     const to = p.canonical_declared!.url;
     return to !== null && linkSpelling(to) !== linkSpelling(p.url);
   });
-  if (elsewhere.length === 0) {
-    return {
-      ...row,
-      status: PASS,
-      found: `${sitemapPages(judged.length)} read, none naming another address as canonical.`,
-      pages: null,
-      next: NOTHING_TO_DO,
-    };
-  }
   const n = elsewhere.length;
+  const of = `${count(n)} of ${sitemapPages(judged.length)} ${plural(n, 'names', 'name')} another address as canonical`;
+  if (n === 0) return { ...row, status: PASS, found: `${of}.`, pages: null, next: null };
   return {
     ...row,
     status: REVIEW,
-    found: `${count(n)} of ${sitemapPages(judged.length)} read ${plural(n, 'names', 'name')} another address as canonical, which asks search engines to index that one instead.`,
+    found: `${of}, which asks search engines to index that one instead.`,
     pages: named(elsewhere.map((p) => p.url)),
     next: 'List the canonical address in the sitemap. If the page should be found itself, point its canonical at its own address.',
   };
@@ -280,15 +338,18 @@ function canonicalRow(pages: readonly PageResult[]): IndexingRow {
 
 /** The indexing rows of `check`, whose page rows are `pages`. */
 export function indexingView(check: Check, pages: readonly PageResult[]): IndexingView {
+  const rows = [
+    robotsRow(check, pages),
+    noindexRow(check),
+    sitemapRow(check, pages),
+    answersRow(pages),
+    canonicalRow(pages),
+  ];
+  const clear = rows.every((r) => r.status.state === 'ok');
   return {
-    heading: INDEXING_HEADING,
+    heading: clear ? INDEXING_CLEAR : INDEXING_HEADING,
     sub: INDEXING_SUB,
-    rows: [
-      robotsRow(check, pages),
-      noindexRow(check),
-      sitemapRow(check, pages),
-      answersRow(pages),
-      canonicalRow(pages),
-    ],
+    summary: clear ? NOTHING_TO_DO : null,
+    rows,
   };
 }

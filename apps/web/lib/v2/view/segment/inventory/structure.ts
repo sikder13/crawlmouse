@@ -51,6 +51,7 @@ export const STRUCTURE_INVENTORY = [
       'checks[].coverage.indexing.noindex_read',
       'checks[].coverage.indexing.noindex_listed.count',
       'checks[].coverage.indexing.noindex_listed.urls',
+      'page_results[].found_via',
       'page_results[].robots_search',
       'page_results[].kind',
       'page_results[].is_html',
