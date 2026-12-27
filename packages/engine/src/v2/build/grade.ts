@@ -5,7 +5,9 @@
  *   detectorOutcomes (which computes the fix effects, effectsOf, itself)
  *
  * At an AI-letter grade version (grade-versions.ts) the AI letter is recomputed from Access, Readable
- * and Signals, and the detected fixes' effects over it (ai-letter.ts, ai-letter-effects.ts).
+ * and Signals, and the detected fixes' effects over it (ai-letter.ts, ai-letter-effects.ts). At a
+ * fair-rules one the detectors, the grade and the packets are each told so (issue #595); nothing they
+ * are given or return differs at any other version.
  *
  * Each is called once, on the same pages and the same links: the detectors read the links as recorded
  * and file a redirected page's under it themselves (detectors/scope.ts); the grade reads them filed by
@@ -34,7 +36,7 @@ import { writtenFrom } from '../packets/written.js';
 import type { Assembled } from './assemble.js';
 import { aiLetterFrom } from './ai-letter.js';
 import { fixRecordsOf, withEffects } from './ai-letter-effects.js';
-import { isAiLetter } from './grade-versions.js';
+import { isAiLetter, isFairRules } from './grade-versions.js';
 import { awaitingShellTemplates, awaitingTemplates, emptyRootUrls } from './plan.js';
 import { isReadablePoint, readablePoint, type ReadableSample } from './readable-point.js';
 import { stackOf } from './record.js';
@@ -68,6 +70,7 @@ export function gradeAssembled(
   robots_txt: string | null,
   regrades: Regrades = regradesOnce(),
 ): Graded {
+  const fairRules = isFairRules(input.check.grade_version);
   const access = detectAccess({ access_tests: assembled.access_tests, pages: assembled.pages });
   const structure = detectStructure({
     // The detectors read `partial` as "the crawl was cut short" (status.ts).
@@ -82,6 +85,7 @@ export function gradeAssembled(
     disallowed: assembled.disallowed,
     previous_coverage: input.previous?.check.coverage ?? null,
     client_rendered: assembled.client_rendered,
+    ...(fairRules && { fair_rules: { files: assembled.declaration_urls } }),
   });
   const orphans = new Set(
     structure
@@ -94,7 +98,7 @@ export function gradeAssembled(
     is_orphan: orphans.has(p.url),
     suggested_parent_url: parents.get(p.url) ?? null,
   }));
-  const graded = gradeCheck({
+  const checked = gradeCheck({
     pages: withOrphans,
     // Filed under the page they were found on, as the detectors file them for themselves (filing.ts).
     edges: assembled.filed_edges,
@@ -104,7 +108,11 @@ export function gradeAssembled(
     structure,
     robots_txt,
     refusal: assembled.refusal,
+    ...(fairRules && { fair_rules: true as const }),
   });
+  const graded: Grades = fairRules
+    ? { ...checked, grade_version: input.check.grade_version }
+    : checked;
   // At the Readable-point grade version, Readable is computed over the Readable groups before the fix
   // effects are, so the effects recompute it from the same inputs (build/readable-point.ts).
   const point = isReadablePoint(input.check.grade_version)
@@ -136,6 +144,7 @@ export function gradeAssembled(
     pages: new Map(withOrphans.map((p) => [p.url, p])),
     edges: assembled.edges,
     access_tests: assembled.access_tests,
+    ...(fairRules && { fair_rules: true as const }),
   };
   // A builder that throws leaves its fix without a packet (packets/written.ts); the grading summary
   // counts them, so a fault is seen where the check's steps are logged.

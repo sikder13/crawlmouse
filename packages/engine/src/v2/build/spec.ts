@@ -38,13 +38,11 @@ import {
 } from './plan.js';
 import { READABLE_FLOOR, READABLE_POINT_GRADE_VERSION } from './readable-point.js';
 import { AI_LETTER_OUT_OF, AI_LETTER_PARTS, AI_LETTER_REASONS } from './ai-letter.js';
-import { gradeVersionOf, type GradeSwitches } from './grade-versions.js';
-
-/** Each setting of the two grading switches, both off first. */
-const SWITCH_SETTINGS: GradeSwitches[] = [false, true].flatMap((aiLetter) =>
-  [false, true].map((readablePoint) => ({ readablePoint, aiLetter })),
-);
-
+import { FAIR_RULES_GRADE_VERSION, GRADE_VERSIONS, switchesOf } from './grade-versions.js';
+import { NON_PAGE_EXTENSIONS } from '../detectors/canonical-mismatch.js';
+import { MIN_READ_SHARE } from '../grade/declarations.js';
+import { SHARED_HOME_PAGES } from '../packets/by-type/canonical-mismatch.js';
+import { OPEN_FIX_MAX_RENDERS, REPLACEMENT_MAX_RENDERS } from '../render/group-sample.js';
 import { FRONTENDS } from './record.js';
 import { PARTIAL_RULE } from './status.js';
 import { SUMMARY_BYTES } from './summaries.js';
@@ -57,7 +55,7 @@ export const SPEC_URL = new URL(
 
 const INPUT: Record<keyof BuildInput, string> = {
   check:
-    "The check as CC-20b created it: ids, trigger, timestamps, `expires_at`, `page_cap`, and `grade_version`, which must be this engine's.",
+    'The check as CC-20b created it: ids, trigger, timestamps, `expires_at`, `page_cap`, and `grade_version`, which must be one this engine builds.',
   site: 'The `Site` row. Its `account_id` decides whether a usage event is written.',
   homepage_url:
     "Where the crawl started, in the engine's canonical spelling (the root has no trailing slash).",
@@ -356,7 +354,7 @@ export function renderBuildSpec(): string {
     ),
     '## The Readable-point grade version',
     [
-      `Off by default. A check created with \`V2_READABLE_POINT=1\` (apps/web/lib/v2/readable-point.ts) names \`${READABLE_POINT_GRADE_VERSION}\`; any other names \`${GRADE_VERSION}\` and is built exactly as before. \`buildCheck\` builds either and refuses any other version. At \`${READABLE_POINT_GRADE_VERSION}\` (\`readable-point.ts\`):`,
+      `Off by default. A check created with \`V2_READABLE_POINT=1\` (apps/web/lib/v2/readable-point.ts) names \`${READABLE_POINT_GRADE_VERSION}\`; any other names \`${GRADE_VERSION}\` and is built exactly as before. \`buildCheck\` builds each version this spec names and refuses any other. At \`${READABLE_POINT_GRADE_VERSION}\` (\`readable-point.ts\`):`,
       '',
       `- the graded phase's renders may be any graded page of the crawl, not only sampled ones (SPEC 14);`,
       `- Readable is computed over the Readable groups: a group with a measured page takes their median share, a group with none takes the site share over the groups, and Readable, when it is a point, is 30 × that share; the check's \`without_js.site_text_share\` is that same share;`,
@@ -366,15 +364,15 @@ export function renderBuildSpec(): string {
     ].join('\n'),
     '## The AI-letter grade versions',
     [
-      `Off by default. A check created with \`V2_AI_LETTER_THREE_PARTS=1\` (apps/web/lib/v2/ai-letter.ts) is graded at an AI-letter version (\`grade-versions.ts\`), one per setting of the two switches:`,
+      `Off by default. A check created with \`V2_AI_LETTER_THREE_PARTS=1\` (apps/web/lib/v2/ai-letter.ts) is graded at an AI-letter version (\`grade-versions.ts\`). Each valid setting of the three switches names a version of its own:`,
       '',
       table(
-        ['Readable-point switch', 'AI-letter switch', 'Grade version'],
-        SWITCH_SETTINGS.map((s) => [
-          s.readablePoint ? 'on' : 'off',
-          s.aiLetter ? 'on' : 'off',
-          code(gradeVersionOf(s)),
-        ]),
+        ['Readable-point switch', 'AI-letter switch', 'Fair-rules switch', 'Grade version'],
+        GRADE_VERSIONS.map((v) => {
+          const s = switchesOf(v)!;
+          const on = [s.readablePoint, s.aiLetter, s.fairRules].map((x) => (x ? 'on' : 'off'));
+          return [...on, code(v)];
+        }),
       ),
       '',
       `At an AI-letter version (\`ai-letter.ts\`):`,
@@ -388,6 +386,19 @@ export function renderBuildSpec(): string {
         .join(', ')};`,
       `- each detected fix's effect, rank and absorbing fix are recomputed over the letter (\`ai-letter-effects.ts\`); a content fix's AI effect waits on \`check_not_scored\` while its check does not count;`,
       `- the first check at a new version after one at another writes one baseline row and no grade, crawler or fix row (\`diff/diff.ts\`). The grade files (\`grade/\`) are not changed, so \`grade/expected.json\` holds.`,
+    ].join('\n'),
+    '## The fair-rules grade version',
+    [
+      `Off by default. A check created with \`V2_FAIR_RULES=1\` (apps/web/lib/v2/fair-rules.ts) and both of the other switches on is graded at \`${FAIR_RULES_GRADE_VERSION}\`. Without both, the switch is read as off. With it off every version grades as it did before the switch existed. At \`${FAIR_RULES_GRADE_VERSION}\`, besides what the other two switches do:`,
+      '',
+      `- Technical SEO: an \`hreflang_gap\` record marks its URLs only when at least one of its cluster's conditions is error tier (SPEC 16 lists the tiers). A cluster that only misses self-references or an \`x-default\` still opens a fix, and costs no points;`,
+      `- Signals: with JSON-LD on no graded page read, \`schema_org\` is \`not_detected\` when ${MIN_READ_SHARE * 100}% or more of the graded pages were read, and \`indeterminate\` below that. JSON-LD on any page read is \`detected\`, as before;`,
+      `- \`canonical_mismatch\` gives no record to a file: a URL whose path ends in ${[...NON_PAGE_EXTENSIONS].map((e) => code(`.${e}`)).join(', ')}, or one the crawl's declaration requests asked for. A fix such a URL already has is left as it stands, neither verified nor reopened;`,
+      `- the canonical packet asks for each page's own URL in the template when ${SHARED_HOME_PAGES} or more crawled pages declare the home page as their canonical (SPEC 30). The count is of pages answering 200 with HTML at their own URL, a skipped file among them, and leaves out the home page and its query-string variants;`,
+      `- the graded phase gives each group its page before the open-fix templates theirs, which take at most ${OPEN_FIX_MAX_RENDERS} renders, and up to ${REPLACEMENT_MAX_RENDERS} more pages are rendered while a Readable floor is unmet (SPEC 14);`,
+      `- the first check at it after one at another version writes one baseline row and no grade, crawler or fix row.`,
+      '',
+      `A check is rendered and built at the version it was created at, whatever the switches say by then (SPEC 20b).`,
     ].join('\n'),
     '## Where the fields come from',
     '### PageResult',

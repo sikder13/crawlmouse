@@ -234,6 +234,42 @@ pages alone reads `not_rendered`. An empty-root page's `without_js` is written t
 page: a template with a graded page is judged on its graded renders alone, as before. It reaches
 neither the site estimate nor Readable, which read graded pages only.
 
+### The pick order at the fair-rules grade version
+
+Off by default. At the fair-rules grade version (SPEC 20a) the graded phase's pool, groups and cap are the
+Readable-point switch's, above, and the open fixes come after the groups, with a cap:
+
+1. each large group's floor pages (`large_group`);
+2. round 1: one page of each other group (`template`);
+3. up to 2 pages of each template with an open client-rendered fix, templates by key, at most 8 in all
+   (`OPEN_FIX_MAX_RENDERS`, `open_fix`); a page the steps before took is one of its template's, and is not
+   counted against the 8;
+4. round 2, 3, … as above.
+
+In the earlier order 13 templates with an open fix can take all 25 renders, and the largest group none.
+
+### Replacing failed renders
+
+Off by default. At the fair-rules grade version (SPEC 20a), pages are
+rendered after both phases while one of SPEC 20a's Readable floors is unmet, at most 10 in a check over all
+its runs (`REPLACEMENT_MAX_RENDERS`). Each round picks the pages that would meet the floors if every one
+were measured (`group-sample.ts` `selectReplacements`), by PageRank within a group and never a page
+already picked (`replacement`):
+
+1. for the large-group floor, the largest group it names that has a page left;
+2. for the coverage floor, the largest group with no measured page;
+3. for the renders floor, the same, then the largest group with a page left.
+
+The next round reads what was measured. The groups are read by what was measured and not by what was
+picked, so a group the graded phase gave no pick at all is short like one whose picks failed. The rounds end when no floor holds, no page can
+help, the check has made its most, or a page could not be asked for: the step's deadline, the check's cap
+or today's budget. Such a page is not recorded and not counted. The rounds come after the empty-root
+phase and take none of its allowance: a round's is what the check's cap leaves after everything before
+it, and today's budget is asked once per round. They are not made when today's budget refused either
+phase. The replacements are graded pages, so the estimate and Readable read them. `replacement_renders` on the
+outcome counts those asked for; a continuation starts from it, keeps the earlier runs' rendered
+replacements, and does not ask again for one that failed.
+
 ## The links of a rendered page
 
 A measured page's outcome also carries `links`: what its script adds to its same-site links
@@ -365,7 +401,7 @@ The empty-root phase adds wall time after the graded phase, inside the same rend
 function time limit: at most 5 pages, each two requests of at most
 35 s apart from the waits on a 429 below; at 2 requests open at
 once that is up to about 175 s. A check can now make up to
-30 renders (25 graded and 5 empty-root) under the unchanged browser-time caps. The render step has no
+30 renders (25 graded and 5 empty-root), and 10 replacements where they are on, under the unchanged browser-time caps. The render step has no
 deadline of its own: the one it needs before production renders are switched on has to cover both
 phases. Its browser time is added to `browser_ms`, which the usage event's `compute_seconds`
 counts (`build/lineage.ts` `usageOf`). A page left `phase_threw` records no detail of the error.
@@ -390,26 +426,26 @@ Each page sends its two requests back to back, so a check exceeds that rate at a
 and production rendering needs Workers Paid.
 No reason below fails the check:
 
-| Reason                     | Meaning                                                                                                                                                        |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `not_configured`           | The environment holds no Browser Run account or token.                                                                                                         |
-| `caps_not_configured`      | A cost cap is not a positive whole number of seconds, so nothing renders.                                                                                      |
-| `not_admitted`             | Admission refused the URL. `detail` is the policy rule, `resolution`, `unparseable`, or `error` for an admission that threw something else.                    |
-| `check_cap`                | The phase's allowance could not take a page's two renders with no page of the phase in flight; rendering stopped for this page and the phase's pages after it. |
-| `daily_cap`                | Today's budget refused the phase's allowance, asked for once before any of its pages; no page of the phase rendered.                                           |
-| `daily_budget_unavailable` | Today's budget threw when asked for the phase's allowance; no page of the phase rendered.                                                                      |
-| `rate_limited`             | Browser Run answered 429 on each of 5 tries, or its Retry-After asked for a wait longer than 60000 ms.                                                         |
-| `timed_out`                | Browser Run did not answer, or did not finish its reply, within 35 s.                                                                                          |
-| `page_failed`              | Browser Run answered 422, which its documentation gives for a page that timed out, crashed or errored.                                                         |
-| `api_error`                | Browser Run answered another error status.                                                                                                                     |
-| `bad_reply`                | The reply was not the documented `{success: true, result: "<html>"}`.                                                                                          |
-| `oversize`                 | The reply passed 10 MiB and was not read further.                                                                                                              |
-| `network_error`            | The request failed or its reply could not be read, for a reason other than the timeout, or the client threw.                                                   |
-| `challenged`               | A side of the render matches a challenge title or marker listed in challenge.ts.                                                                               |
-| `nothing_rendered`         | The rendered side has no words, so there is no share.                                                                                                          |
-| `measure_failed`           | Counting the words of the two renders threw.                                                                                                                   |
-| `out_of_time`              | The render step's deadline left too little time for this page's renders, so it was not started or not finished.                                                |
-| `phase_threw`              | A page of the empty-root phase threw out of the render; each page of that phase is left unrendered, and the graded phase's pages stand.                        |
+| Reason                     | Meaning                                                                                                                                                                      |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `not_configured`           | The environment holds no Browser Run account or token.                                                                                                                       |
+| `caps_not_configured`      | A cost cap is not a positive whole number of seconds, so nothing renders.                                                                                                    |
+| `not_admitted`             | Admission refused the URL. `detail` is the policy rule, `resolution`, `unparseable`, or `error` for an admission that threw something else.                                  |
+| `check_cap`                | The phase's allowance could not take a page's two renders with no page of the phase in flight; rendering stopped for this page and the phase's pages after it.               |
+| `daily_cap`                | Today's budget refused the phase's allowance, asked for once before any of its pages; no page of the phase rendered.                                                         |
+| `daily_budget_unavailable` | Today's budget threw when asked for the phase's allowance; no page of the phase rendered.                                                                                    |
+| `rate_limited`             | Browser Run answered 429 on each of 5 tries, or its Retry-After asked for a wait longer than 60000 ms.                                                                       |
+| `timed_out`                | Browser Run did not answer, or did not finish its reply, within 35 s.                                                                                                        |
+| `page_failed`              | Browser Run answered 422, which its documentation gives for a page that timed out, crashed or errored.                                                                       |
+| `api_error`                | Browser Run answered another error status.                                                                                                                                   |
+| `bad_reply`                | The reply was not the documented `{success: true, result: "<html>"}`.                                                                                                        |
+| `oversize`                 | The reply passed 10 MiB and was not read further.                                                                                                                            |
+| `network_error`            | The request failed or its reply could not be read, for a reason other than the timeout, or the client threw.                                                                 |
+| `challenged`               | A side of the render matches a challenge title or marker listed in challenge.ts.                                                                                             |
+| `nothing_rendered`         | The rendered side has no words, so there is no share.                                                                                                                        |
+| `measure_failed`           | Counting the words of the two renders threw.                                                                                                                                 |
+| `out_of_time`              | The render step's deadline left too little time for this page's renders, so it was not started or not finished.                                                              |
+| `phase_threw`              | A page of the empty-root phase, or of a replacement round, threw out of the render; each page of that phase or round is left unrendered, and the graded phase's pages stand. |
 
 ## Known biases
 

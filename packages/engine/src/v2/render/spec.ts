@@ -40,6 +40,7 @@ import { MAX_RENDER_LINK_CHARS, MAX_RENDER_LINKS } from './links.js';
 import { MAX_URL_LENGTH } from '../batch-bounds.js';
 import { MAX_JS_ONLY_TARGETS } from '../detectors/js-only-navigation.js';
 import { READABLE_FLOOR } from '../build/readable-point.js';
+import { OPEN_FIX_MAX_RENDERS, REPLACEMENT_MAX_RENDERS } from './group-sample.js';
 import { READABLE_GROUP_MIN_SIBLINGS } from './readable-groups.js';
 import { FREE_MAX_RENDERS, PAGES_PER_FIX_TEMPLATE } from './sample.js';
 import { EMPTY_SHELL_BELOW, EMPTY_SHELL_LEAVES_ABOVE, READABLE_FROM } from './state.js';
@@ -289,7 +290,43 @@ and where the graded phase uses the time, no empty-root page renders and a templ
 pages alone reads \`not_rendered\`. An empty-root page's \`without_js\` is written to its
 \`PageResult\`. The \`client_rendered_template\` detector reads it only for a template with no graded
 page: a template with a graded page is judged on its graded renders alone, as before. It reaches
-neither the site estimate nor Readable, which read graded pages only.`,
+neither the site estimate nor Readable, which read graded pages only.
+
+### The pick order at the fair-rules grade version
+
+Off by default. At the fair-rules grade version (SPEC 20a) the graded phase's pool, groups and cap are the
+Readable-point switch's, above, and the open fixes come after the groups, with a cap:
+
+1. each large group's floor pages (\`large_group\`);
+2. round 1: one page of each other group (\`template\`);
+3. up to ${PAGES_PER_FIX_TEMPLATE} pages of each template with an open client-rendered fix, templates by key, at most ${OPEN_FIX_MAX_RENDERS} in all
+   (\`OPEN_FIX_MAX_RENDERS\`, \`open_fix\`); a page the steps before took is one of its template's, and is not
+   counted against the ${OPEN_FIX_MAX_RENDERS};
+4. round 2, 3, … as above.
+
+In the earlier order ${Math.ceil(FREE_MAX_RENDERS / PAGES_PER_FIX_TEMPLATE)} templates with an open fix can take all ${FREE_MAX_RENDERS} renders, and the largest group none.
+
+### Replacing failed renders
+
+Off by default. At the fair-rules grade version (SPEC 20a), pages are
+rendered after both phases while one of SPEC 20a's Readable floors is unmet, at most ${REPLACEMENT_MAX_RENDERS} in a check over all
+its runs (\`REPLACEMENT_MAX_RENDERS\`). Each round picks the pages that would meet the floors if every one
+were measured (\`group-sample.ts\` \`selectReplacements\`), by PageRank within a group and never a page
+already picked (\`replacement\`):
+
+1. for the large-group floor, the largest group it names that has a page left;
+2. for the coverage floor, the largest group with no measured page;
+3. for the renders floor, the same, then the largest group with a page left.
+
+The next round reads what was measured. The groups are read by what was measured and not by what was
+picked, so a group the graded phase gave no pick at all is short like one whose picks failed. The rounds end when no floor holds, no page can
+help, the check has made its most, or a page could not be asked for: the step's deadline, the check's cap
+or today's budget. Such a page is not recorded and not counted. The rounds come after the empty-root
+phase and take none of its allowance: a round's is what the check's cap leaves after everything before
+it, and today's budget is asked once per round. They are not made when today's budget refused either
+phase. The replacements are graded pages, so the estimate and Readable read them. \`replacement_renders\` on the
+outcome counts those asked for; a continuation starts from it, keeps the earlier runs' rendered
+replacements, and does not ask again for one that failed.`,
 
     `## The links of a rendered page
 
@@ -438,7 +475,7 @@ The empty-root phase adds wall time after the graded phase, inside the same rend
 function time limit: at most ${EMPTY_ROOT_MAX_RENDERS} pages, each two requests of at most
 ${seconds(REQUEST_TIMEOUT_MS)} apart from the waits on a 429 below; at ${RENDER_IN_FLIGHT_DEFAULT} requests open at
 once that is up to about ${seconds((EMPTY_ROOT_MAX_RENDERS * 2 * REQUEST_TIMEOUT_MS) / RENDER_IN_FLIGHT_DEFAULT)}. A check can now make up to
-${FREE_MAX_RENDERS + EMPTY_ROOT_MAX_RENDERS} renders (${FREE_MAX_RENDERS} graded and ${EMPTY_ROOT_MAX_RENDERS} empty-root) under the unchanged browser-time caps. The render step has no
+${FREE_MAX_RENDERS + EMPTY_ROOT_MAX_RENDERS} renders (${FREE_MAX_RENDERS} graded and ${EMPTY_ROOT_MAX_RENDERS} empty-root), and ${REPLACEMENT_MAX_RENDERS} replacements where they are on, under the unchanged browser-time caps. The render step has no
 deadline of its own: the one it needs before production renders are switched on has to cover both
 phases. Its browser time is added to \`browser_ms\`, which the usage event's \`compute_seconds\`
 counts (\`build/lineage.ts\` \`usageOf\`). A page left \`phase_threw\` records no detail of the error.

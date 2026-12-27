@@ -60,6 +60,11 @@ export interface Assembled {
   /** The same links filed under the page they were found on (filing.ts): what the grade reads. */
   filed_edges: LinkEdge[];
   disallowed: DetectorInput['disallowed'];
+  /**
+   * The URLs the crawl batches' declaration requests asked for (`/llms.txt`, `/.well-known/mcp`, …),
+   * in canonical spelling, sorted: files, whatever the site answered there (`DetectorInput.fair_rules`).
+   */
+  declaration_urls: string[];
   access_tests: AccessTest[];
   /**
    * R1: the pages an earlier run's crawler tests tested, which the sample keeps (plan.ts `sample`):
@@ -344,6 +349,14 @@ export function assemble(
     edges_dropped: batches.crawl.reduce((n, b) => n + (b.link_edges_dropped ?? 0), 0),
     filed_edges: filed,
     disallowed,
+    declaration_urls: [
+      ...new Set(
+        batches.crawl
+          .flatMap((b) => b.declarations)
+          .filter((d) => d.state !== 'not_requested')
+          .map((d) => canonicalizeUrl(new URL(d.path, d.origin).href)),
+      ),
+    ].sort(byText),
     access_tests,
     tested_earlier,
     rows,
