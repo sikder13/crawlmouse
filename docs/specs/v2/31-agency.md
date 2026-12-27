@@ -529,9 +529,15 @@ needs no table or column of its own. The account's read holds a page of each sit
 - **Fixed.** The fixes whose last `verified` or `reopened` event by the latest check is `verified`,
   each linked to its proof card. A fix marked done and not verified is listed as open.
 
+A note that is the same of both checks is said once, "On both checks, ...". A check that has not ended
+is named in the header in plain words ("another check is waiting to run").
+
 A client with one result is shown that check alone, with no change and no fixed list, and a button that
 runs the second check.
 `pnpm --filter @crawlmouse/web exec vitest run lib/v2/view/client-before-after.test.ts`.
+
+At 760px and below each table row is stacked: its name, then each value under its column's name, with
+no sideways scroll. `tests/visual/before-after-fit.spec.ts` measures it at 390px.
 
 ### Both pages
 

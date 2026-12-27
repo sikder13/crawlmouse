@@ -1,12 +1,77 @@
 /* The client matrix's own pieces (Final-Ag-Matrix); the rest is the account screens' shared sheet
    and the dashboard's strip. */
 
-/* A fix's name on the before-and-after page: wide enough to read on a phone, where its table scrolls
-   sideways. A crawled URL in it still breaks anywhere. */
+/* A fix's name on the before-and-after page. A crawled URL in it breaks anywhere. */
 .fixName {
   display: inline-block;
   min-width: 140px;
   overflow-wrap: anywhere;
+}
+
+/* A before-and-after cell's column name, drawn only where a phone stacks the row (below). */
+.cellName {
+  display: none;
+}
+
+/* The before-and-after tables on a phone, as the dashboard's sites table is drawn there: each row is
+   a block, its name across the top, then each value under its column's name in two columns. The last
+   value (Change, Proof, Status) has the full width, so its pill or link is whole. The header row is
+   read, not drawn. */
+@media (max-width: 760px) {
+  .stacked table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .stacked table,
+  .stacked table tbody {
+    display: block;
+  }
+
+  .stacked table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 12px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--v2-line2);
+  }
+
+  .stacked table tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .stacked.stacked table tbody :is(th, td) {
+    min-width: 0;
+    padding: 0;
+    border-bottom: 0;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+
+  .stacked.stacked table tbody th {
+    font-weight: 500;
+  }
+
+  .stacked table tbody :is(th, td:last-child) {
+    grid-column: 1 / -1;
+  }
+
+  /* The Proof link's text starts where the values above it do: its small button's 12px padding hangs
+     into the row's own 16px, and the 4px left hold its focus ring, which the card would cut. */
+  .stacked table tbody td:last-child a {
+    margin-left: -12px;
+  }
+
+  .stacked .cellName {
+    display: block;
+    margin-bottom: 2px;
+    color: var(--v2-mut);
+    font-size: var(--v2-text-micro);
+  }
 }
 
 /* A client with no result yet: what its first check is doing, then its one action. */
