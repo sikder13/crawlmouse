@@ -5,8 +5,10 @@ name: CI
 # other branches start no run, so each pull request head is tested once instead of by a push run and
 # a pull_request run. A branch with no pull request is not tested until one is opened; a dispatch with
 # `visual: true` still runs the visual set on any branch. On a pull request the `changes` job's path
-# filter decides whether the visual set (the six visual shards, security-browser and zap-baseline)
-# can be affected; when it cannot, the `visual` job takes another name and passes.
+# filter decides whether the visual jobs run (when a changed file is on the visual list) and, apart
+# from them, whether security-browser and zap-baseline run (unless every changed file is on the skip
+# list). When the visual jobs are skipped on a ready pull request, the `visual` job still reports
+# under that name and passes.
 # A draft pull request defers the visual set the same way, under the deferred name, until it is
 # marked ready for review. The visual set also waits for the `fast-checks` job and starts only
 # when every fast check passed.
@@ -59,8 +61,9 @@ jobs:
   # `deferred` otherwise. GitHub's
   # answer to "is a pull request open" is the one input from outside the repository; when it cannot
   # be had, the gate opens, as the run would have before this rule. Inside an open gate the path
-  # filter decides: the visual set runs unless every file the branch changed is on the reviewed skip
-  # list in .github/workflows/scripts/changes.mjs. On main it always runs. On a branch the whole
+  # filter in .github/workflows/scripts/changes.mjs decides: `visual` is true when a file the branch
+  # changed is on its visual list, and `security` is true unless every file the branch changed is on
+  # its reviewed skip list. On main both always run. On a branch the whole
   # branch is compared with its merge-base on main, not the last push: the required `visual` check
   # attaches to the head commit, so a docs-only commit on top of a rendering change still runs the
   # visuals. The runner's own node and gh run the step; nothing is installed.
@@ -74,8 +77,44 @@ jobs:
     outputs:
       gate: ${{ steps.decide.outputs.gate }}
       visual: ${{ steps.decide.outputs.visual }}
+      security: ${{ steps.decide.outputs.security }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # A full-history checkout (fetch-depth: 0) can take longer than a shallow one, and now and then its git fetch stalls.
+      # The first attempt gets three minutes; if it fails or times out, the workspace is cleared and
+      # the checkout runs once more, also with three minutes. A second failure fails the job.
+      - name: Checkout
+        id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 3
+        continue-on-error: true
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # Outside a container the runner stops the step's own processes on a timeout; the cleanup
+      # still stops any checkout or git process left behind, and empties the workspace.
+      - name: Clear the failed checkout
+        if: steps.checkout.outcome == 'failure'
+        timeout-minutes: 1
+        run: |
+          set -euo pipefail
+          for dir in /proc/[0-9]*; do
+            cmd=$(tr '\0' ' ' 2>/dev/null < "$dir/cmdline") || continue
+            case "$cmd" in
+              */actions/checkout/*/dist/index.js*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
+            esac
+          done
+          for dir in /proc/[0-9]*; do
+            comm=$(cat "$dir/comm" 2>/dev/null) || continue
+            case "$comm" in
+              git | git-*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
+            esac
+          done
+          find "$GITHUB_WORKSPACE" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+          rm -f "$RUNNER_TEMP"/git-credentials-*.config
+      - name: Retry checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 3
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -95,8 +134,7 @@ jobs:
           set -euo pipefail
           if [ "$REF" = "refs/heads/main" ]; then
             echo "main: everything runs"
-            echo "gate=open" >> "$GITHUB_OUTPUT"
-            echo "visual=true" >> "$GITHUB_OUTPUT"
+            printf '%s\n' gate=open visual=true security=true >> "$GITHUB_OUTPUT"
             exit 0
           fi
           # A draft pull request cannot merge. Its visual set waits until it is marked ready for
@@ -105,8 +143,7 @@ jobs:
           # a skipped draft run cannot stand in for the required check once the pull request is ready.
           if [ "$EVENT" = pull_request ] && [ "$DRAFT" = true ]; then
             echo "draft pull request: the visual set waits until it is marked ready for review"
-            echo "gate=deferred" >> "$GITHUB_OUTPUT"
-            echo "visual=false" >> "$GITHUB_OUTPUT"
+            printf '%s\n' gate=deferred visual=false security=false >> "$GITHUB_OUTPUT"
             exit 0
           fi
           if [ "$EVENT" = pull_request ]; then
@@ -119,8 +156,7 @@ jobs:
             echo "::warning::GitHub answered '${open}' for open pull requests, so the gate is open"
           elif [ "$open" -eq 0 ]; then
             echo "no open pull request for ${BRANCH}: the visual set waits for one"
-            echo "gate=deferred" >> "$GITHUB_OUTPUT"
-            echo "visual=false" >> "$GITHUB_OUTPUT"
+            printf '%s\n' gate=deferred visual=false security=false >> "$GITHUB_OUTPUT"
             exit 0
           else
             echo "${open} open pull request(s) for ${BRANCH}"
@@ -136,8 +172,7 @@ jobs:
                 echo "::warning::GitHub answered '${prruns}' for this commit's pull request runs, so the gate stays open"
               elif [ "$prruns" -gt 0 ]; then
                 echo "a pull_request run of ${SHA} reports the visual set: this push run defers it"
-                echo "gate=deferred" >> "$GITHUB_OUTPUT"
-                echo "visual=false" >> "$GITHUB_OUTPUT"
+                printf '%s\n' gate=deferred visual=false security=false >> "$GITHUB_OUTPUT"
                 exit 0
               fi
             fi
@@ -146,6 +181,7 @@ jobs:
           if ! base="$(git merge-base origin/main HEAD)"; then
             echo "::warning::no merge-base with origin/main, so everything runs"
             echo "visual=true" >> "$GITHUB_OUTPUT"
+            echo "security=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           echo "Comparing against ${base}"
@@ -157,7 +193,41 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # A checkout here takes seconds, but now and then its git fetch stalls for over ten minutes.
+      # The first attempt gets one minute; if it fails or times out, the workspace is cleared and
+      # the checkout runs once more, also with one minute. A second failure fails the job.
+      - name: Checkout
+        id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 1
+        continue-on-error: true
+        with:
+          persist-credentials: false
+      # Outside a container the runner stops the step's own processes on a timeout; the cleanup
+      # still stops any checkout or git process left behind, and empties the workspace.
+      - name: Clear the failed checkout
+        if: steps.checkout.outcome == 'failure'
+        timeout-minutes: 1
+        run: |
+          set -euo pipefail
+          for dir in /proc/[0-9]*; do
+            cmd=$(tr '\0' ' ' 2>/dev/null < "$dir/cmdline") || continue
+            case "$cmd" in
+              */actions/checkout/*/dist/index.js*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
+            esac
+          done
+          for dir in /proc/[0-9]*; do
+            comm=$(cat "$dir/comm" 2>/dev/null) || continue
+            case "$comm" in
+              git | git-*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
+            esac
+          done
+          find "$GITHUB_WORKSPACE" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+          rm -f "$RUNNER_TEMP"/git-credentials-*.config
+      - name: Retry checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 1
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
@@ -167,7 +237,41 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # A checkout here takes seconds, but now and then its git fetch stalls for over ten minutes.
+      # The first attempt gets one minute; if it fails or times out, the workspace is cleared and
+      # the checkout runs once more, also with one minute. A second failure fails the job.
+      - name: Checkout
+        id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 1
+        continue-on-error: true
+        with:
+          persist-credentials: false
+      # Outside a container the runner stops the step's own processes on a timeout; the cleanup
+      # still stops any checkout or git process left behind, and empties the workspace.
+      - name: Clear the failed checkout
+        if: steps.checkout.outcome == 'failure'
+        timeout-minutes: 1
+        run: |
+          set -euo pipefail
+          for dir in /proc/[0-9]*; do
+            cmd=$(tr '\0' ' ' 2>/dev/null < "$dir/cmdline") || continue
+            case "$cmd" in
+              */actions/checkout/*/dist/index.js*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
+            esac
+          done
+          for dir in /proc/[0-9]*; do
+            comm=$(cat "$dir/comm" 2>/dev/null) || continue
+            case "$comm" in
+              git | git-*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
+            esac
+          done
+          find "$GITHUB_WORKSPACE" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+          rm -f "$RUNNER_TEMP"/git-credentials-*.config
+      - name: Retry checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 1
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
@@ -179,7 +283,42 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # A full-history checkout (fetch-depth: 0) can take longer than a shallow one, and now and then its git fetch stalls.
+      # The first attempt gets three minutes; if it fails or times out, the workspace is cleared and
+      # the checkout runs once more, also with three minutes. A second failure fails the job.
+      - name: Checkout
+        id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 3
+        continue-on-error: true
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # Outside a container the runner stops the step's own processes on a timeout; the cleanup
+      # still stops any checkout or git process left behind, and empties the workspace.
+      - name: Clear the failed checkout
+        if: steps.checkout.outcome == 'failure'
+        timeout-minutes: 1
+        run: |
+          set -euo pipefail
+          for dir in /proc/[0-9]*; do
+            cmd=$(tr '\0' ' ' 2>/dev/null < "$dir/cmdline") || continue
+            case "$cmd" in
+              */actions/checkout/*/dist/index.js*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
+            esac
+          done
+          for dir in /proc/[0-9]*; do
+            comm=$(cat "$dir/comm" 2>/dev/null) || continue
+            case "$comm" in
+              git | git-*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
+            esac
+          done
+          find "$GITHUB_WORKSPACE" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+          rm -f "$RUNNER_TEMP"/git-credentials-*.config
+      - name: Retry checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 3
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -215,7 +354,41 @@ jobs:
       matrix:
         package: [engine, inngest, types, scripts, worker, timing]
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # A checkout here takes seconds, but now and then its git fetch stalls for over ten minutes.
+      # The first attempt gets one minute; if it fails or times out, the workspace is cleared and
+      # the checkout runs once more, also with one minute. A second failure fails the job.
+      - name: Checkout
+        id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 1
+        continue-on-error: true
+        with:
+          persist-credentials: false
+      # Outside a container the runner stops the step's own processes on a timeout; the cleanup
+      # still stops any checkout or git process left behind, and empties the workspace.
+      - name: Clear the failed checkout
+        if: steps.checkout.outcome == 'failure'
+        timeout-minutes: 1
+        run: |
+          set -euo pipefail
+          for dir in /proc/[0-9]*; do
+            cmd=$(tr '\0' ' ' 2>/dev/null < "$dir/cmdline") || continue
+            case "$cmd" in
+              */actions/checkout/*/dist/index.js*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
+            esac
+          done
+          for dir in /proc/[0-9]*; do
+            comm=$(cat "$dir/comm" 2>/dev/null) || continue
+            case "$comm" in
+              git | git-*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
+            esac
+          done
+          find "$GITHUB_WORKSPACE" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+          rm -f "$RUNNER_TEMP"/git-credentials-*.config
+      - name: Retry checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 1
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
@@ -241,7 +414,41 @@ jobs:
       matrix:
         shard: [1, 2, 3]
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # A checkout here takes seconds, but now and then its git fetch stalls for over ten minutes.
+      # The first attempt gets one minute; if it fails or times out, the workspace is cleared and
+      # the checkout runs once more, also with one minute. A second failure fails the job.
+      - name: Checkout
+        id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 1
+        continue-on-error: true
+        with:
+          persist-credentials: false
+      # Outside a container the runner stops the step's own processes on a timeout; the cleanup
+      # still stops any checkout or git process left behind, and empties the workspace.
+      - name: Clear the failed checkout
+        if: steps.checkout.outcome == 'failure'
+        timeout-minutes: 1
+        run: |
+          set -euo pipefail
+          for dir in /proc/[0-9]*; do
+            cmd=$(tr '\0' ' ' 2>/dev/null < "$dir/cmdline") || continue
+            case "$cmd" in
+              */actions/checkout/*/dist/index.js*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
+            esac
+          done
+          for dir in /proc/[0-9]*; do
+            comm=$(cat "$dir/comm" 2>/dev/null) || continue
+            case "$comm" in
+              git | git-*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
+            esac
+          done
+          find "$GITHUB_WORKSPACE" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+          rm -f "$RUNNER_TEMP"/git-credentials-*.config
+      - name: Retry checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 1
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
@@ -272,7 +479,41 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # A checkout here takes seconds, but now and then its git fetch stalls for over ten minutes.
+      # The first attempt gets one minute; if it fails or times out, the workspace is cleared and
+      # the checkout runs once more, also with one minute. A second failure fails the job.
+      - name: Checkout
+        id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 1
+        continue-on-error: true
+        with:
+          persist-credentials: false
+      # Outside a container the runner stops the step's own processes on a timeout; the cleanup
+      # still stops any checkout or git process left behind, and empties the workspace.
+      - name: Clear the failed checkout
+        if: steps.checkout.outcome == 'failure'
+        timeout-minutes: 1
+        run: |
+          set -euo pipefail
+          for dir in /proc/[0-9]*; do
+            cmd=$(tr '\0' ' ' 2>/dev/null < "$dir/cmdline") || continue
+            case "$cmd" in
+              */actions/checkout/*/dist/index.js*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
+            esac
+          done
+          for dir in /proc/[0-9]*; do
+            comm=$(cat "$dir/comm" 2>/dev/null) || continue
+            case "$comm" in
+              git | git-*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
+            esac
+          done
+          find "$GITHUB_WORKSPACE" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+          rm -f "$RUNNER_TEMP"/git-credentials-*.config
+      - name: Retry checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 1
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
@@ -285,7 +526,41 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # A checkout here takes seconds, but now and then its git fetch stalls for over ten minutes.
+      # The first attempt gets one minute; if it fails or times out, the workspace is cleared and
+      # the checkout runs once more, also with one minute. A second failure fails the job.
+      - name: Checkout
+        id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 1
+        continue-on-error: true
+        with:
+          persist-credentials: false
+      # Outside a container the runner stops the step's own processes on a timeout; the cleanup
+      # still stops any checkout or git process left behind, and empties the workspace.
+      - name: Clear the failed checkout
+        if: steps.checkout.outcome == 'failure'
+        timeout-minutes: 1
+        run: |
+          set -euo pipefail
+          for dir in /proc/[0-9]*; do
+            cmd=$(tr '\0' ' ' 2>/dev/null < "$dir/cmdline") || continue
+            case "$cmd" in
+              */actions/checkout/*/dist/index.js*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
+            esac
+          done
+          for dir in /proc/[0-9]*; do
+            comm=$(cat "$dir/comm" 2>/dev/null) || continue
+            case "$comm" in
+              git | git-*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
+            esac
+          done
+          find "$GITHUB_WORKSPACE" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+          rm -f "$RUNNER_TEMP"/git-credentials-*.config
+      - name: Retry checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 1
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
@@ -330,7 +605,7 @@ jobs:
   # the downloaded .next starts as it was built.
   security-browser:
     needs: [build, changes, fast-checks]
-    if: needs.changes.outputs.visual == 'true'
+    if: needs.changes.outputs.security == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
@@ -338,7 +613,41 @@ jobs:
       NEXT_PUBLIC_POSTHOG_KEY: ci-placeholder-posthog-key
       NEXT_PUBLIC_SENTRY_DSN: https://ciplaceholder@o0.ingest.sentry.invalid/0
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # A checkout here takes seconds, but now and then its git fetch stalls for over ten minutes.
+      # The first attempt gets one minute; if it fails or times out, the workspace is cleared and
+      # the checkout runs once more, also with one minute. A second failure fails the job.
+      - name: Checkout
+        id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 1
+        continue-on-error: true
+        with:
+          persist-credentials: false
+      # Outside a container the runner stops the step's own processes on a timeout; the cleanup
+      # still stops any checkout or git process left behind, and empties the workspace.
+      - name: Clear the failed checkout
+        if: steps.checkout.outcome == 'failure'
+        timeout-minutes: 1
+        run: |
+          set -euo pipefail
+          for dir in /proc/[0-9]*; do
+            cmd=$(tr '\0' ' ' 2>/dev/null < "$dir/cmdline") || continue
+            case "$cmd" in
+              */actions/checkout/*/dist/index.js*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
+            esac
+          done
+          for dir in /proc/[0-9]*; do
+            comm=$(cat "$dir/comm" 2>/dev/null) || continue
+            case "$comm" in
+              git | git-*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
+            esac
+          done
+          find "$GITHUB_WORKSPACE" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+          rm -f "$RUNNER_TEMP"/git-credentials-*.config
+      - name: Retry checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 1
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
@@ -363,7 +672,7 @@ jobs:
   # /r/ci-fixture has no database behind it in CI, so ZAP sees the not-found page there.
   zap-baseline:
     needs: [build, changes, fast-checks]
-    if: needs.changes.outputs.visual == 'true'
+    if: needs.changes.outputs.security == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 6
     continue-on-error: true
@@ -371,7 +680,41 @@ jobs:
       # renovate: datasource=docker depName=ghcr.io/zaproxy/zaproxy
       ZAP_IMAGE: ghcr.io/zaproxy/zaproxy:stable@sha256:9624669db72f54d86c4b46a7064518bd9bf79d8c61a4c31befa9923489f328af
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # A checkout here takes seconds, but now and then its git fetch stalls for over ten minutes.
+      # The first attempt gets one minute; if it fails or times out, the workspace is cleared and
+      # the checkout runs once more, also with one minute. A second failure fails the job.
+      - name: Checkout
+        id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 1
+        continue-on-error: true
+        with:
+          persist-credentials: false
+      # Outside a container the runner stops the step's own processes on a timeout; the cleanup
+      # still stops any checkout or git process left behind, and empties the workspace.
+      - name: Clear the failed checkout
+        if: steps.checkout.outcome == 'failure'
+        timeout-minutes: 1
+        run: |
+          set -euo pipefail
+          for dir in /proc/[0-9]*; do
+            cmd=$(tr '\0' ' ' 2>/dev/null < "$dir/cmdline") || continue
+            case "$cmd" in
+              */actions/checkout/*/dist/index.js*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
+            esac
+          done
+          for dir in /proc/[0-9]*; do
+            comm=$(cat "$dir/comm" 2>/dev/null) || continue
+            case "$comm" in
+              git | git-*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
+            esac
+          done
+          find "$GITHUB_WORKSPACE" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+          rm -f "$RUNNER_TEMP"/git-credentials-*.config
+      - name: Retry checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 1
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
@@ -454,7 +797,41 @@ jobs:
       contents: read
       security-events: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # A checkout here takes seconds, but now and then its git fetch stalls for over ten minutes.
+      # The first attempt gets one minute; if it fails or times out, the workspace is cleared and
+      # the checkout runs once more, also with one minute. A second failure fails the job.
+      - name: Checkout
+        id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 1
+        continue-on-error: true
+        with:
+          persist-credentials: false
+      # Outside a container the runner stops the step's own processes on a timeout; the cleanup
+      # still stops any checkout or git process left behind, and empties the workspace.
+      - name: Clear the failed checkout
+        if: steps.checkout.outcome == 'failure'
+        timeout-minutes: 1
+        run: |
+          set -euo pipefail
+          for dir in /proc/[0-9]*; do
+            cmd=$(tr '\0' ' ' 2>/dev/null < "$dir/cmdline") || continue
+            case "$cmd" in
+              */actions/checkout/*/dist/index.js*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
+            esac
+          done
+          for dir in /proc/[0-9]*; do
+            comm=$(cat "$dir/comm" 2>/dev/null) || continue
+            case "$comm" in
+              git | git-*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
+            esac
+          done
+          find "$GITHUB_WORKSPACE" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+          rm -f "$RUNNER_TEMP"/git-credentials-*.config
+      - name: Retry checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 1
         with:
           persist-credentials: false
       - uses: github/codeql-action/init@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
@@ -495,7 +872,41 @@ jobs:
       # renovate: datasource=docker depName=semgrep/semgrep
       SEMGREP_IMAGE: semgrep/semgrep:1.182.1@sha256:451b3d875c00dac7ed5db5293e584a07de11449a409c10b3c2d2652f429630b6
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # A checkout here takes seconds, but now and then its git fetch stalls for over ten minutes.
+      # The first attempt gets one minute; if it fails or times out, the workspace is cleared and
+      # the checkout runs once more, also with one minute. A second failure fails the job.
+      - name: Checkout
+        id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 1
+        continue-on-error: true
+        with:
+          persist-credentials: false
+      # Outside a container the runner stops the step's own processes on a timeout; the cleanup
+      # still stops any checkout or git process left behind, and empties the workspace.
+      - name: Clear the failed checkout
+        if: steps.checkout.outcome == 'failure'
+        timeout-minutes: 1
+        run: |
+          set -euo pipefail
+          for dir in /proc/[0-9]*; do
+            cmd=$(tr '\0' ' ' 2>/dev/null < "$dir/cmdline") || continue
+            case "$cmd" in
+              */actions/checkout/*/dist/index.js*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
+            esac
+          done
+          for dir in /proc/[0-9]*; do
+            comm=$(cat "$dir/comm" 2>/dev/null) || continue
+            case "$comm" in
+              git | git-*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
+            esac
+          done
+          find "$GITHUB_WORKSPACE" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+          rm -f "$RUNNER_TEMP"/git-credentials-*.config
+      - name: Retry checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 1
         with:
           persist-credentials: false
       - name: semgrep
@@ -594,7 +1005,7 @@ jobs:
   # The specs that do not loop over the previews run in part 1 only; the production-build steps run on
   # shard 1, part 1, over every route.
   #
-  # Skipped when the `changes` job finds nothing on the branch that can affect rendering.
+  # Skipped when the `changes` job finds no file on the branch that is on the visual list.
   # Each route shard is split into nine parts (`part`, VISUAL_PART=k/9), so each job's `next dev`
   # compiles about a ninth of the preview routes. Six parts left visual-shard (3, 1) at a
   # next-server peak of 12.40 GB with 0.20 GB available, and the preview server died (#601).
@@ -618,7 +1029,41 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # A checkout here takes seconds, but now and then its git fetch stalls for over ten minutes.
+      # The first attempt gets one minute; if it fails or times out, the workspace is cleared and
+      # the checkout runs once more, also with one minute. A second failure fails the job.
+      - name: Checkout
+        id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 1
+        continue-on-error: true
+        with:
+          persist-credentials: false
+      # In a job container the runner stops only the docker exec client on a timeout, so the
+      # stalled checkout and its git processes can still be running inside the container.
+      - name: Clear the failed checkout
+        if: steps.checkout.outcome == 'failure'
+        timeout-minutes: 1
+        run: |
+          set -euo pipefail
+          for dir in /proc/[0-9]*; do
+            cmd=$(tr '\0' ' ' 2>/dev/null < "$dir/cmdline") || continue
+            case "$cmd" in
+              */actions/checkout/*/dist/index.js*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
+            esac
+          done
+          for dir in /proc/[0-9]*; do
+            comm=$(cat "$dir/comm" 2>/dev/null) || continue
+            case "$comm" in
+              git | git-*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
+            esac
+          done
+          find "$GITHUB_WORKSPACE" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+          rm -f "$RUNNER_TEMP"/git-credentials-*.config
+      - name: Retry checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 1
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
@@ -693,7 +1138,41 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # A checkout here takes seconds, but now and then its git fetch stalls for over ten minutes.
+      # The first attempt gets one minute; if it fails or times out, the workspace is cleared and
+      # the checkout runs once more, also with one minute. A second failure fails the job.
+      - name: Checkout
+        id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 1
+        continue-on-error: true
+        with:
+          persist-credentials: false
+      # In a job container the runner stops only the docker exec client on a timeout, so the
+      # stalled checkout and its git processes can still be running inside the container.
+      - name: Clear the failed checkout
+        if: steps.checkout.outcome == 'failure'
+        timeout-minutes: 1
+        run: |
+          set -euo pipefail
+          for dir in /proc/[0-9]*; do
+            cmd=$(tr '\0' ' ' 2>/dev/null < "$dir/cmdline") || continue
+            case "$cmd" in
+              */actions/checkout/*/dist/index.js*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
+            esac
+          done
+          for dir in /proc/[0-9]*; do
+            comm=$(cat "$dir/comm" 2>/dev/null) || continue
+            case "$comm" in
+              git | git-*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
+            esac
+          done
+          find "$GITHUB_WORKSPACE" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+          rm -f "$RUNNER_TEMP"/git-credentials-*.config
+      - name: Retry checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 1
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
@@ -735,7 +1214,41 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # A checkout here takes seconds, but now and then its git fetch stalls for over ten minutes.
+      # The first attempt gets one minute; if it fails or times out, the workspace is cleared and
+      # the checkout runs once more, also with one minute. A second failure fails the job.
+      - name: Checkout
+        id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 1
+        continue-on-error: true
+        with:
+          persist-credentials: false
+      # In a job container the runner stops only the docker exec client on a timeout, so the
+      # stalled checkout and its git processes can still be running inside the container.
+      - name: Clear the failed checkout
+        if: steps.checkout.outcome == 'failure'
+        timeout-minutes: 1
+        run: |
+          set -euo pipefail
+          for dir in /proc/[0-9]*; do
+            cmd=$(tr '\0' ' ' 2>/dev/null < "$dir/cmdline") || continue
+            case "$cmd" in
+              */actions/checkout/*/dist/index.js*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
+            esac
+          done
+          for dir in /proc/[0-9]*; do
+            comm=$(cat "$dir/comm" 2>/dev/null) || continue
+            case "$comm" in
+              git | git-*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
+            esac
+          done
+          find "$GITHUB_WORKSPACE" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+          rm -f "$RUNNER_TEMP"/git-credentials-*.config
+      - name: Retry checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 1
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
@@ -791,7 +1304,41 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # A checkout here takes seconds, but now and then its git fetch stalls for over ten minutes.
+      # The first attempt gets one minute; if it fails or times out, the workspace is cleared and
+      # the checkout runs once more, also with one minute. A second failure fails the job.
+      - name: Checkout
+        id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 1
+        continue-on-error: true
+        with:
+          persist-credentials: false
+      # In a job container the runner stops only the docker exec client on a timeout, so the
+      # stalled checkout and its git processes can still be running inside the container.
+      - name: Clear the failed checkout
+        if: steps.checkout.outcome == 'failure'
+        timeout-minutes: 1
+        run: |
+          set -euo pipefail
+          for dir in /proc/[0-9]*; do
+            cmd=$(tr '\0' ' ' 2>/dev/null < "$dir/cmdline") || continue
+            case "$cmd" in
+              */actions/checkout/*/dist/index.js*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
+            esac
+          done
+          for dir in /proc/[0-9]*; do
+            comm=$(cat "$dir/comm" 2>/dev/null) || continue
+            case "$comm" in
+              git | git-*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
+            esac
+          done
+          find "$GITHUB_WORKSPACE" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+          rm -f "$RUNNER_TEMP"/git-credentials-*.config
+      - name: Retry checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 1
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
@@ -846,7 +1393,41 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # A checkout here takes seconds, but now and then its git fetch stalls for over ten minutes.
+      # The first attempt gets one minute; if it fails or times out, the workspace is cleared and
+      # the checkout runs once more, also with one minute. A second failure fails the job.
+      - name: Checkout
+        id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 1
+        continue-on-error: true
+        with:
+          persist-credentials: false
+      # In a job container the runner stops only the docker exec client on a timeout, so the
+      # stalled checkout and its git processes can still be running inside the container.
+      - name: Clear the failed checkout
+        if: steps.checkout.outcome == 'failure'
+        timeout-minutes: 1
+        run: |
+          set -euo pipefail
+          for dir in /proc/[0-9]*; do
+            cmd=$(tr '\0' ' ' 2>/dev/null < "$dir/cmdline") || continue
+            case "$cmd" in
+              */actions/checkout/*/dist/index.js*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
+            esac
+          done
+          for dir in /proc/[0-9]*; do
+            comm=$(cat "$dir/comm" 2>/dev/null) || continue
+            case "$comm" in
+              git | git-*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
+            esac
+          done
+          find "$GITHUB_WORKSPACE" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+          rm -f "$RUNNER_TEMP"/git-credentials-*.config
+      - name: Retry checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 1
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
@@ -945,7 +1526,42 @@ jobs:
       # renovate: datasource=docker depName=ghcr.io/gitleaks/gitleaks
       GITLEAKS_IMAGE: ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # A full-history checkout (fetch-depth: 0) can take longer than a shallow one, and now and then its git fetch stalls.
+      # The first attempt gets three minutes; if it fails or times out, the workspace is cleared and
+      # the checkout runs once more, also with three minutes. A second failure fails the job.
+      - name: Checkout
+        id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 3
+        continue-on-error: true
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # Outside a container the runner stops the step's own processes on a timeout; the cleanup
+      # still stops any checkout or git process left behind, and empties the workspace.
+      - name: Clear the failed checkout
+        if: steps.checkout.outcome == 'failure'
+        timeout-minutes: 1
+        run: |
+          set -euo pipefail
+          for dir in /proc/[0-9]*; do
+            cmd=$(tr '\0' ' ' 2>/dev/null < "$dir/cmdline") || continue
+            case "$cmd" in
+              */actions/checkout/*/dist/index.js*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
+            esac
+          done
+          for dir in /proc/[0-9]*; do
+            comm=$(cat "$dir/comm" 2>/dev/null) || continue
+            case "$comm" in
+              git | git-*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
+            esac
+          done
+          find "$GITHUB_WORKSPACE" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+          rm -f "$RUNNER_TEMP"/git-credentials-*.config
+      - name: Retry checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 3
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -976,7 +1592,41 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # A checkout here takes seconds, but now and then its git fetch stalls for over ten minutes.
+      # The first attempt gets one minute; if it fails or times out, the workspace is cleared and
+      # the checkout runs once more, also with one minute. A second failure fails the job.
+      - name: Checkout
+        id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 1
+        continue-on-error: true
+        with:
+          persist-credentials: false
+      # Outside a container the runner stops the step's own processes on a timeout; the cleanup
+      # still stops any checkout or git process left behind, and empties the workspace.
+      - name: Clear the failed checkout
+        if: steps.checkout.outcome == 'failure'
+        timeout-minutes: 1
+        run: |
+          set -euo pipefail
+          for dir in /proc/[0-9]*; do
+            cmd=$(tr '\0' ' ' 2>/dev/null < "$dir/cmdline") || continue
+            case "$cmd" in
+              */actions/checkout/*/dist/index.js*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
+            esac
+          done
+          for dir in /proc/[0-9]*; do
+            comm=$(cat "$dir/comm" 2>/dev/null) || continue
+            case "$comm" in
+              git | git-*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
+            esac
+          done
+          find "$GITHUB_WORKSPACE" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+          rm -f "$RUNNER_TEMP"/git-credentials-*.config
+      - name: Retry checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 1
         with:
           persist-credentials: false
       - name: osv-scanner
@@ -993,7 +1643,42 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # A full-history checkout (fetch-depth: 0) can take longer than a shallow one, and now and then its git fetch stalls.
+      # The first attempt gets three minutes; if it fails or times out, the workspace is cleared and
+      # the checkout runs once more, also with three minutes. A second failure fails the job.
+      - name: Checkout
+        id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 3
+        continue-on-error: true
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # Outside a container the runner stops the step's own processes on a timeout; the cleanup
+      # still stops any checkout or git process left behind, and empties the workspace.
+      - name: Clear the failed checkout
+        if: steps.checkout.outcome == 'failure'
+        timeout-minutes: 1
+        run: |
+          set -euo pipefail
+          for dir in /proc/[0-9]*; do
+            cmd=$(tr '\0' ' ' 2>/dev/null < "$dir/cmdline") || continue
+            case "$cmd" in
+              */actions/checkout/*/dist/index.js*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
+            esac
+          done
+          for dir in /proc/[0-9]*; do
+            comm=$(cat "$dir/comm" 2>/dev/null) || continue
+            case "$comm" in
+              git | git-*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
+            esac
+          done
+          find "$GITHUB_WORKSPACE" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+          rm -f "$RUNNER_TEMP"/git-credentials-*.config
+      - name: Retry checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 3
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -1038,7 +1723,41 @@ jobs:
       # renovate: datasource=docker depName=rhysd/actionlint
       ACTIONLINT_IMAGE: rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # A checkout here takes seconds, but now and then its git fetch stalls for over ten minutes.
+      # The first attempt gets one minute; if it fails or times out, the workspace is cleared and
+      # the checkout runs once more, also with one minute. A second failure fails the job.
+      - name: Checkout
+        id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 1
+        continue-on-error: true
+        with:
+          persist-credentials: false
+      # Outside a container the runner stops the step's own processes on a timeout; the cleanup
+      # still stops any checkout or git process left behind, and empties the workspace.
+      - name: Clear the failed checkout
+        if: steps.checkout.outcome == 'failure'
+        timeout-minutes: 1
+        run: |
+          set -euo pipefail
+          for dir in /proc/[0-9]*; do
+            cmd=$(tr '\0' ' ' 2>/dev/null < "$dir/cmdline") || continue
+            case "$cmd" in
+              */actions/checkout/*/dist/index.js*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
+            esac
+          done
+          for dir in /proc/[0-9]*; do
+            comm=$(cat "$dir/comm" 2>/dev/null) || continue
+            case "$comm" in
+              git | git-*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
+            esac
+          done
+          find "$GITHUB_WORKSPACE" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+          rm -f "$RUNNER_TEMP"/git-credentials-*.config
+      - name: Retry checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 1
         with:
           persist-credentials: false
       - name: actionlint
@@ -1067,7 +1786,41 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # A checkout here takes seconds, but now and then its git fetch stalls for over ten minutes.
+      # The first attempt gets one minute; if it fails or times out, the workspace is cleared and
+      # the checkout runs once more, also with one minute. A second failure fails the job.
+      - name: Checkout
+        id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 1
+        continue-on-error: true
+        with:
+          persist-credentials: false
+      # Outside a container the runner stops the step's own processes on a timeout; the cleanup
+      # still stops any checkout or git process left behind, and empties the workspace.
+      - name: Clear the failed checkout
+        if: steps.checkout.outcome == 'failure'
+        timeout-minutes: 1
+        run: |
+          set -euo pipefail
+          for dir in /proc/[0-9]*; do
+            cmd=$(tr '\0' ' ' 2>/dev/null < "$dir/cmdline") || continue
+            case "$cmd" in
+              */actions/checkout/*/dist/index.js*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
+            esac
+          done
+          for dir in /proc/[0-9]*; do
+            comm=$(cat "$dir/comm" 2>/dev/null) || continue
+            case "$comm" in
+              git | git-*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
+            esac
+          done
+          find "$GITHUB_WORKSPACE" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+          rm -f "$RUNNER_TEMP"/git-credentials-*.config
+      - name: Retry checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 1
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
