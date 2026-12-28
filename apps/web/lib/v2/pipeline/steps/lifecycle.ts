@@ -21,6 +21,7 @@ import { homepageOf } from '../request';
 import type { PipelineStore } from '../store';
 import type { StepDeps } from './deps';
 import { releaseOfRows } from './batches';
+import { storeRecheckOriginals } from './history';
 import { progressOf } from './progress';
 import { iso, pathOf } from './stored';
 
@@ -71,6 +72,8 @@ export function lifecycleSteps(
         deps.discover,
       );
       await putJson(deps.evidence, pathOf(event, 'seeds'), seeds);
+      // Issue #627: on a re-check with the repair history on, the pages its fixes were found on.
+      await storeRecheckOriginals(deps, event);
       const at = deps.now();
       const discovered = { sitemap_urls: sitemapUrls, robots_txt: robotsTxt };
       await deps.store.progress(

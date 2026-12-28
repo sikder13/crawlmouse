@@ -77,13 +77,14 @@ export async function otherCheck(
 }
 
 /**
- * The deps a replay is given: its store, evidence, database and clock. Reading any other (the worker,
- * discovery, the render, the ledger) throws, so a step that crawled, rendered or built would fail.
+ * The deps a replay is given: its store, evidence, database and clock, and settings that are all unset
+ * (the save reads V2_REPAIR_HISTORY, issue #627). Reading any other (the worker, discovery, the
+ * render, the ledger, the repair history) throws, so a step that crawled, rendered or built would fail.
  */
 export const replayDeps = (
   given: Pick<StepDeps, 'store' | 'evidence' | 'persistDb' | 'now'>,
 ): StepDeps =>
-  new Proxy(given as StepDeps, {
+  new Proxy({ env: {}, ...given } as StepDeps, {
     get(target, key) {
       if (!(key in target)) throw new Error(`a replay does not use deps.${String(key)}`);
       return target[key as keyof StepDeps];

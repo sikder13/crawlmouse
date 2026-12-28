@@ -67,6 +67,7 @@ import { CRAWL_USER_AGENT } from './discover';
 import { supabaseEvidenceStore } from './evidence';
 import { expireUnkept, purgeRemoved, settleKept, type ExpireDeps } from './expire';
 import { supabaseExpireStore } from './expire-store';
+import { supabaseRepairHistoryStore } from './history-store';
 import { supabaseKeepStore } from './keep-store';
 import { supabasePersistDb } from './persist';
 import {
@@ -87,7 +88,10 @@ import { supabasePipelineStore, type PipelineStore } from './store';
 type Env = Readonly<Record<string, string | undefined>>;
 
 /** The stores a check's steps read and write. */
-export type StepStores = Pick<StepDeps, 'store' | 'evidence' | 'persistDb' | 'ledger'> & {
+export type StepStores = Pick<
+  StepDeps,
+  'store' | 'evidence' | 'persistDb' | 'ledger' | 'history'
+> & {
   /** The durable daily render budget, per check. */
   renderBudget?: (checkId: string) => DailyBudget;
 };
@@ -116,6 +120,7 @@ export const SERVICE_WIRING: Wiring = {
       evidence: supabaseEvidenceStore(sb),
       persistDb: supabasePersistDb(sb),
       ledger: { put: (checkId, draft) => putLedgerDraft(sb, checkId, draft) },
+      history: supabaseRepairHistoryStore(sb),
       renderBudget: (checkId) => supabaseRenderBudget(sb, checkId),
     };
   },
@@ -236,6 +241,7 @@ export function stepDeps(env: Env, stores: StepStores): StepDeps {
     evidence: stores.evidence,
     persistDb: stores.persistDb,
     ledger: stores.ledger,
+    history: stores.history,
     worker: () => workerClientFromEnv(env),
     now: Date.now,
     // 32 characters of [A-Za-z0-9_-], which the worker's nonce rule takes.

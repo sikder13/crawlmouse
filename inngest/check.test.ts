@@ -431,7 +431,8 @@ describe('runCheck: claim', () => {
     }
     await runCheck({ event: { data: EVENT }, step: step.tools, runId: 'r' }, fake.steps);
     expect(seen.length).toBeGreaterThan(6);
-    for (const e of seen) expect(e).toEqual({ ...EVENT, ...site });
+    // The request named no account, which the claim's account would otherwise hide (issue #627).
+    for (const e of seen) expect(e).toEqual({ ...EVENT, ...site, keptLater: true });
     expect(step.events.at(-1)!.payload).toMatchObject({
       name: 'check.finished',
       data: { siteId: EVENT.siteId, accountId: site.accountId },
@@ -878,6 +879,23 @@ describe('runCheck: a partial check that continues later (R1)', () => {
         data: { ...EVENT, continuation: { n: 2, firstBatch: 8 } },
       },
     });
+  });
+
+  // Issue #627: the claim writes the site's account over the request's null, so the event says that no
+  // account kept the site when the check was requested, for every run that follows.
+  it('says that a site was kept only after its check was requested, and carries it on', async () => {
+    const kept: ClaimedSite = { ...SITE_OF_EVENT, accountId: DB_SITE };
+    const dataOf = async (event: CheckRequested, site: ClaimedSite) => {
+      const { events } = await drive({ build: DEFER, site }, T0, event);
+      return (events.at(-1)!.payload as { data: CheckRequested }).data;
+    };
+    const first = await dataOf(EVENT, kept);
+    expect(first).toMatchObject({ accountId: DB_SITE, keptLater: true });
+    // The continuation's event names the account, and still says it came later.
+    expect((await dataOf(first, kept)).keptLater).toBe(true);
+
+    expect('keptLater' in (await dataOf(EVENT, SITE_OF_EVENT))).toBe(false);
+    expect('keptLater' in (await dataOf({ ...EVENT, accountId: DB_SITE }, kept))).toBe(false);
   });
 
   it('carries a retried run’s check into its continuation without the retry', async () => {

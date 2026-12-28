@@ -42,12 +42,14 @@ import {
 import type { CheckSteps } from '../../../../../../inngest/check';
 import { CheckFailure, type CheckOwner } from '../../../../../../inngest/check-events';
 import { storeLedgerDraft } from '../../ledger/draft-step';
+import { repairHistoryEnabled } from '../../repair-history';
 import { withCarriedPackets } from '../carried-packets';
 import { getJson, putJson } from '../evidence';
 import { PIECE_CUT, pageVantage, persistStep, readOfFixes, type PieceCut } from '../persist';
 import type { FixRead, PageVantage, PersistInput } from '../types';
 import type { StepDeps } from './deps';
 import { fullRenderGranted, storedFullRenderSummary } from './full-render';
+import { generationsForBuild, keptAtRequest, recheckOriginals, saveHistory } from './history';
 import { renderEndsAt } from './time';
 import {
   assembledSoFar,
@@ -71,14 +73,25 @@ export interface StoredBuilt {
    * by; absent on a check built before it was stored.
    */
   cut?: PieceCut;
+  /**
+   * What the save needs besides `built.repair_history` to write the repair history (steps/history.ts):
+   * whether an account kept the site when the check was requested. Absent on a check built without it.
+   */
+  history?: { kept_at_request: boolean };
 }
 
-/** The stored built check of `check`, as the writer takes it. */
-export async function storedPersistInput(
+const loadStoredBuilt = async (
   evidence: StepDeps['evidence'],
   check: CheckOwner,
-): Promise<PersistInput> {
-  const stored = (await getJson(evidence, pathOf(check, 'built'))) as StoredBuilt;
+): Promise<StoredBuilt> => (await getJson(evidence, pathOf(check, 'built'))) as StoredBuilt;
+
+/** The stored built check of `check`, as the writer takes it. */
+export const storedPersistInput = async (
+  evidence: StepDeps['evidence'],
+  check: CheckOwner,
+): Promise<PersistInput> => persistInputOf(await loadStoredBuilt(evidence, check), check);
+
+function persistInputOf(stored: StoredBuilt, check: CheckOwner): PersistInput {
   return {
     built: stored.built,
     vantage: new Map(stored.vantage),
@@ -104,10 +117,12 @@ export function finishSteps(
       ]);
       const { assembled } = await assembledSoFar(deps, event, seeds, results);
       const sampled = sample(assembled);
-      const [fixes, previous, check] = await Promise.all([
+      const [fixes, previous, check, originals] = await Promise.all([
         deps.store.fixes(event.siteId),
         deps.store.previousGraded(event.siteId, event.checkId),
         deps.store.check(event.checkId),
+        // Issue #627: the original pages of the rendered fixes, on a re-check that asks for them.
+        recheckOriginals(deps, event),
       ]);
       const states = previous ? await deps.store.pageStates(previous.check.id) : new Map();
       // Each rendered page is read on the worker's reader thread, which stops a read at its deadline
@@ -132,6 +147,7 @@ export function finishSteps(
         {
           readablePoint: isReadablePoint(check.grade_version),
           fairRules: isFairRules(check.grade_version),
+          originals: originals.render,
         },
       );
       // R2: the render runs, with the pages it may render as its total; the crawler tests are done.
@@ -213,7 +229,11 @@ export function finishSteps(
           ? Promise.resolve(undefined)
           : storedFullRenderSummary(deps, event),
       ]);
-      const events = await deps.store.fixEvents(fixes.map((f) => f.id));
+      const [events, generations] = await Promise.all([
+        deps.store.fixEvents(fixes.map((f) => f.id)),
+        // Issue #627: undefined with the repair history off, on an unkept site or on a failed read.
+        generationsForBuild(deps, check.id, site.account_id, fixes),
+      ]);
       const now = iso(deps.now());
 
       timer.end('load');
@@ -244,6 +264,7 @@ export function finishSteps(
           events,
           lineage: { engine_sha: sha, worker_release: release },
           now,
+          ...(generations === undefined ? {} : { repair_history: generations }),
         },
         (phase) => timer.end(phase),
       );
@@ -301,6 +322,9 @@ export function finishSteps(
         vantage: [...vantage],
         read: readOfFixes(fixes, events),
         cut: PIECE_CUT,
+        ...(generations === undefined
+          ? {}
+          : { history: { kept_at_request: keptAtRequest(event) } }),
       };
       await putJson(deps.evidence, pathOf(event, 'built'), stored);
       await storeLedgerDraft(deps.ledger, deps.env, {
@@ -314,19 +338,26 @@ export function finishSteps(
 
     // One step of rows from piece `from`; the last step finishes the check (F-330, persistStep).
     // A big save's step answers its lease for the next, or that it waits its turn (issue #574).
+    // Issue #627: with the repair history on, that last step then writes the history, in requests of
+    // its own; a failure there is logged and the check stays saved.
     async persist(event, from = 0, restarted = false, lease) {
-      const step = await persistStep(
-        deps.persistDb,
-        await storedPersistInput(deps.evidence, event),
-        { from, restarted, lease },
-      );
-      return step.next === null
-        ? { written: step.outcome.written, next: null }
-        : { written: false, ...step };
+      const stored = await loadStoredBuilt(deps.evidence, event);
+      const step = await persistStep(deps.persistDb, persistInputOf(stored, event), {
+        from,
+        restarted,
+        lease,
+      });
+      if (step.next !== null) return { written: false, ...step };
+      await saveHistory(deps, event, stored, step.outcome.written);
+      return { written: step.outcome.written, next: null };
     },
 
     async finalize(event) {
-      await deps.evidence.remove([pathOf(event, 'built'), pathOf(event, 'crawl-plan')]);
+      await deps.evidence.remove([
+        pathOf(event, 'built'),
+        pathOf(event, 'crawl-plan'),
+        ...(repairHistoryEnabled(deps.env) ? [pathOf(event, 'recheck-originals')] : []),
+      ]);
       return {};
     },
   };

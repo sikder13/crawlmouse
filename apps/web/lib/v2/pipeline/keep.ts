@@ -74,6 +74,7 @@ export function objectNames(batches: readonly number[]): EvidenceName[] {
   return [
     'seeds',
     'crawl-plan',
+    'recheck-originals',
     'render',
     'render-full',
     'render-full-progress',

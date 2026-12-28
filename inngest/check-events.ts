@@ -20,6 +20,12 @@ export type CheckRequested = {
   pageCap: number;
   requestedByUserId?: string;
   /**
+   * No account kept the site when the check was requested, and one did when a run claimed it: the claim
+   * writes the site's account over the request's null (check.ts), and this is what is left of it.
+   * Absent on every other check. The repair history reads it (issue #627).
+   */
+  keptLater?: true;
+  /**
    * F-260: this run is the check's one retry, after a worker deploy failed its first run. Its batches
    * are numbered from `firstBatch`, past every batch the first run posted: the worker keeps a result
    * for an hour under (check, batch number), and would hand an earlier number's back as posted.

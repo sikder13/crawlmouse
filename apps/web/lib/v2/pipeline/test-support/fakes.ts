@@ -287,7 +287,7 @@ export function memoryStore(site: Site, checks: Check[], now: () => string) {
       return true;
     },
   };
-  return { store, rows, batches, fullRenders, tiers };
+  return { store, rows, batches, fullRenders, tiers, fixes, events };
 }
 
 /**
