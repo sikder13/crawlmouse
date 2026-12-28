@@ -37,6 +37,11 @@ export interface DecisionView {
   confidence: string | null;
   /** The pages tested as the crawlers, of the pages found, drawn as the coverage line. */
   coverage: CoverageView;
+  /**
+   * "Read 6 of 2,473 pages", which an audit the site refused says in place of the coverage line: its
+   * crawler tests may have been skipped while pages were read (S-610). Null for any other audit.
+   */
+  read: string | null;
   /** What a sample under MIN_GRADEABLE_PAGES pages means, in plain words; null for a larger one. */
   smallSample: string | null;
   /** Each AI crawler the check tested, in the check's order. */
@@ -136,6 +141,7 @@ export function decisionOf(
     verdict: verdictOf(first),
     confidence: TICKET_COPY.confidence(verdictConfidence(check, top)),
     coverage,
+    read: null,
     smallSample: smallSampleWords(coverage),
     access: accessStrip(check),
   };

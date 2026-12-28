@@ -14,6 +14,7 @@ import { smallSampleWords, type DecisionView } from './decision';
 import { jobsOf } from './jobs';
 import { AI_READABILITY_LABEL } from './result-constants';
 import type { CoverageView, DoorView, GradeView, PillState, ResultView } from './result';
+import { SCREEN_SIGNALS, SIGNAL_NAMES, screenSignals, type ScreenSignal } from './screen-signals';
 import { shortList, shortUrl, type ShortList } from './segment/links-facts';
 
 const pagesWord = (n: number) => `${count(n)} ${plural(n, 'page', 'pages')}`;
@@ -162,11 +163,15 @@ export function testedCoverage(d: ViewDataset, check: Check): CoverageView {
   return { tested, total: c.pages_discovered, groups };
 }
 
-/** The decision block: the finding the pages read lead with, no confidence, and what was tested. */
+/**
+ * The decision block: the finding the pages read lead with, no confidence, how many pages were read
+ * (`read`, the headline's count) and what each crawler was tested on.
+ */
 export function refusedDecision(
   check: Check,
   first: ResultView['first'],
   coverage: CoverageView,
+  read: number,
 ): DecisionView {
   return {
     verdict:
@@ -175,6 +180,7 @@ export function refusedDecision(
         : first.title,
     confidence: null,
     coverage,
+    read: `Read ${count(read)} of ${pagesWord(check.coverage!.pages_discovered)}`,
     smallSample: smallSampleWords(coverage),
     access: check.crawlers.filter(isAi).map((c) => {
       const { words, state } = testedOf(c);
@@ -239,6 +245,45 @@ const CONTENT_WORDS = [
   ['question_headings', 'Headings phrased as questions'],
   ['schema_with_description', 'Schema present'],
 ] as const;
+
+/** Where a signal is looked for, after "found" or "not found"; the others are each one address. */
+const SIGNAL_PLACE: Partial<Record<ScreenSignal, string>> = {
+  schema_org: 'on the pages read',
+  content_signals: 'in robots.txt',
+};
+
+/**
+ * The agent-readiness section: what was found where we looked, and which signals were not tested. No
+ * count of signals present and no line on which of them count: both would be said of the site. A signal
+ * the check could not determine, or did not record, was not tested; with none of those that count
+ * towards the grade determined, the pill says that.
+ */
+function signalsDoor(check: Check, door: DoorView, read: number): DoorView {
+  const known = screenSignals(check).filter((s) => s.state !== 'indeterminate');
+  const untested = SCREEN_SIGNALS.filter((k) => !known.some((s) => s.signal === k));
+  return {
+    ...door,
+    pill: {
+      state: 'neutral',
+      label: known.some((s) => s.counts_toward_grade) ? `${pagesWord(read)} read` : 'not tested',
+    },
+    body: [
+      ...known.map(
+        (s) =>
+          `${SIGNAL_NAMES[s.signal]}: ${s.state === 'detected' ? 'found' : 'not found'} ${SIGNAL_PLACE[s.signal] ?? 'at its address'}.`,
+      ),
+      untested.length ? `Not tested: ${listOf(untested.map((k) => SIGNAL_NAMES[k]))}.` : null,
+    ]
+      .filter(Boolean)
+      .join(' '),
+    footer: 'Checked by fetch',
+    coverage: {
+      read: known.length
+        ? `Looked for ${known.length} of ${SCREEN_SIGNALS.length} signals, only in what was read`
+        : 'No signal was tested',
+    },
+  };
+}
 
 /**
  * "Everything we checked", each section said of the pages read or tested alone (point d). A section
@@ -315,11 +360,7 @@ export function refusedDoors(
       coverage: { read: `Read ${pagesWord(read.length)}` },
     },
     content,
-    {
-      ...plain(doors.signals),
-      body: `From the pages read and the files we asked for. ${doors.signals.body}`,
-      footer: 'Checked by fetch',
-    },
+    signalsDoor(check, plain(doors.signals), read.length),
     doors.changes,
   ];
 }

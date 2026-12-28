@@ -6,7 +6,7 @@
 import { stoppedAtPageCap, type Check } from '@crawlmouse/types/v2';
 import type { ViewDataset } from '../dataset-lookups';
 import { jobsOfRow } from '../pipeline/rows';
-import { SITE_REFUSED, SITE_STOPPED } from '../sentences';
+import { isRefused, SITE_REFUSED, SITE_STOPPED } from '../sentences';
 import { count } from '../words';
 
 export type Jobs = { crawl: boolean; crawler_tests: boolean };
@@ -31,8 +31,9 @@ export const unfinishedJobs = (j: Jobs): (keyof Jobs)[] =>
 export interface JobLine {
   job: 'crawl' | 'crawler_tests' | 'render';
   label: string;
-  state: 'waiting' | 'running' | 'done' | 'not finished';
-  /** "21 of 38 pages", "21 pages" when the total is not known, null before the job starts. */
+  /** `not tested`: the crawler tests a refused audit skipped (S-610). */
+  state: 'waiting' | 'running' | 'done' | 'not finished' | 'not tested';
+  /** "21 of 38 pages", "21 pages" when the total is not known, null for a job that did not start. */
   count: string | null;
   /** While it runs, "by 15:52 at the latest" or "expected between 15:40 and 15:50"; null otherwise. */
   finish: string | null;
@@ -46,7 +47,9 @@ const UNIT = { crawl: 'pages', crawler_tests: 'pages tested', render: 'pages ren
  * check reads `progress.jobs`; an ended one reads `coverage.jobs` (R3), so a job its check did not
  * finish says so, with the count its coverage kept. `clock` formats an instant for the reader.
  * `notFound` is the addresses that answered 404 or 410: crawled, but not pages, so they come off both
- * sides of the crawl's count as the result page's crawled line takes them off.
+ * sides of the crawl's count as the result page's crawled line takes them off. An audit the site refused
+ * does not run its crawler tests after the stop (S-610): with no page tested, they were not tested,
+ * rather than not finished, and have no count.
  */
 export function jobLinesOf(
   d: ViewDataset,
@@ -66,6 +69,7 @@ export function jobLinesOf(
     : d.page_results.filter(
         (p) => p.check_id === check.id && p.sampled && p.crawlers_reached !== null,
       ).length;
+  const skipped = isRefused(check) && tested === 0;
   return [
     {
       job: 'crawl',
@@ -77,8 +81,8 @@ export function jobLinesOf(
     {
       job: 'crawler_tests',
       label: LABEL.crawler_tests,
-      state: done.crawler_tests ? 'done' : 'not finished',
-      count: `${tested} of ${c.pages_sampled} ${UNIT.crawler_tests}`,
+      state: skipped ? 'not tested' : done.crawler_tests ? 'done' : 'not finished',
+      count: skipped ? null : `${tested} of ${c.pages_sampled} ${UNIT.crawler_tests}`,
       finish: null,
     },
   ];

@@ -41,7 +41,7 @@ import {
 } from './section-measured';
 import { CRAWL_USER_AGENT } from '../help/pinned';
 import { ACCOUNT_ACTIONS, ACCOUNT_NAV } from './account-actions';
-import { SCREEN_SIGNALS, screenSignals, type ScreenSignal } from './screen-signals';
+import { SCREEN_SIGNALS, SIGNAL_NAMES, screenSignals, type ScreenSignal } from './screen-signals';
 import { dateTimeUtc, dayTimeUtc, listOf, listSome, percent, templateNoun } from '../format';
 import { toneOf } from '../letters';
 import type { LayoutNode, Point } from '../map-layout';
@@ -352,16 +352,6 @@ const SECTIONS: Record<string, FixSection> = {
   withoutJs: 'without_js',
   structure: 'structure',
   content: 'content',
-};
-
-const SIGNAL_NAMES: Record<ScreenSignal, string> = {
-  schema_org: 'Schema',
-  content_signals: 'Content Signals',
-  web_bot_auth: 'Web Bot Auth',
-  llms_txt: 'llms.txt',
-  mcp_server_card: 'MCP server card',
-  markdown_negotiation: 'markdown negotiation',
-  agent_skills_index: 'agent skills index',
 };
 
 /**
@@ -1802,7 +1792,7 @@ export function resultView(
     grades,
     decision: {
       ...(refused
-        ? refusedDecision(check, first, sampled)
+        ? refusedDecision(check, first, sampled, read)
         : decisionOf(check, first, top ?? null, sampled)),
       ...(shell && {
         verdict: `${count(shell.raw_words)} of ${count(shell.rendered_words)} ${plural(shell.rendered_words, 'word', 'words')} ${plural(shell.raw_words, 'is', 'are')} in the HTML. The content appears only after JavaScript runs.`,
