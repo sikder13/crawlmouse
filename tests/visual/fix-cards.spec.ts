@@ -10,6 +10,7 @@ import { openPreview } from './pages';
  *   (`[data-v2-fix-retest]`), on Pro.
  * - `?state=resolved`: the proof card (`[data-v2-fix-proof-card]`) of a fix a re-check verified.
  * - `?state=reopened`: the proof card of a fix a re-check found again ("Not fixed yet").
+ * - `?state=found-again`: the same fix's proof card on the audit before that re-check (#617).
  * - `?state=locked`: the proof card on Free, on a site with two proven fixes.
  *
  * Each card is snapshotted at 390 and 1280 px, light and dark, after the body's canvas (the v2
@@ -31,6 +32,7 @@ const SHOTS = [
   { state: 'open', selector: '[data-v2-fix-retest]', name: 'fix-retest' },
   { state: 'resolved', selector: '[data-v2-fix-proof-card]', name: 'fix-proof-resolved' },
   { state: 'reopened', selector: '[data-v2-fix-proof-card]', name: 'fix-proof-reopened' },
+  { state: 'found-again', selector: '[data-v2-fix-proof-card]', name: 'fix-proof-found-again' },
   { state: 'locked', selector: '[data-v2-fix-proof-card]', name: 'fix-proof-locked' },
 ] as const;
 
