@@ -58,6 +58,9 @@ const ENDED: readonly CheckStatus[] = ['finished', 'partial', 'failed'];
  *
  * `measured` is not "fully measured": a graded check whose `refusal.unevaluable` lists triggers could
  * not evaluate those refusal conditions, and the triggers stay on the grade's `refusal`.
+ *
+ * It mirrors the generated column, which does not read the grade's own `withheld`: a reader that needs
+ * to know whether the grade is withheld reads that field as well.
  */
 export function technicalSeoStatus(check: {
   status: CheckStatus;

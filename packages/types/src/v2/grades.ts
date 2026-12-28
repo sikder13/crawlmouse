@@ -4,6 +4,8 @@
  * TechnicalSeo reuses the v1 grade shape: `score`, `grade`, `breakdown` and `refusal` keep their v1
  * names and keys (camelCase inside `breakdown` and `refusal`), pinned to the v1 types by
  * v1-pins.test.ts. The contract carries no weights: how the score is computed is the engine's.
+ * `withheld` is optional: absent or false, the grade is shown as stored; true, it is withheld, and a
+ * reader takes it through `technicalSeoShown`.
  *
  * AiReadability is new: four components with fixed maxima (Access 40 / Readable 30 / Quotable 20 /
  * Signals 10) and a total. It is withheld when a component could not be measured (FACTS I4 for Access):
@@ -46,13 +48,35 @@ export const TechnicalSeoSchema = z
     refusal: RefusalDecisionSchema,
     /** The site-structure sub-score (0..100) shown on its own on the Structure section. */
     site_structure_score: ScoreSchema.nullable(),
+    /** The grade is withheld: no reader shows its letter, score or structure sub-score. */
+    withheld: z.boolean().optional(),
   })
   .check(
     rules((t, rule) => {
+      const refused = t.refusal?.refused === true;
       rule.exactlyWhen('score_grade_pair', t.score === null, t.grade === null);
-      rule.exactlyWhen('refusal_score', t.refusal?.refused === true, t.score === null);
+      // A withheld grade that was not refused may hold its score or not: readers go by `withheld`.
+      if (refused || t.withheld !== true) {
+        rule.exactlyWhen('refusal_score', refused, t.score === null);
+      }
     }),
   );
+
+/**
+ * A stored Technical SEO grade as a reader may show it: with `withheld` true, no letter, no score and
+ * no structure sub-score, whatever is stored beside it; otherwise the stored object itself.
+ */
+export function technicalSeoShown<
+  T extends {
+    withheld?: boolean | undefined;
+    score: number | null;
+    grade: string | null;
+    site_structure_score: number | null;
+  },
+>(t: T | null): T | null {
+  if (t?.withheld !== true) return t;
+  return { ...t, score: null, grade: null, site_structure_score: null };
+}
 
 /** The scores a component could take, within its maximum. */
 function rangeOf(max: number) {

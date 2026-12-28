@@ -45,6 +45,7 @@ import {
   PageResultSchema,
   ReportSchema,
   SiteSchema,
+  technicalSeoShown,
   TechnicalSeoSchema,
   TimestampSchema,
   UsageEventSchema,
@@ -2294,6 +2295,57 @@ describe('CC-12b contract additions', () => {
     expect(AccessTestSchema.safeParse({ ...t, method: null, http_version: null }).success).toBe(
       true,
     );
+  });
+});
+
+describe('a Technical SEO grade stored withheld (S-631)', () => {
+  const given = () => finished().technical_seo!;
+  const EMPTY = { score: null, grade: null, site_structure_score: null };
+  const parses = (t: unknown) =>
+    TechnicalSeoSchema.safeParse(t).success &&
+    CheckSchema.safeParse({ ...finished(), technical_seo: t }).success;
+
+  it('parses without the field, and is shown as it is stored', () => {
+    const t = given();
+    expect('withheld' in t).toBe(false);
+    expect(parses(t)).toBe(true);
+    expect(technicalSeoShown(t)).toBe(t);
+    expect(t.grade).not.toBeNull();
+  });
+
+  it('parses with withheld true, whether its letter and score are stored or null', () => {
+    for (const t of [
+      { ...given(), withheld: true },
+      { ...given(), ...EMPTY, withheld: true },
+    ]) {
+      expect(parses(t)).toBe(true);
+      expect(technicalSeoShown(t)).toEqual({ ...given(), ...EMPTY, withheld: true });
+    }
+  });
+
+  it('withheld false reads as absent: the grade is shown, and needs its score', () => {
+    const t = { ...given(), withheld: false };
+    expect(parses(t)).toBe(true);
+    expect(technicalSeoShown(t)).toBe(t);
+    expect(parses({ ...t, ...EMPTY })).toBe(false);
+  });
+
+  it('still rejects a letter without a score, a refused grade with one, and a non-boolean', () => {
+    const t = { ...given(), withheld: true };
+    expect(parses({ ...t, score: null })).toBe(false);
+    expect(
+      parses({ ...t, refusal: { ...t.refusal, refused: true, triggers: ['nothing_read'] } }),
+    ).toBe(false);
+    for (const withheld of [null, 'true', 1]) expect(parses({ ...t, withheld })).toBe(false);
+  });
+
+  it('still rejects an unknown key, with the field and without it', () => {
+    expect(parses({ ...given(), withheld_reasons: [] })).toBe(false);
+    expect(parses({ ...given(), withheld: true, hidden: true })).toBe(false);
+  });
+
+  it('a check with no Technical SEO grade has none to show', () => {
+    expect(technicalSeoShown(null)).toBeNull();
   });
 });
 

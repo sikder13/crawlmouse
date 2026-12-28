@@ -227,6 +227,7 @@ Fixture collection: `checks`.
 | `technical_seo.refusal.confidenceCapped`       | `boolean`              | no   |                    |                     |
 | `technical_seo.refusal.unevaluable`            | `RefusalTrigger[]`     | no   |                    |                     |
 | `technical_seo.site_structure_score`           | `number`               | yes  |                    | Final-Seg-Structure |
+| `technical_seo.withheld`                       | `boolean`              | no   |                    | Final-Result        |
 | `ai_readability`                               | `one of 2 variants`    | yes  |                    |                     |
 | `ai_readability.withheld`                      | `false`                | no   | `withheld = false` |                     |
 | `ai_readability.withheld_reasons`              | `WithheldReason[]`     | no   | `withheld = false` |                     |
@@ -1420,6 +1421,7 @@ What limited a batch, once each; `kind` names the variant.
 | Check                | `signals[].recommendation_class`       | PR #48               |
 | Check                | `stack.frontend.framework`             | PR #49               |
 | Check                | `technical_seo.site_structure_score`   | Final-Seg-Structure  |
+| Check                | `technical_seo.withheld`               | Final-Result         |
 | Check                | `structure`                            | Final-Seg-Structure  |
 | Check                | `without_js`                           | Final-Seg-JS         |
 | Check                | `content`                              | Final-Seg-Content    |
@@ -1598,7 +1600,7 @@ Every rule a schema enforces beyond shape, from `rules.ts`. A two-way rule ("X e
 | `check_result_link`         | the result link expires after it is sent                                                                                                                                                            | one way   |
 | `i4_withheld`               | AI readability is withheld when fewer than two scored crawlers were measured (I4)                                                                                                                   | one way   |
 | `score_grade_pair`          | score and grade are both present or both null                                                                                                                                                       | both ways |
-| `refusal_score`             | a refused grade has no score; a given one has                                                                                                                                                       | both ways |
+| `refusal_score`             | a refused grade has no score; one neither refused nor withheld has                                                                                                                                  | both ways |
 | `total_sum`                 | total is the sum of the components it is from (all four, or those total_from names, scaled to 100)                                                                                                  | one way   |
 | `withheld_reasons`          | a withheld grade names why, and a given one names no reason                                                                                                                                         | both ways |
 | `component_range`           | a component without a score carries the range it could take, and a scored one none                                                                                                                  | both ways |
