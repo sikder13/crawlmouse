@@ -144,8 +144,9 @@ fast checks pass. The screenshot shards are not combined, and light mode, dark m
 
 Inside an open gate `.github/workflows/scripts/changes.mjs` gives two answers. The visual jobs run
 when a file the branch changed is on its `VISUAL` list (screen code, styles, copy, fixtures,
-snapshots and the visual harness, the install and gate files, `packages/engine`, `packages/types`
-and `packages/timing`); otherwise they are skipped and `visual` passes. security-browser and
+snapshots and the visual harness, the install and gate files, `packages/engine`, `packages/types`,
+`packages/timing`, and the mail, theme, map, motion, blog, content and data modules that shape
+what the screens draw); otherwise they are skipped and `visual` passes. security-browser and
 zap-baseline keep the rule from CC-REPO (`docs/specs/v2/repo-private.md`, D6): they are skipped
 only when every file the branch changed is on the reviewed skip list. A docs-only branch with an
 open pull request therefore costs the cheap jobs only. On main both run.
