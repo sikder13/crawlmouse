@@ -14,6 +14,7 @@ import { mapDrawing, type MapDrawing } from '../map';
 import type { CoverageView, DoorView } from '../result';
 import { sectionFixes, type SectionFixesView } from './fixes';
 import { segmentFrame, type SegmentFrame, type SegmentOptions } from './frame';
+import { indexingView, type IndexingView } from './indexing';
 import type { ViewDataset } from '../../fixtures';
 
 export interface OrphanRow {
@@ -54,6 +55,8 @@ export interface StructureView {
     unlisted: string | null;
     notes: string[];
   };
+  /** What the audit read that can keep a page out of search (issue #532). */
+  indexing: IndexingView;
   fixes: SectionFixesView;
   keep: { title: string; sub: string } | null;
 }
@@ -248,7 +251,8 @@ export function structureView(
     throw new Error(`Check ${check.id} has no structure; the segments show graded checks`);
   }
   const frame = segmentFrame(d, checkId, 'structure', options);
-  const rows = d.page_results.filter((p) => p.check_id === check.id && p.is_orphan);
+  const pages = d.page_results.filter((p) => p.check_id === check.id);
+  const rows = pages.filter((p) => p.is_orphan);
   const score = check.technical_seo?.site_structure_score ?? null;
   const measured = sectionMeasured(check, 'structure');
   const known = (value: string) => (measured ? value : '—');
@@ -284,6 +288,7 @@ export function structureView(
     },
     map: mapView(check, drawing, options.hrefs?.map?.all ?? '#'),
     orphans: { ...orphanTable(check, rows), explorerHref: options.hrefs?.map?.hubs ?? '#' },
+    indexing: indexingView(check, pages),
     fixes: sectionFixes(d, check, 'structure', options.plan),
     keep: frame.keptUntil
       ? {

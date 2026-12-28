@@ -7,6 +7,20 @@ const orphans = (d: FixtureDataset) =>
 const page = (d: FixtureDataset, path: string) =>
   d.page_results.find((p) => p.check_id === CHECKS.badFirstAudit && p.url.endsWith(path))!;
 const anchors = (d: FixtureDataset) => d.fixes.find((f) => f.type === 'generic_anchor_text')!;
+const BAD = 'https://example-outfitter.com';
+/** Indexing facts with nothing listed, for the 201 of its 214 pages in the sitemap; the bad site's
+    check was stored without any. */
+const indexing = {
+  sitemap_urls: 201,
+  sitemap_disallowed: { count: 0, urls: [] },
+  noindex_read: 202,
+  noindex_listed: { count: 0, urls: [] },
+};
+const moved = (d: FixtureDataset) => {
+  const p = orphans(d)[0]!;
+  p.final_url = `${BAD}/collections/tents`;
+  p.redirect = { hops: [{ from: p.url, status: 301, location: p.final_url }], loop: false };
+};
 
 export const STRUCTURE_PERTURB: PerturbTable = {
   'structure-verdict': {
@@ -131,6 +145,125 @@ export const STRUCTURE_PERTURB: PerturbTable = {
       {
         change: (_, d) => (orphans(d)[0]!.sitemap_lastmod = '2026-09-20'),
         expect: { structure: ['20 Sep 2026'] },
+      },
+    ],
+  },
+  'structure-indexing': {
+    'checks[].coverage.indexing.sitemap_urls': [
+      {
+        change: (c) =>
+          (c.coverage!.indexing = {
+            ...indexing,
+            sitemap_urls: 212,
+            sitemap_disallowed: { count: 4, urls: [`${BAD}/private`] },
+          }),
+        expect: { structure: ['Of 212 sitemap addresses, robots.txt keeps 4 from'] },
+      },
+    ],
+    'checks[].coverage.indexing.sitemap_disallowed.count': [
+      {
+        change: (c) =>
+          (c.coverage!.indexing = {
+            ...indexing,
+            sitemap_disallowed: { count: 4, urls: [`${BAD}/private`] },
+          }),
+        expect: { structure: ['Of 201 sitemap addresses, robots.txt keeps 4 from'] },
+      },
+    ],
+    'checks[].coverage.indexing.sitemap_disallowed.urls': [
+      {
+        change: (c) =>
+          (c.coverage!.indexing = {
+            ...indexing,
+            sitemap_disallowed: { count: 1, urls: [`${BAD}/kept-out`] },
+          }),
+        expect: { structure: ['/kept-out'] },
+      },
+    ],
+    'checks[].coverage.indexing.noindex_read': [
+      {
+        change: (c) => (c.coverage!.indexing = { ...indexing, noindex_read: 190 }),
+        expect: { structure: ['0 of 190 homepage and sitemap pages read say noindex.'] },
+      },
+    ],
+    'checks[].coverage.indexing.noindex_listed.count': [
+      {
+        change: (c) =>
+          (c.coverage!.indexing = {
+            ...indexing,
+            noindex_listed: { count: 5, urls: [`${BAD}/hidden`] },
+          }),
+        expect: { structure: ['5 of 202 homepage and sitemap pages read', '/hidden and 4 more'] },
+      },
+    ],
+    'checks[].coverage.indexing.noindex_listed.urls': [
+      {
+        change: (c) =>
+          (c.coverage!.indexing = {
+            ...indexing,
+            noindex_listed: { count: 1, urls: [`${BAD}/asks-to-be-left-out`] },
+          }),
+        expect: { structure: ['/asks-to-be-left-out'] },
+      },
+    ],
+    'page_results[].found_via': [
+      {
+        change: (_, d) => (orphans(d)[0]!.found_via = 'link'),
+        expect: { structure: ['200 of 214 crawled pages are in the sitemap.'] },
+      },
+    ],
+    'page_results[].robots_search': [
+      {
+        change: (_, d) =>
+          (page(d, '/collections/sleep').robots_search = [
+            { ua: 'Googlebot', verdict: 'disallowed_by_robots' },
+            { ua: 'Bingbot', verdict: 'allowed' },
+          ]),
+        expect: {
+          structure: ['robots.txt keeps Googlebot from 1 of 214 pages read.'],
+        },
+      },
+    ],
+    'page_results[].kind': [
+      {
+        change: (_, d) => (page(d, '/collections/sleep').kind = 'utility'),
+        expect: {
+          structure: ['robots.txt allows Bingbot and Googlebot on 213 of 213 pages read.'],
+        },
+      },
+    ],
+    'page_results[].is_html': [
+      {
+        change: (_, d) => (page(d, '/collections/sleep').is_html = false),
+        expect: {
+          structure: ['robots.txt allows Bingbot and Googlebot on 213 of 213 pages read.'],
+        },
+      },
+    ],
+    'page_results[].status_code': [
+      {
+        change: (_, d) => (orphans(d)[0]!.status_code = 404),
+        expect: { structure: ['Of 201 sitemap pages read, 1 is missing (404 or 410).'] },
+      },
+    ],
+    // Both are read together: a hop alone, or a final URL with no hop, is not a move.
+    'page_results[].final_url': [
+      {
+        change: (_, d) => moved(d),
+        expect: { structure: ['Of 201 sitemap pages read, 1 redirects.'] },
+      },
+    ],
+    'page_results[].redirect': [
+      {
+        change: (_, d) => moved(d),
+        expect: { structure: ['Of 201 sitemap pages read, 1 redirects.'] },
+      },
+    ],
+    'page_results[].canonical_declared': [
+      {
+        change: (_, d) =>
+          (orphans(d)[0]!.canonical_declared = { href: `${BAD}/ridge`, url: `${BAD}/ridge` }),
+        expect: { structure: ['1 of 201 sitemap pages read names another address as canonical'] },
       },
     ],
   },

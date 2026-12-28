@@ -202,6 +202,15 @@ Fixture collection: `checks`.
 | `coverage.jobs.crawl`                          | `boolean`              | no   |                    |                     |
 | `coverage.jobs.crawler_tests`                  | `boolean`              | no   |                    |                     |
 | `coverage.links_not_all_held`                  | `integer`              | yes  |                    |                     |
+| `coverage.indexing`                            | `object`               | no   |                    |                     |
+| `coverage.indexing.sitemap_urls`               | `integer`              | no   |                    |                     |
+| `coverage.indexing.sitemap_disallowed`         | `object`               | no   |                    |                     |
+| `coverage.indexing.sitemap_disallowed.count`   | `integer`              | no   |                    |                     |
+| `coverage.indexing.sitemap_disallowed.urls`    | `url[]`                | no   |                    |                     |
+| `coverage.indexing.noindex_read`               | `integer`              | no   |                    |                     |
+| `coverage.indexing.noindex_listed`             | `object`               | no   |                    |                     |
+| `coverage.indexing.noindex_listed.count`       | `integer`              | no   |                    |                     |
+| `coverage.indexing.noindex_listed.urls`        | `url[]`                | no   |                    |                     |
 | `technical_seo`                                | `object`               | yes  |                    |                     |
 | `technical_seo.score`                          | `number`               | yes  |                    |                     |
 | `technical_seo.grade`                          | `GradeLetter`          | yes  |                    |                     |

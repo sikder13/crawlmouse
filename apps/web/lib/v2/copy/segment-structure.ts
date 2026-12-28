@@ -117,4 +117,9 @@ export const STRUCTURE_ADDITIONS: Addition[] = [
     what: 'The recommendation class beside each fix',
     source: 'CC-23 brief, scope 5',
   },
+  {
+    screen: 'segment-structure',
+    what: 'What could keep pages out of search: robots.txt, noindex and the sitemap, each with a next step',
+    source: 'Issue #532 (F-8, indexing help without Search Console)',
+  },
 ];
