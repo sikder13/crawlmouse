@@ -14,7 +14,7 @@ import { alertsView } from '../../../../lib/v2/view/alerts';
 import { changesLogView } from '../../../../lib/v2/view/changes-log';
 import { competitorsView } from '../../../../lib/v2/view/competitors';
 import { reportsView } from '../../../../lib/v2/view/reports';
-import { deleteStepView, settingsView } from '../../../../lib/v2/view/settings';
+import { deleteStepView, settingsView, type CancelStep } from '../../../../lib/v2/view/settings';
 import { trialEndView, trialEndViewer, trialEndedView } from '../../../../lib/v2/view/trial-end';
 import { integrationsView } from '../../../../lib/v2/view/integrations';
 import type { DeletionFlow, DeletionLinkView } from '../../../../lib/v2/account/deletion-link';
@@ -27,6 +27,8 @@ import {
   DATASET,
   freeBackDataset,
   freeBackViewer,
+  paidAgencyViewer,
+  paidProViewer,
 } from './accounts';
 import { fixHref } from './fixes';
 import { MAP_PATHS, segmentHrefs } from './segments';
@@ -163,6 +165,32 @@ export const deletePreview = () => deleteStepView(fixture(DATASET.home), ACCOUNT
 /** Settings › Plan on bad-site, the plan card as the owner reads it on day 9 of the Pro trial. */
 export const planPreview = () =>
   settingsView(fixture(DATASET.home), ACCOUNT_VIEWERS.home(), { rail: 'Plan & billing' });
+
+/**
+ * Settings › Plan on a paid plan, read by its owner with billing open (issue #619): the Cancel row
+ * as it first shows, and the confirm step after its first click, on stand-in Pro and Agency accounts.
+ */
+const paidPlanPreview = (plan: 'pro' | 'agency', cancelStep: CancelStep | null) =>
+  settingsView(
+    fixture(plan === 'pro' ? DATASET.home : DATASET.withheld),
+    plan === 'pro' ? paidProViewer() : paidAgencyViewer(),
+    {
+      rail: 'Plan & billing',
+      role: 'owner',
+      subscriptionStatus: 'active',
+      billingOpen: true,
+      cancelStep,
+    },
+  );
+
+export const PAID_PLAN_PREVIEWS = {
+  '/v2-preview/screens/settings/plan/pro': () => paidPlanPreview('pro', null),
+  '/v2-preview/screens/settings/plan/pro-confirm': () => paidPlanPreview('pro', 'confirm'),
+  '/v2-preview/screens/settings/plan/agency': () => paidPlanPreview('agency', null),
+  '/v2-preview/screens/settings/plan/agency-confirm': () => paidPlanPreview('agency', 'confirm'),
+} as const;
+
+export type PaidPlanPreview = keyof typeof PAID_PLAN_PREVIEWS;
 
 /** Settings › Integrations on bad-site, with a Slack webhook connected (its last four, WXYZ). */
 export const integrationsPreview = () =>

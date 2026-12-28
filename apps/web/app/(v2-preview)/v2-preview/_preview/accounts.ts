@@ -321,6 +321,61 @@ export const freeChangeViewer = (): Viewer => ({
   now: '2026-10-30T12:00:00Z',
 });
 
+// ── Issue #619: paid plans, for the plan card's Cancel row and its confirm step ─────────────────
+
+/**
+ * A stand-in account that pays for Pro by the month, read over bad-site's sites: the fixture's own
+ * account there is on a trial. Not a fixture record; nothing outside the previews reads it.
+ */
+export const STAND_IN_PRO_ACCOUNT: Account = {
+  id: 'a0000000-0000-4000-8000-0000000000f3',
+  email: 'owner@example-outfitter.com',
+  name: null,
+  state: 'pro',
+  state_history: [{ state: 'pro', since: '2026-10-25T15:00:00Z' }],
+  trial_ends_at: null,
+  card_last4: '4242',
+  renews_at: '2026-11-25T15:00:00Z',
+  billing_period_months: 1,
+  timezone: 'America/Indiana/Indianapolis',
+  limits: contractLimits('pro', NO_EXTRAS),
+  email_prefs: { change_notes: true, trial_reminder: true },
+  integrations: [],
+  api_keys: [],
+  branding: null,
+  agency_trial_consent: null,
+};
+
+/**
+ * A stand-in account that pays for Agency by the month, read over Northwind's sites on
+ * challenged-site: Northwind itself is past due there. It has no seat record, so the frame follows
+ * the reader's system theme, where Northwind's owner's seat is set to dark. Not a fixture record;
+ * nothing outside the previews reads it.
+ */
+export const STAND_IN_AGENCY_ACCOUNT: Account = {
+  ...STAND_IN_PRO_ACCOUNT,
+  id: 'a0000000-0000-4000-8000-0000000000f4',
+  email: 'owner@fernhill-digital.example',
+  name: 'Fernhill Digital',
+  state: 'agency',
+  state_history: [{ state: 'agency', since: '2026-10-20T15:00:00Z' }],
+  renews_at: '2026-11-20T15:00:00Z',
+  limits: contractLimits('agency', NO_EXTRAS),
+};
+
+/** A stand-in account at its fixture's as_of, holding the sites of the account it stands in for. */
+const standInViewer = (d: FixtureDataset, account: Account, holder: string): Viewer => ({
+  accountId: account.id,
+  account,
+  adopt: d.sites.filter((s) => s.account_id === holder).map((s) => s.id),
+  now: d.as_of,
+});
+
+export const paidProViewer = (): Viewer =>
+  standInViewer(fixture(DATASET.home), STAND_IN_PRO_ACCOUNT, BAD_ACCOUNT_ID);
+export const paidAgencyViewer = (): Viewer =>
+  standInViewer(fixture(DATASET.withheld), STAND_IN_AGENCY_ACCOUNT, NORTHWIND_ACCOUNT_ID);
+
 /** The dashboard of an account with no site, at bad-site's as_of. */
 export const noSitePreview = () => dashboardView(noSiteDataset(), ACCOUNT_VIEWERS.home());
 

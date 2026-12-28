@@ -770,3 +770,7 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Delete link, ready                                  | `/v2-preview/screens/account/delete`                     | screen    |                                       |
 | Restore link, ready                                 | `/v2-preview/screens/account/restore`                    | screen    |                                       |
 | Trial ended, back on Free                           | `/v2-preview/screens/trial-ended`                        | screen    |                                       |
+| Settings, Plan, paying Pro                          | `/v2-preview/screens/settings/plan/pro`                  | screen    |                                       |
+| Settings, Plan, paying Pro, confirm cancel          | `/v2-preview/screens/settings/plan/pro-confirm`          | screen    |                                       |
+| Settings, Plan, paying Agency                       | `/v2-preview/screens/settings/plan/agency`               | screen    |                                       |
+| Settings, Plan, paying Agency, confirm cancel       | `/v2-preview/screens/settings/plan/agency-confirm`       | screen    |                                       |

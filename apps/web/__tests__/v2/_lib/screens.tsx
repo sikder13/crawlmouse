@@ -34,6 +34,8 @@ import { dashboardView } from '../../../lib/v2/view/dashboard';
 import { fixture } from '../../../lib/v2/fixtures';
 import { crawlProps } from '../../../app/(v2-preview)/v2-preview/_preview/CrawlPreview';
 import {
+  PAID_PLAN_PREVIEWS,
+  type PaidPlanPreview,
   RESULT_PREVIEWS,
   type ResultPreview,
   alertsPreview,
@@ -211,6 +213,13 @@ export const CC27_ELEMENTS: Record<string, () => React.ReactElement> = {
     <IntegrationsScreen data={integrationsPreview()} />
   ),
   '/v2-preview/screens/settings/agency': () => <SettingsScreen data={settingsAgencyPreview()} />,
+  // Issue #619: the plan card on a paid plan, its Cancel row and its confirm step.
+  ...Object.fromEntries(
+    (Object.keys(PAID_PLAN_PREVIEWS) as PaidPlanPreview[]).map((path) => [
+      path,
+      () => <PlanScreen data={PAID_PLAN_PREVIEWS[path]()} />,
+    ]),
+  ),
 };
 
 /** CC-31 workstream B2: the proof page, by registry path. */
