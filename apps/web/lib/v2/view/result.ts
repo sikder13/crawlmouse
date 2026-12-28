@@ -17,7 +17,7 @@ import {
   type FixSection,
   type PageResult,
 } from '@crawlmouse/types/v2';
-import { findCheck, fixesAsOf, siteOf } from '../dataset-lookups';
+import { findCheck, fixesShownAt, siteOf } from '../dataset-lookups';
 import {
   AI_WAITING,
   aiUnmeasured,
@@ -41,7 +41,7 @@ import {
 } from './section-measured';
 import { CRAWL_USER_AGENT } from '../help/pinned';
 import { ACCOUNT_ACTIONS, ACCOUNT_NAV } from './account-actions';
-import { SCREEN_SIGNALS, screenSignals, type ScreenSignal } from './screen-signals';
+import { SCREEN_SIGNALS, SIGNAL_NAMES, screenSignals, type ScreenSignal } from './screen-signals';
 import { dateTimeUtc, dayTimeUtc, listOf, listSome, percent, templateNoun } from '../format';
 import { toneOf } from '../letters';
 import type { LayoutNode, Point } from '../map-layout';
@@ -63,6 +63,8 @@ import {
   isChallenged,
   keptOutClauses,
   meetsEdge,
+  isRefused,
+  refusalSentence,
   seoSummary,
   clientRenderedTemplates,
   crawledAll,
@@ -75,6 +77,19 @@ import type { ViewDataset } from '../dataset-lookups';
 import { PROOF_LINK, proofHref, standingProof } from './fix-proof-link';
 import { NOTHING_MATERIAL, triageFixes, type ReviewReason, type Triage } from './fix-triage';
 import { decisionOf, evidenceOf, type DecisionView, type EvidenceView } from './decision';
+import {
+  pagesRead,
+  pagesReadView,
+  readLine,
+  refusedDecision,
+  refusedDoors,
+  refusedGrades,
+  refusedNoFixCard,
+  testedCoverage,
+  testedOf,
+  type PagesReadView,
+  type TestedView,
+} from './refused';
 
 const NOT_COMPARED = CHANGES_LOG_COPY.notCompared;
 
@@ -203,6 +218,8 @@ export interface CrawlerRowView {
   evidence: CrawlerResult['evidence_class'];
   status: string;
   text: string;
+  /** S-610: on an audit the site refused, what was tested, which the row says in place of a verdict. */
+  tested?: TestedView;
 }
 
 export interface ResultView {
@@ -218,6 +235,14 @@ export interface ResultView {
    * read.
    */
   jobs: string[] | null;
+  /**
+   * S-610: why the audit ended, when six 429s in a row ended its crawl: "The site refused the crawl
+   * after 6 pages." (`refusalSentence`). It is the screen's headline, over what the site's owner can do
+   * and a retry button. Null for any other check.
+   */
+  refusal: string | null;
+  /** S-610: the pages a refused audit read, and whether they gave a finding. Null for any other check. */
+  read: PagesReadView | null;
   /**
    * The crawl read one page and its HTML holds no text before JavaScript runs (issue #594, A7): the
    * headline says so and the decision's verdict gives the page's words. False for any other check.
@@ -329,15 +354,28 @@ const SECTIONS: Record<string, FixSection> = {
   content: 'content',
 };
 
-const SIGNAL_NAMES: Record<ScreenSignal, string> = {
-  schema_org: 'Schema',
-  content_signals: 'Content Signals',
-  web_bot_auth: 'Web Bot Auth',
-  llms_txt: 'llms.txt',
-  mcp_server_card: 'MCP server card',
-  markdown_negotiation: 'markdown negotiation',
-  agent_skills_index: 'agent skills index',
-};
+/**
+ * `check` with neither grade given, for a crawl the site refused (S-610): what is built from it then
+ * names no letter and no score. The stored check keeps its own.
+ */
+function withoutGrades(check: Check): Check {
+  return {
+    ...check,
+    technical_seo: {
+      ...check.technical_seo!,
+      grade: null,
+      score: null,
+      site_structure_score: null,
+    },
+    ai_readability: {
+      ...check.ai_readability!,
+      withheld: true,
+      withheld_reasons: ['too_few_pages_read'],
+      total: null,
+      grade: null,
+    },
+  };
+}
 
 function grade(
   check: Check,
@@ -350,6 +388,7 @@ function grade(
   const ai = check.ai_readability!;
   const estimate = aiEstimate(check);
   const note = estimate ? aiEstimateSentence(estimate, paid) : '';
+  if (isRefused(check)) return refusedGrades();
   return [
     {
       label: 'Technical SEO',
@@ -400,7 +439,10 @@ function grade(
   ];
 }
 
-/** "1 fix open · 7 on Pro", or what no fix means here (`noFixWords`). */
+/**
+ * "1 fix open · 7 on Pro", or what no fix means here (`noFixWords`). On an audit the site refused, no
+ * fix says nothing of the site: only that the pages read gave none (S-610).
+ */
 function fixCount(
   check: Check,
   fixes: readonly Fix[],
@@ -408,7 +450,11 @@ function fixCount(
   isOpen: (f: Fix) => boolean,
 ) {
   const here = fixes.filter((f) => f.section === section);
-  if (!here.length) return noFixWords(check, section);
+  if (!here.length) {
+    return isRefused(check) && sectionMeasured(check, section)
+      ? 'no finding on the pages read'
+      : noFixWords(check, section);
+  }
   const open = here.filter(isOpen).length;
   const pro = here.length - open;
   return [
@@ -1272,8 +1318,13 @@ function fixFirstBody(check: Check, f: Fix, siteFixes: readonly Fix[], plan: Fix
   const h = effectHeadline(f, siteFixes);
   const estimate = aiEstimate(check);
   const withheldBy = ai.withheld_reasons[0];
-  const effect =
-    h.kind === 'ai'
+  // A refused audit's AI grade is withheld for the refusal, not for a count of pages (S-610).
+  const refused =
+    isRefused(check) &&
+    (h.kind === 'ai' || (h.kind === 'waiting' && h.sentence === AI_WAITING.too_few_pages_read));
+  const effect = refused
+    ? 'AI readability is not graded for this audit, so no change to it is estimated.'
+    : h.kind === 'ai'
       ? estimate
         ? `AI readability about ${estimate.score} → ${scoreAfter(estimate.score, h.points)}, estimated.`
         : ai.withheld
@@ -1540,7 +1591,7 @@ export interface ResultOptions {
 /**
  * The check's live fixes in the groups the overview puts them in; the first of `fixNow` is the one it
  * recommends. AI readability withheld because the edge challenges automation: the edge fix is
- * confirmed first.
+ * confirmed first, but not on an audit the site refused, whose grades are withheld for that (S-610).
  */
 export const triageOf = (
   check: Check,
@@ -1549,7 +1600,8 @@ export const triageOf = (
 ): Triage =>
   triageFixes(live, {
     ...options,
-    edgeWithheld: check.ai_readability!.withheld && !aiEstimate(check) && meetsEdge(check),
+    edgeWithheld:
+      !isRefused(check) && check.ai_readability!.withheld && !aiEstimate(check) && meetsEdge(check),
   });
 
 /** The doors' order, by the segment each opens. */
@@ -1595,14 +1647,18 @@ export function resultView(
     linksUncounted = false,
   }: ResultOptions,
 ): ResultView {
-  const check = findCheck(d, checkId);
-  if (check.status !== 'finished' && check.status !== 'partial') {
+  const stored = findCheck(d, checkId);
+  if (stored.status !== 'finished' && stored.status !== 'partial') {
     throw new Error(
-      `Check ${check.id} is ${check.status}; the Result screen shows finished checks`,
+      `Check ${stored.id} is ${stored.status}; the Result screen shows finished checks`,
     );
   }
+  const refused = isRefused(stored);
+  const check = refused ? withoutGrades(stored) : stored;
+  // The pages that answered without a 429: every count of pages read on this screen (refused.ts).
+  const read = refused ? pagesRead(d, check).length : 0;
   const site = siteOf(d, check);
-  const fixes = fixesAsOf(d, check);
+  const fixes = fixesShownAt(d, check);
   // a pending AI effect names fixes of this site by fingerprint, resolved or not
   const siteFixes = d.fixes.filter((x) => x.site_id === check.site_id);
   const opened = new Set(openFixes(d, check, plan).map((f) => f.id));
@@ -1618,23 +1674,34 @@ export function resultView(
     pagesServed: statuses.filter((status) => status === 200).length,
     graded: check.technical_seo!.grade !== null,
     aiUnmeasured: check.crawlers.filter(isAi).filter((c) => c.verdict === 'not_measured').length,
-    everySectionMeasured: everySectionMeasured(check),
+    // A crawl the site refused left pages unread, so no fix is not a clean bill (S-610).
+    everySectionMeasured: !refused && everySectionMeasured(check),
   });
   const notServed = noFix === 'not-served';
   const grades = grade(check, fixes, isOpen, notServed, plan !== 'free');
   const coverage = check.coverage!;
-  const sampled = sampledCoverage(d, check);
+  const sampled = refused ? testedCoverage(d, check) : sampledCoverage(d, check);
   // The grade as shown: an estimated one is not withheld, though the stored check is.
   const withheld = grades[1].withheld;
   const clean = !withheld && fixes.length === 0;
   // The crawler table stays for a check the engine withheld, estimated or not.
-  const crawlers = clean || check.ai_readability!.withheld ? crawlerRows(check) : null;
+  const rows = clean || check.ai_readability!.withheld ? crawlerRows(check) : null;
+  const crawlers =
+    rows && refused
+      ? rows.map((r, i) => ({
+          ...r,
+          tested: testedOf(check.crawlers[i]!),
+          // A crawler known from robots.txt alone read no page, so it has no share of their text.
+          text: r.evidence === 'declared' ? NO_TEXT_SHARE : r.text,
+        }))
+      : rows;
   const keptUntil = keptUntilOf(d, check, asFirstSeen);
   const kept = keptUntil === null;
   const cadence = site.schedule ? (CADENCE[site.schedule.cadence] ?? null) : null;
   const triage = triageOf(check, fixes, { intentional, packeted });
   // The one page of the crawl, when its HTML holds no text before JavaScript runs.
   const shell =
+    !refused &&
     coverage.pages_crawled === 1 &&
     pageRows.length === 1 &&
     pageRows[0]!.without_js?.state === 'empty_shell'
@@ -1659,54 +1726,80 @@ export function resultView(
     : notServed
       ? notServedCard(check, statuses, kept)
       : noFix === 'unmeasured'
-        ? unmeasuredCard(check, kept, fixes.length)
+        ? !refused
+          ? unmeasuredCard(check, kept, fixes.length)
+          : fixes.length > 0
+            ? reviewCard(triage, fixHref)
+            : refusedNoFixCard(check, read, sampled.tested, kept)
         : fixes.length > 0
           ? reviewCard(triage, fixHref)
           : allClear(check, kept, cadence, measuredWithoutJs);
+
+  const measured = measuredCoverage(d, check);
+  const checked = {
+    access: accessDoor(check, fixes, isOpen, sampled),
+    withoutJs: withoutJsDoor(
+      check,
+      fixes,
+      isOpen,
+      measured,
+      measuredWithoutJs,
+      kept && plan !== 'free',
+    ),
+    structure: structureDoor(check, fixes, isOpen, notServed),
+    links: linksDoor(d, check, linksUncounted),
+    content: contentDoor(check, fixes, isOpen),
+    signals: signalsDoor(check, notServed),
+    changes: changesDoor(d, check, kept, cadence),
+  };
+  const doors = refused
+    ? refusedDoors(d, check, checked, sampled, measured, (s) => fixCount(check, fixes, s, isOpen))
+    : [
+        checked.access,
+        checked.withoutJs,
+        checked.structure,
+        checked.links,
+        checked.content,
+        checked.signals,
+        checked.changes,
+      ];
 
   return {
     state: 'result',
     variant: withheld ? 'withheld' : grades[1].estimated ? 'estimated' : clean ? 'clean' : 'issues',
     domain: site.host,
-    crawledLine: crawledLine(
-      check,
-      notServed ? pageRows.length : null,
-      pageRows.map((p) => p.status_code),
-    ),
+    crawledLine: refused
+      ? readLine(check, read)
+      : crawledLine(
+          check,
+          notServed ? pageRows.length : null,
+          pageRows.map((p) => p.status_code),
+        ),
     jobs:
       check.status === 'partial'
         ? (jobLinesOf(d, check, (iso) => iso, notFound) ?? []).map((l) =>
-            endedJobSentence(l, coverage.stopped),
+            endedJobSentence(l, coverage),
           )
         : null,
+    refusal: refused ? refusalSentence(read) : null,
+    read: refused ? pagesReadView(d, check, fixes.length) : null,
     emptyPage: shell !== null,
-    competitorPrompt: check.crawlers.filter(isAi).some((c) => c.verdict !== 'not_measured'),
+    // "Is a competitor this readable?" would say how readable the site is, which a refusal left unknown.
+    competitorPrompt:
+      !refused && check.crawlers.filter(isAi).some((c) => c.verdict !== 'not_measured'),
     crawledAt: dateTimeUtc(check.finished_at!),
     keptUntil: keptUntil ? dayTimeUtc(keptUntil) : null,
     grades,
     decision: {
-      ...decisionOf(check, first, top ?? null, sampled),
+      ...(refused
+        ? refusedDecision(check, first, sampled, read)
+        : decisionOf(check, first, top ?? null, sampled)),
       ...(shell && {
         verdict: `${count(shell.raw_words)} of ${count(shell.rendered_words)} ${plural(shell.rendered_words, 'word', 'words')} ${plural(shell.raw_words, 'is', 'are')} in the HTML. The content appears only after JavaScript runs.`,
       }),
     },
     first,
-    doors: [
-      accessDoor(check, fixes, isOpen, sampled),
-      withoutJsDoor(
-        check,
-        fixes,
-        isOpen,
-        measuredCoverage(d, check),
-        measuredWithoutJs,
-        kept && plan !== 'free',
-      ),
-      structureDoor(check, fixes, isOpen, notServed),
-      linksDoor(d, check, linksUncounted),
-      contentDoor(check, fixes, isOpen),
-      signalsDoor(check, notServed),
-      changesDoor(d, check, kept, cadence),
-    ].map((door, i) =>
+    doors: doors.map((door, i) =>
       // The keep door asks for an email; every other door opens its segment.
       door.keep || !segmentHref ? door : { ...door, href: segmentHref(DOOR_SEGMENTS[i]!) },
     ),
@@ -1732,20 +1825,22 @@ export function resultView(
             fixHref,
             kept ? ACCOUNT_ACTIONS.plan.route : '#pro',
             segmentHref?.('structure') ?? null,
-          ),
+            // An effect is points of a grade, and a refused audit gives neither (S-610).
+          ).map((r) => (refused ? { ...r, points: 'not graded' } : r)),
         }
       : null,
     crawlers,
     textLine:
-      crawlers && !hasTextShare(crawlers)
+      crawlers && !refused && !hasTextShare(crawlers)
         ? textWithoutJsLine(check.without_js?.site_text_share)
         : null,
     map: {
       served: !noPageServed(statuses),
-      pages: coverage.pages_crawled,
+      pages: refused ? read : coverage.pages_crawled,
       links: check.structure!.internal_links,
-      // With no link read, a zero would read as none found.
-      orphans: sectionMeasured(check, 'structure') ? check.structure!.orphan_pages : null,
+      // With no link read, or most pages refused, a zero would read as none found.
+      orphans:
+        !refused && sectionMeasured(check, 'structure') ? check.structure!.orphan_pages : null,
       href: mapHref,
       ...(map && drawsMap(map)
         ? { nodes: map.nodes, positions: map.positions }

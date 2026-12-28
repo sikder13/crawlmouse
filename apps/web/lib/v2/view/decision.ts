@@ -21,7 +21,8 @@ export type AccessWord = 'allowed' | 'blocked' | 'challenged' | 'not measured';
 
 export interface AccessCell {
   ua: string;
-  word: AccessWord;
+  /** An `AccessWord`; for an audit the site refused, what was tested (refused.ts `testedOf`). */
+  word: string;
   /** The pill's state: colour plus shape (rule 7). */
   pill: PillState;
 }
@@ -29,10 +30,18 @@ export interface AccessCell {
 export interface DecisionView {
   /** The answer in one sentence: the top finding, or that nothing material is wrong. */
   verdict: string;
-  /** "Confidence: confirmed", "Confidence: likely" or "Confidence: inconclusive". */
-  confidence: string;
+  /**
+   * "Confidence: confirmed", "Confidence: likely" or "Confidence: inconclusive"; null for an audit the
+   * site refused, which gives no verdict to be confident of (S-610).
+   */
+  confidence: string | null;
   /** The pages tested as the crawlers, of the pages found, drawn as the coverage line. */
   coverage: CoverageView;
+  /**
+   * "Read 6 of 2,473 pages", which an audit the site refused says in place of the coverage line: its
+   * crawler tests may have been skipped while pages were read (S-610). Null for any other audit.
+   */
+  read: string | null;
   /** What a sample under MIN_GRADEABLE_PAGES pages means, in plain words; null for a larger one. */
   smallSample: string | null;
   /** Each AI crawler the check tested, in the check's order. */
@@ -132,6 +141,7 @@ export function decisionOf(
     verdict: verdictOf(first),
     confidence: TICKET_COPY.confidence(verdictConfidence(check, top)),
     coverage,
+    read: null,
     smallSample: smallSampleWords(coverage),
     access: accessStrip(check),
   };

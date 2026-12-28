@@ -28,7 +28,7 @@ describe('batch partial reasons', () => {
     f.notRequested({
       reason: 'site_stopped',
       site: 'example.com',
-      stop: { reason: 'three_429_responses', at, until: at + 1 },
+      stop: { reason: 'six_consecutive_429_responses', at, until: at + 1 },
     });
     // A reading as the batch holds it; only its state and the Crawl-delay are read here.
     const origin = (host: string, state: string, crawlDelayS: number | null): OriginRules => ({

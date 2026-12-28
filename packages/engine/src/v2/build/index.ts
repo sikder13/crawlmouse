@@ -3,12 +3,13 @@
  * `readBatches` + `assemble` give the planners what the check holds so far.
  */
 export { assemble, SAMPLE_MAX_PAGES, type Assembled } from './assemble.js';
-export { readBatches, type Batches } from './batches.js';
+export { readBatches, refusedAt, stopRecorded, type Batches } from './batches.js';
 export { buildCheck, buildCheckWithStatus, serialiseBuilt } from './build.js';
 export { DETECTORS_RUN } from './diff.js';
 export {
   answeredAt,
   askedAs,
+  earlierRun,
   nextCrawlBatch,
   renderCandidates,
   sample,

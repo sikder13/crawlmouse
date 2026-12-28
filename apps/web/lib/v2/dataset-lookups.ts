@@ -1,6 +1,6 @@
 /**
  * The lookups a view model needs that do not need the contract fixtures themselves: the dataset type,
- * a check by id, a check's site, and the fixes a finished check knew about. `fixtures.ts` re-exports
+ * a check by id, a check's site, and the fixes a finished check knew about or shows. `fixtures.ts` re-exports
  * them. Nothing here imports the fixture JSON, so a production view model (the dashboard) can use
  * them without bundling the four datasets (`view/dashboard-imports.test.ts`).
  */
@@ -53,4 +53,36 @@ export function fixesAsOf(
     .filter((f) => f.site_id === check.site_id && queued(f.first_seen_check_id) <= asOf)
     .filter((f) => !resolvedBy(f))
     .sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity) || a.number - b.number);
+}
+
+/**
+ * Of `fixes`, those the pages `check` read support (S-610): the check last measured the fix and
+ * detected it; or the check found it first, a later one measured it since, and what the later one
+ * stored still fits what this check read: no more pages than it crawled, on a template it crawled. A
+ * fix carried from an earlier check that this one did not detect is left out, and so is one an earlier
+ * and a later check both measured, since the row does not say what this check saw of it.
+ */
+export function supportedFixes(check: Check, fixes: readonly Fix[]): Fix[] {
+  const { pages_crawled = 0, templates = [] } = check.coverage ?? {};
+  const crawled = new Set(templates.map((t) => t.template_key));
+  return fixes.filter((f) =>
+    f.last_measured_check_id === check.id
+      ? f.last_state === 'detected'
+      : f.first_seen_check_id === check.id &&
+        f.affected_pages <= pages_crawled &&
+        (f.template_key === null || crawled.has(f.template_key)),
+  );
+}
+
+/**
+ * The fixes an audit's own pages list: `fixesAsOf`, and for an audit the site refused (S-610) only
+ * those its pages support, so a few pages read do not list the fixes of a full crawl. The account's
+ * screens follow a site's fixes from check to check, so they read `fixesAsOf`.
+ */
+export function fixesShownAt(
+  d: Pick<ViewDataset, 'checks' | 'fixes' | 'fix_events'>,
+  check: Check,
+): Fix[] {
+  const live = fixesAsOf(d, check);
+  return check.coverage?.stopped?.refused ? supportedFixes(check, live) : live;
 }

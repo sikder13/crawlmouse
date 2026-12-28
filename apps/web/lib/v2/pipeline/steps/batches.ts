@@ -16,8 +16,11 @@
 import type { CrawlBatchRow } from '../types';
 import {
   answeredAt,
+  earlierRun,
   nextCrawlBatch,
+  refusedAt,
   sample,
+  stopRecorded,
   testedPages,
   type Sample,
 } from '@crawlmouse/engine/v2/pipeline';
@@ -25,9 +28,9 @@ import {
   BatchResultSchema,
   BatchTimingSchema,
   SitePacingSchema,
-  SiteStopReasonSchema,
   type AccessBatchResult,
   type BatchResult,
+  type ReadStopReason,
 } from '@crawlmouse/types/v2';
 import { z } from 'zod';
 import type { BatchAt, CheckSteps, PostOutput, RunSoFar } from '../../../../../../inngest/check';
@@ -73,8 +76,11 @@ const ReadSummarySchema = z.strictObject({
   timing: BatchTimingSchema.optional(),
   /** The pace each site was asked at (E-3); absent from a worker that does not send it yet. */
   pacing: z.array(SitePacingSchema).optional(),
-  /** What stopped the batch at its site (`stoppedBy`); absent from a row read before it was kept. */
-  stopped_by: SiteStopReasonSchema.nullable().optional(),
+  /**
+   * What stopped the batch at its site (`stoppedBy`); absent from a row read before it was kept. Any
+   * name is read, so a row another release wrote keeps its counts (S-610).
+   */
+  stopped_by: z.string().nullable().optional(),
   /** The robots.txt the batch could not use (robots-miss.ts); absent from a row read before it was kept. */
   robots_unreachable: RobotsMissesSchema.optional(),
   /**
@@ -137,12 +143,11 @@ export function countsOf(result: BatchResult) {
 /**
  * What stopped the batch at its site, from the worker's finding: a run of 429s (our own back-off,
  * at the site's request) or of challenged pages; null when no stop was met. Kept so a check that read
- * nothing can say which it was, rather than blame robots.txt or a firewall (Q1's break R3b).
+ * nothing can say which it was, rather than blame robots.txt or a firewall (Q1's break R3b). The run
+ * of 429s is kept under its written name, whichever name the worker sent, and a name this build does
+ * not know as `unknown` (S-610).
  */
-export function stoppedBy(result: BatchResult): z.infer<typeof SiteStopReasonSchema> | null {
-  for (const f of result.findings) if (f.kind === 'site_stopped') return f.reason;
-  return null;
-}
+export const stoppedBy = (result: BatchResult): ReadStopReason | null => stopRecorded(result);
 
 /**
  * The crawler tests' pages, done of total (owner rule R2), from the check's batch rows: an access batch
@@ -214,6 +219,10 @@ export function batchSteps(
       loadSeeds(deps, event),
       loadResultsForBuild(deps, event),
     ]);
+    // S-610: six 429s in a row ended the run, in its crawl or in an earlier access batch. The worker
+    // still holds the site stopped, so another batch would only record the same stop.
+    const from = event.continuation?.firstBatch;
+    if (results.some((b) => refusedAt(b) && !earlierRun(b, from))) return { none: 'done' };
     const { assembled } = await assembledSoFar(deps, event, seeds, results);
     // R1: a continuation tests again a page an earlier run's cut access batch asked nothing on
     // (engine `testedPages`, from the batch it starts at); a run does not test again its own.

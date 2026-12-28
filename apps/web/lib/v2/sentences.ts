@@ -426,12 +426,40 @@ export function aiLetterBasis(ai: AiReadability): string | null {
 /** FACTS I4: the scored crawlers a grade needs measured. The engine's MIN_MEASURED_CRAWLERS. */
 export const I4_MEASURED_CRAWLERS = 2;
 
+/** S-610: whether six 429s in a row ended the check's crawl. */
+export const isRefused = (check: Pick<Check, 'coverage'>): boolean =>
+  check.coverage?.stopped?.refused === true;
+
+/**
+ * S-610: the headline of an audit the site refused. `read` is the pages read before the refusal: those
+ * that answered with anything but a 429 (view/refused.ts `pagesRead`), not `coverage.pages_crawled`,
+ * which counts the pages that answered 429 too.
+ */
+export const refusalSentence = (read: number): string =>
+  `The site refused the crawl after ${count(read)} ${plural(read, 'page', 'pages')}.`;
+
+/** Why an audit the site refused gives neither grade, however many pages it read (S-610). */
+export const REFUSED_NO_GRADE =
+  'The site refused the crawl, so the pages read cannot stand for the site.';
+
+/** Why a refused crawl ended, on its job line (S-610). */
+export const SITE_REFUSED = 'the site refused our requests';
+
+/** What a site's owner can do about a refused audit (S-610). It names no cause: the audit records none. */
+export const ALLOW_CRAWLER_LINE =
+  'If this is your site, you can allow Crawlmouse in your firewall or traffic filter, and stop answering our crawler with HTTP 429.';
+
+/** Why a crawl ended, where all we can say is that the site stopped it. */
+export const SITE_STOPPED = 'the site stopped it';
+
 /**
  * Why the AI letter is withheld as `too_few_pages_read`, from the check's coverage: how many pages it
  * could grade, and what the record says stopped the crawl (the site, the time budget, the page cap),
  * each cause named only when the record holds it. "The crawl was cut short (the site stopped it) after
  * four pages we can grade. The AI readability letter needs at least five, so none is given." With no
- * cause recorded it says only that the crawl did not finish; with no coverage, no count.
+ * cause recorded it says only that the crawl did not finish; with no coverage, no count. A crawl the
+ * site refused (S-610) is given no cause here, and its result does not say this sentence: it withholds
+ * both grades for `REFUSED_NO_GRADE`.
  */
 export function pagesReadSentence(check: Pick<Check, 'coverage'>): string {
   const floor = numberWord(MIN_GRADEABLE_PAGES);
@@ -440,9 +468,13 @@ export function pagesReadSentence(check: Pick<Check, 'coverage'>): string {
     return `The crawl did not finish before it read ${floor} pages we can grade, so the AI readability letter is not given.`;
   }
   const s = c.stopped;
+  if (s?.refused) {
+    const pages = c.gradeable === 0 ? 'no' : numberWord(c.gradeable);
+    return `This audit read ${pages} ${plural(c.gradeable, 'page', 'pages')} we can grade. The AI readability letter needs at least ${floor}, so none is given.`;
+  }
   const causes = s
     ? [
-        s.site_stopped ? 'the site stopped it' : null,
+        s.site_stopped ? SITE_STOPPED : null,
         s.time_ran_out ? 'its time ran out' : null,
         s.at_cap ? `it reached its page cap of ${count(s.page_cap)}` : null,
       ].filter((x): x is string => x !== null)

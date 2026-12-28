@@ -19,8 +19,10 @@ import { aiGivenOf, aiOf, gradeText } from '../../lib/v2/view/checks';
 import { endedJobSentence, type JobLine } from '../../lib/v2/view/jobs';
 import { clientOffer, publicReportCard, publicReportView } from '../../lib/v2/view/public-report';
 import { drawsMap, resultView, type ResultOptions } from '../../lib/v2/view/result';
+import { fixView } from '../../lib/v2/view/fix';
 import { accessView } from '../../lib/v2/view/segment/access';
 import { changesView } from '../../lib/v2/view/segment/changes';
+import { sectionFixes } from '../../lib/v2/view/segment/fixes';
 import { edited } from '../../lib/v2/view/segment/test-helpers';
 
 const MINTED = '2026-11-12T18:00:00.000Z';
@@ -199,7 +201,7 @@ describe('A5: a crawl that stopped at its page cap', () => {
       finish: null,
     }) as JobLine;
   const at = (page_cap: number, at_cap = true) =>
-    ({ at_cap, page_cap }) as NonNullable<Check['coverage']>['stopped'];
+    ({ stopped: { at_cap, page_cap } }) as Parameters<typeof endedJobSentence>[1];
 
   it('says so whatever the stored job flag, with the stored cap and no plan name', () => {
     expect(endedJobSentence(line('not finished', '12901'), at(500))).toBe(
@@ -233,6 +235,233 @@ describe('A5: a crawl that stopped at its page cap', () => {
     expect(endedJobSentence(line('done', '3772'), at(500, false))).toBe(
       'Crawl: done, 500 of 3772 pages',
     );
+  });
+
+  it('says so of a crawl that met the cap with fewer pages fetched (S-610)', () => {
+    const met = {
+      ...at(500, false),
+      pages_discovered: 3772,
+      jobs: { crawl: true, crawler_tests: true },
+    };
+    expect(endedJobSentence({ ...line('done', '3772'), count: '493 of 3772 pages' }, met)).toBe(
+      'Crawl: stopped at the 500-page limit, 493 of 3,772 pages',
+    );
+  });
+});
+
+describe('S-610: an audit the site refused', () => {
+  const HOME_FINDING = 'The homepage has no description';
+  /**
+   * The site's audit ended after `pages` pages, the homepage first, by a record that also holds every
+   * other cause. Its record keeps the letters of the full crawl, which its result must not show. Of the site's fixes, one is a finding of the homepage made by this audit,
+   * one was carried from an earlier check and not detected here, and the rest are as later, full crawls
+   * measured them.
+   */
+  const refused = (pages: number, gradeable = pages) =>
+    edited('bad-site', (c, d) => {
+      const rows = d.page_results.filter((p) => p.check_id === c.id && p.status_code === 200);
+      const home = rows.find((p) => p.template_key === '/')!;
+      const read = [home, ...rows.filter((p) => p !== home)].slice(0, pages);
+      const urls = new Set(read.map((p) => p.url));
+      d.page_results = [...d.page_results.filter((p) => p.check_id !== c.id), ...read];
+      d.link_edges = d.link_edges.filter((e) => e.check_id !== c.id || urls.has(e.from_url));
+      // The fixture's content rows name templates this crawl did not reach.
+      c.content = null;
+      const [found, carried] = [...d.fixes]
+        .filter((f) => f.site_id === c.site_id && f.rank !== null)
+        .sort((a, b) => a.rank! - b.rank!);
+      Object.assign(found!, {
+        title: HOME_FINDING,
+        template_key: '/',
+        affected_pages: 1,
+        last_measured_check_id: c.id,
+        last_state: 'detected',
+      });
+      Object.assign(carried!, {
+        affected_pages: 1,
+        template_key: '/',
+        last_measured_check_id: c.id,
+        last_state: 'indeterminate',
+      });
+      c.status = 'partial';
+      c.coverage = {
+        ...c.coverage!,
+        pages_crawled: pages,
+        pages_discovered: 900,
+        pages_sampled: Math.min(pages, c.coverage!.pages_sampled),
+        templates: c.coverage!.templates.filter((t) =>
+          read.some((p) => p.template_key === t.template_key),
+        ),
+        gradeable,
+        excluded: [],
+        stopped: {
+          page_cap: 500,
+          at_cap: true,
+          time_ran_out: true,
+          site_stopped: true,
+          refused: true,
+        },
+        jobs: { crawl: false, crawler_tests: false },
+      };
+    });
+  /** The fixes a view lists, by id: its three groups together. */
+  const listed = (view: ReturnType<typeof result>['view']) => [
+    ...view.triage.fixNow,
+    ...view.triage.needsReview.map((x) => x.id),
+    ...view.triage.opportunities,
+  ];
+
+  it.each([
+    [1, 1],
+    [4, 4],
+    [5, 5],
+    [9, 9],
+    [9, 4],
+  ])(
+    'is headed by the refusal, said once, after %i pages of which %i can be graded',
+    (pages, gradeable) => {
+      const { d, id } = refused(pages, gradeable);
+      const { view, doc } = result(d, id);
+      expect(text(doc.querySelector('h1'))).toBe(
+        `The site refused the crawl after ${pages} ${pages === 1 ? 'page' : 'pages'}.`,
+      );
+      const said = text(doc.body);
+      expect(said.split('The site refused the crawl after')).toHaveLength(2);
+      expect(said).not.toMatch(/page cap|-page limit|time ran out|the site stopped it|cut short/);
+      expect(said).not.toMatch(/AI search reads/);
+      expect(view.jobs![0]).toMatch(
+        new RegExp(`^Crawl: the site refused our requests, ${pages} of `),
+      );
+    },
+  );
+
+  it.each([1, 4, 5, 9])('after %i pages, gives no letter and no score for either grade', (n) => {
+    const { d, id, check } = refused(n);
+    // The record holds both letters, so it is the result that withholds them.
+    expect(check.technical_seo!.grade).not.toBeNull();
+    expect(check.ai_readability!.grade).not.toBeNull();
+    const { view, doc } = result(d, id);
+    for (const g of view.grades)
+      expect(g, g.label).toMatchObject({ letter: null, score: null, withheld: true, basis: null });
+    for (const g of view.grades)
+      expect(g.summary).toBe(
+        'The site refused the crawl, so the pages read cannot stand for the site.',
+      );
+    expect(doc.querySelectorAll('[data-v2-grade-withheld]')).toHaveLength(2);
+    const said = text(doc.body);
+    expect(said).not.toMatch(/\d \/ 100/);
+    // Nor in a sentence about what a fix would move.
+    expect(said).not.toMatch(/(AI readability|Technical SEO) (about )?\d+(\.\d+)? →/);
+  });
+
+  it('tells the site’s owner once how to allow our crawler, and claims no cause', () => {
+    const { d, id } = refused(5);
+    const { doc } = result(d, id);
+    const line = text(doc.querySelector('[data-v2-refusal] p'));
+    expect(line).toBe(
+      'If this is your site, you can allow Crawlmouse in your firewall or traffic filter, and stop answering our crawler with HTTP 429.',
+    );
+    expect(text(doc.body).split(line)).toHaveLength(2);
+    expect(line).not.toMatch(/because|blocked|caused|is blocking/i);
+  });
+
+  it('counts one page as one page', () => {
+    const { d, id } = refused(1);
+    expect(resultView(d, id, { map: null }).refusal).toBe(
+      'The site refused the crawl after 1 page.',
+    );
+  });
+
+  it.each([1, 4, 5])(
+    'lists the homepage finding and no fix its %i pages do not support',
+    (pages) => {
+      const { d, id, check } = refused(pages);
+      const whole = edited('bad-site');
+      const before = resultView(whole.d, whole.id, { map: null });
+      const { view, doc } = result(d, id);
+      const ids = listed(view);
+      const fixes = ids.map((x) => d.fixes.find((f) => f.id === x)!);
+      expect(view.fixes!.total).toBe(ids.length);
+      expect(view.fixes!.total).toBeLessThan(before.fixes!.total);
+      expect(fixes.map((f) => f.title)).toContain(HOME_FINDING);
+      expect(text(doc.body)).toContain(HOME_FINDING);
+      const templates = new Set(check.coverage!.templates.map((t) => t.template_key));
+      for (const f of fixes) {
+        expect(f.affected_pages, f.title).toBeLessThanOrEqual(pages);
+        expect(f.template_key === null || templates.has(f.template_key), f.title).toBe(true);
+      }
+      // The one carried from an earlier check, which this one did not detect.
+      expect(fixes.some((f) => f.last_state === 'indeterminate')).toBe(false);
+      // The section pages, the map and a fix's own page count the same fixes.
+      const sections = ['crawler_access', 'without_js', 'structure', 'content'] as const;
+      const perSection = sections.map((s) => sectionFixes(d, check, s, 'pro').open.length);
+      expect(perSection.reduce((a, b) => a + b, 0)).toBe(ids.length);
+      const home = fixes.find((f) => f.title === HOME_FINDING)!;
+      expect(fixView(d, id, home.id, { plan: 'pro' }).frame.position).toMatch(
+        new RegExp(` of ${ids.length}$`),
+      );
+    },
+  );
+
+  it('with no fix from its pages, says what was not measured and never that all is clear', () => {
+    const { d, id } = refused(5);
+    d.fixes.forEach((f) => (f.last_state = 'indeterminate'));
+    d.fixes.forEach((f) => (f.last_measured_check_id = id));
+    const { view, doc } = result(d, id);
+    expect(view.fixes).toBeNull();
+    expect(view.first.kind).toBe('unmeasured');
+    expect(view.variant).not.toBe('clean');
+    expect(text(doc.querySelector('h1'))).toBe(view.refusal);
+  });
+
+  it('a fix it does not list still opens from the site’s own table', () => {
+    const { d, id } = refused(5);
+    const shown = listed(result(d, id).view);
+    const others = d.fixes.filter(
+      (f) => f.first_seen_check_id === id && f.rank !== null && !shown.includes(f.id),
+    );
+    expect(others.length).toBeGreaterThan(0);
+    for (const f of others)
+      expect(fixView(d, id, f.id, { plan: 'pro' }).kind, f.title).not.toBe('resolved');
+  });
+
+  it('has a retry button that is not the screen’s primary action', () => {
+    const { d, id } = refused(5);
+    const buttons = [...result(d, id).doc.querySelectorAll('[data-v2-refusal] button')];
+    expect(buttons.map(text)).toEqual(['Retry the audit']);
+    expect(buttons[0]!.outerHTML).not.toMatch(/primary/);
+  });
+
+  it('is said of no other check', () => {
+    const { d, id } = edited('bad-site');
+    const { view, doc } = result(d, id);
+    expect(view.refusal).toBeNull();
+    expect(doc.querySelector('[data-v2-refusal]')).toBeNull();
+    expect(text(doc.body)).not.toContain('HTTP 429');
+  });
+
+  it('a stop we have no name for keeps the audit and says only that the site stopped it', () => {
+    const { d, id } = edited('bad-site', (c) => {
+      c.status = 'partial';
+      c.coverage = {
+        ...c.coverage!,
+        pages_crawled: 40,
+        pages_discovered: 900,
+        stopped: {
+          page_cap: 500,
+          at_cap: false,
+          time_ran_out: false,
+          site_stopped: true,
+          unknown_stop: true,
+        },
+        jobs: { crawl: false, crawler_tests: true },
+      };
+    });
+    const { view, doc } = result(d, id);
+    expect(view.jobs![0]).toMatch(/^Crawl: not finished, \d+ of \d+ pages, the site stopped it$/);
+    expect(text(doc.querySelector('[data-v2-jobs]'))).toContain('the site stopped it');
+    expect(view.refusal).toBeNull();
+    expect(view.grades[1].letter).not.toBeNull();
   });
 });
 

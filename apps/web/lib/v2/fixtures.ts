@@ -18,7 +18,7 @@ import builtSite from '../fixtures/v2/built-site.json';
 import { type FixtureName } from './fixture-names';
 
 export { FIXTURE_NAMES, type FixtureName } from './fixture-names';
-export { findCheck, fixesAsOf, siteOf, type ViewDataset } from './dataset-lookups';
+export { findCheck, fixesAsOf, fixesShownAt, siteOf, type ViewDataset } from './dataset-lookups';
 
 const RAW: Record<FixtureName, unknown> = {
   'bad-site': badSite,

@@ -265,10 +265,35 @@ export const RobotsWhySchema = z.enum([
   'bytes',
   'rules',
 ]);
+/**
+ * Why the worker stopped asking a site. `three_429_responses` is the name `six_consecutive_429_responses`
+ * had before S-610: it is still read, as the same stop, and no longer written.
+ */
 export const SiteStopReasonSchema = z.enum([
-  'three_429_responses',
+  'six_consecutive_429_responses',
   'four_consecutive_challenged_pages',
+  'three_429_responses',
 ]);
+export type SiteStopReason = z.infer<typeof SiteStopReasonSchema>;
+/** The stop reasons a new record is written with. */
+export type WrittenStopReason = Exclude<SiteStopReason, 'three_429_responses'>;
+/** A stop reason as this build reads it: `unknown` for a name it does not know. */
+export type ReadStopReason = WrittenStopReason | 'unknown';
+
+/**
+ * A recorded stop reason under the name it is written with today. A worker of another release may send
+ * a name this build does not know: that is `unknown`, never an error, so it fails no audit (S-610).
+ */
+export const readStopReason = (reason: string): ReadStopReason => {
+  const known = SiteStopReasonSchema.safeParse(reason);
+  if (!known.success) return 'unknown';
+  return known.data === 'three_429_responses' ? 'six_consecutive_429_responses' : known.data;
+};
+
+/** Whether a recorded reason is the six-429 stop, under its name or its old one. */
+export const isRefusalStop = (reason: unknown): boolean =>
+  reason === 'six_consecutive_429_responses' || reason === 'three_429_responses';
+
 export const BudgetKindSchema = z.enum(['requests', 'bytes', 'seconds']);
 export const NotReadReasonSchema = z.enum([
   'parse_depth_exceeded',
@@ -312,7 +337,8 @@ export const FindingSchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('site_stopped'),
     site: crawledText(SITE_BYTES, 1),
-    reason: SiteStopReasonSchema,
+    /** A `SiteStopReason`, or a name another worker release sends (`readStopReason`). */
+    reason: z.union([SiteStopReasonSchema, z.string()]),
     at: TimestampSchema,
     until: TimestampSchema,
     /** False when the stop came with the batch's last request, so it refused none of them. */

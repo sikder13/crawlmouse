@@ -6,7 +6,13 @@
  */
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import type { AccessTest, BatchPartialReason, CrawlPage } from '@crawlmouse/types/v2';
+import {
+  stoppedAtPageCap,
+  type AccessTest,
+  type BatchPartialReason,
+  type CrawlPage,
+  type SiteStopReason,
+} from '@crawlmouse/types/v2';
 import {
   accessBatch,
   accessRow,
@@ -15,6 +21,7 @@ import {
   crawlRow,
   edge,
   SITE,
+  siteStop,
 } from '../../../fixtures/v2/build/rows.js';
 import { canonicalizeUrl } from '../../url-canonical.js';
 import { assemble } from './assemble.js';
@@ -664,7 +671,7 @@ describe('coverage.stopped: why the crawl ended', () => {
     expect(stopped(crawlBatch(0, [home()]))).toEqual({ page_cap: 500, ...none });
   });
 
-  it('at_cap: the crawl asked for its cap and more was found', () => {
+  it('at_cap: the crawl fetched its cap and more was found', () => {
     const rows = [home(), crawlRow({ url: at('/a'), outcome: 'fetched', status: 200 })];
     expect(stopped(crawlBatch(0, rows, [], [at('/b')]), 2)).toEqual({
       page_cap: 2,
@@ -717,7 +724,103 @@ describe('coverage.stopped: why the crawl ended', () => {
     expect(cut.coverage.jobs).toEqual({ crawl: true, crawler_tests: true });
   });
 
-  it('at_cap counts the rows asked across every batch', () => {
+  /** Six 429s in a row in batch 1, which left `unasked` of its URLs not requested. */
+  const refusedCrawl = (
+    unasked: string[],
+    reason: SiteStopReason | 'connection_resets' = 'six_consecutive_429_responses',
+  ) => [
+    crawlBatch(0, [home()], [], [at('/a'), at('/b'), ...unasked]),
+    {
+      ...crawlBatch(
+        1,
+        [
+          ...['/a', '/b'].map((p) =>
+            crawlRow({ url: at(p), outcome: 'fetched', status: 429, response: 'rate_limited' }),
+          ),
+          ...unasked.map((url) => crawlRow({ url, outcome: 'not_requested' })),
+        ],
+        [],
+        [],
+        unasked.length ? { reasons: ['budget_seconds', 'site_stopped'] } : null,
+      ),
+      findings: [siteStop(reason, unasked.length > 0)],
+    },
+  ];
+  const builtOf = (batches: unknown[], page_cap: number) =>
+    assemble(
+      {
+        check: { id: CHECK, site_id: SITE, page_cap } as never,
+        homepage_url: HOME,
+        seeds,
+        render: null,
+      },
+      readBatches(batches, { id: CHECK, site_id: SITE }, 'unreleased'),
+    );
+
+  it('a crawl the six-429 stop ended: not at its cap, however many URLs were left unrequested, and no time (S-610)', () => {
+    const unasked = Array.from({ length: 7 }, (_, i) => at(`/u${i}`));
+    for (const reason of ['six_consecutive_429_responses', 'three_429_responses'] as const) {
+      const { coverage, status } = builtOf(refusedCrawl(unasked, reason), 5);
+      expect(coverage.pages_crawled, reason).toBe(3);
+      expect(coverage.stopped, reason).toEqual({
+        page_cap: 5,
+        ...none,
+        site_stopped: true,
+        refused: true,
+      });
+      expect(status, reason).toMatchObject({ status: 'partial', capped: false, refused: true });
+      expect(coverage.jobs?.crawl, reason).toBe(false);
+    }
+  });
+
+  it('a stop on the crawl’s last request still ends it partial, with the pages it read (S-610)', () => {
+    const { coverage, pages, status } = builtOf(refusedCrawl([]), 500);
+    expect(status).toMatchObject({ status: 'partial', reasons: [], refused: true });
+    expect(coverage.stopped).toMatchObject({ site_stopped: true, time_ran_out: false });
+    expect(pages.map((p) => p.url)).toContain(HOME);
+  });
+
+  it('a stop for challenged pages is recorded as before (S-610)', () => {
+    const [first, second] = refusedCrawl([at('/u')], 'four_consecutive_challenged_pages');
+    const { coverage, status } = builtOf([first, second], 500);
+    expect(coverage.stopped).toEqual({
+      page_cap: 500,
+      at_cap: false,
+      time_ran_out: true,
+      site_stopped: true,
+    });
+    expect(status.refused).toBe(false);
+  });
+
+  it('nextCrawlBatch plans nothing after the six-429 stop, and goes on after a stop for challenged pages (S-610)', () => {
+    const left = (batches: ReturnType<typeof refusedCrawl>) =>
+      nextCrawlBatch(
+        seeds,
+        batches.map((b) => ({ ...b, discovered_urls: [...b.discovered_urls, at('/later')] })),
+        500,
+      );
+    expect(left(refusedCrawl([at('/u')]))).toBeNull();
+    expect(left(refusedCrawl([at('/u')], 'three_429_responses'))).toBeNull();
+    // A stop this build has no name for is not the six-429 one, so it ends nothing either.
+    for (const other of ['four_consecutive_challenged_pages', 'connection_resets'] as const)
+      expect(left(refusedCrawl([at('/u')], other)), other).toEqual([at('/later')]);
+  });
+
+  it('nextCrawlBatch reads only its own run’s stop: a continuation crawls on (S-610)', () => {
+    const batches = refusedCrawl([at('/u')]);
+    expect(nextCrawlBatch(seeds, batches, 500, 1)).toBeNull();
+    expect(nextCrawlBatch(seeds, batches, 500, 2)).toEqual([at('/u')]);
+  });
+
+  it('a crawl that met its cap with a failed request is capped, and not at_cap (S-610)', () => {
+    const rows = [home(), crawlRow({ url: at('/a'), outcome: 'failed' })];
+    const { coverage, status } = builtOf([crawlBatch(0, rows, [], [at('/b')])], 2);
+    expect(coverage.stopped).toEqual({ page_cap: 2, ...none });
+    expect(status).toMatchObject({ status: 'partial', capped: true });
+    expect(stoppedAtPageCap(coverage)).toBe(true);
+  });
+
+  it('at_cap counts the pages fetched across every batch', () => {
     const row = (p: string) => crawlRow({ url: at(p), outcome: 'fetched', status: 200 });
     const batches = [
       crawlBatch(0, [home(), row('/a')], [], [at('/c')]),

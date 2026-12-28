@@ -262,6 +262,9 @@ export function renderContractSpec(fixtures: Record<string, FixtureDataset>): st
       ['Enum', 'Values'],
       Object.entries(WORKER_BATCH_ENUMS).map(([name, e]) => [name, e.options.map(code).join(', ')]),
     ),
+    '`SiteStopReason`: `six_consecutive_429_responses` was recorded as `three_429_responses` before S-610. ' +
+      'New records use the new name; the old name is still read, as the same stop. ' +
+      'Any other name is accepted and read as `unknown`: the site stopped the crawl, for a reason this build does not know.',
     '## Fields added beyond the brief',
     addedSection(),
     '## Rules',

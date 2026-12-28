@@ -12,7 +12,7 @@ import { GATES } from '../../entitlement-v2';
 import { FIX_PROOF_COPY } from '../copy/fix-proof';
 import type { Check, CrawlerResult, Fix, FixEvent } from '@crawlmouse/types/v2';
 import { instant } from '@crawlmouse/types/v2';
-import { findCheck, siteOf } from '../fixtures';
+import { findCheck, fixesShownAt, siteOf } from '../fixtures';
 import { dayTimeUtc, listOf, percent } from '../format';
 import { count, numberWord, plural } from '../words';
 import { freeFixes, placeOrder, type FixPlan } from './free-fixes';
@@ -560,8 +560,12 @@ export function fixView(
   if (instant(findCheck(d, fix.first_seen_check_id).queued_at) > instant(check.queued_at)) {
     throw new Error(`Fix ${fixId} was not seen yet at check ${checkId}`);
   }
-  // Its place is the one the site table gives it (F-276): open fixes first, then by rank.
-  const live = placeOrder(d, check, plan);
+  // Its place is the one the site table gives it (F-276): open fixes first, then by rank. On an audit
+  // the site refused, it is its place among the fixes that audit lists (S-610); a fix it does not
+  // list, opened from the site's own table, keeps its place there.
+  const ordered = placeOrder(d, check, plan);
+  const shown = new Set(fixesShownAt(d, check).map((x) => x.id));
+  const live = shown.has(fixId) ? ordered.filter((x) => shown.has(x.id)) : ordered;
   // a pending AI effect names fixes of this site by fingerprint, resolved or not
   const siteFixes = d.fixes.filter((x) => x.site_id === check.site_id);
   const at = live.findIndex((x) => x.id === fixId);

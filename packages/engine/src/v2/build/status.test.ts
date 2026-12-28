@@ -1,7 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { BatchPartialReasonSchema, type BatchPartialReason } from '@crawlmouse/types/v2';
-import { accessBatch, crawlBatch } from '../../../fixtures/v2/build/rows.js';
+import { accessBatch, crawlBatch, siteStop } from '../../../fixtures/v2/build/rows.js';
 import { decideStatus, PARTIAL_RULE } from './status.js';
 
 const partial = (reasons: BatchPartialReason[]) => ({ reasons });
@@ -22,6 +22,7 @@ describe("a built check's status", () => {
       crawl_partial: false,
       unfinished: [],
       capped: false,
+      refused: false,
       jobs: { crawl: true, crawler_tests: true },
     });
   });
@@ -35,6 +36,7 @@ describe("a built check's status", () => {
         crawl_partial: true,
         unfinished: [],
         capped: false,
+        refused: false,
         jobs: { crawl: false, crawler_tests: true },
       });
     },
@@ -47,6 +49,7 @@ describe("a built check's status", () => {
       crawl_partial: false,
       unfinished: [],
       capped: false,
+      refused: false,
       jobs: { crawl: true, crawler_tests: true },
     });
   });
@@ -59,6 +62,7 @@ describe("a built check's status", () => {
       crawl_partial: false,
       unfinished: [],
       capped: false,
+      refused: false,
       jobs: { crawl: true, crawler_tests: false },
     });
   });
@@ -81,6 +85,7 @@ describe("a built check's status", () => {
       crawl_partial: true,
       unfinished: ['crawl'],
       capped: false,
+      refused: false,
       jobs: { crawl: false, crawler_tests: true },
     });
   });
@@ -92,6 +97,7 @@ describe("a built check's status", () => {
       crawl_partial: false,
       unfinished: ['sample'],
       capped: false,
+      refused: false,
       jobs: { crawl: true, crawler_tests: false },
     });
   });
@@ -103,7 +109,46 @@ describe("a built check's status", () => {
       crawl_partial: false,
       unfinished: [],
       capped: true,
+      refused: false,
       jobs: { crawl: true, crawler_tests: true },
+    });
+  });
+
+  it('is partial and refused when the last crawl batch recorded the six-429 stop, under either name (S-610)', () => {
+    for (const reason of ['six_consecutive_429_responses', 'three_429_responses'] as const) {
+      const stopped = { ...crawlBatch(1, []), findings: [siteStop(reason)] };
+      const d = decideStatus({ crawl: [crawlBatch(0, []), stopped], access: [] });
+      expect(d, reason).toMatchObject({
+        status: 'partial',
+        refused: true,
+        crawl_partial: true,
+        jobs: { crawl: false },
+      });
+      // A later crawl batch without it went on: the stop did not end the crawl.
+      const went = decideStatus({ crawl: [stopped, crawlBatch(2, [])], access: [] });
+      expect(went, reason).toMatchObject({ status: 'finished', refused: false });
+    }
+  });
+
+  it('is refused for that stop in the last access batch, and never for a stop on challenged pages (S-610)', () => {
+    const access = (reason: Parameters<typeof siteStop>[0]) =>
+      decideStatus({
+        crawl: [crawlBatch(0, [])],
+        access: [{ ...accessBatch(1, []), findings: [siteStop(reason)] }],
+      });
+    expect(access('six_consecutive_429_responses')).toMatchObject({
+      refused: true,
+      jobs: { crawl: true },
+    });
+    expect(access('four_consecutive_challenged_pages').refused).toBe(false);
+    const challenged = {
+      ...crawlBatch(0, [], [], [], partial(['site_stopped'])),
+      findings: [siteStop('four_consecutive_challenged_pages')],
+    };
+    expect(decideStatus({ crawl: [challenged], access: [] })).toMatchObject({
+      status: 'partial',
+      reasons: ['site_stopped'],
+      refused: false,
     });
   });
 

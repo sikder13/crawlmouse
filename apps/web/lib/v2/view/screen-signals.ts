@@ -18,6 +18,17 @@ export const SCREEN_SIGNALS = [
 
 export type ScreenSignal = (typeof SCREEN_SIGNALS)[number];
 
+/** What the overview calls each signal. */
+export const SIGNAL_NAMES: Record<ScreenSignal, string> = {
+  schema_org: 'Schema',
+  content_signals: 'Content Signals',
+  web_bot_auth: 'Web Bot Auth',
+  llms_txt: 'llms.txt',
+  mcp_server_card: 'MCP server card',
+  markdown_negotiation: 'markdown negotiation',
+  agent_skills_index: 'agent skills index',
+};
+
 type SignalResult = Check['signals'][number];
 
 /** A check's results for the signals the screens show. */

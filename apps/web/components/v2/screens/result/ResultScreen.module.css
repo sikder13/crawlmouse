@@ -598,6 +598,33 @@
   overflow-wrap: anywhere;
 }
 
+/* S-610: why a refused audit ended, with its retry button. An empty message takes no room. */
+.refusal {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.retryError,
+.retryNote {
+  margin: 8px 0 0;
+  max-width: 70ch;
+  font-size: var(--v2-text-small);
+}
+
+.retryError:empty,
+.retryNote:empty {
+  margin: 0;
+}
+
+.retryError {
+  color: var(--v2-bad);
+}
+
+.retryNote {
+  color: var(--v2-fg2);
+}
+
 .decisionMeta {
   display: flex;
   flex-wrap: wrap;
@@ -636,6 +663,74 @@
   font-family: var(--v2-font-mono);
   font-size: 12.5px;
   color: var(--v2-fg2);
+}
+
+/* S-610: on a refused audit each crawler has a line of its own, its name beside what was tested. The
+   words wrap beside their glyph, so a phone shows them whole. */
+.testedList {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--v2-text-small);
+}
+
+.testedRow {
+  display: grid;
+  grid-template-columns: 136px minmax(0, 1fr);
+  gap: 0 12px;
+  align-items: baseline;
+}
+
+.tested {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  color: var(--v2-fg2);
+  font-variant-numeric: tabular-nums;
+}
+
+.testedGlyph {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  color: var(--v2-neu);
+}
+
+.tested[data-v2-tested='ok'] .testedGlyph {
+  color: var(--v2-ok);
+}
+
+.tested[data-v2-tested='warn'] .testedGlyph {
+  color: var(--v2-warn);
+}
+
+.tested[data-v2-tested='bad'] .testedGlyph {
+  color: var(--v2-bad);
+}
+
+/* S-610: the pages a refused audit read. A long path breaks rather than widening the card. */
+.pagesRead {
+  padding: 0;
+  overflow: hidden;
+}
+
+.pagesRead td:first-child {
+  overflow-wrap: anywhere;
+}
+
+.readLine {
+  margin: 0;
+  padding: 0 20px 12px;
+  max-width: 72ch;
+  font-size: var(--v2-text-small);
+  color: var(--v2-fg2);
+}
+
+.readMore > summary {
+  padding: 0 20px;
 }
 
 /* The top finding's evidence and its controls. */

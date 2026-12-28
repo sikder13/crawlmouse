@@ -5,7 +5,7 @@
  */
 import type { Check, ContentCheck } from '@crawlmouse/types/v2';
 import { ContentCheckSchema } from '@crawlmouse/types/v2';
-import { findCheck, fixesAsOf } from '../../fixtures';
+import { findCheck, fixesShownAt } from '../../fixtures';
 import { listOf, templateNoun, testedAt } from '../../format';
 import { EDGE_SENTENCE, meetsEdge } from '../../sentences';
 import { capitalise, count, numberWord, plural } from '../../words';
@@ -160,7 +160,7 @@ function body(check: Check, rows: readonly Row[]): string {
 /** The note above the fixes when none here is free: the free ones, Pro, and what waits on them. */
 /** The Pro fixes of this section: the ones Free does not open. */
 function proFixes(d: ViewDataset, check: Check) {
-  return fixesAsOf(d, check).filter((f) => f.section === 'content' && !isFreeFix(d, check, f));
+  return fixesShownAt(d, check).filter((f) => f.section === 'content' && !isFreeFix(d, check, f));
 }
 
 /** A Pro fix whose AI effect waits on other fixes, and the numbers of those fixes. */

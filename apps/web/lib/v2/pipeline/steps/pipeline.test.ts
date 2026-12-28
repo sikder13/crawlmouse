@@ -8,7 +8,7 @@ import {
 import { servedSite } from '../../../../../../packages/engine/fixtures/v2/build/site/serve';
 import { CLIENT_RENDERED } from '../../../../../../packages/engine/fixtures/v2/build/site/site';
 import { readRendered } from '../../../../../../packages/engine/src/v2/render/page';
-import { GRADE_VERSION } from '@crawlmouse/engine/v2/pipeline';
+import { GRADE_VERSION, type RenderOutcome } from '@crawlmouse/engine/v2/pipeline';
 import type {
   AccessBatchResult,
   BatchResult,
@@ -37,7 +37,7 @@ import { AFTER_RENDER_MIN_S, RENDER_SHARE_S, RESERVE_S } from '../limits';
 import { REQUEST_TIMEOUT_MS } from '@crawlmouse/engine/v2/pipeline';
 import { RENDER_STEP_MS } from './deps';
 import { NO_DAILY_BUDGET, checkSteps, fullRenderSteps, type StepDeps } from './index';
-import { recordFullRenderFailure, storedFullRenderSummary } from './full-render';
+import { fullRenderGranted, recordFullRenderFailure, storedFullRenderSummary } from './full-render';
 import type { FullRenderReport } from './deps';
 import { failCheck } from './lifecycle';
 import { loadResults, loadResultsForBuild, loadResultsForPlanning, pathOf } from './stored';
@@ -49,6 +49,7 @@ import {
   crawlBatch,
   crawlRow,
   edge,
+  siteStop,
 } from '../../../../../../packages/engine/fixtures/v2/build/rows';
 import { CRAWLER_REGISTRY_V2 } from '../../../../../../packages/engine/src/v2/crawler-registry';
 import { pageCapFor } from '../page-cap';
@@ -1539,7 +1540,13 @@ describe('S-511: a crawl that stops before the site ends', () => {
   const linksOf = (i: number) =>
     Array.from({ length: 60 }, (_, k) => i * 60 + 1 + k).filter((n) => n < PAGES);
 
-  type Cut = { batch: number; reads: number; reason: 'budget_seconds' | 'site_stopped' };
+  type Cut = {
+    batch: number;
+    reads: number;
+    reason: 'budget_seconds' | 'site_stopped';
+    /** The stop the batch records as its finding (S-610); none when absent. */
+    stop?: string;
+  };
   function siteWorker(cut?: Cut & { thenMs: number }) {
     let id = 0;
     return (post: BatchPost, clock: { now: number }): BatchResult => {
@@ -1584,6 +1591,7 @@ describe('S-511: a crawl that stops before the site ends', () => {
           cuts ? { reasons: [cuts.reason] } : null,
         ),
         ...batch,
+        findings: cuts?.stop ? [siteStop(cuts.stop)] : [],
       };
     };
   }
@@ -1666,6 +1674,173 @@ describe('S-511: a crawl that stops before the site ends', () => {
       expect(page_results).toHaveLength(1 + 50 + 20);
     },
   );
+
+  // S-610: six 429s in a row end the audit at the batch that recorded them, with time and pages left.
+  // Under a cap of 50 the second batch's rows, most of them not requested, fill the cap.
+  it.each([
+    ['six_consecutive_429_responses', 50],
+    ['six_consecutive_429_responses', PAGE_CAP],
+    ['three_429_responses', PAGE_CAP],
+  ] as const)(
+    'refused (%s, cap %i): no batch of either kind is posted after it, and what it read is saved, not deferred',
+    async (stop, pageCap) => {
+      const { result, posted, ids } = await runRecorded({
+        event: { ...EVENT, pageCap },
+        seeds: home,
+        answer: siteWorker({ batch: 2, reads: 4, reason: 'site_stopped', stop, thenMs: 0 }),
+        // Not a first audit, which is never deferred whatever stopped it.
+        trigger: 'scheduled',
+      });
+      expect(posted.map((p) => [p.kind, p.batch])).toEqual([
+        ['crawl', 1],
+        ['crawl', 2],
+      ]);
+      expect(result).toEqual({ status: 'partial' });
+      expect(ids).toContain('persist');
+      expect(ids).not.toContain('defer');
+      const { check, page_results } = (persisted[0] as Saved).built;
+      expect(check.coverage?.stopped).toEqual({
+        page_cap: pageCap,
+        at_cap: false,
+        time_ran_out: false,
+        site_stopped: true,
+        refused: true,
+      });
+      expect(check.coverage?.pages_crawled).toBe(5);
+      expect(page_results.map((p) => p.url)).toContain(HOST);
+    },
+  );
+
+  // S-610 (f): what still runs after the stop. The same site, read by the same worker, with a render
+  // that counts what it asks: today's budget, then the page.
+  const counted = async (stop?: string) => {
+    const asked = { budget: 0, pages: 0 };
+    const run = await runRecorded({
+      event: { ...EVENT, pageCap: 54 },
+      seeds: home,
+      answer: siteWorker(
+        stop === undefined
+          ? undefined
+          : { batch: 2, reads: 4, reason: 'site_stopped', stop, thenMs: 0 },
+      ),
+      trigger: 'scheduled',
+      render: () => ({
+        admit: async () => undefined,
+        client: {
+          content: async () => {
+            asked.pages++;
+            return { ok: false, reason: 'page_failed', retryAfterMs: null, browserMs: 1 };
+          },
+        },
+        dailyFor: () => ({
+          reserve: async () => {
+            asked.budget++;
+            return true;
+          },
+          settle: async () => undefined,
+        }),
+      }),
+    });
+    const render = (await getJson(
+      run.evidence,
+      `anon/${SITE_ID}/${CHECK}/render.json.gz`,
+    )) as RenderOutcome;
+    return { ...run, asked, render };
+  };
+
+  it('refused audit (f): no batch follows the stop, no step waits, and the render asks the site for nothing', async () => {
+    const { ids, asked, render, posted, result } = await counted('six_consecutive_429_responses');
+    expect(posted.map((p) => [p.kind, p.batch])).toEqual([
+      ['crawl', 1],
+      ['crawl', 2],
+    ]);
+    // Both posts answer that there is nothing to post. No sleep and no poll is among these.
+    expect(ids.slice(ids.indexOf('crawl-2-read') + 1)).toEqual([
+      'crawl-3-post',
+      'access-1-post',
+      'render',
+      'build',
+      'persist',
+      'emit',
+      'finalize',
+    ]);
+    expect(asked).toEqual({ budget: 0, pages: 0 });
+    expect(render.pages.length).toBeGreaterThan(0);
+    for (const p of render.pages)
+      expect(p).toMatchObject({ rendered: false, reason: 'out_of_time' });
+    expect(result).toEqual({ status: 'partial' });
+  });
+
+  it('the same site without the stop is tested and rendered as before (S-610)', async () => {
+    const { ids, asked } = await counted();
+    expect(ids).toContain('access-1-read');
+    expect(asked.budget).toBeGreaterThan(0);
+    expect(asked.pages).toBeGreaterThan(0);
+  });
+
+  it('refused audit (f): a full render asked for is not granted, and the month’s use goes back', async () => {
+    const given: string[] = [];
+    const taken: string[] = [];
+    const deps = {
+      env: {},
+      now: () => T0,
+      render: { client: {}, caps: { perCheckMs: 1, perDayMs: 1 } },
+      store: {
+        accountClock: async () => plan('pro'),
+        takeFullRender: async (_a: string, id: string) => taken.push(id) > 0,
+        giveBackFullRender: async (id: string) => void given.push(id),
+      },
+    } as unknown as StepDeps;
+    const event: CheckRequested = { ...EVENT, accountId: ACCOUNT, fullRender: true };
+    expect(await fullRenderGranted(deps, event, READABLE_POINT, true)).toBe(false);
+    expect({ given, taken }).toEqual({ given: [CHECK], taken: [] });
+    expect(await fullRenderGranted(deps, event, READABLE_POINT, false)).toBe(true);
+    expect({ given, taken }).toEqual({ given: [CHECK], taken: [CHECK] });
+  });
+
+  it('a stop reason we do not know fails nothing: the audit is saved, as one the site stopped (S-610)', async () => {
+    const { result } = await runRecorded({
+      event: EVENT,
+      seeds: home,
+      answer: siteWorker({
+        batch: 3,
+        reads: 20,
+        reason: 'site_stopped',
+        stop: 'connection_resets',
+        thenMs: 480_000,
+      }),
+      trigger: 'first_audit',
+    });
+    expect(result).toEqual({ status: 'partial' });
+    expect(persisted).toHaveLength(1);
+    const { check, page_results } = (persisted[0] as Saved).built;
+    expect(check.coverage?.stopped).toEqual({
+      page_cap: PAGE_CAP,
+      at_cap: false,
+      time_ran_out: false,
+      site_stopped: true,
+      unknown_stop: true,
+    });
+    expect(page_results).toHaveLength(1 + 50 + 20);
+  });
+
+  it('a stop for challenged pages ends nothing: the crawl goes on to its next batch, as before (S-610)', async () => {
+    const { posted } = await runRecorded({
+      event: { ...EVENT, pageCap: 120 },
+      seeds: home,
+      answer: siteWorker({
+        batch: 2,
+        reads: 4,
+        reason: 'site_stopped',
+        stop: 'four_consecutive_challenged_pages',
+        thenMs: 0,
+      }),
+      trigger: 'first_audit',
+    });
+    const kinds = posted.map((p) => p.kind);
+    expect(kinds.filter((k) => k === 'crawl').length).toBeGreaterThan(2);
+    expect(kinds).toContain('access');
+  });
 });
 
 // Q1's finding on R1 (staging 47ce5b59): a worker deploy during a check's pause failed the whole

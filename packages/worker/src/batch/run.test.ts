@@ -794,7 +794,7 @@ describe('review fixes: budgets, stops and coverage', () => {
     expect(result.findings).toContainEqual(
       expect.objectContaining({
         kind: 'site_stopped',
-        reason: 'three_429_responses',
+        reason: 'six_consecutive_429_responses',
         requests_refused: false,
       }),
     );

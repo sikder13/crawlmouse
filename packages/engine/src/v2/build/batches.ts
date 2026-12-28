@@ -19,12 +19,15 @@
  */
 import {
   BatchResultSchema,
+  isRefusalStop,
+  readStopReason,
   type AccessBatchResult,
   type AccessTest,
   type BatchPartialReason,
   type BatchResult,
   type CrawlBatchResult,
   type CrawlPage,
+  type ReadStopReason,
 } from '@crawlmouse/types/v2';
 import { canonicalizeUrl } from '../../url-canonical.js';
 
@@ -68,6 +71,29 @@ export interface Batches {
 /** The batch number after the check id in `batch_id` (`<check_id>:<n>`, BatchResultSchema). */
 export const batchNumber = (b: Pick<BatchResult, 'batch_id'>): number =>
   Number(b.batch_id.split(':')[1]);
+
+/**
+ * The stop a batch recorded at its site, under its written name; the six-429 stop where it met both,
+ * and `unknown` for a name this build does not know.
+ */
+export function stopRecorded(b: { findings?: BatchResult['findings'] }): ReadStopReason | null {
+  const reasons = (b.findings ?? []).flatMap((f) => (f.kind === 'site_stopped' ? [f.reason] : []));
+  const reason = reasons.find(isRefusalStop) ?? reasons[0];
+  return reason === undefined ? null : readStopReason(reason);
+}
+
+/** Whether a batch recorded the six-429 stop (S-610): the run it is of asks the site nothing more. */
+export const refusedAt = (b: { findings?: BatchResult['findings'] }): boolean =>
+  isRefusalStop(stopRecorded(b));
+
+/** The batch with the highest number: the one that ended its job. */
+export const lastBatch = <T extends Pick<BatchResult, 'batch_id'>>(
+  batches: readonly T[],
+): T | undefined =>
+  batches.reduce<T | undefined>(
+    (last, b) => (last && batchNumber(last) > batchNumber(b) ? last : b),
+    undefined,
+  );
 
 export function readBatches(
   raw: readonly unknown[],

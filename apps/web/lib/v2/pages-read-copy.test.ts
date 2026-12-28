@@ -18,7 +18,8 @@ import { resultView } from './view/result';
 import { nojsView } from './view/segment/nojs';
 import { numberWord } from './words';
 
-type Stopped = { at_cap: boolean; time_ran_out: boolean; site_stopped: boolean };
+type Causes = { at_cap: boolean; time_ran_out: boolean; site_stopped: boolean };
+type Stopped = Causes & { refused?: true };
 const CAUSE = {
   site_stopped: 'the site stopped it',
   time_ran_out: 'its time ran out',
@@ -60,7 +61,7 @@ describe('pagesReadSentence: what was read, and why the crawl stopped, from the 
         (n, stopped) => {
           const { c } = cutShort(n, stopped);
           const s = pagesReadSentence(c);
-          for (const k of Object.keys(CAUSE) as (keyof Stopped)[]) {
+          for (const k of Object.keys(CAUSE) as (keyof Causes)[]) {
             expect(s.includes(CAUSE[k]), `${k} ${JSON.stringify(stopped)}: ${s}`).toBe(stopped[k]);
           }
           if (stopped.at_cap) expect(s).toContain('page cap of 50');
@@ -84,6 +85,15 @@ describe('pagesReadSentence: what was read, and why the crawl stopped, from the 
     expect(pagesReadSentence(c)).toBe(
       'The crawl was cut short (the site stopped it) after four pages we can grade. The AI readability letter needs at least five, so none is given.',
     );
+  });
+
+  it('names no cause for a crawl the site refused: the result says that once (S-610)', () => {
+    const every = { at_cap: true, time_ran_out: true, site_stopped: true, refused: true as const };
+    const said = (n: number) => pagesReadSentence(cutShort(n, every).c);
+    const NEEDS = 'The AI readability letter needs at least five, so none is given.';
+    expect(said(4)).toBe(`This audit read four pages we can grade. ${NEEDS}`);
+    expect(said(1)).toBe(`This audit read one page we can grade. ${NEEDS}`);
+    expect(said(0)).toBe(`This audit read no pages we can grade. ${NEEDS}`);
   });
 
   it('says nothing of a count it does not have', () => {
