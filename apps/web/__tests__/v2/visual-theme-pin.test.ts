@@ -23,11 +23,21 @@ describe('the theme pin of the client screenshots', () => {
       '/v2-preview/screens/agency/client/clean',
       '/v2-preview/screens/agency/client/before-after',
       '/v2-preview/screens/agency/client/before-after/one-check',
+      '/v2-preview/screens/agency/client/before-after/paged',
     ]);
     expect(pinned).toEqual([
       ...Object.keys(CLIENT_PREVIEWS),
       ...Object.keys(BEFORE_AFTER_PREVIEWS),
     ]);
+  });
+
+  it('covers a pinned preview at each of its moments, whose path carries a query', () => {
+    const paged = PREVIEWS.find((p) => p.path.endsWith('/before-after/paged'))!;
+    expect(paged.moments!.map((m) => [m.name, isThemePinned(`${paged.path}${m.query}`)])).toEqual([
+      ['page-1', true],
+      ['page-2', true],
+    ]);
+    expect(isThemePinned('/v2-preview/screens/changes-log?kind=opened')).toBe(false);
   });
 
   it('stores the theme before the page opens, and checks it before the screenshot', () => {

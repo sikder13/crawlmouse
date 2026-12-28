@@ -12,6 +12,7 @@ import { JSDOM } from 'jsdom';
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
+  beforeAfterPreview,
   clientPreview,
   GRANITEPEAK_SITE,
   KESTREL_ACCOUNT_ID,
@@ -21,6 +22,7 @@ import { AGENCY_MONTHLY } from '../../lib/billing/prices';
 import { GATES } from '../../lib/entitlement-v2';
 import { gateMessage } from '../../lib/v2/agency/gates';
 import { parseClientBody, parseScheduleBody } from '../../lib/v2/agency/schedules';
+import { BeforeAfterScreen } from '../../components/v2/screens/agency/BeforeAfterScreen';
 import { ClientReportsScreen } from '../../components/v2/screens/agency/ReportsScreen';
 import { fixture } from '../../lib/v2/fixtures';
 import { ACCOUNT_ACTIONS } from '../../lib/v2/view/account-actions';
@@ -196,6 +198,60 @@ describe('the client page against Final-Ag-Client', () => {
     expect(clean).toContain('Nothing is open to raise with this client.');
     expect(clean).not.toMatch(/aria-label="Open fixes"/);
   });
+});
+
+describe('the paged before-and-after preview', () => {
+  const PAGED = `${CLIENT}/before-after/paged` as const;
+  const draw = (query: string) => {
+    const data = beforeAfterPreview(PAGED, Object.fromEntries(new URLSearchParams(query)));
+    const html = renderToStaticMarkup(<BeforeAfterScreen data={data} />);
+    const card = new JSDOM(main(html)).window.document.querySelector('#open-findings')!;
+    return {
+      data,
+      html,
+      card,
+      rows: [...card.querySelectorAll('tbody tr th')].map((th) => th.textContent!.split(' · ')[0]),
+      links: [...card.querySelectorAll('a')].map((a) => [
+        a.textContent!.match(/^(Next|Previous) \d+/)?.[0],
+        a.getAttribute('href')!.split('/before-after')[1],
+      ]),
+    };
+  };
+  const fixes = (from: number) => Array.from({ length: 50 }, (_, i) => `Fix ${from + i}`);
+  const moments = PREVIEWS.find((p) => p.path === PAGED)!.moments!;
+
+  it('lists findings 1 to 50 on page 1, with Next 50', () => {
+    const { rows, links, card } = draw(moments[0]!.query);
+    expect(rows).toEqual(fixes(1));
+    expect(links).toEqual([['Next 50', '?page=2#open-findings']]);
+    expect(card.textContent).toContain('1–50 shown, of 150');
+  });
+
+  it('lists findings 51 to 100 on page 2, with Previous 50 and Next 50', () => {
+    const { rows, links, card } = draw(moments[1]!.query);
+    expect(rows).toEqual(fixes(51));
+    expect(links).toEqual([
+      ['Previous 50', '?page=1#open-findings'],
+      ['Next 50', '?page=3#open-findings'],
+    ]);
+    expect(card.textContent).toContain('51–100 shown, of 150');
+  });
+
+  it('counts the 150 and the one verified fix, and compares the rest as the unpaged preview does', () => {
+    const { data } = draw('');
+    const whole = beforeAfterPreview(`${CLIENT}/before-after`);
+    const row = (v: typeof data, key: string) => v.measures.rows.find((r) => r.key === key);
+    expect(row(data, 'findings')).toMatchObject({ before: '151', after: '150', change: '1 fixed' });
+    expect(data.fixed!.rows.map((r) => r.key)).toEqual(whole.fixed!.rows.map((r) => r.key));
+    for (const key of ['seo', 'ai', 'pages']) expect(row(data, key)).toEqual(row(whole, key));
+  });
+
+  it.each(moments.map((m) => [m.name, m] as const))(
+    '%s shows the orange elements its moment says',
+    (_, m) => {
+      expect(primaries(draw(m.query).html)).toHaveLength(m.orange);
+    },
+  );
 });
 
 describe('each agency preview', () => {

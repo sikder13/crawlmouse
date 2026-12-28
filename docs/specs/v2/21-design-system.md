@@ -686,6 +686,7 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Client, nothing open                                | `/v2-preview/screens/agency/client/clean`                  | screen    |                                       |
 | Client, before and after                            | `/v2-preview/screens/agency/client/before-after`           | screen    |                                       |
 | Client, one check to compare                        | `/v2-preview/screens/agency/client/before-after/one-check` | screen    |                                       |
+| Client, before and after, 150 open findings         | `/v2-preview/screens/agency/client/before-after/paged`     | screen    | `?page=1`, `?page=2`                  |
 | Final-Ag-Reports                                    | `/v2-preview/screens/agency/reports`                       | screen    |                                       |
 | Client reports, a client in each state              | `/v2-preview/screens/agency/reports/states`                | screen    |                                       |
 | Client reports, one client’s forms open             | `/v2-preview/screens/agency/reports/change`                | screen    |                                       |
