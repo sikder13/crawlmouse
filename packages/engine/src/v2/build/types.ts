@@ -17,6 +17,7 @@ import type {
 } from '@crawlmouse/types/v2';
 import type { Baselines, CheckSide } from '../diff/types.js';
 import type { Grades } from '../grade/index.js';
+import type { BuiltHistory, OriginalsGeneration } from '../history/build.js';
 import type { FullRenderSummary } from '../render/full.js';
 import type { RenderOutcome } from '../render/run.js';
 
@@ -79,6 +80,12 @@ export interface BuildInput {
   };
   /** When the lineage row is minted. */
   now: string;
+  /**
+   * The latest generation of each fix's original pages (history/build.ts; issue #627), for a site an
+   * account keeps with V2_REPAIR_HISTORY on: an empty list when no fix has any yet. Left out, the check
+   * is built as it was before the history existed, and carries no `repair_history`.
+   */
+  repair_history?: readonly OriginalsGeneration[];
 }
 
 /**
@@ -113,4 +120,9 @@ export interface BuiltCheck {
   /** CC-17's grades, as gradeCheck returned them. */
   grades: Grades;
   summaries: PhaseSummary[];
+  /**
+   * The addresses each detector found failing, and this check's re-check of the fixes' original pages:
+   * what the save writes to the repair history. Absent when the input carried no `repair_history`.
+   */
+  repair_history?: BuiltHistory;
 }

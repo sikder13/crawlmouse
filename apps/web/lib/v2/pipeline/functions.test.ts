@@ -288,6 +288,15 @@ describe('registration with V2_PIPELINE=1 (D3)', () => {
     expect(stepDeps({}, stores).ledger).toBe(stores.ledger);
   });
 
+  it('production wiring gives the check steps the repair history’s store (issue #627)', () => {
+    const stores = SERVICE_WIRING.stores({
+      NEXT_PUBLIC_SUPABASE_URL: 'http://127.0.0.1:54321',
+      SUPABASE_SERVICE_ROLE_KEY: 'test-only-service-role',
+    });
+    expect(typeof stores.history?.freeze).toBe('function');
+    expect(stepDeps({}, stores).history).toBe(stores.history);
+  });
+
   // QA's F1 on #150: `render.admit` can replace the engine's SSRF admission, so production must
   // not set it; the engine's default then decides (packages/engine/src/v2/render/run-admission.test.ts).
   it('production wiring leaves render.admit unset, rendering configured or not (QA F1 on #150)', () => {

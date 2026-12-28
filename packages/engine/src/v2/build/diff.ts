@@ -7,6 +7,7 @@ import { CONTENT_CHECKS } from '../content/checks.js';
 import { DETECTORS } from '../detectors/index.js';
 import { diffCheck } from '../diff/diff.js';
 import type { CheckSide, DetectorOutcome, DiffResult } from '../diff/types.js';
+import type { BuiltHistory } from '../history/build.js';
 import type { BuildInput, DiffInputs } from './types.js';
 
 /**
@@ -45,8 +46,12 @@ export function diffBuilt(
   input: Pick<BuildInput, 'previous' | 'baselines' | 'fixes' | 'events'>,
   current: CheckSide,
   outcomes: readonly DetectorOutcome[],
+  history?: BuiltHistory,
 ): DiffResult {
   return diffCheck({
+    ...(history
+      ? { originals: new Map(history.rechecks.map((r) => [r.fingerprint, r.state])) }
+      : {}),
     previous: input.previous,
     ...(input.baselines ? { baselines: input.baselines } : {}),
     current,

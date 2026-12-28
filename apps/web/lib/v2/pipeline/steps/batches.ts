@@ -44,6 +44,7 @@ import { RobotsMissesSchema, robotsMissesOf } from '../robots-miss';
 import { AnswersSchema, answersOf } from '../statuses';
 import { ACCESS_BATCH_BUDGET, CONTINUATION_MIN_GAP_MS, CRAWL_BATCH_BUDGET } from '../limits';
 import type { StepDeps } from './deps';
+import { recheckOriginals } from './history';
 import { phaseOf, progressOf } from './progress';
 import { batchSeconds, phaseEndsAt, tailOf } from './time';
 import {
@@ -201,13 +202,20 @@ export function batchSteps(
     // QA's gate on #182, F2: a crawl post reads no edge, and an access post reads the build's
     // bounded view (the same pages and sample), so neither holds every edge of a 2,000-page check.
     if (at.kind === 'crawl') {
-      const [seeds, results] = await Promise.all([
+      const [seeds, results, originals] = await Promise.all([
         loadSeeds(deps, event),
         loadResultsForPlanning(deps, event),
+        recheckOriginals(deps, event),
       ]);
       // R1: a continuation asks again what an earlier run's batch did not request (its
       // `not_requested` rows), from the batch it starts at; a run never asks again its own.
-      const urls = nextCrawlBatch(seeds, results, event.pageCap, event.continuation?.firstBatch);
+      const urls = nextCrawlBatch(
+        seeds,
+        results,
+        event.pageCap,
+        event.continuation?.firstBatch,
+        originals.crawl,
+      );
       return urls === null ? { none: 'done' } : { kind: 'crawl', urls };
     }
     const [seeds, results] = await Promise.all([

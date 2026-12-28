@@ -48,6 +48,22 @@ export {
   type EdgesKept,
 } from './build/edge-scope.js';
 export type { Baselines, CheckSide } from './diff/types.js';
+// The repair history (issue #627): what the save freezes and compares, and what the store checks.
+export {
+  addressList,
+  byByteOrder,
+  everyOriginalPassed,
+  MAX_ADDRESS_LENGTH,
+  MAX_ORIGINALS,
+  originalsList,
+  RULE_VERSIONS,
+} from './history/index.js';
+export type {
+  BuiltHistory,
+  OriginalsGeneration,
+  OriginalsRecheck,
+  RecheckLists,
+} from './history/index.js';
 export { stableId } from './diff/ids.js';
 export { GRADE_VERSION } from './grade/weights.js';
 // The Readable-point switch (CTO note 058): the version a check is created at, on or off.

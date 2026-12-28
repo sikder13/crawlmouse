@@ -6,6 +6,7 @@ import type { DailyBudget, FullRenderSummary, renderCheck } from '@crawlmouse/en
 import type { WorkerClient } from '../../../worker-client/types';
 import type { LedgerDraftSink } from '../../ledger/draft-step';
 import type { DiscoverDeps } from '../discover';
+import type { RepairHistoryStore } from '../history-store';
 import { RENDER_SHARE_S } from '../limits';
 import type { PipelineStore } from '../store';
 import type { EvidenceStore, PersistDb } from '../types';
@@ -23,6 +24,11 @@ export interface StepDeps {
    */
   ledger?: LedgerDraftSink;
   /**
+   * The repair history's tables (history-store.ts), used only while V2_REPAIR_HISTORY is on
+   * (steps/history.ts). Production's wiring sets it; left out, the steps run as with the switch off.
+   */
+  history?: RepairHistoryStore;
+  /**
    * The worker client, built when a step asks for it (correctness 1): null when the environment holds
    * no worker credentials; it throws when they do not make a client (a malformed key, a URL with no
    * scheme). The batch steps call it through batches.ts `workerOf`, which turns either into the
@@ -33,7 +39,10 @@ export interface StepDeps {
   now: () => number;
   /** A fresh single-use nonce for one POST: 16 to 128 of `[A-Za-z0-9_-]`. */
   nonce: () => string;
-  /** Read inside the steps: CRAWL_PAUSED (claim) and VERCEL_GIT_COMMIT_SHA (build). */
+  /**
+   * Read inside the steps: CRAWL_PAUSED (claim), VERCEL_GIT_COMMIT_SHA (build) and V2_REPAIR_HISTORY
+   * (discover to finalize).
+   */
   env: Readonly<Record<string, string | undefined>>;
   render: {
     client: RenderInput['client'];

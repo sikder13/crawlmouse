@@ -276,6 +276,8 @@ export type EvidenceName =
   | 'seeds'
   // What crawl batches are planned from, kept while the check runs (steps/stored.ts).
   | 'crawl-plan'
+  // The original pages a re-check asks for first, kept while it runs (steps/history.ts).
+  | 'recheck-originals'
   | 'render'
   // Row 17: a full render's outcome, and its work while it runs (steps/full-render.ts).
   | 'render-full'

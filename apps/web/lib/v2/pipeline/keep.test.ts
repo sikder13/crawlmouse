@@ -149,6 +149,7 @@ describe('objectNames', () => {
     expect(objectNames([0, 3])).toEqual([
       'seeds',
       'crawl-plan',
+      'recheck-originals',
       'render',
       'render-full',
       'render-full-progress',

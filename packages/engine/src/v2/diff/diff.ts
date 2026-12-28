@@ -28,6 +28,8 @@
  *   the check's outcome for that fix count as absent: the measurement is older than the claim.
  * - A new fix's row also needs the previous check not to have reported its fingerprint
  *   indeterminate.
+ * - With `originals` (issue #627), an outcome that would verify a fix listed there is read as
+ *   `indeterminate` unless every original page of the fix passed.
  */
 import {
   ChangeSchema,
@@ -132,6 +134,15 @@ export function diffCheck(input: DiffInput): DiffResult {
       seen = 'indeterminate';
     }
     const prior = before?.status ?? 'none';
+    // Issue #627: a fix whose original pages are known is verified only when every one of them passed.
+    const originals = input.originals?.get(fingerprint);
+    if (
+      LIFECYCLE[seen][prior] === 'verify' &&
+      originals !== undefined &&
+      originals !== 'verified'
+    ) {
+      seen = 'indeterminate';
+    }
     const action = LIFECYCLE[seen][prior];
     const draft = outcome?.state === 'detected' ? outcome.fix : null;
     const gone = outcome?.state === 'indeterminate' ? outcome.gone : null;

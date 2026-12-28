@@ -451,7 +451,12 @@ export async function runCheck(
   // The event's site is trusted no further than the claim (security 6): a check whose row names
   // another site fails, and the steps after the claim run on the site the database holds.
   if (claim.site.siteId !== event.siteId) return endFailed('internal');
-  const data: CheckRequested = { ...event, ...claim.site };
+  const keptLater = event.accountId === null && claim.site.accountId !== null;
+  const data: CheckRequested = {
+    ...event,
+    ...claim.site,
+    ...(keptLater && { keptLater: true as const }),
+  };
 
   const so: RunSoFar = {
     startedAt,

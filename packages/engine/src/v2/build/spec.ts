@@ -75,6 +75,8 @@ const INPUT: Record<keyof BuildInput, string> = {
   lineage:
     '`engine_sha`, and `worker_release`: a batch row that names a worker release must name this one.',
   now: 'When the lineage row is minted (its `created_at`).',
+  repair_history:
+    "Optional (issue #627): the latest generation of each fix's original failing pages, for a kept site with `V2_REPAIR_HISTORY` on. The diff then verifies a fix that has originals only when every one of them passed (`history/partition.ts`), and a render picked as an `original` is admitted when it is a graded page a render may ask for. Left out, the check is built as without it.",
 };
 
 const OUTPUT: Record<keyof BuiltCheck, string> = {
@@ -93,6 +95,8 @@ const OUTPUT: Record<keyof BuiltCheck, string> = {
     "`jobs` (whether the crawl and the crawler tests each finished), `page_cap`, `robots_txt`, `detectors`, `indeterminate`: what the next check's diff needs of this one that `Check` does not carry. CC-20b must persist it (migration 008) and pass it back as the next `previous`.",
   grades: "CC-17's `Grades`, as `gradeCheck` returned them. Not a contract row.",
   summaries: `One small summary per check phase for Inngest, each under ${SUMMARY_BYTES} bytes as JSON. Not a contract row.`,
+  repair_history:
+    "Only when the input carried one (issue #627): the addresses each detector found failing, by fingerprint, and this check's re-check of each fix's originals. Not a contract row.",
 };
 
 const PAGE_FIELDS: Record<keyof PageResult, string> = {

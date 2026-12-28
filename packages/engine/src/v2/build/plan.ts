@@ -74,6 +74,12 @@ const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
  * the URL is asked again, and the row does not count against `pageCap`. A row of the run's own batches
  * still counts as asked, so a run does not ask again what it could not ask a moment before. Without
  * `runFrom`, every row is an ask, as before.
+ *
+ * `originals` (issue #627): the pages the site's fixes were first found on, on a check that re-checks
+ * them. They come right after the homepage and before the sitemap and the discovered URLs, whichever of
+ * those is read first, and count toward `pageCap` like any other. One outside the site the worker would
+ * fetch (`crawlableDiscovered`) is not asked. An original is stored in canonical spelling, so where the
+ * sitemap lists the page it is asked in the sitemap's spelling (`askedAs`).
  */
 export function nextCrawlBatch(
   seeds: readonly Seed[],
@@ -86,6 +92,7 @@ export function nextCrawlBatch(
     })[],
   pageCap: number,
   runFrom?: number,
+  originals: readonly string[] = [],
 ): string[] | null {
   const asked = new Set<string>();
   let requested = 0;
@@ -105,14 +112,15 @@ export function nextCrawlBatch(
   const room = Math.min(CRAWL_BATCH_URLS, pageCap - requested);
   if (room <= 0) return null;
   const crawlable = crawlableSeeds(seeds);
-  const home = crawlable.filter((s) => s.source === 'homepage').map((s) => s.url);
+  const homepage = crawlable.filter((s) => s.source === 'homepage').map((s) => s.url);
   const sitemap = crawlable.filter((s) => s.source === 'sitemap').map((s) => s.url);
+  const home = [...homepage, ...originalSeeds(seeds, sitemap, originals)];
   const discovered = crawlableDiscovered(seeds, crawl);
   const unasked = (urls: readonly string[]) => urls.filter((u) => !asked.has(canonicalizeUrl(u)));
   // A sitemap larger than the cap would fill it with no linked page (inbox 083): read links outward
   // from the home page first, the home page alone in the first batch, and sitemap entries only once
   // no link is left to ask, so every page read is linked from one read before it.
-  const linksFirst = home.length + sitemap.length > pageCap;
+  const linksFirst = homepage.length + sitemap.length > pageCap;
   const queue = !linksFirst
     ? [...home, ...sitemap, ...discovered]
     : unasked(home).length > 0
@@ -129,6 +137,19 @@ export function nextCrawlBatch(
     if (next.length === room) break;
   }
   return next.length > 0 ? next : null;
+}
+
+/** The originals the crawler may ask for, in the order given, each as the sitemap spells it. */
+function originalSeeds(
+  seeds: readonly Seed[],
+  sitemap: readonly string[],
+  originals: readonly string[],
+): string[] {
+  if (originals.length === 0) return [];
+  const spelled = new Map(sitemap.map((u) => [canonicalizeUrl(u), u]));
+  return crawlableDiscovered(seeds, [{ discovered_urls: [...originals] }]).map(
+    (u) => spelled.get(canonicalizeUrl(u)) ?? u,
+  );
 }
 
 /**
@@ -437,6 +458,7 @@ export type RenderPlan = Pick<
   | 'groups'
   | 'maxOpenFixRenders'
   | 'maxReplacementRenders'
+  | 'originals'
 > &
   Required<Pick<RenderCheckInput, 'emptyRootCandidates' | 'maxEmptyRootRenders'>>;
 
@@ -515,6 +537,31 @@ export const awaitingShellTemplates = (
   fixes: readonly Pick<Fix, 'type' | 'status' | 'template_key'>[],
 ): string[] => awaitingTemplates(fixes, 'client_rendered_template');
 
+const candidateOf = (p: PageResult): RenderCandidate => ({
+  url: p.url,
+  template_key: p.template_key,
+  kind: p.kind,
+  status_code: p.status_code,
+  is_html: p.is_html,
+  pagerank_share: p.pagerank_share,
+  // A page is a PageResult only when our crawler fetched it under our robots.txt group.
+  fetched_under_our_robots: true,
+  ...readAtOf(p),
+});
+
+/** The graded pages of the crawl among `originals`, as render candidates, in the order given. */
+export function originalCandidates(
+  assembled: Pick<Assembled, 'pages'>,
+  originals: readonly string[],
+): RenderCandidate[] {
+  if (originals.length === 0) return [];
+  const graded = new Map(assembled.pages.filter(isGraded).map((p) => [p.url, p]));
+  return [...new Set(originals)].flatMap((url) => {
+    const p = graded.get(url);
+    return p === undefined ? [] : [candidateOf(p)];
+  });
+}
+
 /**
  * The render step's input: the sampled pages (so every graded-phase candidate is a sampled page), the
  * templates of the site's client-rendered fixes still waiting on rendering, FREE_MAX_RENDERS, the
@@ -536,23 +583,19 @@ export function renderCandidates(
   sampled: readonly SampledPage[],
   fixes: readonly Pick<Fix, 'type' | 'status' | 'template_key'>[],
   previousStates: ReadonlyMap<string, JsTextState>,
-  options: { readablePoint?: boolean; fairRules?: boolean } = {},
+  options: {
+    readablePoint?: boolean;
+    fairRules?: boolean;
+    /** The pages to prefer on a re-check, most wanted first (render/originals.ts); none when left out. */
+    originals?: readonly string[];
+  } = {},
 ): RenderPlan {
   const inSample = new Set(sampled.map((s) => s.url));
   const graded = assembled.pages.filter(isGraded);
   const pool =
     options.readablePoint === true ? graded : assembled.pages.filter((p) => inSample.has(p.url));
-  const candidates: RenderCandidate[] = pool.map((p) => ({
-    url: p.url,
-    template_key: p.template_key,
-    kind: p.kind,
-    status_code: p.status_code,
-    is_html: p.is_html,
-    pagerank_share: p.pagerank_share,
-    // A page is a PageResult only when our crawler fetched it under our robots.txt group.
-    fetched_under_our_robots: true,
-    ...readAtOf(p),
-  }));
+  const candidates = pool.map(candidateOf);
+  const originals = originalCandidates(assembled, options.originals ?? []);
   const openFixTemplates = awaitingShellTemplates(fixes);
   return {
     candidates,
@@ -566,6 +609,7 @@ export function renderCandidates(
           maxReplacementRenders: REPLACEMENT_MAX_RENDERS,
         }
       : {}),
+    ...(originals.length > 0 ? { originals } : {}),
     emptyRootCandidates: emptyRootPool(assembled),
     maxEmptyRootRenders: EMPTY_ROOT_MAX_RENDERS,
   };

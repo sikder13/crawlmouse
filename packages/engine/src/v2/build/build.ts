@@ -27,7 +27,14 @@ import { diffBuilt, diffInputsOf } from './diff.js';
 import { gradeAssembled } from './grade.js';
 import { lineagesOf, usageOf } from './lineage.js';
 import { renderable } from '../render/sample.js';
-import { plannedEmptyRoots, renderCandidates, sample } from './plan.js';
+import { builtHistory } from '../history/build.js';
+import {
+  emptyRootUrls,
+  originalCandidates,
+  plannedEmptyRoots,
+  renderCandidates,
+  sample,
+} from './plan.js';
 import { GRADE_VERSIONS, isReadablePoint } from './grade-versions.js';
 import { decideStatus, type StatusDecision } from './status.js';
 import { checkRecord, robotsText } from './record.js';
@@ -122,8 +129,20 @@ export function buildCheckWithStatus(
       .map((c) => c.url),
   );
   const emptyRoots = plannedEmptyRoots(assembledOf);
+  // A page a fix was first found on is rendered on its re-check though the sample does not hold it
+  // (render/originals.ts), when it is a graded page a render may ask for.
+  const renderedOriginals = new Set(
+    (input.render?.pages ?? []).flatMap((p) => (p.picked_for === 'original' ? [p.url] : [])),
+  );
+  const originals = new Set(
+    renderedOriginals.size === 0
+      ? []
+      : originalCandidates(assembledOf, [...renderedOriginals])
+          .filter(renderable)
+          .map((c) => c.url),
+  );
   for (const p of input.render?.pages ?? []) {
-    if (!gradedPhase.has(p.url) && !emptyRoots.has(p.url))
+    if (!gradedPhase.has(p.url) && !emptyRoots.has(p.url) && !originals.has(p.url))
       throw new Error(
         `buildCheck: a render of ${p.url}, which neither the sample nor the empty-root picks hold`,
       );
@@ -140,7 +159,26 @@ export function buildCheckWithStatus(
     graded.outcomes,
     assembled.status.jobs,
   );
-  const diff = diffBuilt(input, { check, ...diff_inputs }, graded.outcomes);
+  const repair_history =
+    input.repair_history === undefined
+      ? undefined
+      : builtHistory(input.repair_history, {
+          records: [
+            ...graded.structure.map((record) => ({ family: 'structure' as const, record })),
+            ...graded.access.detections.map((record) => ({ family: 'access' as const, record })),
+            ...graded.grades.content_detections.map((record) => ({
+              family: 'content' as const,
+              record,
+            })),
+            ...graded.rendered.map((record) => ({ family: 'rendered' as const, record })),
+          ],
+          pages: graded.pages,
+          assembled,
+          empty_roots: emptyRootUrls(assembled),
+          rows: new Map(batches.crawl.flatMap((b) => b.pages.map((p) => [p.url, p] as const))),
+          render: input.render,
+        });
+  const diff = diffBuilt(input, { check, ...diff_inputs }, graded.outcomes, repair_history);
   const lineages = lineagesOf(input);
   const all = [...batches.crawl, ...batches.access];
   const usage = usageOf(input.site.account_id, check, all, input.render);
@@ -176,6 +214,7 @@ export function buildCheckWithStatus(
       { crawl: batches.crawl.length, access: batches.access.length },
       rendered,
     ),
+    ...(repair_history ? { repair_history } : {}),
   };
   ended('validate');
   return { built, status: assembled.status };
