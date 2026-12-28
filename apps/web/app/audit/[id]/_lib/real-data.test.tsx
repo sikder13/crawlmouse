@@ -349,20 +349,29 @@ describe('/audit/[id]: the states around a result', () => {
     expect((node as ReactElement<{ signedIn?: boolean }>).props.signedIn).toBe(true);
   });
 
-  it('a running check hands the live crawl its row’s stored counts, for a silent stream (note 019)', () => {
+  it('a running check hands the live crawl its row’s stored counts and steps, for a silent stream (note 019, issue #618)', () => {
+    const steps = [
+      { phase: 'robots_and_sitemap', state: 'done' },
+      { phase: 'homepage', state: 'done' },
+      { phase: 'crawl', state: 'now' },
+      { phase: 'crawler_tests', state: 'next' },
+      { phase: 'without_js', state: 'next' },
+      { phase: 'grading', state: 'next' },
+    ];
     const read = {
       ...base,
       state: 'waiting',
       status: 'running',
       queuedAt: '2026-11-06T10:00:00Z',
       startedAt: '2026-11-06T10:00:03Z',
-      progress: { pages_crawled: 450, links_found: 44_999 },
+      progress: { pages_crawled: 450, links_found: 44_999, steps },
       kept: true,
     } as unknown as CheckRead;
     const node = CheckPage({ read });
     expect((node as ReactElement<{ stored: unknown }>).props.stored).toEqual({
       pages_crawled: 450,
       links_found: 44_999,
+      steps,
     });
   });
 

@@ -287,10 +287,14 @@ function checkBody(read: CheckRead, now: number, crumb?: CrawlCrumb) {
     );
   }
   if (read.state === 'waiting') {
-    // The row's stored counts, drawn when the stream goes silent (note 019); router.refresh reads
-    // them again.
+    // The row's stored counts and the step they were read in, drawn until the stream is past them
+    // (note 019, issue #618); router.refresh reads them again.
     const stored = read.progress
-      ? { pages_crawled: read.progress.pages_crawled, links_found: read.progress.links_found }
+      ? {
+          pages_crawled: read.progress.pages_crawled,
+          links_found: read.progress.links_found,
+          steps: read.progress.steps,
+        }
       : null;
     // Each job's state, count and expected finish, as the pipeline stored them (owner rule R2).
     return (

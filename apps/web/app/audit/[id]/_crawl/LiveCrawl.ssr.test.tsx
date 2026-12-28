@@ -67,7 +67,18 @@ describe('LiveCrawl on the server', () => {
       <LiveCrawl
         checkId="0b0e7a52-5f0b-4b53-9c0e-0d4a3a1f2c11"
         host="shop.example"
-        stored={{ pages_crawled: 450, links_found: 900 }}
+        stored={{
+          pages_crawled: 450,
+          links_found: 900,
+          steps: [
+            { phase: 'robots_and_sitemap', state: 'done' },
+            { phase: 'homepage', state: 'done' },
+            { phase: 'crawl', state: 'now' },
+            { phase: 'crawler_tests', state: 'next' },
+            { phase: 'without_js', state: 'next' },
+            { phase: 'grading', state: 'next' },
+          ],
+        }}
         jobs={{
           crawl: { state: 'now', done: 450, total: 2000, eta_at: null, latest_at: null },
           crawler_tests: next,
@@ -77,6 +88,9 @@ describe('LiveCrawl on the server', () => {
     );
     expect(html).toContain('<dd data-v2-count="pages">450</dd>');
     expect(html).toContain('<li>Crawl: running, 450 of 2000 pages</li>');
+    // The step is the row's too, in the server's own markup (issue #618).
+    expect(html).toContain('Step 3 of 6 · Every page');
+    expect(html).not.toContain('Starting');
   });
 
   it('draws no job list for a check stored before its jobs were kept', () => {
