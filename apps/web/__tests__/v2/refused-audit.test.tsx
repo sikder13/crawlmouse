@@ -7,7 +7,12 @@
 import { JSDOM } from 'jsdom';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { CheckSchema, PageResultSchema, type CrawlerResult } from '@crawlmouse/types/v2';
+import {
+  CheckSchema,
+  PageResultSchema,
+  type CrawlerResult,
+  type SignalKind,
+} from '@crawlmouse/types/v2';
 import { auditPage } from '../../app/audit/[id]/_lib/page-data';
 import { AuditPageProvider } from '../../components/v2/screens/result/AuditPage';
 import { ResultScreen } from '../../components/v2/screens/result/ResultScreen';
@@ -40,16 +45,35 @@ interface Shape {
   /** The pages that answered 200: the first of `READ`. */
   read?: number;
   crawler?: (c: CrawlerResult) => void;
+  /** With no crawler tests, the pages planned for them: none, as on staging, or the six read. */
+  planned?: number;
+  /** The pages the crawler tests reached before they stopped, the job left unfinished. */
+  reached?: number;
+  /** The signals the check determined; every other one is undetermined. */
+  signals?: Partial<Record<SignalKind, 'detected' | 'not_detected'>>;
 }
 
-function refused({ tested, finding = false, read = 6, crawler }: Shape) {
+/** Staging's two: looked for on the six pages and in robots.txt, and found in neither. */
+const NEITHER = { schema_org: 'not_detected', content_signals: 'not_detected' } as const;
+
+function refused({
+  tested,
+  finding = false,
+  read = 6,
+  crawler,
+  planned = read,
+  reached,
+  signals = NEITHER,
+}: Shape) {
   const made = edited('bad-site', (c, d) => {
     const own = d.page_results.filter((p) => p.check_id === c.id && p.status_code === 200);
     const origin = new URL(own[0]!.url).origin;
     const row = own.find((p) => p.template_key === '/')!;
     const paths = READ.slice(0, read);
-    const rows = [...paths, ...REFUSED].map((path) => {
+    for (const s of c.signals) s.state = signals[s.signal] ?? 'indeterminate';
+    const rows = [...paths, ...REFUSED].map((path, i) => {
       const ok = !REFUSED.includes(path);
+      const crawled = ok && tested && (reached === undefined || i < reached);
       return {
         ...row,
         url: `${origin}${path}`,
@@ -63,9 +87,9 @@ function refused({ tested, finding = false, read = 6, crawler }: Shape) {
         suggested_parent_url: null,
         links_in: 1,
         links_out: path === '/' ? 7 : 0,
-        sampled: ok,
-        crawlers_reached: ok && tested ? 6 : null,
-        crawlers_reading_text: ok && tested ? 6 : null,
+        sampled: ok && i < planned,
+        crawlers_reached: crawled ? 6 : null,
+        crawlers_reading_text: crawled ? 6 : null,
         content_failures: ok ? [] : null,
         without_js:
           ok && tested
@@ -117,7 +141,7 @@ function refused({ tested, finding = false, read = 6, crawler }: Shape) {
       ...c.coverage!,
       pages_discovered: 2473,
       pages_crawled: read + 2,
-      pages_sampled: read,
+      pages_sampled: planned,
       gradeable: read,
       excluded: [],
       excluded_by_robots: 0,
@@ -133,7 +157,7 @@ function refused({ tested, finding = false, read = 6, crawler }: Shape) {
         site_stopped: true,
         refused: true,
       },
-      jobs: { crawl: false, crawler_tests: tested },
+      jobs: { crawl: false, crawler_tests: tested && reached === undefined },
     };
     for (const x of c.content!.checks)
       x.by_template = [{ template_key: '/', passing: 1, total: 1 }];
@@ -204,6 +228,7 @@ const CASES = [
   ['no crawler tests', { tested: false }],
   ['crawler tests and a finding', { tested: true, finding: true }],
   ['no crawler tests and a finding', { tested: false, finding: true }],
+  ['no crawler tests, and no page planned for them', { tested: false, planned: 0 }],
 ] as const;
 
 describe('S-610: a refused audit shaped like large-refuse.lab', () => {
@@ -387,10 +412,77 @@ describe('S-610: a refused audit shaped like large-refuse.lab', () => {
       expect(c.text, c.ua).toBe(c.evidence === 'declared' ? 'not measured' : '100%');
   });
 
+  it.each(CASES)(
+    'refused audit, line 1: under the headline, the pages read and not the pages tested: %s',
+    (_name, shape) => {
+      const { doc, said } = refused(shape);
+      expect(text(doc.querySelector('[data-v2-decision-coverage]'))).toBe('Read 6 of 2,473 pages');
+      expect(said).not.toMatch(/Tested 0 of|across 0 groups/);
+    },
+  );
+
+  it.each(CASES)(
+    'refused audit, line 2: crawler tests that did not run were not tested: %s',
+    (_name, shape) => {
+      const { doc, said } = refused(shape);
+      expect(text(doc.querySelectorAll('[data-v2-jobs] li')[1])).toBe(
+        shape.tested ? 'Crawler tests: done, 6 of 6 pages tested' : 'Crawler tests: not tested',
+      );
+      expect(said).not.toMatch(/not finished|0 of 0/);
+    },
+  );
+
+  it('refused audit, line 2: crawler tests that ran on some pages keep their count', () => {
+    const { view } = refused({ tested: true, reached: 4 });
+    expect(view.jobs![1]).toBe('Crawler tests: not finished, 4 of 6 pages tested');
+  });
+
+  /** The agent-readiness section as its row draws it, with the fold's words. */
+  const signalsRow = ({ doc }: Result) =>
+    text(
+      [...doc.querySelectorAll('li')].find((li) =>
+        text(li.firstElementChild).startsWith('Agent-readiness signals'),
+      ),
+    );
+
+  it.each(CASES)(
+    'refused audit, line 3: the signals are said of what was read, not of the site: %s',
+    (_name, shape) => {
+      const r = refused(shape);
+      const row = signalsRow(r);
+      expect(row).toContain('6 pages read');
+      expect(row).toContain('Looked for 2 of 7 signals, only in what was read');
+      expect(row).toContain('Schema: not found on the pages read.');
+      expect(row).toContain('Content Signals: not found in robots.txt.');
+      expect(row).toMatch(/Not tested: Web Bot Auth, .*agent skills index\./);
+      expect(r.said).not.toMatch(/signals? that counts?|Tested \d of 7 signals|nothing urgent/i);
+    },
+  );
+
+  it('refused audit, line 3: signals that were not determined were not tested', () => {
+    const none = refused({ tested: false, planned: 0, signals: {} });
+    expect(none.view.doors[5]).toMatchObject({
+      pill: { state: 'neutral', label: 'not tested' },
+      coverage: { read: 'No signal was tested' },
+    });
+    expect(none.view.doors[5]!.body).toMatch(/^Not tested: Schema, Content Signals, /);
+    // A signal that does not count towards the grade says nothing of the two that do.
+    const other = refused({ tested: false, signals: { llms_txt: 'detected' } });
+    expect(other.view.doors[5]!.pill.label).toBe('not tested');
+    expect(other.view.doors[5]!.body).toMatch(
+      /^llms\.txt: found at its address\. Not tested: Schema, Content Signals, /,
+    );
+  });
+
   it('is not how an audit that was not refused is shown', () => {
     const { d, id } = edited('bad-site');
     const view = resultView(d, id, { map: null });
     expect(view.read).toBeNull();
+    expect(view.decision.read).toBeNull();
+    expect(view.doors.find((x) => x.title === 'Agent-readiness signals')).toMatchObject({
+      pill: { label: 'Both signals that count are present' },
+      coverage: { read: 'Tested 6 of 7 signals' },
+    });
     expect(view.decision.confidence).toMatch(/^Confidence: /);
     expect(view.crawlers?.every((c) => c.tested === undefined) ?? true).toBe(true);
   });

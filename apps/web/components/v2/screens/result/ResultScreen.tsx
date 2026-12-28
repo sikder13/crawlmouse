@@ -610,7 +610,8 @@ export const FINDING_CONTROLS = {
  * S-12: the first screen's answer, under the headline: the verdict with its confidence label, the
  * coverage line, a tiny sample in plain words, and each AI crawler's access. Drawn on the server
  * with the rest of the hero, so it moves nothing once the page has painted. For an audit the site
- * `refused` (S-610) there is no confidence label, and each crawler's line says what was tested.
+ * `refused` (S-610) there is no confidence label, the pages read stand in place of the coverage line,
+ * and each crawler's line says what was tested.
  */
 function Decision({ d, refused }: { d: DecisionView; refused: boolean }) {
   return (
@@ -620,7 +621,7 @@ function Decision({ d, refused }: { d: DecisionView; refused: boolean }) {
       </p>
       <p className={styles.decisionMeta}>
         {d.confidence === null ? null : <span data-v2-confidence="">{d.confidence}</span>}
-        <span data-v2-decision-coverage="">{coverageText(d.coverage)}</span>
+        <span data-v2-decision-coverage="">{d.read ?? coverageText(d.coverage)}</span>
       </p>
       {d.smallSample ? (
         <p className={styles.decisionNote} data-v2-small-sample="">
