@@ -842,6 +842,64 @@ describe('links before the sitemap when the sitemap is larger than the cap', () 
     expect(nextCrawlBatch(seeds, [], 5)).toEqual([HOME, ...sitemap(4).map((s) => s.url)]);
   });
 
+  // Issue #627: a re-check asks for the pages its fixes were first found on.
+  describe('with original pages to re-check', () => {
+    const originals = [at('/fix/b'), at('/fix/a')];
+
+    it('asks for them right after the home page, ahead of the sitemap and the links', () => {
+      const seeds = [homeSeed, ...sitemap(4)];
+      expect(nextCrawlBatch(seeds, [], 500, undefined, originals)).toEqual([
+        HOME,
+        ...originals,
+        ...sitemap(4).map((s) => s.url),
+      ]);
+      const batches = [read([HOME], [at('/linked/')])];
+      expect(nextCrawlBatch(seeds, batches, 500, undefined, originals)).toEqual([
+        ...originals,
+        ...sitemap(4).map((s) => s.url),
+        at('/linked/'),
+      ]);
+    });
+
+    it('asks for them first where the sitemap is larger than the cap too', () => {
+      const seeds = [homeSeed, ...sitemap(10)];
+      expect(nextCrawlBatch(seeds, [], 5, undefined, originals)).toEqual([HOME, ...originals]);
+      const batches = [read([HOME, ...originals], [at('/linked/')])];
+      expect(nextCrawlBatch(seeds, batches, 5, undefined, originals)).toEqual([at('/linked/')]);
+    });
+
+    it('stays within the page cap, and asks for none twice', () => {
+      const seeds = [homeSeed, ...sitemap(4)];
+      const many = Array.from({ length: 30 }, (_, i) => at(`/fix/${i}`));
+      const first = nextCrawlBatch(seeds, [], 10, undefined, many);
+      expect(first).toEqual([HOME, ...many.filter((_, i) => i < 9)]);
+      expect(nextCrawlBatch(seeds, [read(first!)], 10, undefined, many)).toBeNull();
+      expect(nextCrawlBatch(seeds, [read(first!)], 500, undefined, many)).toEqual([
+        ...many.filter((_, i) => i >= 9),
+        ...sitemap(4).map((s) => s.url),
+      ]);
+    });
+
+    it('asks for no page of another host, and for one the sitemap lists as the sitemap spells it', () => {
+      const seeds = [homeSeed, ...sitemap(2)];
+      const asked = ['https://elsewhere.nahltech.com/x', at('/s/1')];
+      expect(nextCrawlBatch(seeds, [], 500, undefined, asked)).toEqual([
+        HOME,
+        at('/s/1/'),
+        at('/s/0/'),
+      ]);
+    });
+
+    it('plans what it planned before when there are none', () => {
+      const seeds = [homeSeed, ...sitemap(10)];
+      for (const cap of [5, 500]) {
+        expect(nextCrawlBatch(seeds, [], cap, undefined, [])).toEqual(
+          nextCrawlBatch(seeds, [], cap),
+        );
+      }
+    });
+  });
+
   it('reads a connected set: every page read after the home page was linked from a page read before it', () => {
     // A site of 60 pages, each linking the next two, and a sitemap of 300 listing other pages first.
     const seeds = [homeSeed, ...sitemap(300)];

@@ -65,6 +65,7 @@ import type { RenderLinks } from './links.js';
 import { measureReading, readRendered, type RenderedReading, type WithoutJs } from './page.js';
 import { selectEmptyRoots, type EmptyRootCandidate } from './empty-root.js';
 import { selectGroupRenders, selectReplacements, type GroupPickedFor } from './group-sample.js';
+import { preferOriginals } from './originals.js';
 import { oncePerUrl, selectRenders, type PickedFor, type RenderCandidate } from './sample.js';
 import type { JsTextState } from './state.js';
 
@@ -129,7 +130,7 @@ export const NOT_RENDERED = {
 export type NotRenderedReason = keyof typeof NOT_RENDERED;
 
 /** The reasons that stop a phase rather than say what a page answered: the page was not asked for. */
-const NOT_ASKED: ReadonlySet<NotRenderedReason> = new Set([
+export const NOT_ASKED: ReadonlySet<NotRenderedReason> = new Set([
   'not_configured',
   'caps_not_configured',
   'check_cap',
@@ -141,8 +142,11 @@ const NOT_ASKED: ReadonlySet<NotRenderedReason> = new Set([
 interface Picked {
   url: string;
   template_key: string;
-  /** `empty_root` for a page of the empty-root phase (empty-root.ts). */
-  picked_for: PickedFor | GroupPickedFor | 'empty_root';
+  /**
+   * `empty_root` for a page of the empty-root phase (empty-root.ts); `original` for a page a fix was
+   * first found on, on a check that re-checks it (originals.ts).
+   */
+  picked_for: PickedFor | GroupPickedFor | 'empty_root' | 'original';
 }
 
 export type RenderedPage =
@@ -243,6 +247,12 @@ export interface RenderCheckInput {
    * check's runs (group-sample.ts `selectReplacements`); none when left out, or without `groups`.
    */
   maxReplacementRenders?: number;
+  /**
+   * The pages the site's rendered fixes were first found on, in the order to prefer them, on a check
+   * that re-checks them (originals.ts). They take places within `maxRenders`, and are not part of the
+   * estimate unless they are candidates too. Left out, the picks are as they were.
+   */
+  originals?: readonly RenderCandidate[];
   /** Every crawled page, for the empty-root phase (empty-root.ts); none when left out. */
   emptyRootCandidates?: readonly EmptyRootCandidate[];
   /** The most pages the empty-root phase renders; 0 when left out. */
@@ -293,7 +303,7 @@ const graded = (p: RenderCandidate) => p.kind === 'content' && p.status_code ===
 const PAGE_RESERVE_MS = 2 * RESERVE_PER_RENDER_MS;
 
 export async function renderCheck(input: RenderCheckInput): Promise<RenderOutcome> {
-  const sample =
+  const chosen =
     input.groups === undefined
       ? selectRenders(input.candidates, input.openFixTemplates, input.maxRenders)
       : selectGroupRenders(
@@ -303,6 +313,11 @@ export async function renderCheck(input: RenderCheckInput): Promise<RenderOutcom
           input.maxRenders,
           input.maxOpenFixRenders,
         );
+  const originals = input.originals ?? [];
+  const sample: readonly Picked[] =
+    originals.length === 0
+      ? chosen
+      : preferOriginals(chosen, originals, input.maxRenders, input.groups);
   const inSample = new Set(sample.map((p) => p.url));
   // A URL the graded sample took is not rendered again.
   const emptyRoots = selectEmptyRoots(
@@ -311,7 +326,7 @@ export async function renderCheck(input: RenderCheckInput): Promise<RenderOutcom
   ).filter((p) => !inSample.has(p.url));
   // Where each page is requested: the address the crawl read it at (sample.ts `read_at`).
   const addresses = new Map<string, string>();
-  for (const c of [...input.candidates, ...(input.emptyRootCandidates ?? [])]) {
+  for (const c of [...input.candidates, ...originals, ...(input.emptyRootCandidates ?? [])]) {
     if (typeof c.read_at === 'string' && !addresses.has(c.url)) addresses.set(c.url, c.read_at);
   }
   const run = {
@@ -358,7 +373,7 @@ export async function renderCheck(input: RenderCheckInput): Promise<RenderOutcom
 
   // The earlier runs' rendered pages neither phase picked: kept while still a candidate of their phase.
   const picked = new Set([...sample, ...emptyRoots].map((p) => p.url));
-  const gradedUrls = new Set(input.candidates.filter(graded).map((c) => c.url));
+  const gradedUrls = new Set([...input.candidates, ...originals].filter(graded).map((c) => c.url));
   const emptyRootUrls = new Set((input.emptyRootCandidates ?? []).map((c) => c.url));
   const unpicked = [...kept.values()].filter((p) => !picked.has(p.url));
   const keptGraded = unpicked.filter((p) => p.picked_for !== 'empty_root' && gradedUrls.has(p.url));

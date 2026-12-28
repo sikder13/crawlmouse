@@ -3,6 +3,7 @@
  * the rest is what the pipeline knows about a check that the contract does not store.
  */
 import type { Job } from '../build/status.js';
+import type { RepairState } from '../history/partition.js';
 import type { Change, Check, Fix, FixEvent, FixType, PageGone } from '@crawlmouse/types/v2';
 
 /** A check, with what the pipeline knows about it beyond the Check record. */
@@ -91,6 +92,12 @@ export interface DiffInput {
   /** Every event of those fixes. */
   events: readonly FixEvent[];
   outcomes: readonly DetectorOutcome[];
+  /**
+   * What this check says of each fix's original pages (history/partition.ts), by fingerprint, for the
+   * fixes that have some. A fix named here is verified only when its state is `verified`. Left out,
+   * the lifecycle alone decides.
+   */
+  originals?: ReadonlyMap<string, RepairState>;
 }
 
 export interface DiffResult {

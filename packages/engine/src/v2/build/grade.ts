@@ -21,7 +21,7 @@ import { enumerateFixes } from '../../projection/ledger.js';
 import { detectAccess } from '../access/index.js';
 import type { AccessResult } from '../access/types.js';
 import { subjectOfKey } from '../detectors/fingerprint.js';
-import { detectJsOnlyNavigation } from '../detectors/js-only-navigation.js';
+import { detectJsOnlyNavigation, type RenderedRecord } from '../detectors/js-only-navigation.js';
 import { detectRendered } from '../detectors/rendered.js';
 import { readRenderLinks, type RenderLinks } from '../render/links.js';
 import { detectStructure } from '../detectors/index.js';
@@ -48,6 +48,8 @@ export interface Graded {
   robots_txt: string | null;
   access: AccessResult;
   structure: Detection[];
+  /** The rendered-page detectors' records (detectors/rendered.ts, js-only-navigation.ts). */
+  rendered: RenderedRecord[];
   grades: Grades;
   outcomes: DetectorOutcome[];
   /** The detected fixes whose packet builder threw: each carries no packet. */
@@ -186,6 +188,7 @@ export function gradeAssembled(
     robots_txt,
     access,
     structure,
+    rendered,
     grades,
     outcomes,
     packet_faults,
