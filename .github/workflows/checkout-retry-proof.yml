@@ -1,0 +1,133 @@
+name: Checkout retry proof
+# Scratch proof for the checkout retry in ci.yml. Do not merge.
+on:
+  push:
+    branches: [scratch/checkout-retry-proof]
+
+permissions:
+  contents: read
+
+jobs:
+  plain-runner:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 1
+        continue-on-error: true
+        with:
+          persist-credentials: false
+          ref: refs/heads/scratch-does-not-exist
+      - name: Show what the failed checkout left
+        if: steps.checkout.outcome == 'failure'
+        run: |
+          echo "first checkout outcome: ${{ steps.checkout.outcome }}"
+          echo "left in workspace: $(ls -A "$GITHUB_WORKSPACE" | tr '\n' ' ')"
+          test -e "$GITHUB_WORKSPACE/.git"
+      # Outside a container the runner stops the step's own processes on a timeout; the cleanup
+      # still stops any checkout or git process left behind, and empties the workspace.
+      - name: Clear the failed checkout
+        if: steps.checkout.outcome == 'failure'
+        timeout-minutes: 1
+        run: |
+          set -euo pipefail
+          for dir in /proc/[0-9]*; do
+            cmd=$(tr '\0' ' ' 2>/dev/null < "$dir/cmdline") || continue
+            case "$cmd" in
+              */actions/checkout/*/dist/index.js*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
+            esac
+          done
+          for dir in /proc/[0-9]*; do
+            comm=$(cat "$dir/comm" 2>/dev/null) || continue
+            case "$comm" in
+              git | git-*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
+            esac
+          done
+          find "$GITHUB_WORKSPACE" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+          rm -f "$RUNNER_TEMP"/git-credentials-*.config
+      - name: Show the workspace is empty
+        if: steps.checkout.outcome == 'failure'
+        run: |
+          left=$(ls -A "$GITHUB_WORKSPACE")
+          echo "after cleanup, workspace holds: [$left]"
+          test -z "$left"
+      - name: Retry checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 1
+        with:
+          persist-credentials: false
+      - name: Check the retry filled the workspace
+        run: |
+          set -euo pipefail
+          test "${{ steps.checkout.outcome }}" = failure
+          test -f "$GITHUB_WORKSPACE/package.json"
+          echo "retry checked out $(git -C "$GITHUB_WORKSPACE" -c safe.directory='*' rev-parse HEAD)"
+          test "$(git -C "$GITHUB_WORKSPACE" -c safe.directory='*' rev-parse HEAD)" = "$GITHUB_SHA"
+
+  playwright-container:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    container:
+      image: mcr.microsoft.com/playwright:v1.60.0-noble@sha256:9bd26ad900bb5e0f4dee75839e957a89ae89c2b7ab1e76050e559790e946b948
+    # Steps in a container job default to sh, which has no `set -o pipefail`.
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 1
+        continue-on-error: true
+        with:
+          persist-credentials: false
+          ref: refs/heads/scratch-does-not-exist
+      - name: Show what the failed checkout left
+        if: steps.checkout.outcome == 'failure'
+        run: |
+          echo "first checkout outcome: ${{ steps.checkout.outcome }}"
+          echo "left in workspace: $(ls -A "$GITHUB_WORKSPACE" | tr '\n' ' ')"
+          test -e "$GITHUB_WORKSPACE/.git"
+      # In a job container the runner stops only the docker exec client on a timeout, so the
+      # stalled checkout and its git processes can still be running inside the container.
+      - name: Clear the failed checkout
+        if: steps.checkout.outcome == 'failure'
+        timeout-minutes: 1
+        run: |
+          set -euo pipefail
+          for dir in /proc/[0-9]*; do
+            cmd=$(tr '\0' ' ' 2>/dev/null < "$dir/cmdline") || continue
+            case "$cmd" in
+              */actions/checkout/*/dist/index.js*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
+            esac
+          done
+          for dir in /proc/[0-9]*; do
+            comm=$(cat "$dir/comm" 2>/dev/null) || continue
+            case "$comm" in
+              git | git-*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
+            esac
+          done
+          find "$GITHUB_WORKSPACE" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+          rm -f "$RUNNER_TEMP"/git-credentials-*.config
+      - name: Show the workspace is empty
+        if: steps.checkout.outcome == 'failure'
+        run: |
+          left=$(ls -A "$GITHUB_WORKSPACE")
+          echo "after cleanup, workspace holds: [$left]"
+          test -z "$left"
+      - name: Retry checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 1
+        with:
+          persist-credentials: false
+      - name: Check the retry filled the workspace
+        run: |
+          set -euo pipefail
+          test "${{ steps.checkout.outcome }}" = failure
+          test -f "$GITHUB_WORKSPACE/package.json"
+          echo "retry checked out $(git -C "$GITHUB_WORKSPACE" -c safe.directory='*' rev-parse HEAD)"
+          test "$(git -C "$GITHUB_WORKSPACE" -c safe.directory='*' rev-parse HEAD)" = "$GITHUB_SHA"
