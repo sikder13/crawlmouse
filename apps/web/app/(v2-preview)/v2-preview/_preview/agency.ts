@@ -2,7 +2,7 @@
  * What each agency-workspace preview renders (CC-31), from the contract fixtures. challenged-site
  * holds two agencies: Northwind Digital (two clients with results, four seats, a report sent) and
  * Kestrel Creative (one client, its first check queued). The states neither is in are made from
- * them here, in the open, by taking records out; nothing is added to a fixture.
+ * them here, in the open, by taking records out; the one record added is `fix2Verified`'s.
  */
 import type { FixtureDataset } from '@crawlmouse/types/v2';
 import { fixture } from '../../../../lib/v2/fixtures';
@@ -10,6 +10,10 @@ import type { Viewer } from '../../../../lib/v2/view/account';
 import type { SwitcherAccount } from '../../../../lib/v2/view/account-shell';
 import { agencyClientView } from '../../../../lib/v2/view/agency-client';
 import { agencyHomeView } from '../../../../lib/v2/view/agency-matrix';
+import {
+  clientBeforeAfterView,
+  type BeforeAfterView,
+} from '../../../../lib/v2/view/client-before-after';
 import { ACCOUNT_VIEWERS, BAD_ACCOUNT_ID, NORTHWIND_ACCOUNT_ID } from './accounts';
 
 /** Kestrel Creative: an Agency trial begun three minutes before the fixture's as_of. */
@@ -134,4 +138,70 @@ export type ClientPreview = keyof typeof CLIENT_PREVIEWS;
 export function clientPreview(path: ClientPreview) {
   const p = CLIENT_PREVIEWS[path];
   return agencyClientView(challenged(), p.viewer(), p.site);
+}
+
+/** granitepeak.example's checks that ended with a result, oldest first. */
+const granitepeakResults = (d: FixtureDataset) =>
+  d.checks
+    .filter(
+      (c) => c.site_id === GRANITEPEAK_SITE && (c.status === 'finished' || c.status === 'partial'),
+    )
+    .sort((a, b) => Date.parse(a.finished_at!) - Date.parse(b.finished_at!));
+
+/**
+ * The fixture verified no fix of an agency's client, so the comparison's preview adds one record to
+ * it: granitepeak.example's fix 2, which its owner marked done, verified by the latest check.
+ */
+function fix2Verified(): FixtureDataset {
+  return edited((d) => {
+    const latest = granitepeakResults(d).at(-1)!;
+    const fix = d.fixes.find((f) => f.site_id === GRANITEPEAK_SITE && f.number === 2)!;
+    return {
+      fixes: d.fixes.map((f) =>
+        f.id === fix.id
+          ? { ...f, status: 'verified_resolved', last_state: 'not_detected', rank: null }
+          : f,
+      ),
+      fix_events: [
+        ...d.fix_events.filter((e) => e.fix_id !== fix.id),
+        {
+          id: 'ee000000-0000-4000-8000-000000000541',
+          fix_id: fix.id,
+          at: latest.finished_at!,
+          kind: 'verified',
+          check_id: latest.id,
+        },
+      ],
+    };
+  });
+}
+
+/** Each before-and-after preview (issue #541): granitepeak.example, read by Northwind's owner. */
+export const BEFORE_AFTER_PREVIEWS = {
+  /** Two checks, one fix verified between them. */
+  '/v2-preview/screens/agency/client/before-after': { d: fix2Verified },
+  /** One check: the later one taken out. */
+  '/v2-preview/screens/agency/client/before-after/one-check': {
+    d: () =>
+      edited((d) => {
+        const first = granitepeakResults(d)[0]!;
+        return {
+          checks: d.checks.filter((c) => c.site_id !== GRANITEPEAK_SITE || c.id === first.id),
+        };
+      }),
+  },
+} as const satisfies Record<string, { d: () => FixtureDataset }>;
+
+export type BeforeAfterPreview = keyof typeof BEFORE_AFTER_PREVIEWS;
+
+/** The before-and-after page a preview renders. */
+export function beforeAfterPreview(path: BeforeAfterPreview): BeforeAfterView {
+  const page = clientBeforeAfterView(
+    BEFORE_AFTER_PREVIEWS[path].d(),
+    { ...northwind(), seatId: ALEX_SEAT },
+    GRANITEPEAK_SITE,
+  );
+  if (page === null || page.kind === 'first_check')
+    throw new Error(`${path} has no page to render`);
+  return page;
 }

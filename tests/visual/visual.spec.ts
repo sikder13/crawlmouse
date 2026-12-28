@@ -8,13 +8,16 @@ import {
   PREVIEWS,
   SCHEMES,
   WIDTHS,
+  expectTheme,
   fitViewportToPage,
   openPreview,
   openV1Page,
+  pinTheme,
   settleScrollEdges,
 } from './pages';
 import { SHADE_THRESHOLD, SUBPROCESSORS_SCROLL } from './kept-native';
 import { LOGIN_SCREENSHOT, isLoginPreview } from './login-compare';
+import { isThemePinned } from './theme-pin';
 
 /**
  * The footer renders the current year, so a baseline would move every 1 January. Screenshots show
@@ -46,7 +49,11 @@ for (const width of WIDTHS) {
           // fit the page does not grow the page with it, and the page is shown at its final frame.
           const screen = 'capture' in p && p.capture === 'screen';
           if (screen) await page.emulateMedia({ reducedMotion: 'reduce' });
+          // A seat's saved theme would win over the scheme under test (theme-pin.ts).
+          const pinned = isThemePinned(p.path);
+          if (pinned) await pinTheme(page, colorScheme);
           await openPreview(page, p.path);
+          if (pinned) await expectTheme(page, colorScheme);
           if (screen)
             await page.evaluate((h) => {
               document.documentElement.style.setProperty('--v2-m2-screen', `${h}px`);

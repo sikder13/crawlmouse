@@ -642,6 +642,7 @@ describe('client reports for a reader who is not offered the forms', () => {
     for (const file of [
       'agency/MatrixScreen.tsx',
       'agency/ClientScreen.tsx',
+      'agency/BeforeAfterScreen.tsx',
       'agency/ReportsScreen.tsx',
       'seats/SeatsScreen.tsx',
     ]) {

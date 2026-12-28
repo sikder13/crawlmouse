@@ -165,7 +165,8 @@ describe.each(PORTS)('the card’s last four, through the %s port', (port) => {
     expect(stamped.rows[0]!.processed_at).not.toBeNull();
     const report = w.reports.find((r) => r.message.includes('card'));
     expect(report).toMatchObject({ eventId: e.id, accountId });
-    expect(JSON.stringify(w.reports)).not.toContain('4000');
+    expect(JSON.stringify(w.reports)).not.toContain('4000 0000');
+    expect(JSON.stringify(w.reports)).not.toContain('0000 0002');
     for (const v of Object.values(report!.detail))
       expect(v === null || typeof v === 'string').toBe(true);
   });

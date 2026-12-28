@@ -30,7 +30,7 @@ import {
 import { dashboardView } from '../view/dashboard';
 import { fixView } from '../view/fix';
 import { siteView } from '../view/site';
-import { readAccount, withSitePackets } from './pages';
+import { readAccount, withEveryFix, withSitePackets } from './pages';
 import { makePaid } from './sites-test-support';
 
 const TOTAL = 3_112;
@@ -176,5 +176,32 @@ describe('a site of 3,112 fixes', () => {
     expect(d.fixes).toHaveLength(100);
     expect(new Set(d.fix_events.map((e) => e.fix_id))).toEqual(new Set([fixId]));
     expect(forFixes().length).toBeLessThan(10);
+  });
+
+  // Last: the event it writes stays (`fix_events` is append-only).
+  it('the before-and-after page reads every fix of its client, with the history of those acted on', async () => {
+    const { rows } = await db.query<{ id: string }>(
+      `select id from public.site_fixes where site_id = $1 and rank = 3000`,
+      [siteId],
+    );
+    const fixId = rows[0]!.id;
+    await db.query(
+      `insert into public.fix_events (fix_id, at, kind, by_seat_id, check_id)
+       values ($1, now(), 'reopened', null, $2)`,
+      [fixId, checkId],
+    );
+    await db.query(`update public.site_fixes set status = 'reopened' where id = $1`, [fixId]);
+    const { d } = await read();
+    expect(d.fixes).toHaveLength(50);
+    const whole = await withEveryFix(d, siteId);
+    expect(whole.fixes).toHaveLength(TOTAL);
+    expect(new Set(whole.fixes.map((f) => f.id)).size).toBe(TOTAL);
+    expect(whole.fix_events.map((e) => e.fix_id)).toContain(fixId);
+    expect(whole.fixesLeftOut).toEqual({});
+    // Read whole already, or not a site these records hold: nothing more is asked for.
+    h.log.length = 0;
+    expect(await withEveryFix(whole, siteId)).toBe(whole);
+    expect(await withEveryFix(d, randomUUID())).toBe(d);
+    expect(h.log).toHaveLength(0);
   });
 });
