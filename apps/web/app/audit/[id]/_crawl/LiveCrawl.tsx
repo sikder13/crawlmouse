@@ -32,10 +32,11 @@ export interface LiveCrawlProps {
    */
   crawlers?: CrawlContext['crawlers'];
   /**
-   * The check row's stored counts, as the page last read them (note 019). Drawn when the stream is
-   * silent and they are above what it gave; the page is read again every SILENT_MS while it is.
+   * The check row's stored counts and steps, as the page last read them (note 019). Drawn when they
+   * are ahead of what the stream gave; the page is read again every SILENT_MS while it is silent. The
+   * steps come with the counts, or the screen says "Starting" beside pages read (issue #618).
    */
-  stored?: { pages_crawled: number; links_found: number } | null;
+  stored?: Pick<NonNullable<Check['progress']>, 'pages_crawled' | 'links_found' | 'steps'> | null;
   /** When the check started, from its row; null while it is queued. The elapsed time counts from it. */
   startedAt?: string | null;
   /**
@@ -97,10 +98,11 @@ export function LiveCrawl({
   useEffect(() => {
     refresh.current = () => router.refresh();
   }, [router]);
-  // It starts from the row's stored counts, so the first frame, and the server's, says what is read.
+  // It starts from the row's stored counts and steps, so the first frame, and the server's, says what
+  // is read and at which step.
   const source = useMemo(() => {
     const s = createLiveSource({ now: () => performance.now() });
-    if (stored) s.stored(stored.pages_crawled, stored.links_found);
+    if (stored) s.stored(stored.pages_crawled, stored.links_found, stored.steps);
     return s;
   }, []);
   // When the last frame came, and whether the stored count is what is drawn (note 019).
@@ -109,7 +111,7 @@ export function LiveCrawl({
   // RECONNECT_LINE_MS (refused, dropping or silent); until then it is retried without a word.
   const [reconnecting, setReconnecting] = useState(false);
   useEffect(() => {
-    if (stored) source.stored(stored.pages_crawled, stored.links_found);
+    if (stored) source.stored(stored.pages_crawled, stored.links_found, stored.steps);
   }, [source, stored]);
   useEffect(() => {
     source.started(startedAt === null ? null : Date.parse(startedAt));
@@ -171,10 +173,13 @@ export function LiveCrawl({
         refresh.current();
       };
       // The server holds fewer pages than it showed (a batch failed). A new EventSource sends no
-      // Last-Event-ID, so the run is sent again from the stored rows, and `onopen` starts over.
+      // Last-Event-ID, so the run is sent again from the stored rows, and `onopen` starts over. The
+      // row this page read may hold the count that was too high, so it is read again as well.
       es.addEventListener('restart', () => {
         es.close();
         source.interrupted();
+        source.forgetStored();
+        refresh.current();
         connect();
       });
       es.onerror = () => {

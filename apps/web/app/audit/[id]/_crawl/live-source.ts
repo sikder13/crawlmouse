@@ -37,12 +37,39 @@ export interface LiveSource {
   /** When the check started, from its row (epoch ms), or null while it has not. */
   started(atMs: number | null): void;
   /**
-   * The check's stored counts, read through the page while the stream is silent (note 019): drawn
-   * only when above what the stream gave, so the count never steps back.
+   * The check's stored counts and steps, read through the page (note 019): each is drawn only when it
+   * is ahead of what the stream gave, so neither steps back. They are one row's, so the step drawn is
+   * the one its count was read in (issue #618). A `reset` starts from them, not from nothing.
    */
-  stored(pages: number, links: number): void;
+  stored(pages: number, links: number, steps: StoredSteps): void;
+  /**
+   * The server said the counts it had sent were too high: the next `reset` starts from nothing, until
+   * the page gives the row again.
+   */
+  forgetStored(): void;
   /** Messages and events dropped so far. */
   dropped(): number;
+}
+
+/** A check's steps as its row holds them (the contract's `Progress.steps`). */
+export type StoredSteps = readonly { phase: string; state: string }[];
+
+/**
+ * The stages between the steps drawn and the row's, as the stream would send them. It stops where the
+ * stream stops for a check that has not ended, at the crawler tests (pipeline/stream.ts, OBSERVED):
+ * past them the map is closed, and the stored batches still to come could not be drawn.
+ */
+function stagesTo(state: CrawlState, steps: StoredSteps): ProgressEvent[] {
+  const at_ms = state.last_ms;
+  const events: ProgressEvent[] = [];
+  for (const { phase, state: drawn } of state.steps) {
+    const row = steps.find((s) => s.phase === phase)?.state;
+    if (phase === 'without_js' || (row !== 'now' && row !== 'done')) break;
+    if (drawn === 'next') events.push({ type: 'stage', at_ms, phase, state: 'now' });
+    if (row === 'now') break;
+    if (drawn !== 'done') events.push({ type: 'stage', at_ms, phase, state: 'done' });
+  }
+  return events;
 }
 
 export function createLiveSource(
@@ -58,8 +85,25 @@ export function createLiveSource(
   let appliedAt = clock.now();
   /** When the check started, by its row; null until it has. */
   let startedAtMs: number | null = null;
+  /** The check's row as the page last read it; null before it has one, or once it is forgotten. */
+  let row: { pages: number; links: number; steps: StoredSteps } | null = null;
 
   const notify = () => listeners.forEach((l) => l());
+
+  /** What the row holds beyond `from`, as events; none when `from` is level with it or ahead. */
+  function rowEvents(from: CrawlState): ProgressEvent[] {
+    if (row === null || from.ended !== null) return [];
+    const events = stagesTo(from, row.steps);
+    if (row.pages > from.pages_crawled) {
+      events.push({
+        type: 'counts',
+        at_ms: from.last_ms,
+        pages_crawled: row.pages,
+        links_found: Math.max(row.links, from.links_found),
+      });
+    }
+    return events;
+  }
 
   function apply(events: readonly ProgressEvent[]) {
     let next = state;
@@ -108,7 +152,9 @@ export function createLiveSource(
       held = [];
       lastId = '';
       if (state === INITIAL_STATE) return;
-      state = INITIAL_STATE;
+      // The server sends the stored batches again before it says a step or a count, which on a large
+      // audit takes a while: until then the row's stand (issue #618).
+      state = rowEvents(INITIAL_STATE).reduce(reduce, INITIAL_STATE);
       appliedAt = clock.now();
       notify();
     },
@@ -126,16 +172,13 @@ export function createLiveSource(
       startedAtMs = atMs;
       this.tick();
     },
-    stored(pages, links) {
-      if (state.ended !== null || pages <= state.pages_crawled) return;
-      apply([
-        {
-          type: 'counts',
-          at_ms: state.last_ms,
-          pages_crawled: pages,
-          links_found: Math.max(links, state.links_found),
-        },
-      ]);
+    stored(pages, links, steps) {
+      row = { pages, links, steps };
+      const events = rowEvents(state);
+      if (events.length > 0) apply(events);
+    },
+    forgetStored() {
+      row = null;
     },
     dropped: () => dropped,
   };

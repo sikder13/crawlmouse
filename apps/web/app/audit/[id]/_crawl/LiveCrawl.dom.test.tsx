@@ -151,6 +151,13 @@ const crawling: { events: ProgressEvent[]; cursor: Cursor } = {
   cursor: { ...START, batch: 1, step: 5, pages: 3, links: 12, at: 9000 },
 };
 
+/** A row's steps with `phase` under way, as the pipeline writes them (steps/progress.ts). */
+const stepsAt = (phase: (typeof PHASES)[number]) =>
+  PHASES.map((p, i) => {
+    const now = PHASES.indexOf(phase);
+    return { phase: p, state: i < now ? 'done' : i === now ? 'now' : 'next' } as const;
+  });
+
 describe('LiveCrawl', () => {
   it('opens the check’s stream and draws what it sends', () => {
     expect(FakeEventSource.made.map((s) => s.url)).toEqual([`/api/checks/${CHECK}/stream`]);
@@ -512,6 +519,115 @@ describe('the crawl line under the map and "Pages read" (issue #565)', () => {
   });
 });
 
+// Issue #618: on a large audit the step list said "Starting" with over 1,000 pages read, and "Pages
+// read" said 0 beside a page just read. The row's counts were drawn without its steps, and a new
+// connection dropped both until the server had sent every stored batch again.
+describe('the step list and "Pages read" on a large audit (issue #618)', () => {
+  const LARGE = 'large.lab.crawlmouse.com';
+  type Row = { pages_crawled: number; links_found: number; steps: ReturnType<typeof stepsAt> };
+  const page = (stored: Row | null) => <LiveCrawl checkId={CHECK} host={LARGE} stored={stored} />;
+  /** Opens the page anew: a check's page reads its row before its stream connects. */
+  const open = (stored: Row | null) => {
+    act(() => root!.unmount());
+    root = createRoot(host);
+    act(() => root!.render(page(stored)));
+  };
+  const row = (pages_crawled: number, phase: (typeof PHASES)[number]): Row => ({
+    pages_crawled,
+    links_found: pages_crawled * 20,
+    steps: stepsAt(phase),
+  });
+  const list = () =>
+    [...host.querySelectorAll('ol[aria-label="Steps"] li')].map((li) => li.textContent);
+  const current = () =>
+    host.querySelector('ol[aria-label="Steps"] [aria-current="step"] [data-v2-label]')?.textContent;
+  const tick = () => host.querySelector('[data-v2-tick]')?.textContent;
+  /** One stored batch sent again to a new connection: its pages, with no step and no count. */
+  const batch = (n: number): [ProgressEvent[], Cursor] => [
+    [
+      {
+        type: 'page_fetched',
+        at_ms: n * 1000,
+        url: `https://${LARGE}/p/${n}`,
+        identity: 'UA',
+        purpose: 'crawl',
+        status: 200,
+        ms: 80,
+        links: 20,
+      },
+    ],
+    { ...START, batch: n, at: n * 1000 },
+  ];
+
+  it('follows the row past 1,000 pages before the stream has sent anything', () => {
+    open(row(1050, 'crawl'));
+    expect(counts().pages).toBe('1,050');
+    expect(eyebrow()).toBe('Step 3 of 6 · Every page');
+    expect(text()).not.toContain('Starting');
+    expect(current()).toBe('Every page');
+    expect(list()).toEqual([
+      'robots.txt and sitemap (done)',
+      'Homepage (done)',
+      'Every page (now)',
+      'AI crawler tests (next)',
+      'Text without JavaScript (next)',
+      'Grades (next)',
+    ]);
+  });
+
+  it('keeps both while a new connection is sent the stored batches again', () => {
+    open(row(1050, 'crawl'));
+    act(() => source().onopen?.());
+    act(() => source().send(...batch(1)));
+    expect(tick()).toMatch(/^Just read \/p\/1.* 200 · 80 ms · 20 links$/);
+    expect(counts().pages).toBe('1,050');
+    expect(eyebrow()).toBe('Step 3 of 6 · Every page');
+    // The page is read again before the batches are all in: the row has moved on.
+    act(() => root!.render(page(row(1850, 'crawl'))));
+    expect(counts().pages).toBe('1,850');
+    expect(eyebrow()).toBe('Step 3 of 6 · Every page');
+    // The row's own events follow the batches: the stream leads from here.
+    const facts: CheckFacts = {
+      status: 'running',
+      steps: stepsAt('crawl'),
+      counts: { pages_crawled: 1900, links_found: 40_000 },
+      elapsedMs: 600_000,
+      waitingSinceMs: null,
+      discovered: null,
+    };
+    const crawl = checkEvents(batch(1)[1], facts);
+    act(() => source().send(crawl.events, crawl.cursor));
+    expect(counts().pages).toBe('1,900');
+    expect(eyebrow()).toBe('Step 3 of 6 · Every page');
+    const tests = checkEvents(crawl.cursor, { ...facts, steps: stepsAt('crawler_tests') });
+    act(() => source().send(tests.events, tests.cursor));
+    expect(current()).toBe('AI crawler tests');
+  });
+
+  it('is at "Starting" with no page read, and then on the row’s step', () => {
+    open(null);
+    expect(counts().pages).toBe('0');
+    expect(eyebrow()).toBe('Starting');
+    expect(current()).toBeUndefined();
+    act(() => root!.render(page(row(0, 'robots_and_sitemap'))));
+    expect(counts().pages).toBe('0');
+    expect(eyebrow()).toBe('Step 1 of 6 · robots.txt and sitemap');
+  });
+
+  it('drops the row’s counts, and asks for them again, when the server says they were too high', () => {
+    open(row(1050, 'crawl'));
+    act(() => source().onopen?.());
+    act(() => source().named.get('restart')?.());
+    expect(refresh).toHaveBeenCalledTimes(1);
+    act(() => source().onopen?.());
+    expect(counts().pages).toBe('0');
+    expect(eyebrow()).toBe('Starting');
+    act(() => root!.render(page(row(1000, 'crawl'))));
+    expect(counts().pages).toBe('1,000');
+    expect(eyebrow()).toBe('Step 3 of 6 · Every page');
+  });
+});
+
 describe('the running page’s header (issue #565)', () => {
   const COOKIE = 'sb-127-auth-token';
   const shown = () =>
@@ -544,8 +660,16 @@ describe('the running page’s header (issue #565)', () => {
 // read "6:08 elapsed, 0 pages so far" while the check's row held hundreds. When no frame has come
 // for SILENT_MS the page is asked again, and the row's stored count, passed in as `stored`, is drawn.
 describe('LiveCrawl when the stream goes silent (note 019)', () => {
-  const rerender = (stored: { pages_crawled: number; links_found: number } | null) =>
-    act(() => root!.render(<LiveCrawl checkId={CHECK} host="shop.example" stored={stored} />));
+  const rerender = (stored: { pages_crawled: number; links_found: number }) =>
+    act(() =>
+      root!.render(
+        <LiveCrawl
+          checkId={CHECK}
+          host="shop.example"
+          stored={{ ...stored, steps: stepsAt('crawl') }}
+        />,
+      ),
+    );
 
   it('asks the page again after SILENT_MS without a frame, quietly, and says it is reconnecting after a minute', () => {
     act(() => source().send(crawling.events, crawling.cursor));

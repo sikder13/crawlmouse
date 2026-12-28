@@ -31,6 +31,14 @@ const deferred = (
   queuedAt: '2026-12-09T16:40:00Z',
   startedAt: '2026-12-09T16:41:00Z',
   progress: {
+    steps: [
+      { phase: 'robots_and_sitemap', state: 'done' },
+      { phase: 'homepage', state: 'done' },
+      { phase: 'crawl', state: 'now' },
+      { phase: 'crawler_tests', state: 'next' },
+      { phase: 'without_js', state: 'next' },
+      { phase: 'grading', state: 'next' },
+    ],
     pages_crawled: 128,
     links_found: 412,
     jobs: {
