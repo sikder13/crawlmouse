@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import posthog from 'posthog-js';
 import { track } from '../../../../lib/analytics';
 import type { ActionView } from '../../../../lib/v2/view/account-actions';
@@ -8,6 +8,7 @@ import type { FixState } from '../../../../lib/v2/view/fix';
 import { ActionControl } from '../account/ActionControl';
 import { useLive } from '../account/LiveActions';
 import { MARK_FAILED, MARK_REFUSED } from '../site/MarkDone';
+import { usePageRefresh } from './PageRefresh';
 
 /** How often an open fix page asks for the fix's state while its re-check runs (note 023). */
 export const STATE_POLL_MS = 15_000;
@@ -32,8 +33,9 @@ async function readState(href: string): Promise<Answer | null> {
  * mark that stands is followed by one read of the fix's state (`live.stateHref`, which reads the fix,
  * its events and the site's checks, none of the audit's edges), whose line is drawn in place; a
  * refusal says why beside the button and puts the line back. While the state says a re-check runs,
- * the page asks again every STATE_POLL_MS, so it reaches the outcome without a reload. A page that is
- * not live (a preview) draws the line it was given and nothing else.
+ * the page asks again every STATE_POLL_MS, so it reaches the outcome without a reload; the answer that
+ * ends the run also asks for the page's server-drawn parts again, so the proof card says it too. A
+ * page that is not live (a preview) draws the line it was given and nothing else.
  */
 export function FixStateLive({
   initial,
@@ -59,6 +61,13 @@ export function FixStateLive({
   const [marking, setMarking] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
 
+  // Held in a ref, so a new function on a render does not restart the timer below.
+  const pageRefresh = usePageRefresh();
+  const refresh = useRef(pageRefresh);
+  useEffect(() => {
+    refresh.current = pageRefresh;
+  }, [pageRefresh]);
+
   const running = isLive && !marking && state?.running === true;
   useEffect(() => {
     if (!running) return;
@@ -67,6 +76,7 @@ export function FixStateLive({
       if (answer === null) return;
       setState(answer.state);
       setMarkable(answer.markable);
+      if (answer.state?.running !== true) refresh.current();
     }, STATE_POLL_MS);
     return () => clearInterval(timer);
   }, [running, live.stateHref]);

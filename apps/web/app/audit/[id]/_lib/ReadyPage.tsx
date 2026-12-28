@@ -17,6 +17,8 @@ import {
   fixProofCard,
   fixProofPreview,
 } from '../../../../lib/v2/view/fix-proof-card';
+import { cameAfter, fixResultEvent } from '../../../../lib/v2/view/fix-result-event';
+import { PageRefresh } from '../../../../components/v2/screens/fix/PageRefresh';
 import { RETEST_ANCHOR } from '../../../../lib/v2/copy/fix-workspace';
 import { siteUrl } from '../../../../lib/site-url';
 import { pageResultFromRow } from '../../../../lib/v2/pipeline/rows';
@@ -329,7 +331,9 @@ export async function FixPage({
   return (
     <>
       {theme ? <SeatTheme theme={theme} /> : null}
-      <FixBody read={read} found={found} notice={notice} proof={proof} />
+      <PageRefresh>
+        <FixBody read={read} found={found} notice={notice} proof={proof} />
+      </PageRefresh>
     </>
   );
 }
@@ -393,8 +397,14 @@ async function proofMount(read: ReadyCheck, fixId: string): Promise<FixProofMoun
     if (fix.first_seen_check_id !== read.checkId) {
       earlier = (await checkPageRows(fix.first_seen_check_id)).map(pageResultFromRow);
     }
+    // A re-check that finished after this audit measured the pages in its own rows.
+    const result = fixResultEvent(fix, read.dataset.fix_events, shown);
+    const answer =
+      result && cameAfter(result, shown)
+        ? (await checkPageRows(result.check_id)).map(pageResultFromRow)
+        : null;
     const tier = read.plan === 'free' ? 'free' : 'pro';
-    const card = fixProofCard(read.dataset, shown, fixId, tier, earlier);
+    const card = fixProofCard(read.dataset, shown, fixId, tier, earlier, answer);
     const retest =
       read.kept && (card === null || card.outcome !== 'pending')
         ? {

@@ -134,6 +134,9 @@ describe('fixProofCard (S-14)', () => {
     expect(fixProofCard(d, third, orphan.id, 'free', w.before)!.locked).not.toBeNull();
     expect(fixProofCard(d, third, orphan.id, 'pro', w.before)!.locked).toBeNull();
     expect(fixProofCard(d, third, orphan.id, 'agency', w.before)!.locked).toBeNull();
+    // The same on the page of a check before the proof came (issue #617).
+    expect(fixProofCard(d, second, orphan.id, 'free', w.before)!.locked).not.toBeNull();
+    expect(fixProofCard(d, second, orphan.id, 'pro', w.before)!.locked).toBeNull();
   });
 });
 

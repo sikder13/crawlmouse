@@ -251,8 +251,9 @@ export async function shownFixes(
           where: { title: own.title },
           columns: FIX_COLUMNS,
         }),
-    // A resolved fix's page counts the site's proven fixes (fix-proof-link.ts `provenAt`).
-    at < 0
+    // A resolved fix's page counts the site's proven fixes (fix-proof-link.ts `provenAt`), and so does
+    // the page of an earlier check, whose proof card shows the later result.
+    at < 0 || own.status === 'verified_resolved'
       ? Promise.all(
           ['verified', 'reopened'].map((kind) =>
             read.rows(

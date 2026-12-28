@@ -41,6 +41,11 @@ vi.mock('../../../inngest/client', async (original) => {
   }) as unknown as typeof real.inngest.send;
   return real;
 });
+// The fix page asks the router for itself again after a re-check (PageRefresh): none is mounted here.
+vi.mock('next/navigation', async (original) => ({
+  ...(await original<typeof import('next/navigation')>()),
+  useRouter: () => ({ refresh: () => {} }),
+}));
 vi.mock('next/headers', () => ({
   cookies: async () => ({
     get: (name: string) =>
