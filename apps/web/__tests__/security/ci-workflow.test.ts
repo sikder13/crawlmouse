@@ -1552,7 +1552,9 @@ describe('the import closure of what the gated jobs render and serve', () => {
 // migrations-append-only on main compares with the push's `before`; a dispatched or scheduled run on
 // main has none, so it compares with the first parent.
 describe('migrations-append-only, the commit it compares with', () => {
-  const [, check] = job('migrations-append-only').steps ?? [];
+  const check = (job('migrations-append-only').steps ?? []).find(
+    (s) => s.name === 'Migration files are only ever added',
+  );
 
   it('reads the event through env', () => {
     expect(check?.env).toEqual({
@@ -1687,7 +1689,10 @@ describe('test (web), sharded', () => {
     expect(shard.name).toBe('test (web, shard ${{ matrix.shard }}/3)');
     expect(shard.strategy).toEqual({ 'fail-fast': false, matrix: { shard: [1, 2, 3] } });
     expect(shard['timeout-minutes']).toBe(25);
-    const run = (shard.steps ?? []).map((s) => s.run).filter(Boolean);
+    const run = (shard.steps ?? [])
+      .filter((s) => s.name !== 'Clear the failed checkout')
+      .map((s) => s.run)
+      .filter(Boolean);
     expect(run).toEqual([
       'pnpm --filter @crawlmouse/web exec vitest run --shard=${{ matrix.shard }}/3',
     ]);

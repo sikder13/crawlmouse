@@ -39,7 +39,7 @@ const productionText = readFileSync(join(WORKFLOWS_DIR, FILE), 'utf8');
  * change to it changes production too, and has to move this pin on purpose. To read it again:
  * `sha256sum .github/workflows/worker-staging.yml`.
  */
-const STAGING_SHA256 = '5a13b12bf30aabfb7af9da3c5b87fd75d7b75922302407bffee9584b40bb4a8b';
+const STAGING_SHA256 = '62cad72672fa1c2158e8ad92eb51f627044bc9d1aa4cc1180f26fa5dfa720b1a';
 
 function job(name: string): Job {
   const found = production.jobs[name];
