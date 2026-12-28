@@ -17,8 +17,11 @@ import { parse } from 'yaml';
 import {
   KEEP,
   SKIP,
+  VISUAL,
+  needsSecurity,
   needsVisual,
   parseChanged,
+  runsVisual,
   skippable,
 } from '../../../../.github/workflows/scripts/changes.mjs';
 import tailwindConfig from '../../tailwind.config';
@@ -138,10 +141,11 @@ describe('the changes job and the jobs it gates', () => {
     });
   });
 
-  it('outputs gate and visual from its decide step, and runs changes.mjs on the merge-base diff', () => {
+  it('outputs gate, visual and security from its decide step, and runs changes.mjs on the merge-base diff', () => {
     expect(job('changes').outputs).toEqual({
       gate: '${{ steps.decide.outputs.gate }}',
       visual: '${{ steps.decide.outputs.visual }}',
+      security: '${{ steps.decide.outputs.security }}',
     });
     const decide = (job('changes').steps ?? []).find((s) => (s as { id?: string }).id === 'decide');
     expect(decide?.run).toContain('git merge-base origin/main HEAD');
@@ -149,13 +153,15 @@ describe('the changes job and the jobs it gates', () => {
     expect(decide?.run).toContain('node .github/workflows/scripts/changes.mjs');
   });
 
-  it.each(['visual-shard', 'security-browser', 'zap-baseline'])(
-    '%s runs only when visual is true',
-    (name) => {
-      expect(needs(name)).toContain('changes');
-      expect(job(name).if).toBe("needs.changes.outputs.visual == 'true'");
-    },
-  );
+  it('visual-shard runs only when visual is true', () => {
+    expect(needs('visual-shard')).toContain('changes');
+    expect(job('visual-shard').if).toBe("needs.changes.outputs.visual == 'true'");
+  });
+
+  it.each(['security-browser', 'zap-baseline'])('%s runs only when security is true', (name) => {
+    expect(needs(name)).toContain('changes');
+    expect(job(name).if).toBe("needs.changes.outputs.security == 'true'");
+  });
 
   // Run 43280365648: shard 6 reached a 60-minute limit (45.4 min of checks, then "Propose
   // baselines" cancelled at 13.8 min) and shard 1 took 55.7 min, so a failing run left no artifact.
@@ -506,9 +512,106 @@ describe('changes.mjs', () => {
     ['a prefix of docs/design that is not it', ['docs/designs/a.md'], false],
     ['a prefix of evidence/', ['evidencex/a'], true],
     ['a file named like a test, not ending in one', ['apps/web/lib/a.test.ts.bak'], true],
-  ])('%s', (_label, files, want) => {
+  ])('security: %s', (_label, files, want) => {
+    expect(needsSecurity(files)).toBe(want);
+  });
+
+  it('pins the visual list', () => {
+    expect(VISUAL).toEqual([
+      'apps/web/app/**',
+      'apps/web/components/**',
+      'apps/web/lib/v2/view/**',
+      'apps/web/middleware.ts',
+      'apps/web/**/*.css',
+      'apps/web/styles/**',
+      'apps/web/app/globals.css',
+      'apps/web/tailwind.config.ts',
+      'apps/web/postcss.config.mjs',
+      'apps/web/lib/brand.ts',
+      'apps/web/lib/fonts.ts',
+      'apps/web/lib/marketing-fonts.ts',
+      'apps/web/lib/font-files/**',
+      'apps/web/public/**',
+      'apps/web/lib/v2/copy/**',
+      'apps/web/lib/v2/copy-registry.ts',
+      'apps/web/lib/seo/site-copy.ts',
+      'apps/web/lib/v2/words.ts',
+      'apps/web/lib/v2/help/copy.ts',
+      'apps/web/lib/blog/copy-edits.ts',
+      'apps/web/lib/blog/ruled-copy.ts',
+      'apps/web/lib/refusal-copy.ts',
+      'apps/web/components/v2/screens/continue/continue-copy.ts',
+      'apps/web/components/v2/screens/login/login-copy.ts',
+      'apps/web/components/v2/screens/signup/door-copy.ts',
+      'apps/web/app/audit/[id]/_lib/failure-copy.ts',
+      'apps/web/lib/fixtures/v2/**',
+      'apps/web/lib/v2/fixtures.ts',
+      'apps/web/lib/v2/fixture-names.ts',
+      'apps/web/components/audit/__fixtures__/**',
+      'apps/web/components/dashboard/__fixtures__/**',
+      'apps/web/app/(v2-preview)/**',
+      'tests/visual/**',
+      'docs/design/**',
+      '**/package.json',
+      'pnpm-lock.yaml',
+      'pnpm-workspace.yaml',
+      'apps/web/next.config.mjs',
+      '.github/workflows/ci.yml',
+      '.github/workflows/scripts/changes.mjs',
+      'packages/engine/**',
+      'packages/types/**',
+      'packages/timing/**',
+    ]);
+  });
+
+  it.each([
+    ['docs only', ['docs/ops/db-migrations.md', 'README.md'], false],
+    ['a lib file off the visual list', ['docs/ops/a.md', 'apps/web/lib/x.ts'], false],
+    ['an inngest source file', ['inngest/audit.ts'], false],
+    ['a security-browser spec', ['apps/web/__tests__/security/browser/headers.pw.ts'], false],
+    ['a web test file', ['apps/web/foo.test.ts'], false],
+    ['a worker source file', ['packages/worker/src/a.ts'], false],
+    ['the sarif gate', ['.github/workflows/scripts/sarif-gate.mjs'], false],
+    ['a prefix of docs/design that is not it', ['docs/designs/a.md'], false],
+    ['a prefix of packages/engine that is not it', ['packages/engines/a.ts'], false],
+    ['a stylesheet outside apps/web', ['docs/a.css'], false],
+    ['a route', ['apps/web/app/page.tsx'], true],
+    ['a web component test, which Tailwind scans', ['apps/web/components/v2/x.test.tsx'], true],
+    ['a view model', ['apps/web/lib/v2/view/a.ts'], true],
+    ['the middleware', ['apps/web/middleware.ts'], true],
+    ['a stylesheet anywhere in apps/web', ['apps/web/lib/a/b.css'], true],
+    ['a stylesheet at the top of apps/web', ['apps/web/a.css'], true],
+    ['a style file', ['apps/web/styles/v2/a.ts'], true],
+    ['a public asset', ['apps/web/public/a.svg'], true],
+    ['a copy file', ['apps/web/lib/v2/copy/a.ts'], true],
+    ['a fixture', ['apps/web/lib/fixtures/v2/a.ts'], true],
+    ['a visual spec', ['tests/visual/a.spec.ts'], true],
+    ['a visual baseline', ['tests/visual/__snapshots__/a.png'], true],
+    ['a locked design screen', ['docs/design/v2/screens/Final-Crawl.dc.html'], true],
+    ['the root manifest', ['package.json'], true],
+    ['a manifest anywhere', ['inngest/package.json'], true],
+    ['the lockfile', ['pnpm-lock.yaml'], true],
+    ['the workspace file', ['pnpm-workspace.yaml'], true],
+    ['the Next config', ['apps/web/next.config.mjs'], true],
+    ['ci.yml', ['.github/workflows/ci.yml'], true],
+    ['changes.mjs itself', ['.github/workflows/scripts/changes.mjs'], true],
+    ['an engine source file', ['packages/engine/src/a.ts'], true],
+    ['an engine test', ['packages/engine/src/a.test.ts'], true],
+    ['a types source file', ['packages/types/src/a.ts'], true],
+    ['a timing source file', ['packages/timing/src/a.ts'], true],
+    ['a lib file and a route', ['apps/web/lib/x.ts', 'apps/web/app/page.tsx'], true],
+    ['nothing at all', [], true],
+  ])('visual: %s', (_label, files, want) => {
     expect(needsVisual(files)).toBe(want);
   });
+
+  it.each(VISUAL.filter((glob) => !glob.includes('*')).map((path) => [path]))(
+    'visual: %s, a file that exists, runs the visual jobs',
+    (path) => {
+      expect(existsSync(join(REPO, path))).toBe(true);
+      expect(needsVisual([path])).toBe(true);
+    },
+  );
 
   it("reads Tailwind's content as folder globs, so the cases below are not vacuous", () => {
     expect(tailwindConfig.content).toEqual(['./app/**/*.{ts,tsx}', './components/**/*.{ts,tsx}']);
@@ -525,6 +628,9 @@ describe('changes.mjs', () => {
       expect(skippable(`${dir}/x.test.tsx`)).toBe(false);
       expect(skippable(`${dir}/x.test.ts`)).toBe(false);
       expect(skippable(`${dir}/__tests__/a.tsx`)).toBe(false);
+      expect(runsVisual(`${dir}/x.test.tsx`)).toBe(true);
+      expect(runsVisual(`${dir}/x.test.ts`)).toBe(true);
+      expect(runsVisual(`${dir}/__tests__/a.tsx`)).toBe(true);
     },
   );
 
@@ -542,10 +648,11 @@ describe('changes.mjs', () => {
   }
 
   it.each([
-    ['a docs-only diff', 'docs/a.md\0README.md\0', 'visual=false'],
-    ['a rendering diff', 'docs/a.md\0apps/web/lib/x.ts\0', 'visual=true'],
-    ['an empty diff', '', 'visual=true'],
-  ])('as a CLI, prints only the output line on stdout for %s', (_label, stdin, line) => {
+    ['a docs-only diff', 'docs/a.md\0README.md\0', 'visual=false\nsecurity=false'],
+    ['a lib diff', 'docs/a.md\0apps/web/lib/x.ts\0', 'visual=false\nsecurity=true'],
+    ['a rendering diff', 'docs/a.md\0apps/web/app/page.tsx\0', 'visual=true\nsecurity=true'],
+    ['an empty diff', '', 'visual=true\nsecurity=true'],
+  ])('as a CLI, prints only the output lines on stdout for %s', (_label, stdin, line) => {
     const r = cli(stdin);
     expect(r.status, r.stderr).toBe(0);
     expect(r.stdout).toBe(`${line}\n`);
@@ -553,6 +660,9 @@ describe('changes.mjs', () => {
 
   it('as a CLI, names the files that forced a run on stderr', () => {
     expect(cli('docs/a.md\0apps/web/lib/x.ts\0').stderr).toContain('apps/web/lib/x.ts');
+    expect(cli('docs/a.md\0apps/web/app/page.tsx\0').stderr).toMatch(
+      /run the visual jobs:\n {2}apps\/web\/app\/page\.tsx/,
+    );
   });
 });
 
@@ -659,7 +769,7 @@ describe("the changes job's decide step", () => {
     for (const event of ['push', 'workflow_dispatch', 'schedule']) {
       const { r, output, calls, gh } = run({ ref: 'refs/heads/main', event });
       expect(r.status, r.stdout + r.stderr).toBe(0);
-      expect(output).toBe('gate=open\nvisual=true\n');
+      expect(output).toBe('gate=open\nvisual=true\nsecurity=true\n');
       expect(calls).toEqual([]);
       expect(gh).toEqual([]);
     }
@@ -703,12 +813,12 @@ describe("the changes job's decide step", () => {
     for (const prRuns of ['1', '2']) {
       const { r, output, calls } = run({
         ref: 'refs/heads/x',
-        diff: ['apps/web/lib/x.ts'],
+        diff: ['apps/web/app/page.tsx'],
         ...OPEN_PR,
         prRuns,
       });
       expect(r.status, r.stdout + r.stderr).toBe(0);
-      expect(output, prRuns).toBe('gate=deferred\nvisual=false\n');
+      expect(output, prRuns).toBe('gate=deferred\nvisual=false\nsecurity=false\n');
       expect(calls, prRuns).toEqual([]);
     }
   });
@@ -716,25 +826,25 @@ describe("the changes job's decide step", () => {
   it('on a push whose commit has no pull_request run, the path filter decides as before', () => {
     const rendering = run({
       ref: 'refs/heads/x',
-      diff: ['apps/web/lib/x.ts'],
+      diff: ['apps/web/app/page.tsx'],
       ...OPEN_PR,
       prRuns: '0',
     });
-    expect(rendering.output).toBe('gate=open\nvisual=true\n');
+    expect(rendering.output).toBe('gate=open\nvisual=true\nsecurity=true\n');
     const docs = run({ ref: 'refs/heads/x', diff: ['docs/a.md'], ...OPEN_PR, prRuns: '0' });
-    expect(docs.output).toBe('gate=open\nvisual=false\n');
+    expect(docs.output).toBe('gate=open\nvisual=false\nsecurity=false\n');
   });
 
   it('keeps the gate open with a warning when the pull_request runs cannot be read, or read as nonsense', () => {
     for (const prRuns of ['fail', '', 'null', '1 2', '-1']) {
       const { r, output } = run({
         ref: 'refs/heads/x',
-        diff: ['apps/web/lib/x.ts'],
+        diff: ['apps/web/app/page.tsx'],
         ...OPEN_PR,
         prRuns,
       });
       expect(r.status, r.stdout + r.stderr).toBe(0);
-      expect(output, prRuns).toBe('gate=open\nvisual=true\n');
+      expect(output, prRuns).toBe('gate=open\nvisual=true\nsecurity=true\n');
       expect(r.stdout, prRuns).toMatch(/^::warning::.*pull request runs/m);
     }
   });
@@ -743,27 +853,27 @@ describe("the changes job's decide step", () => {
     const pr = run({
       ref: 'refs/pull/7/merge',
       event: 'pull_request',
-      diff: ['apps/web/lib/x.ts'],
+      diff: ['apps/web/app/page.tsx'],
       prRuns: '1',
     });
-    expect(pr.output).toBe('gate=open\nvisual=true\n');
+    expect(pr.output).toBe('gate=open\nvisual=true\nsecurity=true\n');
     expect(pr.gh).toEqual([]);
     const dispatch = run({
       ref: 'refs/heads/x',
       event: 'workflow_dispatch',
       dispatchVisual: 'false',
-      diff: ['apps/web/lib/x.ts'],
+      diff: ['apps/web/app/page.tsx'],
       ...OPEN_PR,
       prRuns: '1',
     });
-    expect(dispatch.output).toBe('gate=open\nvisual=true\n');
+    expect(dispatch.output).toBe('gate=open\nvisual=true\nsecurity=true\n');
     expect(dispatch.gh.map((c) => c[3])).toEqual(['repos/owner/repo/pulls']);
   });
 
   it('on a push with no open pull request, defers: visual=false, and diffs nothing', () => {
-    const { r, output, calls } = run({ ref: 'refs/heads/x', diff: ['apps/web/lib/x.ts'] });
+    const { r, output, calls } = run({ ref: 'refs/heads/x', diff: ['apps/web/app/page.tsx'] });
     expect(r.status, r.stdout + r.stderr).toBe(0);
-    expect(output).toBe('gate=deferred\nvisual=false\n');
+    expect(output).toBe('gate=deferred\nvisual=false\nsecurity=false\n');
     expect(calls).toEqual([]);
   });
 
@@ -772,21 +882,21 @@ describe("the changes job's decide step", () => {
       ref: 'refs/heads/x',
       event: 'workflow_dispatch',
       dispatchVisual: 'false',
-      diff: ['apps/web/lib/x.ts'],
+      diff: ['apps/web/app/page.tsx'],
     });
-    expect(output).toBe('gate=deferred\nvisual=false\n');
+    expect(output).toBe('gate=deferred\nvisual=false\nsecurity=false\n');
   });
 
   it('on a pull request event, opens the gate without asking GitHub; the path filter decides', () => {
     const rendering = run({
       ref: 'refs/pull/7/merge',
       event: 'pull_request',
-      diff: ['apps/web/lib/x.ts'],
+      diff: ['apps/web/app/page.tsx'],
     });
-    expect(rendering.output).toBe('gate=open\nvisual=true\n');
+    expect(rendering.output).toBe('gate=open\nvisual=true\nsecurity=true\n');
     expect(rendering.gh).toEqual([]);
     const docs = run({ ref: 'refs/pull/7/merge', event: 'pull_request', diff: ['docs/a.md'] });
-    expect(docs.output).toBe('gate=open\nvisual=false\n');
+    expect(docs.output).toBe('gate=open\nvisual=false\nsecurity=false\n');
   });
 
   it('on a dispatch with visual true, opens the gate without asking GitHub', () => {
@@ -794,17 +904,17 @@ describe("the changes job's decide step", () => {
       ref: 'refs/heads/x',
       event: 'workflow_dispatch',
       dispatchVisual: 'true',
-      diff: ['apps/web/lib/x.ts'],
+      diff: ['apps/web/app/page.tsx'],
     });
-    expect(output).toBe('gate=open\nvisual=true\n');
+    expect(output).toBe('gate=open\nvisual=true\nsecurity=true\n');
     expect(gh).toEqual([]);
   });
 
   it('opens the gate with a warning when GitHub cannot be asked, or answers nonsense', () => {
     for (const openPrs of ['fail', '', 'null', '1 2']) {
-      const { r, output } = run({ ref: 'refs/heads/x', diff: ['apps/web/lib/x.ts'], openPrs });
+      const { r, output } = run({ ref: 'refs/heads/x', diff: ['apps/web/app/page.tsx'], openPrs });
       expect(r.status, r.stdout + r.stderr).toBe(0);
-      expect(output, openPrs).toBe('gate=open\nvisual=true\n');
+      expect(output, openPrs).toBe('gate=open\nvisual=true\nsecurity=true\n');
       expect(r.stdout, openPrs).toMatch(/^::warning::/m);
     }
   });
@@ -812,7 +922,7 @@ describe("the changes job's decide step", () => {
   it('when merge-base fails, outputs visual=true with a warning and diffs nothing', () => {
     const { r, output, calls } = run({ ref: 'refs/heads/x', mergeBaseFails: true, ...OPEN_PR });
     expect(r.status, r.stdout + r.stderr).toBe(0);
-    expect(output).toBe('gate=open\nvisual=true\n');
+    expect(output).toBe('gate=open\nvisual=true\nsecurity=true\n');
     expect(r.stdout).toMatch(/^::warning::/m);
     expect(calls).toEqual([['merge-base', 'origin/main', 'HEAD']]);
   });
@@ -824,17 +934,28 @@ describe("the changes job's decide step", () => {
       ...OPEN_PR,
     });
     expect(r.status, r.stdout + r.stderr).toBe(0);
-    expect(output).toBe('gate=open\nvisual=false\n');
+    expect(output).toBe('gate=open\nvisual=false\nsecurity=false\n');
   });
 
   it('with an open pull request on a branch that changes rendering, outputs visual=true', () => {
     const { r, output } = run({
       ref: 'refs/heads/x',
-      diff: ['docs/a.md', 'apps/web/lib/x.ts'],
+      diff: ['docs/a.md', 'apps/web/app/page.tsx'],
       ...OPEN_PR,
     });
     expect(r.status, r.stdout + r.stderr).toBe(0);
-    expect(output).toBe('gate=open\nvisual=true\n');
+    expect(output).toBe('gate=open\nvisual=true\nsecurity=true\n');
+  });
+
+  it('on a pull request that changes only a lib file off the visual list, skips visual and keeps security', () => {
+    const { r, output } = run({
+      ref: 'refs/pull/7/merge',
+      event: 'pull_request',
+      draft: 'false',
+      diff: ['apps/web/lib/x.ts'],
+    });
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    expect(output).toBe('gate=open\nvisual=false\nsecurity=true\n');
   });
 
   it('diffs the whole branch against the merge-base, NUL-separated, with renames split', () => {
@@ -860,10 +981,10 @@ describe("the changes job's decide step", () => {
         ref: 'refs/pull/7/merge',
         event: 'pull_request',
         draft: 'true',
-        diff: ['apps/web/lib/x.ts'],
+        diff: ['apps/web/app/page.tsx'],
       });
       expect(r.status, r.stdout + r.stderr).toBe(0);
-      expect(output).toBe('gate=deferred\nvisual=false\n');
+      expect(output).toBe('gate=deferred\nvisual=false\nsecurity=false\n');
       expect(calls).toEqual([]);
     });
 
@@ -872,21 +993,21 @@ describe("the changes job's decide step", () => {
         ref: 'refs/pull/7/merge',
         event: 'pull_request',
         draft: 'false',
-        diff: ['apps/web/lib/x.ts'],
+        diff: ['apps/web/app/page.tsx'],
       });
-      expect(ready.output).toBe('gate=open\nvisual=true\n');
+      expect(ready.output).toBe('gate=open\nvisual=true\nsecurity=true\n');
       const docs = run({
         ref: 'refs/pull/7/merge',
         event: 'pull_request',
         draft: 'false',
         diff: ['docs/a.md'],
       });
-      expect(docs.output).toBe('gate=open\nvisual=false\n');
+      expect(docs.output).toBe('gate=open\nvisual=false\nsecurity=false\n');
     });
 
     it('does not defer main, even if a draft flag were present', () => {
       const { output } = run({ ref: 'refs/heads/main', event: 'push', draft: 'true' });
-      expect(output).toBe('gate=open\nvisual=true\n');
+      expect(output).toBe('gate=open\nvisual=true\nsecurity=true\n');
     });
   });
 });
@@ -895,7 +1016,8 @@ describe("the changes job's decide step", () => {
 // and CSS @import, from: every non-test file under apps/web/app (the previews, the root layout, and
 // the routes next start serves to security-browser and zap-baseline), the middleware and configs, the
 // visual and security-browser specs, and the locked design screens. None may be on the skip list, or a
-// change to it would skip the jobs that would have caught it. Not seen: a file read at run time other
+// change to it would skip the security jobs that would have caught it. Its screen, style, copy,
+// fixture and snapshot inputs must also run the visual jobs. Not seen: a file read at run time other
 // than through new URL('<literal>', import.meta.url); a whole `import type` (erased, so it cannot
 // change what runs); and files Tailwind scans for class names by its `content` globs rather than by
 // import (apps/web/app and apps/web/components, which changes.mjs keeps whole instead).
@@ -924,10 +1046,11 @@ describe('the visual set waits for the fast checks', () => {
     );
   });
 
-  it.each(gated)('%s needs fast-checks and still runs only when visual is true', (name) => {
+  it.each(gated)('%s needs fast-checks and still runs only when its flag is true', (name) => {
     expect(needs(name)).toContain('fast-checks');
     expect(needs(name)).toContain('changes');
-    expect(job(name).if).toBe("needs.changes.outputs.visual == 'true'");
+    const flag = name === 'security-browser' || name === 'zap-baseline' ? 'security' : 'visual';
+    expect(job(name).if).toBe(`needs.changes.outputs.${flag} == 'true'`);
     expect(job(name).if).not.toContain('always()');
   });
 
@@ -1155,6 +1278,31 @@ describe('the import closure of what the gated jobs render and serve', () => {
 
   it('contains no file on the skip list', () => {
     expect(inRepo.filter((f) => skippable(f))).toEqual([]);
+  });
+
+  // Found by name and place, apart from the VISUAL list, so a new input of these kinds that the
+  // list misses fails here.
+  it.each([
+    ['screen', /^apps\/web\/(?:app\/|components\/|lib\/v2\/view\/|middleware\.ts$)/],
+    [
+      'style',
+      /(?:\.s?css$|^apps\/web\/(?:styles\/|public\/|lib\/font-files\/|tailwind\.config\.ts$|postcss\.config\.mjs$|lib\/(?:brand|fonts|marketing-fonts)\.ts$))/,
+    ],
+    ['copy', /(?:^|\/|-)copy(?:[-./]|$)|^apps\/web\/lib\/v2\/words\.ts$/],
+    ['fixture', /fixture|^apps\/web\/app\/\(v2-preview\)\//i],
+    ['snapshot', /__snapshots__|^tests\/visual\/|^docs\/design\//],
+  ])('runs the visual jobs for every %s input it reaches', (_kind, kind) => {
+    const inputs = inRepo.filter((f) => kind.test(f));
+    expect(inputs.length).toBeGreaterThan(0);
+    expect(inputs.filter((f) => !runsVisual(f))).toEqual([]);
+  });
+
+  it('runs the visual jobs for every engine, types and timing file it reaches', () => {
+    for (const pkg of ['engine', 'types', 'timing']) {
+      const inputs = inRepo.filter((f) => f.startsWith(`packages/${pkg}/`));
+      expect(inputs.length, pkg).toBeGreaterThan(0);
+      expect(inputs.filter((f) => !runsVisual(f))).toEqual([]);
+    }
   });
 });
 

@@ -5,8 +5,10 @@ name: CI
 # other branches start no run, so each pull request head is tested once instead of by a push run and
 # a pull_request run. A branch with no pull request is not tested until one is opened; a dispatch with
 # `visual: true` still runs the visual set on any branch. On a pull request the `changes` job's path
-# filter decides whether the visual set (the six visual shards, security-browser and zap-baseline)
-# can be affected; when it cannot, the `visual` job takes another name and passes.
+# filter decides whether the visual jobs run (when a changed file is on the visual list) and, apart
+# from them, whether security-browser and zap-baseline run (unless every changed file is on the skip
+# list). When the visual jobs are skipped on a ready pull request, the `visual` job still reports
+# under that name and passes.
 # A draft pull request defers the visual set the same way, under the deferred name, until it is
 # marked ready for review. The visual set also waits for the `fast-checks` job and starts only
 # when every fast check passed.
@@ -59,8 +61,9 @@ jobs:
   # `deferred` otherwise. GitHub's
   # answer to "is a pull request open" is the one input from outside the repository; when it cannot
   # be had, the gate opens, as the run would have before this rule. Inside an open gate the path
-  # filter decides: the visual set runs unless every file the branch changed is on the reviewed skip
-  # list in .github/workflows/scripts/changes.mjs. On main it always runs. On a branch the whole
+  # filter in .github/workflows/scripts/changes.mjs decides: `visual` is true when a file the branch
+  # changed is on its visual list, and `security` is true unless every file the branch changed is on
+  # its reviewed skip list. On main both always run. On a branch the whole
   # branch is compared with its merge-base on main, not the last push: the required `visual` check
   # attaches to the head commit, so a docs-only commit on top of a rendering change still runs the
   # visuals. The runner's own node and gh run the step; nothing is installed.
@@ -74,6 +77,7 @@ jobs:
     outputs:
       gate: ${{ steps.decide.outputs.gate }}
       visual: ${{ steps.decide.outputs.visual }}
+      security: ${{ steps.decide.outputs.security }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -97,6 +101,7 @@ jobs:
             echo "main: everything runs"
             echo "gate=open" >> "$GITHUB_OUTPUT"
             echo "visual=true" >> "$GITHUB_OUTPUT"
+            echo "security=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           # A draft pull request cannot merge. Its visual set waits until it is marked ready for
@@ -107,6 +112,7 @@ jobs:
             echo "draft pull request: the visual set waits until it is marked ready for review"
             echo "gate=deferred" >> "$GITHUB_OUTPUT"
             echo "visual=false" >> "$GITHUB_OUTPUT"
+            echo "security=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           if [ "$EVENT" = pull_request ]; then
@@ -121,6 +127,7 @@ jobs:
             echo "no open pull request for ${BRANCH}: the visual set waits for one"
             echo "gate=deferred" >> "$GITHUB_OUTPUT"
             echo "visual=false" >> "$GITHUB_OUTPUT"
+            echo "security=false" >> "$GITHUB_OUTPUT"
             exit 0
           else
             echo "${open} open pull request(s) for ${BRANCH}"
@@ -138,6 +145,7 @@ jobs:
                 echo "a pull_request run of ${SHA} reports the visual set: this push run defers it"
                 echo "gate=deferred" >> "$GITHUB_OUTPUT"
                 echo "visual=false" >> "$GITHUB_OUTPUT"
+                echo "security=false" >> "$GITHUB_OUTPUT"
                 exit 0
               fi
             fi
@@ -146,6 +154,7 @@ jobs:
           if ! base="$(git merge-base origin/main HEAD)"; then
             echo "::warning::no merge-base with origin/main, so everything runs"
             echo "visual=true" >> "$GITHUB_OUTPUT"
+            echo "security=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           echo "Comparing against ${base}"
@@ -330,7 +339,7 @@ jobs:
   # the downloaded .next starts as it was built.
   security-browser:
     needs: [build, changes, fast-checks]
-    if: needs.changes.outputs.visual == 'true'
+    if: needs.changes.outputs.security == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
@@ -363,7 +372,7 @@ jobs:
   # /r/ci-fixture has no database behind it in CI, so ZAP sees the not-found page there.
   zap-baseline:
     needs: [build, changes, fast-checks]
-    if: needs.changes.outputs.visual == 'true'
+    if: needs.changes.outputs.security == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 6
     continue-on-error: true
@@ -594,7 +603,7 @@ jobs:
   # The specs that do not loop over the previews run in part 1 only; the production-build steps run on
   # shard 1, part 1, over every route.
   #
-  # Skipped when the `changes` job finds nothing on the branch that can affect rendering.
+  # Skipped when the `changes` job finds no file on the branch that is on the visual list.
   # Each route shard is split into nine parts (`part`, VISUAL_PART=k/9), so each job's `next dev`
   # compiles about a ninth of the preview routes. Six parts left visual-shard (3, 1) at a
   # next-server peak of 12.40 GB with 0.20 GB available, and the preview server died (#601).
