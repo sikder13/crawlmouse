@@ -10,6 +10,7 @@
  */
 import { MIN_GRADEABLE_PAGES } from '@crawlmouse/types';
 import {
+  technicalSeoShown,
   VerdictSchema,
   type AccessCause,
   type AiReadability,
@@ -284,7 +285,7 @@ const NO_LINK_READ = 'No internal link was read, so the structure was not measur
 
 /** Locked Home stage: "7 orphan pages. Three fixes take it to A-." */
 export function seoShortSummary(check: Check, fixes: readonly Fix[], isOpen: (f: Fix) => boolean) {
-  const t = check.technical_seo!;
+  const t = technicalSeoShown(check.technical_seo)!;
   const orphans = check.structure!.orphan_pages;
   const lead = orphans
     ? `${count(orphans)} orphan ${plural(orphans, 'page', 'pages')}.`
@@ -305,7 +306,7 @@ export function structureWord(score: number): string {
 
 /** Locked Result: "Sound structure; seven pages nobody links to. Three fixes take it to A-; …" */
 export function seoSummary(check: Check, fixes: readonly Fix[], isOpen: (f: Fix) => boolean) {
-  const t = check.technical_seo!;
+  const t = technicalSeoShown(check.technical_seo)!;
   if (!sectionMeasured(check, 'structure')) return NO_LINK_READ;
   const orphans = check.structure!.orphan_pages;
   // Orphans are counted among the pages crawled; a partial crawl says nothing of the rest (F-247).
@@ -314,7 +315,7 @@ export function seoSummary(check: Check, fixes: readonly Fix[], isOpen: (f: Fix)
     : crawledAll(check)
       ? 'every page is linked'
       : 'every page crawled is linked';
-  // A refused grade has no structure score: then the sentence says only what was counted.
+  // A refused or withheld grade shows no structure score: the sentence says only what was counted.
   const lead =
     t.site_structure_score === null
       ? `${capitalise(linked)}.`

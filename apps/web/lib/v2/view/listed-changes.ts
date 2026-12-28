@@ -31,12 +31,20 @@ const GRADE_LABEL: Readonly<Record<Change['grade_deltas'][number]['grade'], stri
 export function onlyMoved<C extends Listed & { summary: string }>(c: C): C {
   const moved = c.grade_deltas.filter((g) => g.from_grade !== g.to_grade);
   if (moved.length === 0 || moved.length === c.grade_deltas.length) return c;
+  return withDeltas(c, moved);
+}
+
+/** `c` naming the grades of `deltas` alone, in its deltas and, on a grade row, in its summary. */
+function withDeltas<C extends Listed & { summary: string }>(
+  c: C,
+  deltas: Change['grade_deltas'],
+): C {
   return {
     ...c,
-    grade_deltas: moved,
+    grade_deltas: deltas,
     summary:
       c.subject === 'grade' && c.kind === 'changed'
-        ? moved
+        ? deltas
             .map(
               (g) =>
                 `${GRADE_LABEL[g.grade]} ${g.from_grade} → ${g.to_grade} (${g.from_score} → ${g.to_score})`,
@@ -44,6 +52,38 @@ export function onlyMoved<C extends Listed & { summary: string }>(c: C): C {
             .join('; ')
         : c.summary,
   };
+}
+
+/** What the rule below reads of a check. */
+export type SeoStanding = {
+  id: string;
+  technical_seo: { withheld?: boolean | undefined } | null;
+};
+
+/**
+ * `changes` without the Technical SEO moves to or from a grade stored withheld (S-631): a row's delta
+ * holds the letters and scores of both checks, so it is dropped when `checks` holds either of them
+ * with `technical_seo.withheld` true. A grade row with no other grade left is dropped whole; any
+ * other row stays, without that move.
+ */
+export function withoutWithheldSeo<
+  C extends Listed & { summary: string; check_id: string; previous_check_id: string | null },
+>(changes: readonly C[], checks: readonly SeoStanding[]): C[] {
+  const withheld = new Set(
+    checks.filter((c) => c.technical_seo?.withheld === true).map((c) => c.id),
+  );
+  if (withheld.size === 0) return [...changes];
+  return changes.flatMap((c) => {
+    if (
+      !withheld.has(c.check_id) &&
+      (c.previous_check_id === null || !withheld.has(c.previous_check_id))
+    ) {
+      return [c];
+    }
+    const left = c.grade_deltas.filter((g) => g.grade !== 'technical_seo');
+    if (left.length === c.grade_deltas.length) return [c];
+    return c.subject === 'grade' && left.length === 0 ? [] : [withDeltas(c, left)];
+  });
 }
 
 /** The rows of `changes` a reader is shown and counted, each with only the letters that moved. */

@@ -5,6 +5,7 @@
  */
 import {
   instant,
+  technicalSeoShown,
   type Check,
   type CrawlerResult,
   type Site,
@@ -48,8 +49,15 @@ const WEEKDAYS = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 /** The account's zone, the one clock every account screen reads (D4). */
 export const zoneOf = (v: AccountView) => v.account.timezone;
 
+/** `c` with its Technical SEO grade as it may be shown (`technicalSeoShown`): a stored withheld one empty. */
+export const checkShown = (c: Check): Check => {
+  const shown = technicalSeoShown(c.technical_seo);
+  return shown === c.technical_seo ? c : { ...c, technical_seo: shown };
+};
+
+/** The Technical SEO grade a screen shows; null when the check gave none or withheld it. */
 export const seoOf = (c: Check): GradeCell | null => {
-  const t = c.technical_seo;
+  const t = technicalSeoShown(c.technical_seo);
   return t?.grade && t.score !== null
     ? { letter: t.grade, score: t.score, tone: toneOf(t.grade) }
     : null;

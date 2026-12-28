@@ -234,6 +234,8 @@ const CheckRow = z.object({
   site_id: z.string(),
   // A generated column (migration 20261102000001): null until the check has ended.
   technical_seo_status: z.string().nullable(),
+  // Read for its own `withheld`, which the generated column does not cover (S-631).
+  technical_seo: z.object({ withheld: z.boolean().optional() }).nullable(),
 });
 const SiteRow = z.object({ host: z.string(), account_id: z.string().nullable() });
 const ContactRow = z.object({
@@ -271,7 +273,7 @@ export function supabaseMailStore(sb: SupabaseClient): MailStore {
   const check = async (checkId: string) => {
     const r = await sb
       .from('checks')
-      .select('status, trigger, notify_email, site_id, technical_seo_status')
+      .select('status, trigger, notify_email, site_id, technical_seo_status, technical_seo')
       .eq('id', checkId)
       .maybeSingle();
     if (r.error) fail('checks', r.error);
@@ -376,7 +378,7 @@ export function supabaseMailStore(sb: SupabaseClient): MailStore {
         notifyEmail: c.notify_email,
         host: s.host,
         accountId: s.account_id,
-        scoreWithheld: c.technical_seo_status === 'withheld',
+        scoreWithheld: c.technical_seo_status === 'withheld' || c.technical_seo?.withheld === true,
       };
     },
 

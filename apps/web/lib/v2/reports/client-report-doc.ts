@@ -17,7 +17,7 @@ import { TICKET_COPY, TICKET_TEMPLATES } from '../copy/ticket';
 import { fixesAsOf, findCheck, type ViewDataset } from '../dataset-lookups';
 import { dateTimeUtc } from '../format';
 import { ESTIMATED } from '../view/ai-estimate';
-import { aiOf } from '../view/checks';
+import { aiOf, seoOf } from '../view/checks';
 import { coverageLine } from '../view/ticket';
 import { count, plural } from '../words';
 import type { DocSection, ReportDoc } from './generate';
@@ -72,10 +72,10 @@ type Records = Pick<ViewDataset, 'checks' | 'fixes' | 'fix_events' | 'sites'> &
 
 const graded = (c: Check) => c.status === 'finished' || c.status === 'partial';
 
-const techGrade = (c: Check): string | null =>
-  c.technical_seo?.grade != null && c.technical_seo.score != null
-    ? C.grade(c.technical_seo.grade, c.technical_seo.score)
-    : null;
+const techGrade = (c: Check): string | null => {
+  const g = seoOf(c);
+  return g === null ? null : C.grade(g.letter, g.score);
+};
 
 const aiGrade = (c: Check): string | null => {
   const g = aiOf(c);

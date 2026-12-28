@@ -4,7 +4,7 @@
  * Every sentence is built from those figures (OPERATING-RULES §10).
  */
 import { sectionMeasured } from '../section-measured';
-import type { Check, PageResult } from '@crawlmouse/types/v2';
+import { technicalSeoShown, type Check, type PageResult } from '@crawlmouse/types/v2';
 import { findCheck } from '../../fixtures';
 import { listOf, percent, templateNoun } from '../../format';
 import { RECORDING_NAMES, recordingSpec } from '../../recordings';
@@ -253,7 +253,7 @@ export function structureView(
   const frame = segmentFrame(d, checkId, 'structure', options);
   const pages = d.page_results.filter((p) => p.check_id === check.id);
   const rows = pages.filter((p) => p.is_orphan);
-  const score = check.technical_seo?.site_structure_score ?? null;
+  const score = technicalSeoShown(check.technical_seo)?.site_structure_score ?? null;
   const measured = sectionMeasured(check, 'structure');
   const known = (value: string) => (measured ? value : '—');
   return {

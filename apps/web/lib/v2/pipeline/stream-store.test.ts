@@ -337,6 +337,17 @@ describe('supabaseStreamStore', () => {
     ]);
   });
 
+  it('gives no Technical SEO score for a grade stored withheld (S-631)', async () => {
+    const seo = async (technical_seo: Record<string, unknown>) =>
+      (
+        await supabaseStreamStore(
+          recordingClient({ 'checks:select': { technical_seo, ai_readability: null } }).client,
+        ).scores('c')
+      ).seo;
+    expect(await seo({ score: 70.8, withheld: true })).toBeNull();
+    expect(await seo({ score: 70.8, withheld: false })).toBe(70.8);
+  });
+
   it('answers null for a check that is not there, and throws on a database error', async () => {
     expect(await supabaseStreamStore(recordingClient({}).client).snapshot('c')).toBeNull();
     const failing = {

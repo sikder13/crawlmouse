@@ -176,6 +176,9 @@ describe('supabaseMailStore.notifyCheck: a withheld score (issue #537)', () => {
   it.each([
     ['both scores given', GIVEN, { withheld: false }, false],
     ['Technical SEO withheld', REFUSED, { withheld: false }, true],
+    // S-631: the grade's own `withheld`, which the generated status column does not read.
+    ['Technical SEO stored withheld', { ...GIVEN, withheld: true }, { withheld: false }, true],
+    ['Technical SEO stored as given', { ...GIVEN, withheld: false }, { withheld: false }, false],
     // Its mail is the usual one, which names no grade: the result may show an estimate (issue #594).
     ['AI readability withheld', GIVEN, { withheld: true }, false],
   ] as const)('%s', async (_, seo, ai, scoreWithheld) => {

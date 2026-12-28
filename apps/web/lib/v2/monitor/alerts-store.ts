@@ -17,6 +17,7 @@ import {
   type EarlierRow,
 } from './alert-rules';
 import { inLists, pagedRows } from './paged';
+import { shownChanges } from './withheld-seo';
 
 const fail = (what: string, error: { code?: string } | null) =>
   new Error(`${what}: ${error?.code ?? 'error'}`);
@@ -41,7 +42,7 @@ const ClaimSchema = z.union([
 ]);
 
 const CHANGE_COLUMNS =
-  'id, site_id, check_id, kind, subject, severity, summary, where, pages_affected, ua, fix_id, grade_deltas';
+  'id, site_id, check_id, previous_check_id, kind, subject, severity, summary, where, pages_affected, ua, fix_id, grade_deltas';
 
 /**
  * `AlertDeps.earlier` (issue #537): for the problems this check's `resolved` rows name, the site's rows
@@ -161,7 +162,7 @@ export function supabaseAlertStore(sb: SupabaseClient): AlertStore {
       // The check's changes, the account's rules and its fixes' events can each pass PostgREST's
       // 1,000 rows, so each is read a page at a time (paged.ts).
       const [rows, rules, checks] = await Promise.all([
-        pagedRows<StoredChange>('changes', (from, to) =>
+        pagedRows<StoredChange & { previous_check_id: string | null }>('changes', (from, to) =>
           sb
             .from('changes')
             .select(CHANGE_COLUMNS)
@@ -211,7 +212,8 @@ export function supabaseAlertStore(sb: SupabaseClient): AlertStore {
         return c ? (WithoutJs.parse(c.without_js)?.site_text_share ?? null) : null;
       };
       return {
-        changes: rows,
+        // An alert neither fires on nor names a Technical SEO grade stored withheld (S-631).
+        changes: await shownChanges(sb, rows),
         rules,
         verdicts: { now: verdicts(ctx.checkId) ?? {}, before: verdicts(ctx.previousCheckId) },
         textShare: { before: share(ctx.previousCheckId), now: share(ctx.checkId) },
