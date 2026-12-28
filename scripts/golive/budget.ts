@@ -175,7 +175,7 @@ const ROWS: readonly RowInput[] = [
     trigger: 'inngest/function.cancelled (checkFn)',
     steps: 2,
     stepsHow: 'fail, emit-failed',
-    stepAt: [943, 945],
+    stepAt: [948, 950],
   },
   {
     // Issue #492: one run per replay an operator asks for. A run that fails adds its onFailure's one.
