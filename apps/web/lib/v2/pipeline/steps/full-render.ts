@@ -11,6 +11,7 @@
  *   - the check is at the Readable-point grade version, where the candidates are the graded pages and
  *     the group pick and the build's admission of any of them exist (PR A);
  *   - rendering is configured: Browser Run's client, and both caps above zero;
+ *   - the site did not end the check's crawl with six 429s in a row (S-610);
  *   - `rendering` is not hidden (V2_HIDE_FEATURES);
  *   - the account's plan has full renders, and the check holds one (`take_full_render`, which answers
  *     true again for the check that took it).
@@ -133,14 +134,18 @@ export async function recordFullRenderFailure(
   return summary;
 }
 
-/** Whether the check runs its full render: see the conditions above. */
+/**
+ * Whether the check runs its full render: see the conditions above. `refused`: the site ended the
+ * check's crawl with 429s (S-610).
+ */
 export async function fullRenderGranted(
   deps: StepDeps,
   event: CheckRequested,
   gradeVersion: string,
+  refused = false,
 ): Promise<boolean> {
   if (event.fullRender !== true) return false;
-  const granted = await decide(deps, event, gradeVersion);
+  const granted = !refused && (await decide(deps, event, gradeVersion));
   // Asked for and not run: the month's use goes back (a check that holds none changes nothing).
   if (!granted) await deps.store.giveBackFullRender(event.checkId);
   return granted;

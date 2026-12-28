@@ -254,7 +254,11 @@ export function buildSpec20b(): string {
           'stored batches → `assemble` → `sample` (stage 2 only when needed)',
           'as crawl; batch numbers continue the crawl’s',
         ],
-        ['`render`', '`renderCandidates`, the previous check’s page states', '`render.json.gz`'],
+        [
+          '`render`',
+          '`renderCandidates`, the previous check’s page states; after six 429s in a row ended this run’s crawl, no page is rendered and no full render is granted (issue #610)',
+          '`render.json.gz`',
+        ],
         [
           '`build`',
           'everything above, the previous graded check and its `diff_inputs`, the site’s fixes and events',

@@ -4,7 +4,8 @@
  * render runs CC-14's renderCheck over renderCandidates with the check's daily budget, and stops
  * RENDER_STEP_MS after the earlier of the step's start and the end of the fetching phases
  * (`renderEndsAt`), so a retry cannot render past its share of the reserve. With the two render caps
- * unset, nothing renders. A continuation (R1) gives renderCheck the earlier runs' outcome, stored at the
+ * unset, nothing renders; nor does anything once the site refused the crawl (S-610), which gets no
+ * full render either. A continuation (R1) gives renderCheck the earlier runs' outcome, stored at the
  * same path, so the pages they rendered are kept and not rendered or charged again (note 089: a
  * continuation's empty outcome had replaced them); one it cannot read is recorded on the outcome.
  *
@@ -28,10 +29,12 @@ import {
   buildCheckWithStatus,
   checkMap,
   decideContinue,
+  earlierRun,
   GRADE_VERSIONS,
   isFairRules,
   isReadablePoint,
   nothingReadReason,
+  refusedAt,
   renderCandidates,
   renderCheck,
   sample,
@@ -120,6 +123,12 @@ export function finishSteps(
         // A worker client that cannot be built reads no page: each records measure_failed.
       }
       const { dailyFor, ...render } = deps.render;
+      // S-610: once six 429s in a row ended this run's crawl, no page of the site is asked for again.
+      // A deadline already passed leaves each page `out_of_time` before today's budget or the site is
+      // asked, and keeps the pages a continuation's earlier runs rendered.
+      const refused = results.some(
+        (b) => isCrawl(b) && refusedAt(b) && !earlierRun(b, event.continuation?.firstBatch),
+      );
       // A check created at the Readable-point grade version (V2_READABLE_POINT, readable-point.ts)
       // renders from every graded page, one per Readable group first; any other, from the sample. At the
       // fair-rules one (V2_FAIR_RULES, fair-rules.ts) the groups come before the open fixes, and failed
@@ -151,7 +160,7 @@ export function finishSteps(
         ...render,
         ...(earlier !== undefined && { earlier }),
         daily: dailyFor?.(event.checkId) ?? render.daily,
-        deadlineAt: renderEndsAt(startedAt, so),
+        deadlineAt: refused ? startedAt : renderEndsAt(startedAt, so),
         now: deps.now,
         read: async (staticHtml, renderedHtml, pageUrl) =>
           (await worker?.measureRendered?.(staticHtml, renderedHtml, pageUrl)) ?? null,
@@ -168,7 +177,7 @@ export function finishSteps(
         iso(ended),
       );
       // Row 17: decided here, after the sample is stored, so a check without one runs no extra step.
-      const full = await fullRenderGranted(deps, event, check.grade_version);
+      const full = await fullRenderGranted(deps, event, check.grade_version, refused);
       return {
         rendered,
         not_rendered: outcome.pages.length - rendered,
