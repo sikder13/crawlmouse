@@ -71,6 +71,13 @@ export const BEFORE_AFTER_COPY = {
     label: 'Open findings',
     columns: { fix: 'Fix', found: 'First found', status: 'Status' },
     empty: 'This check left no finding open.',
+    /** Under the list, when it fills more than one page. */
+    shown: (from: number, to: number, total: number) =>
+      `${count(from)}–${count(to)} shown, of ${count(total)}`,
+    more: (n: number) => `Show ${n} more`,
+    previous: (n: number) => `Previous ${n}`,
+    /** Read after either link by a screen reader. */
+    pagesOf: 'open findings',
     status: {
       open: 'open',
       reopened: 'open again',

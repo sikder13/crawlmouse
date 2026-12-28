@@ -3,6 +3,7 @@ import { Card } from '../../Card';
 import { StatusPill } from '../../StatusPill';
 import { Table, type TableColumn } from '../../Table';
 import { BEFORE_AFTER_COPY as COPY } from '../../../../lib/v2/copy/client-before-after';
+import { OPEN_FINDINGS_ANCHOR } from '../../../../lib/v2/view/account-actions';
 import type { BeforeAfterView } from '../../../../lib/v2/view/client-before-after';
 import { AccountFrame } from '../account/AccountFrame';
 import { ActionControl } from '../account/ActionControl';
@@ -159,7 +160,11 @@ export function BeforeAfterScreen({
         </Card>
       ) : null}
 
-      <Card as="section" className={shared.panel}>
+      <Card
+        as="section"
+        id={OPEN_FINDINGS_ANCHOR}
+        className={`${shared.panel} ${styles.openFindings}`}
+      >
         <CardHead title={open.title} />
         {open.rows.length ? (
           <StackedTable
@@ -179,6 +184,16 @@ export function BeforeAfterScreen({
         ) : (
           <div className={shared.note}>{open.empty}</div>
         )}
+        {open.pages ? (
+          <div className={shared.foot}>
+            <span>{open.pages.shown}</span>
+            <span className={shared.actions}>
+              {[open.pages.previous, open.pages.more].map((a) =>
+                a ? <ActionControl key={a.label} action={a} variant="quiet" /> : null,
+              )}
+            </span>
+          </div>
+        ) : null}
       </Card>
     </AccountFrame>
   );

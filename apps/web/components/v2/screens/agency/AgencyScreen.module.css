@@ -8,6 +8,12 @@
   overflow-wrap: anywhere;
 }
 
+/* The open findings' card opens below the sticky top bar when a page link names it, as the site
+   page's fixes card does. */
+.openFindings {
+  scroll-margin-top: 72px;
+}
+
 /* A before-and-after cell's column name, drawn only where a phone stacks the row (below). */
 .cellName {
   display: none;

@@ -345,6 +345,67 @@ describe('it does not invent a change the checks do not show', () => {
   });
 });
 
+describe('the open findings, 50 at a time', () => {
+  /** granitepeak.example with `n` open findings, ranked 1 to n. */
+  const withOpen = (n: number): FixtureDataset => ({
+    ...d,
+    fixes: [
+      ...d.fixes.filter((f) => f.site_id !== GRANITEPEAK_SITE),
+      ...Array.from({ length: n }, (_, i) => ({
+        ...fix1,
+        id: `f0000000-0000-4000-9541-${String(i + 1).padStart(12, '0')}`,
+        fingerprint: String(i + 1).padStart(16, '0'),
+        number: i + 1,
+        rank: i + 1,
+        status: 'open' as const,
+        last_state: 'detected' as const,
+        gone: null,
+      })),
+    ],
+    fix_events: d.fix_events.filter((e) => ![fix1.id, fix2.id].includes(e.fix_id)),
+  });
+  const page = (n: number, of: number) => {
+    const v = clientBeforeAfterView(withOpen(of), northwind, GRANITEPEAK_SITE, {}, { page: n });
+    if (v?.kind !== 'compared') throw new Error(`got ${v?.kind}`);
+    return v.open;
+  };
+  const href = (n: number) =>
+    `/agency/clients/${GRANITEPEAK_SITE}/before-after?page=${n}#open-findings`;
+
+  it('50 fit one page, with no control', () => {
+    expect(page(1, 50).rows).toHaveLength(50);
+    expect(page(1, 50).pages).toBeNull();
+  });
+
+  it('the first page lists the first 50 and offers more; the title counts them all', () => {
+    const open = page(1, 120);
+    expect(open.title).toBe(COPY.open.title(120));
+    expect(open.rows.map((r) => r.name.split(' · ')[0])).toEqual(
+      Array.from({ length: 50 }, (_, i) => `Fix ${i + 1}`),
+    );
+    expect(open.pages).toMatchObject({
+      shown: '1–50 shown, of 120',
+      previous: null,
+      more: { label: 'Show 50 more', href: href(2), method: 'get', primary: false },
+    });
+  });
+
+  it('the last page lists what is left, and offers only the page before', () => {
+    expect(page(2, 120).pages!.more).toMatchObject({ label: 'Show 20 more', href: href(3) });
+    const open = page(3, 120);
+    expect(open.rows).toHaveLength(20);
+    expect(open.pages).toMatchObject({
+      shown: '101–120 shown, of 120',
+      previous: { label: 'Previous 50', href: href(2) },
+      more: null,
+    });
+  });
+
+  it('a page past the last is the first', () => {
+    expect(page(4, 120)).toEqual(page(1, 120));
+  });
+});
+
 describe('a client with only one check', () => {
   const one = view({
     ...d,

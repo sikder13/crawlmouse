@@ -4,14 +4,21 @@
  */
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { Fix } from '@crawlmouse/types/v2';
+import { instant, type Fix, type FixEvent } from '@crawlmouse/types/v2';
 import { supabaseAdmin } from '../../supabase/admin';
 import { onFixPage, pageShown } from '../fix-page';
 import { supabaseCheckReader } from '../pipeline/load';
-import { viewAt, type AccountDataset, type Viewer } from '../view/account';
+import { resultChecks, viewAt, type AccountDataset, type Viewer } from '../view/account';
+import { checksKnownTo, type KnownFixes } from '../view/client-before-after';
 import { todo } from '../view/site';
 import { loadAccountDataset } from './dataset';
-import { eventsOfFixes, fixesWithoutPackets, withPackets, type FixesAsked } from './fix-rows';
+import {
+  countFirstSeenBy,
+  fixesById,
+  measuredEvents,
+  withPackets,
+  type FixesAsked,
+} from './fix-rows';
 import { readEntitlement } from './viewer';
 
 export interface AccountRead {
@@ -63,26 +70,49 @@ export async function withSitePackets(
 }
 
 /**
- * The records with every fix of `siteId` and its history, for the before-and-after page (issue #541):
- * it counts what two checks held, so a fix the account's read left out would read as a change. A site
- * that was read whole is returned as it is. `siteId` is one the records hold; another reads nothing.
+ * What the before-and-after page (issue #541) needs of a site whose fixes the account's read did not
+ * hold whole: how many fixes each of its two checks knew of, counted by the database, and the fixes a
+ * check verified by the latest one, which the page lists. The open fixes are not read here: the
+ * account's read holds the page of them that is shown. A site read whole needs neither, and one the
+ * viewer's records do not hold reads nothing.
  */
-export async function withEveryFix(d: AccountDataset, siteId: string): Promise<AccountDataset> {
-  const { [siteId]: left, ...fixesLeftOut } = d.fixesLeftOut ?? {};
-  if (!left || !d.sites.some((s) => s.id === siteId)) return d;
-  const records = supabaseCheckReader(supabaseAdmin());
-  const fixes = await fixesWithoutPackets(records, [siteId]);
-  // An open fix has no event (`accountFixes`).
-  const events = await eventsOfFixes(
+export async function withComparedFixes(
+  { d, viewer }: AccountRead,
+  siteId: string,
+): Promise<{ d: AccountDataset; known?: KnownFixes }> {
+  if (!d.fixesLeftOut?.[siteId]) return { d };
+  const v = viewAt(d, viewer);
+  const results = resultChecks(v, siteId);
+  const [before, latest] = [results[0], results.at(-1)];
+  if (!before || !latest) return { d };
+  const admin = supabaseAdmin();
+  const records = supabaseCheckReader(admin);
+  const [knownBefore, knownLatest, events] = await Promise.all([
+    countFirstSeenBy(admin, siteId, checksKnownTo(v.d, before)),
+    countFirstSeenBy(admin, siteId, checksKnownTo(v.d, latest)),
+    measuredEvents(
+      records,
+      results.map((c) => c.id),
+    ),
+  ]);
+  const last = new Map<string, FixEvent['kind']>();
+  const end = instant(latest.finished_at!);
+  for (const e of [...events].sort((a, b) => instant(a.at) - instant(b.at)))
+    if (instant(e.at) <= end) last.set(e.fix_id, e.kind);
+  // A fix the records hold came with its whole history (`accountFixes`).
+  const held = new Set(d.fixes.map((f) => f.id));
+  const fixes = await fixesById(
     records,
-    fixes.filter((f) => f.status !== 'open'),
+    [...last].filter(([id, kind]) => kind === 'verified' && !held.has(id)).map(([id]) => id),
   );
-  const own = new Set([...d.fixes.filter((f) => f.site_id === siteId), ...fixes].map((f) => f.id));
+  const added = new Set(fixes.map((f) => f.id));
   return {
-    ...d,
-    fixes: [...d.fixes.filter((f) => !own.has(f.id)), ...fixes],
-    fix_events: [...d.fix_events.filter((e) => !own.has(e.fix_id)), ...events],
-    fixesLeftOut,
+    d: {
+      ...d,
+      fixes: [...d.fixes, ...fixes],
+      fix_events: [...d.fix_events, ...events.filter((e) => added.has(e.fix_id))],
+    },
+    known: { before: knownBefore, latest: knownLatest },
   };
 }
 

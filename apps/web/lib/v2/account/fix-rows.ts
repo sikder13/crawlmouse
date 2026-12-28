@@ -188,6 +188,53 @@ async function countLive(admin: SupabaseClient, siteId: string): Promise<number>
   return count;
 }
 
+/** How many of `siteId`'s fixes one of `checkIds` was the first to see. The database counts them. */
+export async function countFirstSeenBy(
+  admin: SupabaseClient,
+  siteId: string,
+  checkIds: readonly string[],
+): Promise<number> {
+  const chunks: string[][] = [];
+  for (let i = 0; i < checkIds.length; i += IDS_PER_REQUEST)
+    chunks.push(checkIds.slice(i, i + IDS_PER_REQUEST));
+  const counts = await Promise.all(
+    chunks.map(async (ids) => {
+      const { count, error } = await admin
+        .from('site_fixes')
+        .select('id', { count: 'exact', head: true })
+        .eq('site_id', siteId)
+        .in('first_seen_check_id', ids);
+      if (error || count === null)
+        throw new Error(
+          `countFirstSeenBy: counting site_fixes failed: ${error?.message ?? 'no count'}`,
+        );
+      return count;
+    }),
+  );
+  return counts.reduce((sum, n) => sum + n, 0);
+}
+
+/** The `verified` and `reopened` events of `checkIds`: what those checks measured of known fixes. */
+export async function measuredEvents(
+  records: CheckReader,
+  checkIds: readonly string[],
+): Promise<FixEvent[]> {
+  const rows = await rowsById(records, 'fix_events', 'check_id', checkIds, {
+    whereIn: { kind: ['verified', 'reopened'] },
+  });
+  return rows.map(fixEventFromRow);
+}
+
+/** The fixes `ids` name, each with `packet: null` whether or not one is stored. */
+export async function fixesById(records: CheckReader, ids: readonly string[]): Promise<Fix[]> {
+  // At most one row an id, so a request's own length is its limit.
+  const rows = await rowsById(records, 'site_fixes', 'id', ids, {
+    columns: FIX_COLUMNS,
+    limit: IDS_PER_REQUEST,
+  });
+  return rows.map((r) => fixFromRow({ ...r, packet: null }));
+}
+
 /** Every fix of `siteIds`, each with `packet: null` whether or not one is stored. */
 export async function fixesWithoutPackets(
   records: CheckReader,

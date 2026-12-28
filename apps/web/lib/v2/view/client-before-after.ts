@@ -14,16 +14,21 @@
  * - A finding the first check did not hold is "first found since": when a check found it, which is
  *   not when it began. Where the two checks read different numbers of pages, a note says so.
  *
+ * The open findings are listed FIXES_PER_PAGE at a time. A site with more of them than that is not read
+ * whole: the records hold the page shown and the fixes a check verified, and `KnownFixes` says how
+ * many each check knew of, so each count is of every finding, listed or not.
+ *
  * With one result there is no after: the page shows that check alone, with no change and no fixed
  * list. With none, the client reads as its site page does (`FirstCheckView`).
  */
-import type { Check, Fix } from '@crawlmouse/types/v2';
+import { instant, type Check, type Fix } from '@crawlmouse/types/v2';
 import { BEFORE_AFTER_COPY as COPY } from '../copy/client-before-after';
 import { fixesAsOf } from '../dataset-lookups';
+import { FIXES_PER_PAGE, fixesBefore, onFixPage, pageShown } from '../fix-page';
 import { calendarDays, dayDate, dayDateYear, hourMinuteZoned } from '../format';
 import { count } from '../words';
 import { readerRole, resultChecks, viewAt, type AccountDataset, type Viewer } from './account';
-import { action, type ActionView } from './account-actions';
+import { action, OPEN_FINDINGS_ANCHOR, type ActionView } from './account-actions';
 import { accountShellView, type ShellView } from './account-shell';
 import type { ClientReader } from './agency-client';
 import { aiEstimate, aiEstimateSentence, aiWithheldLine } from './ai-estimate';
@@ -75,8 +80,33 @@ export interface BeforeAfterView {
   };
   /** Null with one result: nothing could have been verified since. */
   fixed: { title: string; rows: FixedRowView[]; empty: string | null } | null;
-  open: { title: string; rows: OpenRowView[]; empty: string | null };
+  open: {
+    title: string;
+    rows: OpenRowView[];
+    empty: string | null;
+    /** Which of the findings are listed, and the pages beside it; null when they fit one page. */
+    pages: { shown: string; previous: ActionView | null; more: ActionView | null } | null;
+  };
 }
+
+/** How many fixes the first check with a result and the latest one knew of, resolved or not. */
+export interface KnownFixes {
+  before: number;
+  latest: number;
+}
+
+export interface BeforeAfterOptions {
+  /** The page of open findings to list (`fixPageOf`). */
+  page?: number;
+  /** Given when the records do not hold every fix of the site; otherwise they are counted. */
+  known?: KnownFixes;
+}
+
+/** The site's checks queued by the time `check` was: a fix first seen by one is known to `check`. */
+export const checksKnownTo = (d: { checks: readonly Check[] }, check: Check): string[] =>
+  d.checks
+    .filter((c) => c.site_id === check.site_id && instant(c.queued_at) <= instant(check.queued_at))
+    .map((c) => c.id);
 
 export type BeforeAfterPageView = BeforeAfterView | { kind: 'first_check'; first: FirstCheckView };
 
@@ -123,6 +153,7 @@ export function clientBeforeAfterView(
   viewer: Viewer,
   siteId: string,
   { accounts, actingIn }: ClientReader = {},
+  { page: asked = 1, known }: BeforeAfterOptions = {},
 ): BeforeAfterPageView | null {
   const v = viewAt(d, viewer);
   const site = v.d.sites.find((s) => s.id === siteId);
@@ -150,15 +181,56 @@ export function clientBeforeAfterView(
   const nameOf = (f: Fix) => COPY.fixName(f.number, titleAmong(f, siteFixes));
   const foundAt = (f: Fix) =>
     when(v.d.checks.find((c) => c.id === f.first_seen_check_id)!.finished_at!);
-  const heldBefore = fixesAsOf(v.d, before);
-  const openNow = fixesAsOf(v.d, latest);
-  const beforeIds = new Set(heldBefore.map((f) => f.id));
+  const knownBefore = new Set(checksKnownTo(v.d, before));
+  const knownLatest = new Set(checksKnownTo(v.d, latest));
+  const seenBy = (checks: ReadonlySet<string>) => (f: Fix) => checks.has(f.first_seen_check_id);
+  const resolvedAt = (c: Check) => {
+    const ids = new Set(provenAt(v.d, c));
+    return siteFixes.filter((f) => ids.has(f.id));
+  };
+  const totals = known ?? {
+    before: siteFixes.filter(seenBy(knownBefore)).length,
+    latest: siteFixes.filter(seenBy(knownLatest)).length,
+  };
+  // A check holds the fixes it knew of, less those resolved by its finish (`fixesAsOf`).
+  const resolvedNow = resolvedAt(latest);
+  const heldBefore = totals.before - resolvedAt(before).filter(seenBy(knownBefore)).length;
+  const openNow = totals.latest - resolvedNow.filter(seenBy(knownLatest)).length;
   const provenBefore = new Set(provenAt(v.d, before));
   const fixed = after
     ? provenAt(v.d, after)
         .filter((id) => !provenBefore.has(id))
         .map((id) => siteFixes.find((f) => f.id === id)!)
     : [];
+
+  // ── the page of open findings: by rank where the records hold only some of them ──
+  const page = pageShown(asked, openNow);
+  const openRead = fixesAsOf(v.d, latest);
+  const openRows = known
+    ? openRead.filter((f) => (openNow > FIXES_PER_PAGE ? onFixPage(f, page) : true))
+    : openRead.slice(fixesBefore(page), fixesBefore(page + 1));
+  const pageLink = (label: string, n: number): ActionView => {
+    const link = clientLink(BEFORE_AFTER_ROUTE, site.id, label);
+    return {
+      ...link,
+      href: `${link.href}?page=${n}#${OPEN_FINDINGS_ANCHOR}`,
+      context: COPY.open.pagesOf,
+    };
+  };
+  const left = openNow - fixesBefore(page + 1);
+  const pages =
+    openNow > FIXES_PER_PAGE && openRows.length
+      ? {
+          shown: COPY.open.shown(
+            fixesBefore(page) + 1,
+            fixesBefore(page) + openRows.length,
+            openNow,
+          ),
+          previous: page > 1 ? pageLink(COPY.open.previous(FIXES_PER_PAGE), page - 1) : null,
+          more:
+            left > 0 ? pageLink(COPY.open.more(Math.min(FIXES_PER_PAGE, left)), page + 1) : null,
+        }
+      : null;
 
   // ── the grades ──
   const jobs = { before: jobsOf(v.d, before), latest: jobsOf(v.d, latest) };
@@ -189,8 +261,9 @@ export function clientBeforeAfterView(
     };
   };
 
-  const fixedOfBefore = fixed.filter((f) => beforeIds.has(f.id)).length;
-  const foundSince = openNow.filter((f) => !beforeIds.has(f.id)).length;
+  const fixedOfBefore = fixed.filter(seenBy(knownBefore)).length;
+  // The open findings, less those the first check knew of that are open still.
+  const foundSince = openNow - (totals.before - resolvedNow.filter(seenBy(knownBefore)).length);
   const findingsChange =
     [fixedOfBefore ? M.fixed(fixedOfBefore) : null, foundSince ? M.foundSince(foundSince) : null]
       .filter(Boolean)
@@ -264,8 +337,8 @@ export function clientBeforeAfterView(
         {
           key: 'findings',
           label: M.findings,
-          before: count(heldBefore.length),
-          after: after ? count(openNow.length) : null,
+          before: count(heldBefore),
+          after: after ? count(openNow) : null,
           change: after ? findingsChange : null,
         },
         {
@@ -303,14 +376,15 @@ export function clientBeforeAfterView(
         }
       : null,
     open: {
-      title: (after ? COPY.open.title : COPY.open.titleOne)(openNow.length),
-      rows: openNow.map((f) => ({
+      title: (after ? COPY.open.title : COPY.open.titleOne)(openNow),
+      rows: openRows.map((f) => ({
         key: f.id,
         name: nameOf(f),
         found: foundAt(f),
         status: { state: STATUS_STATE[f.status], label: COPY.open.status[f.status] },
       })),
-      empty: openNow.length ? null : COPY.open.empty,
+      empty: openNow ? null : COPY.open.empty,
+      pages,
     },
   };
 }
