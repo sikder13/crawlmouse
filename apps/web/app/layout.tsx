@@ -11,7 +11,7 @@ import { THEME_BOOT } from '@/lib/theme-boot';
 const TITLE = "Crawlmouse — Grade your site's internal linking";
 const DESCRIPTION =
   'Free, no-install internal-linking grader for any website. Find orphan pages, weak hubs, and pages ' +
-  'buried too deep — and get a clear A–F grade in seconds.';
+  'buried too deep — and get a clear A–F grade.';
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteOrigin()),

@@ -5,7 +5,7 @@ import { coverageText } from '../../CoverageLine';
 import { Grade } from '../../Grade';
 import { Heading } from '../../Heading';
 import { PageShell } from '../../PageShell';
-import { StatusPill } from '../../StatusPill';
+import { Glyph, StatusPill } from '../../StatusPill';
 import { Table } from '../../Table';
 import { VerdictCell } from '../../VerdictCell';
 import { VisuallyHidden } from '../../VisuallyHidden';
@@ -15,13 +15,16 @@ import { MapSvg } from '../../map/MapSvg';
 import type { DoorView, GradeView, ResultView } from '../../../../lib/v2/view/result';
 import { hasTextShare } from '../../../../lib/v2/view/text-share';
 import type { DecisionView, EvidenceView } from '../../../../lib/v2/view/decision';
+import type { PagesReadView, ReadPage, TestedView } from '../../../../lib/v2/view/refused';
 import { ESTIMATED } from '../../../../lib/v2/view/ai-estimate';
+import { ALLOW_CRAWLER_LINE } from '../../../../lib/v2/sentences';
 import { capitalise, count, numberWord, plural } from '../../../../lib/v2/words';
 import { findingOfDoor } from '../../../analytics/funnel-props';
 import { AuditLink, AuditLinkWords, UpgradeButton, UpgradePromptShown } from './AuditPage';
 import { FindingFold } from './FindingFold';
 import { KeepBar } from './KeepBar';
 import { ReportActions } from './ReportActions';
+import { RetryAudit } from './RetryAudit';
 import { FixText } from '../segment/FixText';
 import { BARE_FIGURE, RecommendationTag } from '../segment/SegmentParts';
 import { EXPERIMENTAL } from '../../../../lib/v2/view/segment/fixes';
@@ -214,7 +217,13 @@ export function ResultScreen({
           <Heading level={1} size="m" className={styles.headline}>
             {headline(data)}
           </Heading>
-          <Decision d={data.decision} />
+          <Decision d={data.decision} refused={data.refusal !== null} />
+          {data.refusal ? (
+            <div className={styles.refusal} data-v2-addition="" data-v2-refusal="">
+              <p className={styles.decisionNote}>{ALLOW_CRAWLER_LINE}</p>
+              <RetryAudit host={data.domain} />
+            </div>
+          ) : null}
           {data.jobs?.length ? (
             <ul className={`${layout.mut} ${styles.note}`} data-v2-jobs="">
               {data.jobs.map((line) => (
@@ -235,6 +244,8 @@ export function ResultScreen({
           ))}
         </div>
       </section>
+
+      {data.read ? <PagesRead r={data.read} /> : null}
 
       {fixes ? (
         <div className={kept ? styles.oneCol : styles.twoCol}>
@@ -488,16 +499,31 @@ export function ResultScreen({
               columns={[
                 { header: 'Crawler' },
                 { header: 'Counts towards', muted: true },
-                { header: 'Verdict' },
+                { header: data.refusal === null ? 'Verdict' : 'What was tested' },
                 { header: 'Status', numeric: true, mono: true },
-                ...(textShown ? [{ header: 'Text it can read', numeric: true, mono: true }] : []),
+                ...(textShown
+                  ? [
+                      {
+                        header:
+                          data.refusal === null
+                            ? 'Text it can read'
+                            : 'Text it read on those pages',
+                        numeric: true,
+                        mono: true,
+                      },
+                    ]
+                  : []),
               ]}
               rows={crawlers.map((c) => ({
                 key: c.ua,
                 cells: [
                   c.ua,
                   c.group,
-                  <VerdictCell key="v" verdict={c.verdict} evidence={c.evidence} />,
+                  c.tested ? (
+                    <Tested key="v" t={c.tested} />
+                  ) : (
+                    <VerdictCell key="v" verdict={c.verdict} evidence={c.evidence} />
+                  ),
                   c.status,
                   ...(textShown ? [c.text] : []),
                 ],
@@ -558,9 +584,13 @@ export function ResultScreen({
  * The overview's headline (d1/092): how AI search reads the site, from the AI readability letter.
  * An estimated letter is said to be "about" that letter. When the grade is withheld it says the
  * audit finished instead; it names nothing the data does not hold (§10). A site whose one page read
- * is empty until JavaScript runs is told that, whatever its grade.
+ * is empty until JavaScript runs is told that, whatever its grade. An audit the site refused leads with
+ * that before anything else, so no letter from the pages it did read stands as the site's answer (S-610).
  */
-export function headline(data: Pick<ResultView, 'domain' | 'grades' | 'emptyPage'>): string {
+export function headline(
+  data: Pick<ResultView, 'domain' | 'grades' | 'emptyPage' | 'refusal'>,
+): string {
+  if (data.refusal !== null) return data.refusal;
   if (data.emptyPage) {
     return `AI crawlers see an empty page on ${data.domain}.`;
   }
@@ -579,16 +609,17 @@ export const FINDING_CONTROLS = {
 /**
  * S-12: the first screen's answer, under the headline: the verdict with its confidence label, the
  * coverage line, a tiny sample in plain words, and each AI crawler's access. Drawn on the server
- * with the rest of the hero, so it moves nothing once the page has painted.
+ * with the rest of the hero, so it moves nothing once the page has painted. For an audit the site
+ * `refused` (S-610) there is no confidence label, and each crawler's line says what was tested.
  */
-function Decision({ d }: { d: DecisionView }) {
+function Decision({ d, refused }: { d: DecisionView; refused: boolean }) {
   return (
     <div className={styles.decision} data-v2-addition="" data-v2-decision="">
       <p className={styles.verdict} data-v2-verdict="">
         <FixText text={d.verdict} />
       </p>
       <p className={styles.decisionMeta}>
-        <span data-v2-confidence="">{d.confidence}</span>
+        {d.confidence === null ? null : <span data-v2-confidence="">{d.confidence}</span>}
         <span data-v2-decision-coverage="">{coverageText(d.coverage)}</span>
       </p>
       {d.smallSample ? (
@@ -597,16 +628,70 @@ function Decision({ d }: { d: DecisionView }) {
         </p>
       ) : null}
       {d.access.length ? (
-        <ul className={styles.access} aria-label="AI crawler access" data-v2-access="">
+        <ul
+          className={refused ? styles.testedList : styles.access}
+          aria-label="AI crawler access"
+          data-v2-access=""
+        >
           {d.access.map((c) => (
-            <li key={c.ua} className={styles.accessCell}>
+            <li key={c.ua} className={refused ? styles.testedRow : styles.accessCell}>
               <span className={styles.accessUa}>{c.ua}</span>
-              <StatusPill state={c.pill}>{c.word}</StatusPill>
+              {refused ? (
+                <Tested t={{ words: c.word, state: c.pill }} />
+              ) : (
+                <StatusPill state={c.pill}>{c.word}</StatusPill>
+              )}
             </li>
           ))}
         </ul>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * S-610: what a crawler was tested on, with its state's glyph. Not a StatusPill, which is one short
+ * line: these words wrap on a phone.
+ */
+function Tested({ t }: { t: TestedView }) {
+  return (
+    <span className={styles.tested} data-v2-tested={t.state}>
+      <Glyph state={t.state} className={styles.testedGlyph} />
+      <span>{t.words}</span>
+    </span>
+  );
+}
+
+/** S-610: the pages a refused audit read, by path, and whether they gave a finding. */
+function PagesRead({ r }: { r: PagesReadView }) {
+  const table = (label: string, pages: readonly ReadPage[]) => (
+    <Table
+      label={label}
+      columns={[
+        { header: 'Page', mono: true },
+        { header: 'Status', numeric: true, mono: true },
+      ]}
+      rows={pages.map((p) => ({ key: p.url, cells: [p.path, p.status] }))}
+    />
+  );
+  return (
+    <Card as="section" className={styles.pagesRead} data-v2-addition="" data-v2-pages-read="">
+      <div className={styles.secHead}>
+        <Heading level={2} size="s">
+          Pages read before the refusal
+        </Heading>
+      </div>
+      <p className={styles.readLine}>
+        {r.line} {r.findings}
+      </p>
+      {r.pages.shown.length ? table('Pages read before the refusal', r.pages.shown) : null}
+      {r.pages.more ? (
+        <details className={`${styles.checkFold} ${styles.readMore}`}>
+          <summary>{r.pages.more}</summary>
+          {table('More pages read before the refusal', r.pages.rest)}
+        </details>
+      ) : null}
+    </Card>
   );
 }
 

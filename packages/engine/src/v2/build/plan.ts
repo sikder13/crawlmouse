@@ -36,7 +36,7 @@ import type { RenderCheckInput } from '../render/run.js';
 import type { JsTextState } from '../render/state.js';
 import { isGraded } from '../grade/technical-seo.js';
 import type { Assembled } from './assemble.js';
-import { batchNumber, notAsked } from './batches.js';
+import { batchNumber, notAsked, refusedAt } from './batches.js';
 import type { Seed } from './types.js';
 
 /** URLs per crawl batch: the worker's MAX_URLS_PER_BATCH. */
@@ -74,26 +74,46 @@ const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
  * the URL is asked again, and the row does not count against `pageCap`. A row of the run's own batches
  * still counts as asked, so a run does not ask again what it could not ask a moment before. Without
  * `runFrom`, every row is an ask, as before.
+ *
+ * S-610: a batch of the run that recorded the six-429 stop (`refusedAt`) ends the crawl, whatever is
+ * left: null. A stop an earlier run's batch recorded does not end this run's.
  */
 export function nextCrawlBatch(
   seeds: readonly Seed[],
-  crawl: readonly (Pick<CrawlBatchResult, 'discovered_urls'> &
-    Partial<Pick<CrawlBatchResult, 'batch_id'>> & {
-      pages: readonly Pick<
-        CrawlBatchResult['pages'][number],
-        'url' | 'outcome' | 'status_code' | 'final_url'
-      >[];
-    })[],
+  crawl: readonly PlannedFromBatch[],
+  pageCap: number,
+  runFrom?: number,
+): string[] | null {
+  if (crawl.some((b) => refusedAt(b) && !earlierRun(b, runFrom))) return null;
+  return unaskedUrls(seeds, crawl, pageCap, runFrom);
+}
+
+/** What the crawl planner reads of a crawl batch. */
+export type PlannedFromBatch = Pick<CrawlBatchResult, 'discovered_urls'> &
+  Partial<Pick<CrawlBatchResult, 'batch_id' | 'findings'>> & {
+    pages: readonly Pick<
+      CrawlBatchResult['pages'][number],
+      'url' | 'outcome' | 'status_code' | 'final_url'
+    >[];
+  };
+
+/** Whether a batch is of a run before the one that starts at batch `runFrom`. */
+export const earlierRun = (b: { batch_id?: string }, runFrom: number | undefined): boolean =>
+  runFrom !== undefined &&
+  b.batch_id !== undefined &&
+  batchNumber({ batch_id: b.batch_id }) < runFrom;
+
+/** `nextCrawlBatch` without its stop: the URLs a crawl would ask next if its site still answered. */
+export function unaskedUrls(
+  seeds: readonly Seed[],
+  crawl: readonly PlannedFromBatch[],
   pageCap: number,
   runFrom?: number,
 ): string[] | null {
   const asked = new Set<string>();
   let requested = 0;
   for (const b of crawl) {
-    const earlier =
-      runFrom !== undefined &&
-      b.batch_id !== undefined &&
-      batchNumber({ batch_id: b.batch_id }) < runFrom;
+    const earlier = earlierRun(b, runFrom);
     for (const p of b.pages) {
       if (earlier && p.outcome === 'not_requested') continue;
       requested += 1;

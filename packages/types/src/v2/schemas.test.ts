@@ -36,6 +36,7 @@ import {
   ContentSummarySchema,
   EffectSchema,
   ENTITIES,
+  FindingSchema,
   FixEventSchema,
   FixSchema,
   FixtureDatasetSchema,
@@ -51,7 +52,9 @@ import {
   RULE_CHECKS,
   RULES,
   UNMEASURED_VERDICTS,
+  isRefusalStop,
   rules,
+  readStopReason,
   type FixtureDataset,
   type RuleId,
 } from './index.js';
@@ -1824,6 +1827,8 @@ const CAPS: Record<string, number> = {
   'AccessTest.headers': 32,
   'Change.cause.diff.removed': 50,
   'Change.cause.diff.added': 50,
+  'Check.coverage.indexing.sitemap_disallowed.urls': 10,
+  'Check.coverage.indexing.noindex_listed.urls': 10,
   'PageResult.redirect.hops': 6,
   'PageResult.hreflang.links': 256,
   'AccessTest.witness.ua': 64,
@@ -2595,6 +2600,56 @@ describe('S-511: a check whose crawl stopped at its page cap', () => {
   it('does not parse finished with a job not done', () => {
     const c = atCap(finished(), { crawl: true, crawler_tests: false });
     expect(CheckSchema.safeParse(c).success).toBe(false);
+  });
+
+  it('parses partial with both jobs done when the cap was met with fewer pages fetched (S-610)', () => {
+    const c = partial();
+    const met = (page_cap: number) => ({
+      ...c,
+      coverage: {
+        ...c.coverage!,
+        jobs: { crawl: true, crawler_tests: true },
+        stopped: { page_cap, at_cap: false, time_ran_out: false, site_stopped: false },
+      },
+    });
+    const found = c.coverage!.pages_discovered;
+    expect(CheckSchema.safeParse(met(found - 1)).error?.issues).toBeUndefined();
+    expect(CheckSchema.safeParse(met(found)).success).toBe(false);
+  });
+});
+
+describe('S-610: the six-429 stop, and the name it had before', () => {
+  const finding = (reason: string) => ({
+    kind: 'site_stopped',
+    site: 'refuses.test',
+    reason,
+    at: '2026-12-02T10:00:00Z',
+    until: '2026-12-02T10:10:00Z',
+    requests_refused: true,
+  });
+
+  it('reads a finding under either name as the same stop', () => {
+    for (const reason of ['six_consecutive_429_responses', 'three_429_responses'] as const) {
+      expect(FindingSchema.safeParse(finding(reason)).success, reason).toBe(true);
+      expect(isRefusalStop(reason), reason).toBe(true);
+      expect(readStopReason(reason), reason).toBe('six_consecutive_429_responses');
+    }
+  });
+
+  it('accepts a name it does not know, as an unknown stop and not the six-429 one', () => {
+    for (const reason of ['six_429_responses', 'connection_resets', 'toString', '']) {
+      expect(FindingSchema.safeParse(finding(reason)).success, reason).toBe(true);
+      expect(isRefusalStop(reason), reason).toBe(false);
+      expect(readStopReason(reason), reason).toBe('unknown');
+    }
+    expect(FindingSchema.safeParse({ ...finding(''), reason: null }).success).toBe(false);
+  });
+
+  it('a stop for challenged pages is not that stop', () => {
+    expect(isRefusalStop('four_consecutive_challenged_pages')).toBe(false);
+    expect(readStopReason('four_consecutive_challenged_pages')).toBe(
+      'four_consecutive_challenged_pages',
+    );
   });
 });
 

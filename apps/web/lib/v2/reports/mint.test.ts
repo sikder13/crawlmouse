@@ -180,6 +180,23 @@ describe('mintV2', () => {
     expect(inserted).toHaveLength(1);
   });
 
+  it('a check that met its cap with fewer pages fetched mints; one its site refused does not (S-610)', async () => {
+    const partial = (stopped: object, crawl: boolean) => ({
+      siteId: SITE,
+      status: 'partial',
+      coverage: {
+        pages_discovered: 900,
+        stopped: { page_cap: 500, at_cap: false, ...stopped },
+        jobs: { crawl, crawler_tests: crawl },
+      },
+    });
+    state.check = partial({ site_stopped: true, refused: true }, false);
+    expect(await mint()).toEqual({ status: 409, body: { error: 'check_partial' } });
+    expect(inserted).toEqual([]);
+    state.check = partial({}, true);
+    expect((await mint()).status).toBe(200);
+  });
+
   it('a host with a taken-down report is 409, before any read of a report, and writes nothing', async () => {
     state.takenDown = true;
     const r = await mint();

@@ -140,7 +140,7 @@ function shareFacts(
     top,
     coverage ?? { tested: 0, total: 0, groups: 0 },
   );
-  const label = decision.confidence.replace(/^Confidence:\s*/, '');
+  const label = decision.confidence?.replace(/^Confidence:\s*/, '');
   const confidence = (['confirmed', 'likely', 'inconclusive'] as const).find((c) => c === label);
   return {
     verdict: decision.verdict,

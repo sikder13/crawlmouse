@@ -885,7 +885,7 @@ describe('accessCounts: the crawler tests’ pages, done of total (owner rule R2
 });
 
 describe('stoppedBy: what stopped a batch at its site (Q1’s break R3b)', () => {
-  const finding = (reason: 'three_429_responses' | 'four_consecutive_challenged_pages') => ({
+  const finding = (reason: string) => ({
     kind: 'site_stopped' as const,
     site: 'example.com',
     reason,
@@ -896,21 +896,45 @@ describe('stoppedBy: what stopped a batch at its site (Q1’s break R3b)', () =>
   it('the reason of the batch’s site-stop finding, and null with none', () => {
     const result = (findings: unknown[]) =>
       ({ findings }) as unknown as Parameters<typeof stoppedBy>[0];
-    expect(stoppedBy(result([finding('three_429_responses')]))).toBe('three_429_responses');
+    // S-610: a worker of before the rename sends the old name; the row is written with the new one.
+    for (const sent of ['six_consecutive_429_responses', 'three_429_responses'] as const)
+      expect(stoppedBy(result([finding(sent)])), sent).toBe('six_consecutive_429_responses');
     expect(stoppedBy(result([finding('four_consecutive_challenged_pages')]))).toBe(
       'four_consecutive_challenged_pages',
     );
+    // A name this build does not know is kept as `unknown`, never as sent.
+    expect(stoppedBy(result([finding('connection_resets')]))).toBe('unknown');
     expect(stoppedBy(result([]))).toBeNull();
+  });
+
+  it('any name in a stored summary leaves the row’s counts readable (S-610)', () => {
+    const row = (stopped_by: string | null) =>
+      ({
+        kind: 'access',
+        status: 'done',
+        posted_at: '2026-11-08T12:00:00Z',
+        summary: {
+          pages: 0,
+          links: 0,
+          access_tests: 9,
+          access_pages: 3,
+          partial: true,
+          release: null,
+          stopped_by,
+        },
+      }) as unknown as Parameters<typeof accessCounts>[0][number];
+    for (const by of [null, 'three_429_responses', 'unknown', 'connection_resets'])
+      expect(accessCounts([row(by)]).done, String(by)).toBe(3);
   });
 
   it('is kept in the batch’s read summary, which the failed page reads', () => {
     const access = {
       kind: 'access',
       access_tests: [],
-      findings: [finding('three_429_responses')],
+      findings: [finding('six_consecutive_429_responses')],
       partial: { reasons: ['site_stopped'] },
     } as unknown as Parameters<typeof countsOf>[0];
-    expect(countsOf(access).stopped_by).toBe('three_429_responses');
+    expect(countsOf(access).stopped_by).toBe('six_consecutive_429_responses');
   });
 });
 

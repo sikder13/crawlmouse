@@ -210,7 +210,7 @@ describe('politeFetch: budgets and stops', () => {
       notRequested: {
         reason: 'site_stopped',
         site: 'example.com',
-        stop: { reason: 'three_429_responses' },
+        stop: { reason: 'six_consecutive_429_responses' },
       },
     });
     expect(fetcher.calls).toHaveLength(STOP_AFTER_429S);
@@ -361,7 +361,7 @@ describe('politeFetch: a 429 that could not be asked again (review of the back-o
     const r = await politeFetch(ctx, page, CRAWL, { offSite: 'stop', retryOn429: true });
     expect(r).toMatchObject({
       fetch: { status: 429 },
-      cut: { reason: 'site_stopped', stop: { reason: 'three_429_responses' } },
+      cut: { reason: 'site_stopped', stop: { reason: 'six_consecutive_429_responses' } },
     });
     expect(fetcher.calls).toHaveLength(1);
   });
@@ -412,7 +412,7 @@ describe('politeFetch: a 429 that could not be asked again (review of the back-o
     }
     expect(fetcher.calls.map((c) => c.url)).toContain('https://example.com/c');
     expect(ctx.sites.stopOf('example.com', 'crawl')).toMatchObject({
-      reason: 'three_429_responses',
+      reason: 'six_consecutive_429_responses',
     });
   });
 

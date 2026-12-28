@@ -39,11 +39,12 @@ import { excludedByRobots } from '../detectors/scope.js';
 import type { DetectorInput } from '../detectors/types.js';
 import { isGraded, type TechnicalSeoInput } from '../grade/technical-seo.js';
 import type { RenderOutcome } from '../render/run.js';
-import { batchNumber, type Batches } from './batches.js';
+import { batchNumber, lastBatch, stopRecorded, type Batches } from './batches.js';
 import { fileEdges, landingsOf } from './filing.js';
-import { crawlableDiscovered, crawlableSeeds, landedOn, nextCrawlBatch } from './plan.js';
+import { indexingFacts } from './indexing.js';
+import { crawlableDiscovered, crawlableSeeds, landedOn, unaskedUrls } from './plan.js';
 import { linksNotAllHeldCount } from './links-held.js';
-import { decideStatus, type StatusDecision } from './status.js';
+import { crawlRefused, decideStatus, type StatusDecision } from './status.js';
 import type { BuildInput, Seed } from './types.js';
 
 /** The most pages the staged sample holds (ENGINE-GAP §8.4): Coverage's `sample_strategy.max_pages`. */
@@ -289,11 +290,13 @@ export function assemble(
   ];
   const unread = [...new Set(found)].filter((u) => !rowUrls.has(u) && !landed.has(u)).sort();
   const pages_discovered = rowUrls.size + unread.length;
-  // A crawl the planner would go on with was not run to its end (CC-20b stopped it, or lost a batch).
-  const crawlOpen = nextCrawlBatch(input.seeds, batches.crawl, input.check.page_cap) !== null;
+  // A crawl with URLs left to ask was not run to its end (CC-20b stopped it, or lost a batch), nor was
+  // one the site refused (S-610): the URLs it did not request hold rows, so none may be left to ask.
+  const crawlOpen =
+    crawlRefused(batches) || unaskedUrls(input.seeds, batches.crawl, input.check.page_cap) !== null;
   // One it would go on with but for the page cap stopped at the cap, with URLs left (S-511).
   const capped =
-    !crawlOpen && nextCrawlBatch(input.seeds, batches.crawl, Number.POSITIVE_INFINITY) !== null;
+    !crawlOpen && unaskedUrls(input.seeds, batches.crawl, Number.POSITIVE_INFINITY) !== null;
   const status = decideStatus(batches, crawlOpen ? ['crawl'] : [], capped);
   const sitemap = crawlable
     .filter((s) => s.source === 'sitemap')
@@ -341,6 +344,8 @@ export function assemble(
     jobs: status.jobs,
     // The links figure's one whole-graph number, so a screen need not read every edge (e1 note 031).
     links_not_all_held: linksNotAllHeldCount(pages, edges),
+    // What the crawl read about indexing that no page row keeps (issue #532).
+    indexing: indexingFacts(homepage, sitemap, allRows),
   };
   return {
     homepage_url: homepage,
@@ -443,23 +448,33 @@ function renderedPages(
 
 /**
  * Why the crawl ended (`coverage.stopped`, inbox 082, 084), from what the planner and the batches
- * hold: the cap, when the crawl asked for that many URLs (the planner counts every row, fetched or
- * not); the site, when a crawl batch says the site stopped it; time, when a crawl batch's time budget
- * ran out, or the planner still had URLs to ask and the site did not stop the crawl. A batch reason
+ * hold: the cap, when the crawl fetched that many pages (S-610; the planner counts every row toward the
+ * cap, fetched or not, so a crawl it ended there with fewer is not `at_cap`); the site, when a crawl
+ * batch says the site stopped it, or the last one recorded the six-429 stop; time, when a crawl batch's
+ * time budget ran out, or the planner still had URLs to ask and the site did not stop the crawl. A crawl
+ * the six-429 stop ended names no time: the waits of those 429s spend a batch's time. A batch reason
  * that does not end the crawl (a result past its size, a budget of one batch) leaves the time plan to
  * end it, so it is no cause here. A batch lost before its result was read also leaves URLs unasked,
- * and reads as time: the batches the build reads do not include it.
+ * and reads as time: the batches the build reads do not include it. A crawl whose last batch recorded a
+ * stop this build has no name for, with URLs left, was stopped by the site (`unknown_stop`).
  */
 function crawlStopped(batches: Batches, crawlOpen: boolean, pageCap: number): Coverage['stopped'] {
   const reasons = new Set<BatchPartialReason>(
     batches.crawl.flatMap((b) => b.partial?.reasons ?? []),
   );
-  const asked = batches.crawl.reduce((n, b) => n + b.pages.length, 0);
-  const siteStopped = reasons.has('site_stopped');
+  const fetched = batches.crawl
+    .flatMap((b) => b.pages)
+    .filter((p) => p.outcome === 'fetched').length;
+  const refused = crawlRefused(batches);
+  const last = lastBatch(batches.crawl);
+  const unknownStop = crawlOpen && last !== undefined && stopRecorded(last) === 'unknown';
+  const siteStopped = refused || unknownStop || reasons.has('site_stopped');
   return {
     page_cap: pageCap,
-    at_cap: asked >= pageCap,
-    time_ran_out: reasons.has('budget_seconds') || (crawlOpen && !siteStopped),
+    at_cap: fetched >= pageCap,
+    time_ran_out: !refused && (reasons.has('budget_seconds') || (crawlOpen && !siteStopped)),
     site_stopped: siteStopped,
+    ...(refused && { refused: true as const }),
+    ...(unknownStop && { unknown_stop: true as const }),
   };
 }

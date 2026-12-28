@@ -21,6 +21,7 @@ import {
 import {
   BatchResultSchema,
   CrawlOutcomeSchema,
+  FindingSchema,
   type BatchResult,
   type Check,
   type CrawlBatchResult,
@@ -91,7 +92,11 @@ export async function loadResults(deps: StepDeps, event: CheckRequested): Promis
 
 export const isCrawl = (b: BatchResult): b is CrawlBatchResult => b.kind === 'crawl';
 
-/** What nextCrawlBatch reads of a crawl result: each page's address and answer, and the URLs found. */
+/**
+ * What nextCrawlBatch reads of a crawl result: each page's address and answer, the URLs found, and the
+ * site's stop when the batch recorded one (S-610). A summary stored before the stop was kept does not
+ * parse, so its batches are read again.
+ */
 const PlannedFromSchema = z.strictObject({
   batch_id: z.string(),
   pages: z.array(
@@ -103,6 +108,7 @@ const PlannedFromSchema = z.strictObject({
     }),
   ),
   discovered_urls: z.array(z.string()),
+  findings: z.array(FindingSchema),
 });
 export type PlannedFrom = z.infer<typeof PlannedFromSchema>;
 
@@ -129,6 +135,7 @@ const plannedFrom = (b: CrawlBatchResult): PlannedFrom => ({
     final_url,
   })),
   discovered_urls: b.discovered_urls,
+  findings: b.findings.filter((f) => f.kind === 'site_stopped'),
 });
 
 /**

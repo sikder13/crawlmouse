@@ -49,6 +49,18 @@ describe('flags off: what D2 changes is what main served', () => {
     expect(JSON.parse(JSON.stringify(metadata))).toEqual(fixture.layoutMetadata);
   });
 
+  // Issue #613 dropped " in seconds" from the default description on purpose; the fixture's three
+  // copies of it were updated with it. The wording is written out here, not read from the fixture.
+  it('the default description, og and twitter included, states no time', async () => {
+    const { metadata } = await import('../../app/layout');
+    const wording =
+      'Free, no-install internal-linking grader for any website. Find orphan pages, weak hubs, and ' +
+      'pages buried too deep — and get a clear A–F grade.';
+    expect(metadata.description).toBe(wording);
+    expect(metadata.openGraph?.description).toBe(wording);
+    expect(metadata.twitter?.description).toBe(wording);
+  });
+
   // Issue #426 redrew the card on the v2 tokens, in IBM Plex, on purpose, so its PNG is no longer
   // main's at `capturedFrom` (fixture.ogImage.pngSha256 is that capture). What stays v1's with the
   // flags off is its alt, size, type and words; the drawing is pinned below as the redrawn card's own

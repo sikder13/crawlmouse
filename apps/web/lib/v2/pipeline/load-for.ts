@@ -11,6 +11,7 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { MapDrawing } from '@crawlmouse/engine/v2/pipeline';
+import { isRefusalStop } from '@crawlmouse/types/v2';
 import { z } from 'zod';
 import { effectiveTier, GATES, type EntitlementClock } from '../../entitlement-v2';
 import { placeInLine, readOpenChecks } from './big-line';
@@ -142,8 +143,41 @@ function keepHeldOnce(
 function stoppedByBackoff(rows: readonly Readonly<Record<string, unknown>>[]): boolean {
   return rows.some((r) => {
     const summary = r.summary as { stopped_by?: unknown } | null;
-    return r.kind === 'crawl' && summary?.stopped_by === 'three_429_responses';
+    return r.kind === 'crawl' && isRefusalStop(summary?.stopped_by);
   });
+}
+
+/**
+ * S-610: a check stored before `coverage.stopped.refused` was kept, whose last read crawl batch
+ * recorded the six-429 stop, under its name or its old one: read as refused, as a new check is. That
+ * record counted every URL asked for towards the page cap, and the batches posted after the stop asked
+ * for the cap's worth, so `at_cap` is read again from the pages crawled; no time limit ended it.
+ */
+function withRefusal(
+  dataset: CheckDataset,
+  checkId: string,
+  rows: readonly Readonly<Record<string, unknown>>[],
+): CheckDataset {
+  const last = rows
+    .filter((r) => r.kind === 'crawl' && r.status === 'done')
+    .sort((a, b) => Number(a.batch) - Number(b.batch))
+    .at(-1);
+  if (last === undefined || !stoppedByBackoff([last])) return dataset;
+  return {
+    ...dataset,
+    checks: dataset.checks.map((c) => {
+      const stopped = c.coverage?.stopped;
+      if (c.id !== checkId || !c.coverage || !stopped?.site_stopped) return c;
+      const at_cap = c.coverage.pages_crawled >= stopped.page_cap;
+      return {
+        ...c,
+        coverage: {
+          ...c.coverage,
+          stopped: { ...stopped, at_cap, time_ran_out: false, refused: true as const },
+        },
+      };
+    }),
+  };
 }
 
 /**
@@ -223,10 +257,10 @@ export async function loadCheckFor(
   const plan = tier === 'free' ? 'free' : 'pro';
   const competitors = GATES[tier].competitorsPerSite;
   // A check that met a crawler update during its pause ends partial (its crawl or crawler tests
-  // unfinished), so only a partial check's batch rows are read for it.
-  const updated =
-    status === 'partial' &&
-    crawlerUpdated(await deps.read.rows('crawl_batches', 'check_id', [checkId]));
+  // unfinished), as does one its site refused, so only a partial check's batch rows are read for them.
+  const rows =
+    status === 'partial' ? await deps.read.rows('crawl_batches', 'check_id', [checkId]) : [];
+  const updated = crawlerUpdated(rows);
   return {
     state: 'ready',
     checkId,
@@ -234,7 +268,7 @@ export async function loadCheckFor(
     kept,
     plan,
     competitors,
-    dataset,
+    dataset: withRefusal(dataset, checkId, rows),
     map,
     ...(packeted && { packeted }),
     ...(linksUncounted && { linksUncounted: true as const }),

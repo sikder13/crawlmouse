@@ -12,7 +12,7 @@ import {
   type FixSection,
   type RecommendationClass,
 } from '@crawlmouse/types/v2';
-import { fixesAsOf } from '../../dataset-lookups';
+import { fixesShownAt } from '../../dataset-lookups';
 import { listOf } from '../../format';
 import { oneLine } from '../../packet-text';
 import { numberWord, plural } from '../../words';
@@ -374,8 +374,8 @@ export function sectionFixes(
   section: FixSection,
   plan: FixPlan = 'free',
 ): SectionFixesView {
-  const all = fixesAsOf(d, check);
-  const free = openFixes(d, check, plan);
+  const all = fixesShownAt(d, check);
+  const free = openFixes(d, check, plan).filter((f) => all.some((x) => x.id === f.id));
   const here = all.filter((f) => f.section === section);
   const isFree = (f: Fix) => free.some((x) => x.id === f.id);
   const open = here.filter(isFree);

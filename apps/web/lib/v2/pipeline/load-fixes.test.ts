@@ -115,9 +115,36 @@ function movedSite(): FixtureDataset {
 }
 
 const MOVED = movedSite();
-const NAMES = [...FIXTURE_NAMES, 'moved-site'] as const;
+
+/**
+ * The bad site with each check refused after five pages (S-610). The fix every page led with is not one
+ * its pages support, so the fix read first and the fix after another differ from the full list's.
+ */
+function refusedSite(): FixtureDataset {
+  const d = structuredClone(fixture('bad-site')) as FixtureDataset;
+  for (const c of d.checks.filter(graded))
+    c.coverage = {
+      ...c.coverage!,
+      pages_crawled: 5,
+      stopped: {
+        page_cap: 500,
+        at_cap: false,
+        time_ran_out: false,
+        site_stopped: true,
+        refused: true,
+      },
+    };
+  return d;
+}
+
+const REFUSED = refusedSite();
+const NAMES = [...FIXTURE_NAMES, 'moved-site', 'refused-site'] as const;
 const dataset = (name: (typeof NAMES)[number]): FixtureDataset =>
-  name === 'moved-site' ? MOVED : (fixture(name) as FixtureDataset);
+  name === 'moved-site'
+    ? MOVED
+    : name === 'refused-site'
+      ? REFUSED
+      : (fixture(name) as FixtureDataset);
 const CASES = NAMES.flatMap((name) =>
   dataset(name)
     .checks.filter(graded)
@@ -194,8 +221,32 @@ describe('each page shows the same from the fixes it reads as from every fix', (
         shownBy(() => resultView(all, checkId, options)),
       );
     }
-    // At most the first fix's packet is read.
-    expect(narrowed.fixes.filter((f) => f.packet !== null).length).toBeLessThanOrEqual(1);
+    // At most the first fix's packet is read; where the site stopped the crawl, the first of each list.
+    expect(narrowed.fixes.filter((f) => f.packet !== null).length).toBeLessThanOrEqual(
+      check.coverage?.stopped?.site_stopped ? 2 : 1,
+    );
+  });
+
+  it('a check found to be refused only after its fixes were read shows the same (S-610)', async () => {
+    const check = REFUSED.checks.filter(graded)[0]!;
+    const stopped = { ...check.coverage!.stopped! };
+    delete stopped.refused;
+    const older = { ...check, coverage: { ...check.coverage!, stopped } };
+    const d = { ...REFUSED, checks: REFUSED.checks.map((c) => (c.id === check.id ? older : c)) };
+    const refused = <T extends { checks: Check[] }>(x: T): T => ({
+      ...x,
+      checks: x.checks.map((c) => (c.id === check.id ? check : c)),
+    });
+    const options = { map: null, fixHref: (id: string) => `/fix/${id}` };
+    const read = await both(d, check.id, 'overview');
+    const view = resultView(refused(read.all), check.id, options);
+    expect(
+      resultView(refused(read.narrowed), check.id, { ...options, packeted: read.packeted }),
+    ).toEqual(view);
+    // Its list is not the full one, so the two lists' first fixes had to be told apart.
+    const whole = resultView(read.all, check.id, options);
+    expect(view.fixes!.total).toBeLessThan(whole.fixes!.total);
+    expect(view.first.title).not.toBe(whole.first.title);
   });
 
   it.each(CASES)('%s check %s: the map', async (name, checkId) => {

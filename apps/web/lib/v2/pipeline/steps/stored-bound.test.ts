@@ -224,7 +224,7 @@ describe('loadResultsForBuild (F-248)', () => {
 // QA's gate on #182, F2: crawl planning reads only pages and discovered URLs, so its loader keeps no
 // edge. Each result's edges are let go as it is read, so a post holds none of the check's edges.
 describe('loadResultsForPlanning (F2)', () => {
-  it('answers the pages and discovered URLs loadResults does, first read and from the summary', async () => {
+  it('answers the pages, discovered URLs and stops loadResults does, first read and from the summary', async () => {
     const s = await setup(40);
     const full = (await loadResults(s.deps, EVENT)).filter(isCrawl).map((b) => ({
       batch_id: b.batch_id,
@@ -235,6 +235,7 @@ describe('loadResultsForPlanning (F2)', () => {
         final_url,
       })),
       discovered_urls: b.discovered_urls,
+      findings: b.findings.filter((f) => f.kind === 'site_stopped'),
     }));
     expect(full.length).toBeGreaterThan(0);
     expect(await loadResultsForPlanning(s.deps, EVENT)).toEqual(full);

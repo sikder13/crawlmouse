@@ -7,7 +7,7 @@ describe('the sentence a site stop writes on a row', () => {
     const said = notRequested({
       reason: 'site_stopped',
       site: 'example.com',
-      stop: { reason: 'three_429_responses', at: 0, until: 1 },
+      stop: { reason: 'six_consecutive_429_responses', at: 0, until: 1 },
     });
     expect(said).toBe(
       `Not requested: requests to example.com were stopped because it answered 429 ${STOP_AFTER_429S} times in a row. The user agent shown is the one that would have been sent.`,

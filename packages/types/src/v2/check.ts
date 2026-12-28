@@ -43,6 +43,14 @@ import {
 import { AiReadabilitySchema, TechnicalSeoSchema } from './grades.js';
 import { rules } from './rules.js';
 
+/** The most URLs a list of `coverage.indexing` keeps; its `count` is the whole list's. */
+export const MAX_INDEXING_URLS = 10;
+
+const IndexingUrlsSchema = z.strictObject({
+  count: CountSchema,
+  urls: z.array(HttpUrlSchema).max(MAX_INDEXING_URLS),
+});
+
 export const CoverageSchema = z
   .strictObject({
     pages_discovered: CountSchema,
@@ -68,10 +76,15 @@ export const CoverageSchema = z
     /**
      * Why the crawl ended, with the page cap it ran under (inbox 082, 084), so a result can say "this
      * plan reads up to N pages" or "the crawl's time ran out" from the record:
-     * - `at_cap`: the crawl asked for its page cap's worth of URLs;
+     * - `at_cap`: the pages fetched reached the page cap (a check stored before S-610 counted every URL
+     *   asked for, fetched or not);
      * - `time_ran_out`: the time plan ended the crawl with URLs left to ask, or a batch's time budget
      *   ran out;
-     * - `site_stopped`: the site stopped the crawl (429s or challenges).
+     * - `site_stopped`: the site stopped the crawl (429s or challenges);
+     * - `refused`: it was six 429s in a row that ended the crawl (`six_consecutive_429_responses`), and
+     *   then `time_ran_out` is false. Absent on any other check, and on one stored before S-610;
+     * - `unknown_stop`: the crawl ended with URLs left at a stop whose reason this build does not know
+     *   (`readStopReason`), so a screen says only that the site stopped it. Absent on any other check.
      * All false: the crawl read everything it found, or another limit ended it. Null where nothing is
      * known: a check stored before this was kept is read with `stopped: null`, and no reason is shown.
      */
@@ -81,12 +94,14 @@ export const CoverageSchema = z
         at_cap: z.boolean(),
         time_ran_out: z.boolean(),
         site_stopped: z.boolean(),
+        refused: z.literal(true).optional(),
+        unknown_stop: z.literal(true).optional(),
       })
       .nullable(),
     /**
      * Whether each job of the check finished (owner rule R3): the crawl, and the crawler tests. A
      * finished check's both did; a partial check's did not both, unless its crawl stopped at the page
-     * cap (`stopped.at_cap`), which leaves pages unread and no job unfinished. Changes are compared only where the
+     * cap (`stoppedAtPageCap`), which leaves pages unread and no job unfinished. Changes are compared only where the
      * job that measures them finished on both checks, so a screen names the job of what it did not
      * compare. Null where nothing is known: a check stored before this was kept.
      */
@@ -98,6 +113,24 @@ export const CoverageSchema = z
      * stored before this was kept, whose screens count it from the edges.
      */
     links_not_all_held: CountSchema.nullable(),
+    /**
+     * What the crawl read about indexing that no PageResult keeps (issue #532). Each list is its count
+     * and the first MAX_INDEXING_URLS of its URLs, the homepage first, then by URL:
+     * - `sitemap_urls`: the sitemap URLs on the site's own host that the crawl was given;
+     * - `sitemap_disallowed`: of those, the ones robots.txt kept our crawler from, so they have no
+     *   PageResult, and disallows for a search engine;
+     * - `noindex_read`: of the homepage and the sitemap URLs that answered 200 at their own address,
+     *   how many had their noindex read; `noindex_listed`: those that ask not to be indexed.
+     * Absent on a check stored before this was recorded.
+     */
+    indexing: z
+      .strictObject({
+        sitemap_urls: CountSchema,
+        sitemap_disallowed: IndexingUrlsSchema,
+        noindex_read: CountSchema,
+        noindex_listed: IndexingUrlsSchema,
+      })
+      .optional(),
   })
   .check(
     rules((c, rule) => {
@@ -112,6 +145,32 @@ export const CoverageSchema = z
       }
     }),
   );
+
+/**
+ * Whether the crawl ended at its page cap. `stopped.at_cap` says so when it fetched the cap's worth of
+ * pages. A crawl can also meet the cap with fewer fetched, since a URL that failed or that robots.txt
+ * disallows takes a place under it: that crawl finished its job and left more URLs found than the cap.
+ */
+export function stoppedAtPageCap(
+  c:
+    | {
+        pages_discovered?: number;
+        stopped?: { at_cap: boolean; page_cap?: number } | null;
+        jobs?: { crawl: boolean } | null;
+      }
+    | null
+    | undefined,
+): boolean {
+  const s = c?.stopped;
+  if (!c || !s) return false;
+  if (s.at_cap) return true;
+  return (
+    c.jobs?.crawl === true &&
+    c.pages_discovered !== undefined &&
+    s.page_cap !== undefined &&
+    c.pages_discovered > s.page_cap
+  );
+}
 
 /** One crawler's result for a check: the row of the crawler matrix. Keys follow the FACTS Developers JSON. */
 export const CrawlerResultSchema = z
@@ -469,7 +528,7 @@ export const CheckSchema = z
       rule.exactlyWhen('check_coverage', graded, c.coverage !== null);
       const jobs = c.coverage?.jobs;
       // A crawl stopped at its page cap makes a check partial whose jobs may both have finished (S-511).
-      const cappedPartial = c.status === 'partial' && c.coverage?.stopped?.at_cap === true;
+      const cappedPartial = c.status === 'partial' && stoppedAtPageCap(c.coverage);
       if (jobs && graded && !cappedPartial) {
         rule.exactlyWhen(
           'check_coverage_jobs',

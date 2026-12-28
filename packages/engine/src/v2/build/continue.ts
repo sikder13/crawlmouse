@@ -8,7 +8,9 @@
  *
  * CONTINUE_RULE sorts each partial reason: `later` (out of time, or the site asked to slow down; a later
  * run can do what this one could not), `refusal` (the site or our guard refused; worth one more try),
- * `final` (a later run would meet it again, or it does not make the check partial).
+ * `final` (a later run would meet it again, or it does not make the check partial). `site_stopped` is
+ * `later` for a stop on challenged pages; a run the six-429 stop ended is persisted before the rule is
+ * read (`StatusDecision.refused`, S-610).
  */
 import type { BatchPartialReason } from '@crawlmouse/types/v2';
 import type { StatusDecision } from './status.js';
@@ -54,6 +56,8 @@ export function decideContinue(
   retryAfterMs: number | null,
 ): ContinueDecision {
   if (decision.status === 'finished') return { action: 'persist', why: 'finished' };
+  // S-610: six 429s in a row ended the run. The check is saved with what it read, whatever else is left.
+  if (decision.refused) return { action: 'persist', why: 'not_continuable' };
   const kinds = new Set<ContinueKind>(decision.reasons.map((r) => CONTINUE_RULE[r]));
   // A crawl the planner did not finish, or sampled pages with no crawler test: out of time.
   if (decision.unfinished.length > 0) kinds.add('later');
