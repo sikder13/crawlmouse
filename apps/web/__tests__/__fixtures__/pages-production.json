@@ -162,7 +162,7 @@
     "/status": {
       "status": 200,
       "title": "Status · Crawlmouse",
-      "description": "Free, no-install internal-linking grader for any website. Find orphan pages, weak hubs, and pages buried too deep — and get a clear A–F grade in seconds.",
+      "description": "Free, no-install internal-linking grader for any website. Find orphan pages, weak hubs, and pages buried too deep — and get a clear A–F grade.",
       "robots": "index, follow",
       "canonicalPath": "/status",
       "h1": ["Crawlmouse status"],

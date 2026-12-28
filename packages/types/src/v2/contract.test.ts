@@ -150,9 +150,10 @@ describe('every required field is load-bearing', () => {
   // every stored check and minted snapshot fail to parse. `without_js.readable` is recorded only on a
   // check graded at the Readable-point grade version (CTO note 058), so every other check has none.
   // `without_js.full_render` is recorded only on a check that ran a full render (CTO note 103).
+  // `coverage.indexing` is absent on a check stored before it was recorded (issue #532).
   // `coverage.stopped.refused` is recorded only on a check whose crawl six 429s in a row ended, and
   // `coverage.stopped.unknown_stop` only on one ended at a stop this build has no name for (S-610).
-  it("no field anywhere in the contract is optional, except a crawler row's pages_served, a check's stopped.refused, stopped.unknown_stop, reached_render_cap, readable and full_render (and a full render's failed mark), and an AI grade's total_from", () => {
+  it("no field anywhere in the contract is optional, except a crawler row's pages_served, a check's coverage.indexing, stopped.refused, stopped.unknown_stop, reached_render_cap, readable and full_render (and a full render's failed mark), and an AI grade's total_from", () => {
     const optional = [FixtureDatasetSchema, ...ENTITIES.map((e) => e.schema)]
       .flatMap((s) => nodes(s))
       .filter((n) => schemaType(n.schema) === 'optional')
@@ -162,6 +163,7 @@ describe('every required field is load-bearing', () => {
       'ai_readability<1>.total_from',
       'checks[].ai_readability<0>.total_from',
       'checks[].ai_readability<1>.total_from',
+      'checks[].coverage.indexing',
       'checks[].coverage.stopped.refused',
       'checks[].coverage.stopped.unknown_stop',
       'checks[].crawlers[].pages_served',
@@ -169,6 +171,7 @@ describe('every required field is load-bearing', () => {
       'checks[].without_js.full_render.failed',
       'checks[].without_js.reached_render_cap',
       'checks[].without_js.readable',
+      'coverage.indexing',
       'coverage.stopped.refused',
       'coverage.stopped.unknown_stop',
       'crawlers[].pages_served',

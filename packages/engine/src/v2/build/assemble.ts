@@ -41,6 +41,7 @@ import { isGraded, type TechnicalSeoInput } from '../grade/technical-seo.js';
 import type { RenderOutcome } from '../render/run.js';
 import { batchNumber, lastBatch, stopRecorded, type Batches } from './batches.js';
 import { fileEdges, landingsOf } from './filing.js';
+import { indexingFacts } from './indexing.js';
 import { crawlableDiscovered, crawlableSeeds, landedOn, unaskedUrls } from './plan.js';
 import { linksNotAllHeldCount } from './links-held.js';
 import { crawlRefused, decideStatus, type StatusDecision } from './status.js';
@@ -343,6 +344,8 @@ export function assemble(
     jobs: status.jobs,
     // The links figure's one whole-graph number, so a screen need not read every edge (e1 note 031).
     links_not_all_held: linksNotAllHeldCount(pages, edges),
+    // What the crawl read about indexing that no page row keeps (issue #532).
+    indexing: indexingFacts(homepage, sitemap, allRows),
   };
   return {
     homepage_url: homepage,

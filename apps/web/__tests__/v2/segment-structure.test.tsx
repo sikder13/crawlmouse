@@ -1,5 +1,13 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { StructureScreen } from '../../components/v2/screens/segment/StructureScreen';
+import own from '../../components/v2/screens/segment/StructureScreen.module.css';
+import { fixture } from '../../lib/v2/fixtures';
+import { CHECKS } from '../../lib/v2/recordings';
+import { indexingView } from '../../lib/v2/view/segment/indexing';
+import { WEB_ROOT } from './_lib/tokens-css';
 import { SEGMENT_PREVIEWS } from '../../app/(v2-preview)/v2-preview/_preview/segments';
 import { RESULT_PREVIEWS } from '../../app/(v2-preview)/v2-preview/_preview/screens';
 import type { ResultView } from '../../lib/v2/view/result';
@@ -78,6 +86,69 @@ describe.each(SEGMENT_VARIANTS)('Site structure, %s', (variant) => {
   });
 });
 
+describe('the indexing table when the sitemap leaves pages out (issue #532)', () => {
+  const HOST = 'https://example-outfitter.com';
+  const d = fixture('bad-site');
+  const check = d.checks.find((c) => c.id === CHECKS.badFirstAudit)!;
+  const sound = d.page_results.find((p) => p.url === `${HOST}/collections/tents`)!;
+  // 3 of 15 in the sitemap: ten of the twelve left out are shown, two are behind the disclosure.
+  const pages = Array.from({ length: 15 }, (_, i) => ({
+    ...sound,
+    url: `${HOST}/page-${i}?v=1`,
+    found_via: i < 3 ? ('sitemap' as const) : ('link' as const),
+  }));
+  const data = { ...SEGMENT_PREVIEWS.structure('bad-site'), indexing: indexingView(check, pages) };
+  const { document } = new JSDOM(renderToStaticMarkup(<StructureScreen data={data} />)).window;
+  const rows = [...document.querySelectorAll('tbody tr')].slice(-data.indexing.rows.length);
+  const rowOf = (key: string) => rows[data.indexing.rows.findIndex((r) => r.key === key)]!;
+
+  it('labels the sitemap row "worth checking", with the warning shape and not the failure one', () => {
+    const pill = rowOf('sitemap').querySelector('[data-v2-pill]')!;
+    expect(pill.getAttribute('data-v2-pill')).toBe('warn');
+    expect(pill.lastChild!.textContent).toBe('worth checking');
+  });
+
+  it('links each page left out to that page, those behind the disclosure too', () => {
+    const items = [...rowOf('sitemap').querySelectorAll('li')];
+    expect(items).toHaveLength(12);
+    items.forEach((li, i) => {
+      const a = li.querySelector('a');
+      expect(a?.getAttribute('href')).toBe(`${HOST}/page-${i + 3}?v=1`);
+      expect(li.textContent).toBe(`/page-${i + 3}?v=1`);
+      expect(a?.textContent).toBe(li.textContent);
+    });
+    expect(rowOf('sitemap').querySelectorAll('details li a')).toHaveLength(2);
+  });
+
+  it('draws no "Next step" label and no dash on a phone in a row with no next step', () => {
+    const passing = data.indexing.rows.filter((r) => r.next === null);
+    expect(passing.length).toBeGreaterThan(0);
+    for (const r of data.indexing.rows) {
+      const cell = rowOf(r.key).querySelector('td:last-child')!;
+      if (r.next !== null) {
+        expect(cell.textContent, r.key).toBe(`Next step${r.next}`);
+        continue;
+      }
+      // The dash alone, in the element the phone block takes out of the layout.
+      expect(cell.textContent, r.key).toBe('—');
+      expect(cell.children, r.key).toHaveLength(1);
+      expect(cell.firstElementChild!.className, r.key).toBe(own.noNext);
+    }
+    const css = readFileSync(
+      join(WEB_ROOT, 'components/v2/screens/segment/StructureScreen.module.css'),
+      'utf8',
+    );
+    const phone = css.slice(css.indexOf('@media (max-width: 760px)'));
+    expect(phone).toMatch(/\.indexing \.noNext \{\s*display: none;\s*\}/);
+  });
+});
+
+it('the 214-page preview says robots.txt was read on "214 of 214 pages read"', () => {
+  const html = renderToStaticMarkup(segmentElement('structure', 'bad-site'));
+  expect(html).toContain('robots.txt allows Bingbot and Googlebot on 214 of 214 pages read.');
+  expect(html).not.toContain('content and sitemap page');
+});
+
 describe.each(SEGMENT_VARIANTS)('Site structure to d1/092 (r3), %s', (variant) => {
   const data = SEGMENT_PREVIEWS.structure(variant);
   const doc = new JSDOM(renderToStaticMarkup(segmentElement('structure', variant))).window.document;
@@ -98,6 +169,30 @@ describe.each(SEGMENT_VARIANTS)('Site structure to d1/092 (r3), %s', (variant) =
     const pro = [...doc.querySelectorAll('[data-v2-pro-fix]')];
     expect(pro).toHaveLength(data.fixes.pro.length);
     data.fixes.pro.forEach((f, i) => expect(text(pro[i])).toContain(f.title));
+  });
+
+  it('draws the indexing checks in the view’s order, each with its status, reading and next step', () => {
+    const heading = [...doc.querySelectorAll('h2')].find((h) => text(h) === data.indexing.heading);
+    const card = heading?.closest('section');
+    expect(text(card)).toContain(data.indexing.sub);
+    const rows = [...(card?.querySelectorAll('tbody tr') ?? [])].map(text);
+    expect(rows).toHaveLength(data.indexing.rows.length);
+    data.indexing.rows.forEach((r, i) => {
+      for (const said of [r.name, r.status.label, r.found, r.pages ?? '', r.next ?? '']) {
+        expect(rows[i]).toContain(said);
+      }
+    });
+  });
+
+  it('says "Nothing to do." once when each check passes, with no next step column, and else never', () => {
+    const { heading, summary } = data.indexing;
+    const card = [...doc.querySelectorAll('h2')].find((h) => text(h) === heading)!;
+    const said = text(card.closest('section')).split('Nothing to do.').length - 1;
+    const headers = [...card.closest('section')!.querySelectorAll('thead th')].map(text);
+    expect(said).toBe(summary === null ? 0 : 1);
+    expect(headers.includes('Next step')).toBe(summary === null);
+    // The clean site is the preview in which each check passes.
+    expect(summary !== null).toBe(variant === 'clean');
   });
 
   it('draws the Pro line only where the frame has an offer, after the table', () => {
