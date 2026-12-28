@@ -782,6 +782,32 @@ export const PREVIEWS: PreviewEntry[] = [
   { path: '/v2-preview/screens/account/delete', name: 'Delete link, ready', kind: 'screen' },
   { path: '/v2-preview/screens/account/restore', name: 'Restore link, ready', kind: 'screen' },
   { path: '/v2-preview/screens/trial-ended', name: 'Trial ended, back on Free', kind: 'screen' },
+  // Issue #619: the plan card on a paid plan, on stand-in accounts: the Cancel row, and the confirm
+  // step in its place after the first click. Cancel is drawn quiet, so nothing here is orange.
+  {
+    path: '/v2-preview/screens/settings/plan/pro',
+    name: 'Settings, Plan, paying Pro',
+    kind: 'screen',
+    orange: 0,
+  },
+  {
+    path: '/v2-preview/screens/settings/plan/pro-confirm',
+    name: 'Settings, Plan, paying Pro, confirm cancel',
+    kind: 'screen',
+    orange: 0,
+  },
+  {
+    path: '/v2-preview/screens/settings/plan/agency',
+    name: 'Settings, Plan, paying Agency',
+    kind: 'screen',
+    orange: 0,
+  },
+  {
+    path: '/v2-preview/screens/settings/plan/agency-confirm',
+    name: 'Settings, Plan, paying Agency, confirm cancel',
+    kind: 'screen',
+    orange: 0,
+  },
 ];
 
 /**
