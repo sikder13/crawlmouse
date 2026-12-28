@@ -292,8 +292,7 @@ export function structureView(
     fixes: sectionFixes(d, check, 'structure', options.plan),
     keep: frame.keptUntil
       ? {
-          title:
-            'Keep this audit: an email when an orphan appears or a hub loses links, and every fix for 14 days.',
+          title: 'Keep this audit: an email when an orphan appears, and every fix for 14 days.',
           sub: `One email creates a free account that re-checks monthly, with 14 days of Pro to start, including the link-map CSV. Otherwise this page expires ${frame.keptUntil}.`,
         }
       : null,
