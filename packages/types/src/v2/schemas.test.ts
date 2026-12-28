@@ -1824,6 +1824,8 @@ const CAPS: Record<string, number> = {
   'AccessTest.headers': 32,
   'Change.cause.diff.removed': 50,
   'Change.cause.diff.added': 50,
+  'Check.coverage.indexing.sitemap_disallowed.urls': 10,
+  'Check.coverage.indexing.noindex_listed.urls': 10,
   'PageResult.redirect.hops': 6,
   'PageResult.hreflang.links': 256,
   'AccessTest.witness.ua': 64,

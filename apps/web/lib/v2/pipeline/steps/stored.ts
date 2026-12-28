@@ -20,6 +20,7 @@ import {
 } from '@crawlmouse/engine/v2/pipeline';
 import {
   BatchResultSchema,
+  CrawlOutcomeSchema,
   type BatchResult,
   type Check,
   type CrawlBatchResult,
@@ -29,7 +30,7 @@ import {
   type CheckOwner,
   type CheckRequested,
 } from '../../../../../../inngest/check-events';
-import { getJson } from '../evidence';
+import { getJson, putJson } from '../evidence';
 import { evidencePath, type EvidenceName, type EvidenceOwner } from '../types';
 import type { StepDeps } from './deps';
 
@@ -69,10 +70,9 @@ async function doneRows(deps: StepDeps, event: CheckRequested) {
  * continuation that met a deploy during its pause stores one (inngest/check.ts `redeployed`): it ends
  * with what the earlier release read, and that batch is not built (Q1's finding on R1).
  */
-function ofTheCheckRelease(): (b: BatchResult) => boolean {
+function ofTheCheckRelease(): (release: string | null) => boolean {
   let first: string | null = null;
-  return (b) => {
-    const release = releaseOf(b);
+  return (release) => {
     if (release === null) return true;
     first ??= release;
     return release === first;
@@ -85,29 +85,95 @@ export async function loadResults(deps: StepDeps, event: CheckRequested): Promis
   const all = await Promise.all(
     done.map(async (r) => BatchResultSchema.parse(await getJson(deps.evidence, r.result_path!))),
   );
-  return all.filter(ofTheCheckRelease());
+  const kept = ofTheCheckRelease();
+  return all.filter((b) => kept(releaseOf(b)));
 }
 
 export const isCrawl = (b: BatchResult): b is CrawlBatchResult => b.kind === 'crawl';
 
+/** What nextCrawlBatch reads of a crawl result: each page's address and answer, and the URLs found. */
+const PlannedFromSchema = z.strictObject({
+  batch_id: z.string(),
+  pages: z.array(
+    z.strictObject({
+      url: z.string(),
+      outcome: CrawlOutcomeSchema,
+      status_code: z.int().nullable(),
+      final_url: z.string().nullable(),
+    }),
+  ),
+  discovered_urls: z.array(z.string()),
+});
+export type PlannedFrom = z.infer<typeof PlannedFromSchema>;
+
 /**
- * The results a crawl batch is planned from (nextCrawlBatch reads pages and discovered URLs only),
- * with every crawl result's edges let go as it is read: a post holds none of the check's edges,
- * however many the check has (QA's gate on #182, F2). Otherwise what loadResults reads.
+ * The running summary (`crawl-plan`): one entry per read batch, named by its row's number and nonce,
+ * with the release its rows name. `crawl` is null for an access batch, whose release still counts.
+ */
+const CrawlPlanSchema = z.array(
+  z.strictObject({
+    batch: z.int(),
+    nonce: z.string(),
+    release: z.string().nullable(),
+    crawl: PlannedFromSchema.nullable(),
+  }),
+);
+type CrawlPlan = z.infer<typeof CrawlPlanSchema>;
+
+const plannedFrom = (b: CrawlBatchResult): PlannedFrom => ({
+  batch_id: b.batch_id,
+  pages: b.pages.map(({ url, outcome, status_code, final_url }) => ({
+    url,
+    outcome,
+    status_code,
+    final_url,
+  })),
+  discovered_urls: b.discovered_urls,
+});
+
+/**
+ * The stored summary, or none when it is missing, cannot be read or has another release's shape: the
+ * batches are then read again, so the plan does not depend on it.
+ */
+async function storedCrawlPlan(deps: StepDeps, event: CheckRequested): Promise<CrawlPlan> {
+  try {
+    return CrawlPlanSchema.parse(await getJson(deps.evidence, pathOf(event, 'crawl-plan')));
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * The crawl results a crawl batch is planned from, in batch order, of the check's release: the pages
+ * and discovered URLs loadResults gives, without the edges or the pages' text (QA's gate on #182, F2).
+ *
+ * A post plans from the stored summary and reads only the batch results it does not hold yet, then
+ * stores it with those added, so a batch's file is read once while the check crawls (issue #573). An
+ * entry counts only while its batch's row is done under the same nonce: one of a run that was queued
+ * again (F-260), whose rows are deleted, is left out.
  */
 export async function loadResultsForPlanning(
   deps: StepDeps,
   event: CheckRequested,
-): Promise<BatchResult[]> {
+): Promise<PlannedFrom[]> {
   const done = await doneRows(deps, event);
-  const kept = ofTheCheckRelease();
-  const out: BatchResult[] = [];
-  for (const r of done) {
-    const b = BatchResultSchema.parse(await getJson(deps.evidence, r.result_path!));
-    if (!kept(b)) continue;
-    out.push(isCrawl(b) ? { ...b, link_edges: [] } : b);
+  if (done.length === 0) return [];
+  const stored = await storedCrawlPlan(deps, event);
+  const plan: CrawlPlan = [];
+  let added = false;
+  for (const { batch, nonce, result_path } of done) {
+    const held = stored.find((e) => e.batch === batch && e.nonce === nonce);
+    if (held) {
+      plan.push(held);
+      continue;
+    }
+    const b = BatchResultSchema.parse(await getJson(deps.evidence, result_path!));
+    plan.push({ batch, nonce, release: releaseOf(b), crawl: isCrawl(b) ? plannedFrom(b) : null });
+    added = true;
   }
-  return out;
+  if (added) await putJson(deps.evidence, pathOf(event, 'crawl-plan'), plan);
+  const kept = ofTheCheckRelease();
+  return plan.filter((e) => kept(e.release)).flatMap((e) => e.crawl ?? []);
 }
 
 /**
@@ -155,7 +221,7 @@ export async function loadResultsForBuild(
   let held: BatchResult[] | null = [];
   for (const r of done) {
     const b = await read(r.result_path!);
-    if (!ofCheck(b)) continue;
+    if (!ofCheck(releaseOf(b))) continue;
     ofRelease.push(r);
     if (isCrawl(b)) {
       for (const a of rowAddresses(b.pages)) addresses.add(a);

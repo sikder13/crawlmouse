@@ -194,8 +194,8 @@ function Basics({ col }: { col: BasicsColumnView }) {
  * v2-audit-sections.html, `data-tab="links"`; CTO note 093): one panel with a card per check. The
  * missing pages a link in the record leads to and the pages of the
  * record that link to them, the missing pages the record links to from 0 pages, the pages that
- * answered another error, redirects, and the titles and meta descriptions that are missing or shared. Headings are not read yet, and
- * the page says so.
+ * answered another error, redirects, and the titles and meta descriptions that are missing or shared. The Headings
+ * card says what the content checks read of headings (`headingsLine`).
  */
 export function LinksScreen({ data }: { data: LinksView }) {
   const { frame } = data;

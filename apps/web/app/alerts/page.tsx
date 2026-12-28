@@ -52,7 +52,10 @@ export default async function AlertsPage({
   const { account, seat, accounts } = r.viewer;
   // The account's default rules exist before the page reads them (Q13).
   await seedDefaultAlertRules(supabaseAdmin(), account.id);
-  const { d, viewer } = await readAccount(await supabaseServer(), account.id, seat.id, new Date());
+  // The page says which sent problems are still open, so every fix a change names is read.
+  const { d, viewer } = await readAccount(await supabaseServer(), account.id, seat.id, new Date(), {
+    everyChange: true,
+  });
   const last4 = await supabaseAlertRulePorts(supabaseAdmin()).slackLast4(account.id);
   // The last alert to that webhook, if it failed: read on the server, its address never sent on.
   // A failed read costs that line alone (slackFailureForPage).

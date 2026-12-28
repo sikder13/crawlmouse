@@ -13,7 +13,15 @@ vi.mock('./rows', async (original) => ({
   diffInputsFromRow: ((await original()) as typeof import('./rows')).diffInputsFromRow,
 }));
 
-import { IN_LIST, PAGE_ROWS, supabasePipelineStore, type PipelineStore } from './store';
+import { ACCOUNT_CLOCK_COLUMNS } from './account-clock';
+import {
+  FIX_PAGE_ROWS,
+  IN_LIST,
+  PACKETS_PER_READ,
+  PAGE_ROWS,
+  supabasePipelineStore,
+  type PipelineStore,
+} from './store';
 
 type Result = { data: unknown; error: { message: string } | null };
 interface Call {
@@ -173,6 +181,54 @@ describe('supabasePipelineStore: each method’s statements, whole (quality 2)',
         {
           root: ['rpc', 'claim_check', { p_check: C, p_run: 'run-1', p_progress: PROGRESS }],
           chain: [],
+        },
+      ],
+    },
+    openChecks: {
+      answers: [
+        ok([{ id: C, site_id: S, status: 'queued', queued_at: 'T', heartbeat_at: 'T' }]),
+        ok([]),
+        ok([{ id: S, account_id: 'a1' }]),
+        ok([]),
+        ok([{ id: 'a1', state: 'free', tier: 'free' }]),
+        ok([]),
+      ],
+      call: (s) => s.openChecks(),
+      calls: (
+        [
+          [
+            'checks',
+            'id, site_id, status, queued_at, heartbeat_at',
+            'status',
+            ['queued', 'running'],
+          ],
+          ['sites', 'id, account_id', 'id', [S]],
+          ['accounts', `id, ${ACCOUNT_CLOCK_COLUMNS}`, 'id', ['a1']],
+        ] as const
+      ).flatMap(([table, columns, column, values]) =>
+        [0, 1].map((from) => ({
+          root: ['from', table],
+          chain: [
+            ['select', [columns]],
+            ['in', [column, [...values]]],
+            ['order', ['id']],
+            page(from),
+          ] as [string, unknown[]][],
+        })),
+      ),
+    },
+    stayQueued: {
+      answers: [ok(null)],
+      call: (s) => s.stayQueued(C, 'T'),
+      calls: [
+        {
+          root: ['from', 'checks'],
+          chain: [
+            ['update', [{ heartbeat_at: 'T' }]],
+            ['eq', ['id', C]],
+            ['eq', ['status', 'queued']],
+            ['is', ['inngest_run_id', null]],
+          ],
         },
       ],
     },
@@ -461,10 +517,37 @@ describe('supabasePipelineStore: each method’s statements, whole (quality 2)',
     fixes: {
       answers: [ok([{ id: 'f1' }]), ok([])],
       call: (s) => s.fixes(S),
+      // Every column of the contract's fix but the packet (issue #571).
       calls: [0, 1].map((from) => ({
         root: ['from', 'site_fixes'],
-        chain: [['select', ['*']], ['eq', ['site_id', S]], ['order', ['id']], page(from)],
+        chain: [
+          [
+            'select',
+            [
+              'id, site_id, fingerprint, number, type, section, title, detail, ' +
+                'recommendation_class, status, last_state, last_measured_check_id, ' +
+                'first_seen_check_id, confidence, affected_pages, template_key, crawler_uas, ' +
+                'rank, effect, effort, before_after, gone',
+            ],
+          ],
+          ['eq', ['site_id', S]],
+          ['order', ['id']],
+          ['range', [from, from + FIX_PAGE_ROWS - 1]],
+        ],
       })),
+    },
+    packets: {
+      answers: [ok([{ id: 'f1', packet: null }])],
+      call: (s) => s.packets(['f1', 'f2']),
+      calls: [
+        {
+          root: ['from', 'site_fixes'],
+          chain: [
+            ['select', ['id, packet']],
+            ['in', ['id', ['f1', 'f2']]],
+          ],
+        },
+      ],
     },
     fixEvents: {
       answers: [ok([{ id: 'e1' }]), ok([])],
@@ -783,17 +866,27 @@ describe('supabasePipelineStore: lists are read whole', () => {
     Array.from({ length: n }, (_, i) => ({ id: `f${from + i}` }));
 
   it('pages a list past PostgREST’s row cap, and stops on an empty page', async () => {
-    const { sb, calls } = recorder(ok(rows(PAGE_ROWS)), ok(rows(3, PAGE_ROWS)), ok([]));
+    const size = FIX_PAGE_ROWS;
+    const { sb, calls } = recorder(ok(rows(size)), ok(rows(3, size)), ok([]));
     const fixes = await supabasePipelineStore(sb).fixes(S);
-    expect(fixes).toHaveLength(PAGE_ROWS + 3);
+    expect(fixes).toHaveLength(size + 3);
     expect(calls.map((c) => c.chain.find(([m]) => m === 'range'))).toEqual([
-      ['range', [0, PAGE_ROWS - 1]],
-      ['range', [PAGE_ROWS, 2 * PAGE_ROWS - 1]],
-      ['range', [PAGE_ROWS + 3, 2 * PAGE_ROWS + 2]],
+      ['range', [0, size - 1]],
+      ['range', [size, 2 * size - 1]],
+      ['range', [size + 3, 2 * size + 2]],
     ]);
   });
 
-  it('reads the whole list when the server caps pages below PAGE_ROWS', async () => {
+  it('reads packets in id lists of PACKETS_PER_READ', async () => {
+    const ids = Array.from({ length: 2 * PACKETS_PER_READ + 1 }, (_, i) => `x${i}`);
+    const { sb, calls } = recorder(ok([]), ok([]), ok([]));
+    await supabasePipelineStore(sb).packets(ids);
+    const asked = calls.map((c) => c.chain.find(([m]) => m === 'in')![1][1] as string[]);
+    expect(asked.map((a) => a.length)).toEqual([PACKETS_PER_READ, PACKETS_PER_READ, 1]);
+    expect(asked.flat()).toEqual(ids);
+  });
+
+  it('reads the whole list when the server caps pages below the size asked for', async () => {
     const cap = 400;
     const { sb, calls } = recorder(ok(rows(cap)), ok(rows(cap, cap)), ok(rows(7, 2 * cap)), ok([]));
     const fixes = await supabasePipelineStore(sb).fixes(S);

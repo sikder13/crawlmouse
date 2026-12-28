@@ -13,7 +13,7 @@ type Query = Promise<{ scope?: string | string[] }>;
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { id } = await params;
-  return checkPageMetadata(id, auditHrefs(id).map.hubs, 'all');
+  return checkPageMetadata(id, auditHrefs(id).map.hubs, 'all', 'map');
 }
 
 export default async function AuditMapPage({

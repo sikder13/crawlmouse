@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  SAVE_WAITS_MAX,
   cadenceFor,
   runCheck,
   type BatchAt,
@@ -576,7 +577,8 @@ const STEP_LIMIT = 1000;
  * most one step (a poll, a post or a claim). Each batch adds at most its first post, two reads, its
  * re-post and its fail; the crawl adds one post that plans nothing; the claim, discover, render,
  * build, persist, finalize, emit, fail and emit-failed are one each, and row 17's full render adds
- * two: its request and the wait for its end (the use is taken inside the render step).
+ * two: its request and the wait for its end (the use is taken inside the render step). A big save that
+ * waits its turn adds a sleep and a persist step for each of its SAVE_WAITS_MAX waits (issue #574).
  */
 const longSleepS = (cap: number) => {
   const c = cadenceFor(cap);
@@ -592,7 +594,7 @@ function shortPolls(cap = 500): number {
 function worstCaseSteps(cap = 500): number {
   const batches = PACE.maxCrawlBatches + 2;
   const sleeps = 2 * batches * shortPolls(cap) + Math.floor(finishSFor(cap) / longSleepS(cap));
-  return 2 * sleeps + 5 * batches + 1 + 11;
+  return 2 * sleeps + 5 * batches + 1 + 11 + 2 * SAVE_WAITS_MAX;
 }
 
 describe('the step count (finding 18)', () => {

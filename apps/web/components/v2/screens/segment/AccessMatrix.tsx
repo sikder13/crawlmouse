@@ -16,7 +16,15 @@ import own from './AccessScreen.module.css';
 
 type Props = Pick<
   AccessView,
-  'columns' | 'groups' | 'evidence' | 'initial' | 'noEvidence' | 'cellWithoutEvidence' | 'footnote'
+  | 'columns'
+  | 'groups'
+  | 'showText'
+  | 'textLine'
+  | 'evidence'
+  | 'initial'
+  | 'noEvidence'
+  | 'cellWithoutEvidence'
+  | 'footnote'
 >;
 
 /**
@@ -27,6 +35,8 @@ type Props = Pick<
 export function AccessMatrix({
   columns,
   groups,
+  showText,
+  textLine,
   evidence,
   initial,
   noEvidence,
@@ -69,9 +79,11 @@ export function AccessMatrix({
                   {c.label}
                 </th>
               ))}
-              <th scope="col" className={table.num} data-v2-numeric="">
-                Text it can read
-              </th>
+              {showText ? (
+                <th scope="col" className={table.num} data-v2-numeric="">
+                  Text it can read
+                </th>
+              ) : null}
               <th scope="col">Cause</th>
             </tr>
           </thead>
@@ -79,7 +91,7 @@ export function AccessMatrix({
             <tbody key={g.group} data-v2-group={g.group}>
               <tr className={own.groupRow} data-v2-addition="">
                 {/* A td, not a th: axe requires a header to head data cells, and this row heads a group. */}
-                <td colSpan={columns.length + 3}>
+                <td colSpan={columns.length + (showText ? 3 : 2)}>
                   <strong className={own.groupTitle}>{g.title}</strong>{' '}
                   <span className={own.groupNote}>· {g.note}</span>
                 </td>
@@ -98,13 +110,15 @@ export function AccessMatrix({
                       {cellButton(r.ua, c)}
                     </td>
                   ))}
-                  <td
-                    className={`${table.num} ${table.mono} ${own.wide}`}
-                    data-v2-numeric=""
-                    data-v2-label="Text it reads"
-                  >
-                    {r.text}
-                  </td>
+                  {showText ? (
+                    <td
+                      className={`${table.num} ${table.mono} ${own.wide}`}
+                      data-v2-numeric=""
+                      data-v2-label="Text it reads"
+                    >
+                      {r.text}
+                    </td>
+                  ) : null}
                   <td
                     className={`${own.wide} ${r.cause === '—' ? `${table.mutedCell} ${own.noCause}` : ''}`}
                     data-v2-label="Cause"
@@ -117,6 +131,11 @@ export function AccessMatrix({
           ))}
         </table>
       </ScrollRegion>
+      {textLine ? (
+        <p className={styles.footnote} data-v2-addition="" data-v2-text-line="">
+          {textLine}
+        </p>
+      ) : null}
       {footnote ? (
         <p className={styles.footnote} data-v2-addition="">
           {footnote}

@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { checksPublicEnabled } from '@/lib/auth/flags';
 import { noticeLine } from '@/lib/v2/copy/notices';
+import { fixReadOf } from '@/lib/v2/pipeline/load-fixes';
 import { auditHrefs } from '../../_lib/hrefs';
 import { checkPageMetadata } from '../../_lib/page-metadata';
 import { FixPage } from '../../_lib/ReadyPage';
@@ -14,7 +15,7 @@ type Params = Promise<{ id: string; fixId: string }>;
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { id, fixId } = await params;
   // The check alone: an unknown fix on a readable check keeps the page's metadata (noindex).
-  return checkPageMetadata(id, auditHrefs(id).fix(fixId), 'none');
+  return checkPageMetadata(id, auditHrefs(id).fix(fixId), 'none', fixReadOf(fixId));
 }
 
 export default async function AuditFixPage({

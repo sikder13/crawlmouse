@@ -7,6 +7,7 @@
 import { LIFECYCLE, PRIORS } from '../diff/lifecycle.js';
 import { DETECTORS } from './index.js';
 import { KEY_PREFIX, type StructureFixType } from './fingerprint.js';
+import { HREFLANG_TIER } from './hreflang-gaps.js';
 import { SEARCH_ENGINES } from './scope.js';
 import {
   GENERIC_CLEAR_AT_OR_BELOW,
@@ -423,6 +424,15 @@ ${table(
 )}
 
 Where a missing hreflang return goes (owner rulings, 2026-11-05): an alternate whose annotations the crawl read at its own URL and that does not annotate back carries \`hreflang_missing_return\`. An alternate the crawl found redirecting or gone carries no annotations to fix, so the member whose annotation must change carries the defect (\`hreflang_alternate_redirects\`, \`hreflang_alternate_gone\`). An alternate the crawl did not read (not crawled, on another host as in a ccTLD cluster, past the page cap, or answering a status that kept its content from us) cannot be a finding: it is unknown, and its member carries no defect for it. A record's conditions name the cases that occur in its cluster; they do not say which affected URL carries which.
+
+Each hreflang condition has a tier (\`HREFLANG_TIER\`). An error costs Technical SEO; a warning or a notice is reported, with its fix listed, and costs nothing. The tiers count at the fair-rules grade version only (SPEC 20a), and by cluster: a record's affected pages all count when at least one of its conditions is an error, and none does otherwise. At any other version every affected page counts, as before.
+
+${table(
+  ['Condition', 'Tier'],
+  Object.entries(HREFLANG_TIER).map(([c, t]) => [code(c), t]),
+)}
+
+At the fair-rules version \`canonical_mismatch\` also gives no record to a file: a crawled URL whose path ends in one of \`NON_PAGE_EXTENSIONS\`, or one the crawl's declaration requests asked for (\`DetectorInput.fair_rules.files\`).
 
 ## Inputs
 

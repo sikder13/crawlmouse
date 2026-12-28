@@ -321,8 +321,32 @@ describe('/audit/[id]: the states around a result', () => {
         jobs: null,
         // The elapsed time counts from the row's start (Q1's break 4d); a queued check has none.
         startedAt: null,
+        // Nobody keeps it, so the server does not know its reader (issue #565).
+        signedIn: false,
+        // Nobody keeps it, so an address left here gets the day-2 follow-up (issue #529).
+        followUp: true,
       });
+      const kept = CheckPage({ read: { ...read, kept: true } });
+      expect((kept as ReactElement<{ followUp: boolean }>).props.followUp).toBe(false);
     }
+  });
+
+  it('a big audit in line renders its place (issue #575)', () => {
+    const read: CheckRead = {
+      ...base,
+      state: 'waiting',
+      status: 'queued',
+      queuedAt: '2026-11-06T10:00:00Z',
+      startedAt: null,
+      progress: null,
+      deferredUntil: null,
+      kept: true,
+      place: 2,
+    };
+    const node = CheckPage({ read });
+    expect((node as ReactElement<{ place?: number }>).props.place).toBe(2);
+    // An account keeps it, so its reader is signed in as well (issue #565).
+    expect((node as ReactElement<{ signedIn?: boolean }>).props.signedIn).toBe(true);
   });
 
   it('a running check hands the live crawl its row’s stored counts, for a silent stream (note 019)', () => {
@@ -853,7 +877,12 @@ describe('/audit/[id]/fix/[fixId]', () => {
       const field = markup.match(/<input[^>]*name="email"[^>]*>/)?.[0] ?? '';
       expect(field).toContain('type="email"');
       expect(field).toContain('required');
-      expect(markup).toContain('Email this fix to my developer');
+      // One form, in the Send to developer step (#515).
+      expect(markup.split(formOf(id))).toHaveLength(2);
+      expect(markup).toContain('Send by email');
+      // A kept audit's fix can be retested, so its ticket links there.
+      expect(markup).toContain(`/fix/${id}#retest"`);
+      expect(markup).not.toContain('not available yet');
     });
 
     it('names the packet’s own framework until the reader switches', () => {

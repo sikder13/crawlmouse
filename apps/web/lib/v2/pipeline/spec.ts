@@ -7,6 +7,8 @@ import {
   CHECK_CANCELLED_FN_ID,
   CHECK_FN_ID,
   PACE,
+  SAVE_WAITS_MAX,
+  SAVE_WAIT_S,
   STEP_OUTPUT_BYTES,
 } from '../../../../../inngest/check';
 import { FAILURE_REASONS, type FailureReason } from '../../../../../inngest/check-events';
@@ -17,6 +19,7 @@ import {
   CHECK_CONCURRENCY_DEFAULT,
   PLAN_CONCURRENCY_CAP,
 } from '../../../../../inngest/concurrency';
+import { BIG_AUDITS_AT_ONCE, LINE_FRESH_S } from './big-audits';
 import {
   CHECK_PIPELINE_COLUMNS,
   CRAWL_BATCH_COLUMNS,
@@ -52,6 +55,7 @@ import {
   RESUME_GRACE_S,
   SITEMAP_URL_CAP,
 } from './limits';
+import { BIG_SAVE_PIECES, PIECE_ROWS, SLOW_WRITE_MS } from './save-limits';
 import { EVIDENCE_BUCKET, evidencePath } from './types';
 
 export const SPEC_20B_PATH = 'docs/specs/v2/20b-pipeline.md';
@@ -82,7 +86,8 @@ const REASONS: Readonly<Record<FailureReason, string>> = {
     'no page was read, robots.txt on the homepage’s origin got no answer (a network failure or a timeout), and no robots.txt read got a status',
   nothing_read:
     'no page was read for another reason, such as a robots.txt that could not be used or disallows every page, a refused address, a failed request, a spent budget, or another origin of the site that stopped the batch; or pages answered and none with a 2xx, which the failed page reports by status from the batch summaries’ `statuses`',
-  build_failed: '`buildCheck` threw',
+  build_failed:
+    '`buildCheck` threw, or the check names a grade version the engine does not build; a check is built at the version it was created at, whatever the grading switches say by then',
   persist_failed:
     'persisting the built check threw; its `built.json.gz` stays, and an operator can have it saved from that file (`crawlmouse.check.replay`). A replay that fails, or that the reaper finds stopped, leaves the check with this reason again',
   internal: 'anything else',
@@ -207,6 +212,8 @@ export function buildSpec20b(): string {
     '',
     `Concurrency: one plan cap, ${code(`PLAN_CONCURRENCY_CAP = ${PLAN_CONCURRENCY_CAP}`)} (Inngest Pro, 100 concurrent steps, read 2026-11-23), which the registered functions’ limits are clamped to, v1’s audit function included (Q3; \`pnpm --filter @crawlmouse/web exec vitest run lib/v2/pipeline/functions.test.ts\` sweeps them). The check function’s account-wide limit is \`INNGEST_CHECK_CONCURRENCY\`, default ${CHECK_CONCURRENCY_DEFAULT}, the production worker’s batch slots: a batch past them is answered busy and the check waits. v1’s audits default to ${AUDIT_CONCURRENCY_DEFAULT}. Its per-site key does not keep two checks of a site apart, because Inngest counts executing steps and a sleeping run holds none; the database does (\`checks_one_running_per_site\`, Q13).`,
     '',
+    `Big audits: at most ${BIG_AUDITS_AT_ONCE} checks with a page cap over ${LARGE_CHECK_ABOVE} run at once (issue #575). The claim counts the running rows, so a check asleep between crawl batches counts and Inngest’s limit is not used. The others stay queued, oldest request first, for as long as it takes, and the running page shows each its place. A queued check whose heartbeat is over ${LINE_FRESH_S / 60} minutes old holds no place. No column stores a check’s page cap: it is worked out from its account’s plan at the time it was queued (\`lib/v2/pipeline/big-line.ts\`; \`pnpm --filter @crawlmouse/web exec vitest run lib/v2/pipeline/big-line.test.ts\`).`,
+    '',
     '## The steps of a check',
     '',
     table(
@@ -215,7 +222,12 @@ export function buildSpec20b(): string {
         [
           '`claim`, then `claim-wait-{i}` / `claim-{i}`',
           '`CRAWL_PAUSED`; `claim_check`; the claimed check’s site, host and account from the database (a site other than the event’s fails `internal`)',
-          `\`checks\` queued → running (${PACE.claimWaits} waits of ${PACE.claimWaitS} s while the site has a check running)`,
+          `\`checks\` queued → running (${PACE.claimWaits} waits of ${PACE.claimWaitS} s while the site has a check running, or while a check over ${LARGE_CHECK_ABOVE} pages is in line)`,
+        ],
+        [
+          '`line`, in place of the steps below',
+          'the claim’s answers: every wait used, at least one of them in line',
+          '`check.requested` for the run that waits on; the check stays queued',
         ],
         [
           '`discover`',
@@ -224,8 +236,8 @@ export function buildSpec20b(): string {
         ],
         [
           '`crawl-{n}-post`',
-          'seeds and stored batches → `nextCrawlBatch`',
-          '`checks.heartbeat_at`, `progress`; `crawl_batches` (upsert, never over a done batch); the worker’s `POST /batch`',
+          'seeds, `crawl-plan.json.gz` and the stored batches it does not hold yet → `nextCrawlBatch`',
+          '`crawl-plan.json.gz` when a batch was added; `checks.heartbeat_at`, `progress`; `crawl_batches` (upsert, never over a done batch); the worker’s `POST /batch`',
         ],
         [
           '`crawl-{n}-wait-{i}`, `crawl-{n}-poll-{i}`',
@@ -251,10 +263,10 @@ export function buildSpec20b(): string {
         [
           '`persist`, then `persist-{k}` while rows are left',
           '`built.json.gz`',
-          `page rows and link edges in pieces, at most \`PIECES_PER_STEP\` a step (F-330); the last step stages every other field in pieces of at most \`CHUNK_BYTES\`, \`begin_staged_persist\` holds them to their numbers, each is flushed by a statement of its own, the fixes before their events and changes, and \`finish_staged_check\` marks the check finished (issue #492)`,
+          `page rows and link edges in statements of at most \`PIECE_ROWS\` rows (${PIECE_ROWS}, issue #574), at most \`PIECES_PER_STEP\` pieces a step (F-330); a save of more than \`BIG_SAVE_PIECES\` pieces (${BIG_SAVE_PIECES}) writes only while it holds the save lease, a row of \`rate_limits\`, and another sleeps \`persist-wait-{w}\`, ${SAVE_WAIT_S} s, and asks again, at most ${SAVE_WAITS_MAX} times; a write over ${SLOW_WRITE_MS / 1000} s is followed by a pause; the last step stages every other field in pieces of at most \`CHUNK_BYTES\`, the fixes in pieces of at most \`FIX_PIECE_ROWS\` rows and, for more than one row, \`FIX_PIECE_BYTES\` (issue #568), \`begin_staged_persist\` holds them to their numbers, each is flushed by a statement of its own, the fixes before their events and changes, and \`finish_staged_check\` marks the check finished (issue #492)`,
         ],
         ['`emit`', '', '`check.finished`, under the id `check-finished:{check_id}`'],
-        ['`finalize`', '', 'removes `built.json.gz`'],
+        ['`finalize`', '', 'removes `built.json.gz` and `crawl-plan.json.gz`'],
       ],
     ),
     '',

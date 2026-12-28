@@ -8,7 +8,7 @@
 
 | Field          | What it is                                                                                                                                                                                                          |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `check`        | The check as CC-20b created it: ids, trigger, timestamps, `expires_at`, `page_cap`, and `grade_version`, which must be this engine's.                                                                               |
+| `check`        | The check as CC-20b created it: ids, trigger, timestamps, `expires_at`, `page_cap`, and `grade_version`, which must be one this engine builds.                                                                      |
 | `site`         | The `Site` row. Its `account_id` decides whether a usage event is written.                                                                                                                                          |
 | `homepage_url` | Where the crawl started, in the engine's canonical spelling (the root has no trailing slash).                                                                                                                       |
 | `seeds`        | The crawl's seeds from discovery: the homepage and the sitemap's URLs with their `lastmod`.                                                                                                                         |
@@ -89,7 +89,7 @@ R1, crawler tests: a continuation tests again a page an earlier run's access bat
 
 ## The Readable-point grade version
 
-Off by default. A check created with `V2_READABLE_POINT=1` (apps/web/lib/v2/readable-point.ts) names `2.1.0`; any other names `2.0.0` and is built exactly as before. `buildCheck` builds either and refuses any other version. At `2.1.0` (`readable-point.ts`):
+Off by default. A check created with `V2_READABLE_POINT=1` (apps/web/lib/v2/readable-point.ts) names `2.1.0`; any other names `2.0.0` and is built exactly as before. `buildCheck` builds each version this spec names and refuses any other. At `2.1.0` (`readable-point.ts`):
 
 - the graded phase's renders may be any graded page of the crawl, not only sampled ones (SPEC 14);
 - Readable is computed over the Readable groups: a group with a measured page takes their median share, a group with none takes the site share over the groups, and Readable, when it is a point, is 30 × that share; the check's `without_js.site_text_share` is that same share;
@@ -99,14 +99,15 @@ Off by default. A check created with `V2_READABLE_POINT=1` (apps/web/lib/v2/read
 
 ## The AI-letter grade versions
 
-Off by default. A check created with `V2_AI_LETTER_THREE_PARTS=1` (apps/web/lib/v2/ai-letter.ts) is graded at an AI-letter version (`grade-versions.ts`), one per setting of the two switches:
+Off by default. A check created with `V2_AI_LETTER_THREE_PARTS=1` (apps/web/lib/v2/ai-letter.ts) is graded at an AI-letter version (`grade-versions.ts`). Each valid setting of the three switches names a version of its own:
 
-| Readable-point switch | AI-letter switch | Grade version |
-| --------------------- | ---------------- | ------------- |
-| off                   | off              | `2.0.0`       |
-| on                    | off              | `2.1.0`       |
-| off                   | on               | `2.2.0`       |
-| on                    | on               | `2.3.0`       |
+| Readable-point switch | AI-letter switch | Fair-rules switch | Grade version |
+| --------------------- | ---------------- | ----------------- | ------------- |
+| off                   | off              | off               | `2.0.0`       |
+| on                    | off              | off               | `2.1.0`       |
+| off                   | on               | off               | `2.2.0`       |
+| on                    | on               | off               | `2.3.0`       |
+| on                    | on               | on                | `2.4.0`       |
 
 At an AI-letter version (`ai-letter.ts`):
 
@@ -115,6 +116,19 @@ At an AI-letter version (`ai-letter.ts`):
 - the letter is withheld, with the reasons named as the four-part grade names them, when the crawl was cut short before five gradeable pages (`too_few_pages_read`, whatever the parts measured) or a part of the total has no score: `too_few_crawlers_measured`, `blocked_by_choice`, `readable_unmeasured`, `signals_unmeasured`;
 - each detected fix's effect, rank and absorbing fix are recomputed over the letter (`ai-letter-effects.ts`); a content fix's AI effect waits on `check_not_scored` while its check does not count;
 - the first check at a new version after one at another writes one baseline row and no grade, crawler or fix row (`diff/diff.ts`). The grade files (`grade/`) are not changed, so `grade/expected.json` holds.
+
+## The fair-rules grade version
+
+Off by default. A check created with `V2_FAIR_RULES=1` (apps/web/lib/v2/fair-rules.ts) and both of the other switches on is graded at `2.4.0`. Without both, the switch is read as off. With it off every version grades as it did before the switch existed. At `2.4.0`, besides what the other two switches do:
+
+- Technical SEO: an `hreflang_gap` record marks its URLs only when at least one of its cluster's conditions is error tier (SPEC 16 lists the tiers). A cluster that only misses self-references or an `x-default` still opens a fix, and costs no points;
+- Signals: with JSON-LD on no graded page read, `schema_org` is `not_detected` when 95% or more of the graded pages were read, and `indeterminate` below that. JSON-LD on any page read is `detected`, as before;
+- `canonical_mismatch` gives no record to a file: a URL whose path ends in `.txt`, `.xml`, `.json`, `.jsonld`, `.rss`, `.atom`, `.rdf`, `.csv`, `.tsv`, `.yaml`, `.yml`, `.webmanifest`, `.map`, `.css`, `.mjs`, `.pdf`, `.doc`, `.docx`, `.xls`, `.xlsx`, `.ppt`, `.pptx`, `.odt`, `.ods`, `.odp`, `.rtf`, `.epub`, `.ics`, `.jpg`, `.jpeg`, `.png`, `.gif`, `.svg`, `.webp`, `.avif`, `.ico`, `.bmp`, `.tif`, `.tiff`, `.mp3`, `.m4a`, `.wav`, `.ogg`, `.flac`, `.mp4`, `.webm`, `.mov`, `.avi`, `.mkv`, `.woff`, `.woff2`, `.ttf`, `.otf`, `.eot`, `.zip`, `.gz`, `.tar`, `.rar`, `.7z`, `.dmg`, `.exe`, `.pkg`, `.apk`, or one the crawl's declaration requests asked for. A fix such a URL already has is left as it stands, neither verified nor reopened;
+- the canonical packet asks for each page's own URL in the template when 3 or more crawled pages declare the home page as their canonical (SPEC 30). The count is of pages answering 200 with HTML at their own URL, a skipped file among them, and leaves out the home page and its query-string variants;
+- the graded phase gives each group its page before the open-fix templates theirs, which take at most 8 renders, and up to 10 more pages are rendered while a Readable floor is unmet (SPEC 14);
+- the first check at it after one at another version writes one baseline row and no grade, crawler or fix row.
+
+A check is rendered and built at the version it was created at, whatever the switches say by then (SPEC 20b).
 
 ## Where the fields come from
 
@@ -170,7 +184,7 @@ At an AI-letter version (`ai-letter.ts`):
 | `deferred_until`    | null                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `failure_reason`    | null                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `result_email`      | null (CC-20b sends it)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `coverage`          | assembly: discovered and crawled counts, the sample, templates (label = template key), v1 `computeCoverageAccounting` over the pages answering 200, and `excludedByRobots`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `coverage`          | assembly: discovered and crawled counts, the sample, templates (label = template key), v1 `computeCoverageAccounting` over the pages answering 200, `excludedByRobots`, and `indexing` (`indexing.ts`): the sitemap URLs given to the crawl, those robots.txt keeps a search engine from, and of the homepage and the sitemap URLs those that say noindex; no grade reads it                                                                                                                                                                                                                                                                                                    |
 | `technical_seo`     | `gradeCheck`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `ai_readability`    | `gradeCheck`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `structure`         | counts over the pages, and v1's graph analysis of the pages answering 200 (hubs: v1's top 5 % by PageRank)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |

@@ -36,6 +36,7 @@ import { count, plural } from '../words';
 import {
   PLAN_NAMES,
   firstRunNow,
+  liveFixCount,
   primarySite,
   primarySites,
   addsSites,
@@ -48,6 +49,7 @@ import {
   type Viewer,
 } from './account';
 import {
+  aiGivenOf,
   aiOf,
   bothGrades,
   checkLabels,
@@ -431,8 +433,8 @@ function sinceLabel(v: AccountView, site: Site, cell: SinceCellView): string | n
   const results = resultChecks(v, site.id);
   if (!results.length) return 'no result yet';
   if (results.length === 1) {
-    const n = fixesAsOf(v.d, results[0]!).length;
-    return `first audit · ${n} ${plural(n, 'fix', 'fixes')}`;
+    const n = liveFixCount(v, site.id, fixesAsOf(v.d, results[0]!));
+    return `first audit · ${count(n)} ${plural(n, 'fix', 'fixes')}`;
   }
   return cell.other
     ? `${cell.other} other ${plural(cell.other, 'change', 'changes')}`
@@ -466,7 +468,7 @@ function healthAt(v: AccountView) {
   for (const s of primarySites(v)) {
     const c = latest(v, s.id);
     if (!c) leave('no finished check yet');
-    else if (c.ai_readability?.withheld) leave('AI readability withheld');
+    else if (c.ai_readability?.withheld && !aiOf(c)) leave('AI readability withheld');
     else if (!bothGrades(c)) leave('Technical SEO not graded');
     else values.set(s.id, [seoOf(c)!.score, aiOf(c)!.score]);
   }
@@ -677,7 +679,8 @@ function history(v: AccountView, site: Site): HistoryView | null {
       ? `${dayDate(c.finished_at!, zone)} ${labels[i]!.time}`
       : dayDate(c.finished_at!, zone),
     seo: seoOf(c)?.score ?? null,
-    ai: aiOf(c)?.score ?? null,
+    // The scores the checks gave: an estimate among them would read as a move of the site.
+    ai: aiGivenOf(c)?.score ?? null,
   }));
   const byYou = all.filter((c) => RUN_BY_YOU.has(c.trigger)).length;
   const say = (xs: (number | null)[]) =>
@@ -1136,6 +1139,7 @@ export function dashboardView(
   const fixes = result
     ? placeOrder(v.d, result, v.gates.fixesVisible === 'all' ? 'pro' : 'free')
     : [];
+  const fixTotal = liveFixCount(v, primary.id, fixes);
   const first = fixes[0];
   const nextAt = accountNextCheck(v, next, (ts) => dayDate(ts, zone));
   // The live column's time is the scheduler's, whatever the saved cadence (on Free the first site
@@ -1211,7 +1215,7 @@ export function dashboardView(
       href: action('sitePage', s.host, { id: s.id }).href,
       seo: c ? seoOf(c) : null,
       ai: c ? aiOf(c) : null,
-      aiWithheld: c?.ai_readability?.withheld ?? false,
+      aiWithheld: c?.ai_readability?.withheld === true && aiOf(c) === null,
       since: cell,
       sinceLabel: sinceLabel(v, s, cell),
       schedule: scheduleCell(s),
@@ -1325,7 +1329,7 @@ export function dashboardView(
               open: action('packet', 'Open', { checkId: result.id, fixId: f.id }),
             })),
             foot: COPY.topFixesFoot(
-              Math.max(0, fixes.length - TOP_FIXES),
+              Math.max(0, fixTotal - TOP_FIXES),
               daysLeft !== null
                 ? `open for ${daysLeft} ${plural(daysLeft, 'day', 'days')}`
                 : v.tier === 'free'
@@ -1347,6 +1351,9 @@ export function dashboardView(
         : null,
     startPro: startPro(v, features),
     earlier: earlierLine,
-    free: v.tier === 'free' ? freeView(v, result, fixes, rows, firstRun, next, slotsNote) : null,
+    free:
+      v.tier === 'free'
+        ? freeView(v, result, fixes, fixTotal, rows, firstRun, next, slotsNote)
+        : null,
   };
 }

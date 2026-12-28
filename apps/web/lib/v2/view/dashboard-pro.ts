@@ -5,7 +5,6 @@
  */
 import {
   instant,
-  scoredCrawlersMeasured,
   type Change,
   type Check,
   type Fix,
@@ -17,7 +16,7 @@ import { TRIAL_DAYS } from '../copy/account';
 import { SEATS_COPY } from '../copy/seats';
 import { formatPlanPrice } from '../copy/plan-price';
 import { fixesAsOf } from '../dataset-lookups';
-import { aiWithheldSummary, isAllowed, isBlocked, isChallenged, keptOut } from '../sentences';
+import { isAllowed, isBlocked, isChallenged, keptOut } from '../sentences';
 import { PRO_DASHBOARD_COPY as COPY } from '../copy/dashboard-pro';
 import { calendarDays, dayDate, hourMinute, nextWeekly, weekdayLong } from '../format';
 import {
@@ -27,6 +26,7 @@ import {
   readerRole,
   resultChecks,
   viewAt,
+  liveFixCount,
   type AccountDataset,
   type AccountView,
   type Viewer,
@@ -34,8 +34,9 @@ import {
 import { regressedFixes } from '../monitor/alert-rules';
 import { action, SITE_FIXES_ANCHOR, type ActionView } from './account-actions';
 import { accountShellView, siteWindow, type ShellView } from './account-shell';
+import { aiWithheldLine } from './ai-estimate';
 import { auditHrefs } from './audit-hrefs';
-import { aiOf, seoOf, zoneOf, type GradeCell } from './checks';
+import { aiGivenOf, aiOf, gradeText, seoOf, zoneOf, type GradeCell } from './checks';
 import { proofHref, standingProof } from './fix-proof-link';
 import type { NextChecks } from './site';
 
@@ -318,7 +319,7 @@ interface ScoreMove {
  */
 function scoreMoves(now: Check, before: Check, c: Change): ScoreMove[] {
   const cell = (k: keyof typeof GRADE_NAMES, x: Check) =>
-    k === 'technical_seo' ? seoOf(x) : aiOf(x);
+    k === 'technical_seo' ? seoOf(x) : aiGivenOf(x);
   const grades: (keyof typeof GRADE_NAMES)[] = c.grade_deltas.length
     ? c.grade_deltas.map((g) => g.grade)
     : c.subject === 'crawler_access' && c.kind === 'opened' && !unscored(now, c)
@@ -480,7 +481,7 @@ function blockedHeadline(v: AccountView, window: readonly Change[], c: Change): 
     (x) => x.id !== c.id && x.subject === 'crawler_access' && x.kind === 'opened',
   );
   const cellOf = (k: 'technical_seo' | 'ai_readability', x: Check) =>
-    k === 'technical_seo' ? seoOf(x) : aiOf(x);
+    k === 'technical_seo' ? seoOf(x) : aiGivenOf(x);
   const gradeRow = (k: 'technical_seo' | 'ai_readability'): EvidenceRow[] => {
     const a = before ? cellOf(k, before) : null;
     const b = cellOf(k, now);
@@ -585,7 +586,8 @@ function regressedHeadline(v: AccountView, c: Change, fix: Fix, site: Site): Hea
   const { now, before } = checksOf(v, c);
   const r = regressedFixes(now.id, v.d.fix_events).get(fix.id)!;
   const move = before ? scoreMoves(now, before, c)[0] : undefined;
-  const cell = (x: Check) => (move ? (move.grade === 'technical_seo' ? seoOf(x) : aiOf(x)) : null);
+  const cell = (x: Check) =>
+    move ? (move.grade === 'technical_seo' ? seoOf(x) : aiGivenOf(x)) : null;
   const verified = v.d.fix_events.find(
     (e) => e.fix_id === fix.id && e.kind === 'verified' && e.at === r.verifiedAt,
   );
@@ -806,6 +808,7 @@ function doneHeadline(
   const seo = seoOf(check);
   const ai = aiOf(check);
   const fixes = fixesAsOf(v.d, check);
+  const total = liveFixCount(v, site.id, fixes);
   const top = fixes.find((f) => f.status !== 'verified_resolved');
   const minutes = top?.effort?.kind === 'minutes' ? top.effort.minutes : null;
   const nextCheck = nextCell(v, site, next);
@@ -815,13 +818,10 @@ function doneHeadline(
     title: COPY.headline.firstDone(
       [
         seo ? `${GRADE_NAMES.technical_seo} ${seo.letter}` : null,
-        ai ? `${GRADE_NAMES.ai_readability} ${ai.letter}` : null,
+        ai ? `${GRADE_NAMES.ai_readability} ${ai.estimated ? 'about ' : ''}${ai.letter}` : null,
       ].filter((x): x is string => x !== null),
     ),
-    lead: [
-      COPY.headline.found(fixes.length),
-      top ? COPY.headline.rankedFirst(top.title, minutes) : null,
-    ]
+    lead: [COPY.headline.found(total), top ? COPY.headline.rankedFirst(top.title, minutes) : null]
       .filter(Boolean)
       .join(' '),
     actions: top
@@ -839,12 +839,10 @@ function doneHeadline(
         ...(seo
           ? [{ label: GRADE_NAMES.technical_seo, value: `${seo.letter} ${seo.score}`, note: null }]
           : []),
-        ...(ai
-          ? [{ label: GRADE_NAMES.ai_readability, value: `${ai.letter} ${ai.score}`, note: null }]
-          : []),
+        ...(ai ? [{ label: GRADE_NAMES.ai_readability, value: gradeText(ai), note: null }] : []),
         {
           label: COPY.headline.fixesFound,
-          value: String(fixes.length),
+          value: String(total),
           note: COPY.headline.fixesNote,
         },
         ...(nextCheck ? [{ label: COPY.headline.nextCheck, value: nextCheck, note: null }] : []),
@@ -1170,8 +1168,9 @@ function deferredHeadline(
 }
 
 /**
- * The newest check in the past week that withheld its AI readability letter: why, in the result
- * page's own sentence, and each scored crawler's verdict in the access pill's words.
+ * The newest check in the past week that withheld its AI readability letter and shows no estimate:
+ * why, in the result page's own sentence, and each scored crawler's verdict in the access pill's
+ * words.
  */
 function aiWithheldHeadline(v: AccountView): HeadlineView | null {
   const t = instant(v.now);
@@ -1180,6 +1179,7 @@ function aiWithheldHeadline(v: AccountView): HeadlineView | null {
     .filter(
       (x): x is { site: Site; check: Check } =>
         !!x.check?.ai_readability?.withheld &&
+        aiOf(x.check) === null &&
         x.check.finished_at !== null &&
         t - instant(x.check.finished_at) < 7 * DAY_MS,
     )
@@ -1194,7 +1194,7 @@ function aiWithheldHeadline(v: AccountView): HeadlineView | null {
     meta: checkMeta(v, check),
     title: COPY.headline.noAiLetter(site.host),
     lead: [
-      aiWithheldSummary(check, scoredCrawlersMeasured(check.crawlers)),
+      aiWithheldLine(check),
       seo ? COPY.headline.seoIs(GRADE_NAMES.technical_seo, `${seo.letter} ${seo.score}`) : null,
     ]
       .filter(Boolean)
@@ -1313,8 +1313,9 @@ function headlineView(v: AccountView, raw: AccountDataset, next?: NextChecks): H
   if (withheld) return withheld;
   for (const { w } of windows) {
     for (const c of w.filter((x) => x.kind === 'resolved' && x.fix_id)) {
-      const fix = v.d.fixes.find((f) => f.id === c.fix_id)!;
-      if (standingProof(v.d, fix.id, v.now)) return provenHeadline(v, c, fix);
+      // Not found when the account's read left the fix out (`fixesLeftOut`).
+      const fix = v.d.fixes.find((f) => f.id === c.fix_id);
+      if (fix && standingProof(v.d, fix.id, v.now)) return provenHeadline(v, c, fix);
     }
   }
   return siteLimitHeadline(v) ?? seatHeadline(v) ?? quietHeadline(v);
@@ -1351,7 +1352,11 @@ function gettingStarted(v: AccountView, headline: HeadlineView): GettingStartedV
     {
       key: 'result',
       title: COPY_GS.readResult,
-      line: result ? COPY_GS.readDone(fixes.length) : first ? COPY_GS.readSoon : COPY_GS.readLater,
+      line: result
+        ? COPY_GS.readDone(liveFixCount(v, result.site_id, fixes))
+        : first
+          ? COPY_GS.readSoon
+          : COPY_GS.readLater,
       done: result !== undefined,
       action: null,
     },

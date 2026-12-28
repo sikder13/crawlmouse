@@ -490,6 +490,21 @@ export const ROWS = {
     chunk,
     rows: [],
   }),
+  // The staged save (20261224123154): a slice of one oversized row, `{}` in base64, and the state a
+  // save keeps between its calls. Service only.
+  persist_row_slices: (checkId: string, chunk: number): Row => ({
+    check_id: checkId,
+    collection: 'fixes',
+    row_index: 0,
+    chunk,
+    parts: ['e30='],
+    byte_length: 2,
+  }),
+  persist_state: (checkId: string): Row => ({
+    check_id: checkId,
+    grading_lineage_id: LINEAGE,
+    fetching_lineage_id: LINEAGE,
+  }),
   fix_email_requests: (id: string, fixId: string, accountId: string, seatId: string): Row => ({
     id,
     fix_id: fixId,
@@ -616,6 +631,8 @@ export const TABLES_RENDER_BUDGET: readonly NewTable[] = [
 ];
 /** The public table row 17's full-render migration creates. */
 export const TABLES_FULL_RENDER: readonly NewTable[] = ['full_render_uses'];
+/** The public tables the staged-persist migration (20261224123154) creates. */
+export const TABLES_STAGED_PERSIST: readonly NewTable[] = ['persist_row_slices', 'persist_state'];
 /** The tables 003 creates. */
 export const NEW_TABLES = (Object.keys(ROWS) as NewTable[])
   .filter(
@@ -630,7 +647,8 @@ export const NEW_TABLES = (Object.keys(ROWS) as NewTable[])
       !TABLES_038.includes(t) &&
       !TABLES_041.includes(t) &&
       !TABLES_RENDER_BUDGET.includes(t) &&
-      !TABLES_FULL_RENDER.includes(t),
+      !TABLES_FULL_RENDER.includes(t) &&
+      !TABLES_STAGED_PERSIST.includes(t),
   )
   .sort();
 /** Every public table 003, 006b, 008, 026b, 027b, 028, 029, 033, CC-38's and CC-41's migrations create. */
@@ -717,6 +735,11 @@ export async function seedWorld(db: Db, tag: string): Promise<World> {
     `select to_regclass('public.full_render_uses')::text as t`,
   );
   const withFullRender = fr[0]!.t !== null;
+  // Nor, migrated before the staged-persist migration, persist_state.
+  const { rows: ps } = await db.query<{ t: string | null }>(
+    `select to_regclass('public.persist_state')::text as t`,
+  );
+  const withStagedPersist = ps[0]!.t !== null;
   // A database migrated before 006d (the revert tests of 003 to 006c) has no identity columns.
   const { rows: identity } = await db.query<{ n: number }>(
     `select count(*)::int as n from pg_attribute
@@ -821,6 +844,24 @@ export async function seedWorld(db: Db, tag: string): Promise<World> {
         'persist_chunks',
         ROWS.persist_chunks(checkId, 0),
         { check_id: checkId, collection: 'link_edges', chunk: 0 },
+        scope,
+      );
+    }
+    if (withStagedPersist) {
+      await put(
+        'persist_row_slices',
+        ROWS.persist_row_slices(checkId, 0),
+        { check_id: checkId, collection: 'fixes', row_index: 0, chunk: 0 },
+        scope,
+      );
+      await put(
+        'persist_state',
+        {
+          ...ROWS.persist_state(checkId),
+          grading_lineage_id: lineage,
+          fetching_lineage_id: lineage,
+        },
+        { check_id: checkId },
         scope,
       );
     }

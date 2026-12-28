@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { runSqlFile } from './run-sql-file';
 
 /**
  * The daily render budget under real concurrency (migration 20261123000001). Run like
@@ -48,7 +49,7 @@ async function migrated(admin: Sql, name: string, edit: (sql: string) => string 
   await sql.unsafe(shim).simple();
   for (const f of migrationFiles()) {
     const text = readMigration(f);
-    await sql.unsafe(f === MIGRATION ? edit(text) : text).simple();
+    await runSqlFile(sql, f === MIGRATION ? edit(text) : text);
   }
   return sql;
 }

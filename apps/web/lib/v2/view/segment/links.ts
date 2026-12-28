@@ -2,13 +2,13 @@
  * Links and pages (row 5): the segment page's view, on the facts links-facts.ts reads from the
  * check's record, which the overview's door and the PDF read too.
  */
-import { findCheck } from '../../fixtures';
+import { findCheck, fixesAsOf } from '../../fixtures';
 import { count, plural } from '../../words';
 import type { DoorView } from '../result';
 import { segmentFrame, type SegmentFrame, type SegmentOptions } from './frame';
 import {
   ERRORS_HEADING,
-  HEADINGS_LINE,
+  headingsLine,
   linksFacts,
   type BasicsColumnView,
   type ErrorRowView,
@@ -93,7 +93,7 @@ export function linksView(
     redirects: { rows: f.redirects, empty: f.redirectsEmpty },
     titles: f.titles,
     descriptions: f.descriptions,
-    headings: HEADINGS_LINE,
+    headings: headingsLine(check, fixesAsOf(d, check)),
     keep: frame.keptUntil
       ? {
           title: `Keep this audit: an account re-checks the site monthly, and this page is rebuilt from each check.`,

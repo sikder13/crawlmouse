@@ -168,7 +168,7 @@ function Strip({ strip }: { strip: NonNullable<DashboardView['strip']> }) {
 function Changed({ data }: Props) {
   return (
     <Card as="section" className={shared.panel}>
-      <CardHead title="What changed, by site">
+      <CardHead large title="What changed, by site">
         <a href="/changes" className={shared.sub}>
           Full change log
         </a>
@@ -217,7 +217,7 @@ function History({ data }: Props) {
   const rows = data.crawlersByCheck ?? [];
   return (
     <Card as="section" className={shared.panel}>
-      <CardHead title={h.title}>
+      <CardHead large title={h.title}>
         {/* A line no check gave a score for is not drawn, so the legend does not name it (D-25). */}
         {h.points.some((p) => p.seo !== null) ? (
           <span className={styles.legend}>
@@ -291,7 +291,7 @@ function History({ data }: Props) {
 function CrawlersNow({ data }: Props) {
   return (
     <Card as="section" className={shared.panel}>
-      <CardHead title="Crawler access now" />
+      <CardHead large title="Crawler access now" />
       {data.crawlersSite ? (
         // Which site the two crawler panels read (D-09): the blocks on the others are listed apart.
         <div className={shared.note} data-v2-addition="" data-v2-crawlers-site="">
@@ -334,7 +334,7 @@ function BlockedElsewhere({ data }: Props) {
         // Every row is a blocking verdict, so the title's "blocked" is vouched for (FACTS I2).
         data-v2-verdicts={data.blockedElsewhere.map((b) => b.verdict).join(' ')}
       >
-        <CardHead title={data.blockedTitle} />
+        <CardHead large title={data.blockedTitle} />
         <Table
           // Like the dashboard's other tables: a shade shows only if a narrow screen overflows it.
           shade
@@ -372,7 +372,7 @@ function Sites({ data }: Props) {
   const { sites } = data;
   return (
     <Card as="section" className={shared.panel}>
-      <CardHead title="Sites">
+      <CardHead large title="Sites">
         <span className={shared.sub}>
           {sites.note}
           {sites.apart ? <span data-v2-addition="">{` · ${sites.apart}`}</span> : null}
@@ -461,7 +461,7 @@ function Earlier({ earlier }: { earlier: NonNullable<DashboardView['earlier']> }
 function TopFixes({ top }: { top: NonNullable<DashboardView['topFixes']> }) {
   return (
     <Card as="section" className={shared.panel}>
-      <CardHead title={top.title} />
+      <CardHead large title={top.title} />
       <Table
         shade
         label="Top fixes"
@@ -512,7 +512,7 @@ function Setup({ setup }: { setup: NonNullable<DashboardView['setup']> }) {
   const items = setup.items;
   return (
     <Card as="section" className={shared.panel}>
-      <CardHead title={setup.title} />
+      <CardHead large title={setup.title} />
       {items.length ? (
         <Table
           shade
@@ -582,7 +582,7 @@ function PaidBody({ data, notice }: Props & { notice?: NoticeView | null }) {
       <Notice notice={notice} />
       {data.startPro ? (
         <Card as="section" className={styles.startPro} data-v2-addition="">
-          <CardHead title={data.startPro.title} />
+          <CardHead large title={data.startPro.title} />
           <div className={styles.startBody}>
             <p>{data.startPro.body}</p>
             <div className={styles.startActions}>

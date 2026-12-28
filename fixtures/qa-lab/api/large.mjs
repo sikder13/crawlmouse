@@ -1,6 +1,6 @@
 /**
  * The large lab site: about 2,500 pages of an invented garden-supply business, rendered from the request
- * path by this one function rather than committed as files. `vercel.json` rewrites five hosts here, and
+ * path by this one function rather than committed as files. `vercel.json` rewrites six hosts here, and
  * they serve the same pages, differing only in how they answer:
  *
  *   large.lab.crawlmouse.com                at once
@@ -9,6 +9,12 @@
  *   large-throttle-bare.lab.crawlmouse.com  429 without Retry-After above the same rule
  *   large-crawl-slow.lab.crawlmouse.com     each HTML page after CRAWL_SLOW_DELAY_MS, so a check runs out
  *                                           of time before it reads the site (owner rule R1, note 046)
+ *   large-refuse.lab.crawlmouse.com         429 without Retry-After to every path but REFUSE_OPEN, so a
+ *                                           check is refused after the first few pages (S-614)
+ *
+ * THE REFUSE RULE. The path alone decides, by `refuses` below: no count, clock or client address is read.
+ * A path without its trailing slash is decided as the path with it, so a refused page is refused there too
+ * rather than redirected first.
  *
  * THE THROTTLE RULE. Requests are counted per client address and per host, in fixed windows of
  * THROTTLE_WINDOW_MS that start at whole multiples of ten seconds of Unix time. A request whose count in
@@ -32,6 +38,7 @@ export const HOSTS = {
   throttle: 'large-throttle.lab.crawlmouse.com',
   throttleBare: 'large-throttle-bare.lab.crawlmouse.com',
   crawlSlow: 'large-crawl-slow.lab.crawlmouse.com',
+  refuse: 'large-refuse.lab.crawlmouse.com',
 };
 const VARIANT = Object.fromEntries(Object.entries(HOSTS).map(([k, h]) => [h, k]));
 
@@ -41,6 +48,18 @@ export const CRAWL_SLOW_DELAY_MS = 4000;
 /** 18 in 10 s is 1.8 a second: a client at a steady 2 a second gets 429 on 2 requests in every 20. */
 export const THROTTLE_LIMIT = 18;
 export const THROTTLE_WINDOW_MS = 10_000;
+/** What the refuse host answers: its three files, the home page and five of the eight departments. */
+const REFUSE_OPEN = new Set([
+  '/robots.txt',
+  '/sitemap.xml',
+  '/style.css',
+  '/',
+  '/fruit-and-veg/',
+  '/flowers/',
+  '/trees-and-shrubs/',
+  '/houseplants/',
+  '/tools/',
+]);
 
 const NAME = 'Brackenmoor Garden Supply';
 const TOWN = 'Fennick Vale';
@@ -730,6 +749,12 @@ function resolve(path, host) {
 
 // ── Answering ─────────────────────────────────────────────────────────────────────────────────────
 
+/** Whether the refuse host refuses a path. An empty path is refused, not read as `/` without its slash. */
+const refuses = (path) =>
+  typeof path !== 'string' ||
+  path === '' ||
+  !(REFUSE_OPEN.has(path) || REFUSE_OPEN.has(`${path}/`));
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const hashClient = (address) =>
   createHash('sha256').update(String(address)).digest('hex').slice(0, 16);
@@ -770,6 +795,8 @@ export function createLab({
     if (throttles) ({ window, n } = count(`${host} ${hashed}`, t));
     if (!variant) {
       out = { status: 404, headers: { 'content-type': HTML }, body: NOT_FOUND };
+    } else if (variant === 'refuse' && refuses(path)) {
+      out = { status: 429, headers: { 'content-type': HTML }, body: TOO_MANY };
     } else if (throttles && n > THROTTLE_LIMIT) {
       out = { status: 429, headers: { 'content-type': HTML }, body: TOO_MANY };
       if (variant === 'throttle') {

@@ -1,5 +1,5 @@
 /**
- * The large lab site (fixtures/qa-lab/api/large.mjs): about 2,500 pages rendered by one function, on four
+ * The large lab site (fixtures/qa-lab/api/large.mjs): about 2,500 pages rendered by one function, on six
  * hosts that differ only in how they answer. The walk below reads the HTML the function serves, not its
  * page list, so the page list is checked against what a crawler following links would find.
  */
@@ -23,6 +23,7 @@ interface Answer {
 }
 type Lab = { answer: (r: { host: string; path: unknown; client: string }) => Promise<Answer> };
 
+/** The hosts that serve every page. The refusing host (HOSTS.refuse) serves a few and has its own tests. */
 const ALL_HOSTS: string[] = [
   HOSTS.fast,
   HOSTS.slow,
@@ -379,6 +380,138 @@ describe('the large lab site: how each host answers', () => {
   });
 });
 
+// S-614: a site that refuses our crawler after the first few pages. The lists are written out by hand, not
+// read from the function.
+describe('the large lab site: the host that refuses by path', () => {
+  const HOST = 'large-refuse.lab.crawlmouse.com';
+  const FILES = ['/robots.txt', '/sitemap.xml', '/style.css'];
+  const OPEN_PAGES = [
+    '/',
+    '/fruit-and-veg/',
+    '/flowers/',
+    '/trees-and-shrubs/',
+    '/houseplants/',
+    '/tools/',
+  ];
+  const ask = (l: Lab, path: unknown, client = 'c', host = HOST) =>
+    l.answer({ host, path, client });
+
+  it('answers its three files and six open pages 200, with what the fast host serves', async () => {
+    expect(HOSTS.refuse).toBe(HOST);
+    for (const path of [...FILES, ...OPEN_PAGES]) {
+      const l = lab();
+      const out = await ask(l, path);
+      const fast = await ask(lab(), path, 'c', HOSTS.fast);
+      expect([path, out.status, l.waits]).toEqual([path, 200, []]);
+      expect(out.headers, path).toEqual(fast.headers);
+      expect(out.body.replaceAll(HOST, 'HOST'), path).toBe(
+        fast.body.replaceAll(HOSTS.fast, 'HOST'),
+      );
+    }
+  });
+
+  it('answers every other page 429 with no Retry-After, with or without its trailing slash', async () => {
+    const refused = (paths() as string[]).filter((p) => !OPEN_PAGES.includes(p));
+    expect(refused).toEqual(
+      expect.arrayContaining(['/flowers/annuals/', '/about/', '/topics/', '/lawn-care/']),
+    );
+    expect(refused.length).toBe((paths() as string[]).length - OPEN_PAGES.length);
+    const l = lab();
+    for (const page of refused) {
+      for (const path of [page, page.slice(0, -1)]) {
+        const out = await ask(l, path);
+        expect([path, out.status]).toEqual([path, 429]);
+        expect(Object.keys(out.headers), path).toEqual(['content-type']);
+      }
+    }
+  });
+
+  it('answers 429 to a path that names no page, and to an odd spelling of an open one', async () => {
+    for (const path of [
+      '/no-such-page/',
+      '/no-such-page',
+      '/index.html',
+      '/flowers//',
+      '//flowers/',
+      '/Flowers/',
+      '/robots.txt/',
+      'flowers/',
+      '',
+      null,
+      undefined,
+      ['/'],
+    ]) {
+      const out = await ask(lab(), path);
+      expect([String(path), out.status, 'retry-after' in out.headers]).toEqual([
+        String(path),
+        429,
+        false,
+      ]);
+    }
+  });
+
+  it('redirects an open page asked for without its trailing slash (308), and never a refused one', async () => {
+    for (const page of OPEN_PAGES.filter((p) => p !== '/')) {
+      const out = await ask(lab(), page.slice(0, -1));
+      expect([out.status, out.headers.location]).toEqual([308, page]);
+    }
+    for (const path of ['/flowers/annuals', '/about', '/lawn-care']) {
+      const out = await ask(lab(), path);
+      expect([path, out.status, out.headers.location]).toEqual([path, 429, undefined]);
+    }
+  });
+
+  it('decides on the path alone: the same answer on a retry, at any pace, from any address', async () => {
+    const l = lab();
+    const seen = new Map<string, Set<number>>();
+    // 40 rounds: the first 20 inside one throttle window, the rest an hour apart, from three addresses.
+    for (let i = 0; i < 40; i++) {
+      l.at(i < 20 ? T0 + i * 100 : T0 + i * 3_600_000);
+      for (const path of ['/', '/tools/', '/robots.txt', '/flowers/annuals/', '/about']) {
+        const out = await ask(l, path, `198.51.100.${i % 3}`);
+        seen.set(path, (seen.get(path) ?? new Set()).add(out.status));
+        expect('retry-after' in out.headers).toBe(false);
+      }
+    }
+    expect([...seen].map(([path, statuses]) => [path, [...statuses]])).toEqual([
+      ['/', [200]],
+      ['/tools/', [200]],
+      ['/robots.txt', [200]],
+      ['/flowers/annuals/', [429]],
+      ['/about', [429]],
+    ]);
+    // It counts nothing, so its log lines carry no count, limit or window.
+    for (const line of l.lines) {
+      expect(JSON.parse(line)).toMatchObject({
+        host: HOST,
+        variant: 'refuse',
+        count: null,
+        limit: null,
+        window: null,
+        retryAfter: null,
+      });
+    }
+  });
+
+  it('leaves the other large hosts’ answers to the same paths as they were', async () => {
+    expect(ALL_HOSTS).toEqual([
+      'large.lab.crawlmouse.com',
+      'large-slow.lab.crawlmouse.com',
+      'large-throttle.lab.crawlmouse.com',
+      'large-throttle-bare.lab.crawlmouse.com',
+      'large-crawl-slow.lab.crawlmouse.com',
+    ]);
+    for (const host of ALL_HOSTS) {
+      const status = async (path: string) => (await ask(lab(), path, 'c', host)).status;
+      for (const path of [...FILES, ...OPEN_PAGES, '/flowers/annuals/', '/about/', '/lawn-care/']) {
+        expect([host, path, await status(path)]).toEqual([host, path, 200]);
+      }
+      expect([host, await status('/flowers/annuals')]).toEqual([host, 308]);
+      expect([host, await status('/no-such-page/')]).toEqual([host, 404]);
+    }
+  });
+});
+
 describe('the large lab site: the function Vercel calls', () => {
   afterEach(() => vi.restoreAllMocks());
 
@@ -416,6 +549,16 @@ describe('the large lab site: the function Vercel calls', () => {
       createHash('sha256').update('203.0.113.9').digest('hex').slice(0, 16),
     );
     expect(entry).toMatchObject({ host: HOSTS.fast, path: '/about/', status: 200 });
+  });
+
+  it('sends the refusing host’s 429 with no Retry-After header', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    const res = await call({ host: HOSTS.refuse }, '/api/large?path=/flowers/annuals/');
+    expect(res.statusCode).toBe(429);
+    expect(res.headers).toEqual({
+      'content-type': 'text/html; charset=utf-8',
+      'cache-control': 'no-store',
+    });
   });
 
   it('answers 404 to a host it does not serve, with a line logged', async () => {

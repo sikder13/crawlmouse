@@ -13,7 +13,9 @@ import { LOG_IN } from '../../footer-links';
 import { ACCOUNT_NAV } from '../../../../lib/v2/view/account-actions';
 import { MapSvg } from '../../map/MapSvg';
 import type { DoorView, GradeView, ResultView } from '../../../../lib/v2/view/result';
+import { hasTextShare } from '../../../../lib/v2/view/text-share';
 import type { DecisionView, EvidenceView } from '../../../../lib/v2/view/decision';
+import { ESTIMATED } from '../../../../lib/v2/view/ai-estimate';
 import { capitalise, count, numberWord, plural } from '../../../../lib/v2/words';
 import { findingOfDoor } from '../../../analytics/funnel-props';
 import { AuditLink, AuditLinkWords, UpgradeButton, UpgradePromptShown } from './AuditPage';
@@ -21,7 +23,8 @@ import { FindingFold } from './FindingFold';
 import { KeepBar } from './KeepBar';
 import { ReportActions } from './ReportActions';
 import { FixText } from '../segment/FixText';
-import { BARE_FIGURE } from '../segment/SegmentParts';
+import { BARE_FIGURE, RecommendationTag } from '../segment/SegmentParts';
+import { EXPERIMENTAL } from '../../../../lib/v2/view/segment/fixes';
 import layout from '../../layout.module.css';
 import styles from './ResultScreen.module.css';
 
@@ -143,6 +146,11 @@ function GradeCard({ g }: { g: GradeView }) {
               {g.letter}
             </span>
             <span className={styles.gapScore}>{g.score} / 100</span>
+            {g.estimated ? (
+              <span className={styles.tag} data-v2-grade-estimated="">
+                {ESTIMATED}
+              </span>
+            ) : null}
           </div>
           <div className={styles.gapBar} aria-hidden="true">
             <i style={{ width: `${Math.max(0, Math.min(100, g.score))}%` }} />
@@ -176,6 +184,7 @@ export function ResultScreen({
 }) {
   const { grades, first, doors, fixes, map, crawlers } = data;
   const kept = data.keptUntil === null;
+  const textShown = crawlers !== null && hasTextShare(crawlers);
 
   return (
     <ResultShell
@@ -235,9 +244,7 @@ export function ResultScreen({
                 {capitalise(numberWord(fixes.total))} {plural(fixes.total, 'fix', 'fixes')}, largest
                 effect first
               </Heading>
-              <span className={styles.secNote}>
-                {fixes.open} open free{fixes.pro ? ` · ${fixes.pro} with Pro` : ''}
-              </span>
+              <span className={styles.secNote}>{fixes.summary}</span>
             </div>
             <Table
               label={`${capitalise(numberWord(fixes.total))} ${plural(fixes.total, 'fix', 'fixes')}, largest effect first`}
@@ -249,12 +256,12 @@ export function ResultScreen({
                 { header: 'Effort', muted: true },
                 { header: 'Open', numeric: true },
               ]}
-              rows={fixes.rows.map((f, i) => ({
+              rows={fixes.rows.map((f) => ({
                 key: f.key,
                 muted: !f.open,
                 cells: [
                   <span key="n" className={styles.rank}>
-                    {f.count > 1 ? `${i + 1}–${i + f.count}` : i + 1}
+                    {f.place}
                   </span>,
                   <span key="t">
                     <FixText text={f.title} />
@@ -262,6 +269,15 @@ export function ResultScreen({
                     {f.scope ? (
                       <>
                         , <span className={layout.mut}>{f.scope}</span>
+                      </>
+                    ) : null}
+                    {f.experimental ? (
+                      <>
+                        {' '}
+                        <RecommendationTag
+                          r={EXPERIMENTAL}
+                          count={f.count > 1 ? f.experimental : undefined}
+                        />
                       </>
                     ) : null}
                   </span>,
@@ -353,8 +369,7 @@ export function ResultScreen({
               {first.title}
             </Heading>
             <p className={styles.why}>{first.body}</p>
-            <Evidence evidence={first.evidence} />
-            {first.steps ? <pre className={styles.steps}>{first.steps}</pre> : null}
+            <CheckFold evidence={first.evidence} steps={first.steps} />
             <FindingControls href={first.href} />
             <div className={`${layout.row} ${styles.actions}`}>
               <Button variant="primary" href={first.confirm.recheck.href}>
@@ -389,9 +404,8 @@ export function ResultScreen({
           <p className={styles.why}>
             <FixText text={first.body} />
           </p>
-          <Evidence evidence={first.evidence} />
-          {/* d1/092: fix 1 in full on the overview, its steps and check as the section page shows them. */}
-          {first.steps ? <pre className={styles.steps}>{first.steps}</pre> : null}
+          {/* The fix in plain words first; its evidence, steps and check are one press away. */}
+          <CheckFold evidence={first.evidence} steps={first.steps} />
           <FindingControls href={first.href} />
           <div className={`${layout.row} ${styles.actions}`}>
             {/* d1/092: the one orange element is the free fix's "Copy as a prompt". */}
@@ -476,7 +490,7 @@ export function ResultScreen({
                 { header: 'Counts towards', muted: true },
                 { header: 'Verdict' },
                 { header: 'Status', numeric: true, mono: true },
-                { header: 'Text it can read', numeric: true, mono: true },
+                ...(textShown ? [{ header: 'Text it can read', numeric: true, mono: true }] : []),
               ]}
               rows={crawlers.map((c) => ({
                 key: c.ua,
@@ -485,10 +499,15 @@ export function ResultScreen({
                   c.group,
                   <VerdictCell key="v" verdict={c.verdict} evidence={c.evidence} />,
                   c.status,
-                  c.text,
+                  ...(textShown ? [c.text] : []),
                 ],
               }))}
             />
+            {data.textLine ? (
+              <p className={styles.tableLine} data-v2-text-line="">
+                {data.textLine}
+              </p>
+            ) : null}
           </Card>
         </div>
       ) : null}
@@ -510,7 +529,7 @@ export function ResultScreen({
                 : `, ${count(map.orphans)} ${plural(map.orphans, 'orphan', 'orphans')}`}
               . Select any page to see what links to it, what it links to, and which crawlers can
               reach it.
-              {map.nodes
+              {map.nodes || map.dot
                 ? ''
                 : ' No drawing was stored with this audit; the map is laid out when it opens.'}
             </div>
@@ -537,23 +556,24 @@ export function ResultScreen({
 
 /**
  * The overview's headline (d1/092): how AI search reads the site, from the AI readability letter.
- * When that grade is withheld it says the audit finished instead; it names nothing the data does
- * not hold (§10).
+ * An estimated letter is said to be "about" that letter. When the grade is withheld it says the
+ * audit finished instead; it names nothing the data does not hold (§10). A site whose one page read
+ * is empty until JavaScript runs is told that, whatever its grade.
  */
-export function headline(data: Pick<ResultView, 'domain' | 'grades'>): string {
+export function headline(data: Pick<ResultView, 'domain' | 'grades' | 'emptyPage'>): string {
+  if (data.emptyPage) {
+    return `AI crawlers see an empty page on ${data.domain}.`;
+  }
   const ai = data.grades[1];
   if (ai.withheld || ai.letter === null) return `The audit of ${data.domain} finished.`;
   const article = /^[AEF]/.test(ai.letter) ? 'an' : 'a';
-  return `AI search reads ${data.domain} as ${article} ${ai.letter}.`;
+  return `AI search reads ${data.domain} as ${ai.estimated ? 'about ' : ''}${article} ${ai.letter}.`;
 }
 
-/** The words of the first screen's finding controls (S-12). */
+/** The words of the first screen's finding control (S-12) and of the fold above it. */
 export const FINDING_CONTROLS = {
   ticket: 'Open ticket',
-  intentional: 'Mark as intentional',
-  retest: 'Retest',
-  /** Neither marking nor retesting has a route yet; the controls say so rather than do nothing. */
-  waiting: 'Marking as intentional and retesting are not available yet.',
+  check: 'Show the check',
 } as const;
 
 /**
@@ -603,9 +623,21 @@ function Evidence({ evidence }: { evidence: EvidenceView | null }) {
 }
 
 /**
- * S-12: the top finding's next controls. Open ticket goes to the finding's page; marking it as
- * intentional and retesting are drawn disabled, with a line saying they are not available yet.
+ * What the check recorded of the top finding and the packet's steps, with the exact check in them,
+ * closed until the reader opens it. Nothing when the fix has neither.
  */
+function CheckFold({ evidence, steps }: { evidence: EvidenceView | null; steps: string | null }) {
+  if (!evidence && !steps) return null;
+  return (
+    <details className={styles.checkFold} data-v2-addition="" data-v2-check-fold="">
+      <summary>{FINDING_CONTROLS.check}</summary>
+      <Evidence evidence={evidence} />
+      {steps ? <pre className={styles.steps}>{steps}</pre> : null}
+    </details>
+  );
+}
+
+/** S-12: the top finding's next control. Open ticket goes to the finding's page. */
 function FindingControls({ href }: { href: string }) {
   return (
     <div className={styles.controls} data-v2-addition="" data-v2-finding-controls="">
@@ -613,14 +645,7 @@ function FindingControls({ href }: { href: string }) {
         <Button size="sm" href={href}>
           {FINDING_CONTROLS.ticket}
         </Button>
-        <Button size="sm" variant="quiet" disabled>
-          {FINDING_CONTROLS.intentional}
-        </Button>
-        <Button size="sm" variant="quiet" disabled>
-          {FINDING_CONTROLS.retest}
-        </Button>
       </div>
-      <p className={styles.decisionNote}>{FINDING_CONTROLS.waiting}</p>
     </div>
   );
 }

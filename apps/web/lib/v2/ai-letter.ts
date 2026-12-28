@@ -7,7 +7,7 @@
  *
  * This switch decides how the letter is computed; whether the letter is shown at all is the `ai_letter`
  * feature's (lib/feature-switch.ts, V2_HIDE_FEATURES). Read where the grade version is read: when a
- * check is requested and when it is built. On for the value `1` only, whitespace ignored, like
+ * check is requested, and not when it is built (readable-point.ts). On for the value `1` only, whitespace ignored, like
  * CRAWL_PAUSED. Vercel applies a change on the next deployment. Not a NEXT_PUBLIC_ variable.
  */
 type Env = Readonly<Record<string, string | undefined>>;

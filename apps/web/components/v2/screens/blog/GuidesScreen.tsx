@@ -42,7 +42,7 @@ export function GuidesScreen({ topics, ld }: { topics: readonly GuideTopic[]; ld
             </div>
             <ul className={styles.rows}>
               {posts.map((post) => (
-                <li key={post.slug} className={`${styles.row} ${styles.lift}`}>
+                <li key={post.slug} className={`${styles.row} ${styles.linkCard}`}>
                   <Link
                     href={`/blog/${post.slug}` as Route}
                     className={`${styles.guideLink} ${styles.cover}`}

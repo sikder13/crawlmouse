@@ -34,8 +34,17 @@ export function ShellMenu({ railId }: { railId: string }) {
       setOpen(false);
       button.current?.focus();
     };
+    // A rail link changes page without reloading the document, so the menu closes itself: the link
+    // to the page the reader is already on would otherwise leave it open over that page.
+    const onRail = (e: MouseEvent) => {
+      if ((e.target as Element).closest('a')) setOpen(false);
+    };
     document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
+    rail?.addEventListener('click', onRail);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      rail?.removeEventListener('click', onRail);
+    };
   }, [open, railId]);
 
   return (

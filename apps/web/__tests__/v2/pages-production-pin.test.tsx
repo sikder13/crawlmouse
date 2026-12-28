@@ -5,7 +5,8 @@
  *
  * The fixture is production read signed out (`scripts/pages-production-capture.mjs`; its header
  * says what each field is). It records the commit production reported and the time, so a failure
- * after production changes reads as "re-capture", not as a regression here.
+ * after production changes reads as "re-capture", not as a regression here. One value was edited by
+ * hand since: issue #613 took " in seconds" out of the default description, which /status inherits.
  *
  * This branch's side: the route module's metadata with the root layout's filling what the page
  * leaves unset (`headFromMetadata`, as the SEO page tests read it), the page rendered to static

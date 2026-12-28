@@ -57,11 +57,15 @@ export {
   READABLE_FLOOR,
   READABLE_POINT_GRADE_VERSION,
 } from './build/readable-point.js';
-// The AI-letter switch (CTO notes 058 and 061): the version a check is created at under both switches.
+// The AI-letter switch (CTO notes 058 and 061) and the fair-rules switch (issue #595): the version a
+// check is created at under every switch.
 export {
   AI_LETTER_GRADE_VERSION,
+  FAIR_RULES_GRADE_VERSION,
+  GRADE_VERSIONS,
   gradeVersionOf,
   isAiLetter,
+  isFairRules,
   READABLE_POINT_AI_LETTER_GRADE_VERSION,
 } from './build/grade-versions.js';
 // The AI letter from Access, Readable and Signals, for a view that shows a stored example's letter.

@@ -12,9 +12,11 @@ import type {
 import type { FailureReason } from '../../../../../../inngest/check-events';
 import type { ReapedCheck } from '../../../../../../inngest/check-reaper';
 import { isCrawlPaused } from '../../../crawl-pause';
+import { BIG_AUDITS_AT_ONCE } from '../big-audits';
+import { othersRunning, placeInLine } from '../big-line';
 import { discoverSeeds } from '../discover';
 import { putJson } from '../evidence';
-import { REAP_AFTER_S, RESUME_GRACE_S } from '../limits';
+import { LARGE_CHECK_ABOVE, REAP_AFTER_S, RESUME_GRACE_S } from '../limits';
 import { homepageOf } from '../request';
 import type { PipelineStore } from '../store';
 import type { StepDeps } from './deps';
@@ -31,10 +33,20 @@ export function lifecycleSteps(
     /**
      * CRAWL_PAUSED first (v1's rule, Q12), then `claim_check`. `at` is this attempt's time; the first
      * attempt's is the time plan's zero. A claimed check's site is read back from the database.
+     *
+     * A big check is claimed only while it has a place (big-line.ts); without one it stays queued,
+     * `in_line`. The count and the claim are two statements, so the count is read again after the
+     * claim: a check that finds BIG_AUDITS_AT_ONCE others running puts itself back in line. Of checks
+     * claimed at one moment the last to read sees the rest, so no more than that stay running.
      */
     async claim(event, { runId, startedAt }) {
       const at = deps.now();
       if (isCrawlPaused(deps.env)) return { outcome: 'paused', at };
+      const big = event.pageCap > LARGE_CHECK_ABOVE;
+      if (big && placeInLine(await deps.store.openChecks(), event.checkId, at) !== null) {
+        await deps.store.stayQueued(event.checkId, iso(at));
+        return { outcome: 'in_line', at };
+      }
       const elapsed = startedAt === null ? 0 : at - startedAt;
       const outcome = await deps.store.claim(
         event.checkId,
@@ -42,6 +54,14 @@ export function lifecycleSteps(
         progressOf('robots_and_sitemap', NOTHING_YET, elapsed),
       );
       if (outcome !== 'claimed') return { outcome, at };
+      if (
+        big &&
+        othersRunning(await deps.store.openChecks(), event.checkId) >= BIG_AUDITS_AT_ONCE
+      ) {
+        // Not requeued: it was cancelled since the claim.
+        const back = await deps.store.requeue(event.checkId, runId, iso(at));
+        return { outcome: back ? 'in_line' : 'gone', at };
+      }
       return { outcome, at, site: await claimedSite(deps.store, event.checkId) };
     },
 
@@ -65,10 +85,10 @@ export function lifecycleSteps(
 
     /**
      * F-260: the check queued again for its one retry, by the run that claimed it; then the first
-     * run's stored batch results removed, named from its batch rows as expiry and the purge name a
-     * check's objects (keep.ts `objectNames`), and only then the rows deleted. Nothing is removed for a
-     * check that is another run's or has ended. A retried step finds the check queued with no run and
-     * the rows that are left, and removes again.
+     * run's stored batch results and the planning summary of them removed, named from its batch rows
+     * as expiry and the purge name a check's objects (keep.ts `objectNames`), and only then the rows
+     * deleted. Nothing is removed for a check that is another run's or has ended. A retried step finds
+     * the check queued with no run and the rows that are left, and removes again.
      */
     async requeue(event, runId) {
       if (!(await deps.store.requeue(event.checkId, runId, iso(deps.now())))) {
@@ -76,7 +96,10 @@ export function lifecycleSteps(
       }
       const rows = await deps.store.batches(event.checkId);
       if (rows.length > 0) {
-        await deps.evidence.remove(rows.map((r) => pathOf(event, `batch-${r.batch}`)));
+        await deps.evidence.remove([
+          ...rows.map((r) => pathOf(event, `batch-${r.batch}`)),
+          pathOf(event, 'crawl-plan'),
+        ]);
       }
       await deps.store.deleteBatches(event.checkId);
       return { requeued: true };

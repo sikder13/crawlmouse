@@ -94,6 +94,9 @@ type Events = {
   // A visitor asked to be told when a check ends (CC-22b). CC-28's mailer handles it; the address
   // stays in checks.notify_email and is not in the event.
   'check.notify_requested': { data: CheckNotifyRequested };
+  // Issue #529: a visitor who was told of the day-2 follow-up left an address on an audit nobody
+  // keeps (follow-up.ts). Names the check only; the address is in no event.
+  'follow_up.requested': { data: { checkId: string } };
   // Row 18: for a member's change of a site's competitor list (the site edit route is to send it);
   // competitors.ts audits the list against the site's latest ended check. Names the site only.
   'competitors.requested': { data: { siteId: string } };

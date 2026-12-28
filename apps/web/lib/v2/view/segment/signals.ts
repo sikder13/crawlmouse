@@ -10,6 +10,7 @@ import { findCheck } from '../../fixtures';
 import { percent, testedAt } from '../../format';
 import { isAi, isAllowed } from '../../sentences';
 import { numberWord } from '../../words';
+import { aiOf, gradeDots } from '../checks';
 import type { DoorView } from '../result';
 import { countingWords } from './signal-count';
 import { RECOMMENDATION_LABELS, type RecommendationView } from './fixes';
@@ -200,7 +201,7 @@ function competitorOf(
 ): CompetitorView {
   const ai = check.crawlers.filter(isAi);
   const seo = check.technical_seo;
-  const air = check.ai_readability;
+  const air = aiOf(check);
   const own = {
     seo: seo?.score ?? null,
     read: check.without_js?.site_text_share ?? null,
@@ -244,7 +245,7 @@ function competitorOf(
       },
       {
         measure: 'AI readability',
-        own: air && !air.withheld ? `${air.grade} · ${air.total}` : 'withheld',
+        own: air ? gradeDots(air) : 'withheld',
         theirs: held
           ? 'with Pro'
           : c.ai_readability

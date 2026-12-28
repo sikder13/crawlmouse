@@ -37,6 +37,9 @@ const READ_SCOPE: Record<string, ReadScope> = {
   measurement_lineages: 'signed_in',
   crawl_batches: 'none',
   persist_chunks: 'none',
+  // The staged save's slices and state (20261224123154). Service only.
+  persist_row_slices: 'none',
+  persist_state: 'none',
   sites: 'site',
   checks: 'site',
   page_results: 'site',

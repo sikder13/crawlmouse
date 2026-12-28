@@ -1,7 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { AI_LETTER_OUT_OF } from './ai-letter.js';
-import { gradeVersionOf } from './grade-versions.js';
+import { MIN_READ_SHARE } from '../grade/declarations.js';
+import { SHARED_HOME_PAGES } from '../packets/by-type/canonical-mismatch.js';
+import { OPEN_FIX_MAX_RENDERS, REPLACEMENT_MAX_RENDERS } from '../render/group-sample.js';
+import { FAIR_RULES_GRADE_VERSION, gradeVersionOf } from './grade-versions.js';
 import { READABLE_FLOOR, READABLE_POINT_GRADE_VERSION } from './readable-point.js';
 import { renderBuildSpec, SPEC_URL } from './spec.js';
 
@@ -43,9 +46,22 @@ describe('the AI-letter grade versions (CTO notes 058 and 061)', () => {
   });
 });
 
+describe('the fair-rules grade version (issue #595)', () => {
+  it('is documented with the switch, the version and each bound the code holds', () => {
+    const spec = renderBuildSpec();
+    expect(spec).toContain('## The fair-rules grade version\n');
+    expect(spec).toContain('V2_FAIR_RULES');
+    expect(spec).toContain(`is graded at \`${FAIR_RULES_GRADE_VERSION}\``);
+    expect(spec).toContain(`${MIN_READ_SHARE * 100}% or more of the graded pages`);
+    expect(spec).toContain(`${SHARED_HOME_PAGES} or more crawled pages`);
+    expect(spec).toContain(`at most ${OPEN_FIX_MAX_RENDERS} renders`);
+    expect(spec).toContain(`up to ${REPLACEMENT_MAX_RENDERS} more pages`);
+  });
+});
+
 const SETTINGS = [
-  { readablePoint: false, aiLetter: false },
-  { readablePoint: true, aiLetter: false },
-  { readablePoint: false, aiLetter: true },
-  { readablePoint: true, aiLetter: true },
+  { readablePoint: false, aiLetter: false, fairRules: false },
+  { readablePoint: true, aiLetter: false, fairRules: false },
+  { readablePoint: false, aiLetter: true, fairRules: false },
+  { readablePoint: true, aiLetter: true, fairRules: false },
 ];

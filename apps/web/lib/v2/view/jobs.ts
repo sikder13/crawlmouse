@@ -6,6 +6,7 @@
 import type { Check } from '@crawlmouse/types/v2';
 import type { ViewDataset } from '../dataset-lookups';
 import { jobsOfRow } from '../pipeline/rows';
+import { count } from '../words';
 
 export type Jobs = { crawl: boolean; crawler_tests: boolean };
 
@@ -142,6 +143,39 @@ export function linesOfJobs(
       finish: paused ? null : finishOf(j, clock),
     };
   });
+}
+
+/**
+ * The stored jobs with the crawl's count as the running page draws it above ("Pages read"): the row is
+ * read again on an interval, so its own count lags the stream's. The total is never below the count.
+ * A crawl the row says is done keeps its final count, unless the page has already drawn a higher one.
+ */
+export function withPagesRead(
+  jobs: NonNullable<NonNullable<Check['progress']>['jobs']>,
+  pages: number,
+): typeof jobs {
+  const { state, total } = jobs.crawl;
+  const done = state === 'done' ? Math.max(jobs.crawl.done, pages) : pages;
+  return {
+    ...jobs,
+    crawl: { ...jobs.crawl, done, total: total === null ? null : Math.max(total, done) },
+  };
+}
+
+/**
+ * An ended check's job as one sentence. A crawl that stopped at its page cap did what the plan allows,
+ * so it is neither "done" nor "not finished", whatever `coverage.jobs` recorded: "Crawl: stopped at
+ * the 500-page limit, 500 of 12,901 pages", with the cap the check stored. Every other line reads as
+ * `jobSentence`.
+ */
+export function endedJobSentence(
+  l: JobLine,
+  stopped: NonNullable<Check['coverage']>['stopped'],
+): string {
+  if (l.job !== 'crawl' || !stopped?.at_cap) return jobSentence(l);
+  const { page_cap: cap } = stopped;
+  const pages = l.count?.replace(/\d+/g, (n) => count(Number(n)));
+  return [`${l.label}: stopped at the ${count(cap)}-page limit`, pages].filter(Boolean).join(', ');
 }
 
 /** A job line as one sentence: "Crawl: running, 21 of 38 pages, expected by 15:42 UTC". */

@@ -278,6 +278,7 @@ describe('the finders see what they claim to see', () => {
       'app/api/sites/[id]/alert-rules/route.ts',
       'app/api/sites/[id]/checks/route.ts',
       'app/api/sites/[id]/route.ts',
+      'app/api/sites/[id]/status/route.ts',
       'app/api/sites/route.ts',
       'app/api/unsubscribe/route.ts',
       'app/api/webhooks/stripe-account/route.ts',

@@ -2,6 +2,7 @@ import { Button } from '../../Button';
 import { Card } from '../../Card';
 import { Heading } from '../../Heading';
 import { ScrollRegion } from '../../ScrollRegion';
+import { StatusPill } from '../../StatusPill';
 import { Table } from '../../Table';
 import { MapSvg } from '../../map/MapSvg';
 import { hasPacketToCopy } from '../../../../lib/v2/view/no-packet';
@@ -53,9 +54,106 @@ function LinkMap({ map }: { map: StructureMapView }) {
   );
 }
 
+/** What a row read, then the pages it names; those the sitemap leaves out are links, one a line. */
+function IndexingFound({ row }: { row: StructureView['indexing']['rows'][number] }) {
+  const { found, pages, leftOut } = row;
+  const list = (links: NonNullable<typeof leftOut>['shown']) => (
+    <ul className={own.leftOut}>
+      {links.map((l, i) => (
+        <li key={`${i} ${l.href}`}>
+          <a href={l.href} target="_blank" rel="noreferrer">
+            {l.path}
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+  return (
+    <div>
+      {found}
+      {pages ? <div className={own.indexingPages}>{pages}</div> : null}
+      {leftOut ? (
+        <>
+          <div className={own.leftOutLabel}>Not in the sitemap:</div>
+          {list(leftOut.shown)}
+          {leftOut.more ? (
+            <details className={own.leftOutMore}>
+              <summary>{leftOut.more}</summary>
+              <div>
+                {list(leftOut.rest)}
+                {leftOut.unlisted ? (
+                  <div className={own.leftOutLabel}>{leftOut.unlisted}</div>
+                ) : null}
+              </div>
+            </details>
+          ) : null}
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * What can keep a page out of search (issue #532), in the orphan table's style: each check with its
+ * next step, or "Nothing to do." once when all pass. A row's cells stack on a phone.
+ */
+function Indexing({ data }: { data: StructureView['indexing'] }) {
+  const steps = data.summary === null;
+  return (
+    <Card as="section" className={styles.panel}>
+      <div className={`${layout.row} ${styles.hd}`}>
+        <div>
+          <Heading level={2} size="s">
+            {data.heading}
+          </Heading>
+          <div className={styles.sub}>{data.sub}</div>
+          {data.summary ? <p className={own.indexingSummary}>{data.summary}</p> : null}
+        </div>
+      </div>
+      <Table
+        label="Indexing checks"
+        roles
+        className={own.indexing}
+        columns={[
+          { header: 'Check' },
+          { header: 'Status' },
+          { header: 'What the audit read' },
+          ...(steps ? [{ header: 'Next step' }] : []),
+        ]}
+        rows={data.rows.map((r) => ({
+          key: r.key,
+          cells: [
+            r.name,
+            <StatusPill key="s" state={r.status.state}>
+              {r.status.label}
+            </StatusPill>,
+            <IndexingFound key="f" row={r} />,
+            ...(steps
+              ? [
+                  r.next === null ? (
+                    <span key="n" className={own.noNext}>
+                      —
+                    </span>
+                  ) : (
+                    <div key="n">
+                      <span className={own.cellName} aria-hidden="true">
+                        Next step
+                      </span>
+                      {r.next}
+                    </div>
+                  ),
+                ]
+              : []),
+          ],
+        }))}
+      />
+    </Card>
+  );
+}
+
 /**
  * Site structure, to d1/092: the head, the section's fixes ranked, then the crawl's map and the
- * orphan pages with where each belongs, and the Pro line.
+ * orphan pages with where each belongs, what can keep a page out of search, and the Pro line.
  */
 export function StructureScreen({ data }: { data: StructureView }) {
   const { frame, headline, orphans } = data;
@@ -112,6 +210,7 @@ export function StructureScreen({ data }: { data: StructureView }) {
           </p>
         ))}
       </Card>
+      <Indexing data={data.indexing} />
       <ProLine
         lead="A new page often goes live with nothing linking to it."
         text="Pro re-runs the audit weekly and shows the pages added or lost since the last one."

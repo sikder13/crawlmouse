@@ -77,7 +77,9 @@ for (const width of [1280, 390]) {
         await group(page)
           .getByRole('link', { name: new RegExp(`^${label}`) })
           .click();
-        await expect(page).toHaveURL((url) => url.pathname === href);
+        // The rail navigates in the client, so the address changes once the page has answered: on a
+        // first visit, after `next dev` has compiled it.
+        await expect(page).toHaveURL((url) => url.pathname === href, { timeout: 60_000 });
         await expect(page.locator('[data-v2-page-title]')).toHaveText(label);
         await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
       }

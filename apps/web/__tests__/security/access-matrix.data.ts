@@ -109,6 +109,19 @@ const ROUTES: readonly Spec[] = [
     calls: 1,
   },
   {
+    path: 'api/sites/[id]/status',
+    v2: true,
+    identity: 'signed-in seat covering the site, any role',
+    gate: 'member_for_site',
+    detail:
+      'Returns the site’s check under way. The check is `readSiteCheck` through the session, the route’s one database request: row security (`is_member_for_site`) hides the site and its checks from a seat outside it, and the route answers 404, as it does to a caller who is not signed in.',
+    check: at('app/api/sites/[id]/status/route.ts', 'readSiteCheck'),
+    proof: by(
+      'app/api/sites/[id]/status/route.test.ts',
+      'the same 404 for a site the caller has no seat on, one outside a scoped seat, a removed seat, a removed site, no such site and a malformed id',
+    ),
+  },
+  {
     path: 'api/sites/[id]/alert-rules',
     v2: true,
     identity: 'signed-in seat covering the site, any role',
@@ -780,7 +793,8 @@ const ROUTES: readonly Spec[] = [
     v2: true,
     identity: 'a mail recipient, by a signed link',
     gate: 'signature',
-    detail: 'Turns off the mail kind the HMAC-signed token names for its seat.',
+    detail:
+      'Turns off the mail kind the HMAC-signed token names for its seat, or suppresses the address whose hash it names.',
     check: at('app/api/unsubscribe/route.ts', 'verifyUnsubscribeRequest'),
     proof: by(
       'app/api/unsubscribe/route.test.ts',
@@ -1351,8 +1365,9 @@ const ENTRIES: readonly Spec[] = [
       SETTINGS_TEST,
       'offers the owner the checkout, and the manager neither it nor a link to Settings › Plan',
     ),
-    // `mintedLinks`, once the seat is established: the reader's own sites' live public reports (F-123).
-    calls: 1,
+    // `mintedLinks`, once the seat is established: the reader's own sites' live public reports (F-123);
+    // and `packetedFixIds`, which of those sites' fixes have a packet, by id (#567).
+    calls: 2,
   },
   {
     path: 'apps/web/app/(account)/account/delete/page.tsx',
@@ -1929,7 +1944,8 @@ const LIBS: readonly Spec[] = [
       '__tests__/v2-031-scope.test.ts',
       'the developer’s dataset holds no string of site2 at any depth, and names site1',
     ),
-    calls: 1,
+    // The dataset, and `withSitePackets`: the packets of fixes that dataset already holds (#567).
+    calls: 2,
   },
   {
     path: 'apps/web/lib/v2/account/settings-pages.ts',

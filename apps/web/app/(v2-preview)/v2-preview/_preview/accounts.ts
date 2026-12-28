@@ -125,6 +125,29 @@ export const siteHookPreview = () =>
     deployHookUrl: PREVIEW_DEPLOY_HOOK,
   });
 
+/** The bad site's page as if it had 3,112 fixes: folded, or the second page of them. */
+export function sitePagedPreview(show: 'folded' | 'page') {
+  const d = fixture(DATASET.home);
+  const own = d.fixes
+    .filter((f) => f.site_id === SITE_OF.home && f.rank !== null)
+    .sort((a, b) => a.rank! - b.rank!);
+  const read = Array.from({ length: 100 }, (_, i) => ({
+    ...(own[i] ?? { ...own.at(-1)!, id: `preview-fix-${i + 1}`, number: i + 1 }),
+    rank: i + 1,
+  }));
+  return siteView(
+    {
+      ...d,
+      fixes: [...d.fixes.filter((f) => !own.includes(f)), ...read],
+      fixesLeftOut: { [SITE_OF.home]: { live: 3112, proven: false } },
+    },
+    ACCOUNT_VIEWERS.home(),
+    SITE_OF.home,
+    undefined,
+    show === 'page' ? { allFixes: true, fixPage: 2 } : {},
+  );
+}
+
 /** Each account-screen preview: the screen it renders and the viewer who reads it. */
 export const ACCOUNT_PREVIEWS = {
   '/v2-preview/screens/dashboard/day0': { screen: 'dashboard', viewer: 'day0' },

@@ -7,13 +7,16 @@ import { randomUUID } from 'node:crypto';
 import type { PGlite } from '@electric-sql/pglite';
 import { buildCheck } from '@crawlmouse/engine/v2/pipeline';
 import type { BatchResult, CrawlPage } from '@crawlmouse/types/v2';
-import type { ReactElement } from 'react';
+import { JSDOM } from 'jsdom';
+import type { ComponentProps, ReactElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { recordedBuild } from '../../../../../packages/engine/fixtures/v2/build/recorded';
 import { applyAllMigrations, freshDb } from '../../../__tests__/helpers/pglite-migrations';
 import { postgrestOver } from '../../../__tests__/helpers/postgrest-pglite';
 import { personalAccount, signUp } from '../../../__tests__/helpers/v2-check-tables';
 import { pageVantage, persistBuiltCheck } from '../../../lib/v2/pipeline/persist';
+import type { CheckReader } from '../../../lib/v2/pipeline/types';
 import {
   pgliteCheckReader,
   pglitePersistDb,
@@ -26,6 +29,8 @@ const h = vi.hoisted(() => ({
   userId: null as string | null,
   /** The switcher cookie's value on this request, or null for none. */
   chosen: null as string | null,
+  /** How many reads of the fixes asked for their packets. */
+  packetReads: 0,
 }));
 
 vi.mock('server-only', () => ({}));
@@ -45,7 +50,16 @@ vi.mock('@/lib/supabase/server', () => ({
 }));
 vi.mock('@/lib/supabase/admin', () => ({ supabaseAdmin: () => postgrestOver(h.db as PGlite) }));
 vi.mock('@/lib/v2/pipeline/load', () => ({
-  supabaseCheckReader: () => pgliteCheckReader(h.db as PGlite),
+  supabaseCheckReader: (): CheckReader => {
+    const read = pgliteCheckReader(h.db as PGlite);
+    return {
+      rows(table, column, values, options) {
+        if (table === 'site_fixes' && (!options?.columns || options.columns.includes('packet')))
+          h.packetReads++;
+        return read.rows(table, column, values, options);
+      },
+    };
+  },
 }));
 
 import { FirstCheckScreen } from '@/components/v2/screens/site/FirstCheckScreen';
@@ -124,14 +138,18 @@ const open = (id: string, userId: string | null = ownerId, search: Record<string
   return SitePage({ params: Promise.resolve({ id }), searchParams: Promise.resolve(search) });
 };
 const notFoundError = { digest: expect.stringMatching(/404/) };
-/** What the page wraps in LiveActions: the watch on a check under way, or null, then the screen. */
-const parts = (el: unknown) =>
+/** What the page wraps in LiveActions: the watch on the site's check, around the screen. */
+const watchOf = (el: unknown) =>
   (
     el as ReactElement<{
-      children: [ReactElement<{ until: string | null }> | null, ReactElement<{ notice?: unknown }>];
+      children: ReactElement<
+        Omit<ComponentProps<typeof CheckWatch>, 'children'> & {
+          children: ReactElement<{ notice?: unknown }>;
+        }
+      >;
     }>
   ).props.children;
-const children = (el: unknown) => parts(el)[1];
+const children = (el: unknown) => watchOf(el).props.children;
 /** The frame a rendered screen carries: the site screen's own prop, or the first-check view's. */
 const shellOf = (screen: ReactElement) => {
   const props = screen.props as { shell?: ShellView; data: { shell: ShellView } };
@@ -157,6 +175,112 @@ describe('/sites/[id] with V2_CHECKS_PUBLIC=1', () => {
     vi.stubEnv('V2_CHECKS_PUBLIC', '1');
     const page = children(await open(kept));
     expect(page.type).toBe(SiteScreen);
+  });
+
+  it('copies every packet still to do on a paid plan, and reads none on Free (issue #567)', async () => {
+    vi.stubEnv('V2_CHECKS_PUBLIC', '1');
+    const { rows: acct } = await db.query<{ id: string }>(
+      `select account_id as id from public.sites where id = $1`,
+      [kept],
+    );
+    const accountId = acct[0]!.id;
+    const COLUMNS =
+      'state, tier, site_limit, seat_limit, competitor_limit, current_subscription_id, state_history';
+    const { rows: before } = await db.query<Record<string, unknown>>(
+      `select ${COLUMNS} from public.accounts where id = $1`,
+      [accountId],
+    );
+    const copied = async () => {
+      h.packetReads = 0;
+      const page = children(await open(kept)) as ReactElement<{
+        data: { fixes: { copyAll: { text: string } | null } };
+      }>;
+      return page.props.data.fixes.copyAll?.text ?? null;
+    };
+    expect(await copied()).toBeNull();
+    expect(h.packetReads).toBe(0);
+    await makePaid(db, accountId, 'pro');
+    try {
+      const text = await copied();
+      expect(h.packetReads).toBe(1);
+      const packeted = buildCheck(recordedBuild()).fixes.filter((f) => f.packet !== null);
+      expect(packeted.length).toBeGreaterThan(0);
+      for (const f of packeted) expect(text).toContain(f.packet!.change[0]);
+    } finally {
+      const b = before[0]!;
+      await db.query(
+        `update public.accounts set state = $2, tier = $3, site_limit = $4, seat_limit = $5,
+           competitor_limit = $6, current_subscription_id = $7, state_history = $8::jsonb
+         where id = $1`,
+        [
+          accountId,
+          b.state,
+          b.tier,
+          b.site_limit,
+          b.seat_limit,
+          b.competitor_limit,
+          b.current_subscription_id,
+          JSON.stringify(b.state_history),
+        ],
+      );
+    }
+  });
+
+  it('lists the page of fixes the address asks for, and links the one before it (issue #572)', async () => {
+    vi.stubEnv('V2_CHECKS_PUBLIC', '1');
+    await db.query(
+      `with own as (select count(*)::int as n from public.site_fixes where site_id = $1 and rank is not null),
+            model as (select * from public.site_fixes where site_id = $1 and status = 'open'
+                       order by rank limit 1)
+       insert into public.site_fixes
+       select (jsonb_populate_record(null::public.site_fixes, to_jsonb(model) || jsonb_build_object(
+                'id', gen_random_uuid(), 'fingerprint', substr(md5('page ' || i), 1, 16),
+                'number', 10000 + i, 'rank', i))).*
+         from model, own, generate_series(own.n + 1, 60) as i`,
+      [kept],
+    );
+    try {
+      const places = async (search: Record<string, string>) => {
+        const page = children(await open(kept, ownerId, search)) as ReactElement<{
+          data: { fixes: { rows: { place: number }[] } };
+        }>;
+        return { page, rows: page.props.data.fixes.rows.map((r) => r.place) };
+      };
+      const run = (from: number, to: number) =>
+        Array.from({ length: to - from + 1 }, (_, i) => from + i);
+      expect((await places({})).rows).toEqual(run(1, 5));
+      expect((await places({ fixes: 'all' })).rows).toEqual(run(1, 50));
+      // Without `fixes=all` the table is folded, whatever page is named.
+      expect((await places({ page: '2' })).rows).toEqual(run(1, 5));
+      const second = await places({ fixes: 'all', page: '2' });
+      expect(second.rows).toEqual(run(51, 60));
+      const html = renderToStaticMarkup(second.page);
+      expect(html).toContain('51–60 shown, of 60 fixes');
+      expect(html).toContain(`href="/sites/${kept}?fixes=all&amp;page=1#fixes"`);
+      expect(html).not.toContain('page=3');
+      // The controls are under the table, which a phone scrolls sideways, and none is in it.
+      const drawn = async (search: Record<string, string>) => {
+        const { document } = new JSDOM(renderToStaticMarkup((await places(search)).page)).window;
+        const region = document.querySelector('table[aria-label="Fixes"]')!.parentElement!;
+        const paging = document.querySelector('#fixes [data-v2-fix-paging]')!;
+        expect(region.contains(paging)).toBe(false);
+        expect(region.querySelector('a[href*="fixes=all"]')).toBeNull();
+        const links = [...paging.querySelectorAll('a')].map((a) => a.textContent);
+        return { links, rows: [...region.querySelectorAll('tbody tr')] };
+      };
+      const folded = await drawn({});
+      expect(folded.links).toEqual(['Show the first 50']);
+      expect((await drawn({ fixes: 'all' })).links).toEqual(['Next 10 fixes']);
+      expect((await drawn({ fixes: 'all', page: '2' })).links).toEqual(['Previous 50 fixes']);
+      // The row of fixes not shown has no status; the fixes above it keep theirs.
+      const summary = folded.rows.pop()!;
+      expect(summary.textContent).toContain('55 more');
+      expect(summary.textContent).not.toMatch(/\bopen\b/);
+      expect(folded.rows).toHaveLength(5);
+      for (const r of folded.rows) expect(r.children[4]!.textContent).toMatch(/^open/);
+    } finally {
+      await db.query(`delete from public.site_fixes where site_id = $1 and number > 10000`, [kept]);
+    }
   });
 
   it('shows a deploy hook the route accepts, signed over the staging row as the route reads it', async () => {
@@ -341,7 +465,12 @@ describe('/sites/[id] with V2_CHECKS_PUBLIC=1', () => {
   // Issue #519, criterion 1: the page watches a check from the ask to its end, and not after.
   it('watches a queued, running and deferred check, and stops once the result shows', async () => {
     vi.stubEnv('V2_CHECKS_PUBLIC', '1');
-    const watch = async (site: string) => parts(await open(site))[0];
+    const watch = async (site: string) => {
+      const el = watchOf(await open(site));
+      expect(el.type).toBe(CheckWatch);
+      expect(el.props.siteId).toBe(site);
+      return el.props.check;
+    };
     const title = async () =>
       (
         children(await open(kept)) as unknown as ReactElement<{
@@ -366,7 +495,7 @@ describe('/sites/[id] with V2_CHECKS_PUBLIC=1', () => {
              from public.checks`,
           [id, site],
         );
-        expect(await watch(site)).toMatchObject({ type: CheckWatch, props: { until: null } });
+        expect(await watch(site)).toEqual({ id, until: null });
       }
       expect(await title()).not.toBe(result);
       await db.query(`delete from public.checks where id = $1`, [check]);
@@ -378,14 +507,15 @@ describe('/sites/[id] with V2_CHECKS_PUBLIC=1', () => {
         queued_at: ago(60),
         started_at: ago(30),
       });
-      expect(await watch(kept)).toMatchObject({ type: CheckWatch, props: { until: null } });
+      expect(await watch(kept)).toEqual({ id: check, until: null });
       const resumes = new Date(Date.now() + 3_600_000).toISOString();
       await db.query(
         `update public.checks set status = 'deferred', deferred_until = $2 where id = $1`,
         [check, resumes],
       );
       const deferred = await watch(kept);
-      expect(Date.parse(deferred!.props.until!)).toBe(Date.parse(resumes));
+      expect(deferred!.id).toBe(check);
+      expect(Date.parse(deferred!.until!)).toBe(Date.parse(resumes));
     } finally {
       await db.query(`delete from public.checks where id = any($1)`, [[check, first]]);
     }

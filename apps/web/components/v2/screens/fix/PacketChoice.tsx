@@ -7,6 +7,8 @@ import type { PacketBodyView, PacketFramework } from '../../../../lib/v2/view/fi
 import { ActionControl } from '../account/ActionControl';
 import { LiveActions } from '../account/LiveActions';
 import { PacketActions } from '../segment/PacketActions';
+import { FIX_WORKSPACE_COPY } from '../../../../lib/v2/copy/fix-workspace';
+import { CodeSpans } from './CodeSpans';
 import { DownloadText } from './DownloadText';
 import styles from './FixScreen.module.css';
 
@@ -66,6 +68,7 @@ export function ChosenPacket({
   download,
   ask,
   primary = true,
+  technical = null,
 }: {
   bodies: PacketBodyView[];
   download: string;
@@ -73,6 +76,11 @@ export function ChosenPacket({
   ask: string | null;
   /** Copy is the page's one primary action, unless the page's head already has one. */
   primary?: boolean;
+  /**
+   * The live fix page's: what the packet says is wrong, folded with the block under "Technical
+   * detail". Null shows the block open, with no such lines.
+   */
+  technical?: string[] | null;
 }) {
   const chosen = useContext(ChoiceContext)?.chosen ?? null;
   const body = bodies.find((b) => b.key === chosen) ?? bodies[0]!;
@@ -84,7 +92,19 @@ export function ChosenPacket({
         </Heading>
         <div className={styles.hdSub}>{body.stack}</div>
       </div>
-      <PacketBlock body={body} />
+      {technical === null ? (
+        <PacketBlock body={body} />
+      ) : (
+        <details className={`${styles.fold} ${styles.packetFold}`} data-v2-technical="">
+          <summary>{FIX_WORKSPACE_COPY.technical}</summary>
+          {technical.map((l) => (
+            <p key={l} className={styles.foldLine}>
+              <CodeSpans line={l} className={styles.ledeCode} />
+            </p>
+          ))}
+          <PacketBlock body={body} />
+        </details>
+      )}
       <PacketActions
         prompt={body.prompt}
         primary={primary}

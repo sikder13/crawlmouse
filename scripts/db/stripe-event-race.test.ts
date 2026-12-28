@@ -1,5 +1,6 @@
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { runSqlFile } from './run-sql-file';
 
 /**
  * Two real transactions racing in `apply_stripe_event` (migration 20261110000001), on a real
@@ -87,7 +88,7 @@ async function migrated(admin: Sql, name: string, edits: readonly Edit[]) {
         text = text.replace(find, replacement);
       }
     }
-    await sql.unsafe(text).simple();
+    await runSqlFile(sql, text);
   }
   return sql;
 }

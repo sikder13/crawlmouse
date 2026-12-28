@@ -200,6 +200,123 @@
   margin: 0;
 }
 
+/* The live fix page's one path (issue 515): its steps in reading order, unnumbered (rule 10). */
+.path {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.path > li {
+  min-width: 0;
+  scroll-margin-top: 80px;
+}
+
+.stepActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.stepActions form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.fold {
+  margin-top: 14px;
+  border-top: 1px solid var(--v2-line2);
+}
+
+.fold > summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: var(--v2-text-small);
+  color: var(--v2-fg2);
+}
+
+.fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.fold > summary::before {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  margin: 0 4px 0 2px;
+}
+
+.fold[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+.fold > summary:focus-visible {
+  outline: 2px solid var(--v2-fg);
+  outline-offset: -2px;
+}
+
+/* Out of layout while closed, as the segment pages' folds are. */
+.fold:not([open]) > :not(summary) {
+  display: none;
+}
+
+/* In the packet card, whose head has its own hairline and whose parts carry their own padding. */
+.packetFold {
+  margin-top: 0;
+  border-top: 0;
+  border-bottom: 1px solid var(--v2-line);
+}
+
+.packetFold > summary {
+  padding: 0 24px;
+}
+
+.foldLine {
+  margin: 0;
+  padding: 0 24px 14px;
+  font-size: var(--v2-text-small);
+  color: var(--v2-fg2);
+  overflow-wrap: anywhere;
+}
+
+.facts dt {
+  color: var(--v2-mut);
+}
+
+.facts dd {
+  margin: 0 0 8px;
+  overflow-wrap: anywhere;
+}
+
+.ticketDetail {
+  overflow-wrap: anywhere;
+}
+
+.ticketDetail code {
+  font-family: var(--v2-font-mono);
+  font-size: 0.9em;
+}
+
+.ticketDetail h3 {
+  margin-top: 14px;
+}
+
 @media (max-width: 760px) {
   .grid {
     grid-template-columns: minmax(0, 1fr);

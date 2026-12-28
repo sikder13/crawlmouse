@@ -9,6 +9,7 @@ import { JSDOM } from 'jsdom';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { EdgeRead } from '../../../lib/v2/pipeline/load';
+import type { FixRead } from '../../../lib/v2/pipeline/load-fixes';
 import type { CheckRead } from '../../../lib/v2/pipeline/public';
 import { metadata as notFoundMetadata } from '../../not-found';
 
@@ -16,10 +17,11 @@ vi.mock('server-only', () => ({}));
 // The pages read the seat's theme from the session (F-292); a visitor here has none.
 vi.mock('@/lib/v2/account/session-theme', () => ({ sessionTheme: async () => null }));
 
-const readAudit = vi.fn<(id: string, edges: EdgeRead) => Promise<CheckRead | null>>();
+const readAudit =
+  vi.fn<(id: string, edges: EdgeRead, fixes?: FixRead) => Promise<CheckRead | null>>();
 const isReadableAudit = vi.fn<(id: string) => Promise<boolean>>();
 vi.mock('./_lib/access', () => ({
-  readAudit: (id: string, edges: EdgeRead) => readAudit(id, edges),
+  readAudit: (id: string, edges: EdgeRead, fixes?: FixRead) => readAudit(id, edges, fixes),
   isReadableAudit: (id: string) => isReadableAudit(id),
 }));
 
@@ -71,7 +73,20 @@ const EDGES: Record<string, EdgeRead> = {
 };
 
 /** What each v2 route's page reads, as its metadata must: EDGES, and the overview's. */
-const READS: Record<string, EdgeRead> = { ...EDGES, 'overview/page.tsx': 'into-errors' };
+const READS: Record<string, EdgeRead> = { ...EDGES, 'overview/page.tsx': 'overview' };
+
+/**
+ * What each route reads of the site's fixes (issue #584): the overview, the map and the fix page what
+ * each shows; a segment page every fix. Pinned as EDGES is.
+ */
+const fixesOf = (file: string): FixRead =>
+  file === 'overview/page.tsx'
+    ? 'overview'
+    : file === 'map/page.tsx'
+      ? 'map'
+      : file.startsWith('fix/')
+        ? `fix:${FIX}`
+        : 'all';
 
 const PAGE_METADATA = (file: string) => ({
   // v2's own title, not the root layout's v1 default ("Grade your site's internal linking").
@@ -159,7 +174,7 @@ describe('the route files', () => {
     readAudit.mockResolvedValue(waiting);
     expect(await metadataOf(file)).toEqual(PAGE_METADATA(file));
     // A v2 page asks the read its page asks, so React's cache serves both from one read.
-    if (file !== 'page.tsx') expect(readAudit).toHaveBeenCalledWith(ID, READS[file]);
+    if (file !== 'page.tsx') expect(readAudit).toHaveBeenCalledWith(ID, READS[file], fixesOf(file));
   });
 });
 
@@ -263,6 +278,8 @@ describe('with V2_CHECKS_PUBLIC on', () => {
     }>;
     expect(node.type).toBe((await import('./_lib/CheckPage')).CheckPage);
     expect(node.props.read).toBe(waiting);
+    // The page asks what its metadata asks (above), so the check is read once.
+    expect(readAudit).toHaveBeenCalledWith(ID, 'overview', 'overview');
     readAudit.mockResolvedValue(null);
     expect(await digestOf(() => route.default({ params: params('overview/page.tsx') }))).toContain(
       '404',
@@ -294,7 +311,7 @@ describe('with V2_CHECKS_PUBLIC on', () => {
       await (node.type as (p: object) => Promise<unknown>)(node.props as object);
     });
     expect(digest).toContain('404');
-    expect(readAudit).toHaveBeenCalledWith(ID, EDGES[file]);
+    expect(readAudit).toHaveBeenCalledWith(ID, EDGES[file], fixesOf(file));
   });
 
   it('the table of edge reads names every graded route', () => {
