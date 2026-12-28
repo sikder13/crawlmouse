@@ -12,6 +12,9 @@ export const SITE_SETTINGS_ANCHOR = 'settings';
 /** The id of the site page's fixes card, which the Pro dashboard's site rows link to. */
 export const SITE_FIXES_ANCHOR = 'fixes';
 
+/** The id of the before-and-after page's open findings card, which its page links open at. */
+export const OPEN_FINDINGS_ANCHOR = 'open-findings';
+
 type Verb = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
 
 export interface RouteSpec {

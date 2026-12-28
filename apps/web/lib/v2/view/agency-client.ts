@@ -25,6 +25,7 @@ import {
 import { action, type ActionView } from './account-actions';
 import { accountShellView, type ShellView, type SwitcherAccount } from './account-shell';
 import { clientCardHref } from './agency-reports';
+import { beforeAfterLink } from './client-before-after';
 import {
   sitePage,
   siteView,
@@ -65,6 +66,8 @@ export interface ClientView {
     sub: string;
     /** The site page's two grades and their moves, without the parts under each. */
     cards: [GradeCardView, GradeCardView];
+    /** "Before and after": the client's first and latest checks compared (issue #541). */
+    compare: ActionView;
     /** "Site page, all checks". */
     site: ActionView;
   };
@@ -172,6 +175,7 @@ export function agencyClientView(
       title: COPY.gradesTitle,
       sub: s.grades.sub,
       cards: [letterOnly(s.grades.cards[0]), letterOnly(s.grades.cards[1])],
+      compare: beforeAfterLink(site.id),
       site: sitePageOf(COPY.sitePage),
     },
     fixes: {

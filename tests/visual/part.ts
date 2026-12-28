@@ -124,6 +124,8 @@ export const ONCE_SPECS = [
   'feedback-form.spec.ts',
   // Opens the alerts, site and Pro reports previews by name at phone width (#534).
   'mobile-polish.spec.ts',
+  // Opens the two before-and-after previews by name, mostly at phone width (#541).
+  'before-after-fit.spec.ts',
 ] as const;
 
 /**
@@ -154,6 +156,7 @@ export const ONCE_GROUPS = {
     'client-report-table-fit.spec.ts',
     'client-report-controls.spec.ts',
     'mobile-polish.spec.ts',
+    'before-after-fit.spec.ts',
   ],
   small: [
     'changes-log-fit.spec.ts',
