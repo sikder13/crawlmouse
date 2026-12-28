@@ -4,7 +4,7 @@
  * What each signal is and who reads it is product copy (SIGNAL_COPY); what the check found is the
  * fixture's.
  */
-import type { Check, RecommendationClass } from '@crawlmouse/types/v2';
+import { seoCrawlRefused, type Check, type RecommendationClass } from '@crawlmouse/types/v2';
 import { SCREEN_SIGNALS, screenSignals, type ScreenSignal } from '../screen-signals';
 import { findCheck } from '../../fixtures';
 import { percent, testedAt } from '../../format';
@@ -237,7 +237,11 @@ function competitorOf(
       },
       {
         measure: 'Technical SEO',
-        own: seo ? gradeDots(seo) : check.technical_seo?.withheld ? 'withheld' : 'not graded',
+        own: seo
+          ? gradeDots(seo)
+          : seoCrawlRefused(check.technical_seo)
+            ? 'withheld'
+            : 'not graded',
         theirs: c.technical_seo
           ? `${c.technical_seo.grade} · ${c.technical_seo.score}`
           : 'not graded',

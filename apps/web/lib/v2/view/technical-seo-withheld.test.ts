@@ -1,9 +1,10 @@
 /**
- * S-631: a Technical SEO grade stored withheld shows no letter, score or structure sub-score in any
- * reader. Every check of a fixture is given distinctive scores (they end in .83), and every reader is
- * read three times: with no withheld field, with it and the letter still stored, and with it and the
- * letter null. The last two must be the same, so nothing of what is stored beside the field is shown,
- * and the first must differ, so the reader does read the grade.
+ * S-631: a Technical SEO grade refused for `crawl_refused` shows no letter, score or structure
+ * sub-score in any reader. Every check of a fixture is given distinctive scores (they end in .83),
+ * and every reader is read three times: graded, refused as a writer will store it (letter, score and
+ * structure null), and refused with a letter still stored beside the reason. The last two must be the
+ * same, so nothing of what is stored beside the reason is shown, and the first must differ, so the
+ * reader does read the grade.
  */
 import type { Change, Check, FixtureDataset } from '@crawlmouse/types/v2';
 import { describe, expect, it } from 'vitest';
@@ -21,6 +22,7 @@ import { clientReportSections } from '../reports/client-report-doc';
 import { checkJson } from '../reports/csv';
 import { auditDoc, compareDoc } from '../reports/generate-doc';
 import { isRefused } from '../sentences';
+import { viewAt } from './account';
 import { agencyClientView } from './agency-client';
 import { agencyHomeView } from './agency-matrix';
 import { alertsView } from './alerts';
@@ -39,11 +41,13 @@ import { signalsView } from './segment/signals';
 import { structureView } from './segment/structure';
 import { siteView } from './site';
 
-type Stored = 'no field' | 'withheld, letter stored' | 'withheld, letter null';
+type Stored = 'graded' | 'refused' | 'refused, letter beside it';
+type Seo = NonNullable<Check['technical_seo']>;
 const SCORE = /\d\d\.83\b/;
 const LATEST = 'c0000000-0000-4000-8000-000000000006';
 const BEFORE = 'c0000000-0000-4000-8000-000000000005';
 const LETTER_MOVED = '90000000-0000-4000-8000-000000000003';
+const EMPTY = { score: null, grade: null, site_structure_score: null };
 
 const DELTA: Change['grade_deltas'][number] = {
   grade: 'technical_seo',
@@ -53,19 +57,30 @@ const DELTA: Change['grade_deltas'][number] = {
   to_grade: 'B-',
 };
 
+/** `t` refused because the site refused the crawl, as the later writer will store it. */
+const crawlRefused = (t: Seo): Seo => ({
+  ...t,
+  ...EMPTY,
+  refusal: { ...t.refusal, refused: true, triggers: ['crawl_refused'] },
+});
+
 function stored(name: 'bad-site' | 'clean-site' | 'challenged-site', as: Stored): FixtureDataset {
   const d = structuredClone(fixture(name));
   d.checks.forEach((c, i) => {
     if (!c.technical_seo) return;
-    const score = 60.83 + (i % 20);
-    c.technical_seo = {
+    const graded: Seo = {
       ...c.technical_seo,
       refusal: { ...c.technical_seo.refusal, refused: false, triggers: [] },
-      ...(as === 'withheld, letter null'
-        ? { score: null, grade: null, site_structure_score: null }
-        : { score, grade: i % 2 ? 'B-' : 'C+', site_structure_score: 41.2 + (i % 20) }),
-      ...(as === 'no field' ? {} : { withheld: true }),
+      score: 60.83 + (i % 20),
+      grade: i % 2 ? 'B-' : 'C+',
+      site_structure_score: 41.2 + (i % 20),
     };
+    const refused = crawlRefused(graded);
+    c.technical_seo = {
+      graded,
+      refused,
+      'refused, letter beside it': { ...graded, refusal: refused.refusal },
+    }[as];
     for (const x of c.competitors) x.technical_seo = { score: 55, grade: 'C-' };
   });
   // The latest check's grade row also names a Technical SEO move.
@@ -125,34 +140,32 @@ const READERS: Record<string, (as: Stored) => unknown> = {
   'the developers sample': (as) => apiSample(stored('bad-site', as), LATEST),
 };
 
-describe('a Technical SEO grade stored withheld', () => {
+describe('a Technical SEO grade refused for crawl_refused', () => {
   it.each(Object.entries(READERS))('%s shows no letter and no score', (_, read) => {
-    const [given, withLetter, withNull] = (
-      ['no field', 'withheld, letter stored', 'withheld, letter null'] as const
+    const [graded, refused, withLetter] = (
+      ['graded', 'refused', 'refused, letter beside it'] as const
     ).map(read);
-    expect(withLetter).toEqual(withNull);
-    expect(JSON.stringify(withLetter)).not.toMatch(SCORE);
-    expect(JSON.stringify(withLetter)).not.toMatch(/Technical SEO [A-F][+-]?(?![a-z])/);
-    // With no field the same reader shows the stored grade, as before.
-    expect(given).not.toEqual(withLetter);
+    expect(withLetter).toEqual(refused);
+    expect(JSON.stringify(refused)).not.toMatch(SCORE);
+    expect(JSON.stringify(refused)).not.toMatch(/Technical SEO [A-F][+-]?(?![a-z])/);
+    // Without the reason the same reader shows the stored grade, as before.
+    expect(graded).not.toEqual(refused);
   });
 
   it('is said to be withheld where the AI readability grade is', () => {
     const history = (as: Stored) =>
       changesView(stored('clean-site', as), CHECKS.cleanFirstAudit).history[0]!.label;
-    expect(history('withheld, letter stored')).toContain('Technical SEO withheld');
-    expect(history('no field')).toMatch(/Technical SEO [BC][+-] · \d\d\.83/);
+    expect(history('refused')).toContain('Technical SEO withheld');
+    expect(history('graded')).toMatch(/Technical SEO [BC][+-] · \d\d\.83/);
     const own = (as: Stored) =>
       signalsView(stored('bad-site', as), CHECKS.badFirstAudit, {
         competitors: 1,
       }).compared[0]!.rows.find((r) => r.measure === 'Technical SEO')!.own;
-    expect(own('withheld, letter stored')).toBe('withheld');
-    expect(own('no field')).toMatch(/^[BC][+-] · \d\d\.83$/);
-    const card = resultView(
-      stored('clean-site', 'withheld, letter stored'),
-      CHECKS.cleanFirstAudit,
-      { map: null },
-    ).grades[0];
+    expect(own('refused')).toBe('withheld');
+    expect(own('graded')).toMatch(/^[BC][+-] · \d\d\.83$/);
+    const card = resultView(stored('clean-site', 'refused'), CHECKS.cleanFirstAudit, {
+      map: null,
+    }).grades[0];
     expect(card).toMatchObject({ letter: null, score: null, withheld: true });
   });
 
@@ -161,26 +174,26 @@ describe('a Technical SEO grade stored withheld', () => {
     const crawlers = fixture('clean-site').checks.find(
       (c) => c.id === CHECKS.cleanFirstAudit,
     )!.crawlers;
-    const frame = (withheld: boolean) =>
+    const frame = (seo: (t: Seo) => Seo) =>
       crawlFrame(
         stateAt(
           events.map((e) =>
-            e.type === 'graded' && withheld
-              ? { ...e, technical_seo: { ...e.technical_seo, withheld: true } }
-              : e,
+            e.type === 'graded' ? { ...e, technical_seo: seo(e.technical_seo) } : e,
           ),
           Infinity,
         ) ?? INITIAL_STATE,
         { domain: host, crawlers },
       ).grades![0];
-    expect(frame(false)).toMatchObject({ withheld: false, letter: expect.any(String) });
-    expect(frame(true)).toMatchObject({ withheld: true, letter: null, score: null });
+    expect(frame((t) => t)).toMatchObject({ withheld: false, letter: expect.any(String) });
+    for (const seo of [crawlRefused, (t: Seo) => ({ ...t, refusal: crawlRefused(t).refusal })]) {
+      expect(frame(seo)).toMatchObject({ withheld: true, letter: null, score: null });
+    }
   });
 });
 
-describe('a crawl the site refused, stored before the field exists', () => {
+describe('a crawl the site refused, stored before the reason exists', () => {
   /** The audit in issue #631: refused, unkept, Technical SEO B- 70.8 and structure 68 stored. */
-  function refused(over: Partial<NonNullable<Check['technical_seo']>> = {}) {
+  function shown(seo: (t: Seo) => Seo = (t) => t) {
     const d = structuredClone(fixture('clean-site'));
     const c = d.checks.find((x) => x.id === CHECKS.cleanFirstAudit)!;
     c.coverage!.stopped = {
@@ -191,30 +204,43 @@ describe('a crawl the site refused, stored before the field exists', () => {
       refused: true,
     };
     expect(isRefused(c)).toBe(true);
-    Object.assign(c.technical_seo!, {
+    c.technical_seo = seo({
+      ...c.technical_seo!,
       grade: 'B-',
       score: 70.8,
       site_structure_score: 68,
-      ...over,
     });
     return {
       history: changesView(d, c.id).history[0]!.label,
       structure: structureView(d, c.id, {}, null).headline.pill.label,
       next: nojsView(d, c.id).frame.next.label,
+      json: JSON.parse(checkJson(d, c.id)).check.technical_seo,
     };
   }
 
-  it('keeps its stored letter and structure score until the withheld state is written', () => {
-    expect(refused()).toMatchObject({
+  it('keeps its stored letter and structure score; with the reason stored it does not', () => {
+    expect(shown()).toMatchObject({
       history: expect.stringContaining('Technical SEO B- · 70.8'),
       structure: '68 / 100',
       next: 'Next: Site structure · 68',
+      json: { grade: 'B-', score: 70.8, site_structure_score: 68 },
     });
-    expect(refused({ withheld: true })).toMatchObject({
+    expect(shown(crawlRefused)).toMatchObject({
       history: expect.stringContaining('Technical SEO withheld'),
       structure: 'not graded',
       next: 'Next: Site structure · not graded',
+      json: EMPTY,
     });
+  });
+});
+
+describe('a change row that names no check', () => {
+  it('is on no account screen, and the rows that name one stay', () => {
+    const d = structuredClone(fixture('bad-site'));
+    const kept = viewAt(d, home()).d.changes;
+    expect(kept.length).toBeGreaterThan(0);
+    d.changes.push({ ...structuredClone(d.changes[0]!), id: 'no-check', check_id: null });
+    expect(viewAt(d, home()).d.changes).toEqual(kept);
   });
 });
 
@@ -226,12 +252,15 @@ describe('withoutWithheldSeo', () => {
     previous_check_id: 'before',
     ...over,
   });
-  const check = (id: string, withheld?: boolean) => ({ id, technical_seo: { withheld } });
+  const check = (id: string, ...triggers: string[]) => ({
+    id,
+    technical_seo: { refusal: { triggers } },
+  });
 
   it.each([
-    ['the check', [check('now', true), check('before')]],
-    ['the check it is compared with', [check('now'), check('before', true)]],
-  ])('drops the Technical SEO move when %s is withheld', (_, checks) => {
+    ['the check', [check('now', 'crawl_refused'), check('before')]],
+    ['the check it is compared with', [check('now'), check('before', 'crawl_refused')]],
+  ])('drops the Technical SEO move when the crawl of %s was refused', (_, checks) => {
     const only = row({ grade_deltas: [DELTA], summary: 'Technical SEO B+ → B- (81.83 → 70.83)' });
     expect(withoutWithheldSeo([only], checks)).toEqual([]);
     const both = row({ grade_deltas: [DELTA, AI], summary: 'both' });
@@ -245,14 +274,19 @@ describe('withoutWithheldSeo', () => {
     expect(withoutWithheldSeo([ai], checks)).toEqual([ai]);
   });
 
-  it('keeps every row when neither check is withheld, or the withheld one is another', () => {
+  it('keeps every row when neither check has the reason, or another check has it', () => {
     const rows = [row({ grade_deltas: [DELTA] })];
     for (const checks of [
-      [check('now'), check('before', false)],
-      [check('other', true)],
+      [check('now'), check('before', 'nothing_read')],
+      [check('other', 'crawl_refused')],
       [{ id: 'now', technical_seo: null }],
     ]) {
       expect(withoutWithheldSeo(rows, checks)).toEqual(rows);
     }
+  });
+
+  it('keeps a row that names no check, or none before it', () => {
+    const rows = [row({ grade_deltas: [DELTA], check_id: null, previous_check_id: null })];
+    expect(withoutWithheldSeo(rows, [check('now', 'crawl_refused')])).toEqual(rows);
   });
 });

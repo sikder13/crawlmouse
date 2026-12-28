@@ -12,7 +12,7 @@ const d = fixture('bad-site');
 const change = d.changes.find((c) => c.id === '90000000-0000-4000-8000-000000000001')!;
 const row = rowOf(
   change,
-  findCheck(d, change.check_id),
+  findCheck(d, change.check_id!),
   (ts) => ts,
   firstSeenOf(d, change, (ts) => ts),
 );

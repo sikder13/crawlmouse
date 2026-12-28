@@ -305,9 +305,12 @@ export function viewAt(d: AccountDataset, viewer: Viewer): AccountView {
     access_tests: d.access_tests.filter((a) => checkIds.has(a.check_id)),
     fixes,
     fix_events: d.fix_events.filter((e) => fixIds.has(e.fix_id) && at(e.at) <= t),
-    // No account screen shows a move to or from a Technical SEO grade stored withheld (S-631).
+    // No account screen shows a move to or from a refused crawl's Technical SEO grade, or a change
+    // that names no check (S-631).
     changes: withoutWithheldSeo(
-      d.changes.filter((c) => checkIds.has(c.check_id) && at(c.detected_at) <= t),
+      d.changes.filter(
+        (c) => c.check_id !== null && checkIds.has(c.check_id) && at(c.detected_at) <= t,
+      ),
       d.checks,
     ),
     alert_rules: d.alert_rules

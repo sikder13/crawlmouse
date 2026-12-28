@@ -6,6 +6,7 @@ import { constraints, enumSetOf } from './helpers/v2-check-tables';
 import {
   FLATTENED,
   NESTED,
+  NOT_NULL_YET,
   NOT_STORED_HERE,
   NOT_STORED_YET,
   NOT_THIS_STEP,
@@ -324,10 +325,14 @@ describe('every contract field has a column', () => {
     expect(missing).toEqual([]);
   });
 
-  it('nullable exactly where the contract is nullable', () => {
+  it('nullable exactly where the contract is nullable, less the columns declared NOT NULL yet', () => {
     const wrong = bindings()
       .filter((b) => columns.has(`${b.table}.${b.column}`))
-      .filter((b) => columns.get(`${b.table}.${b.column}`)!.notnull === b.nullable)
+      .filter((b) => {
+        const at = `${b.table}.${b.column}`;
+        const nullable = b.nullable && !NOT_NULL_YET.includes(at);
+        return columns.get(at)!.notnull === nullable;
+      })
       .map(
         (b) =>
           `${b.at}: contract ${b.nullable ? 'nullable' : 'required'}, column ${b.nullable ? 'NOT NULL' : 'nullable'}`,

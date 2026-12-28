@@ -49,7 +49,7 @@ const WEEKDAYS = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 /** The account's zone, the one clock every account screen reads (D4). */
 export const zoneOf = (v: AccountView) => v.account.timezone;
 
-/** `c` with its Technical SEO grade as it may be shown (`technicalSeoShown`): a stored withheld one empty. */
+/** `c` with its Technical SEO grade as it may be shown (`technicalSeoShown`): empty for a refused crawl. */
 export const checkShown = (c: Check): Check => {
   const shown = technicalSeoShown(c.technical_seo);
   return shown === c.technical_seo ? c : { ...c, technical_seo: shown };

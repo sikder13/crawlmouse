@@ -336,7 +336,7 @@ describe('Headline', () => {
   it('a quiet week names the top open fix and each site', () => {
     const d = structuredClone(bad);
     const latest = new Set(['…06', '…0c', '…16'].map((s) => s.slice(1)));
-    d.changes = d.changes.filter((c) => !latest.has(c.check_id.slice(-2)));
+    d.changes = d.changes.filter((c) => !latest.has(c.check_id!.slice(-2)));
     const h = at(d.as_of, d).headline;
     expect(h.situation).toBe('quiet');
     expect(h.title).toBe('Nothing new on your 5 sites this week.');
@@ -552,7 +552,7 @@ describe('Seats and slots', () => {
   const calm = () => {
     const d = structuredClone(bad);
     const latest = new Set(['06', '0c', '16', '20']);
-    d.changes = d.changes.filter((c) => !latest.has(c.check_id.slice(-2)));
+    d.changes = d.changes.filter((c) => !latest.has(c.check_id!.slice(-2)));
     return d;
   };
 

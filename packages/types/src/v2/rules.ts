@@ -104,7 +104,7 @@ export const RULES = {
   ),
   // Grades
   score_grade_pair: two('score and grade are both present or both null'),
-  refusal_score: two('a refused grade has no score; one neither refused nor withheld has'),
+  refusal_score: two('a refused grade has no score; a given one has'),
   total_sum: one(
     'total is the sum of the components it is from (all four, or those total_from names, scaled to 100)',
   ),

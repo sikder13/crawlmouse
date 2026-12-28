@@ -94,8 +94,7 @@ export function edgeListCsv(d: { link_edges: readonly LinkEdge[] }, checkId: str
 /**
  * The check and its page results, link edges and access tests, each as its contract record: the
  * fields a member's own session reads of those four tables (`csv.columns.test.ts` asks the database
- * for each). One thing is not as stored: a Technical SEO grade stored withheld is exported with no
- * letter, no score, no structure sub-score and no breakdown, the parts its score is made of.
+ * for each). A Technical SEO grade is exported as a screen may show it (`technicalSeoShown`).
  */
 export function checkJson(
   d: {
@@ -110,9 +109,8 @@ export function checkJson(
   if (!check) throw new Error(`checkJson: no check ${checkId} in the records`);
   const ofCheck = <T extends { check_id: string }>(rows: readonly T[]) =>
     rows.filter((r) => r.check_id === checkId);
-  const seo = technicalSeoShown(check.technical_seo);
   return JSON.stringify({
-    check: seo?.withheld ? { ...check, technical_seo: { ...seo, breakdown: null } } : check,
+    check: { ...check, technical_seo: technicalSeoShown(check.technical_seo) },
     page_results: ofCheck(d.page_results),
     link_edges: ofCheck(d.link_edges),
     access_tests: ofCheck(d.access_tests),

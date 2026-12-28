@@ -153,22 +153,31 @@ describe('every required field is load-bearing', () => {
   // `coverage.indexing` is absent on a check stored before it was recorded (issue #532).
   // `coverage.stopped.refused` is recorded only on a check whose crawl six 429s in a row ended, and
   // `coverage.stopped.unknown_stop` only on one ended at a stop this build has no name for (S-610).
-  // `technical_seo.withheld` is absent on every check stored before it was added (S-631).
-  it("no field anywhere in the contract is optional, except a crawler row's pages_served, a check's coverage.indexing, stopped.refused, stopped.unknown_stop, reached_render_cap, readable and full_render (and a full render's failed mark), a Technical SEO grade's withheld, and an AI grade's total_from", () => {
+  // A change's seven are absent on every row stored before they are written (S-631).
+  it("no field anywhere in the contract is optional, except a crawler row's pages_served, a check's coverage.indexing, stopped.refused, stopped.unknown_stop, reached_render_cap, readable and full_render (and a full render's failed mark), an AI grade's total_from, and the seven fields a change gained in S-631", () => {
     const optional = [FixtureDatasetSchema, ...ENTITIES.map((e) => e.schema)]
       .flatMap((s) => nodes(s))
       .filter((n) => schemaType(n.schema) === 'optional')
       .map((n) => n.path);
     expect([...optional].sort()).toEqual([
+      'about_host',
+      'after',
       'ai_readability<0>.total_from',
       'ai_readability<1>.total_from',
+      'before',
+      'changes[].about_host',
+      'changes[].after',
+      'changes[].before',
+      'changes[].evidence',
+      'changes[].incident_id',
+      'changes[].look_id',
+      'changes[].source',
       'checks[].ai_readability<0>.total_from',
       'checks[].ai_readability<1>.total_from',
       'checks[].coverage.indexing',
       'checks[].coverage.stopped.refused',
       'checks[].coverage.stopped.unknown_stop',
       'checks[].crawlers[].pages_served',
-      'checks[].technical_seo.withheld',
       'checks[].without_js.full_render',
       'checks[].without_js.full_render.failed',
       'checks[].without_js.reached_render_cap',
@@ -177,7 +186,10 @@ describe('every required field is load-bearing', () => {
       'coverage.stopped.refused',
       'coverage.stopped.unknown_stop',
       'crawlers[].pages_served',
-      'technical_seo.withheld',
+      'evidence',
+      'incident_id',
+      'look_id',
+      'source',
       'without_js.full_render',
       'without_js.full_render.failed',
       'without_js.reached_render_cap',
@@ -292,11 +304,19 @@ describe("a worker row's release is its lineage's", () => {
   );
 });
 
+/** Values the contract reads and nothing writes yet, so no fixture holds one (S-631). */
+const NOT_WRITTEN_YET: Record<string, readonly string[]> = {
+  ChangeSubject: ['page_state', 'rival_access', 'rival_text', 'rival_pages'],
+};
+
 describe('every enum value appears in at least one fixture', () => {
-  it.each(Object.entries(V2_FIXTURE_ENUMS))('%s: every value appears', (_name, schema) => {
-    const missing = enumValues(schema).filter((v) => !seenEnum.get(schema)?.has(v));
-    expect(missing).toEqual([]);
-  });
+  it.each(Object.entries(V2_FIXTURE_ENUMS))(
+    '%s: every value appears, except those not written yet',
+    (name, schema) => {
+      const missing = enumValues(schema).filter((v) => !seenEnum.get(schema)?.has(v));
+      expect(missing).toEqual(NOT_WRITTEN_YET[name] ?? []);
+    },
+  );
 
   it('every enum reachable from the dataset is classified: fixture-covered or pinned to v1', () => {
     const classified = new Set<unknown>([
@@ -467,10 +487,13 @@ const REFERENCES: Record<string, keyof FixtureDataset> = {
   report_id: 'reports',
 };
 
+/** Id fields whose records the contract does not hold yet (S-631). */
+const NO_COLLECTION_YET = ['incident_id', 'look_id'];
+
 describe('every id field in the contract has a reference rule', () => {
-  it('the reference map covers every field named *_id or *_ids', () => {
+  it('the reference map covers every field named *_id or *_ids, except those with no collection yet', () => {
     const idFields = [...allFieldNames(FixtureDatasetSchema)].filter((f) => /_ids?$/.test(f));
-    expect(idFields.filter((f) => !(f in REFERENCES)).sort()).toEqual([]);
+    expect(idFields.filter((f) => !(f in REFERENCES)).sort()).toEqual(NO_COLLECTION_YET);
   });
 });
 
@@ -557,7 +580,7 @@ describe.each(FIXTURE_NAMES)('%s.json is coherent', (name) => {
       expect(checks.get(f.last_measured_check_id)?.site_id).toBe(f.site_id);
     }
     for (const ch of data().changes) {
-      expect(checks.get(ch.check_id)?.site_id).toBe(ch.site_id);
+      expect(checks.get(ch.check_id!)?.site_id).toBe(ch.site_id);
       if (ch.fix_id) expect(fixesById().get(ch.fix_id)?.site_id).toBe(ch.site_id);
     }
     for (const ch of data().changes) {
@@ -635,7 +658,7 @@ describe.each(FIXTURE_NAMES)('%s.json is coherent', (name) => {
     for (const ch of data().changes) {
       for (const d of ch.grade_deltas) {
         const before = checks.get(ch.previous_check_id ?? '')?.[d.grade];
-        const after = checks.get(ch.check_id)?.[d.grade];
+        const after = checks.get(ch.check_id!)?.[d.grade];
         expect(scoreOf(before), `${ch.id} from`).toBe(d.from_score);
         expect(scoreOf(after), `${ch.id} to`).toBe(d.to_score);
         expect(gradeOf(before)).toBe(d.from_grade);

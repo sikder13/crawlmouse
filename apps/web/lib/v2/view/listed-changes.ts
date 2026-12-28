@@ -4,7 +4,7 @@
  * moved ("Technical SEO A → A (90 → 91)") is written by the engine for a move of a point or more
  * within a letter; it is not listed as a change, and not counted as one.
  */
-import type { Change } from '@crawlmouse/types/v2';
+import { seoCrawlRefused, type Change } from '@crawlmouse/types/v2';
 
 /** The fields the rule reads, so a mail's change row is read by it too. */
 type Listed = Pick<Change, 'subject' | 'kind' | 'grade_deltas'>;
@@ -55,31 +55,23 @@ function withDeltas<C extends Listed & { summary: string }>(
 }
 
 /** What the rule below reads of a check. */
-export type SeoStanding = {
-  id: string;
-  technical_seo: { withheld?: boolean | undefined } | null;
-};
+export type SeoStanding = { id: string; technical_seo: Parameters<typeof seoCrawlRefused>[0] };
 
 /**
- * `changes` without the Technical SEO moves to or from a grade stored withheld (S-631): a row's delta
- * holds the letters and scores of both checks, so it is dropped when `checks` holds either of them
- * with `technical_seo.withheld` true. A grade row with no other grade left is dropped whole; any
- * other row stays, without that move.
+ * `changes` without the Technical SEO moves to or from a grade refused for `crawl_refused` (S-631): a
+ * row's delta holds the letters and scores of both checks, so it is dropped when `checks` holds
+ * either of them with that reason. A grade row with no other grade left is dropped whole; any other
+ * row stays, without that move.
  */
 export function withoutWithheldSeo<
-  C extends Listed & { summary: string; check_id: string; previous_check_id: string | null },
+  C extends Listed & Pick<Change, 'summary' | 'check_id' | 'previous_check_id'>,
 >(changes: readonly C[], checks: readonly SeoStanding[]): C[] {
-  const withheld = new Set(
-    checks.filter((c) => c.technical_seo?.withheld === true).map((c) => c.id),
+  const refused = new Set<string | null>(
+    checks.filter((c) => seoCrawlRefused(c.technical_seo)).map((c) => c.id),
   );
-  if (withheld.size === 0) return [...changes];
+  if (refused.size === 0) return [...changes];
   return changes.flatMap((c) => {
-    if (
-      !withheld.has(c.check_id) &&
-      (c.previous_check_id === null || !withheld.has(c.previous_check_id))
-    ) {
-      return [c];
-    }
+    if (!refused.has(c.check_id) && !refused.has(c.previous_check_id)) return [c];
     const left = c.grade_deltas.filter((g) => g.grade !== 'technical_seo');
     if (left.length === c.grade_deltas.length) return [c];
     return c.subject === 'grade' && left.length === 0 ? [] : [withDeltas(c, left)];

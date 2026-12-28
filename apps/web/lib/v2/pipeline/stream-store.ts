@@ -50,7 +50,7 @@ export interface StreamSnapshot {
 
 /** An ended check's scores as `check_finished` carries them. */
 export interface FinishedScores {
-  /** The Technical SEO score; null when that grade was refused or withheld, or the check has none. */
+  /** The Technical SEO score; null when that grade was refused or the check has none. */
   seo: number | null;
   /** The AI readability total; null when it was withheld or the check has none. */
   aiReadability: number | null;
@@ -131,7 +131,7 @@ function scoresOf(row: Row | null): FinishedScores {
   const ai = record(row?.ai_readability);
   const withheld = ai?.withheld === true;
   return {
-    seo: seo?.withheld !== true && typeof seo?.score === 'number' ? seo.score : null,
+    seo: typeof seo?.score === 'number' ? seo.score : null,
     aiReadability: !withheld && typeof ai?.total === 'number' ? ai.total : null,
     withheld,
   };

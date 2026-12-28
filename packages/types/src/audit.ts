@@ -340,7 +340,9 @@ export type RefusalTrigger =
    */
   | 'too_few_gradeable_after_exclusion'
   | 'nothing_read'
-  | 'no_observed_links';
+  | 'no_observed_links'
+  /** The site refused the crawl (S-631). Read by the v2 screens; the engine does not write it yet. */
+  | 'crawl_refused';
 
 export interface RefusalDecision {
   /** True when no letter may be asserted. NOT a failing grade — an absence of one. */

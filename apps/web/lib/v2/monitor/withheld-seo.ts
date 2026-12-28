@@ -1,8 +1,8 @@
 /**
  * The change rows an alert or a weekly summary may name (S-631): a move to or from a Technical SEO
- * grade stored withheld is left out, as the account screens leave it out (`withoutWithheldSeo`). The
- * two checks of each such row are read here, since a row names the check its own family was compared
- * with, which is not always the check before.
+ * grade refused for `crawl_refused` is left out, as the account screens leave it out
+ * (`withoutWithheldSeo`). The two checks of each such row are read here, since a row names the check
+ * its own family was compared with, which is not always the check before.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Change } from '@crawlmouse/types/v2';
@@ -21,7 +21,8 @@ export async function shownChanges<C extends Row>(
   const ids = new Set(
     changes
       .filter((c) => c.grade_deltas.some((g) => g.grade === 'technical_seo'))
-      .flatMap((c) => [c.check_id, ...(c.previous_check_id ? [c.previous_check_id] : [])]),
+      .flatMap((c) => [c.check_id, c.previous_check_id])
+      .filter((id) => id !== null),
   );
   const checks: SeoStanding[] = [];
   for (const list of inLists([...ids])) {

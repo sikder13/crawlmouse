@@ -212,7 +212,7 @@ export function supabaseAlertStore(sb: SupabaseClient): AlertStore {
         return c ? (WithoutJs.parse(c.without_js)?.site_text_share ?? null) : null;
       };
       return {
-        // An alert neither fires on nor names a Technical SEO grade stored withheld (S-631).
+        // An alert neither fires on nor names a refused crawl's Technical SEO grade (S-631).
         changes: await shownChanges(sb, rows),
         rules,
         verdicts: { now: verdicts(ctx.checkId) ?? {}, before: verdicts(ctx.previousCheckId) },

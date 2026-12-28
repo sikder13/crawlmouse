@@ -44,6 +44,7 @@ import {
   PageGoneSchema,
   PageResultSchema,
   ReportSchema,
+  seoCrawlRefused,
   SiteSchema,
   technicalSeoShown,
   TechnicalSeoSchema,
@@ -2298,54 +2299,106 @@ describe('CC-12b contract additions', () => {
   });
 });
 
-describe('a Technical SEO grade stored withheld (S-631)', () => {
+describe('a Technical SEO grade refused because the site refused the crawl (S-631)', () => {
   const given = () => finished().technical_seo!;
   const EMPTY = { score: null, grade: null, site_structure_score: null };
-  const parses = (t: unknown) =>
-    TechnicalSeoSchema.safeParse(t).success &&
-    CheckSchema.safeParse({ ...finished(), technical_seo: t }).success;
+  const refusedFor = (...triggers: string[]) => ({
+    ...given(),
+    ...EMPTY,
+    refusal: { ...given().refusal, refused: true, triggers },
+  });
+  const issues = (t: unknown) => [
+    ...(TechnicalSeoSchema.safeParse(t).error?.issues ?? []),
+    ...(CheckSchema.safeParse({ ...finished(), technical_seo: t }).error?.issues ?? []),
+  ];
 
-  it('parses without the field, and is shown as it is stored', () => {
+  it('a grade without the reason parses, and is shown as it is stored', () => {
     const t = given();
-    expect('withheld' in t).toBe(false);
-    expect(parses(t)).toBe(true);
+    expect(t.refusal.triggers).not.toContain('crawl_refused');
+    expect(issues(t)).toEqual([]);
     expect(technicalSeoShown(t)).toBe(t);
     expect(t.grade).not.toBeNull();
   });
 
-  it('parses with withheld true, whether its letter and score are stored or null', () => {
-    for (const t of [
-      { ...given(), withheld: true },
-      { ...given(), ...EMPTY, withheld: true },
-    ]) {
-      expect(parses(t)).toBe(true);
-      expect(technicalSeoShown(t)).toEqual({ ...given(), ...EMPTY, withheld: true });
+  it('a grade with the reason parses, alone or beside another, and shows nothing', () => {
+    for (const t of [refusedFor('crawl_refused'), refusedFor('nothing_read', 'crawl_refused')]) {
+      expect(issues(t)).toEqual([]);
+      expect(seoCrawlRefused(t)).toBe(true);
+      expect(technicalSeoShown(TechnicalSeoSchema.parse(t))).toMatchObject(EMPTY);
     }
   });
 
-  it('withheld false reads as absent: the grade is shown, and needs its score', () => {
-    const t = { ...given(), withheld: false };
-    expect(parses(t)).toBe(true);
-    expect(technicalSeoShown(t)).toBe(t);
-    expect(parses({ ...t, ...EMPTY })).toBe(false);
+  it('a structure sub-score stored beside the reason is not shown; beside another reason it is', () => {
+    const shown = (trigger: string) =>
+      technicalSeoShown({ ...refusedFor(trigger), site_structure_score: 68 })!.site_structure_score;
+    expect(shown('crawl_refused')).toBeNull();
+    expect(shown('nothing_read')).toBe(68);
   });
 
-  it('still rejects a letter without a score, a refused grade with one, and a non-boolean', () => {
-    const t = { ...given(), withheld: true };
-    expect(parses({ ...t, score: null })).toBe(false);
-    expect(
-      parses({ ...t, refusal: { ...t.refusal, refused: true, triggers: ['nothing_read'] } }),
-    ).toBe(false);
-    for (const withheld of [null, 'true', 1]) expect(parses({ ...t, withheld })).toBe(false);
-  });
-
-  it('still rejects an unknown key, with the field and without it', () => {
-    expect(parses({ ...given(), withheld_reasons: [] })).toBe(false);
-    expect(parses({ ...given(), withheld: true, hidden: true })).toBe(false);
-  });
-
-  it('a check with no Technical SEO grade has none to show', () => {
+  it('the reason counts only among the triggers, and a value without a refusal has none', () => {
+    const t = given();
+    const listed = { ...t, refusal: { ...t.refusal, unevaluable: ['crawl_refused' as const] } };
+    expect(technicalSeoShown(listed)).toBe(listed);
+    for (const x of [null, undefined, {}, { refusal: {} }]) expect(seoCrawlRefused(x)).toBe(false);
     expect(technicalSeoShown(null)).toBeNull();
+  });
+
+  it('rejects a score beside the reason, and a reason the contract does not name', () => {
+    expect(issues({ ...refusedFor('crawl_refused'), score: 70.8, grade: 'B-' })).not.toEqual([]);
+    expect(issues(refusedFor('crawl_blocked'))).not.toEqual([]);
+  });
+
+  it.each(['withheld', 'withheld_reasons', 'hidden'])('rejects %s as an unknown key', (key) => {
+    for (const t of [given(), refusedFor('crawl_refused')]) {
+      const found = issues({ ...t, [key]: true });
+      expect(found).toHaveLength(2);
+      for (const i of found) expect(i).toMatchObject({ code: 'unrecognized_keys', keys: [key] });
+    }
+  });
+});
+
+describe('a change row read before its new fields and subjects are written (S-631)', () => {
+  const row = () => changeOf(bad, 'opened');
+  const ADDED = {
+    source: 'look',
+    about_host: 'rival.example',
+    evidence: 'GET / answered 403',
+    before: 'allowed',
+    after: 'blocked',
+    incident_id: '11111111-1111-4111-8111-111111111111',
+    look_id: '22222222-2222-4222-8222-222222222222',
+  };
+
+  it('parses to itself with none of the new fields', () => {
+    for (const key of Object.keys(ADDED)) expect(row()).not.toHaveProperty(key);
+    expect(ChangeSchema.parse(row())).toStrictEqual(row());
+  });
+
+  it('parses to itself with the new fields, each given or null', () => {
+    const nulls = Object.fromEntries(Object.keys(ADDED).map((k) => [k, null]));
+    for (const fields of [ADDED, nulls]) {
+      expect(ChangeSchema.parse({ ...row(), ...fields })).toStrictEqual({ ...row(), ...fields });
+    }
+  });
+
+  it('parses with check_id null, and not without it', () => {
+    expect(ChangeSchema.parse({ ...row(), check_id: null }).check_id).toBeNull();
+    expect(ChangeSchema.safeParse({ ...row(), check_id: undefined }).success).toBe(false);
+  });
+
+  it.each(['page_state', 'rival_access', 'rival_text', 'rival_pages'])(
+    'parses with the subject %s',
+    (subject) => {
+      expect(ChangeSchema.parse({ ...row(), subject }).subject).toBe(subject);
+    },
+  );
+
+  it('rejects an unknown key, with the new fields and without them', () => {
+    for (const r of [row(), { ...row(), ...ADDED }]) {
+      expect(ChangeSchema.safeParse({ ...r, about_page: '/' }).error!.issues).toEqual([
+        expect.objectContaining({ code: 'unrecognized_keys', keys: ['about_page'] }),
+      ]);
+    }
   });
 });
 

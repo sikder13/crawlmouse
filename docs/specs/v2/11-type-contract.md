@@ -227,7 +227,6 @@ Fixture collection: `checks`.
 | `technical_seo.refusal.confidenceCapped`       | `boolean`              | no   |                    |                     |
 | `technical_seo.refusal.unevaluable`            | `RefusalTrigger[]`     | no   |                    |                     |
 | `technical_seo.site_structure_score`           | `number`               | yes  |                    | Final-Seg-Structure |
-| `technical_seo.withheld`                       | `boolean`              | no   |                    | Final-Result        |
 | `ai_readability`                               | `one of 2 variants`    | yes  |                    |                     |
 | `ai_readability.withheld`                      | `false`                | no   | `withheld = false` |                     |
 | `ai_readability.withheld_reasons`              | `WithheldReason[]`     | no   | `withheld = false` |                     |
@@ -697,7 +696,7 @@ Fixture collection: `changes`.
 | --------------------------- | --------------- | ---- | ----------------- |
 | `id`                        | `uuid`          | no   |                   |
 | `site_id`                   | `uuid`          | no   |                   |
-| `check_id`                  | `uuid`          | no   |                   |
+| `check_id`                  | `uuid`          | yes  |                   |
 | `previous_check_id`         | `uuid`          | yes  |                   |
 | `detected_at`               | `timestamp`     | no   | Final-Dashboard   |
 | `kind`                      | `ChangeKind`    | no   | Final-Seg-Changes |
@@ -724,6 +723,13 @@ Fixture collection: `changes`.
 | `notified.channels`         | `Channel[]`     | no   |                   |
 | `notified.slack_channel`    | `string`        | yes  |                   |
 | `notified.sent_at`          | `timestamp`     | no   |                   |
+| `source`                    | `string`        | yes  | PR #632           |
+| `about_host`                | `string`        | yes  | PR #632           |
+| `evidence`                  | `string`        | yes  | PR #632           |
+| `before`                    | `string`        | yes  | PR #632           |
+| `after`                     | `string`        | yes  | PR #632           |
+| `incident_id`               | `uuid`          | yes  |                   |
+| `look_id`                   | `uuid`          | yes  |                   |
 
 ### AlertRule
 
@@ -1421,7 +1427,6 @@ What limited a batch, once each; `kind` names the variant.
 | Check                | `signals[].recommendation_class`       | PR #48               |
 | Check                | `stack.frontend.framework`             | PR #49               |
 | Check                | `technical_seo.site_structure_score`   | Final-Seg-Structure  |
-| Check                | `technical_seo.withheld`               | Final-Result         |
 | Check                | `structure`                            | Final-Seg-Structure  |
 | Check                | `without_js`                           | Final-Seg-JS         |
 | Check                | `content`                              | Final-Seg-Content    |
@@ -1505,6 +1510,11 @@ What limited a batch, once each; `kind` names the variant.
 | Change               | `fix_id`                               | Final-Dashboard      |
 | Change               | `notified`                             | Final-Alerts         |
 | Change               | `severity`                             | PR #46               |
+| Change               | `source`                               | PR #632              |
+| Change               | `about_host`                           | PR #632              |
+| Change               | `evidence`                             | PR #632              |
+| Change               | `before`                               | PR #632              |
+| Change               | `after`                                | PR #632              |
 | AlertRule            | `kind`                                 | Final-Alerts         |
 | AlertRule            | `enabled`                              | Final-Alerts         |
 | AlertRule            | `threshold_points`                     | Final-Alerts         |
@@ -1600,7 +1610,7 @@ Every rule a schema enforces beyond shape, from `rules.ts`. A two-way rule ("X e
 | `check_result_link`         | the result link expires after it is sent                                                                                                                                                            | one way   |
 | `i4_withheld`               | AI readability is withheld when fewer than two scored crawlers were measured (I4)                                                                                                                   | one way   |
 | `score_grade_pair`          | score and grade are both present or both null                                                                                                                                                       | both ways |
-| `refusal_score`             | a refused grade has no score; one neither refused nor withheld has                                                                                                                                  | both ways |
+| `refusal_score`             | a refused grade has no score; a given one has                                                                                                                                                       | both ways |
 | `total_sum`                 | total is the sum of the components it is from (all four, or those total_from names, scaled to 100)                                                                                                  | one way   |
 | `withheld_reasons`          | a withheld grade names why, and a given one names no reason                                                                                                                                         | both ways |
 | `component_range`           | a component without a score carries the range it could take, and a scored one none                                                                                                                  | both ways |
@@ -1679,7 +1689,7 @@ Every rule a schema enforces beyond shape, from `rules.ts`. A two-way rule ("X e
 | `FoundVia`                | every value in a fixture                              | link, sitemap, javascript                                                                                                                                                                                                                                                                                                          |
 | `Cadence`                 | every value in a fixture                              | weekly, monthly, on_deploy                                                                                                                                                                                                                                                                                                         |
 | `ChangeKind`              | every value in a fixture                              | opened, resolved, changed, baseline                                                                                                                                                                                                                                                                                                |
-| `ChangeSubject`           | every value in a fixture                              | crawler_access, text_without_js, grade, orphans, content, structure, deploy                                                                                                                                                                                                                                                        |
+| `ChangeSubject`           | every value in a fixture                              | crawler_access, text_without_js, grade, orphans, content, structure, deploy, page_state, rival_access, rival_text, rival_pages                                                                                                                                                                                                     |
 | `Severity`                | every value in a fixture                              | bad, warn, info                                                                                                                                                                                                                                                                                                                    |
 | `Channel`                 | every value in a fixture                              | email, slack                                                                                                                                                                                                                                                                                                                       |
 | `AlertRuleKind`           | every value in a fixture                              | crawler_blocked, text_drop, grade_letter_moved, new_orphans, fix_regressed, any_change                                                                                                                                                                                                                                             |
@@ -1700,7 +1710,7 @@ Every rule a schema enforces beyond shape, from `rules.ts`. A two-way rule ("X e
 | `GradeLetter`             | pinned to v1 or the engine                            | A, A-, B+, B, B-, C+, C, C-, D+, D, D-, F                                                                                                                                                                                                                                                                                          |
 | `PageKind`                | pinned to v1 or the engine                            | content, auth, search, pagination, archive, feed, status, utility, duplicate, thin                                                                                                                                                                                                                                                 |
 | `CmsName`                 | pinned to v1 or the engine                            | shopify, wordpress, webflow, wix, squarespace, framer, ghost, custom                                                                                                                                                                                                                                                               |
-| `RefusalTrigger`          | pinned to v1 or the engine                            | too_few_gradeable_pages, site_too_small_to_measure, too_few_gradeable_after_exclusion, nothing_read, no_observed_links                                                                                                                                                                                                             |
+| `RefusalTrigger`          | pinned to v1 or the engine                            | too_few_gradeable_pages, site_too_small_to_measure, too_few_gradeable_after_exclusion, nothing_read, no_observed_links, crawl_refused                                                                                                                                                                                              |
 | `WithheldReason`          | pinned to v1 or the engine                            | too_few_crawlers_measured, blocked_by_choice, readable_unmeasured, quotable_unmeasured, signals_unmeasured, crawler_too_few_pages, check_not_scored, too_few_pages_read                                                                                                                                                            |
 | `TechnicalSeoPending`     | pinned to v1 or the engine                            | grade_refused                                                                                                                                                                                                                                                                                                                      |
 | `ContentScoreWithheld`    | pinned to v1 or the engine                            | no_check_counted, pages_not_read, no_check_applied                                                                                                                                                                                                                                                                                 |

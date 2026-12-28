@@ -49,7 +49,7 @@ describe('Trial ending, generated', () => {
         );
         const caught = d.changes.filter(
           (c) =>
-            endedIds.has(c.check_id) &&
+            endedIds.has(c.check_id!) &&
             (c.kind === 'opened' || c.kind === 'resolved') &&
             instant(c.detected_at) >= start &&
             instant(c.detected_at) <= now,

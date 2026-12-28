@@ -394,7 +394,7 @@ describe('supabaseSummaryStore.sites: a baseline is not a change (S2, D6)', () =
   });
 });
 
-describe('a move of a Technical SEO grade stored withheld (S-631)', () => {
+describe('a move of a Technical SEO grade refused with the crawl (S-631)', () => {
   const delta = (grade: 'technical_seo' | 'ai_readability') => ({
     grade,
     from_score: 84,
@@ -407,16 +407,21 @@ describe('a move of a Technical SEO grade stored withheld (S-631)', () => {
    * A site with three checks. The last one's grade row was compared with the first, not with the
    * check before it, as a row is when that check's crawl did not finish (owner rule R3).
    */
-  async function gradeRow(withheld: 'first' | 'last' | null) {
+  async function gradeRow(refused: 'first' | 'last' | null) {
     const a = await paidAccount();
     const s = await site(a.accountId);
     const first = await check(s);
     const last = await check(s, await check(s, first));
-    if (withheld) {
-      await db.query(
-        `update public.checks set technical_seo = technical_seo || '{"withheld": true}' where id = $1`,
-        [withheld === 'first' ? first : last],
-      );
+    if (refused) {
+      await db.query(`update public.checks set technical_seo = technical_seo || $2 where id = $1`, [
+        refused === 'first' ? first : last,
+        JSON.stringify({
+          score: null,
+          grade: null,
+          site_structure_score: null,
+          refusal: { refused: true, triggers: ['crawl_refused'] },
+        }),
+      ]);
     }
     const row = {
       ...ROWS.changes(randomUUID(), s, last),
@@ -450,14 +455,14 @@ describe('a move of a Technical SEO grade stored withheld (S-631)', () => {
     return { alert: data.changes.map(read), summary: week!.changes.map(read) };
   }
 
-  it('is in neither an alert nor the weekly summary, whichever check is withheld', async () => {
+  it('is in neither an alert nor the weekly summary, whichever check was refused', async () => {
     const left = [['AI readability B+ → B- (84 → 70.8)', ['ai_readability']]];
     for (const which of ['first', 'last'] as const) {
       expect(await gradeRow(which)).toEqual({ alert: left, summary: left });
     }
   });
 
-  it('is in both when neither check is withheld', async () => {
+  it('is in both when neither check was refused', async () => {
     const both = [
       [
         'Technical SEO B+ → B- (84 → 70.8); AI readability B+ → B- (84 → 70.8)',

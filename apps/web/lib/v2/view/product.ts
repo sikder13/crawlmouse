@@ -864,7 +864,7 @@ export function productView(flags: ProductFlags, features: Features = ALL_SHOWN)
     (c) => c.site_id === site.id && c.where === 'robots.txt' && c.severity === 'bad',
   );
   if (!robots) throw new Error('The example keeps no robots.txt change');
-  const later = findCheck(d, robots.check_id);
+  const later = findCheck(d, robots.check_id!);
   const soon = comingLabel(features);
   const ai = exampleAiLetter(check.ai_readability!);
   // One reading of each grade, for the grade chapter and the closing block (note 101).

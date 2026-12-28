@@ -1657,7 +1657,7 @@ export function resultView(
     );
   }
   const refused = isRefused(stored);
-  // A grade stored withheld is empty in everything built below, whatever letter is stored beside it.
+  // A grade refused for `crawl_refused` is empty below, whatever is stored beside the reason (S-631).
   const check = refused ? withoutGrades(stored) : checkShown(stored);
   // The pages that answered without a 429: every count of pages read on this screen (refused.ts).
   const read = refused ? pagesRead(d, check).length : 0;
