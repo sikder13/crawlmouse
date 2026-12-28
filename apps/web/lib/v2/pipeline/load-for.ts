@@ -149,7 +149,9 @@ function stoppedByBackoff(rows: readonly Readonly<Record<string, unknown>>[]): b
 
 /**
  * S-610: a check stored before `coverage.stopped.refused` was kept, whose last read crawl batch
- * recorded the six-429 stop, under its name or its old one: read as refused, as a new check is.
+ * recorded the six-429 stop, under its name or its old one: read as refused, as a new check is. That
+ * record counted every URL asked for towards the page cap, and the batches posted after the stop asked
+ * for the cap's worth, so `at_cap` is read again from the pages crawled; no time limit ended it.
  */
 function withRefusal(
   dataset: CheckDataset,
@@ -163,11 +165,18 @@ function withRefusal(
   if (last === undefined || !stoppedByBackoff([last])) return dataset;
   return {
     ...dataset,
-    checks: dataset.checks.map((c) =>
-      c.id === checkId && c.coverage?.stopped?.site_stopped
-        ? { ...c, coverage: { ...c.coverage, stopped: { ...c.coverage.stopped, refused: true } } }
-        : c,
-    ),
+    checks: dataset.checks.map((c) => {
+      const stopped = c.coverage?.stopped;
+      if (c.id !== checkId || !c.coverage || !stopped?.site_stopped) return c;
+      const at_cap = c.coverage.pages_crawled >= stopped.page_cap;
+      return {
+        ...c,
+        coverage: {
+          ...c.coverage,
+          stopped: { ...stopped, at_cap, time_ran_out: false, refused: true as const },
+        },
+      };
+    }),
   };
 }
 

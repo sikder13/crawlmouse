@@ -526,7 +526,8 @@ describe('loadCheckFor: a finished check built by the engine and persisted', () 
         await stop(201, null);
         await stop(202, reason);
         await stop(203, null, 'access');
-        expect(await readStopped()).toEqual({ ...stopped, refused: true });
+        // The stored record says the cap ended it, by rows no request was made for; it read fewer.
+        expect(await readStopped()).toEqual({ ...stopped, at_cap: false, refused: true });
       },
     );
 

@@ -21,7 +21,8 @@ export type AccessWord = 'allowed' | 'blocked' | 'challenged' | 'not measured';
 
 export interface AccessCell {
   ua: string;
-  word: AccessWord;
+  /** An `AccessWord`; for an audit the site refused, what was tested (refused.ts `testedOf`). */
+  word: string;
   /** The pill's state: colour plus shape (rule 7). */
   pill: PillState;
 }
@@ -29,8 +30,11 @@ export interface AccessCell {
 export interface DecisionView {
   /** The answer in one sentence: the top finding, or that nothing material is wrong. */
   verdict: string;
-  /** "Confidence: confirmed", "Confidence: likely" or "Confidence: inconclusive". */
-  confidence: string;
+  /**
+   * "Confidence: confirmed", "Confidence: likely" or "Confidence: inconclusive"; null for an audit the
+   * site refused, which gives no verdict to be confident of (S-610).
+   */
+  confidence: string | null;
   /** The pages tested as the crawlers, of the pages found, drawn as the coverage line. */
   coverage: CoverageView;
   /** What a sample under MIN_GRADEABLE_PAGES pages means, in plain words; null for a larger one. */

@@ -253,8 +253,7 @@ describe('S-610: an audit the site refused', () => {
   const HOME_FINDING = 'The homepage has no description';
   /**
    * The site's audit ended after `pages` pages, the homepage first, by a record that also holds every
-   * other cause. Its record keeps the letters of the full crawl, which its result must not show under
-   * five pages we can grade. Of the site's fixes, one is a finding of the homepage made by this audit,
+   * other cause. Its record keeps the letters of the full crawl, which its result must not show. Of the site's fixes, one is a finding of the homepage made by this audit,
    * one was carried from an earlier check and not detected here, and the rest are as later, full crawls
    * measured them.
    */
@@ -324,20 +323,19 @@ describe('S-610: an audit the site refused', () => {
       const { d, id } = refused(pages, gradeable);
       const { view, doc } = result(d, id);
       expect(text(doc.querySelector('h1'))).toBe(
-        `This site refused our requests after ${pages} ${pages === 1 ? 'page' : 'pages'}.`,
+        `The site refused the crawl after ${pages} ${pages === 1 ? 'page' : 'pages'}.`,
       );
       const said = text(doc.body);
-      expect(said.split('This site refused our requests')).toHaveLength(2);
+      expect(said.split('The site refused the crawl after')).toHaveLength(2);
       expect(said).not.toMatch(/page cap|-page limit|time ran out|the site stopped it|cut short/);
       expect(said).not.toMatch(/AI search reads/);
-      expect(view.jobs![0]).toMatch(new RegExp(`^Crawl: not finished, ${pages} of `));
+      expect(view.jobs![0]).toMatch(
+        new RegExp(`^Crawl: the site refused our requests, ${pages} of `),
+      );
     },
   );
 
-  it.each([
-    [1, 'one page'],
-    [4, 'four pages'],
-  ])('with %i pages we can grade, gives no letter and no score for either grade', (n, words) => {
+  it.each([1, 4, 5, 9])('after %i pages, gives no letter and no score for either grade', (n) => {
     const { d, id, check } = refused(n);
     // The record holds both letters, so it is the result that withholds them.
     expect(check.technical_seo!.grade).not.toBeNull();
@@ -345,26 +343,15 @@ describe('S-610: an audit the site refused', () => {
     const { view, doc } = result(d, id);
     for (const g of view.grades)
       expect(g, g.label).toMatchObject({ letter: null, score: null, withheld: true, basis: null });
-    expect(view.grades.map((g) => g.summary)).toEqual([
-      `This audit read ${words} we can grade. The Technical SEO grade needs at least five, so none is given.`,
-      `This audit read ${words} we can grade. The AI readability letter needs at least five, so none is given.`,
-    ]);
+    for (const g of view.grades)
+      expect(g.summary).toBe(
+        'The site refused the crawl, so the pages read cannot stand for the site.',
+      );
     expect(doc.querySelectorAll('[data-v2-grade-withheld]')).toHaveLength(2);
     const said = text(doc.body);
     expect(said).not.toMatch(/\d \/ 100/);
     // Nor in a sentence about what a fix would move.
     expect(said).not.toMatch(/(AI readability|Technical SEO) (about )?\d+(\.\d+)? →/);
-  });
-
-  it('with five pages we can grade, may show the grades under the refusal', () => {
-    const { d, id, check } = refused(5);
-    const { view, doc } = result(d, id);
-    expect(view.grades.map((g) => g.letter)).toEqual([
-      check.technical_seo!.grade,
-      check.ai_readability!.grade,
-    ]);
-    expect(doc.querySelectorAll('[data-v2-grade-withheld]')).toHaveLength(0);
-    expect(text(doc.querySelector('h1'))).toBe(view.refusal);
   });
 
   it('tells the site’s owner once how to allow our crawler, and claims no cause', () => {
@@ -381,7 +368,7 @@ describe('S-610: an audit the site refused', () => {
   it('counts one page as one page', () => {
     const { d, id } = refused(1);
     expect(resultView(d, id, { map: null }).refusal).toBe(
-      'This site refused our requests after 1 page.',
+      'The site refused the crawl after 1 page.',
     );
   });
 
