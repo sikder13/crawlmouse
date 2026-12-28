@@ -17,7 +17,11 @@ vi.mock('posthog-js', () => ({
   default: { __loaded: false, has_opted_out_capturing: () => true, capture: vi.fn() },
 }));
 
+const refresh = vi.fn();
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
+
 const { FixStateLive, STATE_POLL_MS } = await import('./FixStateLive');
+const { PageRefresh } = await import('./PageRefresh');
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -47,6 +51,7 @@ const reload = vi.fn();
 beforeEach(() => {
   vi.useFakeTimers();
   reload.mockClear();
+  refresh.mockClear();
   vi.stubGlobal('location', { ...window.location, reload });
   host = document.createElement('div');
   document.body.append(host);
@@ -76,9 +81,11 @@ function server(...answers: (Response | Promise<Response>)[]) {
 function draw(initial: FixState | null, markable: boolean) {
   act(() =>
     root.render(
-      <LiveActions>
-        <FixStateLive initial={initial} markable={markable} live={LIVE} />
-      </LiveActions>,
+      <PageRefresh>
+        <LiveActions>
+          <FixStateLive initial={initial} markable={markable} live={LIVE} />
+        </LiveActions>
+      </PageRefresh>,
     ),
   );
 }
@@ -142,6 +149,20 @@ describe('Mark done on the fix page answers at once, then reads the fix’s own 
     // Nothing is running any more, so nothing is asked again.
     await act(async () => vi.advanceTimersByTimeAsync(STATE_POLL_MS * 3));
     expect(urls(fetch)).toEqual([STATE, STATE]);
+  });
+
+  it('asks for the proof card again once, when the answer is the result (issue #617)', async () => {
+    server(
+      json(200, { state: RUNNING, markable: false }),
+      json(200, { state: REOPENED, markable: true }),
+    );
+    draw(RUNNING, false);
+    await act(async () => vi.advanceTimersByTimeAsync(STATE_POLL_MS));
+    expect(refresh).not.toHaveBeenCalled();
+    await act(async () => vi.advanceTimersByTimeAsync(STATE_POLL_MS));
+    expect(line()).toBe(REOPENED.line);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(reload).not.toHaveBeenCalled();
   });
 
   it('asks nothing while no re-check runs', async () => {

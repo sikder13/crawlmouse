@@ -112,7 +112,7 @@ function ShippedCard({
       <Heading level={2} size="s">
         {heading}
       </Heading>
-      <p className={styles.body}>{shipped.body}</p>
+      {shipped.body ? <p className={styles.body}>{shipped.body}</p> : null}
       {shipped.live ? (
         // What happened after Mark done and the button itself (journey 6c, note 023):
         // drawn from the data, answered at once on a press, and read again while a
@@ -181,7 +181,8 @@ function FixPath({
             {proof.retest ? (
               <div className={`${styles.body} ${styles.stepActions}`}>
                 <LiveActions>
-                  <RetestButton offer={proof.retest} />
+                  {/* Keyed by the result, so a new one puts the button back after a retest. */}
+                  <RetestButton key={proof.card?.after?.at ?? ''} offer={proof.retest} />
                 </LiveActions>
               </div>
             ) : (

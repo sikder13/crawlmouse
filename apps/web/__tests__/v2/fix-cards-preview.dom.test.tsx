@@ -38,7 +38,7 @@ const draw = (state: FixCardState) => {
 };
 
 describe('fixCardState', () => {
-  it('reads the four states and falls back to resolved', () => {
+  it('reads each state and falls back to resolved', () => {
     for (const s of FIX_CARD_STATES) expect(fixCardState(s)).toBe(s);
     expect(fixCardState(undefined)).toBe('resolved');
     expect(fixCardState('nope')).toBe('resolved');
@@ -75,6 +75,17 @@ describe('the fix-cards preview', () => {
     expect(card.getAttribute('data-v2-proof-outcome')).toBe('failed');
     expect(card.textContent).toContain('Not fixed yet: the re-check of');
     expect(card.textContent).not.toContain('Resolved:');
+  });
+
+  it('found-again: the audit before the re-check has its result, on the card and the status line', () => {
+    draw('found-again');
+    const card = host.querySelector('[data-v2-fix-proof-card]')!;
+    expect(card.getAttribute('data-v2-proof-outcome')).toBe('failed');
+    const at = /Not fixed yet: the re-check of (.+?) found it again\./.exec(card.textContent!)![1];
+    expect(host.querySelector('[data-v2-fix-step="done"]')!.textContent).toContain(
+      `Still open: the re-check of ${at} found it again.`,
+    );
+    expect(host.textContent).not.toContain('Nothing is proven yet');
   });
 
   it('locked: Free’s line for a second proven fix, and the plans link', () => {
