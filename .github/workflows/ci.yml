@@ -79,13 +79,13 @@ jobs:
       visual: ${{ steps.decide.outputs.visual }}
       security: ${{ steps.decide.outputs.security }}
     steps:
-      # A checkout here takes seconds, but now and then its git fetch stalls for over ten minutes.
-      # The first attempt gets one minute; if it fails or times out, the workspace is cleared and
-      # the checkout runs once more, also with one minute. A second failure fails the job.
+      # A full-history checkout (fetch-depth: 0) can take longer than a shallow one, and now and then its git fetch stalls.
+      # The first attempt gets three minutes; if it fails or times out, the workspace is cleared and
+      # the checkout runs once more, also with three minutes. A second failure fails the job.
       - name: Checkout
         id: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        timeout-minutes: 1
+        timeout-minutes: 3
         continue-on-error: true
         with:
           fetch-depth: 0
@@ -114,7 +114,7 @@ jobs:
       - name: Retry checkout
         if: steps.checkout.outcome == 'failure'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        timeout-minutes: 1
+        timeout-minutes: 3
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -283,13 +283,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      # A checkout here takes seconds, but now and then its git fetch stalls for over ten minutes.
-      # The first attempt gets one minute; if it fails or times out, the workspace is cleared and
-      # the checkout runs once more, also with one minute. A second failure fails the job.
+      # A full-history checkout (fetch-depth: 0) can take longer than a shallow one, and now and then its git fetch stalls.
+      # The first attempt gets three minutes; if it fails or times out, the workspace is cleared and
+      # the checkout runs once more, also with three minutes. A second failure fails the job.
       - name: Checkout
         id: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        timeout-minutes: 1
+        timeout-minutes: 3
         continue-on-error: true
         with:
           fetch-depth: 0
@@ -318,7 +318,7 @@ jobs:
       - name: Retry checkout
         if: steps.checkout.outcome == 'failure'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        timeout-minutes: 1
+        timeout-minutes: 3
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -1526,13 +1526,13 @@ jobs:
       # renovate: datasource=docker depName=ghcr.io/gitleaks/gitleaks
       GITLEAKS_IMAGE: ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
     steps:
-      # A checkout here takes seconds, but now and then its git fetch stalls for over ten minutes.
-      # The first attempt gets one minute; if it fails or times out, the workspace is cleared and
-      # the checkout runs once more, also with one minute. A second failure fails the job.
+      # A full-history checkout (fetch-depth: 0) can take longer than a shallow one, and now and then its git fetch stalls.
+      # The first attempt gets three minutes; if it fails or times out, the workspace is cleared and
+      # the checkout runs once more, also with three minutes. A second failure fails the job.
       - name: Checkout
         id: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        timeout-minutes: 1
+        timeout-minutes: 3
         continue-on-error: true
         with:
           fetch-depth: 0
@@ -1561,7 +1561,7 @@ jobs:
       - name: Retry checkout
         if: steps.checkout.outcome == 'failure'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        timeout-minutes: 1
+        timeout-minutes: 3
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -1643,13 +1643,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      # A checkout here takes seconds, but now and then its git fetch stalls for over ten minutes.
-      # The first attempt gets one minute; if it fails or times out, the workspace is cleared and
-      # the checkout runs once more, also with one minute. A second failure fails the job.
+      # A full-history checkout (fetch-depth: 0) can take longer than a shallow one, and now and then its git fetch stalls.
+      # The first attempt gets three minutes; if it fails or times out, the workspace is cleared and
+      # the checkout runs once more, also with three minutes. A second failure fails the job.
       - name: Checkout
         id: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        timeout-minutes: 1
+        timeout-minutes: 3
         continue-on-error: true
         with:
           fetch-depth: 0
@@ -1678,7 +1678,7 @@ jobs:
       - name: Retry checkout
         if: steps.checkout.outcome == 'failure'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        timeout-minutes: 1
+        timeout-minutes: 3
         with:
           fetch-depth: 0
           persist-credentials: false
