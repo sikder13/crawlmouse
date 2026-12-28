@@ -386,12 +386,12 @@ describe('the open findings, 50 at a time', () => {
     expect(open.pages).toMatchObject({
       shown: '1–50 shown, of 120',
       previous: null,
-      more: { label: 'Show 50 more', href: href(2), method: 'get', primary: false },
+      more: { label: 'Next 50', href: href(2), method: 'get', primary: false },
     });
   });
 
   it('the last page lists what is left, and offers only the page before', () => {
-    expect(page(2, 120).pages!.more).toMatchObject({ label: 'Show 20 more', href: href(3) });
+    expect(page(2, 120).pages!.more).toMatchObject({ label: 'Next 20', href: href(3) });
     const open = page(3, 120);
     expect(open.rows).toHaveLength(20);
     expect(open.pages).toMatchObject({
