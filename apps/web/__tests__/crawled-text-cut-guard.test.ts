@@ -308,6 +308,12 @@ const INVENTORY: [entry: string, why: string][] = [
       'is read. No string is cut, and the ids are our own, not crawled text.',
   ],
   [
+    'apps/web/lib/v2/account/fix-rows.ts :: chunks.push(checkIds.slice(i, i + IDS_PER_REQUEST));',
+    'ARRAY slice of the check ids a count filters on, IDS_PER_REQUEST at a time (issue #541); every ' +
+      'chunk is counted and the counts are summed. No string is cut, and the ids are our own, not ' +
+      'crawled text.',
+  ],
+  [
     'apps/web/lib/v2/pipeline/rows.ts :: : `${offset.slice(0, 3)}:${offset.slice(3)}`;',
     "Splits a UTC offset Postgres wrote (`+0530` → `+05:30`), matched first by DB_TIMESTAMP; the database's " +
       'own text, not crawled text, and nothing is dropped (CC-20b).',
@@ -634,6 +640,10 @@ const INVENTORY: [entry: string, why: string][] = [
   [
     'apps/web/lib/v2/view/site.ts :: const shown = all.slice(-SHOWN_CHECKS);',
     'ARRAY slice over check records in the CC-26 account previews (development-only, never persisted): no string is indexed, so no surrogate pair can be split. The six latest checks the grades and the crawler grid show; the heading states how many.',
+  ],
+  [
+    'apps/web/lib/v2/view/client-before-after.ts :: : openRead.slice(fixesBefore(page), fixesBefore(page + 1));',
+    'ARRAY slice over fix records on the client before-and-after page (never persisted): no string is indexed, so no surrogate pair can be split. One page of the open findings (issue #541); the line under the table states which are shown of how many, and links open the pages beside it.',
   ],
   [
     'apps/web/lib/v2/view/agency-reports.ts :: const shown = sent.slice(0, SENT_SHOWN);',
