@@ -9,10 +9,11 @@ import { checksPublicEnabled } from '@/lib/auth/flags';
 import { loginPath } from '@/lib/auth/login-path';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { supabaseServer } from '@/lib/supabase/server';
-import { readAccount, siteOfCaller, withEveryFix } from '@/lib/v2/account/pages';
+import { readAccount, siteOfCaller, withComparedFixes } from '@/lib/v2/account/pages';
 import { isId } from '@/lib/v2/account/route';
 import { chosenFromRequest, readViewer } from '@/lib/v2/account/viewer';
 import { noticeLine } from '@/lib/v2/copy/notices';
+import { fixPageOf } from '@/lib/v2/fix-page';
 import { agencyGate } from '@/lib/v2/view/agency-matrix';
 import { clientBeforeAfterView } from '@/lib/v2/view/client-before-after';
 
@@ -48,12 +49,18 @@ export default async function ClientBeforeAfterPage({
   const now = new Date();
   const site = await siteOfCaller(session, user.id, siteId, now);
   if (site === null) notFound();
-  const { d, viewer } = await readAccount(session, site.accountId, site.seatId, now);
-  const found = await readViewer(
-    { session, admin: supabaseAdmin(), now: () => now },
-    { id: user.id, email: user.email ?? null },
-    await chosenFromRequest(),
-  );
+  const query = await searchParams;
+  const fixPage = fixPageOf(query);
+  const chosen = await chosenFromRequest();
+  const [read, found] = await Promise.all([
+    readAccount(session, site.accountId, site.seatId, now, { page: fixPage }),
+    readViewer(
+      { session, admin: supabaseAdmin(), now: () => now },
+      { id: user.id, email: user.email ?? null },
+      chosen,
+    ),
+  ]);
+  const { d, viewer } = read;
   const reader =
     found.kind === 'viewer'
       ? { accounts: found.viewer.accounts, actingIn: found.viewer.account.id }
@@ -67,9 +74,13 @@ export default async function ClientBeforeAfterPage({
       </LiveActions>
     );
   }
-  const page = clientBeforeAfterView(await withEveryFix(d, siteId), viewer, siteId, reader);
+  const compared = await withComparedFixes(read, siteId);
+  const page = clientBeforeAfterView(compared.d, viewer, siteId, reader, {
+    page: fixPage,
+    known: compared.known,
+  });
   if (page === null) notFound();
-  const notice = noticeLine(await searchParams, d.accounts[0]!.timezone);
+  const notice = noticeLine(query, d.accounts[0]!.timezone);
   return (
     <LiveActions>
       {page.kind === 'first_check' ? (
