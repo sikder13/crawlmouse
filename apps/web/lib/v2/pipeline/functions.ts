@@ -6,7 +6,8 @@
  * V2_BILLING=1, then CC-27b's three deletion functions, the mail functions (CC-28's four, CC-31's
  * three and CC-29's deletion of Agency Plus requests: lib/v2/mail/functions.ts) and CC-31's client
  * report schedules, only when V2_CHECKS_PUBLIC=1. CC-28's scheduler tick, alert and summary
- * functions are registered only when both V2_PIPELINE=1 and V2_CHECKS_PUBLIC=1. CC-33's three founder
+ * functions are registered only when both V2_PIPELINE=1 and V2_CHECKS_PUBLIC=1, and issue #641's three
+ * monitoring looks when V2_MONITORING_ENGINE is set (`1` or `preview`) as well. CC-33's three founder
  * functions (with their failure handlers) come last, when either V2_BILLING=1 or V2_CHECKS_PUBLIC=1,
  * and its sign-in canary when SIGNIN_CANARY_TO is one plain address, whatever the flags. With the
  * flags and SIGNIN_CANARY_TO unset the list is v1's four objects, unchanged (functions.test.ts).
@@ -56,7 +57,7 @@ import { mailFunctions } from '../mail/functions';
 import { reportScheduleFunctions } from '../agency/schedules-wiring';
 import { workerClientFromEnv } from '../../worker-client/client';
 import { createFullRenderFn } from '../../../../../inngest/full-render';
-import { monitorFunctions } from '../monitor/functions';
+import { lookFunctions, monitorFunctions } from '../monitor/functions';
 import { competitorFunctions } from '../competitors/functions';
 import { sentinelFunctions } from '../monitor/sentinel-functions';
 import { opsFunctions } from '../ops/functions';
@@ -219,6 +220,9 @@ export function inngestFunctions(
     // Row 23's daily sentinel, its hourly tick and its per-site watch, with V2_CHECKS_PUBLIC=1 as
     // well (lib/v2/monitor/sentinel-functions.ts).
     ...(checksPublicEnabled(env) ? sentinelFunctions(env) : []),
+    // Issue #641's monitoring looks, with V2_CHECKS_PUBLIC=1 and V2_MONITORING_ENGINE on or in
+    // preview as well (lib/v2/monitor/functions.ts).
+    ...(checksPublicEnabled(env) ? lookFunctions(env) : []),
     ...reports,
     ...ops,
     ...renewal,

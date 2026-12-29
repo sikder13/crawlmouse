@@ -25,9 +25,12 @@ import {
   planVerdict,
   monthlyFloor,
   monthlyTotal,
+  needsSprintSwitch,
   oneMail,
   renewalMonthly,
+  robotsReadsPerSiteMonthly,
   scenarios,
+  sprintMonthly,
   v1Floor,
 } from './budget';
 
@@ -40,9 +43,12 @@ const n = (x: number): string => x.toLocaleString('en-US');
 const CHECK_COUNTS = [100, 1_000, 5_000] as const;
 
 export async function renderBudget(): Promise<string> {
-  // The canary and the renewal reminder are no step's (OUTSIDE_STEPS): stated under the floor,
-  // outside its table.
-  const crons = FUNCTIONS.filter((f) => f.runsPerDay > 0 && !OUTSIDE_STEPS.has(f.registration));
+  // The canary (SIGNIN_CANARY_TO) and the renewal reminder are no step's (OUTSIDE_STEPS), nor is a
+  // sprint switch's cron: each is stated under the floor, outside its table.
+  const crons = FUNCTIONS.filter(
+    (f) => f.runsPerDay > 0 && !OUTSIDE_STEPS.has(f.registration) && !needsSprintSwitch(f),
+  );
+  const sprint = FUNCTIONS.filter((f) => f.runsPerDay > 0 && needsSprintSwitch(f));
   const canary = FUNCTIONS.filter((f) => f.registration === 'SIGNIN_CANARY_TO');
   const renewal = FUNCTIONS.filter((f) => f.registration === 'V2_YEARLY_RENEWAL_EMAIL');
   // `|` (one flag of the two is enough) would end a table cell: written as "or".
@@ -88,6 +94,11 @@ export async function renderBudget(): Promise<string> {
     ...renewal.map(
       (f) =>
         `Nor is \`${f.id}\` (\`${f.file}\`, ${f.trigger}, ${f.steps} steps idle: ${f.stepsHow}): it runs once \`V2_YEARLY_RENEWAL_EMAIL\` is set, and adds ${n(renewalMonthly())} executions a month.`,
+    ),
+    '',
+    ...sprint.map(
+      (f) =>
+        `Not in the floor: \`${f.id}\` (\`${f.file}\`, ${f.trigger}, ${f.steps} step idle: ${f.stepsHow}) runs once \`V2_MONITORING_ENGINE\` is set too, and adds ${n(sprintMonthly())} executions a month. Each site it asks for adds ${n(robotsReadsPerSiteMonthly())} a month, one read an hour.`,
     ),
     '',
     '### The floor after each switch-on step',

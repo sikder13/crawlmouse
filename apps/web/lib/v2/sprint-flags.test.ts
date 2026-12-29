@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   directBuyFor,
   directBuyPublic,
+  monitoringEngine,
   renewalEmailFor,
   renewalEmailRegistered,
   sprintPreviewUsers,
@@ -42,7 +43,7 @@ describe('the sprint switches', () => {
   });
 
   it('`preview` with no list is on for nobody', () => {
-    expect(sprintPreviewUsers({}).size).toBe(0);
+    expect(sprintPreviewUsers({})).toEqual([]);
     expect(directBuyFor(LAB, { V2_DIRECT_BUY: 'preview' })).toBe(false);
     expect(directBuyFor('', { V2_DIRECT_BUY: 'preview', V2_SPRINT_PREVIEW_USERS: ', ,' })).toBe(
       false,
@@ -52,5 +53,27 @@ describe('the sprint switches', () => {
   it('each switch reads its own name', () => {
     expect(renewalEmailRegistered({ V2_DIRECT_BUY: '1' })).toBe(false);
     expect(directBuyPublic({ V2_YEARLY_RENEWAL_EMAIL: '1' })).toBe(false);
+  });
+});
+
+describe('monitoringEngine (issue #641)', () => {
+  it.each([
+    [undefined, 'off'],
+    ['', 'off'],
+    ['0', 'off'],
+    ['true', 'off'],
+    ['PREVIEW', 'off'],
+    ['preview', 'preview'],
+    ['1', 'on'],
+    [' 1\n', 'on'],
+  ])('reads %j as %s', (value, is) => {
+    expect(monitoringEngine({ V2_MONITORING_ENGINE: value })).toBe(is);
+  });
+});
+
+describe('sprintPreviewUsers', () => {
+  it('names the listed users, and nobody when unset', () => {
+    expect(sprintPreviewUsers({})).toEqual([]);
+    expect(sprintPreviewUsers({ V2_SPRINT_PREVIEW_USERS: ' a, b,,' })).toEqual(['a', 'b']);
   });
 });
