@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { Fragment, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import {
   LiveCrawlScreen as RunningScreen,
@@ -114,6 +114,16 @@ const COLUMNS = [
   { header: 'How it was seen' },
 ];
 
+/** A cell with its column's name before it, which a phone's stacked row draws. */
+const named = (column: number, cell: ReactNode) => (
+  <Fragment key={column}>
+    <span className={styles.cellName} aria-hidden="true">
+      {COLUMNS[column]!.header}
+    </span>
+    {cell}
+  </Fragment>
+);
+
 export function FirstResultsCard({ results, state }: { results: FirstResults; state: CrawlState }) {
   return (
     <section className={styles.card} aria-labelledby="v2-first-results" data-v2-first-results="">
@@ -127,19 +137,22 @@ export function FirstResultsCard({ results, state }: { results: FirstResults; st
         label="What your robots.txt says to each AI crawler"
         columns={COLUMNS}
         rowHeader
+        roles
+        className={styles.stacked}
         rows={results.crawlers.map(({ ua, blocked }) => {
           const said = VERDICTS[blocked ? 'disallowed_by_robots' : 'allowed'];
           return {
             key: ua,
             cells: [
               ua,
-              AI_CRAWLER_USES[ua],
-              <StatusPill key="says" state={said.state}>
-                {said.label}
-              </StatusPill>,
-              <span key="seen" className={styles.evidence} data-v2-evidence="declared">
-                Declared
-              </span>,
+              named(1, AI_CRAWLER_USES[ua]),
+              named(2, <StatusPill state={said.state}>{said.label}</StatusPill>),
+              named(
+                3,
+                <span className={styles.evidence} data-v2-evidence="declared">
+                  Declared
+                </span>,
+              ),
             ],
           };
         })}

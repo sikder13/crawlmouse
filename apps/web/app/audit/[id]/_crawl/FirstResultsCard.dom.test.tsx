@@ -120,7 +120,13 @@ describe('the first results card', () => {
       'First results: 2 of 6 AI crawlers are blocked by your robots.txt.',
     );
     expect(card()!.textContent).toContain('From robots.txt and your homepage');
-    const cells = (row: Element) => [...row.children].map((c) => c.textContent);
+    // Without the column names a phone's stacked row draws, which are hidden from a screen reader.
+    const cells = (row: Element) =>
+      [...row.children].map((c) => {
+        const cell = c.cloneNode(true) as Element;
+        cell.querySelectorAll('[class*="cellName"]').forEach((n) => n.remove());
+        return cell.textContent;
+      });
     expect(cells(card()!.querySelector('thead tr')!)).toEqual([
       'AI crawler',
       'What it is for',

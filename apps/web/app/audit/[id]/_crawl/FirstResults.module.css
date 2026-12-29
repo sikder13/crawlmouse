@@ -6,6 +6,10 @@
   flex-direction: column;
   gap: 16px;
   padding: 0 clamp(16px, 3vw, 44px);
+  /* The column the screen's own cards keep to (.pad). */
+  width: 100%;
+  max-width: 1280px;
+  box-sizing: border-box;
 }
 
 .slot:not(:empty) {
@@ -13,8 +17,10 @@
   padding-bottom: 20px;
 }
 
-/* One email form on the screen: while the request is drawn, the running screen's own ask is not. */
-.slot:has([data-v2-long-audit]) ~ div section:has(form[aria-label='Email me the result']) {
+/* One email form on the screen: while the request is drawn, the running screen's own ask is not, its
+   controls included, so one orange element is on the screen (rule 3, layout.spec.ts). */
+.slot:has([data-v2-long-audit]) ~ div section:has(form[aria-label='Email me the result']),
+.slot:has([data-v2-long-audit]) ~ div section:has(form[aria-label='Email me the result']) * {
   display: none;
 }
 
@@ -49,8 +55,18 @@
 
 .from {
   margin: 0;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--v2-m2-mut);
+}
+
+/* The last row ends with no line under its values; its row header has none either. */
+.stacked table tbody tr:last-child :is(th, td) {
+  border-bottom: 0;
+}
+
+/* A cell's column name, drawn only where a phone stacks the row (below). */
+.cellName {
+  display: none;
 }
 
 /* The evidence label of VerdictCell, in a column of its own. */
@@ -142,7 +158,7 @@
 
 .error {
   margin: 8px 0 0;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--v2-m2-bad);
 }
 
@@ -162,5 +178,51 @@
 
   .form {
     flex: 1 1 100%;
+  }
+
+  /* The table as the client tables stack on a phone (AgencyScreen.module.css, .stacked): the crawler
+     across the top, then each value under its column's name. The header row is read, not drawn. */
+  .stacked table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .stacked table,
+  .stacked table tbody {
+    display: block;
+  }
+
+  .stacked table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--v2-line2);
+  }
+
+  .stacked table tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .stacked.stacked table tbody :is(th, td) {
+    min-width: 0;
+    padding: 0;
+    border-bottom: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .stacked.stacked table tbody :is(th, td:nth-child(2)) {
+    grid-column: 1 / -1;
+  }
+
+  .stacked .cellName {
+    display: block;
+    margin-bottom: 2px;
+    font-size: var(--v2-text-micro);
+    color: var(--v2-mut);
   }
 }
