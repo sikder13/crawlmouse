@@ -29,6 +29,17 @@ import { supabaseConfirmStore } from './confirm-store';
 import { duePage, sendSummary, type SummaryDeps } from './summary';
 import { supabaseSummaryStore } from './summary-store';
 import { unsubscribeLinks } from '../mail/links';
+import {
+  createPagesLookFn,
+  createRobotsReadFn,
+  createRobotsTickFn,
+  type RobotsLookSteps,
+} from '../../../../../inngest/looks';
+import { monitoringEngine } from '../sprint-flags';
+import { manualLookDepsOver, pagesDeps, robotsDeps } from './look-wiring';
+import type { ManualLookDeps } from './manual-look';
+import { robotsWork } from './robots-functions';
+import { pagesWork } from './watched-pages-look';
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -102,6 +113,33 @@ export function summaryDeps(env: Env): SummaryDeps {
     log,
     now: () => new Date(),
   };
+}
+
+/** What `startManualLook` runs on (issue #641), for the route that starts "Check now". */
+export const manualLookDeps = (env: Env = process.env): ManualLookDeps =>
+  manualLookDepsOver(env, serviceClient(env));
+
+/**
+ * Issue #641: the hourly robots.txt tick and read, and the watched pages' look. None while
+ * V2_MONITORING_ENGINE is off; in preview they are registered, and look at the lab accounts' sites.
+ */
+export function lookFunctions(env: Env = process.env): InngestFunction.Like[] {
+  if (monitoringEngine(env) === 'off') return [];
+  const robots = () => robotsWork(robotsDeps(env, serviceClient(env)));
+  const pages = () => pagesWork(pagesDeps(env, serviceClient(env)));
+  const robotsSteps: RobotsLookSteps = {
+    robotsDue: (hour) => robots().robotsDue(hour),
+    robotsRead: (siteId, hour) => robots().robotsRead(siteId, hour),
+  };
+  return [
+    createRobotsTickFn(robotsSteps),
+    createRobotsReadFn(robotsSteps),
+    createPagesLookFn({
+      pagesPost: (siteId, lookId) => pages().pagesPost(siteId, lookId),
+      pagesResult: (siteId, lookId, batchId, last) =>
+        pages().pagesResult(siteId, lookId, batchId, last),
+    }),
+  ];
 }
 
 export function monitorFunctions(env: Env = process.env): InngestFunction.Like[] {
