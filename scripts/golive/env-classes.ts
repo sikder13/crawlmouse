@@ -71,6 +71,12 @@ export const OPTIONAL_ENV: Why = {
     'unset sends no recovery notice; `1` lets an alert rule also send when a problem it alerted on is resolved (issue #537, lib/v2/mail/flags.ts)',
   V2_WITHHELD_EMAIL:
     'unset sends the check-notify email as before; `1` has it say when a score was withheld (issue #537, lib/v2/mail/flags.ts)',
+  V2_DIRECT_BUY:
+    'unset shows no new buy button; `1` shows them beside the trials on pricing and home, `preview` on pricing for V2_SPRINT_PREVIEW_USERS only (issue #644, lib/v2/sprint-flags.ts)',
+  V2_YEARLY_RENEWAL_EMAIL:
+    'unset, the yearly renewal reminder is not registered; `1` registers and sends it, `preview` sends it to V2_SPRINT_PREVIEW_USERS only (issue #644, lib/v2/sprint-flags.ts)',
+  V2_SPRINT_PREVIEW_USERS:
+    'unset, a sprint switch set to `preview` is on for nobody; user ids, separated by commas (lib/v2/sprint-flags.ts)',
   ADMIN_SECRET: 'unset, the admin takedown route refuses every request (closed by default)',
   DEPLOY_HOOK_SECRET:
     'unset or under 32 characters, every deploy hook answers 503 not_configured (closed by default)',

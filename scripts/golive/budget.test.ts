@@ -23,6 +23,7 @@ import {
   floorBySwitchOn,
   planVerdict,
   monthlyFloor,
+  renewalMonthly,
   type CheckShape,
 } from './budget';
 
@@ -172,6 +173,7 @@ describe('the function rows against the code', () => {
     'inngest/ledger.ts': 2, // 39 49 (CC-41)
     'inngest/competitors.ts': 6, // 77 86 92 104 106 112 (row 18)
     'inngest/sentinel.ts': 7, // 60 79 83 88 89 101 105 (row 23)
+    'inngest/renewal-reminder.ts': 3, // now, due, send (S-644)
   };
   it.each(Object.entries(HAND))('counts %s step call sites as a hand count does', (file, hand) => {
     expect(count(code(readFileSync(join(ROOT, file), 'utf8')), STEP_CALL)).toBe(hand);
@@ -405,9 +407,12 @@ describe('the month', () => {
         24 * 2) *
       31;
     expect(monthlyFloor()).toBe(hand);
-    expect(FUNCTIONS.filter((f) => f.runsPerDay > 0).map(cronPerDay)).toHaveLength(17);
+    // S-644's renewal reminder is the eighteenth, in no step's floor.
+    expect(FUNCTIONS.filter((f) => f.runsPerDay > 0).map(cronPerDay)).toHaveLength(18);
     // The canary, idle: 144 runs a day of request, wait and look.
     expect(canaryMonthly()).toBe(144 * (1 + 3) * 31);
+    // The renewal reminder, nothing due: one run a day of now and due.
+    expect(renewalMonthly()).toBe((1 + 2) * 31);
   });
 
   it('counts a finished check as starting five functions of two executions each', () => {
