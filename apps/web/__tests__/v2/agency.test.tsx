@@ -78,9 +78,11 @@ describe('the client matrix against Final-Ag-Matrix', () => {
       ]),
     ).toEqual([
       ['Clients', '/agency'],
-      ['Changes', '/changes'],
+      // Today, first under Monitoring, is marked coming and is no link.
+      ['Timeline', '/changes'],
       ['Alerts', '/alerts'],
       ['Reports', '/reports'],
+      ['Integrations', '/settings/integrations'],
       ['Seats', '/seats'],
       ['Settings', '/settings'],
       ['Plan & billing', '/settings/plan'],

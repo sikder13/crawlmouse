@@ -164,14 +164,16 @@ describe('accountShellView, the rail', () => {
     }
   });
 
-  it('is the agency rail on Agency: Clients, Changes, Alerts, Reports, Seats, Settings', () => {
+  it('is the Menu board’s agency rail on Agency, Today with no address', () => {
     const v = view('withheld');
     expect(v.tier).toBe('agency');
     expect(links(v)).toEqual([
       ['Clients', '/agency'],
-      ['Changes', '/changes'],
+      ['Today', null],
+      ['Timeline', '/changes'],
       ['Alerts', '/alerts'],
       ['Reports', '/reports'],
+      ['Integrations', '/settings/integrations'],
       ['Seats', '/seats'],
       ['Settings', '/settings'],
       ['Plan & billing', '/settings/plan'],

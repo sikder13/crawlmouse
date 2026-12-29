@@ -363,7 +363,7 @@ export function changesLogView(
   }));
 
   return {
-    shell: accountShellView(v, 'Changes', { role: readerRole(v) ?? 'developer' }),
+    shell: accountShellView(v, 'Timeline', { role: readerRole(v) ?? 'developer' }),
     title: COPY.title,
     headline: filtered
       ? COPY.filtered(

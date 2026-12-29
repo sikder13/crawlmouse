@@ -126,6 +126,38 @@ for (const theme of ['light', 'dark'] as const) {
   });
 }
 
+// The menu is a rail on 1024px and up and the phone's menu below it (issue #642).
+for (const [width, open_] of [
+  [1024, true],
+  [1023, false],
+  [768, false],
+] as const) {
+  test.describe(`the shell at ${width}`, () => {
+    test.use({ viewport: { width, height: 900 } });
+
+    test(open_ ? 'shows the rail' : 'folds the rail behind the menu button', async ({ page }) => {
+      await open(page, 'light');
+      await expect(rail(page)).toBeVisible({ visible: open_ });
+      await expect(menu(page)).toBeVisible({ visible: !open_ });
+      if (!open_) {
+        await menu(page).click();
+        await expect(rail(page)).toBeVisible();
+        // All that is pressed in the open menu is 44px or more each way.
+        const small = await rail(page)
+          .locator('a, button')
+          .evaluateAll((els) =>
+            els
+              .map((e) => ({ text: e.textContent, box: e.getBoundingClientRect() }))
+              .filter(({ box }) => box.width < 44 || box.height < 44)
+              .map(({ text }) => text),
+          );
+        expect(small).toEqual([]);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    });
+  });
+}
+
 test.describe('the shell at 390 without JavaScript', () => {
   test.use({ viewport: { width: 390, height: HEIGHT[390] }, javaScriptEnabled: false });
 

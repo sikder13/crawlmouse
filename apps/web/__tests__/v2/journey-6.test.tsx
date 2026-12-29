@@ -77,7 +77,11 @@ describe('6a: every sentence that names where Mark done is names a place that dr
     expect(MARK_DONE_AT).toEqual(SCREEN_WORDS);
     // A rail page that draws no Mark done is named by no place: its label, or the last part of its
     // address ("Sites" is /dashboard).
-    const without = ACCOUNT_NAV.flatMap((n) => [n.label, n.href.split('/').at(-1)!]);
+    const without = ACCOUNT_NAV.flatMap((n) => [
+      n.label,
+      // An entry marked coming has no address.
+      ...(n.href === null ? [] : [n.href.split('/').at(-1)!]),
+    ]);
     for (const words of Object.values(MARK_DONE_AT)) {
       for (const name of without) expect(words.toLowerCase()).not.toContain(name.toLowerCase());
     }

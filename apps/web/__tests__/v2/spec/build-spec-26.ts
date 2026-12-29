@@ -151,8 +151,8 @@ function rulesSection(): string {
           '`dashboard.test.ts`, `account.property.test.ts`',
         ],
         [
-          'Headline = rows = cells: the strip’s Opened and Resolved counts sum to the rows of "What changed, by site", which equal the sites table’s cells and the rail’s "N new" (D5).',
-          '`dashboardView`, `newChanges`',
+          'Headline = rows = cells: the strip’s Opened and Resolved counts sum to the rows of "What changed, by site", which equal the sites table’s cells (D5).',
+          '`dashboardView`',
           '`dashboard.test.ts` (each fixture), `account.property.test.ts` (every moment)',
         ],
         [
@@ -180,7 +180,7 @@ function rulesSection(): string {
     '',
     `Fields \`viewAt\` keeps as the fixture’s \`as_of\` has them, because the contract records no date for a change to them. The list is written by hand from reading the contract, not derived from it (\`NOT_ROLLED_BACK\`, \`lib/v2/view/account.ts\`): ${NOT_ROLLED_BACK.map(code).join(', ')}. Day 0 shows these as they stand at \`as_of\`.`,
     '',
-    'The rail’s counts are left out of the lock comparisons with the rest of the rail’s links (`nav[aria-label="Primary"]`, as on every v2 screen); `dashboard.test.tsx` checks the links’ order against the artboards and the counts against the view model. On Final-Dashboard the artboard reads “Changes 2 new”, the build “3 new”: the window holds two opened changes and one resolved.',
+    'The rail’s counts are left out of the lock comparisons with the rest of the rail’s links (`nav[aria-label="Primary"]`, as on every v2 screen); `dashboard.test.tsx` checks the links’ order against the Menu board and the counts against the view model.',
   ].join('\n');
 }
 
@@ -200,7 +200,6 @@ function measuredSection(): string {
       String(v.strip?.other.count ?? 0),
       String(v.changed.length),
       String(cells),
-      shellPreview(n).nav.find((x) => x.label === 'Changes')!.count ?? '—',
     ];
   });
   return [
@@ -220,7 +219,6 @@ function measuredSection(): string {
         'Other',
         'Rows',
         'Cells',
-        'Rail',
       ],
       rows,
     ),

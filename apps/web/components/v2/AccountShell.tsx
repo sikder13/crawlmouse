@@ -22,17 +22,23 @@ export const SKIP_TO_PAGE = 'Skip to the page';
 export const ACCOUNT_RAIL_ID = 'account-rail';
 const RAIL_ID = ACCOUNT_RAIL_ID;
 
+/** The mark on an entry whose page is not built yet: a word, never a control. */
+export const COMING = 'coming';
+
 export interface RailLink {
   label: string;
-  href: string;
-  /** "5", "3 new"; null shows no count. */
+  /** Null for an entry whose page is not built yet: it reads "coming" and is not a link. */
+  href: string | null;
+  /** The heading it sits under, shared with its neighbours; none when absent. */
+  group?: string | null;
+  /** "5", "1 open"; null shows no count. */
   count: string | null;
   /** "Pro" beside the label; none when absent. */
   tag?: string | null;
   /** The rail entry this page is, or belongs to (`aria-current`). */
   current: boolean;
-  /** The count names new things, drawn in the text colour rather than muted (Final-Dashboard). */
-  fresh: boolean;
+  /** The count names open incidents, drawn in the urgent colour. */
+  urgent?: boolean;
 }
 
 export interface AccountShellProps {
@@ -65,7 +71,7 @@ export interface AccountShellProps {
 /**
  * The signed-in frame (the d1 v2-* files' `.app3`): the rail of the account's pages beside a column
  * of the top bar and the page. It shares PageShell's canvas, type and element defaults, and has no
- * site header or footer. At phone widths the rail hides behind the top bar's menu button.
+ * site header or footer. Under 1024px the rail hides behind the top bar's menu button.
  */
 /**
  * The account under the logo for a seat with one account (v2-alerts.html `.acct`): its name, its
@@ -78,6 +84,55 @@ export function AccountBlock({ account, line }: { account: string; line: string 
       <span>{line}</span>
     </div>
   );
+}
+
+/** One entry of the rail: a link, or a coming entry's words with no control. */
+function RailItem({ entry: l, currentIs }: { entry: RailLink; currentIs: 'page' | 'location' }) {
+  const className = l.current ? `${styles.link} ${styles.current}` : styles.link;
+  const current = l.current ? currentIs : undefined;
+  if (l.href === null) {
+    return (
+      <div
+        className={`${className} ${styles.coming}`}
+        aria-current={current}
+        data-v2-rail-coming=""
+      >
+        <span>{l.label}</span>
+        <span className={styles.tag} data-v2-coming="">
+          {COMING}
+        </span>
+      </div>
+    );
+  }
+  return (
+    // A client-side navigation: the next page's loading screen shows at once, and the
+    // document is not reloaded (issue #567).
+    <Link href={l.href as Route} className={className} aria-current={current}>
+      <span>{l.label}</span>
+      {l.tag ? (
+        <span className={styles.tag} data-v2-rail-tag="">
+          {l.tag}
+        </span>
+      ) : null}
+      {l.count ? (
+        <span className={l.urgent ? `${styles.count} ${styles.urgent}` : styles.count}>
+          {l.count}
+        </span>
+      ) : null}
+    </Link>
+  );
+}
+
+/** The entries in order, each run that shares a heading gathered under it. */
+function runsOf(links: readonly RailLink[]): { group: string | null; links: RailLink[] }[] {
+  const runs: { group: string | null; links: RailLink[] }[] = [];
+  for (const l of links) {
+    const group = l.group ?? null;
+    const last = runs.at(-1);
+    if (last && last.group === group) last.links.push(l);
+    else runs.push({ group, links: [l] });
+  }
+  return runs;
 }
 
 export function AccountShell({
@@ -114,32 +169,24 @@ export function AccountShell({
         )}
         {account ? <div className={styles.account}>{account}</div> : null}
         <nav className={styles.nav} aria-label="Main">
-          {links.map((l) => (
-            // A client-side navigation: the next page's loading screen shows at once, and the
-            // document is not reloaded (issue #567).
-            <Link
-              key={l.label}
-              href={l.href as Route}
-              className={l.current ? `${styles.link} ${styles.current}` : styles.link}
-              aria-current={l.current ? currentIs : undefined}
-            >
-              <span>{l.label}</span>
-              {l.tag ? (
-                <span className={styles.tag} data-v2-rail-tag="">
-                  {l.tag}
-                </span>
-              ) : null}
-              {l.count ? (
-                <span className={l.fresh ? `${styles.count} ${styles.fresh}` : styles.count}>
-                  {l.count}
-                </span>
-              ) : null}
-            </Link>
-          ))}
+          {runsOf(links).map(({ group, links: run }) => {
+            const items = run.map((l) => (
+              <RailItem key={l.label} entry={l} currentIs={currentIs} />
+            ));
+            if (group === null) return items;
+            return (
+              <div key={group} role="group" aria-label={group} className={styles.group}>
+                <p className={styles.groupLabel} aria-hidden="true" data-v2-rail-group="">
+                  {group}
+                </p>
+                {items}
+              </div>
+            );
+          })}
         </nav>
         {card ? <div className={styles.card}>{card}</div> : null}
         <div className={styles.foot} data-v2-rail-foot="">
-          {plan ? (
+          {plan?.href ? (
             <Link
               href={plan.href as Route}
               data-v2-rail-plan=""

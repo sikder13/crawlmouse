@@ -21,7 +21,7 @@ import {
 } from '../../app/(v2-preview)/v2-preview/_preview/accounts';
 import { viewAt } from '../../lib/v2/view/account';
 import { accountShellView } from '../../lib/v2/view/account-shell';
-import { ACCOUNT_NAV } from '../../lib/v2/view/account-actions';
+import { ACCOUNT_NAV, AGENCY_NAV } from '../../lib/v2/view/account-actions';
 import { ACCOUNT_ELEMENTS, CC27_ELEMENTS, CC31_ELEMENTS } from './_lib/screens';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -43,11 +43,21 @@ function mount(el: React.ReactElement) {
   return host;
 }
 
+const MONITORING = 'Monitoring';
 const NAV = [
-  { label: 'Sites', href: '/dashboard', count: '5', current: true, fresh: false },
-  { label: 'Changes', href: '/changes', count: '3 new', current: false, fresh: true },
-  { label: 'Alerts', href: '/alerts', count: null, current: false, fresh: false },
-  { label: 'Plan & billing', href: '/settings/plan', count: null, current: false, fresh: false },
+  { label: 'Sites', href: '/dashboard', count: '5', current: true },
+  { label: 'Timeline', href: '/changes', group: MONITORING, count: null, current: false },
+  {
+    label: 'Alerts',
+    href: '/alerts',
+    group: MONITORING,
+    count: '1 open',
+    current: false,
+    urgent: true,
+  },
+  { label: 'Competitors', href: null, count: null, current: false },
+  { label: 'Seats', href: '/seats', count: null, current: false },
+  { label: 'Plan & billing', href: '/settings/plan', count: null, current: false },
 ];
 
 const rail = (host: HTMLElement) => host.querySelector<HTMLElement>('aside[aria-label="Account"]')!;
@@ -86,7 +96,38 @@ describe('AccountShell', () => {
       /<a [^>]*aria-current="page"[^>]*><span>Sites<\/span><span[^>]*>5<\/span><\/a>/,
     );
     expect(out.match(/aria-current/g)).toHaveLength(1);
-    expect(out).toMatch(/><span>Alerts<\/span><\/a>/);
+    expect(out).toMatch(/><span>Seats<\/span><\/a>/);
+  });
+
+  it('gathers a group’s entries under its heading, and no other entry', () => {
+    const host = mount(
+      <AccountShell nav={NAV}>
+        <p>page</p>
+      </AccountShell>,
+    );
+    const groups = [...rail(host).querySelectorAll('nav [role="group"]')];
+    expect(groups.map((g) => g.getAttribute('aria-label'))).toEqual(['Monitoring']);
+    expect(groups[0]!.querySelector('[data-v2-rail-group]')!.textContent).toBe('Monitoring');
+    expect([...groups[0]!.querySelectorAll('a')].map((a) => a.textContent)).toEqual([
+      'Timeline',
+      'Alerts1 open',
+    ]);
+  });
+
+  it('draws an entry with no page as its name and "coming", with no control', () => {
+    const host = mount(
+      <AccountShell nav={NAV}>
+        <p>page</p>
+      </AccountShell>,
+    );
+    const coming = [...rail(host).querySelectorAll('[data-v2-rail-coming]')];
+    expect(coming.map((c) => [...c.children].map((e) => e.textContent))).toEqual([
+      ['Competitors', 'coming'],
+    ]);
+    expect(coming[0]!.matches('a, button, [tabindex], [role]')).toBe(false);
+    expect(coming[0]!.querySelector('a, button, [tabindex], [role]')).toBeNull();
+    // Only an entry with no address carries the mark.
+    expect(rail(host).querySelectorAll('[data-v2-coming]')).toHaveLength(1);
   });
 
   it('draws Plan & billing in the foot over its plan line, not among the rail links', () => {
@@ -98,8 +139,9 @@ describe('AccountShell', () => {
     const nav = rail(host).querySelector('nav')!;
     expect([...nav.querySelectorAll('a')].map((a) => a.textContent)).toEqual([
       'Sites5',
-      'Changes3 new',
-      'Alerts',
+      'Timeline',
+      'Alerts1 open',
+      'Seats',
     ]);
     const foot = rail(host).querySelector('[data-v2-rail-foot]')!;
     const plan = foot.querySelector<HTMLAnchorElement>('a[href="/settings/plan"]')!;
@@ -233,7 +275,7 @@ describe('AccountShell', () => {
       const links = [...rail(host).querySelectorAll('a')];
       expect(links.map((a) => a.getAttribute('href'))).toEqual([
         '/dashboard',
-        ...NAV.map((n) => n.href),
+        ...NAV.flatMap((n) => n.href ?? []),
       ]);
       for (const link of links)
         expect(click(link), link.textContent!).toEqual({
@@ -406,19 +448,43 @@ describe('AccountFrame', () => {
   });
 });
 
-describe('the rail’s order (v2-flows §1)', () => {
-  it('lists Reports before Competitors, and Plan & billing last (drawn in the foot)', () => {
-    expect(ACCOUNT_NAV.map((l) => l.label)).toEqual([
-      'Sites',
-      'Changes',
-      'Alerts',
-      'Reports',
-      'Competitors',
-      'Integrations',
-      'Seats',
-      'Settings',
-      'Plan & billing',
+describe('the rail’s entries (the Menu board, issue #642)', () => {
+  /** Each entry's heading, name and address, as the board lists them. */
+  const listed = (nav: typeof ACCOUNT_NAV | typeof AGENCY_NAV) =>
+    nav.map((l) => [('group' in l && l.group) || null, l.label, l.href]);
+
+  it('are the board’s for Free and Pro, in its order, with Plan & billing last (drawn in the foot)', () => {
+    expect(listed(ACCOUNT_NAV)).toEqual([
+      [null, 'Sites', '/dashboard'],
+      ['Monitoring', 'Timeline', '/changes'],
+      ['Monitoring', 'Alerts', '/alerts'],
+      [null, 'Competitors', null],
+      [null, 'Reports', '/reports'],
+      [null, 'Integrations', '/settings/integrations'],
+      [null, 'Seats', '/seats'],
+      [null, 'Settings', '/settings'],
+      [null, 'Plan & billing', '/settings/plan'],
     ]);
+  });
+
+  it('are the board’s for Agency, in its order', () => {
+    expect(listed(AGENCY_NAV)).toEqual([
+      [null, 'Clients', '/agency'],
+      ['Monitoring', 'Today', null],
+      ['Monitoring', 'Timeline', '/changes'],
+      ['Monitoring', 'Alerts', '/alerts'],
+      [null, 'Reports', '/reports'],
+      [null, 'Integrations', '/settings/integrations'],
+      [null, 'Seats', '/seats'],
+      [null, 'Settings', '/settings'],
+      [null, 'Plan & billing', '/settings/plan'],
+    ]);
+  });
+
+  it('never send to a developer from the menu, and hold no watched pages', () => {
+    for (const { label } of [...ACCOUNT_NAV, ...AGENCY_NAV]) {
+      expect(label).not.toMatch(/developer|watched pages/i);
+    }
   });
 });
 
@@ -512,14 +578,13 @@ describe('the rail’s plan line and Pro tags (v2-dashboard-pro.html and -free.h
     expect(paid(12)).toBe('$190 a year');
   });
 
-  it('tags Reports and Competitors "Pro" on Free only, and draws the tag', () => {
+  it('tags Reports "Pro" on Free only, and draws the tag; Competitors reads "coming" on both', () => {
     expect(shellPreview('home').nav.some((n) => n.tag)).toBe(false);
     const shell = accountShellView(viewAt(freeBackDataset(), freeBackViewer()), 'Sites', {
       role: 'owner',
     });
     expect(shell.nav.filter((n) => n.tag).map((n) => [n.label, n.tag])).toEqual([
       ['Reports', 'Pro'],
-      ['Competitors', 'Pro'],
     ]);
     const doc = new JSDOM(
       renderToStaticMarkup(
@@ -529,7 +594,8 @@ describe('the rail’s plan line and Pro tags (v2-dashboard-pro.html and -free.h
       ),
     ).window.document;
     const tags = [...doc.querySelectorAll('aside nav [data-v2-rail-tag]')];
-    expect(tags.map((t) => t.closest('a')!.textContent)).toEqual(['ReportsPro', 'CompetitorsPro']);
+    expect(tags.map((t) => t.closest('a')!.textContent)).toEqual(['ReportsPro']);
+    expect(doc.querySelector('[data-v2-rail-coming]')!.textContent).toBe('Competitorscoming');
   });
 
   it('passes a page’s top-bar actions through the frame', () => {

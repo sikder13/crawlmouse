@@ -104,9 +104,38 @@
   color: var(--v2-mut);
 }
 
-/* A count that names new things reads in the link colour. */
-.fresh {
-  color: var(--v2-sec);
+/* Open incidents beside Alerts. */
+.urgent {
+  color: var(--v2-bad);
+}
+
+/* The entries under one heading, spaced as the entries around them. */
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.groupLabel {
+  margin: 0;
+  padding: 12px 12px 4px;
+  font-size: var(--v2-text-micro);
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--v2-mut);
+}
+
+/* An entry whose page is not built yet: its words and the mark, with nothing to press. */
+.coming,
+.coming:hover,
+.coming:active {
+  color: var(--v2-mut);
+  cursor: default;
+}
+
+.coming:not(.current):hover,
+.coming:not(.current):active {
+  background: none;
 }
 
 /* The trial or plan card, between the links and the foot. */
@@ -311,7 +340,8 @@
   border-bottom: 0;
 }
 
-@media (max-width: 760px) {
+/* Under 1024px the rail and the page do not fit side by side, so the phone's menu takes over. */
+@media (max-width: 1023px) {
   .frame.frame {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -333,14 +363,45 @@
     border-top: 1px solid var(--v2-line);
   }
 
+  .barBrand {
+    display: inline-flex;
+  }
+
+  .menuButton {
+    display: inline-flex;
+  }
+
+  /* The menu ends the bar: the page's actions, where it has some, already stand at that end. */
+  .actions ~ .menuButton {
+    margin-left: 0;
+  }
+
+  /* Everything pressed in the open menu, and the bar's logo, is 44px or more each way: the links,
+     and what the account, the card and the theme row put in it. */
+  .rail :is(a, button),
+  .barBrand a {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  /* A coming entry is no control, and stands as tall as the links beside it. */
+  .link {
+    min-height: 44px;
+  }
+
+  .brand a,
+  .barBrand a,
+  .card :is(a, button) {
+    display: inline-flex;
+    align-items: center;
+  }
+}
+
+@media (max-width: 760px) {
   .bar {
     flex-wrap: wrap;
     row-gap: 0;
     padding: 0 16px;
-  }
-
-  .barBrand {
-    display: inline-flex;
   }
 
   /* A title too long for the room between the brand and the menu (a site's address on Site) wraps
@@ -370,19 +431,9 @@
     flex: 1 1 0;
   }
 
-  .menuButton {
-    display: inline-flex;
-  }
-
   .main {
     padding: 16px;
     gap: 16px;
-  }
-
-  .link,
-  .plan,
-  .footButton {
-    min-height: 44px;
   }
 }
 
