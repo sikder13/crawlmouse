@@ -254,8 +254,8 @@ describe('a sighting', () => {
   });
 
   it('refuses parts of another shape before it stores', async () => {
-    const { where: _, ...four } = PARTS;
-    await expect(store.sighted(cause(), at(0), four as FiveParts)).rejects.toThrow();
+    const four = { ...PARTS, where: undefined } as unknown as FiveParts;
+    await expect(store.sighted(cause(), at(0), four)).rejects.toThrow();
     await nothingStored();
   });
 
