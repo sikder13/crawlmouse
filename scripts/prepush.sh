@@ -63,9 +63,10 @@ echo "==> [4/6] generated specs"
 bash scripts/check-specs.sh
 t_specs=$(($(date +%s) - t0))
 
-# screen-pictures: refuse a push that changes a screen file (the visual list in
-# .github/workflows/scripts/changes.mjs) without a changed reference picture in the same push,
-# unless PREPUSH_NO_PICTURE_CHANGE=<run id> names a CI run that proved 0 visual diffs for this tree.
+# screen-pictures: refuse a push that changes a screen file (screen source under apps/web:
+# components/, app/ pages and layouts, lib/v2/view/, lib/v2/copy/, and style files) without a
+# changed reference picture in the same push, unless the last visual run on this head is green or
+# PREPUSH_NO_PICTURE_CHANGE=<run id> names a CI run that proved 0 visual diffs for this tree.
 t0=$(date +%s)
 echo "==> [5/6] screen-pictures"
 node scripts/check-screen-pictures.mjs "$base"

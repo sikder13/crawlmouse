@@ -2,34 +2,33 @@
 // screen-pictures: refuses a push that changes a screen file without regenerated reference
 // pictures in the same change.
 //
-// A screen file is any changed path on the VISUAL list in .github/workflows/scripts/changes.mjs,
-// the list the visual jobs have used since #628, except the reference pictures themselves.
+// A screen file is screen source under apps/web that draws or words a screen, by this check's own
+// list: apps/web/components/, the pages and layouts under apps/web/app/, apps/web/lib/v2/view/,
+// apps/web/lib/v2/copy/, and style files (*.css, apps/web/styles/). Workflows, package.json,
+// lockfiles, scripts, docs, tests and server-only code are not screen files, even when they are on
+// the CI visual list in .github/workflows/scripts/changes.mjs: for those the push goes through and
+// CI's visual run decides.
+//
 // Reference pictures are the committed baselines under tests/visual/__snapshots__/,
 // tests/visual/reference/ and tests/visual/frames/. They count as regenerated when at least one
 // of them is added, changed or deleted in the same change (merge-base with main to the working
 // tree, untracked files included).
 //
-// A screen change that leaves every picture as it was passes only with the explicit marker
-// PREPUSH_NO_PICTURE_CHANGE=<run id>. The marker is accepted only when that CI run proves 0 diffs:
-// the run is a completed CI run of this repository, its `visual` job ran under the plain name
-// `visual` (not deferred) and passed, and every visual job that compares screenshots
-// (visual-shard, visual-once, visual-production-checks) passed rather than being skipped. The
-// screen files and reference pictures in the working tree must be the same as at the run's head
-// commit, so the proof covers what is being pushed.
+// A screen change that leaves every picture as it was passes only when a visual run proves 0 diffs
+// for this tree: the last CI run on HEAD, or the run named by PREPUSH_NO_PICTURE_CHANGE=<run id>.
+// The run must be completed, its `visual` job must have run under the plain name `visual` (not
+// deferred) and passed, and every visual job that compares screenshots (visual-shard,
+// visual-once, visual-production-checks) must have passed rather than been skipped. The screen
+// files and reference pictures in the working tree must be the same as at the run's head commit.
 //
 // Usage: node scripts/check-screen-pictures.mjs [base-ref]   (default: merge-base with origin/main)
 
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 
 const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
 process.chdir(root);
-
-const { runsVisual } = await import(
-  pathToFileURL(path.join(root, '.github/workflows/scripts/changes.mjs')).href
-);
 
 export const PICTURE_DIRS = [
   'tests/visual/__snapshots__/',
@@ -42,8 +41,18 @@ export function isPicture(file) {
   return PICTURE_DIRS.some((d) => file.startsWith(d));
 }
 
+const TEST_FILE = /(?:^|\/)__tests__\/|\.(?:test|spec)\.[cm]?[jt]sx?$/;
+const PAGE_OR_LAYOUT =
+  /^apps\/web\/app\/(?:.*\/)?(?:page|layout|template|loading|error|not-found|global-error|default)\.[jt]sx?$/;
+
 export function isScreenFile(file) {
-  return runsVisual(file) && !isPicture(file);
+  if (!file.startsWith('apps/web/')) return false;
+  if (TEST_FILE.test(file) || isPicture(file)) return false;
+  if (file.endsWith('.css') || file.startsWith('apps/web/styles/')) return true;
+  if (file.startsWith('apps/web/components/')) return true;
+  if (file.startsWith('apps/web/lib/v2/view/')) return true;
+  if (file.startsWith('apps/web/lib/v2/copy/')) return true;
+  return PAGE_OR_LAYOUT.test(file);
 }
 
 function git(args, opts = {}) {
@@ -147,6 +156,24 @@ export function markerProof(runId) {
   return null;
 }
 
+/** The newest completed CI run on HEAD, or null. */
+function lastRunOnHead() {
+  const head = git(['rev-parse', 'HEAD']).trim();
+  try {
+    const runs = JSON.parse(
+      gh([
+        'api',
+        `repos/${repository()}/actions/workflows/ci.yml/runs?head_sha=${head}&per_page=20`,
+        '--jq',
+        '[.workflow_runs[]|select(.status=="completed")|.id]',
+      ]),
+    );
+    return runs.length > 0 ? String(runs[0]) : null;
+  } catch {
+    return null;
+  }
+}
+
 function main() {
   const base = resolveBase(process.argv[2]);
   const files = changedFiles(base);
@@ -165,30 +192,36 @@ function main() {
     console.log('screen-pictures: PASS (reference pictures changed in the same push)');
     return 0;
   }
-  const marker = (process.env.PREPUSH_NO_PICTURE_CHANGE ?? '').trim();
+  let marker = (process.env.PREPUSH_NO_PICTURE_CHANGE ?? '').trim();
+  let source = 'no-picture-change marker';
+  if (marker === '') {
+    const last = lastRunOnHead();
+    if (last !== null) {
+      marker = last;
+      source = 'last visual run on this head';
+    }
+  }
   if (marker !== '') {
     const why = markerProof(marker);
     if (why === null) {
       console.log(
-        `screen-pictures: PASS (no-picture-change marker: CI run ${marker} proved visual passed with 0 diffs)`,
+        `screen-pictures: PASS (${source}: CI run ${marker} proved visual passed with 0 diffs)`,
       );
       return 0;
     }
-    console.error(`screen-pictures: FAIL: the no-picture-change marker was not accepted: ${why}`);
+    console.error(
+      `screen-pictures: FAIL: ${source} (CI run ${marker}) does not prove 0 diffs: ${why}`,
+    );
     return 1;
   }
   console.error(
     'screen-pictures: FAIL: a screen file changed but no reference picture changed in the same push.\n' +
       'Regenerate the reference pictures in the CI container and commit them with this change.\n' +
-      'If the change leaves every picture as it was, rerun with PREPUSH_NO_PICTURE_CHANGE=<run id> naming a CI run of this exact tree whose visual check ran and passed.',
+      'If the change leaves every picture as it was, it passes once the last visual run on this head is green, or with PREPUSH_NO_PICTURE_CHANGE=<run id> naming a CI run of this exact tree whose visual check ran and passed.',
   );
   return 1;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
-  if (!existsSync(path.join(root, '.github/workflows/scripts/changes.mjs'))) {
-    console.error('screen-pictures: FAIL: .github/workflows/scripts/changes.mjs is missing');
-    process.exit(1);
-  }
   process.exit(main());
 }

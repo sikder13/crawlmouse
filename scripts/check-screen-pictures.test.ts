@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,7 +10,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const script = path.join(here, 'check-screen-pictures.mjs');
-const changes = path.join(here, '..', '.github', 'workflows', 'scripts', 'changes.mjs');
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -43,8 +42,6 @@ function repo() {
   const root = mkdtempSync(path.join(tmpdir(), 'screen-pictures-'));
   dirs.push(root);
   git(root, 'init', '-q', '-b', 'main');
-  mkdirSync(path.join(root, '.github', 'workflows', 'scripts'), { recursive: true });
-  copyFileSync(changes, path.join(root, '.github', 'workflows', 'scripts', 'changes.mjs'));
   write(root, 'apps/web/components/card.tsx', 'export const a = 1;\n');
   write(root, 'tests/visual/__snapshots__/card-1280-light.png', 'png-1');
   write(root, 'docs/notes.md', 'notes\n');
@@ -65,11 +62,12 @@ function run(root: string, env: Record<string, string> = {}) {
 }
 
 /** A fake `gh` that answers the run and jobs calls from files. */
-function fakeGh(run: object, jobs: object[]) {
+function fakeGh(run: object, jobs: object[], list: number[] = []) {
   const dir = mkdtempSync(path.join(tmpdir(), 'screen-pictures-gh-'));
   dirs.push(dir);
   writeFileSync(path.join(dir, 'run.json'), JSON.stringify(run));
   writeFileSync(path.join(dir, 'jobs.json'), JSON.stringify(jobs));
+  writeFileSync(path.join(dir, 'list.json'), JSON.stringify(list));
   const bin = path.join(dir, 'gh');
   writeFileSync(
     bin,
@@ -77,6 +75,7 @@ function fakeGh(run: object, jobs: object[]) {
 for a in "$@"; do
   case "$a" in
     */jobs*) cat "${dir}/jobs.json"; exit 0 ;;
+    *head_sha=*) cat "${dir}/list.json"; exit 0 ;;
     */actions/runs/*) cat "${dir}/run.json"; exit 0 ;;
   esac
 done
@@ -211,5 +210,52 @@ describe('screen-pictures', () => {
     const r = run(root, { PREPUSH_NO_PICTURE_CHANGE: 'yes' });
     expect(r.status, r.out).toBe(1);
     expect(r.out).toContain('not a CI run id');
+  });
+
+  it('lets a workflow, package.json, scripts, docs or test change through without pictures', () => {
+    const root = repo();
+    write(root, '.github/workflows/ci.yml', 'name: CI\n');
+    write(root, 'package.json', '{}\n');
+    write(root, 'scripts/tool.sh', 'echo hi\n');
+    write(root, 'docs/notes.md', 'changed\n');
+    write(root, 'apps/web/components/card.test.tsx', 'test\n');
+    write(root, 'apps/web/app/api/health/route.ts', 'export const GET = 1;\n');
+    const r = run(root);
+    expect(r.status, r.out).toBe(0);
+    expect(r.out).toContain('no screen file changed');
+  });
+
+  it.each([
+    'apps/web/app/dashboard/page.tsx',
+    'apps/web/app/layout.tsx',
+    'apps/web/lib/v2/view/rows.ts',
+    'apps/web/lib/v2/copy/today.ts',
+    'apps/web/app/globals.css',
+  ])('refuses a change to %s without a changed reference picture', (file) => {
+    const root = repo();
+    write(root, file, 'changed\n');
+    const r = run(root);
+    expect(r.status, r.out).toBe(1);
+    expect(r.out).toContain(file);
+  });
+
+  it('passes a screen change with no picture change when the last visual run on the head is green', () => {
+    const root = repo();
+    write(root, 'apps/web/components/card.tsx', 'export const a = 2;\n');
+    git(root, 'commit', '-qam', 'screen, no picture change');
+    const head = git(root, 'rev-parse', 'HEAD');
+    let PATH = fakeGh(ciRun(head), passedJobs, [456]);
+    let r = run(root, { PATH });
+    expect(r.status, r.out).toBe(0);
+    expect(r.out).toContain('last visual run on this head: CI run 456 proved visual passed');
+
+    PATH = fakeGh(
+      ciRun(head),
+      [{ name: 'visual', conclusion: 'failure' }, ...passedJobs.slice(1)],
+      [456],
+    );
+    r = run(root, { PATH });
+    expect(r.status, r.out).toBe(1);
+    expect(r.out).toContain('visual is failure');
   });
 });
