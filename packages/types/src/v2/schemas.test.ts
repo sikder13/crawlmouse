@@ -1813,6 +1813,9 @@ const CRAWLED_BUDGETS: Record<string, number> = {
   'AccessTest.body_excerpt': 2000,
   'Change.cause.diff.removed[]': 500,
   'Change.cause.diff.added[]': 500,
+  'Change.evidence.pointer': 500,
+  'Change.before[]': 500,
+  'Change.after[]': 500,
   'Check.signals[].evidence': 500,
   'LinkEdge.anchor_text': 2000,
   'PageResult.canonical_declared.href': 8192,
@@ -1829,6 +1832,8 @@ const CAPS: Record<string, number> = {
   'AccessTest.headers': 32,
   'Change.cause.diff.removed': 50,
   'Change.cause.diff.added': 50,
+  'Change.before': 50,
+  'Change.after': 50,
   'Check.coverage.indexing.sitemap_disallowed.urls': 10,
   'Check.coverage.indexing.noindex_listed.urls': 10,
   'PageResult.redirect.hops': 6,
@@ -2362,9 +2367,9 @@ describe('a change row read before its new fields and subjects are written (S-63
   const ADDED = {
     source: 'look',
     about_host: 'rival.example',
-    evidence: 'GET / answered 403',
-    before: 'allowed',
-    after: 'blocked',
+    evidence: { class: 'declared', pointer: '/robots.txt' },
+    before: ['Disallow: /cart'],
+    after: ['Disallow: /', ''],
     incident_id: '11111111-1111-4111-8111-111111111111',
     look_id: '22222222-2222-4222-8222-222222222222',
   };
@@ -2379,6 +2384,19 @@ describe('a change row read before its new fields and subjects are written (S-63
     for (const fields of [ADDED, nulls]) {
       expect(ChangeSchema.parse({ ...row(), ...fields })).toStrictEqual({ ...row(), ...fields });
     }
+  });
+
+  it.each<[string, Record<string, unknown>]>([
+    ['evidence as a string', { evidence: 'GET / answered 403' }],
+    ['evidence of no known class', { evidence: { class: 'guessed', pointer: '/' } }],
+    ['evidence with an empty pointer', { evidence: { class: 'declared', pointer: '' } }],
+    ['evidence with no pointer', { evidence: { class: 'declared' } }],
+    ['evidence with another key', { evidence: { class: 'declared', pointer: '/', url: '/' } }],
+    ['before as a string', { before: 'allowed' }],
+    ['after as a string', { after: 'blocked' }],
+    ['a line that is no string', { before: [null] }],
+  ])('rejects %s', (_what, fields) => {
+    expect(ChangeSchema.safeParse({ ...row(), ...ADDED, ...fields }).success).toBe(false);
   });
 
   it('parses with check_id null, and not without it', () => {
