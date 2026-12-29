@@ -17,9 +17,11 @@ import {
   type IncidentStore,
   type StoredIncident,
 } from './incidents-store';
+import { engineOn } from './look-wiring';
 import { incidentsWorld, type IncidentsWorld } from './test-support/incidents-world';
 
 const ON = { V2_MONITORING_ENGINE: '1', V2_INCIDENT_ALERTS: '1' };
+const gate = (env: Record<string, string | undefined>) => ({ env, engineOn });
 const NOBODY = '00000000-0000-4000-8000-000000000001';
 
 const T0 = Date.parse('2026-12-01T10:00:00.000Z');
@@ -38,7 +40,7 @@ let w: IncidentsWorld;
 let store: IncidentStore;
 beforeAll(async () => {
   w = await incidentsWorld();
-  store = incidentStore(ON, w.sb, w.accountId);
+  store = incidentStore(gate(ON), w.sb, w.accountId);
 }, 120_000);
 beforeEach(() => w.reset());
 afterAll(async () => {
@@ -101,7 +103,7 @@ function racing(when: (request: readonly Call[]) => boolean, write: () => Promis
       await write();
     },
   });
-  return incidentStore(ON, sb, w.accountId);
+  return incidentStore(gate(ON), sb, w.accountId);
 }
 const writes = (table: string, method: string) => (request: readonly Call[]) =>
   request[0]![1] === table && request.some(([m]) => m === method);
@@ -140,12 +142,12 @@ describe('the two switches', () => {
       at(0),
     )) as { delivery: Delivery };
     const before = [await incidentRows(), await deliveryRows()];
-    const off = incidentStore(env, w.sb, w.accountId);
+    const off = incidentStore(gate(env), w.sb, w.accountId);
     expect(new Set(await everyWrite(off, incident, d))).toEqual(new Set(['off']));
     expect([await incidentRows(), await deliveryRows()]).toEqual(before);
     expect(await off.incident(incident.id)).toBeNull();
     expect(await off.incidents()).toEqual({ incidents: [], next: null });
-    const rows = supabaseDeliveryRows(env, w.sb, w.accountId);
+    const rows = supabaseDeliveryRows(gate(env), w.sb, w.accountId);
     expect(await readDeliveries(rows, { siteId: w.siteId })).toEqual([]);
   });
 
@@ -161,8 +163,8 @@ describe('the two switches', () => {
         const said = `engine ${engine}, alerts ${alerts}`;
         const known = [engine, alerts].every((v) => v === '1' || v === 'preview');
         const everyone = engine === '1' && alerts === '1';
-        expect(await incidentsOn(env, w.sb, w.accountId), said).toBe(known);
-        expect(await incidentsOn(env, w.sb, w.other.accountId), said).toBe(everyone);
+        expect(await incidentsOn(gate(env), w.sb, w.accountId), said).toBe(known);
+        expect(await incidentsOn(gate(env), w.sb, w.other.accountId), said).toBe(everyone);
       }
     }
   });
@@ -174,7 +176,7 @@ describe('the two switches', () => {
       V2_SPRINT_PREVIEW_USERS: users,
     });
     const on = (users: string, accountId = w.accountId) =>
-      incidentsOn(preview(users), w.sb, accountId);
+      incidentsOn(gate(preview(users)), w.sb, accountId);
     expect(await on(`${NOBODY}, ${w.userId}`)).toBe(true);
     // An address is no user id: the seat read refuses it, so it turns nothing on.
     await expect(on('owner@example.test')).rejects.toThrow('22P02');
@@ -195,7 +197,7 @@ describe('the two switches', () => {
         if (request[0]![1] === 'incidents') delete env.V2_INCIDENT_ALERTS;
       },
     });
-    expect(await incidentStore(env, sb, w.accountId).sighted(cause(), at(0), PARTS)).toEqual({
+    expect(await incidentStore(gate(env), sb, w.accountId).sighted(cause(), at(0), PARTS)).toEqual({
       step: 'off',
     });
     await nothingStored();
@@ -419,7 +421,7 @@ describe('another account', () => {
     const id = d.incident_id!;
     const incident = (await store.incident(id))!;
     const before = [await incidentRows(), await deliveryRows()];
-    const other = incidentStore(ON, w.sb, w.other.accountId);
+    const other = incidentStore(gate(ON), w.sb, w.other.accountId);
     const act = { seatId: w.other.seatId, at: at(1) };
     for (const got of [
       await other.sighted(incident, at(1), PARTS),
@@ -443,7 +445,7 @@ describe('another account', () => {
     expect(await other.incident(id)).toBeNull();
     expect((await other.incidents()).incidents).toEqual([]);
     expect((await other.incidents({ siteIds: [w.siteId] })).incidents).toEqual([]);
-    const rows = supabaseDeliveryRows(ON, w.sb, w.other.accountId);
+    const rows = supabaseDeliveryRows(gate(ON), w.sb, w.other.accountId);
     expect(await readDeliveries(rows, { siteId: w.siteId })).toEqual([]);
     expect(await readDeliveries(rows, { siteId: w.siteId, incidentId: id })).toEqual([]);
   });
@@ -525,7 +527,7 @@ describe('a delivery', () => {
 
   /** Each stored row satisfies the reader's copy of the table's checks; the table held its own. */
   afterEach(async () => {
-    const rows = supabaseDeliveryRows(ON, w.sb, w.accountId);
+    const rows = supabaseDeliveryRows(gate(ON), w.sb, w.accountId);
     for (const d of await readDeliveries(rows, { siteId: w.siteId })) {
       expect(DeliverySchema.safeParse(d).success).toBe(true);
       for (const t of [d.created_at, d.updated_at]) expect(t).toMatch(/Z$/);
@@ -574,7 +576,7 @@ describe('a delivery', () => {
     expect(await store.settle(claimed, sent, at(2))).toMatchObject({ step: 'changed' });
     expect(await store.settle(claimed, failed(3), at(3))).toMatchObject({ step: 'unchanged' });
     expect(await store.claim(d.idempotency_key, at(60))).toMatchObject({ step: 'unchanged' });
-    const rows = supabaseDeliveryRows(ON, w.sb, w.accountId);
+    const rows = supabaseDeliveryRows(gate(ON), w.sb, w.accountId);
     expect(await readDeliveries(rows, { siteId: w.siteId })).toEqual([
       { ...d, ...sent, attempts: 1, sent_at: at(2), updated_at: at(2) },
     ]);

@@ -72,7 +72,7 @@ it('a lab site blocks GPTBot, its owner is told once a channel, and it recovers'
     next_step: 'Remove the rule for GPTBot',
     what_tested: 'robots.txt, read twice',
   });
-  const store = incidentStore(env, w.sb, w.accountId);
+  const store = incidentStore({ env, engineOn }, w.sb, w.accountId);
   const seenAt = '2026-12-01T11:00:00.000Z';
   expect(await store.sighted(cause, seenAt, parts)).toEqual({ step: 'confirm' });
   const confirmAt = '2026-12-01T11:02:00.000Z';
@@ -135,7 +135,7 @@ it('a lab site blocks GPTBot, its owner is told once a channel, and it recovers'
       five_part: parts,
     },
   ]);
-  const told = await readDeliveries(supabaseDeliveryRows(env, w.sb, w.accountId), {
+  const told = await readDeliveries(supabaseDeliveryRows({ env, engineOn }, w.sb, w.accountId), {
     siteId: w.siteId,
     incidentId: id,
   });

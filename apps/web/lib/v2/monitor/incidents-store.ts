@@ -41,15 +41,21 @@ import {
   type Incident,
   type SightingAnswer,
 } from './incidents';
-import { engineOn } from './look-wiring';
 import { inLists, pagedRows } from './paged';
 
 type Env = Readonly<Record<string, string | undefined>>;
 type Row = Record<string, unknown>;
 
-/** Whether both switches are on for an account. The seat rule of `preview` is `engineOn`'s. */
+/** What the switches are read from. */
+export interface IncidentGate {
+  env: Env;
+  /** look-wiring.ts's, which holds the seat rule of `preview`. */
+  engineOn(env: Env, sb: SupabaseClient, accountId: string): Promise<boolean>;
+}
+
+/** Whether both switches are on for an account. */
 export async function incidentsOn(
-  env: Env,
+  { env, engineOn }: IncidentGate,
   sb: SupabaseClient,
   accountId: string,
 ): Promise<boolean> {
@@ -214,8 +220,12 @@ function noteOf(note: string | undefined): string | null {
 const newestFirst = (a: IncidentCursor, b: IncidentCursor) =>
   instant(b.opened_at) - instant(a.opened_at) || (a.id < b.id ? -1 : 1);
 
-export function incidentStore(env: Env, sb: SupabaseClient, accountId: string): IncidentStore {
-  const on = () => incidentsOn(env, sb, accountId);
+export function incidentStore(
+  gate: IncidentGate,
+  sb: SupabaseClient,
+  accountId: string,
+): IncidentStore {
+  const on = () => incidentsOn(gate, sb, accountId);
 
   async function ownsSite(siteId: string): Promise<boolean> {
     const { data, error } = await sb
@@ -494,7 +504,7 @@ export function incidentStore(env: Env, sb: SupabaseClient, accountId: string): 
           found.push(...((data ?? []) as unknown as Row[]).map(incidentFromRow));
         }
       }
-      const incidents = found.sort(newestFirst).slice(0, limit);
+      const incidents = found.sort(newestFirst).filter((_, i) => i < limit);
       const last = incidents[incidents.length - 1];
       return {
         incidents,
