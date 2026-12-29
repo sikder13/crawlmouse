@@ -14,10 +14,13 @@ import {
   type FounderEventInput,
   type FounderOverflowInput,
 } from './founder-event';
+import { incidentAlertTemplate, type IncidentAlertInput } from './incident-alert';
+import { incidentRecoveryTemplate, type IncidentRecoveryInput } from './incident-recovery';
 import { foreignTargets } from './inspect';
 import { reportConfirm, type ReportConfirmInput } from './report-confirm';
 import { seatInvite, type SeatInviteInput } from './seat-invite';
 import { trialReminder, type TrialReminderInput } from './trial-reminder';
+import { weeklyDigestTemplate, type WeeklyDigestInput } from './weekly-digest';
 import { weeklySummaryTemplate, type WeeklySummaryInput } from './weekly-summary';
 
 /**
@@ -57,6 +60,35 @@ const change = (): MailChange => ({
   grade_deltas: [
     { grade: 'ai_readability', from_score: 41, to_score: 22, from_grade: 'D', to_grade: 'F' },
   ],
+});
+
+/** S-645: an incident's five parts, which can quote the site, and how it was seen. */
+const incidentItem = () => ({
+  parts: {
+    what_changed: 'OAI-SearchBot is refused',
+    where: '/products/*',
+    likely_cause: 'A firewall rule',
+    next_step: 'Allow OAI-SearchBot',
+    what_tested: '8 pages',
+  },
+  source: 'daily_look',
+});
+const INCIDENT_OUTSIDE = [
+  'parts.what_changed',
+  'parts.where',
+  'parts.likely_cause',
+  'parts.next_step',
+  'parts.what_tested',
+  'source',
+];
+const incidentAlert = (): IncidentAlertInput => ({
+  host: 'example.com',
+  siteId: SITE,
+  condition: 'block',
+  openedAt: '2026-11-13T10:00:00.000Z',
+  zone: 'America/New_York',
+  ...incidentItem(),
+  unsubscribeUrl: UNSUB,
 });
 
 interface Case<I> {
@@ -189,6 +221,42 @@ const CASES: readonly Case<unknown>[] = [
       'sites.*.changes.*.grade_deltas.*.from_grade',
       'sites.*.changes.*.grade_deltas.*.to_grade',
     ],
+  }),
+  kase({
+    name: 'incident-alert',
+    input: incidentAlert(),
+    render: incidentAlertTemplate,
+    outside: ['host', ...INCIDENT_OUTSIDE],
+    ours: ['siteId', 'condition', 'openedAt', 'zone', 'unsubscribeUrl'],
+  }),
+  kase({
+    name: 'incident-recovery',
+    input: {
+      ...incidentAlert(),
+      recoveredAt: '2026-11-13T12:00:00.000Z',
+    } satisfies IncidentRecoveryInput,
+    render: incidentRecoveryTemplate,
+    outside: ['host', ...INCIDENT_OUTSIDE],
+    ours: ['siteId', 'condition', 'openedAt', 'recoveredAt', 'zone', 'unsubscribeUrl'],
+  }),
+  kase({
+    name: 'weekly-digest',
+    input: {
+      since: '2026-11-06T14:00:00.000Z',
+      until: '2026-11-13T14:00:00.000Z',
+      zone: 'America/New_York',
+      sites: [
+        {
+          siteId: SITE,
+          host: 'example.com',
+          items: [{ seenAt: '2026-11-10T05:00:00.000Z', ...incidentItem() }],
+        },
+      ],
+      unsubscribeUrl: UNSUB,
+    } satisfies WeeklyDigestInput,
+    render: weeklyDigestTemplate,
+    outside: ['sites.*.host', ...INCIDENT_OUTSIDE.map((p) => `sites.*.items.*.${p}`)],
+    ours: ['since', 'until', 'zone', 'unsubscribeUrl', 'sites.*.siteId', 'sites.*.items.*.seenAt'],
   }),
   kase({
     name: 'seat-invite',
@@ -330,6 +398,9 @@ describe('D3: every outside string, set to each hostile value, leaves a sendable
         'fix-to-developer',
         'alert',
         'weekly-summary',
+        'incident-alert',
+        'incident-recovery',
+        'weekly-digest',
         'seat-invite',
         'report-confirm',
         'client-report',
