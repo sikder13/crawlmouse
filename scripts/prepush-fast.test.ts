@@ -85,6 +85,9 @@ const FILES: Record<string, string> = {
   'scripts/golive/env-classes.ts': 'export const ENV = {};\n',
   'scripts/golive/env-scan.test.ts': "import { ENV } from './env-classes';\nENV;\n",
   'scripts/golive/uses-classes.test.ts': "import { ENV } from './env-classes';\nENV;\n",
+  // Names the module in a string without importing it, so it is not a sweep test.
+  'scripts/golive/quotes-classes.test.ts':
+    'export const text = "import { ENV } from \'./env-classes\';";\n',
   'scripts/db/rollback.test.ts': "export const dir = 'infra/supabase/rollbacks';\n",
   'infra/supabase/migrations/1_init.sql': 'create table a (id int);\n',
   'infra/supabase/rollbacks/1_init.revert.sql': 'drop table a;\n',

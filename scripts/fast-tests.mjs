@@ -70,7 +70,10 @@ function sweepTests() {
   const envClasses = walk('scripts').filter(
     (f) =>
       isTest(f) &&
-      /from\s+['"][./\w-]*\/env-classes['"]/.test(readFileSync(path.join(root, f), 'utf8')),
+      // An import statement, not the same words inside a string.
+      /^(import\b.*|\}) from ['"][./\w-]*\/env-classes['"]/m.test(
+        readFileSync(path.join(root, f), 'utf8'),
+      ),
   );
   return [...new Set([...REQUIRED_SWEEPS, ...walk(SECURITY_DIR).filter(isTest), ...envClasses])];
 }
