@@ -258,6 +258,7 @@ describe('the finders see what they claim to see', () => {
       'app/api/fixes/[id]/retest/route.ts',
       'app/api/fixes/[id]/state/route.ts',
       'app/api/hooks/deploy/[hook]/route.ts',
+      'app/api/integrations/webhook/route.ts',
       'app/api/me/route.ts',
       'app/api/report-files/[id]/download/route.ts',
       'app/api/report-files/[id]/share/route.ts',

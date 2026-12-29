@@ -94,6 +94,7 @@ const ANONYMOUS: Record<
   'api/internal/checks/[id]/replay': { status: 404, body: { code: 'not_found' } },
   'api/internal/checks/[id]/rerun': { status: 404, body: { code: 'not_found' } },
   'api/internal/search': { status: 404, body: { code: 'not_found' } },
+  'api/integrations/webhook': { status: 401, body: { code: 'auth_required' } },
   'api/me': { status: 401, body: { code: 'auth_required' } },
   'api/report-files/[id]/download': { status: 401, body: { code: 'auth_required' } },
   'api/reports': { status: 401, body: { code: 'auth_required' } },
@@ -149,6 +150,8 @@ beforeEach(() => {
   vi.stubEnv('CRAWL_PAUSED', '');
   // The seat purchase answers 404 with V2_BILLING unset, before it reads the session.
   vi.stubEnv('V2_BILLING', '1');
+  // The outgoing webhook's route answers 404 with its switch unset, before it reads the session.
+  vi.stubEnv('V2_WEBHOOKS_AND_DEPLOY_HOOKS', '1');
 });
 afterEach(() => vi.unstubAllEnvs());
 

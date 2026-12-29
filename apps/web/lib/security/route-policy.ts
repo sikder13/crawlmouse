@@ -578,6 +578,13 @@ export const ROUTE_POLICIES: readonly RoutePolicy[] = [
     verifier: 'verifySignal',
     origin: 'any',
   },
+  // Issue #659: the account's outgoing webhooks.
+  {
+    route: 'api/integrations/webhook',
+    methods: ['DELETE', 'GET', 'POST', 'PUT'],
+    class: 'member',
+    origin: 'strict',
+  },
 ];
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);

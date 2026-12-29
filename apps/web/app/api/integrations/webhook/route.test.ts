@@ -1,0 +1,605 @@
+import { randomUUID } from 'node:crypto';
+import type { PGlite } from '@electric-sql/pglite';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { WebhookDeps, WebhookRetry } from '@/lib/v2/monitor/webhook';
+import type { PostWebhook } from '@/lib/v2/monitor/webhook-post';
+import type { WebhookVault } from '@/lib/v2/monitor/webhook-vault';
+
+// /api/integrations/webhook (issue #659) over PGlite: every migration, then the issue's two tables. The
+// caller's session is the PostgREST stand-in signed in as them, the service role is the stand-in as
+// service_role. The Vault is in memory, DNS is a function, and the receiver is on this machine.
+
+const h = vi.hoisted(() => ({
+  db: null as unknown as PGlite,
+  user: null as { id: string; email: string } | null,
+  log: [] as string[],
+  dns: [] as string[],
+  vault: null as WebhookVault | null,
+  post: null as unknown as PostWebhook,
+  retries: [] as WebhookRetry[],
+  counted: new Map<string, number>(),
+}));
+
+vi.mock('@/lib/supabase/server', async () => {
+  const { postgrestOver } = await import('@/__tests__/helpers/postgrest-pglite');
+  return {
+    supabaseServer: async () => {
+      h.log.push('session');
+      return {
+        ...postgrestOver(h.db, h.user ? { as: { userId: h.user.id } } : {}),
+        auth: { getUser: async () => ({ data: { user: h.user }, error: null }) },
+      };
+    },
+  };
+});
+vi.mock('@/lib/supabase/admin', async () => {
+  const { postgrestOver } = await import('@/__tests__/helpers/postgrest-pglite');
+  return {
+    supabaseAdmin: () => {
+      h.log.push('supabaseAdmin');
+      return postgrestOver(h.db);
+    },
+  };
+});
+vi.mock('@/lib/v2/account/viewer', async () => {
+  const { postgrestOver } = await import('@/__tests__/helpers/postgrest-pglite');
+  const { readViewer } = await import('@/lib/v2/account/viewer-read');
+  return {
+    loadViewer: async () =>
+      readViewer(
+        {
+          session: postgrestOver(h.db, { as: { userId: h.user!.id } }),
+          admin: postgrestOver(h.db),
+          now: () => new Date(),
+        },
+        h.user!,
+      ),
+  };
+});
+vi.mock('@/lib/rate-limit', () => ({
+  checkRateLimit: async (
+    key: string,
+    limit: number,
+    _ms: number,
+    opts: { failClosed?: boolean },
+  ) => {
+    expect(opts).toEqual({ failClosed: true });
+    h.counted.set(key, (h.counted.get(key) ?? 0) + 1);
+    return { allowed: h.counted.get(key)! <= limit };
+  },
+}));
+vi.mock('@/lib/v2/monitor/webhook-post', async (original) => {
+  const real = await original<typeof import('@/lib/v2/monitor/webhook-post')>();
+  return { ...real, hostResolver: () => real.hostResolver(async () => h.dns) };
+});
+vi.mock('@/lib/v2/monitor/webhook-wiring', async (original) => {
+  const real = await original<typeof import('@/lib/v2/monitor/webhook-wiring')>();
+  return {
+    webhookDeps: (...args: Parameters<typeof real.webhookDeps>): WebhookDeps => ({
+      ...real.webhookDeps(...args),
+      ...(h.vault ? { vault: h.vault } : {}),
+      post: (...a) => h.post(...a),
+      scheduler: { schedule: async (r) => void h.retries.push(r) },
+      log: () => undefined,
+    }),
+  };
+});
+
+import { applyAllMigrations, freshDb } from '@/__tests__/helpers/pglite-migrations';
+import { personalAccount, signUp } from '@/__tests__/helpers/v2-check-tables';
+import { PUBLIC_IP, receiver } from '@/lib/v2/monitor/test-support/webhook-receiver';
+import { addWebhookTables, memoryVault } from '@/lib/v2/monitor/test-support/webhook-world';
+import { webhookPoster } from '@/lib/v2/monitor/webhook-post';
+import { verifyWebhook } from '@/lib/v2/monitor/webhook-sign';
+import { DELETE, GET, POST, PUT } from './route';
+
+const ORIGIN = 'https://crawlmouse.com';
+const PATH = `${ORIGIN}/api/integrations/webhook`;
+const HOOK = 'https://receiver.lab.crawlmouse.com/in/path-value?key=query-value';
+
+let mem: ReturnType<typeof memoryVault>;
+beforeAll(async () => {
+  h.db = await freshDb();
+  await applyAllMigrations(h.db);
+  await addWebhookTables(h.db);
+  mem = memoryVault(() => h.db);
+}, 300_000);
+afterAll(async () => h.db.close());
+
+beforeEach(() => {
+  h.user = null;
+  h.log.length = 0;
+  h.dns = [PUBLIC_IP];
+  h.vault = mem.vault;
+  h.post = async () => ({ ok: true, httpStatus: 200 });
+  h.retries.length = 0;
+  h.counted.clear();
+  vi.stubEnv('V2_CHECKS_PUBLIC', '1');
+  vi.stubEnv('V2_WEBHOOKS_AND_DEPLOY_HOOKS', '1');
+  vi.stubEnv('V2_SPRINT_PREVIEW_USERS', '');
+  vi.stubEnv('TRIAL_LEDGER_PEPPER', 'p'.repeat(32));
+});
+
+type Body = Record<string, unknown>;
+const send = (method: string, body: unknown = {}, query = '') =>
+  new Request(`${PATH}${query}`, {
+    method,
+    headers: { origin: ORIGIN, 'content-type': 'application/json' },
+    ...(method === 'GET' ? {} : { body: JSON.stringify(body) }),
+  });
+const call = {
+  GET: (b: Body = {}) =>
+    GET(send('GET', null, Object.keys(b).length ? `?${new URLSearchParams(b as never)}` : '')),
+  PUT: (b: Body = {}) => PUT(send('PUT', { url: HOOK, ...b })),
+  POST: (b: Body = {}) => POST(send('POST', b)),
+  DELETE: (b: Body = {}) => DELETE(send('DELETE', b)),
+};
+type Verb = keyof typeof call;
+const VERBS = Object.keys(call) as Verb[];
+
+const run = async (sql: string, params: unknown[] = []) =>
+  (await h.db.query<Record<string, unknown>>(sql, params)).rows;
+/** Every row the route could write, to compare before and after. */
+const stored = async () => ({
+  destinations: await run(`select * from public.webhook_destinations order by id`),
+  deliveries: await run(`select * from public.incident_deliveries order by id`),
+  secrets: [...mem.secrets],
+});
+
+async function owner(tier: 'free' | 'pro' | 'agency' = 'pro') {
+  const email = `${randomUUID()}@example.com`;
+  const id = await signUp(h.db, email);
+  const { accountId } = await personalAccount(h.db, id);
+  await run(
+    `update public.accounts set state = $2, tier = $2, trial_variant = null, trial_ends_at = null,
+       current_subscription_id = $3,
+       state_history = state_history || jsonb_build_object('state', $2::text, 'since', now()) where id = $1`,
+    [accountId, tier, tier === 'free' ? null : `sub_${accountId}`],
+  );
+  const site = async () =>
+    (
+      await run(`insert into public.sites (account_id, host) values ($1, $2) returning id`, [
+        accountId,
+        `${randomUUID().slice(0, 8)}.lab.crawlmouse.com`,
+      ])
+    )[0]!.id as string;
+  return { user: { id, email }, accountId, siteId: await site(), site };
+}
+
+/** A person with a seat on the account, acting in it; scoped to `sites` when given. */
+async function seated(accountId: string, role: 'developer' | 'account_manager', sites?: string[]) {
+  const guest = await owner('free');
+  const seat = randomUUID();
+  await run(
+    `insert into public.seats (id, account_id, user_id, invited_email, role, status, accepted_at, client_scope_all)
+     values ($1, $2, $3, $4, $5, 'active', now(), $6)`,
+    [seat, accountId, guest.user.id, guest.user.email, role, sites === undefined],
+  );
+  for (const site of sites ?? []) {
+    await run(`insert into public.seat_sites (seat_id, site_id, account_id) values ($1, $2, $3)`, [
+      seat,
+      site,
+      accountId,
+    ]);
+  }
+  await run(`update public.users set default_account_id = $1 where id = $2`, [
+    accountId,
+    guest.user.id,
+  ]);
+  return guest.user;
+}
+
+const destinationId = async (accountId: string, siteId: string | null = null) =>
+  (
+    await run(
+      `select id from public.webhook_destinations where account_id = $1 and site_id is not distinct from $2`,
+      [accountId, siteId],
+    )
+  )[0]?.id as string;
+
+describe('the switch', () => {
+  it('is a 404 on every method with the switch off, and reads and writes nothing', async () => {
+    const a = await owner();
+    h.user = a.user;
+    const before = await stored();
+    for (const value of ['', '0', 'on', 'true']) {
+      vi.stubEnv('V2_WEBHOOKS_AND_DEPLOY_HOOKS', value);
+      for (const verb of VERBS) {
+        const res = await call[verb]();
+        expect([verb, res.status, await res.json()]).toEqual([verb, 404, { code: 'not_found' }]);
+      }
+    }
+    vi.stubEnv('V2_WEBHOOKS_AND_DEPLOY_HOOKS', '1');
+    vi.stubEnv('V2_CHECKS_PUBLIC', '');
+    for (const verb of VERBS) expect((await call[verb]()).status).toBe(404);
+    expect(h.log).toEqual([]);
+    expect(await stored()).toEqual(before);
+  });
+
+  it('X9: in preview it is on for a listed user id, and not for an unlisted one or a listed email', async () => {
+    const listed = await owner();
+    const other = await owner();
+    vi.stubEnv('V2_WEBHOOKS_AND_DEPLOY_HOOKS', 'preview');
+    vi.stubEnv('V2_SPRINT_PREVIEW_USERS', `${listed.user.id},${other.user.email}`);
+    const before = await stored();
+    for (const user of [null, other.user, { id: other.user.id, email: listed.user.email }]) {
+      h.user = user;
+      for (const verb of VERBS) expect((await call[verb]()).status).toBe(404);
+    }
+    expect(h.log).not.toContain('supabaseAdmin');
+    expect(await stored()).toEqual(before);
+    h.user = listed.user;
+    expect((await call.PUT()).status).toBe(201);
+    expect(await (await call.POST()).json()).toMatchObject({ test: 'sent' });
+  });
+});
+
+describe('who may', () => {
+  it('an anonymous caller is 401 on every method', async () => {
+    for (const verb of VERBS) {
+      const res = await call[verb]();
+      expect([res.status, await res.json()]).toEqual([401, { code: 'auth_required' }]);
+    }
+    expect(h.log).not.toContain('supabaseAdmin');
+  });
+
+  it('a Free account is 402 on every method, and nothing is saved', async () => {
+    const a = await owner('free');
+    h.user = a.user;
+    const before = await stored();
+    for (const verb of VERBS) {
+      const res = await call[verb]();
+      expect([res.status, await res.json()]).toEqual([
+        402,
+        { code: 'upgrade_required', gate: 'webhook' },
+      ]);
+    }
+    expect(await stored()).toEqual(before);
+  });
+
+  it('a developer seat is 403 role_refused on every method, and nothing is written', async () => {
+    const a = await owner('agency');
+    h.user = a.user;
+    await call.PUT();
+    const before = await stored();
+    h.user = await seated(a.accountId, 'developer');
+    for (const verb of VERBS) {
+      const res = await call[verb]();
+      expect([res.status, await res.json()]).toEqual([403, { code: 'role_refused' }]);
+    }
+    expect(await stored()).toEqual(before);
+  });
+
+  it.each(['pro', 'agency', 'account_manager'] as const)(
+    'a %s owner or an account manager may use every method',
+    async (who) => {
+      const a = await owner(who === 'pro' ? 'pro' : 'agency');
+      h.user = who === 'account_manager' ? await seated(a.accountId, who) : a.user;
+      for (const target of [{}, { siteId: a.siteId }]) {
+        expect((await call.PUT(target)).status).toBe(201);
+        expect((await call.GET(target)).status).toBe(200);
+        expect((await call.POST(target)).status).toBe(200);
+        expect((await call.DELETE(target)).status).toBe(200);
+      }
+      expect(await destinationId(a.accountId)).toBeUndefined();
+    },
+  );
+
+  it('another account’s site or webhook is the same 404 as one that does not exist, and is not touched', async () => {
+    const mine = await owner();
+    const theirs = await owner();
+    h.user = theirs.user;
+    await call.PUT();
+    await call.PUT({ siteId: theirs.siteId });
+    const ids = [
+      { siteId: theirs.siteId },
+      { destinationId: await destinationId(theirs.accountId) },
+      { destinationId: await destinationId(theirs.accountId, theirs.siteId) },
+      { siteId: randomUUID() },
+      { destinationId: randomUUID() },
+    ];
+    const before = await stored();
+    h.user = mine.user;
+    for (const target of ids) {
+      for (const verb of VERBS) {
+        const res = await call[verb](target);
+        expect([res.status, await res.json()]).toEqual([404, { code: 'not_found' }]);
+      }
+    }
+    expect(await stored()).toEqual(before);
+    expect(await (await call.GET()).json()).toEqual({ account: null, sites: {} });
+  });
+
+  it('a manager scoped to some sites has those sites’ webhooks, not another site’s or the account-wide one', async () => {
+    const a = await owner('agency');
+    const outside = await a.site();
+    h.user = a.user;
+    await call.PUT({ label: 'Everything' });
+    await call.PUT({ siteId: outside, label: 'Outside' });
+    const wide = await destinationId(a.accountId);
+    const out = await destinationId(a.accountId, outside);
+    const before = await stored();
+    h.user = await seated(a.accountId, 'account_manager', [a.siteId]);
+    for (const verb of VERBS) {
+      for (const target of [{ siteId: outside }, { destinationId: out }, { destinationId: wide }]) {
+        expect((await call[verb](target)).status).toBe(404);
+      }
+    }
+    for (const verb of ['PUT', 'POST', 'DELETE'] as const) {
+      const res = await call[verb]();
+      expect([res.status, await res.json()]).toEqual([403, { code: 'scoped_seat' }]);
+    }
+    expect(await stored()).toEqual(before);
+    expect((await call.PUT({ siteId: a.siteId, label: 'Inside' })).status).toBe(201);
+    const seen = await (await call.GET()).json();
+    expect(Object.keys(seen)).toEqual(['sites']);
+    expect(Object.keys(seen.sites)).toEqual([a.siteId]);
+  });
+
+  it('a removed site is a 404', async () => {
+    const a = await owner();
+    h.user = a.user;
+    await run(`update public.sites set removed_at = now() where id = $1`, [a.siteId]);
+    for (const verb of VERBS) expect((await call[verb]({ siteId: a.siteId })).status).toBe(404);
+  });
+});
+
+describe('what may be asked', () => {
+  it.each([
+    ['an account id', { accountId: randomUUID() }],
+    ['a Vault id', { url_vault_secret_id: randomUUID() }],
+    ['a signing secret', { signingSecret: 'chosen' }],
+    ['a site and a destination', { siteId: randomUUID(), destinationId: randomUUID() }],
+    ['a malformed site id', { siteId: 'x' }],
+  ])('refuses %s on every method with 400, and writes nothing', async (_, extra) => {
+    const a = await owner();
+    h.user = a.user;
+    const before = await stored();
+    for (const verb of VERBS) {
+      const res = await call[verb](extra);
+      expect([verb, res.status, await res.json()]).toEqual([verb, 400, { code: 'invalid' }]);
+    }
+    expect(await stored()).toEqual(before);
+  });
+
+  it.each([
+    ['an empty label', { label: ' ' }],
+    ['a long label', { label: 'x'.repeat(121) }],
+    ['a label with a line break', { label: 'a\nb' }],
+    ['an unknown level', { minLevel: 'all' }],
+    ['a string for a switch', { enabled: 'true' }],
+    ['rotateSecret false', { rotateSecret: false }],
+  ])('refuses %s', async (_, extra) => {
+    h.user = (await owner()).user;
+    expect((await call.PUT(extra)).status).toBe(400);
+  });
+
+  it('refuses a form, a body that is no object, a change of nothing and a first save with no URL', async () => {
+    h.user = (await owner()).user;
+    const form = new Request(PATH, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: `url=${encodeURIComponent(HOOK)}`,
+    });
+    expect((await PUT(form)).status).toBe(400);
+    expect((await PUT(send('PUT', [HOOK]))).status).toBe(400);
+    expect((await PUT(send('PUT', {}))).status).toBe(400);
+    const res = await PUT(send('PUT', { label: 'No URL' }));
+    expect([res.status, await res.json()]).toEqual([400, { code: 'invalid', field: 'url' }]);
+  });
+
+  it.each([
+    ['http://receiver.lab.crawlmouse.com/', [PUBLIC_IP], 'not_https'],
+    ['https://127.0.0.1/', [PUBLIC_IP], 'ip_address'],
+    ['https://user:pass@receiver.lab.crawlmouse.com/', [PUBLIC_IP], 'credentials'],
+    [HOOK, ['10.0.0.1'], 'address_refused'],
+    [HOOK, [PUBLIC_IP, '169.254.169.254'], 'address_refused'],
+    [HOOK, [], 'dns_failed'],
+  ])('refuses %s resolving to %j, plainly, and saves nothing', async (url, dns, reason) => {
+    h.user = (await owner()).user;
+    h.dns = dns;
+    const before = await stored();
+    const res = await call.PUT({ url });
+    expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(body).toEqual({ code: 'webhook_url_refused', reason, message: expect.any(String) });
+    expect(body.message).not.toMatch(/ENOTFOUND|getaddrinfo|Error|\d+\.\d+/);
+    expect(await stored()).toEqual(before);
+  });
+});
+
+describe('what is saved and shown', () => {
+  const VIEW = {
+    url_host: 'receiver.lab.crawlmouse.com',
+    url_last4: 'alue',
+    label: 'Ops',
+    status: 'on',
+  };
+
+  it('K1: the secret is in the answers to creation and rotation alone, and no answer holds the URL or a Vault id', async () => {
+    const a = await owner();
+    h.user = a.user;
+    const texts: string[] = [];
+    const said = async (res: Response) => {
+      expect(res.headers.get('cache-control')).toBe('no-store');
+      texts.push(await res.clone().text());
+      return res.json();
+    };
+    const made = await said(await call.PUT({ label: 'Ops' }));
+    expect(made).toEqual({
+      webhook: VIEW,
+      signing_secret: expect.stringMatching(/^cmwh_[\w-]{43}$/),
+    });
+    const rotated = await said(await PUT(send('PUT', { rotateSecret: true })));
+    expect(rotated.signing_secret).toMatch(/^cmwh_/);
+    expect(rotated.signing_secret).not.toBe(made.signing_secret);
+    expect(mem.secrets.get(await destinationId(a.accountId))).toEqual({
+      url: HOOK,
+      signingSecret: rotated.signing_secret,
+    });
+    const vaultIds = (
+      await run(
+        `select url_vault_secret_id u, signing_vault_secret_id s from public.webhook_destinations where account_id = $1`,
+        [a.accountId],
+      )
+    )[0]!;
+    texts.length = 0;
+
+    expect(await said(await call.PUT())).toEqual({ webhook: VIEW });
+    expect(await said(await PUT(send('PUT', { minLevel: 'urgent' })))).toEqual({ webhook: VIEW });
+    expect(await said(await call.PUT({ siteId: a.siteId, label: 'Site' }))).toHaveProperty(
+      'signing_secret',
+    );
+    texts.pop();
+    expect(await said(await call.GET())).toEqual({
+      account: VIEW,
+      sites: { [a.siteId]: { ...VIEW, label: 'Site' } },
+    });
+    expect(await said(await call.GET({ siteId: a.siteId }))).toEqual({
+      webhook: { ...VIEW, label: 'Site' },
+    });
+    expect(await said(await call.POST())).toEqual({ webhook: VIEW, test: 'sent' });
+    h.post = async () => ({
+      ok: false,
+      httpStatus: 500,
+      reason: 'http_error',
+      errorCode: 'http_500',
+    });
+    const failed = await call.POST();
+    expect(failed.status).toBe(502);
+    texts.push(await failed.text());
+    expect(await said(await call.DELETE())).toEqual({ webhook: null });
+    const secrets = ['path-value', 'query-value', 'cmwh_', vaultIds.u, vaultIds.s, 'vault'];
+    for (const text of texts) for (const s of secrets) expect(text).not.toContain(s as string);
+  });
+
+  it('changes only what was sent, and turns a webhook off and on', async () => {
+    const a = await owner();
+    h.user = a.user;
+    await call.PUT({ label: 'Ops', minLevel: 'urgent', includeRecovery: false });
+    const secret = mem.secrets.get(await destinationId(a.accountId));
+    expect(await (await PUT(send('PUT', { enabled: false }))).json()).toEqual({
+      webhook: { ...VIEW, status: 'off' },
+    });
+    const off = await call.POST();
+    expect([off.status, await off.json()]).toEqual([409, { code: 'webhook_off' }]);
+    expect(
+      await run(
+        `select label, enabled, min_level, include_recovery from public.webhook_destinations where account_id = $1`,
+        [a.accountId],
+      ),
+    ).toEqual([{ label: 'Ops', enabled: false, min_level: 'urgent', include_recovery: false }]);
+    expect(mem.secrets.get(await destinationId(a.accountId))).toEqual(secret);
+  });
+
+  it('answers 503 and writes nothing while there is no Vault access, and still removes a webhook', async () => {
+    const a = await owner();
+    h.user = a.user;
+    await call.PUT({ siteId: a.siteId });
+    h.vault = null;
+    const before = await stored();
+    for (const res of [
+      await call.PUT(),
+      await PUT(send('PUT', { siteId: a.siteId, rotateSecret: true })),
+      await call.POST({ siteId: a.siteId }),
+    ]) {
+      expect(res.status).toBe(503);
+      expect(await res.json()).toMatchObject({ code: 'webhook_storage_unavailable' });
+    }
+    expect(await stored()).toEqual(before);
+    expect((await call.DELETE({ siteId: a.siteId })).status).toBe(200);
+  });
+});
+
+describe('a test message', () => {
+  it('G8: is stored as a test with no incident, for a site of the account', async () => {
+    const a = await owner();
+    h.user = a.user;
+    await call.PUT();
+    await call.POST();
+    expect(
+      await run(
+        `select message_kind, incident_id, site_id, channel, status from public.incident_deliveries where account_id = $1`,
+        [a.accountId],
+      ),
+    ).toEqual([
+      {
+        message_kind: 'test',
+        incident_id: null,
+        site_id: a.siteId,
+        channel: 'webhook',
+        status: 'sent',
+      },
+    ]);
+  });
+
+  it('ten a day per account, over all its webhooks; the eleventh sends nothing', async () => {
+    const a = await owner();
+    h.user = a.user;
+    await call.PUT();
+    await call.PUT({ siteId: a.siteId });
+    let posts = 0;
+    h.post = async () => (posts++, { ok: true, httpStatus: 200 });
+    for (let i = 0; i < 10; i++) await call.POST(i % 2 ? {} : { siteId: a.siteId });
+    const sent = posts;
+    const res = await call.POST();
+    expect([res.status, await res.json()]).toEqual([429, { code: 'rate_limited' }]);
+    expect(posts).toBe(sent);
+    expect([...h.counted.keys()]).toEqual([`webhook-test:account:${a.accountId}`]);
+  });
+
+  it('one that failed says so by its code, and is tried again', async () => {
+    const a = await owner();
+    h.user = a.user;
+    await call.PUT();
+    h.post = async () => ({ ok: false, httpStatus: null, reason: 'timeout', errorCode: 'timeout' });
+    const res = await call.POST();
+    expect([res.status, await res.json()]).toEqual([
+      502,
+      { code: 'webhook_failed', reason: 'timeout', retrying: true },
+    ]);
+    expect(h.retries).toHaveLength(1);
+    expect((await (await call.GET()).json()).account.status).toBe('failing');
+  });
+
+  it('an account with no site has nothing to test against, and one with no webhook is a 404', async () => {
+    const a = await owner();
+    h.user = a.user;
+    expect((await call.POST()).status).toBe(404);
+    await call.PUT();
+    await run(`update public.sites set removed_at = now() where account_id = $1`, [a.accountId]);
+    const res = await call.POST();
+    expect([res.status, await res.json()]).toEqual([409, { code: 'no_site' }]);
+  });
+});
+
+describe('end to end', () => {
+  it('saves a webhook, and its receiver gets a signed test message it can verify; with the switch off, a 404', async () => {
+    const a = await owner();
+    h.user = a.user;
+    const lab = await receiver({ status: 204 });
+    try {
+      h.post = webhookPoster({ request: lab.request, resolve: async () => h.dns });
+      const { signing_secret } = await (await call.PUT({ label: 'Lab' })).json();
+      expect(await (await call.POST()).json()).toMatchObject({ test: 'sent' });
+      expect(lab.got).toHaveLength(1);
+      expect(lab.connected).toEqual([PUBLIC_IP]);
+      const { headers, body } = lab.got[0]!;
+      const got = {
+        timestamp: headers['x-crawlmouse-timestamp'] as string,
+        signature: headers['x-crawlmouse-signature'] as string,
+        body,
+      };
+      expect(verifyWebhook(signing_secret, got, new Date())).toBe(true);
+      const message = JSON.parse(body.toString());
+      expect(message).toMatchObject({ message_kind: 'test', site_id: a.siteId, incident_id: null });
+      expect(headers['x-crawlmouse-delivery']).toBe(message.delivery_id);
+
+      vi.stubEnv('V2_WEBHOOKS_AND_DEPLOY_HOOKS', '');
+      expect((await call.POST()).status).toBe(404);
+      expect(lab.got).toHaveLength(1);
+    } finally {
+      await lab.close();
+    }
+  });
+});

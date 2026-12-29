@@ -1306,6 +1306,22 @@ const ROUTES: readonly Spec[] = [
     detail: 'Static text.',
     proof: by(PUBLIC_TEST, 'robots.txt serves the document lib/robots-txt.ts builds, as text'),
   },
+  // Issue #659: outgoing webhooks
+  {
+    path: 'api/integrations/webhook',
+    v2: true,
+    identity: 'signed-in seat, in its viewer account',
+    gate: 'seat_may',
+    action: 'edit_account_alerts',
+    detail:
+      'Reads, sets, tests and removes the account’s outgoing webhooks after `seat_may(edit_account_alerts)`, on a paid tier. A site’s own needs `is_member_for_site` as well, and a seat scoped to some sites is refused the account-wide one.',
+    check: at('app/api/integrations/webhook/route.ts', 'seat_may'),
+    proof: by(
+      'app/api/integrations/webhook/route.test.ts',
+      'a developer seat is 403 role_refused on every method, and nothing is written',
+    ),
+    calls: 2,
+  },
 ];
 
 const ENTRIES: readonly Spec[] = [
@@ -2215,6 +2231,7 @@ const LIBS: readonly Spec[] = [
       'apps/web/app/api/feedback/route.ts',
       'apps/web/app/api/fixes/[id]/email-developer/route.ts',
       'apps/web/app/api/hooks/deploy/[hook]/route.ts',
+      'apps/web/app/api/integrations/webhook/route.ts',
       'apps/web/app/api/internal/accounts/[id]/sign-in-link/route.ts',
       'apps/web/app/api/report-files/[id]/share/route.ts',
       'apps/web/app/api/report-files/confirm/route.ts',
@@ -2336,6 +2353,7 @@ const LIBS: readonly Spec[] = [
       'apps/web/app/api/fixes/[id]/retest/route.ts',
       'apps/web/app/api/fixes/[id]/state/route.ts',
       'apps/web/app/api/hooks/deploy/[hook]/route.ts',
+      'apps/web/app/api/integrations/webhook/route.ts',
       'apps/web/app/api/me/route.ts',
       'apps/web/app/api/report-files/[id]/download/route.ts',
       'apps/web/app/api/report-files/[id]/share/route.ts',
