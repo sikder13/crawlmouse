@@ -157,7 +157,7 @@ describe('structureView: fixes and the keep bar', () => {
   it('lists the section’s fixes, and asks to keep only an unkept audit', () => {
     expect(view('bad-site').fixes.summary).toBe('1 open · 7 on Pro');
     expect(view('bad-site').keep!.title).toBe(
-      'Keep this audit: an email when an orphan appears or a hub loses links, and every fix for 14 days.',
+      'Keep this audit: an email when an orphan appears, and every fix for 14 days.',
     );
     expect(view('challenged-site').keep).toBeNull();
   });

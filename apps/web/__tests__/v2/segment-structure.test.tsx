@@ -201,4 +201,10 @@ describe.each(SEGMENT_VARIANTS)('Site structure to d1/092 (r3), %s', (variant) =
     const table = doc.querySelector('svg[role="img"], table');
     if (line && table) expect(table.compareDocumentPosition(line) & 4).toBe(4);
   });
+
+  it('promises only the weekly re-run in the Pro line (issue #624)', () => {
+    expect(text(doc.querySelector('[data-v2-pro-line]'))).toBe(
+      'A new page often goes live with nothing linking to it. Pro re-runs the audit weekly.',
+    );
+  });
 });

@@ -221,6 +221,11 @@ export const ChangeSubjectSchema = named(
     'content',
     'structure',
     'deploy',
+    // Read, and written by nothing yet (S-631).
+    'page_state',
+    'rival_access',
+    'rival_text',
+    'rival_pages',
   ]),
 );
 export const ChannelSchema = named('Channel', z.enum(['email', 'slack']));
@@ -442,6 +447,7 @@ export const RefusalTriggerSchema = named(
     'too_few_gradeable_after_exclusion',
     'nothing_read',
     'no_observed_links',
+    'crawl_refused',
   ]),
 );
 

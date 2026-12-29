@@ -25,6 +25,11 @@ const state = vi.hoisted(() => ({
   fail: null as null | 'error' | 'throw',
 }));
 vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
+// The fix page asks the router for itself again after a re-check (PageRefresh): none is mounted here.
+vi.mock('next/navigation', async (original) => ({
+  ...(await original<typeof import('next/navigation')>()),
+  useRouter: () => ({ refresh: () => {} }),
+}));
 vi.mock('@/lib/supabase/server', () => ({
   supabaseServer: async () => ({
     auth: { getUser: async () => ({ data: { user: state.user } }) },

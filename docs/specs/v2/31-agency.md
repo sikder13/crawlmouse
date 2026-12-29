@@ -520,7 +520,7 @@ screen, and the client's page links to it. It reads the stored checks, fixes and
 needs no table or column of its own. The account's read holds a page of each site's fixes (issue
 #572). For a client with more, the database counts the fixes each of the two checks knew of, and the
 page reads the verified ones, which it lists (`withComparedFixes`). The open findings are listed 50 at
-a time (`?page=`), with "Show 50 more" and "Previous 50" under the list; the other open ones are
+a time (`?page=`), with "Next 50" and "Previous 50" under the list; the other open ones are
 counted and not read. `pnpm --filter @crawlmouse/web exec vitest run lib/v2/account/fix-pages.db.test.ts`.
 
 - **Score.** Both grades at each check and the move between them. "Not compared", with the reason under

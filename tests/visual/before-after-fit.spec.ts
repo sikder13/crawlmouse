@@ -10,6 +10,7 @@ import { openPreview } from './pages';
 const PATHS = [
   '/v2-preview/screens/agency/client/before-after',
   '/v2-preview/screens/agency/client/before-after/one-check',
+  '/v2-preview/screens/agency/client/before-after/paged',
 ];
 const TITLES: Record<string, string> = {
   'as the fixture holds them': '',

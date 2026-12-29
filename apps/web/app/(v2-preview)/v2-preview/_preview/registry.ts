@@ -438,6 +438,17 @@ export const PREVIEWS: PreviewEntry[] = [
     name: 'Client, one check to compare',
     kind: 'screen',
   },
+  // More open findings than one page of the list holds.
+  {
+    path: '/v2-preview/screens/agency/client/before-after/paged',
+    name: 'Client, before and after, 150 open findings',
+    kind: 'screen',
+    orange: 0,
+    moments: [
+      { name: 'page-1', query: '?page=1', orange: 0 },
+      { name: 'page-2', query: '?page=2', orange: 0 },
+    ],
+  },
   // CC-31, the agency's client reports. With each client scheduled, and for a developer, the page
   // asks nothing of the reader; else its orange element is the header's "Schedule a report for …",
   // or the open form's "Save the schedule".

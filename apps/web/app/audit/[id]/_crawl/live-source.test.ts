@@ -271,7 +271,7 @@ describe('the live source’s stored count (note 019)', () => {
 
   it('a stored count below the live one changes nothing and drops nothing', () => {
     const source = live(450, 44_000);
-    expect(() => source.stored(400, 39_000)).not.toThrow();
+    expect(() => source.stored(400, 39_000, [])).not.toThrow();
     expect(source.getState().pages_crawled).toBe(450);
     expect(source.getState().links_found).toBe(44_000);
     expect(source.dropped()).toBe(0);
@@ -279,9 +279,70 @@ describe('the live source’s stored count (note 019)', () => {
 
   it('a stored count above the live one is drawn, and its links never fall', () => {
     const source = live(450, 44_000);
-    source.stored(500, 40_000);
+    source.stored(500, 40_000, []);
     expect(source.getState().pages_crawled).toBe(500);
     expect(source.getState().links_found).toBe(44_000);
     expect(source.dropped()).toBe(0);
+  });
+});
+
+// Issue #618: the row's counts were drawn without its steps, so 1,000 pages were read at "Starting".
+describe('the live source’s stored steps (issue #618)', () => {
+  /** The row's steps with `PHASES[now]` under way. */
+  const at = (now: number) => running(now, 0, 0).steps as { phase: string; state: string }[];
+  const states = (source: ReturnType<typeof createLiveSource>) =>
+    source.getState().steps.map((s) => s.state);
+  const CRAWL = PHASES.indexOf('crawl');
+
+  it('draws the row’s steps with its counts, before any event', () => {
+    const source = createLiveSource(clockAt().clock);
+    source.stored(1850, 40_000, at(CRAWL));
+    expect(source.getState().pages_crawled).toBe(1850);
+    expect(states(source)).toEqual(['done', 'done', 'now', 'next', 'next', 'next']);
+    expect(source.dropped()).toBe(0);
+  });
+
+  it('moves the step when the row’s has moved and its count has not', () => {
+    const source = createLiveSource(clockAt().clock);
+    source.stored(2000, 40_000, at(CRAWL));
+    source.stored(2000, 40_000, at(CRAWL + 1));
+    expect(states(source)).toEqual(['done', 'done', 'done', 'now', 'next', 'next']);
+  });
+
+  it('is only ever moved forward, and never past the crawler tests, as the stream’s own steps', () => {
+    fc.assert(
+      fc.property(fc.array(fc.nat(PHASES.length - 1), { minLength: 1 }), (rows) => {
+        const source = createLiveSource(clockAt().clock);
+        for (const now of rows) source.stored(1, 1, at(now));
+        const furthest = Math.max(...rows);
+        const tests = PHASES.indexOf('crawler_tests');
+        expect(states(source)).toEqual(
+          PHASES.map((_, i) =>
+            i > tests || i > furthest ? 'next' : i < furthest ? 'done' : 'now',
+          ),
+        );
+        expect(source.dropped()).toBe(0);
+      }),
+    );
+  });
+
+  it('a new connection starts from the row, and ends in the state the stream alone gives', () => {
+    const source = createLiveSource(clockAt().clock);
+    source.stored(2, 4, at(CRAWL));
+    source.reset();
+    expect(source.getState().pages_crawled).toBe(2);
+    expect(states(source)).toEqual(['done', 'done', 'now', 'next', 'next', 'next']);
+    let id = '';
+    for (const g of groups()) id = deliver(source, frame(g.events, g.cursor), id);
+    expect(source.getState()).toEqual(expected);
+  });
+
+  it('forgets the row once the server says its counts were too high', () => {
+    const source = createLiveSource(clockAt().clock);
+    source.stored(1850, 40_000, at(CRAWL));
+    source.forgetStored();
+    expect(source.getState().pages_crawled).toBe(1850);
+    source.reset();
+    expect(source.getState()).toBe(INITIAL_STATE);
   });
 });

@@ -45,6 +45,7 @@ import {
 import type { ViewDataset } from '../fixtures';
 import { titleAmong } from './fix-title';
 import { proofLines, proofShown, provenAt } from './fix-proof-link';
+import { fixResultEvent, type FixResultEvent } from './fix-result-event';
 
 export type { FixPlan, PacketFramework };
 
@@ -169,7 +170,8 @@ export interface OpenFixPage extends FixBase {
    */
   shipped: {
     heading: string;
-    body: string;
+    /** Null on a fix a later re-check resolved: there is nothing left to mark. */
+    body: string | null;
     action: SegmentLink | null;
     markDone: { action: ActionView; fixType: string } | null;
     /**
@@ -603,11 +605,9 @@ export function fixView(
   };
 
   if (at < 0) {
-    const verified = d.fix_events
-      .filter((e) => e.fix_id === fixId && e.kind === 'verified')
-      .filter((e) => instant(e.at) <= instant(check.finished_at!))
-      .at(-1);
-    if (!verified) throw new Error(`Fix ${fixId} is neither live nor resolved at ${checkId}`);
+    const verified = fixResultEvent(bare, d.fix_events, check);
+    if (verified?.kind !== 'verified')
+      throw new Error(`Fix ${fixId} is neither live nor resolved at ${checkId}`);
     return {
       kind: 'resolved',
       frame,
@@ -615,7 +615,7 @@ export function fixView(
       beforeAfter: null,
       keep: null,
       resolved: `Verified resolved by the check of ${dayTimeUtc(verified.at)}.`,
-      proof: verified.kind === 'verified' ? proofOf(d, check, bare, verified, plan) : null,
+      proof: proofOf(d, check, bare, verified, plan),
     };
   }
 
@@ -689,7 +689,17 @@ export function fixView(
               live: liveState,
               markDone: mark,
             }
-          : null
+          : state
+            ? {
+                // Resolved by a re-check after this one: the page says so where Mark done was.
+                heading: "When you've shipped it",
+                body: null,
+                action: null,
+                markDone: null,
+                state,
+                live: liveState,
+              }
+            : null
       : !rerun
         ? null
         : {
@@ -744,12 +754,21 @@ export function fixView(
   };
 }
 
+/** What the status line says of a re-check's result, by its event's kind. */
+const RESULT_LINE: Record<FixResultEvent['kind'], (at: string) => string> = {
+  verified: (at) => `Resolved: the re-check of ${at} confirmed the fix.`,
+  reopened: (at) => `Still open: the re-check of ${at} found it again.`,
+  unable_to_verify: (at) =>
+    `The re-check of ${at} could not verify it; mark it done again once it is shipped.`,
+};
+
 const RECHECK_RUNNING = new Set<Check['status']>(['queued', 'running', 'deferred']);
 
 /**
  * The line the fix page says after Mark done (journey 6c, note 021), from the data only: the fix's
- * status, its last `reopened` or `unable_to_verify` event, and the site's re-check. Null for a fix
- * never marked. A marked fix whose re-check is not running says the mark stands and what verifies it.
+ * status, its last result event (`fixResultEvent`, which the proof card reads too), and the site's
+ * re-check. Null for a fix never marked. A marked fix whose re-check is not running says the mark
+ * stands and what verifies it.
  */
 export function fixStateLine(
   fix: Pick<Fix, 'id' | 'status'>,
@@ -757,11 +776,6 @@ export function fixStateLine(
   recheck: FixOptions['recheck'],
   minutes: number | null,
 ): FixState | null {
-  const last = (kind: 'reopened' | 'unable_to_verify') =>
-    events
-      .filter((e) => e.fix_id === fix.id && e.kind === kind)
-      .sort((a, b) => instant(a.at) - instant(b.at))
-      .at(-1);
   if (fix.status === 'marked_done') {
     return recheck && RECHECK_RUNNING.has(recheck.status)
       ? {
@@ -775,25 +789,9 @@ export function fixStateLine(
           running: false,
         };
   }
-  if (fix.status === 'reopened') {
-    const e = last('reopened');
-    return e
-      ? {
-          line: `Still open: the re-check of ${dayTimeUtc(e.at)} found it again.`,
-          link: null,
-          running: false,
-        }
-      : null;
-  }
-  if (fix.status === 'unable_to_verify') {
-    const e = last('unable_to_verify');
-    return e
-      ? {
-          line: `The re-check of ${dayTimeUtc(e.at)} could not verify it; mark it done again once it is shipped.`,
-          link: null,
-          running: false,
-        }
-      : null;
-  }
-  return null;
+  if (fix.status === 'open') return null;
+  const result = fixResultEvent(fix, events);
+  return result
+    ? { line: RESULT_LINE[result.kind](dayTimeUtc(result.at)), link: null, running: false }
+    : null;
 }

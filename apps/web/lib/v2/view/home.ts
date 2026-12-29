@@ -2,7 +2,7 @@
  * The Home screen's example audit, its crawler table, its words-without-JavaScript card and its
  * alert card, as data from the bad-site fixture. The marketing copy around them is the component's.
  */
-import type { AccessCause, CrawlerResult } from '@crawlmouse/types/v2';
+import { technicalSeoShown, type AccessCause, type CrawlerResult } from '@crawlmouse/types/v2';
 import { ALL_SHOWN, type Features } from '../features';
 import { crawlerOf, findCheck, fixesAsOf, siteOf, templateOf } from '../fixtures';
 import { duration, percent, templateNoun, weekdayTime } from '../format';
@@ -117,7 +117,7 @@ export function homeView(
   const check = findCheck(d, checkId);
   const site = siteOf(d, check);
   const coverage = check.coverage!;
-  const t = end.grades.technical_seo;
+  const t = technicalSeoShown(end.grades.technical_seo)!;
   if (end.grades.ai_readability.withheld || t.grade === null || t.score === null) {
     throw new Error('The Home example is a graded audit');
   }

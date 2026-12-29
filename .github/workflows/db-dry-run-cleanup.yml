@@ -29,7 +29,41 @@ jobs:
     timeout-minutes: 10
     environment: db-dry-run
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # A checkout here takes seconds, but now and then its git fetch stalls for over ten minutes.
+      # The first attempt gets one minute; if it fails or times out, the workspace is cleared and
+      # the checkout runs once more, also with one minute. A second failure fails the job.
+      - name: Checkout
+        id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 1
+        continue-on-error: true
+        with:
+          persist-credentials: false
+      # Outside a container the runner stops the step's own processes on a timeout; the cleanup
+      # still stops any checkout or git process left behind, and empties the workspace.
+      - name: Clear the failed checkout
+        if: steps.checkout.outcome == 'failure'
+        timeout-minutes: 1
+        run: |
+          set -euo pipefail
+          for dir in /proc/[0-9]*; do
+            cmd=$(tr '\0' ' ' 2>/dev/null < "$dir/cmdline") || continue
+            case "$cmd" in
+              */actions/checkout/*/dist/index.js*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
+            esac
+          done
+          for dir in /proc/[0-9]*; do
+            comm=$(cat "$dir/comm" 2>/dev/null) || continue
+            case "$comm" in
+              git | git-*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
+            esac
+          done
+          find "$GITHUB_WORKSPACE" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+          rm -f "$RUNNER_TEMP"/git-credentials-*.config
+      - name: Retry checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 1
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup

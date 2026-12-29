@@ -17,8 +17,11 @@ import { parse } from 'yaml';
 import {
   KEEP,
   SKIP,
+  VISUAL,
+  needsSecurity,
   needsVisual,
   parseChanged,
+  runsVisual,
   skippable,
 } from '../../../../.github/workflows/scripts/changes.mjs';
 import tailwindConfig from '../../tailwind.config';
@@ -138,10 +141,11 @@ describe('the changes job and the jobs it gates', () => {
     });
   });
 
-  it('outputs gate and visual from its decide step, and runs changes.mjs on the merge-base diff', () => {
+  it('outputs gate, visual and security from its decide step, and runs changes.mjs on the merge-base diff', () => {
     expect(job('changes').outputs).toEqual({
       gate: '${{ steps.decide.outputs.gate }}',
       visual: '${{ steps.decide.outputs.visual }}',
+      security: '${{ steps.decide.outputs.security }}',
     });
     const decide = (job('changes').steps ?? []).find((s) => (s as { id?: string }).id === 'decide');
     expect(decide?.run).toContain('git merge-base origin/main HEAD');
@@ -149,13 +153,15 @@ describe('the changes job and the jobs it gates', () => {
     expect(decide?.run).toContain('node .github/workflows/scripts/changes.mjs');
   });
 
-  it.each(['visual-shard', 'security-browser', 'zap-baseline'])(
-    '%s runs only when visual is true',
-    (name) => {
-      expect(needs(name)).toContain('changes');
-      expect(job(name).if).toBe("needs.changes.outputs.visual == 'true'");
-    },
-  );
+  it('visual-shard runs only when visual is true', () => {
+    expect(needs('visual-shard')).toContain('changes');
+    expect(job('visual-shard').if).toBe("needs.changes.outputs.visual == 'true'");
+  });
+
+  it.each(['security-browser', 'zap-baseline'])('%s runs only when security is true', (name) => {
+    expect(needs(name)).toContain('changes');
+    expect(job(name).if).toBe("needs.changes.outputs.security == 'true'");
+  });
 
   // Run 43280365648: shard 6 reached a 60-minute limit (45.4 min of checks, then "Propose
   // baselines" cancelled at 13.8 min) and shard 1 took 55.7 min, so a failing run left no artifact.
@@ -506,9 +512,344 @@ describe('changes.mjs', () => {
     ['a prefix of docs/design that is not it', ['docs/designs/a.md'], false],
     ['a prefix of evidence/', ['evidencex/a'], true],
     ['a file named like a test, not ending in one', ['apps/web/lib/a.test.ts.bak'], true],
-  ])('%s', (_label, files, want) => {
+  ])('security: %s', (_label, files, want) => {
+    expect(needsSecurity(files)).toBe(want);
+  });
+
+  it('pins the visual list', () => {
+    expect(VISUAL).toEqual([
+      'apps/web/app/**',
+      'apps/web/components/**',
+      'apps/web/lib/v2/view/**',
+      'apps/web/middleware.ts',
+      'apps/web/**/*.css',
+      'apps/web/styles/**',
+      'apps/web/app/globals.css',
+      'apps/web/tailwind.config.ts',
+      'apps/web/postcss.config.mjs',
+      'apps/web/lib/brand.ts',
+      'apps/web/lib/fonts.ts',
+      'apps/web/lib/marketing-fonts.ts',
+      'apps/web/lib/font-files/**',
+      'apps/web/public/**',
+      'apps/web/lib/v2/copy/**',
+      'apps/web/lib/v2/copy-registry.ts',
+      'apps/web/lib/seo/site-copy.ts',
+      'apps/web/lib/v2/words.ts',
+      'apps/web/lib/v2/help/copy.ts',
+      'apps/web/lib/blog/copy-edits.ts',
+      'apps/web/lib/blog/ruled-copy.ts',
+      'apps/web/lib/refusal-copy.ts',
+      'apps/web/components/v2/screens/continue/continue-copy.ts',
+      'apps/web/components/v2/screens/login/login-copy.ts',
+      'apps/web/components/v2/screens/signup/door-copy.ts',
+      'apps/web/app/audit/[id]/_lib/failure-copy.ts',
+      'apps/web/lib/fixtures/v2/**',
+      'apps/web/lib/v2/fixtures.ts',
+      'apps/web/lib/v2/fixture-names.ts',
+      'apps/web/components/audit/__fixtures__/**',
+      'apps/web/components/dashboard/__fixtures__/**',
+      'apps/web/app/(v2-preview)/**',
+      'tests/visual/**',
+      'docs/design/**',
+      '**/package.json',
+      'pnpm-lock.yaml',
+      'pnpm-workspace.yaml',
+      'apps/web/next.config.mjs',
+      '.github/workflows/ci.yml',
+      '.github/workflows/scripts/changes.mjs',
+      'packages/engine/**',
+      'packages/types/**',
+      'packages/timing/**',
+      'apps/web/lib/v2/mail/templates/**',
+      'apps/web/lib/v2/mail/layout.ts',
+      'apps/web/lib/v2/mail/links.ts',
+      'apps/web/lib/v2/mail/escape.ts',
+      'apps/web/lib/v2/mail/after-trial.ts',
+      'apps/web/lib/v2/mail/headers.ts',
+      'apps/web/lib/v2/mail/types.ts',
+      'apps/web/lib/v2/mail/unsubscribe.ts',
+      'apps/web/lib/v2/mail/unsubscribe-token.ts',
+      'apps/web/lib/v2/mail/flags.ts',
+      'apps/web/lib/theme-boot.ts',
+      'apps/web/lib/v2/account/theme.ts',
+      'apps/web/lib/v2/account/session-theme.ts',
+      'apps/web/lib/v2/global-error-style.ts',
+      'apps/web/lib/report-brand.ts',
+      'apps/web/lib/v2/share-fonts.ts',
+      'apps/web/lib/v2/reports/fonts/**',
+      'apps/web/lib/v2/social-card.tsx',
+      'apps/web/lib/v2/social-metadata.ts',
+      'apps/web/lib/og-report-model.ts',
+      'apps/web/lib/og-card-cache.ts',
+      'apps/web/lib/logo-precheck.ts',
+      'apps/web/lib/logo-upload.ts',
+      'apps/web/lib/logo-validation.ts',
+      'apps/web/lib/white-label-save.ts',
+      'apps/web/lib/v2/map-layout.ts',
+      'apps/web/lib/v2/map-layout.worker.ts',
+      'apps/web/lib/v2/layout-scheduler.ts',
+      'apps/web/lib/v2/map-cap.ts',
+      'apps/web/lib/v2/map-label.ts',
+      'apps/web/lib/v2/generated-graph.ts',
+      'apps/web/lib/v2/motion.ts',
+      'apps/web/lib/v2/segment-motion.ts',
+      'apps/web/lib/v2/player.ts',
+      'apps/web/lib/v2/progress.ts',
+      'apps/web/lib/v2/recording.ts',
+      'apps/web/lib/v2/recordings.ts',
+      'apps/web/lib/v2/synthesise.ts',
+      'apps/web/lib/v2/whole-record.ts',
+      'apps/web/lib/v2/real-audit.ts',
+      'apps/web/lib/blog/**',
+      'apps/web/lib/v2/help/**',
+      'apps/web/lib/legal/**',
+      'apps/web/lib/v2/support/**',
+      'apps/web/lib/seo/ai-readiness-checker.ts',
+      'apps/web/lib/seo/faq.ts',
+      'apps/web/lib/seo/jsonld.tsx',
+      'apps/web/lib/seo/page-dates.ts',
+      'apps/web/lib/v2/ops/health.ts',
+      'apps/web/lib/platforms.ts',
+      'apps/web/lib/leaderboard.ts',
+      'apps/web/lib/badge-report.ts',
+      'apps/web/lib/html-escape.ts',
+      'apps/web/lib/v2/format.ts',
+      'apps/web/lib/v2/sentences.ts',
+      'apps/web/lib/v2/letters.ts',
+      'apps/web/lib/v2/packet-text.ts',
+      'apps/web/lib/v2/host-breaks.ts',
+      'apps/web/lib/v2/hostname.ts',
+      'apps/web/lib/v2/dataset-lookups.ts',
+      'apps/web/lib/v2/fix-page.ts',
+      'apps/web/lib/v2/recheck.ts',
+      'apps/web/lib/v2/sitemap-cap.ts',
+      'apps/web/lib/v2/session-header.ts',
+      'apps/web/lib/v2/session-cookie.ts',
+      'apps/web/lib/v2/account/session-header-read.ts',
+      'apps/web/lib/v2/features.ts',
+      'apps/web/lib/feature-switch.ts',
+      'apps/web/lib/v2/ai-letter.ts',
+      'apps/web/lib/v2/readable-point.ts',
+      'apps/web/lib/v2/fair-rules.ts',
+      'apps/web/lib/v2/rewrites.ts',
+      'apps/web/lib/v2/rewrite-target.ts',
+      'apps/web/lib/v2/cutover.ts',
+      'apps/web/lib/v2/unavailable.ts',
+      'apps/web/lib/url-display.ts',
+      'apps/web/lib/impact-label.ts',
+      'apps/web/lib/report-content.ts',
+      'apps/web/lib/numeric.ts',
+      'apps/web/lib/domain.ts',
+      'apps/web/lib/site-url.ts',
+      'apps/web/lib/share-url.ts',
+      'apps/web/lib/safe-next-path.ts',
+      'apps/web/lib/failure-classification.ts',
+      'apps/web/lib/audit-view-state.ts',
+      'apps/web/lib/audit-v2.ts',
+      'apps/web/lib/audit-activity.ts',
+      'apps/web/lib/audit-stats.ts',
+      'apps/web/lib/findings.ts',
+      'apps/web/lib/graph-assembly.ts',
+      'apps/web/lib/conversion-from-fixes.ts',
+      'apps/web/lib/ai-readiness-packets.ts',
+      'apps/web/lib/audit-stream-projection.ts',
+      'apps/web/lib/audit-columns.ts',
+      'apps/web/lib/audits.ts',
+      'apps/web/lib/use-audit-stream.ts',
+      'apps/web/lib/audit-stream-wiring.ts',
+      'apps/web/lib/dashboard.ts',
+      'apps/web/lib/dashboard-report-settings.ts',
+      'apps/web/lib/report-snapshot.ts',
+      'apps/web/lib/report-row.ts',
+      'apps/web/lib/reports.ts',
+      'apps/web/lib/report-visibility.ts',
+      'apps/web/lib/report-owner-probe.ts',
+      'apps/web/lib/mint-snapshot.ts',
+      'apps/web/lib/mint-share.ts',
+      'apps/web/lib/claim-report.ts',
+      'apps/web/lib/visibility-save.ts',
+      'apps/web/lib/submit-audit.ts',
+      'apps/web/lib/notify-submit.ts',
+      'apps/web/lib/verify-start.ts',
+      'apps/web/lib/consent.ts',
+      'apps/web/lib/analytics/consent-control.ts',
+      'apps/web/lib/turnstile-client.ts',
+      'apps/web/lib/turnstile-policy.ts',
+      'apps/web/lib/trpc/Provider.tsx',
+      'apps/web/lib/trpc/client.ts',
+      'apps/web/lib/security/headers.mjs',
+      'apps/web/lib/security/route-policy.ts',
+      'apps/web/lib/security/same-origin.ts',
+      'apps/web/lib/auth/constants.ts',
+      'apps/web/lib/auth/flags.ts',
+      'apps/web/lib/auth/mask-email.ts',
+      'apps/web/lib/auth/login-path.ts',
+      'apps/web/lib/auth/site-host.ts',
+      'apps/web/lib/auth/site-limit.ts',
+      'apps/web/lib/auth/trial-variant.ts',
+      'apps/web/lib/auth/continue-intent.ts',
+      'apps/web/lib/billing/prices.ts',
+      'apps/web/lib/billing/catalog.ts',
+      'apps/web/lib/billing/plan-card.ts',
+      'apps/web/lib/billing/flags.ts',
+      'apps/web/lib/billing/checkout-refusal.ts',
+      'apps/web/lib/billing/cancel.ts',
+      'apps/web/lib/billing/portal-v2.ts',
+      'apps/web/lib/billing/state-machine.ts',
+      'apps/web/lib/billing/state-machine-sites.ts',
+      'apps/web/lib/billing/request-body.ts',
+      'apps/web/lib/billing/v1-purchases.ts',
+      'apps/web/lib/entitlement-v2.ts',
+      'apps/web/lib/entitlement.ts',
+      'apps/web/lib/pro.ts',
+      'apps/web/lib/tier.ts',
+      'apps/web/lib/limits.ts',
+      'apps/web/lib/crawl-pause.ts',
+      'apps/web/lib/v2/pricing/read.ts',
+      'apps/web/lib/v2/pricing/used-trial.ts',
+      'apps/web/lib/v2/account/email-change-page.ts',
+      'apps/web/lib/v2/account/email-change-read.ts',
+      'apps/web/lib/v2/account/email-change-answer.ts',
+      'apps/web/lib/v2/account/link-cookie.ts',
+      'apps/web/lib/v2/account/profile.ts',
+      'apps/web/lib/v2/account/route.ts',
+      'apps/web/lib/v2/account/tokens.ts',
+      'apps/web/lib/v2/account/viewer.ts',
+      'apps/web/lib/v2/account/viewer-read.ts',
+      'apps/web/lib/v2/account/viewer-cookie.ts',
+      'apps/web/lib/v2/account/seat-pick.ts',
+      'apps/web/lib/v2/account/fix-rows.ts',
+      'apps/web/lib/v2/account/fixes.ts',
+      'apps/web/lib/v2/account/card.ts',
+      'apps/web/lib/v2/account/crawl-crumb.ts',
+      'apps/web/lib/v2/account/dataset.ts',
+      'apps/web/lib/v2/account/pages.ts',
+      'apps/web/lib/v2/account/rows.ts',
+      'apps/web/lib/v2/account/settings-dataset.ts',
+      'apps/web/lib/v2/account/settings-pages.ts',
+      'apps/web/lib/v2/account/full-render-view.ts',
+      'apps/web/lib/v2/account/full-render.ts',
+      'apps/web/lib/v2/account/deletion-link.ts',
+      'apps/web/lib/v2/account/deletion-plan.ts',
+      'apps/web/lib/v2/account/public-links.ts',
+      'apps/web/lib/v2/account/slack-failure.ts',
+      'apps/web/lib/v2/account/ticket-limits.ts',
+      'apps/web/lib/v2/account/trial-consent.ts',
+      'apps/web/lib/v2/account/alert-rules.ts',
+      'apps/web/lib/v2/account/site-check.ts',
+      'apps/web/lib/v2/agency/gates.ts',
+      'apps/web/lib/v2/agency/guard.ts',
+      'apps/web/lib/v2/agency/confirm-bounds.ts',
+      'apps/web/lib/v2/agency/extras-bounds.ts',
+      'apps/web/lib/v2/agency/extras.ts',
+      'apps/web/lib/v2/agency/schedules.ts',
+      'apps/web/lib/v2/agency/schedules-link-view.ts',
+      'apps/web/lib/v2/agency/seats.ts',
+      'apps/web/lib/v2/agency/client-reports-read.ts',
+      'apps/web/lib/v2/competitors/snapshot.ts',
+      'apps/web/lib/v2/monitor/alert-rules.ts',
+      'apps/web/lib/v2/monitor/alert-defaults.ts',
+      'apps/web/lib/v2/ops/actions.ts',
+      'apps/web/lib/v2/ops/console-view.ts',
+      'apps/web/lib/v2/ops/search.ts',
+      'apps/web/lib/v2/reports/build-snapshot.ts',
+      'apps/web/lib/v2/reports/snapshot.ts',
+      'apps/web/lib/v2/reports/client-report-doc.ts',
+      'apps/web/lib/v2/reports/generate.ts',
+      'apps/web/lib/v2/reports/generate-doc.ts',
+      'apps/web/lib/v2/reports/csv.ts',
+      'apps/web/lib/v2/reports/file-name.ts',
+      'apps/web/lib/v2/reports/publishable.ts',
+      'apps/web/lib/v2/reports/share.ts',
+      'apps/web/lib/v2/reports/share-control.ts',
+      'apps/web/lib/v2/reports/share-doc.ts',
+      'apps/web/lib/v2/reports/share-gone.ts',
+      'apps/web/lib/v2/reports/share-proof.ts',
+      'apps/web/lib/v2/reports/share-expiry.ts',
+      'apps/web/lib/v2/reports/pdf.ts',
+      'apps/web/lib/v2/reports/pdf-layout.ts',
+      'apps/web/lib/v2/pipeline/anonymous-expiry.ts',
+      'apps/web/lib/v2/pipeline/big-audits.ts',
+      'apps/web/lib/v2/pipeline/big-line.ts',
+      'apps/web/lib/v2/pipeline/deploy-bucket.ts',
+      'apps/web/lib/v2/pipeline/limits.ts',
+      'apps/web/lib/v2/pipeline/rows.ts',
+      'apps/web/lib/v2/pipeline/public.ts',
+      'apps/web/lib/v2/pipeline/load.ts',
+      'apps/web/lib/v2/pipeline/load-for.ts',
+      'apps/web/lib/v2/pipeline/load-fixes.ts',
+      'apps/web/lib/v2/pipeline/page-cap.ts',
+      'apps/web/lib/v2/pipeline/cancel-cause.ts',
+      'apps/web/lib/v2/pipeline/redeploy.ts',
+      'apps/web/lib/v2/pipeline/robots-miss.ts',
+      'apps/web/lib/v2/pipeline/statuses.ts',
+      'apps/web/lib/v2/pipeline/keep-held.ts',
+      'apps/web/lib/v2/pipeline/stream.ts',
+      'apps/web/lib/v2/pipeline/account-clock.ts',
+      'apps/web/lib/v2/pipeline/types.ts',
+      'inngest/check-events.ts',
+      'apps/web/.env.ci',
+      'apps/web/tsconfig.json',
+      'tsconfig.base.json',
+      '.nvmrc',
+      '.github/actions/setup/**',
+      '.github/workflows/scripts/next-font-retry.sh',
+      '.github/workflows/scripts/dev-memory.sh',
+      'apps/web/lib/build-checks.mjs',
+      'apps/web/scripts/prebuild.mjs',
+      'apps/web/instrumentation-client.ts',
+    ]);
+  });
+
+  it.each([
+    ['docs only', ['docs/ops/db-migrations.md', 'README.md'], false],
+    ['a lib file off the visual list', ['docs/ops/a.md', 'apps/web/lib/x.ts'], false],
+    ['an inngest source file', ['inngest/audit.ts'], false],
+    ['a security-browser spec', ['apps/web/__tests__/security/browser/headers.pw.ts'], false],
+    ['a web test file', ['apps/web/foo.test.ts'], false],
+    ['a worker source file', ['packages/worker/src/a.ts'], false],
+    ['the sarif gate', ['.github/workflows/scripts/sarif-gate.mjs'], false],
+    ['a prefix of docs/design that is not it', ['docs/designs/a.md'], false],
+    ['a prefix of packages/engine that is not it', ['packages/engines/a.ts'], false],
+    ['a stylesheet outside apps/web', ['docs/a.css'], false],
+    ['a route', ['apps/web/app/page.tsx'], true],
+    ['a web component test, which Tailwind scans', ['apps/web/components/v2/x.test.tsx'], true],
+    ['a view model', ['apps/web/lib/v2/view/a.ts'], true],
+    ['the middleware', ['apps/web/middleware.ts'], true],
+    ['a stylesheet anywhere in apps/web', ['apps/web/lib/a/b.css'], true],
+    ['a stylesheet at the top of apps/web', ['apps/web/a.css'], true],
+    ['a style file', ['apps/web/styles/v2/a.ts'], true],
+    ['a public asset', ['apps/web/public/a.svg'], true],
+    ['a copy file', ['apps/web/lib/v2/copy/a.ts'], true],
+    ['a fixture', ['apps/web/lib/fixtures/v2/a.ts'], true],
+    ['a visual spec', ['tests/visual/a.spec.ts'], true],
+    ['a visual baseline', ['tests/visual/__snapshots__/a.png'], true],
+    ['a locked design screen', ['docs/design/v2/screens/Final-Crawl.dc.html'], true],
+    ['the root manifest', ['package.json'], true],
+    ['a manifest anywhere', ['inngest/package.json'], true],
+    ['the lockfile', ['pnpm-lock.yaml'], true],
+    ['the workspace file', ['pnpm-workspace.yaml'], true],
+    ['the Next config', ['apps/web/next.config.mjs'], true],
+    ['ci.yml', ['.github/workflows/ci.yml'], true],
+    ['changes.mjs itself', ['.github/workflows/scripts/changes.mjs'], true],
+    ['an engine source file', ['packages/engine/src/a.ts'], true],
+    ['an engine test', ['packages/engine/src/a.test.ts'], true],
+    ['a types source file', ['packages/types/src/a.ts'], true],
+    ['a timing source file', ['packages/timing/src/a.ts'], true],
+    ['a lib file and a route', ['apps/web/lib/x.ts', 'apps/web/app/page.tsx'], true],
+    ['nothing at all', [], true],
+  ])('visual: %s', (_label, files, want) => {
     expect(needsVisual(files)).toBe(want);
   });
+
+  it.each(VISUAL.filter((glob) => !glob.includes('*')).map((path) => [path]))(
+    'visual: %s, a file that exists, runs the visual jobs',
+    (path) => {
+      expect(existsSync(join(REPO, path))).toBe(true);
+      expect(needsVisual([path])).toBe(true);
+    },
+  );
 
   it("reads Tailwind's content as folder globs, so the cases below are not vacuous", () => {
     expect(tailwindConfig.content).toEqual(['./app/**/*.{ts,tsx}', './components/**/*.{ts,tsx}']);
@@ -525,6 +866,9 @@ describe('changes.mjs', () => {
       expect(skippable(`${dir}/x.test.tsx`)).toBe(false);
       expect(skippable(`${dir}/x.test.ts`)).toBe(false);
       expect(skippable(`${dir}/__tests__/a.tsx`)).toBe(false);
+      expect(runsVisual(`${dir}/x.test.tsx`)).toBe(true);
+      expect(runsVisual(`${dir}/x.test.ts`)).toBe(true);
+      expect(runsVisual(`${dir}/__tests__/a.tsx`)).toBe(true);
     },
   );
 
@@ -542,10 +886,11 @@ describe('changes.mjs', () => {
   }
 
   it.each([
-    ['a docs-only diff', 'docs/a.md\0README.md\0', 'visual=false'],
-    ['a rendering diff', 'docs/a.md\0apps/web/lib/x.ts\0', 'visual=true'],
-    ['an empty diff', '', 'visual=true'],
-  ])('as a CLI, prints only the output line on stdout for %s', (_label, stdin, line) => {
+    ['a docs-only diff', 'docs/a.md\0README.md\0', 'visual=false\nsecurity=false'],
+    ['a lib diff', 'docs/a.md\0apps/web/lib/x.ts\0', 'visual=false\nsecurity=true'],
+    ['a rendering diff', 'docs/a.md\0apps/web/app/page.tsx\0', 'visual=true\nsecurity=true'],
+    ['an empty diff', '', 'visual=true\nsecurity=true'],
+  ])('as a CLI, prints only the output lines on stdout for %s', (_label, stdin, line) => {
     const r = cli(stdin);
     expect(r.status, r.stderr).toBe(0);
     expect(r.stdout).toBe(`${line}\n`);
@@ -553,6 +898,9 @@ describe('changes.mjs', () => {
 
   it('as a CLI, names the files that forced a run on stderr', () => {
     expect(cli('docs/a.md\0apps/web/lib/x.ts\0').stderr).toContain('apps/web/lib/x.ts');
+    expect(cli('docs/a.md\0apps/web/app/page.tsx\0').stderr).toMatch(
+      /run the visual jobs:\n {2}apps\/web\/app\/page\.tsx/,
+    );
   });
 });
 
@@ -659,7 +1007,7 @@ describe("the changes job's decide step", () => {
     for (const event of ['push', 'workflow_dispatch', 'schedule']) {
       const { r, output, calls, gh } = run({ ref: 'refs/heads/main', event });
       expect(r.status, r.stdout + r.stderr).toBe(0);
-      expect(output).toBe('gate=open\nvisual=true\n');
+      expect(output).toBe('gate=open\nvisual=true\nsecurity=true\n');
       expect(calls).toEqual([]);
       expect(gh).toEqual([]);
     }
@@ -703,12 +1051,12 @@ describe("the changes job's decide step", () => {
     for (const prRuns of ['1', '2']) {
       const { r, output, calls } = run({
         ref: 'refs/heads/x',
-        diff: ['apps/web/lib/x.ts'],
+        diff: ['apps/web/app/page.tsx'],
         ...OPEN_PR,
         prRuns,
       });
       expect(r.status, r.stdout + r.stderr).toBe(0);
-      expect(output, prRuns).toBe('gate=deferred\nvisual=false\n');
+      expect(output, prRuns).toBe('gate=deferred\nvisual=false\nsecurity=false\n');
       expect(calls, prRuns).toEqual([]);
     }
   });
@@ -716,25 +1064,25 @@ describe("the changes job's decide step", () => {
   it('on a push whose commit has no pull_request run, the path filter decides as before', () => {
     const rendering = run({
       ref: 'refs/heads/x',
-      diff: ['apps/web/lib/x.ts'],
+      diff: ['apps/web/app/page.tsx'],
       ...OPEN_PR,
       prRuns: '0',
     });
-    expect(rendering.output).toBe('gate=open\nvisual=true\n');
+    expect(rendering.output).toBe('gate=open\nvisual=true\nsecurity=true\n');
     const docs = run({ ref: 'refs/heads/x', diff: ['docs/a.md'], ...OPEN_PR, prRuns: '0' });
-    expect(docs.output).toBe('gate=open\nvisual=false\n');
+    expect(docs.output).toBe('gate=open\nvisual=false\nsecurity=false\n');
   });
 
   it('keeps the gate open with a warning when the pull_request runs cannot be read, or read as nonsense', () => {
     for (const prRuns of ['fail', '', 'null', '1 2', '-1']) {
       const { r, output } = run({
         ref: 'refs/heads/x',
-        diff: ['apps/web/lib/x.ts'],
+        diff: ['apps/web/app/page.tsx'],
         ...OPEN_PR,
         prRuns,
       });
       expect(r.status, r.stdout + r.stderr).toBe(0);
-      expect(output, prRuns).toBe('gate=open\nvisual=true\n');
+      expect(output, prRuns).toBe('gate=open\nvisual=true\nsecurity=true\n');
       expect(r.stdout, prRuns).toMatch(/^::warning::.*pull request runs/m);
     }
   });
@@ -743,27 +1091,27 @@ describe("the changes job's decide step", () => {
     const pr = run({
       ref: 'refs/pull/7/merge',
       event: 'pull_request',
-      diff: ['apps/web/lib/x.ts'],
+      diff: ['apps/web/app/page.tsx'],
       prRuns: '1',
     });
-    expect(pr.output).toBe('gate=open\nvisual=true\n');
+    expect(pr.output).toBe('gate=open\nvisual=true\nsecurity=true\n');
     expect(pr.gh).toEqual([]);
     const dispatch = run({
       ref: 'refs/heads/x',
       event: 'workflow_dispatch',
       dispatchVisual: 'false',
-      diff: ['apps/web/lib/x.ts'],
+      diff: ['apps/web/app/page.tsx'],
       ...OPEN_PR,
       prRuns: '1',
     });
-    expect(dispatch.output).toBe('gate=open\nvisual=true\n');
+    expect(dispatch.output).toBe('gate=open\nvisual=true\nsecurity=true\n');
     expect(dispatch.gh.map((c) => c[3])).toEqual(['repos/owner/repo/pulls']);
   });
 
   it('on a push with no open pull request, defers: visual=false, and diffs nothing', () => {
-    const { r, output, calls } = run({ ref: 'refs/heads/x', diff: ['apps/web/lib/x.ts'] });
+    const { r, output, calls } = run({ ref: 'refs/heads/x', diff: ['apps/web/app/page.tsx'] });
     expect(r.status, r.stdout + r.stderr).toBe(0);
-    expect(output).toBe('gate=deferred\nvisual=false\n');
+    expect(output).toBe('gate=deferred\nvisual=false\nsecurity=false\n');
     expect(calls).toEqual([]);
   });
 
@@ -772,21 +1120,21 @@ describe("the changes job's decide step", () => {
       ref: 'refs/heads/x',
       event: 'workflow_dispatch',
       dispatchVisual: 'false',
-      diff: ['apps/web/lib/x.ts'],
+      diff: ['apps/web/app/page.tsx'],
     });
-    expect(output).toBe('gate=deferred\nvisual=false\n');
+    expect(output).toBe('gate=deferred\nvisual=false\nsecurity=false\n');
   });
 
   it('on a pull request event, opens the gate without asking GitHub; the path filter decides', () => {
     const rendering = run({
       ref: 'refs/pull/7/merge',
       event: 'pull_request',
-      diff: ['apps/web/lib/x.ts'],
+      diff: ['apps/web/app/page.tsx'],
     });
-    expect(rendering.output).toBe('gate=open\nvisual=true\n');
+    expect(rendering.output).toBe('gate=open\nvisual=true\nsecurity=true\n');
     expect(rendering.gh).toEqual([]);
     const docs = run({ ref: 'refs/pull/7/merge', event: 'pull_request', diff: ['docs/a.md'] });
-    expect(docs.output).toBe('gate=open\nvisual=false\n');
+    expect(docs.output).toBe('gate=open\nvisual=false\nsecurity=false\n');
   });
 
   it('on a dispatch with visual true, opens the gate without asking GitHub', () => {
@@ -794,17 +1142,17 @@ describe("the changes job's decide step", () => {
       ref: 'refs/heads/x',
       event: 'workflow_dispatch',
       dispatchVisual: 'true',
-      diff: ['apps/web/lib/x.ts'],
+      diff: ['apps/web/app/page.tsx'],
     });
-    expect(output).toBe('gate=open\nvisual=true\n');
+    expect(output).toBe('gate=open\nvisual=true\nsecurity=true\n');
     expect(gh).toEqual([]);
   });
 
   it('opens the gate with a warning when GitHub cannot be asked, or answers nonsense', () => {
     for (const openPrs of ['fail', '', 'null', '1 2']) {
-      const { r, output } = run({ ref: 'refs/heads/x', diff: ['apps/web/lib/x.ts'], openPrs });
+      const { r, output } = run({ ref: 'refs/heads/x', diff: ['apps/web/app/page.tsx'], openPrs });
       expect(r.status, r.stdout + r.stderr).toBe(0);
-      expect(output, openPrs).toBe('gate=open\nvisual=true\n');
+      expect(output, openPrs).toBe('gate=open\nvisual=true\nsecurity=true\n');
       expect(r.stdout, openPrs).toMatch(/^::warning::/m);
     }
   });
@@ -812,7 +1160,7 @@ describe("the changes job's decide step", () => {
   it('when merge-base fails, outputs visual=true with a warning and diffs nothing', () => {
     const { r, output, calls } = run({ ref: 'refs/heads/x', mergeBaseFails: true, ...OPEN_PR });
     expect(r.status, r.stdout + r.stderr).toBe(0);
-    expect(output).toBe('gate=open\nvisual=true\n');
+    expect(output).toBe('gate=open\nvisual=true\nsecurity=true\n');
     expect(r.stdout).toMatch(/^::warning::/m);
     expect(calls).toEqual([['merge-base', 'origin/main', 'HEAD']]);
   });
@@ -824,17 +1172,28 @@ describe("the changes job's decide step", () => {
       ...OPEN_PR,
     });
     expect(r.status, r.stdout + r.stderr).toBe(0);
-    expect(output).toBe('gate=open\nvisual=false\n');
+    expect(output).toBe('gate=open\nvisual=false\nsecurity=false\n');
   });
 
   it('with an open pull request on a branch that changes rendering, outputs visual=true', () => {
     const { r, output } = run({
       ref: 'refs/heads/x',
-      diff: ['docs/a.md', 'apps/web/lib/x.ts'],
+      diff: ['docs/a.md', 'apps/web/app/page.tsx'],
       ...OPEN_PR,
     });
     expect(r.status, r.stdout + r.stderr).toBe(0);
-    expect(output).toBe('gate=open\nvisual=true\n');
+    expect(output).toBe('gate=open\nvisual=true\nsecurity=true\n');
+  });
+
+  it('on a pull request that changes only a lib file off the visual list, skips visual and keeps security', () => {
+    const { r, output } = run({
+      ref: 'refs/pull/7/merge',
+      event: 'pull_request',
+      draft: 'false',
+      diff: ['apps/web/lib/x.ts'],
+    });
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    expect(output).toBe('gate=open\nvisual=false\nsecurity=true\n');
   });
 
   it('diffs the whole branch against the merge-base, NUL-separated, with renames split', () => {
@@ -860,10 +1219,10 @@ describe("the changes job's decide step", () => {
         ref: 'refs/pull/7/merge',
         event: 'pull_request',
         draft: 'true',
-        diff: ['apps/web/lib/x.ts'],
+        diff: ['apps/web/app/page.tsx'],
       });
       expect(r.status, r.stdout + r.stderr).toBe(0);
-      expect(output).toBe('gate=deferred\nvisual=false\n');
+      expect(output).toBe('gate=deferred\nvisual=false\nsecurity=false\n');
       expect(calls).toEqual([]);
     });
 
@@ -872,21 +1231,21 @@ describe("the changes job's decide step", () => {
         ref: 'refs/pull/7/merge',
         event: 'pull_request',
         draft: 'false',
-        diff: ['apps/web/lib/x.ts'],
+        diff: ['apps/web/app/page.tsx'],
       });
-      expect(ready.output).toBe('gate=open\nvisual=true\n');
+      expect(ready.output).toBe('gate=open\nvisual=true\nsecurity=true\n');
       const docs = run({
         ref: 'refs/pull/7/merge',
         event: 'pull_request',
         draft: 'false',
         diff: ['docs/a.md'],
       });
-      expect(docs.output).toBe('gate=open\nvisual=false\n');
+      expect(docs.output).toBe('gate=open\nvisual=false\nsecurity=false\n');
     });
 
     it('does not defer main, even if a draft flag were present', () => {
       const { output } = run({ ref: 'refs/heads/main', event: 'push', draft: 'true' });
-      expect(output).toBe('gate=open\nvisual=true\n');
+      expect(output).toBe('gate=open\nvisual=true\nsecurity=true\n');
     });
   });
 });
@@ -895,7 +1254,8 @@ describe("the changes job's decide step", () => {
 // and CSS @import, from: every non-test file under apps/web/app (the previews, the root layout, and
 // the routes next start serves to security-browser and zap-baseline), the middleware and configs, the
 // visual and security-browser specs, and the locked design screens. None may be on the skip list, or a
-// change to it would skip the jobs that would have caught it. Not seen: a file read at run time other
+// change to it would skip the security jobs that would have caught it. Its screen, style, copy,
+// fixture and snapshot inputs must also run the visual jobs. Not seen: a file read at run time other
 // than through new URL('<literal>', import.meta.url); a whole `import type` (erased, so it cannot
 // change what runs); and files Tailwind scans for class names by its `content` globs rather than by
 // import (apps/web/app and apps/web/components, which changes.mjs keeps whole instead).
@@ -924,10 +1284,11 @@ describe('the visual set waits for the fast checks', () => {
     );
   });
 
-  it.each(gated)('%s needs fast-checks and still runs only when visual is true', (name) => {
+  it.each(gated)('%s needs fast-checks and still runs only when its flag is true', (name) => {
     expect(needs(name)).toContain('fast-checks');
     expect(needs(name)).toContain('changes');
-    expect(job(name).if).toBe("needs.changes.outputs.visual == 'true'");
+    const flag = name === 'security-browser' || name === 'zap-baseline' ? 'security' : 'visual';
+    expect(job(name).if).toBe(`needs.changes.outputs.${flag} == 'true'`);
     expect(job(name).if).not.toContain('always()');
   });
 
@@ -1156,12 +1517,44 @@ describe('the import closure of what the gated jobs render and serve', () => {
   it('contains no file on the skip list', () => {
     expect(inRepo.filter((f) => skippable(f))).toEqual([]);
   });
+
+  // Found by name and place, apart from the VISUAL list, so a new input of these kinds that the
+  // list misses fails here.
+  it.each([
+    ['screen', /^apps\/web\/(?:app\/|components\/|lib\/v2\/view\/|middleware\.ts$)/],
+    [
+      'style',
+      /(?:\.s?css$|^apps\/web\/(?:styles\/|public\/|lib\/font-files\/|tailwind\.config\.ts$|postcss\.config\.mjs$|lib\/(?:brand|fonts|marketing-fonts)\.ts$))/,
+    ],
+    ['copy', /(?:^|\/|-)copy(?:[-./]|$)|^apps\/web\/lib\/v2\/words\.ts$/],
+    ['fixture', /fixture|^apps\/web\/app\/\(v2-preview\)\//i],
+    ['snapshot', /__snapshots__|^tests\/visual\/|^docs\/design\//],
+    ['mail template', /^apps\/web\/lib\/v2\/mail\/(?:templates\/|layout\.ts$)/],
+    ['blog', /^apps\/web\/lib\/blog\//],
+    ['help', /^apps\/web\/lib\/v2\/help\//],
+    ['map and motion', /^apps\/web\/lib\/v2\/(?:map-[^/]+|[^/]*motion)\.ts$/],
+    ['theme and fonts', /^apps\/web\/lib\/(?:.*\/)?[^/]*(?:theme|fonts?)[^/]*\.ts$/],
+  ])('runs the visual jobs for every %s input it reaches', (_kind, kind) => {
+    const inputs = inRepo.filter((f) => kind.test(f));
+    expect(inputs.length).toBeGreaterThan(0);
+    expect(inputs.filter((f) => !runsVisual(f))).toEqual([]);
+  });
+
+  it('runs the visual jobs for every engine, types and timing file it reaches', () => {
+    for (const pkg of ['engine', 'types', 'timing']) {
+      const inputs = inRepo.filter((f) => f.startsWith(`packages/${pkg}/`));
+      expect(inputs.length, pkg).toBeGreaterThan(0);
+      expect(inputs.filter((f) => !runsVisual(f))).toEqual([]);
+    }
+  });
 });
 
 // migrations-append-only on main compares with the push's `before`; a dispatched or scheduled run on
 // main has none, so it compares with the first parent.
 describe('migrations-append-only, the commit it compares with', () => {
-  const [, check] = job('migrations-append-only').steps ?? [];
+  const check = (job('migrations-append-only').steps ?? []).find(
+    (s) => s.name === 'Migration files are only ever added',
+  );
 
   it('reads the event through env', () => {
     expect(check?.env).toEqual({
@@ -1296,7 +1689,10 @@ describe('test (web), sharded', () => {
     expect(shard.name).toBe('test (web, shard ${{ matrix.shard }}/3)');
     expect(shard.strategy).toEqual({ 'fail-fast': false, matrix: { shard: [1, 2, 3] } });
     expect(shard['timeout-minutes']).toBe(25);
-    const run = (shard.steps ?? []).map((s) => s.run).filter(Boolean);
+    const run = (shard.steps ?? [])
+      .filter((s) => s.name !== 'Clear the failed checkout')
+      .map((s) => s.run)
+      .filter(Boolean);
     expect(run).toEqual([
       'pnpm --filter @crawlmouse/web exec vitest run --shard=${{ matrix.shard }}/3',
     ]);

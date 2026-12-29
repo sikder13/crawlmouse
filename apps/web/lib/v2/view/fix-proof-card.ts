@@ -4,10 +4,10 @@
  * of the check that measured it after the retest. Nothing new is stored.
  *
  * The card says only what the records hold:
- * - the outcome is the fix's standing at the check shown: resolved only when its last `verified`
- *   or `reopened` event is `verified`; failed when a re-check found it again (`reopened`);
- *   unavailable when a re-check could not measure it (`unable_to_verify`); pending while it is
- *   marked done and no re-check has answered;
+ * - the outcome is the kind of the fix's last result event, the one the page's status line reads
+ *   (`fixResultEvent`), also when its re-check finished after the check shown: `verified` is
+ *   resolved, `reopened` is failed, `unable_to_verify` is unavailable; pending while it is marked
+ *   done and no re-check has answered;
  * - before and after are the pages the fix affected when it was found, each looked up again at the
  *   later check and listed as passed, failed or unavailable, with counts;
  * - the plan's proofs: Free shows the site's first proven fix (`GATES.free.fixProofs`), Pro and
@@ -18,6 +18,7 @@ import { GATES, type Tier } from '../../entitlement-v2';
 import { dayTimeUtc } from '../format';
 import { count } from '../words';
 import { provenAt } from './fix-proof-link';
+import { cameAfter, eventsOf, fixResultEvent, type FixResultEvent } from './fix-result-event';
 
 export type PageOutcome = 'passed' | 'failed' | 'unavailable';
 
@@ -104,11 +105,11 @@ export const FIX_PROOF_CARD_COPY = {
 
 const ms = (at: string) => Date.parse(at);
 
-const sorted = (events: readonly FixEvent[]) =>
-  events
-    .map((e, i) => ({ e, i }))
-    .sort((a, b) => ms(a.e.at) - ms(b.e.at) || a.i - b.i)
-    .map(({ e }) => e);
+const OUTCOME_OF: Record<FixResultEvent['kind'], Exclude<ProofOutcome, 'pending'>> = {
+  verified: 'resolved',
+  reopened: 'failed',
+  unable_to_verify: 'unavailable',
+};
 
 type Defect = (p: PageResult) => boolean | null;
 
@@ -179,30 +180,27 @@ export interface ProofInputs {
 }
 
 /**
- * The re-check that answered the fix by `end`: the check named by its last measured event after its
- * latest mark. With no mark, the check that last measured it when that is later than the one that
- * found it and an event of that check exists.
+ * The result the card shows: the fix's last result event, unless the fix was marked done again after
+ * it and by `shown`'s finish, when the card waits for that mark's re-check. An event of the check
+ * that found the fix is no re-check of it unless the fix was marked.
  */
-function answerOf(
-  d: ProofInputs,
-  fix: Fix,
-  events: readonly FixEvent[],
-): { check: Check; event: FixEvent } | null {
-  const mark = events.filter((e) => e.kind === 'marked_done').at(-1);
-  const measured = events.filter((e) => e.kind !== 'marked_done');
-  const last = measured.at(-1);
+function answerOf(fix: Fix, events: readonly FixEvent[], shown: Check): FixResultEvent | null {
+  const last = fixResultEvent(fix, events, shown);
   if (!last) return null;
+  const marks = events.filter((e) => e.kind === 'marked_done');
+  const end = ms(shown.finished_at!);
+  const mark = marks.filter((e) => ms(e.at) <= end).at(-1);
   if (mark && ms(last.at) < ms(mark.at)) return null;
-  const check = d.checks.find((c) => c.id === last.check_id);
-  if (!check) return null;
-  if (!mark && check.id === fix.first_seen_check_id) return null;
-  return { check, event: last };
+  if (!marks.length && last.check_id === fix.first_seen_check_id) return null;
+  return last;
 }
 
 /**
- * The proof card of `fixId` on `shown`'s fix page, or null when no retest of it has been asked for
- * or answered by then. `earlierPages` are the page rows of the check that found the fix, when the
- * page shown is a later one; null when the page shown is that check, or they could not be read.
+ * The proof card of `fixId` on `shown`'s fix page, or null when no re-check has answered it and no
+ * retest of it had been asked for by then. `earlierPages` are the page rows of the check that found
+ * the fix, when the page shown is a later one; null when the page shown is that check, or they could
+ * not be read. `answerPages` are those of the check that answered, when it finished after the one
+ * shown (`cameAfter`); without them the card counts the pages and lists none.
  */
 export function fixProofCard(
   d: ProofInputs,
@@ -210,34 +208,21 @@ export function fixProofCard(
   fixId: string,
   plan: Tier,
   earlierPages: readonly PageResult[] | null,
+  answerPages: readonly PageResult[] | null = null,
 ): FixProofCardView | null {
   const fix = d.fixes.find((f) => f.id === fixId);
   if (!fix || shown.finished_at === null) return null;
   const C = FIX_PROOF_CARD_COPY;
   const end = ms(shown.finished_at);
-  const events = sorted(d.fix_events.filter((e) => e.fix_id === fixId && ms(e.at) <= end));
-  const marked = events.some((e) => e.kind === 'marked_done');
-  const answered = answerOf(d, fix, events);
+  const events = eventsOf(d.fix_events, fixId);
+  const marked = events.some((e) => e.kind === 'marked_done' && ms(e.at) <= end);
+  const answered = answerOf(fix, events, shown);
   if (!marked && answered === null) return null;
 
-  const lastStanding = events.filter((e) => e.kind === 'verified' || e.kind === 'reopened').at(-1);
-  let outcome: ProofOutcome;
-  let outcomeLine: string;
-  if (answered === null) {
-    outcome = 'pending';
-    outcomeLine = C.pending;
-  } else if (answered.event.kind === 'verified' && lastStanding?.kind === 'verified') {
-    outcome = 'resolved';
-    outcomeLine = C.resolved(dayTimeUtc(answered.event.at));
-  } else if (answered.event.kind === 'reopened' || lastStanding?.kind === 'reopened') {
-    outcome = 'failed';
-    outcomeLine = C.failed(dayTimeUtc(answered.event.at));
-  } else if (answered.event.kind === 'unable_to_verify') {
-    outcome = 'unavailable';
-    outcomeLine = C.unavailable(dayTimeUtc(answered.event.at));
-  } else {
-    return null;
-  }
+  const result = answered && OUTCOME_OF[answered.kind];
+  const outcome: ProofOutcome = result ?? 'pending';
+  const outcomeLine = answered && result ? C[result](dayTimeUtc(answered.at)) : C.pending;
+  const later = answered !== null && cameAfter(answered, shown);
 
   const found = d.checks.find((c) => c.id === fix.first_seen_check_id) ?? null;
   const beforeRows =
@@ -248,11 +233,12 @@ export function fixProofCard(
         : (earlierPages ?? []).filter((p) => p.check_id === found.id);
   const affected = affectedBefore(fix, beforeRows);
 
-  // The later check's pages: the page shown is the check that answered, or a later one whose own
-  // rows are the latest measurement of the same URLs.
-  const laterByUrl = new Map(answered ? d.page_results.map((p) => [p.url, p]) : []);
+  // The later check's pages: those of the check that answered, when it finished after the one shown;
+  // else the page shown is that check, or a later one whose own rows are the latest measurement.
+  const laterRows = later ? (answerPages ?? []) : answered ? d.page_results : [];
+  const laterByUrl = new Map(laterRows.map((p) => [p.url, p]));
   const pages: ProofPage[] =
-    answered && d.page_results.length > 0
+    laterRows.length > 0
       ? affected
           .map((p) => ({ url: p.url, ...outcomeOfPage(fix, laterByUrl.get(p.url), outcome) }))
           .sort((a, b) => (a.url < b.url ? -1 : a.url > b.url ? 1 : 0))
@@ -272,7 +258,9 @@ export function fixProofCard(
   let locked: FixProofCardView['locked'] = null;
   const allowed = GATES[plan].fixProofs;
   if (outcome === 'resolved' && allowed !== 'all') {
-    const proven = provenAt(d as unknown as Parameters<typeof provenAt>[0], shown);
+    // Counted when the proof came, which on an earlier check's page is after that check.
+    const at = answered && later ? { ...shown, finished_at: answered.at } : shown;
+    const proven = provenAt(d as unknown as Parameters<typeof provenAt>[0], at);
     const shownProofs = new Set<string>();
     for (const id of proven) if (shownProofs.size < allowed) shownProofs.add(id);
     if (proven.includes(fixId) && !shownProofs.has(fixId)) {
@@ -305,7 +293,7 @@ export function fixProofCard(
     },
     after: answered
       ? {
-          at: dayTimeUtc(answered.event.at),
+          at: dayTimeUtc(answered.at),
           value:
             outcome === 'resolved'
               ? C.noneStill
@@ -321,7 +309,7 @@ export function fixProofCard(
   };
 }
 
-/** What the proof card will compare, shown on an open fix before any retest of it. */
+/** What the proof card will compare, shown on an open fix no re-check has answered. */
 export interface FixProofPreviewView {
   rule: string;
   where: string;

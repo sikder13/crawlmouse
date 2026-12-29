@@ -74,7 +74,7 @@ export const BEFORE_AFTER_COPY = {
     /** Under the list, when it fills more than one page. */
     shown: (from: number, to: number, total: number) =>
       `${count(from)}–${count(to)} shown, of ${count(total)}`,
-    more: (n: number) => `Show ${n} more`,
+    more: (n: number) => `Next ${n}`,
     previous: (n: number) => `Previous ${n}`,
     /** Read after either link by a screen reader. */
     pagesOf: 'open findings',

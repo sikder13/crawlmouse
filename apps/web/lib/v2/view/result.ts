@@ -31,7 +31,8 @@ import {
 } from './effect-headline';
 import { groupByType, groupTitle } from './fix-groups';
 import { openFixes, type FixPlan } from './free-fixes';
-import { listedChanges } from './listed-changes';
+import { checkShown } from './checks';
+import { listedChanges, withoutWithheldSeo } from './listed-changes';
 import { noFixKind, noPageServed, servedWord } from './no-fix-card';
 import {
   anySectionMeasured,
@@ -932,7 +933,9 @@ const CHANGE_KINDS: readonly [Change['kind'], string][] = [
 
 /** The door of a check that has one before it: its own change rows, counted by kind. */
 function recheckDoor(d: ViewDataset, check: Check): DoorView {
-  const changes = listedChanges(d.changes).filter((c) => c.check_id === check.id);
+  const changes = listedChanges(withoutWithheldSeo(d.changes, d.checks)).filter(
+    (c) => c.check_id === check.id,
+  );
   const counted = CHANGE_KINDS.map(
     ([kind, word]) => [changes.filter((c) => c.kind === kind).length, word] as const,
   ).filter(([n]) => n > 0);
@@ -1654,7 +1657,8 @@ export function resultView(
     );
   }
   const refused = isRefused(stored);
-  const check = refused ? withoutGrades(stored) : stored;
+  // A grade refused for `crawl_refused` is empty below, whatever is stored beside the reason (S-631).
+  const check = refused ? withoutGrades(stored) : checkShown(stored);
   // The pages that answered without a 429: every count of pages read on this screen (refused.ts).
   const read = refused ? pagesRead(d, check).length : 0;
   const site = siteOf(d, check);

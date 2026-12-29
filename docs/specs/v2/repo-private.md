@@ -220,7 +220,10 @@ head commit. A docs-only commit on top of a rendering change still runs the visu
 everything runs. When there is no merge-base, everything runs and the job logs a warning.
 `.github/workflows/scripts/changes.mjs` decides, using no third-party action.
 
-The decision is a skip list, not a list of rendering paths. The previews import widely: `apps/web/lib`,
+Since 2026-12-27 the skip list below decides security-browser and zap-baseline only. The visual jobs
+run when a changed file is on the `VISUAL` list in the same file (`docs/specs/v2/ci-cost.md`, D2).
+
+The security decision is a skip list, not a list of rendering paths. The previews import widely: `apps/web/lib`,
 `packages/engine`, `packages/types`, `inngest` through the API routes, and the specs read
 `docs/design/v2/screens`. A list of rendering paths would silently miss the next import. Read the lists:
 

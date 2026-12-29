@@ -213,7 +213,7 @@ export function StructureScreen({ data }: { data: StructureView }) {
       <Indexing data={data.indexing} />
       <ProLine
         lead="A new page often goes live with nothing linking to it."
-        text="Pro re-runs the audit weekly and shows the pages added or lost since the last one."
+        text="Pro re-runs the audit weekly."
         href={frame.offerHref}
       />
     </SegmentShell>

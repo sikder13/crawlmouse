@@ -11,16 +11,18 @@
  * Marks come from the capability table and the Goal 1 switch (`taggedWith(features)`); plan limits
  * from `GATES`, prices from `prices.ts`, the trial from `TRIAL_DAYS`.
  */
-import type {
-  AccessTest,
-  AiReadability,
-  Change,
-  Check,
-  CrawlerResult,
-  Fix,
-  FixtureDataset,
-  PageResult,
+import {
+  technicalSeoShown,
+  type AccessTest,
+  type AiReadability,
+  type Change,
+  type Check,
+  type CrawlerResult,
+  type Fix,
+  type FixtureDataset,
+  type PageResult,
 } from '@crawlmouse/types/v2';
+import { seoOf } from './checks';
 import { exampleAiLetter } from './example-ai';
 import { AGENCY_MONTHLY, EXTRA_SEAT, PRO_MONTHLY, usd } from '../../billing/prices';
 import { TRIAL_DAYS } from '../../billing/state-machine';
@@ -588,7 +590,7 @@ function recheckOf(d: FixtureDataset, siteId: string): ProductView['recheck'] {
  * Technical SEO alike (engine build/grade-versions.ts: the switches touch Readable and the AI letter).
  */
 export function technicalOf(check: Pick<Check, 'technical_seo'>) {
-  const score = check.technical_seo?.score;
+  const score = technicalSeoShown(check.technical_seo)?.score;
   if (score === null || score === undefined)
     throw new Error('The example check has no Technical SEO score');
   return { letter: letterFor(score), score };
@@ -613,7 +615,7 @@ function agencyOf(features: Features): ProductView['agency'] {
   const clients = d.sites.filter((s) => s.account_id === account.id && s.client_report);
   const latest = (siteId: string) => {
     const graded = d.checks
-      .filter((c) => c.site_id === siteId && c.technical_seo?.grade && c.tested_at)
+      .filter((c) => c.site_id === siteId && seoOf(c) !== null && c.tested_at)
       .sort((a, b) => b.tested_at!.localeCompare(a.tested_at!));
     if (!graded[0]) throw new Error(`No graded check for ${siteId}`);
     return graded[0];
@@ -862,7 +864,7 @@ export function productView(flags: ProductFlags, features: Features = ALL_SHOWN)
     (c) => c.site_id === site.id && c.where === 'robots.txt' && c.severity === 'bad',
   );
   if (!robots) throw new Error('The example keeps no robots.txt change');
-  const later = findCheck(d, robots.check_id);
+  const later = findCheck(d, robots.check_id!);
   const soon = comingLabel(features);
   const ai = exampleAiLetter(check.ai_readability!);
   // One reading of each grade, for the grade chapter and the closing block (note 101).

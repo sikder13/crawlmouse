@@ -4,13 +4,13 @@
  * What each signal is and who reads it is product copy (SIGNAL_COPY); what the check found is the
  * fixture's.
  */
-import type { Check, RecommendationClass } from '@crawlmouse/types/v2';
+import { seoCrawlRefused, type Check, type RecommendationClass } from '@crawlmouse/types/v2';
 import { SCREEN_SIGNALS, screenSignals, type ScreenSignal } from '../screen-signals';
 import { findCheck } from '../../fixtures';
 import { percent, testedAt } from '../../format';
 import { isAi, isAllowed } from '../../sentences';
 import { numberWord } from '../../words';
-import { aiOf, gradeDots } from '../checks';
+import { aiOf, gradeDots, seoOf } from '../checks';
 import type { DoorView } from '../result';
 import { countingWords } from './signal-count';
 import { RECOMMENDATION_LABELS, type RecommendationView } from './fixes';
@@ -200,7 +200,7 @@ function competitorOf(
   held: boolean,
 ): CompetitorView {
   const ai = check.crawlers.filter(isAi);
-  const seo = check.technical_seo;
+  const seo = seoOf(check);
   const air = aiOf(check);
   const own = {
     seo: seo?.score ?? null,
@@ -237,7 +237,11 @@ function competitorOf(
       },
       {
         measure: 'Technical SEO',
-        own: seo?.grade ? `${seo.grade} · ${seo.score}` : 'not graded',
+        own: seo
+          ? gradeDots(seo)
+          : seoCrawlRefused(check.technical_seo)
+            ? 'withheld'
+            : 'not graded',
         theirs: c.technical_seo
           ? `${c.technical_seo.grade} · ${c.technical_seo.score}`
           : 'not graded',

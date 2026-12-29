@@ -7,6 +7,7 @@ import { ALL_SHOWN, ruleSoon, type Features } from '../features';
 import { siteUrl } from '../../site-url';
 import {
   instant,
+  technicalSeoShown,
   UNMEASURED_VERDICTS,
   type Check,
   type CrawlerResult,
@@ -347,7 +348,7 @@ function cardMove(
 function seoCard(c: Check, prev: Check | null, zone: string, now: string): GradeCardView {
   const g = seoOf(c);
   const was = prev ? seoOf(prev) : null;
-  const t = c.technical_seo;
+  const t = technicalSeoShown(c.technical_seo);
   const s = c.structure;
   const parts = [
     t?.site_structure_score != null ? `Structure ${Math.round(t.site_structure_score)}` : null,

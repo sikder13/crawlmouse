@@ -37,7 +37,7 @@ describe('Alerts, generated', () => {
         const emailMessages = new Set(
           sent
             .filter((c) => c.notified!.channels.includes('email'))
-            .map((c) => `${siteOf.get(c.check_id)} ${c.check_id}`),
+            .map((c) => `${siteOf.get(c.check_id!)} ${c.check_id}`),
         );
         if (emailMessages.size) {
           expect(v.header.line).toMatch(new RegExp(`^${emailMessages.size} emails? since`));

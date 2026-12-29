@@ -11,7 +11,7 @@ export interface MeasuredFacts {
   pagesAnswered: number;
   /** Of those, pages that answered 200: what the row states, and no more. */
   pagesServed: number;
-  /** The check holds a Technical SEO letter, so it is never described as having graded nothing. */
+  /** The screen shows a Technical SEO letter, so it never says beside it that nothing was graded. */
   graded: boolean;
   /** AI crawlers whose verdict is `not_measured`. */
   aiUnmeasured: number;

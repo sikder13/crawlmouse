@@ -54,6 +54,31 @@ export const TechnicalSeoSchema = z
     }),
   );
 
+/**
+ * Whether a stored Technical SEO grade was refused because the site refused the crawl: its refusal
+ * reasons include `crawl_refused` (S-631). A grade stored without that reason is not, whatever the
+ * check's coverage says of its crawl. Takes a database row's value too, which may lack `refusal`.
+ */
+export const seoCrawlRefused = (
+  t: { refusal?: { triggers?: readonly string[] | undefined } | undefined } | null | undefined,
+): boolean => t?.refusal?.triggers?.includes('crawl_refused') === true;
+
+/**
+ * A stored Technical SEO grade as a reader may show it: refused for `crawl_refused`, no letter, no
+ * score and no structure sub-score; otherwise the stored object itself.
+ */
+export function technicalSeoShown<
+  T extends {
+    refusal: { triggers: readonly string[] };
+    score: number | null;
+    grade: string | null;
+    site_structure_score: number | null;
+  },
+>(t: T | null): T | null {
+  if (t === null || !seoCrawlRefused(t)) return t;
+  return { ...t, score: null, grade: null, site_structure_score: null };
+}
+
 /** The scores a component could take, within its maximum. */
 function rangeOf(max: number) {
   return z.strictObject({ min: z.number().min(0).max(max), max: z.number().min(0).max(max) });

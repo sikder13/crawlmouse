@@ -7,6 +7,8 @@
  * - `open`: the Final-Fix preview's fix on Pro, as the one path from packet to proof preview (#515).
  * - `resolved`: nahltech.com's orphan fix at the scheduled check that verified it, on Pro.
  * - `reopened`: example-outfitter.com's template fix at the re-check that found it again.
+ * - `found-again`: the same fix on the page of the audit that first found it, which finished before
+ *   that re-check (issue #617).
  * - `locked`: the resolved fix on Free, on a site with a second proven fix verified before it, so
  *   Free's one proof per site is the other's.
  */
@@ -22,10 +24,11 @@ import {
   fixProofCard,
   fixProofPreview,
 } from '../../../../lib/v2/view/fix-proof-card';
+import { fixResultEvent } from '../../../../lib/v2/view/fix-result-event';
 import { fixTicket } from '../../../../lib/v2/view/fix-ticket';
 import { FIX_SOURCES, fixIdOf } from './fixes';
 
-export const FIX_CARD_STATES = ['open', 'resolved', 'reopened', 'locked'] as const;
+export const FIX_CARD_STATES = ['open', 'resolved', 'reopened', 'found-again', 'locked'] as const;
 export type FixCardState = (typeof FIX_CARD_STATES)[number];
 
 export interface FixCardsPreview {
@@ -74,12 +77,14 @@ function proofCard(d: FixtureDataset, checkId: string, fixId: string, plan: 'fre
   const shown = findCheck(d, checkId);
   const fix = d.fixes.find((f) => f.id === fixId);
   if (!fix) throw new Error(`the fixture has no fix ${fixId}`);
+  const result = fixResultEvent(fix, d.fix_events, shown);
   const card = fixProofCard(
     { ...d, page_results: d.page_results.filter((p) => p.check_id === checkId) },
     shown,
     fixId,
     plan,
     d.page_results.filter((p) => p.check_id === fix.first_seen_check_id),
+    d.page_results.filter((p) => p.check_id === result?.check_id),
   );
   if (!card) throw new Error(`${fixId} has no proof card at ${checkId}`);
   return card;
@@ -149,13 +154,18 @@ export function fixCardsPreview(state: FixCardState): FixCardsPreview {
           retest: retestOffer(RESOLVED.fix, true),
         },
       };
-    case 'reopened': {
-      const data = view(d, REOPENED.check, REOPENED.fix, 'pro');
+    case 'reopened':
+    case 'found-again': {
+      const checkId =
+        state === 'reopened'
+          ? REOPENED.check
+          : d.fixes.find((f) => f.id === REOPENED.fix)!.first_seen_check_id;
+      const data = view(d, checkId, REOPENED.fix, 'pro');
       return {
         data,
-        ticket: ticketCard(d, REOPENED.check, REOPENED.fix, data.head.title),
+        ticket: ticketCard(d, checkId, REOPENED.fix, data.head.title),
         proof: {
-          card: proofCard(d, REOPENED.check, REOPENED.fix, 'pro'),
+          card: proofCard(d, checkId, REOPENED.fix, 'pro'),
           retest: retestOffer(REOPENED.fix, true),
         },
       };

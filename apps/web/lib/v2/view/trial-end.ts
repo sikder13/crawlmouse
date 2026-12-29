@@ -617,7 +617,7 @@ function didBlock(
             .map((c) =>
               COPY.closedDetail(
                 c.where,
-                hostOf.get(checkSite.get(c.check_id)!)!,
+                hostOf.get(checkSite.get(c.check_id!)!)!,
                 dayDate(c.detected_at, zone),
                 c.grade_deltas.map(
                   (g) =>

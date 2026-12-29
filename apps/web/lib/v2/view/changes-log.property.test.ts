@@ -41,11 +41,11 @@ describe('the Changes log, generated', () => {
           const folded = (c: (typeof d.changes)[number]) =>
             c.kind === 'opened' && c.previous_check_id === null;
           const expected = d.changes
-            .filter((c) => ended.has(c.check_id) && live.has(checkSite.get(c.check_id)!))
+            .filter((c) => ended.has(c.check_id!) && live.has(checkSite.get(c.check_id!)!))
             .filter((c) => instant(c.detected_at) <= now)
             .filter((c) => !kind || (folded(c) ? 'baseline' : c.kind) === kind)
             // A site the account does not hold at now is ignored, as the view documents.
-            .filter((c) => !site || !live.has(site) || checkSite.get(c.check_id) === site)
+            .filter((c) => !site || !live.has(site) || checkSite.get(c.check_id!) === site)
             .filter((c) => days === null || instant(c.detected_at) >= now - days * 86_400_000)
             .map((c) => (folded(c) ? `first-audit-${c.check_id}` : c.id));
           // A finished or partial re-check with no change found by now is one row; no kind is it.
