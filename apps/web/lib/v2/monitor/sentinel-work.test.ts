@@ -11,6 +11,8 @@ import {
   type PollResult,
   type WorkerClient,
 } from '../../worker-client/types';
+import type { LookEvent } from '../record/record-event';
+import type { LookResult } from './look-store';
 import { sentinelHour } from './sentinel';
 import {
   SENTINEL_LOOK_BUDGET,
@@ -296,6 +298,143 @@ describe('result', () => {
   ])('reads a look that did not end well as no evidence: %j', async (poll) => {
     const { work } = harness({}, poll);
     expect(await work.result('full-1', 'b:0')).toEqual({ status: 'failed' });
+  });
+});
+
+describe('the stored daily look (issue #641)', () => {
+  const LOOK_ID = id(777);
+  const stored = (n: number) => ({ siteId: SITE, lookId: LOOK_ID, n });
+
+  function daily(poll?: PollResult, on = true, over: Partial<SentinelDeps> = {}) {
+    const opened: string[] = [];
+    const settled: LookResult[] = [];
+    const events: LookEvent[] = [];
+    const pagesAsked: string[] = [];
+    const h = harness(
+      {
+        looks: {
+          on: async () => on,
+          store: {
+            openDaily: async (siteId, day) => (opened.push(`${siteId} ${day}`), LOOK_ID),
+            settle: async (_id, result) => void settled.push(result),
+          },
+          record: async (e) => (events.push(e), true),
+          watchedPages: async (_site, lookId) => pagesAsked.push(lookId),
+        },
+        ...over,
+      },
+      poll,
+      [site(SITE, { ...PRO, id: 'account-1' })],
+    );
+    return { ...h, opened, settled, events, pagesAsked };
+  }
+  const answer = (...tests: Record<string, unknown>[]): PollResult => ({
+    status: 'done',
+    result: {
+      kind: 'access',
+      access_tests: tests.map((t) => ({
+        identity_role: 'crawler',
+        ua: 'GPTBot',
+        template_key: '/',
+        verdict: 'allowed',
+        word_count: 500,
+        raw_status: 200,
+        ...t,
+      })),
+    },
+  });
+
+  it("opens the day's row, asks for the watched pages on look 1 only, and hands the look on", async () => {
+    const d = daily();
+    expect(await d.work.look(SITE, DAY, 1)).toMatchObject({ baseline: 'full-1', look: stored(1) });
+    expect(await d.work.look(SITE, DAY, 2)).toMatchObject({ look: stored(2) });
+    expect(d.opened).toEqual([`${SITE} ${DAY}`, `${SITE} ${DAY}`]);
+    expect(d.pagesAsked).toEqual([LOOK_ID]);
+  });
+
+  it('stores nothing for an account the engine is off for', async () => {
+    const d = daily(undefined, false);
+    expect(await d.work.look(SITE, DAY, 1)).not.toHaveProperty('look');
+    expect([d.opened, d.pagesAsked]).toEqual([[], []]);
+  });
+
+  it.each([
+    ['busy', 'worker_busy'],
+    ['paused', 'worker_paused'],
+  ] as const)(
+    'stores a look a %s worker refused as failed, with the reason',
+    async (kind, reason) => {
+      const d = daily();
+      d.failPost(new WorkerError(kind, 503, kind));
+      expect(await d.work.look(SITE, DAY, 1)).toEqual({ skip: reason });
+      expect(d.settled).toEqual([{ outcome: 'failed', reason }]);
+    },
+  );
+
+  it('ends unchanged when nothing moved', async () => {
+    const d = daily(answer({}));
+    await d.work.result('full-1', 'b:0', stored(1));
+    expect(d.settled).toEqual([{ outcome: 'unchanged' }]);
+    expect(d.events).toEqual([]);
+  });
+
+  it('writes a move only when the second look sees one', async () => {
+    const d = daily(answer({ verdict: 'blocked_by_ua_rule', raw_status: 403 }));
+    await d.work.result('full-1', 'b:0', stored(1));
+    expect([d.events, d.settled]).toEqual([[], []]);
+    await d.work.result('full-1', 'b:0', stored(2));
+    expect(d.events).toEqual([
+      {
+        siteId: SITE,
+        lookId: LOOK_ID,
+        source: 'daily_look',
+        detectedAt: new Date(NOW).toISOString(),
+        subject: 'crawler_access',
+        summary: 'GPTBot: allowed → blocked',
+        where: '/',
+        pagesAffected: 1,
+        ua: 'GPTBot',
+        cause: null,
+      },
+    ]);
+    expect(d.settled).toEqual([{ outcome: 'changed' }]);
+  });
+
+  it('names text that went apart from access', async () => {
+    const d = daily(answer({ word_count: 40 }));
+    await d.work.result('full-1', 'b:0', stored(2));
+    expect(d.events).toMatchObject([
+      { subject: 'text_without_js', summary: 'GPTBot: 500 → 40 words' },
+    ]);
+  });
+
+  it.each<[string, PollResult, LookResult]>([
+    [
+      'our requests were refused',
+      answer({ verdict: 'edge_blocks_automation', raw_status: 403 }),
+      { outcome: 'refused', reason: 'http_403' },
+    ],
+    [
+      'our requests were rate limited',
+      answer({ verdict: 'rate_limited', raw_status: 429 }),
+      { outcome: 'refused', reason: 'http_429' },
+    ],
+    [
+      'the site answered 5xx',
+      answer({ verdict: 'not_measured', raw_status: 503 }),
+      { outcome: 'failed', reason: 'http_503' },
+    ],
+    [
+      'nothing answered',
+      answer({ verdict: 'not_measured', raw_status: null }),
+      { outcome: 'failed', reason: 'no_answer' },
+    ],
+    ['the batch failed', { status: 'failed' }, { outcome: 'failed', reason: 'worker_failed' }],
+  ])('stores a reason and no crawler change when %s', async (_what, poll, result) => {
+    const d = daily(poll);
+    await d.work.result('full-1', 'b:0', stored(2));
+    expect(d.settled).toEqual([result]);
+    expect(d.events).toEqual([]);
   });
 });
 

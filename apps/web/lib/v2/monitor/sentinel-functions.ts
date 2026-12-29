@@ -20,6 +20,7 @@ import { inngest } from '../../inngest';
 import { workerClientFromEnv } from '../../worker-client/client';
 import { requestCheck } from '../pipeline/request';
 import { supabasePipelineStore } from '../pipeline/store';
+import { dailyLookDeps } from './look-wiring';
 import { supabaseSentinelStore } from './sentinel-store';
 import { sentinelWork, type SentinelDeps } from './sentinel-work';
 
@@ -37,7 +38,10 @@ export function sentinelDeps(env: Env): SentinelDeps {
     send: inngest.send.bind(inngest),
     now: Date.now,
   };
+  const looks = dailyLookDeps(env, sb);
   return {
+    // Issue #641: the stored daily look, with V2_MONITORING_ENGINE only.
+    ...(looks ? { looks } : {}),
     store: supabaseSentinelStore(sb),
     shown: () => featureShown('sentinel', env),
     paused: () => isCrawlPaused(env),
@@ -63,7 +67,7 @@ export function sentinelStepsFromEnv(env: Env): SentinelSteps {
   return {
     dispatch: (hour, day) => work().dispatch(hour, day),
     look: (siteId, day, n) => work().look(siteId, day, n),
-    result: (baseline, batchId) => work().result(baseline, batchId),
+    result: (baseline, batchId, look) => work().result(baseline, batchId, look),
     request: (siteId, day) => work().request(siteId, day),
   };
 }
