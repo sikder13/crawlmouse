@@ -124,7 +124,7 @@ export async function looksWorld(): Promise<LooksWorld> {
     looks: (kind) =>
       rows(
         `select *, day::text as day from public.looks where site_id = $1 and kind = $2
-          order by looks.day, started_at`,
+          order by looks.day, started_at, created_at, id`,
         [siteId, kind],
       ),
     changes: () =>
