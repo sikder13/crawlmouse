@@ -1,32 +1,38 @@
 /**
- * The incident alert (S-645): one email to one recipient when an urgent incident opens, which is when
- * the confirm read saw it again. The five parts in order, how it was seen, and the promise of one
- * recovery message. Rendered by nothing yet, and not in the preview list.
+ * The incident alert (S-645): one email to one recipient when an incident opens, which for an urgent
+ * one is when the confirm read saw it again. Its heading is the incident's own sentence
+ * (monitor/incident-sentence.ts), then the five parts in order, how it was seen, and the promise of one
+ * recovery message. Rendered by the development-only preview (previews.ts); nothing sends it.
  *
- * Outside strings (the host, the parts, the source) are made one line, bounded and escaped. The only
- * links are pages of the mail origin and the signed unsubscribe URL; the recipient is not in the
- * message.
+ * Outside strings (the host, the crawler's name, the page, the parts, the source) are made one line,
+ * bounded and escaped. The only links are pages of the mail origin and the signed unsubscribe URL; the
+ * recipient is not in the message. "I'm on it" and "This is intended" open the incident's page, where
+ * the signed-in reader confirms the action: the links carry no token and change nothing.
  */
 import { FIVE_PARTS_COPY, type FiveParts } from '../../monitor/five-parts';
+import { incidentSentence, type IncidentWhat } from '../../monitor/incident-sentence';
+import { CONFIRM_ACTIONS, LEVEL_LABELS, type Level } from '../../monitor/incidents';
 import { oneLine } from '../escape';
 import { layout } from '../layout';
-import { mailUrl } from '../links';
+import { incidentUrl, mailUrl } from '../links';
 import type { RenderedMail, Template } from '../types';
-import { ALERT_COPY, BOUNDS, pageUrl } from './alert';
+import { ALERT_COPY } from './alert';
 import {
   INCIDENT_COPY,
   partsHtml,
   partsText,
   PART_SHOWN_MAX,
+  subjectLine,
   whenText,
-  type UrgentCondition,
 } from './incident-parts';
 import { button, linkPara, para, small, subheading } from './parts';
 
 export interface IncidentAlertInput {
   host: string;
-  siteId: string;
-  condition: UrgentCondition;
+  incidentId: string;
+  level: Level;
+  /** The crawler that is blocked, by its display name, or the page that lost its text. */
+  what: IncidentWhat;
   /** When the confirm read opened the incident, and the account's zone to read it in. */
   openedAt: string;
   zone: string;
@@ -37,19 +43,24 @@ export interface IncidentAlertInput {
 }
 
 export const INCIDENT_ALERT_COPY = {
-  subject: (host: string) => `Urgent: ${host}`,
-  title: (host: string) => `Urgent on ${host}`,
+  /** The sentence, with the level in front for an urgent incident only. */
+  subject: (level: Level, sentence: string) =>
+    level === 'urgent' ? `${LEVEL_LABELS.urgent}: ${sentence}` : sentence,
   intro: (when: string) => `A second read confirmed this on ${when}.`,
+  acknowledge: 'I’m on it',
+  intended: 'This is intended',
 };
 
 export const incidentAlertTemplate: Template<IncidentAlertInput> = (input): RenderedMail => {
-  const title = INCIDENT_ALERT_COPY.title(oneLine(input.host, BOUNDS.host));
+  const title = incidentSentence(input.what, input.host);
   const intro = INCIDENT_ALERT_COPY.intro(whenText(input.openedAt, input.zone));
-  const promise = INCIDENT_COPY.promise[input.condition];
-  const site = pageUrl('/sites/', input.siteId);
+  const promise = INCIDENT_COPY.promise[input.what.condition];
+  const incident = incidentUrl(input.incidentId);
+  const acknowledge = incidentUrl(input.incidentId, CONFIRM_ACTIONS.acknowledge);
+  const intended = incidentUrl(input.incidentId, CONFIRM_ACTIONS.intended);
   const rules = mailUrl('/alerts');
   return {
-    subject: INCIDENT_ALERT_COPY.subject(oneLine(input.host, BOUNDS.subjectHost)),
+    subject: subjectLine(INCIDENT_ALERT_COPY.subject(input.level, title)),
     text: [
       title,
       '',
@@ -60,7 +71,9 @@ export const incidentAlertTemplate: Template<IncidentAlertInput> = (input): Rend
       '',
       promise,
       '',
-      `${INCIDENT_COPY.open}: ${site}`,
+      `${INCIDENT_COPY.openIncident}: ${incident}`,
+      `${INCIDENT_ALERT_COPY.acknowledge}: ${acknowledge}`,
+      `${INCIDENT_ALERT_COPY.intended}: ${intended}`,
       `${ALERT_COPY.rules}: ${rules}`,
       '',
       ALERT_COPY.why,
@@ -74,7 +87,9 @@ export const incidentAlertTemplate: Template<IncidentAlertInput> = (input): Rend
         subheading(FIVE_PARTS_COPY.title),
         partsHtml(input.parts, input.source),
         small(promise),
-        button(site, INCIDENT_COPY.open),
+        button(incident, INCIDENT_COPY.openIncident),
+        linkPara(acknowledge, INCIDENT_ALERT_COPY.acknowledge),
+        linkPara(intended, INCIDENT_ALERT_COPY.intended),
         linkPara(rules, ALERT_COPY.rules),
       ].join(''),
       why: ALERT_COPY.why,
