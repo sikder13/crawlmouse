@@ -128,8 +128,10 @@ describe('codeql', () => {
 describe('the changes job and the jobs it gates', () => {
   it('checks out the full history without credentials, at the pinned checkout', () => {
     const [checkout] = job('changes').steps ?? [];
-    const lintCheckout = (job('lint').steps ?? [])[0];
-    expect(checkout?.uses).toBe(lintCheckout?.uses);
+    // lint is a thin gate backed by preflight and checks nothing out, so the pinned checkout is
+    // the one preflight uses.
+    const preflightCheckout = (job('preflight').steps ?? [])[0];
+    expect(checkout?.uses).toBe(preflightCheckout?.uses);
     expect(checkout?.with).toEqual({ 'fetch-depth': 0, 'persist-credentials': false });
   });
 
@@ -1271,16 +1273,9 @@ describe('the visual set waits for the fast checks', () => {
   it('fast-checks always runs and needs every required check except visual', () => {
     expect(job('fast-checks').if).toBe('${{ always() }}');
     expect(needs('fast-checks').slice().sort()).toEqual(
-      [
-        'build',
-        'gitleaks',
-        'lint',
-        'migrations-append-only',
-        'osv-scanner',
-        'test',
-        'test-web',
-        'typecheck',
-      ].sort(),
+      // lint, typecheck and gitleaks run inside preflight; their required checks are thin gates
+      // that repeat preflight's result, so fast-checks needs preflight in their place.
+      ['build', 'migrations-append-only', 'osv-scanner', 'preflight', 'test', 'test-web'].sort(),
     );
   });
 
@@ -1302,16 +1297,7 @@ describe('the visual set waits for the fast checks', () => {
 
   it('passes only when every fast check passed', () => {
     const step = (job('fast-checks').steps ?? [])[0];
-    const names = [
-      'LINT',
-      'TYPECHECK',
-      'BUILD',
-      'TEST',
-      'TEST_WEB',
-      'GITLEAKS',
-      'OSV',
-      'MIGRATIONS',
-    ] as const;
+    const names = ['PREFLIGHT', 'BUILD', 'TEST', 'TEST_WEB', 'OSV', 'MIGRATIONS'] as const;
     const runFast = (over: Partial<Record<(typeof names)[number], string>>) => {
       const env: NodeJS.ProcessEnv = {
         NODE_ENV: 'test',

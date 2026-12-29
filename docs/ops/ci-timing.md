@@ -47,7 +47,9 @@ The jobs of `ci.yml` that report a check `main` does not require:
   production checks, all behind the required `visual` check.
 - `test`, on the `types`, `scripts` and `worker` legs: `test (types)`, `test (scripts)` and
   `test (worker)` run on every push and are not required.
-- `test-templates`, `prettier`, `actionlint` and `db-cli-files`: run on every push, not required.
+- `preflight`: runs prettier on changed files, lint, typecheck, the generated-spec check and gitleaks
+  before every other job; the required `lint`, `typecheck` and `gitleaks` checks repeat its result.
+- `test-templates`, `actionlint` and `db-cli-files`: run on every push, not required.
 - `security-browser` and `zap-baseline`: the visual set's browser checks; ZAP is advisory
   (`docs/ops/security-baseline.md`).
 - `codeql` and `semgrep`: scans with their own reviewed baselines (`docs/ops/security-baseline.md`).
