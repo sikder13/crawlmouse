@@ -320,6 +320,11 @@ export const ENTITIES: readonly EntityDoc[] = [
       fix_id: 'Final-Dashboard',
       notified: 'Final-Alerts',
       severity: 'PR #46',
+      source: 'PR #632',
+      about_host: 'PR #632',
+      evidence: 'PR #632',
+      before: 'PR #632',
+      after: 'PR #632',
     },
   },
   {

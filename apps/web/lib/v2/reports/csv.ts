@@ -12,7 +12,13 @@
  * empty cell. The redirects, the declared canonical, hreflang and the search engines' robots.txt
  * verdicts of a page are in the JSON file, which holds each record whole.
  */
-import type { AccessTest, Check, LinkEdge, PageResult } from '@crawlmouse/types/v2';
+import {
+  technicalSeoShown,
+  type AccessTest,
+  type Check,
+  type LinkEdge,
+  type PageResult,
+} from '@crawlmouse/types/v2';
 
 /** A spreadsheet reads a cell that starts with one of these as a formula. */
 export const FORMULA_STARTS: readonly string[] = ['=', '+', '-', '@', '\t', '\r'];
@@ -88,7 +94,7 @@ export function edgeListCsv(d: { link_edges: readonly LinkEdge[] }, checkId: str
 /**
  * The check and its page results, link edges and access tests, each as its contract record: the
  * fields a member's own session reads of those four tables (`csv.columns.test.ts` asks the database
- * for each).
+ * for each). A Technical SEO grade is exported as a screen may show it (`technicalSeoShown`).
  */
 export function checkJson(
   d: {
@@ -104,7 +110,7 @@ export function checkJson(
   const ofCheck = <T extends { check_id: string }>(rows: readonly T[]) =>
     rows.filter((r) => r.check_id === checkId);
   return JSON.stringify({
-    check,
+    check: { ...check, technical_seo: technicalSeoShown(check.technical_seo) },
     page_results: ofCheck(d.page_results),
     link_edges: ofCheck(d.link_edges),
     access_tests: ofCheck(d.access_tests),

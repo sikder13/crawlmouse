@@ -177,7 +177,7 @@ describe('viewAt at the fixture’s own moment', () => {
     expect(v.d.sites).toEqual(sites);
     expect(v.d.checks).toEqual(ended);
     expect(v.d.fixes).toEqual(fixes);
-    expect(v.d.changes).toEqual(d.changes.filter((c) => checkIds.has(c.check_id)));
+    expect(v.d.changes).toEqual(d.changes.filter((c) => checkIds.has(c.check_id!)));
     expect(v.d.fix_events).toEqual(d.fix_events.filter((e) => fixIds.has(e.fix_id)));
     expect(v.account).toEqual(d.accounts.find((a) => a.id === id));
   });

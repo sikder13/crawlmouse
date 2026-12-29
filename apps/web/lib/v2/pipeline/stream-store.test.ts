@@ -337,6 +337,18 @@ describe('supabaseStreamStore', () => {
     ]);
   });
 
+  it('gives no Technical SEO score for a refused crawl (S-631)', async () => {
+    const technical_seo = {
+      score: null,
+      grade: null,
+      refusal: { refused: true, triggers: ['crawl_refused'] },
+    };
+    const { client } = recordingClient({
+      'checks:select': { technical_seo, ai_readability: null },
+    });
+    expect((await supabaseStreamStore(client).scores('c')).seo).toBeNull();
+  });
+
   it('answers null for a check that is not there, and throws on a database error', async () => {
     expect(await supabaseStreamStore(recordingClient({}).client).snapshot('c')).toBeNull();
     const failing = {

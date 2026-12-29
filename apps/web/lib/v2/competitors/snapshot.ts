@@ -8,7 +8,7 @@
  * The snapshot holds the competitor's host and its own measurements only: nothing of the customer's
  * account, site or check is in it, and nothing of the customer's is written to the competitor's check.
  */
-import type { Check, CompetitorSnapshot } from '@crawlmouse/types/v2';
+import { technicalSeoShown, type Check, type CompetitorSnapshot } from '@crawlmouse/types/v2';
 import { isAi, isAllowed } from '../sentences';
 import { screenSignals } from '../view/screen-signals';
 
@@ -16,7 +16,7 @@ import { screenSignals } from '../view/screen-signals';
 export function competitorSnapshot(check: Check, host: string): CompetitorSnapshot | null {
   if (check.status !== 'finished' && check.status !== 'partial') return null;
   const ai = check.crawlers.filter(isAi);
-  const seo = check.technical_seo;
+  const seo = technicalSeoShown(check.technical_seo);
   const air = check.ai_readability;
   const signals = screenSignals(check);
   return {

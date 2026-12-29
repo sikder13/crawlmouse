@@ -2,7 +2,7 @@
  * The crawl-in-progress screen as data: one frame for each state of the replayed stream. Pure, so
  * the frame at a moment is the same on the server, in the browser, with motion and without.
  */
-import type { CrawlerResult } from '@crawlmouse/types/v2';
+import { technicalSeoShown, type CrawlerResult } from '@crawlmouse/types/v2';
 import { clock } from '../format';
 import { toneOf } from '../letters';
 import { aiLetterBasis } from '../sentences';
@@ -370,7 +370,7 @@ function findingTime(state: CrawlState, fingerprint: string): number {
 }
 
 function gradeViews(g: NonNullable<CrawlState['grades']>): [GradeView, GradeView] {
-  const t = g.technical_seo;
+  const t = technicalSeoShown(g.technical_seo)!;
   const ai = g.ai_readability;
   return [
     {

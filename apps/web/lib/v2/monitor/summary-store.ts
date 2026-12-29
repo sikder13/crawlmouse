@@ -4,10 +4,12 @@
  * sites and their changes. An error names the function or table and Postgres's code only.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Change } from '@crawlmouse/types/v2';
 import type { SummaryChange, SummarySite } from '../mail/templates/weekly-summary';
 import { zoneOrUtc } from './alerts-store';
 import { inLists, pagedRows } from './paged';
 import type { SummaryStore } from './summary';
+import { shownChanges } from './withheld-seo';
 
 /**
  * The most change rows one summary reads; past it, `summary.read_capped` is logged and the summary
@@ -67,17 +69,19 @@ export function supabaseSummaryStore(
       );
       if (!sites.length) return [];
       // One row past the most a summary reads, so a week with more is logged, not cut silently.
-      const list: (SummaryChange & { site_id: string })[] = [];
+      type Read = SummaryChange &
+        Pick<Change, 'site_id' | 'check_id' | 'previous_check_id' | 'subject' | 'kind'>;
+      const list: Read[] = [];
       for (const ids of inLists(sites.map((s) => s.id))) {
         if (list.length > SUMMARY_READ_MAX) break;
         list.push(
-          ...(await pagedRows<SummaryChange & { site_id: string }>(
+          ...(await pagedRows<Read>(
             'changes',
             (from, to) =>
               sb
                 .from('changes')
                 .select(
-                  'site_id, kind, subject, severity, summary, where, pages_affected, ua, grade_deltas, detected_at',
+                  'site_id, check_id, previous_check_id, kind, subject, severity, summary, where, pages_affected, ua, grade_deltas, detected_at',
                 )
                 .in('site_id', ids)
                 .gte('detected_at', since)
@@ -94,6 +98,7 @@ export function supabaseSummaryStore(
         list.length = SUMMARY_READ_MAX;
         log('summary.read_capped', { account: accountId, rows: SUMMARY_READ_MAX });
       }
+      const shown = await shownChanges(sb, list);
       // The checks that ended in the week, per site, for a quiet week's "N sites checked".
       const ended = new Map<string, number>();
       for (const ids of inLists(sites.map((s) => s.id))) {
@@ -113,7 +118,9 @@ export function supabaseSummaryStore(
       return sites.map((s) => ({
         siteId: s.id,
         host: s.host,
-        changes: list.filter((c) => c.site_id === s.id).map(({ site_id: _site, ...c }) => c),
+        changes: shown
+          .filter((c) => c.site_id === s.id)
+          .map(({ site_id: _site, check_id: _check, previous_check_id: _before, ...c }) => c),
         checked: ended.get(s.id) ?? 0,
         nextCheckAt: s.next_check_at === null ? null : new Date(s.next_check_at).toISOString(),
       }));

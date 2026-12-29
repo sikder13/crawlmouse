@@ -12,6 +12,7 @@ import { GATES } from '../../entitlement-v2';
 import { DEVELOPERS_COPY as COPY } from '../copy/developers';
 import { findCheck, fixesAsOf, fixture, siteOf, type ViewDataset } from '../fixtures';
 import { capitalise, count, numberWord } from '../words';
+import { seoOf } from './checks';
 
 /** The dashboard sample's weekly check (FACTS: Fri 30 Oct 2026). */
 export const API_SAMPLE_CHECK = 'c0000000-0000-4000-8000-000000000006';
@@ -63,7 +64,7 @@ export function apiSample(d: ViewDataset, checkId: string): ApiSampleShown {
     sample: {
       audited_at: check.finished_at,
       grades: {
-        technical_seo: check.technical_seo?.score ?? null,
+        technical_seo: seoOf(check)?.score ?? null,
         // A withheld grade's total is null by the type contract (`AiReadabilitySchema`).
         ai_readability: check.ai_readability?.total ?? null,
       },

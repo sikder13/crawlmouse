@@ -53,7 +53,7 @@ function scopedTo(siteIds: readonly string[]): FixtureDataset {
       access_tests: d.access_tests.filter((a) => checks.has(a.check_id)),
       fixes: d.fixes.filter((f) => fixes.has(f.id)),
       fix_events: d.fix_events.filter((e) => fixes.has(e.fix_id)),
-      changes: d.changes.filter((c) => checks.has(c.check_id)),
+      changes: d.changes.filter((c) => checks.has(c.check_id!)),
       alert_rules: d.alert_rules.filter((r) => r.site_id === null || keep.has(r.site_id)),
       reports: d.reports.filter((r) => keep.has(r.site_id)),
       usage_events: d.usage_events.filter((u) => u.check_id === null || checks.has(u.check_id)),

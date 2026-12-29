@@ -5,16 +5,17 @@
  */
 import { jobsOf, unfinishedJobs } from '../jobs';
 import { CHANGES_LOG_COPY } from '../../copy/changes-log';
-import { aiOf, gradeDots } from '../checks';
+import { aiOf, gradeDots, seoOf } from '../checks';
 import { everySectionMeasured } from '../section-measured';
-import { listedChanges } from '../listed-changes';
-import type {
-  Change,
-  Check,
-  EvidenceClass,
-  FixEvent,
-  GradeName,
-  Verdict,
+import { listedChanges, withoutWithheldSeo } from '../listed-changes';
+import {
+  seoCrawlRefused,
+  type Change,
+  type Check,
+  type EvidenceClass,
+  type FixEvent,
+  type GradeName,
+  type Verdict,
 } from '@crawlmouse/types/v2';
 import type { ViewDataset } from '../../dataset-lookups';
 
@@ -93,6 +94,11 @@ export const SUBJECTS: Record<ChangeSubject, string> = {
   structure: 'site structure',
   content: 'content',
   deploy: 'deploy',
+  // Nothing stores the four below yet (S-631).
+  page_state: 'page state',
+  rival_access: 'competitor crawler access',
+  rival_text: 'competitor text without JavaScript',
+  rival_pages: 'competitor pages',
 };
 
 export const GRADES: Record<GradeName, string> = {
@@ -250,13 +256,15 @@ export function rowOf(
   };
 }
 
-/** "First audit · Technical SEO B · 79 · AI readability D · 41". */
+/** "First audit · Technical SEO B · 79 · AI readability D · 41"; a refused crawl's grade says withheld. */
 function historyLabel(c: Check): string {
-  const seo = c.technical_seo;
+  const seo = seoOf(c);
   const ai = aiOf(c);
   return [
     TRIGGERS[c.trigger],
-    seo?.grade ? `Technical SEO ${seo.grade} · ${seo.score}` : 'Technical SEO not graded',
+    seo
+      ? `Technical SEO ${gradeDots(seo)}`
+      : `Technical SEO ${seoCrawlRefused(c.technical_seo) ? 'withheld' : 'not graded'}`,
     ai ? `AI readability ${gradeDots(ai)}` : 'AI readability withheld',
   ].join(' · ');
 }
@@ -350,7 +358,7 @@ export function changesView(
     };
   }
 
-  const rows = listedChanges(d.changes)
+  const rows = listedChanges(withoutWithheldSeo(d.changes, d.checks))
     .filter((c) => c.check_id === check.id)
     .map((c) =>
       rowOf(

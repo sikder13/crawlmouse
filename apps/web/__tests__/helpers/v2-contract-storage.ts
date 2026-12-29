@@ -29,19 +29,36 @@ export const NOT_THIS_STEP: Record<string, string> = {
   CrawlerRegistryEntry: 'registry seed data; no table',
 };
 
-/**
- * Contract fields no column holds yet, each with where it will be stored: none since 006d stored
- * CC-12d's. v2-contract-guard.test.ts leaves each entry out of its column checks, and fails once one
- * is stored under its own name or as flattened columns, so an entry cannot outlive its reason.
- */
-export const NOT_STORED_YET: Record<string, string> = {};
+const S_631 = 'read since S-631; its column on public.changes is a later migration';
 
 /**
- * Values the contract added to an enum that a column's CHECK does not hold yet, by table.column: none
- * since 006d. The guard compares the CHECK with the enum less these, and fails once the CHECK holds
- * one of them.
+ * Contract fields no column holds yet, each with where it will be stored.
+ * v2-contract-guard.test.ts leaves each entry out of its column checks, and fails once one
+ * is stored under its own name or as flattened columns, so an entry cannot outlive its reason.
  */
-export const VALUES_NOT_STORED_YET: Record<string, readonly string[]> = {};
+export const NOT_STORED_YET: Record<string, string> = {
+  'Change.source': S_631,
+  'Change.about_host': S_631,
+  'Change.evidence': S_631,
+  'Change.before': S_631,
+  'Change.after': S_631,
+  'Change.incident_id': S_631,
+  'Change.look_id': S_631,
+};
+
+/**
+ * Contract fields that take null where their column is still NOT NULL, by table.column (S-631). The
+ * guard fails once the column takes null, so an entry cannot outlive its reason.
+ */
+export const NOT_NULL_YET: readonly string[] = ['changes.check_id'];
+
+/**
+ * Values the contract added to an enum that a column's CHECK does not hold yet, by table.column. The
+ * guard compares the CHECK with the enum less these, and fails once the CHECK holds one of them.
+ */
+export const VALUES_NOT_STORED_YET: Record<string, readonly string[]> = {
+  'changes.subject': ['page_state', 'rival_access', 'rival_text', 'rival_pages'],
+};
 
 /**
  * The same, for the research ledger's enum CHECKs (06b), by table.column in schema `research`: none
