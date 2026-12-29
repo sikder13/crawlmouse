@@ -46,7 +46,18 @@ code: see `docs/ops/rollback-checkpoint-pre-648.md`.
 ## A manual look
 
 `changes.source` has no value for a manual look. Its changes are written with no source; `look_id`
-leads to the look, whose kind says it was manual.
+leads to the look, whose kind says it was manual. `unlabelledSourceWords`
+(`apps/web/lib/v2/record/unlabelled-source.ts`) reads it: "You pressed Check now" for a manual look, and
+nothing for any other event, whose "How it was seen" is left out.
 
 A manual look compares robots.txt with the last hourly read and does not store what it read. A change it
-finds is therefore found again by the next hourly read, which records it under its own look.
+finds is therefore found again by the next hourly read.
+
+## One robots.txt event per transition per UTC day
+
+A robots.txt event's id is made from the site, the crawler, the hash of the old text, the hash of the new
+text and the UTC date it was detected on (issue #657). Two looks that see the same transition on one UTC
+day record one event, under the look that recorded it first; the other look still ends as `changed`. The
+change back is another transition, and so another event, as is the same transition on another UTC date.
+A transition that happens, is undone and happens again within one UTC day has the same key both times, so
+its second time is not recorded.
