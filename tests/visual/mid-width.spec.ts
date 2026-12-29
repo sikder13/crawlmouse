@@ -253,6 +253,18 @@ for (const width of WIDTHS) {
         expect(r.sideways).toBeLessThanOrEqual(0);
       });
     }
+
+    // Issue #646: at 768 the line this press shows cut the page's title to "Ale…".
+    test('Incidents, "Send a test alert" pressed: the page title is whole', async ({ page }) => {
+      await openPreview(page, '/v2-preview/screens/incidents');
+      const bar = page.locator('[data-v2-top-bar]');
+      await bar.getByRole('button', { name: 'Send a test alert' }).click();
+      await expect(bar.getByRole('status')).toHaveText(/^Nothing was sent\./);
+      const title = await bar
+        .locator('[data-v2-page-title]')
+        .evaluate((el) => ({ needs: el.scrollWidth, has: el.clientWidth }));
+      expect(title.needs, `the title's width at ${width}`).toBeLessThanOrEqual(title.has);
+    });
   });
 }
 

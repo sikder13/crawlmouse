@@ -86,11 +86,15 @@
 
 .test {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 4px 12px;
   padding: 4px 0;
+}
+
+/* What a press says wraps beside the button: on one line it squeezed the page's title at 768. */
+.test .said {
+  max-width: 24ch;
 }
 
 .crumb {
@@ -244,6 +248,10 @@
   .test {
     flex-direction: column;
     align-items: stretch;
+  }
+
+  .test .said {
+    max-width: none;
   }
 
   .parts > div,
