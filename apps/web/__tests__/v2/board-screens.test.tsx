@@ -67,12 +67,34 @@ describe('per-client routing', () => {
     expect(text(root)).toContain('Coming soon');
   });
 
-  it('saves no route: every row’s control is disabled and the table holds no form or link', () => {
+  it('every row’s Change or Set up opens that client’s form', () => {
     const t = table(main(ROUTING), 'Where each client’s alerts go');
-    expect(t.querySelectorAll('form, input, a')).toHaveLength(0);
-    const buttons = [...t.querySelectorAll('button')];
-    expect(buttons).toHaveLength(12);
-    expect(buttons.every((b) => b.disabled)).toBe(true);
+    const links = [...t.querySelectorAll('tbody tr')].map((r) => ({
+      host: text(r.querySelector('td, th')!),
+      href: r.querySelector('a')!.getAttribute('href'),
+    }));
+    expect(links).toHaveLength(12);
+    for (const { host, href } of links)
+      expect(href).toBe(`/settings/integrations?client=${host}#client-route`);
+    expect(t.querySelectorAll('button')).toHaveLength(0);
+    expect(text(main(ROUTING))).not.toContain('cannot be changed here yet');
+  });
+
+  it('the open form holds what is stored and never an address', () => {
+    const root = main(`${ROUTING}/form`);
+    const form = root.querySelector('form[action$="/alert-route"]')!;
+    const value = (name: string) => form.querySelector(`[name="${name}"]`)!.getAttribute('value');
+    expect(value('_method')).toBe('PUT');
+    expect(value('contacts')).toBe('ops@example-outfitter.com');
+    expect(value('slackWebhookUrl')).toBeNull();
+    expect(value('webhookUrl')).toBeNull();
+    expect(form.querySelector('[name="enabled"]')!.hasAttribute('checked')).toBe(true);
+    expect(text(form)).toContain('Connected, ending QRST.');
+    expect(form.querySelector('[data-v2-primary]')!.textContent).toBe('Save');
+    for (const input of form.querySelectorAll('input:not([type="hidden"])'))
+      expect(
+        input.closest('label') ?? form.querySelector(`label[for="${input.id}"]`),
+      ).not.toBeNull();
   });
 
   it('the page’s button goes to a client with no route', () => {

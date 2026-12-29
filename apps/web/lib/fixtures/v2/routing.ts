@@ -3,7 +3,21 @@
  * three on the agency's default, as the board counts them. The board's cells were not quoted in the
  * issue, so the channel names, webhook hosts and contacts are stand-ins.
  */
+import type { ClientRouteRecord } from '../../v2/agency/client-routes';
 import type { ClientRoute } from '../../v2/view/client-routing';
+
+/** The first client's route as its open form holds it: Slack and one contact, no webhook. */
+export const OPEN_ROUTE: ClientRouteRecord = {
+  siteId: 'example-outfitter.com',
+  host: 'example-outfitter.com',
+  route: {
+    enabled: true,
+    contacts: ['ops@example-outfitter.com'],
+    slackLast4: 'QRST',
+    slackLabel: '#outfitter-alerts',
+    webhookHost: null,
+  },
+};
 
 const route = (
   host: string,

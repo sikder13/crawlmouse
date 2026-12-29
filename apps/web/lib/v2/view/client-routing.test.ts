@@ -1,7 +1,12 @@
 /** Issue #647, per-client routing: the counts, the cells and where the page's button goes. */
 import { describe, expect, it } from 'vitest';
 import { CLIENT_ROUTES } from '../../fixtures/v2/routing';
-import { clientRoutingView, FIRST_LEFT_ANCHOR, type ClientRoute } from './client-routing';
+import {
+  clientRouteOf,
+  clientRoutingView,
+  FIRST_LEFT_ANCHOR,
+  type ClientRoute,
+} from './client-routing';
 
 const r = (id: string, own: Partial<ClientRoute> = {}): ClientRoute => ({
   id,
@@ -51,6 +56,31 @@ describe('clientRoutingView', () => {
       '1 of 2 clients sends alerts to its own channel. 1 still uses yours.',
     );
     expect(v.headline.actions[0]!.label).toBe('Set up the remaining client');
+  });
+
+  it('a saved route that is off counts as using yours, and its row says what is off', () => {
+    const v = clientRoutingView([r('a', { slack: '#a', contact: 'a@a.example', off: true })]);
+    expect(v.headline.title).toBe('Your client’s alerts go to your channel.');
+    const [row] = v.table.rows;
+    expect([row!.slack.text, row!.contact.text, row!.action]).toEqual([
+      '#a, off',
+      'a@a.example, off',
+      'Change',
+    ]);
+  });
+
+  it('a stored route names Slack by its label, or its last four characters', () => {
+    const route = {
+      enabled: true,
+      contacts: ['a@a.example', 'b@a.example', 'c@a.example'],
+      slackLast4: 'WXYZ',
+      slackLabel: null,
+      webhookHost: null,
+    };
+    const of = (own: Partial<typeof route> | null) =>
+      clientRouteOf({ siteId: 's', host: 'a.example', route: own && { ...route, ...own } });
+    expect(of({})).toMatchObject({ slack: 'ends WXYZ', contact: 'a@a.example and 2 more' });
+    expect(of(null)).toMatchObject({ slack: null, webhook: null, contact: null, off: false });
   });
 
   it('marks only the first client left, for the button to go to', () => {

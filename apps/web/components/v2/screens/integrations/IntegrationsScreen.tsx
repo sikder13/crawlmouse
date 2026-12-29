@@ -10,6 +10,7 @@ import { ActionControl } from '../account/ActionControl';
 import shared from '../account/AccountScreen.module.css';
 import { HeadlineCard } from '../dashboard-pro/ProDashboardScreen';
 import { NoticeLine } from '../settings/NoticeLine';
+import { ClientRouteForm } from './ClientRouteForm';
 import { ClientRoutingTable } from './ClientRoutingTable';
 import styles from './IntegrationsScreen.module.css';
 
@@ -56,7 +57,8 @@ function IntegrationCard({
 }
 
 /**
- * Settings › Integrations of an agency: where each client's alerts go, then the channel a client
+ * Settings › Integrations of an agency: one client's form when it is open, where each client's
+ * alerts go, then the channel a client
  * without its own uses (the account's Slack card), then what is coming.
  */
 function AgencyIntegrations({
@@ -68,13 +70,14 @@ function AgencyIntegrations({
   notice: Notice | null;
   routing: ClientRoutingView;
 }) {
-  const { headline, table, coming } = routing;
+  const { headline, table, form, coming } = routing;
   const subClass = `${styles.sub} ${styles.measure}`;
   return (
     // The agency rail has no Integrations entry to take the top bar's title from.
     <AccountFrame shell={data.shell} title={data.title}>
       <NoticeLine notice={notice} />
       <HeadlineCard h={headline} />
+      {form ? <ClientRouteForm form={form} /> : null}
       <ClientRoutingTable table={table} />
       {data.cards.map((card) => (
         <IntegrationCard key={card.key} card={card} subClass={subClass} />

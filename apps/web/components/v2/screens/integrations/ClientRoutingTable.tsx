@@ -9,7 +9,7 @@ import { StackedTable } from '../agency/StackedTable';
 
 /**
  * Where each client's alerts go (issue #647, V2_AGENCY_TODAY). It holds no form: a row's Change or
- * Set up is drawn disabled, and the line under the heading says a route cannot be changed yet.
+ * Set up opens that client's, `ClientRouteForm`, on the same page.
  */
 export function ClientRoutingTable({ table }: { table: ClientRoutingView['table'] }) {
   const C = COPY.columns;
@@ -46,7 +46,7 @@ export function ClientRoutingTable({ table }: { table: ClientRoutingView['table'
               value(r.webhook),
               value(r.contact),
               <span key="a" className={board.keep}>
-                <RowButton label={r.action} href={null} context={`the route for ${r.host}`} />
+                <RowButton label={r.action} href={r.href} context={`the route for ${r.host}`} />
               </span>,
             ],
           }))}

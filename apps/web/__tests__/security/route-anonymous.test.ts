@@ -126,6 +126,7 @@ const ANONYMOUS: Record<
   },
   'api/sites': { status: 401, body: { code: 'auth_required' } },
   'api/sites/[id]': { status: 401, body: { code: 'auth_required' } },
+  'api/sites/[id]/alert-route': { status: 401, body: { code: 'auth_required' } },
   'api/sites/[id]/alert-rules': { status: 401, body: { code: 'auth_required' } },
   'api/sites/[id]/checks': { status: 401, body: { code: 'auth_required' } },
   'api/sites/[id]/status': { status: 404, body: { code: 'not_found' } },
@@ -149,6 +150,8 @@ beforeEach(() => {
   vi.stubEnv('CRAWL_PAUSED', '');
   // The seat purchase answers 404 with V2_BILLING unset, before it reads the session.
   vi.stubEnv('V2_BILLING', '1');
+  // A client's alert route answers 404 with V2_AGENCY_TODAY unset, before it reads the session.
+  vi.stubEnv('V2_AGENCY_TODAY', '1');
 });
 afterEach(() => vi.unstubAllEnvs());
 

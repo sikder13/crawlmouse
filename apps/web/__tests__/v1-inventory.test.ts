@@ -276,6 +276,7 @@ describe('the finders see what they claim to see', () => {
       'app/api/seats/id/[id]/route.ts',
       'app/api/seats/route.ts',
       'app/api/seats/switch/route.ts',
+      'app/api/sites/[id]/alert-route/route.ts',
       'app/api/sites/[id]/alert-rules/route.ts',
       'app/api/sites/[id]/checks/route.ts',
       'app/api/sites/[id]/route.ts',

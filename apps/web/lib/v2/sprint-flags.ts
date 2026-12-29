@@ -24,6 +24,14 @@ export function monitoringEngine(env: Env = process.env): SprintSwitch {
   return read(env.V2_MONITORING_ENGINE);
 }
 
+/**
+ * V2_AGENCY_TODAY (issue #647): the Today board and per-client alert routing. Its `preview` is matched
+ * against the caller's own user id (`agencyTodayOn`, screen-flags.ts), not their account's.
+ */
+export function agencyToday(env: Env = process.env): SprintSwitch {
+  return read(env.V2_AGENCY_TODAY);
+}
+
 /** The user ids `preview` is on for; none when the variable is unset. */
 export function sprintPreviewUsers(env: Env = process.env): string[] {
   return (env.V2_SPRINT_PREVIEW_USERS ?? '')

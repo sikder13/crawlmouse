@@ -497,6 +497,12 @@ export const PREVIEWS: PreviewEntry[] = [
     name: 'Settings, Integrations, an agency’s client routes',
     kind: 'screen',
   },
+  // With a client's form open, its Save is the orange element and the page's own button is not.
+  {
+    path: '/v2-preview/screens/settings/integrations/agency/form',
+    name: 'Settings, Integrations, one client’s route open',
+    kind: 'screen',
+  },
   { path: '/v2-preview/screens/reports/proof-list', name: 'Proof reports', kind: 'screen' },
   {
     path: '/v2-preview/screens/reports/proof-list/none',

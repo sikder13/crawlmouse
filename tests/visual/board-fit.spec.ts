@@ -2,7 +2,7 @@ import { test, expect } from './pw';
 import { openPreview } from './pages';
 
 /**
- * Issue #647's six previews against its screen gate: no sideways page scroll, no sentence under
+ * Issue #647's seven previews against its screen gate: no sideways page scroll, no sentence under
  * 14px, no line over about 90 characters, and at 390 and 768 no control in the page's content under
  * 44 by 44. The rail and the phone bar are the shared shell's, so they are not measured here. A
  * sentence is a text of the page's content that ends in a full stop.
@@ -11,6 +11,7 @@ const PATHS = [
   '/v2-preview/screens/agency/today',
   '/v2-preview/screens/agency/today/none',
   '/v2-preview/screens/settings/integrations/agency',
+  '/v2-preview/screens/settings/integrations/agency/form',
   '/v2-preview/screens/reports/proof-list',
   '/v2-preview/screens/reports/proof-list/none',
   '/v2-preview/screens/reports/proof-report',
@@ -42,7 +43,9 @@ for (const path of PATHS)
           const total = lines.reduce((a, b) => a + b, 0);
           if ((text.length * Math.max(...lines)) / total > 92) long.push(text);
         }
+        // A press on a tick box's label ticks it, so the label is what a finger has to find.
         const targets = [...document.querySelectorAll('main :is(a, button, input)')]
+          .map((el) => (el.matches('[type="checkbox"]') ? (el.closest('label') ?? el) : el))
           .map((el) => ({ name: el.textContent!.trim(), box: el.getBoundingClientRect() }))
           .filter(({ box }) => box.width > 0 && (box.width < 43.5 || box.height < 43.5))
           .map(({ name }) => name);

@@ -696,6 +696,7 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Agency, Today                                       | `/v2-preview/screens/agency/today`                         | screen    |                                       |
 | Agency, Today, no client                            | `/v2-preview/screens/agency/today/none`                    | screen    |                                       |
 | Settings, Integrations, an agency’s client routes   | `/v2-preview/screens/settings/integrations/agency`         | screen    |                                       |
+| Settings, Integrations, one client’s route open     | `/v2-preview/screens/settings/integrations/agency/form`    | screen    |                                       |
 | Proof reports                                       | `/v2-preview/screens/reports/proof-list`                   | screen    |                                       |
 | Proof reports, none yet                             | `/v2-preview/screens/reports/proof-list/none`              | screen    |                                       |
 | Proof report                                        | `/v2-preview/screens/reports/proof-report`                 | screen    |                                       |

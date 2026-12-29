@@ -80,6 +80,40 @@
   text-underline-offset: 2px;
 }
 
+/* One client's alert route (issue 647): a column of fields, each with its line under it. */
+.routeForm {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  margin: 0;
+  padding: 16px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 560px;
+}
+
+.field input {
+  width: 100%;
+}
+
+.tick {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: var(--v2-text-ui);
+}
+
+.routeActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 @media (max-width: 760px) {
   .panel {
     padding: 16px;

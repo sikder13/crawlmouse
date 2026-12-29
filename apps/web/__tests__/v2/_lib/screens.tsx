@@ -268,6 +268,9 @@ export const BOARD_ELEMENTS: Record<string, () => React.ReactElement> = {
   '/v2-preview/screens/settings/integrations/agency': () => (
     <IntegrationsScreen {...routingPreview()} />
   ),
+  '/v2-preview/screens/settings/integrations/agency/form': () => (
+    <IntegrationsScreen {...routingPreview(true)} />
+  ),
   '/v2-preview/screens/reports/proof-list': () => <ProofListScreen data={proofListPreview()} />,
   '/v2-preview/screens/reports/proof-list/none': () => (
     <ProofListScreen data={proofListEmptyPreview()} />

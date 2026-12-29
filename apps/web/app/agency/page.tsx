@@ -65,7 +65,8 @@ export default async function AgencyPage({
   });
   const query = await searchParams;
   const notice = noticeLine(query, account.timezone, tier);
-  if (agencyTodayOn() && home.kind === 'matrix' && query.view !== 'clients' && notice === null) {
+  const today = agencyTodayOn(r.viewer.userId) && home.kind === 'matrix';
+  if (today && query.view !== 'clients' && notice === null) {
     return (
       <LiveActions>
         <TodayBoard

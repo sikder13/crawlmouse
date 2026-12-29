@@ -3,8 +3,7 @@ export const ROUTING_COPY = {
   page: 'Integrations',
   lead: 'Each client site can have its own Slack channel, webhook or contact, so one client’s alert never lands in another client’s channel.',
   title: 'Where each client’s alerts go',
-  /** Why Change and Set up are drawn disabled: nothing stores a route yet. */
-  notYet: 'A client’s route cannot be changed here yet.',
+  note: 'A client with no channel of its own uses yours.',
   empty: 'No client sites yet.',
   columns: {
     site: 'Client site',
@@ -14,8 +13,11 @@ export const ROUTING_COPY = {
     action: 'Action',
   },
   defaultChannel: 'your default channel',
+  noSlack: 'none',
   noWebhook: 'none',
   notTold: 'client not told',
+  /** After a saved value whose client alerts are off. */
+  off: 'off',
   change: 'Change',
   setUp: 'Set up',
   channelTitle: 'Your default channel',
@@ -23,5 +25,27 @@ export const ROUTING_COPY = {
   coming: {
     title: 'Your own domain',
     body: 'Reports and emails from your own domain and address, and a read-only API for your own dashboards.',
+  },
+  form: {
+    title: (host: string) => `Alerts for ${host}`,
+    enabled: 'Client alerts are on',
+    enabledHint:
+      'Off, this client’s alerts go to your default channel and nobody at the client is told.',
+    contacts: 'Client contacts',
+    contactsHint: 'Up to 10 email addresses, with commas between them. Saving sends them nothing.',
+    slack: 'Slack webhook address',
+    slackPlaceholder: 'https://hooks.slack.com/services/…',
+    slackNone: 'Left empty, this client uses your default channel.',
+    slackSet: (last4: string) => `Connected, ending ${last4}. Left empty, it stays as it is.`,
+    slackLabel: 'Slack channel name',
+    slackLabelHint: 'How the table below names the channel, up to 80 characters.',
+    clearSlack: 'Disconnect this client’s Slack channel',
+    webhook: 'Webhook address',
+    webhookPlaceholder: 'https://',
+    webhookNone: 'An https address of the client’s own.',
+    webhookSet: (host: string) => `Connected to ${host}. Left empty, it stays as it is.`,
+    clearWebhook: 'Disconnect this client’s webhook',
+    save: 'Save',
+    close: 'Close without saving',
   },
 } as const;

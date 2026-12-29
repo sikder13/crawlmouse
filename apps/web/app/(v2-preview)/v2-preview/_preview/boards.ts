@@ -4,12 +4,16 @@
  * owner. The two states with nothing to list are drawn beside them.
  */
 import { DECEMBER_PROOF, LISTED_REPORTS, PROOF_ZONE } from '../../../../lib/fixtures/v2/proof';
-import { CLIENT_ROUTES } from '../../../../lib/fixtures/v2/routing';
+import { CLIENT_ROUTES, OPEN_ROUTE } from '../../../../lib/fixtures/v2/routing';
 import { TODAY_CLIENTS, TODAY_NOW, TODAY_ZONE } from '../../../../lib/fixtures/v2/today';
 import { fixture } from '../../../../lib/v2/fixtures';
 import type { ShellView } from '../../../../lib/v2/view/account-shell';
 import { agencyTodayView } from '../../../../lib/v2/view/agency-today';
-import { clientRoutingView, withDefaultChannel } from '../../../../lib/v2/view/client-routing';
+import {
+  clientRouteFormView,
+  clientRoutingView,
+  withDefaultChannel,
+} from '../../../../lib/v2/view/client-routing';
 import { integrationsView } from '../../../../lib/v2/view/integrations';
 import {
   proofListView,
@@ -35,11 +39,12 @@ export const todayPreview = (clients = TODAY_CLIENTS) =>
     zone: TODAY_ZONE,
   });
 
-export function routingPreview() {
+/** With `open`, the first client's form is open above the table. */
+export function routingPreview(open = false) {
   const data = withDefaultChannel(integrationsView(...northwind(), 'WXYZ', 'owner'));
   return {
     data: { ...data, shell: inSystemTheme(data.shell) },
-    routing: clientRoutingView(CLIENT_ROUTES),
+    routing: clientRoutingView(CLIENT_ROUTES, open ? clientRouteFormView(OPEN_ROUTE) : null),
   };
 }
 

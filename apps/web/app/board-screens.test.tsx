@@ -10,11 +10,13 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { applyAllMigrations, freshDb } from '@/__tests__/helpers/pglite-migrations';
 import {
   adminOver,
+  keptSite,
   scopeWorld,
   sessionOver,
   type Person,
   type ScopeWorld,
 } from '@/lib/v2/account/sites-test-support';
+import { ROUTING_TABLES } from '@/lib/v2/agency/test-support/routing-schema';
 import { pgliteCheckReader } from '@/lib/v2/pipeline/test-support/pglite';
 
 const h = vi.hoisted(() => ({
@@ -54,6 +56,7 @@ let w: ScopeWorld;
 beforeAll(async () => {
   h.db = await freshDb();
   await applyAllMigrations(h.db);
+  await h.db.exec(ROUTING_TABLES);
   w = await scopeWorld(h.db);
 }, 300_000);
 afterAll(async () => h.db?.close());
@@ -133,17 +136,54 @@ describe('V2_AGENCY_TODAY', () => {
     expect(await html(ReportsPage)).toBe(reports);
   });
 
-  it('shows an agency per-client routing on Integrations, with nothing that saves a route', async () => {
+  it('shows an agency its own clients’ routes on Integrations, each opening its form', async () => {
     vi.stubEnv('V2_AGENCY_TODAY', '1');
     const page = await html(IntegrationsPage);
     expect(page).toContain(ROUTES);
     expect(page).toContain('Your default channel');
-    const table = /<table[^>]*aria-label="Where each[\s\S]*?<\/table>/.exec(page)![0];
-    expect(table).not.toMatch(/<form|<input|href=/);
-    // The one form on the page is the account's own Slack webhook, as before.
-    expect(new Set([...page.matchAll(/<form[^>]* action="([^"]+)"/g)].map((m) => m[1]))).toContain(
-      '/api/alert-rules',
+    expect(page).not.toContain('example-dental');
+    for (const site of [w.site1, w.site2]) {
+      expect(page).toContain(`href="/settings/integrations?client=${site.id}#client-route"`);
+      expect(page).not.toContain(`/api/sites/${site.id}/alert-route`);
+      const open = await html(IntegrationsPage, { client: site.id });
+      expect(open).toContain(`action="/api/sites/${site.id}/alert-route"`);
+      expect(open).toContain(`Alerts for ${site.host}`);
+      expect(open.match(/data-v2-primary/g)).toHaveLength(1);
+    }
+    // The account's own Slack webhook keeps its form.
+    expect(page).toContain('action="/api/alert-rules"');
+  });
+
+  it('opens no form for a site that is not the account’s', async () => {
+    vi.stubEnv('V2_AGENCY_TODAY', '1');
+    const other = await keptSite(h.db, w.stranger.accountId);
+    const page = await html(IntegrationsPage, { client: other.id });
+    expect(page).not.toContain('alert-route"');
+    expect(page).not.toContain(other.host);
+  });
+
+  it('R9: a stored route shows its last four characters, never its secret’s id', async () => {
+    vi.stubEnv('V2_AGENCY_TODAY', '1');
+    const secret = '6f1c2a8e-0000-4000-8000-00000000abcd';
+    await h.db.query(
+      `insert into public.client_alert_routes
+         (account_id, site_id, enabled, email_recipients, slack_vault_secret_id, slack_last4)
+       values ($1, $2, true, '{ops@client.example}', $3, 'WXYZ')`,
+      [w.accountId, w.site1.id, secret],
     );
+    const page = await html(IntegrationsPage, { client: w.site1.id });
+    expect(page).toContain('Connected, ending WXYZ.');
+    expect(page).toContain('value="ops@client.example"');
+    expect(page).not.toContain(secret);
+    expect(page).not.toMatch(/value="https:\/\/hooks/);
+  });
+
+  it('X9: `preview` shows routing to a listed user only', async () => {
+    vi.stubEnv('V2_AGENCY_TODAY', 'preview');
+    vi.stubEnv('V2_SPRINT_PREVIEW_USERS', w.manager.id);
+    expect(await html(IntegrationsPage)).not.toContain(ROUTES);
+    as(w.manager);
+    expect(await html(IntegrationsPage)).toContain(ROUTES);
   });
 
   it('leaves Integrations as it was on an account that is not an agency', async () => {
