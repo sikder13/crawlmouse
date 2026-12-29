@@ -71,6 +71,10 @@ export const OPTIONAL_ENV: Why = {
     'unset sends no recovery notice; `1` lets an alert rule also send when a problem it alerted on is resolved (issue #537, lib/v2/mail/flags.ts)',
   V2_WITHHELD_EMAIL:
     'unset sends the check-notify email as before; `1` has it say when a score was withheld (issue #537, lib/v2/mail/flags.ts)',
+  V2_AGENCY_TODAY:
+    'unset keeps the current /agency and Integrations; `1` shows the Today board and per-client routing, from fixtures until they are wired (issue #647, lib/v2/screen-flags.ts)',
+  V2_PROOF_REPORTS_V1:
+    'unset keeps the current /reports; `1` shows the proof reports list and the proof report, from fixtures until they are wired (issue #647, lib/v2/screen-flags.ts)',
   ADMIN_SECRET: 'unset, the admin takedown route refuses every request (closed by default)',
   DEPLOY_HOOK_SECRET:
     'unset or under 32 characters, every deploy hook answers 503 not_configured (closed by default)',

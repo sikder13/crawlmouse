@@ -693,6 +693,12 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Client reports, a developer                         | `/v2-preview/screens/agency/reports/developer`             | screen    |                                       |
 | Client reports, the Agency trial                    | `/v2-preview/screens/agency/reports/trial`                 | screen    |                                       |
 | Client reports, below Agency                        | `/v2-preview/screens/agency/reports/gate`                  | screen    |                                       |
+| Agency, Today                                       | `/v2-preview/screens/agency/today`                         | screen    |                                       |
+| Agency, Today, no client                            | `/v2-preview/screens/agency/today/none`                    | screen    |                                       |
+| Settings, Integrations, an agency’s client routes   | `/v2-preview/screens/settings/integrations/agency`         | screen    |                                       |
+| Proof reports                                       | `/v2-preview/screens/reports/proof-list`                   | screen    |                                       |
+| Proof reports, none yet                             | `/v2-preview/screens/reports/proof-list/none`              | screen    |                                       |
+| Proof report                                        | `/v2-preview/screens/reports/proof-report`                 | screen    |                                       |
 | Final-LinkMap                                       | `/v2-preview/screens/map`                                  | screen    |                                       |
 | Link map, every page                                | `/v2-preview/screens/map/all`                              | screen    |                                       |
 | Link map, clean bill                                | `/v2-preview/screens/map/clean`                            | screen    |                                       |

@@ -1,0 +1,183 @@
+/** Issue #647, the Today board: its order, its sentences, and what a missed look may be called. */
+import fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+import { TODAY_CLIENTS, TODAY_NOW, TODAY_ZONE } from '../board-fixtures/today';
+import type { ShellView } from './account-shell';
+import { agencyTodayView, TODAY_ORDER, todayGroup, type TodayClient } from './agency-today';
+
+const shell = {} as ShellView;
+const view = (clients: readonly TodayClient[], now = TODAY_NOW) =>
+  agencyTodayView(clients, shell, { now, zone: TODAY_ZONE });
+const of = (host: string) => TODAY_CLIENTS.find((c) => c.host === host)!;
+const outfitter = of('example-outfitter.com');
+const dental = of('example-dental.com');
+const roofing = of('example-roofing.com');
+const bakery = of('example-bakery.com');
+const clinic = of('example-clinic.com');
+
+describe('the board’s fixture', () => {
+  const v = view(TODAY_CLIENTS);
+
+  it('says the board’s headline, lead, summary and table title', () => {
+    expect(v.headline.title).toBe('1 of 12 clients needs you this morning. 8 are unchanged.');
+    expect(v.headline.lead).toBe(
+      'example-outfitter.com has been blocked in ChatGPT search since Sun 27 Dec, 21:40. One client has a smaller change, one recovered, and one was not checked.',
+    );
+    expect(v.table.title).toBe('All 12 clients, the ones that need you first');
+    expect(v.table.summary).toBe(
+      '1 urgent · 1 worth knowing · 1 recovered · 1 not checked · 8 unchanged',
+    );
+    expect(v.headline.actions).toMatchObject([{ label: 'Open the incident', primary: true }]);
+  });
+
+  it('lists urgent, worth knowing, recovered, not checked, then unchanged', () => {
+    expect(v.table.rows.map((r) => r.group)).toEqual([
+      'urgent',
+      'worth_knowing',
+      'recovered',
+      'not_checked',
+      ...Array.from({ length: 8 }, () => 'unchanged'),
+    ]);
+  });
+
+  it('writes the four rows as the board does', () => {
+    expect(
+      v.table.rows
+        .slice(0, 4)
+        .map((r) => [r.host, r.result.label, r.what, r.since, r.told, r.action.label]),
+    ).toEqual([
+      [
+        'example-outfitter.com',
+        'Changed',
+        'OAI-SearchBot and ChatGPT-User are blocked by robots.txt on 25 of 25 watched pages.',
+        'Sun 27 Dec, 21:40',
+        'You, by Slack. Client not told.',
+        'Open the incident',
+      ],
+      [
+        'example-dental.com',
+        'Changed',
+        // The issue writes "Sat 27 Dec"; 27 December 2026 is a Sunday, as its other rows have it.
+        '/services gave PerplexityBot 940 words on Sun 27 Dec and 112 on Mon 28 Dec.',
+        'Mon 28 Dec, 06:00',
+        'Nobody yet. In Friday’s digest.',
+        'Open the change',
+      ],
+      [
+        'example-bakery.com',
+        'Recovered',
+        'Claude-SearchBot is allowed on 25 of 25 watched pages again. Blocked for 3 days.',
+        'Mon 28 Dec, 06:00',
+        'You and Dana at the client',
+        'Open the proof',
+      ],
+      [
+        'example-roofing.com',
+        'Not checked',
+        'The site answered 503 to all 3 of our tries at 06:00. Next look 07:00.',
+        'Mon 28 Dec, 06:00',
+        'Nobody',
+        'Check now',
+      ],
+    ]);
+  });
+
+  it('says how long each unchanged client has been quiet', () => {
+    const quiet = v.table.rows.slice(4);
+    for (const r of quiet) expect(r.what).toMatch(/^Nothing for \d+ days\.$/);
+    expect(quiet.find((r) => r.host === 'example-clinic.com')!.what).toBe('Nothing for 6 days.');
+    expect(new Set(quiet.map((r) => r.action.label))).toEqual(new Set(['Open the timeline']));
+  });
+});
+
+describe('a missed look', () => {
+  const missed = { ...roofing.look };
+
+  it('is not checked, never unchanged, on a site nothing had changed on', () => {
+    const v = view([{ ...clinic, look: missed }]);
+    expect(v.table.rows[0]!.result).toEqual({ state: 'unverified', label: 'Not checked' });
+    expect(v.table.summary).toBe('1 not checked');
+    expect(v.headline.title).toBe('Your client does not need you this morning.');
+  });
+
+  it('is not checked on a site an earlier look saw recover', () => {
+    expect(todayGroup({ ...bakery, look: missed })).toBe('not_checked');
+  });
+
+  it('leaves an open incident first, and says the look was missed', () => {
+    const v = view([{ ...outfitter, look: missed }]);
+    expect(v.table.rows[0]!.group).toBe('urgent');
+    expect(v.table.rows[0]!.what).toContain('The 06:00 look was missed.');
+  });
+
+  it('never makes an unchanged row, whatever else is true, and the order always holds (property)', () => {
+    const client = fc.record({
+      look: fc.constantFrom(missed, clinic.look),
+      open: fc.constantFrom(null, outfitter.open, dental.open),
+      recovery: fc.constantFrom(null, bakery.recovery),
+    });
+    fc.assert(
+      fc.property(fc.array(client, { minLength: 1, maxLength: 12 }), (parts) => {
+        const clients = parts.map((p, i) => ({
+          ...clinic,
+          ...p,
+          id: `c${i}`,
+          host: `c${i}.example`,
+        }));
+        const { rows } = view(clients).table;
+        const at = rows.map((r) => TODAY_ORDER.indexOf(r.group));
+        expect(at).toEqual([...at].sort((a, b) => a - b));
+        for (const r of rows) {
+          const c = clients.find((x) => x.id === r.key)!;
+          if (c.look.outcome === 'missed') expect(r.group).not.toBe('unchanged');
+        }
+      }),
+    );
+  });
+});
+
+describe('the sentences in other mornings', () => {
+  it('nobody needs the reader, and nothing changed', () => {
+    const v = view([clinic, { ...clinic, id: 'b', host: 'b.example' }]);
+    expect(v.headline.title).toBe(
+      'None of your 2 clients needs you this morning. 2 are unchanged.',
+    );
+    expect(v.headline.lead).toBe('Every client site was looked at, and nothing changed.');
+    expect(v.headline.actions).toEqual([]);
+  });
+
+  it('counts more than one, and joins two clauses without a comma', () => {
+    const v = view([
+      outfitter,
+      { ...outfitter, id: 'o2', host: 'o2.example' },
+      bakery,
+      roofing,
+      { ...roofing, id: 'r2', host: 'r2.example' },
+    ]);
+    expect(v.headline.title).toBe('2 of 5 clients need you this morning.');
+    expect(v.headline.lead).toMatch(/One client recovered and two were not checked\.$/);
+  });
+
+  it('says "today" after noon', () => {
+    expect(view([outfitter], '2026-12-28T13:00:00.000Z').headline.title).toContain(
+      'needs you today',
+    );
+  });
+
+  it('puts the longest-standing urgent change first', () => {
+    const older = {
+      ...outfitter,
+      id: 'o',
+      host: 'z.example',
+      open: { ...outfitter.open!, since: '2026-12-20T06:00:00.000Z' },
+    };
+    expect(view([outfitter, older]).table.rows[0]!.host).toBe('z.example');
+  });
+
+  it('with no client, says so and offers the way to add one', () => {
+    const v = view([]);
+    expect(v.headline.title).toBe('No client site is watched yet');
+    expect(v.headline.actions).toMatchObject([{ href: '/agency?view=clients', primary: true }]);
+    expect(v.table.rows).toEqual([]);
+  });
+});

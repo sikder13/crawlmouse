@@ -27,6 +27,7 @@ import { dashboardView } from './dashboard';
 import { proDashboardView } from './dashboard-pro';
 import { fixAccountPage } from './fix-account';
 import { integrationsView } from './integrations';
+import { proofReportsShell } from './proof-reports';
 import { reportsView } from './reports';
 import { seatsView } from './seats';
 import { deleteStepView, settingsNotYoursView, settingsView } from './settings';
@@ -111,6 +112,8 @@ const PAGES: Record<string, (seat: 'developer' | null) => ShellView | null> = {
     trialEndedView(ended, viewer(s, AFTER_TRIAL), { role: 'developer' })?.shell ?? null,
   'lib/v2/view/reports.ts reportsView': (s) =>
     reportsView(d, viewer(s), {}, '/reports', { role: 'developer' }).shell,
+  'lib/v2/view/proof-reports.ts proofReportsShell': (s) =>
+    proofReportsShell(d, viewer(s), 'developer'),
   'lib/v2/view/integrations.ts integrationsView': (s) =>
     integrationsView(d, viewer(s), null, 'developer').shell,
   'lib/v2/view/seats.ts seatsView': () => seatsView(d, viewer('developer')).shell,

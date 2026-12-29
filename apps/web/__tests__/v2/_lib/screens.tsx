@@ -113,6 +113,17 @@ import {
   type ClientReportsPreview,
 } from '../../../app/(v2-preview)/v2-preview/_preview/agency-reports';
 
+import {
+  proofListEmptyPreview,
+  proofListPreview,
+  proofReportPreview,
+  routingPreview,
+  todayPreview,
+} from '../../../app/(v2-preview)/v2-preview/_preview/boards';
+import { TodayBoard } from '../../../components/v2/screens/agency/TodayBoard';
+import { ProofListScreen } from '../../../components/v2/screens/reports-proof/ProofListScreen';
+import { ProofReportScreen } from '../../../components/v2/screens/reports-proof/ProofReportScreen';
+
 export const homeData = () => homePage(ALL_SHOWN);
 
 export const homeElement = () => <HomeScreen {...homePage(ALL_SHOWN)} />;
@@ -247,6 +258,22 @@ export const CC31_SEAT_ELEMENTS: Record<string, () => React.ReactElement> = {
       path,
       () => <InviteScreen data={INVITE_PREVIEWS[path]()} />,
     ]),
+  ),
+};
+
+/** Issue #647's screens, from the boards' fixtures. */
+export const BOARD_ELEMENTS: Record<string, () => React.ReactElement> = {
+  '/v2-preview/screens/agency/today': () => <TodayBoard data={todayPreview()} />,
+  '/v2-preview/screens/agency/today/none': () => <TodayBoard data={todayPreview([])} />,
+  '/v2-preview/screens/settings/integrations/agency': () => (
+    <IntegrationsScreen {...routingPreview()} />
+  ),
+  '/v2-preview/screens/reports/proof-list': () => <ProofListScreen data={proofListPreview()} />,
+  '/v2-preview/screens/reports/proof-list/none': () => (
+    <ProofListScreen data={proofListEmptyPreview()} />
+  ),
+  '/v2-preview/screens/reports/proof-report': () => (
+    <ProofReportScreen data={proofReportPreview()} />
   ),
 };
 

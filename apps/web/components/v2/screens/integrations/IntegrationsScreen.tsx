@@ -4,10 +4,13 @@ import { Heading } from '../../Heading';
 import { StatusPill } from '../../StatusPill';
 import type { Notice } from '../../../../lib/v2/copy/settings-notices';
 import type { IntegrationCardView, IntegrationsView } from '../../../../lib/v2/view/integrations';
+import type { ClientRoutingView } from '../../../../lib/v2/view/client-routing';
 import { AccountFrame } from '../account/AccountFrame';
 import { ActionControl } from '../account/ActionControl';
 import shared from '../account/AccountScreen.module.css';
+import { HeadlineCard } from '../dashboard-pro/ProDashboardScreen';
 import { NoticeLine } from '../settings/NoticeLine';
+import { ClientRoutingTable } from './ClientRoutingTable';
 import styles from './IntegrationsScreen.module.css';
 
 /**
@@ -46,14 +49,58 @@ function IntegrationCard({ card }: { card: IntegrationCardView }) {
   );
 }
 
+/**
+ * Settings › Integrations of an agency: where each client's alerts go, then the channel a client
+ * without its own uses (the account's Slack card), then what is coming.
+ */
+function AgencyIntegrations({
+  data,
+  notice,
+  routing,
+}: {
+  data: IntegrationsView;
+  notice: Notice | null;
+  routing: ClientRoutingView;
+}) {
+  const { headline, table, coming } = routing;
+  return (
+    // The agency rail has no Integrations entry to take the top bar's title from.
+    <AccountFrame shell={data.shell} title={data.title}>
+      <NoticeLine notice={notice} />
+      <HeadlineCard h={headline} />
+      <ClientRoutingTable table={table} />
+      {data.cards.map((card) => (
+        <IntegrationCard key={card.key} card={card} />
+      ))}
+      <Card as="section" className={styles.panel}>
+        <div className={styles.head}>
+          <div>
+            <Heading level={2} size="s" className={styles.h2}>
+              {coming.title}
+            </Heading>
+            <div className={styles.sub}>{coming.body}</div>
+          </div>
+          <div className={styles.state}>
+            <StatusPill state="neutral">{coming.label}</StatusPill>
+          </div>
+        </div>
+      </Card>
+    </AccountFrame>
+  );
+}
+
 /** Settings › Integrations: the account's connections, and what the last form did. */
 export function IntegrationsScreen({
   data,
   notice = null,
+  routing = null,
 }: {
   data: IntegrationsView;
   notice?: Notice | null;
+  /** An agency's per-client routing (issue #647); null on every other account, and while it is off. */
+  routing?: ClientRoutingView | null;
 }) {
+  if (routing) return <AgencyIntegrations data={data} notice={notice} routing={routing} />;
   return (
     <AccountFrame shell={data.shell}>
       <header className={shared.header}>

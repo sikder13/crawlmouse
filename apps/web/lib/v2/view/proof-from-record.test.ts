@@ -1,0 +1,142 @@
+/** Issue #647, the proof report and the reports list, worked out from the record they are given. */
+import { describe, expect, it } from 'vitest';
+import { DECEMBER_PROOF, LISTED_REPORTS } from '../board-fixtures/proof';
+import type { ShellView } from './account-shell';
+import { proofFromRecord, type ProofRecord } from './proof-from-record';
+import { proofListView, proofReportView } from './proof-reports';
+
+const shell = {} as ShellView;
+const from = (over: Partial<ProofRecord>) => proofFromRecord({ ...DECEMBER_PROOF, ...over });
+
+describe('the December report, from its fixture', () => {
+  const p = proofFromRecord(DECEMBER_PROOF);
+
+  it('says the board’s headline and where the site stands', () => {
+    expect(p.title).toBe(
+      'In December, example-outfitter.com went from B- to A- for AI readability, and 3 fixes were proven.',
+    );
+    expect(p.stands.rows).toEqual([
+      { label: 'Technical SEO', value: 'A- 88.1', note: 'was B 74.0 on Mon 30 Nov' },
+      { label: 'AI readability', value: 'A- 87.2', note: 'was B- 70.2 on Mon 30 Nov' },
+      { label: 'Watched', value: '27 of 28 days', note: null },
+    ]);
+  });
+
+  it('says what it did not measure, from the pages, the audits and the missed look', () => {
+    expect(p.notMeasured.join(' ')).toBe(
+      'The real crawlers’ own visits were not measured; access is from your robots.txt and from our test carrying each crawler’s name. 25 of 214 pages were watched daily; all 214 were read in the six full audits. Fri 25 Dec was not checked.',
+    );
+  });
+
+  it('lists fixes in the order they were proven, and draws each audit', () => {
+    expect(p.fixes.map((f) => f.proven)).toEqual(['Mon 14 Dec', 'Thu 17 Dec', 'Mon 21 Dec']);
+    expect(p.chart!.seo).toEqual([74, 76.4, 80.9, 82.3, 86.7, 88.1]);
+    expect(p.chart!.ai).toHaveLength(6);
+  });
+
+  it('pairs an incident with its recovery, and leaves one with none open', () => {
+    expect(p.incidents.map((i) => [i.started, i.lasted, i.state.label])).toEqual([
+      ['Wed 9 Dec, 06:00', '2 days', 'Recovered'],
+      ['Sun 27 Dec, 21:40', '10 hours so far', 'Still open'],
+    ]);
+  });
+});
+
+describe('what counts, and what does not', () => {
+  it('a fix whose latest re-check found it again is not proven', () => {
+    const back = { fix: 'fix-1', at: '2026-12-28T06:00:00.000Z', resolved: false, measured: '40' };
+    const p = from({ rechecks: [...DECEMBER_PROOF.rechecks, back] });
+    expect(p.fixes.map((f) => f.key)).toEqual(['fix-2', 'fix-3']);
+    expect(p.title).toContain('2 fixes were proven');
+  });
+
+  it('a re-check outside the period proves nothing in it', () => {
+    const rechecks = DECEMBER_PROOF.rechecks.map((c) => ({ ...c, at: '2027-01-04T06:00:00.000Z' }));
+    expect(from({ rechecks }).fixes).toEqual([]);
+    expect(from({ rechecks }).title).toMatch(/and no fix was proven\.$/);
+  });
+
+  it('an incident over before the period, or opened after it, is not in it', () => {
+    const events: ProofRecord['events'] = [
+      { kind: 'incident', incident: 'a', at: '2026-11-10T06:00:00.000Z', what: 'a', verdicts: [] },
+      { kind: 'recovery', incident: 'a', at: '2026-11-12T06:00:00.000Z' },
+      { kind: 'incident', incident: 'b', at: '2026-11-28T06:00:00.000Z', what: 'b', verdicts: [] },
+      { kind: 'recovery', incident: 'b', at: '2026-12-02T06:00:00.000Z' },
+      { kind: 'incident', incident: 'c', at: '2027-01-02T06:00:00.000Z', what: 'c', verdicts: [] },
+    ];
+    expect(from({ events }).incidents.map((i) => i.key)).toEqual(['b']);
+  });
+
+  it('compares with the last audit before the period and no earlier one', () => {
+    const old = { ...DECEMBER_PROOF.audits[0]!, at: '2026-11-02T06:00:00.000Z' };
+    const p = from({ audits: [old, ...DECEMBER_PROOF.audits] });
+    expect(p.chart!.labels).toHaveLength(6);
+    expect(p.notMeasured[1]).toContain('six full audits');
+  });
+
+  it('with one audit there is no change to draw or to claim', () => {
+    const p = from({ audits: DECEMBER_PROOF.audits.slice(-1) });
+    expect(p.chart).toBeNull();
+    expect(p.title).toMatch(
+      /^In December, example-outfitter\.com was graded A- for AI readability/,
+    );
+    expect(p.stands.rows[0]!.note).toBeNull();
+  });
+
+  it('a withheld grade is said to be missing, not carried as zero', () => {
+    const audits = DECEMBER_PROOF.audits.map((a) => ({ ...a, aiReadability: null }));
+    const p = from({ audits });
+    expect(p.stands.rows[1]!.value).toBe('not graded');
+    expect(p.title).toContain('was not graded for AI readability');
+    expect(p.chart!.ai.every((v) => v === null)).toBe(true);
+  });
+
+  it('a period over two months is named by its days', () => {
+    const p = from({
+      period: { from: '2026-12-10T00:00:00.000Z', to: '2027-01-09T08:00:00.000Z' },
+    });
+    expect(p.title).toMatch(/^From 10 Dec to 9 Jan, /);
+  });
+});
+
+describe('the reports list', () => {
+  const v = proofListView(LISTED_REPORTS, DECEMBER_PROOF, shell, 'UTC');
+
+  it('says the board’s headline and lead, and its two buttons', () => {
+    expect(v.headline.title).toBe('The December proof report for example-outfitter.com is ready.');
+    expect(v.headline.lead).toBe(
+      'It covers Tue 1 Dec to Mon 28 Dec: 2 grades, 3 fixes proven, 2 incidents and what was watched.',
+    );
+    expect(v.headline.actions.map((a) => [a.label, a.primary])).toEqual([
+      ['Open the December report', true],
+      ['Make a report now', false],
+    ]);
+  });
+
+  it('gives each proof report its site, period and day made, newest first, and lists one audit', () => {
+    expect(v.rows[0]).toMatchObject({
+      report: 'Proof report',
+      host: 'example-outfitter.com',
+      period: 'Tue 1 Dec to Mon 28 Dec',
+      made: 'Mon 28 Dec',
+    });
+    const proofs = v.rows.filter((r) => r.kind === 'proof');
+    expect(proofs.length).toBeGreaterThan(1);
+    for (const r of proofs) {
+      expect(r.host).not.toBe('');
+      expect(r.period).toMatch(/^\w{3} \d+ \w{3} to \w{3} \d+ \w{3}$/);
+      expect(r.made).toMatch(/^\w{3} \d+ \w{3}$/);
+    }
+    expect(v.rows.filter((r) => r.kind === 'audit')).toHaveLength(1);
+  });
+
+  it('before the first report, making one is the primary action', () => {
+    const none = proofListView([], null, shell, 'UTC');
+    expect(none.headline.actions).toMatchObject([{ label: 'Make a report now', primary: true }]);
+  });
+
+  it('the report’s page stands its headline beside where the site stands', () => {
+    const page = proofReportView(DECEMBER_PROOF, shell);
+    expect(page.headline.evidence!.title).toBe('Where it stands');
+  });
+});

@@ -1,0 +1,147 @@
+/** Issue #647's four screens as drawn from their fixtures: tables, sections, controls and words. */
+import { JSDOM } from 'jsdom';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import { PREVIEWS } from '../../app/(v2-preview)/v2-preview/_preview/registry';
+import { BOARD_ELEMENTS } from './_lib/screens';
+
+const TODAY = '/v2-preview/screens/agency/today';
+const ROUTING = '/v2-preview/screens/settings/integrations/agency';
+const LIST = '/v2-preview/screens/reports/proof-list';
+const REPORT = '/v2-preview/screens/reports/proof-report';
+
+const main = (path: string) =>
+  new JSDOM(renderToStaticMarkup(BOARD_ELEMENTS[path]!())).window.document.querySelector('main')!;
+const text = (el: Element) => (el.textContent ?? '').replace(/\s+/g, ' ').trim();
+const table = (root: Element, label: string) => root.querySelector(`table[aria-label="${label}"]`)!;
+const columns = (t: Element) => [...t.querySelectorAll('thead th')].map(text);
+const headings = (root: Element) => [...root.querySelectorAll('h2')].map(text);
+
+describe('the Today board', () => {
+  it('is one table with the board’s columns and a row for each client', () => {
+    const t = table(main(TODAY), 'Clients today');
+    expect(columns(t).slice(0, 5)).toEqual([
+      'Client site',
+      'Result',
+      'What changed',
+      'Since',
+      'Who was told',
+    ]);
+    expect(t.querySelectorAll('tbody tr')).toHaveLength(12);
+  });
+
+  it('draws each result as a glyph with its word, a missed look as not checked', () => {
+    const rows = [...table(main(TODAY), 'Clients today').querySelectorAll('tbody tr')];
+    for (const r of rows) expect(r.querySelector('[data-v2-pill] svg')).not.toBeNull();
+    const roofing = rows.find((r) => text(r).includes('example-roofing.com'))!;
+    expect(roofing.querySelector('[data-v2-pill]')!.getAttribute('data-v2-pill')).toBe(
+      'unverified',
+    );
+    expect(text(roofing)).not.toContain('Unchanged');
+  });
+
+  it('ends with what clients are told', () => {
+    expect(text(main(TODAY))).toContain(
+      'Clients are told nothing unless you turn on client alerts for that site. A missed look is shown as not checked, never as unchanged.',
+    );
+  });
+});
+
+describe('per-client routing', () => {
+  it('is a table of every client, with the default channel and what is coming under it', () => {
+    const root = main(ROUTING);
+    const t = table(root, 'Where each client’s alerts go');
+    expect(columns(t).slice(0, 4)).toEqual([
+      'Client site',
+      'Slack channel',
+      'Webhook',
+      'Client contact',
+    ]);
+    expect(t.querySelectorAll('tbody tr')).toHaveLength(12);
+    expect(headings(root).slice(0, 2)).toEqual([
+      'Where each client’s alerts go',
+      'Your default channel',
+    ]);
+    expect(text(root)).toContain('Connected');
+    expect(text(root)).toContain('Send a test');
+    expect(text(root)).toContain('Coming soon');
+  });
+
+  it('saves no route: every row’s control is disabled and the table holds no form or link', () => {
+    const t = table(main(ROUTING), 'Where each client’s alerts go');
+    expect(t.querySelectorAll('form, input, a')).toHaveLength(0);
+    const buttons = [...t.querySelectorAll('button')];
+    expect(buttons).toHaveLength(12);
+    expect(buttons.every((b) => b.disabled)).toBe(true);
+  });
+
+  it('the page’s button goes to a client with no route', () => {
+    const root = main(ROUTING);
+    const id = root.querySelector('[data-v2-primary]')!.getAttribute('href')!.slice(1);
+    expect(text(root.querySelector(`#${id}`)!.closest('tr')!)).toContain('your default channel');
+  });
+});
+
+describe('the reports list', () => {
+  it('is a table with the board’s columns', () => {
+    const t = table(main(LIST), 'Reports');
+    expect(columns(t)).toEqual(['Report', 'Site', 'Period', 'Made', 'Open / PDF']);
+    expect(text(t.querySelector('tbody tr')!)).toMatch(
+      /Proof report.*example-outfitter\.com.*Tue 1 Dec to Mon 28 Dec.*Mon 28 Dec/,
+    );
+  });
+
+  it('a control whose page or file is not built is disabled, never a link to nowhere', () => {
+    const t = table(main(LIST), 'Reports');
+    expect([...t.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual([
+      '/reports/example-outfitter-december',
+    ]);
+    expect([...t.querySelectorAll('button')].every((b) => b.disabled)).toBe(true);
+  });
+});
+
+describe('the proof report', () => {
+  it('has its five sections, in order', () => {
+    expect(headings(main(REPORT))).toEqual([
+      'Where it stands',
+      'Grades over the period',
+      'Fixes proven this month',
+      'Incidents and recoveries',
+      'What this report did not measure',
+    ]);
+  });
+
+  it('lists fixes and incidents as tables', () => {
+    const root = main(REPORT);
+    expect(columns(table(root, 'Fixes proven this month'))).toEqual([
+      'Fix',
+      'Before',
+      'After',
+      'Proven',
+    ]);
+    expect(columns(table(root, 'Incidents and recoveries'))).toEqual([
+      'Started',
+      'What happened',
+      'Lasted',
+      'State',
+    ]);
+  });
+});
+
+describe.each(Object.keys(BOARD_ELEMENTS))('%s', (path) => {
+  it('has the orange elements the registry says, and one h1', () => {
+    const root = main(path);
+    const orange = PREVIEWS.find((p) => p.path === path)!.orange ?? 1;
+    expect(root.querySelectorAll('[data-v2-primary]')).toHaveLength(orange);
+    expect(root.querySelectorAll('h1')).toHaveLength(1);
+  });
+
+  it('never offers to send anything to a developer', () => {
+    expect(renderToStaticMarkup(BOARD_ELEMENTS[path]!())).not.toMatch(/developer/i);
+  });
+
+  it('names the zone of the times it shows', () => {
+    const root = main(path);
+    if (/\d{2}:\d{2}/.test(text(root))) expect(text(root)).toMatch(/times (?:are )?in UTC/i);
+  });
+});

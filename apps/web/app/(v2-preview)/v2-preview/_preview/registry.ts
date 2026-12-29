@@ -484,6 +484,31 @@ export const PREVIEWS: PreviewEntry[] = [
     name: 'Client reports, below Agency',
     kind: 'screen',
   },
+  // Issue #647, from the boards' fixtures: the Today board and per-client routing (V2_AGENCY_TODAY),
+  // the reports list and a proof report (V2_PROOF_REPORTS_V1). A proof report asks nothing.
+  { path: '/v2-preview/screens/agency/today', name: 'Agency, Today', kind: 'screen' },
+  {
+    path: '/v2-preview/screens/agency/today/none',
+    name: 'Agency, Today, no client',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/settings/integrations/agency',
+    name: 'Settings, Integrations, an agency’s client routes',
+    kind: 'screen',
+  },
+  { path: '/v2-preview/screens/reports/proof-list', name: 'Proof reports', kind: 'screen' },
+  {
+    path: '/v2-preview/screens/reports/proof-list/none',
+    name: 'Proof reports, none yet',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/reports/proof-report',
+    name: 'Proof report',
+    kind: 'screen',
+    orange: 0,
+  },
   { path: '/v2-preview/screens/map', name: 'Final-LinkMap', kind: 'screen' },
   { path: '/v2-preview/screens/map/all', name: 'Link map, every page', kind: 'screen' },
   // No fix to open from any page: the keep bar's button is the orange element.

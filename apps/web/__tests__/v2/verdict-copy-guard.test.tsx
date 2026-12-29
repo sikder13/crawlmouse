@@ -13,6 +13,7 @@ import { accessView } from '../../lib/v2/view/segment/access';
 import type { SegmentKey } from '../../lib/v2/view/segment/frame';
 import {
   ACCOUNT_ELEMENTS,
+  BOARD_ELEMENTS,
   CC27_ELEMENTS,
   CC31_ELEMENTS,
   SEGMENT_VARIANTS,
@@ -185,11 +186,17 @@ describe('verdict copy guard', () => {
         ...Object.keys(ACCOUNT_ELEMENTS),
         ...Object.keys(CC27_ELEMENTS),
         ...Object.keys(CC31_ELEMENTS),
+        ...Object.keys(BOARD_ELEMENTS),
       ].sort(),
     );
   });
 
-  const accountElements = { ...ACCOUNT_ELEMENTS, ...CC27_ELEMENTS, ...CC31_ELEMENTS };
+  const accountElements = {
+    ...ACCOUNT_ELEMENTS,
+    ...CC27_ELEMENTS,
+    ...CC31_ELEMENTS,
+    ...BOARD_ELEMENTS,
+  };
   it.each(Object.keys(accountElements))(
     '%s: "blocked" only beside a blocking verdict, in what is seen and what is heard',
     (path) => {
