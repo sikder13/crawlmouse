@@ -269,7 +269,8 @@ export function postgrestOver(pg: PGlite, options: PostgrestOptions = {}): Supab
       },
       like(column: string, pattern: string) {
         calls.push(['like', column, pattern]);
-        where.push(`${ident(column)} like ${param(pattern)}`);
+        // Quoted, so a column named as a keyword (`changes.where`) filters.
+        where.push(`"${ident(column)}" like ${param(pattern)}`);
         return filters;
       },
       /**

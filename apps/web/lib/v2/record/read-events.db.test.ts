@@ -80,41 +80,104 @@ describe('recordEvent', () => {
     expect(await w.changes()).toHaveLength(2);
   });
 
-  it('keys a robots.txt event on site, crawler, both texts and UTC date, not on its look', async () => {
-    const looks = supabaseLookStore(w.sb);
+  describe('of a robots.txt change', () => {
     const [a, b] = ['a'.repeat(64), 'b'.repeat(64)];
-    let n = 0;
+    const block = { from: a, to: b, readAt: null };
+    const undo = { from: b, to: a, readAt: null };
+    let n: number;
+    beforeEach(() => void (n = 0));
     /**
      * Seen by a look of its own each time, and at a `where` of its own, which both of the table's
      * unique indexes hold: only the event's id can make it the same one.
      */
-    const seen = async (over: Partial<LookEvent> = {}) =>
+    const seen = async (over: Partial<LookEvent> = {}, sb = w.sb) =>
       recordEvent(
-        w.sb,
+        sb,
         event({
-          lookId: await looks.openManual(w.siteId, NOW.toISOString()),
+          lookId: await supabaseLookStore(w.sb).openManual(w.siteId, NOW.toISOString()),
           subject: 'crawler_access',
           where: `robots.txt, read ${(n += 1)}`,
           ua: 'GPTBot',
-          robots: { from: a, to: b },
+          robots: block,
           detectedAt: '2026-12-29T00:00:00.000Z',
           ...over,
         }),
       );
-    expect(await seen()).toBe(true);
-    expect(await seen({ detectedAt: '2026-12-29T23:59:59.999Z' })).toBe(false);
-    expect(await seen({ detectedAt: '2026-12-30T00:00:00.000Z' })).toBe(true);
-    expect(await seen({ ua: 'ClaudeBot' })).toBe(true);
-    expect(await seen({ ua: null })).toBe(true);
-    expect(await seen({ robots: { from: b, to: a } })).toBe(true);
-    expect(await seen({ robots: { from: a, to: 'c'.repeat(64) } })).toBe(true);
-    const [other] = await w.rows(
-      `insert into public.sites (account_id, host) values ($1, 'other.lab.crawlmouse.com')
-       returning id`,
-      [w.accountId],
+    const hour = (h: number) => `2026-12-29T${String(h).padStart(2, '0')}:37:00.000Z`;
+    const otherSite = async () =>
+      (
+        await w.rows(
+          `insert into public.sites (account_id, host) values ($1, 'other.lab.crawlmouse.com')
+           returning id`,
+          [w.accountId],
+        )
+      )[0]!.id as string;
+
+    it('keys it on site, crawler, both texts and UTC date, not on its look', async () => {
+      expect(await seen()).toBe(true);
+      expect(await seen({ detectedAt: '2026-12-29T23:59:59.999Z' })).toBe(false);
+      expect(await seen({ detectedAt: '2026-12-30T00:00:00.000Z' })).toBe(true);
+      expect(await seen({ ua: 'ClaudeBot' })).toBe(true);
+      expect(await seen({ ua: null })).toBe(true);
+      expect(await seen({ robots: undo })).toBe(true);
+      expect(await seen({ robots: { ...block, to: 'c'.repeat(64) } })).toBe(true);
+      expect(await seen({ siteId: await otherSite() })).toBe(true);
+      expect(await w.changes()).toHaveLength(6);
+    });
+
+    it('keys it on the last event too: a block, its undo and the block again are three', async () => {
+      expect(await seen({ detectedAt: hour(1) })).toBe(true);
+      expect(await seen({ detectedAt: hour(2), robots: undo })).toBe(true);
+      expect(await seen({ detectedAt: hour(3) })).toBe(true);
+      // The third again, by another look: it is the last event now.
+      expect(await seen({ detectedAt: hour(4) })).toBe(false);
+      const rows = await w.changes();
+      expect(rows.map((c) => (c.detected_at as Date).toISOString())).toEqual([1, 2, 3].map(hour));
+      expect(new Set(rows.map((c) => c.id)).size).toBe(3);
+    });
+
+    it('takes no other site, crawler or kind of event for the last one', async () => {
+      const site = await otherSite();
+      expect(await seen({ detectedAt: hour(1) })).toBe(true);
+      expect(await seen({ detectedAt: hour(2), robots: undo, siteId: site })).toBe(true);
+      expect(await seen({ detectedAt: hour(2), robots: undo, ua: 'ClaudeBot' })).toBe(true);
+      // The daily look's crawler test, and a watched page.
+      const page = { detectedAt: hour(3), robots: undefined, where: '/' };
+      expect(await seen({ ...page })).toBe(true);
+      expect(await seen({ ...page, subject: 'page_state', ua: null })).toBe(true);
+      expect(await seen({ detectedAt: hour(4) })).toBe(false);
+    });
+
+    it('takes it for a new one when the old text was read after the last event', async () => {
+      expect(await seen({ detectedAt: hour(2) })).toBe(true);
+      const again = (readAt: string) => seen({ detectedAt: hour(4), robots: { ...block, readAt } });
+      expect(await again(hour(1))).toBe(false);
+      expect(await again(hour(3))).toBe(true);
+      expect(await w.changes()).toHaveLength(2);
+    });
+
+    it.each([
+      ['every crawler', null, 'GPTBot'],
+      ['one crawler', 'GPTBot', null],
+    ])(
+      'takes it for a new one when %s was blocked and an event under the other name came after',
+      async (_of, ua, between) => {
+        expect(await seen({ detectedAt: hour(1), ua })).toBe(true);
+        expect(
+          await seen({ detectedAt: hour(2), ua: between, robots: { ...undo, to: 'c'.repeat(64) } }),
+        ).toBe(true);
+        expect(await seen({ detectedAt: hour(3), ua })).toBe(true);
+        expect(await seen({ detectedAt: hour(4), ua })).toBe(false);
+        expect(await w.changes()).toHaveLength(3);
+      },
     );
-    expect(await seen({ siteId: other!.id as string })).toBe(true);
-    expect(await w.changes()).toHaveLength(6);
+
+    it('writes it once when its step runs again past midnight', async () => {
+      const once = { lookId, where: 'robots.txt, 23:00 UTC read' };
+      expect(await seen({ ...once, detectedAt: '2026-12-29T23:59:59.000Z' })).toBe(true);
+      expect(await seen({ ...once, detectedAt: '2026-12-30T00:00:01.000Z' })).toBe(false);
+      expect(await w.changes()).toHaveLength(1);
+    });
   });
 
   it('refuses a row the readers would refuse, before it is stored', async () => {

@@ -18,7 +18,7 @@ import type { safeFetch } from '@crawlmouse/engine/v2/pipeline';
 import { effectiveTier } from '../../entitlement-v2';
 import { clockFromAccountRow } from '../pipeline/account-clock';
 import type { LookEvent } from '../record/record-event';
-import { utcDay, type LookStore, type RobotsRead } from './look-store';
+import { lastReadAt, utcDay, type LookStore, type RobotsBaseline } from './look-store';
 import { inLists } from './paged';
 import { diffRobots, fetchRobots, robotsChanges, type RobotsAnswer } from './robots-hourly';
 import { SENTINEL_PAGE, type SentinelStore, type WatchableSite } from './sentinel-work';
@@ -61,12 +61,12 @@ export async function lookable(gate: LookGate, site: WatchableSite): Promise<boo
 export async function recordRobots(
   record: (event: LookEvent) => Promise<boolean>,
   answer: RobotsAnswer,
-  last: RobotsRead | null,
+  last: RobotsBaseline | null,
   look: Pick<LookEvent, 'siteId' | 'lookId' | 'source' | 'detectedAt' | 'where'>,
 ): Promise<number> {
   if (!answer.read || last === null || answer.contentHash === last.contentHash) return 0;
   const changes = robotsChanges(diffRobots(last.body, answer.body));
-  const robots = { from: last.contentHash, to: answer.contentHash };
+  const robots = { from: last.contentHash, to: answer.contentHash, readAt: last.readAt };
   for (const c of changes) {
     await record({ ...look, ...c, subject: 'crawler_access', pagesAffected: 0, robots });
   }
@@ -113,7 +113,7 @@ export function robotsWork(deps: RobotsDeps) {
       const at = new Date(deps.now()).toISOString();
       const last =
         had && had.contentHash !== null
-          ? { contentHash: had.contentHash, body: had.body ?? '' }
+          ? { contentHash: had.contentHash, body: had.body ?? '', readAt: lastReadAt(had) }
           : await deps.looks.robotsLast(siteId, day);
       const lookId = had?.id ?? (await deps.looks.openRobotsDay(siteId, day, at, last));
 

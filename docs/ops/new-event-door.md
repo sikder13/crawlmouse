@@ -54,11 +54,28 @@ null, "How it was seen" is left out.
 A manual look compares robots.txt with the last hourly read and does not store what it read. A change it
 finds is therefore found again by the next hourly read.
 
-## One robots.txt event per transition per UTC day
+## One robots.txt event per transition
 
 A robots.txt event's id is made from the site, the crawler, the hash of the old text, the hash of the new
-text and the UTC date it was detected on (issue #657). Two looks that see the same transition on one UTC
-day record one event, under the look that recorded it first; the other look still ends as `changed`. The
-change back is another transition, and so another event, as is the same transition on another UTC date.
-A transition that happens, is undone and happens again within one UTC day has the same key both times, so
-its second time is not recorded.
+text, the UTC date it was detected on, and the id of the last robots.txt event of that site and crawler,
+or none for the first (issue #657). The last event is the latest by `detected_at`, then by `id`.
+
+- **Two looks that see the same transition on one UTC day record one event**, under the look that
+  recorded it first. The other look still ends as `changed`. Looks that race read the same last event, so
+  they make the same id and the second insert is refused.
+- **A block, its undo and the same block again on one UTC day are three events.** The second block comes
+  after the undo, so its id is another one. The same transition on another UTC date is a new event too.
+
+A look can also find a transition that is already the last event: the hourly read after a manual look,
+or a step that runs again. `recordEvent` knows it by making the last event's id again from this
+transition, and writes nothing. It takes the transition for a new one when a stored row says the rules
+changed back in between:
+
+- the hourly reads read the old text after that event (`finished_at` of the day's row, used only when
+  the row shows that its latest read did not fail); or
+- a later robots.txt event speaks of this crawler under the other `ua`: one that names no crawler is
+  about every crawler.
+
+A change that a manual look records and that is undone before the next hourly read leaves no event for
+the undo: that read finds the text it already had. The next block is recorded, unless a failed read leaves
+it unknown when the old text was last read; the record then already ends on the first block.
