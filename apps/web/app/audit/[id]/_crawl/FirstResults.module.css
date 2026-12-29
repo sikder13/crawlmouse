@@ -1,0 +1,166 @@
+/* The first results and the email request of a long audit (S-643), over the running audit's map, in the
+   running screen's palette (CrawlScreen.module.css). */
+
+.slot {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 0 clamp(16px, 3vw, 44px);
+}
+
+.slot:not(:empty) {
+  padding-top: 16px;
+  padding-bottom: 20px;
+}
+
+/* One email form on the screen: while the request is drawn, the running screen's own ask is not. */
+.slot:has([data-v2-long-audit]) ~ div section:has(form[aria-label='Email me the result']) {
+  display: none;
+}
+
+.card,
+.prompt {
+  min-width: 0;
+  border: 1px solid var(--v2-m2-line2);
+  border-radius: 8px;
+  background: var(--v2-m2-s1);
+}
+
+.card {
+  padding: 16px 24px;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 20px;
+  margin-bottom: 8px;
+}
+
+.title {
+  margin: 0;
+  font-weight: 600;
+  font-size: 17px;
+  line-height: 1.3;
+  color: var(--v2-m2-fg);
+}
+
+.from {
+  margin: 0;
+  font-size: 13px;
+  color: var(--v2-m2-mut);
+}
+
+/* The evidence label of VerdictCell, in a column of its own. */
+.evidence {
+  display: inline-flex;
+  align-items: center;
+  height: var(--v2-pill-h);
+  padding: 0 7px;
+  border: 1px solid var(--v2-line);
+  border-radius: var(--v2-radius-pill);
+  font-size: var(--v2-text-micro);
+  color: var(--v2-mut);
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px 24px;
+  margin: 16px 0 0;
+}
+
+.facts dt {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--v2-m2-fg);
+}
+
+.facts dd {
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--v2-m2-fg2);
+}
+
+.prompt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding: 16px 24px;
+}
+
+.promptWords {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.lead {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--v2-m2-fg);
+  overflow-wrap: anywhere;
+}
+
+.lead:focus-visible {
+  outline: 2px solid var(--v2-m2-fg);
+  outline-offset: 2px;
+}
+
+.does {
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--v2-m2-fg2);
+}
+
+.form {
+  flex: 0 1 440px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.field {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.field input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.error {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--v2-m2-bad);
+}
+
+.error:empty {
+  margin: 0;
+}
+
+@media (max-width: 700px) {
+  .card,
+  .prompt {
+    padding: 16px;
+  }
+
+  .facts {
+    grid-template-columns: 1fr;
+  }
+
+  .form {
+    flex: 1 1 100%;
+  }
+}

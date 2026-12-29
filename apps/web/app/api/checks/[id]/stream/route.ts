@@ -1,6 +1,7 @@
 import { supabaseServer } from '@/lib/supabase/server';
 import { checksPublicEnabled } from '@/lib/auth/flags';
 import type { Viewer } from '@/lib/v2/pipeline/public';
+import { runningFirstResultsFor } from '@/lib/v2/sprint-flags';
 import { checkRouteDeps } from '../_lib/deps';
 import { serveStream } from './serve';
 
@@ -18,5 +19,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   } = await sb.auth.getUser();
   const viewer: Viewer = { userId: user?.id ?? null };
   const { id } = await params;
-  return serveStream(req, id, viewer, checkRouteDeps(sb, viewer));
+  return serveStream(req, id, viewer, {
+    ...checkRouteDeps(sb, viewer),
+    firstResults: runningFirstResultsFor(viewer.userId),
+  });
 }

@@ -10,6 +10,7 @@ import type { EdgeRead } from '../../../../lib/v2/pipeline/load';
 import type { FixRead } from '../../../../lib/v2/pipeline/load-fixes';
 import { readableCheck, type CheckRead } from '../../../../lib/v2/pipeline/public';
 import { requestAccess } from '../../../../lib/v2/pipeline/public-deps';
+import { runningFirstResultsFor } from '../../../../lib/v2/sprint-flags';
 
 /**
  * Whether `id` names a v2 check the request's viewer may read: `readableCheck`, which reads the
@@ -30,7 +31,10 @@ export async function isReadableAudit(id: string): Promise<boolean> {
 export const readAudit = cache(
   async (id: string, edges: EdgeRead, fixes: FixRead = 'all'): Promise<CheckRead | null> => {
     const { deps, viewer } = await requestAccess();
-    return loadCheckFor(deps, id, viewer, edges, fixes);
+    const read = await loadCheckFor(deps, id, viewer, edges, fixes);
+    return read?.state === 'waiting' && runningFirstResultsFor(viewer.userId)
+      ? { ...read, firstResults: true }
+      : read;
   },
 );
 
