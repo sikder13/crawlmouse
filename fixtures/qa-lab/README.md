@@ -265,3 +265,17 @@ curl -s -o /dev/null -A "CrawlmouseBot/1.0 (+https://crawlmouse.com/bot)" -w "%{
 - **The figures** are read through the engine's own extractor, page classifier, render reader, Readable point and rendered-template detector in `scripts/qa/text-drop-lab.test.ts`.
 
 **Domain.** Add the host to the Vercel project `crawlmouse-qa-lab` before it answers, as with `fixme`.
+
+## The robots-flip lab
+
+`robots-flip.lab.crawlmouse.com` is served by `api/robots-flip.mjs`: a home page, an about page,
+a visit page and a sitemap. Its robots.txt blocks OAI-SearchBot in odd UTC hours and allows it in even
+ones. Every other crawler is allowed throughout, and nothing but robots.txt changes between hours.
+Every answer carries `cache-control: no-store`. Its tests are `scripts/qa/robots-flip-lab.test.ts`.
+
+**Domain.** Add the host to the Vercel project `crawlmouse-qa-lab` before it answers, as with
+`text-drop`. This host is for staging tests only.
+
+```bash
+curl -sS https://robots-flip.lab.crawlmouse.com/robots.txt
+```
