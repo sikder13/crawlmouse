@@ -35,6 +35,8 @@ export const spreadMs = (siteId: string): number =>
   createHash('sha256').update(`sentinel-spread:${siteId}`).digest().readUInt32BE(0) % SPREAD_MS;
 
 export type SentinelWatch = { siteId: string; day: string };
+/** The stored daily look a batch belongs to (issue #641); absent while the monitoring engine is off. */
+type StoredLook = { siteId: string; lookId: string; n: number };
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -44,10 +46,11 @@ export interface SentinelSteps {
     siteId: string,
     day: string,
     n: number,
-  ): Promise<{ skip: string } | { batchId: string; baseline: string }>;
+  ): Promise<{ skip: string } | { batchId: string; baseline: string; look?: StoredLook }>;
   result(
     baseline: string,
     batchId: string,
+    look?: StoredLook,
   ): Promise<{ status: 'running' | 'failed' } | { status: 'done'; moved: number }>;
   request(siteId: string, day: string): Promise<{ skip: string } | { checkId: string }>;
 }
@@ -84,10 +87,14 @@ export function createSentinelWatchFn(work: SentinelSteps, env: Env = process.en
           sized(`look-${n}`, await work.look(siteId, day, n)),
         );
         if ('skip' in posted) return null;
+        const batch = [posted.baseline, posted.batchId] as const;
         for (let p = 1; p <= LOOK_POLLS_S.length; p++) {
           await step.sleep(`wait-${n}-${p}`, LOOK_POLLS_S[p - 1]! * 1000);
           const read = await step.run(`result-${n}-${p}`, async () =>
-            sized(`result-${n}-${p}`, await work.result(posted.baseline, posted.batchId)),
+            sized(
+              `result-${n}-${p}`,
+              await (posted.look ? work.result(...batch, posted.look) : work.result(...batch)),
+            ),
           );
           if (read.status === 'done') return read.moved;
           if (read.status === 'failed') return null;

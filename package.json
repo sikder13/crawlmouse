@@ -9,6 +9,7 @@
     "test": "turbo run test --concurrency=2",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
+    "prepush": "bash scripts/prepush.sh",
     "smoke": "tsx scripts/smoke-crawl.ts",
     "backtest": "tsx scripts/backtest-engine.ts",
     "golive:check": "pnpm --filter @crawlmouse/scripts golive:check --",

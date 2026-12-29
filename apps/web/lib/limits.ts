@@ -26,6 +26,9 @@ export const DOMAIN_AUDITS_PER_HOUR = 5; // free/anon: lets a user re-check thei
 export const GLOBAL_AUDITS_PER_DAY = 5000;
 /** The `rate_limits` bucket that counts every check start against GLOBAL_AUDITS_PER_DAY. */
 export const GLOBAL_AUDITS_BUCKET = 'global:audits:day';
+// Issue #641: robots.txt reads and manual looks over all sites in an hour. Apart from the ceiling above
+// on purpose: hourly reads of a few hundred sites would use up the day's audits.
+export const GLOBAL_LOOKS_PER_HOUR = 5000;
 // Sign-in emails per IP: a backstop, not the main protection (CTO note 189, owner-approved §5).
 // Offices, agencies, co-working spaces and CGNAT put many people behind one address; 5 refused them.
 export const MAGIC_LINK_PER_IP_PER_HOUR = 30;

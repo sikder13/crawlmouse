@@ -56,6 +56,103 @@ env:
   TURBO_TELEMETRY_DISABLED: '1'
 
 jobs:
+  # Fail-fast gate: runs prettier on changed files, lint, typecheck, generated-spec diff check,
+  # and gitleaks in one job, stopping at the first failure. Every other job waits for preflight so
+  # a style, lint, type, spec, or secret failure does not burn runner minutes on downstream suites.
+  preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      # renovate: datasource=docker depName=ghcr.io/gitleaks/gitleaks
+      GITLEAKS_IMAGE: ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+    steps:
+      # A full-history checkout (fetch-depth: 0) can take longer than a shallow one, and now and then its git fetch stalls.
+      # The first attempt gets three minutes; if it fails or times out, the workspace is cleared and
+      # the checkout runs once more, also with three minutes. A second failure fails the job.
+      - name: Checkout
+        id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 3
+        continue-on-error: true
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # Outside a container the runner stops the step's own processes on a timeout; the cleanup
+      # still stops any checkout or git process left behind, and empties the workspace.
+      - name: Clear the failed checkout
+        if: steps.checkout.outcome == 'failure'
+        timeout-minutes: 1
+        run: |
+          set -euo pipefail
+          for dir in /proc/[0-9]*; do
+            cmd=$(tr '\0' ' ' 2>/dev/null < "$dir/cmdline") || continue
+            case "$cmd" in
+              */actions/checkout/*/dist/index.js*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
+            esac
+          done
+          for dir in /proc/[0-9]*; do
+            comm=$(cat "$dir/comm" 2>/dev/null) || continue
+            case "$comm" in
+              git | git-*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
+            esac
+          done
+          find "$GITHUB_WORKSPACE" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+          rm -f "$RUNNER_TEMP"/git-credentials-*.config
+      - name: Retry checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 3
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Prettier (changed files)
+        env:
+          PUSH_BEFORE: ${{ github.event.before }}
+          REF: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+          if [ "$REF" = "refs/heads/main" ]; then
+            base="$PUSH_BEFORE"
+          else
+            base="$(git merge-base origin/main HEAD)"
+          fi
+          # A first push to main reports an all-zero "before"; fall back to the parent commit.
+          if ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
+            base="$(git rev-parse HEAD^)"
+          fi
+          echo "Comparing against ${base}"
+          # quotePath=false: non-ASCII names come out raw, not quoted, so Prettier can find them.
+          mapfile -t files < <(git -c core.quotePath=false diff --name-only --diff-filter=ACMR "$base" HEAD)
+          echo "${#files[@]} changed file(s)"
+          if [ "${#files[@]}" -eq 0 ]; then exit 0; fi
+          pnpm exec prettier --check --ignore-unknown --no-error-on-unmatched-pattern -- "${files[@]}"
+      - name: Lint
+        run: pnpm lint
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Generated specs
+        run: bash scripts/check-specs.sh
+      - name: Gitleaks
+        run: |
+          set -uo pipefail
+          docker run --rm -v "$PWD:/repo" -w /repo \
+            -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo \
+            "$GITLEAKS_IMAGE" git --redact --verbose --no-banner --exit-code 1 /repo 2>&1 \
+            | sed -E 's/\x1b\[[0-9;]*m//g' | tee "$RUNNER_TEMP/gitleaks.log"
+          status=${PIPESTATUS[0]}
+          scanned=$(sed -nE 's/.* ([0-9]+) commits scanned\..*/\1/p' "$RUNNER_TEMP/gitleaks.log" | tail -n 1)
+          echo "non-merge commits on all refs: $(git rev-list --all --no-merges --count); gitleaks scanned: ${scanned:-none}"
+          if grep -qE '^[0-9:APM]+ ERR ' "$RUNNER_TEMP/gitleaks.log"; then
+            echo "::error::gitleaks logged an error, so its result cannot be trusted"
+            exit 1
+          fi
+          if [ -z "$scanned" ] || [ "$scanned" -eq 0 ]; then
+            echo "::error::gitleaks scanned no commits"
+            exit 1
+          fi
+          exit "$status"
+
   # Whether the visual set runs. `gate` is `open` when the commit is up for merge (main, a pull
   # request event, an open pull request for the branch, or a dispatch with `visual: true`) and
   # `deferred` otherwise. GitHub's
@@ -68,6 +165,7 @@ jobs:
   # attaches to the head commit, so a docs-only commit on top of a rendering change still runs the
   # visuals. The runner's own node and gh run the step; nothing is installed.
   changes:
+    needs: preflight
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -189,163 +287,46 @@ jobs:
           git -c core.quotePath=false diff --name-only --no-renames -z "$base" HEAD > "$RUNNER_TEMP/changed"
           node .github/workflows/scripts/changes.mjs < "$RUNNER_TEMP/changed" >> "$GITHUB_OUTPUT"
 
+  # Thin required-check gate backed by preflight (no duplicate checkout or run).
   lint:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 5
+    needs: preflight
+    if: ${{ always() }}
+    permissions: {}
     steps:
-      # A checkout here takes seconds, but now and then its git fetch stalls for over ten minutes.
-      # The first attempt gets one minute; if it fails or times out, the workspace is cleared and
-      # the checkout runs once more, also with one minute. A second failure fails the job.
-      - name: Checkout
-        id: checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        timeout-minutes: 1
-        continue-on-error: true
-        with:
-          persist-credentials: false
-      # Outside a container the runner stops the step's own processes on a timeout; the cleanup
-      # still stops any checkout or git process left behind, and empties the workspace.
-      - name: Clear the failed checkout
-        if: steps.checkout.outcome == 'failure'
-        timeout-minutes: 1
+      - name: Preflight lint passed
+        env:
+          PREFLIGHT: ${{ needs.preflight.result }}
         run: |
-          set -euo pipefail
-          for dir in /proc/[0-9]*; do
-            cmd=$(tr '\0' ' ' 2>/dev/null < "$dir/cmdline") || continue
-            case "$cmd" in
-              */actions/checkout/*/dist/index.js*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
-            esac
-          done
-          for dir in /proc/[0-9]*; do
-            comm=$(cat "$dir/comm" 2>/dev/null) || continue
-            case "$comm" in
-              git | git-*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
-            esac
-          done
-          find "$GITHUB_WORKSPACE" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
-          rm -f "$RUNNER_TEMP"/git-credentials-*.config
-      - name: Retry checkout
-        if: steps.checkout.outcome == 'failure'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        timeout-minutes: 1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/setup
-      - run: pnpm lint
+          if [ "$PREFLIGHT" = success ]; then
+            echo "lint passed in preflight"
+            exit 0
+          fi
+          echo "::error::preflight is '${PREFLIGHT}'"
+          exit 1
 
+  # Thin required-check gate backed by preflight (no duplicate checkout or run).
   typecheck:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 5
+    needs: preflight
+    if: ${{ always() }}
+    permissions: {}
     steps:
-      # A checkout here takes seconds, but now and then its git fetch stalls for over ten minutes.
-      # The first attempt gets one minute; if it fails or times out, the workspace is cleared and
-      # the checkout runs once more, also with one minute. A second failure fails the job.
-      - name: Checkout
-        id: checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        timeout-minutes: 1
-        continue-on-error: true
-        with:
-          persist-credentials: false
-      # Outside a container the runner stops the step's own processes on a timeout; the cleanup
-      # still stops any checkout or git process left behind, and empties the workspace.
-      - name: Clear the failed checkout
-        if: steps.checkout.outcome == 'failure'
-        timeout-minutes: 1
-        run: |
-          set -euo pipefail
-          for dir in /proc/[0-9]*; do
-            cmd=$(tr '\0' ' ' 2>/dev/null < "$dir/cmdline") || continue
-            case "$cmd" in
-              */actions/checkout/*/dist/index.js*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
-            esac
-          done
-          for dir in /proc/[0-9]*; do
-            comm=$(cat "$dir/comm" 2>/dev/null) || continue
-            case "$comm" in
-              git | git-*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
-            esac
-          done
-          find "$GITHUB_WORKSPACE" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
-          rm -f "$RUNNER_TEMP"/git-credentials-*.config
-      - name: Retry checkout
-        if: steps.checkout.outcome == 'failure'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        timeout-minutes: 1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/setup
-      - run: pnpm typecheck
-
-  # Prettier is enforced on the files a change adds or modifies, not the whole tree: most existing
-  # files predate the check, and reformatting all of them at once is a separate decision.
-  prettier:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      # A full-history checkout (fetch-depth: 0) can take longer than a shallow one, and now and then its git fetch stalls.
-      # The first attempt gets three minutes; if it fails or times out, the workspace is cleared and
-      # the checkout runs once more, also with three minutes. A second failure fails the job.
-      - name: Checkout
-        id: checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        timeout-minutes: 3
-        continue-on-error: true
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      # Outside a container the runner stops the step's own processes on a timeout; the cleanup
-      # still stops any checkout or git process left behind, and empties the workspace.
-      - name: Clear the failed checkout
-        if: steps.checkout.outcome == 'failure'
-        timeout-minutes: 1
-        run: |
-          set -euo pipefail
-          for dir in /proc/[0-9]*; do
-            cmd=$(tr '\0' ' ' 2>/dev/null < "$dir/cmdline") || continue
-            case "$cmd" in
-              */actions/checkout/*/dist/index.js*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
-            esac
-          done
-          for dir in /proc/[0-9]*; do
-            comm=$(cat "$dir/comm" 2>/dev/null) || continue
-            case "$comm" in
-              git | git-*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
-            esac
-          done
-          find "$GITHUB_WORKSPACE" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
-          rm -f "$RUNNER_TEMP"/git-credentials-*.config
-      - name: Retry checkout
-        if: steps.checkout.outcome == 'failure'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        timeout-minutes: 3
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: ./.github/actions/setup
-      - name: Check changed files
+      - name: Preflight typecheck passed
         env:
-          PUSH_BEFORE: ${{ github.event.before }}
-          REF: ${{ github.ref }}
+          PREFLIGHT: ${{ needs.preflight.result }}
         run: |
-          set -euo pipefail
-          if [ "$REF" = "refs/heads/main" ]; then
-            base="$PUSH_BEFORE"
-          else
-            base="$(git merge-base origin/main HEAD)"
+          if [ "$PREFLIGHT" = success ]; then
+            echo "typecheck passed in preflight"
+            exit 0
           fi
-          # A first push to main reports an all-zero "before"; fall back to the parent commit.
-          if ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
-            base="$(git rev-parse HEAD^)"
-          fi
-          echo "Comparing against ${base}"
-          # quotePath=false: non-ASCII names come out raw, not quoted, so Prettier can find them.
-          mapfile -t files < <(git -c core.quotePath=false diff --name-only --diff-filter=ACMR "$base" HEAD)
-          echo "${#files[@]} changed file(s)"
-          if [ "${#files[@]}" -eq 0 ]; then exit 0; fi
-          pnpm exec prettier --check --ignore-unknown --no-error-on-unmatched-pattern -- "${files[@]}"
+          echo "::error::preflight is '${PREFLIGHT}'"
+          exit 1
 
   test:
+    needs: preflight
     name: test (${{ matrix.package }})
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -406,6 +387,7 @@ jobs:
   # cancelled at its 15-minute limit (run 43073710281). The required check `test (web)` is the job
   # below, so the ruleset is unchanged.
   test-web-shard:
+    needs: preflight
     name: test (web, shard ${{ matrix.shard }}/3)
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -476,6 +458,7 @@ jobs:
           exit 1
 
   test-templates:
+    needs: preflight
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -523,6 +506,7 @@ jobs:
   # present, so nothing can reach Supabase, Stripe or Sentry. The one outbound call is next/font/google
   # fetching fonts. The build is kept for the two jobs that run it on next start.
   build:
+    needs: preflight
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -790,6 +774,7 @@ jobs:
   # The nightly run skips it too: main's push runs scanned the same commits, and the visibility is
   # read from the event's `repository`, which the schedule event is not relied on to carry.
   codeql:
+    needs: preflight
     if: ${{ github.event_name != 'schedule' && !github.event.repository.private }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -864,6 +849,7 @@ jobs:
   # other exit as a failed scan; it also fails on an ERROR result the reviewed baseline does not
   # accept, and on a scan that read no file or ran too few rules (--time lists them).
   semgrep:
+    needs: preflight
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -952,7 +938,7 @@ jobs:
   # affect rendering. codeql is not listed: it is skipped on the nightly run and once the
   # repository is private, and a skipped need would skip the visual set.
   fast-checks:
-    needs: [lint, typecheck, build, test, test-web, gitleaks, osv-scanner, migrations-append-only]
+    needs: [preflight, build, test, test-web, osv-scanner, migrations-append-only]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -960,19 +946,17 @@ jobs:
     steps:
       - name: Every fast check passed
         env:
-          LINT: ${{ needs.lint.result }}
-          TYPECHECK: ${{ needs.typecheck.result }}
+          PREFLIGHT: ${{ needs.preflight.result }}
           BUILD: ${{ needs.build.result }}
           TEST: ${{ needs.test.result }}
           TEST_WEB: ${{ needs.test-web.result }}
-          GITLEAKS: ${{ needs.gitleaks.result }}
           OSV: ${{ needs.osv-scanner.result }}
           MIGRATIONS: ${{ needs.migrations-append-only.result }}
         run: |
           set -euo pipefail
           failed=0
-          for pair in "lint=$LINT" "typecheck=$TYPECHECK" "build=$BUILD" "test=$TEST" "test-web=$TEST_WEB" \
-            "gitleaks=$GITLEAKS" "osv-scanner=$OSV" "migrations-append-only=$MIGRATIONS"; do
+          for pair in "preflight=$PREFLIGHT" "build=$BUILD" "test=$TEST" "test-web=$TEST_WEB" \
+            "osv-scanner=$OSV" "migrations-append-only=$MIGRATIONS"; do
             echo "$pair"
             if [ "${pair#*=}" != success ]; then failed=1; fi
           done
@@ -1519,76 +1503,30 @@ jobs:
   # found"), which is a silent pass. The first version of this job did exactly that: git refused the
   # mounted repo as "dubious ownership". So safe.directory is passed explicitly, and the job fails on
   # any gitleaks error or on a scan that covered no commits.
+  # Thin required-check gate backed by preflight (no duplicate checkout or run).
   gitleaks:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    env:
-      # renovate: datasource=docker depName=ghcr.io/gitleaks/gitleaks
-      GITLEAKS_IMAGE: ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+    timeout-minutes: 5
+    needs: preflight
+    if: ${{ always() }}
+    permissions: {}
     steps:
-      # A full-history checkout (fetch-depth: 0) can take longer than a shallow one, and now and then its git fetch stalls.
-      # The first attempt gets three minutes; if it fails or times out, the workspace is cleared and
-      # the checkout runs once more, also with three minutes. A second failure fails the job.
-      - name: Checkout
-        id: checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        timeout-minutes: 3
-        continue-on-error: true
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      # Outside a container the runner stops the step's own processes on a timeout; the cleanup
-      # still stops any checkout or git process left behind, and empties the workspace.
-      - name: Clear the failed checkout
-        if: steps.checkout.outcome == 'failure'
-        timeout-minutes: 1
+      - name: Preflight gitleaks passed
+        env:
+          PREFLIGHT: ${{ needs.preflight.result }}
         run: |
-          set -euo pipefail
-          for dir in /proc/[0-9]*; do
-            cmd=$(tr '\0' ' ' 2>/dev/null < "$dir/cmdline") || continue
-            case "$cmd" in
-              */actions/checkout/*/dist/index.js*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
-            esac
-          done
-          for dir in /proc/[0-9]*; do
-            comm=$(cat "$dir/comm" 2>/dev/null) || continue
-            case "$comm" in
-              git | git-*) kill -KILL "${dir#/proc/}" 2>/dev/null || true ;;
-            esac
-          done
-          find "$GITHUB_WORKSPACE" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
-          rm -f "$RUNNER_TEMP"/git-credentials-*.config
-      - name: Retry checkout
-        if: steps.checkout.outcome == 'failure'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        timeout-minutes: 3
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: gitleaks
-        run: |
-          set -uo pipefail
-          docker run --rm -v "$PWD:/repo" -w /repo \
-            -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo \
-            "$GITLEAKS_IMAGE" git --redact --verbose --no-banner --exit-code 1 /repo 2>&1 \
-            | sed -E 's/\x1b\[[0-9;]*m//g' | tee "$RUNNER_TEMP/gitleaks.log"
-          status=${PIPESTATUS[0]}
-          scanned=$(sed -nE 's/.* ([0-9]+) commits scanned\..*/\1/p' "$RUNNER_TEMP/gitleaks.log" | tail -n 1)
-          echo "non-merge commits on all refs: $(git rev-list --all --no-merges --count); gitleaks scanned: ${scanned:-none}"
-          if grep -qE '^[0-9:APM]+ ERR ' "$RUNNER_TEMP/gitleaks.log"; then
-            echo "::error::gitleaks logged an error, so its result cannot be trusted"
-            exit 1
+          if [ "$PREFLIGHT" = success ]; then
+            echo "gitleaks passed in preflight"
+            exit 0
           fi
-          if [ -z "$scanned" ] || [ "$scanned" -eq 0 ]; then
-            echo "::error::gitleaks scanned no commits"
-            exit 1
-          fi
-          exit "$status"
+          echo "::error::preflight is '${PREFLIGHT}'"
+          exit 1
 
   # osv-scanner on the lockfile, with the CC-00 baseline in osv-scanner.toml (each entry expires).
   # The image's default entrypoint maps exit code 128 (no packages found) to success; calling the
   # binary directly keeps a non-zero exit a failure.
   osv-scanner:
+    needs: preflight
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -1640,6 +1578,7 @@ jobs:
   # only on pull requests that touch the database). This job runs on every push, so it can be a
   # required check.
   migrations-append-only:
+    needs: preflight
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -1717,6 +1656,7 @@ jobs:
   # job: the skipped Lighthouse placeholder (`if: false`) and an `ls` in its run block (SC2012,
   # info). The other workflows run with no ignores.
   actionlint:
+    needs: preflight
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
@@ -1774,6 +1714,7 @@ jobs:
   # list; this pins what the CLI itself reads. The same Postgres then hosts the 006c race test, which
   # needs two real transactions open at once (PGlite has one backend).
   db-cli-files:
+    needs: preflight
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     services:
