@@ -13,6 +13,7 @@ import {
   ChangeKindSchema,
   ChangeSubjectSchema,
   ChannelSchema,
+  EvidenceClassSchema,
   GradeLetterSchema,
   GradeNameSchema,
   SeveritySchema,
@@ -23,7 +24,7 @@ export const ChangeSchema = z
   .strictObject({
     id: IdSchema,
     site_id: IdSchema,
-    /** The check that found it. Null is accepted, and written by nothing yet (S-631). */
+    /** The check that found it. Null when a monitoring look did, which `look_id` names (issue #641). */
     check_id: IdSchema.nullable(),
     previous_check_id: IdSchema.nullable(),
     detected_at: TimestampSchema,
@@ -68,14 +69,20 @@ export const ChangeSchema = z
         sent_at: TimestampSchema,
       })
       .nullable(),
-    // Read, and written by nothing yet (S-631): absent on every row stored before they are.
+    // Added in S-631: absent on every row stored before then. A monitoring look's row is written with
+    // `source`, `evidence`, `before`, `after` and `look_id` (issue #641).
     /** What found the change. */
     source: z.string().min(1).nullable().optional(),
     /** The host the change is about. */
     about_host: HostSchema.nullable().optional(),
-    evidence: z.string().nullable().optional(),
-    before: z.string().nullable().optional(),
-    after: z.string().nullable().optional(),
+    /** What the change rests on: the kind of evidence, and the file, page or template it was read from. */
+    evidence: z
+      .strictObject({ class: EvidenceClassSchema, pointer: crawledText(500, 1) })
+      .nullable()
+      .optional(),
+    /** The lines that differ, as they were and as they are now, quoted from the site, so bounded. */
+    before: z.array(crawledText(500)).max(50).nullable().optional(),
+    after: z.array(crawledText(500)).max(50).nullable().optional(),
     incident_id: IdSchema.nullable().optional(),
     look_id: IdSchema.nullable().optional(),
   })

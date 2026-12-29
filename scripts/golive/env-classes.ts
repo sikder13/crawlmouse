@@ -75,6 +75,10 @@ export const OPTIONAL_ENV: Why = {
     'unset keeps the current /agency and Integrations; `1` shows the Today board and per-client routing, from fixtures until they are wired (issue #647, lib/v2/screen-flags.ts)',
   V2_PROOF_REPORTS_V1:
     'unset keeps the current /reports; `1` shows the proof reports list and the proof report, from fixtures until they are wired (issue #647, lib/v2/screen-flags.ts)',
+  V2_MONITORING_ENGINE:
+    'unset registers no monitoring look and stores none; `preview` runs them for the lab accounts only, `1` for every Pro and Agency site (issue #641, lib/v2/sprint-flags.ts)',
+  V2_SPRINT_PREVIEW_USERS:
+    'unset, a switch at `preview` is on for nobody; else the lab user ids, comma-separated, whose accounts it is on for (issue #641, lib/v2/sprint-flags.ts)',
   ADMIN_SECRET: 'unset, the admin takedown route refuses every request (closed by default)',
   DEPLOY_HOOK_SECRET:
     'unset or under 32 characters, every deploy hook answers 503 not_configured (closed by default)',
