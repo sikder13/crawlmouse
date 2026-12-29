@@ -3,7 +3,7 @@
  * long an unkept audit stays. The next link carries the next section's own figure, read from the
  * check, so it cannot disagree with that section's headline.
  */
-import type { Check, FixSection } from '@crawlmouse/types/v2';
+import { technicalSeoShown, type Check, type FixSection } from '@crawlmouse/types/v2';
 import { findCheck, siteOf } from '../../dataset-lookups';
 import { dateTimeUtc, dayTimeUtc, percent } from '../../format';
 import { keptUntilOf } from '../result';
@@ -178,7 +178,7 @@ function figureOf(d: ViewDataset, check: Check, key: SegmentKey): string | null 
     case 'nojs':
       return check.without_js ? `${percent(check.without_js.site_text_share)}%` : 'not measured';
     case 'structure': {
-      const s = check.technical_seo?.site_structure_score ?? null;
+      const s = technicalSeoShown(check.technical_seo)?.site_structure_score ?? null;
       return s === null ? 'not graded' : String(Math.round(s));
     }
     case 'content':

@@ -10,13 +10,13 @@ export type CmsName =
 
 export interface AuditOptions {
   url: string;
-  pageCap?: number;                    // default: 500 (free), 2000 (pro)
-  depthLimit?: number;                 // default: 10
-  perHostConcurrency?: number;         // default: 8
-  staggerMs?: number;                  // default: 250
-  pageTimeoutMs?: number;              // default: 10000
-  basicAuth?: { username: string; password: string };   // v1.2 staging
-  extraHeaders?: Record<string, string>;                // v1.2 staging
+  pageCap?: number; // default: 500 (free), 2000 (pro)
+  depthLimit?: number; // default: 10
+  perHostConcurrency?: number; // default: 8
+  staggerMs?: number; // default: 250
+  pageTimeoutMs?: number; // default: 10000
+  basicAuth?: { username: string; password: string }; // v1.2 staging
+  extraHeaders?: Record<string, string>; // v1.2 staging
   // Context metadata (v1.2 CI integration; null in v1.0)
   commitSha?: string;
   environment?: string;
@@ -70,10 +70,10 @@ export interface CrawlActivityEvent extends CrawlActivity {
 
 export interface Page {
   url: string;
-  urlHash: string;                     // sha256 hex
+  urlHash: string; // sha256 hex
   title?: string;
   statusCode: number;
-  depth: number | null;                // null = unreachable
+  depth: number | null; // null = unreachable
   inDegree: number;
   outDegree: number;
   isOrphan: boolean;
@@ -108,16 +108,16 @@ export interface Page {
 /** What KIND of page this is. Only `content` is gradeable; everything else is real, just not a page
  *  whose internal-linking quality the grade is entitled to claim it measured. */
 export type PageKind =
-  | 'content'        // gradeable
-  | 'auth'           // login/register/account
-  | 'search'         // search-result pages
-  | 'pagination'     // /page/2, ?page=
-  | 'archive'        // tag/category/date archives
-  | 'feed'           // rss/atom/json feeds
-  | 'status'         // status/permalink stubs (tweets, short posts)
-  | 'utility'        // cart/checkout/print/preview
-  | 'duplicate'      // near-duplicate of a representative (§5.4)
-  | 'thin';          // real page, too little content to grade
+  | 'content' // gradeable
+  | 'auth' // login/register/account
+  | 'search' // search-result pages
+  | 'pagination' // /page/2, ?page=
+  | 'archive' // tag/category/date archives
+  | 'feed' // rss/atom/json feeds
+  | 'status' // status/permalink stubs (tweets, short posts)
+  | 'utility' // cart/checkout/print/preview
+  | 'duplicate' // near-duplicate of a representative (§5.4)
+  | 'thin'; // real page, too little content to grade
 
 export interface PageClassification {
   kind: PageKind;
@@ -265,10 +265,10 @@ export interface Finding {
 }
 
 export interface GradeBreakdown {
-  orphanRatioScore: number;            // 0..1
-  depthScore: number;                  // 0..1
-  anchorDiversityScore: number;        // 0..1
-  structureScore: number;              // 0..1
+  orphanRatioScore: number; // 0..1
+  depthScore: number; // 0..1
+  anchorDiversityScore: number; // 0..1
+  structureScore: number; // 0..1
 }
 
 /** Crawl-health confidence in the grade (§6). `low` => present as an estimate, not a verdict. */
@@ -280,20 +280,20 @@ export type Confidence = 'low' | 'medium' | 'high';
  * be caveated when the crawl was poor. Populated by the v2 engine; undefined on the legacy path.
  */
 export interface CrawlHealth {
-  discovered: number;                  // unique internal URLs seen (fetched ∪ link targets)
-  fetchedOk: number;                   // HTTP 200 pages (the gradeable nodes)
-  blocked: number;                     // 403/429/503/0 (throttled/blocked/timeout/reset)
-  dead: number;                        // other 4xx/5xx (404/410/500…)
-  attempted: number;                   // total fetch attempts (= rows with a status)
-  coveragePct: number;                 // fetchedOk / discovered (0..1)
-  blockRate: number;                   // blocked / attempted (0..1)
-  partial: boolean;                    // discovered > attempted (page cap truncated discovery)
+  discovered: number; // unique internal URLs seen (fetched ∪ link targets)
+  fetchedOk: number; // HTTP 200 pages (the gradeable nodes)
+  blocked: number; // 403/429/503/0 (throttled/blocked/timeout/reset)
+  dead: number; // other 4xx/5xx (404/410/500…)
+  attempted: number; // total fetch attempts (= rows with a status)
+  coveragePct: number; // fetchedOk / discovered (0..1)
+  blockRate: number; // blocked / attempted (0..1)
+  partial: boolean; // discovered > attempted (page cap truncated discovery)
   confidence: Confidence;
 }
 
 export interface CmsMetadata {
   themeName?: string;
-  isPlus?: boolean;                    // Shopify-specific
+  isPlus?: boolean; // Shopify-specific
   detectedApps?: string[];
   currency?: string;
   locale?: string;
@@ -340,7 +340,9 @@ export type RefusalTrigger =
    */
   | 'too_few_gradeable_after_exclusion'
   | 'nothing_read'
-  | 'no_observed_links';
+  | 'no_observed_links'
+  /** The site refused the crawl (S-631). Read by the v2 screens; the engine does not write it yet. */
+  | 'crawl_refused';
 
 export interface RefusalDecision {
   /** True when no letter may be asserted. NOT a failing grade — an absence of one. */
@@ -378,13 +380,13 @@ export interface AuditResult {
    */
   fingerprint?: CrawlFingerprint;
   cms: CmsName;
-  cmsConfidence: number;               // 0..1
+  cmsConfidence: number; // 0..1
   cmsMetadata: CmsMetadata;
   pages: Page[];
   links: Link[];
   findings: Finding[];
-  score: number | null;                 // 0..100; NULL when the refusal gate withheld a verdict
-  grade: string | null;                 // 'A'..'F'; NULL when refused — an ABSENCE, never an F
+  score: number | null; // 0..100; NULL when the refusal gate withheld a verdict
+  grade: string | null; // 'A'..'F'; NULL when refused — an ABSENCE, never an F
   breakdown: GradeBreakdown;
   /**
    * SPEC 5.1a Stage 4 — why no letter was asserted. Present on the v2 path; `refused: false` when a
@@ -430,57 +432,59 @@ export type Tier = 'free' | 'pro' | 'agency';
 
 export interface Entitlement {
   tier: Tier;
-  proUntil: string | null;            // ISO; the existing pro_until
+  proUntil: string | null; // ISO; the existing pro_until
   // Capability gates — derived from tier, ALWAYS recomputed server-side, never trusted from the client.
-  canSeeAllPrescriptions: boolean;    // the cure for every fix (Pro+)
-  canUseActionPackets: boolean;       // copy-paste AI artifacts (Pro+)
-  canMonitor: boolean;                // re-audit + delta (Pro+)
-  canSeeFullSiteGrade: boolean;       // completeness: grade the whole site, not a sampled estimate (Pro+)
-  canWhiteLabel: boolean;             // paid (pro or agency): brand your own report (SPEC 04 §5)
+  canSeeAllPrescriptions: boolean; // the cure for every fix (Pro+)
+  canUseActionPackets: boolean; // copy-paste AI artifacts (Pro+)
+  canMonitor: boolean; // re-audit + delta (Pro+)
+  canSeeFullSiteGrade: boolean; // completeness: grade the whole site, not a sampled estimate (Pro+)
+  canWhiteLabel: boolean; // paid (pro or agency): brand your own report (SPEC 04 §5)
 }
 
 /** Confidence band (§2). Replaces the blunt low-confidence score cap. */
 export interface ConfidenceBand {
-  pointEstimate: number;              // the deterministic score (0..100) — unchanged determinism (R1)
-  grade: string;                      // letter grade for pointEstimate
-  lower: number;                      // band lower bound (0..100)
-  upper: number;                      // band upper bound (0..100)
-  confidence: Confidence;             // 'low' | 'medium' | 'high' (already defined)
+  pointEstimate: number; // the deterministic score (0..100) — unchanged determinism (R1)
+  grade: string; // letter grade for pointEstimate
+  lower: number; // band lower bound (0..100)
+  upper: number; // band upper bound (0..100)
+  confidence: Confidence; // 'low' | 'medium' | 'high' (already defined)
   basis: {
-    crawled: number;                  // pages actually graded (fetchedOk)
-    estimatedTotal: number | null;    // ~M; null when we can't responsibly estimate (then omit "of ~M")
-    method: 'sitemap' | 'frontier' | 'none';  // how estimatedTotal was derived (auditability)
+    crawled: number; // pages actually graded (fetchedOk)
+    estimatedTotal: number | null; // ~M; null when we can't responsibly estimate (then omit "of ~M")
+    method: 'sitemap' | 'frontier' | 'none'; // how estimatedTotal was derived (auditability)
   };
-  isEstimate: boolean;                // true when partial/low-confidence → UI renders "estimate", not verdict
+  isEstimate: boolean; // true when partial/low-confidence → UI renders "estimate", not verdict
 }
 
 /** The gap ledger (§3). Deterministic, no LLM (D3). */
-export interface FixDiagnosis {       // FREE — part of the full diagnosis. The "what" + "how much".
-  id: string;                         // stable, deterministic id (so monitoring can match across re-audits)
-  category: FindingCategory;          // ties to the diagnosis taxonomy already in this file
-  targetUrl: string;                  // the page being fixed (e.g. the orphan / the deep page)
+export interface FixDiagnosis {
+  // FREE — part of the full diagnosis. The "what" + "how much".
+  id: string; // stable, deterministic id (so monitoring can match across re-audits)
+  category: FindingCategory; // ties to the diagnosis taxonomy already in this file
+  targetUrl: string; // the page being fixed (e.g. the orphan / the deep page)
   targetTitle: string | null;
-  marginalDelta: number;              // estimated RELATIVE score gain of THIS fix alone (NOT additive)
+  marginalDelta: number; // estimated RELATIVE score gain of THIS fix alone (NOT additive)
   effort: 'low' | 'medium' | 'high';
-  rationale: string;                  // plain-language why (escaped at render — XSS, crawled content)
+  rationale: string; // plain-language why (escaped at render — XSS, crawled content)
 }
 
-export interface FixPrescription {    // GATED (except the one free fix) — the "how". The cure.
-  fixId: string;                      // FK to FixDiagnosis.id
+export interface FixPrescription {
+  // GATED (except the one free fix) — the "how". The cure.
+  fixId: string; // FK to FixDiagnosis.id
   suggestedLinks: Array<{
-    fromUrl: string;                  // source page to add the inbound link on
+    fromUrl: string; // source page to add the inbound link on
     fromTitle: string | null;
-    anchorText: string;               // exact suggested anchor (deterministic; varied; not over-optimized)
-    relevanceScore: number;           // 0..1 shared-token/TF-IDF relevance over titles/headings/anchors (D3)
+    anchorText: string; // exact suggested anchor (deterministic; varied; not over-optimized)
+    relevanceScore: number; // 0..1 shared-token/TF-IDF relevance over titles/headings/anchors (D3)
   }>;
-  actionPacket: ActionPacket;         // the paste-into-your-AI artifact for this fix
+  actionPacket: ActionPacket; // the paste-into-your-AI artifact for this fix
 }
 
 export interface ProjectedGrade {
   current: { score: number; grade: string };
-  projected: { score: number; grade: string };   // grade of the fully-simulated-fixed graph (single recompute)
-  ledger: FixDiagnosis[];             // FREE: the full ledger of problems + per-fix relative impact
-  disclaimer: string;                 // "Estimated, not guaranteed. Per-fix impacts are relative and do not sum."
+  projected: { score: number; grade: string }; // grade of the fully-simulated-fixed graph (single recompute)
+  ledger: FixDiagnosis[]; // FREE: the full ledger of problems + per-fix relative impact
+  disclaimer: string; // "Estimated, not guaranteed. Per-fix impacts are relative and do not sum."
 }
 
 // ── SPEC 04 §4 — the report snapshot: the FROZEN, FREE artifact the public report renders forever ──
@@ -491,13 +495,13 @@ export interface ProjectedGrade {
 export interface ReportSnapshotFinding {
   category: FindingCategory;
   severity: Finding['severity'];
-  pageUrl?: string;                    // crawled URL — escaped at render (attacker-controlled)
+  pageUrl?: string; // crawled URL — escaped at render (attacker-controlled)
 }
 export interface ReportSnapshotLedgerItem {
   category: FindingCategory;
   targetUrl: string;
   targetTitle: string | null;
-  marginalDelta: number;               // rendered standalone — NEVER summed
+  marginalDelta: number; // rendered standalone — NEVER summed
   effort: 'low' | 'medium' | 'high';
   rationale: string;
 }
@@ -507,17 +511,17 @@ export interface PublicReportSnapshot {
   grade: string;
   score: number;
   cms: string | null;
-  mintedAt: string;                    // ISO — the report's "as of" + disclaimer timestamp
-  pageCount: number;                   // gradeable pages
+  mintedAt: string; // ISO — the report's "as of" + disclaimer timestamp
+  pageCount: number; // gradeable pages
   orphanCount: number;
   avgDepth: number | null;
-  confidence: Confidence | null;       // crawl-health confidence (null on a v1/legacy audit)
+  confidence: Confidence | null; // crawl-health confidence (null on a v1/legacy audit)
   coveragePct: number | null;
-  estimatedTotal: number | null;       // honest "of ~M pages" site total (sitemap/frontier-derived)
-  findings: ReportSnapshotFinding[];   // capped per category, payload-stripped
-  ledger: ReportSnapshotLedgerItem[];  // the FREE gap ledger — diagnosis only, sorted marginalDelta desc
-  ledgerDisclaimer: string;            // "impacts are individual estimates, not additive"
-  projected: { grade: string; score: number } | null;  // the achievable grade (null on v1/JS/no-gap)
+  estimatedTotal: number | null; // honest "of ~M pages" site total (sitemap/frontier-derived)
+  findings: ReportSnapshotFinding[]; // capped per category, payload-stripped
+  ledger: ReportSnapshotLedgerItem[]; // the FREE gap ledger — diagnosis only, sorted marginalDelta desc
+  ledgerDisclaimer: string; // "impacts are individual estimates, not additive"
+  projected: { grade: string; score: number } | null; // the achievable grade (null on v1/JS/no-gap)
   /**
    * SPEC 05 §10 (amendment v1.3) — the diagnostic-only AI-readiness projection, denormalized at mint.
    *
@@ -577,28 +581,28 @@ export interface ReportSnapshotAiReadiness {
  * service-role storage bucket (§10); `brandName` renders as inert text (never HTML).
  */
 export interface WhiteLabelConfig {
-  brandName: string;                   // ≤ 60 chars; replaces the Crawlmouse wordmark
-  logoPath: string | null;             // storage path of the validated logo; null = text-only brand
+  brandName: string; // ≤ 60 chars; replaces the Crawlmouse wordmark
+  logoPath: string | null; // storage path of the validated logo; null = text-only brand
 }
 
 /** The free taste of the cure (§4). */
 export interface FreeFix {
   diagnosis: FixDiagnosis;
-  prescription: FixPrescription;      // the ONE complete, free cure (highest-impact)
-  rank: number;                       // 1 = the #1 issue
+  prescription: FixPrescription; // the ONE complete, free cure (highest-impact)
+  rank: number; // 1 = the #1 issue
 }
 
 /** Action packet (§5) — the headline. Deterministic markdown; pasteable into the user's own LLM. */
 export interface ActionPacket {
   fixId: string;
   format: 'markdown';
-  body: string;                       // the structured, deterministic context block (no LLM call on our side)
-  copyLabel: string;                  // e.g. "Copy for ChatGPT / Claude"
+  body: string; // the structured, deterministic context block (no LLM call on our side)
+  copyLabel: string; // e.g. "Copy for ChatGPT / Claude"
 }
 
 /** Monitoring (§8) — manual re-audit delta now; scheduled engine deferred to SPEC 06. */
 export interface MonitoringDelta {
-  previousAuditId: string | null;     // null on the first audit of a URL
+  previousAuditId: string | null; // null on the first audit of a URL
   currentAuditId: string;
   /**
    * current − previous. NULL when there is no previous audit, AND whenever either side has no score
@@ -610,9 +614,9 @@ export interface MonitoringDelta {
   gradeFrom: string | null;
   /** NULL when the refusal gate withheld a verdict on the CURRENT audit — an absence, never an F. */
   gradeTo: string | null;
-  resolvedFixIds: string[];           // FixDiagnosis.ids present last time, gone now
-  newFixIds: string[];                // FixDiagnosis.ids that appeared
-  ranAt: string;                      // ISO
+  resolvedFixIds: string[]; // FixDiagnosis.ids present last time, gone now
+  newFixIds: string[]; // FixDiagnosis.ids that appeared
+  ranAt: string; // ISO
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -624,13 +628,13 @@ export interface MonitoringDelta {
 
 /** Live link graph (the signature visual), derived from the static crawl + deterministic grade. */
 export interface GraphNode {
-  id: string;                         // stable node id = the canonical URL (matches FixDiagnosis targeting)
+  id: string; // stable node id = the canonical URL (matches FixDiagnosis targeting)
   url: string;
   title: string | null;
-  depth: number | null;               // BFS click-depth from homepage over the eligible graph; null if unreachable
+  depth: number | null; // BFS click-depth from homepage over the eligible graph; null if unreachable
   isHomepage: boolean;
-  isOrphan: boolean;                  // zero inbound internal links (the flash-on-find node)
-  pagerank: number;                   // 0..1 max-normalized internal PageRank (node size; top hub = 1)
+  isOrphan: boolean; // zero inbound internal links (the flash-on-find node)
+  pagerank: number; // 0..1 max-normalized internal PageRank (node size; top hub = 1)
   /**
    * REACHABILITY signal, NOT literal per-node JS detection (we never render JS — static-only). True
    * when the SITE tripped the JS/SPA detector AND the static crawl found NO inbound link path to this
@@ -638,13 +642,13 @@ export interface GraphNode {
    * false on a normally-rendered site. Render it with that honest meaning, never as "this node is JS".
    */
   jsOnly: boolean;
-  inboundCount: number;               // inbound internal links (for hover detail)
+  inboundCount: number; // inbound internal links (for hover detail)
   outboundCount: number;
 }
 
 export interface GraphEdge {
-  from: string;                       // GraphNode.id (source)
-  to: string;                         // GraphNode.id (target)
+  from: string; // GraphNode.id (source)
+  to: string; // GraphNode.id (target)
   /**
    * Display-only in v1.2 and currently ALWAYS false: the engine does not parse rel="nofollow"
    * (extract.ts) and PageRank does not weight it. Real nofollow parsing would touch the crawl path +
@@ -657,9 +661,9 @@ export interface GraphEdge {
 export interface GraphData {
   nodes: GraphNode[];
   edges: GraphEdge[];
-  totalNodes: number;                 // the REAL total (pre-cap) so the UI can say "showing N of totalNodes"
+  totalNodes: number; // the REAL total (pre-cap) so the UI can say "showing N of totalNodes"
   totalEdges: number;
-  capped: boolean;                    // true when nodes/edges were truncated for readability/performance
+  capped: boolean; // true when nodes/edges were truncated for readability/performance
   capReason: 'none' | 'readability' | 'free_tier' | 'performance';
 }
 
@@ -670,9 +674,9 @@ export interface ReauditRequest {
   turnstileToken?: string;
 }
 export interface ReauditResponse {
-  newAuditId: string;                 // the freshly-created audit → client redirects to /audit/<id>
-  previousAuditId: string;            // the audit this re-audits (monitoring delta linkage)
-  status: 'queued';                   // the pipeline runs async; the client navigates and streams as usual
+  newAuditId: string; // the freshly-created audit → client redirects to /audit/<id>
+  previousAuditId: string; // the audit this re-audits (monitoring delta linkage)
+  status: 'queued'; // the pipeline runs async; the client navigates and streams as usual
 }
 
 // ── Dashboard data (the "what-changed" retention engine). ──
@@ -685,14 +689,14 @@ export interface DashboardSiteHistoryPoint {
    */
   score: number | null;
   grade: string | null;
-  ranAt: string;                      // ISO
+  ranAt: string; // ISO
 }
 export interface DashboardFixChecklistItem {
-  fixId: string;                      // FixDiagnosis.id (stable across re-audits)
-  label: string;                      // the diagnosis headline (plain language)
+  fixId: string; // FixDiagnosis.id (stable across re-audits)
+  label: string; // the diagnosis headline (plain language)
   category: FindingCategory;
-  resolved: boolean;                  // GATED meaning: latest audit vs the prior (the MonitoringDelta logic)
-  marginalDelta: number;              // relative impact (for ordering; never summed)
+  resolved: boolean; // GATED meaning: latest audit vs the prior (the MonitoringDelta logic)
+  marginalDelta: number; // relative impact (for ordering; never summed)
 }
 export interface DashboardSite {
   siteUrl: string;
@@ -700,7 +704,7 @@ export interface DashboardSite {
   /** NULL when the refusal gate withheld a verdict — never '' and never 0 (SPEC 5.1a Stage 4). */
   currentGrade: string | null;
   currentScore: number | null;
-  confidence: Confidence;             // so the dashboard gauge can show estimate vs verdict
+  confidence: Confidence; // so the dashboard gauge can show estimate vs verdict
   // The "what changed since last visit" payoff — null when there's no previous audit (first audit):
   delta: MonitoringDelta | null;
   /**
@@ -711,10 +715,10 @@ export interface DashboardSite {
    * callers and fixtures are unaffected; absent is read as "unknown, fall back to the delta".
    */
   hasPredecessor?: boolean;
-  history: DashboardSiteHistoryPoint[];  // grade-over-time sparkline (prev→current now; full series = SPEC 06)
+  history: DashboardSiteHistoryPoint[]; // grade-over-time sparkline (prev→current now; full series = SPEC 06)
   // GATED (Pro owner only): the open-loop fix checklist. null for free/non-owner.
   fixChecklist: DashboardFixChecklistItem[] | null;
-  fixChecklistDoneCount: number | null;  // "3 of 7 done" → done = N; total = fixChecklist.length
+  fixChecklistDoneCount: number | null; // "3 of 7 done" → done = N; total = fixChecklist.length
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -730,21 +734,21 @@ export type AiPageClass = 'readable' | 'partial' | 'js_blind' | 'thin';
 /** Per-page AI-legibility signals (§4). Extracted at parse time inside the single existing cheerio parse. */
 export interface PageAiSignals {
   pageClass: AiPageClass;
-  mainTextChars: number;            // main-content text length AFTER density filtering
+  mainTextChars: number; // main-content text length AFTER density filtering
   /**
    * The page title, BOUNDED at the source (AI_TITLE_MAX_BYTES). The AI feature keeps its own capped
    * copy rather than reading `pages.title`, which is raw crawled text feeding the GRADE path and must
    * not be touched (FU-6). Every AI surface — the simulator, the packets — reads this one.
    */
   title: string | null;
-  excerpt: string;                  // bounded (§4.4) post-filter main-content text — the "What AI Sees" view
-  csrSignals: string[];             // which affirmative CSR signals fired (annotation, e.g. 'empty_mount:#__next')
-  frameworkMarker: string | null;   // 'nextjs' | 'nuxt' | 'react' | ... — EXPLANATION, never a verdict
+  excerpt: string; // bounded (§4.4) post-filter main-content text — the "What AI Sees" view
+  csrSignals: string[]; // which affirmative CSR signals fired (annotation, e.g. 'empty_mount:#__next')
+  frameworkMarker: string | null; // 'nextjs' | 'nuxt' | 'react' | ... — EXPLANATION, never a verdict
   hasTitle: boolean;
   hasMetaDescription: boolean;
   h1Count: number;
   headingLevelsSkipped: boolean;
-  hasMainLandmark: boolean;         // <main> | <article> | [role="main"]
+  hasMainLandmark: boolean; // <main> | <article> | [role="main"]
   /**
    * `types` is the bounded, deduped `@type` list kept for STORAGE. `hasEntityType` is decided by its
    * own unbounded-by-the-storage-cap scan BEFORE truncation, and is the ONLY thing the homepage-entity
@@ -757,61 +761,72 @@ export interface PageAiSignals {
 export type AiBotClass = 'retrieval' | 'training' | 'opt_out_token';
 
 export interface AiBotAccess {
-  token: string;                    // e.g. 'GPTBot'
-  operator: string;                 // e.g. 'OpenAI'
+  token: string; // e.g. 'GPTBot'
+  operator: string; // e.g. 'OpenAI'
   botClass: AiBotClass;
-  allowedPageRatio: number;         // 0..1 — fraction of eligible pages this token may fetch per robots
-  fullyBlocked: boolean;            // wildcard/site-wide disallow
-  note: string;                     // precise plain-language description (opt-out tokens described exactly)
+  allowedPageRatio: number; // 0..1 — fraction of eligible pages this token may fetch per robots
+  fullyBlocked: boolean; // wildcard/site-wide disallow
+  note: string; // precise plain-language description (opt-out tokens described exactly)
 }
 
 export interface AiAccessMatrix {
   bots: AiBotAccess[];
-  robotsTxtFound: boolean;          // absent robots ⇒ all allowed, noted
-  wafDetected: boolean;             // Cloudflare/known-WAF headers seen — DISCLOSURE ONLY, never scored
-  wafNote: string | null;           // "robots.txt allows these bots, but edge-level blocking may override…"
+  robotsTxtFound: boolean; // absent robots ⇒ all allowed, noted
+  wafDetected: boolean; // Cloudflare/known-WAF headers seen — DISCLOSURE ONLY, never scored
+  wafNote: string | null; // "robots.txt allows these bots, but edge-level blocking may override…"
 }
 
 /** llms.txt (§8). Informational, ZERO score weight. */
 export interface LlmsTxtStatus {
   present: boolean;
-  parseable: boolean;               // basic markdown-spec shape check (H1 + link lists)
-  note: string;                     // "Not consumed by AI search engines as of 2026; read by coding agents."
+  parseable: boolean; // basic markdown-spec shape check (H1 + link lists)
+  note: string; // "Not consumed by AI search engines as of 2026; read by coding agents."
 }
 
 /** AI findings (§7). Self-contained — NOT FindingCategory entries; zero risk to existing renderers. */
 export type AiFindingKind =
-  | 'js_blind_page' | 'partial_js_page'
-  | 'retrieval_bot_blocked' | 'training_bot_blocked'
-  | 'readable_but_orphaned' | 'readable_but_deep'
-  | 'missing_structured_data' | 'invalid_structured_data'
-  | 'heading_structure' | 'missing_metadata' | 'missing_entity_link'
-  | 'thin_page' | 'llms_txt_absent';
+  | 'js_blind_page'
+  | 'partial_js_page'
+  | 'retrieval_bot_blocked'
+  | 'training_bot_blocked'
+  | 'readable_but_orphaned'
+  | 'readable_but_deep'
+  | 'missing_structured_data'
+  | 'invalid_structured_data'
+  | 'heading_structure'
+  | 'missing_metadata'
+  | 'missing_entity_link'
+  | 'thin_page'
+  | 'llms_txt_absent';
 
 export interface AiFinding {
-  id: string;                       // STABLE deterministic id: hash(kind + canonical target) — history-ready
+  id: string; // STABLE deterministic id: hash(kind + canonical target) — history-ready
   kind: AiFindingKind;
   severity: 'high' | 'medium' | 'info';
-  targetUrl: string | null;         // null for site-level findings
+  targetUrl: string | null; // null for site-level findings
   targetTitle: string | null;
-  plainLanguage: string;            // client-explainable "what this means / why it matters" (escaped at render)
-  evidence: 'strong' | 'moderate' | 'contested' | 'informational';  // the honesty label, rendered
+  plainLanguage: string; // client-explainable "what this means / why it matters" (escaped at render)
+  evidence: 'strong' | 'moderate' | 'contested' | 'informational'; // the honesty label, rendered
 }
 
 /** The score (§7). A SIBLING of the grade — never blended, never re-weighted into it. */
 export interface AiReadinessScore {
-  score: number;                    // 0..100, deterministic
-  band: 'ready' | 'partial' | 'at_risk';   // thresholds in constants (§7)
+  score: number; // 0..100, deterministic
+  band: 'ready' | 'partial' | 'at_risk'; // thresholds in constants (§7)
   components: {
     access: { score: number; weight: 25 };
     contentWithoutJs: { score: number; weight: 40 };
     machineLegibility: { score: number; weight: 20 };
     retrievalPath: { score: number; weight: 15 };
   };
-  confidence: Confidence;           // mirrored from crawl-health; low/medium ⇒ estimate framing
+  confidence: Confidence; // mirrored from crawl-health; low/medium ⇒ estimate framing
   isEstimate: boolean;
-  basis: { pagesAnalyzed: number; siteJsRendered: boolean; retrievalPathBasis: 'full' | 'depth_only' };
-  findings: AiFinding[];            // the ledger — FREE (diagnosis is never gated). BOUNDED at the write.
+  basis: {
+    pagesAnalyzed: number;
+    siteJsRendered: boolean;
+    retrievalPathBasis: 'full' | 'depth_only';
+  };
+  findings: AiFinding[]; // the ledger — FREE (diagnosis is never gated). BOUNDED at the write.
   /**
    * Honest PRE-cap finding count. The assembler emits findings per page per issue kind, so this is
    * `basis.pagesAnalyzed`-scaled and the persisted `findings` array above is a bounded slice of it (see
@@ -821,7 +836,7 @@ export interface AiReadinessScore {
   totalFindings?: number;
   accessMatrix: AiAccessMatrix;
   llmsTxt: LlmsTxtStatus;
-  asOf: string;                     // ISO — evidence table snapshot date, rendered ("crawler behavior as of…")
+  asOf: string; // ISO — evidence table snapshot date, rendered ("crawler behavior as of…")
 }
 
 /**
@@ -947,7 +962,10 @@ export const UNKNOWN_RANK = Number.MAX_SAFE_INTEGER;
  * defense-in-depth on a forward-compatibility path: a future `AiPageClass`/severity member written by a
  * newer worker and read by an older deployment lands here first.
  */
-export function ownProp<V>(map: Record<string, V> | Partial<Record<string, V>>, key: unknown): V | undefined {
+export function ownProp<V>(
+  map: Record<string, V> | Partial<Record<string, V>>,
+  key: unknown,
+): V | undefined {
   return typeof key === 'string' && Object.prototype.hasOwnProperty.call(map, key)
     ? (map as Record<string, V>)[key]
     : undefined;
@@ -959,7 +977,11 @@ export function rankIn<T extends Record<string, number>>(map: T, key: unknown): 
 }
 
 /** Severity order for every AI-readiness cap: keep what matters when we cannot keep it all. */
-export const AI_FINDING_SEVERITY_RANK: Record<AiFinding['severity'], number> = { high: 0, medium: 1, info: 2 };
+export const AI_FINDING_SEVERITY_RANK: Record<AiFinding['severity'], number> = {
+  high: 0,
+  medium: 1,
+  info: 2,
+};
 
 /**
  * Client projection (§1) — additive on ClientAuditV2. `score` (full ledger + matrix + llms.txt) and
@@ -974,14 +996,14 @@ export interface AiReadinessClient {
    * diagnosis stays free — and `totalFindings` below keeps the count honest.
    */
   score: AiReadinessScore;
-  homepageView: WhatAiSeesPage | null;        // FREE — the wow: what AI sees on the homepage
+  homepageView: WhatAiSeesPage | null; // FREE — the wow: what AI sees on the homepage
   /**
    * GATED (Pro owner): the whole-site simulator; null for free. BOUNDED to WHAT_AI_SEES_MAX_PAGES,
    * worst-first — see that constant for the measured payload this cap exists to prevent.
    */
   whatAiSees: WhatAiSeesPage[] | null;
-  aiPackets: ActionPacket[] | null;           // GATED (Pro owner): deterministic AI-fix packets; null for free
-  hasMoreAiPackets: boolean;                  // the wall's SHAPE without leaking the cure
+  aiPackets: ActionPacket[] | null; // GATED (Pro owner): deterministic AI-fix packets; null for free
+  hasMoreAiPackets: boolean; // the wall's SHAPE without leaking the cure
   /** PRE-cap finding count, so the UI can say "showing N of M" rather than under-reporting. */
   totalFindings: number;
   /**
@@ -991,7 +1013,6 @@ export interface AiReadinessClient {
    */
   whatAiSeesTotalPages: number;
 }
-
 
 /**
  * SPEC 5.1a §4 — fewest GRADEABLE pages before we will publish a letter.

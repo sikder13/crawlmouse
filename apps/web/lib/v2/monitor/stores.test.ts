@@ -394,6 +394,85 @@ describe('supabaseSummaryStore.sites: a baseline is not a change (S2, D6)', () =
   });
 });
 
+describe('a move of a Technical SEO grade refused with the crawl (S-631)', () => {
+  const delta = (grade: 'technical_seo' | 'ai_readability') => ({
+    grade,
+    from_score: 84,
+    to_score: 70.8,
+    from_grade: 'B+',
+    to_grade: 'B-',
+  });
+
+  /**
+   * A site with three checks. The last one's grade row was compared with the first, not with the
+   * check before it, as a row is when that check's crawl did not finish (owner rule R3).
+   */
+  async function gradeRow(refused: 'first' | 'last' | null) {
+    const a = await paidAccount();
+    const s = await site(a.accountId);
+    const first = await check(s);
+    const last = await check(s, await check(s, first));
+    if (refused) {
+      await db.query(`update public.checks set technical_seo = technical_seo || $2 where id = $1`, [
+        refused === 'first' ? first : last,
+        JSON.stringify({
+          score: null,
+          grade: null,
+          site_structure_score: null,
+          refusal: { refused: true, triggers: ['crawl_refused'] },
+        }),
+      ]);
+    }
+    const row = {
+      ...ROWS.changes(randomUUID(), s, last),
+      previous_check_id: first,
+      kind: 'changed',
+      severity: null,
+      subject: 'grade',
+      where: 'all pages',
+      ua: null,
+      detected_at: '2026-11-10T00:00:00.000Z',
+    };
+    await insertRow(db, 'changes', {
+      ...row,
+      summary: 'Technical SEO B+ → B- (84 → 70.8); AI readability B+ → B- (84 → 70.8)',
+      grade_deltas: [delta('technical_seo'), delta('ai_readability')],
+    });
+    const alerts = supabaseAlertStore(client());
+    const data = await alerts.data({
+      ...(await alerts.context(last))!,
+      accountId: a.accountId,
+    });
+    const [week] = await supabaseSummaryStore(client(), () => {}).sites(
+      a.accountId,
+      '2026-11-09T00:00:00.000Z',
+      '2026-11-16T00:00:00.000Z',
+    );
+    const read = (c: { summary: string; grade_deltas: readonly { grade: string }[] }) => [
+      c.summary,
+      c.grade_deltas.map((g) => g.grade),
+    ];
+    return { alert: data.changes.map(read), summary: week!.changes.map(read) };
+  }
+
+  it('is in neither an alert nor the weekly summary, whichever check was refused', async () => {
+    const left = [['AI readability B+ → B- (84 → 70.8)', ['ai_readability']]];
+    for (const which of ['first', 'last'] as const) {
+      expect(await gradeRow(which)).toEqual({ alert: left, summary: left });
+    }
+  });
+
+  it('is in both when neither check was refused', async () => {
+    const both = [
+      [
+        'Technical SEO B+ → B- (84 → 70.8); AI readability B+ → B- (84 → 70.8)',
+        ['technical_seo', 'ai_readability'],
+      ],
+    ];
+    expect(await gradeRow(null)).toEqual({ alert: both, summary: both });
+  });
+});
+
 describe('the recipients through PostgREST’s set-returning calls (review r1, security S1)', () => {
   it('alert recipients: the seats whose scope covers the site', async () => {
     const a = await paidAccount();

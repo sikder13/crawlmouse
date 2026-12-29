@@ -30,7 +30,7 @@ function withSameLetterRow() {
     ],
   };
   d.changes.push(same);
-  return { d, check: moved.check_id };
+  return { d, check: moved.check_id! };
 }
 
 describe('a grade row whose letters did not move', () => {
@@ -72,7 +72,7 @@ describe('a re-check whose only change is a letter-held grade row (review #1)', 
   function onlyHeld(withRow: boolean) {
     const d = structuredClone(fixture('bad-site'));
     const moved = d.changes.find((c) => c.id === LETTER_MOVED)!;
-    const check = moved.check_id;
+    const check = moved.check_id!;
     d.changes = d.changes.filter((c) => c.check_id !== check);
     if (withRow) {
       d.changes.push({
@@ -145,7 +145,7 @@ describe('a grade row where one letter held and another moved (QA N1, CTO ruling
         { grade: 'ai_readability', from_score: 41, to_score: 22, from_grade: 'D', to_grade: 'F' },
       ],
     });
-    return { d, check: moved.check_id };
+    return { d, check: moved.check_id! };
   }
 
   it('the log and the tab print only the letter that moved', () => {

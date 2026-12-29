@@ -50,7 +50,7 @@ function invited(): Data {
     accepted_at: null,
   });
   const latest = new Set(['06', '0c', '16', '20']);
-  d.changes = d.changes.filter((c) => !latest.has(c.check_id.slice(-2)));
+  d.changes = d.changes.filter((c) => !latest.has(c.check_id!.slice(-2)));
   return d;
 }
 

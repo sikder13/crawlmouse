@@ -4,7 +4,7 @@
  * the data does not hold (OPERATING-RULES §10). What the Goal 1 switch hides or marks coming is
  * read from `features`, the record the server entry point passes in.
  */
-import type { CrawlerResult } from '@crawlmouse/types/v2';
+import { technicalSeoShown, type CrawlerResult } from '@crawlmouse/types/v2';
 import { ALERT_LABELS } from '../copy/site';
 import { isSoon, ruleSoon, type Features } from '../features';
 import { findCheck, fixesAsOf, siteOf, type ViewDataset } from '../fixtures';
@@ -187,7 +187,7 @@ export function homeStory(
   const check = findCheck(d, checkId);
   const site = siteOf(d, check);
   const coverage = check.coverage!;
-  const t = check.technical_seo!;
+  const t = technicalSeoShown(check.technical_seo)!;
   const ai = check.ai_readability!;
   const aiGrade = exampleAiGrade(ai);
   const structure = check.structure!;

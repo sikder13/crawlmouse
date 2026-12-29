@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
   CountSchema,
   crawledText,
+  HostSchema,
   IdSchema,
   ScoreSchema,
   SlackChannelSchema,
@@ -22,7 +23,8 @@ export const ChangeSchema = z
   .strictObject({
     id: IdSchema,
     site_id: IdSchema,
-    check_id: IdSchema,
+    /** The check that found it. Null is accepted, and written by nothing yet (S-631). */
+    check_id: IdSchema.nullable(),
     previous_check_id: IdSchema.nullable(),
     detected_at: TimestampSchema,
     kind: ChangeKindSchema,
@@ -66,6 +68,16 @@ export const ChangeSchema = z
         sent_at: TimestampSchema,
       })
       .nullable(),
+    // Read, and written by nothing yet (S-631): absent on every row stored before they are.
+    /** What found the change. */
+    source: z.string().min(1).nullable().optional(),
+    /** The host the change is about. */
+    about_host: HostSchema.nullable().optional(),
+    evidence: z.string().nullable().optional(),
+    before: z.string().nullable().optional(),
+    after: z.string().nullable().optional(),
+    incident_id: IdSchema.nullable().optional(),
+    look_id: IdSchema.nullable().optional(),
   })
   .check(
     rules((c, rule) => {
@@ -83,4 +95,12 @@ export const ChangeSchema = z
     }),
   );
 
-export type Change = z.infer<typeof ChangeSchema>;
+/**
+ * A change row. The engine writes `check_id` as a string and reads its own rows back through the
+ * schema, where it may be null; `any` is what types both while no writer leaves it null (S-631). A
+ * dataset's rows (`FixtureDataset['changes']`) are typed as the schema is.
+ */
+export type Change = Omit<z.infer<typeof ChangeSchema>, 'check_id'> & {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  check_id: any;
+};

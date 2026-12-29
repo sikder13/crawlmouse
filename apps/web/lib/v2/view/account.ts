@@ -22,6 +22,7 @@ import {
   type TierGates,
 } from '../../entitlement-v2';
 import { TRIAL_DAYS } from '../copy/account';
+import { withoutWithheldSeo } from './listed-changes';
 
 /**
  * The records the account screens read: a contract fixture, or an account's rows read back as the
@@ -304,7 +305,14 @@ export function viewAt(d: AccountDataset, viewer: Viewer): AccountView {
     access_tests: d.access_tests.filter((a) => checkIds.has(a.check_id)),
     fixes,
     fix_events: d.fix_events.filter((e) => fixIds.has(e.fix_id) && at(e.at) <= t),
-    changes: d.changes.filter((c) => checkIds.has(c.check_id) && at(c.detected_at) <= t),
+    // No account screen shows a move to or from a refused crawl's Technical SEO grade, or a change
+    // that names no check (S-631).
+    changes: withoutWithheldSeo(
+      d.changes.filter(
+        (c) => c.check_id !== null && checkIds.has(c.check_id) && at(c.detected_at) <= t,
+      ),
+      d.checks,
+    ),
     alert_rules: d.alert_rules
       .filter((r) => r.account_id === account.id && (r.site_id === null || siteIds.has(r.site_id)))
       .map((r) =>

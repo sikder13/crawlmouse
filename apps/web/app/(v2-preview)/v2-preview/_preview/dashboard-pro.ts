@@ -23,7 +23,7 @@ export function proDashboardPreview(state: ProDashboardState): ProDashboardView 
   if (state === 'quiet') {
     const v = viewAt(d, viewer);
     const latest = new Set(d.sites.map((s) => resultChecks(v, s.id).at(-1)?.id));
-    d.changes = d.changes.filter((c) => !latest.has(c.check_id));
+    d.changes = d.changes.filter((c) => !latest.has(c.check_id!));
   }
   if (state === 'payfail') {
     d.accounts[0]!.state = 'past_due';
