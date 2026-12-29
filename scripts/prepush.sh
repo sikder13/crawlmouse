@@ -2,7 +2,8 @@
 set -euo pipefail
 
 # Local pre-push gate: prettier on changed files, lint, typecheck, generated specs,
-# and unit tests for each changed package. Paste the final summary block into the PR.
+# the screen-pictures check, and unit tests for each changed package. Paste the final summary
+# block into the PR.
 
 case "${NODE_OPTIONS:-}" in
   *--max-old-space-size=*) ;;
@@ -39,7 +40,7 @@ done
 echo "==> prepush: comparing against ${base_short} (${#existing_files[@]} changed file(s))"
 
 t0=$(date +%s)
-echo "==> [1/5] prettier (changed files)"
+echo "==> [1/6] prettier (changed files)"
 if [ "${#existing_files[@]}" -gt 0 ]; then
   pnpm exec prettier --check --ignore-unknown --no-error-on-unmatched-pattern -- "${existing_files[@]}"
 else
@@ -48,22 +49,30 @@ fi
 t_prettier=$(($(date +%s) - t0))
 
 t0=$(date +%s)
-echo "==> [2/5] lint"
+echo "==> [2/6] lint"
 pnpm lint
 t_lint=$(($(date +%s) - t0))
 
 t0=$(date +%s)
-echo "==> [3/5] typecheck"
+echo "==> [3/6] typecheck"
 pnpm typecheck
 t_typecheck=$(($(date +%s) - t0))
 
 t0=$(date +%s)
-echo "==> [4/5] generated specs"
+echo "==> [4/6] generated specs"
 bash scripts/check-specs.sh
 t_specs=$(($(date +%s) - t0))
 
+# screen-pictures: refuse a push that changes a screen file (the visual list in
+# .github/workflows/scripts/changes.mjs) without a changed reference picture in the same push,
+# unless PREPUSH_NO_PICTURE_CHANGE=<run id> names a CI run that proved 0 visual diffs for this tree.
 t0=$(date +%s)
-echo "==> [5/5] unit tests for changed packages"
+echo "==> [5/6] screen-pictures"
+node scripts/check-screen-pictures.mjs "$base"
+t_pictures=$(($(date +%s) - t0))
+
+t0=$(date +%s)
+echo "==> [6/6] unit tests for changed packages"
 declare -A pkg_seen=()
 pkg_list=()
 run_templates=0
@@ -118,5 +127,6 @@ echo "prettier: PASS (${t_prettier}s)"
 echo "lint: PASS (${t_lint}s)"
 echo "typecheck: PASS (${t_typecheck}s)"
 echo "specs: PASS (${t_specs}s)"
+echo "screen-pictures: PASS (${t_pictures}s)"
 echo "unit tests [${tested_desc}]: PASS (${t_tests}s)"
 echo "total: ${t_total}s"
