@@ -728,6 +728,18 @@ const ROUTES: readonly Spec[] = [
     ),
     calls: 1,
   },
+  {
+    path: 'api/me/shell',
+    v2: true,
+    identity: 'signed-in person',
+    gate: 'own_rows',
+    detail: 'The account frame the error page draws: the caller’s own account, seat and switcher.',
+    check: at('app/api/me/shell/route.ts', 'getUser'),
+    proof: by(
+      'app/api/me/shell/route.test.ts',
+      'gives each person their own account’s frame and no account they hold no seat on',
+    ),
+  },
   // v2: checks
   {
     path: 'api/checks',

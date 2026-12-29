@@ -9,7 +9,8 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { act, type ComponentType } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { switcherPreview } from '../../app/(v2-preview)/v2-preview/_preview/accounts';
 import { SUPPORT_COPY } from '../../lib/v2/copy/support';
 import { supportMailto } from '../../lib/v2/support/mailto';
 import type { SegmentErrorProps } from '../../components/v2/screens/support/SegmentError';
@@ -44,8 +45,16 @@ const EVENT = '4f0b6c1d2e3a4b5c6d7e8f9a0b1c2d3e';
 const DIGEST = '2384917703';
 const APP = join(__dirname, '..', '..', 'app');
 
+/** `GET /api/me/shell`, which gives no frame unless a test says otherwise. */
+const shellAnswer = vi.fn<(url: string) => Promise<Response>>();
+beforeEach(() => {
+  shellAnswer.mockReset().mockImplementation(async () => new Response('{}', { status: 404 }));
+  vi.stubGlobal('fetch', shellAnswer);
+});
+
 let root: Root | null = null;
 afterEach(() => {
+  vi.unstubAllGlobals();
   act(() => root?.unmount());
   root = null;
   document.body.innerHTML = '';
@@ -116,6 +125,52 @@ describe('the error boundaries on disk', () => {
       (b) => b.textContent === SUPPORT_COPY.error.retry,
     )!;
     expect(retry.tabIndex).toBe(0);
+  });
+});
+
+describe('the frame around a page that failed (issue #642)', () => {
+  const alertsError = async () => {
+    const { default: Boundary } = await import('../../app/alerts/error');
+    nav.path = '/alerts';
+    return mount(Boundary, { error: new Error('boom'), reset: vi.fn() });
+  };
+  const menu = (host: HTMLElement) =>
+    [...host.querySelectorAll('aside nav a')].map((a) => a.textContent);
+  const current = (host: HTMLElement) =>
+    host.querySelector('aside [aria-current="page"]')!.textContent;
+
+  it.each([
+    ['a 404', async () => new Response('{}', { status: 404 })],
+    ['no answer', () => Promise.reject(new TypeError('Failed to fetch'))],
+  ])(
+    'keeps the menu, with this page marked, when the reader’s frame gives %s',
+    async (_n, answer) => {
+      shellAnswer.mockImplementation(answer);
+      const host = await alertsError();
+      expect(shellAnswer).toHaveBeenCalledWith('/api/me/shell');
+      expect(menu(host)).toEqual(['Sites', 'Timeline', 'Alerts', 'Reports', 'Seats', 'Settings']);
+      expect(current(host)).toBe('Alerts');
+      expect(host.querySelector('form[action="/api/auth/logout"]')).not.toBeNull();
+      // Nothing is said of an account that was not read.
+      expect(host.querySelector('[data-v2-account-block], [aria-label="Theme"]')).toBeNull();
+      expect(host.querySelector('h1')!.textContent).toBe(SUPPORT_COPY.error.title);
+    },
+  );
+
+  it('has the reader’s own menu and a switcher that posts, once their frame answers', async () => {
+    const own = switcherPreview('two');
+    shellAnswer.mockImplementation(async () => Response.json(own));
+    const host = await alertsError();
+    expect(menu(host)).toContain('Integrations');
+    expect(current(host)).toBe('Alerts');
+    const form = host.querySelector<HTMLFormElement>('aside form[action="/api/seats/switch"]')!;
+    expect(form.querySelector<HTMLInputElement>('input[name="accountId"]')!.value).toBe(
+      own.switcher!.others[0]!.fields.accountId,
+    );
+    const submit = new Event('submit', { bubbles: true, cancelable: true });
+    act(() => void form.dispatchEvent(submit));
+    // A preview stops its forms; the error page's go through.
+    expect(submit.defaultPrevented).toBe(false);
   });
 });
 

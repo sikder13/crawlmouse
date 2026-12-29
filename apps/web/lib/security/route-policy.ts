@@ -181,6 +181,7 @@ export const ROUTE_POLICIES: readonly RoutePolicy[] = [
   },
   { route: 'api/checks/[id]/claim', methods: ['POST'], class: 'user', origin: 'strict' },
   { route: 'api/me', methods: ['PATCH', 'POST'], class: 'user', origin: 'strict' },
+  { route: 'api/me/shell', methods: ['GET'], class: 'user', origin: 'any' },
   // CC-33: the support console's search and its two actions.
   { route: 'api/internal/search', methods: ['POST'], class: 'operator', origin: 'strict' },
   {
