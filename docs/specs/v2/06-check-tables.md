@@ -1299,7 +1299,7 @@ The writer parses these with the contract schema (owner default 1). A column a f
 | `CrawlerGroup`         | `checks.crawlers`                                                                             |
 | `DetectionState`       | `checks.signals`                                                                              |
 | `EstimateBound`        | `site_fixes.before_after`                                                                     |
-| `EvidenceClass`        | `checks.crawlers`                                                                             |
+| `EvidenceClass`        | `changes.evidence`, `checks.crawlers`                                                         |
 | `FixMeasure`           | `site_fixes.before_after`                                                                     |
 | `GradeLetter`          | `changes.grade_deltas`, `checks.ai_readability`, `checks.competitors`, `checks.technical_seo` |
 | `GradeName`            | `changes.grade_deltas`                                                                        |

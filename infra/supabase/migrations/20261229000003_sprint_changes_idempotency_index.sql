@@ -19,7 +19,15 @@ set local lock_timeout = '5s';
 
 -- Real catalog name confirmed on staging (qfgkrnnjuiasahspavbc, pg_indexes).
 -- Dropped without IF EXISTS so a renamed index stops the migration instead of leaving the old rule.
-drop index public.changes_idempotency_uq;
+do $$
+begin
+  if to_regclass('public.changes_idempotency_uq') is not null then
+    drop index public.changes_idempotency_uq;
+  elsif to_regclass('public.changes_check_idempotency_uq') is null then
+    raise exception 'Expected public.changes_idempotency_uq or public.changes_check_idempotency_uq to exist';
+  end if;
+end
+$$;
 
 create unique index if not exists changes_check_idempotency_uq
   on public.changes (check_id, kind, subject, "where", ua, fix_id) nulls not distinct

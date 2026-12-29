@@ -2607,6 +2607,48 @@ const WRITERS: Readonly<Record<string, readonly string[]>> = {
   'infra/supabase/rollbacks/20261203000001_v2_r1_deferred_keeps_progress.revert.sql': [
     'persist_chunks',
   ],
+  // Ticket 0b and sprint Changes 1, 3, 4 and 5 replace delete_removed_site_checks, first defined by
+  // 20261121000001 above, so it also deletes the removed site's incidents, looks, watched pages,
+  // deliveries, webhooks and routes. Like that migration, it deletes a removed site's changes and
+  // fixes and writes no row it keeps. Each rollback restores the body of the file before it, which
+  // deletes the same changes and fixes.
+  'infra/supabase/migrations/20261229000001_ticket_0b_shared_record.sql': ['changes', 'site_fixes'],
+  'infra/supabase/migrations/20261229000002_sprint_looks_and_watched_pages.sql': [
+    'changes',
+    'site_fixes',
+  ],
+  'infra/supabase/migrations/20261229000004_sprint_incidents_and_delivery.sql': [
+    'changes',
+    'site_fixes',
+  ],
+  'infra/supabase/migrations/20261229000005_sprint_webhooks_and_deploy_hooks.sql': [
+    'changes',
+    'site_fixes',
+  ],
+  'infra/supabase/migrations/20261229000006_sprint_agency_client_routing.sql': [
+    'changes',
+    'site_fixes',
+  ],
+  'infra/supabase/rollbacks/20261229000001_ticket_0b_shared_record.revert.sql': [
+    'changes',
+    'site_fixes',
+  ],
+  'infra/supabase/rollbacks/20261229000002_sprint_looks_and_watched_pages.revert.sql': [
+    'changes',
+    'site_fixes',
+  ],
+  'infra/supabase/rollbacks/20261229000004_sprint_incidents_and_delivery.revert.sql': [
+    'changes',
+    'site_fixes',
+  ],
+  'infra/supabase/rollbacks/20261229000005_sprint_webhooks_and_deploy_hooks.revert.sql': [
+    'changes',
+    'site_fixes',
+  ],
+  'infra/supabase/rollbacks/20261229000006_sprint_agency_client_routing.revert.sql': [
+    'changes',
+    'site_fixes',
+  ],
 };
 
 const named = (names: Set<string>) => `(?:"?public"?\\s*\\.\\s*)?"?(${[...names].join('|')})"?\\b`;

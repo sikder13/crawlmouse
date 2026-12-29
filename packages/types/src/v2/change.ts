@@ -11,6 +11,7 @@ import {
 } from './common.js';
 import {
   ChangeKindSchema,
+  EvidenceClassSchema,
   ChangeSubjectSchema,
   ChannelSchema,
   GradeLetterSchema,
@@ -73,9 +74,14 @@ export const ChangeSchema = z
     source: z.string().min(1).nullable().optional(),
     /** The host the change is about. */
     about_host: HostSchema.nullable().optional(),
-    evidence: z.string().nullable().optional(),
-    before: z.string().nullable().optional(),
-    after: z.string().nullable().optional(),
+    // Ticket 0b stores evidence as an object naming its class and a pointer, and before and after as
+    // arrays of lines (public.jsonb_lines_ok), so the readers take those shapes.
+    evidence: z
+      .strictObject({ class: EvidenceClassSchema, pointer: crawledText(500, 1) })
+      .nullable()
+      .optional(),
+    before: z.array(crawledText(500)).max(50).nullable().optional(),
+    after: z.array(crawledText(500)).max(50).nullable().optional(),
     incident_id: IdSchema.nullable().optional(),
     look_id: IdSchema.nullable().optional(),
   })

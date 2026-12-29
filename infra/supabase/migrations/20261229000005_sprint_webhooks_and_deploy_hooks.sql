@@ -39,8 +39,19 @@ create table if not exists public.webhook_destinations (
 create unique index if not exists webhook_destinations_scope_uq
   on public.webhook_destinations (account_id, site_id) nulls not distinct;
 -- Target of Change 5's composite foreign key, so a route can only name its own account's destination.
-alter table public.webhook_destinations
-  add constraint webhook_destinations_id_account_uq unique (id, account_id);
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_catalog.pg_constraint
+    where conrelid = 'public.webhook_destinations'::regclass
+      and conname = 'webhook_destinations_id_account_uq'
+  ) then
+    alter table public.webhook_destinations
+      add constraint webhook_destinations_id_account_uq unique (id, account_id);
+  end if;
+end
+$$;
 create index if not exists webhook_destinations_account_idx
   on public.webhook_destinations (account_id);
 create index if not exists webhook_destinations_site_idx
