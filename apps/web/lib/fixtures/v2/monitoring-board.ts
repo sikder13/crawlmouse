@@ -36,11 +36,11 @@ const INCIDENTS: Incident[] = [
     host: OUTFITTER,
     what: 'ChatGPT search is blocked by robots.txt on 25 of 25 watched pages.',
     state: { kind: 'open', takenBy: null },
-    told: 'Maya, by Slack. Delivered 21:48.',
+    told: 'Maya, by Slack. Delivered 21:43.',
     verdicts: ['disallowed_by_robots'],
     detail: {
       problem: `ChatGPT search has been blocked on ${OUTFITTER}`,
-      openedAt: '2026-12-27T21:47:00.000Z',
+      openedAt: '2026-12-27T21:42:00.000Z',
       scope: '25 of 25 watched pages',
       changed: 'robots.txt gained three lines at about 21:14 on Sun 27 Dec.',
       where: `All 25 watched pages of ${OUTFITTER}.`,
@@ -76,19 +76,19 @@ const INCIDENTS: Incident[] = [
           result: 'waiting',
         },
         {
-          at: '2026-12-27T21:47:00.000Z',
+          at: '2026-12-27T21:42:00.000Z',
           what: 'A second read confirmed it. Opened as urgent.',
           to: null,
           result: 'opened',
         },
         {
-          at: '2026-12-27T21:48:00.000Z',
+          at: '2026-12-27T21:43:00.000Z',
           what: 'Urgent alert sent.',
           to: { name: 'Maya', by: 'Slack' },
           result: 'delivered',
         },
         {
-          at: '2026-12-27T21:48:00.000Z',
+          at: '2026-12-27T21:43:00.000Z',
           what: 'Urgent alert sent.',
           to: { name: 'Maya', by: 'Email' },
           result: 'delivered',
@@ -143,7 +143,7 @@ const PERPLEXITY = `PerplexityBot is blocked on ${OUTFITTER}`;
 const SENT: SentMessage[] = [
   {
     id: 'm7',
-    at: '2026-12-27T21:48:00.000Z',
+    at: '2026-12-27T21:43:00.000Z',
     kind: 'alert',
     message: CHATGPT,
     to: 'Maya',
@@ -153,7 +153,7 @@ const SENT: SentMessage[] = [
   },
   {
     id: 'm6',
-    at: '2026-12-27T21:48:00.000Z',
+    at: '2026-12-27T21:43:00.000Z',
     kind: 'alert',
     message: CHATGPT,
     to: 'Maya',

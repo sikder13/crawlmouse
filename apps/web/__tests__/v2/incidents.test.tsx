@@ -65,7 +65,7 @@ describe('the incidents list', () => {
         happened('Urgent'),
         'example-outfitter.com ChatGPT search is blocked by robots.txt on 25 of 25 watched pages. Open the incident',
         happened('Nobody has answered'),
-        'Maya, by Slack. Delivered 21:48.',
+        'Maya, by Slack. Delivered 21:43.',
         '8 h 20 min',
       ],
       [
@@ -117,7 +117,7 @@ describe('the incidents list', () => {
     );
     const all = text(main);
     for (const s of [
-      'ChatGPT search has been blocked on example-outfitter.com since Sun 27 Dec, 21:40. Maya was told by Slack at 21:48 and has not answered.',
+      'ChatGPT search has been blocked on example-outfitter.com since Sun 27 Dec, 21:40. Maya was told by Slack at 21:43 and has not answered.',
       '5 sites watched · alerts by Slack and email · urgent alerts are sent at once, day or night',
       'An incident groups every change with the same cause, so one problem is one line here and one message to you. Showing 4 of 4 in the last 90 days.',
     ])
@@ -164,9 +164,9 @@ describe('one incident', () => {
       'ChatGPT search has been blocked on example-outfitter.com for 8 hours 20 minutes.',
     );
     expect(text(main)).toContain(
-      'It started Sun 27 Dec, 21:40. Maya was told by Slack and email at 21:48. Nobody has answered yet.',
+      'It started Sun 27 Dec, 21:40. Maya was told by Slack and email at 21:43. Nobody has answered yet.',
     );
-    expect(text(main)).toContain('Urgent · opened Sun 27 Dec, 21:47 · 25 of 25 watched pages');
+    expect(text(main)).toContain('Urgent · opened Sun 27 Dec, 21:42 · 25 of 25 watched pages');
     expect(primaries(main)).toEqual(['Open the fix']);
     expect([...main.querySelectorAll('button')].map(text)).toEqual([
       'I’m on it',
@@ -223,9 +223,9 @@ describe('one incident', () => {
     const got = rows(main);
     expect(got.map((r) => r.slice(0, 3))).toEqual([
       ['21:40', 'The hourly read found the change.', 'Nobody yet'],
-      ['21:47', 'A second read confirmed it. Opened as urgent.', 'Nobody yet'],
-      ['21:48', 'Urgent alert sent.', 'Maya, by Slack'],
-      ['21:48', 'Urgent alert sent.', 'Maya, by email'],
+      ['21:42', 'A second read confirmed it. Opened as urgent.', 'Nobody yet'],
+      ['21:43', 'Urgent alert sent.', 'Maya, by Slack'],
+      ['21:43', 'Urgent alert sent.', 'Maya, by email'],
       ['Mon 28 Dec, 06:00', 'The daily watch found it still blocked. No second alert.', 'Nobody'],
     ]);
     const results = ['Waiting to confirm', 'Opened', 'Delivered', 'Delivered', 'Still open'];
