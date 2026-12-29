@@ -1,0 +1,100 @@
+/* The four levels' pill and the status line. Tones are the base pill's tokens. */
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--v2-pill-h);
+  padding: 0 9px;
+  border-radius: var(--v2-radius-pill);
+  font-size: var(--v2-text-micro);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.ok {
+  background: var(--v2-okbg);
+  color: var(--v2-ok);
+}
+
+.warn {
+  background: var(--v2-warnbg);
+  color: var(--v2-warn);
+}
+
+.bad {
+  background: var(--v2-badbg);
+  color: var(--v2-bad);
+}
+
+.neutral {
+  background: var(--v2-neubg);
+  color: var(--v2-neu);
+}
+
+.okText {
+  color: var(--v2-ok);
+}
+
+.badText {
+  color: var(--v2-bad);
+}
+
+.neutralText {
+  color: var(--v2-neu);
+}
+
+.glyph {
+  flex: none;
+  width: 9px;
+  height: 9px;
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--v2-line);
+  border-radius: 8px;
+  background: var(--v2-s1);
+  font-size: var(--v2-text-small);
+}
+
+.mark {
+  display: inline-flex;
+  flex: none;
+}
+
+.sentence {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+  color: var(--v2-fg);
+}
+
+/* The two quiet states' way on: a link, told from the sentence by colour and rule. */
+.line .go {
+  color: var(--v2-sec);
+  text-decoration: underline;
+}
+
+/* Pressed with a finger wherever the menu is the phone's (AccountShell). */
+@media (max-width: 1023px) {
+  .line > a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 760px) {
+  .line {
+    flex-wrap: wrap;
+  }
+
+  .sentence {
+    flex-basis: calc(100% - 24px);
+  }
+}
