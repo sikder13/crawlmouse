@@ -55,7 +55,8 @@ export async function lookable(gate: LookGate, site: WatchableSite): Promise<boo
 
 /**
  * Compares an answer with the last robots.txt read and records each change of rules, for the hourly
- * read and the manual look alike. Answers how many; none when either side was not read.
+ * read and the manual look alike. Answers how many it found, those another look recorded first
+ * included; none when either side was not read.
  */
 export async function recordRobots(
   record: (event: LookEvent) => Promise<boolean>,
@@ -65,8 +66,9 @@ export async function recordRobots(
 ): Promise<number> {
   if (!answer.read || last === null || answer.contentHash === last.contentHash) return 0;
   const changes = robotsChanges(diffRobots(last.body, answer.body));
+  const robots = { from: last.contentHash, to: answer.contentHash };
   for (const c of changes) {
-    await record({ ...look, ...c, subject: 'crawler_access', pagesAffected: 0 });
+    await record({ ...look, ...c, subject: 'crawler_access', pagesAffected: 0, robots });
   }
   return changes.length;
 }

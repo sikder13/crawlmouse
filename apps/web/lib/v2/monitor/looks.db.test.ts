@@ -369,6 +369,68 @@ describe('the manual look', () => {
     });
   });
 
+  describe('and the hourly read of the same robots.txt change (issue #657)', () => {
+    const HOUR_MS = 3_600_000;
+    const events = async () =>
+      (await w.changes()).map((c) => [c.source, c.ua, c.before, c.after] as const);
+    const shut = [['Disallow: /cart'], ['Disallow: /']] as const;
+    const opened = [['Disallow: /'], ['Disallow: /cart']] as const;
+
+    it('store one event on one UTC day, under the look that saw it first', async () => {
+      await hourly();
+      answer = { status: 200, body: CLOSED };
+      await start();
+      clock += HOUR_MS;
+      await hourly(CLOSED);
+      expect(await events()).toEqual([[null, null, ...shut]]);
+      expect((await w.changes())[0]!.look_id).toBe((await only()).id);
+      // Both looks saw robots.txt differ, and say so.
+      expect(await w.looks('hourly_robots_day')).toMatchObject([{ outcome: 'changed' }]);
+      await changesAreRecorded();
+    });
+
+    it('store the change and the change back on one UTC day', async () => {
+      await hourly();
+      answer = { status: 200, body: CLOSED };
+      await start();
+      clock += HOUR_MS;
+      await hourly(CLOSED);
+      clock += HOUR_MS;
+      await hourly(OPEN);
+      expect(await events()).toEqual([
+        [null, null, ...shut],
+        ['hourly_robots_read', null, ...opened],
+      ]);
+    });
+
+    it('store the same transition again on the next UTC day', async () => {
+      clock = Date.parse('2026-12-01T23:37:00.000Z');
+      await hourly();
+      answer = { status: 200, body: CLOSED };
+      clock = Date.parse('2026-12-01T23:59:59.999Z');
+      await start();
+      clock = Date.parse('2026-12-02T00:00:00.000Z');
+      await hourly(CLOSED);
+      expect(await events()).toEqual([
+        [null, null, ...shut],
+        ['hourly_robots_read', null, ...shut],
+      ]);
+    });
+
+    it('store one event for each of two crawlers', async () => {
+      const two = `${OPEN}\nUser-agent: GPTBot\nUser-agent: ClaudeBot\nDisallow: /\n`;
+      await hourly();
+      answer = { status: 200, body: two };
+      await start();
+      clock += HOUR_MS;
+      await hourly(two);
+      expect(await events()).toEqual([
+        [null, 'ClaudeBot', ...shut],
+        [null, 'GPTBot', ...shut],
+      ]);
+    });
+  });
+
   describe('on a site with watched pages', () => {
     beforeEach(async () => void (await w.watch('/')));
 

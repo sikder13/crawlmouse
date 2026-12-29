@@ -4,7 +4,9 @@
  * nowhere else; a check's own changes are still persist.ts's until they move.
  *
  * Written once: the row's id is made from the look and what the change is about, and
- * `changes_look_idempotency_uq` holds the same key, so a retried step records nothing twice.
+ * `changes_look_idempotency_uq` holds the same key, so a retried step records nothing twice. A
+ * robots.txt event's id is made from the transition instead (`robots`, issue #657), so two looks that
+ * see the same one on one UTC day record it once, under the look that recorded it first.
  *
  * `evidence` says what the change rests on, and `before` and `after` hold the lines that differ. They
  * quote the site, so a caller cuts them to what ChangeSchema reads, with `evidenceAt` and `quotedLines`.
@@ -13,6 +15,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { stableId } from '@crawlmouse/engine/v2/pipeline';
 import { toPersistableText } from '@crawlmouse/engine/text-safety';
 import { ChangeSchema, type Change, type EvidenceClass } from '@crawlmouse/types/v2';
+import { utcDay } from '../monitor/look-store';
 
 /** `changes.source`, for the looks that have one. */
 export type LookSource = 'daily_look' | 'hourly_robots_read' | 'deploy_look' | 'rival_look';
@@ -53,12 +56,27 @@ export interface LookEvent {
   /** The lines that differ, as they were and as they are now; null or absent when there are none to quote. */
   before?: Change['before'];
   after?: Change['after'];
+  /** For a robots.txt event: the hashes of the text as it was and as it is now. */
+  robots?: { from: string; to: string };
 }
+
+/** The row's id: a robots.txt event's transition on its UTC day, or else the look's own event. */
+const eventId = (e: LookEvent): string =>
+  e.robots
+    ? stableId(
+        'robots_event',
+        e.siteId,
+        e.ua ?? '',
+        e.robots.from,
+        e.robots.to,
+        utcDay(e.detectedAt),
+      )
+    : stableId('look_event', e.lookId, e.subject, e.ua ?? '', e.where);
 
 /** Records one event; false when it was already recorded. */
 export async function recordEvent(sb: SupabaseClient, e: LookEvent): Promise<boolean> {
   const row = {
-    id: stableId('look_event', e.lookId, e.subject, e.ua ?? '', e.where),
+    id: eventId(e),
     site_id: e.siteId,
     check_id: null,
     previous_check_id: null,

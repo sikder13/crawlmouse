@@ -80,6 +80,43 @@ describe('recordEvent', () => {
     expect(await w.changes()).toHaveLength(2);
   });
 
+  it('keys a robots.txt event on site, crawler, both texts and UTC date, not on its look', async () => {
+    const looks = supabaseLookStore(w.sb);
+    const [a, b] = ['a'.repeat(64), 'b'.repeat(64)];
+    let n = 0;
+    /**
+     * Seen by a look of its own each time, and at a `where` of its own, which both of the table's
+     * unique indexes hold: only the event's id can make it the same one.
+     */
+    const seen = async (over: Partial<LookEvent> = {}) =>
+      recordEvent(
+        w.sb,
+        event({
+          lookId: await looks.openManual(w.siteId, NOW.toISOString()),
+          subject: 'crawler_access',
+          where: `robots.txt, read ${(n += 1)}`,
+          ua: 'GPTBot',
+          robots: { from: a, to: b },
+          detectedAt: '2026-12-29T00:00:00.000Z',
+          ...over,
+        }),
+      );
+    expect(await seen()).toBe(true);
+    expect(await seen({ detectedAt: '2026-12-29T23:59:59.999Z' })).toBe(false);
+    expect(await seen({ detectedAt: '2026-12-30T00:00:00.000Z' })).toBe(true);
+    expect(await seen({ ua: 'ClaudeBot' })).toBe(true);
+    expect(await seen({ ua: null })).toBe(true);
+    expect(await seen({ robots: { from: b, to: a } })).toBe(true);
+    expect(await seen({ robots: { from: a, to: 'c'.repeat(64) } })).toBe(true);
+    const [other] = await w.rows(
+      `insert into public.sites (account_id, host) values ($1, 'other.lab.crawlmouse.com')
+       returning id`,
+      [w.accountId],
+    );
+    expect(await seen({ siteId: other!.id as string })).toBe(true);
+    expect(await w.changes()).toHaveLength(6);
+  });
+
   it('refuses a row the readers would refuse, before it is stored', async () => {
     await expect(recordEvent(w.sb, event({ summary: '' }))).rejects.toThrow();
     await expect(recordEvent(w.sb, event({ before: ['x'.repeat(501)] }))).rejects.toThrow();
