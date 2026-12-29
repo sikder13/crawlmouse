@@ -41,13 +41,17 @@ export function isPicture(file) {
   return PICTURE_DIRS.some((d) => file.startsWith(d));
 }
 
-const TEST_FILE = /(?:^|\/)__tests__\/|\.(?:test|spec)\.[cm]?[jt]sx?$/;
+const TEST_SUFFIX = /\.(?:test|spec)\.[cm]?[jt]sx?$/;
+
+function isTestFile(file) {
+  return file.split('/').includes('__tests__') || TEST_SUFFIX.test(file);
+}
 const PAGE_OR_LAYOUT =
   /^apps\/web\/app\/(?:.*\/)?(?:page|layout|template|loading|error|not-found|global-error|default)\.[jt]sx?$/;
 
 export function isScreenFile(file) {
   if (!file.startsWith('apps/web/')) return false;
-  if (TEST_FILE.test(file) || isPicture(file)) return false;
+  if (isTestFile(file) || isPicture(file)) return false;
   if (file.endsWith('.css') || file.startsWith('apps/web/styles/')) return true;
   if (file.startsWith('apps/web/components/')) return true;
   if (file.startsWith('apps/web/lib/v2/view/')) return true;
