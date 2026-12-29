@@ -16,6 +16,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { SeatRole } from '../account/profile';
+import { boardFor } from '../../fixtures/v2/monitoring-board';
 import { fixture } from '../fixtures';
 import { readerRole, viewAt } from './account';
 import { ACCOUNT_NAV, AGENCY_NAV, type RailLabel } from './account-actions';
@@ -115,6 +116,8 @@ const PAGES: Record<string, (seat: 'developer' | null) => ShellView | null> = {
     integrationsView(d, viewer(s), null, 'developer').shell,
   'lib/v2/view/seats.ts seatsView': () => seatsView(d, viewer('developer')).shell,
   'lib/v2/view/alerts.ts alertsView': () => alertsView(d, viewer('developer')).shell,
+  // Alerts and one incident with V2_MONITORING_UI on (#646): the reader's rail around the boards' records.
+  'lib/fixtures/v2/monitoring-board.ts boardFor': () => boardFor(d, viewer('developer')).shell,
   'lib/v2/view/changes-log.ts changesLogView': () =>
     changesLogView(d, viewer('developer'), {}, '/changes').shell,
   'lib/v2/view/competitors.ts competitorsView': () => competitorsView(d, viewer('developer')).shell,

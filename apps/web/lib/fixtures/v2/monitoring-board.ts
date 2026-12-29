@@ -4,9 +4,9 @@
  * digest, recovery and test rows are written to agree with the four incidents: the issue names those
  * kinds of row and gives no text for them. Replaced by the incident and delivery stores when they land.
  */
-import { readerRole, viewAt, type AccountDataset, type Viewer } from '../view/account';
-import { accountShellView, type ShellView } from '../view/account-shell';
-import type { Incident, MonitoringRecords, SentMessage } from '../view/incidents';
+import { readerRole, viewAt, type AccountDataset, type Viewer } from '../../v2/view/account';
+import { accountShellView, type ShellView } from '../../v2/view/account-shell';
+import type { Incident, MonitoringRecords, SentMessage } from '../../v2/view/incidents';
 
 /**
  * The reader's own account shell with the boards' records in it: Free's where the reader's plan has

@@ -12,7 +12,7 @@ import {
   alertsTabPreview,
   incidentPreview,
 } from '../../app/(v2-preview)/v2-preview/_preview/screens';
-import { BOARD_RECORDS, FREE_RECORDS } from '../../lib/v2/fixtures/monitoring-board';
+import { BOARD_RECORDS, FREE_RECORDS } from '../../lib/fixtures/v2/monitoring-board';
 import {
   alertsTabView,
   elapsed,

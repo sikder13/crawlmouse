@@ -30,7 +30,7 @@ import type { ReactElement } from 'react';
 import { AccountStateScreen } from '@/components/v2/screens/account/AccountStateScreen';
 import { IncidentScreen } from '@/components/v2/screens/alerts/IncidentScreen';
 import { fixture } from '@/lib/v2/fixtures';
-import { BOARD_INCIDENT_ID } from '@/lib/v2/fixtures/monitoring-board';
+import { BOARD_INCIDENT_ID } from '@/lib/fixtures/v2/monitoring-board';
 import IncidentPage from './page';
 
 type El = ReactElement<Record<string, unknown>>;

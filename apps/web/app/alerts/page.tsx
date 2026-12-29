@@ -15,7 +15,7 @@ import { readAccount } from '@/lib/v2/account/pages';
 import { loadViewer } from '@/lib/v2/account/viewer';
 import { INCIDENTS_COPY } from '@/lib/v2/copy/incidents';
 import { settingsNotice } from '@/lib/v2/copy/settings-notices';
-import { boardFor } from '@/lib/v2/fixtures/monitoring-board';
+import { boardFor } from '@/lib/fixtures/v2/monitoring-board';
 import { withSwitcher } from '@/lib/v2/view/account-shell';
 import { slackFailureForPage } from '@/lib/v2/account/slack-failure';
 import { mailPepper } from '@/lib/v2/mail/address-hash';

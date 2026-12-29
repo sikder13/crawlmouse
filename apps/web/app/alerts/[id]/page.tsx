@@ -10,7 +10,7 @@ import { supabaseServer } from '@/lib/supabase/server';
 import { readAccount } from '@/lib/v2/account/pages';
 import { loadViewer } from '@/lib/v2/account/viewer';
 import { INCIDENTS_COPY } from '@/lib/v2/copy/incidents';
-import { boardFor } from '@/lib/v2/fixtures/monitoring-board';
+import { boardFor } from '@/lib/fixtures/v2/monitoring-board';
 import { withSwitcher } from '@/lib/v2/view/account-shell';
 import { incidentView } from '@/lib/v2/view/incidents';
 

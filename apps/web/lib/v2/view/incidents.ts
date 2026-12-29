@@ -2,7 +2,7 @@
  * Alerts as incidents (issue #646, behind V2_MONITORING_UI): the incidents list, one incident's page,
  * the rules and the sent log, as view models. Counts, durations, times and headings are worked out
  * here from the records given; the records' own sentences (what happened, the likely cause) are
- * printed as they are. The records come from the boards' fixture (`fixtures/monitoring-board.ts`)
+ * printed as they are. The records come from the boards' fixture (`lib/fixtures/v2/monitoring-board.ts`)
  * until the incident and delivery stores exist.
  */
 import type { Verdict } from '@crawlmouse/types/v2';

@@ -17,7 +17,7 @@ import {
   type AlertsLinks,
   type AlertsTab,
 } from '../../../../lib/v2/view/incidents';
-import { BOARD_INCIDENT_ID, boardFor } from '../../../../lib/v2/fixtures/monitoring-board';
+import { BOARD_INCIDENT_ID, boardFor } from '../../../../lib/fixtures/v2/monitoring-board';
 import { changesLogView } from '../../../../lib/v2/view/changes-log';
 import { competitorsView } from '../../../../lib/v2/view/competitors';
 import { reportsView } from '../../../../lib/v2/view/reports';
