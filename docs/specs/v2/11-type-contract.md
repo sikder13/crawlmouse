@@ -725,9 +725,11 @@ Fixture collection: `changes`.
 | `notified.sent_at`          | `timestamp`     | no   |                   |
 | `source`                    | `string`        | yes  | PR #632           |
 | `about_host`                | `string`        | yes  | PR #632           |
-| `evidence`                  | `string`        | yes  | PR #632           |
-| `before`                    | `string`        | yes  | PR #632           |
-| `after`                     | `string`        | yes  | PR #632           |
+| `evidence`                  | `object`        | yes  | PR #632           |
+| `evidence.class`            | `EvidenceClass` | no   |                   |
+| `evidence.pointer`          | `string`        | no   |                   |
+| `before`                    | `string[]`      | yes  | PR #632           |
+| `after`                     | `string[]`      | yes  | PR #632           |
 | `incident_id`               | `uuid`          | yes  |                   |
 | `look_id`                   | `uuid`          | yes  |                   |
 

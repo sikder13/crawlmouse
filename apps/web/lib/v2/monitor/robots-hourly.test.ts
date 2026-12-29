@@ -122,6 +122,11 @@ describe('robotsChanges', () => {
     const many = Array.from({ length: 60 }, (_, i) => `Disallow: /p${i}`).join('\n');
     const [c] = robotsChanges(diffRobots('', `User-agent: *\n${many}\n`));
     expect(c!.cause.diff!.added).toHaveLength(50);
+    expect(c).toMatchObject({
+      evidence: { class: 'declared', pointer: '/robots.txt' },
+      before: [],
+      after: c!.cause.diff!.added,
+    });
     expect(c!.cause.text).toBe(
       'robots.txt changed: 60 rules added, 0 removed. 10 rules not quoted.',
     );

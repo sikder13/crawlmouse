@@ -18,9 +18,9 @@ import type { safeFetch } from '@crawlmouse/engine/v2/pipeline';
 import { effectiveTier } from '../../entitlement-v2';
 import { clockFromAccountRow } from '../pipeline/account-clock';
 import type { LookEvent } from '../record/record-event';
-import { utcDay, type LookStore } from './look-store';
+import { utcDay, type LookStore, type RobotsRead } from './look-store';
 import { inLists } from './paged';
-import { diffRobots, fetchRobots, robotsChanges } from './robots-hourly';
+import { diffRobots, fetchRobots, robotsChanges, type RobotsAnswer } from './robots-hourly';
 import { SENTINEL_PAGE, type SentinelStore, type WatchableSite } from './sentinel-work';
 
 export interface RobotsRequested {
@@ -39,7 +39,7 @@ export interface LookGate {
 
 export interface RobotsDeps extends LookGate {
   sites: Pick<SentinelStore, 'watchableSites' | 'watchableSite'>;
-  looks: Pick<LookStore, 'robotsDay' | 'robotsBefore' | 'openRobotsDay' | 'countRobotsRead'>;
+  looks: Pick<LookStore, 'robotsDay' | 'robotsLast' | 'openRobotsDay' | 'countRobotsRead'>;
   record(event: LookEvent): Promise<boolean>;
   fetch: typeof safeFetch;
   /** The hour's ceiling on looks across all sites; false when reached or not counted. */
@@ -51,6 +51,24 @@ export interface RobotsDeps extends LookGate {
 export async function lookable(gate: LookGate, site: WatchableSite): Promise<boolean> {
   const tier = effectiveTier(clockFromAccountRow(site.account), new Date(gate.now()));
   return tier !== 'free' && (await gate.on(site.account.id as string));
+}
+
+/**
+ * Compares an answer with the last robots.txt read and records each change of rules, for the hourly
+ * read and the manual look alike. Answers how many; none when either side was not read.
+ */
+export async function recordRobots(
+  record: (event: LookEvent) => Promise<boolean>,
+  answer: RobotsAnswer,
+  last: RobotsRead | null,
+  look: Pick<LookEvent, 'siteId' | 'lookId' | 'source' | 'detectedAt' | 'where'>,
+): Promise<number> {
+  if (!answer.read || last === null || answer.contentHash === last.contentHash) return 0;
+  const changes = robotsChanges(diffRobots(last.body, answer.body));
+  for (const c of changes) {
+    await record({ ...look, ...c, subject: 'crawler_access', pagesAffected: 0 });
+  }
+  return changes.length;
 }
 
 export function robotsWork(deps: RobotsDeps) {
@@ -94,30 +112,19 @@ export function robotsWork(deps: RobotsDeps) {
       const last =
         had && had.contentHash !== null
           ? { contentHash: had.contentHash, body: had.body ?? '' }
-          : await deps.looks.robotsBefore(siteId, day);
+          : await deps.looks.robotsLast(siteId, day);
       const lookId = had?.id ?? (await deps.looks.openRobotsDay(siteId, day, at, last));
 
-      const changes =
-        answer.read && last !== null && answer.contentHash !== last.contentHash
-          ? robotsChanges(diffRobots(last.body, answer.body))
-          : [];
-      for (const c of changes) {
-        await deps.record({
-          siteId,
-          lookId,
-          source: 'hourly_robots_read',
-          detectedAt: at,
-          subject: 'crawler_access',
-          summary: c.summary,
-          // The hour is part of it: a day has one look, and a rule may change and change back in it.
-          where: `robots.txt, ${hour.split('T')[1]!.split(':')[0]!}:00 UTC read`,
-          pagesAffected: 0,
-          ua: c.ua,
-          cause: c.cause,
-        });
-      }
+      const changes = await recordRobots(deps.record, answer, last, {
+        siteId,
+        lookId,
+        source: 'hourly_robots_read',
+        detectedAt: at,
+        // The hour is part of it: a day has one look, and a rule may change and change back in it.
+        where: `robots.txt, ${hour.split('T')[1]!.split(':')[0]!}:00 UTC read`,
+      });
 
-      const changed = changes.length > 0 || had?.outcome === 'changed';
+      const changed = changes > 0 || had?.outcome === 'changed';
       const result = answer.read ? { outcome: 'unchanged' as const, reason: null } : answer.result;
       const kept = answer.read ? answer : last;
       await deps.looks.countRobotsRead(lookId, had?.readCount ?? 0, {
@@ -128,8 +135,8 @@ export function robotsWork(deps: RobotsDeps) {
         body: kept?.body ?? null,
       });
       return {
-        outcome: answer.read && changes.length > 0 ? 'changed' : result.outcome,
-        changes: changes.length,
+        outcome: changes > 0 ? 'changed' : result.outcome,
+        changes,
       };
     },
   };

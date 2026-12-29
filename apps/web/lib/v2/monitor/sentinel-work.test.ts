@@ -395,6 +395,9 @@ describe('the stored daily look (issue #641)', () => {
         pagesAffected: 1,
         ua: 'GPTBot',
         cause: null,
+        evidence: { class: 'simulated', pointer: '/' },
+        before: ['/: allowed'],
+        after: ['/: blocked'],
       },
     ]);
     expect(d.settled).toEqual([{ outcome: 'changed' }]);
@@ -404,7 +407,13 @@ describe('the stored daily look (issue #641)', () => {
     const d = daily(answer({ word_count: 40 }));
     await d.work.result('full-1', 'b:0', stored(2));
     expect(d.events).toMatchObject([
-      { subject: 'text_without_js', summary: 'GPTBot: 500 → 40 words' },
+      {
+        subject: 'text_without_js',
+        summary: 'GPTBot: 500 → 40 words',
+        evidence: { class: 'simulated', pointer: '/' },
+        before: ['/: 500 words'],
+        after: ['/: 40 words'],
+      },
     ]);
   });
 

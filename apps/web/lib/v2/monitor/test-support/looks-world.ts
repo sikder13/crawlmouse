@@ -64,9 +64,9 @@ alter table public.changes
   add column if not exists source text check (source in ('full_audit', 'daily_look',
     'hourly_robots_read', 'deploy_look', 'rival_look', 'fix_retest')),
   add column if not exists about_host text,
-  add column if not exists evidence jsonb,
-  add column if not exists before jsonb,
-  add column if not exists after jsonb,
+  add column if not exists evidence jsonb check (jsonb_typeof(evidence) = 'object'),
+  add column if not exists before jsonb check (jsonb_typeof(before) = 'array'),
+  add column if not exists after jsonb check (jsonb_typeof(after) = 'array'),
   add column if not exists incident_id uuid,
   add column if not exists look_id uuid references public.looks (id) on delete cascade;
 do $$ begin

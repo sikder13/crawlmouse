@@ -2,8 +2,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { supabaseLookStore } from '../monitor/look-store';
 import { looksWorld, type LooksWorld } from '../monitor/test-support/looks-world';
+import { changeFromRow } from '../pipeline/rows';
 import { historyStart, readEvents } from './read-events';
-import { recordEvent, type LookEvent } from './record-event';
+import { evidenceAt, quotedLines, recordEvent, type LookEvent } from './record-event';
 
 const NOW = new Date('2026-12-29T12:00:00.000Z');
 const DAY_MS = 86_400_000;
@@ -81,6 +82,62 @@ describe('recordEvent', () => {
 
   it('refuses a row the readers would refuse, before it is stored', async () => {
     await expect(recordEvent(w.sb, event({ summary: '' }))).rejects.toThrow();
+    await expect(recordEvent(w.sb, event({ before: ['x'.repeat(501)] }))).rejects.toThrow();
     expect(await w.changes()).toEqual([]);
+  });
+
+  /** The one stored row, as the pages that read `changes` themselves convert it. */
+  const stored = async () => {
+    const [r] = await w.rows(`select to_jsonb(c) as c from public.changes c`);
+    return changeFromRow(r!.c as Record<string, unknown>);
+  };
+
+  it('writes evidence, before and after, and both readers give them back', async () => {
+    const quoted = {
+      evidence: evidenceAt('declared', '/robots.txt'),
+      before: ['Disallow: /cart', 'a "quoted", {line}'],
+      after: [],
+    };
+    await recordEvent(w.sb, event(quoted));
+    const read = await readEvents(w.sb, w.siteId, NOW);
+    expect(read).toHaveLength(1);
+    expect(read[0]).toMatchObject(quoted);
+    expect(await stored()).toMatchObject(quoted);
+  });
+
+  it.each([
+    ['omitted', {}],
+    ['null', { evidence: null, before: null, after: null }],
+  ])('writes a row with none of them when %s, and it reads', async (_what, none) => {
+    await recordEvent(w.sb, event(none));
+    // SQL nulls, which the columns take, and not JSON ones.
+    expect(
+      await w.rows(
+        `select 1 from public.changes where evidence is null and before is null and after is null`,
+      ),
+    ).toHaveLength(1);
+    const nothing = { evidence: null, before: null, after: null };
+    expect(await readEvents(w.sb, w.siteId, NOW)).toMatchObject([nothing]);
+    expect(await stored()).toMatchObject(nothing);
+  });
+
+  it('reads a row stored without the three columns', async () => {
+    await recordEvent(w.sb, event());
+    const [r] = await w.rows(
+      `select to_jsonb(c) - 'evidence' - 'before' - 'after' as c from public.changes c`,
+    );
+    expect(changeFromRow(r!.c as Record<string, unknown>).evidence).toBeUndefined();
+  });
+});
+
+describe('what a row quotes', () => {
+  it('is 50 lines at most, of 500 bytes each, and a pointer of 500', () => {
+    const lines = quotedLines(Array.from({ length: 60 }, () => 'é'.repeat(400)));
+    expect(lines).toHaveLength(50);
+    expect(new Set(lines)).toEqual(new Set(['é'.repeat(250)]));
+    expect(evidenceAt('simulated', `/${'a'.repeat(600)}`)).toEqual({
+      class: 'simulated',
+      pointer: `/${'a'.repeat(499)}`,
+    });
   });
 });

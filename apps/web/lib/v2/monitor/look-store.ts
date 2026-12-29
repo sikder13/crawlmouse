@@ -59,8 +59,8 @@ export interface LookStore {
   /** Ends a look. A look already `changed` stays so. */
   settle(lookId: string, result: LookResult, at: string): Promise<void>;
   robotsDay(siteId: string, day: string): Promise<RobotsDay | null>;
-  /** The last robots.txt read on a day before `day`; null for none. */
-  robotsBefore(siteId: string, day: string): Promise<RobotsRead | null>;
+  /** The last robots.txt the hourly reads read, on a day before `day` when given; null for none. */
+  robotsLast(siteId: string, day?: string): Promise<RobotsRead | null>;
   /** Opens the day's row with no read counted yet, holding what was last read. */
   openRobotsDay(siteId: string, day: string, at: string, last: RobotsRead | null): Promise<string>;
   /** Counts one read into the day's row; throws when another read counted since `readCount`. */
@@ -201,14 +201,14 @@ export function supabaseLookStore(sb: SupabaseClient): LookStore {
         : null;
     },
 
-    async robotsBefore(siteId, day) {
-      const { data, error } = await sb
+    async robotsLast(siteId, day) {
+      const read = sb
         .from('looks')
         .select('content_hash, body')
         .eq('site_id', siteId)
         .eq('kind', 'hourly_robots_day')
-        .lt('day', day)
-        .not('content_hash', 'is', null)
+        .not('content_hash', 'is', null);
+      const { data, error } = await (day === undefined ? read : read.lt('day', day))
         .order('day', { ascending: false })
         .limit(1)
         .maybeSingle();

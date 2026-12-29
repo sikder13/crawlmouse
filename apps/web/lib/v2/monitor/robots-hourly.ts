@@ -1,6 +1,6 @@
 /**
- * The hourly robots.txt read (issue #641): the request, what its answer means, and which crawlers'
- * rules differ from the last read's.
+ * A look's robots.txt read, hourly or manual (issue #641): the request, what its answer means, and
+ * which crawlers' rules differ from the last read's.
  *
  * What an answer means. A 2xx is the file. A 404 or 410 is no file, which disallows nothing. Any other
  * 4xx refused us; a 5xx, a timeout, a request that failed, or a web page in place of the file is a
@@ -16,6 +16,7 @@ import { toPersistableText } from '@crawlmouse/engine/text-safety';
 import type { Change } from '@crawlmouse/types/v2';
 import { CRAWL_USER_AGENT } from '../pipeline/discover';
 import { homepageOf } from '../pipeline/request';
+import { evidenceAt, QUOTED_LINES, quotedLines } from '../record/record-event';
 import type { LookResult, RobotsRead } from './look-store';
 
 /** What `looks.body` holds at most, in bytes. */
@@ -121,12 +122,6 @@ export function diffRobots(before: string, after: string): RulesDiff[] {
   });
 }
 
-/** What ChangeSchema lets a row quote of a file. */
-const QUOTED_LINES = 50;
-const QUOTED_LINE_BYTES = 500;
-const quoted = (lines: readonly string[]): string[] =>
-  lines.filter((_, i) => i < QUOTED_LINES).map((l) => toPersistableText(l, QUOTED_LINE_BYTES));
-
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 
 /** What an event says of a crawler's rules, or of every crawler's when they all changed alike. */
@@ -134,6 +129,11 @@ export interface RobotsChange {
   ua: string | null;
   summary: string;
   cause: NonNullable<Change['cause']>;
+  evidence: NonNullable<Change['evidence']>;
+  /** The rules that went. */
+  before: string[];
+  /** The rules that came. */
+  after: string[];
 }
 
 /** One change per crawler; one in all, naming none, when every crawler's rules changed alike. */
@@ -147,14 +147,18 @@ export function robotsChanges(diffs: readonly RulesDiff[]): RobotsChange[] {
     const left =
       Math.max(0, removed.length - QUOTED_LINES) + Math.max(0, added.length - QUOTED_LINES);
     const moved = `${count(added.length, 'rule')} added, ${removed.length} removed`;
+    const [before, after] = [quotedLines(removed), quotedLines(added)];
     return {
       ua,
       summary: `robots.txt rules for ${ua ?? 'every crawler we track'} changed: ${moved}`,
       cause: {
         text: `robots.txt changed: ${moved}.${left > 0 ? ` ${count(left, 'rule')} not quoted.` : ''}`,
         changed_at: null,
-        diff: { removed: quoted(removed), added: quoted(added) },
+        diff: { removed: before, added: after },
       },
+      evidence: evidenceAt('declared', '/robots.txt'),
+      before,
+      after,
     };
   });
 }

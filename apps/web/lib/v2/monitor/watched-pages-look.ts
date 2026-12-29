@@ -15,7 +15,7 @@ import { IdentityRoleSchema, VerdictSchema } from '@crawlmouse/types/v2';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { batchIdOf, WorkerError, type WorkerClient } from '../../worker-client/types';
-import type { LookEvent } from '../record/record-event';
+import { evidenceAt, quotedLines, type LookEvent } from '../record/record-event';
 import { OURS, REFUSED_STATUS } from './daily-look';
 import type { LookResult, LookStore } from './look-store';
 import { lookable, type LookGate } from './robots-functions';
@@ -127,19 +127,26 @@ export function readPage(tests: readonly PageTest[]): PageState | Unread {
   return { status, words: served ? control.word_count : null, crawlers };
 }
 
-/** What differs between two states, in words; empty when nothing measured on both sides does. */
-export function pageDiff(before: PageState, now: PageState): string[] {
-  const out: string[] = [];
+/** One field that differs between two states: `status`, `words` or a crawler's name. */
+export interface PageMove {
+  field: string;
+  was: string | number;
+  now: string | number;
+}
+
+/** What differs between two states; empty when nothing measured on both sides does. */
+export function pageDiff(before: PageState, now: PageState): PageMove[] {
+  const out: PageMove[] = [];
   if (before.status !== null && now.status !== null && before.status !== now.status) {
-    out.push(`status ${before.status} → ${now.status}`);
+    out.push({ field: 'status', was: before.status, now: now.status });
   }
   if (before.words !== null && now.words !== null && before.words !== now.words) {
-    out.push(`words ${before.words} → ${now.words}`);
+    out.push({ field: 'words', was: before.words, now: now.words });
   }
   for (const ua of Object.keys(now.crawlers).sort()) {
     const was = Object.hasOwn(before.crawlers, ua) ? before.crawlers[ua] : undefined;
     if (was !== undefined && was !== now.crawlers[ua]) {
-      out.push(`${ua} ${was} → ${now.crawlers[ua]}`);
+      out.push({ field: ua, was, now: now.crawlers[ua]! });
     }
   }
   return out;
@@ -266,11 +273,14 @@ export function pagesWork(deps: PagesDeps) {
             source: look.kind === 'manual_look' ? null : 'daily_look',
             detectedAt: at,
             subject: 'page_state',
-            summary: `${page.path}: ${moved.join('; ')}`,
+            summary: `${page.path}: ${moved.map((m) => `${m.field} ${m.was} → ${m.now}`).join('; ')}`,
             where: page.path,
             pagesAffected: 1,
             ua: null,
             cause: null,
+            evidence: evidenceAt('simulated', page.path),
+            before: quotedLines(moved.map((m) => `${m.field} ${m.was}`)),
+            after: quotedLines(moved.map((m) => `${m.field} ${m.now}`)),
           });
         }
         await deps.pages.save(

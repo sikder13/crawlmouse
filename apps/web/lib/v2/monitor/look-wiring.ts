@@ -83,6 +83,8 @@ export const manualLookDepsOver = (env: Env, sb: SupabaseClient): ManualLookDeps
   sites: supabaseSentinelStore(sb),
   looks: supabaseLookStore(sb),
   pages: supabaseWatchedPages(sb),
+  record: record(sb),
+  fetch: safeFetch,
   global,
   send: (event) => inngest.send(event),
 });

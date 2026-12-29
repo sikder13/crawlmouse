@@ -6,16 +6,34 @@
  * Written once: the row's id is made from the look and what the change is about, and
  * `changes_look_idempotency_uq` holds the same key, so a retried step records nothing twice.
  *
- * `evidence`, `before` and `after` are not taken. The database stores them as jsonb and ChangeSchema
- * reads them as strings, so a row holding the stored shape would throw in every page that reads the
- * site's changes. What changed is said in `summary`, and quoted in `cause.diff` where it is lines of a file.
+ * `evidence` says what the change rests on, and `before` and `after` hold the lines that differ. They
+ * quote the site, so a caller cuts them to what ChangeSchema reads, with `evidenceAt` and `quotedLines`.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { stableId } from '@crawlmouse/engine/v2/pipeline';
-import { ChangeSchema, type Change } from '@crawlmouse/types/v2';
+import { toPersistableText } from '@crawlmouse/engine/text-safety';
+import { ChangeSchema, type Change, type EvidenceClass } from '@crawlmouse/types/v2';
 
 /** `changes.source`, for the looks that have one. */
 export type LookSource = 'daily_look' | 'hourly_robots_read' | 'deploy_look' | 'rival_look';
+
+/** The most lines ChangeSchema lets a row quote of one side. */
+export const QUOTED_LINES = 50;
+/** The most bytes it lets one quoted line, or a pointer, hold. */
+const QUOTED_BYTES = 500;
+
+/** Lines as a row may quote them: the first QUOTED_LINES, each cut to its bytes. */
+export const quotedLines = (lines: readonly string[]): string[] =>
+  lines.filter((_, i) => i < QUOTED_LINES).map((l) => toPersistableText(l, QUOTED_BYTES));
+
+/** Evidence of a class, read at `pointer`: a file, a page's path or a page template. */
+export const evidenceAt = (
+  evidenceClass: EvidenceClass,
+  pointer: string,
+): NonNullable<Change['evidence']> => ({
+  class: evidenceClass,
+  pointer: toPersistableText(pointer, QUOTED_BYTES),
+});
 
 export interface LookEvent {
   siteId: string;
@@ -30,6 +48,11 @@ export interface LookEvent {
   pagesAffected: number;
   ua: string | null;
   cause: Change['cause'];
+  /** What the change rests on; null or absent when the look has none to give. */
+  evidence?: Change['evidence'];
+  /** The lines that differ, as they were and as they are now; null or absent when there are none to quote. */
+  before?: Change['before'];
+  after?: Change['after'];
 }
 
 /** Records one event; false when it was already recorded. */
@@ -52,6 +75,9 @@ export async function recordEvent(sb: SupabaseClient, e: LookEvent): Promise<boo
     cause: e.cause,
     fix_id: null,
     source: e.source,
+    evidence: e.evidence ?? null,
+    before: e.before ?? null,
+    after: e.after ?? null,
     look_id: e.lookId,
   };
   // A row the readers would refuse is refused here, before it is stored.

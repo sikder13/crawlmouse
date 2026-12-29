@@ -25,12 +25,28 @@ The writers and readers of `changes` that were there before this door stay as th
 Until then, add no new direct writer or reader. `apps/web/lib/v2/pipeline/persist.test.ts` lists the
 files that may write the table and fails on any other; no test covers new readers.
 
-## Fields the door does not write yet
+## What an event says it rests on
 
-`evidence`, `before` and `after` are stored as `jsonb` (`before` and `after` as arrays of strings,
-`evidence` as an object), while `packages/types/src/v2/change.ts` reads all three as strings. A row
-holding the stored shape would fail to parse in the pages that read a site's changes, so `recordEvent`
-leaves the three empty until the type and the table agree.
+`recordEvent` writes three `jsonb` fields, in the shapes `packages/types/src/v2/change.ts` reads:
+
+- `evidence`: an object with `class` (`declared`, `simulated` or `observed`) and `pointer`, the file,
+  page or template it was read from, 1 to 500 bytes;
+- `before` and `after`: the lines that differ, as they were and as they are now, at most 50 of 500
+  bytes each.
+
+| Change                        | `class`     | `pointer`                         | `before` and `after`                      |
+| ----------------------------- | ----------- | --------------------------------- | ----------------------------------------- |
+| robots.txt, hourly or manual  | `declared`  | `/robots.txt`                     | the rules removed, and the rules added    |
+| A watched page                | `simulated` | the page's path                   | a line per field that differed            |
+| The daily look's crawler test | `simulated` | the page templates the test moved | a line per template: the outcome or words |
+
+Each of the three may be null. A database that has stored one of them is not safe to read with older
+code: see `docs/ops/rollback-checkpoint-pre-648.md`.
+
+## A manual look
 
 `changes.source` has no value for a manual look. Its changes are written with no source; `look_id`
 leads to the look, whose kind says it was manual.
+
+A manual look compares robots.txt with the last hourly read and does not store what it read. A change it
+finds is therefore found again by the next hourly read, which records it under its own look.
