@@ -7,7 +7,7 @@ import { shownFeatures } from '@/lib/feature-switch';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { supabaseAlertRulePorts } from '@/lib/v2/account/alert-rules';
 import { slackFailureForPage } from '@/lib/v2/account/slack-failure';
-import { CLIENT_ROUTES } from '@/lib/v2/board-fixtures/routing';
+import { CLIENT_ROUTES } from '@/lib/fixtures/v2/routing';
 import { mailPepper } from '@/lib/v2/mail/address-hash';
 import { readSettingsPage } from '@/lib/v2/account/settings-pages';
 import { settingsNotice } from '@/lib/v2/copy/settings-notices';

@@ -18,7 +18,10 @@ export function ClientRoutingTable({ table }: { table: ClientRoutingView['table'
   );
   return (
     <Card as="section" className={shared.panel}>
-      <CardHead title={table.title} sub={table.rows.length ? table.note : COPY.empty} />
+      <CardHead
+        title={table.title}
+        sub={<span className={board.sub}>{table.rows.length ? table.note : COPY.empty}</span>}
+      />
       {table.rows.length ? (
         <StackedTable
           label={COPY.title}

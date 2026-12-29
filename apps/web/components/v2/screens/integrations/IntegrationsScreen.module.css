@@ -41,6 +41,11 @@
   color: var(--v2-fg2);
 }
 
+/* An agency's cards (issue 647): at most about 90 characters a line. */
+.measure {
+  max-width: 64ch;
+}
+
 .state {
   flex-shrink: 0;
 }

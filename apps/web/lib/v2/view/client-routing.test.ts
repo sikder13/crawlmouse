@@ -1,6 +1,6 @@
 /** Issue #647, per-client routing: the counts, the cells and where the page's button goes. */
 import { describe, expect, it } from 'vitest';
-import { CLIENT_ROUTES } from '../board-fixtures/routing';
+import { CLIENT_ROUTES } from '../../fixtures/v2/routing';
 import { clientRoutingView, FIRST_LEFT_ANCHOR, type ClientRoute } from './client-routing';
 
 const r = (id: string, own: Partial<ClientRoute> = {}): ClientRoute => ({

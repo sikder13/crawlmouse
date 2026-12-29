@@ -1,7 +1,7 @@
 /**
  * The reports list and the proof report's page as data (issue #647): the proof reports of an
  * account's sites, newest first, each with its site, period and the day it was made, and the audit
- * reports beside them. Pure over `ListedReport` rows, which `lib/v2/board-fixtures/proof.ts` fills.
+ * reports beside them. Pure over `ListedReport` rows, which `lib/fixtures/v2/proof.ts` fills.
  */
 import type { SeatRole } from '../account/profile';
 import { PROOF_LIST_COPY as COPY, PROOF_REPORT_COPY } from '../copy/proof-reports';

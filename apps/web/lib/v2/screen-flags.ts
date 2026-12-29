@@ -2,7 +2,7 @@
  * The switches of issue #647's screens, each off unless its variable is `1`, so a deploy that carries
  * the code shows the current screens until the owner sets it. Read per request.
  *
- * Both screens' data is `lib/v2/board-fixtures` until the look, incident and delivery records are
+ * Both screens' data is `lib/fixtures/v2` until the look, incident and delivery records are
  * wired: a switch turned on before that shows every account the boards' example clients.
  */
 type Env = Readonly<Record<string, string | undefined>>;

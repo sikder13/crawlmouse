@@ -126,6 +126,8 @@ export const ONCE_SPECS = [
   'mobile-polish.spec.ts',
   // Opens the two before-and-after previews by name, mostly at phone width (#541).
   'before-after-fit.spec.ts',
+  // Opens issue #647's six previews by name, at six widths.
+  'board-fit.spec.ts',
 ] as const;
 
 /**
@@ -157,6 +159,7 @@ export const ONCE_GROUPS = {
     'client-report-controls.spec.ts',
     'mobile-polish.spec.ts',
     'before-after-fit.spec.ts',
+    'board-fit.spec.ts',
   ],
   small: [
     'changes-log-fit.spec.ts',

@@ -10,7 +10,7 @@ import { checksPublicEnabled } from '@/lib/auth/flags';
 import { siteOrigin } from '@/lib/site-url';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { readSettingsPage } from '@/lib/v2/account/settings-pages';
-import { DECEMBER_PROOF, LISTED_REPORTS, PROOF_ZONE } from '@/lib/v2/board-fixtures/proof';
+import { DECEMBER_PROOF, LISTED_REPORTS, PROOF_ZONE } from '@/lib/fixtures/v2/proof';
 import { noticeLine } from '@/lib/v2/copy/notices';
 import { madeLinkIn, SHARE_FLASH_COOKIE, shareUrl } from '@/lib/v2/reports/share';
 import { reportFileStates } from '@/lib/v2/reports/share-proof';

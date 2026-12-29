@@ -1,7 +1,7 @@
 /** Issue #647, the Today board: its order, its sentences, and what a missed look may be called. */
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { TODAY_CLIENTS, TODAY_NOW, TODAY_ZONE } from '../board-fixtures/today';
+import { TODAY_CLIENTS, TODAY_NOW, TODAY_ZONE } from '../../fixtures/v2/today';
 import type { ShellView } from './account-shell';
 import { agencyTodayView, TODAY_ORDER, todayGroup, type TodayClient } from './agency-today';
 

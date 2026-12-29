@@ -1,6 +1,6 @@
 /**
  * Where each client's alerts go, as data (issue #647): Settings › Integrations of an agency. Pure
- * over `ClientRoute` rows, which `lib/v2/board-fixtures/routing.ts` fills. Nothing here can be
+ * over `ClientRoute` rows, which `lib/fixtures/v2/routing.ts` fills. Nothing here can be
  * saved: no route stores one yet, so a row's control names what it will do and carries no address.
  */
 import { ROUTING_COPY as COPY } from '../copy/client-routing';

@@ -48,7 +48,7 @@ import AgencyPage from './agency/page';
 import IntegrationsPage from './(account)/settings/integrations/page';
 import ReportPage from './reports/[id]/page';
 import ReportsPage from './reports/page';
-import { DECEMBER_PROOF_ID } from '@/lib/v2/board-fixtures/proof';
+import { DECEMBER_PROOF_ID } from '@/lib/fixtures/v2/proof';
 
 let w: ScopeWorld;
 beforeAll(async () => {

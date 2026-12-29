@@ -31,10 +31,16 @@
   gap: 8px;
 }
 
+/* 64ch of this face is at most about 90 characters a line: its digits are wider than its letters. */
 .note {
   margin: 0;
-  max-width: 80ch;
+  max-width: 64ch;
   color: var(--v2-mut);
+  font-size: var(--v2-text-small);
+}
+
+/* The line under a card's heading, at a readable size. */
+.sub {
   font-size: var(--v2-text-small);
 }
 
@@ -53,7 +59,7 @@
 }
 
 .list li {
-  max-width: 80ch;
+  max-width: 64ch;
   font-size: var(--v2-text-ui);
 }
 

@@ -17,7 +17,10 @@ export function ProofListScreen({ data }: { data: ProofListView }) {
     <AccountFrame shell={data.shell}>
       <HeadlineCard h={data.headline} />
       <Card as="section" className={shared.panel}>
-        <CardHead title={COPY.table} sub={data.rows.length ? null : COPY.none.table}>
+        <CardHead
+          title={COPY.table}
+          sub={data.rows.length ? null : <span className={board.sub}>{COPY.none.table}</span>}
+        >
           <Button href={data.every.href} variant="quiet">
             {data.every.label}
           </Button>

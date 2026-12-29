@@ -6,7 +6,7 @@
  * - `originals` and `rechecks`: what a fix measured when found, and at each re-check since, from
  *   `fix_originals` and `fix_rechecks`;
  * - `audits`: each full audit's two grades, from the whole record (`lib/v2/whole-record.ts`).
- * Until then `lib/v2/board-fixtures/proof.ts` is its only source.
+ * Until then `lib/fixtures/v2/proof.ts` is its only source.
  */
 import type { Verdict } from '@crawlmouse/types/v2';
 import { PROOF_REPORT_COPY as COPY } from '../copy/proof-reports';

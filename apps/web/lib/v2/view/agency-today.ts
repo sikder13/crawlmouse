@@ -1,6 +1,6 @@
 /**
  * The Today board as data (issue #647): every client site in one table, the ones that need the reader
- * first. Pure over `TodayClient` rows, which `lib/v2/board-fixtures/today.ts` fills until the look,
+ * first. Pure over `TodayClient` rows, which `lib/fixtures/v2/today.ts` fills until the look,
  * incident and delivery records are wired.
  *
  * Every count and sentence is worked out from the rows. A site whose last look was missed is "Not

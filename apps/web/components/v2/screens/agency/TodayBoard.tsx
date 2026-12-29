@@ -26,7 +26,7 @@ export function TodayBoard({ data }: { data: TodayView }) {
         <HeadlineCard h={headline} />
       </div>
       <Card as="section" className={shared.panel}>
-        <CardHead title={table.title} sub={table.summary}>
+        <CardHead title={table.title} sub={<span className={board.sub}>{table.summary}</span>}>
           {/* With no client the headline's own button goes there. */}
           {table.rows.length ? (
             <Button href={everyClient.href} variant="quiet">

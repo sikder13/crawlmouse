@@ -3,7 +3,7 @@
  * three on the agency's default, as the board counts them. The board's cells were not quoted in the
  * issue, so the channel names, webhook hosts and contacts are stand-ins.
  */
-import type { ClientRoute } from '../view/client-routing';
+import type { ClientRoute } from '../../v2/view/client-routing';
 
 const route = (
   host: string,

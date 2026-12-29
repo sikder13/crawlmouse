@@ -17,7 +17,13 @@ import styles from './IntegrationsScreen.module.css';
  * One connection: what it does or holds, its state, and what the reader can do with it. D2's panel
  * (research/v2-small-pages.html, in_*): the head sits on no rule, the controls on one wrapping row.
  */
-function IntegrationCard({ card }: { card: IntegrationCardView }) {
+function IntegrationCard({
+  card,
+  subClass = styles.sub,
+}: {
+  card: IntegrationCardView;
+  subClass?: string;
+}) {
   return (
     <Card as="section" className={styles.panel} data-v2-integration={card.key}>
       <div className={styles.head}>
@@ -25,7 +31,7 @@ function IntegrationCard({ card }: { card: IntegrationCardView }) {
           <Heading level={2} size="s" className={styles.h2}>
             {card.title}
           </Heading>
-          {card.body ? <div className={styles.sub}>{card.body}</div> : null}
+          {card.body ? <div className={subClass}>{card.body}</div> : null}
         </div>
         <div className={styles.state}>
           <StatusPill state={card.status.state}>{card.status.label}</StatusPill>
@@ -63,6 +69,7 @@ function AgencyIntegrations({
   routing: ClientRoutingView;
 }) {
   const { headline, table, coming } = routing;
+  const subClass = `${styles.sub} ${styles.measure}`;
   return (
     // The agency rail has no Integrations entry to take the top bar's title from.
     <AccountFrame shell={data.shell} title={data.title}>
@@ -70,7 +77,7 @@ function AgencyIntegrations({
       <HeadlineCard h={headline} />
       <ClientRoutingTable table={table} />
       {data.cards.map((card) => (
-        <IntegrationCard key={card.key} card={card} />
+        <IntegrationCard key={card.key} card={card} subClass={subClass} />
       ))}
       <Card as="section" className={styles.panel}>
         <div className={styles.head}>
@@ -78,7 +85,7 @@ function AgencyIntegrations({
             <Heading level={2} size="s" className={styles.h2}>
               {coming.title}
             </Heading>
-            <div className={styles.sub}>{coming.body}</div>
+            <div className={subClass}>{coming.body}</div>
           </div>
           <div className={styles.state}>
             <StatusPill state="neutral">{coming.label}</StatusPill>

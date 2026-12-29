@@ -5,7 +5,7 @@ import { loginPath } from '@/lib/auth/login-path';
 import { LiveActions } from '@/components/v2/screens/account/LiveActions';
 import { ProofReportScreen } from '@/components/v2/screens/reports-proof/ProofReportScreen';
 import { ProofScreen } from '@/components/v2/screens/proof/ProofScreen';
-import { DECEMBER_PROOF, DECEMBER_PROOF_ID } from '@/lib/v2/board-fixtures/proof';
+import { DECEMBER_PROOF, DECEMBER_PROOF_ID } from '@/lib/fixtures/v2/proof';
 import { REPORT_BACK } from '@/lib/v2/copy/proof';
 import { checksPublicEnabled } from '@/lib/auth/flags';
 import { supabaseAdmin } from '@/lib/supabase/admin';

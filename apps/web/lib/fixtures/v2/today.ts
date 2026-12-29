@@ -4,7 +4,7 @@
  * the day each last changed are stand-ins. Read by the previews and, with V2_AGENCY_TODAY on, by
  * /agency until the look and incident records are wired.
  */
-import type { TodayClient } from '../view/agency-today';
+import type { TodayClient } from '../../v2/view/agency-today';
 
 export const TODAY_NOW = '2026-12-28T06:20:00.000Z';
 export const TODAY_ZONE = 'UTC';

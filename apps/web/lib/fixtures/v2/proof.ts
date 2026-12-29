@@ -4,8 +4,8 @@
  * quotes no fix or incident row and no other listed report, so those are stand-ins, as are the
  * scores between the first audit and the last.
  */
-import type { ProofRecord } from '../view/proof-from-record';
-import type { ListedReport } from '../view/proof-reports';
+import type { ProofRecord } from '../../v2/view/proof-from-record';
+import type { ListedReport } from '../../v2/view/proof-reports';
 
 export const PROOF_ZONE = 'UTC';
 /** The December report's id: not a record's, so no stored report can answer to it. */

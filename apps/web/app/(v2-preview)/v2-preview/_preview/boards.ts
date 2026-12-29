@@ -1,15 +1,11 @@
 /**
  * Issue #647's previews: the Today board, per-client routing, the reports list and a proof report,
- * each from its board fixture (`lib/v2/board-fixtures`) in Northwind Digital's frame, read by its
+ * each from its board fixture (`lib/fixtures/v2`) in Northwind Digital's frame, read by its
  * owner. The two states with nothing to list are drawn beside them.
  */
-import {
-  DECEMBER_PROOF,
-  LISTED_REPORTS,
-  PROOF_ZONE,
-} from '../../../../lib/v2/board-fixtures/proof';
-import { CLIENT_ROUTES } from '../../../../lib/v2/board-fixtures/routing';
-import { TODAY_CLIENTS, TODAY_NOW, TODAY_ZONE } from '../../../../lib/v2/board-fixtures/today';
+import { DECEMBER_PROOF, LISTED_REPORTS, PROOF_ZONE } from '../../../../lib/fixtures/v2/proof';
+import { CLIENT_ROUTES } from '../../../../lib/fixtures/v2/routing';
+import { TODAY_CLIENTS, TODAY_NOW, TODAY_ZONE } from '../../../../lib/fixtures/v2/today';
 import { fixture } from '../../../../lib/v2/fixtures';
 import type { ShellView } from '../../../../lib/v2/view/account-shell';
 import { agencyTodayView } from '../../../../lib/v2/view/agency-today';

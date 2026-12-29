@@ -1,6 +1,6 @@
 /** Issue #647, the proof report and the reports list, worked out from the record they are given. */
 import { describe, expect, it } from 'vitest';
-import { DECEMBER_PROOF, LISTED_REPORTS } from '../board-fixtures/proof';
+import { DECEMBER_PROOF, LISTED_REPORTS } from '../../fixtures/v2/proof';
 import type { ShellView } from './account-shell';
 import { proofFromRecord, type ProofRecord } from './proof-from-record';
 import { proofListView, proofReportView } from './proof-reports';
