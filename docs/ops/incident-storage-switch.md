@@ -22,6 +22,18 @@ The tables come from migrations `20261229000001_ticket_0b_shared_record.sql` and
 `20261229000004_sprint_incidents_and_delivery.sql` (#638). With the switch on and the tables missing,
 each call to the store throws.
 
+One change to those migrations is needed first. `incidents.acknowledged_by` and `accepted_by` are set
+null when their seat is deleted, and `incidents_ack_pair` and `incidents_accept_pair` refuse a time with
+no seat. So once a seat has acknowledged or accepted an incident, deleting the seat, or the account it
+is on, fails with 23514. The two checks should ask only that a seat has its time:
+
+```sql
+constraint incidents_ack_pair check (acknowledged_by is null or acknowledged_at is not null),
+constraint incidents_accept_pair check (accepted_by is null or accepted_at is not null)
+```
+
+The store writes both together either way, and reads a row whose seat is gone.
+
 Nothing calls the store yet, so setting the variable today changes nothing a user sees. No mail, Slack
 message or webhook is sent by it, and it registers no Inngest function.
 
