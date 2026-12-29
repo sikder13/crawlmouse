@@ -8,6 +8,7 @@ import {
   onSighting,
   openIncident,
   recover,
+  supersede,
   type Cause,
   type Incident,
 } from './incidents';
@@ -142,5 +143,14 @@ describe('closing', () => {
     expect(accept(over, T2)).toBe(over);
     const intended = accept(opened(), T1);
     expect(recover(intended, T2)).toBe(intended);
+    expect(supersede(intended, T2)).toBe(intended);
+  });
+
+  it('as superseded is not as accepted: the same cause can open again', () => {
+    const replaced = supersede(opened(), T1);
+    expect(replaced).toMatchObject({ closed_at: T1, close_reason: 'superseded' });
+    expect(openIncident([replaced], urgent)).toBeNull();
+    expect(onSighting([replaced], urgent, T2, ID).step).toBe('confirm');
+    expect(onConfirmed([replaced], urgent, T2, ID).step).toBe('open');
   });
 });

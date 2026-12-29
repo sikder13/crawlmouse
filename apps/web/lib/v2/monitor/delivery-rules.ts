@@ -1,6 +1,6 @@
 /**
- * Who is told, when, and how it is stored (S-645). Pure: it plans deliveries and shapes their rows,
- * and sends and stores nothing. Called by nothing yet.
+ * Who is told, when, and how it is stored (S-645). Pure: it plans deliveries and shapes their
+ * `public.incident_deliveries` rows, and sends and stores nothing. Called by nothing yet.
  *
  * | What           | When                                          | Row                             |
  * | -------------- | --------------------------------------------- | ------------------------------- |
@@ -9,22 +9,22 @@
  * | For the record | not sent; shown on the Timeline               | none                            |
  * | Recovered      | at once, to everyone told about the incident  | `recovered`                     |
  * | A test alert   | at once                                       | `test`, `incident_id` null      |
+ *
+ * The table also holds `escalated` and `reminder`. No rule here plans either.
  */
 import { nextWeekly } from '../format';
-import type { Delivery, DeliveryChannel } from '../record/read-deliveries';
+import { NewDeliverySchema, type NewDelivery } from '../record/read-deliveries';
 import type { Incident, Level, SightingAnswer } from './incidents';
 
-/** One place a message goes: a channel, and the destination as its delivery row stores it. */
-export interface Destination {
-  channel: DeliveryChannel;
-  destination: string;
-}
+/** One place a message goes, as its delivery row names it: the address or URL is not here. */
+export type Destination = Pick<NewDelivery, 'channel' | 'destination_hash' | 'destination_label'>;
 
 /** A delivery to make: its row without the outcome, and when to send it. */
-export type PlannedDelivery = Pick<
-  Delivery,
-  'site_id' | 'incident_id' | 'kind' | 'channel' | 'destination'
-> & { send_at: string };
+export type PlannedDelivery = Destination &
+  Pick<
+    NewDelivery,
+    'site_id' | 'account_id' | 'incident_id' | 'message_kind' | 'level' | 'idempotency_key'
+  > & { send_at: string };
 
 /** How each level is told. */
 export const LEVEL_DELIVERY: Readonly<Record<Level, 'at_once' | 'weekly_digest' | 'not_sent'>> = {
@@ -40,15 +40,30 @@ export const DIGEST_SCHEDULE = { iso_weekday: 5, hour_local: 9 } as const;
 export const nextDigestAt = (now: string, zone: string): string =>
   nextWeekly(DIGEST_SCHEDULE, now, zone);
 
-/** Each destination once, in the order given. */
+const destinationKey = (d: Destination) => `${d.channel}:${d.destination_hash}`;
+
+/** Each channel and hash once, in the order given, with the first label given for it. */
 function distinct(destinations: readonly Destination[]): Destination[] {
-  const byKey = new Map(
-    destinations.map(({ channel, destination }) => [
-      JSON.stringify([channel, destination]),
-      { channel, destination },
-    ]),
-  );
+  const byKey = new Map<string, Destination>();
+  for (const d of destinations) {
+    const { channel, destination_hash, destination_label } = d;
+    const key = destinationKey(d);
+    if (!byKey.has(key)) byKey.set(key, { channel, destination_hash, destination_label });
+  }
   return [...byKey.values()];
+}
+
+/**
+ * One message to one destination. Its key is the same each time it is planned: an incident's message
+ * by its kind and incident, a digest or a test by its site and the time it is due.
+ */
+function plan(
+  message: Omit<PlannedDelivery, keyof Destination | 'idempotency_key'>,
+  to: Destination,
+): PlannedDelivery {
+  const { message_kind, incident_id, site_id, send_at } = message;
+  const about = incident_id ?? `${site_id}:${send_at}`;
+  return { ...message, ...to, idempotency_key: `${message_kind}:${about}:${destinationKey(to)}` };
 }
 
 /**
@@ -58,97 +73,134 @@ function distinct(destinations: readonly Destination[]): Destination[] {
  */
 export function planOpened(
   answer: SightingAnswer,
+  accountId: string,
   destinations: readonly Destination[],
   now: string,
 ): PlannedDelivery[] {
   if (answer.step !== 'open' || LEVEL_DELIVERY[answer.incident.level] !== 'at_once') return [];
-  const { id, site_id } = answer.incident;
-  return distinct(destinations).map((d) => ({
-    ...d,
+  const { id, site_id, level } = answer.incident;
+  const message = {
     site_id,
+    account_id: accountId,
     incident_id: id,
-    kind: 'opened',
+    message_kind: 'opened',
+    level,
     send_at: now,
-  }));
+  } as const;
+  return distinct(destinations).map((d) => plan(message, d));
 }
 
 /**
- * The account's next weekly digest, one message to each destination. It covers the account's sites,
- * so it names no site and no incident. None when `levels`, the levels of what the week holds, has
- * nothing worth knowing.
+ * A site's next weekly digest, one message to each destination. Its rows name the site and no
+ * incident. None when `levels`, the levels of what the week holds, has nothing worth knowing.
  */
 export function planDigest(
   levels: readonly Level[],
+  { siteId, accountId }: { siteId: string; accountId: string },
   destinations: readonly Destination[],
   now: string,
   zone: string,
 ): PlannedDelivery[] {
   if (!levels.some((l) => LEVEL_DELIVERY[l] === 'weekly_digest')) return [];
-  const send_at = nextDigestAt(now, zone);
-  return distinct(destinations).map((d) => ({
-    ...d,
-    site_id: null,
+  const message = {
+    site_id: siteId,
+    account_id: accountId,
     incident_id: null,
-    kind: 'digest',
-    send_at,
-  }));
+    message_kind: 'digest',
+    level: 'worth_knowing',
+    send_at: nextDigestAt(now, zone),
+  } as const;
+  return distinct(destinations).map((d) => plan(message, d));
 }
 
 /**
  * The recovery messages of an incident that ended: one to each destination with a `sent` row for it,
  * whatever the site's channels are now, less any already sent its recovery. None when nobody was
- * told, and none for an incident still open or closed as intended, whose cause has not ended.
+ * told, and none for an incident still open, closed as intended, whose cause has not ended, or
+ * superseded by another.
  */
 export function planRecovered(
   incident: Incident,
-  deliveries: readonly Delivery[],
+  accountId: string,
+  deliveries: readonly NewDelivery[],
   now: string,
 ): PlannedDelivery[] {
   if (incident.close_reason !== 'recovered') return [];
   const sent = deliveries.filter((d) => d.incident_id === incident.id && d.status === 'sent');
-  const done = sent.filter((d) => d.kind === 'recovered');
-  return distinct(sent)
-    .filter((d) => !done.some((x) => x.channel === d.channel && x.destination === d.destination))
-    .map((d) => ({
-      ...d,
-      site_id: incident.site_id,
-      incident_id: incident.id,
-      kind: 'recovered',
-      send_at: now,
-    }));
-}
-
-/** A test alert to one destination of a site. */
-export function planTest(siteId: string, to: Destination, now: string): PlannedDelivery {
-  return {
-    channel: to.channel,
-    destination: to.destination,
-    site_id: siteId,
-    incident_id: null,
-    kind: 'test',
+  const done = new Set(
+    sent.filter((d) => d.message_kind === 'recovered').map((d) => destinationKey(d)),
+  );
+  const message = {
+    site_id: incident.site_id,
+    account_id: accountId,
+    incident_id: incident.id,
+    message_kind: 'recovered',
+    level: incident.level,
     send_at: now,
-  };
+  } as const;
+  return distinct(sent)
+    .filter((d) => !done.has(destinationKey(d)))
+    .map((d) => plan(message, d));
 }
 
-export type Outcome = { status: 'sent' } | { status: 'failed'; reason: string };
-
-/** The row to store for a planned delivery once it was tried at `at`. */
-export function deliveryRow(planned: PlannedDelivery, outcome: Outcome, at: string): Delivery {
-  const { site_id, incident_id, kind, channel, destination } = planned;
-  return {
-    site_id,
-    incident_id,
-    kind,
-    channel,
-    destination,
-    status: outcome.status,
-    reason: outcome.status === 'failed' ? outcome.reason : null,
-    at,
-  };
+/** A test alert to one destination of a site. Nothing happened, so its level is for the record. */
+export function planTest(
+  { siteId, accountId }: { siteId: string; accountId: string },
+  to: Destination,
+  now: string,
+): PlannedDelivery {
+  const { channel, destination_hash, destination_label } = to;
+  return plan(
+    {
+      site_id: siteId,
+      account_id: accountId,
+      incident_id: null,
+      message_kind: 'test',
+      level: 'for_the_record',
+      send_at: now,
+    },
+    { channel, destination_hash, destination_label },
+  );
 }
 
-/** An email's row after its bounce: `failed`, `bounced`. It then counts as nobody told. */
-export function bounced(row: Delivery): Delivery {
+/** What a try answered; a column left out is stored as null, and `attempts` as 1. */
+type Tried = Partial<Pick<NewDelivery, 'attempts' | 'http_status' | 'provider_message_id'>>;
+
+export type Outcome =
+  /** Stored before its first try. */
+  | { status: 'pending' }
+  | ({ status: 'sent' } & Tried)
+  | ({ status: 'failed'; reason: string } & Tried &
+      Partial<Pick<NewDelivery, 'error_code' | 'next_retry_at'>>)
+  /** Not tried, and why. */
+  | { status: 'suppressed'; reason: string };
+
+/**
+ * The row to insert for a planned delivery whose outcome was known at `at`. Throws on a row the
+ * table's constraints refuse.
+ */
+export function deliveryRow(
+  { send_at: _due, ...row }: PlannedDelivery,
+  outcome: Outcome,
+  at: string,
+): NewDelivery {
+  return NewDeliverySchema.parse({
+    ...row,
+    reason: null,
+    attempts: outcome.status === 'sent' || outcome.status === 'failed' ? 1 : 0,
+    http_status: null,
+    provider_message_id: null,
+    error_code: null,
+    next_retry_at: null,
+    ...outcome,
+    created_at: at,
+    sent_at: outcome.status === 'sent' ? at : null,
+    updated_at: at,
+  });
+}
+
+/** An email's row after its bounce, heard of at `at`. It then counts as nobody told. */
+export function bounced<T extends NewDelivery>(row: T, at: string): T {
   if (row.channel !== 'email') throw new RangeError('only an email bounces');
-  return { ...row, status: 'failed', reason: 'bounced' };
+  return { ...row, status: 'failed', reason: 'bounced', sent_at: null, updated_at: at };
 }

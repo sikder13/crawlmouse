@@ -57,12 +57,25 @@ export const FIVE_PARTS_COPY = {
   howSeen: 'How it was seen',
 };
 
-/** How the change was seen: `changes.source`, or null when the row does not say. */
-export function howSeen(change: Pick<Change, 'source'>): string | null {
-  return change.source?.trim() || null;
+/** The values of `public.changes.source`, each as a reader is told it. */
+export const SOURCE_LABELS: Readonly<Record<string, string>> = {
+  full_audit: 'Full audit',
+  daily_look: 'Daily watch',
+  hourly_robots_read: 'Hourly robots.txt read',
+  deploy_look: 'Deploy check',
+  rival_look: 'Competitor check',
+  fix_retest: 'Fix retest',
+};
+
+/**
+ * How the change was seen, in words: the label of `changes.source`. Null when the row does not say,
+ * and for a value with no label, so a stored token is not shown to a reader.
+ */
+export function howSeen({ source }: Pick<Change, 'source'>): string | null {
+  return source != null && Object.hasOwn(SOURCE_LABELS, source) ? SOURCE_LABELS[source]! : null;
 }
 
-/** The five parts as labelled lines in order, then how it was seen when the change says. */
+/** The five parts as labelled lines in order, then how it was seen when `howSeen` can say. */
 export function fivePartLines(
   parts: FiveParts,
   source: string | null,

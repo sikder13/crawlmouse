@@ -11,6 +11,8 @@
  *   has another key, and opens.
  * - An incident whose cause is gone closes with `recovered` (`recover`). Recovered is a kind of
  *   message (delivery-rules.ts), not a level.
+ * - An incident that another takes the place of closes with `superseded` (`supersede`). Nobody said
+ *   its cause is intended and the cause has not ended, so it stops no repeat and sends no recovery.
  */
 
 export const LEVELS = ['urgent', 'worth_knowing', 'for_the_record'] as const;
@@ -22,7 +24,8 @@ export const LEVEL_LABELS: Readonly<Record<Level, string>> = {
   for_the_record: 'For the record',
 };
 
-export type CloseReason = 'accepted' | 'recovered';
+/** `public.incidents.close_reason`. */
+export type CloseReason = 'recovered' | 'accepted' | 'superseded';
 
 /** What a look saw: one cause on one site. */
 export interface Cause {
@@ -134,3 +137,7 @@ export const accept = (incident: Incident, at: string): Incident => close(incide
 /** The cause is gone. A closed incident is left as it is. */
 export const recover = (incident: Incident, at: string): Incident =>
   close(incident, at, 'recovered');
+
+/** Another incident takes its place. A closed incident is left as it is. */
+export const supersede = (incident: Incident, at: string): Incident =>
+  close(incident, at, 'superseded');

@@ -69,18 +69,32 @@ describe('the five parts', () => {
 });
 
 describe('how it was seen', () => {
-  it('is read from the change’s source, null when the row does not say', () => {
-    expect(howSeen({ source: 'daily look' })).toBe('daily look');
+  it.each([
+    ['full_audit', 'Full audit'],
+    ['daily_look', 'Daily watch'],
+    ['hourly_robots_read', 'Hourly robots.txt read'],
+    ['deploy_look', 'Deploy check'],
+    ['rival_look', 'Competitor check'],
+    ['fix_retest', 'Fix retest'],
+  ])('is the change’s source in words: %s', (source, label) => {
+    expect(howSeen({ source })).toBe(label);
+    expect(fivePartLines(parts, source).at(-1)).toEqual({ label: 'How it was seen', text: label });
+  });
+
+  it('is null when the row does not say, and for a value with no label', () => {
     expect(howSeen({ source: null })).toBeNull();
-    expect(howSeen({ source: '  ' })).toBeNull();
     expect(howSeen({})).toBeNull();
+    for (const source of ['', '  ', 'weekly_look', 'Full audit', 'constructor', '__proto__']) {
+      expect(howSeen({ source }), source).toBeNull();
+    }
   });
 
   it('follows the five labelled lines, and is left out when unknown', () => {
     const labels = (source: string | null) => fivePartLines(parts, source).map((l) => l.label);
     const five = ['What changed', 'Where', 'Likely cause', 'One next step', 'What we tested'];
-    expect(labels('daily look')).toEqual([...five, 'How it was seen']);
+    expect(labels('daily_look')).toEqual([...five, 'How it was seen']);
     expect(labels(null)).toEqual(five);
+    expect(labels('weekly_look')).toEqual(five);
     expect(fivePartLines(parts, null).map((l) => l.text)).toEqual(FIVE_PARTS.map((k) => parts[k]));
   });
 });

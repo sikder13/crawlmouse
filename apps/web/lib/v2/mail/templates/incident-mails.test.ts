@@ -26,14 +26,14 @@ const alert: IncidentAlertInput = {
   openedAt: '2026-10-30T10:02:00Z',
   zone: 'America/Indiana/Indianapolis',
   parts,
-  source: 'Daily look',
+  source: 'daily_look',
   unsubscribeUrl: UNSUB,
 };
 const recovery = { ...alert, recoveredAt: '2026-10-30T13:14:30Z' };
 const item = (o: Partial<DigestItem> = {}): DigestItem => ({
   seenAt: '2026-10-28T10:00:00Z',
   parts,
-  source: 'Weekly check',
+  source: 'full_audit',
   ...o,
 });
 const digest = {
@@ -45,9 +45,19 @@ const digest = {
 };
 
 const MAILS: [string, RenderedMail, string][] = [
-  ['the incident alert', incidentAlertTemplate(alert), 'Daily look'],
-  ['the recovery', incidentRecoveryTemplate(recovery), 'Daily look'],
-  ['the weekly digest', weeklyDigestTemplate(digest), 'Weekly check'],
+  ['the incident alert', incidentAlertTemplate(alert), 'Daily watch'],
+  ['the recovery', incidentRecoveryTemplate(recovery), 'Daily watch'],
+  ['the weekly digest', weeklyDigestTemplate(digest), 'Full audit'],
+];
+
+/** The three mails of a change whose row holds `source`. */
+const mailsSeenBy = (source: string): RenderedMail[] => [
+  incidentAlertTemplate({ ...alert, source }),
+  incidentRecoveryTemplate({ ...recovery, source }),
+  weeklyDigestTemplate({
+    ...digest,
+    sites: [{ ...digest.sites[0]!, items: [item({ source })] }],
+  }),
 ];
 
 const LABELS = ['What changed', 'Where', 'Likely cause', 'One next step', 'What we tested'];
@@ -83,6 +93,29 @@ describe.each(MAILS)('%s', (_, mail, source) => {
     expect(mail.text).toContain(buttons[0]![1]);
     expect(`${mail.subject}\n${mail.text}`).not.toMatch(/\b(critical|warning|info)\b/i);
     expect(mail.text).toContain(`Unsubscribe: ${UNSUB}`);
+  });
+});
+
+describe('how it was seen, in each mail', () => {
+  it.each([
+    ['full_audit', 'Full audit'],
+    ['daily_look', 'Daily watch'],
+    ['hourly_robots_read', 'Hourly robots.txt read'],
+    ['deploy_look', 'Deploy check'],
+    ['rival_look', 'Competitor check'],
+    ['fix_retest', 'Fix retest'],
+  ])('shows %s in words, and not the stored value', (source, label) => {
+    for (const mail of mailsSeenBy(source)) {
+      expect(mail.text).toContain(`How it was seen: ${label}`);
+      expect(mail.html).toContain(`>${label}</p>`);
+      expect(mail.text + mail.html).not.toContain(source);
+    }
+  });
+
+  it('is left out for a value with no label', () => {
+    for (const mail of mailsSeenBy('weekly_look')) {
+      expect(mail.text + mail.html).not.toMatch(/weekly_look|How it was seen/);
+    }
   });
 });
 

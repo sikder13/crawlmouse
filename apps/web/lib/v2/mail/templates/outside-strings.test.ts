@@ -71,7 +71,7 @@ const incidentItem = () => ({
     next_step: 'Allow OAI-SearchBot',
     what_tested: '8 pages',
   },
-  source: 'Daily look',
+  source: 'daily_look',
 });
 const INCIDENT_OUTSIDE = [
   'parts.what_changed',
