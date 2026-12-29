@@ -1,5 +1,6 @@
 /**
- * Row 23: the sentinel's reads, over the service-role client. It reads only: a look writes nothing.
+ * Row 23: the sentinel's reads, over the service-role client. It reads only: what a look writes, with the
+ * monitoring engine on, goes through the look store (look-store.ts, issue #641).
  * A site whose account is marked for deletion (`deleted_at` or `deletion_confirmed_at`) is not listed.
  */
 import { supabasePipelineStore } from '../pipeline/store';

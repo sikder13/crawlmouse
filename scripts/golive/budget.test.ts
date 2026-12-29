@@ -23,6 +23,8 @@ import {
   floorBySwitchOn,
   planVerdict,
   monthlyFloor,
+  robotsReadsPerSiteMonthly,
+  sprintMonthly,
   type CheckShape,
 } from './budget';
 
@@ -171,7 +173,8 @@ describe('the function rows against the code', () => {
     'inngest/signin-canary.ts': 4, // 54 62 74 77 (CC-33)
     'inngest/ledger.ts': 2, // 39 49 (CC-41)
     'inngest/competitors.ts': 6, // 77 86 92 104 106 112 (row 18)
-    'inngest/sentinel.ts': 7, // 60 79 83 88 89 101 105 (row 23)
+    'inngest/sentinel.ts': 7, // 63 82 86 92 93 108 112 (row 23)
+    'inngest/looks.ts': 5, // 58 75 87 92 94 (issue #641)
   };
   it.each(Object.entries(HAND))('counts %s step call sites as a hand count does', (file, hand) => {
     expect(count(code(readFileSync(join(ROOT, file), 'utf8')), STEP_CALL)).toBe(hand);
@@ -405,7 +408,11 @@ describe('the month', () => {
         24 * 2) *
       31;
     expect(monthlyFloor()).toBe(hand);
-    expect(FUNCTIONS.filter((f) => f.runsPerDay > 0).map(cronPerDay)).toHaveLength(17);
+    // The 17 crons before issue #641, and its robots.txt tick, which is in no switch-on step's floor.
+    expect(FUNCTIONS.filter((f) => f.runsPerDay > 0).map(cronPerDay)).toHaveLength(18);
+    // The tick, hourly, asks who is due: 24×2. A site it asks for: a run and a step, 24 times a day.
+    expect(sprintMonthly()).toBe(24 * 2 * 31);
+    expect(robotsReadsPerSiteMonthly()).toBe(24 * 2 * 31);
     // The canary, idle: 144 runs a day of request, wait and look.
     expect(canaryMonthly()).toBe(144 * (1 + 3) * 31);
   });

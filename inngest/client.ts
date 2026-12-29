@@ -103,6 +103,10 @@ type Events = {
   // Row 23: the sentinel's hourly tick asks for one watch of a paid site on a UTC day. Names the
   // site and the day only.
   'sentinel.watch': { data: { siteId: string; day: string } };
+  // Issue #641: the hourly tick asks for one robots.txt read of a site, naming the UTC hour's start;
+  // and a daily or manual look asks for the site's watched pages, naming its looks row (looks.ts).
+  'look.robots.requested': { data: { siteId: string; hour: string } };
+  'look.pages.requested': { data: { siteId: string; lookId: string } };
   // CC-26b: a member asked for a fix's packet to be emailed to a developer
   // (POST /api/fixes/[id]/email-developer). The request, address included, is a
   // fix_email_requests row; the event names that row and no address, so none sits in Inngest's
