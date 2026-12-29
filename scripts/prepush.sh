@@ -2,7 +2,8 @@
 set -euo pipefail
 
 # Local pre-push gate: prettier on changed files, lint, typecheck, generated specs,
-# the screen-pictures check, and unit tests for each changed package. Paste the final summary
+# the screen-pictures check, unit tests for each changed package, and, when migrations or
+# rollbacks change, the web and scripts tests that read the schema. Paste the final summary
 # block into the PR.
 
 case "${NODE_OPTIONS:-}" in
@@ -117,6 +118,41 @@ else
     tested_desc="${tested_desc:+$tested_desc }email-templates"
   fi
 fi
+# schema tests: a change under infra/supabase/migrations or infra/supabase/rollbacks (added,
+# changed, deleted or renamed, committed or not) changes the schema that web and scripts tests
+# read, even when no package file changed (#638). Run those tests, unless the package's whole
+# suite already ran above. scripts/schema-tests.mjs finds them from the tree.
+schema_desc="not run (no migration or rollback changed)"
+schema_changed=0
+while IFS= read -r f; do
+  case "$f" in
+    infra/supabase/migrations/* | infra/supabase/rollbacks/*) schema_changed=1 ;;
+  esac
+done < <(
+  {
+    git -c core.quotePath=false diff --name-only --no-renames "$base"
+    git -c core.quotePath=false ls-files --others --exclude-standard
+  } | sort -u
+)
+if [ "$schema_changed" -eq 1 ]; then
+  echo "==> migrations or rollbacks changed: unit tests that read the schema"
+  schema_list=$(node scripts/schema-tests.mjs)
+  schema_desc=""
+  for entry in "web:@crawlmouse/web" "scripts:@crawlmouse/scripts"; do
+    name=${entry%%:*}
+    pkg=${entry#*:}
+    mapfile -t files < <(printf '%s\n' "$schema_list" | awk -F '\t' -v p="$name" '$1 == p { print $2 }')
+    if [ -n "${pkg_seen[$pkg]:-}" ]; then
+      echo "$pkg: whole suite already ran above, including its ${#files[@]} schema tests"
+      schema_desc="${schema_desc:+$schema_desc, }$name ${#files[@]} (in whole suite)"
+    elif [ "${#files[@]}" -gt 0 ]; then
+      echo "+ pnpm --filter $pkg exec vitest run --maxWorkers=2 --minWorkers=1 (${#files[@]} test file(s) that read the schema)"
+      pnpm --filter "$pkg" exec vitest run --maxWorkers=2 --minWorkers=1 "${files[@]}"
+      schema_desc="${schema_desc:+$schema_desc, }$name ${#files[@]} test file(s)"
+    fi
+  done
+fi
+
 t_tests=$(($(date +%s) - t0))
 t_total=$(($(date +%s) - start_all))
 
@@ -130,4 +166,5 @@ echo "typecheck: PASS (${t_typecheck}s)"
 echo "specs: PASS (${t_specs}s)"
 echo "screen-pictures: PASS (${t_pictures}s)"
 echo "unit tests [${tested_desc}]: PASS (${t_tests}s)"
+echo "schema tests [$schema_desc]: PASS"
 echo "total: ${t_total}s"
