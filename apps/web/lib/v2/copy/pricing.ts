@@ -24,7 +24,7 @@ import {
   usd,
 } from '../../billing/prices';
 import { TRIAL_DAYS } from '../../billing/state-machine';
-import { GATES, type Tier } from '../../entitlement-v2';
+import { GATES, type PaidTier, type Tier } from '../../entitlement-v2';
 import { AUDIT_TTL_DAYS } from '../../limits';
 import { ALL_SHOWN, isSoon, type Features } from '../features';
 import type { Tagged } from './agencies';
@@ -53,8 +53,53 @@ export function priceOf(tier: Tier, interval: Interval): number {
   return interval === 'month' ? AGENCY_MONTHLY : AGENCY_YEARLY;
 }
 
+const PLAN_NAME: Record<PaidTier, string> = { pro: 'Pro', agency: 'Agency' };
+
 /** "a month" or "a year". */
 export const per = (interval: Interval) => (interval === 'month' ? 'a month' : 'a year');
+
+/** Pricing on an interval: the page's own address monthly, `?interval=year` yearly. */
+export const pricingHref = (interval: Interval) =>
+  interval === 'month' ? '/pricing' : '/pricing?interval=year';
+
+/**
+ * The buy buttons beside the trials (S-644, V2_DIRECT_BUY), as the approved boards word them. Every
+ * price is `priceOf`'s and every limit `GATES`'s.
+ */
+export const BUY_COPY = {
+  /** Pricing's h1 while the buy buttons are on. */
+  h1: 'Free to check. Paid when you want it watched.',
+  /** "Buy Pro, $19 a month". */
+  label: (tier: PaidTier, interval: Interval) =>
+    `Buy ${PLAN_NAME[tier]}, ${usd(priceOf(tier, interval))} ${per(interval)}`,
+  /** Home's link under the monthly button: "or $190 a year, two months free". */
+  orYearly: (tier: PaidTier) =>
+    `or ${usd(priceOf(tier, 'year'))} ${per('year')}, ${numberWord(monthsFree())} months free`,
+  tag: {
+    pro: `${TRIAL_DAYS} days free, no card`,
+    agency: `${TRIAL_DAYS}-day trial, card needed`,
+  },
+  /** Under Pro's two buttons on Pricing. */
+  proNote: `No card for the ${TRIAL_DAYS} days. Buying skips the trial and starts today.`,
+  /** Under a buy button that stands beside no trial: the account is on one, or has used it. */
+  startsToday: 'Buying starts the paid plan today.',
+  agencyNote: (interval: Interval) => {
+    const a = GATES.agency;
+    const seat = interval === 'month' ? EXTRA_SEAT : EXTRA_SEAT_YEARLY;
+    const site = interval === 'month' ? EXTRA_SITE : EXTRA_SITE_YEARLY;
+    return (
+      `${a.seats} seats included, ${usd(seat)} a seat ${per(interval)} beyond. ` +
+      `${usd(site)} ${per(interval)} for each site from ${a.sites + 1} to ${a.maxSites}.`
+    );
+  },
+  homeProNote: `No card for the ${TRIAL_DAYS} days. Buying skips the trial.`,
+  homeAgencyNote: 'The trial needs a card.',
+  cancel: {
+    text: 'Cancel any time from Plan & billing. You keep access until the paid period ends.',
+    link: 'How refunds and cancelling work',
+    compare: 'Compare every feature',
+  },
+} as const;
 
 /** The months a year's price saves against twelve monthly prices, read from the prices. */
 export function monthsFree(): number {

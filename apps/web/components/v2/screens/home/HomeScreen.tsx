@@ -903,7 +903,10 @@ export function HomeScreen({ story, plans, real, start = false, signupHref }: Ho
                   </div>
                   <p>{HOME_COPY.pricing.sub(TRIAL_DAYS)}</p>
                 </div>
-                <div className={c('cards3')} style={{ marginTop: '0' }}>
+                <div
+                  className={c(plans.some((p) => p.buy) ? 'cards3 direct' : 'cards3')}
+                  style={{ marginTop: '0' }}
+                >
                   {plans.map((p) => (
                     <div
                       className={c(p.featured ? 'pc pro' : 'pc')}
@@ -948,6 +951,27 @@ export function HomeScreen({ story, plans, real, start = false, signupHref }: Ho
                           {p.action.label}
                         </CtaLink>
                       )}
+                      {p.buy ? (
+                        <>
+                          <CtaLink
+                            className={c('btn outlined')}
+                            href={p.buy.href}
+                            ctaId={`buy_${p.name.toLowerCase()}`}
+                            location="home_plans"
+                          >
+                            {p.buy.label}
+                          </CtaLink>
+                          <CtaLink
+                            className={c('sec-link buyyear')}
+                            href={p.buy.yearly.href}
+                            ctaId={`buy_${p.name.toLowerCase()}_yearly`}
+                            location="home_plans"
+                          >
+                            {p.buy.yearly.label}
+                          </CtaLink>
+                          <p className={c('buynote')}>{p.buy.note}</p>
+                        </>
+                      ) : null}
                       <ul className={c('lim')}>
                         {p.lines.map((l) => (
                           <li key={l.text}>

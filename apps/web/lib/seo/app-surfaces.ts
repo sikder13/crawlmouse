@@ -75,6 +75,8 @@ export const ROUTE_FOLDERS: Readonly<
   r: 'page-controlled',
   top: 'page-controlled',
   compare: 'page-controlled',
+  // S-644: noindex until V2_DIRECT_BUY is on for everyone.
+  refunds: 'page-controlled',
   // Not pages a search engine lists: handlers, images, embeds, rewrite targets, previews.
   api: 'not-a-page',
   embed: 'not-a-page',

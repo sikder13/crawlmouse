@@ -35,6 +35,9 @@ const V2_LIVE = [
   join(WEB_ROOT, 'app', 'agencies'),
   // D1: the Product page, served whatever the flags say.
   join(WEB_ROOT, 'app', 'product'),
+  // S-644: the refunds page, a new address served whatever the flags say; noindex, and linked from
+  // nowhere, until V2_DIRECT_BUY is on.
+  join(WEB_ROOT, 'app', 'refunds'),
   join(WEB_ROOT, 'app', 'check'),
   // CC-33: the help centre (V2_CHECKS_PUBLIC), a new address.
   join(WEB_ROOT, 'app', 'help'),
