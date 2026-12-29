@@ -175,6 +175,7 @@ describe('the function rows against the code', () => {
     'inngest/competitors.ts': 6, // 77 86 92 104 106 112 (row 18)
     'inngest/sentinel.ts': 7, // 63 82 86 92 93 108 112 (row 23)
     'inngest/looks.ts': 5, // 58 75 87 92 94 (issue #641)
+    'inngest/webhook.ts': 2, // 26 27 (issue #659)
   };
   it.each(Object.entries(HAND))('counts %s step call sites as a hand count does', (file, hand) => {
     expect(count(code(readFileSync(join(ROOT, file), 'utf8')), STEP_CALL)).toBe(hand);

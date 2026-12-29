@@ -38,7 +38,8 @@ export const DAYS_PER_MONTH = 31;
  * sign-in canary is registered when the owner sets that variable, so no switch-on step starts it and
  * its cost is stated apart from the floor (`canaryMonthly`). `V2_MONITORING_ENGINE` is a sprint switch
  * (issue #641), not a switch-on step: off at every step until the owner sets it, and its cost is
- * stated apart too (`sprintMonthly`).
+ * stated apart too (`sprintMonthly`). `V2_WEBHOOKS_AND_DEPLOY_HOOKS` (issue #659) is another; it
+ * registers no cron.
  */
 export type Registration =
   | 'v1'
@@ -47,6 +48,7 @@ export type Registration =
   | 'V2_CHECKS_PUBLIC'
   | 'V2_PIPELINE+V2_CHECKS_PUBLIC'
   | 'V2_PIPELINE+V2_CHECKS_PUBLIC+V2_MONITORING_ENGINE'
+  | 'V2_PIPELINE+V2_CHECKS_PUBLIC+V2_WEBHOOKS_AND_DEPLOY_HOOKS'
   | 'V2_BILLING|V2_CHECKS_PUBLIC'
   | 'SIGNIN_CANARY_TO';
 
@@ -524,6 +526,18 @@ const ROWS: readonly RowInput[] = [
       'post, then wait-p and result-p until the batch ends (two polls counted here, ten at most)',
     stepAt: [87, 92, 94],
   },
+  // ── V2_WEBHOOKS_AND_DEPLOY_HOOKS, with V2_PIPELINE and V2_CHECKS_PUBLIC ──
+  {
+    file: 'inngest/webhook.ts',
+    id: 'crawlmouse.webhook.retry',
+    onFailure: false,
+    callSites: 2,
+    registration: 'V2_PIPELINE+V2_CHECKS_PUBLIC+V2_WEBHOOKS_AND_DEPLOY_HOOKS',
+    trigger: 'webhook.retry.requested',
+    steps: 2,
+    stepsHow: 'wait, attempt; one event per retry, four at most after a failed first attempt',
+    stepAt: [26, 27],
+  },
   {
     file: 'inngest/summary.ts',
     id: 'crawlmouse.summary.tick',
@@ -617,7 +631,7 @@ export const SWITCH_ON = [
 ] as const;
 export type Flag = (typeof SWITCH_ON)[number];
 /** The sprint's switches, which no switch-on step sets. `preview` registers what `1` does. */
-export const SPRINT_SWITCHES = ['V2_MONITORING_ENGINE'] as const;
+export const SPRINT_SWITCHES = ['V2_MONITORING_ENGINE', 'V2_WEBHOOKS_AND_DEPLOY_HOOKS'] as const;
 export type SprintSwitch = (typeof SPRINT_SWITCHES)[number];
 
 /** Whether a row is registered when exactly `on` are set. */
