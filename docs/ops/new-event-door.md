@@ -46,9 +46,10 @@ code: see `docs/ops/rollback-checkpoint-pre-648.md`.
 ## A manual look
 
 `changes.source` has no value for a manual look. Its changes are written with no source; `look_id`
-leads to the look, whose kind says it was manual. `unlabelledSourceWords`
-(`apps/web/lib/v2/record/unlabelled-source.ts`) reads it: "You pressed Check now" for a manual look, and
-nothing for any other event, whose "How it was seen" is left out.
+leads to the look, whose kind says it was manual. `eventHowSeen`
+(`apps/web/lib/v2/monitor/event-how-seen.ts`) says how an event was seen: the label `howSeen` gives its
+source or, when it has no source, "You pressed Check now" if its look is a manual one. When it answers
+null, "How it was seen" is left out.
 
 A manual look compares robots.txt with the last hourly read and does not store what it read. A change it
 finds is therefore found again by the next hourly read.
