@@ -128,6 +128,8 @@ export const ONCE_SPECS = [
   'before-after-fit.spec.ts',
   // Opens issue #647's six previews by name, at six widths.
   'board-fit.spec.ts',
+  // Opens the three incident mail previews by name, for the lab site (S-660).
+  'incident-mails.spec.ts',
 ] as const;
 
 /**
@@ -160,6 +162,7 @@ export const ONCE_GROUPS = {
     'mobile-polish.spec.ts',
     'before-after-fit.spec.ts',
     'board-fit.spec.ts',
+    'incident-mails.spec.ts',
   ],
   small: [
     'changes-log-fit.spec.ts',

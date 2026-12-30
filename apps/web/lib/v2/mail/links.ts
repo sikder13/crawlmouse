@@ -11,6 +11,7 @@ import { siteOrigin } from '../../site-url';
 import { auditHref } from '../view/audit-hrefs';
 import { LINK_FLOWS, type LinkFlow } from '../account/link-cookie';
 import { isToken } from '../account/tokens';
+import { CONFIRM_PARAM, type ConfirmAction } from '../monitor/incidents';
 import { signAddressStop, signUnsubscribe } from './unsubscribe-token';
 import type { UnsubscribeKind } from './types';
 
@@ -44,6 +45,16 @@ export function mailUrl(path: `/${string}`): string {
 export function checkUrl(checkId: string): string {
   if (!UUID.test(checkId)) throw new RangeError('not a check id');
   return mailUrl(auditHref(checkId) as `/${string}`);
+}
+
+/**
+ * An incident's page (S-660), with the action it asks the reader to confirm when `confirm` is given.
+ * The link holds the id and that parameter: no token, so opening it changes nothing.
+ */
+export function incidentUrl(incidentId: string, confirm?: ConfirmAction): string {
+  if (!UUID.test(incidentId)) throw new RangeError('not an incident id');
+  const page = mailUrl(`/alerts/${incidentId}`);
+  return confirm === undefined ? page : `${page}?${CONFIRM_PARAM}=${confirm}`;
 }
 
 /** The kinds of `account_tokens` row (027b), and the link route each lands on. */
