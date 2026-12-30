@@ -12,7 +12,8 @@ declared(role, signature) as (
     ('authenticated', 'public.is_member_for_fix(uuid)'),
     ('authenticated', 'public.seat_may(uuid, text)'),
     ('authenticated', 'public.member_covers_all(uuid)'),
-    ('authenticated', 'public.is_operator()')
+    ('authenticated', 'public.is_operator()'),
+    ('authenticated', 'public.account_frame(uuid)')
 ),
 funcs as (
   select p.oid, format('%s.%s(%s)', n.nspname, p.proname, oidvectortypes(p.proargtypes)) as signature
