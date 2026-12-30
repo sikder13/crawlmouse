@@ -8,8 +8,18 @@ import { cache } from 'react';
 import { supabaseAdmin } from '../../supabase/admin';
 import { sessionUser } from '../../supabase/session-user';
 import { loadViewer, type ViewerResult } from '../account/viewer';
+import { monitoringUiOn, monitoringUiPerUser } from '../sprint-switch';
 import { readIncidentForPage, type IncidentPageRead } from './incident-state';
 import { incidentsOpenTo } from './incident-state-switch';
+
+/**
+ * Whether V2_MONITORING_UI serves the page to this request's caller. Who that is, is read only where
+ * the answer depends on it, at `preview`: the session's user, asked once a request and no table read.
+ * A signed-out caller is nobody listed, so at `preview` the page is not served to them.
+ */
+export async function incidentPageServed(): Promise<boolean> {
+  return monitoringUiOn(monitoringUiPerUser() ? ((await sessionUser()).user?.id ?? null) : null);
+}
 
 export interface IncidentOpened {
   result: ViewerResult;

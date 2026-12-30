@@ -6,7 +6,7 @@ import { LiveActions } from '@/components/v2/screens/account/LiveActions';
 import { IncidentConfirm } from '@/components/v2/screens/alerts/IncidentConfirm';
 import { IncidentScreen } from '@/components/v2/screens/alerts/IncidentScreen';
 import { incidentLoginPath, pendingConfirm } from '@/components/v2/screens/alerts/incident-confirm';
-import { checksPublicEnabled, monitoringUiEnabled } from '@/lib/auth/flags';
+import { checksPublicEnabled } from '@/lib/auth/flags';
 import { loginPath } from '@/lib/auth/login-path';
 import { supabaseServer } from '@/lib/supabase/server';
 import { readAccount } from '@/lib/v2/account/pages';
@@ -14,7 +14,7 @@ import { isId } from '@/lib/v2/account/route';
 import { INCIDENTS_COPY } from '@/lib/v2/copy/incidents';
 import { boardFor } from '@/lib/fixtures/v2/monitoring-board';
 import { readIncidentHistory } from '@/lib/v2/monitor/incident-history';
-import { openStoredIncident } from '@/lib/v2/monitor/incident-page';
+import { incidentPageServed, openStoredIncident } from '@/lib/v2/monitor/incident-page';
 import { incidentSwitches } from '@/lib/v2/sprint-flags';
 import { withSwitcher } from '@/lib/v2/view/account-shell';
 import { incidentView } from '@/lib/v2/view/incidents';
@@ -30,8 +30,8 @@ export const metadata: Metadata = {
 };
 
 /**
- * One incident, for a signed-in member of the account they act in. A 404 while V2_CHECKS_PUBLIC or
- * V2_MONITORING_UI is off.
+ * One incident, for a signed-in member of the account they act in. A 404 while V2_CHECKS_PUBLIC is
+ * off, and where V2_MONITORING_UI is off for the caller.
  *
  * With V2_MONITORING_ENGINE and V2_INCIDENT_ALERTS on for the caller it is the stored incident (issue
  * #717), and a 404 for one that is not theirs to open. `?confirm=` shows the answer it names ready to
@@ -47,7 +47,7 @@ export default async function IncidentPage({
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }) {
   if (!checksPublicEnabled()) return notFound();
-  if (!monitoringUiEnabled()) return notFound();
+  if (!(await incidentPageServed())) return notFound();
   const { id } = await params;
   const { result: r, stored } = await openStoredIncident(id);
   if (r.kind === 'signed_out') {

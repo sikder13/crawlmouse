@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { notFound } from 'next/navigation';
-import { checksPublicEnabled, monitoringUiEnabled } from '@/lib/auth/flags';
-import { openStoredIncident } from '@/lib/v2/monitor/incident-page';
+import { checksPublicEnabled } from '@/lib/auth/flags';
+import { incidentPageServed, openStoredIncident } from '@/lib/v2/monitor/incident-page';
 import { incidentSwitches } from '@/lib/v2/sprint-flags';
 
 /**
@@ -10,7 +10,8 @@ import { incidentSwitches } from '@/lib/v2/sprint-flags';
  * caller there is nothing stored to refuse, and the page decides as before.
  *
  * A signed-out caller is left to the page, which sends them to sign in: a layout is not given the
- * address's `?confirm=`, so a redirect here would lose it.
+ * address's `?confirm=`, so a redirect here would lose it. With V2_MONITORING_UI at `preview` they are
+ * nobody it is on for, and get the 404.
  *
  * No `loading.tsx` wraps this layout or the page (issue #733): the list's own is in `(list)/`, and this
  * folder has none. So nothing is sent before the page has decided either, and what it refuses alone,
@@ -24,7 +25,7 @@ export default async function IncidentLayout({
   params: Promise<{ id: string }>;
 }) {
   if (!checksPublicEnabled()) return notFound();
-  if (!monitoringUiEnabled()) return notFound();
+  if (!(await incidentPageServed())) return notFound();
   if (incidentSwitches(process.env) === 'off') return children;
   const { id } = await params;
   if ((await openStoredIncident(id)).stored === null) return notFound();

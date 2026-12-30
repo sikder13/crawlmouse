@@ -39,15 +39,6 @@ export function checksPublicEnabled(env: Env = process.env): boolean {
 }
 
 /**
- * V2_MONITORING_UI=1 draws /alerts as incidents, rules and the sent log, and serves /alerts/[id]
- * (issue #646). Both read the boards' fixture until the incident and delivery stores are wired, so it
- * stays off where people have accounts. Unset, /alerts is as it was and /alerts/[id] is a 404.
- */
-export function monitoringUiEnabled(env: Env = process.env): boolean {
-  return env.V2_MONITORING_UI?.trim() === '1';
-}
-
-/**
  * Whether any CC-29 public page is served: V2_CHECKS_PUBLIC (the /check pages) or V2_BILLING (Pricing,
  * Developers, For agencies). The social-card route answers 404 while it is false; each card then asks
  * its own page's flag (lib/v2/social-card.tsx).

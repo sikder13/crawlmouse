@@ -18,9 +18,17 @@ function onFor(value: string | undefined, userId: string | null, env: Env): bool
     .includes(userId);
 }
 
-/** V2_MONITORING_UI: the menu's entry for /changes reads Timeline rather than Changes. */
+/**
+ * V2_MONITORING_UI: the monitoring screens. The menu's entry for /changes reads Timeline rather than
+ * Changes, /alerts is the incidents, the rules and the sent log, /alerts/[id] is served, and the Today
+ * board links its incidents and offers "Check now".
+ */
 export const monitoringUiOn = (userId: string | null, env: Env = process.env): boolean =>
   onFor(env.V2_MONITORING_UI, userId, env);
+
+/** Whether `monitoringUiOn` depends on who asks. Where it does not, a page need not read the user. */
+export const monitoringUiPerUser = (env: Env = process.env): boolean =>
+  env.V2_MONITORING_UI?.trim() === 'preview';
 
 /** V2_AGENCY_TODAY: Today in the Agency menu is a link rather than marked coming. */
 export const agencyTodayOn = (userId: string | null, env: Env = process.env): boolean =>

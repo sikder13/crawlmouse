@@ -5,7 +5,6 @@
  * The Today board, the proof reports and per-client routing read the account's own records, and routing
  * saves them.
  */
-import { monitoringUiEnabled } from '../auth/flags';
 import { isCrawlPaused } from '../crawl-pause';
 import type { Tier } from '../entitlement-v2';
 import {
@@ -14,6 +13,7 @@ import {
   monitoringEngine,
   sprintPreviewUsers,
 } from './sprint-flags';
+import { monitoringUiOn } from './sprint-switch';
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -39,7 +39,7 @@ export function looksRunFor(userId: string, env: Env = process.env): boolean {
 
 /**
  * Whether the Today board offers "Check now" (`POST /api/sites/[id]/manual-look`): the monitoring
- * screens are served, looks run for the caller, and the account is on a paid plan. Every role may ask,
+ * screens are on for the caller, looks run for them, and the account is on a paid plan. Every role may ask,
  * for the sites its seat covers, as for a re-check (`POST /api/sites/[id]/checks`); the board lists no
  * other site. The route decides again.
  */
@@ -47,7 +47,7 @@ export function manualLooksFor(
   { userId, tier }: { userId: string; tier: Tier },
   env: Env = process.env,
 ): boolean {
-  return tier !== 'free' && monitoringUiEnabled(env) && looksRunFor(userId, env);
+  return tier !== 'free' && monitoringUiOn(userId, env) && looksRunFor(userId, env);
 }
 
 /** Whether the caller's account has incidents to show: while it has none, none is read. */
