@@ -385,7 +385,7 @@ export function reportsView(
             ? { label: COPY.madeLink, url: side.madeLink.url }
             : null,
       })),
-      foot: COPY.madeFoot(SHARE_LINK_DAYS, exportsPlan),
+      foot: COPY.madeFoot(SHARE_LINK_DAYS, v.gates.exports ? null : exportsPlan),
       empty: made.length
         ? null
         : canMake
