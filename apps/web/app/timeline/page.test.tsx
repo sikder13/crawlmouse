@@ -60,6 +60,7 @@ vi.mock('@/lib/supabase/admin', () => ({
 
 import ChangesPage from '../changes/page';
 import { readTimeline } from '../../lib/v2/account/timeline-read';
+import { dayDate } from '../../lib/v2/format';
 import TimelinePage from './page';
 
 const HISTORY = ['changes', 'looks', 'incident_deliveries', 'incidents', 'checks'];
@@ -218,6 +219,33 @@ describe('/timeline, which site', () => {
     expect(text).toContain('pro@told.example by email at');
     expect(text).toContain('GPTBot');
     expect(text).not.toMatch(/agency|free /);
+  });
+
+  it('says when its day-by-day results start, or that there are none yet', async () => {
+    const { rows } = await h.db.query<{ timezone: string }>(
+      'select timezone from public.accounts where id = $1',
+      [pro.accountId],
+    );
+    const day = dayDate(ago(1), rows[0]!.timezone);
+    expect((await open(pro)).text).toContain(`Day-by-day results start on ${day}.`);
+    const none = (await open(pro, { site: second.id })).text;
+    expect(none).toContain('There are no day-by-day results yet.');
+    expect(none).not.toContain('results start on');
+  });
+
+  it('reads when each site was added', async () => {
+    const read = await readTimeline(
+      sessionOver(h.db, { id: pro.id, email: pro.email }, []),
+      { tier: 'pro', account: { id: pro.accountId, timezone: 'UTC' } },
+      undefined,
+      new Date(),
+    );
+    if (read.kind !== 'site') throw new Error(read.kind);
+    const { rows } = await h.db.query<{ created_at: Date }>(
+      'select created_at from public.sites where id = $1',
+      [pro.site.id],
+    );
+    expect(Date.parse(read.input.siteAddedAt!)).toBe(rows[0]!.created_at.getTime());
   });
 
   it('is the one named, when it is the account’s', async () => {

@@ -452,6 +452,12 @@ export const PREVIEWS: PreviewEntry[] = [
     orange: 0,
   },
   {
+    path: '/v2-preview/screens/timeline/started',
+    name: 'Timeline, results just started',
+    kind: 'screen',
+    orange: 0,
+  },
+  {
     path: '/v2-preview/screens/timeline/unchecked',
     name: 'Timeline, not checked today',
     kind: 'screen',

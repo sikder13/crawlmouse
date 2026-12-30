@@ -34,6 +34,8 @@ export interface TimelineSite {
   host: string;
   /** A staging copy holds no slot of the plan. */
   staging: boolean;
+  /** When the account added the site. */
+  addedAt: string;
 }
 
 /** An open row of `public.incidents`, as the page needs it. */
@@ -64,19 +66,27 @@ export async function readSites(
   session: SupabaseClient,
   accountId: string,
 ): Promise<TimelineSite[]> {
-  const rows = await pagedRows<{ id: string; host: string; staging_of_site_id: string | null }>(
-    'timeline: sites',
-    (from, to) =>
-      session
-        .from('sites')
-        .select('id, host, staging_of_site_id')
-        .eq('account_id', accountId)
-        .is('removed_at', null)
-        .order('created_at')
-        .order('id')
-        .range(from, to),
+  const rows = await pagedRows<{
+    id: string;
+    host: string;
+    staging_of_site_id: string | null;
+    created_at: string;
+  }>('timeline: sites', (from, to) =>
+    session
+      .from('sites')
+      .select('id, host, staging_of_site_id, created_at')
+      .eq('account_id', accountId)
+      .is('removed_at', null)
+      .order('created_at')
+      .order('id')
+      .range(from, to),
   );
-  return rows.map((s) => ({ id: s.id, host: s.host, staging: s.staging_of_site_id !== null }));
+  return rows.map((s) => ({
+    id: s.id,
+    host: s.host,
+    staging: s.staging_of_site_id !== null,
+    addedAt: instantFromDb(s.created_at),
+  }));
 }
 
 /** The columns of `public.changes` a signed-in member is granted. */
@@ -264,6 +274,7 @@ export async function readTimeline(
       events,
       looks,
       checks,
+      siteAddedAt: site.addedAt,
       deliveries,
       plan: viewer.tier,
       zone: viewer.account.timezone,

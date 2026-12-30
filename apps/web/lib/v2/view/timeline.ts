@@ -64,6 +64,8 @@ export interface TimelineInput {
   looks: readonly TimelineLook[];
   /** The site's full checks of the strip's days; none where the strip is not drawn. */
   checks?: readonly TimelineCheck[];
+  /** When the site was added: the strip draws no day before it. Left out, it draws all its days. */
+  siteAddedAt?: string;
   deliveries: readonly MemberDelivery[];
   plan: Tier;
   /** The account's time zone. */
@@ -80,7 +82,7 @@ export type StripAccess = Exclude<VerdictClass, 'unknown'> | 'not_checked';
 
 export interface CrawlerStrip {
   crawler: string;
-  /** STRIP_DAYS days, oldest first, today last. */
+  /** STRIP_DAYS days, or those since a newer site was added; oldest first, today last. */
   days: { day: string; access: StripAccess }[];
 }
 
@@ -114,6 +116,8 @@ export interface TimelineView {
   head: { title: string; body: string };
   rows: TimelineRow[];
   strip: CrawlerStrip[];
+  /** When the looks' results start, or that none is recorded; null when they fill the strip. */
+  stripStart: string | null;
   robots: RobotsBeforeAfter | null;
   /** What the plan keeps; null on Free, which keeps none. */
   history: string | null;
@@ -326,8 +330,22 @@ function saidByCheck(c: TimelineCheck): CrawlersSaid | null {
 }
 
 /**
+ * The day the looks' crawler results start: the first of `days` with a look that says. A full check
+ * is not one of them. Null when the results go back to the strip's first day or further.
+ */
+function stripStartOf(days: readonly Day[], name: (ago: number) => string): string | null {
+  const recorded = days.flatMap((d, ago) =>
+    d.said.some((s) => s.crawlers.some(([, access]) => access !== 'not_checked')) ? [ago] : [],
+  );
+  const first = recorded.at(-1);
+  if (first === undefined) return COPY.strip.notStarted;
+  return first < STRIP_DAYS - 1 ? COPY.strip.starts(name(first)) : null;
+}
+
+/**
  * Each crawler's access on each of the last STRIP_DAYS days, by the day's last look that says. A day
- * no look wrote it on takes that day's full checks instead, and no day takes another's.
+ * no look wrote it on takes that day's full checks instead, and no day takes another's. Days before
+ * the site was added are left out, unless a record is older still.
  */
 function stripOf(
   days: readonly Day[],
@@ -337,7 +355,11 @@ function stripOf(
   const checks = (input.checks ?? [])
     .flatMap((c) => saidByCheck(c) ?? [])
     .map((said) => ({ said, ago: daysAgo(said.at, input) }));
-  const shown = Array.from({ length: STRIP_DAYS }, (_, n) => {
+  const oldest =
+    input.siteAddedAt === undefined
+      ? STRIP_DAYS - 1
+      : Math.max(daysAgo(input.siteAddedAt, input), days.length - 1, ...checks.map((c) => c.ago));
+  const shown = Array.from({ length: Math.min(STRIP_DAYS, oldest + 1) }, (_, n) => {
     const access = new Map<string, StripAccess>();
     const looks = days[n]?.said ?? [];
     const said = looks.length > 0 ? looks : checks.filter((c) => c.ago === n).map((c) => c.said);
@@ -461,6 +483,7 @@ export function timelineView(input: TimelineInput): TimelineView {
       head: { title, body: body(PRO_HISTORY_DAYS) },
       rows: [],
       strip: [],
+      stripStart: null,
       robots: null,
       history: null,
     };
@@ -528,6 +551,7 @@ export function timelineView(input: TimelineInput): TimelineView {
     ...headOf(days, name),
     rows,
     strip: stripOf(days, input, name),
+    stripStart: stripStartOf(days, name),
     robots: robotsOf(days, name, clock, sent),
     history: historyOf(plan, rows.length),
   };

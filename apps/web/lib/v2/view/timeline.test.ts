@@ -496,6 +496,86 @@ describe('the crawler strip', () => {
       expect(view({ plan: 'free', checks: [check(TODAY)] }).strip).toEqual([]);
     });
   });
+
+  describe('when the day-by-day results start', () => {
+    const ALLOWED = { crawler_access: { GPTBot: 'allowed' } };
+    const NOT_STARTED =
+      'There are no day-by-day results yet. They start with the first look that records crawler access.';
+    const check = (at: string): TimelineCheck => ({
+      id: id(600),
+      site_id: id(900),
+      status: 'finished',
+      finished_at: at,
+      crawlers: [{ ua: 'GPTBot', verdict: 'blocked_by_ua_rule' }],
+    });
+    const daysOf = (v: ReturnType<typeof view>) =>
+      v.strip[0]!.days.map((d) => `${d.day}: ${d.access}`);
+
+    it('names a new site’s first recorded day, and draws no day before the site was added', () => {
+      const v = view({
+        siteAddedAt: YESTERDAY,
+        looks: [look(TODAY, ALLOWED), look(YESTERDAY, ALLOWED)],
+      });
+      expect(v.stripStart).toBe('Day-by-day results start on Sat 26 Dec.');
+      expect(daysOf(v)).toEqual(['Sat 26 Dec: allowed', 'Sun 27 Dec: allowed']);
+    });
+
+    it('is the account’s day, not the UTC one', () => {
+      const looks = [look('2026-12-27T04:59:59.999Z', ALLOWED)];
+      expect(view({ looks }).stripStart).toBe('Day-by-day results start on Sat 26 Dec.');
+      expect(view({ looks, zone: 'UTC' }).stripStart).toBe(
+        'Day-by-day results start on Sun 27 Dec.',
+      );
+    });
+
+    it('names no date where no look has a result, whatever a full check found', () => {
+      const unread = look(TODAY, { crawler_access: { GPTBot: 'not_measured' } });
+      expect(view({ siteAddedAt: TODAY }).stripStart).toBe(NOT_STARTED);
+      expect(view({ looks: [look(TODAY), unread] }).stripStart).toBe(NOT_STARTED);
+      const v = view({ siteAddedAt: YESTERDAY, checks: [check(YESTERDAY)] });
+      expect(v.stripStart).toBe(NOT_STARTED);
+      expect(daysOf(v)).toEqual(['Sat 26 Dec: blocked', 'Sun 27 Dec: not_checked']);
+    });
+
+    it('keeps an older site’s earlier days not checked, but for one with a full check', () => {
+      const v = view({
+        siteAddedAt: '2026-10-01T11:00:00.000Z',
+        looks: [look(TODAY, ALLOWED), look(YESTERDAY), look(THURSDAY)],
+        checks: [check(THURSDAY)],
+      });
+      expect(v.stripStart).toBe('Day-by-day results start on Sun 27 Dec.');
+      const days = daysOf(v);
+      expect(days).toHaveLength(STRIP_DAYS);
+      expect(days.slice(-4)).toEqual([
+        'Thu 24 Dec: blocked',
+        'Fri 25 Dec: not_checked',
+        'Sat 26 Dec: not_checked',
+        'Sun 27 Dec: allowed',
+      ]);
+      expect(new Set(days.slice(0, -4).map((d) => d.split(': ')[1]))).toEqual(
+        new Set(['not_checked']),
+      );
+    });
+
+    it('draws a record older than the site’s own date', () => {
+      const v = view({
+        siteAddedAt: TODAY,
+        looks: [look(TODAY, ALLOWED)],
+        checks: [check(THURSDAY)],
+      });
+      expect(daysOf(v)[0]).toBe('Thu 24 Dec: blocked');
+    });
+
+    it('is not said once the results reach the strip’s first day, nor on Free', () => {
+      const from = (at: string) => view({ looks: [look(TODAY, ALLOWED), look(at, ALLOWED)] });
+      expect(from('2026-11-29T11:00:00.000Z').stripStart).toBe(
+        'Day-by-day results start on Sun 29 Nov.',
+      );
+      expect(from('2026-11-28T11:00:00.000Z').stripStart).toBeNull();
+      expect(from('2026-11-20T11:00:00.000Z').stripStart).toBeNull();
+      expect(view({ plan: 'free' }).stripStart).toBeNull();
+    });
+  });
 });
 
 describe('robots.txt before and after', () => {

@@ -21,6 +21,7 @@ export const TIMELINE_PREVIEWS = {
   '/v2-preview/screens/timeline': 'incident',
   '/v2-preview/screens/timeline/unchanged': 'unchanged',
   '/v2-preview/screens/timeline/first': 'first',
+  '/v2-preview/screens/timeline/started': 'started',
   '/v2-preview/screens/timeline/unchecked': 'unchecked',
   '/v2-preview/screens/timeline/checking': 'checking',
   '/v2-preview/screens/timeline/limit': 'limit',
@@ -39,8 +40,8 @@ const morning = (n: number) =>
   new Date(Date.parse('2026-12-27T11:04:00.000Z') - n * DAY_MS).toISOString();
 
 const SITES: TimelineSite[] = [
-  { id: id(900), host: 'example-outfitter.com', staging: false },
-  { id: id(901), host: 'blog.example-outfitter.com', staging: false },
+  { id: id(900), host: 'example-outfitter.com', staging: false, addedAt: morning(60) },
+  { id: id(901), host: 'blog.example-outfitter.com', staging: false, addedAt: morning(60) },
 ];
 
 /** The days ago each crawler was not simply let in; the days not named here are allowed. */
@@ -187,6 +188,21 @@ const RECORDS: Record<
   },
   unchanged: { events: EARLIER, looks: looksFrom(0).map(letIn) },
   first: { events: [], looks: [look(0, { crawler_access: null })] },
+  // Added and checked in full five days ago, and watched from the day after.
+  started: {
+    events: [],
+    looks: [0, 1, 2, 3, 4].map((n) => letIn(look(n))),
+    checks: [
+      {
+        id: id(850),
+        site_id: SITES[0]!.id,
+        status: 'finished',
+        finished_at: morning(5),
+        crawlers: Object.keys(ACCESS).map((ua) => ({ ua, verdict: 'allowed' })),
+      },
+    ],
+    siteAddedAt: morning(5),
+  },
   unchecked: UNCHECKED,
   // "Check now" pressed on that day: the look under way, and the one past the day's last.
   checking: UNCHECKED,
