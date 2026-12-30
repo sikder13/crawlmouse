@@ -489,6 +489,7 @@ describe('cross-site refusal covers every state change a session or a visitor ca
       'api/sites/[id]',
       'api/sites/[id]/alert-rules',
       'api/sites/[id]/checks',
+      'api/sites/[id]/manual-look',
       'api/verify/check/[id]',
       'api/verify/start',
     ]);

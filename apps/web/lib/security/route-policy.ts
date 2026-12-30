@@ -305,6 +305,14 @@ export const ROUTE_POLICIES: readonly RoutePolicy[] = [
     origin: 'strict',
   },
   { route: 'api/sites/[id]/checks', methods: ['POST'], class: 'member', origin: 'strict' },
+  // Issue #696: "Check now" on the Timeline.
+  {
+    route: 'api/sites/[id]/manual-look',
+    methods: ['POST'],
+    class: 'member',
+    origin: 'strict',
+    bodyAfterMembership: true,
+  },
   // One database request a call (issue #582): row security on that read decides the seat's access,
   // so the route makes no `is_member…` call of its own and is not in the `member` class.
   { route: 'api/sites/[id]/status', methods: ['GET'], class: 'user', origin: 'any' },
