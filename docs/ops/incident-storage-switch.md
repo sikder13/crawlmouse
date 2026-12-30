@@ -34,8 +34,9 @@ constraint incidents_accept_pair check (accepted_by is null or accepted_at is no
 
 The store writes both together either way, and reads a row whose seat is gone.
 
-Nothing calls the store yet, so setting the variable today changes nothing a user sees. No mail, Slack
-message or webhook is sent by it, and it registers no Inngest function.
+Only the incident engine calls the store (`apps/web/lib/v2/monitor/incident-functions.ts`, #678), and no
+Inngest function runs the engine yet, so setting the variable today changes nothing a user sees. No
+mail, Slack message or webhook is sent by either.
 
 ## Turning it off
 

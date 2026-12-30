@@ -107,6 +107,32 @@ type Events = {
   // and a daily or manual look asks for the site's watched pages, naming its looks row (looks.ts).
   'look.robots.requested': { data: { siteId: string; hour: string } };
   'look.pages.requested': { data: { siteId: string; lookId: string } };
+  // Issue #678: an urgent condition was seen once, and is read again when the event is due (`ts`, two
+  // minutes on). The sighting is kept here and nowhere else until that read agrees. No function
+  // handles it yet; apps/web/lib/v2/monitor/incident-functions.ts sends it and has the work.
+  'incident.confirm.requested': {
+    data: {
+      accountId: string;
+      siteId: string;
+      lookId: string | null;
+      sighting: {
+        cause: { site_id: string; cause_key: string; level: 'urgent' };
+        target: string;
+        seen_at: string;
+        confirm_at: string;
+      };
+      condition:
+        | { kind: 'blocked'; via: 'robots' | 'page'; uas: string[]; paths: string[] }
+        | { kind: 'text'; ua: string | null; path: string; words: number };
+      parts: {
+        what_changed: string;
+        where: string;
+        likely_cause: string;
+        next_step: string;
+        what_tested: string;
+      };
+    };
+  };
   // CC-26b: a member asked for a fix's packet to be emailed to a developer
   // (POST /api/fixes/[id]/email-developer). The request, address included, is a
   // fix_email_requests row; the event names that row and no address, so none sits in Inngest's

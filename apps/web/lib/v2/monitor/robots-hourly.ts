@@ -91,7 +91,7 @@ export interface RulesDiff {
 }
 
 /** The rules of the group that binds each search and AI crawler, as sorted distinct lines. */
-function rulesOf(text: string): Map<string, string[]> {
+export function rulesOf(text: string): Map<string, string[]> {
   const { rules } = parseRobotsTxt(text);
   const group = (agent: string) => (Object.hasOwn(rules, agent) ? rules[agent] : undefined);
   return new Map(
