@@ -166,11 +166,12 @@ const CHANGE_OPTIONAL_WHEN_NULL = [
 
 export function changeFromRow(row: Row): Change {
   const read: Row = { ...row };
-  // recordEvent writes evidence, before and after explicitly, as null when the look has none.
+  // recordEvent writes source, evidence, before and after explicitly, as null when the look has none.
   // Readers give those nulls back as written. Columns missing from an older row stay absent.
   const fromLook = row.look_id !== null && row.look_id !== undefined;
   for (const key of CHANGE_OPTIONAL_WHEN_NULL) {
-    if (fromLook && (key === 'evidence' || key === 'before' || key === 'after')) continue;
+    if (fromLook && (key === 'source' || key === 'evidence' || key === 'before' || key === 'after'))
+      continue;
     if (read[key] === null) delete read[key];
   }
   return contractRecord(ChangeSchema, read);

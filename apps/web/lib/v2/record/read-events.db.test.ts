@@ -221,6 +221,32 @@ describe('recordEvent', () => {
     expect(await stored()).toMatchObject(nothing);
   });
 
+  it('gives back a look event source as written, also in JSON, and leaves a check null source absent', async () => {
+    await recordEvent(w.sb, event({ source: null }));
+    const [r] = await w.rows('select to_jsonb(c) as c from public.changes c');
+    const row = r!.c as Record<string, unknown>;
+    expect(row.source).toBeNull();
+
+    const [read] = await readEvents(w.sb, w.siteId, NOW);
+    expect(read).toHaveProperty('source', null);
+    expect(JSON.parse(JSON.stringify(read))).toHaveProperty('source', null);
+    expect(changeFromRow(row)).toHaveProperty('source', null);
+    expect(changeFromRow({ ...row, source: 'daily_look' })).toHaveProperty('source', 'daily_look');
+
+    const older: Record<string, unknown> = { ...row };
+    delete older.source;
+    expect(changeFromRow(older).source).toBeUndefined();
+    expect(JSON.parse(JSON.stringify(changeFromRow(older)))).not.toHaveProperty('source');
+
+    const check = changeFromRow({
+      ...row,
+      check_id: 'b0000000-0000-4000-8000-0000000000c1',
+      look_id: null,
+    });
+    expect(check.source).toBeUndefined();
+    expect(JSON.parse(JSON.stringify(check))).not.toHaveProperty('source');
+  });
+
   it('reads a row stored without the three columns', async () => {
     await recordEvent(w.sb, event());
     const [r] = await w.rows(
