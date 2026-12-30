@@ -759,6 +759,8 @@ export const PREVIEWS: PreviewEntry[] = [
   // screen's orange element is "Try again".
   { path: '/v2-preview/screens/help', name: 'Help', kind: 'screen', orange: 0 },
   { path: '/v2-preview/screens/help-article', name: 'Help article', kind: 'screen', orange: 0 },
+  // Issue #665: links only, no primary action, so nothing on it is orange.
+  { path: '/v2-preview/screens/contact', name: 'Contact page', kind: 'screen', orange: 0 },
   { path: '/v2-preview/screens/error', name: 'Error screen', kind: 'screen' },
   // U-1: a signed-in segment's error state (SegmentError), and its loading state in each of the
   // shared skeleton's shapes. A skeleton asks nothing of the reader, so nothing on it is orange.
