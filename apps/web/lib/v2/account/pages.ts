@@ -5,6 +5,7 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { instant, type Fix, type FixEvent } from '@crawlmouse/types/v2';
+import type { Tier } from '../../entitlement-v2';
 import { supabaseAdmin } from '../../supabase/admin';
 import { onFixPage, pageShown } from '../fix-page';
 import { supabaseCheckReader } from '../pipeline/load';
@@ -119,24 +120,27 @@ export async function withComparedFixes(
 /**
  * The live site a page opens, read with the caller's client: null for a site that does not exist,
  * one removed, or one on an account the caller has no active seat on (row security hides it).
- * Otherwise the site's account and the caller's seat there.
+ * Otherwise the site's account and the caller's seat there, with the account's tier at `now` and
+ * whether the site is a staging copy, from the same rows.
  */
 export async function siteOfCaller(
   session: SupabaseClient,
   userId: string,
   siteId: string,
   now: Date,
-): Promise<{ accountId: string; seatId: string } | null> {
+): Promise<{ accountId: string; seatId: string; tier: Tier; staging: boolean } | null> {
   const site = await session
     .from('sites')
-    .select('id, account_id')
+    .select('id, account_id, staging_of_site_id')
     .eq('id', siteId)
     .is('removed_at', null)
     .maybeSingle();
   if (site.error) throw new Error(`site page: sites read failed: ${site.error.message}`);
-  const accountId = (site.data as { account_id: string | null } | null)?.account_id;
-  if (!accountId) return null;
-  if ((await readEntitlement(session, accountId, now)) === null) return null;
+  const row = site.data as { account_id: string | null; staging_of_site_id: string | null } | null;
+  if (!row?.account_id) return null;
+  const accountId = row.account_id;
+  const entitlement = await readEntitlement(session, accountId, now);
+  if (entitlement === null) return null;
   const seat = await session
     .from('seats')
     .select('id')
@@ -146,5 +150,6 @@ export async function siteOfCaller(
     .maybeSingle();
   if (seat.error) throw new Error(`site page: seats read failed: ${seat.error.message}`);
   const seatId = (seat.data as { id: string } | null)?.id;
-  return seatId ? { accountId, seatId } : null;
+  if (!seatId) return null;
+  return { accountId, seatId, tier: entitlement.tier, staging: row.staging_of_site_id !== null };
 }

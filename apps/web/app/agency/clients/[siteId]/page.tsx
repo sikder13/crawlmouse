@@ -7,10 +7,9 @@ import { MatrixScreen } from '@/components/v2/screens/agency/MatrixScreen';
 import { FirstCheckScreen } from '@/components/v2/screens/site/FirstCheckScreen';
 import { checksPublicEnabled } from '@/lib/auth/flags';
 import { supabaseAdmin } from '@/lib/supabase/admin';
-import { supabaseServer } from '@/lib/supabase/server';
-import { readAccount, siteOfCaller } from '@/lib/v2/account/pages';
-import { isId } from '@/lib/v2/account/route';
+import { readAccount } from '@/lib/v2/account/pages';
 import { chosenFromRequest, readViewer } from '@/lib/v2/account/viewer';
+import { openClient } from '@/lib/v2/agency/client-page';
 import { noticeLine } from '@/lib/v2/copy/notices';
 import { agencyClientView } from '@/lib/v2/view/agency-client';
 import { agencyGate } from '@/lib/v2/view/agency-matrix';
@@ -28,7 +27,7 @@ export const metadata: Metadata = {
 /**
  * One client of an agency (CC-31 D5). A 404 while V2_CHECKS_PUBLIC is off, and for a malformed id,
  * a site that does not exist, a removed one, a staging copy, and a site the caller's seat does not
- * cover (`siteOfCaller` reads it with the caller's own client, whose row policy is
+ * cover (`openClient` reads it with the caller's own client, whose row policy is
  * `is_member_for_site`); the sign-in page for a caller who is not signed in. On an account below
  * Agency the page is the gate.
  *
@@ -44,15 +43,11 @@ export default async function ClientPage({
 }) {
   if (!checksPublicEnabled()) return notFound();
   const { siteId } = await params;
-  const session = await supabaseServer();
-  const {
-    data: { user },
-  } = await session.auth.getUser();
+  // Read once for the layout and this page.
+  const { session, user, site } = await openClient(siteId);
   if (!user) redirect(loginPath(`/agency/clients/${encodeURIComponent(siteId)}`));
-  if (!isId(siteId)) notFound();
-  const now = new Date();
-  const site = await siteOfCaller(session, user.id, siteId, now);
   if (site === null) notFound();
+  const now = new Date();
   const { d, viewer } = await readAccount(session, site.accountId, site.seatId, now);
   const found = await readViewer(
     { session, admin: supabaseAdmin(), now: () => now },

@@ -9,8 +9,8 @@ import { randomUUID } from 'node:crypto';
 import type { PGlite } from '@electric-sql/pglite';
 import type { ReactElement } from 'react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { applyAllMigrations, freshDb } from '../../__tests__/helpers/pglite-migrations';
-import { insertRow, ROWS } from '../../__tests__/helpers/v2-check-tables';
+import { applyAllMigrations, freshDb } from '../../../__tests__/helpers/pglite-migrations';
+import { insertRow, ROWS } from '../../../__tests__/helpers/v2-check-tables';
 import {
   addSeat,
   adminOver,
@@ -22,10 +22,10 @@ import {
   sessionOver,
   type Person,
   type ScopeWorld,
-} from '../../lib/v2/account/sites-test-support';
-import { sitesFullMessage } from '../../lib/v2/agency/gates';
-import { agencyAccount } from '../../lib/v2/agency/test-support';
-import type { AgencyHomeView } from '../../lib/v2/view/agency-matrix';
+} from '../../../lib/v2/account/sites-test-support';
+import { sitesFullMessage } from '../../../lib/v2/agency/gates';
+import { agencyAccount } from '../../../lib/v2/agency/test-support';
+import type { AgencyHomeView } from '../../../lib/v2/view/agency-matrix';
 
 const h = vi.hoisted(() => ({
   db: null as unknown as PGlite,

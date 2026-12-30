@@ -1,4 +1,4 @@
-import '../../styles/v2/tokens.css';
+import '../../../styles/v2/tokens.css';
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';

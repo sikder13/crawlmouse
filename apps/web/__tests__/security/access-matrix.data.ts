@@ -1541,7 +1541,7 @@ const ENTRIES: readonly Spec[] = [
     ),
   },
   {
-    path: 'apps/web/app/alerts/page.tsx',
+    path: 'apps/web/app/alerts/(list)/page.tsx',
     v2: true,
     identity: 'signed-in seat, in its viewer account',
     gate: 'member_for_site',
@@ -1648,14 +1648,14 @@ const ENTRIES: readonly Spec[] = [
     calls: 0,
   },
   {
-    path: 'apps/web/app/agency/page.tsx',
+    path: 'apps/web/app/agency/(list)/page.tsx',
     v2: true,
     identity: 'signed-in seat, in its viewer account',
     gate: 'member_for_site',
     detail: 'The agency matrix of the clients the seat covers.',
     check: at('lib/v2/account/dataset.ts', 'sitesInScope'),
     proof: by(
-      'app/agency/page.test.tsx',
+      'app/agency/(list)/page.test.tsx',
       'a developer whose seat covers one client sees that client alone, and no form to add one',
     ),
   },
@@ -1665,8 +1665,8 @@ const ENTRIES: readonly Spec[] = [
     identity: 'signed-in seat covering the client site',
     gate: 'member_for_site',
     detail:
-      'One client: `siteOfCaller` reads it through the session first; outside the scope it is a 404.',
-    check: at('app/agency/clients/[siteId]/page.tsx', 'siteOfCaller'),
+      'One client: `openClient` reads it through the session first (`siteOfCaller`); outside the scope it is a 404.',
+    check: at('lib/v2/agency/client-page.ts', 'siteOfCaller'),
     proof: by(
       'app/agency/clients/[siteId]/page.test.tsx',
       'a client the developer’s seat does not cover is a 404, as a site that does not exist is',
@@ -1674,13 +1674,26 @@ const ENTRIES: readonly Spec[] = [
     calls: 1,
   },
   {
+    path: 'apps/web/app/agency/clients/[siteId]/layout.tsx',
+    v2: true,
+    identity: 'signed-in seat covering the client site',
+    gate: 'member_for_site',
+    detail:
+      'The refusal of a client’s two pages, above their loading boundary (issue #733), from the pages’ own read: a client outside the seat’s scope is a 404 before anything is streamed.',
+    check: at('lib/v2/agency/client-page.ts', 'siteOfCaller'),
+    proof: by(
+      'app/agency/clients/[siteId]/layout.test.tsx',
+      'a client that is not the caller’s to open is the same 404 as one that does not exist',
+    ),
+  },
+  {
     path: 'apps/web/app/agency/clients/[siteId]/before-after/page.tsx',
     v2: true,
     identity: 'signed-in seat covering the client site',
     gate: 'member_for_site',
     detail:
-      'One client’s first and latest checks compared (issue #541): `siteOfCaller` reads the site through the session first; outside the scope it is a 404.',
-    check: at('app/agency/clients/[siteId]/before-after/page.tsx', 'siteOfCaller'),
+      'One client’s first and latest checks compared (issue #541): `openClient` reads the site through the session first (`siteOfCaller`); outside the scope it is a 404.',
+    check: at('lib/v2/agency/client-page.ts', 'siteOfCaller'),
     proof: by(
       'app/agency/clients/[siteId]/before-after/page.test.tsx',
       'a client the caller’s seat does not cover is a 404, refused at the first read',
@@ -1701,14 +1714,14 @@ const ENTRIES: readonly Spec[] = [
     calls: 1,
   },
   {
-    path: 'apps/web/app/reports/page.tsx',
+    path: 'apps/web/app/reports/(list)/page.tsx',
     v2: true,
     identity: 'signed-in seat, in its viewer account',
     gate: 'member_for_site',
     detail: 'Report files of the sites the seat covers.',
     check: at('lib/v2/account/settings-dataset.ts', 'sitesInScope'),
     proof: by(
-      'app/reports/page.test.tsx',
+      'app/reports/(list)/page.test.tsx',
       'a developer whose seat covers one client lists that client’s reports, with no share form',
     ),
     calls: 1,
@@ -1720,12 +1733,24 @@ const ENTRIES: readonly Spec[] = [
     gate: 'member_for_site',
     detail:
       'One report file: read through the session under `reports_member_read`, then `memberProof`.',
-    check: at('app/reports/[id]/page.tsx', 'memberProof'),
+    check: at('lib/v2/reports/report-page.ts', 'memberProof'),
     proof: by(
       'app/s/view/[reportId]/page.test.tsx',
       'is a 404 for a seat that does not cover the report’s site and for a stranger, and reads no file',
     ),
-    calls: 1,
+  },
+  {
+    path: 'apps/web/app/reports/[id]/layout.tsx',
+    v2: true,
+    identity: 'signed-in seat covering the report’s site',
+    gate: 'member_for_site',
+    detail:
+      'The report page’s refusal, above its loading boundary (issue #733), from the page’s own read: a report outside the seat’s scope is a 404 before anything is streamed.',
+    check: at('lib/v2/reports/report-page.ts', 'memberProof'),
+    proof: by(
+      'app/reports/[id]/layout.test.tsx',
+      'a report that is not the caller’s to open is the same 404 as one that does not exist',
+    ),
   },
   {
     path: 'apps/web/app/s/view/[reportId]/page.tsx',
@@ -2015,6 +2040,20 @@ const LIBS: readonly Spec[] = [
     proof: by(
       STORED_INCIDENT_TEST,
       'an incident that is not the caller’s to open is a 404 in the layout and in the page',
+    ),
+    calls: 1,
+  },
+  {
+    path: 'apps/web/lib/v2/reports/report-page.ts',
+    v2: true,
+    identity: 'signed-in seat covering the report’s site',
+    gate: 'member_for_site',
+    detail:
+      'The report page’s one read (issue #733): the report through the session under `reports_member_read` (`memberProof`); the service role then reads that report’s stored object. It writes nothing.',
+    check: at('lib/v2/reports/report-page.ts', 'memberProof'),
+    proof: by(
+      'app/reports/[id]/layout.test.tsx',
+      'a report that is not the caller’s to open is the same 404 as one that does not exist',
     ),
     calls: 1,
   },
@@ -2357,7 +2396,7 @@ const LIBS: readonly Spec[] = [
       'apps/web/app/agency/clients/[siteId]/before-after/page.tsx',
       'apps/web/app/agency/clients/[siteId]/page.tsx',
       'apps/web/app/agency/reports/page.tsx',
-      'apps/web/app/alerts/page.tsx',
+      'apps/web/app/alerts/(list)/page.tsx',
       'apps/web/app/api/account/delete/confirm/route.ts',
       'apps/web/app/api/account/email/confirm/route.ts',
       'apps/web/app/api/account/email/route.ts',
@@ -2438,8 +2477,7 @@ const LIBS: readonly Spec[] = [
       'apps/web/app/invite/page.tsx',
       'apps/web/app/login/verify/route.ts',
       'apps/web/app/r/[slug]/opengraph-image.tsx',
-      'apps/web/app/reports/[id]/page.tsx',
-      'apps/web/app/reports/page.tsx',
+      'apps/web/app/reports/(list)/page.tsx',
       'apps/web/app/s/[token]/route.ts',
       'apps/web/app/s/confirm/page.tsx',
       'apps/web/app/s/decline/[token]/route.ts',
@@ -2464,6 +2502,7 @@ const LIBS: readonly Spec[] = [
       'apps/web/lib/v2/pipeline/fix-verified.ts',
       'apps/web/lib/v2/pipeline/public-deps.ts',
       'apps/web/lib/v2/pricing/read.ts',
+      'apps/web/lib/v2/reports/report-page.ts',
     ],
     proof: callerProof,
     calls: 1,

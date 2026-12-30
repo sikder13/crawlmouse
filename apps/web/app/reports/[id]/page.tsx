@@ -5,13 +5,10 @@ import { loginPath } from '@/lib/auth/login-path';
 import { ProofScreen } from '@/components/v2/screens/proof/ProofScreen';
 import { REPORT_BACK } from '@/lib/v2/copy/proof';
 import { checksPublicEnabled } from '@/lib/auth/flags';
-import { supabaseAdmin } from '@/lib/supabase/admin';
-import { supabaseServer } from '@/lib/supabase/server';
-import { isId } from '@/lib/v2/account/route';
 import { SeatTheme } from '@/components/v2/SeatTheme';
 import { sessionTheme } from '@/lib/v2/account/session-theme';
-import { memberProof, pageCapture } from '@/lib/v2/reports/share-proof';
-import { supabaseShareFiles } from '@/lib/v2/reports/share-store';
+import { openReport } from '@/lib/v2/reports/report-page';
+import { pageCapture } from '@/lib/v2/reports/share-proof';
 import { proofView } from '@/lib/v2/view/proof';
 
 // Read per request: a build with the flag off would otherwise prerender this page as its 404.
@@ -32,20 +29,13 @@ export const metadata: Metadata = {
  */
 export default async function ReportProofPage({ params }: { params: Promise<{ id: string }> }) {
   if (!checksPublicEnabled()) return notFound();
-  const session = await supabaseServer();
-  const {
-    data: { user },
-  } = await session.auth.getUser();
   const { id } = await params;
+  // Read once for the layout and this page.
+  const { session, user, proof } = await openReport(id);
   if (!user) redirect(loginPath(`/reports/${encodeURIComponent(id)}`));
-  if (!isId(id)) return notFound();
-  const admin = supabaseAdmin();
-  // The theme is read beside the proof, with the user already read, and never fails the page.
-  const [proof, theme] = await Promise.all([
-    memberProof({ session, admin, files: supabaseShareFiles(admin) }, id),
-    sessionTheme({ session, user }),
-  ]);
   if (proof === null) return notFound();
+  // With the user already read; it never fails the page.
+  const theme = await sessionTheme({ session, user });
   await (
     await pageCapture()
   )('proof_viewed', { accountId: proof.accountId, userId: user.id }, { via: 'account' });
