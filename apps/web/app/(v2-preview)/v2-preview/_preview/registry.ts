@@ -48,6 +48,12 @@ export const PREVIEWS: PreviewEntry[] = [
   { path: '/v2-preview/incident-confirm', name: 'IncidentConfirm', kind: 'primitive' },
   { path: '/v2-preview/page-shell', name: 'PageShell', kind: 'primitive' },
   { path: '/v2-preview/account-shell', name: 'AccountShell', kind: 'primitive' },
+  // Issue #764. tests/visual/app-shell.spec.ts opens its phone menu and draws the address there.
+  {
+    path: '/v2-preview/account-shell/long-email',
+    name: 'AccountShell, a long email',
+    kind: 'primitive',
+  },
   // CC-31: the rail of a person with seats on several accounts.
   {
     path: '/v2-preview/account-shell/switcher',

@@ -580,6 +580,7 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | IncidentConfirm                                     | `/v2-preview/incident-confirm`                             | primitive |                                       |
 | PageShell                                           | `/v2-preview/page-shell`                                   | primitive |                                       |
 | AccountShell                                        | `/v2-preview/account-shell`                                | primitive |                                       |
+| AccountShell, a long email                          | `/v2-preview/account-shell/long-email`                     | primitive |                                       |
 | AccountSwitcher, two accounts                       | `/v2-preview/account-shell/switcher`                       | primitive |                                       |
 | AccountSwitcher, three accounts, open               | `/v2-preview/account-shell/switcher/open`                  | primitive |                                       |
 | AccountSwitcher, a long name on the agency rail     | `/v2-preview/account-shell/switcher/long`                  | primitive |                                       |
