@@ -1087,6 +1087,14 @@ const INVENTORY: [entry: string, why: string][] = [
     'apps/web/lib/v2/monitor/webhook.ts :: const shown = message.incidents.slice(0, DIGEST_MAX);',
     'ARRAY slice of the incidents a webhook digest lists: whole incidents, no string is cut; the body says how many there are in all (issue #659).',
   ],
+  [
+    "apps/web/lib/supabase/call-recorder.ts :: endpoint: ['storage', ...rest.slice(0, words), bucket, ...path].join('/'),",
+    "ARRAY slice of a Supabase Storage address's path segments, to the leading ones found in the fixed STORAGE_WORDS list (`object`, `sign`, …); no string is cut. The object's own path is written as `:path`, so no crawled text is in it, and the result goes to a staging server log line only (S-699).",
+  ],
+  [
+    'apps/web/lib/supabase/call-recorder.ts :: calls: calls.slice(0, MAX_CALLS_LISTED),',
+    'ARRAY slice of the call records a staging server log line lists (method, table or endpoint name, timings, status), to MAX_CALLS_LISTED; `callsOmitted` on the same line counts the rest. No string is cut, and a record holds no crawled text (S-699).',
+  ],
 ];
 
 function sourceFiles(dir: string, out: string[] = []): string[] {

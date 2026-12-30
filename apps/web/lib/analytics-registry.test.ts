@@ -97,6 +97,8 @@ describe('the events registry (CC-41 D6)', () => {
     // It does not read log lines as events.
     expect(found).not.toContain('build.slow');
     expect(found).not.toContain('trial.fingerprint_hit');
+    // The staging Supabase call counter's line (S-699): console.log only, never sent to PostHog.
+    expect(found).not.toContain('supabase.calls');
     expect(unregistered(texts, EVENT_REGISTRY)).toEqual([]);
   });
 

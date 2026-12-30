@@ -1,9 +1,16 @@
 import * as Sentry from '@sentry/nextjs';
 import { REQUEST_ERROR_FLUSH_MS } from './lib/sentry-runtime';
+import { supabaseCounterEnabled } from './lib/supabase/call-recorder';
+import { noteRequestStart } from './lib/supabase/request-start';
 
 export async function register() {
   if (process.env.NEXT_RUNTIME === 'nodejs') {
     await import('./sentry.server.config');
+    // The staging Supabase call counter times a request from its arrival (issue #699).
+    if (supabaseCounterEnabled()) {
+      const { subscribe } = await import('node:diagnostics_channel');
+      subscribe('http.server.request.start', noteRequestStart);
+    }
   }
   if (process.env.NEXT_RUNTIME === 'edge') {
     await import('./sentry.server.config');
