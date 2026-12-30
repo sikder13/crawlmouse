@@ -11,6 +11,7 @@ import { format, resolveConfig } from 'prettier';
 import {
   DAYS_PER_MONTH,
   FUNCTIONS,
+  OUTSIDE_STEPS,
   PLAN_HEADROOM_LINE,
   PLAN_MONTHLY_EXECUTIONS,
   alertFiring,
@@ -26,6 +27,7 @@ import {
   monthlyTotal,
   needsSprintSwitch,
   oneMail,
+  renewalMonthly,
   robotsReadsPerSiteMonthly,
   scenarios,
   sprintMonthly,
@@ -41,13 +43,14 @@ const n = (x: number): string => x.toLocaleString('en-US');
 const CHECK_COUNTS = [100, 1_000, 5_000] as const;
 
 export async function renderBudget(): Promise<string> {
-  // The canary is no flag's (SIGNIN_CANARY_TO): stated under the floor, outside its table.
-  // Nor is a sprint switch's cron.
+  // The canary (SIGNIN_CANARY_TO) and the renewal reminder are no step's (OUTSIDE_STEPS), nor is a
+  // sprint switch's cron: each is stated under the floor, outside its table.
   const crons = FUNCTIONS.filter(
-    (f) => f.runsPerDay > 0 && f.registration !== 'SIGNIN_CANARY_TO' && !needsSprintSwitch(f),
+    (f) => f.runsPerDay > 0 && !OUTSIDE_STEPS.has(f.registration) && !needsSprintSwitch(f),
   );
   const sprint = FUNCTIONS.filter((f) => f.runsPerDay > 0 && needsSprintSwitch(f));
   const canary = FUNCTIONS.filter((f) => f.registration === 'SIGNIN_CANARY_TO');
+  const renewal = FUNCTIONS.filter((f) => f.registration === 'V2_YEARLY_RENEWAL_EMAIL');
   // `|` (one flag of the two is enough) would end a table cell: written as "or".
   const reg = (f: (typeof FUNCTIONS)[number]) => f.registration.split('|').join(' or ');
   const events = FUNCTIONS.filter((f) => f.runsPerDay === 0);
@@ -86,6 +89,11 @@ export async function renderBudget(): Promise<string> {
     ...canary.map(
       (f) =>
         `Not in the floor: \`${f.id}\` (\`${f.file}\`, ${f.trigger}, ${f.steps} steps idle: ${f.stepsHow}) runs once \`SIGNIN_CANARY_TO\` is set, whatever the flags, and adds ${n(canaryMonthly())} executions a month.`,
+    ),
+    '',
+    ...renewal.map(
+      (f) =>
+        `Nor is \`${f.id}\` (\`${f.file}\`, ${f.trigger}, ${f.steps} steps idle: ${f.stepsHow}): it runs once \`V2_YEARLY_RENEWAL_EMAIL\` is set, and adds ${n(renewalMonthly())} executions a month.`,
     ),
     '',
     ...sprint.map(

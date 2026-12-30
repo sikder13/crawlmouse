@@ -42,6 +42,8 @@ they run with V2_BILLING on (the reconcile's second step); with every flag off t
 
 Not in the floor: `crawlmouse.ops.signin-canary` (`inngest/signin-canary.ts`, cron `*/10 * * * *`, 3 steps idle: request, wait (a sleep), look; then report-{stage} when it raises its signal) runs once `SIGNIN_CANARY_TO` is set, whatever the flags, and adds 17,856 executions a month.
 
+Nor is `crawlmouse.billing.renewal-reminder` (`inngest/renewal-reminder.ts`, cron `50 14 * * *`, 2 steps idle: now, due; then send-{subscription} per yearly plan that renews in 30 days): it runs once `V2_YEARLY_RENEWAL_EMAIL` is set, and adds 93 executions a month.
+
 Not in the floor: `crawlmouse.look.robots-tick` (`inngest/looks.ts`, cron `37 * * * *`, 1 step idle: due, which sends the read events itself) runs once `V2_MONITORING_ENGINE` is set too, and adds 1,488 executions a month. Each site it asks for adds 1,488 a month, one read an hour.
 
 ### The floor after each switch-on step

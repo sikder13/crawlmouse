@@ -1,9 +1,10 @@
 import '../../../../styles/v2/tokens.css';
 import { ReferralCapture } from '@/components/analytics/ReferralCapture';
 import { TrackView } from '@/components/analytics/TrackView';
-import { accountDoorEnabled } from '../../../../lib/auth/flags';
+import { accountDoorEnabled, checksPublicEnabled } from '../../../../lib/auth/flags';
 import { agencySalesOpen, billingPublic } from '../../../../lib/billing/flags';
 import { shownFeatures } from '../../../../lib/feature-switch';
+import { directBuyPublic } from '../../../../lib/v2/sprint-flags';
 import { AGENCY_TRIAL_HREF } from '../../../../lib/v2/view/agencies';
 import { homePage } from './home-page';
 import { HomeScreen } from './HomeScreen';
@@ -33,6 +34,8 @@ export function LiveHome() {
     signupHref: door ? '/signup' : null,
     agencyHref: door && agencyOpen ? AGENCY_TRIAL_HREF : null,
     billingOpen,
+    // V2_DIRECT_BUY=1 only: a static page has no person, so `preview` leaves it as it is.
+    directBuy: directBuyPublic() && checksPublicEnabled(),
   });
   return (
     <>

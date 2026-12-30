@@ -50,7 +50,17 @@ export type Registration =
   | 'V2_PIPELINE+V2_CHECKS_PUBLIC+V2_MONITORING_ENGINE'
   | 'V2_PIPELINE+V2_CHECKS_PUBLIC+V2_WEBHOOKS_AND_DEPLOY_HOOKS'
   | 'V2_BILLING|V2_CHECKS_PUBLIC'
-  | 'SIGNIN_CANARY_TO';
+  | 'SIGNIN_CANARY_TO'
+  | 'V2_YEARLY_RENEWAL_EMAIL';
+
+/**
+ * Registrations no switch-on step sets: `SIGNIN_CANARY_TO`, and the sprint's
+ * `V2_YEARLY_RENEWAL_EMAIL`. Neither counts in a step's functions or in the floor.
+ */
+export const OUTSIDE_STEPS: ReadonlySet<Registration> = new Set<Registration>([
+  'SIGNIN_CANARY_TO',
+  'V2_YEARLY_RENEWAL_EMAIL',
+]);
 
 export interface FunctionRow {
   /** The file that calls createFunction for it. */
@@ -600,6 +610,16 @@ const ROWS: readonly RowInput[] = [
     steps: 3,
     stepsHow: 'request, wait (a sleep), look; then report-{stage} when it raises its signal',
   },
+  {
+    file: 'inngest/renewal-reminder.ts',
+    id: 'crawlmouse.billing.renewal-reminder',
+    onFailure: false,
+    callSites: 3,
+    registration: 'V2_YEARLY_RENEWAL_EMAIL',
+    cron: '50 14 * * *',
+    steps: 2,
+    stepsHow: 'now, due; then send-{subscription} per yearly plan that renews in 30 days',
+  },
 ];
 
 export const FUNCTIONS: readonly FunctionRow[] = ROWS.map((r): FunctionRow => {
@@ -637,7 +657,7 @@ export type SprintSwitch = (typeof SPRINT_SWITCHES)[number];
 /** Whether a row is registered when exactly `on` are set. */
 export function registered(f: FunctionRow, on: ReadonlySet<Flag | SprintSwitch>): boolean {
   if (f.registration === 'v1') return true;
-  if (f.registration === 'SIGNIN_CANARY_TO') return false;
+  if (OUTSIDE_STEPS.has(f.registration)) return false;
   if (f.registration.includes('|'))
     return f.registration.split('|').some((flag) => on.has(flag as Flag));
   return f.registration.split('+').every((flag) => on.has(flag as Flag | SprintSwitch));
@@ -656,6 +676,10 @@ export const robotsReadsPerSiteMonthly = (): number =>
 /** The sign-in canary's month, idle, once SIGNIN_CANARY_TO is set: apart from the flags' floor. */
 export const canaryMonthly = (): number =>
   monthlyFloor(FUNCTIONS.filter((f) => f.registration === 'SIGNIN_CANARY_TO'));
+
+/** The renewal reminder's month, nothing due, once V2_YEARLY_RENEWAL_EMAIL is set. */
+export const renewalMonthly = (): number =>
+  monthlyFloor(FUNCTIONS.filter((f) => f.registration === 'V2_YEARLY_RENEWAL_EMAIL'));
 
 /** The monthly floor after each switch-on step: the flags of that step and every step before it. */
 export function floorBySwitchOn(): { flags: readonly Flag[]; floor: number }[] {

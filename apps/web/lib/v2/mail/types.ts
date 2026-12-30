@@ -24,7 +24,14 @@ export const MAIL_KINDS = [
   'founder_event',
   'founder_digest',
 ] as const;
-export type MailKind = (typeof MAIL_KINDS)[number];
+/**
+ * Kinds the code sends whose migration is not in this repository's list yet, so `MAIL_KINDS`, which
+ * the tests hold equal to the migrations, does not name them. `renewal_reminder` joins `MAIL_KINDS`
+ * with the migration that adds it (#638); until a database has it, a claim for it is refused and
+ * nothing is sent. Its one sender is registered only with V2_YEARLY_RENEWAL_EMAIL set.
+ */
+export const LATER_MAIL_KINDS = ['renewal_reminder'] as const;
+export type MailKind = (typeof MAIL_KINDS)[number] | (typeof LATER_MAIL_KINDS)[number];
 
 /**
  * Account mail (D7): about the person's own account, so it carries no unsubscribe and a suppression
@@ -43,6 +50,7 @@ export const ACCOUNT_KINDS: ReadonlySet<MailKind> = new Set<MailKind>([
   'report_confirm',
   'founder_event',
   'founder_digest',
+  'renewal_reminder',
 ]);
 
 /**

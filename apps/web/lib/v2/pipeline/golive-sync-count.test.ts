@@ -144,3 +144,26 @@ describe('the function counts per step, as before CC-GL D2', () => {
     expect(syncedWithSprint(4, ['V2_MONITORING_ENGINE'])).toBe(47);
   });
 });
+
+// S-644's renewal reminder is behind V2_YEARLY_RENEWAL_EMAIL, which no step sets: the route syncs one
+// function more with it set, and the counts above stay.
+describe('the renewal reminder', () => {
+  const ALL_ON = Object.fromEntries(FLAGS.map((f) => [f, '1']));
+  it.each([
+    [undefined, 46],
+    ['0', 46],
+    ['1', 47],
+    ['preview', 47],
+  ])(
+    'V2_YEARLY_RENEWAL_EMAIL=%j syncs %i functions with every step done',
+    async (value, count) => {
+      const { inngestFunctions } = await import('./functions');
+      const ids = configsOf(inngestFunctions({ ...ALL_ON, V2_YEARLY_RENEWAL_EMAIL: value })).map(
+        (c) => c.id,
+      );
+      expect(ids).toHaveLength(count);
+      expect(ids.includes('crawlmouse-crawlmouse.billing.renewal-reminder')).toBe(count === 47);
+    },
+    30_000,
+  );
+});

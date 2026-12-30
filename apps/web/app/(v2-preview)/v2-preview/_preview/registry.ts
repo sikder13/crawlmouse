@@ -714,6 +714,26 @@ export const PREVIEWS: PreviewEntry[] = [
     kind: 'screen',
     accents: ['Choose Pro', 'Choose Pro', 'Start the audit'],
   },
+  // S-644: V2_DIRECT_BUY on. The buy buttons are outlined, so the orange elements are the same ones.
+  {
+    path: '/v2-preview/screens/pricing/buy',
+    name: 'Pricing, with the buy buttons',
+    kind: 'screen',
+    accents: ['Start with 14 days of Pro', 'Start with 14 days of Pro', 'Start the audit'],
+  },
+  {
+    path: '/v2-preview/screens/home/buy',
+    name: 'Home, with the buy buttons',
+    kind: 'screen',
+    orange: 4,
+    capture: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/refunds',
+    name: 'Refunds and cancelling',
+    kind: 'screen',
+    orange: 0,
+  },
   { path: '/v2-preview/screens/agency-trial', name: 'Final-AgencyTrial', kind: 'screen' },
   {
     path: '/v2-preview/screens/agency-trial/returning',
