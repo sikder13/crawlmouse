@@ -23,7 +23,8 @@ import { memoryLedger, memoryTransport } from './memory';
 import type { MailDeps } from './send';
 import type { MailStore, ReportMailStore } from './store';
 import { AGENCY_PLUS_INBOX } from './templates/agency-plus-contact';
-import { MAIL_KINDS, type OutgoingMail } from './types';
+import { sendRenewalReminder } from '../../billing/renewal-reminder';
+import { LATER_MAIL_KINDS, MAIL_KINDS, type OutgoingMail } from './types';
 
 vi.mock('server-only', () => ({}));
 
@@ -53,6 +54,8 @@ const TO = {
   // CC-33: the founder's notice and digest go to FOUNDER_NOTIFY_TO.
   founderEvent: 'qzx-founder@inbox.example',
   founderDigest: 'qzx-founder@inbox.example',
+  // S-644: the yearly renewal reminder, to the account's owner.
+  renewal: 'qzx-renewal@inbox.example',
 };
 /** The address an Agency Plus form was given: in the request's body as data, never a recipient. */
 const SUBMITTED = 'qzx-submitted@inbox.example';
@@ -305,6 +308,40 @@ async function sweep() {
   );
   const tick = new Date('2026-11-16T13:07:00.000Z');
   answers.push(JSON.stringify(await digest(founder(tick), tick)));
+  // S-644: the yearly renewal reminder.
+  answers.push(
+    await sendRenewalReminder(
+      {
+        mail,
+        allowed: () => true,
+        reads: {
+          renewing: async () => [],
+          done: async () => new Set<string>(),
+          subscription: async (id) => ({
+            id,
+            accountId: ACCOUNT,
+            status: 'active',
+            plan: 'pro',
+            interval: 'year',
+            periodEnd: new Date(NOW.getTime() + 30 * 86_400_000),
+            cancelAtPeriodEnd: false,
+            endedAt: null,
+            extraSeats: 0,
+            extraSites: 0,
+          }),
+          owner: async () => ({
+            userId: 'u1',
+            email: TO.renewal,
+            timezone: 'UTC',
+            marked: false,
+            subscriptionId: 'sub_1',
+          }),
+        },
+      },
+      'sub_1',
+      NOW,
+    ),
+  );
   return { answers, sent: transport.sent, kinds: new Set(ledger.claims.map((c) => c.kind)) };
 }
 
@@ -326,8 +363,9 @@ describe('no message names its recipient (S3)', () => {
       JSON.stringify({ sent: 1, outcomes: ['sent'] }),
       'sent',
       JSON.stringify({ daily: 'sent', weekly: 'sent', overflow: 'none' }),
+      'sent',
     ]);
-    expect(MAIL_KINDS.filter((k) => !kinds.has(k))).toEqual([]);
+    expect([...MAIL_KINDS, ...LATER_MAIL_KINDS].filter((k) => !kinds.has(k))).toEqual([]);
     // The founder's address receives three messages: the notice, the daily and the weekly.
     expect(sent.map((m) => m.to).sort()).toEqual([...Object.values(TO), TO.founderDigest].sort());
     expect(sent.map((m) => m.to)).not.toContain(SUBMITTED);
