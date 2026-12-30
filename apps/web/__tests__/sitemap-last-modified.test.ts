@@ -56,6 +56,7 @@ describe('sitemap lastModified', () => {
   it('a page with no date of its own omits it, in both builds', async () => {
     expect(await at('/')).toBeUndefined();
     expect(await at('/takedown')).toBeUndefined();
+    expect(await at('/contact')).toBeUndefined();
     vi.stubEnv('V2_BILLING', '1');
     vi.stubEnv('V2_CHECKS_PUBLIC', '1');
     expect(await at('/agencies')).toBeUndefined();
