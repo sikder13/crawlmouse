@@ -202,6 +202,48 @@
   gap: 6px 10px;
 }
 
+/* The Today board's example: five columns that scroll sideways where they do not fit. */
+.today table {
+  min-width: 820px;
+}
+
+.page .today tbody th {
+  font-family: var(--v2-font-body);
+  font-weight: 500;
+  color: var(--v2-fg);
+}
+
+/* A result is a status, not a mark: the pill as StatusPill draws it, tint and glyph. */
+.today .result > span[data-v2-pill] {
+  height: var(--v2-pill-h);
+  padding: 0 9px;
+  border: 0;
+  font-size: var(--v2-text-micro);
+  font-weight: 500;
+  letter-spacing: normal;
+  line-height: 1;
+}
+
+.today .result > span[data-v2-pill='ok'] {
+  background: var(--v2-okbg);
+  color: var(--v2-ok);
+}
+
+.today .result > span[data-v2-pill='warn'] {
+  background: var(--v2-warnbg);
+  color: var(--v2-warn);
+}
+
+.today .result > span[data-v2-pill='bad'] {
+  background: var(--v2-badbg);
+  color: var(--v2-bad);
+}
+
+.today .result > span[data-v2-pill='unverified'] {
+  background: var(--v2-neubg);
+  color: var(--v2-neu);
+}
+
 /* The one-pager, as the client receives it, on the sunken paper. */
 .paper {
   padding: 24px;

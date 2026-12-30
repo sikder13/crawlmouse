@@ -176,7 +176,7 @@ export const CAPABILITIES: Readonly<Record<CapabilityKey, Capability>> = {
     risk: 'agency_white_label',
     what: 'The client matrix, every client site on one screen (/agency, CC-31).',
     proof: { kind: 'exists', path: 'apps/web/app/agency/page.tsx' },
-    named: /client matrix|every client on one screen/i,
+    named: /client matrix/i,
   },
   fix_packets: {
     status: 'built',

@@ -1,13 +1,15 @@
 /**
  * The Today board's fixture (issue #647): the board's twelve example clients. The first four rows and
  * the counts are the board's own; it names no host for the eight unchanged rows, so those hosts and
- * the day each last changed are stand-ins. Read by the previews and the tests; /agency reads the
- * account's own records (`lib/v2/monitor/today-store.ts`). The times are the board's on the clock of the
- * previews' account (Indiana, EST); each page prints them in its own account's zone.
+ * the day each last changed are stand-ins. Read by the previews, the tests and For agencies' example of
+ * the board; /agency reads the account's own records (`lib/v2/monitor/today-store.ts`). The times are
+ * the board's on the clock of the previews' account (Indiana, EST); each page prints them in its own
+ * account's zone, and For agencies, which has none, in `TODAY_ZONE`.
  */
 import type { TodayClient } from '../../v2/view/agency-today';
 
 export const TODAY_NOW = '2026-12-28T06:20:00-05:00';
+export const TODAY_ZONE = 'America/Indiana/Indianapolis';
 const LOOK = '2026-12-28T06:00:00-05:00';
 
 const unchanged = (host: string, lastChangeAt: string): TodayClient => ({
