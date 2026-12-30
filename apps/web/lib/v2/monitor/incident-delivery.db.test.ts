@@ -8,6 +8,7 @@ import { hashMailAddress } from '../mail/address-hash';
 import { htmlTargets } from '../mail/templates/inspect';
 import { incidentAlertTemplate } from '../mail/templates/incident-alert';
 import { incidentRecoveryTemplate } from '../mail/templates/incident-recovery';
+import type { RenderedMail } from '../mail/types';
 import { recordSighting } from './confirm-read';
 import { buildFiveParts, type FiveParts } from './five-parts';
 import {
@@ -16,6 +17,7 @@ import {
   incidentLinks,
   INCIDENT_PAGE_READY,
   type IncidentDeliveryDeps,
+  type IncidentTemplates,
 } from './incident-delivery';
 import type { CauseKey } from './incident-engine';
 import type { WebhookPayload } from './incident-functions';
@@ -127,11 +129,9 @@ describe('an urgent incident', () => {
     ];
     expect(Object.values(incidentLinks(id))).toEqual(wanted);
     for (const mail of w.mails) {
-      expect(
-        htmlTargets(mail.html)
-          .filter((u) => u.includes(id))
-          .sort(),
-      ).toEqual(wanted);
+      // Each confirmation is linked from the head of the mail and from its foot.
+      const links = new Set(htmlTargets(mail.html).filter((u) => u.includes(id)));
+      expect([...links].sort()).toEqual(wanted);
     }
     expect(w.posts[0]!.text.match(/https:\S+/g)).toEqual(wanted);
   });
@@ -183,7 +183,7 @@ describe('a recovery', () => {
     await store().recover(id, at());
     expect(await w.deliver(id)).toEqual({ sent: 2, failed: 0, suppressed: 0, again: null });
     expect(w.mails.map((m) => m.to)).toEqual([OWNER, OWNER]);
-    expect(w.mails[1]!.subject).toBe(`Recovered: ${HOST}`);
+    expect(w.mails[1]!.subject).toBe(`Googlebot is allowed again on ${HOST}, after 1 h 12 min`);
     expect(w.posts[1]!.text).toContain('It lasted 1 h 12 min');
     expect(w.posts[1]!.text).not.toContain('confirm=');
     expect(await w.told(id, 'recovered')).toEqual(['sent email', 'sent slack']);
@@ -462,7 +462,16 @@ describe('the incident page', () => {
   });
 
   it('a mail that does not link to the incident is not sent', async () => {
-    const templates = { opened: incidentAlertTemplate, recovered: incidentRecoveryTemplate };
+    // As the templates were before #680: to the site, and not to the incident.
+    const elsewhere = (mail: RenderedMail): RenderedMail => ({
+      ...mail,
+      html: mail.html.replaceAll('/alerts/', '/sites/'),
+      text: mail.text.replaceAll('/alerts/', '/sites/'),
+    });
+    const templates: IncidentTemplates = {
+      opened: (i) => elsewhere(incidentAlertTemplate(i)),
+      recovered: (i) => elsewhere(incidentRecoveryTemplate(i)),
+    };
     const id = await open();
     expect(await w.deliver(id, { templates })).toMatchObject({ sent: 1, failed: 2, again: null });
     expect(w.mails).toEqual([]);

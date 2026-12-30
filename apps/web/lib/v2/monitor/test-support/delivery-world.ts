@@ -6,19 +6,14 @@
 import { memoryTransport } from '../../mail/memory';
 import type { TransportResult } from '../../mail/transport';
 import { supabaseMailLedger } from '../../mail/ledger';
-import { incidentAlertTemplate } from '../../mail/templates/incident-alert';
-import { incidentRecoveryTemplate } from '../../mail/templates/incident-recovery';
-import type { OutgoingMail, RenderedMail } from '../../mail/types';
+import type { OutgoingMail } from '../../mail/types';
 import { signUp } from '../../../../__tests__/v2/_lib/door-pglite';
 import {
   destinationsOf,
   incidentDelivery,
   incidentDeliveryDeps,
-  incidentLinks,
   siteReach,
   type IncidentDeliveryDeps,
-  type IncidentMail,
-  type IncidentTemplates,
 } from '../incident-delivery';
 import { NO_DELIVERY } from '../incident-functions';
 import { engineOn } from '../look-wiring';
@@ -30,27 +25,6 @@ export const PEPPER = 'p'.repeat(40);
 export const SLACK_URL = 'https://hooks.slack.com/services/T0000/B0000/abcdWXYZsecret';
 export const OWNER = 'owner@example.test';
 export const MANAGER = 'manager@example.test';
-
-/**
- * The templates on this branch link to the site. #680's link to the incident instead, at the same place;
- * this puts those links there, so the mail is the real template's in every other respect.
- */
-function linked(mail: RenderedMail, i: IncidentMail, opened: boolean): RenderedMail {
-  const { page, acknowledge, intended } = incidentLinks(i.incidentId);
-  const more = opened ? [acknowledge, intended] : [];
-  const site = `https://crawlmouse.com/sites/${i.siteId}`;
-  return {
-    ...mail,
-    text: mail.text.replaceAll(site, [page, ...more].join('\n')),
-    html: mail.html
-      .replaceAll(site, page)
-      .replace('</body>', `${more.map((url) => `<a href="${url}">Confirm</a>`).join('')}</body>`),
-  };
-}
-export const LINKED: IncidentTemplates = {
-  opened: (i) => linked(incidentAlertTemplate(i), i, true),
-  recovered: (i) => linked(incidentRecoveryTemplate(i), i, false),
-};
 
 export interface DeliveryWorld extends IncidentsWorld {
   clock: number;
@@ -123,7 +97,6 @@ export async function deliveryWorld(): Promise<DeliveryWorld> {
           log: () => undefined,
         },
         linkSecret: 'u'.repeat(40),
-        templates: LINKED,
         postSlack: slackPoster({
           validate: async () => undefined,
           fetch: (async (url: string, init: RequestInit) => {
