@@ -906,7 +906,12 @@ export function siteView(
   const doable = (f: Fix) => todo(f) && !lockedFix(v, result, f);
   const target = fresh.filter(doable).sort(byRank)[0] ?? fixes.filter(doable).sort(byRank)[0];
   const openLatest = (primary: boolean) =>
-    action('openAudit', 'Open the latest audit', { checkId: result.id }, { primary });
+    action(
+      'openOverview',
+      'Open the latest audit',
+      { checkId: result.id },
+      { primary, client: true },
+    );
   // ── fixes table ──
   const copied = copiedFixes(
     fixes,
