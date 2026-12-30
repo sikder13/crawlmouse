@@ -23,21 +23,39 @@ with the time it was due. Turning the switch on again does not restart it.
 
 ## What must come first: the Vault functions
 
-The database has no function that stores or reads an outgoing webhook's URL and signing secret. Until it
-has, `closedWebhookVault` (`apps/web/lib/v2/monitor/webhook-vault.ts`) refuses: with the switch on,
-creating a webhook, changing its URL, rotating its secret and sending a test answer 503
-`webhook_storage_unavailable`. The names below are proposals. Both functions are for `service_role`
-alone, `security definer`, with a fixed `search_path`.
+A webhook's URL and signing secret are in Supabase Vault. Three functions of the migration
+`20261229000008_sprint_vault_delivery_functions.sql` (pull request #672) write and read them, for
+`service_role` alone. Apply it before turning the switch on. Without it, saving a webhook, rotating its
+secret and sending a test answer 503 `webhook_storage_unavailable`; reading and removing still work.
 
-1. `set_webhook_destination(p_account uuid, p_site uuid, p_destination uuid, p_url text, p_url_host text, p_url_last4 text, p_signing_secret text, p_label text, p_enabled boolean, p_min_level text, p_include_recovery boolean) returns text`.
-   In one transaction, writes the given secrets to Vault and the row to `webhook_destinations`. A null
-   `p_url` or `p_signing_secret` keeps the stored one. `p_destination` null creates, and answers
-   `conflict` when the scope has a row; otherwise it changes that row of `p_account`, and answers
-   `conflict` when there is none. Else it answers `saved`.
-2. `webhook_destination_secrets(p_account uuid, p_destination uuid) returns table (url text, signing_secret text)`.
-   The two values of that account's destination, or no row.
+`supabaseWebhookVault` (`apps/web/lib/v2/monitor/webhook-vault.ts`) calls them:
 
-An implementation of `WebhookVault` over them replaces `closedWebhookVault` in `webhook-wiring.ts`.
+| Function                               | Called to                                                        |
+| -------------------------------------- | ---------------------------------------------------------------- |
+| `save_webhook_destination`             | create the scope's webhook, or change the one it has             |
+| `rotate_webhook_signing_secret`        | replace the signing secret, when a request asks for nothing else |
+| `read_webhook_destination_for_sending` | read the URL and secret of one named webhook, for one attempt    |
+
+Their errors, as the route answers them:
+
+| Error                                             | Answer                            |
+| ------------------------------------------------- | --------------------------------- |
+| `P0002`, not found                                | 404 `not_found`                   |
+| `22023`, invalid input                            | 400 `invalid`                     |
+| `23514`, the account is not on Pro or Agency      | 402 `upgrade_required`            |
+| any other, a missing function or `XX000` included | 503 `webhook_storage_unavailable` |
+
+## Saving
+
+An account has one account-wide webhook, and each site can have one of its own. A `PUT` where there is
+none creates it: 201, with `signing_secret`. A `PUT` where there is one changes it: 200, with the same
+id. A field left out keeps its stored value. The signing secret changes, and is shown, with
+`rotateSecret: true`. A rotation sent with other changes is saved with them in one call.
+
+The database function has no way to create without replacing, so two first saves at the same moment can
+both bring a secret, and the later one is stored. The answer to a first save therefore reads the secret
+back, and leaves out one that is no longer stored. A replacement can still land after that read, or on a
+webhook created turned off, which cannot be read back. The later answer then holds the secret in force.
 
 ## Checking a message
 
