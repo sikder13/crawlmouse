@@ -34,10 +34,11 @@ constraint incidents_accept_pair check (accepted_by is null or accepted_at is no
 
 The store writes both together either way, and reads a row whose seat is gone.
 
-Only the incident engine (`apps/web/lib/v2/monitor/incident-functions.ts`, #678) and the incident
-delivery (`incident-delivery.ts` beside it, #697) call the store, and no Inngest function runs either
-yet, so setting the variable today changes nothing a user sees. The delivery also sends nothing until
-`INCIDENT_PAGE_READY` in its file is true, which waits for the incident page its links open.
+Three callers use the store, in `apps/web/lib/v2/monitor/`: the incident engine
+(`incident-functions.ts`, #678), the incident delivery (`incident-delivery.ts`, #697) and the weekly
+digest (`digest-functions.ts`, #698). No Inngest function runs any of them yet, so setting the variable
+today changes nothing a user sees. The delivery also sends nothing until `INCIDENT_PAGE_READY` in its
+file is true, which waits for the incident page its links open.
 
 ## The daily cap
 
@@ -46,6 +47,17 @@ incident takes a place by storing its first delivery row under an id made from t
 the number of the place, so the primary key allows one incident per place. A place is not given back
 when its message fails. An incident that finds no place has its deliveries stored `suppressed` with
 `daily_cap`. Do not delete delivery rows of the current day: that frees their places.
+
+## The weekly digest
+
+One email per recipient covers all of the account's sites. Each site it lists has its own row in
+`incident_deliveries`, with `incident_id` null, and the rows of one email share its status, time and
+provider id. So the `digest` rows count the sites people were told about, and not the emails.
+
+A digest row left `pending` with an attempt counted is the exception to "Turning it off" below: a
+repeated run for the same week asks the mail ledger (`email_sends`) whether that email went, and
+settles the row by its answer. A row that is `failed` with `not_in_digest` names a site whose incident
+was stored after that week's email had gone.
 
 ## Turning it off
 
