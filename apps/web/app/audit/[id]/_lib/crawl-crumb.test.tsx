@@ -34,11 +34,4 @@ describe('the check page’s crumb for a running check', () => {
     const node = CheckPage({ read });
     expect('crumb' in (node as ReactElement<object>).props).toBe(false);
   });
-
-  it('passes the reader’s time zone, and none for a signed-out reader (#653)', () => {
-    const props = (zone: string | null) =>
-      (CheckPage({ read, zone }) as ReactElement<{ zone?: string }>).props;
-    expect(props('America/New_York').zone).toBe('America/New_York');
-    expect('zone' in props(null)).toBe(false);
-  });
 });

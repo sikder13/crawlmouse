@@ -241,7 +241,6 @@ export function CheckPage({
   theme = null,
   now = Date.now(),
   crumb,
-  zone = null,
 }: {
   read: CheckRead;
   /** The signed-in seat's theme (`sessionTheme`), applied in every state; null for none. */
@@ -251,12 +250,10 @@ export function CheckPage({
    * "Free audit" when absent.
    */
   crumb?: CrawlCrumb;
-  /** The reader's account's time zone, for the running page's times; null when signed out. */
-  zone?: string | null;
   /** Milliseconds since the epoch: whether a deferred check's resume time has passed. */
   now?: number;
 }) {
-  const body = checkBody(read, now, crumb, zone);
+  const body = checkBody(read, now, crumb);
   return theme ? (
     <>
       {theme}
@@ -272,12 +269,7 @@ export function CheckPage({
  * draws the signed-in header (as `ResultShell` does). For any other check the header looks for a
  * session itself, in the browser (HeaderSlot).
  */
-function checkBody(
-  read: CheckRead,
-  now: number,
-  crumb: CrawlCrumb | undefined,
-  zone: string | null,
-) {
+function checkBody(read: CheckRead, now: number, crumb?: CrawlCrumb) {
   if (read.state === 'waiting' && read.status === 'deferred') {
     // What finished, labelled partial, with when the rest resumes, and the running page's Cancel
     // control; never the running crawl, whose clock and copy say it is still going. The page is asked
@@ -315,7 +307,6 @@ function checkBody(
         {...(read.place !== undefined ? { place: read.place } : {})}
         signedIn={read.kept}
         followUp={!read.kept}
-        {...(zone ? { zone } : {})}
         {...(crumb ? { crumb } : {})}
       />
     );

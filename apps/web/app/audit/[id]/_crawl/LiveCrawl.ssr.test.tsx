@@ -61,29 +61,6 @@ describe('LiveCrawl on the server', () => {
     expect(html).toContain('<li>Rendering: waiting</li>');
   });
 
-  it('gives the job times in the account’s zone, with its abbreviation (#653)', () => {
-    const done = { state: 'done' as const, done: 60, total: 60, eta_at: null, latest_at: null };
-    const html = renderToStaticMarkup(
-      <LiveCrawl
-        checkId="0b0e7a52-5f0b-4b53-9c0e-0d4a3a1f2c11"
-        host="shop.example"
-        zone="America/New_York"
-        jobs={{
-          crawl: done,
-          crawler_tests: {
-            state: 'now',
-            done: 24,
-            total: 50,
-            eta_at: '2026-12-02T15:42:10.000Z',
-            latest_at: '2026-12-02T15:58:00.000Z',
-          },
-          render: { state: 'next', done: 0, total: null, eta_at: null, latest_at: null },
-        }}
-      />,
-    );
-    expect(html).toContain('expected between 10:40 EST and 10:50 EST');
-  });
-
   it('starts both page counts from the row’s stored one (issue #565)', () => {
     const next = { state: 'next' as const, done: 0, total: null, eta_at: null, latest_at: null };
     const html = renderToStaticMarkup(

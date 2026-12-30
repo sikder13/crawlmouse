@@ -2,7 +2,6 @@
 
 import type { Check } from '@crawlmouse/types/v2';
 import { jobSentence, linesOfJobs, withPagesRead } from '../../../../lib/v2/view/jobs';
-import { hourMinuteZoned } from '../../../../lib/v2/format';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { LiveCrawlScreen } from '../../../../components/v2/screens/crawl/CrawlScreen';
@@ -53,8 +52,6 @@ export interface LiveCrawlProps {
   place?: number | null;
   /** The breadcrumb's first link for this reader (`crawlCrumb`); "Free audit" when absent. */
   crumb?: CrawlCrumb;
-  /** The time zone of the reader's account, which the job lines' times are in; UTC when signed out. */
-  zone?: string;
   /** The server knows the reader is signed in; otherwise the header reads the session cookie. */
   signedIn?: boolean;
   /**
@@ -63,6 +60,9 @@ export interface LiveCrawlProps {
    */
   followUp?: boolean;
 }
+
+/** An instant as the job lines give it: the same on the server and in the browser. */
+const utcClock = (iso: string) => `${iso.slice(11, 16)} UTC`;
 
 /** How long without a frame before the page is read again for the stored count (note 019). */
 export const SILENT_MS = 15_000;
@@ -89,7 +89,6 @@ export function LiveCrawl({
   startedAt = null,
   place = null,
   crumb,
-  zone = 'UTC',
   signedIn = false,
   followUp = false,
 }: LiveCrawlProps) {
@@ -250,9 +249,7 @@ export function LiveCrawl({
           cancelFailed,
         }),
         jobs: jobs
-          ? linesOfJobs(withPagesRead(jobs, state.pages_crawled), (iso) =>
-              hourMinuteZoned(iso, zone),
-            ).map(jobSentence)
+          ? linesOfJobs(withPagesRead(jobs, state.pages_crawled), utcClock).map(jobSentence)
           : [],
         startedAt,
         place,
