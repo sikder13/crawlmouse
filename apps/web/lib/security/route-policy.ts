@@ -469,6 +469,14 @@ export const ROUTE_POLICIES: readonly RoutePolicy[] = [
     reason: 'an emailed link: moves its token into a cookie and redirects; changes nothing',
     origin: 'any',
   },
+  // Issue #647: where one client site's alerts go, for an Agency's owner or account manager.
+  {
+    route: 'api/sites/[id]/alert-route',
+    methods: ['GET', 'POST', 'PUT'],
+    class: 'member',
+    origin: 'strict',
+    bodyAfterMembership: true,
+  },
   {
     route: 'api/sites/[id]/alert-rules',
     methods: ['POST', 'PUT'],

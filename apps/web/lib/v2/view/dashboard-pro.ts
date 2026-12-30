@@ -97,6 +97,8 @@ export interface HeadlineAction extends Link {
   primary: boolean;
   /** A form post (the billing portal opens Stripe's page from a POST); a link otherwise. */
   post?: true;
+  /** Read after the label by a screen reader only, where the same label recurs on the page. */
+  context?: string;
 }
 
 /** Stripe's billing portal, opened by a POST (app/api/billing/portal). */

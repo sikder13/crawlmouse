@@ -323,6 +323,7 @@ technology; the table under it, read instead, lists every value at every check (
 | `note`       | `{ series: 0 \| 1; text: string; } \| null \| undefined`                                                           | no       | A note above a series' first run: "AI readability · 41 since the first audit".                                                                                                                                                                         |
 | `marker`     | `{ series: 0 \| 1; index: number; text: string; verdicts?: readonly string[] \| undefined; } \| null \| undefined` | no       | A marked point, drawn in the bad tone: "Claude-SearchBot and ClaudeBot blocked · 22", with the verdicts its words name, so a test can hold "blocked" to them.                                                                                          |
 | `fitOnPhone` | `boolean \| undefined`                                                                                             | no       | On a phone the chart fits its card instead of scrolling: its axis lettering drawn larger, and the note and the marker's words shown in a list under it; their copies on the lines are made transparent there, never removed (owner ruling 2026-11-08). |
+| `fill`       | `boolean \| undefined`                                                                                             | no       | The drawing takes its card's whole width at one height, with its lettering at the tables' small size at every width; only the lines stretch. It never scrolls, and draws no times, note or marker.                                                     |
 
 ### Heading
 
@@ -699,6 +700,13 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Client reports, a developer                         | `/v2-preview/screens/agency/reports/developer`             | screen    |                                       |
 | Client reports, the Agency trial                    | `/v2-preview/screens/agency/reports/trial`                 | screen    |                                       |
 | Client reports, below Agency                        | `/v2-preview/screens/agency/reports/gate`                  | screen    |                                       |
+| Agency, Today                                       | `/v2-preview/screens/agency/today`                         | screen    |                                       |
+| Agency, Today, no client                            | `/v2-preview/screens/agency/today/none`                    | screen    |                                       |
+| Settings, Integrations, an agency’s client routes   | `/v2-preview/screens/settings/integrations/agency`         | screen    |                                       |
+| Settings, Integrations, one client’s route open     | `/v2-preview/screens/settings/integrations/agency/form`    | screen    |                                       |
+| Proof reports                                       | `/v2-preview/screens/reports/proof-list`                   | screen    |                                       |
+| Proof reports, none yet                             | `/v2-preview/screens/reports/proof-list/none`              | screen    |                                       |
+| Proof report                                        | `/v2-preview/screens/reports/proof-report`                 | screen    |                                       |
 | Final-LinkMap                                       | `/v2-preview/screens/map`                                  | screen    |                                       |
 | Link map, every page                                | `/v2-preview/screens/map/all`                              | screen    |                                       |
 | Link map, clean bill                                | `/v2-preview/screens/map/clean`                            | screen    |                                       |
