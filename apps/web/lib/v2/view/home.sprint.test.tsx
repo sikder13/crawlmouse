@@ -13,6 +13,7 @@ import { ALL_SHOWN, type Features } from '../features';
 import { sprintPublic } from '../sprint-flags';
 import { NO_SPRINT, type SprintPublic } from '../sprint-public';
 import { capitalise, numberWord } from '../words';
+import { productView } from './product';
 
 vi.mock('server-only', () => ({}));
 vi.mock('@/components/analytics/TrackView', () => ({ TrackView: () => null }));
@@ -66,6 +67,7 @@ describe('Home with every sprint switch off', () => {
       'V2_AGENCY_TODAY',
       'V2_PROOF_REPORTS_V1',
       'V2_DIRECT_BUY',
+      'V2_YEARLY_RENEWAL_EMAIL',
     ])
       vi.stubEnv(name, value);
     for (const features of [ALL_SHOWN, MARKED])
@@ -84,6 +86,29 @@ describe('Home with every sprint feature on for everyone', () => {
       'Watched every day on Pro, with robots.txt read every hour. One message per problem, with the likely cause and the next step.',
     );
     expect(text.join(' ')).not.toContain('Weekly on Pro');
+  });
+
+  it('step five’s example: Product’s alert, word for word, and how the site is watched', () => {
+    const alert = productView(
+      { billing: true, agencySales: true, accountDoor: true, checksPublic: true },
+      MARKED,
+      ALL_ON,
+    ).watch.email;
+    const section = (d: HomePageData) =>
+      [...page(d).querySelectorAll('section')].find((s) =>
+        s.querySelector('h2')?.textContent?.startsWith('Hear about the next break'),
+      )!;
+    const now = section(data);
+    expect([...now.querySelectorAll('dl > div')].map((r) => r.textContent)).toEqual(
+      alert.parts!.map((p) => p.label + p.text),
+    );
+    expect(now.textContent).toContain(`From alerts@crawlmouse.com · ${alert.from}`);
+    expect(now.textContent).toContain(alert.subject);
+    expect(now.textContent).toContain('Watcheddaily, robots.txt hourly');
+    expect(now.textContent).not.toMatch(/Next check|weekly/);
+    const before = section(off);
+    expect(before.querySelector('dl')).toBeNull();
+    expect(before.textContent).toMatch(/Next checkFri \d\d:00 EDT · weekly/);
   });
 
   it('Pro’s card', () => {
@@ -113,8 +138,9 @@ describe('Home with every sprint feature on for everyone', () => {
   });
 
   it('changes nothing else: the example, the story, Free’s card, the prices and the buttons', () => {
-    const { watched, plans, ...rest } = data;
+    const { watched, watching, plans, ...rest } = data;
     expect(watched).toBeDefined();
+    expect(watching).toBeDefined();
     const { plans: before, ...others } = off;
     expect(rest).toEqual(others);
     const kept = (ps: HomePageData['plans']) => ps.map((p) => ({ ...p, body: '', lines: [] }));
@@ -134,6 +160,7 @@ describe('Home with some of the sprint on', () => {
     const off = view(NO_SPRINT);
     const data = view(sprintPublic());
     expect(data).not.toHaveProperty('watched');
+    expect(data).not.toHaveProperty('watching');
     expect(card(data, 'Pro').body).toContain('watched every day');
     // The weekly line keeps the alerts while no line of their own says them.
     expect(lines(data, 'Pro').slice(1, 3)).toEqual([
