@@ -540,7 +540,7 @@ describe('what one request asks of the database', () => {
     }
     // The switch off again, since the account's own read may grow with its sites.
     const several = (await total('1')) - (await total(''));
-    expect({ before, one, several }).toEqual({ before: 24, one: 27, several: 3 });
+    expect({ before, one, several }).toEqual({ before: 22, one: 25, several: 3 });
   });
 
   it('writes and sends nothing', async () => {

@@ -141,6 +141,13 @@ describe('loadSettingsDataset as the owner', () => {
   it('reads another account as nothing: row security hides it', async () => {
     const stranger = await signUp(db, `stranger-${randomUUID().slice(0, 8)}@example.com`);
     await expect(load(stranger)).rejects.toThrow(/no account/);
+    // The account's row is the one thing asked for: nothing follows it for them.
+    const log: Call[][] = [];
+    const session = postgrestOver(db, { as: { userId: stranger }, log });
+    const admin = postgrestOver(db, { log });
+    const deps = { session, admin, records: supabaseCheckReader(admin) };
+    await expect(loadSettingsDataset(deps, owner.accountId, NOW)).rejects.toThrow(/no account/);
+    expect(log.map((r) => r[0]![1])).toEqual(['accounts']);
   });
 });
 

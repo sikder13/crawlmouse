@@ -289,10 +289,10 @@ describe('/timeline when a read fails', () => {
 describe('/timeline’s calls to the database', () => {
   // Each list is read until an empty page, so one with rows takes two calls.
   it.each([
-    // The page's own three before the loader's: the seat, the account and the switcher's accounts.
-    ['Pro', () => pro, 12, 15],
-    ['Agency', () => agency, 12, 15],
-    ['Free', () => free, 2, 5],
+    // The page's own two before the loader's: the seat and its account, which is the switcher's list too.
+    ['Pro', () => pro, 12, 14],
+    ['Agency', () => agency, 12, 14],
+    ['Free', () => free, 2, 4],
   ] as const)('on %s are as stated', async (plan, who, loader, page) => {
     const p = who();
     const log: Call[][] = [];

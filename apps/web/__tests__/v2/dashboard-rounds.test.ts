@@ -127,19 +127,19 @@ async function on(plan: 'agency' | 'pro' | 'free') {
   );
 }
 
-/** The shared account frame's rounds: the caller's seats, then their account and the switcher's list. */
-const FRAME = [['seats'], ['accounts', 'accounts']];
+/** The shared account frame's rounds: the caller's seats, then their account, for the switcher too. */
+const FRAME = [['seats'], ['accounts']];
 
 describe('the dashboard’s calls by round', () => {
   // The counts the pull request states: a page that reads something new, or waits for something
   // more, changes its row here. The session check (`getUser`) is not counted.
   it.each([
     // Its first screen waits for no fix.
-    { plan: 'agency', calls: 34, rounds: 10, returned: 6 },
+    { plan: 'agency', calls: 27, rounds: 7, returned: 5 },
     // Pro's headline and Free's are chosen from the fixes and their events.
-    { plan: 'pro', calls: 34, rounds: 10, returned: 10 },
-    { plan: 'free', calls: 33, rounds: 10, returned: 10 },
-    { plan: 'no site', calls: 15, rounds: 5, returned: 5 },
+    { plan: 'pro', calls: 27, rounds: 7, returned: 7 },
+    { plan: 'free', calls: 26, rounds: 7, returned: 7 },
+    { plan: 'no site', calls: 14, rounds: 5, returned: 5 },
   ] as const)(
     '$plan: $calls calls in $rounds rounds, the first screen after $returned',
     async ({ plan, ...expected }) => {
