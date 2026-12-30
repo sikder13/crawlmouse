@@ -20,7 +20,7 @@ export function TodayBoard({ data }: { data: TodayView }) {
   const { headline, table, everyClient } = data;
   const C = COPY.columns;
   return (
-    <AccountFrame shell={data.shell}>
+    <AccountFrame shell={data.shell} title={COPY.page}>
       {/* The lead may say "blocked": the verdicts it rests on go with it (FACTS I2). */}
       <div data-v2-verdicts={data.verdicts.join(' ')}>
         <HeadlineCard h={headline} />

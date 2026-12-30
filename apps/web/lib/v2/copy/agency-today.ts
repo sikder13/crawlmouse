@@ -1,5 +1,6 @@
 /** The Today board (issue #647, the Today board of the sprint's screens): its fixed words. */
 export const TODAY_COPY = {
+  page: 'Today',
   tableLabel: 'Clients today',
   columns: {
     site: 'Client site',

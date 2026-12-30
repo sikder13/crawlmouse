@@ -18,6 +18,14 @@ const columns = (t: Element) => [...t.querySelectorAll('thead th')].map(text);
 const headings = (root: Element) => [...root.querySelectorAll('h2')].map(text);
 
 describe('the Today board', () => {
+  it('is titled Today in the top bar, under the rail’s Clients', () => {
+    for (const path of [TODAY, `${TODAY}/none`]) {
+      const page = new JSDOM(renderToStaticMarkup(BOARD_ELEMENTS[path]!())).window.document;
+      expect(text(page.querySelector('[data-v2-page-title]')!)).toBe('Today');
+      expect(text(page.querySelector('nav [aria-current="page"]')!)).toMatch(/^Clients/);
+    }
+  });
+
   it('is one table with the board’s columns and a row for each client', () => {
     const t = table(main(TODAY), 'Clients today');
     expect(columns(t).slice(0, 5)).toEqual([
