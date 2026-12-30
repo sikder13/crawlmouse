@@ -381,6 +381,7 @@ describe('a state-changing API request from another site is refused before the r
       'api/sites/[id]/alert-route',
       'api/sites/[id]/alert-rules',
       'api/sites/[id]/checks',
+      'api/sites/[id]/deploy-hook',
       'api/verify/check/[id]',
       'api/verify/start',
     ]);

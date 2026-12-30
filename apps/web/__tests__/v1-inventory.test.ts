@@ -282,6 +282,7 @@ describe('the finders see what they claim to see', () => {
       'app/api/sites/[id]/alert-route/route.ts',
       'app/api/sites/[id]/alert-rules/route.ts',
       'app/api/sites/[id]/checks/route.ts',
+      'app/api/sites/[id]/deploy-hook/route.ts',
       'app/api/sites/[id]/fixes-prompt/route.ts',
       'app/api/sites/[id]/route.ts',
       'app/api/sites/[id]/status/route.ts',
