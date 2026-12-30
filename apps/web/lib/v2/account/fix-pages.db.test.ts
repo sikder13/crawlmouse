@@ -1,7 +1,7 @@
 /**
  * The requests an account page sends for a site of 3,112 fixes, the size of the site issue #572
- * names. Run on PGlite with every migration applied, through `readAccount` and `withSitePackets` as
- * the pages call them, the production reader over the PostgREST stand-in logging each request.
+ * names. Run on PGlite with every migration applied, through `readAccount` and `sitePacketed` as the
+ * pages call them, the production reader over the PostgREST stand-in logging each request.
  */
 import { randomUUID } from 'node:crypto';
 import type { PGlite } from '@electric-sql/pglite';
@@ -39,7 +39,7 @@ import { dashboardView } from '../view/dashboard';
 import { fixView } from '../view/fix';
 import { siteView } from '../view/site';
 import { eventsOfFixes, fixesWithoutPackets } from './fix-rows';
-import { readAccount, withComparedFixes, withSitePackets } from './pages';
+import { readAccount, sitePacketed, withComparedFixes, withSitePackets } from './pages';
 import { makePaid } from './sites-test-support';
 
 const TOTAL = 3_112;
@@ -109,7 +109,7 @@ const read = (asked?: { page: number }) =>
     owner.accountId,
     owner.seatId,
     NOW,
-    asked,
+    { ...asked, userId: owner.userId },
   );
 
 describe('a site of 3,112 fixes', () => {
@@ -130,16 +130,26 @@ describe('a site of 3,112 fixes', () => {
     expect(dashboardView(d, viewer).sites.rows[0]!.sinceLabel).toBe('first audit · 3,112 fixes');
   });
 
-  it('the site page does too, its packets included, on any page of the fixes', async () => {
+  it('the site page does too, on any page of the fixes, and none of them asks for a packet', async () => {
     for (const page of [1, 2, 63]) {
       h.log.length = 0;
       const account = await read({ page });
-      const d = await withSitePackets(account, siteId, page);
+      const packeted = await sitePacketed(account, siteId, page);
       expect(forFixes().length, `page ${page}`).toBeLessThan(10);
-      const { fixes } = siteView(d, account.viewer, siteId, undefined, {
-        allFixes: true,
-        fixPage: page,
-      });
+      const asked = (h.log as Call[][])
+        .filter((r) => r[0]![1] === 'site_fixes')
+        .map((r) => String(r.find(([m]) => m === 'select')![1]).split(', '));
+      expect(asked.at(-1), `page ${page}`).toEqual(['id']);
+      for (const columns of asked) {
+        expect(columns).not.toContain('packet');
+        expect(columns).not.toContain('*');
+      }
+      const options = { allFixes: true, fixPage: page };
+      const view = siteView(account.d, account.viewer, siteId, undefined, { ...options, packeted });
+      const { fixes } = view;
+      // With the packets read, as the route reads them, the page would say the same throughout.
+      const d = await withSitePackets(account, siteId, page);
+      expect(view).toEqual(siteView(d, account.viewer, siteId, undefined, options));
       const from = (page - 1) * 50 + 1;
       expect(fixes.rows[0]!.place).toBe(from);
       expect(fixes.rows).toHaveLength(Math.min(50, TOTAL - from + 1));
@@ -147,7 +157,11 @@ describe('a site of 3,112 fixes', () => {
       const packets = d.fixes.filter((f) => f.packet !== null);
       expect(packets.length).toBeGreaterThan(0);
       expect(packets.every((f) => f.rank! >= from && f.rank! < from + 50)).toBe(true);
-      expect(fixes.copyAll!.label).toBe(`Copy ${packets.length} of 3,112 as one prompt`);
+      expect([...packeted].sort()).toEqual(packets.map((f) => f.id).sort());
+      expect(fixes.copyAll).toEqual({
+        label: `Copy ${packets.length} of 3,112 as one prompt`,
+        href: `/api/sites/${siteId}/fixes-prompt?page=${page}`,
+      });
     }
   });
 

@@ -45,9 +45,9 @@ export default async function ClientReportsPage({
   const r = await loadViewer();
   if (r.kind === 'signed_out') redirect(loginPath('/agency/reports'));
   if (r.kind !== 'viewer') return <AccountStateScreen state={r.kind} />;
-  const { account, seat, accounts } = r.viewer;
+  const { account, seat, accounts, userId } = r.viewer;
   const session = await supabaseServer();
-  const read = await readAccount(session, account.id, seat.id, new Date());
+  const read = await readAccount(session, account.id, seat.id, new Date(), { userId });
   const { d, side } = await readClientReports({ session, admin: supabaseAdmin() }, read.d);
   const query = await searchParams;
   return (

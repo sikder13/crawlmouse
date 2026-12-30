@@ -34,8 +34,10 @@ export default async function CompetitorsPage() {
   const r = await loadViewer();
   if (r.kind === 'signed_out') redirect(loginPath('/competitors'));
   if (r.kind !== 'viewer') return <AccountStateScreen state={r.kind} />;
-  const { account, seat, accounts } = r.viewer;
-  const { d, viewer } = await readAccount(await supabaseServer(), account.id, seat.id, new Date());
+  const { account, seat, accounts, userId } = r.viewer;
+  const { d, viewer } = await readAccount(await supabaseServer(), account.id, seat.id, new Date(), {
+    userId,
+  });
   const data = competitorsView(d, viewer);
   if (data.sites.length === 0) redirect('/dashboard');
   return (

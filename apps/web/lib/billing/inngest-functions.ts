@@ -16,6 +16,7 @@ import {
 } from '../../../../inngest/billing-heartbeat';
 import { inngestSummaryHistory } from '../../../../inngest/billing-job-report';
 import { createPastDueSweepFn } from '../../../../inngest/past-due-sweep';
+import { createRenewalReminderFn } from '../../../../inngest/renewal-reminder';
 import { createTrialClockFn } from '../../../../inngest/trial-clock';
 import { createTrialLifecycleFn } from '../../../../inngest/trial-lifecycle';
 import { billingClock, supabaseDeletionState, supabaseSweepReads, type ClockDeps } from './clock';
@@ -23,7 +24,13 @@ import { productionSinks } from './effect-sinks';
 import { checksPublicEnabled } from '../auth/flags';
 import { billingV2Enabled } from './flags';
 import { billingJobReport, reportBillingJobAlert } from './job-report';
+import { mailPepper } from '../v2/mail/address-hash';
+import { supabaseMailLedger } from '../v2/mail/ledger';
+import type { MailDeps } from '../v2/mail/send';
+import { resendTransport } from '../v2/mail/transport';
+import { renewalEmailFor, renewalEmailRegistered } from '../v2/sprint-flags';
 import { accountReconcileFromEnv } from './reconcile-v2';
+import { renewalsDue, sendRenewalReminder, supabaseRenewalReads } from './renewal-reminder';
 import { supabaseEntitlementStore } from './state-machine-apply';
 import { supabaseTrialClockReads, trialClockDue } from './trial-clock';
 
@@ -84,6 +91,37 @@ export function trialClockFunctions(env: Env = process.env): InngestFunction.Lik
         dispatch: clock.dispatch,
       };
     }, billingJobReport),
+  ];
+}
+
+/**
+ * `crawlmouse.billing.renewal-reminder`, with V2_YEARLY_RENEWAL_EMAIL set; none with it unset. Set to
+ * `preview`, it is registered and sends only to the owners V2_SPRINT_PREVIEW_USERS lists.
+ */
+export function renewalReminderFunctions(env: Env = process.env): InngestFunction.Like[] {
+  if (!renewalEmailRegistered(env)) return [];
+  return [
+    createRenewalReminderFn(() => {
+      const sb = serviceClient(env);
+      const reads = supabaseRenewalReads(sb);
+      const mail: MailDeps = {
+        ledger: supabaseMailLedger(sb),
+        transport: resendTransport(env.RESEND_API_KEY),
+        pepper: mailPepper(env),
+        now: () => new Date(),
+        log: (event, fields) => console.warn(JSON.stringify({ event, ...fields })),
+      };
+      return {
+        now: Date.now,
+        due: (at, limit) => renewalsDue(reads, at, limit),
+        send: (id, at) =>
+          sendRenewalReminder(
+            { reads, mail, allowed: (userId) => renewalEmailFor(userId, env) },
+            id,
+            at,
+          ),
+      };
+    }),
   ];
 }
 

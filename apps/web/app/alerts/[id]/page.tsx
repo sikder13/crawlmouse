@@ -34,8 +34,10 @@ export default async function IncidentPage({ params }: { params: Promise<{ id: s
   const r = await loadViewer();
   if (r.kind === 'signed_out') redirect(loginPath(`/alerts/${encodeURIComponent(id)}`));
   if (r.kind !== 'viewer') return <AccountStateScreen state={r.kind} />;
-  const { account, seat, accounts } = r.viewer;
-  const { d, viewer } = await readAccount(await supabaseServer(), account.id, seat.id, new Date());
+  const { account, seat, accounts, userId } = r.viewer;
+  const { d, viewer } = await readAccount(await supabaseServer(), account.id, seat.id, new Date(), {
+    userId,
+  });
   const { records, shell } = boardFor(d, viewer);
   const data = incidentView(records, shell, id);
   if (data === null) return notFound();

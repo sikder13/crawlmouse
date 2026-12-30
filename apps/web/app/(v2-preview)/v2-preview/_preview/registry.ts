@@ -44,6 +44,8 @@ export const PREVIEWS: PreviewEntry[] = [
   { path: '/v2-preview/field', name: 'Field', kind: 'primitive' },
   { path: '/v2-preview/select', name: 'Select', kind: 'primitive' },
   { path: '/v2-preview/switch', name: 'Switch', kind: 'primitive' },
+  // Issue #663: what an incident email's link shows on the incident's page, ready to confirm.
+  { path: '/v2-preview/incident-confirm', name: 'IncidentConfirm', kind: 'primitive' },
   { path: '/v2-preview/page-shell', name: 'PageShell', kind: 'primitive' },
   { path: '/v2-preview/account-shell', name: 'AccountShell', kind: 'primitive' },
   // CC-31: the rail of a person with seats on several accounts.
@@ -742,6 +744,26 @@ export const PREVIEWS: PreviewEntry[] = [
     name: 'Pricing, signed in',
     kind: 'screen',
     accents: ['Choose Pro', 'Choose Pro', 'Start the audit'],
+  },
+  // S-644: V2_DIRECT_BUY on. The buy buttons are outlined, so the orange elements are the same ones.
+  {
+    path: '/v2-preview/screens/pricing/buy',
+    name: 'Pricing, with the buy buttons',
+    kind: 'screen',
+    accents: ['Start with 14 days of Pro', 'Start with 14 days of Pro', 'Start the audit'],
+  },
+  {
+    path: '/v2-preview/screens/home/buy',
+    name: 'Home, with the buy buttons',
+    kind: 'screen',
+    orange: 4,
+    capture: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/refunds',
+    name: 'Refunds and cancelling',
+    kind: 'screen',
+    orange: 0,
   },
   { path: '/v2-preview/screens/agency-trial', name: 'Final-AgencyTrial', kind: 'screen' },
   {

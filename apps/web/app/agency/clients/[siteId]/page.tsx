@@ -49,7 +49,9 @@ export default async function ClientPage({
   const now = new Date();
   const site = await siteOfCaller(session, user.id, siteId);
   if (site === null) notFound();
-  const { d, viewer } = await readAccount(session, site.accountId, site.seatId, now);
+  const { d, viewer } = await readAccount(session, site.accountId, site.seatId, now, {
+    userId: user.id,
+  });
   const found = await viewerFor(session, user);
   const reader =
     found.kind === 'viewer'

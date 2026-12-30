@@ -45,9 +45,9 @@ export default async function AgencyPage({
   const r = await loadViewer();
   if (r.kind === 'signed_out') redirect(loginPath('/agency'));
   if (r.kind !== 'viewer') return <AccountStateScreen state={r.kind} />;
-  const { account, seat, accounts, tier } = r.viewer;
+  const { account, seat, accounts, tier, userId } = r.viewer;
   const sb = await supabaseServer();
-  const { d, viewer } = await readAccount(sb, account.id, seat.id, new Date());
+  const { d, viewer } = await readAccount(sb, account.id, seat.id, new Date(), { userId });
   // Whether a client report was sent: the caller's own read, of the clients their seat covers. The
   // matrix shows "Send the first report" to a seat that covers every client and to no other.
   const sent = await sb

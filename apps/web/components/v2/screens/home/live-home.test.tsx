@@ -53,6 +53,27 @@ describe('LiveHome', () => {
     expect(shut).not.toContain('href="/signup"');
     expect(shut).not.toContain('Create a free account');
   }, 60_000);
+
+  // S-644: the page is static, so `preview` cannot show it to one person and leaves it as it was.
+  it('V2_DIRECT_BUY: the buy buttons for everyone at "1", and the page as it was otherwise', async () => {
+    for (const flag of ['V2_BILLING', 'V2_AGENCY_SALES', 'V2_CHECKS_PUBLIC']) vi.stubEnv(flag, '1');
+    const off = await liveHome(true);
+    expect(off).not.toMatch(/Buy (?:Pro|Agency)|\/refunds/);
+    vi.stubEnv('V2_DIRECT_BUY', 'preview');
+    expect(await liveHome(true)).toBe(off);
+    vi.stubEnv('V2_DIRECT_BUY', '1');
+    const on = await liveHome(true);
+    for (const text of [
+      'Start with 14 days of Pro',
+      'Buy Pro, $19 a month',
+      'or $190 a year, two months free',
+      'Start a 14-day trial',
+      'Buy Agency, $99 a month',
+      'or $990 a year, two months free',
+    ])
+      expect(on).toContain(text);
+    expect(on.match(/data-v2-primary=""/g)).toHaveLength(2);
+  }, 60_000);
 });
 
 describe('app/page.tsx', () => {

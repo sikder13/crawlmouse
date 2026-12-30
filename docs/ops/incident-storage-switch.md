@@ -1,0 +1,69 @@
+# The incident storage switch
+
+`V2_INCIDENT_ALERTS` (issue #662) turns on the storing of incidents and of who was told about them. It
+is unset by default, and it works only together with `V2_MONITORING_ENGINE`.
+
+| `V2_MONITORING_ENGINE` | `V2_INCIDENT_ALERTS` | Incidents are on for |
+| ---------------------- | -------------------- | -------------------- |
+| `1`                    | `1`                  | every account        |
+| `1`                    | `preview`            | the preview accounts |
+| `preview`              | `1` or `preview`     | the preview accounts |
+| unset or another value | anything             | nobody               |
+| anything               | unset or another     | nobody               |
+
+Whitespace around a value is ignored. A preview account has an active seat held by a user id listed in
+`V2_SPRINT_PREVIEW_USERS`. List user ids only: with an email address in the list the seat read fails,
+so each call throws while a switch is at `preview`, and nothing is stored. The code is `incidentSwitches`
+(`apps/web/lib/v2/sprint-flags.ts`) and `incidentsOn` (`apps/web/lib/v2/monitor/incidents-store.ts`).
+
+## Before it is turned on
+
+The tables come from migrations `20261229000001_ticket_0b_shared_record.sql` and
+`20261229000004_sprint_incidents_and_delivery.sql` (#638). With the switch on and the tables missing,
+each call to the store throws.
+
+One change to those migrations is needed first. `incidents.acknowledged_by` and `accepted_by` are set
+null when their seat is deleted, and `incidents_ack_pair` and `incidents_accept_pair` refuse a time with
+no seat. So once a seat has acknowledged or accepted an incident, deleting the seat, or the account it
+is on, fails with 23514. The two checks should ask only that a seat has its time:
+
+```sql
+constraint incidents_ack_pair check (acknowledged_by is null or acknowledged_at is not null),
+constraint incidents_accept_pair check (accepted_by is null or accepted_at is not null)
+```
+
+The store writes both together either way, and reads a row whose seat is gone.
+
+Nothing calls the store yet, so setting the variable today changes nothing a user sees. No mail, Slack
+message or webhook is sent by it, and it registers no Inngest function.
+
+## Turning it off
+
+Unset `V2_INCIDENT_ALERTS` and redeploy. The store then writes nothing and its reads answer no
+incident and no delivery. The stored rows stay, and are read again when the switch is back on.
+
+A delivery whose try was under way when the switch went off stays `pending` with its attempt counted.
+It is not tried again, because the message may have gone out. The same is true of a try whose process
+died. To list them:
+
+```sql
+select id, message_kind, channel, attempts, updated_at from public.incident_deliveries
+ where status = 'pending' and attempts > 0 order by updated_at;
+```
+
+## Incidents and events
+
+An incident is its own record in `public.incidents`. Opening, acknowledging, accepting, recovering and
+superseding one write no row of `public.changes`: `recordEvent` writes what a look found, and has
+no event for an incident's own steps. The change that caused an incident is already there, written by
+the look that found it.
+
+The two are not linked yet. `changes.incident_id` exists in the migration, and `recordEvent` has no
+field for it. Until it has one, a reader puts incidents and events side by side by site and time.
+
+## Reading
+
+`incidentStore(...).incidents()` lists an account's incidents, newest first, and never looks at their
+deliveries. An urgent incident over the daily cap, whose deliveries are `suppressed` with `daily_cap`,
+is listed like any other. It applies no plan history limit, unlike `readEvents`. A caller that shows
+incidents to a scoped seat passes `siteIds`, the sites that seat may see.

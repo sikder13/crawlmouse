@@ -48,7 +48,7 @@ export default async function ClientBeforeAfterPage({
   const query = await searchParams;
   const fixPage = fixPageOf(query);
   const [read, found] = await Promise.all([
-    readAccount(session, site.accountId, site.seatId, now, { page: fixPage }),
+    readAccount(session, site.accountId, site.seatId, now, { page: fixPage, userId: user.id }),
     viewerFor(session, user),
   ]);
   const { d, viewer } = read;

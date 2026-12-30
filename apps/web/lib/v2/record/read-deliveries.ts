@@ -2,14 +2,14 @@
  * Who was told about an incident, when, and how it went (S-645): the typed reader of
  * `public.incident_deliveries`. The schemas name its columns and repeat its check constraints.
  *
- * It queries nothing. That table is not in the migrations on `main`, so the rows come through the
- * `DeliveryRows` port and are checked here; the tests give it fixtures. The port's implementation
- * over the database comes with the wiring, behind `V2_MONITORING_ENGINE`. It hands timestamps over
- * as UTC with a trailing Z.
+ * It queries nothing: the rows come through the `DeliveryRows` port and are checked here. The port
+ * over the database is delivery-rows.ts, behind both sprint switches. It hands timestamps over as UTC
+ * with a trailing Z (`deliveryFromRow`).
  */
 import { IdSchema, instant, TimestampSchema } from '@crawlmouse/types/v2';
 import { z } from 'zod';
 import { LEVELS } from '../monitor/incidents';
+import { instantFromDb } from '../pipeline/rows';
 
 /** What a delivery was: a message about one incident, a weekly digest, or a test. */
 export const MESSAGE_KINDS = [
@@ -91,6 +91,21 @@ export type NewDelivery = z.infer<typeof NewDeliverySchema>;
 /** A stored row. */
 export const DeliverySchema = StoredRow.superRefine(crossChecks);
 export type Delivery = z.infer<typeof DeliverySchema>;
+
+/** The columns of a stored row, as a select names them. */
+export const DELIVERY_COLUMNS = Object.keys(StoredRow.shape).join(', ');
+
+/** A row as the database answers it, its timestamps as UTC with a trailing Z. Throws on another shape. */
+export function deliveryFromRow(row: Readonly<Record<string, unknown>>): Delivery {
+  const at = (value: unknown) => (value === null ? null : instantFromDb(value));
+  return DeliverySchema.parse({
+    ...row,
+    next_retry_at: at(row.next_retry_at),
+    created_at: at(row.created_at),
+    sent_at: at(row.sent_at),
+    updated_at: at(row.updated_at),
+  });
+}
 
 export interface DeliveryQuery {
   siteId: string;

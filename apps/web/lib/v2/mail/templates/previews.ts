@@ -5,6 +5,7 @@
  * one entry here: a slug, a name, its kind and a render over fixture input. Nothing here reads a
  * database or the clock; the links read the deployment's mail origin (`mailOrigin()`, links.ts).
  */
+import { PRO_YEARLY } from '../../../billing/prices';
 import { ALERT_LABELS } from '../../copy/site';
 import { textFrame } from '../layout';
 import { fixture } from '../../fixtures';
@@ -30,6 +31,7 @@ import { seatInvite } from './seat-invite';
 import { trialReminder } from './trial-reminder';
 import { weeklyDigestTemplate, type DigestItem } from './weekly-digest';
 import { weeklySummaryTemplate } from './weekly-summary';
+import { yearlyRenewal } from './yearly-renewal';
 
 export interface MailPreview {
   /** The page's path segment: `/mail-preview/<slug>`. */
@@ -310,6 +312,13 @@ const RENDERS: Record<MailPreviewSlug, (opts?: PreviewOptions) => RenderedMail> 
       unsubscribeUrl: opts?.unsubscribeUrl ?? UNSUBSCRIBE,
     });
   },
+  'yearly-renewal': () =>
+    yearlyRenewal({
+      plan: 'pro',
+      renewsAt: '2026-12-08T02:41:00.000Z',
+      timezone: 'America/Indiana/Indianapolis',
+      amount: PRO_YEARLY,
+    }),
 };
 
 // The text part framed as `buildOutgoing` frames it, so a preview shows what is sent.

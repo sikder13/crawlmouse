@@ -74,10 +74,11 @@
     margin: 0 0 0 auto;
   }
 
-  /* The locked phone strip shows the price as an underlined link, so the strip stays one line. */
+  /* The locked phone strip shows the price as an underlined link, so the strip stays one line. It is
+     pressed with a finger, so it is 44px tall. */
   .actions :is(a, button) {
     width: auto;
-    min-height: 0;
+    min-height: 44px;
     height: auto;
     padding: 0;
     border: 0;

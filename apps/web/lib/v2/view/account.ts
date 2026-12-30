@@ -42,6 +42,8 @@ export interface Viewer {
    * account's owner.
    */
   seatId?: string;
+  /** The reader's user id, which the sprint switches are read for. A preview names none. */
+  userId?: string | null;
   /** The reader's "now", an ISO instant. */
   now: string;
   /**
@@ -98,6 +100,8 @@ export interface AccountView {
   account: Account;
   /** The reader's seat (Viewer.seatId), or null for a preview, which reads as the owner. */
   seatId: string | null;
+  /** The reader's user id (Viewer.userId), or null for a preview. */
+  userId: string | null;
   now: string;
   /** The account's tier at `now` (lib/entitlement-v2.ts `effectiveTier`). */
   tier: Tier;
@@ -338,6 +342,7 @@ export function viewAt(d: AccountDataset, viewer: Viewer): AccountView {
     d: scoped as FixtureDataset,
     account,
     seatId: viewer.seatId ?? null,
+    userId: viewer.userId ?? null,
     now: viewer.now,
     tier,
     gates: GATES[tier],

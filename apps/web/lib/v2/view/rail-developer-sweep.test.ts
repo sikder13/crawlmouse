@@ -15,14 +15,19 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { ACCOUNT_VIEWERS, DATASET } from '../../../app/(v2-preview)/v2-preview/_preview/accounts';
 import type { SeatRole } from '../account/profile';
 import { boardFor } from '../../fixtures/v2/monitoring-board';
 import { fixture } from '../fixtures';
 import { readerRole, viewAt } from './account';
 import { ACCOUNT_NAV, AGENCY_NAV, type RailLabel } from './account-actions';
 import { accountShellView, type ShellView } from './account-shell';
+import { agencyClientView } from './agency-client';
+import { agencyHomeView } from './agency-matrix';
+import { agencyReportsView } from './agency-reports';
 import { alertsView } from './alerts';
 import { changesLogView } from './changes-log';
+import { clientBeforeAfterView } from './client-before-after';
 import { competitorsView } from './competitors';
 import { dashboardView } from './dashboard';
 import { proDashboardView } from './dashboard-pro';
@@ -55,6 +60,26 @@ const ROLES: readonly SeatRole[] = ['owner', 'account_manager', 'developer'];
 const viewer = (seat: SeatRole | null, now = d.as_of) =>
   seat === null ? { accountId: ACCOUNT, now } : { accountId: ACCOUNT, seatId: SEATS[seat], now };
 
+// The withheld preview's Agency account, with the same two seats beside its own.
+const AGENCY_VIEWER = ACCOUNT_VIEWERS.withheld();
+const agency = structuredClone(fixture(DATASET.withheld));
+agency.seats.push(
+  ...(['account_manager', 'developer'] as const).map((role) => ({
+    ...structuredClone(OWNER),
+    account_id: AGENCY_VIEWER.accountId,
+    id: SEATS[role],
+    role,
+  })),
+);
+const CLIENT = agency.sites.find(
+  (s) => s.account_id === AGENCY_VIEWER.accountId && s.staging_of_site_id === null,
+)!.id;
+const agencyViewer = (seat: SeatRole | null) => ({
+  accountId: AGENCY_VIEWER.accountId,
+  now: AGENCY_VIEWER.now,
+  ...(seat === null ? {} : { seatId: SEATS[seat] }),
+});
+
 const labels = (shell: ShellView) => shell.nav.map((n) => n.label);
 const linksIntegrations = (shell: ShellView) => labels(shell).includes('Integrations');
 
@@ -73,8 +98,43 @@ describe('the rule: Integrations follows the role the page passes, whatever seat
     }
   }
 
-  it('the agency rail has no Integrations link for any role', () => {
-    expect(AGENCY_NAV.map((n) => n.label)).not.toContain('Integrations');
+  it('the agency rail, which has Integrations too (issue #642), follows the same rule', () => {
+    expect(AGENCY_NAV.map((n) => n.label)).toContain('Integrations');
+    const v = viewAt(agency, agencyViewer(null));
+    expect(v.tier).toBe('agency');
+    for (const role of ROLES) {
+      const shell = accountShellView(v, 'Clients', { role });
+      expect(linksIntegrations(shell), role).toBe(role !== 'developer');
+    }
+  });
+});
+
+/** The first frame a page's data holds, at whatever depth its kind keeps it. */
+function shellIn(data: unknown): ShellView | null {
+  if (typeof data !== 'object' || data === null) return null;
+  if ('shell' in data) return data.shell as ShellView;
+  for (const value of Object.values(data)) {
+    const found = shellIn(value);
+    if (found) return found;
+  }
+  return null;
+}
+
+const AGENCY_PAGES: Record<string, (seat: SeatRole) => unknown> = {
+  'agency-matrix.ts agencyHomeView': (s) => agencyHomeView(agency, agencyViewer(s)),
+  'agency-client.ts agencyClientView': (s) => agencyClientView(agency, agencyViewer(s), CLIENT),
+  'agency-reports.ts agencyReportsView': (s) =>
+    agencyReportsView(agency, agencyViewer(s), {}, '/agency/reports'),
+  'client-before-after.ts clientBeforeAfterView': (s) =>
+    clientBeforeAfterView(agency, agencyViewer(s), CLIENT),
+};
+
+describe('every agency page’s rail links Integrations for a manager and not for a developer', () => {
+  it.each(Object.entries(AGENCY_PAGES))('%s', (_page, build) => {
+    const rail = (seat: SeatRole) => shellIn(build(seat))!;
+    expect(labels(rail('developer'))).toContain('Clients');
+    expect(linksIntegrations(rail('developer'))).toBe(false);
+    expect(linksIntegrations(rail('account_manager'))).toBe(true);
   });
 });
 
@@ -160,7 +220,7 @@ describe('every account page’s rail, for a developer (F-335)', () => {
 /**
  * The call sites the sweep must hold: every `accountShellView(` in a non-test source file under
  * `lib/` and `app/`, named by file and the function around it. Previews draw an owner's rail by
- * design, and the agency builders draw the agency rail, which has no Integrations link (above).
+ * design, and the agency builders are swept on their own (`AGENCY_PAGES`, above).
  */
 const NOT_SWEPT: Record<string, string> = {
   'app/(v2-preview)/v2-preview/_preview/accounts.ts':

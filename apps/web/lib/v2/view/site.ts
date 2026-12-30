@@ -213,8 +213,11 @@ export interface SiteView {
   fixes: {
     title: string;
     sub: string;
-    /** "Copy all as one prompt": the open fixes' packets, one after another. */
-    copyAll: { label: string; text: string } | null;
+    /**
+     * "Copy all as one prompt": the open fixes' packets, one after another (`fixesPrompt`), which
+     * `href` answers with for the page of fixes the table shows. Null with none to copy.
+     */
+    copyAll: { label: string; href: string } | null;
     rows: FixRowView[];
     rest: {
       numbers: string;
@@ -785,6 +788,8 @@ export interface SiteOptions {
   allFixes?: boolean;
   /** With `allFixes`, the page of a site's fixes to list when they fill more than one (`fixPageOf`). */
   fixPage?: number;
+  /** The fixes with a packet stored that the records hold as `packet: null` (`sitePacketed`). */
+  packeted?: ReadonlySet<string>;
   /** The Goal 1 switch, read by the page; nothing hidden or coming by default. */
   features?: Features;
   /** Whether a new public link may be offered (`siteLinkGate`). */
@@ -796,6 +801,38 @@ export interface SiteOptions {
   deployHookUrl?: string | null;
 }
 
+/**
+ * The fixes "Copy all as one prompt" holds, by number: of `fixes`, those still to do that have a
+ * packet, on page `page` alone where the site has more than one (null where it has not).
+ */
+const copiedFixes = (
+  fixes: readonly Fix[],
+  page: number | null,
+  hasPacket: (f: Fix) => boolean,
+): Fix[] =>
+  fixes
+    .filter((f) => todo(f) && hasPacket(f) && (page === null || onFixPage(f, page)))
+    .sort((a, b) => a.number - b.number);
+
+/**
+ * The text of "Copy all as one prompt" on page `fixPage` of a site's fixes, from records that hold
+ * the packets (`withSitePackets`); null where the site page shows no button.
+ */
+export function fixesPrompt(
+  d: AccountDataset,
+  viewer: Viewer,
+  siteId: string,
+  fixPage = 1,
+): string | null {
+  const v = viewAt(d, viewer);
+  const result = resultChecks(v, siteId).at(-1);
+  if (!result || v.gates.packets !== 'all') return null;
+  const live = v.fixesLeftOut[siteId]?.live ?? null;
+  const page = live === null ? null : pageShown(fixPage, live);
+  const copied = copiedFixes(fixesAsOf(v.d, result), page, (f) => f.packet !== null);
+  return copied.length ? copied.map((f) => packetPrompt(f, f.packet!)).join('\n\n---\n\n') : null;
+}
+
 export function siteView(
   d: AccountDataset,
   viewer: Viewer,
@@ -804,6 +841,7 @@ export function siteView(
   {
     allFixes = false,
     fixPage = 1,
+    packeted = new Set(),
     link = { gate: 'open', hiddenCheckIds: [] },
     deployHookUrl = null,
     features = ALL_SHOWN,
@@ -870,9 +908,10 @@ export function siteView(
   const openLatest = (primary: boolean) =>
     action('openAudit', 'Open the latest audit', { checkId: result.id }, { primary });
   // ── fixes table ──
-  const byNumber = [...fixes].sort((a, b) => a.number - b.number);
-  const withPackets = byNumber.filter(
-    (f) => todo(f) && f.packet !== null && (live === null || onFixPage(f, page)),
+  const copied = copiedFixes(
+    fixes,
+    live === null ? null : page,
+    (f) => f.packet !== null || packeted.has(f.id),
   );
   // The fixes this tier opens first, so open and locked rows do not alternate, and each in the
   // engine's order of impact, as the dashboard and the main button read them (F-099). A single fix
@@ -1073,11 +1112,10 @@ export function siteView(
           : `Fixes · ${count(total)}`,
       sub: SITE_COPY.fixesSub(recheckMinutes(result)),
       copyAll:
-        v.gates.packets === 'all' && withPackets.length
+        v.gates.packets === 'all' && copied.length
           ? {
-              label:
-                live === null ? SITE_COPY.copyAll : SITE_COPY.copySome(withPackets.length, live),
-              text: withPackets.map((f) => packetPrompt(f, f.packet!)).join('\n\n---\n\n'),
+              label: live === null ? SITE_COPY.copyAll : SITE_COPY.copySome(copied.length, live),
+              href: `/api/sites/${encodeURIComponent(site.id)}/fixes-prompt?page=${page}`,
             }
           : null,
       rows,

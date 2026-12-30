@@ -145,6 +145,23 @@ describe('/v2-pricing', () => {
     );
   });
 
+  // S-644: V2_DIRECT_BUY is read per request, and `preview` shows it to the listed people only.
+  it.each([
+    ['', 'user-1', false],
+    ['preview', null, false],
+    ['preview', 'user-2', false],
+    ['preview', 'user-1', true],
+    ['1', null, true],
+  ])('V2_DIRECT_BUY=%j for %j: the buy buttons, %j', async (value, userId, shown) => {
+    vi.stubEnv('V2_DIRECT_BUY', value);
+    vi.stubEnv('V2_SPRINT_PREVIEW_USERS', 'user-1');
+    h.userId = userId;
+    const html = renderToStaticMarkup(await render({ interval: 'year' }));
+    expect(html.includes('Buy Pro, $190 a year')).toBe(shown);
+    expect(html.includes('Buy Agency, $990 a year')).toBe(shown);
+    expect(html.includes('href="/refunds"')).toBe(shown);
+  });
+
   it.each([
     ['signed out', { kind: 'signed_out' }],
     [

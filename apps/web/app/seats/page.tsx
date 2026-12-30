@@ -39,7 +39,9 @@ export default async function SeatsPage({
   if (r.kind === 'signed_out') redirect(loginPath('/seats'));
   if (r.kind !== 'viewer') return <AccountStateScreen state={r.kind} />;
   const { account, seat, limits, accounts, userId } = r.viewer;
-  const { d, viewer } = await readAccount(await supabaseServer(), account.id, seat.id, new Date());
+  const { d, viewer } = await readAccount(await supabaseServer(), account.id, seat.id, new Date(), {
+    userId,
+  });
   return (
     <LiveActions>
       <SeatsScreen
