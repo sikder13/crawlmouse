@@ -62,6 +62,7 @@ export const ROUTE_FOLDERS: Readonly<
   blog: 'public',
   bot: 'public',
   check: 'public',
+  about: 'public',
   contact: 'public',
   developers: 'public',
   guides: 'public',

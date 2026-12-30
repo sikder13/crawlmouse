@@ -151,7 +151,7 @@ export const FOOTER_COLUMNS: FooterColumn[] = [
   {
     title: 'Company and legal',
     items: [
-      { label: 'About', planned: true },
+      { label: 'About', href: '/about' },
       { label: 'Contact', href: '/contact' },
       {
         label: 'Help',
