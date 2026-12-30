@@ -2162,7 +2162,7 @@ const LIBS: readonly Spec[] = [
     identity: 'signed-in seat covering the report’s site',
     gate: 'member_for_site',
     detail:
-      'The report page’s one read (issue #733): the report through the session under `reports_member_read` (`memberProof`); the service role then reads that report’s stored object. It writes nothing.',
+      'The report page’s one read (issue #733): the report through the session under `reports_member_read` (`memberProof`); the service role then reads that report’s stored object. With V2_PROOF_REPORTS_V1 on, `openProofReport` reads one month’s proof report of a site among those the session reads, through `readSettingsPage` (`sitesInScope`). It writes nothing.',
     check: at('lib/v2/reports/report-page.ts', 'memberProof'),
     proof: by(
       'app/reports/[id]/layout.test.tsx',
