@@ -3,7 +3,7 @@
  * account, so it draws the menu from the rail's own list until `GET /api/me/shell` answers with the
  * reader's frame, and keeps that menu if the answer never comes: a broken page can still be left.
  */
-import { ACCOUNT_NAV, AGENCY_NAV, action, type RailEntry } from './account-actions';
+import { ACCOUNT_NAV, AGENCY_NAV, TODAY_PATH, action, type RailEntry } from './account-actions';
 import type { NavItemView, ShellView } from './account-shell';
 
 /** Entries some seats are not shown (`railView`): left out until the reader's role is known. */
@@ -12,6 +12,7 @@ const BY_ROLE = new Set(['Integrations', 'Plan & billing']);
 /** Pages that sit under an entry whose address does not begin theirs, the longest address first. */
 const UNDER: readonly [address: string, labels: readonly string[]][] = [
   ['/agency/reports', ['Reports']],
+  [TODAY_PATH, ['Today']],
   ['/dashboard', ['Sites', 'Clients']],
   ['/account', ['Settings']],
   ['/agency', ['Clients', 'Sites']],

@@ -29,10 +29,12 @@ import {
 } from './account';
 import { roleMay } from '../agency/guard';
 import type { SeatRole } from '../account/profile';
-import type { AccountViewer } from '../account/viewer-read';
+import { agencyTodayOn, monitoringUiOn } from '../sprint-switch';
 import {
   ACCOUNT_NAV,
   AGENCY_NAV,
+  TIMELINE_LABEL,
+  TODAY_PATH,
   action,
   type ActionView,
   type RailEntry,
@@ -50,7 +52,7 @@ export interface NavItemView {
   current: boolean;
   /** The count names open incidents. */
   urgent: boolean;
-  /** "Pro" on Free's Reports (v2 files: `[data-tier=free] .nav3 a .tag`); else null. */
+  /** "Pro" on Free's Reports and Competitors (v2 files: `[data-tier=free] .nav3 a .tag`); else null. */
   tag: string | null;
 }
 
@@ -318,8 +320,8 @@ export function switcherView(
   };
 }
 
-/** The rail entry the v2 files tag "Pro" on Free; Competitors, tagged there too, reads "coming". */
-const PRO_TAGGED = new Set<string>(['Reports']);
+/** The rail entries the v2 files tag "Pro" on Free. */
+const PRO_TAGGED = new Set<string>(['Reports', 'Competitors']);
 
 function planLineOf(v: AccountView, shell: ShellView): string | null {
   if (shell.trial) return `Trial · ${shell.trial.left}`;
@@ -402,18 +404,31 @@ function planCard(v: AccountView, owner: boolean): PlanCardView | null {
 /** The rail link a page marks: on the agency rail a page under Sites sits under Clients, and back. */
 const SAME_PLACE: Partial<Record<RailLabel, RailLabel>> = { Sites: 'Clients', Clients: 'Sites' };
 
-/** What the rail needs of an account: its tier, and what is counted beside its entries. */
+/** What the rail needs of an account and its reader: the tier, and what is counted beside entries. */
 export interface RailFacts {
   tier: Tier;
+  /** The reader, whom the sprint's switches are read for; null for a preview. */
+  userId: string | null;
   /** Sites that hold a slot; null where they were not read, and then none is shown. */
   sites: number | null;
   /** Incidents open now; null where they were not read. */
   openIncidents: number | null;
 }
 
+/**
+ * An entry as the reader's switches have it: Changes reads Timeline with V2_MONITORING_UI on, and
+ * Today opens its page with V2_AGENCY_TODAY on. With both off, the entry as listed.
+ */
+function switched(n: RailEntry, userId: string | null): Pick<RailEntry, 'label' | 'href'> {
+  if (n.label === 'Changes' && monitoringUiOn(userId))
+    return { label: TIMELINE_LABEL, href: n.href };
+  if (n.label === 'Today' && agencyTodayOn(userId)) return { label: n.label, href: TODAY_PATH };
+  return { label: n.label, href: n.href };
+}
+
 /** The rail's entries for a tier and a seat's role, `current` marked. */
 export function railView(
-  { tier, sites, openIncidents }: RailFacts,
+  { tier, userId, sites, openIncidents }: RailFacts,
   current: RailLabel | null,
   role: SeatRole,
 ): NavItemView[] {
@@ -433,8 +448,7 @@ export function railView(
     const incidents = n.label === 'Alerts' && openIncidents ? openIncidents : null;
     const counted = n.label === 'Sites' || n.label === 'Clients' ? sites : null;
     return {
-      label: n.label,
-      href: n.href,
+      ...switched(n, userId),
       group: n.group ?? null,
       count:
         incidents !== null ? `${count(incidents)} open` : counted !== null ? count(counted) : null,
@@ -446,17 +460,28 @@ export function railView(
 }
 
 /**
+ * What `viewerShell` draws from, which the signed-in viewer (`AccountViewer`) holds. Stated here
+ * rather than imported: every screen imports this file, and the viewer's module reads the session.
+ */
+export interface FrameViewer {
+  userId: string;
+  email: string | null;
+  seat: { role: SeatRole; theme: ShellView['theme'] };
+  account: { id: string; kind: SwitcherAccount['kind']; name: string | null; state: string };
+  tier: Tier;
+  accounts: readonly SwitcherAccount[];
+}
+
+/**
  * The frame from the viewer alone, for a page whose own records could not be read (the error page):
  * the menu for their tier and role, and the switcher. It counts nothing and draws no trial or plan
  * card, which need those records.
  */
-export function viewerShell(
-  viewer: Pick<AccountViewer, 'account' | 'accounts' | 'email' | 'seat' | 'tier'>,
-): ShellView {
-  const { account, accounts, seat, tier } = viewer;
+export function viewerShell(viewer: FrameViewer): ShellView {
+  const { userId, account, accounts, seat, tier } = viewer;
   const trial = account.state === 'pro_trial' || account.state === 'agency_trial';
   return {
-    nav: railView({ tier, sites: null, openIncidents: null }, null, seat.role),
+    nav: railView({ tier, userId, sites: null, openIncidents: null }, null, seat.role),
     badge: tier === 'agency' ? PLAN_NAMES.agency : null,
     trial: null,
     plan: null,
@@ -509,7 +534,11 @@ export function accountShellView(
   const seat = readerSeat(v);
   const shell: ShellView = {
     // A staging copy holds no slot, so it is not counted (F-097).
-    nav: railView({ tier: v.tier, sites: primarySites(v).length, openIncidents }, current, role),
+    nav: railView(
+      { tier: v.tier, userId: v.userId, sites: primarySites(v).length, openIncidents },
+      current,
+      role,
+    ),
     badge: v.tier === 'agency' ? PLAN_NAMES.agency : null,
     trial: trialCard(v, plan, billingEnd, role === 'owner', billingOpen),
     plan: planCard(v, role === 'owner'),

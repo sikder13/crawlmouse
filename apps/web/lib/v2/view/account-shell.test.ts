@@ -26,7 +26,7 @@ describe('the rail', () => {
     const nav = shellOf('home').nav;
     expect(nav.map((n) => [n.label, n.count])).toEqual([
       ['Sites', '4'],
-      ['Timeline', null],
+      ['Changes', null],
       ['Alerts', null],
       ['Competitors', null],
       ['Reports', null],

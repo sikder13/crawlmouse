@@ -148,7 +148,15 @@ describe('the frame around a page that failed (issue #642)', () => {
       shellAnswer.mockImplementation(answer);
       const host = await alertsError();
       expect(shellAnswer).toHaveBeenCalledWith('/api/me/shell');
-      expect(menu(host)).toEqual(['Sites', 'Timeline', 'Alerts', 'Reports', 'Seats', 'Settings']);
+      expect(menu(host)).toEqual([
+        'Sites',
+        'Changes',
+        'Alerts',
+        'Competitors',
+        'Reports',
+        'Seats',
+        'Settings',
+      ]);
       expect(current(host)).toBe('Alerts');
       expect(host.querySelector('form[action="/api/auth/logout"]')).not.toBeNull();
       // Nothing is said of an account that was not read.

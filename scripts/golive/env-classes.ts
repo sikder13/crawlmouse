@@ -71,6 +71,12 @@ export const OPTIONAL_ENV: Why = {
     'unset sends no recovery notice; `1` lets an alert rule also send when a problem it alerted on is resolved (issue #537, lib/v2/mail/flags.ts)',
   V2_WITHHELD_EMAIL:
     'unset sends the check-notify email as before; `1` has it say when a score was withheld (issue #537, lib/v2/mail/flags.ts)',
+  V2_MONITORING_UI:
+    'unset, the menu’s entry for /changes reads Changes; `1` has it read Timeline for everyone, `preview` for the users in V2_SPRINT_PREVIEW_USERS (issue #642, lib/v2/sprint-switch.ts)',
+  V2_AGENCY_TODAY:
+    'unset, Today in the Agency menu is marked coming; `1` links it for everyone, `preview` for the users in V2_SPRINT_PREVIEW_USERS; turn it on only once its screen is live (issue #642, lib/v2/sprint-switch.ts)',
+  V2_SPRINT_PREVIEW_USERS:
+    'comma-separated user ids that see a sprint switch set to `preview`; unset, no one does (issue #642, lib/v2/sprint-switch.ts)',
   ADMIN_SECRET: 'unset, the admin takedown route refuses every request (closed by default)',
   DEPLOY_HOOK_SECRET:
     'unset or under 32 characters, every deploy hook answers 503 not_configured (closed by default)',

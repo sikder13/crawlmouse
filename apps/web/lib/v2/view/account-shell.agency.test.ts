@@ -170,7 +170,7 @@ describe('accountShellView, the rail', () => {
     expect(links(v)).toEqual([
       ['Clients', '/agency'],
       ['Today', null],
-      ['Timeline', '/changes'],
+      ['Changes', '/changes'],
       ['Alerts', '/alerts'],
       ['Reports', '/reports'],
       ['Integrations', '/settings/integrations'],

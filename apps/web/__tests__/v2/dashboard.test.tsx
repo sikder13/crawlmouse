@@ -45,12 +45,13 @@ describe.each([
     const ours = withoutShell(html)
       .cut.filter((c) => /aria-label="Main"|data-v2-rail-plan=""/.test(c))
       .join('');
-    // The Menu board (issue #642) replaces this artboard's rail. Competitors, marked coming, is no
-    // link; both previews read as the owner, who has Plan & billing.
+    // The Menu board (issue #642) replaces this artboard's rail; its Timeline reads Changes until
+    // V2_MONITORING_UI is on. Both previews read as the owner, who has Plan & billing.
     expect(railLabels(ours)).toEqual([
       'Sites',
-      'Timeline',
+      'Changes',
       'Alerts',
+      'Competitors',
       'Reports',
       'Integrations',
       'Seats',

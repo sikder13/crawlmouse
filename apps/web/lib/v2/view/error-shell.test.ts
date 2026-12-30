@@ -12,7 +12,9 @@ describe('markedFor', () => {
   it.each([
     ['/dashboard', ['Sites'], 'page'],
     ['/sites/0b0e7a52', ['Sites'], 'location'],
-    ['/changes', ['Timeline'], 'page'],
+    ['/changes', ['Changes'], 'page'],
+    ['/competitors', ['Competitors'], 'page'],
+    ['/agency/today', ['Today'], 'location'],
     ['/alerts', ['Alerts'], 'page'],
     ['/reports', ['Reports'], 'page'],
     ['/settings', ['Settings'], 'page'],
@@ -20,8 +22,7 @@ describe('markedFor', () => {
     ['/agency', ['Clients'], 'page'],
     ['/agency/clients/x', ['Clients'], 'location'],
     ['/agency/reports', ['Reports'], 'location'],
-    // Not in the rail, and not under an entry because it begins like one.
-    ['/competitors', [], 'location'],
+    // Not under an entry because it begins like one.
     ['/changeset', [], 'location'],
   ])('%s marks %j as %s', (path, labels, currentIs) => {
     expect(marked(path)).toEqual([labels, currentIs]);
@@ -43,7 +44,7 @@ describe('menuOnlyShell', () => {
     const s = menuOnlyShell('/sites/x');
     expect(s.nav.map((n) => n.label)).toEqual([
       'Sites',
-      'Timeline',
+      'Changes',
       'Alerts',
       'Competitors',
       'Reports',

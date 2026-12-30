@@ -261,15 +261,21 @@ export interface RailEntry {
   group?: string;
 }
 
+/** What the Changes entry reads where V2_MONITORING_UI is on for the reader (account-shell.ts). */
+export const TIMELINE_LABEL = 'Timeline';
+
+/** Where Today leads once V2_AGENCY_TODAY is on for the reader; its screen comes with that switch. */
+export const TODAY_PATH = '/agency/today';
+
 /**
- * The rail's entries, in the Menu board's order; the shell draws Plan & billing in the rail's foot.
- * Competitors is on the board's list of what is coming, so the rail does not link its page.
+ * The rail's entries, in the Menu board's order, as they read with the sprint's switches off; the
+ * shell draws Plan & billing in the rail's foot.
  */
 export const ACCOUNT_NAV = [
   { label: 'Sites', href: '/dashboard' },
-  { label: 'Timeline', href: '/changes', group: MONITORING_GROUP },
+  { label: 'Changes', href: '/changes', group: MONITORING_GROUP },
   { label: 'Alerts', href: '/alerts', group: MONITORING_GROUP },
-  { label: 'Competitors', href: null },
+  { label: 'Competitors', href: '/competitors' },
   { label: 'Reports', href: '/reports' },
   { label: 'Integrations', href: '/settings/integrations' },
   { label: 'Seats', href: '/seats' },
@@ -283,7 +289,7 @@ export const ACCOUNT_NAV = [
 export const AGENCY_NAV = [
   { label: 'Clients', href: '/agency' },
   { label: 'Today', href: null, group: MONITORING_GROUP },
-  { label: 'Timeline', href: '/changes', group: MONITORING_GROUP },
+  { label: 'Changes', href: '/changes', group: MONITORING_GROUP },
   { label: 'Alerts', href: '/alerts', group: MONITORING_GROUP },
   { label: 'Reports', href: '/reports' },
   { label: 'Integrations', href: '/settings/integrations' },
@@ -293,7 +299,7 @@ export const AGENCY_NAV = [
   { label: 'Plan & billing', href: '/settings/plan' },
 ] as const satisfies readonly RailEntry[];
 
-/** A rail link's label, on either rail. */
+/** An entry of either rail, by its label with the switches off: how a page names its own entry. */
 export type RailLabel =
   | (typeof ACCOUNT_NAV)[number]['label']
   | (typeof AGENCY_NAV)[number]['label'];

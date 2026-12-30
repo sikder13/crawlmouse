@@ -158,6 +158,83 @@ for (const [width, open_] of [
   });
 }
 
+/**
+ * The rail in a laptop's window (issue #642), which is shorter than what the rail holds: the entries
+ * and the plan card scroll between the account and the foot, and those two stay whole and in view.
+ */
+for (const [plan, path] of [
+  ['Pro trial', '/v2-preview/screens/dashboard-pro'],
+  ['Agency', '/v2-preview/screens/agency'],
+] as const) {
+  for (const height of [720, 800, 900]) {
+    test.describe(`the ${plan} rail in a window ${height}px tall`, () => {
+      test.use({ viewport: { width: 1280, height } });
+
+      test('scrolls between the account and the foot, which stay in view', async ({ page }) => {
+        await openPreview(page, path);
+        const r = rail(page);
+        const scroller = r.locator('[data-v2-rail-scroll]');
+        /** The rail's parts in order: each whole, in the window and clear of the one before it. */
+        const faults = () =>
+          r.evaluate((el) => {
+            const found: string[] = [];
+            let end = 0;
+            for (const part of el.children) {
+              const { top, bottom } = part.getBoundingClientRect();
+              const name = (part.textContent ?? '').slice(0, 20);
+              if (top < end) found.push(`"${name}" starts over the part before it`);
+              if (bottom > window.innerHeight) found.push(`"${name}" is cut by the window`);
+              end = bottom;
+            }
+            return found;
+          });
+        const inWindow = async (selector: string) => {
+          const b = (await r.locator(selector).boundingBox())!;
+          return b.y >= 0 && b.y + b.height <= height;
+        };
+        const fixed = async () => {
+          expect(await faults()).toEqual([]);
+          for (const part of [
+            '[data-v2-account-block]',
+            '[data-v2-rail-plan]',
+            '[role="group"][aria-labelledby]',
+            'form[action="/api/auth/logout"] button',
+          ])
+            expect(await inWindow(part), part).toBe(true);
+        };
+
+        await fixed();
+        // To the end of what scrolls: the plan card's last line clears the foot.
+        const [card, foot] = await scroller.evaluate((el) => {
+          el.scrollTo(0, el.scrollHeight);
+          return [
+            el.lastElementChild!.getBoundingClientRect().bottom,
+            document.querySelector('[data-v2-rail-foot]')!.getBoundingClientRect().top,
+          ] as const;
+        });
+        expect(card).toBeLessThanOrEqual(foot);
+        await fixed();
+        // Neither the rail as a whole nor the page had to scroll.
+        expect(await r.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
+        expect(await page.evaluate(() => window.scrollY)).toBe(0);
+      });
+    });
+  }
+}
+
+test.describe('the rail in a window too short for its fixed parts', () => {
+  test.use({ viewport: { width: 1280, height: 420 } });
+
+  test('scrolls as a whole, down to Log out', async ({ page }) => {
+    await openPreview(page, '/v2-preview/screens/dashboard-pro');
+    const out = rail(page).locator('form[action="/api/auth/logout"] button');
+    await rail(page).evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    const b = (await out.boundingBox())!;
+    expect(b.y + b.height).toBeLessThanOrEqual(420);
+    expect((await rail(page).locator('nav').boundingBox())!.height).toBeGreaterThan(160);
+  });
+});
+
 test.describe('the shell at 390 without JavaScript', () => {
   test.use({ viewport: { width: 390, height: HEIGHT[390] }, javaScriptEnabled: false });
 

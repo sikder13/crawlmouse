@@ -57,6 +57,7 @@ describe('readSettingsPage names the reader’s seat in its viewer', () => {
       expect(page.viewer).toEqual({
         accountId: 'a1',
         seatId: h.seatId,
+        userId: 'u1',
         now: '2026-11-26T09:00:00.000Z',
       });
       expect(page.seatId).toBe(h.seatId);

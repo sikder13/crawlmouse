@@ -34,8 +34,8 @@ function reconciles(v: DashboardView) {
   const cells = v.sites.rows.reduce((n, r) => n + r.since.opened + r.since.resolved, 0);
   expect(cells).toBe(v.changed.length);
   if (v.strip) expect(v.strip.opened.count + v.strip.resolved.count).toBe(v.changed.length);
-  // The Menu board gives Timeline no count.
-  expect(v.shell.nav.find((n) => n.label === 'Timeline')!.count).toBeNull();
+  // The Menu board gives this entry no count.
+  expect(v.shell.nav.find((n) => n.label === 'Changes')!.count).toBeNull();
 }
 
 describe('Dashboard home, bad-site at as_of (Fri 30 Oct 06:05 in Indiana)', () => {

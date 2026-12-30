@@ -53,7 +53,9 @@ export default async function ClientPage({
   const now = new Date();
   const site = await siteOfCaller(session, user.id, siteId, now);
   if (site === null) notFound();
-  const { d, viewer } = await readAccount(session, site.accountId, site.seatId, now);
+  const { d, viewer } = await readAccount(session, site.accountId, site.seatId, now, {
+    userId: user.id,
+  });
   const found = await readViewer(
     { session, admin: supabaseAdmin(), now: () => now },
     { id: user.id, email: user.email ?? null },

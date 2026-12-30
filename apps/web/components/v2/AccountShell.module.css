@@ -38,6 +38,33 @@
   border-right: 1px solid var(--v2-line);
 }
 
+/* Nothing in the rail is squeezed to fit the window: only the part between the account and the foot
+   gives way, and scrolls. */
+.rail > * {
+  flex-shrink: 0;
+}
+
+/* The entries and the plan card. They scroll here when the window is too short for them, so the
+   account and Log out stay in view; where even this much does not fit (a long switcher open), the
+   rail scrolls as a whole. The negative margins take the scrollbar to the rail's edge and leave the
+   entries' focus rings room inside it. */
+.rail > .scroll {
+  flex: 1 1 0;
+  min-height: 160px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: -4px -16px;
+  padding: 4px 16px;
+}
+
+.scroll > * {
+  flex-shrink: 0;
+}
+
 /* The brand, with the plan's badge on the agency rail; the badge moves under the brand where the
    rail is too narrow for both on one line. */
 .brand {
@@ -54,7 +81,7 @@
 }
 
 .nav {
-  flex: 1;
+  flex: 1 0 auto;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -361,6 +388,11 @@
     height: auto;
     border-right: 0;
     border-top: 1px solid var(--v2-line);
+  }
+
+  /* The open menu scrolls as one, as a phone's page does. */
+  .rail > .scroll {
+    display: contents;
   }
 
   .barBrand {

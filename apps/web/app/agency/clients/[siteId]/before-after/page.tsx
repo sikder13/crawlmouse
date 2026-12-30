@@ -53,7 +53,7 @@ export default async function ClientBeforeAfterPage({
   const fixPage = fixPageOf(query);
   const chosen = await chosenFromRequest();
   const [read, found] = await Promise.all([
-    readAccount(session, site.accountId, site.seatId, now, { page: fixPage }),
+    readAccount(session, site.accountId, site.seatId, now, { page: fixPage, userId: user.id }),
     readViewer(
       { session, admin: supabaseAdmin(), now: () => now },
       { id: user.id, email: user.email ?? null },

@@ -55,7 +55,7 @@ const NAV = [
     current: false,
     urgent: true,
   },
-  { label: 'Competitors', href: null, count: null, current: false },
+  { label: 'Today', href: null, count: null, current: false },
   { label: 'Seats', href: '/seats', count: null, current: false },
   { label: 'Plan & billing', href: '/settings/plan', count: null, current: false },
 ];
@@ -122,7 +122,7 @@ describe('AccountShell', () => {
     );
     const coming = [...rail(host).querySelectorAll('[data-v2-rail-coming]')];
     expect(coming.map((c) => [...c.children].map((e) => e.textContent))).toEqual([
-      ['Competitors', 'coming'],
+      ['Today', 'coming'],
     ]);
     expect(coming[0]!.matches('a, button, [tabindex], [role]')).toBe(false);
     expect(coming[0]!.querySelector('a, button, [tabindex], [role]')).toBeNull();
@@ -456,9 +456,9 @@ describe('the rail’s entries (the Menu board, issue #642)', () => {
   it('are the board’s for Free and Pro, in its order, with Plan & billing last (drawn in the foot)', () => {
     expect(listed(ACCOUNT_NAV)).toEqual([
       [null, 'Sites', '/dashboard'],
-      ['Monitoring', 'Timeline', '/changes'],
+      ['Monitoring', 'Changes', '/changes'],
       ['Monitoring', 'Alerts', '/alerts'],
-      [null, 'Competitors', null],
+      [null, 'Competitors', '/competitors'],
       [null, 'Reports', '/reports'],
       [null, 'Integrations', '/settings/integrations'],
       [null, 'Seats', '/seats'],
@@ -471,7 +471,7 @@ describe('the rail’s entries (the Menu board, issue #642)', () => {
     expect(listed(AGENCY_NAV)).toEqual([
       [null, 'Clients', '/agency'],
       ['Monitoring', 'Today', null],
-      ['Monitoring', 'Timeline', '/changes'],
+      ['Monitoring', 'Changes', '/changes'],
       ['Monitoring', 'Alerts', '/alerts'],
       [null, 'Reports', '/reports'],
       [null, 'Integrations', '/settings/integrations'],
@@ -578,12 +578,13 @@ describe('the rail’s plan line and Pro tags (v2-dashboard-pro.html and -free.h
     expect(paid(12)).toBe('$190 a year');
   });
 
-  it('tags Reports "Pro" on Free only, and draws the tag; Competitors reads "coming" on both', () => {
+  it('tags Reports and Competitors "Pro" on Free only, draws the tags, and marks neither coming', () => {
     expect(shellPreview('home').nav.some((n) => n.tag)).toBe(false);
     const shell = accountShellView(viewAt(freeBackDataset(), freeBackViewer()), 'Sites', {
       role: 'owner',
     });
     expect(shell.nav.filter((n) => n.tag).map((n) => [n.label, n.tag])).toEqual([
+      ['Competitors', 'Pro'],
       ['Reports', 'Pro'],
     ]);
     const doc = new JSDOM(
@@ -594,8 +595,8 @@ describe('the rail’s plan line and Pro tags (v2-dashboard-pro.html and -free.h
       ),
     ).window.document;
     const tags = [...doc.querySelectorAll('aside nav [data-v2-rail-tag]')];
-    expect(tags.map((t) => t.closest('a')!.textContent)).toEqual(['ReportsPro']);
-    expect(doc.querySelector('[data-v2-rail-coming]')!.textContent).toBe('Competitorscoming');
+    expect(tags.map((t) => t.closest('a')!.textContent)).toEqual(['CompetitorsPro', 'ReportsPro']);
+    expect(doc.querySelector('[data-v2-rail-coming]')).toBeNull();
   });
 
   it('passes a page’s top-bar actions through the frame', () => {

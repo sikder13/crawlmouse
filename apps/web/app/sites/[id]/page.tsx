@@ -69,7 +69,10 @@ export default async function SitePage({
   const query = await searchParams;
   // The page of the site's fixes the table lists, read with the first one (issue #572).
   const fixPage = wantsAllFixes(query) ? fixPageOf(query) : 1;
-  const read = await readAccount(session, site.accountId, site.seatId, now, { page: fixPage });
+  const read = await readAccount(session, site.accountId, site.seatId, now, {
+    page: fixPage,
+    userId: user.id,
+  });
   const { viewer } = read;
   const d = await withSitePackets(read, id, fixPage);
   const found = await readViewer(

@@ -168,23 +168,27 @@ export function AccountShell({
           </div>
         )}
         {account ? <div className={styles.account}>{account}</div> : null}
-        <nav className={styles.nav} aria-label="Main">
-          {runsOf(links).map(({ group, links: run }) => {
-            const items = run.map((l) => (
-              <RailItem key={l.label} entry={l} currentIs={currentIs} />
-            ));
-            if (group === null) return items;
-            return (
-              <div key={group} role="group" aria-label={group} className={styles.group}>
-                <p className={styles.groupLabel} aria-hidden="true" data-v2-rail-group="">
-                  {group}
-                </p>
-                {items}
-              </div>
-            );
-          })}
-        </nav>
-        {card ? <div className={styles.card}>{card}</div> : null}
+        {/* What scrolls when the window is shorter than the rail: the account over it and the foot
+            under it stay where they are. */}
+        <div className={styles.scroll} data-v2-rail-scroll="">
+          <nav className={styles.nav} aria-label="Main">
+            {runsOf(links).map(({ group, links: run }) => {
+              const items = run.map((l) => (
+                <RailItem key={l.label} entry={l} currentIs={currentIs} />
+              ));
+              if (group === null) return items;
+              return (
+                <div key={group} role="group" aria-label={group} className={styles.group}>
+                  <p className={styles.groupLabel} aria-hidden="true" data-v2-rail-group="">
+                    {group}
+                  </p>
+                  {items}
+                </div>
+              );
+            })}
+          </nav>
+          {card ? <div className={styles.card}>{card}</div> : null}
+        </div>
         <div className={styles.foot} data-v2-rail-foot="">
           {plan?.href ? (
             <Link
