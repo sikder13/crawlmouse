@@ -33,6 +33,44 @@ export interface RailLink {
   current: boolean;
   /** The count names new things, drawn in the text colour rather than muted (Final-Dashboard). */
   fresh: boolean;
+  /** The named group the link sits in ("Monitoring"); none when absent. */
+  group?: string | null;
+}
+
+/** The rail's links in order, neighbours of one group together. */
+function railSections(links: RailLink[]): { group: string | null; links: RailLink[] }[] {
+  const sections: { group: string | null; links: RailLink[] }[] = [];
+  for (const l of links) {
+    const group = l.group ?? null;
+    const last = sections.at(-1);
+    if (last && last.group === group) last.links.push(l);
+    else sections.push({ group, links: [l] });
+  }
+  return sections;
+}
+
+function RailAnchor({ link: l, currentIs }: { link: RailLink; currentIs: 'page' | 'location' }) {
+  return (
+    // A client-side navigation: the next page's loading screen shows at once, and the
+    // document is not reloaded (issue #567).
+    <Link
+      href={l.href as Route}
+      className={l.current ? `${styles.link} ${styles.current}` : styles.link}
+      aria-current={l.current ? currentIs : undefined}
+    >
+      <span>{l.label}</span>
+      {l.tag ? (
+        <span className={styles.tag} data-v2-rail-tag="">
+          {l.tag}
+        </span>
+      ) : null}
+      {l.count ? (
+        <span className={l.fresh ? `${styles.count} ${styles.fresh}` : styles.count}>
+          {l.count}
+        </span>
+      ) : null}
+    </Link>
+  );
 }
 
 export interface AccountShellProps {
@@ -114,28 +152,27 @@ export function AccountShell({
         )}
         {account ? <div className={styles.account}>{account}</div> : null}
         <nav className={styles.nav} aria-label="Main">
-          {links.map((l) => (
-            // A client-side navigation: the next page's loading screen shows at once, and the
-            // document is not reloaded (issue #567).
-            <Link
-              key={l.label}
-              href={l.href as Route}
-              className={l.current ? `${styles.link} ${styles.current}` : styles.link}
-              aria-current={l.current ? currentIs : undefined}
-            >
-              <span>{l.label}</span>
-              {l.tag ? (
-                <span className={styles.tag} data-v2-rail-tag="">
-                  {l.tag}
+          {railSections(links).map(({ group, links: section }) => {
+            const items = section.map((l) => (
+              <RailAnchor key={l.label} link={l} currentIs={currentIs} />
+            ));
+            if (!group) return items;
+            const id = `${RAIL_ID}-${group.toLowerCase()}`;
+            return (
+              <div
+                key={group}
+                role="group"
+                aria-labelledby={id}
+                className={styles.group}
+                data-v2-rail-group=""
+              >
+                <span id={id} className={styles.groupLabel}>
+                  {group}
                 </span>
-              ) : null}
-              {l.count ? (
-                <span className={l.fresh ? `${styles.count} ${styles.fresh}` : styles.count}>
-                  {l.count}
-                </span>
-              ) : null}
-            </Link>
-          ))}
+                {items}
+              </div>
+            );
+          })}
         </nav>
         {card ? <div className={styles.card}>{card}</div> : null}
         <div className={styles.foot} data-v2-rail-foot="">

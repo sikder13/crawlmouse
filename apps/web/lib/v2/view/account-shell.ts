@@ -47,6 +47,8 @@ export interface NavItemView {
   fresh: boolean;
   /** "Pro" on Free's Reports and Competitors (v2 files: `[data-tier=free] .nav3 a .tag`); else null. */
   tag: string | null;
+  /** The rail group the link sits in ("Monitoring"); absent on a link of its own. */
+  group?: string;
 }
 
 export interface TrialCardView {
@@ -405,7 +407,10 @@ function rail(v: AccountView, current: RailLabel | null, role: SeatRole): NavIte
   // and Keep use, not one read from the viewer: a page whose viewer names no seat (Settings, F-335)
   // reads there as the owner.
   const integrations = roleMay(role, 'edit_account_alerts');
-  const links: readonly { label: RailLabel; href: string }[] = (agency ? AGENCY_NAV : ACCOUNT_NAV)
+  const all: readonly { label: RailLabel; href: string; group?: string }[] = agency
+    ? AGENCY_NAV
+    : ACCOUNT_NAV;
+  const links = all
     .filter((n) => n.label !== 'Integrations' || integrations)
     // /settings/plan answers the owner only.
     .filter((n) => n.label !== 'Plan & billing' || role === 'owner');
