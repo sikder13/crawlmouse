@@ -387,7 +387,9 @@ export function ResultScreen({
                 {first.confirm.recheck.label}
               </Button>
               {first.prompt ? (
-                <CopyText text={first.prompt}>Copy as a prompt for your coding tool</CopyText>
+                <CopyText text={first.prompt} ariaLabel="Copy as a prompt for your coding tool">
+                  Copy as a prompt
+                </CopyText>
               ) : null}
               <Button href={first.href}>Open the fix</Button>
               <AuditLink to="emailFix" size="sm" title={shareNote(data.keptUntil)}>
@@ -423,10 +425,11 @@ export function ResultScreen({
             {first.prompt ? (
               <CopyText
                 text={first.prompt}
+                ariaLabel="Copy as a prompt for your coding tool"
                 variant="primary"
                 fix={{ type: 'prompt', fix_id: fixIdOf(first.href), surface: 'result' }}
               >
-                Copy as a prompt for your coding tool
+                Copy as a prompt
               </CopyText>
             ) : null}
             <Button variant={first.prompt ? 'default' : 'primary'} href={first.href}>

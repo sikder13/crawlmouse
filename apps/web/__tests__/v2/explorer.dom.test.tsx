@@ -281,7 +281,11 @@ describe('the framework switch, operated', () => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     const host = page();
     const name = copyButton(host).textContent;
-    expect(name).toBe('Copy as a prompt for your coding tool');
+    // Short on the button; the name a screen reader says keeps what the prompt is for (#653).
+    expect(name).toBe('Copy as a prompt');
+    expect(copyButton(host).getAttribute('aria-label')).toBe(
+      'Copy as a prompt for your coding tool',
+    );
     await act(async () => copyButton(host).click());
     click(toggles(host)[1]!);
     expect(copyButton(host).textContent).toBe(name);
