@@ -118,6 +118,18 @@ describe('the grades chart note (#742)', () => {
     expect(num(note, 'y')).toBeCloseTo(20 + (100 - 41) * 1.6 - 5);
   });
 
+  it('ten checks, where it fits: keeps its placement', () => {
+    const chart = draw(
+      [79, 79, 80, 80, 80, 79, 79, 80, 80, 79],
+      [41, 41, 41, 41, 41, 41, 41, 41, 41, 22],
+    );
+    expect(chart.note.getAttribute('text-anchor')).toBe('end');
+    // The second-to-last of ten checks is at 40 + (8 * 590) / 9; the note ends 12 before it.
+    expect(num(chart.note, 'x')).toBeCloseTo(40 + (8 * 590) / 9 - 12);
+    expect(num(chart.note, 'y')).toBeCloseTo(20 + (100 - 41) * 1.6 - 5);
+    expectClear(chart);
+  });
+
   it('keeps a moved note off a marker’s square and its words', () => {
     // Over its line the technical line is in the way, and under it the marker's words are.
     const words = 'Claude-SearchBot and ClaudeBot blocked · 88';
