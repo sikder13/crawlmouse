@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { monitoringEngine, sprintPreviewUsers } from './sprint-flags';
+import {
+  incidentAlerts,
+  incidentSwitches,
+  monitoringEngine,
+  sprintPreviewUsers,
+} from './sprint-flags';
 
-describe('monitoringEngine (issue #641)', () => {
+describe('monitoringEngine (issue #641) and incidentAlerts (issue #662)', () => {
   it.each([
     [undefined, 'off'],
     ['', 'off'],
@@ -9,10 +14,32 @@ describe('monitoringEngine (issue #641)', () => {
     ['true', 'off'],
     ['PREVIEW', 'off'],
     ['preview', 'preview'],
+    [' preview ', 'preview'],
     ['1', 'on'],
     [' 1\n', 'on'],
-  ])('reads %j as %s', (value, is) => {
+  ])('read %j as %s, each from its own variable', (value, is) => {
     expect(monitoringEngine({ V2_MONITORING_ENGINE: value })).toBe(is);
+    expect(incidentAlerts({ V2_INCIDENT_ALERTS: value })).toBe(is);
+    expect(monitoringEngine({ V2_INCIDENT_ALERTS: value })).toBe('off');
+    expect(incidentAlerts({ V2_MONITORING_ENGINE: value })).toBe('off');
+  });
+});
+
+describe('incidentSwitches (issue #662)', () => {
+  it.each([
+    ['1', '1', 'on'],
+    ['1', 'preview', 'preview'],
+    ['preview', '1', 'preview'],
+    ['preview', 'preview', 'preview'],
+    ...[undefined, '0', 'yes'].flatMap((off) => [
+      [off, '1', 'off'],
+      ['1', off, 'off'],
+      [off, 'preview', 'off'],
+      ['preview', off, 'off'],
+      [off, off, 'off'],
+    ]),
+  ])('reads the engine at %j and the alerts at %j as %s', (engine, alerts, is) => {
+    expect(incidentSwitches({ V2_MONITORING_ENGINE: engine, V2_INCIDENT_ALERTS: alerts })).toBe(is);
   });
 });
 

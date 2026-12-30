@@ -24,6 +24,24 @@ export function monitoringEngine(env: Env = process.env): SprintSwitch {
   return read(env.V2_MONITORING_ENGINE);
 }
 
+/**
+ * V2_INCIDENT_ALERTS (issue #662): incidents and their deliveries. It turns nothing on by itself;
+ * `incidentSwitches` is what the incident code asks.
+ */
+export function incidentAlerts(env: Env = process.env): SprintSwitch {
+  return read(env.V2_INCIDENT_ALERTS);
+}
+
+/**
+ * V2_MONITORING_ENGINE and V2_INCIDENT_ALERTS together: off while either is off, on for everyone when
+ * both are, and otherwise on for the preview accounts, which are the ones both are on for.
+ */
+export function incidentSwitches(env: Env = process.env): SprintSwitch {
+  const both = [monitoringEngine(env), incidentAlerts(env)];
+  if (both.includes('off')) return 'off';
+  return both.includes('preview') ? 'preview' : 'on';
+}
+
 /** The user ids `preview` is on for; none when the variable is unset. */
 export function sprintPreviewUsers(env: Env = process.env): string[] {
   return (env.V2_SPRINT_PREVIEW_USERS ?? '')
