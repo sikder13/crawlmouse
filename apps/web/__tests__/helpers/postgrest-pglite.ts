@@ -6,8 +6,9 @@
  * strings and bigints as numbers; a database error as `{ code, message, details, hint }`;
  * `maybeSingle` as the one row, null for none, PGRST116 for more.
  *
- * Modelled: `from(table)` with `select` (its options as `{ count: 'exact', head: true }` alone, which
- * answers `count` and no rows), `insert`, `upsert` (`onConflict` required,
+ * Modelled: `from(table)` with `select` (its options as `{ count: 'exact', head: true }`, which
+ * answers `count` and no rows, or `{ count: 'exact' }`, which answers the page of rows and how many
+ * match, whatever the page and `maxRows` leave out), `insert`, `upsert` (`onConflict` required,
  * `ignoreDuplicates`), `update` and `delete`; the filters `eq`, `neq`, `gte`, `gt`, `lt`, `like`, `is`,
  * `anyOf(branches)` (a disjunction of filter-call branches, for PostgREST's `or=(…)`),
  * `not(column, 'is' | 'eq', value)`, `filter(column, 'is' | 'not.is', value)` and `in`; `select(columns)` after
@@ -128,12 +129,15 @@ export function postgrestOver(pg: PGlite, options: PostgrestOptions = {}): Supab
     options.maxRows === undefined ? limit : Math.min(limit ?? options.maxRows, options.maxRows);
   /** Sends one request; a database error is answered, anything else is thrown. */
   async function send(
-    calls: Call[],
+    calls: Call[] | null,
     sql: string,
     params: unknown[],
   ): Promise<{ rows: Record<string, unknown>[] } | { error: PostgrestError }> {
-    options.log?.push(calls);
-    await options.before?.(calls);
+    // Null for the second half of a request already logged: its count.
+    if (calls !== null) {
+      options.log?.push(calls);
+      await options.before?.(calls);
+    }
     try {
       const role = options.as === undefined ? 'service_role' : 'authenticated';
       const { rows } = await asRole(pg, role, options.as?.userId ?? null, (tx) =>
@@ -170,6 +174,8 @@ export function postgrestOver(pg: PGlite, options: PostgrestOptions = {}): Supab
     let reads = false;
     /** `select(…, { count: 'exact', head: true })`: the number of rows, and none of them. */
     let counts = false;
+    /** `select(…, { count: 'exact' })`: the rows, and how many match the filters. */
+    let countsToo = false;
     let statement = '';
     let embeds: Embed[] = [];
     const embedOf = (child: string): Embed => {
@@ -247,6 +253,12 @@ export function postgrestOver(pg: PGlite, options: PostgrestOptions = {}): Supab
       const r = await send(calls, sql, params);
       if ('error' in r) return { data: null, error: r.error };
       if (!reads && returning === null) return { data: null, error: null };
+      if (countsToo && !single) {
+        // PostgREST counts in the statement that reads the rows; here it is a second one, not logged.
+        const n = await send(null, `select count(*) as n from ${target}${whereSql()}`, params);
+        if ('error' in n) return { data: null, error: n.error };
+        return { data: r.rows, error: null, count: Number(n.rows[0]!.n) };
+      }
       if (!single) return { data: r.rows, error: null };
       if (r.rows.length > 1 || (exactlyOne && r.rows.length === 0)) {
         return {
@@ -409,9 +421,10 @@ export function postgrestOver(pg: PGlite, options: PostgrestOptions = {}): Supab
     return {
       select(list = '*', opts?: { count?: string; head?: boolean }) {
         calls.push(opts === undefined ? ['select', list] : ['select', list, opts]);
-        if (opts !== undefined && !(opts.count === 'exact' && opts.head === true))
-          throw new Error("the stand-in models select's options as { count: 'exact', head: true }");
-        counts = opts !== undefined;
+        if (opts !== undefined && opts.count !== 'exact')
+          throw new Error("the stand-in models select's options as { count: 'exact', head? }");
+        counts = opts?.head === true;
+        countsToo = opts !== undefined && !counts;
         reads = true;
         const read = readList(list);
         statement = columnsOf(read.own);

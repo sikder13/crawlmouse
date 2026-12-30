@@ -405,11 +405,11 @@ describe('its calls to the database', () => {
   const ACCESS = ['is_member_for_site', 'sites select', 'seats select', 'accounts select'];
   const sorted = (xs: string[]) => [...xs].sort();
 
-  it('are 14 for an allowed request with no watched page', async () => {
+  it('are 13 for an allowed request with no watched page', async () => {
     const { site } = await owner();
     expect((await press(site.id)).status).toBe(200);
-    expect(sorted(requests().slice(0, 5))).toEqual(sorted([...ACCESS, 'accounts select']));
-    expect(requests().slice(5)).toEqual([
+    expect(sorted(requests().slice(0, 4))).toEqual(sorted(ACCESS));
+    expect(requests().slice(4)).toEqual([
       'sites select',
       'accounts select',
       'looks select',
@@ -420,14 +420,14 @@ describe('its calls to the database', () => {
       'watched_pages select',
       'looks update',
     ]);
-    expect(h.log).toHaveLength(14);
+    expect(h.log).toHaveLength(13);
   });
 
-  it('are 13 with watched pages, whose look settles the row later', async () => {
+  it('are 12 with watched pages, whose look settles the row later', async () => {
     const o = await owner();
     await watchPage(o);
     expect((await press(o.site.id)).status).toBe(200);
-    expect(h.log).toHaveLength(13);
+    expect(h.log).toHaveLength(12);
     expect(requests()).not.toContain('looks update');
   });
 });

@@ -521,7 +521,7 @@ describe('what one request asks of the database', () => {
       'seats',
       'sites',
     ];
-    expect(await added()).toEqual({ before: 24, total: 30, left });
+    expect(await added()).toEqual({ before: 22, total: 28, left });
     for (const host of ['a.lab.crawlmouse.com', 'b.lab.crawlmouse.com']) {
       const id = await w.addSite(host);
       await rule('any_change', id, true, ['email']);

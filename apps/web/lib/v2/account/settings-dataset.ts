@@ -27,6 +27,7 @@ import {
   type AlertRule,
   type FixtureDataset,
   type Report,
+  type SeatRole,
 } from '@crawlmouse/types/v2';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { changeFromRow, checkFromRow, instantFromDb, siteFromRow } from '../pipeline/rows';
@@ -44,6 +45,10 @@ export interface SettingsDatasetDeps {
   admin: SupabaseClient;
   /** The service role's paged reader (`supabaseCheckReader(admin)` in production). */
   records: CheckReader;
+  /** The caller's `member_role` on the account, where the request has asked it; else it is asked here. */
+  role?: SeatRole;
+  /** Settles once the account's default alert rules are stored: its rules are not read before. */
+  rulesReady?: Promise<void>;
 }
 
 /**
@@ -122,21 +127,16 @@ function reportFromRow(r: Row): Report {
   });
 }
 
-export async function loadSettingsDataset(
-  deps: SettingsDatasetDeps,
+/**
+ * The account's seats, scopes, sites and rules as the caller reads them, then its owner's address,
+ * its trial consent and its sites' records. The service role reads after the caller's own reads have
+ * named the owner and the site ids, and for those alone.
+ */
+async function heldBy(
+  { session, admin, records, rulesReady }: SettingsDatasetDeps,
   accountId: string,
-  now: Date,
-): Promise<SettingsDataset> {
-  const { session, admin, records } = deps;
-  const accountRow = await row(
-    'accounts read',
-    session.from('accounts').select(ACCOUNT_COLUMNS).eq('id', accountId).maybeSingle(),
-  );
-  if (accountRow === null) throw new Error(`loadSettingsDataset: no account ${accountId}`);
-  // Not in ACCOUNT_COLUMNS: the session may not read it (Q25); `cardFor` gives the owner alone the digits.
-  const card = await cardFor(session, admin, accountId);
-  accountRow.card_last4 = card.last4;
-
+  accountRow: Row,
+) {
   const [seatRows, scopeRows, siteIds, accountRules] = await Promise.all([
     rows(
       'seats read',
@@ -151,59 +151,114 @@ export async function loadSettingsDataset(
       session.from('seat_sites').select('seat_id, site_id').eq('account_id', accountId),
     ),
     sitesInScope(session, accountId),
-    rows(
-      'alert_rules read',
-      session
-        .from('alert_rules')
-        .select(ALERT_COLUMNS)
-        .eq('account_id', accountId)
-        .is('site_id', null),
-    ),
+    (async () => {
+      await rulesReady;
+      return rows(
+        'alert_rules read',
+        session
+          .from('alert_rules')
+          .select(ALERT_COLUMNS)
+          .eq('account_id', accountId)
+          .is('site_id', null),
+      );
+    })(),
   ]);
-  const subscription =
+  const owner = seatRows.find((s) => s.role === 'owner' && s.status === 'active');
+  if (!owner) throw new Error(`loadSettingsDataset: account ${accountId} has no active owner`);
+
+  const some = siteIds.length > 0;
+  const [
+    ownerUser,
+    trialConsentAt,
+    siteRows,
+    schedules,
+    checkRows,
+    changeRows,
+    siteRules,
+    reportRows,
+    { fixes, fixEvents },
+  ] = await Promise.all([
+    row(
+      'users read',
+      admin
+        .from('users')
+        .select('email')
+        .eq('id', owner.user_id as string)
+        .maybeSingle(),
+    ),
+    agencyTrialConsentAt(admin, accountRow),
+    some ? records.rows('sites', 'id', siteIds) : [],
+    some ? records.rows('report_schedules', 'site_id', siteIds) : [],
+    some ? records.rows('checks', 'site_id', siteIds) : [],
+    some ? records.rows('changes', 'site_id', siteIds) : [],
+    some
+      ? rows(
+          'alert_rules read',
+          session.from('alert_rules').select(ALERT_COLUMNS).in('site_id', siteIds),
+        )
+      : [],
+    some
+      ? rows('reports read', session.from('reports').select(REPORT_COLUMNS).in('site_id', siteIds))
+      : [],
+    some ? fixesAndEvents(records, siteIds) : { fixes: [], fixEvents: [] },
+  ]);
+  if (ownerUser === null) throw new Error(`loadSettingsDataset: no user for ${accountId}'s owner`);
+  return {
+    seatRows,
+    scopeRows,
+    siteIds,
+    accountRules,
+    ownerUser,
+    trialConsentAt,
+    siteRows,
+    schedules,
+    checkRows,
+    changeRows,
+    siteRules,
+    reportRows,
+    fixes,
+    fixEvents,
+  };
+}
+
+/** Every fix of `siteIds`, and then their events, beside the sites' other records. */
+async function fixesAndEvents(records: CheckReader, siteIds: readonly string[]) {
+  const fixes = await fixesWithoutPackets(records, siteIds);
+  return { fixes, fixEvents: await eventsOfFixes(records, fixes) };
+}
+
+export async function loadSettingsDataset(
+  deps: SettingsDatasetDeps,
+  accountId: string,
+  now: Date,
+): Promise<SettingsDataset> {
+  const { session, admin, role } = deps;
+  const accountRow = await row(
+    'accounts read',
+    session.from('accounts').select(ACCOUNT_COLUMNS).eq('id', accountId).maybeSingle(),
+  );
+  if (accountRow === null) throw new Error(`loadSettingsDataset: no account ${accountId}`);
+  // The account's row has answered, so what hangs on it is read together: the card, the subscription
+  // it names, and the caller's own reads with, once those name the owner and the sites, the rest.
+  const [card, subscription, held] = await Promise.all([
+    // Not in ACCOUNT_COLUMNS: the session may not read it (Q25); `cardFor` gives the owner alone the digits.
+    cardFor(session, admin, accountId, role),
     accountRow.current_subscription_id === null
       ? null
-      : await row(
+      : row(
           'subscriptions read',
           session
             .from('subscriptions')
             .select(SUBSCRIPTION_COLUMNS)
             .eq('id', accountRow.current_subscription_id as string)
             .maybeSingle(),
-        );
-
-  const owner = seatRows.find((s) => s.role === 'owner' && s.status === 'active');
-  if (!owner) throw new Error(`loadSettingsDataset: account ${accountId} has no active owner`);
-  const ownerUser = await row(
-    'users read',
-    admin
-      .from('users')
-      .select('email')
-      .eq('id', owner.user_id as string)
-      .maybeSingle(),
-  );
-  if (ownerUser === null) throw new Error(`loadSettingsDataset: no user for ${accountId}'s owner`);
-  const trialConsentAt = await agencyTrialConsentAt(admin, accountRow);
-
-  const [siteRows, schedules, checkRows, fixes, changeRows, siteRules, reportRows] =
-    siteIds.length > 0
-      ? await Promise.all([
-          records.rows('sites', 'id', siteIds),
-          records.rows('report_schedules', 'site_id', siteIds),
-          records.rows('checks', 'site_id', siteIds),
-          fixesWithoutPackets(records, siteIds),
-          records.rows('changes', 'site_id', siteIds),
-          rows(
-            'alert_rules read',
-            session.from('alert_rules').select(ALERT_COLUMNS).in('site_id', siteIds),
-          ),
-          rows(
-            'reports read',
-            session.from('reports').select(REPORT_COLUMNS).in('site_id', siteIds),
-          ),
-        ])
-      : [[], [], [], [], [], [], []];
-  const fixEvents = await eventsOfFixes(records, fixes);
+        ),
+    heldBy(deps, accountId, accountRow),
+  ]);
+  accountRow.card_last4 = card.last4;
+  const { seatRows, scopeRows, siteIds, accountRules, ownerUser, trialConsentAt } = held;
+  const { siteRows, schedules, checkRows, changeRows, siteRules, reportRows } = held;
+  const { fixes, fixEvents } = held;
 
   const scheduleOf = new Map(schedules.map((r) => [r.site_id, r]));
   const asOf = now.toISOString();

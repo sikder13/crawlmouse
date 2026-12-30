@@ -522,20 +522,14 @@ describe('its calls to the database', () => {
   const during = async (run: () => Promise<unknown>) => {
     h.log.length = 0;
     await run();
-    return { access: requests().slice(0, 5).sort(), own: requests().slice(5) };
+    return { access: requests().slice(0, 4).sort(), own: requests().slice(4) };
   };
 
-  it('are 6 to list, 7 to add and 6 to remove', async () => {
+  it('are 5 to list, 6 to add and 5 to remove', async () => {
     const o = await owner();
     const id = await kept(o);
-    // The seat's cover, the site, and the viewer: the seat, its account and the switcher's accounts.
-    const access = [
-      'accounts select',
-      'accounts select',
-      'is_member_for_site',
-      'seats select',
-      'sites select',
-    ];
+    // The seat's cover, the site, and the viewer: the seat and its account.
+    const access = ['accounts select', 'is_member_for_site', 'seats select', 'sites select'];
     expect(await during(() => call('GET', o.site.id))).toEqual({
       access,
       own: ['watched_pages select'],
