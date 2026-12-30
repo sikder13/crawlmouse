@@ -37,10 +37,18 @@ const inSystemTheme = (shell: ShellView): ShellView => ({ ...shell, theme: 'syst
 const reportsShell = () => inSystemTheme(proofReportsShell(...northwind(), 'owner'));
 
 export const todayPreview = (clients = TODAY_CLIENTS) =>
-  agencyTodayView(clients, inSystemTheme(agencyPreview('/v2-preview/screens/agency').shell), {
-    now: TODAY_NOW,
-    zone: zone(),
-  });
+  agencyTodayView(
+    clients,
+    inSystemTheme(
+      agencyPreview(
+        clients.length ? '/v2-preview/screens/agency' : '/v2-preview/screens/agency/no-client',
+      ).shell,
+    ),
+    {
+      now: TODAY_NOW,
+      zone: zone(),
+    },
+  );
 
 /** With `open`, the first client's form is open above the table. */
 export function routingPreview(open = false) {
