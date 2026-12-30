@@ -592,6 +592,7 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Crawl, failed                                       | `/v2-preview/screens/crawl/failed`                         | screen    |                                       |
 | Crawl, expired                                      | `/v2-preview/screens/crawl/expired`                        | screen    |                                       |
 | Final-Result                                        | `/v2-preview/screens/result`                               | screen    |                                       |
+| Result, no fix moves a grade                        | `/v2-preview/screens/result/no-gain`                       | screen    |                                       |
 | Result, clean bill                                  | `/v2-preview/screens/result/clean`                         | screen    |                                       |
 | Result, withheld                                    | `/v2-preview/screens/result/challenged`                    | screen    |                                       |
 | Result, loading                                     | `/v2-preview/screens/result/loading`                       | screen    |                                       |
