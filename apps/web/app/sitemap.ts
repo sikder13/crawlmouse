@@ -51,6 +51,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     entry('/developers', 0.7, 'monthly'),
     entry('/bot', 0.4, 'yearly'),
     entry('/status', 0.3, 'weekly'),
+    entry('/contact', 0.3, 'yearly'),
   ];
 
   // CC-29: new pages that answer 404 while their flag is off, so each is listed only while it is on
