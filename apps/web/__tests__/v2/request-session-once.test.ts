@@ -271,8 +271,8 @@ describe('one request, one session read and one viewer read', () => {
   // Every call of the request, the account's records included, for a Free account with one site and
   // no check. A page that reads something new changes its number here.
   it.each([
-    ['/dashboard/v2', dashboard, 28],
-    ['/sites/[id]', () => site(annSite)(), 33],
+    ['/dashboard/v2', dashboard, 26],
+    ['/sites/[id]', () => site(annSite)(), 31],
   ] as [string, () => Promise<unknown>, number][])(
     '%s makes a known number of calls',
     async (_path, render, calls) => {
@@ -329,12 +329,37 @@ describe('one request, one session read and one viewer read', () => {
     }
   });
 
-  it('the shell of /alerts reads the entitlement and the switcher list in one round', async () => {
+  // The account frame's cost, on a page with almost no data of its own: an owner's one site, no check.
+  it('/settings makes a known number of calls, in a known number of rounds', async () => {
+    await request(ann, settings);
+    const { sent } = await request(ann, settings);
+    expect(summary(sent)).toMatchObject({ calls: 21, rounds: 7 });
+    // Who may read is asked once, and answers before the service role reads.
+    expect(count(sent, 'rpc member_role')).toBe(1);
+    const role = sent.find((s) => s.name === 'rpc member_role')!;
+    const service = sent.filter((s) => s.name.startsWith('admin '));
+    expect(service.length).toBeGreaterThan(0);
+    for (const s of service) expect(s.round, s.name).toBeGreaterThan(role.round);
+    // The account's rules are read once their defaults are stored.
+    const seeded = sent.find((s) => s.name === 'admin rpc seed_default_alert_rules')!;
+    const rules = sent.filter((s) => s.name === 'alert_rules');
+    expect(rules).toHaveLength(2);
+    for (const s of rules) expect(s.round).toBeGreaterThan(seeded.round);
+  });
+
+  it('two components that ask for the viewer in one request cause one read', async () => {
+    const one = await request(ann, loadViewer);
+    const two = await request(ann, () => Promise.all([loadViewer(), loadViewer()]));
+    expect(two.sent).toEqual(one.sent);
+    expect(two.sent.map((s) => s.name)).toEqual(['getUser', 'viewer seats', 'accounts']);
+    expect(two.out[0]).toBe(two.out[1]);
+  });
+
+  it('the shell of /alerts reads one account once, for the entitlement and the switcher list', async () => {
     const { sent } = await request(ann, alertsShell);
     expect(sent).toEqual([
       { name: 'getUser', round: 1 },
       { name: 'viewer seats', round: 2 },
-      { name: 'accounts', round: 3 },
       { name: 'accounts', round: 3 },
       { name: 'sites', round: 4 },
       { name: 'HEAD checks', round: 5 },
@@ -388,16 +413,16 @@ describe('/sites/[id] of a checked site reads no packet', () => {
 
   it('on Free', async () => {
     expect(await counted()).toEqual({
-      load: { calls: 38, packets: 0 },
-      within: { calls: 36, packets: 0 },
+      load: { calls: 33, packets: 0 },
+      within: { calls: 31, packets: 0 },
     });
   });
 
   it('on Pro, for a site whose fixes fit one page', async () => {
     await makePaid(db, gus.accountId, 'pro');
     expect(await counted()).toEqual({
-      load: { calls: 43, packets: 0 },
-      within: { calls: 41, packets: 0 },
+      load: { calls: 38, packets: 0 },
+      within: { calls: 36, packets: 0 },
     });
   });
 
@@ -416,8 +441,8 @@ describe('/sites/[id] of a checked site reads no packet', () => {
       [checked, TOTAL],
     );
     expect(await counted({ fixes: 'all', page: '2' })).toEqual({
-      load: { calls: 44, packets: 0 },
-      within: { calls: 42, packets: 0 },
+      load: { calls: 39, packets: 0 },
+      within: { calls: 37, packets: 0 },
     });
   });
 });
@@ -505,6 +530,21 @@ describe('who is refused, and which account is read, are as they were', () => {
       expect(page.props.state).toBe('no_account');
       expect(mount).toBeNull();
     }
+  });
+
+  it('Settings refuses a person with no active seat, having read their seats alone', async () => {
+    const hal = await person(db, 'hal');
+    await removeSeat(db, hal.seatId);
+    const sent: Sent[] = [];
+    const attempt = request(hal, async () => {
+      try {
+        return await (SettingsPage as (p: object) => Promise<ReactNode>)({ searchParams: none });
+      } finally {
+        sent.push(...current().sent);
+      }
+    });
+    await expect(attempt).rejects.toMatchObject(notFoundError);
+    expect(sent.map((s) => s.name)).toEqual(['getUser', 'viewer seats']);
   });
 
   it('the site layout and the site page each refuse a site the caller does not sit on, with a 404', async () => {
