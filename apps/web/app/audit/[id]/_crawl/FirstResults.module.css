@@ -1,0 +1,241 @@
+/* The first results and the email request of a long audit (S-643), between the running audit's counts
+   and its map, in the running screen's palette (CrawlScreen.module.css). */
+
+.slot {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 0 clamp(16px, 3vw, 44px);
+  /* The column the screen's own cards keep to (.pad). */
+  width: 100%;
+  max-width: 1280px;
+  box-sizing: border-box;
+}
+
+.slot:not(:empty) {
+  padding-top: 16px;
+  padding-bottom: 20px;
+}
+
+/* One email form on the screen: while the request is drawn, the running screen's own ask is not, its
+   controls included, so one orange element is on the screen (rule 3, layout.spec.ts). */
+.slot:has([data-v2-long-audit]) ~ div section:has(form[aria-label='Email me the result']),
+.slot:has([data-v2-long-audit]) ~ div section:has(form[aria-label='Email me the result']) * {
+  display: none;
+}
+
+.card,
+.prompt {
+  min-width: 0;
+  border: 1px solid var(--v2-m2-line2);
+  border-radius: 8px;
+  background: var(--v2-m2-s1);
+}
+
+.card {
+  padding: 16px 24px;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 20px;
+  margin-bottom: 8px;
+}
+
+.title {
+  margin: 0;
+  font-weight: 600;
+  font-size: 17px;
+  line-height: 1.3;
+  color: var(--v2-m2-fg);
+}
+
+.from {
+  margin: 0;
+  font-size: 14px;
+  color: var(--v2-m2-mut);
+}
+
+/* The last row ends with no line under its values; its row header has none either. */
+.stacked table tbody tr:last-child :is(th, td) {
+  border-bottom: 0;
+}
+
+/* How every row was seen, said once, only where a phone's rows do not say it (below). */
+.declared {
+  display: none;
+}
+
+/* The evidence label of VerdictCell, in a column of its own. */
+.evidence {
+  display: inline-flex;
+  align-items: center;
+  height: var(--v2-pill-h);
+  padding: 0 7px;
+  border: 1px solid var(--v2-line);
+  border-radius: var(--v2-radius-pill);
+  font-size: var(--v2-text-micro);
+  color: var(--v2-mut);
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px 24px;
+  margin: 16px 0 0;
+}
+
+.facts dt {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--v2-m2-fg);
+}
+
+.facts dd {
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--v2-m2-fg2);
+}
+
+.prompt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding: 16px 24px;
+}
+
+.promptWords {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.lead {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--v2-m2-fg);
+  overflow-wrap: anywhere;
+}
+
+.lead:focus-visible {
+  outline: 2px solid var(--v2-m2-fg);
+  outline-offset: 2px;
+}
+
+.does {
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--v2-m2-fg2);
+}
+
+.form {
+  flex: 0 1 440px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.field {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.field input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.error {
+  margin: 8px 0 0;
+  font-size: 14px;
+  color: var(--v2-m2-bad);
+}
+
+.error:empty {
+  margin: 0;
+}
+
+@media (max-width: 700px) {
+  .card,
+  .prompt {
+    padding: 16px;
+  }
+
+  .facts {
+    grid-template-columns: 1fr;
+  }
+
+  .form {
+    flex: 1 1 100%;
+  }
+
+  .declared {
+    display: block;
+    flex-basis: 100%;
+    margin: 4px 0 0;
+  }
+
+  /* One compact row a crawler: its name, then what robots.txt says to it at the end of the same line,
+     and what it is for under the name. The header row and how the row was seen are read, not drawn. */
+  .stacked table thead,
+  .stacked.stacked table tbody td:nth-child(4) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .stacked table,
+  .stacked table tbody {
+    display: block;
+  }
+
+  /* A line too narrow for a name and its pill gives the pill the next line, not a cut name. */
+  .stacked table tbody tr {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--v2-line2);
+  }
+
+  .stacked table tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .stacked.stacked table tbody :is(th, td) {
+    padding: 0;
+    border-bottom: 0;
+  }
+
+  .stacked.stacked table tbody th {
+    font-size: var(--v2-text-small);
+    color: var(--v2-m2-fg);
+  }
+
+  .stacked.stacked table tbody td:nth-child(2) {
+    order: 1;
+    flex-basis: 100%;
+    font-size: var(--v2-text-micro);
+    color: var(--v2-m2-mut);
+  }
+
+  .stacked.stacked table tbody td:nth-child(3) {
+    margin-left: auto;
+  }
+}

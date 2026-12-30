@@ -39,3 +39,13 @@ export function sprintPreviewUsers(env: Env = process.env): string[] {
     .map((id) => id.trim())
     .filter((id) => id !== '');
 }
+
+/**
+ * V2_RUNNING_FIRST_RESULTS: the first results card and the email request on the running audit
+ * (issue #643), for this reader. `preview` matches the reader's user id alone.
+ */
+export function runningFirstResultsFor(userId: string | null, env: Env = process.env): boolean {
+  const mode = read(env.V2_RUNNING_FIRST_RESULTS);
+  if (mode !== 'preview') return mode === 'on';
+  return userId !== null && sprintPreviewUsers(env).includes(userId);
+}

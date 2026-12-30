@@ -458,14 +458,14 @@ export const BATCH_RAW_BYTES = 16 * 1024 * 1024;
 export async function readBatch(
   evidence: Pick<EvidenceStore, 'get'>,
   path: string,
-): Promise<StoredBatch['result']> {
+): Promise<CrawlBatchResult | null> {
   const gzipped = await evidence.get(path);
   if (gzipped.byteLength > BATCH_GZIP_BYTES) return null;
   try {
     const raw = gunzipSync(gzipped, { maxOutputLength: BATCH_RAW_BYTES });
     const parsed = BatchResultSchema.safeParse(JSON.parse(raw.toString('utf8')));
     if (!parsed.success || parsed.data.kind !== 'crawl') return null;
-    return { pages: parsed.data.pages, link_edges: parsed.data.link_edges };
+    return parsed.data;
   } catch {
     return null;
   }
