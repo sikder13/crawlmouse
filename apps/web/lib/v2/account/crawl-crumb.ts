@@ -9,6 +9,7 @@
  */
 import 'server-only';
 import { knownZone } from '../../auth/schedule';
+import { clientListHref } from '../view/client-list';
 import { FREE_AUDIT_CRUMB, crawlCrumb, type CrawlCrumb } from '../view/crawl';
 import { loadViewer, type ViewerResult } from './viewer';
 
@@ -24,8 +25,8 @@ export async function crawlReaderOf(load: () => Promise<ViewerResult>): Promise<
   try {
     const result = await load();
     if (result.kind !== 'viewer') return NO_READER;
-    const { tier, account } = result.viewer;
-    return { crumb: crawlCrumb(tier), zone: knownZone(account.timezone) };
+    const { tier, account, userId } = result.viewer;
+    return { crumb: crawlCrumb(tier, clientListHref(userId)), zone: knownZone(account.timezone) };
   } catch {
     return NO_READER;
   }

@@ -32,7 +32,6 @@ import { agencyTodayOn, monitoringUiOn } from '../sprint-switch';
 import {
   ACCOUNT_NAV,
   AGENCY_NAV,
-  EVERY_CLIENT_HREF,
   TIMELINE_LABEL,
   TODAY_PATH,
   action,
@@ -40,6 +39,7 @@ import {
   type RailEntry,
   type RailLabel,
 } from './account-actions';
+import { clientListHref } from './client-list';
 
 export interface NavItemView {
   label: string;
@@ -418,8 +418,7 @@ function switched(n: RailEntry, userId: string | null): Pick<RailEntry, 'label' 
   if (n.label === 'Changes' && monitoringUiOn(userId))
     return { label: TIMELINE_LABEL, href: n.href };
   if (n.label === 'Today' && agencyTodayOn(userId)) return { label: n.label, href: TODAY_PATH };
-  if (n.label === 'Clients' && agencyTodayOn(userId))
-    return { label: n.label, href: EVERY_CLIENT_HREF };
+  if (n.label === 'Clients') return { label: n.label, href: clientListHref(userId) };
   return { label: n.label, href: n.href };
 }
 

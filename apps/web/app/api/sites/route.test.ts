@@ -278,6 +278,32 @@ describe('POST /api/sites', () => {
     expect(refused.headers.get('location')).toBe('/agency?notice=host_refused');
   });
 
+  it('with the Today board on, a form from the matrix goes back to the client list, its notice kept', async () => {
+    const p = await person(h.db, 'agency-form-today');
+    const agency = await agencyAccount(h.db, p);
+    as(p);
+    h.chosen = agency.accountId;
+    const at = async (url: string, from: string) =>
+      (await POST(form(url, from))).headers.get('location');
+    vi.stubEnv('V2_AGENCY_TODAY', '1');
+    expect(await at('client-today.example', '/agency?view=clients')).toBe('/agency?view=clients');
+    expect(await at('client-today.example', '/agency?view=clients')).toBe(
+      '/agency?view=clients&notice=site_exists',
+    );
+    expect(await at('private.example', '/agency')).toBe('/agency?view=clients&notice=host_refused');
+    expect(await at('private.example', '/dashboard')).toBe('/dashboard?notice=host_refused');
+    // At preview, for a listed caller only; a refusal before the caller is read keeps its notice.
+    vi.stubEnv('V2_AGENCY_TODAY', 'preview');
+    vi.stubEnv('V2_SPRINT_PREVIEW_USERS', 'b0000000-0000-4000-8000-000000000001');
+    expect(await at('private.example', '/agency')).toBe('/agency?notice=host_refused');
+    vi.stubEnv('V2_SPRINT_PREVIEW_USERS', p.id);
+    expect(await at('private.example', '/agency')).toBe('/agency?view=clients&notice=host_refused');
+    vi.stubEnv('CRAWL_PAUSED', '1');
+    expect(await at('private.example', '/agency')).toBe('/agency?notice=paused');
+    vi.stubEnv('V2_AGENCY_TODAY', '1');
+    expect(await at('private.example', '/agency')).toBe('/agency?view=clients&notice=paused');
+  });
+
   it('a form from any other page, or from another origin, goes back to the dashboard as before', async () => {
     as(await person(h.db, 'elsewhere'));
     for (const referer of [
