@@ -1546,13 +1546,13 @@ const ENTRIES: readonly Spec[] = [
     identity: 'signed-in seat, in its viewer account',
     gate: 'member_for_site',
     detail:
-      'Alerts of the sites the seat covers; the Slack destination only as a boolean, and the last alert to it as a failure code (`slackFailure`: the URL is read and hashed on the server, never returned).',
+      'Alerts of the sites the seat covers; the Slack destination only as a boolean, and the last alert to it as a failure code (`slackFailure`: the URL is read and hashed on the server, never returned). With V2_MONITORING_UI and the incident switches on for the caller (issue #740), the stored incidents of those sites and their messages, read through the session; the service role is asked for the switches’ preview seat alone.',
     check: at('lib/v2/account/dataset.ts', 'sitesInScope'),
     proof: by(
       PAGES_TEST,
       '/alerts: a developer sees the client their seat covers alone, and a stranger neither',
     ),
-    calls: 3,
+    calls: 4,
   },
   {
     path: 'apps/web/app/alerts/[id]/page.tsx',

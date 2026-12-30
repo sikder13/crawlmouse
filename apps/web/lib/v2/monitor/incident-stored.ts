@@ -54,3 +54,13 @@ export interface StoredIncidentRead {
   /** Left out when it was not asked for: the view then has no history section. */
   history?: IncidentHistory;
 }
+
+/** The incidents of the sites a seat covers, as the Alerts list needs them (issue #740). */
+export interface StoredIncidentList {
+  /** How many live sites were read. */
+  sites: number;
+  /** Newest opened first; each with its messages, newest first. */
+  rows: { incident: StoredIncident; host: string; deliveries: IncidentDelivery[] }[];
+  /** What a limit left out, if anything. */
+  cut: { sites: boolean; open: boolean; closed: boolean; messages: boolean };
+}
