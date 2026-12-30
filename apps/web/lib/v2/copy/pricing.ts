@@ -9,7 +9,8 @@
  * `CAPABILITIES`), and the page marks "coming" each one that is not built (SEO review 1–3, Q27);
  * components/v2/screens/pricing/pricing-capabilities.test.tsx sweeps the rendered page for it.
  */
-import { TRIAL_REMINDER_DAYS_BEFORE_END, EMAIL_KINDS } from '../../auth/constants';
+import { TRIAL_REMINDER_DAYS_BEFORE_END, EMAIL_KINDS, type EmailKind } from '../../auth/constants';
+import { RENEWAL_REMINDER_DAYS } from '../../billing/renewal-days';
 import type { Interval } from '../../billing/catalog';
 import {
   AGENCY_MONTHLY,
@@ -412,6 +413,40 @@ export function planCopy(
           : [...brandRows, agencyCompetitors, scheduled, renders('agency'), everything]),
       ],
     },
+  };
+}
+
+const EMAIL_KIND_TEXT: Record<EmailKind, string> = {
+  sign_in_link: 'a sign-in link',
+  change_note: 'a note when a check finds a change',
+  trial_reminder: `one reminder ${numberWord(TRIAL_REMINDER_DAYS_BEFORE_END)} days before the ${trialDays} end`,
+};
+
+/**
+ * "Which emails will I get?" where the plans are on sale. FACTS has three kinds, and the 45- and
+ * 20-day renewal reminders (L6) are not among them (owner, 9 Dec). Incidents and the yearly reminder
+ * each add theirs while on for everyone. With either, the answer also names the weekly summaries paid
+ * plans get and leaves out mail a person asks for (a finished audit, a new address to confirm), so
+ * "no others" holds.
+ */
+function emailsAnswer(on: SprintPublic): Tagged {
+  const more = on.incidents || on.renewalEmail;
+  const kinds = [
+    ...EMAIL_KINDS.map((k) => EMAIL_KIND_TEXT[k]),
+    ...(on.incidents ? ['a message when a problem starts', 'a message when it is fixed'] : []),
+    ...(more ? ['weekly summaries'] : []),
+    ...(on.renewalEmail
+      ? [`one reminder ${count(RENEWAL_REMINDER_DAYS)} days before a yearly plan renews`]
+      : []),
+  ];
+  const list = kinds.map((kind, i) => (i === kinds.length - 1 ? `and ${kind}` : kind)).join(', ');
+  return {
+    text: `${capitalise(numberWord(kinds.length))} kinds and no others${more ? ' unless you ask for one' : ''}: ${list}. If you pay, Stripe sends the receipts.`,
+    capabilities: [
+      'change_emails',
+      'trial_reminder',
+      ...(on.incidents ? (['incidents'] as const) : []),
+    ],
   };
 }
 
@@ -935,6 +970,7 @@ export const PRICING_COPY = {
       proTrial: boolean,
       billing: boolean,
       agencyOnSale: boolean,
+      on: SprintPublic = NO_SPRINT,
     ): { q: string; a: Tagged }[] => {
       if (!billing) {
         return [
@@ -978,11 +1014,7 @@ export const PRICING_COPY = {
         },
         {
           q: 'Which emails will I get?',
-          // FACTS: three kinds. The annual renewal reminders (L6) are not built, so the page does not promise them (owner, 9 Dec).
-          a: {
-            text: `${capitalise(numberWord(EMAIL_KINDS.length))} kinds and no others: a sign-in link, a note when a check finds a change, and one reminder ${numberWord(TRIAL_REMINDER_DAYS_BEFORE_END)} days before the ${trialDays} end. If you pay, Stripe sends the receipts.`,
-            capabilities: ['change_emails', 'trial_reminder'],
-          },
+          a: emailsAnswer(on),
         },
         {
           q: 'Can I cancel?',

@@ -585,7 +585,7 @@ export function pricingView(
     faq: {
       title: COPY.faq.title,
       items: [
-        ...COPY.faq.items(pro.trial, flags.billing, agency),
+        ...COPY.faq.items(pro.trial, flags.billing, agency, on),
         // The refund answer only where the page sells, as the cancelling line under the cards.
         ...COPY.faq.added({ ...on, directBuy: on.directBuy && direct }),
       ]

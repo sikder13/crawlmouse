@@ -13,10 +13,9 @@ import { z } from 'zod';
 import { send, type MailDeps, type SendOutcome } from '../v2/mail/send';
 import { yearlyRenewal } from '../v2/mail/templates/yearly-renewal';
 import { AGENCY_YEARLY, EXTRA_SEAT_YEARLY, EXTRA_SITE_YEARLY, PRO_YEARLY } from './prices';
+import { RENEWAL_REMINDER_DAYS } from './renewal-days';
 
 const DAY_MS = 86_400_000;
-/** How long before a yearly renewal its reminder goes. */
-export const RENEWAL_REMINDER_DAYS = 30;
 /** How many days after that a reminder that did not go is still sent. */
 export const RENEWAL_CATCH_UP_DAYS = 7;
 /** Subscriptions read at a time when looking for reminders still to send. */
