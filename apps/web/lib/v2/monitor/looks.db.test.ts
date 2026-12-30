@@ -6,9 +6,11 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { safeFetch } from '@crawlmouse/engine/v2/pipeline';
 import { ChangeSchema } from '@crawlmouse/types/v2';
+import { postgrestOver } from '../../../__tests__/helpers/postgrest-pglite';
 import type { BatchPost, PollResult, WorkerClient } from '../../worker-client/types';
 import { WorkerError } from '../../worker-client/types';
 import { changeFromRow } from '../pipeline/rows';
+import { readEvents } from '../record/read-events';
 import { recordEvent, type LookEvent } from '../record/record-event';
 import { writeDeployLook } from './deploy-look';
 import { supabaseLookStore } from './look-store';
@@ -295,11 +297,12 @@ describe('the manual look', () => {
       w.siteId,
     );
   /** The hourly read before the look, which the look compares with. */
-  const hourly = async (body = OPEN) => {
+  const hourly = async (body = OPEN, over: Partial<RobotsDeps> = {}) => {
     const now = answer;
     answer = { status: 200, body };
     const hour = new Date(Math.floor(clock / 3_600_000) * 3_600_000).toISOString();
-    await robotsWork({ ...gate(), fetch, send: async () => undefined }).robotsRead(w.siteId, hour);
+    const deps = { ...gate(), fetch, send: async () => undefined, ...over };
+    await robotsWork(deps).robotsRead(w.siteId, hour);
     answer = now;
     order = [];
   };
@@ -366,6 +369,208 @@ describe('the manual look', () => {
       expect(await start()).toMatchObject({ started: true });
       expect(await only()).toMatchObject({ outcome, reason });
       expect(await w.changes()).toEqual([]);
+    });
+  });
+
+  describe('and the hourly read of the same robots.txt change (issue #657)', () => {
+    const HOUR_MS = 3_600_000;
+    const events = async () =>
+      (await w.changes()).map((c) => [c.source, c.ua, c.before, c.after] as const);
+    const shut = [['Disallow: /cart'], ['Disallow: /']] as const;
+    const opened = [['Disallow: /'], ['Disallow: /cart']] as const;
+
+    it('store one event on one UTC day, under the look that saw it first', async () => {
+      await hourly();
+      answer = { status: 200, body: CLOSED };
+      await start();
+      clock += HOUR_MS;
+      await hourly(CLOSED);
+      expect(await events()).toEqual([[null, null, ...shut]]);
+      expect((await w.changes())[0]!.look_id).toBe((await only()).id);
+      // Both looks saw robots.txt differ, and say so.
+      expect(await w.looks('hourly_robots_day')).toMatchObject([{ outcome: 'changed' }]);
+      await changesAreRecorded();
+    });
+
+    it('store the change and the change back on one UTC day', async () => {
+      await hourly();
+      answer = { status: 200, body: CLOSED };
+      await start();
+      clock += HOUR_MS;
+      await hourly(CLOSED);
+      clock += HOUR_MS;
+      await hourly(OPEN);
+      expect(await events()).toEqual([
+        [null, null, ...shut],
+        ['hourly_robots_read', null, ...opened],
+      ]);
+    });
+
+    it('store the same transition again on the next UTC day', async () => {
+      clock = Date.parse('2026-12-01T23:37:00.000Z');
+      await hourly();
+      answer = { status: 200, body: CLOSED };
+      clock = Date.parse('2026-12-01T23:59:59.999Z');
+      await start();
+      clock = Date.parse('2026-12-02T00:00:00.000Z');
+      await hourly(CLOSED);
+      expect(await events()).toEqual([
+        [null, null, ...shut],
+        ['hourly_robots_read', null, ...shut],
+      ]);
+    });
+
+    const later = () => void (clock += HOUR_MS);
+    /** "Check now", with the site answering `body`. */
+    const press = async (body: string, over: Partial<ManualLookDeps> = {}) => {
+      answer = { status: 200, body };
+      return start(over);
+    };
+
+    it('store a block, its undo and the block again on one UTC day, by hourly reads', async () => {
+      await hourly();
+      for (const body of [CLOSED, OPEN, CLOSED]) {
+        later();
+        await hourly(body);
+      }
+      expect((await events()).map(([, , before, after]) => [before, after])).toEqual([
+        shut,
+        opened,
+        shut,
+      ]);
+      expect((await readEvents(w.sb, w.siteId, new Date(clock)))[0]!.after).toEqual(shut[1]);
+      await changesAreRecorded();
+    });
+
+    it('store the same three when manual looks see each block first', async () => {
+      await hourly();
+      later();
+      await press(CLOSED);
+      later();
+      await hourly(CLOSED);
+      later();
+      await hourly(OPEN);
+      later();
+      await press(CLOSED);
+      later();
+      await hourly(CLOSED);
+      expect(await events()).toEqual([
+        [null, null, ...shut],
+        ['hourly_robots_read', null, ...opened],
+        [null, null, ...shut],
+      ]);
+      await changesAreRecorded();
+    });
+
+    it('store a block again when an hourly read found the first one gone', async () => {
+      await hourly();
+      later();
+      await press(CLOSED);
+      later();
+      await hourly(OPEN);
+      later();
+      await press(CLOSED);
+      later();
+      await hourly(CLOSED);
+      expect(await events()).toEqual([
+        [null, null, ...shut],
+        [null, null, ...shut],
+      ]);
+    });
+
+    it.each([
+      ['a quiet day', []],
+      ['a day that already changed', [CLOSED, OPEN]],
+    ])('store one event when a read fails between them, on %s', async (_what, before) => {
+      await hourly();
+      for (const body of before) {
+        later();
+        await hourly(body);
+      }
+      const had = (await events()).length;
+      later();
+      await press(CLOSED);
+      later();
+      await hourly('<html>down for maintenance</html>');
+      expect(await w.looks('hourly_robots_day')).toMatchObject([{ failed_count: 1 }]);
+      later();
+      await hourly(CLOSED);
+      expect(await events()).toHaveLength(had + 1);
+      expect((await events()).at(-1)).toEqual([null, null, ...shut]);
+    });
+
+    it('store the block after an undo once when its run dies before the read is counted', async () => {
+      await hourly();
+      for (const body of [CLOSED, OPEN]) {
+        later();
+        await hourly(body);
+      }
+      later();
+      const dead = new Error('died');
+      const dying = {
+        ...supabaseLookStore(w.sb),
+        countRobotsRead: async () => Promise.reject(dead),
+      };
+      await expect(hourly(CLOSED, { looks: dying })).rejects.toThrow(dead);
+      clock += 60_000;
+      await hourly(CLOSED);
+      expect(await events()).toHaveLength(3);
+    });
+
+    describe('when both look at once', () => {
+      /** `record` over a client that holds each insert until two looks have read the last event. */
+      const together = () => {
+        const wrote: boolean[] = [];
+        let waiting = 0;
+        let release: () => void;
+        const both = new Promise<void>((resolve) => (release = resolve));
+        const sb = postgrestOver(w.db, {
+          before: async (request) => {
+            if (!request.some(([method]) => method === 'insert')) return;
+            if ((waiting += 1) === 2) release();
+            await both;
+          },
+        });
+        const record = async (e: LookEvent) => {
+          const did = await recordEvent(sb, e);
+          wrote.push(did);
+          return did;
+        };
+        return { record, wrote };
+      };
+
+      it.each([
+        ['the first event of all', []],
+        ['the block after an undo', [CLOSED, OPEN]],
+      ])('store %s once', async (_what, before) => {
+        await hourly();
+        for (const body of before) {
+          later();
+          await hourly(body);
+        }
+        const had = (await events()).length;
+        expect(had).toBe(before.length);
+        later();
+        answer = { status: 200, body: CLOSED };
+        const { record, wrote } = together();
+        await Promise.all([start({ record }), hourly(CLOSED, { record })]);
+        expect(wrote.sort()).toEqual([false, true]);
+        expect(await events()).toHaveLength(had + 1);
+        expect((await events()).at(-1)!.slice(2)).toEqual(shut);
+      });
+    });
+
+    it('store one event for each of two crawlers', async () => {
+      const two = `${OPEN}\nUser-agent: GPTBot\nUser-agent: ClaudeBot\nDisallow: /\n`;
+      await hourly();
+      answer = { status: 200, body: two };
+      await start();
+      clock += HOUR_MS;
+      await hourly(two);
+      expect(await events()).toEqual([
+        [null, 'ClaudeBot', ...shut],
+        [null, 'GPTBot', ...shut],
+      ]);
     });
   });
 
@@ -670,6 +875,26 @@ describe('the deploy look', () => {
     await expect(
       writeDeployLook(store, { ...look, result: { outcome: 'failed', reason: 'Timed out!' } }),
     ).rejects.toThrow('not a reason');
+  });
+
+  it('reads looks in the order they were stored when their start and storage times are equal', async () => {
+    const insert = (id: string, outcome: string) =>
+      w.rows(
+        `insert into public.looks (id, site_id, kind, day, started_at, finished_at, outcome, deploy_ref, created_at)
+         values ($1, $2, 'deploy_look', '2026-12-01', '2026-12-01T10:00:00Z',
+                 '2026-12-01T10:01:00Z', $3, 'dpl_1', '2026-12-01T10:01:00Z')`,
+        [id, w.siteId, outcome],
+      );
+    const first = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
+    const second = '00000000-0000-4000-8000-000000000001';
+    await insert(first, 'unchanged');
+    await insert(second, 'changed');
+    expect((await w.looks('deploy_look')).map((l) => l.id)).toEqual([first, second]);
+    await w.rows(`update public.looks set outcome = 'changed' where id = $1`, [first]);
+    expect(await w.looks('deploy_look')).toMatchObject([
+      { id: first, outcome: 'changed' },
+      { id: second, outcome: 'changed' },
+    ]);
   });
 });
 

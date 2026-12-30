@@ -149,7 +149,32 @@ export const pageResultFromRow = (row: Row): PageResult => contractRecord(PageRe
 export const linkEdgeFromRow = (row: Row): LinkEdge => contractRecord(LinkEdgeSchema, row);
 export const accessTestFromRow = (row: Row): AccessTest => contractRecord(AccessTestSchema, row);
 export const fixFromRow = (row: Row): Fix => contractRecord(FixSchema, row);
-export const changeFromRow = (row: Row): Change => contractRecord(ChangeSchema, row);
+/**
+ * The Change fields Ticket 0b stores (S-631). Each is optional in the contract, and a row stored
+ * before anything writes it holds null in each. Null there is read as absent, so a check's changes
+ * read back as the builder wrote them; a value that is stored is read as it is.
+ */
+const CHANGE_OPTIONAL_WHEN_NULL = [
+  'source',
+  'about_host',
+  'evidence',
+  'before',
+  'after',
+  'incident_id',
+  'look_id',
+] as const;
+
+export function changeFromRow(row: Row): Change {
+  const read: Row = { ...row };
+  // recordEvent writes evidence, before and after explicitly, as null when the look has none.
+  // Readers give those nulls back as written. Columns missing from an older row stay absent.
+  const fromLook = row.look_id !== null && row.look_id !== undefined;
+  for (const key of CHANGE_OPTIONAL_WHEN_NULL) {
+    if (fromLook && (key === 'evidence' || key === 'before' || key === 'after')) continue;
+    if (read[key] === null) delete read[key];
+  }
+  return contractRecord(ChangeSchema, read);
+}
 export const lineageFromRow = (row: Row): MeasurementLineage =>
   contractRecord(MeasurementLineageSchema, row);
 export const usageEventFromRow = (row: Row): UsageEvent => contractRecord(UsageEventSchema, row);

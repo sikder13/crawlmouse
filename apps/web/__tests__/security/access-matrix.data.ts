@@ -1539,6 +1539,19 @@ const ENTRIES: readonly Spec[] = [
     calls: 3,
   },
   {
+    path: 'apps/web/app/alerts/[id]/page.tsx',
+    v2: true,
+    identity: 'signed-in seat, in its viewer account',
+    gate: 'member_for_site',
+    detail:
+      'One incident (issue #646), a 404 with V2_MONITORING_UI off. The incident is sample data, the same for everyone; only the page’s shell reads the account, for the sites the seat covers.',
+    check: at('lib/v2/account/dataset.ts', 'sitesInScope'),
+    proof: by(
+      'app/alerts/[id]/page.test.tsx',
+      'reads the account for the caller’s own seat, and draws the incident the id names',
+    ),
+  },
+  {
     path: 'apps/web/app/changes/page.tsx',
     v2: true,
     identity: 'signed-in seat, in its viewer account',
