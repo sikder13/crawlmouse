@@ -76,6 +76,17 @@ const nextConfig = {
     'puppeteer',
     'puppeteer-core',
     'playwright',
+    // Server-only packages the build need not read or minify: Node loads them at run time (S-755).
+    // Each is a direct dependency of this app, which is where the compiled server looks for it.
+    // @crawlmouse/engine cannot join them: it is TypeScript source, so it has to be transpiled, and
+    // Next refuses a package that is in both lists. cheerio and graphology are the engine's own
+    // dependencies and do not resolve from this app, so Next would bundle them even if listed.
+    '@pdf-lib/fontkit',
+    'inngest',
+    'jszip',
+    'pdf-lib',
+    'stripe',
+    'svix',
   ],
   webpack(config) {
     // Allow webpack to resolve TypeScript source files imported with .js extensions

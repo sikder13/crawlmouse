@@ -1,9 +1,11 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import config from '../next.config.mjs';
 
 /**
- * GUARD: no client component reaches the Inngest functions, the `inngest` package or a `node:` built-in.
+ * GUARD: no client component reaches the Inngest functions, a package `next.config` lists in
+ * `serverExternalPackages` (`inngest` is one) or a `node:` built-in.
  *
  * `next build` failed on #168 with `Reading from "node:async_hooks" is not handled by plugins`: a
  * client component (`PublicLink.tsx`) imported the site copy, the copy imported
@@ -21,8 +23,8 @@ import { describe, expect, it } from 'vitest';
  * That was added after the build failed again on the same class of path: `CheckEmailScreen.tsx`
  * imported one constant from `lib/v2/view/result.ts`, which reached `@crawlmouse/engine/v2/pipeline`
  * and from there `node:crypto`; with the package not followed, this guard was green.
- * What it does not see: an npm package's own imports (only `inngest` and `node:` are matched by
- * name), and an import that `next.config` aliases elsewhere.
+ * What it does not see: an npm package's own imports (the external packages and `node:` are matched
+ * by name), and an import that `next.config` aliases elsewhere.
  */
 
 const WEB = resolve(__dirname, '..');
@@ -96,9 +98,12 @@ function resolveSpec(from: string, spec: string): string | null {
   return null;
 }
 
-/** A package a client bundle cannot take: Inngest's, or a Node built-in (webpack has no `node:` scheme). */
+/** The packages next.config keeps out of the server bundles (S-755): server-only, so no client's. */
+const EXTERNAL = (config as { serverExternalPackages?: string[] }).serverExternalPackages ?? [];
+
+/** A package a client bundle does not take: an external one, or a Node built-in (webpack has no `node:` scheme). */
 const isServerPackage = (spec: string) =>
-  spec === 'inngest' || spec.startsWith('inngest/') || spec.startsWith('node:');
+  spec.startsWith('node:') || EXTERNAL.some((name) => spec === name || spec.startsWith(`${name}/`));
 
 /** A path from `start` to Inngest or a `node:` built-in, as the files it passes through, or null. */
 export function pathToServer(start: string): string[] | null {
