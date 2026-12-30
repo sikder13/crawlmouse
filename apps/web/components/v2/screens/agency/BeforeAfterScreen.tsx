@@ -14,7 +14,8 @@ import styles from './AgencyScreen.module.css';
 
 /**
  * One of the page's tables. A phone stacks each row, so a cell after the first carries its column's
- * name, drawn there only, unless its content says that name (`saysName`: the Proof link). The header
+ * name, drawn there only, unless it needs none (`saysName`: the Proof link says it, and the one
+ * check's result stands alone under what it measures). The header
  * row is what a screen reader reads, and the roles keep the rows read as a table.
  */
 function StackedTable({
@@ -104,7 +105,11 @@ export function BeforeAfterScreen({
           label={COPY.measures.label}
           columns={[
             { header: M.measure },
-            { header: measures.beforeLabel, numeric: true },
+            {
+              header: measures.beforeLabel,
+              numeric: true,
+              saysName: measures.afterLabel === null,
+            },
             ...(measures.afterLabel === null
               ? []
               : [
