@@ -37,6 +37,40 @@ describe('Final-Seg-Structure (Site structure), the bad site', () => {
   });
 });
 
+describe('the orphan table on a phone (#608)', () => {
+  const doc = new JSDOM(renderToStaticMarkup(segmentElement('structure', 'bad-site'))).window
+    .document;
+  const table = doc.querySelector('table[aria-label="Orphan pages"]')!;
+
+  it('names each value for its column beside it, and keeps the table’s roles', () => {
+    const headers = [...table.querySelectorAll('th')].map((th) => th.textContent);
+    const row = table.querySelector('tbody tr')!;
+    expect(row.getAttribute('role')).toBe('row');
+    const cells = [...row.querySelectorAll('td')];
+    expect(cells).toHaveLength(headers.length);
+    cells.slice(1).forEach((td, i) => {
+      const [name, value] = [...td.firstElementChild!.children];
+      expect(name!.className).toBe(own.cellName);
+      expect(name!.getAttribute('aria-hidden')).toBe('true');
+      expect(name!.textContent).toBe(headers[i + 1]);
+      expect(value!.textContent).not.toBe('');
+    });
+    expect(cells[2]!.lastElementChild!.lastElementChild!.textContent).toBe('sitemap.xml');
+  });
+
+  it('stacks a row’s cells at 760px and below, so no column runs past the card', () => {
+    expect(table.parentElement!.className.split(' ')).toContain(own.stacked);
+    const css = readFileSync(
+      join(WEB_ROOT, 'components/v2/screens/segment/StructureScreen.module.css'),
+      'utf8',
+    );
+    const phone = css.slice(css.indexOf('@media (max-width: 760px)'));
+    expect(phone).toMatch(
+      /\.stacked table tbody tr \{\s*display: grid;\s*grid-template-columns: minmax\(0, 1fr\);/,
+    );
+  });
+});
+
 describe.each(SEGMENT_VARIANTS)('Site structure, %s', (variant) => {
   const data = SEGMENT_PREVIEWS.structure(variant);
   const d = door(variant);

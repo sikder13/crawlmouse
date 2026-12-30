@@ -237,7 +237,7 @@ export const REPORTS_CHANGES: CopyChange[] = [
       ' Making new reports and raw-data exports is Pro; what is listed here stays downloadable.',
     rendered: '',
     source:
-      'Issue #653, item 4: a plan that makes reports and exports is not told which plan has them; the sentence stays on a plan without them (GATES `exports`)',
+      'CC-31 brief, D10: a gate’s line is written from GATES, so a plan whose `exports` gate is open has none; the sentence stays on a plan without it (issue #653, item 4)',
   },
   {
     screen: 'reports',
