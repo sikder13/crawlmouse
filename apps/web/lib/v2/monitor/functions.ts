@@ -30,6 +30,7 @@ import { duePage, sendSummary, type SummaryDeps } from './summary';
 import { supabaseSummaryStore } from './summary-store';
 import { unsubscribeLinks } from '../mail/links';
 import {
+  createDeployLookFn,
   createPagesLookFn,
   createRobotsReadFn,
   createRobotsTickFn,
@@ -37,7 +38,8 @@ import {
 } from '../../../../../inngest/looks';
 import { createWebhookRetryFn } from '../../../../../inngest/webhook';
 import { monitoringEngine, webhooksAndDeployHooks } from '../sprint-flags';
-import { manualLookDepsOver, pagesDeps, robotsDeps } from './look-wiring';
+import { makeDeployLook } from './deploy-look';
+import { deployLookDeps, manualLookDepsOver, pagesDeps, robotsDeps } from './look-wiring';
 import { retryWebhook } from './webhook';
 import { webhookDeps } from './webhook-wiring';
 import type { ManualLookDeps } from './manual-look';
@@ -125,6 +127,7 @@ export const manualLookDeps = (env: Env = process.env): ManualLookDeps =>
 /**
  * Issue #641: the hourly robots.txt tick and read, and the watched pages' look. None while
  * V2_MONITORING_ENGINE is off; in preview they are registered, and look at the lab accounts' sites.
+ * Issue #763's deploy look is a fourth while V2_WEBHOOKS_AND_DEPLOY_HOOKS is not off as well.
  */
 export function lookFunctions(env: Env = process.env): InngestFunction.Like[] {
   if (monitoringEngine(env) === 'off') return [];
@@ -142,6 +145,14 @@ export function lookFunctions(env: Env = process.env): InngestFunction.Like[] {
       pagesResult: (siteId, lookId, batchId, last) =>
         pages().pagesResult(siteId, lookId, batchId, last),
     }),
+    ...(webhooksAndDeployHooks(env) === 'off'
+      ? []
+      : [
+          createDeployLookFn({
+            deployLook: (siteId, deployRef, at) =>
+              makeDeployLook(deployLookDeps(env, serviceClient(env)), siteId, deployRef, at),
+          }),
+        ]),
   ];
 }
 

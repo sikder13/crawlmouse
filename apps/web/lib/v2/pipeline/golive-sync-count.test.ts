@@ -115,10 +115,35 @@ describe('the webhook switch', () => {
     30_000,
   );
 
-  it('makes 46 functions 47 alone, and 50 with the monitoring engine', () => {
+  it('makes 46 functions 47 alone, and 51 with the monitoring engine', () => {
     expect(syncedWithSprint(5, ['V2_WEBHOOKS_AND_DEPLOY_HOOKS'])).toBe(47);
-    expect(syncedWithSprint(5, ['V2_MONITORING_ENGINE', 'V2_WEBHOOKS_AND_DEPLOY_HOOKS'])).toBe(50);
+    expect(syncedWithSprint(5, ['V2_MONITORING_ENGINE', 'V2_WEBHOOKS_AND_DEPLOY_HOOKS'])).toBe(51);
   });
+
+  // Issue #763: the deploy look is registered while both switches are on or in preview.
+  it.each([
+    ['1', '1', true],
+    ['preview', 'preview', true],
+    ['1', '', false],
+    ['', '1', false],
+  ] as const)(
+    'with V2_MONITORING_ENGINE=%j and V2_WEBHOOKS_AND_DEPLOY_HOOKS=%j, the deploy look registered is %j',
+    async (engine, hooks, is) => {
+      for (const flag of FLAGS) vi.stubEnv(flag, '1');
+      vi.stubEnv('V2_MONITORING_ENGINE', engine);
+      vi.stubEnv('V2_WEBHOOKS_AND_DEPLOY_HOOKS', hooks);
+      vi.resetModules();
+      const { inngestFunctions } = await import('./functions');
+      const synced = configsOf(inngestFunctions(process.env)).map((c) => c.id);
+      expect(synced.includes('crawlmouse-crawlmouse.look.deploy')).toBe(is);
+      const sprint = [
+        ...(engine ? (['V2_MONITORING_ENGINE'] as const) : []),
+        ...(hooks ? (['V2_WEBHOOKS_AND_DEPLOY_HOOKS'] as const) : []),
+      ];
+      expect(synced.length).toBe(syncedWithSprint(5, sprint));
+    },
+    30_000,
+  );
 });
 
 // CC-GL D2 put the removed-site purge in the expiry's run as a step, not a function of its own. The

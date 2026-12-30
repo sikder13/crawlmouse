@@ -2,7 +2,7 @@
  * The look store (issue #641): `public.looks`, over the service-role client. A look is one reading of a
  * site that is not a check: it makes no `checks` row.
  *
- * A daily or manual look is opened before its work starts, as `failed` with the reason
+ * A daily, manual or deploy look is opened before its work starts, as `failed` with the reason
  * `not_finished`, and settled when the work ends, so a look whose run died says so instead of reading
  * as unchanged. `settle` never takes `changed` back: the watched pages and the crawler tests of one
  * daily look settle the same row, in either order.
@@ -23,7 +23,7 @@ export type LookResult =
   | { outcome: 'unchanged' | 'changed' }
   | { outcome: 'failed' | 'refused'; reason: string };
 
-/** What a daily or manual look is stored as until it is settled. */
+/** What a daily, manual or deploy look is stored as until it is settled. */
 export const NOT_FINISHED = { outcome: 'failed', reason: 'not_finished' } as const;
 
 const REASON = /^[a-z0-9_]{1,40}$/;
@@ -87,10 +87,15 @@ export interface LookStore {
     readCount: number,
     next: Omit<RobotsDay, 'id' | 'readCount'>,
   ): Promise<void>;
-  /** A finished deploy look. */
+  /** The site's deploy looks started at `since` or later. */
+  deployLooks(
+    siteId: string,
+    since: string,
+  ): Promise<{ id: string; deployRef: string | null; startedAt: string }[]>;
+  /** A deploy look. */
   insertDeploy(row: {
     siteId: string;
-    deployRef: string;
+    deployRef: string | null;
     checkId: string | null;
     startedAt: string;
     finishedAt: string;
@@ -278,6 +283,21 @@ export function supabaseLookStore(sb: SupabaseClient): LookStore {
       if ((data as unknown[]).length === 0) {
         throw new Error('look store: counting a robots.txt read: another read counted first');
       }
+    },
+
+    async deployLooks(siteId, since) {
+      const { data, error } = await sb
+        .from('looks')
+        .select('id, deploy_ref, started_at')
+        .eq('site_id', siteId)
+        .eq('kind', 'deploy_look')
+        .gte('started_at', since);
+      check('reading deploy looks', error);
+      return (data as Record<string, unknown>[]).map((r) => ({
+        id: r.id as string,
+        deployRef: r.deploy_ref as string | null,
+        startedAt: new Date(r.started_at as string).toISOString(),
+      }));
     },
 
     insertDeploy: async (d) =>

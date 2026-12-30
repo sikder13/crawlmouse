@@ -12,9 +12,9 @@ import { WorkerError } from '../../worker-client/types';
 import { changeFromRow } from '../pipeline/rows';
 import { readEvents } from '../record/read-events';
 import { recordEvent, type LookEvent } from '../record/record-event';
-import { writeDeployLook } from './deploy-look';
+import { makeDeployLook, writeDeployLook, type DeployLookDeps } from './deploy-look';
 import { supabaseLookStore } from './look-store';
-import { engineOn } from './look-wiring';
+import { deployLookDeps, engineOn } from './look-wiring';
 import { MANUAL_LOOKS_PER_DAY, startManualLook, type ManualLookDeps } from './manual-look';
 import { robotsWork, type RobotsDeps, type RobotsRequested } from './robots-functions';
 import { supabaseSentinelStore } from './sentinel-store';
@@ -854,6 +854,159 @@ describe("the watched pages' look", () => {
     // The crawler tests end after it, and do not take the change back.
     await store.settle(id, { outcome: 'unchanged' }, at);
     expect(await w.looks('daily_look')).toMatchObject([{ outcome: 'changed' }]);
+  });
+});
+
+describe('making the deploy look (issue #763)', () => {
+  const OPEN = 'User-agent: *\nDisallow: /cart\n';
+  const CLOSED = 'User-agent: *\nDisallow: /\n';
+  const AT = '2026-12-01T10:36:00.000Z';
+  let robots: { status: number; body?: string };
+  let asked: number;
+  let sent: unknown[];
+  beforeEach(() => {
+    robots = { status: 200, body: OPEN };
+    asked = 0;
+    sent = [];
+  });
+  const fetch = (async () => {
+    asked += 1;
+    return { body: '', ...robots };
+  }) as unknown as typeof safeFetch;
+  const make = (ref: string | null = 'dpl_1', at = AT, over: Partial<DeployLookDeps> = {}) =>
+    makeDeployLook(
+      {
+        ...gate(),
+        fetch,
+        pages: supabaseWatchedPages(w.sb),
+        send: async (e) => void sent.push(e),
+        ...over,
+      },
+      w.siteId,
+      ref,
+      at,
+    );
+  const hourly = () =>
+    robotsWork({ ...gate(), fetch, send: async () => undefined }).robotsRead(
+      w.siteId,
+      '2026-12-01T10:00:00.000Z',
+    );
+
+  it('reads robots.txt into one row, and records its change as the deploy look’s', async () => {
+    await hourly();
+    robots = { status: 200, body: CLOSED };
+    const out = await make();
+    const looks = await w.looks('deploy_look');
+    expect(looks).toMatchObject([{ deploy_ref: 'dpl_1', outcome: 'changed', reason: null }]);
+    expect(out).toEqual({ lookId: looks[0]!.id });
+    expect(await w.changes()).toMatchObject([{ source: 'deploy_look', look_id: looks[0]!.id }]);
+    await changesAreRecorded();
+    expect(await w.rows(`select id from public.checks`)).toEqual([]);
+  });
+
+  it('ends unchanged, or with the reason robots.txt was not read', async () => {
+    await make();
+    robots = { status: 503 };
+    await make(null, '2026-12-01T10:37:00.000Z');
+    expect(await w.looks('deploy_look')).toMatchObject([
+      { outcome: 'unchanged', reason: null },
+      { deploy_ref: null, outcome: 'failed', reason: 'http_503' },
+    ]);
+  });
+
+  it('asks for the watched pages, which settle the row and record under it', async () => {
+    const page = await w.watch('/pricing');
+    const state = { status: 200, words: 300, crawlers: {} };
+    await supabaseWatchedPages(w.sb).save(page, state, AT, false);
+    const { lookId } = (await make()) as { lookId: string };
+    expect(sent).toEqual([
+      {
+        id: `look-pages:${lookId}`,
+        name: 'look.pages.requested',
+        data: { siteId: w.siteId, lookId },
+      },
+    ]);
+    expect(await w.looks('deploy_look')).toMatchObject([{ reason: 'not_finished' }]);
+    let raw_status = 200;
+    const worker = {
+      pollBatch: async () => ({
+        status: 'done',
+        result: {
+          kind: 'access',
+          access_tests: [
+            {
+              identity_role: 'control',
+              ua: null,
+              page_url: `https://${HOST}/pricing`,
+              verdict: 'allowed',
+              raw_status,
+              word_count: 300,
+            },
+          ],
+        },
+      }),
+    } as unknown as WorkerClient;
+    const read = () =>
+      pagesWork({
+        ...gate(),
+        pages: supabaseWatchedPages(w.sb),
+        worker: () => worker,
+        nonce: () => 'n'.repeat(32),
+      }).pagesResult(w.siteId, lookId, 'b:0', true);
+    await read();
+    expect(await w.looks('deploy_look')).toMatchObject([{ outcome: 'unchanged', reason: null }]);
+    raw_status = 404;
+    await read();
+    expect(await w.looks('deploy_look')).toMatchObject([{ outcome: 'changed' }]);
+    expect(await w.changes()).toMatchObject([{ source: 'deploy_look', look_id: lookId }]);
+  });
+
+  it('goes on with its own row when the step is tried again', async () => {
+    await w.watch('/');
+    const down = async () => {
+      throw new Error('inngest down');
+    };
+    await expect(make('dpl_1', AT, { send: down })).rejects.toThrow('inngest down');
+    const [row] = await w.looks('deploy_look');
+    expect(await make()).toEqual({ lookId: row!.id });
+    expect(await w.looks('deploy_look')).toHaveLength(1);
+  });
+
+  it('looks once at a deploy another event named within ten minutes, and again after', async () => {
+    await make('dpl_1');
+    await make('dpl_2', '2026-12-01T10:36:30.000Z');
+    expect(await make('dpl_1', '2026-12-01T10:46:00.000Z')).toEqual({ skip: 'already_looked' });
+    expect(await w.looks('deploy_look')).toHaveLength(2);
+    expect(await make('dpl_1', '2026-12-01T10:46:00.001Z')).toMatchObject({
+      lookId: expect.any(String),
+    });
+  });
+
+  it('makes none while off, paused, over the ceiling, or for a site no longer watched', async () => {
+    expect(await make('d', AT, { paused: () => true })).toEqual({ skip: 'crawl_paused' });
+    expect(await make('d', AT, { on: async () => false })).toEqual({ skip: 'not_watched' });
+    expect(await make('d', AT, { global: async () => false })).toEqual({ skip: 'capacity' });
+    await w.tier('free');
+    expect(await make()).toEqual({ skip: 'not_watched' });
+    await w.tier('pro');
+    await w.rows(`update public.sites set removed_at = now() where id = $1`, [w.siteId]);
+    expect(await make()).toEqual({ skip: 'not_watched' });
+    expect(asked).toBe(0);
+    expect(await w.looks('deploy_look')).toEqual([]);
+  });
+
+  it('is on for an account only where both switches are', async () => {
+    const on = (env: Record<string, string>) => deployLookDeps(env, w.sb).on(w.accountId);
+    const preview = {
+      V2_MONITORING_ENGINE: 'preview',
+      V2_WEBHOOKS_AND_DEPLOY_HOOKS: 'preview',
+    };
+    expect(await on({ V2_MONITORING_ENGINE: '1' })).toBe(false);
+    expect(await on({ V2_WEBHOOKS_AND_DEPLOY_HOOKS: '1' })).toBe(false);
+    expect(await on({ V2_MONITORING_ENGINE: '1', V2_WEBHOOKS_AND_DEPLOY_HOOKS: '1' })).toBe(true);
+    expect(await on(preview)).toBe(false);
+    expect(await on({ ...preview, V2_SPRINT_PREVIEW_USERS: 'owner@example.test' })).toBe(false);
+    expect(await on({ ...preview, V2_SPRINT_PREVIEW_USERS: w.userId })).toBe(true);
   });
 });
 

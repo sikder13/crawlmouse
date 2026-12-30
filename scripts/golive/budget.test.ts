@@ -175,7 +175,7 @@ describe('the function rows against the code', () => {
     'inngest/ledger.ts': 2, // 39 49 (CC-41)
     'inngest/competitors.ts': 6, // 77 86 92 104 106 112 (row 18)
     'inngest/sentinel.ts': 7, // 63 82 86 92 93 108 112 (row 23)
-    'inngest/looks.ts': 5, // 58 75 87 92 94 (issue #641)
+    'inngest/looks.ts': 7, // 62 79 91 96 98 (issue #641), 131 132 (issue #763)
     'inngest/webhook.ts': 2, // 26 27 (issue #659)
     'inngest/renewal-reminder.ts': 3, // now, due, send (S-644)
   };
