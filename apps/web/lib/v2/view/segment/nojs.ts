@@ -101,7 +101,11 @@ function browserNoteOf(renderedWords: number): string {
  * crawler `ua`) and the rendering browser's. With the control's alone, the browser side is said
  * from the page's rendered count; with no control, there is nothing to show.
  */
-function evidenceOf(tests: readonly AccessTest[], page: PageResult): NoJsEvidence | null {
+function evidenceOf(
+  tests: readonly AccessTest[],
+  page: PageResult,
+  zone?: string,
+): NoJsEvidence | null {
   const url = page.url;
   const control = tests.find(
     (t) =>
@@ -119,7 +123,7 @@ function evidenceOf(tests: readonly AccessTest[], page: PageResult): NoJsEvidenc
       .filter((x) => x !== null)
       .join('\n\n');
   return {
-    title: `Evidence · ${pathOf(url)} · ${timeOfDay((render ?? control).tested_at)}`,
+    title: `Evidence · ${pathOf(url)} · ${timeOfDay((render ?? control).tested_at, zone)}`,
     caption: render
       ? 'left, what the server sent · right, what a browser shows after scripts run'
       : 'left, what the server sent · right, what the audit kept of what a browser shows',
@@ -154,7 +158,12 @@ function headline(check: Check, rows: readonly PageResult[]) {
   return { pill, title: withoutJsTitle(check, rows) };
 }
 
-function body(check: Check, known: string[] | null, rows: readonly PageResult[]): string {
+function body(
+  check: Check,
+  known: string[] | null,
+  rows: readonly PageResult[],
+  zone?: string,
+): string {
   const thin = known ?? [];
   const ai = check.crawlers.filter(isAi);
   const readers = ai.filter((c) => isAllowed(c.verdict)).map((c) => c.ua);
@@ -201,7 +210,7 @@ function body(check: Check, known: string[] | null, rows: readonly PageResult[])
       `${percent(check.without_js!.site_text_share)}% of what a browser shows is there before scripts run.`,
     );
   }
-  if (check.tested_at) parts.push(`Measured ${testedAt(check.tested_at)}.`);
+  if (check.tested_at) parts.push(`Measured ${testedAt(check.tested_at, zone)}.`);
   if (cutShort(check)) parts.push(pagesReadSentence(check));
   return parts.join(' ');
 }
@@ -327,7 +336,7 @@ export function nojsView(d: ViewDataset, checkId: string, options: SegmentOption
       share: `${percent(w.text_share)}%`,
       percent: percent(w.text_share),
       status: STATUS[w.state],
-      evidence: evidenceOf(tests, p),
+      evidence: evidenceOf(tests, p, options.zone),
     };
   });
   const featured =
@@ -353,7 +362,7 @@ export function nojsView(d: ViewDataset, checkId: string, options: SegmentOption
     frame,
     headline: {
       ...headline(check, measured),
-      body: body(check, known, measured),
+      body: body(check, known, measured, options.zone),
     },
     tiles: [
       {

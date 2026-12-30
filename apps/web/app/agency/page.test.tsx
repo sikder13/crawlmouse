@@ -48,7 +48,7 @@ vi.mock('@/lib/supabase/admin', () => ({ supabaseAdmin: () => adminOver(h.db) })
 
 import { AccountStateScreen } from '@/components/v2/screens/account/AccountStateScreen';
 import { MatrixScreen } from '@/components/v2/screens/agency/MatrixScreen';
-import AgencyPage from './page';
+import AgencyPage, { generateMetadata } from './page';
 
 let w: ScopeWorld;
 
@@ -90,12 +90,32 @@ const matrixOf = async (p: Person, chosen: string | null = null) => {
 };
 
 describe('/agency', () => {
-  it('has a document title of its own, and stays out of search results', async () => {
-    const { metadata } = await import('./page');
-    expect(metadata).toEqual({
-      title: 'Clients',
+  describe('its document title', () => {
+    const metadata = (p: Person | null, search: Record<string, string> = {}) => {
+      vi.stubEnv('V2_CHECKS_PUBLIC', '1');
+      h.user = p && { id: p.id, email: p.email };
+      return generateMetadata({ searchParams: Promise.resolve(search) });
+    };
+    const titled = (title: string) => ({
+      title,
       robots: { index: false, follow: false },
       alternates: { canonical: null },
+    });
+
+    it('is Clients with V2_AGENCY_TODAY off, and stays out of search results', async () => {
+      expect(await metadata(w.owner)).toEqual(titled('Clients'));
+      expect(await metadata(w.owner, { view: 'clients' })).toEqual(titled('Clients'));
+      expect(await metadata(null)).toEqual(titled('Clients'));
+    });
+
+    it('is Today where the board shows, and Clients where the matrix or the gate does', async () => {
+      vi.stubEnv('V2_AGENCY_TODAY', '1');
+      expect(await metadata(w.owner)).toEqual(titled('Today'));
+      expect(await metadata(w.owner, { view: 'clients' })).toEqual(titled('Clients'));
+      // A refused form is answered on the matrix.
+      expect(await metadata(w.owner, { notice: 'site_exists' })).toEqual(titled('Clients'));
+      expect(await metadata(w.stranger)).toEqual(titled('Clients'));
+      expect(await metadata(null)).toEqual(titled('Clients'));
     });
   });
 

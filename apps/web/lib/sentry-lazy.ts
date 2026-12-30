@@ -8,6 +8,7 @@
  * With no DSN (local, CI builds) nothing is fetched.
  */
 import type * as SentryModule from '@sentry/nextjs';
+import { digestOf } from './error-digest';
 
 type Sentry = typeof SentryModule;
 type SentryOptions = NonNullable<Parameters<Sentry['init']>[0]>;
@@ -50,10 +51,16 @@ export function loadSentry(): Promise<Sentry> | null {
 }
 
 /**
- * Reports an error, loading the SDK if it has not loaded, and answers with the event's id. Null when
- * there is no DSN or the SDK could not load: there is then no event to refer to.
+ * Reports an error, loading the SDK if it has not loaded, and answers with its reference: the event's
+ * id. Null when there is no DSN or the SDK could not load: there is then no event to refer to.
+ *
+ * An error with a digest was thrown on the server, which has reported it under that digest
+ * (lib/server-render-report.ts); the browser holds only a stand-in without its message. It is not
+ * sent a second time, and its reference is the digest (S-653).
  */
 export async function reportToSentry(error: unknown): Promise<string | null> {
+  const digest = digestOf(error);
+  if (digest !== null) return options?.dsn ? digest : null;
   try {
     const sdk = await loadSentry();
     if (!sdk) return null;

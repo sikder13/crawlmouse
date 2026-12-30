@@ -151,6 +151,41 @@ describe('the expired screen reads the real retention', () => {
   });
 });
 
+describe('the times of a stopped check are in the reader’s zone, every one of them (#653)', () => {
+  const INDY = 'America/Indiana/Indianapolis';
+  const times = (read: CheckRead, zone: string | null) =>
+    words(renderToStaticMarkup(CheckPage({ read, now: NOW, zone }) as ReactElement)).match(
+      /(?:\d+ \w{3} \d{4}, )?(?<!\d)\d{2}:\d{2}(?: [A-Z]{3})?/g,
+    );
+
+  it.each([
+    ['paused', deferred(), ['12:40 EST'], ['17:40 UTC']],
+    ['failed', failed, ['9 Dec 2026, 12:12 EST'], ['9 Dec 2026, 17:12 UTC']],
+    [
+      'failed, every page refused',
+      { ...failed, reason: 'nothing_read', answered: [{ status: 403, pages: 3 }] } as CheckRead,
+      ['9 Dec 2026, 12:12 EST'],
+      ['9 Dec 2026, 17:12 UTC'],
+    ],
+    [
+      'expired',
+      expired('2026-12-08T03:05:00Z'),
+      ['7 Dec 2026, 22:05 EST', '9 Dec 2026, 09:05 EST'],
+      ['8 Dec 2026, 03:05 UTC', '9 Dec 2026, 14:05 UTC'],
+    ],
+    ['expired, never graded', expired(null), ['9 Dec 2026, 09:05 EST'], ['9 Dec 2026, 14:05 UTC']],
+  ] as const)('%s', (_, read, signedIn, signedOut) => {
+    expect(times(read, INDY)).toEqual(signedIn);
+    expect(times(read, null)).toEqual(signedOut);
+  });
+
+  it('names daylight time on a summer date', () => {
+    expect(times({ ...failed, failedAt: '2026-07-09T17:12:00Z' }, INDY)).toEqual([
+      '9 Jul 2026, 13:12 EDT',
+    ]);
+  });
+});
+
 describe('the page of a check that is not running and has no result', () => {
   it.each([
     ['paused', deferred()],

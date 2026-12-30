@@ -206,6 +206,28 @@ describe('the browser’s Sentry', () => {
     expect(await s.reportToSentry(new Error('x'))).toBe('event-id');
   });
 
+  // S-653: the server has reported it, under the digest (lib/server-render-report.ts).
+  it('an error the server threw is not sent again; its reference is its digest', async () => {
+    const s = await fresh();
+    s.configureSentry({ dsn: DSN });
+    s.startSentryWhenIdle(window);
+    const stand = (digest: string) => Object.assign(new Error('omitted in production'), { digest });
+    expect(await s.reportToSentry(stand('2384917703'))).toBe('2384917703');
+    // Next's own error code, which the server's copy of the digest does not have.
+    expect(await s.reportToSentry(stand('2384917703@E394'))).toBe('2384917703');
+    await settle();
+    expect(h.calls).toEqual([]);
+    expect(h.fetched).toBe(0);
+    expect(await s.reportToSentry(stand(''))).toBe('event-id');
+  });
+
+  it('with no DSN an error the server threw has no reference either', async () => {
+    const s = await fresh();
+    s.configureSentry({ dsn: undefined });
+    const error = Object.assign(new Error('x'), { digest: '2384917703' });
+    expect(await s.reportToSentry(error)).toBeNull();
+  });
+
   it('one error object reported twice is one report, with one id', async () => {
     const s = await fresh();
     s.configureSentry({ dsn: DSN });

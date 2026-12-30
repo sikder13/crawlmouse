@@ -26,7 +26,7 @@ vi.mock('../../supabase/server', () => ({
 }));
 vi.mock('../../supabase/admin', () => ({ supabaseAdmin: () => db({ users: null }) }));
 
-const { seatThemeFor, sessionTheme } = await import('./session-theme');
+const { seatFor, seatThemeFor, sessionSeat, sessionTheme } = await import('./session-theme');
 
 function seat(account_id: string, theme: string, role = 'developer') {
   return { id: `s-${account_id}`, account_id, role, theme };
@@ -102,6 +102,41 @@ describe('seatThemeFor', () => {
 
   it('answers null on rows that do not parse', async () => {
     expect(await seatThemeFor(deps({ seats: [seat('a1', 'sepia')] }), 'u1', null)).toBeNull();
+  });
+});
+
+describe('the zone read with the seat (#653)', () => {
+  const zoned = (account_id: string, accounts: unknown) => ({
+    ...seat(account_id, 'dark'),
+    accounts,
+  });
+  const zoneOf = async (accounts: unknown) =>
+    seatFor(deps({ seats: [zoned('a1', accounts)] }), 'u1', null);
+
+  it('is the zone of the account the chosen seat is on', async () => {
+    const seats = [
+      zoned('a1', { timezone: 'Europe/Berlin' }),
+      zoned('a2', { timezone: 'America/Indiana/Indianapolis' }),
+    ];
+    const d = deps({ seats }, { users: { default_account_id: 'a1' } });
+    expect((await seatFor(d, 'u1', 'a2')).zone).toBe('America/Indiana/Indianapolis');
+    expect((await seatFor(d, 'u1', null)).zone).toBe('Europe/Berlin');
+  });
+
+  it('is UTC for a name the runtime does not know, as the viewer’s is', async () => {
+    expect((await zoneOf({ timezone: 'Mars/Olympus' })).zone).toBe('UTC');
+  });
+
+  it.each([[null], [undefined], [[]], [{ timezone: 5 }]])(
+    'is null, with the theme kept, when the account reads as %j',
+    async (accounts) => {
+      expect(await zoneOf(accounts)).toEqual({ theme: 'dark', zone: null });
+    },
+  );
+
+  it('is null, with no theme, for a session that cannot be read', async () => {
+    env.getUserThrows = true;
+    expect(await sessionSeat()).toEqual({ theme: null, zone: null });
   });
 });
 

@@ -14,7 +14,7 @@ import shared from '../account/AccountScreen.module.css';
 import styles from './ChangesLogScreen.module.css';
 
 /** One filter: its name, then its choices as chips that are links, the one in force marked. */
-function FilterGroup({ name, links }: { name: string; links: FilterLinkView[] }) {
+export function FilterGroup({ name, links }: { name: string; links: FilterLinkView[] }) {
   return (
     <ul className={styles.group} aria-label={name}>
       <li className={styles.groupName} aria-hidden="true">

@@ -13,7 +13,8 @@ export const dynamic = 'force-dynamic';
  * A fix's state after Mark done (note 023), which the fix page reads when the mark is made and again
  * while its re-check runs: a 404 with V2_CHECKS_PUBLIC unset, for a fix that is not the caller's and
  * for no such fix; 402 `fixesVisible` for a fix the tier does not see. `?check=` names the audit the
- * page shows, whose run gives the re-check's time (lib/v2/account/fixes.ts `fixState`).
+ * page shows, whose run gives the re-check's time, and `?zone=` the time zone the page
+ * shows its times in (lib/v2/account/fixes.ts `fixState`).
  */
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   if (!checksPublicEnabled()) return notFound();
@@ -28,7 +29,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   if (error) throw new Error(`is_member_for_fix failed: ${error.message}`);
   if (member !== true) return notFound();
 
-  const check = new URL(req.url).searchParams.get('check');
+  const query = new URL(req.url).searchParams;
+  const check = query.get('check');
   return fixState(
     {
       session: sb,
@@ -38,5 +40,6 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     },
     { fixId: id, userId: user.id },
     check !== null && isId(check) ? check : null,
+    query.get('zone'),
   );
 }

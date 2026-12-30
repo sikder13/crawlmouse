@@ -147,6 +147,8 @@ import {
   removeSeat,
   type Person,
 } from '@/lib/v2/account/sites-test-support';
+import { sessionCrawlReader } from '@/lib/v2/account/crawl-crumb';
+import { sessionSeat } from '@/lib/v2/account/session-theme';
 import { loadViewer } from '@/lib/v2/account/viewer';
 import { pageVantage, persistBuiltCheck } from '@/lib/v2/pipeline/persist';
 import { pglitePersistDb, seedRunningCheck } from '@/lib/v2/pipeline/test-support/pglite';
@@ -279,6 +281,53 @@ describe('one request, one session read and one viewer read', () => {
       expect(summary((await request(ann, render)).sent).calls).toBe(calls);
     },
   );
+
+  // The running audit's page (/audit/[id]/overview) reads its crumb and its times' zone from the
+  // viewer: the zone sends no call of its own (#653).
+  it('the running audit’s reader sends what reading the viewer sends, and no more', async () => {
+    await db.query('update accounts set timezone = $1 where id = $2', [
+      'America/Indiana/Indianapolis',
+      ann.accountId,
+    ]);
+    const { out, sent } = await request(ann, sessionCrawlReader);
+    expect(out.zone).toBe('America/Indiana/Indianapolis');
+    expect(sent).toEqual((await request(ann, loadViewer)).sent);
+    const both = await request(ann, () => Promise.all([sessionCrawlReader(), loadViewer()]));
+    expect(both.sent).toHaveLength(sent.length);
+    const signedOut = await request(null, sessionCrawlReader);
+    expect(signedOut.out.zone).toBeNull();
+    expect(signedOut.sent.map((s) => s.name)).toEqual(['getUser']);
+  });
+
+  // A graded audit's segment, map and fix pages take their times' zone from the read of the seats
+  // that their theme comes from: the session and that one call, as before the zone (#653).
+  it('the graded audit’s pages read the zone in the seat’s own call, and it is the viewer’s', async () => {
+    const zoneOf = (id: string, zone: string) =>
+      db.query('update accounts set timezone = $1 where id = $2', [zone, id]);
+    await zoneOf(ann.accountId, 'America/Indiana/Indianapolis');
+    const { out, sent } = await request(ann, sessionSeat);
+    expect(out).toEqual({ theme: 'system', zone: 'America/Indiana/Indianapolis' });
+    expect(sent).toEqual([
+      { name: 'getUser', round: 1 },
+      { name: 'seats', round: 2 },
+    ]);
+    const signedOut = await request(null, sessionSeat);
+    expect(signedOut.out).toEqual({ theme: null, zone: null });
+    expect(signedOut.sent.map((s) => s.name)).toEqual(['getUser']);
+
+    // On two accounts, each choice reads the zone the running audit reads.
+    const fay = await person(db, 'fay');
+    await addSeat(db, ann.accountId, fay, 'developer');
+    await zoneOf(fay.accountId, 'Europe/Berlin');
+    for (const [chosen, zone] of [
+      [null, 'Europe/Berlin'],
+      [ann.accountId, 'America/Indiana/Indianapolis'],
+      [ben.accountId, 'Europe/Berlin'],
+    ] as const) {
+      expect((await request(fay, sessionSeat, chosen)).out.zone, String(chosen)).toBe(zone);
+      expect((await request(fay, sessionCrawlReader, chosen)).out.zone, String(chosen)).toBe(zone);
+    }
+  });
 
   it('the shell of /alerts reads the entitlement and the switcher list in one round', async () => {
     const { sent } = await request(ann, alertsShell);

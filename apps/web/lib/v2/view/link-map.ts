@@ -16,7 +16,7 @@ import { noPageServed } from './no-fix-card';
 import { noFixWords, sectionMeasured } from './section-measured';
 import type { Check, CrawlerResult, FixtureDataset, PageResult } from '@crawlmouse/types/v2';
 import { findCheck, fixesShownAt, siteOf } from '../fixtures';
-import { dayTimeUtc, percent } from '../format';
+import { dayTimeZoned, percent } from '../format';
 import { hubsAndNeighbours, layoutMap, nodeRadius, type LayoutNode } from '../map-layout';
 import { count, plural } from '../words';
 import { type FixHrefs } from './fix';
@@ -45,6 +45,8 @@ export interface LinkMapOptions {
   drawing?: MapDrawing;
   /** The reader's plan: Free opens the free fixes (free-fixes.ts), Pro opens every live fix. */
   plan?: FixPlan;
+  /** The time zone every time on the page is in, the reader's account's (#653). Omitted, UTC. */
+  zone?: string;
 }
 
 export interface MapNodeView {
@@ -384,6 +386,7 @@ export function linkMapView(
     generated,
     drawing: stored,
     plan,
+    zone = 'UTC',
   }: LinkMapOptions,
 ): LinkMapView {
   const check = findCheck(d, checkId);
@@ -547,7 +550,7 @@ export function linkMapView(
         : `A generated graph of ${count(nodes.length)} pages for the performance test, drawn ${nodes.length > EXPLORER_SVG_MAX ? 'on a canvas' : 'as SVG'}. It is not an audit, so no page has a record. ${select}`;
 
   const keptUntil = keptUntilOf(d, check, asFirstSeen);
-  const kept = keptUntil === null ? null : dayTimeUtc(keptUntil);
+  const kept = keptUntil === null ? null : dayTimeZoned(keptUntil, zone);
   // The Structure page's own counts (segment/fixes.ts `sectionFixes`): the map lists none of them.
   const structureFixes = live.filter((f) => f.section === 'structure');
   const open = structureFixes.filter((f) => opened.has(f.id)).length;

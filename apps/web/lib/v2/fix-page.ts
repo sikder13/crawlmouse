@@ -37,3 +37,18 @@ export function fixPageOf(query: Readonly<Record<string, string | string[] | und
 /** `page`, or 1 when a site of `live` fixes has no such page. */
 export const pageShown = (page: number, live: number): number =>
   fixesBefore(page) < live ? page : 1;
+
+/** How many pages `total` fixes fill, one at least. */
+export const pagesOf = (total: number): number => Math.max(1, Math.ceil(total / FIXES_PER_PAGE));
+
+/** `page`, or the last page when a list of `total` has no such page. */
+export const pageWithin = (page: number, total: number): number => Math.min(page, pagesOf(total));
+
+/** The states an open finding can be in, in the order the filter lists them. */
+export const OPEN_STATES = ['open', 'reopened', 'marked_done', 'unable_to_verify'] as const;
+export type OpenState = (typeof OPEN_STATES)[number];
+
+/** The state an address asks for with `?state=`: null, every state, when it names none of them. */
+export const openStateOf = (
+  query: Readonly<Record<string, string | string[] | undefined>>,
+): OpenState | null => OPEN_STATES.find((s) => s === query.state) ?? null;

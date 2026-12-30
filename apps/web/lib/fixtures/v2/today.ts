@@ -1,8 +1,8 @@
 /**
  * The Today board's fixture (issue #647): the board's twelve example clients. The first four rows and
  * the counts are the board's own; it names no host for the eight unchanged rows, so those hosts and
- * the day each last changed are stand-ins. Read by the previews and, with V2_AGENCY_TODAY on, by
- * /agency until the look and incident records are wired. The times are the board's on the clock of the
+ * the day each last changed are stand-ins. Read by the previews and the tests; /agency reads the
+ * account's own records (`lib/v2/monitor/today-store.ts`). The times are the board's on the clock of the
  * previews' account (Indiana, EST); each page prints them in its own account's zone.
  */
 import type { TodayClient } from '../../v2/view/agency-today';

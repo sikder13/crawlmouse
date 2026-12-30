@@ -123,7 +123,7 @@ const PROOFS: readonly Omit<ProofRecord, 'zone'>[] = [
   november(
     'example-outfitter-november',
     DECEMBER.host,
-    DECEMBER.pages.total,
+    DECEMBER.pages!.total,
     DECEMBER.audits[0]!,
     '2026-11-30T08:00:00-05:00',
   ),

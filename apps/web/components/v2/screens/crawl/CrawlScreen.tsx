@@ -17,6 +17,7 @@ import { HeaderSlot } from '../../HeaderSlot';
 import { PageShell } from '../../PageShell';
 import { CLOSED_FOOTER_GATES } from '../../footer-links';
 import { RunMap } from '../../map/RunMap';
+import { weekdayDateTimeZoned } from '../../../../lib/v2/format';
 import type { Point } from '../../../../lib/v2/map-layout';
 import { ANONYMOUS_EXPIRY_HOURS } from '../../../../lib/v2/pipeline/anonymous-expiry';
 import type { Playable } from '../../../../lib/v2/player';
@@ -96,6 +97,8 @@ export interface LiveControls {
   gradeHref?: string;
   /** When the check started, from its row: the credit line under the map names it. */
   startedAt?: string | null;
+  /** The time zone of the reader's account, which that time is in (#653); UTC when absent. */
+  zone?: string;
   /** A queued big audit's place in line; null or absent when it is in none. */
   place?: number | null;
   /** The server knows the reader is signed in; otherwise the header reads the session cookie. */
@@ -319,7 +322,7 @@ function CrawlBody({
                 {live?.startedAt ? (
                   <>
                     <span aria-hidden="true">·</span>
-                    <span>{utcDateTime(live.startedAt)}</span>
+                    <span>{weekdayDateTimeZoned(live.startedAt, live.zone ?? 'UTC')}</span>
                   </>
                 ) : null}
               </p>
@@ -425,22 +428,6 @@ function Early({ words }: { words: EarlyWords | null }) {
       {words?.more ? <p className={styles.earlyMore}>{words.more}</p> : null}
     </div>
   );
-}
-
-/** "Sat 24 Oct 2026, 22:31 UTC": the same on the server and in the browser. */
-function utcDateTime(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  const day = new Intl.DateTimeFormat('en-GB', {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
-  })
-    .format(d)
-    .replace(',', '');
-  return `${day}, ${d.toISOString().slice(11, 16)} UTC`;
 }
 
 /** The key: only what is on the map now (running.ts, runKey). */

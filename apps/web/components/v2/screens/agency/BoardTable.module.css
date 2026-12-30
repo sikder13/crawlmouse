@@ -31,6 +31,27 @@
   gap: 8px;
 }
 
+/* A row's controls and what the last press did, which goes under them where there is no room beside. */
+.look {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.said {
+  max-width: 32ch;
+  white-space: normal;
+  font-size: var(--v2-text-small);
+  overflow-wrap: anywhere;
+}
+
+/* In the page from the start for a screen reader, and out of the row's layout until it speaks. */
+.said:empty {
+  position: absolute;
+}
+
 /* 64ch of this face is at most about 90 characters a line: its digits are wider than its letters. */
 .note {
   margin: 0;
@@ -112,6 +133,10 @@
 
   .controls {
     flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+
+  .look {
     justify-content: flex-start;
   }
 }
