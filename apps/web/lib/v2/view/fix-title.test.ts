@@ -3,8 +3,10 @@
  * their schema.org markup", and only their templates told them apart.
  */
 import { describe, expect, it } from 'vitest';
+import type { Fix } from '@crawlmouse/types/v2';
 import { fixture } from '../fixtures';
 import { CHECKS } from '../recordings';
+import { buildPublicSnapshot } from '../reports/build-snapshot';
 import { titleAmong } from './fix-title';
 import { resultView } from './result';
 import { siteView } from './site';
@@ -89,5 +91,57 @@ describe('the audit result’s fixes', () => {
         .sort(),
     );
     expect(new Set(titles).size).toBe(titles.length);
+  });
+});
+
+describe('the “If you fix one thing today” card’s title (issue #791)', () => {
+  /** The bad site's fixes 2 and 7, each about a template; `a` is given the largest effect. */
+  function audit(edit: (a: Fix, b: Fix) => void = () => {}) {
+    const d = structuredClone(bad);
+    const [a, b] = ['0002', '0007'].map((n) => d.fixes.find((f) => f.id.endsWith(n))!);
+    a!.effect.ai_readability = 60;
+    b!.template_key = '/collections/{slug}';
+    edit(a!, b!);
+    const view = resultView(d, CHECKS.badFirstAudit, {
+      map: null,
+      plan: 'pro',
+      fixHref: (id) => `/fix/${id}`,
+    });
+    if (view.first.kind !== 'fix') throw new Error(`got ${view.first.kind}`);
+    const row = view.fixes!.rows.find((r) => r.key === a!.id)!;
+    return { d, a: a!, view, first: view.first, row };
+  }
+  const share = (a: Fix, b: Fix) => {
+    a.title = TITLE;
+    b.title = TITLE;
+  };
+
+  it('is the table row’s distinct title when another fix shares it', () => {
+    const { a, first, row } = audit(share);
+    expect(first.href).toBe(`/fix/${a.id}`);
+    expect(first.cardTitle).toBe(`${TITLE} · template /products/{slug}`);
+    expect(first.cardTitle).toBe(row.title);
+  });
+
+  it('is the plain title, as in the table row, when no other fix shares it', () => {
+    const { a, first, row } = audit();
+    expect(first.href).toBe(`/fix/${a.id}`);
+    expect(first.cardTitle).toBe(a.title);
+    expect(first.cardTitle).toBe(row.title);
+  });
+
+  it('changes neither the recommended fix nor anything else the card, verdict and grades say', () => {
+    const unique = audit((a) => (a.title = TITLE));
+    const shared = audit(share);
+    expect({ ...shared.first, cardTitle: null }).toEqual({ ...unique.first, cardTitle: null });
+    expect(shared.view.triage).toEqual(unique.view.triage);
+    expect(shared.view.grades).toEqual(unique.view.grades);
+    expect(shared.view.decision).toEqual(unique.view.decision);
+  });
+
+  it('leaves the verdict a public report stores as it was', () => {
+    const { d } = audit(share);
+    const snapshot = buildPublicSnapshot(d, CHECKS.badFirstAudit, bad.as_of);
+    expect(snapshot.share!.verdict).toBe(`The most important confirmed finding: ${TITLE}`);
   });
 });
