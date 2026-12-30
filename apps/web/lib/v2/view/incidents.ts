@@ -2,8 +2,8 @@
  * Alerts as incidents (issue #646, behind V2_MONITORING_UI): the incidents list, one incident's page,
  * the rules and the sent log, as view models. Counts, durations, times and headings are worked out
  * here from the records given; the records' own sentences (what happened, the likely cause) are
- * printed as they are. The records come from the boards' fixture (`lib/fixtures/v2/monitoring-board.ts`)
- * until the incident and delivery stores exist.
+ * printed as they are. The records come from the boards' fixture (`lib/fixtures/v2/monitoring-board.ts`);
+ * stored incidents have views of their own (`stored-alerts.ts` and `stored-incident.ts`).
  */
 import type { Verdict } from '@crawlmouse/types/v2';
 import { INCIDENTS_COPY as COPY } from '../copy/incidents';
@@ -167,7 +167,8 @@ export interface SentRowView {
 interface TabFrame {
   shell: ShellView;
   tabs: (LinkView & { current: boolean })[];
-  test: UnsavedView;
+  /** Null on the stored incidents (issue #740), which have no control that saves nothing. */
+  test: UnsavedView | null;
   head: HeadView;
 }
 
@@ -176,6 +177,8 @@ export type AlertsTabView = TabFrame &
     | {
         tab: 'incidents';
         take: UnsavedView | null;
+        /** A stored incident's link to its own confirmation (issue #740); a sample has none. */
+        answer?: LinkView | null;
         rows: IncidentRowView[];
         empty: string;
         foot: string;
@@ -246,7 +249,7 @@ export function elapsed(ms: number, words: keyof typeof ELAPSED_WORDS = 'short')
 }
 
 /** The largest whole unit alone: "8 hours". */
-const roughly = (ms: number) =>
+export const roughly = (ms: number) =>
   ms >= HOUR && ms < DAY ? elapsed(ms - (ms % HOUR), 'long') : elapsed(ms, 'long');
 
 const between = (from: string, to: string) => Date.parse(to) - Date.parse(from);
@@ -303,13 +306,17 @@ const isUnanswered = (i: Incident) => i.state.kind === 'open' && i.state.takenBy
 const deliveredSteps = (d: IncidentDetail) =>
   d.steps.flatMap((s) => (s.to && s.result === 'delivered' ? [{ at: s.at, to: s.to }] : []));
 
+/** The three tabs' links, the open one marked. */
+export const tabLinks = (tab: AlertsTab, links: AlertsLinks) =>
+  (['incidents', 'rules', 'sent'] as const).map((t) => ({
+    label: COPY.tabs[t],
+    href: links.tab[t],
+    current: t === tab,
+  }));
+
 function frame(r: MonitoringRecords, tab: AlertsTab, links: AlertsLinks) {
   return {
-    tabs: (['incidents', 'rules', 'sent'] as const).map((t) => ({
-      label: COPY.tabs[t],
-      href: links.tab[t],
-      current: t === tab,
-    })),
+    tabs: tabLinks(tab, links),
     test: { label: COPY.sendTest, said: COPY.testSaid },
     meta: [
       `${count(r.sitesWatched)} ${plural(r.sitesWatched, 'site', 'sites')} watched`,

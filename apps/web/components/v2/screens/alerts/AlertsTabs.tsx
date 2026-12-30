@@ -1,3 +1,4 @@
+import { Button } from '../../Button';
 import { Card } from '../../Card';
 import { StatusPill } from '../../StatusPill';
 import { VisuallyHidden } from '../../VisuallyHidden';
@@ -82,7 +83,10 @@ export function AlertsTabs({
   notice?: Notice | null;
 }) {
   return (
-    <AccountFrame shell={data.shell} actions={<TestAlert test={data.test} />}>
+    <AccountFrame
+      shell={data.shell}
+      actions={data.test ? <TestAlert test={data.test} /> : undefined}
+    >
       <SegmentTabs tabs={data.tabs} />
       <NoticeLine notice={notice} />
       {/* The head's verdicts vouch a "blocked" in its lead (FACTS I2). */}
@@ -90,6 +94,8 @@ export function AlertsTabs({
         <HeadlineCard h={headCard(data.head, `alerts-${data.tab}`)}>
           {data.tab === 'incidents' && data.take ? (
             <UnsavedControls controls={[data.take]} />
+          ) : data.tab === 'incidents' && data.answer ? (
+            <Button href={data.answer.href}>{data.answer.label}</Button>
           ) : null}
         </HeadlineCard>
       </div>

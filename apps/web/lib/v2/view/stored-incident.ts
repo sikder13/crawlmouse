@@ -68,7 +68,7 @@ function answers(i: StoredIncident, page: string): LinkView[] {
 const H = COPY.history;
 
 /** How a message went. A bounce is stored as a failure with that reason; none is said to have arrived. */
-const DELIVERY_RESULTS: Record<IncidentDelivery['status'], PillView> = {
+export const DELIVERY_RESULTS: Record<IncidentDelivery['status'], PillView> = {
   pending: { state: 'unverified', label: H.results.pending },
   sent: { state: 'ok', label: H.results.sent },
   failed: { state: 'bad', label: H.results.failed },
@@ -76,7 +76,7 @@ const DELIVERY_RESULTS: Record<IncidentDelivery['status'], PillView> = {
 };
 
 /** The masked address or the channel it was stored under; a Slack label of "Slack" says it once. */
-const toWhom = ({ channel, destination_label: label }: IncidentDelivery) =>
+export const toWhom = ({ channel, destination_label: label }: IncidentDelivery) =>
   label === null || label === H.channels[channel]
     ? H.unnamed[channel]
     : H.to(label, H.channels[channel]);

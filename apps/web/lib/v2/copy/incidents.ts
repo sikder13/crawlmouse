@@ -49,6 +49,23 @@ export const INCIDENTS_COPY = {
   showing: (shown: number, all: number, days: number) =>
     `Showing ${count(shown)} of ${count(all)} in the last ${days} days.`,
 
+  // The list of stored incidents (issue #740): what it holds, and what its limits left out.
+  storedList: {
+    sites: (n: number) => `${count(n)} ${plural(n, 'site', 'sites')}`,
+    someone: 'Someone',
+    more: (n: number) => `More than ${count(n)} incidents are open.`,
+    holds: (days: number, max: number) =>
+      `Open incidents are listed however old, and closed ones for ${days} days, up to ${count(max)} in all.`,
+    openCut: 'Older open incidents, and any closed ones, were left out.',
+    closedCut: 'Some closed in that time were left out: those that closed longest ago.',
+    sitesCut: (n: number) =>
+      `Only ${count(n)} of your sites were read, so incidents of the others were left out.`,
+    messagesCut: (n: number) =>
+      `Only the newest ${count(n)} messages were read, so “Who was told” may leave some out.`,
+    /** In "Who was told" where no message was found and not all were read. */
+    unknown: 'Open the incident to see',
+  },
+
   // Controls whose routes are not built: each says that nothing was saved or sent
   sendTest: 'Send a test alert',
   testSaid: 'Nothing was sent. Test alerts are not connected yet.',

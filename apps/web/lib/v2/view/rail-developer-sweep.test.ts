@@ -38,6 +38,7 @@ import { reportsView } from './reports';
 import { seatsView } from './seats';
 import { deleteStepView, settingsNotYoursView, settingsView } from './settings';
 import { sitePage } from './site';
+import { storedAlertsView } from './stored-alerts';
 import { storedIncidentView } from './stored-incident';
 import { trialEndView, trialEndedView } from './trial-end';
 
@@ -203,6 +204,18 @@ const PAGES: Record<string, (seat: 'developer' | null) => ShellView | null> = {
       site: { id: SITE, accountId: ACCOUNT, host: d.sites[0]!.host },
       incident: STORED,
     }).shell,
+  // The list of stored incidents (#740): the same rail, around the rows read.
+  'lib/v2/view/stored-alerts.ts storedAlertsView': () =>
+    storedAlertsView(
+      d,
+      viewer('developer'),
+      {
+        sites: 1,
+        rows: [{ incident: STORED, host: d.sites[0]!.host, deliveries: [] }],
+        cut: { sites: false, open: false, closed: false, messages: false },
+      },
+      { incidents: 100, messages: 1000 },
+    ).shell,
   'lib/v2/view/changes-log.ts changesLogView': () =>
     changesLogView(d, viewer('developer'), {}, '/changes').shell,
   'lib/v2/view/competitors.ts competitorsView': () => competitorsView(d, viewer('developer')).shell,
