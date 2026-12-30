@@ -17,7 +17,9 @@
  * A `select` may embed the rows of tables that point at this one by a named foreign key,
  * `child!child_key_fkey(columns)`: an array under the child's name, as PostgREST answers one, read
  * in the same statement, so row security and grants apply to it too. On it, `in('child.column', …)`
- * filters, and `order` and `limit` with `referencedTable`, act on the embedded rows alone.
+ * filters, and `order` and `limit` with `referencedTable`, act on the embedded rows alone. The row a
+ * key of this table points at embeds the same way, `parent!this_key_fkey(columns)`: one object, or
+ * null when the reader may not read it.
  * `maxRows` caps every read, a set-returning function's rows included, as PostgREST's `db-max-rows`
  * does. The builders carry no other method, so a call a port adds throws in its test
  * until it is modelled here.
@@ -186,7 +188,7 @@ export function postgrestOver(pg: PGlite, options: PostgrestOptions = {}): Supab
             and k.conrelid = $2::regclass and k.confrelid = $3::regclass`,
         [e.key, `public.${e.table}`, target],
       );
-      if (!rows[0]) throw new Error(`no foreign key ${e.key} from ${e.table} to ${name}`);
+      if (!rows[0]) return embeddedParent(e);
       const on = [`${e.table}.${rows[0].child} = ${name}.${rows[0].parent}`, ...e.where];
       return (
         `(select coalesce(json_agg(x), '[]'::json) from (select ${e.columns} from public.${e.table}` +
@@ -194,6 +196,25 @@ export function postgrestOver(pg: PGlite, options: PostgrestOptions = {}): Supab
         (e.ordering.length > 0 ? ` order by ${e.ordering.join(', ')}` : '') +
         (e.limit === null ? '' : ` limit ${e.limit}`) +
         `) x) as "${e.table}"`
+      );
+    }
+    /** The one row this table's named key points at, as an object. */
+    async function embeddedParent(e: Embed): Promise<string> {
+      const { rows } = await pg.query<{ own: string; parent: string }>(
+        `select c.attname as own, p.attname as parent
+           from pg_catalog.pg_constraint k
+           join pg_catalog.pg_attribute c on c.attrelid = k.conrelid and c.attnum = k.conkey[1]
+           join pg_catalog.pg_attribute p on p.attrelid = k.confrelid and p.attnum = k.confkey[1]
+          where k.contype = 'f' and k.conname = $1 and array_length(k.conkey, 1) = 1
+            and k.conrelid = $2::regclass and k.confrelid = $3::regclass`,
+        [e.key, target, `public.${e.table}`],
+      );
+      if (!rows[0]) throw new Error(`no foreign key ${e.key} between ${e.table} and ${name}`);
+      if (e.where.length > 0 || e.ordering.length > 0 || e.limit !== null)
+        throw new Error('the stand-in models no filter, order or limit on an embedded parent');
+      return (
+        `(select row_to_json(x) from (select ${e.columns} from public.${e.table}` +
+        ` where ${e.table}.${rows[0].parent} = ${name}.${rows[0].own}) x) as "${e.table}"`
       );
     }
     /** The columns a write returns (`select` after it), or null for a write that returns none. */

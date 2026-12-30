@@ -392,7 +392,7 @@ export function contentView(
     },
     fixes,
     fixesNote: fixesNote(d, check, fixes),
-    measured: check.tested_at ? `Measured ${testedAt(check.tested_at)}.` : null,
+    measured: check.tested_at ? `Measured ${testedAt(check.tested_at, options.zone)}.` : null,
     keep: keepFor(weakest ? `a ${nameOf(weakest.template_key).adjective} page` : 'a page'),
   };
 }

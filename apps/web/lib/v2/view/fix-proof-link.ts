@@ -8,7 +8,7 @@ import type { Check, CrawlerResult, Fix, FixEvent } from '@crawlmouse/types/v2';
 import { instant } from '@crawlmouse/types/v2';
 import { FIX_PROOF_COPY } from '../copy/fix-proof';
 import { findCheck, type ViewDataset } from '../dataset-lookups';
-import { dayTimeUtc } from '../format';
+import { dayTimeZoned } from '../format';
 import { auditHrefs } from './audit-hrefs';
 
 /** The link's words on every surface: the card's title. */
@@ -89,11 +89,12 @@ export function proofShown(
   return allowed === 'all' || provenAt(d, check).slice(0, allowed).includes(fixId);
 }
 
-/** The card's lines, from the fix's stored values and its `verified` event (see `provenAt`). */
+/** The card's lines, from the fix's stored values and its `verified` event (see `provenAt`), its time in `zone`. */
 export function proofLines(
   d: ViewDataset,
   f: Omit<Fix, 'packet'>,
   verified: { check_id: string; at: string },
+  zone = 'UTC',
 ): string[] {
   const lines = [FIX_PROOF_COPY.pages(f.affected_pages)];
   const stored = f.before_after.find((r) => r.measure === 'crawlers_reading_text');
@@ -107,6 +108,6 @@ export function proofLines(
       ),
     );
   }
-  lines.push(FIX_PROOF_COPY.rechecked(dayTimeUtc(verified.at)));
+  lines.push(FIX_PROOF_COPY.rechecked(dayTimeZoned(verified.at, zone)));
   return lines;
 }

@@ -15,7 +15,7 @@
  */
 import type { Check, Fix, FixEvent, PageResult } from '@crawlmouse/types/v2';
 import { GATES, type Tier } from '../../entitlement-v2';
-import { dayTimeUtc } from '../format';
+import { dayTimeZoned } from '../format';
 import { count } from '../words';
 import { provenAt } from './fix-proof-link';
 import {
@@ -206,7 +206,7 @@ function answerOf(fix: Fix, events: readonly FixEvent[], shown: Check): FixResul
  * retest of it had been asked for by then. `earlierPages` are the page rows of the check that found
  * the fix, when the page shown is a later one; null when the page shown is that check, or they could
  * not be read. `answerPages` are those of the check that answered, when it finished after the one
- * shown (`cameAfter`); without them the card counts the pages and lists none.
+ * shown (`cameAfter`); without them the card counts the pages and lists none. Times are in `zone`.
  */
 export function fixProofCard(
   d: ProofInputs,
@@ -215,6 +215,7 @@ export function fixProofCard(
   plan: Tier,
   earlierPages: readonly PageResult[] | null,
   answerPages: readonly PageResult[] | null = null,
+  zone = 'UTC',
 ): FixProofCardView | null {
   const fix = d.fixes.find((f) => f.id === fixId);
   if (!fix || shown.finished_at === null) return null;
@@ -227,7 +228,7 @@ export function fixProofCard(
 
   const result = answered && OUTCOME_OF[answered.kind];
   const outcome: ProofOutcome = result ?? 'pending';
-  const outcomeLine = answered && result ? C[result](dayTimeUtc(answered.at)) : C.pending;
+  const outcomeLine = answered && result ? C[result](dayTimeZoned(answered.at, zone)) : C.pending;
   const later = answered !== null && cameAfter(answered, shown);
 
   const found = d.checks.find((c) => c.id === fix.first_seen_check_id) ?? null;
@@ -294,12 +295,12 @@ export function fixProofCard(
           ? C.template(fix.template_key)
           : C.pagesOf(fix.affected_pages),
     before: {
-      at: found?.finished_at ? dayTimeUtc(found.finished_at) : '',
+      at: found?.finished_at ? dayTimeZoned(found.finished_at, zone) : '',
       value: C.affected(beforeCount),
     },
     after: answered
       ? {
-          at: dayTimeUtc(answered.at),
+          at: dayTimeZoned(answered.at, zone),
           value:
             outcome === 'resolved'
               ? C.noneStill
@@ -327,6 +328,7 @@ export function fixProofPreview(
   d: Pick<ProofInputs, 'fixes'>,
   shown: Check,
   fixId: string,
+  zone = 'UTC',
 ): FixProofPreviewView | null {
   const fix = d.fixes.find((f) => f.id === fixId);
   if (!fix || shown.finished_at === null) return null;
@@ -334,7 +336,7 @@ export function fixProofPreview(
   return {
     rule: fix.title,
     where: fix.template_key ? C.template(fix.template_key) : C.pagesOf(fix.affected_pages),
-    before: { at: dayTimeUtc(shown.finished_at), value: C.affected(fix.affected_pages) },
+    before: { at: dayTimeZoned(shown.finished_at, zone), value: C.affected(fix.affected_pages) },
   };
 }
 
