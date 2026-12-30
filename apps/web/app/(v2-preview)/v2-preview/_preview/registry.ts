@@ -399,6 +399,33 @@ export const PREVIEWS: PreviewEntry[] = [
       { name: 'opened', query: '?kind=opened', orange: 1 },
     ],
   },
+  // Issue #696, behind V2_MONITORING_UI. The orange element opens the open incident; with none open
+  // the page asks nothing of the reader.
+  { path: '/v2-preview/screens/timeline', name: 'Timeline, an incident open', kind: 'screen' },
+  {
+    path: '/v2-preview/screens/timeline/unchanged',
+    name: 'Timeline, nothing changed',
+    kind: 'screen',
+    orange: 0,
+  },
+  {
+    path: '/v2-preview/screens/timeline/first',
+    name: 'Timeline, the first day',
+    kind: 'screen',
+    orange: 0,
+  },
+  {
+    path: '/v2-preview/screens/timeline/unchecked',
+    name: 'Timeline, not checked today',
+    kind: 'screen',
+    orange: 0,
+  },
+  {
+    path: '/v2-preview/screens/timeline/free',
+    name: 'Timeline, Free',
+    kind: 'screen',
+    orange: 0,
+  },
   // Issue #500. Its orange element adds a competitor to the first site that has none.
   { path: '/v2-preview/screens/competitors', name: 'Competitors', kind: 'screen' },
   // CC-31, the agency's workspace. The matrix's orange element is setup's next step while there is

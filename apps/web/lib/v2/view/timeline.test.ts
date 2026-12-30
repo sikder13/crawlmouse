@@ -406,11 +406,20 @@ describe('robots.txt before and after', () => {
     expect(v.robots).toEqual({
       day: 'Sun 27 Dec',
       at: '10:37 EST',
+      level: 'for_the_record',
       changes: [
         { key: id(1), crawler: 'GPTBot', before: [], after: ['Disallow: /'] },
         { key: id(2), crawler: 'ClaudeBot', before: ['Allow: /b'], after: ['Disallow: /'] },
       ],
     });
+  });
+
+  it('is worth the most any of its changes is', () => {
+    const v = view({
+      events: [robots({ id: id(1) }), robots({ id: id(2), incident_id: id(800) })],
+      deliveries: [delivery()],
+    });
+    expect(v.robots!.level).toBe('urgent');
   });
 
   it('falls back to the cause’s diff only when both are absent', () => {

@@ -82,12 +82,12 @@ show up through the items that use them (A-7, B-F8).
 | kind | keep | retire | delete | total |
 | --- | ---: | ---: | ---: | ---: |
 | page | 20 | 6 | 0 | 26 |
-| metadata | 43 | 0 | 0 | 43 |
+| metadata | 45 | 0 | 0 | 45 |
 | route | 31 | 9 | 0 | 40 |
 | inngest | 2 | 2 | 0 | 4 |
 | cron | 1 | 1 | 0 | 2 |
 | table | 21 | 7 | 0 | 28 |
-| **all** | 118 | 25 | 0 | 143 |
+| **all** | 120 | 25 | 0 | 145 |
 <!-- /v1-inventory:counts -->
 <!-- prettier-ignore-end -->
 
@@ -190,6 +190,8 @@ rows that matter here are reproduced below so this repository holds the basis of
 | metadata | `app/agency/reports/loading.tsx` | keep | loading state of Client reports (U-1): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data | apps/web/app/agency/reports/loading.tsx:5 |
 | metadata | `app/alerts/loading.tsx` | keep | loading state of the Alerts page (U-1): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data | apps/web/app/alerts/loading.tsx:5 |
 | metadata | `app/changes/loading.tsx` | keep | loading state of the changes log (U-1): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data | apps/web/app/changes/loading.tsx:5 |
+| metadata | `app/timeline/error.tsx` | keep | error boundary of the Timeline (issue #696): the v2 error screen with a retry, the support link and the Sentry event id | apps/web/app/timeline/error.tsx:7 |
+| metadata | `app/timeline/loading.tsx` | keep | loading state of the Timeline (issue #696): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data | apps/web/app/timeline/loading.tsx:5 |
 | metadata | `app/competitors/error.tsx` | keep | error boundary of Competitors (U-1): the v2 error screen with a retry, the support link and the Sentry event id | apps/web/app/competitors/error.tsx:7 |
 | metadata | `app/competitors/loading.tsx` | keep | loading state of Competitors (U-1): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data | apps/web/app/competitors/loading.tsx:5 |
 | metadata | `app/dashboard/v2/loading.tsx` | keep | loading state of the v2 dashboard (U-1): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data | apps/web/app/dashboard/v2/loading.tsx:5 |
@@ -326,6 +328,7 @@ is the verdict word; the full verdict with its evidence is the entry's `checks` 
 | `app/agency/clients/[siteId]/error.tsx` | keep | n/a | pass | n/a | n/a | pass | pass | n/a |
 | `app/agency/error.tsx` | keep | n/a | pass | n/a | n/a | pass | pass | n/a |
 | `app/agency/reports/error.tsx` | keep | n/a | pass | n/a | n/a | pass | pass | n/a |
+| `app/timeline/error.tsx` | keep | n/a | pass | n/a | n/a | pass | pass | n/a |
 | `app/competitors/error.tsx` | keep | n/a | pass | n/a | n/a | pass | pass | n/a |
 | `app/reports/[id]/error.tsx` | keep | n/a | pass | n/a | n/a | pass | pass | n/a |
 | `app/reports/error.tsx` | keep | n/a | pass | n/a | n/a | pass | pass | n/a |

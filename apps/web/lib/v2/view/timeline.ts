@@ -9,16 +9,16 @@
  * - Text quoted from the site (summaries, robots.txt lines) is passed on as strings, never as markup.
  */
 import { VerdictSchema, type Change } from '@crawlmouse/types/v2';
-import type { TimelineDay } from '../../../components/v2/shared/TimelineTable';
 import type { Tier } from '../../entitlement-v2';
 import { TIMELINE_COPY as COPY } from '../copy/timeline';
 import { calendarDays, dayDate, hourMinuteZoned, listOf, sameDay } from '../format';
 import { howSeen } from '../monitor/five-parts';
 import type { LookKind, LookResult } from '../monitor/look-store';
 import { verdictClass, type VerdictClass } from '../monitor/sentinel';
-import type { Delivery } from '../record/read-deliveries';
+import type { MemberDelivery } from '../record/read-deliveries';
 import { AGENCY_HISTORY_MONTHS, historyStart, PRO_HISTORY_DAYS } from '../record/read-events';
 import type { StatusLineView } from './status-line';
+import type { TimelineDay } from './timeline-day';
 
 const DAY_MS = 86_400_000;
 /** How many days the crawler strip shows. */
@@ -40,11 +40,17 @@ export interface TimelineLook {
   crawler_access: Readonly<Record<string, unknown>> | null;
 }
 
+/**
+ * A change as a signed-in member may read it: `subject` and `fix_id` are not in the client's column
+ * grant on `public.changes`.
+ */
+export type TimelineEvent = Omit<Change, 'subject' | 'fix_id'>;
+
 export interface TimelineInput {
   /** What `readEvents` answered. */
-  events: readonly Change[];
+  events: readonly TimelineEvent[];
   looks: readonly TimelineLook[];
-  deliveries: readonly Delivery[];
+  deliveries: readonly MemberDelivery[];
   plan: Tier;
   /** The account's time zone. */
   zone: string;
@@ -68,6 +74,8 @@ export interface RobotsBeforeAfter {
   /** "Sun 27 Dec": the day the change was found. */
   day: string;
   at: string;
+  /** The most any of the changes is worth. */
+  level: TimelineDay['level'];
   /** One for each crawler whose rules changed; `crawler` is null when every crawler's did alike. */
   changes: {
     key: string;
@@ -100,7 +108,7 @@ export interface TimelineView {
 /** One day's records, before they are worded. */
 interface Day {
   /** Newest first; the id settles one instant. */
-  events: Change[];
+  events: TimelineEvent[];
   /** What succeeded on the day: the looks, and when each last did. */
   read: { look: TimelineLook; at: string }[];
   /** A look that found a change ended on this day. */
@@ -187,14 +195,17 @@ const kindLabel = (kind: LookKind) =>
 type KindOf = (lookId: string) => LookKind | undefined;
 
 /** How one event was seen; a source with no label says nothing, not even its evidence. */
-function seenOf(e: Change, kindOf: KindOf): { by: string | null; evidence: TimelineDay['seen'] } {
+function seenOf(
+  e: TimelineEvent,
+  kindOf: KindOf,
+): { by: string | null; evidence: TimelineDay['seen'] } {
   const kind = e.source == null && e.look_id ? kindOf(e.look_id) : undefined;
   const by = kind ? kindLabel(kind) : howSeen(e);
   if (e.source != null && by === null) return { by, evidence: [] };
   return { by, evidence: e.evidence ? [e.evidence.class] : [] };
 }
 
-const isHourly = (e: Change, kindOf: KindOf) =>
+const isHourly = (e: TimelineEvent, kindOf: KindOf) =>
   e.source === 'hourly_robots_read' ||
   (e.source == null && !!e.look_id && kindOf(e.look_id) === 'hourly_robots_day');
 
@@ -205,8 +216,11 @@ const RANK: Record<TimelineDay['level'], number> = {
   recovered: 0,
 };
 
+const highest = (levels: readonly TimelineDay['level'][]) =>
+  levels.reduce((a, b) => (RANK[b] > RANK[a] ? b : a));
+
 /** What an event is worth: what its incident's messages said, else its own severity. */
-function levelOf(e: Change, deliveries: readonly Delivery[]): TimelineDay['level'] {
+function levelOf(e: TimelineEvent, deliveries: readonly MemberDelivery[]): TimelineDay['level'] {
   if (e.kind === 'resolved') return 'recovered';
   const told = e.incident_id
     ? deliveries.find((d) => d.incident_id === e.incident_id && d.message_kind !== 'recovered')
@@ -221,9 +235,9 @@ function levelOf(e: Change, deliveries: readonly Delivery[]): TimelineDay['level
 
 /** Everyone a message reached: by the changes' own record, and the messages sent on the day. */
 function toldOf(
-  events: readonly Change[],
-  sent: readonly Delivery[],
-  all: readonly Delivery[],
+  events: readonly TimelineEvent[],
+  sent: readonly MemberDelivery[],
+  all: readonly MemberDelivery[],
   stamp: (ts: string) => string,
 ): string {
   const lines = [
@@ -286,7 +300,7 @@ function stripOf(days: readonly Day[], name: (ago: number) => string): CrawlerSt
 }
 
 /** The lines as they were and are; the cause's diff only for a row that holds neither. */
-const linesOf = (e: Change) =>
+const linesOf = (e: TimelineEvent) =>
   e.before == null && e.after == null
     ? { before: e.cause?.diff?.removed ?? [], after: e.cause?.diff?.added ?? [] }
     : { before: e.before ?? [], after: e.after ?? [] };
@@ -296,6 +310,7 @@ function robotsOf(
   days: readonly Day[],
   name: (ago: number) => string,
   stamp: (ts: string) => string,
+  sent: readonly MemberDelivery[],
 ): RobotsBeforeAfter | null {
   const quoting = (d: Day) =>
     d.events
@@ -306,12 +321,17 @@ function robotsOf(
     const found = quoting(day);
     const newest = found[0]?.e.detected_at;
     if (newest === undefined) continue;
+    const together = found.filter((c) => time(c.e.detected_at) === time(newest));
     return {
       day: name(ago),
       at: stamp(newest),
-      changes: found
-        .filter((c) => time(c.e.detected_at) === time(newest))
-        .map(({ e, before, after }) => ({ key: e.id, crawler: e.ua, before, after })),
+      level: highest(together.map((c) => levelOf(c.e, sent))),
+      changes: together.map(({ e, before, after }) => ({
+        key: e.id,
+        crawler: e.ua,
+        before,
+        after,
+      })),
     };
   }
   return null;
@@ -416,7 +436,7 @@ export function timelineView(input: TimelineInput): TimelineView {
       const seen = d.events.map((e) => seenOf(e, kindOf));
       return {
         ...base,
-        level: d.events.map((e) => levelOf(e, sent)).reduce((a, b) => (RANK[b] > RANK[a] ? b : a)),
+        level: highest(d.events.map((e) => levelOf(e, sent))),
         result: COPY.results.changed,
         changed: d.events
           .map((e) =>
@@ -453,7 +473,7 @@ export function timelineView(input: TimelineInput): TimelineView {
     ...headOf(days, name),
     rows,
     strip: stripOf(days, name),
-    robots: robotsOf(days, name, clock),
+    robots: robotsOf(days, name, clock, sent),
     history: historyOf(plan, rows.length),
   };
 }

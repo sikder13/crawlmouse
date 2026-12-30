@@ -1,11 +1,12 @@
 import type { ReactElement } from 'react';
 import type { StatusLineView } from '../../../lib/v2/view/status-line';
+import type { Level } from '../../../lib/v2/view/timeline-day';
 import { Button } from '../Button';
 import styles from './StatusPill.module.css';
 
-/** How much an event matters: each level is a colour and a shape, and says its name (rule 7). */
-export type Level = 'urgent' | 'worth_knowing' | 'for_the_record' | 'recovered';
+export type { Level };
 
+/** Each level is a colour and a shape, and says its name (rule 7). */
 export const LEVELS: Readonly<
   Record<
     Level,
@@ -18,10 +19,10 @@ export const LEVELS: Readonly<
   recovered: { name: 'Recovered', shape: 'square', tone: 'ok' },
 };
 
-const SHAPES: Record<(typeof LEVELS)[Level]['shape'], ReactElement> = {
-  square: <rect x="0.5" y="0.5" width="9" height="9" fill="currentColor" />,
-  diamond: <polygon points="5,0 10,5 5,10 0,5" fill="currentColor" />,
-  dot: <circle cx="5" cy="5" r="4.5" fill="currentColor" />,
+const SHAPES: Record<(typeof LEVELS)[Level]['shape'], () => ReactElement> = {
+  square: () => <rect x="0.5" y="0.5" width="9" height="9" fill="currentColor" />,
+  diamond: () => <polygon points="5,0 10,5 5,10 0,5" fill="currentColor" />,
+  dot: () => <circle cx="5" cy="5" r="4.5" fill="currentColor" />,
 };
 
 function Shape({ shape }: { shape: keyof typeof SHAPES }) {
@@ -33,7 +34,7 @@ function Shape({ shape }: { shape: keyof typeof SHAPES }) {
       focusable="false"
       data-v2-shape={shape}
     >
-      {SHAPES[shape]}
+      {SHAPES[shape]()}
     </svg>
   );
 }

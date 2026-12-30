@@ -55,6 +55,41 @@ export const TIMELINE_COPY = {
   agencyHistory: (shown: number, months: number) =>
     `Showing ${count(shown)} ${plural(shown, 'day', 'days')}. Agency keeps ${months} months.`,
 
+  // The screen
+  site: { label: 'Site', show: 'Show' },
+  noSite: {
+    title: 'There is no site to show a timeline of.',
+    body: 'Add a site under Sites, and its timeline starts here.',
+  },
+  /** Said of an open incident whose parts and change are not recorded. */
+  incidentOpen: 'An incident is open on this site.',
+  strip: {
+    title: 'Can AI crawlers read your site?',
+    sub: (days: number) => `The last ${days} days, oldest on the left and today on the right.`,
+    columns: ['Crawler', 'Day by day', 'Latest'],
+    access: {
+      allowed: 'Allowed',
+      // Not "by robots.txt": the record's class does not say which rule blocked it.
+      blocked: 'Blocked',
+      challenged: 'Challenged',
+      refused: 'Refused',
+      not_checked: 'Not checked',
+    },
+    mark: (day: string, access: string) => `${day}: ${access}`,
+    latest: (access: string, day: string) => `${access} on ${day}`,
+    legend: 'What the marks mean',
+    none: (days: number) => `Crawler access has not been checked in the last ${days} days.`,
+  },
+  robots: {
+    title: (day: string) => `robots.txt changed on ${day}`,
+    meta: (host: string, at: string) => `${host}, found at ${at}`,
+    allCrawlers: 'Every crawler',
+    noLines: 'No lines',
+  },
+  daysTitle: 'Day by day',
+  earlierTitle: 'Earlier days',
+  earlier: (n: number) => `Show ${count(n)} earlier ${plural(n, 'day', 'days')}`,
+
   // The status line
   status: {
     unchanged: (at: string) => `Checked today at ${at}, and nothing has changed today.`,

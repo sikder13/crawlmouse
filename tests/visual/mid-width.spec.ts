@@ -22,6 +22,7 @@ import { hostSegments } from '../../apps/web/lib/v2/host-breaks';
 const WIDTHS = [768, 800, 900, 1024, 1100] as const;
 const PAGES = [
   ['Changes', '/v2-preview/screens/changes-log'],
+  ['Timeline', '/v2-preview/screens/timeline'],
   ['Alerts', '/v2-preview/screens/alerts'],
   ['Incidents', '/v2-preview/screens/incidents'],
   ['One incident', '/v2-preview/screens/incidents/incident'],

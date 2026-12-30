@@ -71,6 +71,11 @@ import { DeleteScreen } from '../../../components/v2/screens/settings/DeleteScre
 import { TrialEndScreen } from '../../../components/v2/screens/trial-end/TrialEndScreen';
 import { ChangesLogScreen } from '../../../components/v2/screens/changes-log/ChangesLogScreen';
 import { CompetitorsScreen } from '../../../components/v2/screens/competitors/CompetitorsScreen';
+import { TimelineScreen } from '../../../components/v2/screens/timeline/TimelineScreen';
+import {
+  TIMELINE_PREVIEWS,
+  timelinePreview,
+} from '../../../app/(v2-preview)/v2-preview/_preview/timeline';
 import { InviteScreen } from '../../../components/v2/screens/invite/InviteScreen';
 import { SeatsScreen } from '../../../components/v2/screens/seats/SeatsScreen';
 import { ProofScreen } from '../../../components/v2/screens/proof/ProofScreen';
@@ -230,6 +235,13 @@ export const MONITORING_ELEMENTS: Record<string, () => React.ReactElement> = {
   '/v2-preview/screens/incidents/rules': () => <AlertsTabs data={alertsTabPreview('rules')} />,
   '/v2-preview/screens/incidents/sent': () => <AlertsTabs data={alertsTabPreview('sent')} />,
   '/v2-preview/screens/incidents/incident': () => <IncidentScreen data={incidentPreview()} />,
+  // Issue #696: the Timeline.
+  ...Object.fromEntries(
+    Object.entries(TIMELINE_PREVIEWS).map(([path, state]) => [
+      path,
+      () => <TimelineScreen data={timelinePreview(state)} />,
+    ]),
+  ),
 };
 
 /** CC-31 workstream B2: the proof page, by registry path. */

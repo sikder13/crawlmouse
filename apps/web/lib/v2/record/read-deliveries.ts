@@ -64,7 +64,10 @@ const NewRow = z.strictObject(columns);
 const StoredRow = z.strictObject({ id: IdSchema, ...columns });
 
 /** The table's check constraints that read more than one column. */
-function crossChecks(d: z.infer<typeof NewRow>, ctx: z.RefinementCtx): void {
+function crossChecks(
+  d: Omit<z.infer<typeof NewRow>, keyof typeof NOT_GRANTED> & { next_retry_at?: string | null },
+  ctx: z.RefinementCtx,
+): void {
   const refuse = (path: keyof typeof columns, message: string) =>
     ctx.addIssue({ code: 'custom', path: [path], message });
   if (WITHOUT_INCIDENT.has(d.message_kind) !== (d.incident_id === null)) {
@@ -79,7 +82,7 @@ function crossChecks(d: z.infer<typeof NewRow>, ctx: z.RefinementCtx): void {
   if ((d.status === 'sent') !== (d.sent_at !== null)) {
     refuse('sent_at', 'a sent delivery has the time it was sent; no other has one');
   }
-  if (d.status === 'suppressed' && (d.attempts !== 0 || d.next_retry_at !== null)) {
+  if (d.status === 'suppressed' && (d.attempts !== 0 || (d.next_retry_at ?? null) !== null)) {
     refuse('attempts', 'a suppressed delivery was not tried and is not retried');
   }
 }
@@ -91,6 +94,22 @@ export type NewDelivery = z.infer<typeof NewDeliverySchema>;
 /** A stored row. */
 export const DeliverySchema = StoredRow.superRefine(crossChecks);
 export type Delivery = z.infer<typeof DeliverySchema>;
+
+/** The columns a signed-in member's session is not granted (migration 20261229000004). */
+const NOT_GRANTED = {
+  idempotency_key: true,
+  destination_hash: true,
+  provider_message_id: true,
+  next_retry_at: true,
+} as const;
+const MemberRow = StoredRow.omit(NOT_GRANTED);
+
+/** The columns a signed-in member's session may select, for its `select`. */
+export const MEMBER_DELIVERY_COLUMNS = Object.keys(MemberRow.shape).join(', ');
+
+/** A stored row as a signed-in member's session reads it. */
+export const MemberDeliverySchema = MemberRow.superRefine(crossChecks);
+export type MemberDelivery = z.infer<typeof MemberDeliverySchema>;
 
 export interface DeliveryQuery {
   siteId: string;
@@ -106,13 +125,23 @@ export interface DeliveryRows {
 /**
  * The deliveries the query names, oldest first by `created_at`. The query is applied to the rows
  * again here, so a port that answers too widely shows no other site's deliveries. Throws on a row of
- * another shape.
+ * another shape. A member's session reads fewer columns, and passes `MemberDeliverySchema`.
  */
 export async function readDeliveries(
   source: DeliveryRows,
   query: DeliveryQuery,
-): Promise<Delivery[]> {
-  const rows = z.array(DeliverySchema).parse(await source.rows(query));
+): Promise<Delivery[]>;
+export async function readDeliveries(
+  source: DeliveryRows,
+  query: DeliveryQuery,
+  schema: typeof MemberDeliverySchema,
+): Promise<MemberDelivery[]>;
+export async function readDeliveries(
+  source: DeliveryRows,
+  query: DeliveryQuery,
+  schema: typeof DeliverySchema | typeof MemberDeliverySchema = DeliverySchema,
+): Promise<MemberDelivery[]> {
+  const rows: MemberDelivery[] = z.array(schema).parse(await source.rows(query));
   return rows
     .filter(
       (d) =>

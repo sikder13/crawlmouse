@@ -17,6 +17,8 @@ const UNDER: readonly [address: string, labels: readonly string[]][] = [
   ['/account', ['Settings']],
   ['/agency', ['Clients', 'Sites']],
   ['/sites', ['Sites', 'Clients']],
+  // The rail's entry keeps its address, /changes, which leads here where the switch is on.
+  ['/timeline', ['Timeline', 'Changes']],
 ];
 
 const within = (path: string, address: string) =>

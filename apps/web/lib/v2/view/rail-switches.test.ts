@@ -115,5 +115,11 @@ describe('the error page’s frame', () => {
       });
     expect(changes(markedFor(frame(LAB), '/changes').shell.nav)[1]).toBe('Timeline');
     expect(changes(markedFor(frame(CUSTOMER), '/changes').shell.nav)[1]).toBe('Changes');
+    // A failed /timeline marks the same entry, by the name the reader's switch gives it.
+    expect(changes(markedFor(frame(LAB), '/timeline').shell.nav)).toEqual([
+      'Monitoring',
+      'Timeline',
+      true,
+    ]);
   });
 });

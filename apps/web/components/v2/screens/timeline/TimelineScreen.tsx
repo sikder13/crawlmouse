@@ -1,0 +1,73 @@
+import type { ReactNode } from 'react';
+import { TIMELINE_COPY as COPY } from '../../../../lib/v2/copy/timeline';
+import { TIMELINE_PATH, type TimelineScreenView } from '../../../../lib/v2/view/timeline-screen';
+import { Button } from '../../Button';
+import { Card } from '../../Card';
+import { Select } from '../../Select';
+import { TimelineTable } from '../../shared/TimelineTable';
+import { AccountFrame } from '../account/AccountFrame';
+import { CardHead } from '../account/parts';
+import shared from '../account/AccountScreen.module.css';
+import { CrawlerStrip } from './CrawlerStrip';
+import { RobotsDiffCard } from './RobotsDiffCard';
+import { TimelineHeadline } from './TimelineHeadline';
+import styles from './TimelineScreen.module.css';
+
+/** The days shown before the reader asks for the earlier ones. */
+export const NEWEST_DAYS = 14;
+
+/**
+ * One site's Timeline (issue #696): what is wrong or how today went, each crawler's access day by
+ * day, the newest robots.txt change, then a row for each day. Free keeps no history and shows none.
+ */
+export function TimelineScreen({
+  data,
+  checkNow,
+}: {
+  data: TimelineScreenView;
+  /** The "Check now" control, once it acts. */
+  checkNow?: ReactNode;
+}) {
+  const { site, view } = data;
+  const earlier = view?.rows.slice(NEWEST_DAYS) ?? [];
+  return (
+    <AccountFrame shell={data.shell}>
+      {site && site.options.length > 1 ? (
+        <form method="get" action={TIMELINE_PATH} className={styles.pick}>
+          <Select
+            id="timeline-site"
+            label={COPY.site.label}
+            name="site"
+            options={site.options}
+            defaultValue={site.id}
+          />
+          <Button type="submit" variant="quiet">
+            {COPY.site.show}
+          </Button>
+        </form>
+      ) : null}
+
+      <TimelineHeadline data={data}>{checkNow}</TimelineHeadline>
+
+      {site && view && view.state !== 'free' ? (
+        <>
+          <CrawlerStrip strip={view.strip} />
+          {view.robots ? <RobotsDiffCard change={view.robots} host={site.host} /> : null}
+          <Card as="section" className={shared.panel}>
+            <CardHead title={COPY.daysTitle} />
+            <TimelineTable days={view.rows.slice(0, NEWEST_DAYS)} label={COPY.daysTitle} />
+            {earlier.length > 0 ? (
+              <details className={styles.earlier}>
+                <summary>{COPY.earlier(earlier.length)}</summary>
+                <div>
+                  <TimelineTable days={earlier} label={COPY.earlierTitle} />
+                </div>
+              </details>
+            ) : null}
+            <p className={`${shared.foot} ${styles.history}`}>{view.history}</p>
+          </Card>
+        </>
+      ) : null}
+    </AccountFrame>
+  );
+}
