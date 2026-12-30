@@ -179,6 +179,19 @@ function run(
 describe('entitlement state machine properties', () => {
   it('any sequence of events lands in a legal state at every step', () => {
     const reached = new Set<string>();
+    const checkoutThenFailedPayment: EntitlementEvent[] = [
+      {
+        type: 'checkout_completed',
+        at: new Date(T0),
+        plan: 'pro',
+        subscriptionId: 'sub_A',
+        subscriptionStatus: 'active',
+        extras: { seats: 0, sites: 0 },
+      },
+      { type: 'invoice_payment_failed', at: new Date(T0 + DAY), subscriptionId: 'sub_A' },
+    ];
+    const fixedSteps = run(checkoutThenFailedPayment);
+    expect(fixedSteps.map(({ after }) => after.state)).toEqual(['pro', 'past_due']);
     fc.assert(
       fc.property(anySequence, (events) => {
         for (const { after } of run(events)) {
@@ -186,7 +199,8 @@ describe('entitlement state machine properties', () => {
           reached.add(after.state);
         }
       }),
-      { numRuns: 500 },
+      // Always visit past_due, which 500 random sequences sometimes miss.
+      { numRuns: 500, examples: [[checkoutThenFailedPayment]] },
     );
     expect([...reached].sort(), 'the generator did not visit every state').toEqual([
       'agency',

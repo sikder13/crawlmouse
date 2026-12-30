@@ -107,6 +107,9 @@ type Events = {
   // and a daily or manual look asks for the site's watched pages, naming its looks row (looks.ts).
   'look.robots.requested': { data: { siteId: string; hour: string } };
   'look.pages.requested': { data: { siteId: string; lookId: string } };
+  // Issue #659: an outgoing webhook's next attempt is due at `at` (webhook.ts). Names the account and
+  // the delivery row; no URL, message or secret.
+  'webhook.retry.requested': { data: { accountId: string; deliveryId: string; at: string } };
   // CC-26b: a member asked for a fix's packet to be emailed to a developer
   // (POST /api/fixes/[id]/email-developer). The request, address included, is a
   // fix_email_requests row; the event names that row and no address, so none sits in Inngest's

@@ -40,28 +40,26 @@ describe.each([
     ).toBeNull();
   });
 
-  it('has the rail’s links in the locked order, with Seats before Settings, counted from the view model', () => {
+  it('has the Menu board’s links in its order, counted from the view model', () => {
     // Ours: the rail's links, then Plan & billing, which the shell keeps in the rail's foot (PR a).
     const ours = withoutShell(html)
       .cut.filter((c) => /aria-label="Main"|data-v2-rail-plan=""/.test(c))
       .join('');
-    const [theirs] = withoutShell(lockedHtml).cut;
-    // The locked rail has no Seats; it was reached only by typing its address (D-24, F-287). Nor
-    // Plan & billing, reached only through Settings (note 015); both previews read as the owner.
-    // v2-flows §1 lists Reports before Competitors; the locked rail had them the other way round.
-    const lockedOrder = railLabels(theirs!);
-    const locked = lockedOrder.filter((l) => l !== 'Reports');
-    locked.splice(locked.indexOf('Competitors'), 0, 'Reports');
-    expect(lockedOrder).toContain('Reports');
-    const settings = locked.indexOf('Settings');
-    expect(settings).toBeGreaterThan(0);
+    // The Menu board (issue #642) replaces this artboard's rail; its Timeline reads Changes until
+    // V2_MONITORING_UI is on. Both previews read as the owner, who has Plan & billing.
     expect(railLabels(ours)).toEqual([
-      ...locked.slice(0, settings),
+      'Sites',
+      'Changes',
+      'Alerts',
+      'Competitors',
+      'Reports',
+      'Integrations',
       'Seats',
-      ...locked.slice(settings),
+      'Settings',
       'Plan & billing',
     ]);
     const data = dashboardPreview(name);
+    expect(data.shell.nav.some((n) => n.count)).toBe(true);
     for (const n of data.shell.nav) {
       if (n.count) expect(ours).toContain(`<span>${n.label}</span><span`);
     }
