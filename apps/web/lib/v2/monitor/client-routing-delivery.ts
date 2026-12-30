@@ -46,7 +46,7 @@ export const ROUTE_UNREADABLE: NotSent = { status: 'failed', reason: 'client_rou
 export const SLACK_UNREADABLE: NotSent = { status: 'failed', reason: 'client_slack_unreadable' };
 /** A contact who holds a seat whose own settings or sites leave this message out. */
 const SEAT_NOT_TOLD: NotSent = { status: 'suppressed', reason: 'seat_not_told' };
-const WEBHOOK_OFF: NotSent = { status: 'suppressed', reason: 'webhook_off' };
+export const WEBHOOK_OFF: NotSent = { status: 'suppressed', reason: 'webhook_off' };
 
 export interface ClientSite {
   id: string;
@@ -216,6 +216,10 @@ const check = (what: string, error: { code?: string } | null): void => {
 const hmac = (pepper: string, value: string) =>
   createHmac('sha256', pepper).update(value).digest('hex');
 
+/** A webhook as its delivery rows name it: by its id, so the hash outlives a new URL. */
+export const webhookDestinationHash = (pepper: string, webhookId: string) =>
+  hmac(pepper, `alert-webhook:${webhookId}`);
+
 async function routesFor(sb: SupabaseClient, site: ClientSite): Promise<ClientRoute[]> {
   const key = site.clientName === null ? '' : normalized(site.clientName);
   const of = (column: 'site_id' | 'client_key', value: string) =>
@@ -372,7 +376,7 @@ export async function clientReach(
   for (const w of webhooks.rows) {
     reachable.push({
       channel: 'webhook',
-      destination_hash: hmac(pepper, `alert-webhook:${w.id}`),
+      destination_hash: webhookDestinationHash(pepper, w.id),
       destination_label: w.url_host.length <= 120 ? w.url_host : null,
       webhookId: w.id,
       // Another site's own webhook is not this one's, whichever route links it.
