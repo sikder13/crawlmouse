@@ -8,7 +8,8 @@
  * - `readEvents` limits the events to the plan's history. Looks are held to the same start here.
  * - Text quoted from the site (summaries, robots.txt lines) is passed on as strings, never as markup.
  */
-import { VerdictSchema, type Change } from '@crawlmouse/types/v2';
+import { VerdictSchema, type Change, type CheckStatus } from '@crawlmouse/types/v2';
+import { z } from 'zod';
 import type { Tier } from '../../entitlement-v2';
 import { TIMELINE_COPY as COPY } from '../copy/timeline';
 import { calendarDays, dayDate, hourMinuteZoned, listOf, sameDay } from '../format';
@@ -34,10 +35,21 @@ export interface TimelineLook {
   read_count: number;
   failed_count: number;
   /**
-   * Each crawler's access by its name, as a class (`watched_pages.last_state` names them) or as a
-   * verdict. Nothing writes this column yet; any other value reads as not checked.
+   * Each crawler's access by its name, as a class (`CrawlerAccess` in ../monitor/look-store.ts) or as a
+   * verdict; any other value reads as not checked. Null on a look that says nothing of a crawler, and
+   * on those stored before looks wrote it. A look that failed can hold one: what robots.txt declares.
    */
   crawler_access: Readonly<Record<string, unknown>> | null;
+}
+
+/** The columns of `public.checks` the crawler strip reads, for a day no look says of a crawler. */
+export interface TimelineCheck {
+  id: string;
+  site_id: string;
+  status: CheckStatus;
+  finished_at: string | null;
+  /** `Check.crawlers` as stored. */
+  crawlers: unknown;
 }
 
 /**
@@ -50,6 +62,8 @@ export interface TimelineInput {
   /** What `readEvents` answered. */
   events: readonly TimelineEvent[];
   looks: readonly TimelineLook[];
+  /** The site's full checks of the strip's days; none where the strip is not drawn. */
+  checks?: readonly TimelineCheck[];
   deliveries: readonly MemberDelivery[];
   plan: Tier;
   /** The account's time zone. */
@@ -105,12 +119,20 @@ export interface TimelineView {
   history: string | null;
 }
 
+/** What one look or check says of each crawler, and when it ended. */
+interface CrawlersSaid {
+  at: string;
+  crawlers: [crawler: string, access: StripAccess][];
+}
+
 /** One day's records, before they are worded. */
 interface Day {
   /** Newest first; the id settles one instant. */
   events: TimelineEvent[];
   /** What succeeded on the day: the looks, and when each last did. */
   read: { look: TimelineLook; at: string }[];
+  /** What the looks that ended on the day say of each crawler. */
+  said: CrawlersSaid[];
   /** A look that found a change ended on this day. */
   changed: boolean;
 }
@@ -148,13 +170,17 @@ function dayNamer(now: string, zone: string): (ago: number) => string {
   return (ago) => dayDate(new Date(midnight - ago * DAY_MS).toISOString(), 'UTC');
 }
 
+/** How many of the zone's days before `now` a record is; one a moment ahead of `now` is today's. */
+const daysAgo = (ts: string, { now, zone }: Pick<TimelineInput, 'now' | 'zone'>) =>
+  Math.max(0, calendarDays(ts, now, zone));
+
 /** Each day from the first recorded to today, by how many days ago it was; today is the first. */
-function daysOf({ events, looks, zone, now }: TimelineInput): Day[] {
-  // A record a moment ahead of `now` is today's.
-  const ago = (ts: string) => Math.max(0, calendarDays(ts, now, zone));
+function daysOf(input: TimelineInput): Day[] {
+  const { events, looks, zone } = input;
+  const ago = (ts: string) => daysAgo(ts, input);
   const found = new Map<number, Day>();
   const at = (n: number): Day => {
-    const day = found.get(n) ?? { events: [], read: [], changed: false };
+    const day = found.get(n) ?? { events: [], read: [], said: [], changed: false };
     found.set(n, day);
     return day;
   };
@@ -166,6 +192,10 @@ function daysOf({ events, looks, zone, now }: TimelineInput): Day[] {
     // An hourly change always has its own event, on the day it was read.
     if (l.outcome === 'changed' && l.kind !== 'hourly_robots_day') day.changed = true;
     for (const t of readTimes(l, zone)) at(ago(t)).read.push({ look: l, at: t });
+    if (l.crawler_access !== null) {
+      const crawlers = Object.entries(l.crawler_access);
+      day.said.push({ at: endOf(l), crawlers: crawlers.map(([c, v]) => [c, accessOf(v)]) });
+    }
   }
   for (const day of found.values()) {
     day.events.sort(
@@ -280,15 +310,40 @@ function accessOf(value: unknown): StripAccess {
   return read === 'unknown' ? 'not_checked' : read;
 }
 
-/** Each crawler's access on each of the last STRIP_DAYS days, by the day's last look that says. */
-function stripOf(days: readonly Day[], name: (ago: number) => string): CrawlerStrip[] {
+const CheckedCrawler = z.object({ ua: z.string(), verdict: z.unknown() });
+
+/** What a full check says of each crawler it measured; null for one that did not end with results. */
+function saidByCheck(c: TimelineCheck): CrawlersSaid | null {
+  if ((c.status !== 'finished' && c.status !== 'partial') || c.finished_at === null) return null;
+  const crawlers = (Array.isArray(c.crawlers) ? c.crawlers : []).flatMap(
+    (stored): CrawlersSaid['crawlers'] => {
+      const { data } = CheckedCrawler.safeParse(stored);
+      const access = accessOf(data?.verdict);
+      return data && access !== 'not_checked' ? [[data.ua, access]] : [];
+    },
+  );
+  return { at: c.finished_at, crawlers };
+}
+
+/**
+ * Each crawler's access on each of the last STRIP_DAYS days, by the day's last look that says. A day
+ * no look wrote it on takes that day's full checks instead, and no day takes another's.
+ */
+function stripOf(
+  days: readonly Day[],
+  input: TimelineInput,
+  name: (ago: number) => string,
+): CrawlerStrip[] {
+  const checks = (input.checks ?? [])
+    .flatMap((c) => saidByCheck(c) ?? [])
+    .map((said) => ({ said, ago: daysAgo(said.at, input) }));
   const shown = Array.from({ length: STRIP_DAYS }, (_, n) => {
     const access = new Map<string, StripAccess>();
-    const reads = [...(days[n]?.read ?? [])].sort((a, b) => time(a.at) - time(b.at));
-    for (const { look } of reads) {
-      for (const [crawler, value] of Object.entries(look.crawler_access ?? {})) {
-        const said = accessOf(value);
-        if (said !== 'not_checked' || !access.has(crawler)) access.set(crawler, said);
+    const looks = days[n]?.said ?? [];
+    const said = looks.length > 0 ? looks : checks.filter((c) => c.ago === n).map((c) => c.said);
+    for (const { crawlers } of [...said].sort((a, b) => time(a.at) - time(b.at))) {
+      for (const [crawler, met] of crawlers) {
+        if (met !== 'not_checked' || !access.has(crawler)) access.set(crawler, met);
       }
     }
     return { day: name(n), access };
@@ -472,7 +527,7 @@ export function timelineView(input: TimelineInput): TimelineView {
   return {
     ...headOf(days, name),
     rows,
-    strip: stripOf(days, name),
+    strip: stripOf(days, input, name),
     robots: robotsOf(days, name, clock, sent),
     history: historyOf(plan, rows.length),
   };

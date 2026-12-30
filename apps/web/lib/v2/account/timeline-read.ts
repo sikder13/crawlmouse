@@ -18,7 +18,13 @@ import {
 } from '../record/read-deliveries';
 import { historyStart, readEvents } from '../record/read-events';
 import { listedChanges } from '../view/listed-changes';
-import type { TimelineEvent, TimelineInput, TimelineLook } from '../view/timeline';
+import {
+  STRIP_DAYS,
+  type TimelineCheck,
+  type TimelineEvent,
+  type TimelineInput,
+  type TimelineLook,
+} from '../view/timeline';
 
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
@@ -158,6 +164,30 @@ async function readLooks(
   }));
 }
 
+/**
+ * The site's full checks that ended in the days the crawler strip shows. One day more is read: the
+ * strip counts days on the account's calendar, and the first can start up to an hour before
+ * STRIP_DAYS times 24 hours ago, where the clocks went back.
+ */
+async function readChecks(
+  session: SupabaseClient,
+  siteId: string,
+  now: Date,
+): Promise<TimelineCheck[]> {
+  const rows = await pagedRows<TimelineCheck>('timeline: checks', (from, to) =>
+    session
+      .from('checks')
+      .select('id, site_id, status, finished_at, crawlers')
+      .eq('site_id', siteId)
+      .in('status', ['finished', 'partial'])
+      .gte('finished_at', new Date(now.getTime() - (STRIP_DAYS + 1) * DAY_MS).toISOString())
+      .order('finished_at', { ascending: false })
+      .order('id')
+      .range(from, to),
+  );
+  return rows.map((c) => ({ ...c, finished_at: instantFromDb(c.finished_at) }));
+}
+
 const memberDeliveries = (session: SupabaseClient, siteId: string): Promise<MemberDelivery[]> =>
   readDeliveries(
     {
@@ -216,14 +246,15 @@ export async function readTimeline(
   if (!site) return { kind: id ? 'not_found' : 'no_site' };
 
   const since = historyStart(viewer.tier, now);
-  const [events, looks, deliveries, incidents] =
+  const [events, looks, deliveries, incidents, checks] =
     since === null
-      ? [[], [], [], []]
+      ? [[], [], [], [], []]
       : await Promise.all([
           memberEvents(session, site.id, now),
           readLooks(session, site.id, since),
           memberDeliveries(session, site.id),
           readOpenIncidents(session, site.id),
+          readChecks(session, site.id, now),
         ]);
   return {
     kind: 'site',
@@ -232,6 +263,7 @@ export async function readTimeline(
     input: {
       events,
       looks,
+      checks,
       deliveries,
       plan: viewer.tier,
       zone: viewer.account.timezone,

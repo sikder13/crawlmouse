@@ -14,6 +14,7 @@ import {
   STRIP_DAYS,
   timelineStatus,
   timelineView,
+  type TimelineCheck,
   type TimelineInput,
   type TimelineLook,
 } from './timeline';
@@ -365,7 +366,7 @@ describe('the crawler strip', () => {
       looks: [
         look(TODAY, { crawler_access: { GPTBot: 'disallowed_by_robots', ClaudeBot: 'allowed' } }),
         look(YESTERDAY, { crawler_access: { GPTBot: 'allowed', ClaudeBot: 'not_measured' } }),
-        look(THURSDAY, { outcome: 'failed', crawler_access: { GPTBot: 'allowed' } }),
+        look(THURSDAY, { outcome: 'failed' }),
         look('2026-11-20T11:00:00.000Z', { crawler_access: { OldBot: 'allowed' } }),
       ],
     });
@@ -387,6 +388,113 @@ describe('the crawler strip', () => {
       look(`2026-12-27T${hour}:00:00.000Z`, { crawler_access: { GPTBot: access } });
     const looks = [at(18, 'not_measured'), at(17, 'blocked'), at(12, 'allowed')];
     expect(view({ looks }).strip[0]!.days.at(-1)!.access).toBe('blocked');
+  });
+
+  it('shows what a failed look declared from robots.txt, and leaves the day not checked', () => {
+    const v = view({
+      looks: [look(TODAY, { outcome: 'failed', crawler_access: { GPTBot: 'blocked' } })],
+    });
+    expect(v.strip[0]!.days.at(-1)).toEqual({ day: 'Sun 27 Dec', access: 'blocked' });
+    expect(v.rows.map((r) => r.result)).toEqual(['Not checked']);
+  });
+
+  it('takes nothing from a look at a competitor', () => {
+    const rival = look(TODAY, { kind: 'rival_look', crawler_access: { GPTBot: 'blocked' } });
+    expect(view({ looks: [rival] }).strip).toEqual([]);
+  });
+
+  describe('on a day no look wrote crawler access (issue #782)', () => {
+    const check = (at: string | null, over: Partial<TimelineCheck> = {}): TimelineCheck => ({
+      id: id(600),
+      site_id: id(900),
+      status: 'finished',
+      finished_at: at,
+      crawlers: [{ ua: 'GPTBot', verdict: 'blocked_by_ua_rule' }],
+      ...over,
+    });
+    /** The days of one crawler that are not "not checked". */
+    const said = (over: Partial<TimelineInput>, crawler = 'GPTBot') =>
+      (view(over).strip.find((s) => s.crawler === crawler)?.days ?? [])
+        .filter((d) => d.access !== 'not_checked')
+        .map((d) => `${d.day}: ${d.access}`);
+
+    it.each(['finished', 'partial'] as const)(
+      'shows that day’s %s check, on that day alone',
+      (status) => {
+        const looks = [look(TODAY), look(YESTERDAY), look(THURSDAY)];
+        const checks = [check(YESTERDAY, { status })];
+        expect(said({ looks, checks })).toEqual(['Sat 26 Dec: blocked']);
+      },
+    );
+
+    it('stays not checked with no check that day', () => {
+      expect(view({ looks: [look(TODAY), look(YESTERDAY)], checks: [] }).strip).toEqual([]);
+    });
+
+    it('takes no check for a day a look wrote it on, not even for another crawler', () => {
+      const looks = [look(TODAY, { crawler_access: { ClaudeBot: 'allowed' } })];
+      const checks = [check('2026-12-27T18:00:00.000Z')];
+      expect(said({ looks, checks })).toEqual([]);
+      expect(said({ looks, checks }, 'ClaudeBot')).toEqual(['Sun 27 Dec: allowed']);
+    });
+
+    it('takes the last of the day’s checks that says, whatever order they come in', () => {
+      const checks = [
+        check('2026-12-27T12:00:00.000Z'),
+        check('2026-12-27T14:00:00.000Z', { crawlers: [{ ua: 'GPTBot', verdict: 'allowed' }] }),
+        check('2026-12-27T16:00:00.000Z', {
+          crawlers: [{ ua: 'GPTBot', verdict: 'not_measured' }],
+        }),
+      ];
+      for (const order of [checks, [...checks].reverse()]) {
+        expect(said({ checks: order })).toEqual(['Sun 27 Dec: allowed']);
+      }
+    });
+
+    it('puts a check on the account’s day, not the UTC one', () => {
+      // 04:59 UTC on the 27th is 23:59 on the 26th in New York.
+      const at = (ts: string, zone = ZONE) => said({ checks: [check(ts)], zone });
+      expect(at('2026-12-27T04:59:59.999Z')).toEqual(['Sat 26 Dec: blocked']);
+      expect(at('2026-12-27T05:00:00.000Z')).toEqual(['Sun 27 Dec: blocked']);
+      expect(at('2026-12-27T04:59:59.999Z', 'UTC')).toEqual(['Sun 27 Dec: blocked']);
+    });
+
+    it('reaches back to the strip’s first day and no further', () => {
+      expect(said({ checks: [check('2026-11-28T05:00:00.000Z')] })).toEqual([
+        'Sat 28 Nov: blocked',
+      ]);
+      expect(view({ checks: [check('2026-11-28T04:59:59.999Z')] }).strip).toEqual([]);
+    });
+
+    it.each<[string, TimelineCheck]>([
+      ['a running check', check(null, { status: 'running' })],
+      ['a failed check', check(TODAY, { status: 'failed' })],
+      ['a deferred check', check(null, { status: 'deferred' })],
+      ['a check with no crawler results', check(TODAY, { crawlers: [] })],
+      [
+        'an unknown verdict',
+        check(TODAY, { crawlers: [{ ua: 'GPTBot', verdict: 'not_measured' }] }),
+      ],
+      [
+        'a verdict of no kind we have',
+        check(TODAY, { crawlers: [{ ua: 'GPTBot', verdict: 'x' }] }),
+      ],
+      ['results of another shape', check(TODAY, { crawlers: [null, 'GPTBot', { ua: 1 }] })],
+    ])('takes nothing from %s', (_what, c) => {
+      expect(view({ checks: [c] }).strip).toEqual([]);
+    });
+
+    it('changes nothing else of the Timeline, and adds no day to it', () => {
+      const records = { events: [event()], looks: [look(TODAY), look(YESTERDAY)] };
+      const before = view(records);
+      const after = view({ ...records, checks: [check(THURSDAY)] });
+      expect([before.strip.length, after.strip.length]).toEqual([0, 1]);
+      expect({ ...after, strip: before.strip }).toEqual(before);
+    });
+
+    it('is not shown on Free', () => {
+      expect(view({ plan: 'free', checks: [check(TODAY)] }).strip).toEqual([]);
+    });
   });
 });
 

@@ -62,9 +62,13 @@ const look = (n: number, over: Partial<TimelineLook> = {}): TimelineLook => ({
   outcome: n === MISSED ? 'failed' : 'unchanged',
   read_count: 1,
   failed_count: n === MISSED ? 1 : 0,
-  crawler_access: Object.fromEntries(
-    Object.entries(ACCESS).map(([crawler, days]) => [crawler, days[n] ?? 'allowed']),
-  ),
+  // A look that failed before it could say anything of a crawler stores none.
+  crawler_access:
+    n === MISSED
+      ? null
+      : Object.fromEntries(
+          Object.entries(ACCESS).map(([crawler, days]) => [crawler, days[n] ?? 'allowed']),
+        ),
   ...over,
 });
 

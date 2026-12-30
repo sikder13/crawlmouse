@@ -11,7 +11,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { applyAllMigrations, freshDb } from '../../__tests__/helpers/pglite-migrations';
 import { postgrestOver, type Call } from '../../__tests__/helpers/postgrest-pglite';
-import { prepareMeasurement } from '../../__tests__/helpers/v2-check-tables';
+import { insertRow, prepareMeasurement, ROWS } from '../../__tests__/helpers/v2-check-tables';
 import {
   adminOver,
   keptSite,
@@ -62,7 +62,7 @@ import ChangesPage from '../changes/page';
 import { readTimeline } from '../../lib/v2/account/timeline-read';
 import TimelinePage from './page';
 
-const HISTORY = ['changes', 'looks', 'incident_deliveries', 'incidents'];
+const HISTORY = ['changes', 'looks', 'incident_deliveries', 'incidents', 'checks'];
 const HOUR_MS = 3_600_000;
 const ago = (hours: number) => new Date(Date.now() - hours * HOUR_MS).toISOString();
 
@@ -290,8 +290,9 @@ describe('/timeline’s calls to the database', () => {
   // Each list is read until an empty page, so one with rows takes two calls.
   it.each([
     // The page's own three before the loader's: the seat, the account and the switcher's accounts.
-    ['Pro', () => pro, 12, 15],
-    ['Agency', () => agency, 12, 15],
+    // The site's full checks are one of the lists: one call here, where it has none.
+    ['Pro', () => pro, 13, 16],
+    ['Agency', () => agency, 13, 16],
     ['Free', () => free, 2, 5],
   ] as const)('on %s are as stated', async (plan, who, loader, page) => {
     const p = who();
@@ -337,6 +338,92 @@ describe('/timeline’s calls to the database', () => {
     expect(selects.filter((s) => /\*|\bbody\b|destination_hash|idempotency_key/.test(s))).toEqual(
       [],
     );
+  });
+});
+
+describe('/timeline’s crawler strip, from full checks (issue #782)', () => {
+  const DAY_HOURS = 24;
+  const checkOf = async (
+    site: { id: string },
+    hours: number,
+    ua: string,
+    over: Record<string, unknown> = {},
+  ): Promise<string> => {
+    const checkId = randomUUID();
+    const at = ago(hours);
+    await insertRow(h.db, 'checks', {
+      ...ROWS.checks(checkId, site.id),
+      queued_at: at,
+      started_at: at,
+      tested_at: at,
+      finished_at: at,
+      crawlers: [{ ua, verdict: 'disallowed_by_robots' }],
+      ...over,
+    });
+    return checkId;
+  };
+  const read = async (p: Person, tier: 'pro' | 'agency' | 'free', site?: string) => {
+    const log: Call[][] = [];
+    const out = await readTimeline(
+      sessionOver(h.db, { id: p.id, email: p.email }, log),
+      { tier, account: { id: p.accountId, timezone: 'UTC' } },
+      site,
+      new Date(),
+    );
+    if (out.kind !== 'site') throw new Error(out.kind);
+    const calls = log.filter((c) => c[0]![1] === 'checks');
+    return { checks: out.input.checks!, calls };
+  };
+  let mine: { finished: string; partial: string };
+  beforeAll(async () => {
+    mine = {
+      finished: await checkOf(pro.site, 3 * DAY_HOURS, 'MineBot'),
+      partial: await checkOf(pro.site, 5 * DAY_HOURS, 'PartBot', { status: 'partial' }),
+    };
+    await checkOf(pro.site, 40 * DAY_HOURS, 'OldBot');
+    await checkOf(pro.site, 2 * DAY_HOURS, 'FailedBot', {
+      status: 'failed',
+      failure_reason: 'site_unreachable',
+      coverage: null,
+      technical_seo: null,
+      ai_readability: null,
+      lineage_id: null,
+    });
+    await checkOf(second, 3 * DAY_HOURS, 'SecondBot');
+    await checkOf(agency.site, 3 * DAY_HOURS, 'AgencyBot');
+    await checkOf(free.site, 3 * DAY_HOURS, 'FreeBot');
+  });
+  // The rows hold what the strip reads and no more, which no other page could draw.
+  afterAll(async () => void (await h.db.query('delete from public.checks')));
+
+  it('shows the checks of the site alone that ended with results in the last 30 days', async () => {
+    const { text } = await open(pro);
+    expect(text).toContain('MineBot');
+    expect(text).toContain('PartBot');
+    expect(text).not.toMatch(/OldBot|FailedBot|SecondBot|AgencyBot|FreeBot/);
+    const other = (await open(pro, { site: second.id })).text;
+    expect(other).toContain('SecondBot');
+    expect(other).not.toMatch(/MineBot|AgencyBot|has not been checked in the last/);
+  });
+
+  it('reads them with one select of five columns, newest first', async () => {
+    const { checks, calls } = await read(pro, 'pro');
+    expect(checks.map((c) => c.id)).toEqual([mine.finished, mine.partial]);
+    // The list is read until an empty page.
+    expect(calls).toHaveLength(2);
+    for (const call of calls) {
+      expect(call.filter((c) => c[0] === 'select')).toEqual([
+        ['select', 'id, site_id, status, finished_at, crawlers'],
+      ]);
+    }
+  });
+
+  it('gives no other account’s checks, and reads none on Free', async () => {
+    expect((await read(agency, 'agency')).checks.map((c) => c.site_id)).toEqual([agency.site.id]);
+    expect(await read(free, 'free')).toEqual({ checks: [], calls: [] });
+    const { text } = await open(free);
+    expect(text).not.toContain('FreeBot');
+    expect(historyRead()).toEqual([]);
   });
 });
 
