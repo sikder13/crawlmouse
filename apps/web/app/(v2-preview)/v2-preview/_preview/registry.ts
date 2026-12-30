@@ -421,6 +421,18 @@ export const PREVIEWS: PreviewEntry[] = [
     orange: 0,
   },
   {
+    path: '/v2-preview/screens/timeline/checking',
+    name: 'Timeline, Check now under way',
+    kind: 'screen',
+    orange: 0,
+  },
+  {
+    path: '/v2-preview/screens/timeline/limit',
+    name: 'Timeline, Check now at its limit',
+    kind: 'screen',
+    orange: 0,
+  },
+  {
     path: '/v2-preview/screens/timeline/free',
     name: 'Timeline, Free',
     kind: 'screen',

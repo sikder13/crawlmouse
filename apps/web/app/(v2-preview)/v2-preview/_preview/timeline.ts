@@ -1,5 +1,6 @@
 /**
- * The Timeline previews (issue #696): the open incident, and each of the four quiet states. The
+ * The Timeline previews (issue #696): the open incident, each of the four quiet states, and "Check
+ * now" under way and refused (drawn by timeline-screen.tsx). The
  * records are made up here, in the shapes the page's reads answer, and go through the page's own view
  * model. No live page reads this file.
  */
@@ -21,6 +22,8 @@ export const TIMELINE_PREVIEWS = {
   '/v2-preview/screens/timeline/unchanged': 'unchanged',
   '/v2-preview/screens/timeline/first': 'first',
   '/v2-preview/screens/timeline/unchecked': 'unchecked',
+  '/v2-preview/screens/timeline/checking': 'checking',
+  '/v2-preview/screens/timeline/limit': 'limit',
   '/v2-preview/screens/timeline/free': 'free',
 } as const;
 export type TimelinePreview = (typeof TIMELINE_PREVIEWS)[keyof typeof TIMELINE_PREVIEWS];
@@ -167,6 +170,8 @@ const letIn = (l: TimelineLook): TimelineLook => ({
   crawler_access: l.crawler_access && { ...l.crawler_access, GPTBot: 'allowed' },
 });
 
+const UNCHECKED = { events: EARLIER, looks: looksFrom(1) };
+
 const RECORDS: Record<
   TimelinePreview,
   Pick<TimelineInput, 'events' | 'looks'> & Partial<TimelineInput>
@@ -178,7 +183,10 @@ const RECORDS: Record<
   },
   unchanged: { events: EARLIER, looks: looksFrom(0).map(letIn) },
   first: { events: [], looks: [look(0, { crawler_access: null })] },
-  unchecked: { events: EARLIER, looks: looksFrom(1) },
+  unchecked: UNCHECKED,
+  // "Check now" pressed on that day: the look under way, and the one past the day's last.
+  checking: UNCHECKED,
+  limit: UNCHECKED,
   free: { events: [], looks: [], plan: 'free' },
 };
 
