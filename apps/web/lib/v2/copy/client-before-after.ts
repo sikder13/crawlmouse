@@ -2,7 +2,17 @@
  * The words of a client's before-and-after page (issue #541). Every number, date and name is a
  * parameter, filled by the view from the two checks (OPERATING-RULES §10).
  */
+import { EDGE_SENTENCE } from '../sentences';
 import { count, plural } from '../words';
+
+/**
+ * A check's AI readability note. A reason that opens with the site's edge is said as a reason, in the
+ * same sentence; any other line, or what an estimate rests on, follows the name after a colon.
+ */
+const aiNote = (on: string | null, named: string, line: string) =>
+  line.startsWith(EDGE_SENTENCE)
+    ? `${on ? `${on}, ` : ''}AI readability was withheld because the${line.slice('The'.length)}`
+    : `${named}: ${line}`;
 
 const JOB_NAMES = { crawl: 'crawl', crawler_tests: 'crawler tests' } as const;
 
@@ -21,12 +31,13 @@ export const BEFORE_AFTER_COPY = {
 
   measures: {
     title: 'What the checks measured',
-    titleOne: 'What the one check measured',
+    /** The one check's date stands here, and nowhere else on the card. */
+    titleOne: (when: string) => `What the one check measured · ${when}`,
     label: 'Measurements, before and after',
     columns: { measure: 'Measure', change: 'Change' },
     before: (when: string) => `Before, ${when}`,
     after: (when: string) => `After, ${when}`,
-    only: (when: string) => `Check of ${when}`,
+    only: 'Result',
     seo: 'Technical SEO',
     ai: 'AI readability',
     findings: 'Open findings',
@@ -48,9 +59,11 @@ export const BEFORE_AFTER_COPY = {
     unfinishedBoth: (jobs: readonly (keyof typeof JOB_NAMES)[]) =>
       `On both checks, the ${jobs.map((j) => JOB_NAMES[j]).join(' and the ')} did not finish, so a grade that reads ${jobs.length > 1 ? 'either' : 'it'} is not compared.`,
     /** Why a check's AI readability is withheld, or what its estimate rests on. */
-    ai: (when: string, line: string) => `AI readability, ${when}: ${line}`,
+    ai: (when: string, line: string) => aiNote(`On ${when}`, `AI readability, ${when}`, line),
+    /** `ai`, where the client has one check: the card's heading gives its date. */
+    aiOne: (line: string) => aiNote(null, 'AI readability', line),
     /** `ai`, where the line is the same of the two checks. */
-    aiBoth: (line: string) => `On both checks, AI readability: ${line}`,
+    aiBoth: (line: string) => aiNote('On both checks', 'On both checks, AI readability', line),
     estimate:
       'AI readability is compared only between two measured grades, and at least one of these was worked out from part of the site.',
     pages:
@@ -90,8 +103,7 @@ export const BEFORE_AFTER_COPY = {
 
   one: {
     title: 'There is nothing to compare yet',
-    body: (when: string) =>
-      `This client has one check with a result, from ${when}. The comparison appears here when a second check has a result.`,
+    body: 'This client has one check with a result. The comparison appears here when a second check has a result.',
     run: 'Run a check now',
   },
 };

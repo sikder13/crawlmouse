@@ -96,9 +96,7 @@ describe.each(SEGMENT_VARIANTS)('Site structure, %s', (variant) => {
   it('has one orange element: the open fix’s copy button, or with none, the next link', () => {
     const p = primaries(html);
     expect(p).toHaveLength(1);
-    expect(p[0]).toMatch(
-      data.fixes.open.length ? />Copy as a prompt for your coding tool$/ : />Next: Links and pages/,
-    );
+    expect(p[0]).toMatch(data.fixes.open.length ? />Copy as a prompt$/ : />Next: Links and pages/);
   });
 
   it('shows the door’s pill as its headline pill', () => {

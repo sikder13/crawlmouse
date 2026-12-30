@@ -24,6 +24,15 @@ const DEPLOY_BUCKET_MINUTES = DEPLOY_BUCKET_S / 60;
 export const FIX_PLACE_HEADER = 'Order';
 
 export const SITE_COPY = {
+  /**
+   * A check that has not ended, in the head's line. A deferred one reached a limit before it ended (or
+   * before it began) and is continued by the pipeline at `deferred_until`, with nothing to ask for.
+   */
+  underWay: {
+    queued: 'check queued',
+    running: 'check running',
+    deferred: 'check postponed, runs on its own later',
+  },
   /** The head while a check runs (v2-site.html, "Re-checking"). */
   running: {
     title: (
