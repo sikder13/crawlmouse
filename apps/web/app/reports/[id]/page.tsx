@@ -6,7 +6,7 @@ import { ProofScreen } from '@/components/v2/screens/proof/ProofScreen';
 import { REPORT_BACK } from '@/lib/v2/copy/proof';
 import { checksPublicEnabled } from '@/lib/auth/flags';
 import { supabaseAdmin } from '@/lib/supabase/admin';
-import { supabaseServer } from '@/lib/supabase/server';
+import { sessionUser } from '@/lib/supabase/session-user';
 import { isId } from '@/lib/v2/account/route';
 import { SeatTheme } from '@/components/v2/SeatTheme';
 import { sessionTheme } from '@/lib/v2/account/session-theme';
@@ -32,10 +32,7 @@ export const metadata: Metadata = {
  */
 export default async function ReportProofPage({ params }: { params: Promise<{ id: string }> }) {
   if (!checksPublicEnabled()) return notFound();
-  const session = await supabaseServer();
-  const {
-    data: { user },
-  } = await session.auth.getUser();
+  const { session, user } = await sessionUser();
   const { id } = await params;
   if (!user) redirect(loginPath(`/reports/${encodeURIComponent(id)}`));
   if (!isId(id)) return notFound();

@@ -45,12 +45,13 @@ const METADATA_FILE = new RegExp(
  * say, and the Agency trial redirects to it with billing off, so the flag rule no longer recognises
  * them. Neither was ever a v1 page. The Product page (D1) is served whatever the flags say, and it
  * was never a v1 page either. Nor was the refunds page (S-644), which nothing links until V2_DIRECT_BUY.
- * Neither was Contact (issue #665), served whatever the flags say.
+ * Neither were About (issue #664) and Contact (issue #665), served whatever the flags say.
  */
 const V2_UNGATED = new Set([
   'agencies/page.tsx',
   'product/page.tsx',
   'refunds/page.tsx',
+  'about/page.tsx',
   'contact/page.tsx',
   'agency-trial/layout.tsx',
   'agency-trial/page.tsx',

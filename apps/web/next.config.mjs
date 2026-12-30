@@ -19,6 +19,9 @@ const nextConfig = {
     // config (next 15.5 dist/build/index.js: `webpackBuildWorker === undefined && !config.webpack`),
     // and this file has one, so it was off and every compilation shared one process (CTO 094).
     webpackBuildWorker: true,
+    // Lower the compile's peak memory: Next turns on webpack's string interning (next 15.5
+    // dist/build/webpack-build/impl.js). Off by default (S-656).
+    webpackMemoryOptimizations: true,
   },
   typescript: { ignoreBuildErrors: SKIP_BUILD_CHECKS },
   eslint: { ignoreDuringBuilds: SKIP_BUILD_CHECKS },
@@ -134,7 +137,12 @@ export const sentryBuildOptions = {
   widenClientFileUpload: true,
   // Strip the generated .map files from the build output after upload so they are never served
   // publicly (keeps source off the CDN while Sentry still has them for symbolication).
-  sourcemaps: { deleteSourcemapsAfterUpload: true },
+  // A Vercel preview has no upload token, so its maps are never uploaded: generate none there, which
+  // saves the memory they take (S-656, __tests__/build-memory-config.test.ts).
+  sourcemaps:
+    process.env.VERCEL_ENV === 'preview'
+      ? { disable: true }
+      : { deleteSourcemapsAfterUpload: true },
   // Don't phone home plugin telemetry to Sentry from our builds.
   telemetry: false,
   // Best-effort upload: a Sentry/CI hiccup or a missing/expired token must NEVER block a production

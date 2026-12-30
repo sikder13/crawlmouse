@@ -52,6 +52,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     entry('/developers', 0.7, 'monthly'),
     entry('/bot', 0.4, 'yearly'),
     entry('/status', 0.3, 'weekly'),
+    entry('/about', 0.3, 'yearly'),
     entry('/contact', 0.3, 'yearly'),
   ];
 

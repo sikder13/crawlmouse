@@ -4,7 +4,7 @@ import type { Check } from '@crawlmouse/types/v2';
 import { jobSentence, linesOfJobs, withPagesRead } from '../../../../lib/v2/view/jobs';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { LiveCrawlScreen } from '../../../../components/v2/screens/crawl/CrawlScreen';
+import { LiveCrawlScreen } from './FirstResultsCard';
 import type { EmailOutcome } from '../../../../components/v2/screens/crawl/EmailAsk';
 import { auditHref } from '../../../../lib/v2/view/audit-hrefs';
 import {
@@ -59,6 +59,8 @@ export interface LiveCrawlProps {
    * carries `follow_up`, which is what the route enrolls on.
    */
   followUp?: boolean;
+  /** V2_RUNNING_FIRST_RESULTS, as the server read it for this reader (S-643). */
+  firstResults?: boolean;
 }
 
 /** An instant as the job lines give it: the same on the server and in the browser. */
@@ -91,6 +93,7 @@ export function LiveCrawl({
   crumb,
   signedIn = false,
   followUp = false,
+  firstResults = false,
 }: LiveCrawlProps) {
   const router = useRouter();
   // The page is asked again through the latest router, without the stream reopening when it changes.
@@ -238,6 +241,7 @@ export function LiveCrawl({
       source={source}
       context={context}
       resultHref={auditHref(checkId)}
+      firstResults={firstResults ? { pagesTotal: jobs?.crawl.total ?? null } : null}
       live={{
         onCancel,
         cancelling,

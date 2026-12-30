@@ -340,6 +340,54 @@ describe('a fix a stored batch already shows (S-513)', () => {
   });
 });
 
+describe('the first results (S-643)', () => {
+  const HOST = 'first-results.lab.crawlmouse.com';
+  const withRobots = (host: string) => {
+    const home = { ...row({ path: '/', at: 400 }), url: `https://${host}`, word_count: 1340 };
+    return {
+      ...crawlResult([{ ...home, response: 'served' as const }], []),
+      robots: [
+        {
+          ...one.robots[0]!,
+          origin: `https://${host}`,
+          state: 'rules' as const,
+          why: null,
+          body: 'User-agent: GPTBot\nDisallow: /\n',
+          body_complete: true,
+        },
+      ],
+    };
+  };
+  const bodyOf = async (host: string, on: boolean | undefined) => {
+    const h = harness(db);
+    const ids = await running(db, h, host);
+    if (on !== undefined) h.deps.firstResults = on;
+    await storeBatch(h, ids, 1, withRobots(host), { pages: 1, links: 0 });
+    h.betweenPolls.push(async () => undefined);
+    h.betweenPolls.push(cancelled(h, ids));
+    return (await open(h, ids)).text();
+  };
+  const sent = (body: string) => body.split('\n\n').filter((b) => b.includes('first_results'));
+
+  it('are sent once, with no id, while the check runs, when the switch is on', async () => {
+    const body = await bodyOf(HOST, true);
+    expect(sent(body)).toHaveLength(1);
+    expect(sent(body)[0]).not.toContain('id:');
+    const got = JSON.parse(sent(body)[0]!.slice('data: '.length));
+    expect(got).toMatchObject({ type: 'first_results', homepage_words: 1340, robots_found: true });
+    expect(got.crawlers).toHaveLength(6);
+    expect(got.crawlers.filter((c: { blocked: boolean }) => c.blocked)).toEqual([
+      { ua: 'GPTBot', blocked: true },
+    ]);
+    expect(body.indexOf('first_results')).toBeLessThan(body.indexOf('"ended"'));
+  });
+
+  it('are not sent with the switch off', async () => {
+    expect(sent(await bodyOf(`off.${HOST}`, false))).toEqual([]);
+    expect(sent(await bodyOf(`unset.${HOST}`, undefined))).toEqual([]);
+  });
+});
+
 describe('the stream of a check anyone with its id may read', () => {
   it('sends the stored batch, the stages and the counts, then the end when the check ends', async () => {
     const h = harness(db);

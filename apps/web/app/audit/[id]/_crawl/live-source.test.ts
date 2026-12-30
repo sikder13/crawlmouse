@@ -16,6 +16,7 @@ import {
   row,
   urlOf,
 } from '../../../../lib/v2/pipeline/stream.fixtures';
+import type { FirstResults } from '../../../../lib/v2/first-results';
 import { INITIAL_STATE, PHASES, reduce, type ProgressEvent } from '../../../../lib/v2/progress';
 import { createLiveSource } from './live-source';
 
@@ -88,6 +89,40 @@ function groups(): { events: ProgressEvent[]; cursor: Cursor }[] {
 const expected = groups()
   .flatMap((g) => g.events)
   .reduce(reduce, INITIAL_STATE);
+
+describe('the first results (S-643)', () => {
+  const results: FirstResults = {
+    type: 'first_results',
+    crawlers: [{ ua: 'GPTBot', blocked: true }],
+    robots_found: true,
+    homepage_words: 12,
+    read_by_ms: 900,
+  };
+  const message = `data: ${JSON.stringify(results)}\n\n`;
+
+  it('are held beside the state, drop nothing and leave a group under way whole', () => {
+    const source = createLiveSource(clockAt().clock);
+    expect(source.firstResults()).toBeNull();
+    let heard = 0;
+    source.subscribe(() => heard++);
+    let id = '';
+    for (const g of groups()) {
+      id = deliver(source, frame(g.events, g.cursor), id);
+      id = deliver(source, message, id);
+    }
+    expect(source.firstResults()).toEqual(results);
+    expect(source.getState()).toEqual(expected);
+    expect(source.dropped()).toBe(0);
+    expect(heard).toBeGreaterThan(groups().length);
+  });
+
+  it('stay through a new connection', () => {
+    const source = createLiveSource(clockAt().clock);
+    deliver(source, message);
+    source.reset();
+    expect(source.firstResults()).toEqual(results);
+  });
+});
 
 describe('the live source', () => {
   it('applies a group when its id arrives, and not before', () => {

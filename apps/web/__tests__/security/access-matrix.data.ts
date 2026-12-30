@@ -1600,9 +1600,9 @@ const ENTRIES: readonly Spec[] = [
       'app/sites/[id]/page.test.tsx',
       'another account’s site, a removed site, a missing site and a malformed id are each a 404',
     ),
-    // The fourth, `siteLinkGate`: whether a new public link may be offered, once the site is the caller's (F-123).
-    // The fifth, `readFullRenderControl`: the site's account's full-render count, once the site is the caller's (row 17).
-    calls: 5,
+    // The third, `siteLinkGate`: whether a new public link may be offered, once the site is the caller's (F-123).
+    // The fourth, `readFullRenderControl`: the site's account's full-render count, once the site is the caller's (row 17).
+    calls: 4,
   },
   {
     path: 'apps/web/app/sites/[id]/layout.tsx',
@@ -1642,7 +1642,7 @@ const ENTRIES: readonly Spec[] = [
       'app/agency/clients/[siteId]/page.test.tsx',
       'a client the developer’s seat does not cover is a 404, as a site that does not exist is',
     ),
-    calls: 1,
+    calls: 0,
   },
   {
     path: 'apps/web/app/agency/clients/[siteId]/before-after/page.tsx',
@@ -1656,7 +1656,7 @@ const ENTRIES: readonly Spec[] = [
       'app/agency/clients/[siteId]/before-after/page.test.tsx',
       'a client the caller’s seat does not cover is a 404, refused at the first read',
     ),
-    calls: 1,
+    calls: 0,
   },
   {
     path: 'apps/web/app/agency/reports/page.tsx',
@@ -2311,8 +2311,6 @@ const LIBS: readonly Spec[] = [
       'apps/web/app/(account)/settings/integrations/page.tsx',
       'apps/web/app/(account)/trial-ended/page.tsx',
       'apps/web/app/agency-trial/page.tsx',
-      'apps/web/app/agency/clients/[siteId]/before-after/page.tsx',
-      'apps/web/app/agency/clients/[siteId]/page.tsx',
       'apps/web/app/agency/reports/page.tsx',
       'apps/web/app/alerts/page.tsx',
       'apps/web/app/api/account/delete/confirm/route.ts',

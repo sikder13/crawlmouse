@@ -75,6 +75,8 @@ export const OPTIONAL_ENV: Why = {
     'unset shows no new buy button; `1` shows them beside the trials on pricing and home, `preview` on pricing for V2_SPRINT_PREVIEW_USERS only (issue #644, lib/v2/sprint-flags.ts)',
   V2_YEARLY_RENEWAL_EMAIL:
     'unset, the yearly renewal reminder is not registered; `1` registers and sends it, `preview` sends it to V2_SPRINT_PREVIEW_USERS only (issue #644, lib/v2/sprint-flags.ts)',
+  V2_RUNNING_FIRST_RESULTS:
+    'unset shows the running audit as before; `1` adds the first results card and the long-audit email request, `preview` adds them for V2_SPRINT_PREVIEW_USERS alone (issue #643, lib/v2/sprint-flags.ts)',
   V2_MONITORING_UI:
     'unset keeps /alerts as before and /alerts/[id] a 404; `1` draws incidents, rules and the sent log from sample data (issue #646, lib/auth/flags.ts); leave it off in production until the stores are wired',
   V2_MONITORING_ENGINE:

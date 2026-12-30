@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LongformScreen, RAIL_FROM } from './LongformScreen';
 import { PrivacyScreen } from './PrivacyScreen';
 import { TermsScreen } from './TermsScreen';
+import { AboutScreen } from './AboutScreen';
 import { AupScreen } from './AupScreen';
 import { SubprocessorsScreen } from './SubprocessorsScreen';
 import { BotScreen } from './BotScreen';
@@ -191,6 +192,7 @@ const SCREENS: [string, () => ReactElement][] = [
   ['aup', () => <AupScreen />],
   ['subprocessors', () => <SubprocessorsScreen />],
   ['bot', () => <BotScreen />],
+  ['about', () => <AboutScreen />],
   ['contact', () => <ContactScreen />],
   ['status', () => <StatusScreen report={{ version: '1.2.3', commit: 'abc1234' } as never} />],
   ['ai-readiness-checker', () => <AiReadinessCheckerScreen />],

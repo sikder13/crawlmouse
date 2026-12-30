@@ -247,12 +247,11 @@ describe('the Result, built from a fixture whose fixes are edited', () => {
     expect(order(resultOf((fixes) => setAll(fixes, -2, -1)))).toEqual(order(resultOf(() => {})));
   });
 
-  it('the first-fix card: no measurable effect on the grade, with no figure', () => {
+  it('the first card: with no measurable effect on the grade from any fix, names none and gives no figure (S-653)', () => {
     const v = resultOf((fixes) => setAll(fixes, 0, -1));
-    expect(v.first.kind).toBe('fix');
-    const body = v.first.kind === 'fix' ? v.first.body : '';
-    expect(body).toContain(`${NO_EFFECT}.`);
-    expect(body).not.toMatch(NEVER);
+    expect(v.first.kind).toBe('review');
+    expect(v.first.title).toBe('No fix moves a grade.');
+    expect(v.first.body).not.toMatch(NEVER);
   });
 });
 

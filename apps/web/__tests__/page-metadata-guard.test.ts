@@ -59,6 +59,13 @@ const INDEXABLE: {
   },
   { route: '/status', module: '../app/status/page', title: 'Status' },
   {
+    route: '/about',
+    module: '../app/about/page',
+    title: 'About',
+    description:
+      'Crawlmouse is made by Nahl Technologies Inc. It crawls your site, shows you what each crawler got back, and keeps checking.',
+  },
+  {
     route: '/contact',
     module: '../app/contact/page',
     title: 'Contact',
