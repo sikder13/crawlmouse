@@ -2258,6 +2258,7 @@ const LIBS: readonly Spec[] = [
       'apps/web/lib/v2/account/deletion-ports.ts',
       'apps/web/lib/v2/account/email-change-ports.ts',
       'apps/web/lib/v2/competitors/functions.ts',
+      'apps/web/lib/v2/monitor/look-wiring.ts',
       'apps/web/lib/v2/reports/mint-deps.ts',
     ],
     proof: by(

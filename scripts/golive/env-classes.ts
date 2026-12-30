@@ -75,8 +75,10 @@ export const OPTIONAL_ENV: Why = {
     'unset, the menu’s entry for /changes reads Changes; `1` has it read Timeline for everyone, `preview` for the users in V2_SPRINT_PREVIEW_USERS (issue #642, lib/v2/sprint-switch.ts)',
   V2_AGENCY_TODAY:
     'unset, Today in the Agency menu is marked coming; `1` links it for everyone, `preview` for the users in V2_SPRINT_PREVIEW_USERS; turn it on only once its screen is live (issue #642, lib/v2/sprint-switch.ts)',
+  V2_MONITORING_ENGINE:
+    'unset registers no monitoring look and stores none; `preview` runs them for the lab accounts only, `1` for every Pro and Agency site (issue #641, lib/v2/sprint-flags.ts)',
   V2_SPRINT_PREVIEW_USERS:
-    'comma-separated user ids that see a sprint switch set to `preview`; unset, no one does (issue #642, lib/v2/sprint-switch.ts)',
+    'unset, a switch at `preview` is on for nobody; else the lab user ids, comma-separated, whose accounts it is on for (issue #641, lib/v2/sprint-flags.ts)',
   ADMIN_SECRET: 'unset, the admin takedown route refuses every request (closed by default)',
   DEPLOY_HOOK_SECRET:
     'unset or under 32 characters, every deploy hook answers 503 not_configured (closed by default)',

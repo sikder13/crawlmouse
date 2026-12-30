@@ -3,6 +3,7 @@ import { FUNCTIONS, registered, type Flag } from '../../../../../scripts/golive/
 import {
   functionCountsByStep,
   syncedFunctionCount,
+  syncedWithSprint,
 } from '../../../../../scripts/golive/inngest-sync';
 import { STEPS, flagsAfter } from '../../../../../scripts/golive/steps';
 
@@ -50,6 +51,40 @@ describe("golive:check's Inngest functions per step", () => {
     // Each case imports the serve route's whole function graph afresh; under load that took over 5 s.
     30_000,
   );
+
+  // Issue #641: V2_MONITORING_ENGINE is no switch-on step's. Unset, as above, it adds nothing; `1` and
+  // `preview` both register its three functions, from step 4 on.
+  it.each([
+    [3, '1'],
+    [4, '1'],
+    [5, '1'],
+    [5, 'preview'],
+    [5, '0'],
+  ] as const)(
+    'equals it too at step %i with V2_MONITORING_ENGINE set to %s',
+    async (step, value) => {
+      const on = new Set<string>(flagsAfter(step));
+      for (const flag of FLAGS) vi.stubEnv(flag, on.has(flag) ? '1' : '');
+      vi.stubEnv('V2_MONITORING_ENGINE', value);
+      vi.resetModules();
+      const { inngestFunctions } = await import('./functions');
+      const synced = configsOf(inngestFunctions(process.env)).map((c) => c.id);
+      const looks = synced.filter((id) => id.startsWith('crawlmouse-crawlmouse.look.')).sort();
+      expect(looks).toEqual(
+        value === '0' || step === 3
+          ? []
+          : [
+              'crawlmouse-crawlmouse.look.pages',
+              'crawlmouse-crawlmouse.look.robots-read',
+              'crawlmouse-crawlmouse.look.robots-tick',
+            ],
+      );
+      expect(synced.length).toBe(
+        syncedWithSprint(step, value === '0' ? [] : ['V2_MONITORING_ENGINE']),
+      );
+    },
+    30_000,
+  );
 });
 
 // CC-GL D2 put the removed-site purge in the expiry's run as a step, not a function of its own. The
@@ -67,5 +102,11 @@ describe('the function counts per step, as before CC-GL D2', () => {
     expect(functionCountsByStep()).toBe(
       'after step 1: 5; after step 2: 16; after step 3: 16; after step 4: 44; after step 5: 46',
     );
+  });
+
+  it('is 46 with the monitoring engine off and 49 with it on (issue #641)', () => {
+    expect(syncedFunctionCount(5)).toBe(46);
+    expect(syncedWithSprint(5, ['V2_MONITORING_ENGINE'])).toBe(49);
+    expect(syncedWithSprint(4, ['V2_MONITORING_ENGINE'])).toBe(47);
   });
 });

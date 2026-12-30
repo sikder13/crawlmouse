@@ -36,7 +36,9 @@ export const DAYS_PER_MONTH = 31;
  * Which flags a function is registered under (apps/web/lib/v2/pipeline/functions.ts): `+` joins flags
  * that must all be set, `|` flags of which one is enough. `SIGNIN_CANARY_TO` is no flag: CC-33's
  * sign-in canary is registered when the owner sets that variable, so no switch-on step starts it and
- * its cost is stated apart from the floor (`canaryMonthly`).
+ * its cost is stated apart from the floor (`canaryMonthly`). `V2_MONITORING_ENGINE` is a sprint switch
+ * (issue #641), not a switch-on step: off at every step until the owner sets it, and its cost is
+ * stated apart too (`sprintMonthly`).
  */
 export type Registration =
   | 'v1'
@@ -44,6 +46,7 @@ export type Registration =
   | 'V2_BILLING'
   | 'V2_CHECKS_PUBLIC'
   | 'V2_PIPELINE+V2_CHECKS_PUBLIC'
+  | 'V2_PIPELINE+V2_CHECKS_PUBLIC+V2_MONITORING_ENGINE'
   | 'V2_BILLING|V2_CHECKS_PUBLIC'
   | 'SIGNIN_CANARY_TO';
 
@@ -485,7 +488,41 @@ const ROWS: readonly RowInput[] = [
     steps: 6,
     stepsHow:
       'spread, look-1, then wait-1-p and result-1-p until the look ends (at least two polls for 8 templates at two requests a second); a move adds again, a second look and request',
-    stepAt: [79, 83, 88, 89],
+    stepAt: [82, 86, 92, 93],
+  },
+  // ── V2_MONITORING_ENGINE, with V2_PIPELINE and V2_CHECKS_PUBLIC ──
+  {
+    file: 'inngest/looks.ts',
+    id: 'crawlmouse.look.robots-tick',
+    onFailure: false,
+    callSites: 1,
+    registration: 'V2_PIPELINE+V2_CHECKS_PUBLIC+V2_MONITORING_ENGINE',
+    cron: '37 * * * *',
+    steps: 1,
+    stepsHow: 'due, which sends the read events itself',
+  },
+  {
+    file: 'inngest/looks.ts',
+    id: 'crawlmouse.look.robots-read',
+    onFailure: false,
+    callSites: 1,
+    registration: 'V2_PIPELINE+V2_CHECKS_PUBLIC+V2_MONITORING_ENGINE',
+    trigger: 'look.robots.requested',
+    steps: 1,
+    stepsHow: 'read; one event per monitored site and hour',
+    stepAt: [75],
+  },
+  {
+    file: 'inngest/looks.ts',
+    id: 'crawlmouse.look.pages',
+    onFailure: false,
+    callSites: 3,
+    registration: 'V2_PIPELINE+V2_CHECKS_PUBLIC+V2_MONITORING_ENGINE',
+    trigger: 'look.pages.requested',
+    steps: 5,
+    stepsHow:
+      'post, then wait-p and result-p until the batch ends (two polls counted here, ten at most)',
+    stepAt: [87, 92, 94],
   },
   {
     file: 'inngest/summary.ts',
@@ -579,15 +616,28 @@ export const SWITCH_ON = [
   'V2_BILLING',
 ] as const;
 export type Flag = (typeof SWITCH_ON)[number];
+/** The sprint's switches, which no switch-on step sets. `preview` registers what `1` does. */
+export const SPRINT_SWITCHES = ['V2_MONITORING_ENGINE'] as const;
+export type SprintSwitch = (typeof SPRINT_SWITCHES)[number];
 
 /** Whether a row is registered when exactly `on` are set. */
-export function registered(f: FunctionRow, on: ReadonlySet<Flag>): boolean {
+export function registered(f: FunctionRow, on: ReadonlySet<Flag | SprintSwitch>): boolean {
   if (f.registration === 'v1') return true;
   if (f.registration === 'SIGNIN_CANARY_TO') return false;
   if (f.registration.includes('|'))
     return f.registration.split('|').some((flag) => on.has(flag as Flag));
-  return f.registration.split('+').every((flag) => on.has(flag as Flag));
+  return f.registration.split('+').every((flag) => on.has(flag as Flag | SprintSwitch));
 }
+
+/** Whether a row waits on a sprint switch. */
+export const needsSprintSwitch = (f: FunctionRow): boolean =>
+  SPRINT_SWITCHES.some((s) => f.registration.split('+').includes(s));
+
+/** What the sprint switches' crons add to the floor in a month, idle, once they are set. */
+export const sprintMonthly = (): number => monthlyFloor(FUNCTIONS.filter(needsSprintSwitch));
+/** One monitored site's hourly robots.txt reads in a month: a run and its step, each hour. */
+export const robotsReadsPerSiteMonthly = (): number =>
+  24 * DAYS_PER_MONTH * perRun('crawlmouse.look.robots-read');
 
 /** The sign-in canary's month, idle, once SIGNIN_CANARY_TO is set: apart from the flags' floor. */
 export const canaryMonthly = (): number =>

@@ -7,8 +7,11 @@
  *   (`effectiveTier`), whose `sentinelHour` is `hour`.
  * - `look(site, day, n)`: the latest full check's pages, one per template (`pickPages`), as one
  *   worker access batch under the look's own id (`lookCheckId`), which no `checks` row holds: the
- *   worker keeps batches in memory and reads no database, and nothing of a look is stored.
+ *   worker keeps batches in memory and reads no database.
  * - `result(baseline, batch)`: the batch's answer compared with that full check's (`movements`).
+ *   While the monitoring engine is on for the account (`looks`, issue #641), the day's looks are one
+ *   `daily_look` row, opened by look 1, which also asks for the site's watched pages. A move is written
+ *   as an event only when look 2 sees one too; until then the row says `not_finished`.
  * - `request(site, day)`: one full check, keyed on the watch's UTC day (`requestCheck`'s
  *   `sentinelDay`), within the day's ceiling on starts. Its diff and the existing alert rules raise
  *   the alert.
@@ -24,6 +27,9 @@ import { z } from 'zod';
 import { effectiveTier } from '../../entitlement-v2';
 import { batchIdOf, WorkerError, type WorkerClient } from '../../worker-client/types';
 import { clockFromAccountRow } from '../pipeline/load-for';
+import type { LookEvent } from '../record/record-event';
+import { dailyEvents, unreadLook, type DailyTest } from './daily-look';
+import type { LookResult, LookStore } from './look-store';
 import { movements, pickPages, sentinelHour, type Look, type TestedPage } from './sentinel';
 
 /** A look's budget: a few pages as seven identities, well inside an access batch's. */
@@ -63,7 +69,25 @@ export interface SentinelStore {
   testsOf(checkId: string): Promise<BaselineTest[]>;
 }
 
+/** What stores the day's look (issue #641); absent while the monitoring engine is off. */
+export interface DailyLookDeps {
+  /** Whether the engine is on for this account. */
+  on(accountId: string): Promise<boolean>;
+  store: Pick<LookStore, 'openDaily' | 'settle'>;
+  record(event: LookEvent): Promise<boolean>;
+  /** Asks for the site's watched pages to be read, when it has any. */
+  watchedPages(siteId: string, lookId: string): Promise<unknown>;
+}
+
+/** The stored look a batch belongs to, which `look` hands `result`. */
+export interface StoredLook {
+  siteId: string;
+  lookId: string;
+  n: number;
+}
+
 export interface SentinelDeps {
+  looks?: DailyLookDeps;
   store: SentinelStore;
   shown(): boolean;
   paused(): boolean;
@@ -95,6 +119,7 @@ const LookResultSchema = z.object({
       template_key: z.string(),
       verdict: VerdictSchema,
       word_count: z.number().int().min(0).nullable(),
+      raw_status: z.number().int().nullish(),
     }),
   ),
 });
@@ -117,9 +142,51 @@ export function sentinelWork(deps: SentinelDeps) {
    * Whether a site picked by the tick may still be watched: a watch runs up to an hour after, and
    * the site may have been removed or paused, or its account downgraded or marked for deletion.
    */
-  const stillWatched = async (siteId: string): Promise<boolean> => {
+  const stillWatched = async (siteId: string): Promise<WatchableSite | null> => {
     const s = await deps.store.watchableSite(siteId);
-    return s !== null && watched(s, new Date(deps.now()));
+    return s !== null && watched(s, new Date(deps.now())) ? s : null;
+  };
+  const iso = (): string => new Date(deps.now()).toISOString();
+
+  /** The day's stored look, opened by its first look; null while the engine is off for the account. */
+  const storedLook = async (
+    site: WatchableSite,
+    day: string,
+    n: number,
+  ): Promise<StoredLook | null> => {
+    if (!deps.looks || !(await deps.looks.on(site.account.id as string))) return null;
+    const { siteId } = site;
+    const lookId = await deps.looks.store.openDaily(siteId, day, iso());
+    if (n === 1) await deps.looks.watchedPages(siteId, lookId);
+    return { siteId, lookId, n };
+  };
+  const settle = async (look: StoredLook | null | undefined, result: LookResult): Promise<void> => {
+    if (look) await deps.looks?.store.settle(look.lookId, result, iso());
+  };
+
+  /** Stores what the look's answer says, and writes its events before the row says `changed`. */
+  const storeAnswer = async (
+    look: StoredLook,
+    baseline: readonly BaselineTest[],
+    now: readonly DailyTest[],
+  ): Promise<void> => {
+    if (!deps.looks) return;
+    const moved = movements(baseline, now).length > 0;
+    // Seen once: the second look says whether it holds.
+    if (moved && look.n === 1) return;
+    const unread = unreadLook(now);
+    if (unread) return settle(look, unread);
+    const events = moved ? dailyEvents(baseline, now) : [];
+    for (const e of events) {
+      await deps.looks.record({
+        ...e,
+        siteId: look.siteId,
+        lookId: look.lookId,
+        source: 'daily_look',
+        detectedAt: iso(),
+      });
+    }
+    await settle(look, { outcome: events.length > 0 ? 'changed' : 'unchanged' });
   };
 
   return {
@@ -162,17 +229,24 @@ export function sentinelWork(deps: SentinelDeps) {
       siteId: string,
       day: string,
       n: number,
-    ): Promise<{ skip: string } | { batchId: string; baseline: string }> {
+    ): Promise<{ skip: string } | { batchId: string; baseline: string; look?: StoredLook }> {
       const stop = stopped();
       if (stop) return { skip: stop };
-      if (!(await stillWatched(siteId))) return { skip: 'not_watched' };
+      const site = await stillWatched(siteId);
+      if (site === null) return { skip: 'not_watched' };
+      const stored = await storedLook(site, day, n);
+      const skipped = async (reason: string) => {
+        await settle(stored, { outcome: 'failed', reason });
+        return { skip: reason };
+      };
       const base = await deps.store.baseline(siteId);
-      if (base === null) return { skip: 'no_baseline' };
+      if (base === null) return skipped('no_baseline');
       const pages = pickPages(base.tests);
-      if (pages.length === 0) return { skip: 'no_pages' };
+      if (pages.length === 0) return skipped('no_pages');
       const worker = deps.worker();
-      if (worker === null) return { skip: 'no_worker' };
+      if (worker === null) return skipped('no_worker');
       const checkId = lookCheckId(siteId, day, n);
+      const look = stored ? { look: stored } : {};
       try {
         const posted = await worker.postBatch({
           kind: 'access',
@@ -184,30 +258,39 @@ export function sentinelWork(deps: SentinelDeps) {
           budget: SENTINEL_LOOK_BUDGET,
           pages,
         });
-        return { batchId: posted.batch_id, baseline: base.checkId };
+        return { batchId: posted.batch_id, baseline: base.checkId, ...look };
       } catch (e) {
         if (e instanceof WorkerError && e.kind === 'batch_exists') {
-          return { batchId: batchIdOf(checkId, 0), baseline: base.checkId };
+          return { batchId: batchIdOf(checkId, 0), baseline: base.checkId, ...look };
         }
-        if (e instanceof WorkerError && e.kind === 'busy') return { skip: 'worker_busy' };
-        if (e instanceof WorkerError && e.kind === 'paused') return { skip: 'worker_paused' };
+        if (e instanceof WorkerError && e.kind === 'busy') return skipped('worker_busy');
+        if (e instanceof WorkerError && e.kind === 'paused') return skipped('worker_paused');
         throw e;
       }
     },
 
-    /** The look's answer compared with `baseline`, the full check its look was made from. */
+    /**
+     * The look's answer compared with `baseline`, the full check its look was made from. `look` is the
+     * stored look `look()` answered with, when it did.
+     */
     async result(
       baseline: string,
       batchId: string,
+      look?: StoredLook,
     ): Promise<{ status: 'running' | 'failed' } | { status: 'done'; moved: number }> {
+      const failed = async (reason: string) => {
+        await settle(look, { outcome: 'failed', reason });
+        return { status: 'failed' as const };
+      };
       const worker = deps.worker();
-      if (worker === null) return { status: 'failed' };
+      if (worker === null) return failed('no_worker');
       const poll = await worker.pollBatch(batchId);
       if (poll.status === 'running') return { status: 'running' };
-      if (poll.status !== 'done') return { status: 'failed' };
+      if (poll.status !== 'done') return failed('worker_failed');
       const parsed = LookResultSchema.safeParse(poll.result);
-      if (!parsed.success) return { status: 'failed' };
+      if (!parsed.success) return failed('worker_failed');
       const tests = await deps.store.testsOf(baseline);
+      if (look) await storeAnswer(look, tests, parsed.data.access_tests);
       return { status: 'done', moved: movements(tests, parsed.data.access_tests).length };
     },
 

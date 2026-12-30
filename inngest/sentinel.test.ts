@@ -134,6 +134,18 @@ describe('createSentinelWatchFn (row 23)', () => {
     expect(requests).toEqual([[SITE, DAY]]);
   });
 
+  it('hands a stored look on to its read (issue #641)', async () => {
+    const reads: unknown[] = [];
+    const look = { siteId: SITE, lookId: 'look-1', n: 1 };
+    await watch(
+      work({
+        look: async () => ({ batchId: 'b:0', baseline: 'full-7', look }),
+        result: async (...a) => (reads.push(a), { status: 'done', moved: 0 }),
+      }),
+    );
+    expect(reads).toEqual([['full-7', 'b:0', look]]);
+  });
+
   it('treats a move seen once as noise', async () => {
     let n = 0;
     const { out, ids } = await watch(

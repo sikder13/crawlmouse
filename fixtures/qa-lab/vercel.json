@@ -25,6 +25,9 @@
     },
     "api/text-drop.mjs": {
       "maxDuration": 10
+    },
+    "api/robots-flip.mjs": {
+      "maxDuration": 10
     }
   },
   "routes": [
@@ -397,6 +400,16 @@
         }
       ],
       "dest": "/api/text-drop?path=/$1"
+    },
+    {
+      "src": "/(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "robots-flip.lab.crawlmouse.com"
+        }
+      ],
+      "dest": "/api/robots-flip?path=/$1"
     },
     {
       "src": "/(.*)",
