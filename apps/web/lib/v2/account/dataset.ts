@@ -11,8 +11,8 @@
  * `changes.fix_id` is outside the client's column grant), and the owner's `users.email`, which the
  * Account record carries.
  *
- * A fix's packet is not read (issue #567): each fix comes back with `packet: null`, and the site page,
- * which shows its site's packets, adds them (`withSitePackets`, pages.ts).
+ * A fix's packet is not read (issue #567): each fix comes back with `packet: null`. The route behind
+ * the site page's "Copy all as one prompt" adds its site's (`withSitePackets`, pages.ts).
  *
  * A site's fixes are read a page at a time, with the fixes its changes and proofs name, and only the
  * fixes read have their events read (`accountFixes`, issue #572). `fixesLeftOut` says, for each site

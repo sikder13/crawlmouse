@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import {
   ROUTE_POLICIES,
@@ -140,6 +141,61 @@ describe('the mechanism checks fail on the code they guard against', () => {
     expect(check(late, 'user')).toEqual(['calls supabaseAdmin() before getUser() (1 call)']);
     expect(check(none, 'user')).toEqual(['never calls getUser()']);
     expect(check(commented, 'user')).toEqual(['never calls getUser()']);
+  });
+
+  it('user: sessionUser() is the session read only as imported from lib/supabase/session-user', () => {
+    const from = (spec: string) => `import { sessionUser } from '${spec}';\n`;
+    const shared = from('@/lib/supabase/session-user');
+    const ok = `export async function GET() { const { user } = await sessionUser(); const a = supabaseAdmin(); }`;
+    const late = `export async function GET() { const a = supabaseAdmin(); await sessionUser(); }`;
+    expect(check(shared + ok, 'user')).toEqual([]);
+    expect(check(shared + late, 'user')).toEqual([
+      'calls supabaseAdmin() before getUser() (1 call)',
+    ]);
+    expect(check(from('@/lib/other') + ok, 'user')).toEqual(['never calls getUser()']);
+    expect(check(ok, 'user')).toEqual(['never calls getUser()']);
+    expect(check(`${shared}export async function GET() {}`, 'user')).toEqual([
+      'never calls getUser()',
+    ]);
+  });
+
+  it('user: lib/supabase/session-user asks auth.getUser(), and never getSession()', () => {
+    // getSession() returns the cookie's user without asking the Auth server. Its name is looked for as
+    // an identifier or a string, so an alias, a destructuring or `auth['getSession']` is found too.
+    const reads = (src: string) => {
+      const found = { authGetUser: 0, getSession: 0 };
+      const visit = (node: ts.Node) => {
+        if (
+          ts.isCallExpression(node) &&
+          ts.isPropertyAccessExpression(node.expression) &&
+          node.expression.name.text === 'getUser' &&
+          ts.isPropertyAccessExpression(node.expression.expression) &&
+          node.expression.expression.name.text === 'auth'
+        ) {
+          found.authGetUser += 1;
+        }
+        if ((ts.isIdentifier(node) || ts.isStringLiteralLike(node)) && node.text === 'getSession')
+          found.getSession += 1;
+        ts.forEachChild(node, visit);
+      };
+      visit(parseSource(src, 'session-user.ts'));
+      return found;
+    };
+    const file = resolve(__dirname, '../../lib/supabase/session-user.ts');
+    expect(reads(readFileSync(file, 'utf8'))).toEqual({ authGetUser: 1, getSession: 0 });
+
+    // A comment neither satisfies the check nor fails it.
+    expect(reads('// s.auth.getUser()')).toEqual({ authGetUser: 0, getSession: 0 });
+    expect(reads('/* not getSession() */ s.auth.getUser();')).toEqual({
+      authGetUser: 1,
+      getSession: 0,
+    });
+    for (const src of [
+      's.auth.getSession();',
+      "s.auth['getSession']();",
+      'const { getSession } = s.auth;',
+    ])
+      expect(reads(src), src).toEqual({ authGetUser: 0, getSession: 1 });
   });
 
   it('member: the membership check runs before any service-role call', () => {

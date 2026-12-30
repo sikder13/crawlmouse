@@ -313,6 +313,7 @@ export const ROUTE_POLICIES: readonly RoutePolicy[] = [
     origin: 'strict',
   },
   { route: 'api/sites/[id]/checks', methods: ['POST'], class: 'member', origin: 'strict' },
+  { route: 'api/sites/[id]/fixes-prompt', methods: ['GET'], class: 'member', origin: 'any' },
   // One database request a call (issue #582): row security on that read decides the seat's access,
   // so the route makes no `is_member…` call of its own and is not in the `member` class.
   { route: 'api/sites/[id]/status', methods: ['GET'], class: 'user', origin: 'any' },

@@ -17,6 +17,7 @@ import {
   countFirstSeenBy,
   fixesById,
   measuredEvents,
+  packetedAmong,
   withPackets,
   type FixesAsked,
 } from './fix-rows';
@@ -51,23 +52,46 @@ export async function readAccount(
 }
 
 /**
- * The records with the packets the site page shows: `siteId`'s fixes still to do, which "Copy all as
- * one prompt" holds, on a plan that opens every packet. A site with more than one page of fixes has
- * the packets of page `page` alone (issue #572). On any other plan the page shows none, and none is
- * read.
+ * Which fixes "Copy all as one prompt" may hold: `siteId`'s fixes still to do, on a plan that opens
+ * every packet. A site with more than one page of fixes has those of page `page` alone (issue #572).
+ * On any other plan the page offers none, and this is null.
  */
-export async function withSitePackets(
+function copyable(
   { d, viewer }: AccountRead,
+  siteId: string,
+  page: number,
+): ((f: Fix) => boolean) | null {
+  if (viewAt(d, viewer).gates.packets !== 'all') return null;
+  const live = d.fixesLeftOut?.[siteId]?.live ?? null;
+  return (f) =>
+    f.site_id === siteId && todo(f) && (live === null || onFixPage(f, pageShown(page, live)));
+}
+
+/** The records with the packets of the fixes "Copy all as one prompt" holds (`copyable`). */
+export async function withSitePackets(
+  read: AccountRead,
   siteId: string,
   page = 1,
 ): Promise<AccountDataset> {
-  if (viewAt(d, viewer).gates.packets !== 'all') return d;
-  const live = d.fixesLeftOut?.[siteId]?.live ?? null;
-  const shown = (f: Fix) => live === null || onFixPage(f, pageShown(page, live));
-  return withPackets(
+  const wanted = copyable(read, siteId, page);
+  if (wanted === null) return read.d;
+  return withPackets(supabaseCheckReader(supabaseAdmin()), read.d, wanted);
+}
+
+/**
+ * The ids of the fixes `withSitePackets` would give a packet, with no packet read (issue #683): what
+ * the site page needs to say whether "Copy all as one prompt" has anything to copy, and how many.
+ */
+export async function sitePacketed(
+  read: AccountRead,
+  siteId: string,
+  page = 1,
+): Promise<ReadonlySet<string>> {
+  const wanted = copyable(read, siteId, page);
+  if (wanted === null) return new Set();
+  return packetedAmong(
     supabaseCheckReader(supabaseAdmin()),
-    d,
-    (f) => f.site_id === siteId && todo(f) && shown(f),
+    read.d.fixes.filter(wanted).map((f) => f.id),
   );
 }
 

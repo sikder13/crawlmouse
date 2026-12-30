@@ -109,6 +109,19 @@ const ROUTES: readonly Spec[] = [
     calls: 1,
   },
   {
+    path: 'api/sites/[id]/fixes-prompt',
+    v2: true,
+    identity: 'signed-in seat covering the site, any role',
+    gate: 'member_for_site',
+    detail:
+      'Returns the site page’s “Copy all as one prompt” text, on a plan that opens every packet. The check is `siteOfCaller` through the session: row security (`is_member_for_site`) hides the site from a seat outside it, and the route answers 404. An explicit `is_member_for_site` call comes before it.',
+    check: at('app/api/sites/[id]/fixes-prompt/route.ts', 'siteOfCaller'),
+    proof: by(
+      'app/api/sites/[id]/fixes-prompt/route.test.ts',
+      'the same 404 for another account’s site, a removed site, no such site and a malformed id, with no service-role client',
+    ),
+  },
+  {
     path: 'api/sites/[id]/status',
     v2: true,
     identity: 'signed-in seat covering the site, any role',
@@ -2014,9 +2027,10 @@ const LIBS: readonly Spec[] = [
       '__tests__/v2-031-scope.test.ts',
       'the developer’s dataset holds no string of site2 at any depth, and names site1',
     ),
-    // The dataset; `withSitePackets`: the packets of fixes that dataset already holds (#567); and
-    // `withComparedFixes`: the verified fixes of a site that dataset holds, and two counts (#541).
-    calls: 3,
+    // The dataset; `withSitePackets`: the packets of fixes that dataset already holds (#567);
+    // `sitePacketed`: which of those fixes have one, by id (#683); and `withComparedFixes`: the
+    // verified fixes of a site that dataset holds, and two counts (#541).
+    calls: 4,
   },
   {
     path: 'apps/web/lib/v2/account/settings-pages.ts',
