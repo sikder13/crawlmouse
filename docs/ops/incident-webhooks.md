@@ -23,7 +23,7 @@ list that cannot be read counts as off.
 The routing is that of `client-routing-delivery.ts`, for accounts on Agency. A route's own Slack or
 webhook takes the place of the account's channels. Without one, the account's own are used. A webhook that
 is not sent is not replaced by another channel. A recovery goes to a webhook with a `sent` row for the
-incident.
+incident. It is not sent if that webhook is saved with `include_recovery` off. Everyone else who was told of the opening still gets the recovery.
 
 ## A request
 
@@ -77,6 +77,7 @@ before, five attempts at most. `crawlmouse.incident.deliver` waits for the time 
 | the destination or route cannot be read   | `failed`     | `destination_unreadable`, `client_route_unreadable` |
 | the webhook switch is off                 | `suppressed` | `webhook_switch_off`                                |
 | the webhook is off, or gone at a recovery | `suppressed` | `webhook_off`, `recipient_gone`                     |
+| `include_recovery` is off at a recovery   | `suppressed` | `recovery_off`                                      |
 
 If the switch goes off after an attempt was counted, the row is `failed` with `webhook_switch_off`. If it
 goes off while a retry waits, the row stays `failed` with the time it was due, and is not sent.

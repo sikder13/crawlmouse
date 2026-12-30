@@ -197,6 +197,7 @@ const WebhookRow = z.object({
   site_id: z.string().nullable(),
   url_host: z.string(),
   enabled: z.boolean(),
+  include_recovery: z.boolean(),
 });
 const WEBHOOK_COLUMNS = Object.keys(WebhookRow.shape).join(', ');
 
@@ -381,6 +382,7 @@ export async function clientReach(
       webhookId: w.id,
       // Another site's own webhook is not this one's, whichever route links it.
       usable: w.enabled && (w.site_id === null || w.site_id === site.id),
+      includeRecovery: w.include_recovery,
       ...(linked.has(w.id) && w.id !== webhooks.own ? { client: true } : {}),
     });
   }

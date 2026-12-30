@@ -127,7 +127,7 @@ export type Reachable = Destination & {
 } & (
     | { channel: 'email'; /** Null for a client's contact. */ seatId: string | null; email: string }
     | { channel: 'slack'; /** Null for the account's own. */ routeId: string | null; url: string }
-    | { channel: 'webhook'; webhookId: string; usable: boolean }
+    | { channel: 'webhook'; webhookId: string; usable: boolean; includeRecovery?: boolean }
   );
 
 export interface SiteReach {
@@ -235,6 +235,8 @@ function linksToIncident(mail: RenderedMail, incidentId: string, recovered: bool
 
 const WEBHOOK_NOT_CONNECTED: NotSent = { status: 'suppressed', reason: 'webhook_not_connected' };
 const WEBHOOK_SWITCH_OFF: NotSent = { status: 'suppressed', reason: 'webhook_switch_off' };
+/** A webhook saved with recoveries off is not told of the recovery. */
+const RECOVERY_OFF: NotSent = { status: 'suppressed', reason: 'recovery_off' };
 const DAILY_CAP: NotSent = { status: 'suppressed', reason: 'daily_cap' };
 /** Told before, and since unsubscribed, taken off the account or its route, or moved elsewhere. */
 const RECIPIENT_GONE: NotSent = { status: 'suppressed', reason: 'recipient_gone' };
@@ -464,7 +466,11 @@ export function incidentDelivery(deps: IncidentDeliveryDeps) {
               ? unreachable(plan)
               : to.channel === 'webhook' && !to.usable
                 ? WEBHOOK_OFF
-                : undefined);
+                : to.channel === 'webhook' &&
+                    plan.message_kind === 'recovered' &&
+                    to.includeRecovery === false
+                  ? RECOVERY_OFF
+                  : undefined);
         if (why?.status === 'suppressed') {
           const { reason } = why;
           const { step } = await store.addDelivery(plan, { status: 'suppressed', reason }, iso());

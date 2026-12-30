@@ -544,6 +544,35 @@ describe('who is told', () => {
     expect(await w.told(id, 'recovered')).toEqual(['sent email', 'sent email']);
   });
 
+  it('no recovery to a webhook whose recoveries are off, stored as recovery_off; everyone else is told', async () => {
+    await webhook(null, OURS_URL);
+    const hook = await routed([ANN]);
+    const id = await open();
+    await deliver(id);
+    expect(await w.told(id)).toEqual(['sent email', 'sent email', 'sent email', 'sent webhook']);
+    await w.rows(`update public.webhook_destinations set include_recovery = false where id = $1`, [
+      hook,
+    ]);
+    await recover(id);
+    await deliver(id);
+    await deliver(id);
+    expect(hosts()).toEqual(['hooks.lab.crawlmouse.com']);
+    expect(w.posts).toEqual([]);
+    expect(await ledger(id, 'recovered')).toMatchObject({
+      status: 'suppressed',
+      reason: 'recovery_off',
+      attempts: 0,
+      next_retry_at: null,
+      sent_at: null,
+    });
+    expect(await w.told(id, 'recovered')).toEqual([
+      'sent email',
+      'sent email',
+      'sent email',
+      'suppressed recovery_off webhook',
+    ]);
+  });
+
   it('of a recovery, the webhook that was told, whatever the route is now', async () => {
     await webhook(null, OURS_URL);
     const id = await open();
