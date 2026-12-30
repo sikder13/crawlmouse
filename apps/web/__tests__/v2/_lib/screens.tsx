@@ -40,6 +40,7 @@ import {
   alertsSlackFailedPreview,
   alertsTabPreview,
   incidentPreview,
+  storedIncidentPreview,
   changesLogPreview,
   competitorsPreview,
   reportsPreview,
@@ -230,6 +231,7 @@ export const MONITORING_ELEMENTS: Record<string, () => React.ReactElement> = {
   '/v2-preview/screens/incidents/rules': () => <AlertsTabs data={alertsTabPreview('rules')} />,
   '/v2-preview/screens/incidents/sent': () => <AlertsTabs data={alertsTabPreview('sent')} />,
   '/v2-preview/screens/incidents/incident': () => <IncidentScreen data={incidentPreview()} />,
+  '/v2-preview/screens/incidents/stored': () => <IncidentScreen data={storedIncidentPreview()} />,
 };
 
 /** CC-31 workstream B2: the proof page, by registry path. */

@@ -18,6 +18,7 @@ import { describe, expect, it } from 'vitest';
 import type { SeatRole } from '../account/profile';
 import { boardFor } from '../../fixtures/v2/monitoring-board';
 import { fixture } from '../fixtures';
+import type { StoredIncident } from '../monitor/incident-state';
 import { readerRole, viewAt } from './account';
 import { ACCOUNT_NAV, AGENCY_NAV, type RailLabel } from './account-actions';
 import { accountShellView, type ShellView } from './account-shell';
@@ -32,6 +33,7 @@ import { reportsView } from './reports';
 import { seatsView } from './seats';
 import { deleteStepView, settingsNotYoursView, settingsView } from './settings';
 import { sitePage } from './site';
+import { storedIncidentView } from './stored-incident';
 import { trialEndView, trialEndedView } from './trial-end';
 
 // bad-site's Pro trial account, with a manager's and a developer's seat beside its owner's.
@@ -99,6 +101,23 @@ const ended = {
 const firstCheck = { ...d, checks: d.checks.filter((c) => c.site_id !== SITE) };
 const firstShell = (p: ReturnType<typeof sitePage>) =>
   p.kind === 'first_check' ? p.first.shell : null;
+const STORED: StoredIncident = {
+  id: '1c000000-0000-4000-8000-000000000001',
+  site_id: SITE,
+  cause_key: 'robots:gptbot',
+  level: 'urgent',
+  opened_at: d.as_of,
+  last_seen_at: d.as_of,
+  acknowledged_by: null,
+  acknowledged_at: null,
+  acknowledged_note: null,
+  accepted_by: null,
+  accepted_at: null,
+  accepted_note: null,
+  closed_at: null,
+  close_reason: null,
+  five_part: null,
+};
 const PAGES: Record<string, (seat: 'developer' | null) => ShellView | null> = {
   'lib/v2/view/settings.ts settingsNotYoursView': (s) =>
     settingsNotYoursView(d, viewer(s), 'developer').shell,
@@ -118,6 +137,12 @@ const PAGES: Record<string, (seat: 'developer' | null) => ShellView | null> = {
   'lib/v2/view/alerts.ts alertsView': () => alertsView(d, viewer('developer')).shell,
   // Alerts and one incident with V2_MONITORING_UI on (#646): the reader's rail around the boards' records.
   'lib/fixtures/v2/monitoring-board.ts boardFor': () => boardFor(d, viewer('developer')).shell,
+  // One stored incident (#717): the same rail, around what the incident's row holds.
+  'lib/v2/view/stored-incident.ts storedIncidentView': () =>
+    storedIncidentView(d, viewer('developer'), {
+      site: { id: SITE, accountId: ACCOUNT, host: d.sites[0]!.host },
+      incident: STORED,
+    }).shell,
   'lib/v2/view/changes-log.ts changesLogView': () =>
     changesLogView(d, viewer('developer'), {}, '/changes').shell,
   'lib/v2/view/competitors.ts competitorsView': () => competitorsView(d, viewer('developer')).shell,
