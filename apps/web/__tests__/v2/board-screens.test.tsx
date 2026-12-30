@@ -163,7 +163,9 @@ describe.each(Object.keys(BOARD_ELEMENTS))('%s', (path) => {
   });
 
   it('names the zone of the times it shows', () => {
-    const root = main(path);
-    if (/\d{2}:\d{2}/.test(text(root))) expect(text(root)).toMatch(/times (?:are )?in UTC/i);
+    // The previews' account is in Indiana: each time is on its clock, and none in UTC.
+    const said = text(main(path));
+    expect(said.match(/\d{2}:\d{2}(?! EST)/g)).toBeNull();
+    expect(said).not.toContain('UTC');
   });
 });

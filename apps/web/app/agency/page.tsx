@@ -10,7 +10,7 @@ import { billingV2Enabled } from '@/lib/billing/flags';
 import { supabaseServer } from '@/lib/supabase/server';
 import { readAccount } from '@/lib/v2/account/pages';
 import { loadViewer } from '@/lib/v2/account/viewer';
-import { TODAY_CLIENTS, TODAY_NOW, TODAY_ZONE } from '@/lib/fixtures/v2/today';
+import { TODAY_CLIENTS, TODAY_NOW } from '@/lib/fixtures/v2/today';
 import { noticeLine } from '@/lib/v2/copy/notices';
 import { agencyTodayOn } from '@/lib/v2/screen-flags';
 import { agencyHomeView } from '@/lib/v2/view/agency-matrix';
@@ -70,7 +70,10 @@ export default async function AgencyPage({
     return (
       <LiveActions>
         <TodayBoard
-          data={agencyTodayView(TODAY_CLIENTS, home.shell, { now: TODAY_NOW, zone: TODAY_ZONE })}
+          data={agencyTodayView(TODAY_CLIENTS, home.shell, {
+            now: TODAY_NOW,
+            zone: account.timezone,
+          })}
         />
       </LiveActions>
     );

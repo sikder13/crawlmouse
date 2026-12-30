@@ -8,7 +8,7 @@
  */
 import type { Verdict } from '@crawlmouse/types/v2';
 import { TODAY_COPY as COPY } from '../copy/agency-today';
-import { calendarDays, dayDate, dayDateTime, hourMinute, listOf } from '../format';
+import { calendarDays, dayDate, dayDateTime, hourMinute, hourMinuteZoned, listOf } from '../format';
 import { capitalise, count, numberWord, plural } from '../words';
 import type { ShellView } from './account-shell';
 import type { HeadlineAction } from './dashboard-pro';
@@ -141,12 +141,12 @@ function whatText(c: TodayClient, group: TodayGroup, now: string, zone: string):
   const { look } = c;
   if (c.open) {
     const missed =
-      look.outcome === 'missed' ? ` The ${hourMinute(look.at, zone)} look was missed.` : '';
+      look.outcome === 'missed' ? ` The ${hourMinuteZoned(look.at, zone)} look was missed.` : '';
     return findingText(c.open.finding, zone) + missed;
   }
   if (look.outcome === 'missed') {
     const tries = look.tries === 1 ? 'our one try' : `all ${count(look.tries)} of our tries`;
-    return `The site answered ${look.status} to ${tries} at ${hourMinute(look.at, zone)}. Next look ${hourMinute(look.next, zone)}.`;
+    return `The site answered ${look.status} to ${tries} at ${hourMinuteZoned(look.at, zone)}. Next look ${hourMinuteZoned(look.next, zone)}.`;
   }
   if (group === 'recovered') {
     const { finding: f, since, at } = c.recovery!;
@@ -231,8 +231,7 @@ export function agencyTodayView(
   { now, zone }: { now: string; zone: string },
 ): TodayView {
   const everyClient = { label: COPY.everyClient, href: EVERY_CLIENT_HREF };
-  // The zone is named here once, for every time on the board (D-17).
-  const meta = `${dayDate(now, zone)} · times in ${zone}`;
+  const meta = dayDate(now, zone);
   if (clients.length === 0) {
     return {
       shell,

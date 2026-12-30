@@ -119,12 +119,9 @@ export function hourMinute(ts: string, timeZone: string): string {
   return `${p.hour}:${p.minute}`;
 }
 
-/**
- * "Sun 27 Dec, 21:40", in the given zone: a table's times, whose zone is named once above the table
- * rather than in every row (D-17).
- */
+/** "Sun 27 Dec, 21:40 EST", in the given zone, which it names (D-17). */
 export function dayDateTime(ts: string, timeZone: string): string {
-  return `${dayDate(ts, timeZone)}, ${hourMinute(ts, timeZone)}`;
+  return `${dayDate(ts, timeZone)}, ${hourMinuteZoned(ts, timeZone)}`;
 }
 
 /** "December", in the given zone. */

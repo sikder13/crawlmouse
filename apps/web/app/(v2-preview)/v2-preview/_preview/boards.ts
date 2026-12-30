@@ -3,10 +3,11 @@
  * each from its board fixture (`lib/fixtures/v2`) in Northwind Digital's frame, read by its
  * owner. The two states with nothing to list are drawn beside them.
  */
-import { DECEMBER_PROOF, LISTED_REPORTS, PROOF_ZONE } from '../../../../lib/fixtures/v2/proof';
+import { decemberProof, LISTED_REPORTS } from '../../../../lib/fixtures/v2/proof';
 import { CLIENT_ROUTES, OPEN_ROUTE } from '../../../../lib/fixtures/v2/routing';
-import { TODAY_CLIENTS, TODAY_NOW, TODAY_ZONE } from '../../../../lib/fixtures/v2/today';
+import { TODAY_CLIENTS, TODAY_NOW } from '../../../../lib/fixtures/v2/today';
 import { fixture } from '../../../../lib/v2/fixtures';
+import { viewAt } from '../../../../lib/v2/view/account';
 import type { ShellView } from '../../../../lib/v2/view/account-shell';
 import { agencyTodayView } from '../../../../lib/v2/view/agency-today';
 import {
@@ -24,6 +25,8 @@ import { ACCOUNT_VIEWERS, DATASET } from './accounts';
 import { agencyPreview } from './agency';
 
 const northwind = () => [fixture(DATASET.withheld), ACCOUNT_VIEWERS.withheld()] as const;
+/** Its time zone, America/Indiana/Indianapolis: every time on these screens is on this clock. */
+const zone = () => viewAt(...northwind()).account.timezone;
 
 /**
  * The owner's seat has saved Dark, which would win over the scheme a screenshot asks for (#541), so
@@ -36,7 +39,7 @@ const reportsShell = () => inSystemTheme(proofReportsShell(...northwind(), 'owne
 export const todayPreview = (clients = TODAY_CLIENTS) =>
   agencyTodayView(clients, inSystemTheme(agencyPreview('/v2-preview/screens/agency').shell), {
     now: TODAY_NOW,
-    zone: TODAY_ZONE,
+    zone: zone(),
   });
 
 /** With `open`, the first client's form is open above the table. */
@@ -49,8 +52,8 @@ export function routingPreview(open = false) {
 }
 
 export const proofListPreview = () =>
-  proofListView(LISTED_REPORTS, DECEMBER_PROOF, reportsShell(), PROOF_ZONE);
+  proofListView(LISTED_REPORTS, decemberProof(zone()), reportsShell(), zone());
 
-export const proofListEmptyPreview = () => proofListView([], null, reportsShell(), PROOF_ZONE);
+export const proofListEmptyPreview = () => proofListView([], null, reportsShell(), zone());
 
-export const proofReportPreview = () => proofReportView(DECEMBER_PROOF, reportsShell());
+export const proofReportPreview = () => proofReportView(decemberProof(zone()), reportsShell());

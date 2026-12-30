@@ -1,11 +1,13 @@
 /** Issue #647, the proof report and the reports list, worked out from the record they are given. */
 import { describe, expect, it } from 'vitest';
-import { DECEMBER_PROOF, LISTED_REPORTS } from '../../fixtures/v2/proof';
+import { decemberProof, LISTED_REPORTS } from '../../fixtures/v2/proof';
 import type { ShellView } from './account-shell';
 import { proofFromRecord, type ProofRecord } from './proof-from-record';
 import { proofListView, proofReportView } from './proof-reports';
 
 const shell = {} as ShellView;
+const INDIANA = 'America/Indiana/Indianapolis';
+const DECEMBER_PROOF = decemberProof(INDIANA);
 const from = (over: Partial<ProofRecord>) => proofFromRecord({ ...DECEMBER_PROOF, ...over });
 
 describe('the December report, from its fixture', () => {
@@ -19,6 +21,17 @@ describe('the December report, from its fixture', () => {
       { label: 'Technical SEO', value: 'A- 88.1', note: 'was B 74.0 on Mon 30 Nov' },
       { label: 'AI readability', value: 'A- 87.2', note: 'was B- 70.2 on Mon 30 Nov' },
       { label: 'Watched', value: '27 of 28 days', note: null },
+    ]);
+  });
+
+  it('says its period, and each time on the account’s own clock with its zone', () => {
+    expect(p.lead).toBe('It covers Tue 1 Dec to Mon 28 Dec.');
+    expect(JSON.stringify(p)).not.toContain('UTC');
+    const la = proofFromRecord(decemberProof('America/Los_Angeles'));
+    expect(la.lead).toBe('It covers Tue 1 Dec to Mon 28 Dec.');
+    expect(la.incidents.map((i) => i.started)).toEqual([
+      'Wed 9 Dec, 03:00 PST',
+      'Sun 27 Dec, 18:40 PST',
     ]);
   });
 
@@ -36,39 +49,42 @@ describe('the December report, from its fixture', () => {
 
   it('pairs an incident with its recovery, and leaves one with none open', () => {
     expect(p.incidents.map((i) => [i.started, i.lasted, i.state.label])).toEqual([
-      ['Wed 9 Dec, 06:00', '2 days', 'Recovered'],
-      ['Sun 27 Dec, 21:40', '10 hours so far', 'Still open'],
+      ['Wed 9 Dec, 06:00 EST', '2 days', 'Recovered'],
+      ['Sun 27 Dec, 21:40 EST', '10 hours so far', 'Still open'],
     ]);
   });
 });
 
 describe('what counts, and what does not', () => {
   it('a fix whose latest re-check found it again is not proven', () => {
-    const back = { fix: 'fix-1', at: '2026-12-28T06:00:00.000Z', resolved: false, measured: '40' };
+    const back = { fix: 'fix-1', at: '2026-12-28T06:00:00-05:00', resolved: false, measured: '40' };
     const p = from({ rechecks: [...DECEMBER_PROOF.rechecks, back] });
     expect(p.fixes.map((f) => f.key)).toEqual(['fix-2', 'fix-3']);
     expect(p.title).toContain('2 fixes were proven');
   });
 
   it('a re-check outside the period proves nothing in it', () => {
-    const rechecks = DECEMBER_PROOF.rechecks.map((c) => ({ ...c, at: '2027-01-04T06:00:00.000Z' }));
+    const rechecks = DECEMBER_PROOF.rechecks.map((c) => ({
+      ...c,
+      at: '2027-01-04T06:00:00-05:00',
+    }));
     expect(from({ rechecks }).fixes).toEqual([]);
     expect(from({ rechecks }).title).toMatch(/and no fix was proven\.$/);
   });
 
   it('an incident over before the period, or opened after it, is not in it', () => {
     const events: ProofRecord['events'] = [
-      { kind: 'incident', incident: 'a', at: '2026-11-10T06:00:00.000Z', what: 'a', verdicts: [] },
-      { kind: 'recovery', incident: 'a', at: '2026-11-12T06:00:00.000Z' },
-      { kind: 'incident', incident: 'b', at: '2026-11-28T06:00:00.000Z', what: 'b', verdicts: [] },
-      { kind: 'recovery', incident: 'b', at: '2026-12-02T06:00:00.000Z' },
-      { kind: 'incident', incident: 'c', at: '2027-01-02T06:00:00.000Z', what: 'c', verdicts: [] },
+      { kind: 'incident', incident: 'a', at: '2026-11-10T06:00:00-05:00', what: 'a', verdicts: [] },
+      { kind: 'recovery', incident: 'a', at: '2026-11-12T06:00:00-05:00' },
+      { kind: 'incident', incident: 'b', at: '2026-11-28T06:00:00-05:00', what: 'b', verdicts: [] },
+      { kind: 'recovery', incident: 'b', at: '2026-12-02T06:00:00-05:00' },
+      { kind: 'incident', incident: 'c', at: '2027-01-02T06:00:00-05:00', what: 'c', verdicts: [] },
     ];
     expect(from({ events }).incidents.map((i) => i.key)).toEqual(['b']);
   });
 
   it('compares with the last audit before the period and no earlier one', () => {
-    const old = { ...DECEMBER_PROOF.audits[0]!, at: '2026-11-02T06:00:00.000Z' };
+    const old = { ...DECEMBER_PROOF.audits[0]!, at: '2026-11-02T06:00:00-05:00' };
     const p = from({ audits: [old, ...DECEMBER_PROOF.audits] });
     expect(p.chart!.labels).toHaveLength(6);
     expect(p.notMeasured[1]).toContain('six full audits');
@@ -93,14 +109,14 @@ describe('what counts, and what does not', () => {
 
   it('a period over two months is named by its days', () => {
     const p = from({
-      period: { from: '2026-12-10T00:00:00.000Z', to: '2027-01-09T08:00:00.000Z' },
+      period: { from: '2026-12-10T00:00:00-05:00', to: '2027-01-09T08:00:00-05:00' },
     });
     expect(p.title).toMatch(/^From 10 Dec to 9 Jan, /);
   });
 });
 
 describe('the reports list', () => {
-  const v = proofListView(LISTED_REPORTS, DECEMBER_PROOF, shell, 'UTC');
+  const v = proofListView(LISTED_REPORTS, DECEMBER_PROOF, shell, INDIANA);
 
   it('says the board’s headline and lead, and its two buttons', () => {
     expect(v.headline.title).toBe('The December proof report for example-outfitter.com is ready.');
@@ -131,7 +147,7 @@ describe('the reports list', () => {
   });
 
   it('before the first report, making one is the primary action', () => {
-    const none = proofListView([], null, shell, 'UTC');
+    const none = proofListView([], null, shell, INDIANA);
     expect(none.headline.actions).toMatchObject([{ label: 'Make a report now', primary: true }]);
   });
 

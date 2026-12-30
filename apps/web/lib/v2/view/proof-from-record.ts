@@ -181,7 +181,7 @@ export function proofFromRecord(r: ProofRecord): ProofReport {
     period: `${dayDate(period.from, zone)} to ${dayDate(period.to, zone)}`,
     made: dayDate(r.madeAt, zone),
     title: `${oneMonth ? `In ${name}` : `From ${name}`}, ${gradeClause(r.host, ai)}, and ${proven}.`,
-    lead: `It covers ${dayDate(period.from, zone)} to ${dayDate(period.to, zone)}. Times are in ${zone}.`,
+    lead: `It covers ${dayDate(period.from, zone)} to ${dayDate(period.to, zone)}.`,
     stands: {
       title: COPY.stands,
       rows: [

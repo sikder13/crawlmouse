@@ -10,7 +10,7 @@ import { checksPublicEnabled } from '@/lib/auth/flags';
 import { siteOrigin } from '@/lib/site-url';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { readSettingsPage } from '@/lib/v2/account/settings-pages';
-import { DECEMBER_PROOF, LISTED_REPORTS, PROOF_ZONE } from '@/lib/fixtures/v2/proof';
+import { decemberProof, LISTED_REPORTS } from '@/lib/fixtures/v2/proof';
 import { noticeLine } from '@/lib/v2/copy/notices';
 import { madeLinkIn, SHARE_FLASH_COOKIE, shareUrl } from '@/lib/v2/reports/share';
 import { reportFileStates } from '@/lib/v2/reports/share-proof';
@@ -56,6 +56,7 @@ export default async function ReportsPage({
   if (page.kind === 'none') return notFound();
 
   const query = await searchParams;
+  const zone = page.d.accounts[0]?.timezone ?? 'UTC';
   const plain = !['view', 'site', 'notice'].some((k) => query[k] !== undefined);
   if (proofReportsOn() && page.tier !== 'free' && plain) {
     const shell = proofReportsShell(page.d, page.viewer, page.role);
@@ -63,7 +64,7 @@ export default async function ReportsPage({
       <LiveActions>
         <ProofListScreen
           data={withSwitcher(
-            proofListView(LISTED_REPORTS, DECEMBER_PROOF, shell, PROOF_ZONE),
+            proofListView(LISTED_REPORTS, decemberProof(zone), shell, zone),
             page.accounts,
             page.viewer.accountId,
           )}
@@ -72,7 +73,6 @@ export default async function ReportsPage({
     );
   }
   const made = madeLinkIn((await cookies()).get(SHARE_FLASH_COOKIE)?.value);
-  const zone = page.d.accounts[0]?.timezone ?? 'UTC';
   // Pro and a running trial see the Pro design (v2-reports.html); Free and Agency keep this one.
   const pro = seesProPages({ tier: page.tier, kind: page.accountKind });
   const view = (pro ? proReportsView : reportsView)(
