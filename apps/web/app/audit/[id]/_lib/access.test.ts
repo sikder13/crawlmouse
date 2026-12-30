@@ -37,7 +37,28 @@ vi.mock('../../../../lib/v2/pipeline/public-deps', () => ({
   }),
 }));
 
-const { isReadableAudit } = await import('./access');
+const loaded = vi.hoisted(() => ({ read: null as unknown }));
+vi.mock('../../../../lib/v2/pipeline/load-for', () => ({ loadCheckFor: async () => loaded.read }));
+
+const { isReadableAudit, readAudit } = await import('./access');
+
+describe('readAudit and V2_RUNNING_FIRST_RESULTS (S-643)', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('marks a waiting check, and no other, when the switch is on for the reader', async () => {
+    loaded.read = { state: 'waiting', checkId: ID };
+    expect(await readAudit(ID, 'overview', 'overview')).toEqual(loaded.read);
+    vi.stubEnv('V2_RUNNING_FIRST_RESULTS', 'preview');
+    vi.stubEnv('V2_SPRINT_PREVIEW_USERS', 'user-1');
+    expect(await readAudit(ID, 'overview', 'overview')).toEqual(loaded.read);
+    viewer = { userId: 'user-1' };
+    expect(await readAudit(ID, 'overview', 'overview')).toMatchObject({ firstResults: true });
+    loaded.read = { state: 'failed', checkId: ID };
+    expect(await readAudit(ID, 'overview', 'overview')).toEqual(loaded.read);
+    loaded.read = null;
+    expect(await readAudit(ID, 'overview', 'overview')).toBeNull();
+  });
+});
 
 afterEach(() => {
   reads.length = 0;

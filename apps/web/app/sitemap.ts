@@ -9,6 +9,7 @@ import { SITEMAP_REPORTS_MAX } from '@/lib/limits';
 import { checksPublicEnabled } from '@/lib/auth/flags';
 import { CHECK_QUESTIONS, checkPath } from '@/lib/v2/copy/check-pages';
 import { HELP_SLUGS, helpPath } from '@/lib/v2/help/questions';
+import { directBuyPublic } from '@/lib/v2/sprint-flags';
 import { CLUSTERS } from '@/lib/blog/clusters';
 import { LEGAL_UPDATED } from '@/lib/seo/page-dates';
 
@@ -51,6 +52,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     entry('/developers', 0.7, 'monthly'),
     entry('/bot', 0.4, 'yearly'),
     entry('/status', 0.3, 'weekly'),
+    entry('/about', 0.3, 'yearly'),
     entry('/contact', 0.3, 'yearly'),
   ];
 
@@ -67,6 +69,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
           ...HELP_SLUGS.map((s) => entry(helpPath(s), 0.5, 'monthly')),
         ]
       : []),
+    // S-644: /refunds is noindex until V2_DIRECT_BUY is on for everyone (app/refunds/page.tsx).
+    ...(directBuyPublic() ? [entry('/refunds', 0.2, 'yearly')] : []),
   ];
 
   const legal: MetadataRoute.Sitemap = [

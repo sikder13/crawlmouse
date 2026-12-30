@@ -542,7 +542,7 @@ Learn opens as a disclosure (NavMenu). Log in is the header's action, at `/login
 | Free checks       | AI readiness checker               | `/ai-readiness-checker`                |                                                                                                                    |
 | Free checks       | Can AI crawlers see JavaScript?    | `/blog/can-ai-crawlers-see-javascript` |                                                                                                                    |
 | Free checks       | Blocking AI crawlers in robots.txt | `/blog/block-ai-crawlers-robots-txt`   |                                                                                                                    |
-| Company and legal | About                              | planned                                |                                                                                                                    |
+| Company and legal | About                              | `/about`                               |                                                                                                                    |
 | Company and legal | Contact                            | `/contact`                             |                                                                                                                    |
 | Company and legal | Help                               | `/help`                                | The help centre (CC-33 D4) answers 404 while V2_CHECKS_PUBLIC is off: a link while it is on, text while it is off. |
 | Company and legal | Privacy                            | `/privacy`                             |                                                                                                                    |
@@ -593,6 +593,7 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Crawl, failed                                       | `/v2-preview/screens/crawl/failed`                         | screen    |                                       |
 | Crawl, expired                                      | `/v2-preview/screens/crawl/expired`                        | screen    |                                       |
 | Final-Result                                        | `/v2-preview/screens/result`                               | screen    |                                       |
+| Result, no fix moves a grade                        | `/v2-preview/screens/result/no-gain`                       | screen    |                                       |
 | Result, clean bill                                  | `/v2-preview/screens/result/clean`                         | screen    |                                       |
 | Result, withheld                                    | `/v2-preview/screens/result/challenged`                    | screen    |                                       |
 | Result, loading                                     | `/v2-preview/screens/result/loading`                       | screen    |                                       |
@@ -754,6 +755,9 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Report link, cannot be used                         | `/v2-preview/screens/report-link/gone`                     | screen    |                                       |
 | Final-Pricing                                       | `/v2-preview/screens/pricing`                              | screen    |                                       |
 | Pricing, signed in                                  | `/v2-preview/screens/pricing/signed-in`                    | screen    |                                       |
+| Pricing, with the buy buttons                       | `/v2-preview/screens/pricing/buy`                          | screen    |                                       |
+| Home, with the buy buttons                          | `/v2-preview/screens/home/buy`                             | screen    |                                       |
+| Refunds and cancelling                              | `/v2-preview/screens/refunds`                              | screen    |                                       |
 | Final-AgencyTrial                                   | `/v2-preview/screens/agency-trial`                         | screen    |                                       |
 | Agency trial, Checkout did not finish               | `/v2-preview/screens/agency-trial/returning`               | screen    |                                       |
 | Agency trial, used                                  | `/v2-preview/screens/agency-trial/used`                    | screen    |                                       |
@@ -768,6 +772,7 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Public report, withheld                             | `/v2-preview/screens/public-report/withheld`               | screen    |                                       |
 | Help                                                | `/v2-preview/screens/help`                                 | screen    |                                       |
 | Help article                                        | `/v2-preview/screens/help-article`                         | screen    |                                       |
+| About page                                          | `/v2-preview/screens/about`                                | screen    |                                       |
 | Contact page                                        | `/v2-preview/screens/contact`                              | screen    |                                       |
 | Error screen                                        | `/v2-preview/screens/error`                                | screen    |                                       |
 | Error screen, a segment                             | `/v2-preview/screens/error/segment`                        | screen    |                                       |
@@ -783,3 +788,4 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Delete link, ready                                  | `/v2-preview/screens/account/delete`                       | screen    |                                       |
 | Restore link, ready                                 | `/v2-preview/screens/account/restore`                      | screen    |                                       |
 | Trial ended, back on Free                           | `/v2-preview/screens/trial-ended`                          | screen    |                                       |
+| Crawl, first results and the email request          | `/v2-preview/screens/crawl/first-results`                  | screen    |                                       |

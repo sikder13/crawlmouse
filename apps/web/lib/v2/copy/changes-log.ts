@@ -27,8 +27,8 @@ export const CHANGES_LOG_COPY = {
       entries ? plural(total, 'entry', 'entries') : plural(total, 'change', 'changes')
     } match: ${filters.join(', ')}.`,
   /**
-   * The rail's "N new", in words, and what it counts: the changes opened or resolved at each site's
-   * latest check (`newChanges`).
+   * How many changes are new, in words, and what that counts: those opened or resolved at each
+   * site's latest check (`newChanges`).
    */
   newNote: (n: number) =>
     `${capitalise(numberWord(n))} ${plural(n, 'was', 'were')} opened or resolved at a site’s latest check.`,

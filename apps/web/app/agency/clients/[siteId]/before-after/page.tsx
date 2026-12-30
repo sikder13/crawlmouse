@@ -7,9 +7,8 @@ import { MatrixScreen } from '@/components/v2/screens/agency/MatrixScreen';
 import { FirstCheckScreen } from '@/components/v2/screens/site/FirstCheckScreen';
 import { checksPublicEnabled } from '@/lib/auth/flags';
 import { loginPath } from '@/lib/auth/login-path';
-import { supabaseAdmin } from '@/lib/supabase/admin';
 import { readAccount, withComparedFixes } from '@/lib/v2/account/pages';
-import { chosenFromRequest, readViewer } from '@/lib/v2/account/viewer';
+import { viewerFor } from '@/lib/v2/account/viewer';
 import { openClient } from '@/lib/v2/agency/client-page';
 import { noticeLine } from '@/lib/v2/copy/notices';
 import { fixPageOf } from '@/lib/v2/fix-page';
@@ -46,14 +45,9 @@ export default async function ClientBeforeAfterPage({
   const now = new Date();
   const query = await searchParams;
   const fixPage = fixPageOf(query);
-  const chosen = await chosenFromRequest();
   const [read, found] = await Promise.all([
-    readAccount(session, site.accountId, site.seatId, now, { page: fixPage }),
-    readViewer(
-      { session, admin: supabaseAdmin(), now: () => now },
-      { id: user.id, email: user.email ?? null },
-      chosen,
-    ),
+    readAccount(session, site.accountId, site.seatId, now, { page: fixPage, userId: user.id }),
+    viewerFor(session, user),
   ]);
   const { d, viewer } = read;
   const reader =

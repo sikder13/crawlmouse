@@ -252,6 +252,26 @@ describe('checkoutV2 refusals (spec 03, Q3), before any Stripe call', () => {
     expect(await buy(plan)).toEqual({ ok: true, url: SESSION_URL });
   });
 
+  // S-644: buying skips the trial, whichever plan and interval, and for a person on the trial too.
+  it.each([
+    ['pro', 'month'],
+    ['pro', 'year'],
+    ['agency', 'month'],
+    ['agency', 'year'],
+  ] as const)('buying %s by the %s asks Stripe for no trial', async (plan, interval) => {
+    for (const snapshot of [STATES.free, STATES.noCardTrial]) {
+      w.account = { snapshot, stripeCustomerId: 'cus_1' };
+      sessionsCreate.mockClear();
+      expect(await buy(plan, interval)).toEqual({ ok: true, url: SESSION_URL });
+      const [session] = sessionsCreate.mock.calls[0]!;
+      expect(session).toMatchObject({
+        mode: 'subscription',
+        line_items: [{ price: PRICES[`${plan} ${interval}`], quantity: 1 }],
+      });
+      expect(JSON.stringify(session)).not.toMatch(/trial_(?:period_days|end|settings)/);
+    }
+  });
+
   it('503 billing_unavailable when the catalog cannot be resolved, reported, and nothing written', async () => {
     w.priceFor = async () => {
       throw new CatalogError('unresolved lookup keys: crawlmouse_pro_monthly');

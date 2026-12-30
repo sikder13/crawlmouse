@@ -18,7 +18,7 @@ import { supabaseLookStore } from './look-store';
 import { engineOn } from './look-wiring';
 import { robotsWork } from './robots-functions';
 import { supabaseSentinelStore } from './sentinel-store';
-import { incidentsWorld, type IncidentsWorld } from './test-support/incidents-world';
+import { incidentsWorld, type IncidentsWorld } from './test-support/incidents-store-world';
 
 let w: IncidentsWorld;
 beforeAll(async () => {

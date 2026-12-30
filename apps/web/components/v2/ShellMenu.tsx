@@ -7,7 +7,7 @@ const OPEN = 'Open the menu';
 const CLOSE = 'Close the menu';
 
 /**
- * The top bar's menu button, drawn at phone widths only. Without script it is a link to the rail,
+ * The top bar's menu button, drawn under 1024px only, where the rail is not. Without script it is a link to the rail,
  * whose `:target` rule shows it, so the rail's links are reachable before and without hydration.
  * It stays a link once hydrated (Enter opens it, as a link), so the markup never changes under the
  * reader. With script it toggles the frame's `data-menu`: opening moves focus to the page the reader is on,

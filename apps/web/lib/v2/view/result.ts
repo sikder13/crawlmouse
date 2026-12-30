@@ -76,7 +76,14 @@ import {
 import { capitalise, count, numberWord, plural } from '../words';
 import type { ViewDataset } from '../dataset-lookups';
 import { PROOF_LINK, proofHref, standingProof } from './fix-proof-link';
-import { NOTHING_MATERIAL, triageFixes, type ReviewReason, type Triage } from './fix-triage';
+import {
+  compareFixes,
+  NOTHING_MATERIAL,
+  triageFixes,
+  type ReviewReason,
+  type Triage,
+  type TriagedFix,
+} from './fix-triage';
 import { decisionOf, evidenceOf, type DecisionView, type EvidenceView } from './decision';
 import {
   pagesRead,
@@ -289,7 +296,7 @@ export interface ResultView {
         confirm: ConfirmView | null;
       }
     | {
-        /** `review`: findings exist, and none is eligible for Fix now (fix-triage.ts). */
+        /** `review`: findings exist, and none is eligible for Fix now (fix-triage.ts) or moves a grade. */
         kind: 'all-clear' | 'unmeasured' | 'not-served' | 'review';
         label: string;
         title: string;
@@ -302,7 +309,7 @@ export interface ResultView {
   doors: DoorView[];
   /**
    * The check's fixes in three groups, by id, each in its group's order (fix-triage.ts). The first
-   * card is the head of `fixNow`; a Needs review row carries why it is held.
+   * card's fix is chosen from `fixNow` (`recommendedFix`); a Needs review row carries why it is held.
    */
   triage: {
     fixNow: string[];
@@ -1123,16 +1130,21 @@ const REVIEW_WORDS: Record<ReviewReason, string> = {
 };
 
 /**
- * The third card when findings exist and none is in Fix now. It never says nothing material is
- * wrong (that is the all-clear card's alone): it counts the findings, names the top one (Needs
- * review first, then Opportunities), says in plain words why it is held, and links to it.
+ * The third card when findings exist, none in Fix now is recommended, and one held elsewhere moves a
+ * grade. It never says nothing material is wrong (that is the all-clear card's alone): it counts the
+ * findings, names the top one that moves a grade (Needs review first, then Opportunities), says in
+ * plain words why it is held, and links to it.
  */
-function reviewCard(triage: Triage, fixHref: (fixId: string) => string): NoFixCard {
+function reviewCard(
+  triage: Triage,
+  siteFixes: readonly Fix[],
+  fixHref: (fixId: string) => string,
+): NoFixCard {
   const review = triage.needsReview.length;
   const opportunities = triage.opportunities.length;
   const n = review + opportunities;
-  const topReview = triage.needsReview[0];
-  const top = topReview?.fix ?? triage.opportunities[0]!.fix;
+  const topReview = triage.needsReview.find((t) => movesGrade(t.fix, siteFixes));
+  const top = topReview?.fix ?? triage.opportunities.find((t) => movesGrade(t.fix, siteFixes))!.fix;
   const why = topReview
     ? `It is held because ${listOf(topReview.reasons.map((r) => REVIEW_WORDS[r]))}.`
     : 'It is a suggestion rather than a confirmed defect, so check it fits the site before acting.';
@@ -1150,6 +1162,49 @@ function reviewCard(triage: Triage, fixHref: (fixId: string) => string): NoFixCa
     title: `No confirmed fix to start with. ${capitalise(numberWord(n))} ${plural(n, 'finding needs', 'findings need')} a look first.`,
     body: [...counts, `Start with “${top.title}”.`, why].join(' '),
     action: { label: `Review: ${top.title}`, href: fixHref(top.id) },
+  };
+}
+
+/** Whether a fix has an estimated gain on either grade, and is not headed "No measurable effect". */
+function movesGrade(f: Fix, siteFixes: readonly Fix[]): boolean {
+  const { technical_seo: seo, ai_readability: ai } = f.effect;
+  return (
+    effectHeadline(f, siteFixes).kind !== 'no_effect' &&
+    [seo, ai].some((n) => n !== null && formatPoints(n) !== null)
+  );
+}
+
+/**
+ * The fix the overview recommends, in its verdict and its first card alike: the edge fix to confirm
+ * while its AI effect is not measured, else the Fix now fix that moves a grade with the highest
+ * consequence (`compareFixes`, which orders by it first). Undefined when none does.
+ */
+function recommendedFix(triage: Triage, siteFixes: readonly Fix[]): TriagedFix | undefined {
+  const confirm = triage.fixNow.find(
+    (t) =>
+      t.confirm &&
+      t.fix.effect.ai_readability === null &&
+      effectHeadline(t.fix, siteFixes).kind !== 'no_effect',
+  );
+  return (
+    confirm ??
+    triage.fixNow
+      .filter((t) => movesGrade(t.fix, siteFixes))
+      .sort((a, b) => compareFixes(a.fix, b.fix))[0]
+  );
+}
+
+/** The first card when there are fixes and none moves a grade: it says so and recommends none. */
+function noGradeMoveCard(total: number): NoFixCard {
+  return {
+    kind: 'review',
+    label: 'If you fix one thing today',
+    title: 'No fix moves a grade.',
+    body:
+      total === 1
+        ? 'This audit found one fix, and it has no estimated gain on either grade.'
+        : `This audit found ${numberWord(total)} fixes, and none has an estimated gain on either grade.`,
+    action: null,
   };
 }
 
@@ -1592,9 +1647,10 @@ export interface ResultOptions {
 }
 
 /**
- * The check's live fixes in the groups the overview puts them in; the first of `fixNow` is the one it
- * recommends. AI readability withheld because the edge challenges automation: the edge fix is
- * confirmed first, but not on an audit the site refused, whose grades are withheld for that (S-610).
+ * The check's live fixes in the groups the overview puts them in; the one it recommends is chosen from
+ * `fixNow` (`recommendedFix`). AI readability withheld because the edge challenges automation: the edge
+ * fix is listed first, to be confirmed, but not on an audit the site refused, whose grades are withheld
+ * for that (S-610).
  */
 export const triageOf = (
   check: Check,
@@ -1712,9 +1768,14 @@ export function resultView(
       ? pageRows[0]!.without_js
       : null;
   // Only a fix that can be reproduced, safely acted on and retested is recommended first, or the
-  // edge fix to confirm.
-  const head = triage.fixNow[0];
+  // edge fix to confirm; and of those, only one that moves a grade.
+  const head = recommendedFix(triage, siteFixes);
   const top = head?.fix;
+  // With no fix eligible, a check that did not measure everything says that first.
+  const noneMoves =
+    fixes.length > 0 &&
+    !fixes.some((f) => movesGrade(f, siteFixes)) &&
+    (triage.fixNow.length > 0 || refused || noFix !== 'unmeasured');
   const first: ResultView['first'] = top
     ? head?.confirm
       ? confirmCard(check, top, openFix(top, siteFixes), kept, fixHref)
@@ -1729,15 +1790,17 @@ export function resultView(
         }
     : notServed
       ? notServedCard(check, statuses, kept)
-      : noFix === 'unmeasured'
-        ? !refused
-          ? unmeasuredCard(check, kept, fixes.length)
+      : noneMoves
+        ? noGradeMoveCard(fixes.length)
+        : noFix === 'unmeasured'
+          ? !refused
+            ? unmeasuredCard(check, kept, fixes.length)
+            : fixes.length > 0
+              ? reviewCard(triage, siteFixes, fixHref)
+              : refusedNoFixCard(check, read, sampled.tested, kept)
           : fixes.length > 0
-            ? reviewCard(triage, fixHref)
-            : refusedNoFixCard(check, read, sampled.tested, kept)
-        : fixes.length > 0
-          ? reviewCard(triage, fixHref)
-          : allClear(check, kept, cadence, measuredWithoutJs);
+            ? reviewCard(triage, siteFixes, fixHref)
+            : allClear(check, kept, cadence, measuredWithoutJs);
 
   const measured = measuredCoverage(d, check);
   const checked = {

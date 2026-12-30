@@ -177,7 +177,7 @@ describe('/sites/[id] with V2_CHECKS_PUBLIC=1', () => {
     expect(page.type).toBe(SiteScreen);
   });
 
-  it('copies every packet still to do on a paid plan, and reads none on Free (issue #567)', async () => {
+  it('offers to copy every packet still to do on a paid plan and not on Free, and reads no packet on either (issues #567, #683)', async () => {
     vi.stubEnv('V2_CHECKS_PUBLIC', '1');
     const { rows: acct } = await db.query<{ id: string }>(
       `select account_id as id from public.sites where id = $1`,
@@ -190,22 +190,36 @@ describe('/sites/[id] with V2_CHECKS_PUBLIC=1', () => {
       `select ${COLUMNS} from public.accounts where id = $1`,
       [accountId],
     );
-    const copied = async () => {
+    /** The buttons of the fixes card outside its table, and the page each fix row links. */
+    const drawn = async () => {
       h.packetReads = 0;
-      const page = children(await open(kept)) as ReactElement<{
-        data: { fixes: { copyAll: { text: string } | null } };
-      }>;
-      return page.props.data.fixes.copyAll?.text ?? null;
+      const html = renderToStaticMarkup(children(await open(kept)));
+      const card = new JSDOM(html).window.document.querySelector('#fixes')!;
+      const table = card.querySelector('table[aria-label="Fixes"]')!;
+      return {
+        html,
+        buttons: [...card.querySelectorAll('button')]
+          .filter((b) => !table.contains(b))
+          .map((b) => b.textContent),
+        links: [...table.querySelectorAll('tbody a')].map((a) => a.getAttribute('href')),
+      };
     };
-    expect(await copied()).toBeNull();
+    const onFree = await drawn();
+    expect(onFree.buttons).toEqual([]);
     expect(h.packetReads).toBe(0);
     await makePaid(db, accountId, 'pro');
     try {
-      const text = await copied();
-      expect(h.packetReads).toBe(1);
-      const packeted = buildCheck(recordedBuild()).fixes.filter((f) => f.packet !== null);
+      const paid = await drawn();
+      expect(paid.buttons).toEqual(['Copy all as one prompt']);
+      expect(h.packetReads).toBe(0);
+      const { fixes, check } = buildCheck(recordedBuild());
+      const packeted = fixes.filter((f) => f.packet !== null);
       expect(packeted.length).toBeGreaterThan(0);
-      for (const f of packeted) expect(text).toContain(f.packet!.change[0]);
+      for (const f of packeted) expect(paid.html).not.toContain(f.packet!.change[0]);
+      // Each row's Packet link still opens its fix's own page.
+      const pages = fixes.map((f) => `/audit/${check.id}/fix/${f.id}`);
+      expect(paid.links.length).toBeGreaterThan(0);
+      for (const href of paid.links) expect(pages).toContain(href);
     } finally {
       const b = before[0]!;
       await db.query(
@@ -569,10 +583,9 @@ describe('/sites/[id] with V2_CHECKS_PUBLIC=1', () => {
       [site, accountId],
     );
     const unguarded = postgrestOver(db);
-    const now = new Date();
-    expect(await siteOfCaller(unguarded, userId, site, now)).not.toBeNull();
+    expect(await siteOfCaller(unguarded, userId, site)).not.toBeNull();
     await db.query(`update public.accounts set deleted_at = now() where id = $1`, [accountId]);
-    expect(await siteOfCaller(unguarded, userId, site, now)).toBeNull();
+    expect(await siteOfCaller(unguarded, userId, site)).toBeNull();
   });
 
   it('a person with one seat has no switcher in the rail', async () => {

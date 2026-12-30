@@ -1,6 +1,6 @@
 /**
  * Issue #662: the incident and delivery store against a PostgREST stand-in over PGlite with the incident
- * tables (test-support/incidents-world.ts). PGlite has one connection, so a race is two calls whose
+ * tables (test-support/incidents-store-world.ts). PGlite has one connection, so a race is two calls whose
  * requests interleave: with Promise.all, or by a write made between two requests (`racing`).
  */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -18,7 +18,7 @@ import {
   type StoredIncident,
 } from './incidents-store';
 import { engineOn } from './look-wiring';
-import { incidentsWorld, type IncidentsWorld } from './test-support/incidents-world';
+import { incidentsWorld, type IncidentsWorld } from './test-support/incidents-store-world';
 
 const ON = { V2_MONITORING_ENGINE: '1', V2_INCIDENT_ALERTS: '1' };
 const gate = (env: Record<string, string | undefined>) => ({ env, engineOn });
@@ -178,8 +178,8 @@ describe('the two switches', () => {
     const on = (users: string, accountId = w.accountId) =>
       incidentsOn(gate(preview(users)), w.sb, accountId);
     expect(await on(`${NOBODY}, ${w.userId}`)).toBe(true);
-    // An address is no user id: the seat read refuses it, so it turns nothing on.
-    await expect(on('owner@example.test')).rejects.toThrow('22P02');
+    // An address is no user id: the preview read leaves it out, so it turns nothing on.
+    expect(await on('owner@example.test')).toBe(false);
     // The other account's seat carries the named user's address and another user's id.
     await w.rows(
       `update public.seats set invited_email = 'owner@example.test' where account_id = $1`,

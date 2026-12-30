@@ -6,9 +6,8 @@ import { ClientScreen } from '@/components/v2/screens/agency/ClientScreen';
 import { MatrixScreen } from '@/components/v2/screens/agency/MatrixScreen';
 import { FirstCheckScreen } from '@/components/v2/screens/site/FirstCheckScreen';
 import { checksPublicEnabled } from '@/lib/auth/flags';
-import { supabaseAdmin } from '@/lib/supabase/admin';
 import { readAccount } from '@/lib/v2/account/pages';
-import { chosenFromRequest, readViewer } from '@/lib/v2/account/viewer';
+import { viewerFor } from '@/lib/v2/account/viewer';
 import { openClient } from '@/lib/v2/agency/client-page';
 import { noticeLine } from '@/lib/v2/copy/notices';
 import { agencyClientView } from '@/lib/v2/view/agency-client';
@@ -48,12 +47,10 @@ export default async function ClientPage({
   if (!user) redirect(loginPath(`/agency/clients/${encodeURIComponent(siteId)}`));
   if (site === null) notFound();
   const now = new Date();
-  const { d, viewer } = await readAccount(session, site.accountId, site.seatId, now);
-  const found = await readViewer(
-    { session, admin: supabaseAdmin(), now: () => now },
-    { id: user.id, email: user.email ?? null },
-    await chosenFromRequest(),
-  );
+  const { d, viewer } = await readAccount(session, site.accountId, site.seatId, now, {
+    userId: user.id,
+  });
+  const found = await viewerFor(session, user);
   const reader =
     found.kind === 'viewer'
       ? { accounts: found.viewer.accounts, actingIn: found.viewer.account.id }

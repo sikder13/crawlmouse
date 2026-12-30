@@ -161,11 +161,25 @@ describe('Final-Result, the bad site', () => {
 });
 
 describe('the other Result variants and states', () => {
-  // Loading offers the reader nothing to do yet, so it has no orange element; every other state
-  // has one, the reader's way forward.
+  // Loading offers the reader nothing to do yet, and a result whose fixes move no grade recommends
+  // none (S-653), so neither has an orange element; every other state has one, the reader's way
+  // forward.
   it.each(RESULT_NAMES)('%s has the one orange element its reader can act on', (name) => {
     const html = renderToStaticMarkup(resultElement(name));
-    expect(html.match(/data-v2-primary=""/g) ?? []).toHaveLength(name === 'loading' ? 0 : 1);
+    expect(html.match(/data-v2-primary=""/g) ?? []).toHaveLength(
+      name === 'loading' || name === 'no-gain' ? 0 : 1,
+    );
+  });
+
+  it('says no fix moves a grade in the verdict and the first card, over the fixes it still lists', () => {
+    const data = RESULT_PREVIEWS['no-gain']();
+    if (data.state !== 'result') throw new Error('Not a result');
+    expect(data.fixes!.total).toBeGreaterThan(0);
+    expect(data.decision.verdict).toBe('No fix moves a grade.');
+    expect(data.first).toMatchObject({ title: 'No fix moves a grade.', action: null });
+    const html = renderToStaticMarkup(resultElement('no-gain'));
+    expect(html.match(/No fix moves a grade\./g)).toHaveLength(2);
+    expect(html).not.toContain('Copy as a prompt');
   });
 
   it('shows the clean bill: no fixes table, every crawler with its evidence, no competitor number', () => {
@@ -200,6 +214,7 @@ describe('the other Result variants and states', () => {
       `Share with client (The link lasts as long as this audit: until ${until})`;
     expect(Object.fromEntries(RESULT_NAMES.map((n) => [n, headerActions(n)]))).toEqual({
       'bad-site': [share('26 Oct, 02:34 UTC'), 'Re-run, free', 'Log in'],
+      'no-gain': [share('26 Oct, 02:34 UTC'), 'Re-run, free', 'Log in'],
       clean: [share('28 Oct, 15:31 UTC'), 'Re-run, free', 'Log in'],
       // A kept result is read only by a member: Dashboard in place of Log in (CC-39 D2).
       // The result page's own label (d1/092 notes 183, 185), with r3b's Dashboard.

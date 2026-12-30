@@ -1,4 +1,4 @@
-export { validateUrlOrThrow, isPrivateOrReservedIp } from './ssrf-guard.js';
+export { validateUrlOrThrow, isPrivateOrReservedIp, createSafeLookup } from './ssrf-guard.js';
 export type { DnsResolver, ValidateUrlOptions } from './ssrf-guard.js';
 export { safeFetch } from './safe-fetch.js';
 export type { SafeFetchOptions, SafeFetchResult } from './safe-fetch.js';
@@ -21,7 +21,12 @@ export { getAdjustments } from './cms-adjustments/index.js';
 export type { CmsAdjustments } from './cms-adjustments/index.js';
 export { runAudit, crawlForAudit, analyzeCrawl } from './audit.js';
 export type { InternalAuditFlags, AnalysisContext } from './audit.js';
-export { classifyFetchOutcome, classifyConfidence, computeCrawlHealth, formatCrawlHealth } from './crawl-health.js';
+export {
+  classifyFetchOutcome,
+  classifyConfidence,
+  computeCrawlHealth,
+  formatCrawlHealth,
+} from './crawl-health.js';
 export type { FetchOutcome } from './crawl-health.js';
 export { computeConfidenceBand, estimateSiteTotal } from './confidence-band.js';
 export type { SiteTotalEstimate } from './confidence-band.js';
@@ -45,9 +50,17 @@ export { toPersistableText, hasLoneSurrogate } from './text-safety.js';
 // about the pipeline. It is NOT exported so callers can normalise it — the in-memory key is the
 // selection identity and is grade-affecting.
 export { templateKeyFor } from './analysis/template-key.js';
-export { buildActionPacket, sanitizeText, sanitizeUrl, COPY_LABEL as ACTION_PACKET_COPY_LABEL } from './projection/action-packet.js';
+export {
+  buildActionPacket,
+  sanitizeText,
+  sanitizeUrl,
+  COPY_LABEL as ACTION_PACKET_COPY_LABEL,
+} from './projection/action-packet.js';
 export type { ActionPacketInput } from './projection/action-packet.js';
-export { buildConversionCore, DISCLAIMER as PROJECTION_DISCLAIMER } from './projection/projection.js';
+export {
+  buildConversionCore,
+  DISCLAIMER as PROJECTION_DISCLAIMER,
+} from './projection/projection.js';
 export type { ConversionCore, BuildConversionCoreArgs } from './projection/projection.js';
 // The §3 AI crawler registry. Exported so a caller that needs the SAME token list the access matrix
 // scores against can read it from the package rather than keep a second copy — a duplicated bot list

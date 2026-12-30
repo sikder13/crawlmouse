@@ -53,7 +53,9 @@ export default async function V2Dashboard({
   if (r.kind !== 'viewer') return <AccountStateScreen state={r.kind} />;
   const { account, seat, accounts, tier, userId } = r.viewer;
   const now = new Date();
-  const { d, viewer } = await readAccount(await supabaseServer(), account.id, seat.id, now);
+  const { d, viewer } = await readAccount(await supabaseServer(), account.id, seat.id, now, {
+    userId,
+  });
   const [next, earlier, slackLast4] = await Promise.all([
     // The scheduler's own column (CC-28 D8), for the sites the caller's session read.
     readNextChecks(

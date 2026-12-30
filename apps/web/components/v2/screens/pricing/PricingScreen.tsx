@@ -17,6 +17,7 @@ import { PricingMotion } from './PricingMotion';
 import s from './Pricing.module.css';
 
 export const AGENCY_PLUS_ANCHOR = 'agency-plus';
+const COMPARE_ANCHOR = 'compare';
 
 /** The design's class names, through the module. A name with no rule adds nothing. */
 const c = (names: string) =>
@@ -51,11 +52,14 @@ function PlanAct({
   action,
   small = false,
   outlined = false,
+  noted = false,
   ctaId,
 }: {
   action: PlanAction;
   small?: boolean;
   outlined?: boolean;
+  /** The card writes one line under both its buttons, so this one's own is left out. */
+  noted?: boolean;
   /** What a link's `cta_clicked` names it: `plan_pro` (A-2), or `buy_pro` for the direct purchase. */
   ctaId: string;
 }) {
@@ -92,7 +96,7 @@ function PlanAct({
   return (
     <>
       {button}
-      {small ? null : <p className={c('pn')}>{action.note}</p>}
+      {small || noted ? null : <p className={c('pn')}>{action.note}</p>}
     </>
   );
 }
@@ -136,8 +140,11 @@ function PlanCard({ plan, coming }: { plan: PlanView; coming: string }) {
         <b className={c('tn')}>{plan.sites}</b>
       </div>
       <Capability as="p" className={c('pd')} item={plan.description} comingLabel={coming} />
-      <PlanAct action={plan.action} ctaId={`plan_${plan.tier}`} />
-      {plan.buy ? <PlanAct action={plan.buy} outlined ctaId={`buy_${plan.tier}`} /> : null}
+      <PlanAct action={plan.action} noted={plan.note !== null} ctaId={`plan_${plan.tier}`} />
+      {plan.buy ? (
+        <PlanAct action={plan.buy} outlined noted={plan.note !== null} ctaId={`buy_${plan.tier}`} />
+      ) : null}
+      {plan.note ? <p className={c('pn')}>{plan.note}</p> : null}
       <ul className={c('lim')}>
         {plan.rows.map((row) => (
           <li key={row.label} data-capability={row.capabilities.join(' ')}>
@@ -235,9 +242,18 @@ function PricingBody({ view, contact }: { view: PricingView; contact?: ContactSt
             <PlanCard key={plan.tier} plan={plan} coming={coming} />
           ))}
         </section>
-        <p className={c('yearnote micro mut')}>
-          <Sentences items={view.annual} coming={coming} />
-        </p>
+        {view.cancel ? (
+          <div className={c('cancelnote mut')}>
+            <p>
+              {view.cancel.text} <a href={view.cancel.href}>{view.cancel.link}</a>
+            </p>
+            <a href={`#${COMPARE_ANCHOR}`}>{view.cancel.compare}</a>
+          </div>
+        ) : (
+          <p className={c('yearnote micro mut')}>
+            <Sentences items={view.annual} coming={coming} />
+          </p>
+        )}
 
         <div className={c('plus')}>
           <div>
@@ -303,7 +319,7 @@ function PricingBody({ view, contact }: { view: PricingView; contact?: ContactSt
         </div>
       </section>
 
-      <section className={c('cmpw')}>
+      <section className={c('cmpw')} id={view.cancel ? COMPARE_ANCHOR : undefined}>
         <div className={c('wrap')}>
           <h2>{view.compare.title}</h2>
           <p className={c('lead')}>{view.compare.lead}</p>
@@ -436,7 +452,7 @@ export function PricingScreen({
 }) {
   const byInterval = (i: 'month' | 'year') => (view.interval === i ? view : (other ?? view));
   return (
-    <div className={c('m2')} data-v2-pricing="">
+    <div className={c(view.cancel ? 'm2 direct' : 'm2')} data-v2-pricing="">
       <PricingMotion card={s.pc ?? ''} lit={s.lit ?? ''} rm={s.rm ?? ''} />
       <PageShell
         nav={MARKETING_NAV}

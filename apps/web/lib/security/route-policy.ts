@@ -181,6 +181,7 @@ export const ROUTE_POLICIES: readonly RoutePolicy[] = [
   },
   { route: 'api/checks/[id]/claim', methods: ['POST'], class: 'user', origin: 'strict' },
   { route: 'api/me', methods: ['PATCH', 'POST'], class: 'user', origin: 'strict' },
+  { route: 'api/me/shell', methods: ['GET'], class: 'user', origin: 'any' },
   // CC-33: the support console's search and its two actions.
   { route: 'api/internal/search', methods: ['POST'], class: 'operator', origin: 'strict' },
   {
@@ -312,6 +313,7 @@ export const ROUTE_POLICIES: readonly RoutePolicy[] = [
     origin: 'strict',
   },
   { route: 'api/sites/[id]/checks', methods: ['POST'], class: 'member', origin: 'strict' },
+  { route: 'api/sites/[id]/fixes-prompt', methods: ['GET'], class: 'member', origin: 'any' },
   // One database request a call (issue #582): row security on that read decides the seat's access,
   // so the route makes no `is_member…` call of its own and is not in the `member` class.
   { route: 'api/sites/[id]/status', methods: ['GET'], class: 'user', origin: 'any' },
@@ -585,6 +587,13 @@ export const ROUTE_POLICIES: readonly RoutePolicy[] = [
     class: 'webhook',
     verifier: 'verifySignal',
     origin: 'any',
+  },
+  // Issue #659: the account's outgoing webhooks.
+  {
+    route: 'api/integrations/webhook',
+    methods: ['DELETE', 'GET', 'POST', 'PUT'],
+    class: 'member',
+    origin: 'strict',
   },
 ];
 

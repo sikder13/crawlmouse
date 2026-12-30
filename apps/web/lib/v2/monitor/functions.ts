@@ -35,12 +35,15 @@ import {
   createRobotsTickFn,
   type RobotsLookSteps,
 } from '../../../../../inngest/looks';
-import { incidentSwitches, monitoringEngine } from '../sprint-flags';
+import { createWebhookRetryFn } from '../../../../../inngest/webhook';
+import { incidentSwitches, monitoringEngine, webhooksAndDeployHooks } from '../sprint-flags';
 import { digestDeps } from './digest-functions';
 import { incidentDeliveryDeps, INCIDENT_PAGE_READY } from './incident-delivery';
 import { incidentDeps } from './incident-functions';
 import { engineHas, incidentFunctionsOver } from './incident-wiring';
 import { engineOn, manualLookDepsOver, pagesDeps, robotsDeps } from './look-wiring';
+import { retryWebhook } from './webhook';
+import { webhookDeps } from './webhook-wiring';
 import type { ManualLookDeps } from './manual-look';
 import { robotsWork } from './robots-functions';
 import { pagesWork } from './watched-pages-look';
@@ -163,6 +166,20 @@ export function incidentFunctions(env: Env = process.env): InngestFunction.Like[
     delivery: (sb) => incidentDeliveryDeps(env, sb, engineOn),
     digest: (sb) => digestDeps(env, sb, { engineOn }, mailDeps(env, sb)),
   });
+}
+
+/**
+ * Issue #659: an outgoing webhook's retries. None while V2_WEBHOOKS_AND_DEPLOY_HOOKS is off; in preview
+ * it is registered, and each attempt asks whether the switch is on for its account.
+ */
+export function webhookFunctions(env: Env = process.env): InngestFunction.Like[] {
+  if (webhooksAndDeployHooks(env) === 'off') return [];
+  return [
+    createWebhookRetryFn({
+      attempt: (accountId, deliveryId) =>
+        retryWebhook(webhookDeps(env, serviceClient(env)), { accountId, deliveryId }),
+    }),
+  ];
 }
 
 export function monitorFunctions(env: Env = process.env): InngestFunction.Like[] {

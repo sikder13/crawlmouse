@@ -39,6 +39,7 @@ export const DAYS_PER_MONTH = 31;
  * its cost is stated apart from the floor (`canaryMonthly`). `V2_MONITORING_ENGINE` (issue #641) and
  * `V2_INCIDENT_ALERTS` (issue #703, with the first) are sprint switches, not switch-on steps: off at
  * every step until the owner sets them, and their cost is stated apart too (`sprintMonthly`).
+ * `V2_WEBHOOKS_AND_DEPLOY_HOOKS` (issue #659) is another; it registers no cron.
  */
 export type Registration =
   | 'v1'
@@ -48,8 +49,19 @@ export type Registration =
   | 'V2_PIPELINE+V2_CHECKS_PUBLIC'
   | 'V2_PIPELINE+V2_CHECKS_PUBLIC+V2_MONITORING_ENGINE'
   | 'V2_PIPELINE+V2_CHECKS_PUBLIC+V2_MONITORING_ENGINE+V2_INCIDENT_ALERTS'
+  | 'V2_PIPELINE+V2_CHECKS_PUBLIC+V2_WEBHOOKS_AND_DEPLOY_HOOKS'
   | 'V2_BILLING|V2_CHECKS_PUBLIC'
-  | 'SIGNIN_CANARY_TO';
+  | 'SIGNIN_CANARY_TO'
+  | 'V2_YEARLY_RENEWAL_EMAIL';
+
+/**
+ * Registrations no switch-on step sets: `SIGNIN_CANARY_TO`, and the sprint's
+ * `V2_YEARLY_RENEWAL_EMAIL`. Neither counts in a step's functions or in the floor.
+ */
+export const OUTSIDE_STEPS: ReadonlySet<Registration> = new Set<Registration>([
+  'SIGNIN_CANARY_TO',
+  'V2_YEARLY_RENEWAL_EMAIL',
+]);
 
 export interface FunctionRow {
   /** The file that calls createFunction for it. */
@@ -525,6 +537,18 @@ const ROWS: readonly RowInput[] = [
       'post, then wait-p and result-p until the batch ends (two polls counted here, ten at most)',
     stepAt: [87, 92, 94],
   },
+  // ── V2_WEBHOOKS_AND_DEPLOY_HOOKS, with V2_PIPELINE and V2_CHECKS_PUBLIC ──
+  {
+    file: 'inngest/webhook.ts',
+    id: 'crawlmouse.webhook.retry',
+    onFailure: false,
+    callSites: 2,
+    registration: 'V2_PIPELINE+V2_CHECKS_PUBLIC+V2_WEBHOOKS_AND_DEPLOY_HOOKS',
+    trigger: 'webhook.retry.requested',
+    steps: 2,
+    stepsHow: 'wait, attempt; one event per retry, four at most after a failed first attempt',
+    stepAt: [26, 27],
+  },
   {
     file: 'inngest/summary.ts',
     id: 'crawlmouse.summary.tick',
@@ -644,6 +668,16 @@ const ROWS: readonly RowInput[] = [
     stepsHow: 'send; one event per account and week',
     stepAt: [243],
   },
+  {
+    file: 'inngest/renewal-reminder.ts',
+    id: 'crawlmouse.billing.renewal-reminder',
+    onFailure: false,
+    callSites: 3,
+    registration: 'V2_YEARLY_RENEWAL_EMAIL',
+    cron: '50 14 * * *',
+    steps: 2,
+    stepsHow: 'now, due; then send-{subscription} per yearly plan that renews in 30 days',
+  },
 ];
 
 export const FUNCTIONS: readonly FunctionRow[] = ROWS.map((r): FunctionRow => {
@@ -675,13 +709,17 @@ export const SWITCH_ON = [
 ] as const;
 export type Flag = (typeof SWITCH_ON)[number];
 /** The sprint's switches, which no switch-on step sets. `preview` registers what `1` does. */
-export const SPRINT_SWITCHES = ['V2_MONITORING_ENGINE', 'V2_INCIDENT_ALERTS'] as const;
+export const SPRINT_SWITCHES = [
+  'V2_MONITORING_ENGINE',
+  'V2_INCIDENT_ALERTS',
+  'V2_WEBHOOKS_AND_DEPLOY_HOOKS',
+] as const;
 export type SprintSwitch = (typeof SPRINT_SWITCHES)[number];
 
 /** Whether a row is registered when exactly `on` are set. */
 export function registered(f: FunctionRow, on: ReadonlySet<Flag | SprintSwitch>): boolean {
   if (f.registration === 'v1') return true;
-  if (f.registration === 'SIGNIN_CANARY_TO') return false;
+  if (OUTSIDE_STEPS.has(f.registration)) return false;
   if (f.registration.includes('|'))
     return f.registration.split('|').some((flag) => on.has(flag as Flag));
   return f.registration.split('+').every((flag) => on.has(flag as Flag | SprintSwitch));
@@ -706,6 +744,10 @@ export const evaluationsPerSiteMonthly = (): number =>
 /** The sign-in canary's month, idle, once SIGNIN_CANARY_TO is set: apart from the flags' floor. */
 export const canaryMonthly = (): number =>
   monthlyFloor(FUNCTIONS.filter((f) => f.registration === 'SIGNIN_CANARY_TO'));
+
+/** The renewal reminder's month, nothing due, once V2_YEARLY_RENEWAL_EMAIL is set. */
+export const renewalMonthly = (): number =>
+  monthlyFloor(FUNCTIONS.filter((f) => f.registration === 'V2_YEARLY_RENEWAL_EMAIL'));
 
 /** The monthly floor after each switch-on step: the flags of that step and every step before it. */
 export function floorBySwitchOn(): { flags: readonly Flag[]; floor: number }[] {

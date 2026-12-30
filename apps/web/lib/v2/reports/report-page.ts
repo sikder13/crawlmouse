@@ -7,7 +7,7 @@
 import 'server-only';
 import { cache } from 'react';
 import { supabaseAdmin } from '../../supabase/admin';
-import { supabaseServer } from '../../supabase/server';
+import { sessionUser } from '../../supabase/session-user';
 import { isId } from '../account/route';
 import { memberProof } from './share-proof';
 import { supabaseShareFiles } from './share-store';
@@ -18,10 +18,7 @@ import { supabaseShareFiles } from './share-store';
  * read.
  */
 export const openReport = cache(async (id: string) => {
-  const session = await supabaseServer();
-  const {
-    data: { user },
-  } = await session.auth.getUser();
+  const { session, user } = await sessionUser();
   if (!user || !isId(id)) return { session, user, proof: null };
   const admin = supabaseAdmin();
   const proof = await memberProof({ session, admin, files: supabaseShareFiles(admin) }, id);

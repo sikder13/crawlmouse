@@ -22,21 +22,36 @@ const shellOf = (name: keyof typeof ACCOUNT_VIEWERS, d = bad) =>
   accountShellView(viewAt(d, ACCOUNT_VIEWERS[name]()), 'Sites', { role: 'owner' });
 
 describe('the rail', () => {
-  it('counts the sites and the new changes on day 9: four sites (the staging copy holds no slot), three changes', () => {
-    // Opened: Claude-SearchBot and ClaudeBot (change 1, 2); resolved: nahltech's orphans (change 5).
+  it('counts the sites on day 9: four, the staging copy holding no slot', () => {
     const nav = shellOf('home').nav;
     expect(nav.map((n) => [n.label, n.count])).toEqual([
       ['Sites', '4'],
-      ['Changes', '3 new'],
+      ['Changes', null],
       ['Alerts', null],
-      ['Reports', null],
       ['Competitors', null],
+      ['Reports', null],
       ['Integrations', null],
       ['Seats', null],
       ['Settings', null],
       ['Plan & billing', null],
     ]);
     expect(nav.filter((n) => n.current).map((n) => n.label)).toEqual(['Sites']);
+  });
+
+  it('counts the open incidents beside Alerts, urgently, and none when there are none or none were read', () => {
+    const alerts = (openIncidents?: number | null) => {
+      const v = viewAt(bad, ACCOUNT_VIEWERS.home());
+      const { count, urgent } = accountShellView(v, 'Sites', {
+        role: 'owner',
+        openIncidents,
+      }).nav.find((n) => n.label === 'Alerts')!;
+      return [count, urgent];
+    };
+    expect(alerts(1)).toEqual(['1 open', true]);
+    expect(alerts(1200)).toEqual(['1,200 open', true]);
+    expect(alerts(0)).toEqual([null, false]);
+    expect(alerts(null)).toEqual([null, false]);
+    expect(alerts()).toEqual([null, false]);
   });
 
   it('has nothing new on day 0: a first audit’s findings are not changes', () => {

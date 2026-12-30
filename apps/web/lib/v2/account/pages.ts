@@ -4,6 +4,7 @@
  */
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { cache } from 'react';
 import { instant, type Fix, type FixEvent } from '@crawlmouse/types/v2';
 import type { Tier } from '../../entitlement-v2';
 import { supabaseAdmin } from '../../supabase/admin';
@@ -17,6 +18,7 @@ import {
   countFirstSeenBy,
   fixesById,
   measuredEvents,
+  packetedAmong,
   withPackets,
   type FixesAsked,
 } from './fix-rows';
@@ -30,14 +32,15 @@ export interface AccountRead {
 /**
  * `accountId`'s records, read at `now` for the caller sitting on it as `seatId`. Of each site's fixes
  * it reads the first page and those the page names (`accountFixes`): `asked` adds a further page, or
- * every fix a change names.
+ * every fix a change names. `userId` is the caller, whom the menu's switches are read for; it has no
+ * default, so a page cannot leave a preview user without the screens they preview.
  */
 export async function readAccount(
   session: SupabaseClient,
   accountId: string,
   seatId: string,
   now: Date,
-  asked: Pick<FixesAsked, 'page' | 'everyChange'> = {},
+  { userId, ...asked }: Pick<FixesAsked, 'page' | 'everyChange'> & { userId: string },
 ): Promise<AccountRead> {
   const admin = supabaseAdmin();
   const d = await loadAccountDataset(
@@ -46,27 +49,50 @@ export async function readAccount(
     now,
     asked,
   );
-  return { d, viewer: { accountId, seatId, now: now.toISOString() } };
+  return { d, viewer: { accountId, seatId, userId, now: now.toISOString() } };
 }
 
 /**
- * The records with the packets the site page shows: `siteId`'s fixes still to do, which "Copy all as
- * one prompt" holds, on a plan that opens every packet. A site with more than one page of fixes has
- * the packets of page `page` alone (issue #572). On any other plan the page shows none, and none is
- * read.
+ * Which fixes "Copy all as one prompt" may hold: `siteId`'s fixes still to do, on a plan that opens
+ * every packet. A site with more than one page of fixes has those of page `page` alone (issue #572).
+ * On any other plan the page offers none, and this is null.
  */
-export async function withSitePackets(
+function copyable(
   { d, viewer }: AccountRead,
+  siteId: string,
+  page: number,
+): ((f: Fix) => boolean) | null {
+  if (viewAt(d, viewer).gates.packets !== 'all') return null;
+  const live = d.fixesLeftOut?.[siteId]?.live ?? null;
+  return (f) =>
+    f.site_id === siteId && todo(f) && (live === null || onFixPage(f, pageShown(page, live)));
+}
+
+/** The records with the packets of the fixes "Copy all as one prompt" holds (`copyable`). */
+export async function withSitePackets(
+  read: AccountRead,
   siteId: string,
   page = 1,
 ): Promise<AccountDataset> {
-  if (viewAt(d, viewer).gates.packets !== 'all') return d;
-  const live = d.fixesLeftOut?.[siteId]?.live ?? null;
-  const shown = (f: Fix) => live === null || onFixPage(f, pageShown(page, live));
-  return withPackets(
+  const wanted = copyable(read, siteId, page);
+  if (wanted === null) return read.d;
+  return withPackets(supabaseCheckReader(supabaseAdmin()), read.d, wanted);
+}
+
+/**
+ * The ids of the fixes `withSitePackets` would give a packet, with no packet read (issue #683): what
+ * the site page needs to say whether "Copy all as one prompt" has anything to copy, and how many.
+ */
+export async function sitePacketed(
+  read: AccountRead,
+  siteId: string,
+  page = 1,
+): Promise<ReadonlySet<string>> {
+  const wanted = copyable(read, siteId, page);
+  if (wanted === null) return new Set();
+  return packetedAmong(
     supabaseCheckReader(supabaseAdmin()),
-    d,
-    (f) => f.site_id === siteId && todo(f) && shown(f),
+    read.d.fixes.filter(wanted).map((f) => f.id),
   );
 }
 
@@ -120,36 +146,42 @@ export async function withComparedFixes(
 /**
  * The live site a page opens, read with the caller's client: null for a site that does not exist,
  * one removed, or one on an account the caller has no active seat on (row security hides it).
- * Otherwise the site's account and the caller's seat there, with the account's tier at `now` and
- * whether the site is a staging copy, from the same rows.
+ * Otherwise the site's account and the caller's seat there, with the account's tier when it was read
+ * and whether the site is a staging copy, from the same rows. A site's or a client's layout and its
+ * page both ask, and share one read within a server render, for the same client, caller and site.
  */
-export async function siteOfCaller(
-  session: SupabaseClient,
-  userId: string,
-  siteId: string,
-  now: Date,
-): Promise<{ accountId: string; seatId: string; tier: Tier; staging: boolean } | null> {
-  const site = await session
-    .from('sites')
-    .select('id, account_id, staging_of_site_id')
-    .eq('id', siteId)
-    .is('removed_at', null)
-    .maybeSingle();
-  if (site.error) throw new Error(`site page: sites read failed: ${site.error.message}`);
-  const row = site.data as { account_id: string | null; staging_of_site_id: string | null } | null;
-  if (!row?.account_id) return null;
-  const accountId = row.account_id;
-  const entitlement = await readEntitlement(session, accountId, now);
-  if (entitlement === null) return null;
-  const seat = await session
-    .from('seats')
-    .select('id')
-    .eq('account_id', accountId)
-    .eq('user_id', userId)
-    .eq('status', 'active')
-    .maybeSingle();
-  if (seat.error) throw new Error(`site page: seats read failed: ${seat.error.message}`);
-  const seatId = (seat.data as { id: string } | null)?.id;
-  if (!seatId) return null;
-  return { accountId, seatId, tier: entitlement.tier, staging: row.staging_of_site_id !== null };
-}
+export const siteOfCaller = cache(
+  async (
+    session: SupabaseClient,
+    userId: string,
+    siteId: string,
+  ): Promise<{ accountId: string; seatId: string; tier: Tier; staging: boolean } | null> => {
+    const site = await session
+      .from('sites')
+      .select('id, account_id, staging_of_site_id')
+      .eq('id', siteId)
+      .is('removed_at', null)
+      .maybeSingle();
+    if (site.error) throw new Error(`site page: sites read failed: ${site.error.message}`);
+    const row = site.data as {
+      account_id: string | null;
+      staging_of_site_id: string | null;
+    } | null;
+    if (!row?.account_id) return null;
+    const accountId = row.account_id;
+    // Null when the account is not there for this caller.
+    const entitlement = await readEntitlement(session, accountId, new Date());
+    if (entitlement === null) return null;
+    const seat = await session
+      .from('seats')
+      .select('id')
+      .eq('account_id', accountId)
+      .eq('user_id', userId)
+      .eq('status', 'active')
+      .maybeSingle();
+    if (seat.error) throw new Error(`site page: seats read failed: ${seat.error.message}`);
+    const seatId = (seat.data as { id: string } | null)?.id;
+    if (!seatId) return null;
+    return { accountId, seatId, tier: entitlement.tier, staging: row.staging_of_site_id !== null };
+  },
+);

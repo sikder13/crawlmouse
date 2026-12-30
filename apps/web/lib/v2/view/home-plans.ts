@@ -4,11 +4,11 @@
  * from `TRIAL_DAYS`. A line naming a capability carries the switch's mark (`taggedWith`), so what
  * V2_HIDE_FEATURES hides is dropped and what it marks coming says so.
  */
-import { GATES } from '../../entitlement-v2';
+import { GATES, type PaidTier } from '../../entitlement-v2';
 import { TRIAL_DAYS } from '../copy/account';
 import type { Tagged } from '../copy/agencies';
 import { formatPlanPrice } from '../copy/plan-price';
-import { planPages } from '../copy/pricing';
+import { BUY_COPY, planPages, pricingHref } from '../copy/pricing';
 import type { Features } from '../features';
 import { count, numberWord, plural } from '../words';
 import { shown, taggedWith } from './agencies';
@@ -23,7 +23,20 @@ export interface HomePlan {
   /** Null: the card has no link; `closedLabel` (if any) says why. */
   action: { label: string; href: string } | null;
   closedLabel: string | null;
+  /** The plan bought directly (S-644), under the trial button; absent while V2_DIRECT_BUY is off. */
+  buy?: HomeBuy;
   lines: { text: string; soon: boolean }[];
+}
+
+/**
+ * Home has no Monthly / Yearly switch and no session: the button and the yearly link lead to the
+ * plan on Pricing on their own interval, where the person buys.
+ */
+export interface HomeBuy {
+  label: string;
+  href: string;
+  yearly: { label: string; href: string };
+  note: string;
 }
 
 export interface PlanDoors {
@@ -33,6 +46,22 @@ export interface PlanDoors {
   agencyHref: string | null;
   /** Whether a paid plan can be bought (`billingPublic()`). */
   billingOpen: boolean;
+  /** V2_DIRECT_BUY is on for everyone (`directBuyPublic`) and Pricing sells; off when absent. */
+  directBuy?: boolean;
+}
+
+/** The plan's buy button and yearly link, or nothing while the plan cannot be bought. */
+function buyOf(tier: PaidTier, doors: PlanDoors): { buy?: HomeBuy } {
+  if (!doors.directBuy || !doors.billingOpen) return {};
+  if (tier === 'agency' && doors.agencyHref === null) return {};
+  return {
+    buy: {
+      label: BUY_COPY.label(tier, 'month'),
+      href: `${pricingHref('month')}#plan-${tier}`,
+      yearly: { label: BUY_COPY.orYearly(tier), href: `${pricingHref('year')}#plan-${tier}` },
+      note: tier === 'pro' ? BUY_COPY.homeProNote : BUY_COPY.homeAgencyNote,
+    },
+  };
 }
 
 const CADENCE: Record<string, string> = {
@@ -89,6 +118,7 @@ export function homePlans(f: Features, doors: PlanDoors): HomePlan[] {
       body: `${capital(numberWord(pro.sites))} sites watched ${cadence('pro')}, every fix, every proof.`,
       action: signup(`Start with ${trial} of Pro`),
       closedLabel: null,
+      ...buyOf('pro', doors),
       lines: lines(f, [
         { text: sitesLine('pro', f), capabilities: [] },
         { text: `${cadence('pro')} re-check and alerts`, capabilities: ['weekly_checks'] },
@@ -117,6 +147,7 @@ export function homePlans(f: Features, doors: PlanDoors): HomePlan[] {
           ? null
           : { label: `Start a ${TRIAL_DAYS}-day trial`, href: doors.agencyHref },
       closedLabel: doors.agencyHref === null ? 'Opens shortly' : null,
+      ...buyOf('agency', doors),
       lines: lines(f, [
         {
           text: `${count(agency.sites)} client sites · ${count(agency.seats)} seats`,

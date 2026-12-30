@@ -6,7 +6,7 @@
  */
 import 'server-only';
 import { cache } from 'react';
-import { supabaseServer } from '../../supabase/server';
+import { sessionUser } from '../../supabase/session-user';
 import { siteOfCaller } from '../account/pages';
 import { isId } from '../account/route';
 
@@ -17,12 +17,9 @@ import { isId } from '../account/route';
  * too (`user` null), with no site read.
  */
 export const openClient = cache(async (siteId: string) => {
-  const session = await supabaseServer();
-  const {
-    data: { user },
-  } = await session.auth.getUser();
+  const { session, user } = await sessionUser();
   if (!user || !isId(siteId)) return { session, user, site: null };
-  const site = await siteOfCaller(session, user.id, siteId, new Date());
+  const site = await siteOfCaller(session, user.id, siteId);
   const copy = site !== null && site.staging && site.tier === 'agency';
   return { session, user, site: copy ? null : site };
 });

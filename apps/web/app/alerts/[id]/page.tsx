@@ -61,11 +61,11 @@ export default async function IncidentPage({
   }
   if (r.kind !== 'viewer') return <AccountStateScreen state={r.kind} />;
   if (stored === null) return notFound();
-  const { account, seat, accounts } = r.viewer;
+  const { account, seat, accounts, userId } = r.viewer;
   const session = await supabaseServer();
   // Who was told is read only of an incident already opened for this caller.
   const [{ d, viewer }, history] = await Promise.all([
-    readAccount(session, account.id, seat.id, new Date()),
+    readAccount(session, account.id, seat.id, new Date(), { userId }),
     stored && readIncidentHistory(session, stored),
   ]);
   if (stored !== undefined) {

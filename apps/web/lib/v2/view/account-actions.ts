@@ -250,40 +250,56 @@ export function action(
   };
 }
 
-/** The rail's links, in v2-flows §1's order; the shell draws Plan & billing in the rail's foot. */
-export const ACCOUNT_NAV = [
-  { label: 'Sites', href: '/dashboard' },
-  { label: 'Changes', href: '/changes' },
-  { label: 'Alerts', href: '/alerts' },
-  { label: 'Reports', href: '/reports' },
-  { label: 'Competitors', href: '/competitors' },
-  // Not on v2-flows §1, which makes it a Settings section: it stays until Settings links it.
-  { label: 'Integrations', href: '/settings/integrations' },
-  // Not on the locked rail: /seats was reached only by typing it (D-24, F-287).
-  { label: 'Seats', href: '/seats' },
-  { label: 'Settings', href: '/settings' },
-  // Not on the locked rail: the plan and its billing were reached only through Settings (note 015).
-  // The page is the owner's, so the rail links it for the owner only (account-shell.ts `rail`).
-  { label: 'Plan & billing', href: '/settings/plan' },
-] as const;
+/** The heading over the rail entries that say what happened to the watched pages. */
+export const MONITORING_GROUP = 'Monitoring';
+
+/** One entry of the rail. An entry with no page to open is marked coming and has no address. */
+export interface RailEntry {
+  label: string;
+  href: string | null;
+  /** The heading the entry sits under; entries of one group follow one another. */
+  group?: string;
+}
+
+/** What the Changes entry reads where V2_MONITORING_UI is on for the reader (account-shell.ts). */
+export const TIMELINE_LABEL = 'Timeline';
+
+/** Where Today leads once V2_AGENCY_TODAY is on for the reader; its screen comes with that switch. */
+export const TODAY_PATH = '/agency/today';
 
 /**
- * The rail of an account on the Agency tier (Final-Ag-Matrix), without the locked rail's Branding,
- * which docs/specs/v2/31-agency.md D11 leaves out of the step.
+ * The rail's entries, in the Menu board's order, as they read with the sprint's switches off; the
+ * shell draws Plan & billing in the rail's foot.
  */
-export const AGENCY_NAV = [
-  { label: 'Clients', href: '/agency' },
-  { label: 'Changes', href: '/changes' },
-  { label: 'Alerts', href: '/alerts' },
+export const ACCOUNT_NAV = [
+  { label: 'Sites', href: '/dashboard' },
+  { label: 'Changes', href: '/changes', group: MONITORING_GROUP },
+  { label: 'Alerts', href: '/alerts', group: MONITORING_GROUP },
+  { label: 'Competitors', href: '/competitors' },
   { label: 'Reports', href: '/reports' },
+  { label: 'Integrations', href: '/settings/integrations' },
   { label: 'Seats', href: '/seats' },
   { label: 'Settings', href: '/settings' },
-  // Not on the locked rail: the plan and its billing were reached only through Settings (note 015).
+  // Not on the board's list: the plan and its billing were reached only through Settings (note 015).
   // The page is the owner's, so the rail links it for the owner only (account-shell.ts `rail`).
   { label: 'Plan & billing', href: '/settings/plan' },
-] as const;
+] as const satisfies readonly RailEntry[];
 
-/** A rail link's label, on either rail. */
+/** The rail of an account on the Agency tier, in the Menu board's order. Today has no page yet. */
+export const AGENCY_NAV = [
+  { label: 'Clients', href: '/agency' },
+  { label: 'Today', href: null, group: MONITORING_GROUP },
+  { label: 'Changes', href: '/changes', group: MONITORING_GROUP },
+  { label: 'Alerts', href: '/alerts', group: MONITORING_GROUP },
+  { label: 'Reports', href: '/reports' },
+  { label: 'Integrations', href: '/settings/integrations' },
+  { label: 'Seats', href: '/seats' },
+  { label: 'Settings', href: '/settings' },
+  // As on ACCOUNT_NAV: linked for the owner only.
+  { label: 'Plan & billing', href: '/settings/plan' },
+] as const satisfies readonly RailEntry[];
+
+/** An entry of either rail, by its label with the switches off: how a page names its own entry. */
 export type RailLabel =
   | (typeof ACCOUNT_NAV)[number]['label']
   | (typeof AGENCY_NAV)[number]['label'];

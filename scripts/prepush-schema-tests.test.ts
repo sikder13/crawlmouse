@@ -153,6 +153,17 @@ describe('schema-tests', () => {
   });
 });
 
+describe('prepush unit tests', () => {
+  it('runs the scripts suite, which classes each variable turbo.json lists, when turbo.json changes (#643)', () => {
+    const root = repo();
+    write(root, 'turbo.json', '{}\n');
+    const r = runGate(root);
+    expect(r.status, r.out).toBe(0);
+    expect(r.calls).toContain('--filter @crawlmouse/scripts test');
+    expect(r.out).toContain('unit tests [@crawlmouse/scripts]: PASS');
+  });
+});
+
 describe('prepush schema tests', () => {
   it('does not run them, and says so, when no migration or rollback changed', () => {
     const root = repo();

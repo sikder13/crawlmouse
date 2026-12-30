@@ -95,7 +95,9 @@ const ANONYMOUS: Record<
   'api/internal/checks/[id]/replay': { status: 404, body: { code: 'not_found' } },
   'api/internal/checks/[id]/rerun': { status: 404, body: { code: 'not_found' } },
   'api/internal/search': { status: 404, body: { code: 'not_found' } },
+  'api/integrations/webhook': { status: 401, body: { code: 'auth_required' } },
   'api/me': { status: 401, body: { code: 'auth_required' } },
+  'api/me/shell': { status: 404, body: { code: 'not_found' } },
   'api/report-files/[id]/download': { status: 401, body: { code: 'auth_required' } },
   'api/reports': { status: 401, body: { code: 'auth_required' } },
   'api/reports/[slug]/claim': { status: 401, body: { error: 'auth_required' } },
@@ -129,6 +131,7 @@ const ANONYMOUS: Record<
   'api/sites/[id]': { status: 401, body: { code: 'auth_required' } },
   'api/sites/[id]/alert-rules': { status: 401, body: { code: 'auth_required' } },
   'api/sites/[id]/checks': { status: 401, body: { code: 'auth_required' } },
+  'api/sites/[id]/fixes-prompt': { status: 401, body: { code: 'auth_required' } },
   'api/sites/[id]/status': { status: 404, body: { code: 'not_found' } },
   'api/verify/check/[id]': { status: 401, body: { error: 'auth required' } },
   'api/verify/start': { status: 401, body: { error: 'auth required' } },
@@ -153,6 +156,8 @@ beforeEach(() => {
   // The incident state route answers 404 before the session while either of its switches is off.
   vi.stubEnv('V2_MONITORING_ENGINE', '1');
   vi.stubEnv('V2_INCIDENT_ALERTS', '1');
+  // The outgoing webhook's route answers 404 with its switch unset, before it reads the session.
+  vi.stubEnv('V2_WEBHOOKS_AND_DEPLOY_HOOKS', '1');
 });
 afterEach(() => vi.unstubAllEnvs());
 
