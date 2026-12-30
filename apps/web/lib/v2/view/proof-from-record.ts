@@ -26,7 +26,15 @@ export interface RecordAudit {
 
 /** An incident opening, or the recovery that ends it; the two share `incident`. */
 export type RecordEvent =
-  | { kind: 'incident'; incident: string; at: string; what: string; verdicts: readonly Verdict[] }
+  | {
+      kind: 'incident';
+      incident: string;
+      at: string;
+      what: string;
+      /** The same in a few words, for a sentence that says since when: "ChatGPT-User blocked". */
+      short: string;
+      verdicts: readonly Verdict[];
+    }
   | { kind: 'recovery'; incident: string; at: string };
 
 export interface ProofRecord {
@@ -78,7 +86,10 @@ export interface ProofReport {
   period: string;
   made: string;
   title: string;
+  /** The period, then any incident still open at its end. */
   lead: string;
+  /** The verdicts the lead's "blocked" rests on: the open incident's it names (FACTS I2). */
+  leadVerdicts: Verdict[];
   stands: { title: string; rows: ProofStandRow[] };
   /** Null with fewer than two audits: there is nothing to draw between. */
   chart: {
@@ -130,6 +141,15 @@ function gradeClause(host: string, m: ReturnType<typeof movement>): string {
   return `${host} went from ${m.was.grade.letter} to ${m.now.grade.letter} for AI readability`;
 }
 
+/** "One incident is still open: ChatGPT-User blocked since Sun 27 Dec."; null when none is. */
+function openSentence(open: readonly { at: string; short: string }[], zone: string): string | null {
+  const [first] = open;
+  if (first === undefined) return null;
+  const n = open.length;
+  const said = `${capitalise(numberWord(n))} ${plural(n, 'incident is', 'incidents are')} still open`;
+  return `${said}${n === 1 ? ':' : '; the first is:'} ${first.short} since ${dayDate(first.at, zone)}.`;
+}
+
 export function proofFromRecord(r: ProofRecord): ProofReport {
   const { zone, period } = r;
   const until = Date.parse(period.to);
@@ -166,6 +186,8 @@ export function proofFromRecord(r: ProofRecord): ProofReport {
     return end && Date.parse(end.at) < Date.parse(period.from) ? [] : [{ e, end: end ?? null }];
   });
 
+  const open = incidents.filter(({ end }) => end === null).map(({ e }) => e);
+
   const daysIn = calendarDays(period.from, period.to, zone) + 1;
   const missed = byTime(r.missedLooks.filter(within).map((at) => ({ at }))).map((m) => m.at);
   const proven =
@@ -181,7 +203,13 @@ export function proofFromRecord(r: ProofRecord): ProofReport {
     period: `${dayDate(period.from, zone)} to ${dayDate(period.to, zone)}`,
     made: dayDate(r.madeAt, zone),
     title: `${oneMonth ? `In ${name}` : `From ${name}`}, ${gradeClause(r.host, ai)}, and ${proven}.`,
-    lead: `It covers ${dayDate(period.from, zone)} to ${dayDate(period.to, zone)}.`,
+    lead: [
+      `It covers ${dayDate(period.from, zone)} to ${dayDate(period.to, zone)}.`,
+      openSentence(open, zone),
+    ]
+      .filter(Boolean)
+      .join(' '),
+    leadVerdicts: [...(open[0]?.verdicts ?? [])],
     stands: {
       title: COPY.stands,
       rows: [

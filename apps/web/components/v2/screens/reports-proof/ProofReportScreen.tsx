@@ -137,7 +137,10 @@ export function ProofReportScreen({ data }: { data: ProofReportView }) {
   const { report } = data;
   return (
     <AccountFrame shell={data.shell} currentIs="location">
-      <HeadlineCard h={data.headline} />
+      {/* The lead may say "blocked": the verdicts it rests on go with it (FACTS I2). */}
+      <div data-v2-verdicts={report.leadVerdicts.join(' ')}>
+        <HeadlineCard h={data.headline} />
+      </div>
       <Chart chart={report.chart} />
       <Fixes rows={report.fixes} />
       <Incidents rows={report.incidents} />

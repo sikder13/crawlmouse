@@ -25,10 +25,10 @@ describe('the December report, from its fixture', () => {
   });
 
   it('says its period, and each time on the account’s own clock with its zone', () => {
-    expect(p.lead).toBe('It covers Tue 1 Dec to Mon 28 Dec.');
+    expect(p.lead).toMatch(/^It covers Tue 1 Dec to Mon 28 Dec\. /);
     expect(JSON.stringify(p)).not.toContain('UTC');
     const la = proofFromRecord(decemberProof('America/Los_Angeles'));
-    expect(la.lead).toBe('It covers Tue 1 Dec to Mon 28 Dec.');
+    expect(la.lead).toMatch(/^It covers Tue 1 Dec to Mon 28 Dec\. /);
     expect(la.incidents.map((i) => i.started)).toEqual([
       'Wed 9 Dec, 03:00 PST',
       'Sun 27 Dec, 18:40 PST',
@@ -55,6 +55,43 @@ describe('the December report, from its fixture', () => {
   });
 });
 
+describe('the lead names an incident still open', () => {
+  const recovery = {
+    kind: 'recovery',
+    incident: 'incident-2',
+    at: '2026-12-28T06:00:00-05:00',
+  } as const;
+
+  it('says nothing of incidents when each one recovered', () => {
+    const p = from({ events: [...DECEMBER_PROOF.events, recovery] });
+    expect(p.incidents).toHaveLength(2);
+    expect(p.lead).toBe('It covers Tue 1 Dec to Mon 28 Dec.');
+    expect(p.leadVerdicts).toEqual([]);
+  });
+
+  it('names the one that is open, and the day it began', () => {
+    const p = proofFromRecord(DECEMBER_PROOF);
+    expect(p.lead).toBe(
+      'It covers Tue 1 Dec to Mon 28 Dec. One incident is still open: OAI-SearchBot and ChatGPT-User blocked since Sun 27 Dec.',
+    );
+    expect(p.leadVerdicts).toEqual(['disallowed_by_robots']);
+  });
+
+  it('counts two, and names the one that began first', () => {
+    const events = DECEMBER_PROOF.events.filter((e) => e.kind === 'incident');
+    expect(from({ events }).lead).toBe(
+      'It covers Tue 1 Dec to Mon 28 Dec. Two incidents are still open; the first is: PerplexityBot blocked since Wed 9 Dec.',
+    );
+  });
+
+  it('counts one that recovered after the period as open at its end', () => {
+    const late = { ...recovery, at: '2026-12-30T06:00:00-05:00' };
+    expect(from({ events: [...DECEMBER_PROOF.events, late] }).lead).toContain(
+      'One incident is still open: ',
+    );
+  });
+});
+
 describe('what counts, and what does not', () => {
   it('a fix whose latest re-check found it again is not proven', () => {
     const back = { fix: 'fix-1', at: '2026-12-28T06:00:00-05:00', resolved: false, measured: '40' };
@@ -74,11 +111,32 @@ describe('what counts, and what does not', () => {
 
   it('an incident over before the period, or opened after it, is not in it', () => {
     const events: ProofRecord['events'] = [
-      { kind: 'incident', incident: 'a', at: '2026-11-10T06:00:00-05:00', what: 'a', verdicts: [] },
+      {
+        kind: 'incident',
+        incident: 'a',
+        at: '2026-11-10T06:00:00-05:00',
+        what: 'a',
+        short: 'a',
+        verdicts: [],
+      },
       { kind: 'recovery', incident: 'a', at: '2026-11-12T06:00:00-05:00' },
-      { kind: 'incident', incident: 'b', at: '2026-11-28T06:00:00-05:00', what: 'b', verdicts: [] },
+      {
+        kind: 'incident',
+        incident: 'b',
+        at: '2026-11-28T06:00:00-05:00',
+        what: 'b',
+        short: 'b',
+        verdicts: [],
+      },
       { kind: 'recovery', incident: 'b', at: '2026-12-02T06:00:00-05:00' },
-      { kind: 'incident', incident: 'c', at: '2027-01-02T06:00:00-05:00', what: 'c', verdicts: [] },
+      {
+        kind: 'incident',
+        incident: 'c',
+        at: '2027-01-02T06:00:00-05:00',
+        what: 'c',
+        short: 'c',
+        verdicts: [],
+      },
     ];
     expect(from({ events }).incidents.map((i) => i.key)).toEqual(['b']);
   });
