@@ -107,6 +107,9 @@ type Events = {
   // and a daily or manual look asks for the site's watched pages, naming its looks row (looks.ts).
   'look.robots.requested': { data: { siteId: string; hour: string } };
   'look.pages.requested': { data: { siteId: string; lookId: string } };
+  // Issue #763: a kept site's deploy hook was called, and the site is looked at once, at `at`
+  // (looks.ts). `deployRef` is what the call named the deploy by, null for none. No token, no address.
+  'look.deploy.requested': { data: { siteId: string; deployRef: string | null; at: string } };
   // Issue #659: an outgoing webhook's next attempt is due at `at` (webhook.ts). Names the account and
   // the delivery row; no URL, message or secret.
   'webhook.retry.requested': { data: { accountId: string; deliveryId: string; at: string } };

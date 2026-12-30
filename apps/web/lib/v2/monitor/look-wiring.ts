@@ -12,8 +12,9 @@ import { GLOBAL_LOOKS_PER_HOUR } from '../../limits';
 import { checkRateLimit } from '../../rate-limit';
 import { workerClientFromEnv } from '../../worker-client/client';
 import { recordEvent, type LookEvent } from '../record/record-event';
-import { monitoringEngine } from '../sprint-flags';
+import { monitoringEngine, webhooksAndDeployHooks } from '../sprint-flags';
 import { onForAccount } from '../sprint-preview';
+import type { DeployLookDeps } from './deploy-look';
 import { supabaseLookStore } from './look-store';
 import { pagesRequested, type ManualLookDeps } from './manual-look';
 import type { LookGate, RobotsDeps } from './robots-functions';
@@ -75,6 +76,15 @@ export const manualLookDepsOver = (env: Env, sb: SupabaseClient): ManualLookDeps
   fetch: safeFetch,
   global,
   send: (event) => inngest.send(event),
+});
+
+/** The deploy look's (issue #763), for an account both its switch and the engine are on for. */
+export const deployLookDeps = (env: Env, sb: SupabaseClient): DeployLookDeps => ({
+  ...manualLookDepsOver(env, sb),
+  looks: supabaseLookStore(sb),
+  on: async (accountId) =>
+    (await onForAccount(webhooksAndDeployHooks(env), env, sb, accountId)) &&
+    (await engineOn(env, sb, accountId)),
 });
 
 /** The daily look's storing; undefined, so nothing of it runs, while the engine is off. */

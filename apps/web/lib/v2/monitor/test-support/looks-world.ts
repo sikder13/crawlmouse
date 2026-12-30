@@ -6,6 +6,7 @@
 import type { PGlite } from '@electric-sql/pglite';
 import { postgrestOver } from '../../../../__tests__/helpers/postgrest-pglite';
 import { accountOf, doorDb, signUp } from '../../../../__tests__/v2/_lib/door-pglite';
+import { NEXT_SINCE } from '../../account/sites-test-support';
 
 const LOOKS_SCHEMA = `
 create table if not exists public.looks (
@@ -156,7 +157,8 @@ export async function looksWorld(): Promise<LooksWorld> {
       void (await rows(
         `update public.accounts set state = $2, tier = $2, trial_variant = null, trial_ends_at = null,
            current_subscription_id = $3,
-           state_history = state_history || jsonb_build_object('state', $2::text) where id = $1`,
+           state_history = state_history || jsonb_build_object('state', $2::text, 'since', ${NEXT_SINCE})
+         where id = $1`,
         [accountId, tier, tier === 'free' ? null : 'sub_looks'],
       )),
     watch: async (path) =>
